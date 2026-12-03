@@ -31,10 +31,13 @@ from finding_bodies_support import (
     check_text,
     make_body,
     make_finding,
+    make_json_finding,
     make_verdict,
+    run_findings_json,
     run_script,
     violations_of,
     write_file,
+    write_json_file,
 )
 
 SEVERITIES = ["Important", "Recommended", "Nit"]
@@ -106,6 +109,65 @@ class TestWellFormedFindings:
         finding = make_finding(body=make_body(raw_tag_line=tag_line))
         lines = violations_of(check_text(tmp_path, make_verdict(finding)))
         assert any(ALLOWED_TAGS_MESSAGE in line for line in lines)
+
+
+class TestFindingProse:
+    @pytest.mark.parametrize("input_kind", ["verdict", "routed JSON"])
+    def test_should_flag_wrapped_finding_prose_with_its_body_line(self, tmp_path, input_kind):
+        body = make_body(summary="The fee is wrong because the rate is applied\nas a whole number.")
+        result = self.check_body(tmp_path, input_kind, body)
+
+        assert violations_of(result)[0].endswith("hard-wrap on body line 4 (continues-prose)")
+
+    @pytest.mark.parametrize("input_kind", ["verdict", "routed JSON"])
+    def test_should_allow_intentional_breaks_quotes_and_fenced_examples(self, tmp_path, input_kind):
+        body = make_body(summary=(
+            "First rendered line.  \n"
+            "Second rendered line.\n\n"
+            "> Original comment used\n"
+            "> a wrapped quotation.\n\n"
+            "~~~~markdown\n"
+            "### 2. Literal heading in a sample\n"
+            "This line wraps inside the\n"
+            "example.\n"
+            "~~~~"
+        ))
+
+        assert_passes(self.check_body(tmp_path, input_kind, body))
+
+    def test_should_check_planned_test_prose_without_applying_review_layout(self, tmp_path):
+        body = "- The nearest test accepts a missing CNPJ and therefore does not\n  cover registration."
+        finding = make_finding(prefix="🟡 [Recommended][test-sdd]", body=body)
+
+        assert "continues-bullet" in violations_of(check_text(tmp_path, make_verdict(finding)))[0]
+
+    def test_should_check_posted_thread_summary_without_requiring_standard_finding_layout(self, tmp_path):
+        finding = (
+            "### 1. [auto-review] Fee conversion\n\n"
+            "> The original reviewer\n"
+            "> chose to wrap this sentence.\n\n"
+            "The reply confirms that the rate\n"
+            "is stored as an integer percentage.\n"
+        )
+        verdict = write_file(tmp_path, make_verdict(finding))
+
+        assert len(violations_of(run_script("--format-only", verdict))) == 1
+        assert_passes(run_script(
+            "--format-only", write_file(tmp_path, finding.replace("rate\nis", "rate is")),
+        ))
+
+    @pytest.mark.parametrize("input_kind", ["verdict", "routed JSON"])
+    def test_should_flag_a_long_single_line_json_example_in_a_finding(self, tmp_path, input_kind):
+        record = '{"requestId":"' + "a" * 128 + '"}'
+        body = make_body(suggestion_text=f"```json\n{record}\n```")
+
+        assert "JSON code blocks" in violations_of(self.check_body(tmp_path, input_kind, body))[0]
+
+    @staticmethod
+    def check_body(tmp_path, input_kind, body):
+        if input_kind == "routed JSON":
+            return run_findings_json(write_json_file(tmp_path, [make_json_finding(body=body)]))
+        return check_text(tmp_path, make_verdict(make_finding(body=body)))
 
 
 class TestSeverityTagLine:

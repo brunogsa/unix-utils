@@ -134,6 +134,8 @@ Applies AGENTS.md's self-describing-artifacts rule to comments and test titles -
 
 ## Standalone doc files
 
+For the authored-document handoff use [check-doc-format](../check-doc-format/SKILL.md), which owns the Markdown and JSON checks, their comparison scope, and the scratchpad exclusion.
+
 Authoring a full ADR/HLD/LLD/spec/plan, or a JSONC payload schema? Load the **`design-docs`** skill for which doc to write, its template, a worked example, and the ownership + altitude rules.
 
 - [Instruction] Locate and update related documentation inline with the change.

@@ -119,6 +119,93 @@ def test_should_clear_summary_without_removing_review_or_inline_comments(draft):
     assert draft["comments"][0]["id"] == 9
 
 
+@pytest.mark.parametrize("target", ["inline", "reply", "summary"])
+def test_should_hold_new_wrapped_prose_before_writing_pending_review(draft, target):
+    request = {**REQUEST, "expected_body": "New text wraps across\ntwo source lines."}
+    if target == "reply":
+        draft["comments"][0]["graphql_parent_id"] = 8
+        request["in_reply_to_id"] = 8
+    if target == "summary":
+        request.update(comment_id=None, marked_body=draft["review"]["body"])
+
+    with pytest.raises(ValueError, match=r"hard-wrap on body line 2"):
+        apply_request(SNAPSHOT, request)
+
+    assert draft["writes"] == []
+
+
+def test_should_preserve_an_unchanged_wrap_in_prior_pending_review_prose(draft):
+    captured = "First paragraph spans\ntwo source lines.\n\nOld second paragraph."
+    desired = captured.replace("Old", "New")
+    draft["review"]["body"] = captured
+
+    receipt = apply_request(SNAPSHOT, {**REQUEST, "comment_id": None,
+                                       "marked_body": captured, "expected_body": desired})
+
+    assert receipt["body"] == desired
+    assert draft["writes"] == [("PUT", 7)]
+
+
+def test_should_hold_an_edit_that_creates_a_wrap_by_removing_a_blank_line(draft):
+    captured = "First paragraph.\n\nSecond paragraph."
+    draft["review"]["body"] = captured
+    request = {**REQUEST, "comment_id": None, "marked_body": captured,
+               "expected_body": captured.replace("\n\n", "\n")}
+
+    with pytest.raises(ValueError, match=r"hard-wrap on body line 2"):
+        apply_request(SNAPSHOT, request)
+
+    assert draft["writes"] == []
+
+
+def test_should_hold_a_new_unformatted_json_block_before_writing_pending_review(draft):
+    record = '{"requestId":"' + "a" * 128 + '"}'
+    request = {**REQUEST, "expected_body": f"Example\n\n```json\n{record}\n```"}
+
+    with pytest.raises(ValueError, match="JSON code blocks"):
+        apply_request(SNAPSHOT, request)
+
+    assert draft["writes"] == []
+
+
+def test_should_preserve_an_unchanged_json_block_in_pending_review_prose(draft):
+    record = '{"requestId":"' + "a" * 128 + '"}'
+    captured = f"```json\n{record}\n```\n\nOld paragraph."
+    desired = captured.replace("Old", "New")
+    draft["review"]["body"] = captured
+
+    receipt = apply_request(SNAPSHOT, {**REQUEST, "comment_id": None,
+                                       "marked_body": captured, "expected_body": desired})
+
+    assert receipt["body"] == desired
+    assert draft["writes"] == [("PUT", 7)]
+
+
+def test_should_preserve_an_unchanged_json_block_after_deleted_pending_review_prose(draft):
+    record = '{"requestId":"' + "a" * 128 + '"}'
+    desired = f"```json\n{record}\n```"
+    captured = f"Old paragraph.\n\n{desired}"
+    draft["review"]["body"] = captured
+
+    receipt = apply_request(SNAPSHOT, {**REQUEST, "comment_id": None,
+                                       "marked_body": captured, "expected_body": desired})
+
+    assert receipt["body"] == desired
+    assert draft["writes"] == [("PUT", 7)]
+
+
+def test_should_hold_json_made_invalid_by_a_deletion_in_pending_review(draft):
+    captured = '```json\n{\n  "record":\n  true\n}\n```'
+    desired = captured.replace("  true\n", "")
+    draft["review"]["body"] = captured
+    request = {**REQUEST, "comment_id": None, "marked_body": captured, "expected_body": desired}
+
+    with pytest.raises(ValueError, match=r"line 1:"):
+        apply_request(SNAPSHOT, request)
+
+    assert draft["writes"] == []
+
+
 def test_should_release_lock_after_failure_without_stealing_an_active_holder(tmp_path, monkeypatch):
     lock = module["draft_lock"]
     monkeypatch.setitem(apply_request.__globals__, "LOCK_ROOT", tmp_path)

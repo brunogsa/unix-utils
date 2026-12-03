@@ -41,6 +41,10 @@ unwrap diff stays auditable, not because one is tolerated.
 
 Usage:
   check-hard-wrap.py [--changed-only] <file> [<file>...]
+  check-hard-wrap.py --against <original> <revised>
+
+--against checks new continuations compared with an explicit
+original, such as a PR description fetched from GitHub.
 
 --changed-only scopes every reported hit to the lines
 get-changed-lines.sh reports as changed vs HEAD for that same
@@ -58,6 +62,7 @@ Exit codes:
 """
 
 import importlib.util
+from difflib import SequenceMatcher
 import re
 import subprocess
 import sys
@@ -88,6 +93,9 @@ CHANGED_LINES_SCRIPT = SCRIPT_DIR / "get-changed-lines.sh"
 
 # A load failure exits 2: the hook reads exit 1 as findings.
 input_readability = load_sibling_module(__file__, "input_readability.py")
+toggle_fence = load_sibling_module(
+    __file__, "../../scripts/parse-fences.py"
+).toggle_fence
 
 BULLET = re.compile(r"^(\s*)([-*+]|\d+\.)\s")
 FENCE = re.compile(r"^\s*(```|~~~)")
@@ -190,7 +198,7 @@ def find_hits(lines):
     """(line_number, reason) for every line continuing the line
     above it."""
     hits = []
-    in_fence = False
+    fence = (False, "", 0)
     in_indented_code = False
 
     # The innermost open list item's content column, 0 outside
@@ -213,9 +221,9 @@ def find_hits(lines):
             continue
 
         if FENCE.match(line):
-            in_fence = not in_fence
+            fence = toggle_fence(line.lstrip(), *fence)
             continue
-        if in_fence:
+        if fence[0]:
             continue
 
         is_blank = not line.strip()
@@ -317,11 +325,24 @@ def get_changed_line_numbers(path):
     return {int(line) for line in result.stdout.splitlines() if line.strip()}
 
 
-def check(path, changed_only=False):
+def find_new_hits(original, revised):
+    original_hits = dict(find_hits(original))
+    inherited = set()
+    matcher = SequenceMatcher(None, original, revised, autojunk=False)
+    for before, after, length in matcher.get_matching_blocks():
+        inherited.update(
+            (after + offset + 1, original_hits[before + offset + 1])
+            for offset in range(1, length)
+            if before + offset + 1 in original_hits
+        )
+    return [hit for hit in find_hits(revised) if hit not in inherited]
+
+
+def check(path, changed_only=False, original=None):
     with open(path, encoding="utf-8") as fh:
         lines = fh.read().splitlines()
 
-    hits = find_hits(lines)
+    hits = find_hits(lines) if original is None else find_new_hits(original, lines)
 
     if changed_only:
         changed = get_changed_line_numbers(path)
@@ -336,6 +357,9 @@ def check(path, changed_only=False):
 
 
 def main(argv):
+    if argv[:1] == ["--against"]:
+        return check_against(argv[1:])
+
     files = []
     changed_only = False
 
@@ -392,6 +416,23 @@ def main(argv):
             return 2
 
     return 1 if total else 0
+
+
+def check_against(files):
+    if len(files) != 2:
+        print("usage: check-hard-wrap.py --against <original> <revised>", file=sys.stderr)
+        return 2
+    unreadable = input_readability.first_unreadable_input("check-hard-wrap.py", files)
+    if unreadable:
+        print(unreadable, file=sys.stderr)
+        return 2
+    original, revised = files
+    try:
+        original_lines = Path(original).read_text(encoding="utf-8").splitlines()
+        return 1 if check(revised, original=original_lines) else 0
+    except (OSError, UnicodeDecodeError) as err:
+        print(f"check-hard-wrap.py: {err}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

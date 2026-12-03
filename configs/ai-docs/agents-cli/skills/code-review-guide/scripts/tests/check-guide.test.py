@@ -85,6 +85,13 @@ def test_context_needs_one_line_per_paragraph(tmp_path):
     assert violations(result)[0][:2] == ("4", "context-spacing")
 
 
+def test_wrapped_prose_outside_context_blocks_guide(tmp_path):
+    result = check_text(tmp_path, CLEAN_GUIDE + "\nA finding\ncontinues here.\n")
+
+    assert result.returncode == 1
+    assert violations(result) == [("14", "hard-wrap", "continues-prose")]
+
+
 def test_context_accepts_paragraphs_links_and_fenced_diagrams(tmp_path):
     text = (
         "## Contexto do PR\n\nResumo da mudança.\n\n"

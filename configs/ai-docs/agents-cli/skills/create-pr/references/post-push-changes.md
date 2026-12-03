@@ -25,6 +25,8 @@ Three entry points: a change the user asks for after the push, step 4 finding th
   - Re-deriving the final body from it would discard the user's own edits, and nobody reads the ideal description after the push.
 
 - **Confirm with the user before writing to GitHub** -- the local edit is cheap to revise; the pushed body notifies reviewers.
+
+- Apply the [GitHub Markdown submission checks](../../gh-cli-usage/SKILL.md) to the edited body against the saved live body before confirmation.
 - **Updating an existing PR's body: never use `gh pr edit --body-file`** - take the REST command and its mandatory read-back from the `gh-cli-usage` skill, which authors that hazard.
   - Restating the command would be a third copy that drifts the next time GitHub changes the endpoint.
 

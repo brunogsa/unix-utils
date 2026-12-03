@@ -1,8 +1,14 @@
-# JSON snippet format (referenced by writing-style.md's "JSON snippets" rule)
+# JSON snippets in PR descriptions
 
-Use `JSON.stringify(obj, null, 2)` style: each key on its own line, 2-space indentation, every nested object/array expanded vertically - including single-key objects. Only empty `[]` may stay on one line.
+Follow the [shared JSON formatting rule](../../check-doc-format/SKILL.md) for authored examples. Keep captured output in a `text` fence when its original bytes are the evidence.
 
-## Right shape
+## Complete value within 128 characters
+
+```json
+{"error":"lines must not be empty"}
+```
+
+## Value whose compact form exceeds 128 characters
 
 ```json
 {
@@ -23,10 +29,4 @@ Use `JSON.stringify(obj, null, 2)` style: each key on its own line, 2-space inde
 }
 ```
 
-## Wrong shapes (never inline objects)
-
-- `{ "sku": "X" }` - single-key inline
-- `{ "sku": "X", "id": "Y" }` - multi-key inline
-- `"payload": [{ "sku": "X" }]` - inline inside array
-
-Reviewers read top-down, not horizontally. Vertical expansion makes diffs reviewable line-by-line.
+Two-space indentation makes the nesting visible and keeps field-level diffs readable.

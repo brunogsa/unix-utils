@@ -2,6 +2,7 @@
 body."""
 
 import re
+import runpy
 from pathlib import Path
 
 from finding_bodies.parsing import LEGACY_HEADING_LAST_DAY, fence_body_text
@@ -61,6 +62,9 @@ TRAILING_PUNCTUATION = ".,;:"
 # The installed skills, siblings of this pipeline's own skill
 # dir: a standards name with no dir here is no rule file.
 SKILLS_DIR = Path(__file__).resolve().parents[3] / "skills"
+format_problems = runpy.run_path(
+    str(SKILLS_DIR.parent / "tools" / "doc-format" / "review-markdown.py")
+)["format_problems"]
 CODE_SPAN = re.compile(r"`[^`\n]+`")
 
 # A code span holding one of these quotes the code under review
@@ -259,6 +263,15 @@ def _split_body(body_lines):
     return body, prose, tag_body_index, tag
 
 
+def check_finding_format(finding):
+    """Check format of authored finding text while leaving later annotations out."""
+    lines = [
+        "" if not is_fenced and line.startswith(ANNOTATION_PREFIXES) else line
+        for line, is_fenced in finding.lines
+    ]
+    return format_problems("\n".join(lines).strip("\n"))
+
+
 def check_finding(finding):
     """Return every layout, budget and citation violation of one
     finding."""
@@ -271,6 +284,7 @@ def check_finding(finding):
         + _check_sections(prose)
         + _check_budget(prose, tag)
         + _check_citations(prose, finding.path)
+        + check_finding_format(finding)
     )
 
 
@@ -286,4 +300,5 @@ def check_json_body(text, path):
         + _check_sections(prose)
         + _check_budget(prose, tag)
         + _check_citations(prose, path)
+        + format_problems(text)
     )

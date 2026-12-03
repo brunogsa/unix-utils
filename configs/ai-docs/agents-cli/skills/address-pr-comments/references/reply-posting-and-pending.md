@@ -11,6 +11,8 @@ recorded source. Verify each target's live history before publication.
 A stale fix source, changed branch or head, unproved work, or failed gate
 holds the entire push. A stale reply-only target is held independently.
 
+Apply the [GitHub Markdown submission checks](../../gh-cli-usage/SKILL.md) to each exact authored reply body before presenting the draft for approval. Hold a reply if the check fails again after any edit.
+
 If the run created commits, push the exact proved commit once with
 `git push origin '<VERIFIED_HEAD>^{commit}:refs/heads/<CUR_BRANCH>'` using
 literal values. Require a fast-forward and verify from GitHub that the PR

@@ -65,6 +65,8 @@ Separate paragraphs, optional diagrams and the intent link with blank lines. App
 
 Validate the assembled body through `format-pr-evidence`. For a wrapped comment supply the snapshot SHA and run `scripts/check-guide.py <path>` for links, size and Mermaid. Use commit permalinks. Before delivering, check test titles, proof, risk and the recommended files against the pinned source and published results.
 
+Apply the [GitHub Markdown submission checks](../gh-cli-usage/SKILL.md) to the exact draft before handoff or publication.
+
 ## Publish the comment
 
 Read the PR state and head before posting. When the caller supplied a snapshot, check its reported base and live target tip too. Stop on a closed PR or moved ref and tell the caller the observed state. Use the caller's per-PR lock when it already holds one. For direct invocations use the same lock described in [PR Review](../pr-review/SKILL.md).

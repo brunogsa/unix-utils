@@ -556,9 +556,7 @@ flowchart TD
   classDef ioOut fill:#ffffff,color:#000000,stroke:#000000,stroke-width:2px
 ```
 
-Os dois escopos usam `validateMandatoryFields`, `mergeRepeatedSkuLines` e `validateContractSet`.
-B2C usa também `indexContractSetBySku`, `classifySupplementary` e `validateSkuLines` antes de `mergeB2CContracts`.
-B2B chama `translateB2BContract`.
+Os dois escopos usam `validateMandatoryFields`, `mergeRepeatedSkuLines` e `validateContractSet`. B2C usa também `indexContractSetBySku`, `classifySupplementary` e `validateSkuLines` antes de `mergeB2CContracts`. B2B chama `translateB2BContract`.
 
 ### SKUs: agreementId → ano → merge → Sku[] ou throw
 
@@ -770,8 +768,7 @@ flowchart TD
   classDef ioOut fill:#ffffff,color:#000000,stroke:#000000,stroke-width:2px
 ```
 
-O merge repete a leitura e a fusão por escopo da listagem para o ano do acordo e inclui os filhos dos kits.
-Quando o acordo pedido não funde, `toAgreementNotMergedError` escolhe o primeiro caso aplicável nesta ordem.
+O merge repete a leitura e a fusão por escopo da listagem para o ano do acordo e inclui os filhos dos kits. Quando o acordo pedido não funde, `toAgreementNotMergedError` escolhe o primeiro caso aplicável nesta ordem.
 
 1. Falha de leitura do próprio acordo. `ContractReadFailedError` (500) devolve a mensagem à fila.
 

@@ -38,9 +38,11 @@
 
 - Exit 2 stops with the unreadable artifact diagnostic.
 
-- Append `Reviewed commit: <full SHA>` before the footer `gerado por IA, revisado pelo usuário`.
+- Append `Reviewed commit: <full SHA>` and `gerado por IA, revisado pelo usuário` as separate paragraphs.
 
-- Use validated PT-BR bodies verbatim in the posted payload.
+- Before saving the payload, use [the GitHub body check](../../gh-cli-usage/SKILL.md) on each exact stamped comment and the review summary.
+
+- Keep inherited summary sections byte-exact when appending. Compare the revised summary against the live original.
 
 - Leave the review body empty except when there are no anchors, in which case place the context and broken-ref findings there with their stamps and footers.
 

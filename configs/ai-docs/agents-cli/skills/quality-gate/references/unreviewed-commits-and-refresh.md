@@ -35,6 +35,8 @@ Refresh the PR description only when all three hold: the developer started this 
 
 - Verify the refreshed body with the shared evidence checker at its displayed tier.
 
+- Apply the [GitHub Markdown submission checks](../../gh-cli-usage/SKILL.md) to the exact refreshed body against the saved live description before the push.
+
 - The evidence rewrite replaces pasted checker output with a finished badge for the same execution SHA, per `format-pr-evidence`.
   - Write the badges file for same-SHA replacements and run `check-pr-evidence.sh --ci-badges <that file>` on the rewritten body, as that file says.
 

@@ -11,8 +11,9 @@ Read before writing any `<a id="scenario-N"></a>` block in `## Evidences`.
 - **CRITICAL: The command is pasted as issued, inside a fenced block** -- describing it in prose is not pasting it.
   - "ran four shapes against stage" is a claim, not a command.
 
-- **The response is pasted verbatim**: status line plus body.
-  - JSON is pretty-printed per [`json-format-example.md`](json-format-example.md).
+- **Paste the response verbatim**, including the status line and body.
+
+  - Use a `text` fence for byte-exact captured output, including JSON and JSONL. A separately authored illustration follows the [PR JSON examples](json-format-example.md).
 
 - **N runs produce N request/response pairs** -- one bullet may never stand for several runs.
   - Four shapes run means four pairs pasted, not one paragraph summarizing four.
@@ -84,7 +85,7 @@ Whatever the surface, the rule is unchanged: paste the exact invocation and its 
 
     `HTTP/1.1 422 Unprocessable Entity`
 
-    ```json
+    ```text
     {
       "error": "lines must not be empty"
     }

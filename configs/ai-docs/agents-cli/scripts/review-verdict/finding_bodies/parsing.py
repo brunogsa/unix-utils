@@ -3,6 +3,8 @@ lines paired with whether each sits inside a code block."""
 
 import re
 from datetime import date
+from pathlib import Path
+import runpy
 
 # Headings without a farol before the severity tag are still
 # read through this day, ISO-8601 2026-12-25, and flagged from
@@ -21,8 +23,11 @@ FINDING_HEADING = re.compile(
 )
 MISPLACED_FINDING_HEADING = re.compile(r"^(?:#{1,2}|#{4,6}) \d+\. ")
 FINDING_BOUNDARY = re.compile(r"^(?:#{1,3} |---$)")
-FENCE_DELIMITER = re.compile(r"^\s*```")
 BRACKET_TOKEN = re.compile(r"\[([^\]]*)\]")
+EMPTY_FENCE = (False, "", 0)
+toggle_fence = runpy.run_path(
+    str(Path(__file__).resolve().parents[2] / "parse-fences.py")
+)["toggle_fence"]
 
 
 class Finding:
@@ -53,17 +58,16 @@ class _VerdictParser:
         self.findings = []
         self.misplaced_heading_lines = []
         self.current = None
-        self.is_in_fence = False
+        self.fence = EMPTY_FENCE
 
     def feed(self, line_number, line):
-        is_delimiter = bool(FENCE_DELIMITER.match(line))
-        is_structure_line = not self.is_in_fence and not is_delimiter
-        if is_structure_line and self._read_structure(line_number, line):
+        next_fence = toggle_fence(line.lstrip(), *self.fence)
+        is_fenced = self.fence[0] or next_fence[0]
+        self.fence = next_fence
+        if not is_fenced and self._read_structure(line_number, line):
             return
-        if is_delimiter:
-            self.is_in_fence = not self.is_in_fence
         if self.current is not None:
-            self.current.lines.append((line, self.is_in_fence or is_delimiter))
+            self.current.lines.append((line, is_fenced))
 
     def _read_structure(self, line_number, line):
         """Handle a heading or boundary line outside a fence;
@@ -98,10 +102,9 @@ def fence_body_text(text):
     """Pair each line of a standalone body with whether it sits
     in a code block, fence delimiter lines counted as fenced."""
     pairs = []
-    is_in_fence = False
+    fence = EMPTY_FENCE
     for line in text.splitlines():
-        is_delimiter = bool(FENCE_DELIMITER.match(line))
-        if is_delimiter:
-            is_in_fence = not is_in_fence
-        pairs.append((line, is_in_fence or is_delimiter))
+        next_fence = toggle_fence(line.lstrip(), *fence)
+        pairs.append((line, fence[0] or next_fence[0]))
+        fence = next_fence
     return pairs

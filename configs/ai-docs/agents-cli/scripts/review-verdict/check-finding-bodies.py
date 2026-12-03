@@ -3,14 +3,14 @@
 # a verdict file or a findings JSON array follows the review
 # comment layout and its length budget.
 #
-# A finding whose heading carries the [test-sdd] tag is
-# skipped: test-sdd findings follow test-sdd's own schema.
+# Findings with the [test-sdd] tag use their own layout and
+# are checked only for Markdown formatting.
 #
 # The parsing and the per-body checks live in the sibling
 # finding_bodies package; this file is the CLI.
 #
 # Usage:
-#   check-finding-bodies.py <verdict.md> [<verdict.md> ...]
+#   check-finding-bodies.py [--format-only] <verdict.md> [<verdict.md> ...]
 #   check-finding-bodies.py --findings-json <findings.json>
 #
 # stdout: "<path>: <finding N|line L>: <reason>" per verdict
@@ -31,7 +31,7 @@ from typing import NoReturn
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from finding_bodies.checks import check_finding, check_json_body
+from finding_bodies.checks import check_finding, check_finding_format, check_json_body
 from finding_bodies.parsing import parse_findings
 
 MISPLACED_HEADING_REASON = "numbered finding heading must be '### N.'"
@@ -50,6 +50,10 @@ def _build_parser():
         description="Check verdict finding bodies against the review comment layout.",
     )
     parser.add_argument("paths", nargs="*", metavar="verdict.md")
+    parser.add_argument(
+        "--format-only", action="store_true",
+        help="check Markdown and JSON formatting in verdict findings with their own layout",
+    )
     parser.add_argument(
         "--findings-json", metavar="findings.json",
         help="check the 'body' of each element of a JSON array of findings",
@@ -96,26 +100,28 @@ def _load_json_findings(json_path):
     return findings
 
 
-def _verdict_report_lines(path, text):
+def _verdict_report_lines(path, text, *, format_only):
     """Return one output line per violation of one verdict."""
     findings, misplaced_heading_lines = parse_findings(text)
     lines = [
         f"{path}: line {line_number}: {MISPLACED_HEADING_REASON}"
         for line_number in misplaced_heading_lines
+        if not format_only
     ]
-    checked = [f for f in findings if TEST_SDD_LENS_TAG not in f.heading_tokens]
-    for finding in checked:
+    for finding in findings:
+        own_layout = format_only or TEST_SDD_LENS_TAG in finding.heading_tokens
+        check = check_finding_format if own_layout else check_finding
         lines += [
             f"{path}: finding {finding.number}: {reason}"
-            for reason in check_finding(finding)
+            for reason in check(finding)
         ]
     return lines
 
 
-def _report_verdicts(paths):
+def _report_verdicts(paths, *, format_only):
     report_lines = []
     for path, text in _read_all(paths).items():
-        report_lines += _verdict_report_lines(path, text)
+        report_lines += _verdict_report_lines(path, text, format_only=format_only)
     for line in report_lines:
         print(line)
     return bool(report_lines)
@@ -138,9 +144,11 @@ def main():
     if not has_one_mode:
         parser.error("pass verdict.md paths or --findings-json, exactly one of the two")
     if args.findings_json:
+        if args.format_only:
+            parser.error("--format-only requires verdict.md paths")
         has_violation = _report_json_findings(args.findings_json)
     else:
-        has_violation = _report_verdicts(args.paths)
+        has_violation = _report_verdicts(args.paths, format_only=args.format_only)
     sys.exit(1 if has_violation else 0)
 
 

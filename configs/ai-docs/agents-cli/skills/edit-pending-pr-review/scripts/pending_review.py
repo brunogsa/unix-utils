@@ -10,10 +10,14 @@ import subprocess
 import sys
 
 
-SNAPSHOT_HELPER = Path(__file__).resolve().parents[3] / "scripts" / "pin-pr-snapshot.py"
+HARNESS = Path(__file__).resolve().parents[3]
+SNAPSHOT_HELPER = HARNESS / "scripts" / "pin-pr-snapshot.py"
 snapshot_helpers = runpy.run_path(str(SNAPSHOT_HELPER))
 pr_endpoint = snapshot_helpers["pr_endpoint"]
 full_sha = snapshot_helpers["full_sha"]
+format_problems = runpy.run_path(
+    str(HARNESS / "tools" / "doc-format" / "review-markdown.py")
+)["format_problems"]
 LOCK_ROOT = Path("/tmp")
 COMMENT_NODES = """
 query PendingReviewComments($ids: [ID!]!) {
@@ -212,6 +216,10 @@ def edit_draft(*, request, draft, current_head, draft_scope, pr_scope):
         return receipt
     if not body_matches(target, captured):
         raise ValueError("draft changed since capture")
+    if desired is not None:
+        problems = format_problems(desired, original=captured)
+        if problems:
+            raise ValueError("Pending review body: " + "\n".join(problems))
     open_pr_head(**pr_scope, expected_head=current_head)
     if node is None:
         github("--method", "PUT", draft_scope["review_url"], payload={"body": desired})

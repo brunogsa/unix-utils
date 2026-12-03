@@ -16,6 +16,9 @@ COMMENT_CONTENT = runpy.run_path(str(Path(__file__).resolve().parents[3] / "scri
 SNAPSHOT_CHECK = runpy.run_path(str(
     Path(__file__).resolve().parents[3] / "scripts" / "pin-pr-snapshot.py"
 ))["check_snapshot"]
+FORMAT_PROBLEMS = runpy.run_path(str(
+    Path(__file__).resolve().parents[3] / "tools/doc-format/review-markdown.py"
+))["format_problems"]
 
 
 def publication_marker(basis):
@@ -70,6 +73,9 @@ def publish(args, body):
     pr_api = f"{repo_api}/pulls/{args.number}"
     comments_api = f"{repo_api}/issues/{args.number}/comments"
     COMMENT_CONTENT(body, args.head)
+    problems = FORMAT_PROBLEMS(body)
+    if problems:
+        raise ValueError("review guide formatting: " + " | ".join(problems))
     marker = publication_marker(args.basis)
     check_snapshot = publication_snapshot(args, pr_api)
     check_snapshot()

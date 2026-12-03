@@ -24,8 +24,8 @@ The language rule for these messages (PT-BR for the user's team) lives in the gl
 
 ## JSON payloads
 
-- [Instruction] Pretty-print every JSON payload in a Slack message with a 2-space indent, one field per line.
-  - [Why] One-line JSON makes the reader hunt through the whole line for the fields that answer the question.
+- [Instruction] Format authored JSON payloads in Slack using the [shared JSON rule](../check-doc-format/SKILL.md).
+  - [Why] Short payloads fit on one line and longer payloads remain easy to scan field by field.
 
 - [Instruction] Keep only the JSON fields that matter for the question the message answers, dropping every other field.
   - [Why] Each extra field is noise the reader must skip to reach the evidence.

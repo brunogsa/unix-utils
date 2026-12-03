@@ -16,6 +16,14 @@ Use the `gh` CLI for all GitHub operations. Do NOT suggest installing the GitHub
 
 ## Common Operations
 
+### Validate authored Markdown before submitting
+
+- Run [check-doc-format](../check-doc-format/SKILL.md) with `hard-wrap <body.md>` on the exact PR description, review body, or comment. Check the draft before approval and again after any edit.
+
+- For inherited prose, run `hard-wrap --against <original.md> <body.md>`. Use the live body for PR edits and the untouched template for new descriptions.
+
+- Check authored JSON fences with [check-doc-format](../check-doc-format/SKILL.md). Pass the same original for revisions. Keep captured output in its verbatim fence. Publish only after both checks pass.
+
 ### Pull Requests
 ```bash
 gh pr create --title "..." --body "..." [--draft]

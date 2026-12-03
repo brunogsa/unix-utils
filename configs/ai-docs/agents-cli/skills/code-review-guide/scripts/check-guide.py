@@ -58,6 +58,9 @@ TEMPLATE_COMMENT_OPENER = "<!--"
 WITHOUT_GUIDE_MARKER = runpy.run_path(
     str(Path(__file__).resolve().parents[3] / "scripts/check-evidence-section.py")
 )["without_guide_marker"]
+FIND_HARD_WRAPS = runpy.run_path(str(
+    Path(__file__).resolve().parents[3] / "tools/doc-format/check-hard-wrap.py"
+))["find_hits"]
 
 
 def lines_with_fence_language(lines):
@@ -191,6 +194,7 @@ def main(argv):
         + find_summary_violations(lines)
         + find_context_spacing_violations(lines)
         + find_size_violation(visible_text)
+        + [(number, "hard-wrap", reason) for number, reason in FIND_HARD_WRAPS(lines)]
     )
     mermaid_exit, mermaid_stderr = run_mermaid_check(guide_path)
     if mermaid_exit == MERMAID_MISSING_EXIT:

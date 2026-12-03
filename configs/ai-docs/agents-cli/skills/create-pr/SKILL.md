@@ -168,6 +168,8 @@ What to write, how to evidence it, and how to format it: [`references/writing-st
 
 ### 4. Create the draft PR
 
+- Apply the [GitHub Markdown submission checks](../gh-cli-usage/SKILL.md) to the final body before the push, comparing against the untouched repo template when present.
+
 - **Check the artifact, not the gates** -- `pr_<slug>_pr<N>.final.md` must exist and be non-empty before anything is pushed.
 
   - Missing or empty means step 3's agent never finished; re-dispatch it, never compose a replacement body here.

@@ -34,6 +34,9 @@ You cannot ask the user, so treat a missing ticket input as "none" and flag it a
 2. Read the diff and commit log between the given base and branch, plus the spec/plan files, per the skill's own context-gathering step.
 3. Compose the PR title/body to every requirement the caller enumerated in its prompt, on top of the skill's own conventions.
    Requirements typically include: template detection, required section order, `WARNING:`-prefixed items, Testable-Acceptance-Criteria verbatim, zero references to untracked session docs, density and body-size checks.
+
+   Apply the [GitHub Markdown submission checks](../skills/gh-cli-usage/SKILL.md) to the final draft before returning or publishing it.
+
 4. **Caller asked for the drafted body only**: write it to the exact output path given, then stop.
    Do not push, do not run `gh pr create`, do not touch any existing PR.
 5. **Caller asked you to go all the way**: continue the `create-pr` skill's own process instead of stopping at the drafted body.

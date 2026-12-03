@@ -61,6 +61,32 @@ def test_three_line_prose_paragraph_reports_both_continuation_lines(tmp_path):
     assert result.returncode == 1
 
 
+def test_comparison_reports_new_wraps_and_preserves_inherited_prose(tmp_path):
+    original = tmp_path / "original.md"
+    revised = tmp_path / "revised.md"
+    inherited = "A copied paragraph\nwith original wrapping.\n"
+    original.write_text(inherited, encoding="utf-8")
+    revised.write_text(
+        inherited + "\nA new paragraph\nwith a wrap.\n", encoding="utf-8"
+    )
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--against", original, revised],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 1
+    assert hits(result) == [(5, "continues-prose")]
+
+
+def test_nested_fences_preserve_code_and_check_prose_after_closing(tmp_path):
+    result = run(
+        tmp_path,
+        "````markdown\n```json\nFirst sample line\nSecond sample line\n"
+        "```\n````\n\nA paragraph\nwith a wrap.\n",
+    )
+    assert hits(result) == [(9, "continues-prose")]
+
+
 def test_prose_continuing_a_bullet_is_reported_as_continues_bullet(tmp_path):
     """A bullet's own wrapped tail defeats the density cap
     identically, but gets its own reason token so the follow-up

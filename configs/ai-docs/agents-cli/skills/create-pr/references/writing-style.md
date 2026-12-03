@@ -96,6 +96,6 @@ Read before drafting PR-body prose.
 
 - **`>` blockquotes only for quoted content or per-bullet evidence pointers** -- a `>` at a section top inverts the H4 heading hierarchy.
 
-- **JSON snippets: fully pretty-printed, one field per line** -- never inline except empty `[]`. Shapes: [`json-format-example.md`](json-format-example.md).
+- Follow the [shared JSON formatting rule](../../check-doc-format/SKILL.md) for authored snippets. See [PR examples](json-format-example.md) for the compact and multiline shapes.
 
 - **Absolute GitHub URLs for in-repo links** -- relative paths break across notifications/previews/GraphQL; use `https://github.com/<owner>/<repo>/blob/<branch>/<path>` (branch ref for PR-scoped, SHA for permalinks).
