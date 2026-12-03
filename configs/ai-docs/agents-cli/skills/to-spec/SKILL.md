@@ -43,7 +43,7 @@ Why these three only: they are where `brainstorm-why` persisted its findings, in
 
 Why: `sdd-grill` is opt-in at `brainstorm-why`, so a scratchpad without its output is a normal run.
 
-**A brief that lacks what the end user observes to prove success** gets one ask-me call before the dispatch, recommended answer first. Skip the call when the brief already carries it.
+If the brief and invocation omit what the end user observes to prove success, include that question in step 2’s pre-dispatch call.
 
 A "tests pass" answer is valid only for a refactor. For any other delivery, re-ask once, then pass the question to `spec-writer` as an open question.
 
@@ -53,7 +53,7 @@ Parked HOW items in the brief need no step here: `spec-writer` routes each to `#
 
 ### 2. Settle the rigor toggle
 
-One ask-me call (the glossary's "ask me"), recommended answer first, before anything is dispatched:
+Use one ask-me call before dispatch for the unresolved rigor choice and any outstanding final-user verification question, recommended answers first:
 
 - **"Qualitative pass?"** - `qualitative_pass`, default yes.
 
@@ -97,7 +97,7 @@ Before the first gate run, copy the spec file to the session scratchpad. The spe
 
 Run the deterministic gates first with `/check-spec-and-plan validate --spec-only <spec>`, and fix each miss through `spec-editor`. Re-run the same gates after every `spec-editor` batch in this step, and send each new miss back through `spec-editor` the same way.
 
-A runner exit of 1 is a finding to fix. **Exit 2, or a `FAIL exit=2` line, means a gate could not run** - report it to the user, never route it to `spec-editor`, and never count the spec as gated.
+A runner exit of 1 is a finding to fix. For exit 2 or a `FAIL exit=2` line, inspect the diagnostic. Route a malformed spec, including an unclosed fence, to the appropriate editor and revalidate. Report usage, missing dependencies or unavailable templates as gate failures and keep the spec ungated.
 
 Then dispatch `agent(subAgent=spec-reviewer, effort=high, title=Fresh-eyes review of spec)` in the background, pointed at the spec file alone, with two jobs:
 
