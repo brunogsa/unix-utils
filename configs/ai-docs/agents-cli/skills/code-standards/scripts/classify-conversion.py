@@ -100,7 +100,8 @@ def has_risky_construct(text: str) -> bool:
     """Return whether `text` embeds any of the four constructs
     that force a convert verdict on their own: awk, jq, sed -E,
     or a here-doc."""
-    return any(pattern.search(text) for pattern in RISKY_CONSTRUCT_PATTERNS)
+    executable = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+    return any(pattern.search(executable) for pattern in RISKY_CONSTRUCT_PATTERNS)
 
 
 def compute_verdict(path: Path, text: str) -> str:
@@ -194,7 +195,10 @@ def main(argv):
         help="a repo root to sweep for .sh scripts; repeat to sweep "
              "several roots in one invocation",
     )
-    args = parser.parse_args(argv)
+    try:
+        args = parser.parse_args(argv)
+    except SystemExit as error:
+        return 1 if error.code else 0
 
     if bool(args.path) == bool(args.tree):
         print(
