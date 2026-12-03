@@ -303,6 +303,13 @@ class TestPythonLibrary:
         lib = load_python_lib()
         assert lib.find_unclosed_fence(BALANCED_LINES) is None
 
+    def test_accepts_a_vertical_tab_closer_by_default_only(self):
+        lib = load_python_lib()
+        lines = ["```", "code", "```\v"]
+
+        assert lib.find_unclosed_fence(lines) is None
+        assert lib.find_unclosed_fence(lines, closing_whitespace=" \t") == 1
+
 
 class TestAwkAndPythonAgree:
     def test_both_twins_give_the_same_verdict_on_every_corpus_case(self, tmp_path):
