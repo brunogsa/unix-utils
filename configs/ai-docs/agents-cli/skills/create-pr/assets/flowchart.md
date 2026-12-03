@@ -189,10 +189,6 @@ def publish_draft(origin_branch, final_body, title):
     existed = already_open(draft)                              # 19 ·
     if existed:
         draft = resolve_existing_pr(draft)                     # 19a ·
-    if running_in_main_session():                             # 20 ·
-        invoke_code_review_guide(draft.number)                 # 20a ·
-    else:
-        report_guide_for_caller()                               # 20b ·
     print_url(draft)                                           # 21 ·
     return draft, existed
 
