@@ -3,7 +3,7 @@ name: test-standards
 description: "USE PROACTIVELY whenever you write, edit, or review tests - choosing test type (unit/integration/e2e), mocking, flakes, coverage gaps, regression tests, test titles. Any test edit, not pure reading."
 user-invocable: false
 words-budget: 4096
-instructions-budget: 56
+instructions-budget: 52
 ---
 
 # Test Standards
@@ -11,6 +11,8 @@ instructions-budget: 56
 Principles for any test work. Each section pairs a principle with its WHY, with paired examples co-located under the principle.
 
 Open `references/more-examples.md` only when a case falls outside the inline examples.
+
+See [Skipped and redundant tests](references/skipped-and-redundant-tests.md) when encountering a skipped test or considering deleting or combining tests.
 
 For a coverage-taxonomy request, return the corner-case and failure-mode checklists from `bash ~/.claude/scripts/read-coverage-taxonomy`. This read-only operation also supplies deterministic callers.
 
@@ -210,12 +212,6 @@ The tell is which file the assertion reads. A path into the repo's own committed
   - [Why] Distinct paths are the unit of safety; duplicates on one path add upkeep and suite time with no coverage gain.
   - [Example] If "max 10" is enforced, one test at 11 covers it; tests at 12, 15, 100 are redundant - boundary + 1 is the contract.
 
-- [Instruction] When deleting or collapsing a redundant test, quote the surviving title that states each rule the dropped title stated, or keep that test.
-
-  - [Why] A collapse that loses a rule's only title keeps the coverage but erases the documentation of that rule.
-
-  - [Example] Bad: deleting "...so a CNPJ held by two accounts returns both rows" because "deleting it loses no assertion". Good: quoting the surviving title that states the two-accounts rule.
-
 - [Instruction] When multiple events produce the same outcome (different filters reset the page, different errors roll back one transaction), write ONE test on the outcome, not N one-per-trigger.
   - [Why] One-per-trigger tests miss the next trigger someone adds; a test on the shared outcome covers new triggers too.
 
@@ -338,14 +334,3 @@ expect(myFunc(items)).toEqual(expectedFiltered);
   - [Why] Untested code has no suite to lean on, so pinned current behavior is the only proof the change is equivalent.
 
   - [Example] For a shell script, `~/.claude/scripts/capture-script-behavior.py` records each row's stdout, stderr, exit code and fixture state, then replays it against the rewrite.
-
-### Question every skipped test
-
-- [Instruction] **Every `.skip` - yours or someone else's, old or new - owes a written justification (inline comment or linked ticket).**
-  - [Why] Skipped tests are silent debt that grows quietly, and a tell for AI slop - scaffolding that never lands.
-
-- [Instruction] Delete dead skips - a stale one (old, no follow-up commits, referenced code gone or changed), or the whole file when 100% of its tests are skipped.
-  - [Why] Stale skips pad the count with tests mapping to no code; a fully-skipped file is pure audit cost.
-
-- [Instruction] When the answer is "delete," capture the investigation (what was tried, why the skip is dead, what code it would have guarded) in the commit body.
-  - [Why] The next reader who wonders why that coverage vanished needs the reasoning, or they re-litigate the same dead skip.

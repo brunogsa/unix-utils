@@ -92,7 +92,7 @@ readonly BUNDLED_HEADINGS_THRESHOLD=512
 # ceiling - deliberately tight to preserve adherence
 # headroom rather than burn it.
 #
-# 100 + 204 = 304, leaving 196 instructions of slack
+# 100 + 200 = 300, leaving 200 instructions of slack
 # against the 500 cliff for repo-level CLAUDE.md and
 # ad-hoc rules.
 
@@ -100,7 +100,7 @@ readonly BUNDLED_HEADINGS_THRESHOLD=512
 readonly CLAUDE_INSTRUCTIONS_BUDGET=100
 
 # Sum across *-standards skills
-readonly STANDARDS_INSTRUCTIONS_BUDGET=204
+readonly STANDARDS_INSTRUCTIONS_BUDGET=200
 
 # Percent of [Instruction] count per file
 readonly CRITICAL_RATIO_BUDGET=16

@@ -146,7 +146,7 @@ EOF
 }
 
 # Run check.sh on the fixture and echo the declared-budget
-# total row's measured and status cells, e.g. "204 OK".
+# total row's measured and status cells, e.g. "200 OK".
 run_total_row() {
     local dir=$1
     HOME="$FAKE_HOME" bash "$CHECK" "$dir" 2>/dev/null | awk -F'|' '
@@ -165,34 +165,34 @@ run_over_budget_list() {
         | report_section_lines '^## Skills over their `instructions-budget`'
 }
 
-it_should_report_the_declared_budget_total_as_ok_when_the_standards_skills_declare_exactly_204() {
-    echo "it_should_report_the_declared_budget_total_as_ok_when_the_standards_skills_declare_exactly_204"
+it_should_report_the_declared_budget_total_as_ok_when_the_standards_skills_declare_exactly_200() {
+    echo "it_should_report_the_declared_budget_total_as_ok_when_the_standards_skills_declare_exactly_200"
     local d; d=$(new_fixture)
     write_standards "$d" "foo-standards" "instructions-budget: 120"
-    write_standards "$d" "bar-standards" "instructions-budget: 84"
-    assert_eq "total row" "204 OK" "$(run_total_row "$d")"
+    write_standards "$d" "bar-standards" "instructions-budget: 80"
+    assert_eq "total row" "200 OK" "$(run_total_row "$d")"
     assert_eq "exits zero" "0" "$(run_check_status "$d")"
     rm -rf "$d"
 }
 
-it_should_enforce_the_measured_standards_budget_at_204() {
+it_should_enforce_the_measured_standards_budget_at_200() {
     local d name report status
     d=$(new_fixture)
     for name in one two three four; do
-        write_standards "$d" "$name-standards" "instructions-budget: 51"
-        awk 'BEGIN { for (i=1; i<=50; i++) print "- [Instruction] Verify case " i ".\n  - [Why] Each case exercises a distinct input." }' \
+        write_standards "$d" "$name-standards" "instructions-budget: 50"
+        awk 'BEGIN { for (i=1; i<=49; i++) print "- [Instruction] Verify case " i ".\n  - [Why] Each case exercises a distinct input." }' \
             >> "$d/skills/$name-standards/SKILL.md"
     done
     report=$(HOME="$FAKE_HOME" bash "$CHECK" "$d")
     status=$?
-    assert_eq "measured 204 passes" "0" "$status"
-    assert_eq "measured 204 reported" "| 204 | 204 | OK |" \
+    assert_eq "measured 200 passes" "0" "$status"
+    assert_eq "measured 200 reported" "| 200 | 200 | OK |" \
         "$(printf '%s\n' "$report" | grep -F '| *-standards [Instruction] total' | cut -d'|' -f3- | sed 's/^/|/')"
     echo "- [Instruction] Verify the additional case." >> "$d/skills/one-standards/SKILL.md"
     report=$(HOME="$FAKE_HOME" bash "$CHECK" "$d")
     status=$?
-    assert_eq "measured 205 fails" "1" "$status"
-    assert_eq "measured 205 reported" "| 205 | 204 | OVER |" \
+    assert_eq "measured 201 fails" "1" "$status"
+    assert_eq "measured 201 reported" "| 201 | 200 | OVER |" \
         "$(printf '%s\n' "$report" | grep -F '| *-standards [Instruction] total' | cut -d'|' -f3- | sed 's/^/|/')"
     rm -rf "$d"
 }
@@ -200,7 +200,7 @@ it_should_enforce_the_measured_standards_budget_at_204() {
 it_should_exclude_authoring_standards_from_both_totals_and_check_their_own_budgets() {
     echo "it_should_exclude_authoring_standards_from_both_totals_and_check_their_own_budgets"
     local d; d=$(new_fixture)
-    write_standards "$d" "foo-standards" "instructions-budget: 204"
+    write_standards "$d" "foo-standards" "instructions-budget: 200"
     write_standards "$d" "skill-standards" "instructions-budget: 90"
     write_standards "$d" "agent-standards" "instructions-budget: 90"
     write_standards "$d" "agents-md-standards" "instructions-budget: 1"
@@ -211,9 +211,9 @@ it_should_exclude_authoring_standards_from_both_totals_and_check_their_own_budge
 EOF
     local report
     report=$(HOME="$FAKE_HOME" bash "$CHECK" "$d")
-    assert_eq "declared subtotal" "| *-standards declared instructions-budget total (excl. skill-standards agent-standards agents-md-standards) | 204 | 204 | OK |" \
+    assert_eq "declared subtotal" "| *-standards declared instructions-budget total (excl. skill-standards agent-standards agents-md-standards) | 200 | 200 | OK |" \
         "$(printf '%s\n' "$report" | grep -F '| *-standards declared instructions-budget total (')"
-    assert_eq "measured subtotal" "| *-standards [Instruction] total (excl. skill-standards agent-standards agents-md-standards) | 1 | 204 | OK |" \
+    assert_eq "measured subtotal" "| *-standards [Instruction] total (excl. skill-standards agent-standards agents-md-standards) | 1 | 200 | OK |" \
         "$(printf '%s\n' "$report" | grep -F '| *-standards [Instruction] total (')"
     assert_eq "individual overage" "- agents-md-standards: 2 [Instruction] (>1 budget)" \
         "$(printf '%s\n' "$report" | grep -F -- '- agents-md-standards: 2 [Instruction] (>1 budget)')"
@@ -223,18 +223,18 @@ EOF
 it_should_keep_the_declared_budget_total_ok_when_a_subtotal_excluded_standards_skill_declares_no_budget() {
     echo "it_should_keep_the_declared_budget_total_ok_when_a_subtotal_excluded_standards_skill_declares_no_budget"
     local d; d=$(new_fixture)
-    write_standards "$d" "foo-standards" "instructions-budget: 204"
+    write_standards "$d" "foo-standards" "instructions-budget: 200"
     write_standards "$d" "skill-standards" ""
-    assert_eq "total row" "204 OK" "$(run_total_row "$d")"
+    assert_eq "total row" "200 OK" "$(run_total_row "$d")"
     rm -rf "$d"
 }
 
-it_should_report_the_declared_budget_total_as_over_when_the_standards_skills_declare_205() {
-    echo "it_should_report_the_declared_budget_total_as_over_when_the_standards_skills_declare_205"
+it_should_report_the_declared_budget_total_as_over_when_the_standards_skills_declare_201() {
+    echo "it_should_report_the_declared_budget_total_as_over_when_the_standards_skills_declare_201"
     local d; d=$(new_fixture)
     write_standards "$d" "foo-standards" "instructions-budget: 121"
-    write_standards "$d" "bar-standards" "instructions-budget: 84"
-    assert_eq "total row" "205 OVER" "$(run_total_row "$d")"
+    write_standards "$d" "bar-standards" "instructions-budget: 80"
+    assert_eq "total row" "201 OVER" "$(run_total_row "$d")"
     assert_eq "exits non-zero" "1" "$(run_check_status "$d")"
     rm -rf "$d"
 }
@@ -286,11 +286,11 @@ it_should_list_a_standards_skill_as_over_budget_once_its_count_passes_its_own_de
 it_should_flag_a_standards_skill_that_declares_no_instructions_budget
 it_should_stay_silent_when_a_standards_skill_declares_its_instructions_budget
 it_should_ignore_an_ordinary_skill_that_declares_no_instructions_budget
-it_should_report_the_declared_budget_total_as_ok_when_the_standards_skills_declare_exactly_204
-it_should_enforce_the_measured_standards_budget_at_204
+it_should_report_the_declared_budget_total_as_ok_when_the_standards_skills_declare_exactly_200
+it_should_enforce_the_measured_standards_budget_at_200
 it_should_exclude_authoring_standards_from_both_totals_and_check_their_own_budgets
 it_should_keep_the_declared_budget_total_ok_when_a_subtotal_excluded_standards_skill_declares_no_budget
-it_should_report_the_declared_budget_total_as_over_when_the_standards_skills_declare_205
+it_should_report_the_declared_budget_total_as_over_when_the_standards_skills_declare_201
 it_should_report_the_declared_budget_total_as_over_when_a_standards_skill_declares_no_budget
 it_should_report_the_declared_budget_total_as_over_when_a_standards_skills_budget_is_not_a_whole_number
 it_should_read_a_zero_padded_standards_budget_as_decimal_and_report_the_total_as_over
