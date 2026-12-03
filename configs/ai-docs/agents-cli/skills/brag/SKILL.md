@@ -41,7 +41,7 @@ A repo, org, Linear view, or Drive folder named in the invocation narrows that s
 - Title: action-oriented verb phrase. "Migrated X to Y" not "X migration project"
 - Tags: lowercase, kebab-case. Reuse existing tags from `~/brag/brag.md` before creating new ones. Common: #architecture, #leadership, #delivery, #incident, #mentoring, #process, #cost-savings, #cross-team, #debugging
 
-- Date: when it happened, not when logged. Best guess is fine.
+- Date: when it happened, not when logged. Use the available evidence and ask for the date if only the user can establish it.
 - Each STAR letter: single line (up to 3). No nested bullets. No paragraphs.
 - Language: English. Concrete, not corporate. Don't inflate. No weasel words.
 - Separator `---` between entries in the same month

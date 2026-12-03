@@ -72,7 +72,7 @@ Each worker writes dated leads and links to the session scratchpad or returns wh
 
 ~~~mermaid
 flowchart TD
-  n4{"4. Step 1 · Google Calendar connector returned events?"}
+  n4{"4. Step 1 · Google Calendar connector request succeeded?"}
   n4 -->|"Yes"| n4a["4a. Save connector response to scratchpad and parse accepted events"]:::state
   n4 -->|"No"| n4b{"4b. Local iCalendar archive exists?"}
   n4b -->|"No"| n4b1(["4b1. Report the missing archive and stop"])
