@@ -35,16 +35,12 @@ The language rule for these messages (PT-BR for the user's team) lives in the gl
 
   - [Example] Bad: the first block below, one line with every field the logger wrote.
 
-  - [Example] Good: the second block below - 2-space indent, only the fields that answer "why did this agreement fail to sync?", names and values unchanged.
+  - [Example] Good: the second block below - compact JSON, only the fields that answer "why did this agreement fail to sync?", names and values unchanged.
 
 ```
 {"time":"2026-11-12T14:03:22Z","level":"error","pid":41,"hostname":"ip-10-0-1-12","agreementId":"a1b2","status":"FAILED","reason":"missing shipping type"}
 ```
 
 ```
-{
-  "agreementId": "a1b2",
-  "status": "FAILED",
-  "reason": "missing shipping type"
-}
+{"agreementId":"a1b2","status":"FAILED","reason":"missing shipping type"}
 ```
