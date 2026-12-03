@@ -27,7 +27,7 @@ The durable docs (HLD, LLD) carry numbered Decisions, Premises, Risks, and Open 
 
 ## No duplicates, and Open Questions burn down to none
 
-- **Each fact lives once.** When a question is answered, move the answer into *Decisions*; don't leave decided content embedded inside the *Open Question*.
+- **Each fact lives once.** When a question is answered, move the answer to its appropriate home as described below; don't leave decided content embedded inside the *Open Question*.
   - Drop any Open Question that a Premise already settles - no duplicate item across sections.
 
 - **Open Questions is a burn-down list - its goal is "Nenhuma".** It records only what is *still* unknown, not a history of what got resolved.

@@ -2,7 +2,7 @@
 
 When a doc shows a request/response/event payload, render it as one annotated JSONC object, not a field table; copy `references/example-good-schema.jsonc`.
 
-"Schema as jsonc" means that file's style: real values, each field tagged `type | required|optional | constraints | description`, optional fields shown, nested objects in full, quirks inline.
+"Schema as jsonc" means that file's style: real values, each field tagged `type | required|optional | constraints [| description]`, optional fields shown, nested objects in full, quirks inline.
 
 Keep every line ≤80 chars: short annotations stay inline.
 

@@ -12,9 +12,9 @@ Status: Draft.
 
 Documentos relacionados:
 
-- HLD do épico: [Sync de Acordos: PIC Acme → ERPs 1.0 (Fase 1)](./sync-agreements-pic1.9_hld.md) - escopo, ADRs, premissas e riscos de todo o épico.
+- HLD do épico: [Sync de Acordos: PIC Acme → ERPs 1.0 (Fase 1)](./example-good-hld.md) - escopo, ADRs, premissas e riscos de todo o épico.
 
-- LLD pai (Fundação): [PIC Acme 1.9 → ERPs 1.0: Fundação](./Fundacao-PIC-ERPs.md) - OpenAPI, filas, roteamento, Orquestrador, lock, anti-OLD, state machine, callback e tratamento de erros; tudo herdado, este LLD **não** repete.
+- LLD pai (Fundação): PIC Acme 1.9 → ERPs 1.0: Fundação - OpenAPI, filas, roteamento, Orquestrador, lock, anti-OLD, state machine, callback e tratamento de erros; tudo herdado, este LLD **não** repete.
 
 - **Doc PIC Acme 1.9 (canônico)** - contrato do webhook: campos, enums e constantes. [Google Doc](https://docs.google.com/document/d/1dZA9PcF8lMlU5TQ1jqRAVbdqOy-wnWN1DhyDUAX97Cg/edit?tab=t.oy55j4l3kv4q).
 

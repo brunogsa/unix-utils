@@ -194,7 +194,7 @@ Every diagram in these examples was validated with the `mermaid-diagrams` skill 
 - The plan - same rule: use the plan authoring contract from [plan-authoring-standards](../plan-authoring-standards/SKILL.md).
   - Authoring a spec/plan from the altitude notes above instead of these templates is the known failure mode this route exists to prevent.
 
-- Schema as JSONC - render request/response/event payloads as annotated JSONC (real values, each field tagged with type/required/constraints/description); copy `references/example-good-schema.jsonc`.
+- Schema as JSONC - render request/response/event payloads as annotated JSONC (real values, each field tagged with type/required/constraints and an optional description); copy `references/example-good-schema.jsonc`.
   - See [`references/schema-jsonc-rules.md`](./references/schema-jsonc-rules.md) for line-length, description, and enum formatting rules.
 
 - de/para (from → to) mapping - qualify every field by its system.
