@@ -22,33 +22,67 @@ def main(args):
 
     plan_file, marker, pattern = args
     try:
+        body = read_plan_section(plan_file, marker=marker, pattern=pattern)
+    except PlanSectionError as error:
+        if error.message:
+            write_error(error.message)
+        return error.status
+
+    for line in body or []:
+        sys.stdout.buffer.write(line + b"\n")
+    return 0
+
+
+class PlanSectionError(Exception):
+    """A plan the readers cannot trust; message is None when the
+    failing tool already wrote its own diagnostic."""
+
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+def read_plan_section(plan_file, *, marker, pattern):
+    """Return the first matching section's lines as bytes, or
+    None when no heading matches.
+
+    """
+    records, fence_lines = read_fenced_plan(plan_file)
+    try:
+        return find_section(records, fence_lines=fence_lines, marker=marker, pattern=pattern)
+    except subprocess.CalledProcessError as error:
+        raise PlanSectionError(error.returncode, None) from None
+    except OSError as error:
+        raise PlanSectionError(
+            2, f"error: cannot run awk to match plan headings in {plan_file}: {error.strerror}"
+        ) from None
+
+
+def read_fenced_plan(plan_file):
+    """Return the plan's records as bytes and as latin-1 text.
+
+    The whole plan must close every fence, because an unclosed
+    one makes every later heading ambiguous.
+    """
+    try:
         records = read_records(plan_file)
     except FileNotFoundError:
-        write_error(f"error: plan file not found: {plan_file}")
-        return 2
+        raise PlanSectionError(2, f"error: plan file not found: {plan_file}") from None
     except OSError as error:
-        write_error(f"error: cannot read plan file {plan_file}: {error.strerror}")
-        return 2
+        raise PlanSectionError(
+            2, f"error: cannot read plan file {plan_file}: {error.strerror}"
+        ) from None
 
     fence_lines = [record.decode("latin-1") for record in records]
     opener_line = FENCES["find_unclosed_fence"](
         fence_lines, closing_whitespace=FENCE_CLOSER_WHITESPACE
     )
     if opener_line is not None:
-        write_error(f"error: unclosed code fence opened at line {opener_line} in {plan_file}")
-        return 2
-
-    try:
-        body = section_body(records, fence_lines=fence_lines, marker=marker, pattern=pattern)
-    except subprocess.CalledProcessError as error:
-        return error.returncode
-    except OSError as error:
-        write_error(f"error: cannot run awk to match plan headings in {plan_file}: {error.strerror}")
-        return 2
-
-    for line in body:
-        sys.stdout.buffer.write(line + b"\n")
-    return 0
+        raise PlanSectionError(
+            2, f"error: unclosed code fence opened at line {opener_line} in {plan_file}"
+        )
+    return records, fence_lines
 
 
 def read_records(plan_file):
@@ -59,13 +93,13 @@ def read_records(plan_file):
         return [record.removesuffix(b"\n") for record in document]
 
 
-def section_body(records, *, fence_lines, marker, pattern):
+def find_section(records, *, fence_lines, marker, pattern):
     prefix = os.fsencode(marker) + b" "
     headings = heading_rows(records, fence_lines=fence_lines, prefix=prefix)
     titles = [records[row][len(prefix):] for row in headings]
     matches = matching_rows(titles, pattern=pattern)
     if not matches:
-        return []
+        return None
 
     first_match = matches[0]
     start_row = headings[first_match] + 1

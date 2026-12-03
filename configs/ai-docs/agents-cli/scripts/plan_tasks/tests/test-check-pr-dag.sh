@@ -1,21 +1,20 @@
 #!/usr/bin/env bash
-# test-check-pr-dag.sh - plain-bash test file for
-# check-pr-dag.sh.
-#
-# Usage:
-#   bash test-check-pr-dag.sh
-#
-# Exits 0 when every assertion passes, non-zero otherwise.
-# No bats dependency by design, matching the other scripts in
-# this skill's test suite.
 
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SCRIPT="$script_dir/check-pr-dag.sh"
+SCRIPT="$script_dir/check-pr-dag.py"
+
+# Rerun under an allowlisted environment, so no inherited
+# credential or user configuration reaches the scripts under test.
+if [ "${PLAN_READER_TEST_ISOLATED-}" != 1 ]; then
+  exec env -i PLAN_READER_TEST_ISOLATED=1 PATH="$PATH" LC_ALL=C bash "${BASH_SOURCE[0]}" "$@"
+fi
 
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
+export HOME="$work_dir/home"
+mkdir "$HOME"
 
 pass_count=0
 fail_count=0
@@ -33,14 +32,10 @@ assert_eq() {
   fi
 }
 
-# run_script - invokes check-pr-dag.sh against a plan-file
-# fixture, capturing stderr/exit code into
-# VERDICT_ERR/VERDICT_EXIT (stdout is discarded - these tests
-# assert on exit code and diagnostic presence only).
 run_script() {
   local plan_file="$1"
   local err_file="$work_dir/stderr.txt"
-  bash "$SCRIPT" "$plan_file" >/dev/null 2>"$err_file"
+  "$SCRIPT" "$plan_file" >/dev/null 2>"$err_file"
   VERDICT_EXIT=$?
   VERDICT_ERR=$(cat "$err_file")
 }
@@ -214,8 +209,24 @@ it_should_pass_when_the_n_a_escape_is_followed_by_a_very_long_explanation() {
   assert_eq "should pass when the N/A - <reason> escape is followed by a very long explanation" "0" "$VERDICT_EXIT"
 }
 
+it_should_ignore_a_cyclic_pr_entry_quoted_inside_a_fenced_example() {
+  local fixture
+  fixture=$(write_plan "fenced-cyclic-entry" '1. **PR-1** - First. Tasks: 1. Depends on: none.
+
+An entry is written like:
+```
+2. **PR-2** - Example. Tasks: 2. Depends on: PR-2.
+```
+
+2. **PR-2** - Second. Tasks: 2. Depends on: PR-1.')
+  run_script "$fixture"
+  assert_eq "should ignore a cyclic PR entry quoted inside a fenced example (exit code)" "0" "$VERDICT_EXIT"
+  assert_eq "should ignore a cyclic PR entry quoted inside a fenced example (no diagnostic)" "" "$VERDICT_ERR"
+}
+
 it_should_pass_when_a_heading_per_pr_plan_runs_very_long_after_its_first_pr_heading
 it_should_pass_when_the_n_a_escape_is_followed_by_a_very_long_explanation
+it_should_ignore_a_cyclic_pr_entry_quoted_inside_a_fenced_example
 it_should_pass_when_every_pr_dependency_resolves_to_a_real_non_cyclic_pr_label
 it_should_pass_when_a_heading_per_pr_plans_dependencies_all_resolve
 it_should_detect_a_cycle_between_two_prs_written_as_headings

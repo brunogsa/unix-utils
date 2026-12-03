@@ -4,19 +4,19 @@ set -eu
 scripts_dir="$(cd "$(dirname "$0")" && pwd)/plan_tasks"
 operation=${1:-}
 case "$operation" in
-  pr-breakdown) script=parse-pr-breakdown.sh ;;
-  pr-tasks) script=get-pr-tasks.sh ;;
+  pr-breakdown) script=parse-pr-breakdown.py ;;
+  pr-tasks) script=get-pr-tasks.py ;;
   task-dependencies) script=parse-task-dependencies.sh ;;
   planned-tests) script=extract-planned-tests-for-task.sh ;;
   design-tests) script=extract-design-tests.sh ;;
   section) script=plan-section.py ;;
-  validate-prs) script=check-pr-dag.sh ;;
+  validate-prs) script=check-pr-dag.py ;;
   validate-tasks) script=check-tasks-dag.sh ;;
   validate-projection) script=check-pr-task-projection.py ;;
   validate)
     shift
     "$scripts_dir/check-tasks-dag.sh" "$@"
-    "$scripts_dir/check-pr-dag.sh" "$@"
+    "$scripts_dir/check-pr-dag.py" "$@"
     exec "$scripts_dir/check-pr-task-projection.py" "$@"
     ;;
   *)

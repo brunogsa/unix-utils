@@ -19,7 +19,7 @@
 # question. scripts/parse-fences.awk decides what closes one.
 #
 # A document with no Open Questions section has nothing to
-# settle and passes trivially, same as check-pr-dag.sh treats an
+# settle and passes trivially, same as check-pr-dag.py treats an
 # absent PR Breakdown -- the section's presence is
 # check-sections.sh's job, not this one's.
 #

@@ -28,14 +28,14 @@
 # Each row must read "covered (<recap>)" or "N/A - <one-word
 # reason>". A category with nothing under its heading has no
 # checklist to check and passes trivially, same as
-# check-pr-dag.sh treats an absent PR Breakdown.
+# check-pr-dag.py treats an absent PR Breakdown.
 #
 # Whole-checklist opt-out: a line starting with "**DECISION:**
 # Skip <name> checklist because <reason>" satisfies a category
 # outright, but ONLY when zero canonical rows were matched.
 #
 # Real rows found are validated regardless -- this is the same
-# discipline check-pr-dag.sh applies to its own N/A escape.
+# discipline check-pr-dag.py applies to its own N/A escape.
 #
 # Anchoring the marker to line-start also keeps the template's
 # own instructional example ("Opt-out: replace the checklist

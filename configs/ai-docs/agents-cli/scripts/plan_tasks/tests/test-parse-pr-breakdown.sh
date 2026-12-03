@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# test-parse-pr-breakdown.sh - plain-bash test file for
-# parse-pr-breakdown.sh.
-#
-# Usage:
-#   bash test-parse-pr-breakdown.sh
-#
-# Exits 0 when every assertion passes, non-zero otherwise.
-# No bats dependency by design, matching the other scripts in
-# this skill's test suite.
 
 set -uo pipefail
 
+# Rerun under an allowlisted environment, so no inherited
+# credential or user configuration reaches the scripts under test.
+if [ "${PLAN_READER_TEST_ISOLATED-}" != 1 ]; then
+  exec env -i PLAN_READER_TEST_ISOLATED=1 PATH="$PATH" LC_ALL=C bash "${BASH_SOURCE[0]}" "$@"
+fi
+
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SCRIPT="$script_dir/parse-pr-breakdown.sh"
+SCRIPT="$script_dir/parse-pr-breakdown.py"
+PLAN_READER="$script_dir/../read-plan-tasks"
 
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
+export HOME="$work_dir/home"
+mkdir "$HOME"
 
 pass_count=0
 fail_count=0
@@ -33,18 +33,21 @@ assert_eq() {
   fi
 }
 
-# run_script - invokes parse-pr-breakdown.sh with any number of
-# args, capturing stdout/exit code into VERDICT_OUT/VERDICT_EXIT
-# (stderr is discarded to a file, not a variable).
-#
-# No assertion below needs it, since parse-pr-breakdown.sh's
-# exit-1 trivial-section path prints no diagnostic by design,
-# leaving that message to each caller's own $pr_label context.
 run_script() {
   local out_file="$work_dir/stdout.txt"
   local err_file="$work_dir/stderr.txt"
   VERDICT_EXIT=0
-  bash "$SCRIPT" "$@" >"$out_file" 2>"$err_file" || VERDICT_EXIT=$?
+  "$SCRIPT" "$@" >"$out_file" 2>"$err_file" || VERDICT_EXIT=$?
+  VERDICT_OUT=$(cat "$out_file")
+}
+
+# run_reader - invokes the read-plan-tasks pr-breakdown
+# operation, capturing the same VERDICT_OUT/VERDICT_EXIT pair.
+run_reader() {
+  local out_file="$work_dir/stdout.txt"
+  local err_file="$work_dir/stderr.txt"
+  VERDICT_EXIT=0
+  "$PLAN_READER" pr-breakdown "$@" >"$out_file" 2>"$err_file" || VERDICT_EXIT=$?
   VERDICT_OUT=$(cat "$out_file")
 }
 
@@ -319,6 +322,60 @@ it_should_not_close_a_fence_on_an_inner_line_that_carries_an_info_string() {
   assert_eq "should not close a fence on a line carrying an info string, so the quoted PR-N heading stays ignored (TSV body)" "$(printf 'PR-1\t1\t\t\nPR-2\t2\tPR-1\t')" "$VERDICT_OUT"
 }
 
+legacy_list_with_fenced_heading='1. **PR-1** - Naming and validators. Tasks: 1, 2. Depends on: none.
+
+Each later PR could also be written as its own heading:
+```
+### PR-9. Example heading shown as sample markup
+```
+
+2. **PR-2** - Core loop. Tasks: 3. Depends on: PR-1. Branch: `feat-core/pr2`.'
+
+it_should_keep_reading_a_numbered_pr_list_when_a_fenced_example_shows_a_pr_heading() {
+  local fixture
+  fixture=$(write_plan "legacy-fenced-heading" "$legacy_list_with_fenced_heading")
+  run_script "$fixture"
+  assert_eq "should keep reading a numbered PR list when a fenced example shows a PR heading (exit code)" "0" "$VERDICT_EXIT"
+  assert_eq "should keep reading a numbered PR list when a fenced example shows a PR heading (TSV body)" "$(printf 'PR-1\t1, 2\t\t\nPR-2\t3\tPR-1\tfeat-core/pr2')" "$VERDICT_OUT"
+}
+
+it_should_give_the_same_numbered_pr_rows_through_the_plan_reader_when_a_fenced_example_shows_a_pr_heading() {
+  local fixture
+  fixture=$(write_plan "legacy-fenced-heading-reader" "$legacy_list_with_fenced_heading")
+  run_reader "$fixture"
+  assert_eq "should give the same numbered PR rows through the plan reader when a fenced example shows a PR heading (exit code)" "0" "$VERDICT_EXIT"
+  assert_eq "should give the same numbered PR rows through the plan reader when a fenced example shows a PR heading (TSV body)" "$(printf 'PR-1\t1, 2\t\t\nPR-2\t3\tPR-1\tfeat-core/pr2')" "$VERDICT_OUT"
+}
+
+it_should_keep_reading_pr_headings_when_an_entrys_prose_bolds_another_pr() {
+  local fixture
+  fixture=$(write_plan "heading-with-bold-reference" '### PR-1. Naming and validators
+
+**Tasks**: 1
+
+**Depends on**: none
+
+### PR-2. Core loop
+
+Builds on **PR-1** once it merges.
+
+**Tasks**: 2
+
+**Depends on**: PR-1')
+  run_reader "$fixture"
+  assert_eq "should keep reading PR headings through the plan reader when an entry's prose bolds another PR (exit code)" "0" "$VERDICT_EXIT"
+  assert_eq "should keep reading PR headings through the plan reader when an entry's prose bolds another PR (TSV body)" "$(printf 'PR-1\t1\t\t\nPR-2\t2\tPR-1\t')" "$VERDICT_OUT"
+}
+
+it_should_fail_closed_naming_the_opener_when_a_fence_after_the_pr_breakdown_never_closes() {
+  local fixture="$work_dir/unclosed-after-section.md"
+  printf '## PR Breakdown\n\n1. **PR-1** - Naming and validators. Tasks: 1. Depends on: none.\n\n## Risks\n\nSample:\n~~~\nnever closed\n' > "$fixture"
+  run_script "$fixture"
+  assert_eq "should fail closed when a fence after the PR Breakdown never closes (exit code)" "2" "$VERDICT_EXIT"
+  assert_eq "should print no PR rows when a fence after the PR Breakdown never closes (stdout)" "" "$VERDICT_OUT"
+  assert_eq "should name the fence opener line and plan path when a fence after the PR Breakdown never closes (stderr)" "error: unclosed code fence opened at line 8 in $fixture" "$(cat "$work_dir/stderr.txt")"
+}
+
 it_should_emit_one_tsv_line_per_pr_n_entry_for_a_normal_multi_pr_plan
 it_should_emit_one_tsv_line_per_pr_when_each_pr_is_its_own_heading
 it_should_ignore_a_bolded_pr_label_inside_an_entrys_prose
@@ -340,6 +397,10 @@ it_should_fail_closed_when_a_tilde_fence_is_left_open_at_eof
 it_should_keep_reading_prs_after_a_longer_fence_that_wraps_a_shorter_fenced_sample
 it_should_ignore_a_pr_n_heading_quoted_inside_a_longer_fence_wrapping_a_shorter_sample
 it_should_not_close_a_fence_on_an_inner_line_that_carries_an_info_string
+it_should_keep_reading_a_numbered_pr_list_when_a_fenced_example_shows_a_pr_heading
+it_should_give_the_same_numbered_pr_rows_through_the_plan_reader_when_a_fenced_example_shows_a_pr_heading
+it_should_keep_reading_pr_headings_when_an_entrys_prose_bolds_another_pr
+it_should_fail_closed_naming_the_opener_when_a_fence_after_the_pr_breakdown_never_closes
 
 printf '\n%d passed, %d failed\n' "$pass_count" "$fail_count"
 [ "$fail_count" -eq 0 ]

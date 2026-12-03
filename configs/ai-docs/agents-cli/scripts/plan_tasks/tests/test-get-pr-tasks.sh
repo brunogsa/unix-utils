@@ -1,21 +1,20 @@
 #!/usr/bin/env bash
-# test-get-pr-tasks.sh - plain-bash test file for
-# get-pr-tasks.sh.
-#
-# Usage:
-#   bash test-get-pr-tasks.sh
-#
-# Exits 0 when every assertion passes, non-zero otherwise.
-# No bats dependency by design, matching the other scripts in
-# this skill's test suite.
 
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SCRIPT="$script_dir/get-pr-tasks.sh"
+SCRIPT="$script_dir/get-pr-tasks.py"
+
+# Rerun under an allowlisted environment, so no inherited
+# credential or user configuration reaches the scripts under test.
+if [ "${PLAN_READER_TEST_ISOLATED-}" != 1 ]; then
+  exec env -i PLAN_READER_TEST_ISOLATED=1 PATH="$PATH" LC_ALL=C bash "${BASH_SOURCE[0]}" "$@"
+fi
 
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
+export HOME="$work_dir/home"
+mkdir "$HOME"
 
 pass_count=0
 fail_count=0
@@ -33,14 +32,11 @@ assert_eq() {
   fi
 }
 
-# run_script - invokes get-pr-tasks.sh against a plan-file
-# fixture and a PR-N label, capturing stdout/stderr/exit code
-# into VERDICT_OUT/VERDICT_ERR/VERDICT_EXIT.
 run_script() {
   local plan_file="$1" pr_label="$2"
   local out_file="$work_dir/stdout.txt"
   local err_file="$work_dir/stderr.txt"
-  bash "$SCRIPT" "$plan_file" "$pr_label" >"$out_file" 2>"$err_file"
+  "$SCRIPT" "$plan_file" "$pr_label" >"$out_file" 2>"$err_file"
   VERDICT_EXIT=$?
   VERDICT_OUT=$(cat "$out_file")
   VERDICT_ERR=$(cat "$err_file")
