@@ -65,7 +65,7 @@ Propose an interactive page only when **both** hold:
 
 A static diagram never justifies an interactive page on its own. A diagram too dense to read is SPLIT into sub-diagrams per the `mermaid-diagrams` skill, not promoted to HTML.
 
-Only a genuine zoom/pan/toggle need (a large non-splittable image) clears the capability test.
+For diagrams, only a genuine zoom/pan/toggle need (a large non-splittable image) clears the capability test.
 
 Why: neovim already renders styled prose, tables, and static mermaid, so without a real capability gain an interactive page just spends tokens for no reading speedup.
 
