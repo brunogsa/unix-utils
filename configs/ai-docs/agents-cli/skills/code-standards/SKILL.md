@@ -54,7 +54,7 @@ Open `references/more-examples.md` when a rule's intent is unclear without a wor
   - [Why] Each counter-intuitive-API site is a future bug, so taming it pays off; wrapping `Date.now()` only adds indirection.
   - [Example] Bad: `const getKitBimestre = (kit) => kit.bimestre;`, or a body that is one call to what it wraps. Good: `kit.bimestre` at the call site, and call the callee directly.
 
-- [Instruction] When unifying duplicated code, normalize the callers onto one shared output - never add a parameter whose only job is to preserve a caller's existing wording or formatting.
+- [Instruction] When unifying duplicated code, normalize outputs only when callers' existing contracts permit it - never add a parameter whose only job is to preserve a caller's existing wording or formatting.
   - [Why] That parameter buys permanent branching for a difference no caller needs.
   - [Example] Bad: `formatRateioViolation(sum, { prefix })`, whose body branches `const kit = options.prefix ? 'KIT' : 'Kit'`. Good: `formatRateioViolation(sum)`, one message for both callers.
 
