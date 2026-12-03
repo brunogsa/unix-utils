@@ -121,7 +121,7 @@ def _read_text(file):
 
 def _read_fields(file):
     fields = {}
-    for line in _read_text(file).splitlines():
+    for line in _read_text(file).split("\n"):
         key, separator, value = line.partition(": ")
         if separator and key in ("tier", "sha", "concern", "basis"):
             fields.setdefault(key, value)
