@@ -23,7 +23,7 @@ The step logs one `issue-context: <KEY> not found, no intent file` line on stder
 
 A ref the PR itself links (a manifest `tickets` entry) that every tracker asked answers not found is written to `intent/broken-refs.md`, one `## 🟡 [Recommended] <KEY>` entry per ref, with its `Anchor:` line (the first line of `commentable-lines.txt`) and a PT-BR body that says it concerns the PR as a whole.
 
-Post each entry as a finding on that anchor. A not-found epic, Linear project, Jira parent or stack-parent ticket gets no entry.
+Post each entry inline when its anchor exists. Put entries without a commentable line in the review summary. A not-found epic, Linear project, Jira parent or stack-parent ticket gets no entry.
 
 Each failed tracker read gets one retry. A confirmed not-found answer ends that lookup. The step keeps all successful reads, including when the deadline stops unfinished calls.
 
