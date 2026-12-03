@@ -22,9 +22,10 @@ spec.loader.exec_module(classify_checks)
 
 POLL_AT = "2026-11-28T12:00:00Z"
 PUSHED_1H_BEFORE = "2026-11-28T11:00:00Z"
-PUSHED_10_MIN_BEFORE = "2026-11-28T11:50:00Z"
 PUSHED_45_MIN_BEFORE = "2026-11-28T11:15:00Z"
 PUSHED_2H_BEFORE = "2026-11-28T10:00:00Z"
+FOUR_MIN_BEFORE = "2026-11-28T11:56:00Z"
+JUST_UNDER_FOUR_MIN_BEFORE = "2026-11-28T11:56:01Z"
 CURRENT_HEAD_SHA = "5be1d09a7c33"
 EARLIER_HEAD_SHA = "a1f3e5d7b9c2"
 GITHUB_ACTIONS_APP_ID = 15368
@@ -87,8 +88,8 @@ def test_should_not_count_that_pr_green_while_a_watched_pr_has_a_check_still_run
     assert classify_checks.stop_rule_met([green_pr, running_pr]) is False
 
 
-def test_reports_no_checks_without_passing_ci_when_no_checks_have_run():
-    result = classify([], pushed_at=PUSHED_1H_BEFORE, earlier_heads_had_checks=False)
+def test_reports_no_checks_without_passing_ci_45_minutes_after_the_push():
+    result = classify([], pushed_at=PUSHED_45_MIN_BEFORE, earlier_heads_had_checks=False)
 
     assert result["state"] == "no checks"
     assert result["label"] == "no checks"
@@ -146,8 +147,8 @@ def test_reports_blocked_review_threads_separately_from_ci_failure():
     assert result["fix"] is False
 
 
-def test_should_count_a_head_pushed_10_min_before_the_poll_with_no_check_yet_as_pending_not_no_checks():
-    result = classify([], pushed_at=PUSHED_10_MIN_BEFORE)
+def test_should_keep_a_head_without_checks_pending_one_second_before_the_45_minute_grace_period_ends():
+    result = classify([], pushed_at="2026-11-28T11:15:01Z")
 
     assert result["state"] == "pending"
 
@@ -229,9 +230,9 @@ def test_should_judge_only_the_checks_on_each_pr_current_head_commit_so_a_cancel
     assert result["rerun"] == []
 
 
-def test_should_not_run_a_poll_requested_less_than_45_min_after_the_last_push_made_by_the_caller_or_by_the_watch():
+def test_should_wait_when_the_last_push_was_one_second_short_of_four_minutes():
     caller_push = PUSHED_2H_BEFORE
-    watch_fix_push = PUSHED_10_MIN_BEFORE
+    watch_fix_push = JUST_UNDER_FOUR_MIN_BEFORE
 
     assert (
         classify_checks.is_poll_due(
@@ -241,14 +242,14 @@ def test_should_not_run_a_poll_requested_less_than_45_min_after_the_last_push_ma
     )
 
 
-def test_should_run_a_poll_at_once_when_the_last_push_was_at_least_45_min_before_the_request():
+def test_should_run_a_poll_at_once_when_the_last_push_was_at_least_four_minutes_before_the_request():
     assert (
         classify_checks.is_poll_due(push_times=[PUSHED_2H_BEFORE], requested_at=POLL_AT)
         is True
     )
     assert (
         classify_checks.is_poll_due(
-            push_times=[PUSHED_45_MIN_BEFORE], requested_at=POLL_AT
+            push_times=[FOUR_MIN_BEFORE], requested_at=POLL_AT
         )
         is True
     )
@@ -383,25 +384,23 @@ def test_should_still_judge_the_pr_by_its_check_runs_on_the_head_commit_where_a_
         assert result["rerun"] == [build_check_key("unit tests")]
 
 
-def test_should_not_run_a_poll_requested_less_than_45_min_after_the_previous_poll_ended_even_when_the_last_push_is_older():
-    previous_poll_ended = PUSHED_10_MIN_BEFORE
-
+def test_should_wait_when_the_previous_poll_ended_one_second_short_of_four_minutes_ago():
     assert (
         classify_checks.is_poll_due(
             push_times=[PUSHED_2H_BEFORE],
             requested_at=POLL_AT,
-            previous_poll_ended_at=previous_poll_ended,
+            previous_poll_ended_at=JUST_UNDER_FOUR_MIN_BEFORE,
         )
         is False
     )
 
 
-def test_should_run_a_poll_when_both_the_last_push_and_the_previous_poll_end_are_at_least_45_min_before_the_request():
+def test_should_run_a_poll_four_minutes_after_the_previous_poll_ended_when_the_last_push_is_older():
     assert (
         classify_checks.is_poll_due(
             push_times=[PUSHED_2H_BEFORE],
             requested_at=POLL_AT,
-            previous_poll_ended_at=PUSHED_45_MIN_BEFORE,
+            previous_poll_ended_at=FOUR_MIN_BEFORE,
         )
         is True
     )
@@ -409,7 +408,7 @@ def test_should_run_a_poll_when_both_the_last_push_and_the_previous_poll_end_are
 
 def test_should_refuse_a_poll_check_that_passes_the_request_time_and_the_previous_poll_end_by_position_so_swapping_them_cannot_pass_silently():
     with pytest.raises(TypeError):
-        classify_checks.is_poll_due([PUSHED_2H_BEFORE], POLL_AT, PUSHED_45_MIN_BEFORE)
+        classify_checks.is_poll_due([PUSHED_2H_BEFORE], POLL_AT, FOUR_MIN_BEFORE)
 
 
 def test_should_re_run_a_failed_check_only_once_when_the_watch_resumed_from_its_saved_state_file():

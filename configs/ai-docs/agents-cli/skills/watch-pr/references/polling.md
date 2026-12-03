@@ -4,19 +4,37 @@ Read this before the first poll, and again after a turn end or a compaction.
 
 ## Waiting between polls
 
-- Schedule a one-shot `CronCreate` of `/watch-pr --resume` at the due time, then end the turn to free the session between polls.
+- Save watch state before waiting, including the last push, previous poll end, and any rate-limit pause.
 
-- Set the cron time from `is_poll_due` in `scripts/classify-checks.py`.
-  - A poll is due only when the last push and the previous poll's end are each at least `POLL_MIN_AGE` (45 minutes) old.
-  - Why: a push or a poll that is younger than that leaves its checks too fresh to judge.
+- Use `is_poll_due` in `scripts/classify-checks.py` to check both timestamps against `POLL_MIN_AGE` (4 minutes).
 
-- Under Codex, record state, tell the developer the exact time to type `$watch-pr --resume`, then end the turn. Codex has no `CronCreate`.
+- Before each poll, check the due time, any rate-limit reset, and the original four-hour deadline.
 
-- `CronCreate` fires only while the session is running and idle. Closing the session ends the watch.
+  - If no poll can run by the deadline, wait only until the deadline and apply the stop rules.
+
+  - A wakeup after the deadline makes no GitHub call.
+
+- In Codex, keep the turn active and wait silently with `clock.sleep` or foreground shell `sleep`.
+
+  - Wait at most 60 seconds per call and recheck the clock after each wakeup.
+
+  - Run the next poll as soon as it is due and calls are allowed.
+
+- In Claude Code, round the next eligible poll time up to a local cron minute.
+
+  - When that minute is before the deadline, schedule the exact prompt `/watch-pr --resume` as a one-shot `CronCreate`.
+
+  - On confirmed scheduling, end the turn with exactly `(_')> Next watch-pr poll scheduled.` so the Stop hook skips the alert.
+
+  - If scheduling fails, is unavailable, or would wake at or after the deadline, use the same in-turn wait as Codex.
+
+  - If a scheduled resume wakes early, finish the wait in that turn before calling GitHub.
+
+- Closing the session ends the watch.
 
 ## Resuming a watch
 
-After a turn ends or compacts, `--resume` restores the watch with `read_state` in `scripts/watch_state.py`. The state file carries everything needed for the next poll.
+After a wakeup or compaction, `--resume` restores state with `read_state` in `scripts/watch_state.py` before rechecking the due time.
 
 ## Starting a watch
 
@@ -61,7 +79,7 @@ After a turn ends or compacts, `--resume` restores the watch with `read_state` i
 - Judge each PR with `classify_pr` in `scripts/classify-checks.py` using configured check runs and commit statuses on the current head. Fix actionable failures.
   - Pass the PR's `rerun_keys`, `known_cause_keys` and `earlier_heads_had_checks` as `history`.
   - Re-run each key in `rerun` and add it to `rerun_keys`. Route a red result with `fix: true` through [CI fix routing](fix-routing.md).
-  - Save the state with `write_state` before ending the turn.
+  - Save the state with `write_state` before waiting or ending the turn.
   - Both key lists persist across heads unless the caller clears them. The key is `(app id, workflow path, check name)`.
 
 - GitHub's REST check-run items carry neither `workflow_path` nor `pushed_at`, and `classify_pr` raises `KeyError` without them, so add both before calling it.

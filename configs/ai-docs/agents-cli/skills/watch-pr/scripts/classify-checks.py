@@ -15,15 +15,18 @@
 # stdout: none; a library module, not a command
 # exit: not applicable
 
+import sys
 from datetime import datetime, timedelta
+from pathlib import Path
+
+# The skill loads this module by path, which does not expose sibling modules.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from watch_timing import POLL_MIN_AGE
 
 # A head with no check run or status counts as "no checks" only
 # once it has been pushed at least this long before the poll.
 NO_CHECKS_MIN_AGE = timedelta(minutes=45)
-
-# A poll starts only this long after both the last push and
-# the end of the previous poll.
-POLL_MIN_AGE = timedelta(minutes=45)
 
 PASSING_CONCLUSIONS = {"success", "neutral", "skipped"}
 PENDING_STATUS_STATES = {"pending"}
@@ -257,9 +260,7 @@ def classify_watch_result(*, branch, threads, ci=None):
 
 
 def is_poll_due(*, push_times, requested_at, previous_poll_ended_at=None):
-    """A poll runs once the last push, by the caller or the
-    watch, and the end of the previous poll, if any, are each
-    at least 45 min before the request."""
+    """Check whether the minimum poll interval has passed since the later event."""
     last_event = max(parse_time(push_time) for push_time in push_times)
     if previous_poll_ended_at is not None:
         last_event = max(last_event, parse_time(previous_poll_ended_at))

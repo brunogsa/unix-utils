@@ -37,7 +37,9 @@ Polling, waiting, clones, fixing and review-thread handling are all documented, 
   - `classify_pr` returns the CI state, including separate outcomes for no
     checks, all checks skipped, or no successful checks.
   - `stop_rule_met` is true once no watched PR is pending.
-  - `is_poll_due` says whether a poll may run: the last push and the end of the previous poll must each be at least 45 minutes old.
+  - `is_poll_due` requires at least 4 minutes since the later of the last push
+    and the previous poll's end. A head without checks still gets 45 minutes
+    for CI checks to appear.
 
 - `scripts/watch_state.py` stores each watch's state and holds the per-PR lock that keeps two watches off one PR.
 
@@ -80,7 +82,9 @@ A round is one fix attempt on one PR.
 
   - A red caused by the default branch still gets its cherry-pick, since a cherry-pick spends no round.
 
-- End the watch at the 4-hour mark of its start, and push no fix whose push time plus `POLL_MIN_AGE` in `scripts/classify-checks.py` falls past that mark.
+- End the watch after `WATCH_WINDOW` (4 hours) from its start. Push a fix only
+  if its push time plus `POLL_MIN_AGE` falls within the window. Both durations
+  come from `scripts/watch_timing.py`.
   - Why: no later poll could judge that push.
 
   - A poll that would start after the mark does not run, and the watch ends at the mark instead, as the last poll.
@@ -140,7 +144,8 @@ Check them at the end of every poll, in this order. The deploy flag adds the mer
 Never start another poll after a stop.
 
 - On every stop, release the watch's locks with `release_watch` in `scripts/watch_state.py`, then print the outcome block.
-  - Why: a lock lasts until its expiry (4 hours 45 minutes after the start), so an unreleased one keeps a later watch off the same PRs after this one ended.
+  - Why: an unreleased lock keeps a later watch off the same PRs until it
+    expires, one poll interval (4 minutes) after the watch window.
 
 ## After-merge deploy watch
 

@@ -251,6 +251,17 @@ if [ "$bg_count" -gt 0 ]; then
   exit 0
 fi
 
+# A stale watch timer can outlive a real stop, so require
+# the handoff message before suppressing the alert.
+if printf '%s' "$input" | jq -e '
+  .hook_event_name == "Stop"
+  and .last_assistant_message == "(_\u0027)> Next watch-pr poll scheduled."
+  and (.session_crons |
+       type == "array" and any(.[]; .recurring == false and .prompt == "/watch-pr --resume"))
+' >/dev/null 2>&1; then
+  exit 0
+fi
+
 # 10. All gates clean and nothing mid-flight → this is the
 #    real stop → fire the "done" notification.
 #

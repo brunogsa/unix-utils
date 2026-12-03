@@ -15,21 +15,21 @@ import os
 import re
 import sys
 import tempfile
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics.atomic_write import write_text_atomically
+from watch_timing import POLL_MIN_AGE, WATCH_WINDOW
 
 WATCH_KEY_PATTERN = re.compile(r"^[\w.-]+/[\w.-]+#[0-9]+$")
 
 # What a new watch reuses from an earlier watch on the same PR.
 REUSED_KEYS = ("open_fix_prs", "carried_layers", "assigned_reasons")
 
-# A watch polls for 4 hours, and its last poll waits 45 minutes
-# after the last push, so its lock lasts that long.
-LOCK_LIFETIME = timedelta(hours=4, minutes=45)
+LOCK_LIFETIME = WATCH_WINDOW + POLL_MIN_AGE
 
 ALREADY_WATCHED = "already watched"
 NOT_FOUND = "not found"

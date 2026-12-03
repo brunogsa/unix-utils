@@ -253,6 +253,61 @@ it_should_notify_done_when_background_tasks_is_an_empty_array() {
   assert_eq "should notify done when background_tasks is an empty array (notified state)" "done" "$NOTIFIED"
 }
 
+it_should_stay_silent_when_the_watch_reports_a_scheduled_resume_and_the_resume_is_pending() {
+  run_orchestrator '{
+    "hook_event_name": "Stop",
+    "last_assistant_message": "(_\u0027)> Next watch-pr poll scheduled.",
+    "session_crons": [
+      {"id": "other", "schedule": "* * * * *", "recurring": true, "prompt": "Check status"},
+      {"id": "watch", "schedule": "12 10 3 12 *", "recurring": false, "prompt": "/watch-pr --resume"}
+    ]
+  }'
+  assert_eq "scheduled watch waits silently" "" "$NOTIFIED"
+}
+
+it_should_notify_done_when_the_watch_reports_a_scheduled_resume_without_a_pending_resume() {
+  run_orchestrator '{
+    "hook_event_name": "Stop",
+    "last_assistant_message": "(_\u0027)> Next watch-pr poll scheduled."
+  }'
+  assert_eq "unconfirmed watch handoff still alerts" "done" "$NOTIFIED"
+}
+
+it_should_notify_done_when_only_unrelated_or_recurring_jobs_are_scheduled() {
+  run_orchestrator '{
+    "hook_event_name": "Stop",
+    "last_assistant_message": "(_\u0027)> Next watch-pr poll scheduled.",
+    "session_crons": [
+      {"id": "recurring-watch", "schedule": "* * * * *", "recurring": true, "prompt": "/watch-pr --resume"},
+      {"id": "other", "schedule": "12 10 3 12 *", "recurring": false, "prompt": "Check status"}
+    ]
+  }'
+  assert_eq "unrelated jobs cannot silence a completion alert" "done" "$NOTIFIED"
+}
+
+it_should_notify_done_when_the_watch_finishes_or_needs_input_with_a_resume_still_scheduled() {
+  local message
+  for message in "Watch complete. All checks passed." "Which deploy run should I watch?"; do
+    run_orchestrator "{
+      \"hook_event_name\": \"Stop\",
+      \"last_assistant_message\": \"$message\",
+      \"session_crons\": [
+        {\"id\": \"watch\", \"schedule\": \"12 10 3 12 *\", \"recurring\": false, \"prompt\": \"/watch-pr --resume\"}
+      ]
+    }"
+    assert_eq "a stale watch wakeup cannot silence the alert for: $message" "done" "$NOTIFIED"
+  done
+}
+
+it_should_notify_done_when_scheduled_resume_data_is_malformed() {
+  run_orchestrator '{
+    "hook_event_name": "Stop",
+    "last_assistant_message": "(_\u0027)> Next watch-pr poll scheduled.",
+    "session_crons": "unavailable"
+  }'
+  assert_eq "invalid scheduled wakeup data cannot silence completion" "done" "$NOTIFIED"
+}
+
 it_should_notify_done_when_no_gate_blocks_and_no_implement_run_is_active
 it_should_block_without_notifying_when_the_agent_contract_gate_blocks
 it_should_pass_through_only_the_first_blocking_gates_decision
@@ -265,6 +320,11 @@ it_should_stay_silent_when_a_background_subagent_is_still_running
 it_should_stay_silent_when_a_background_workflow_is_still_running
 it_should_notify_done_when_only_a_background_shell_task_is_still_running
 it_should_notify_done_when_background_tasks_is_an_empty_array
+it_should_stay_silent_when_the_watch_reports_a_scheduled_resume_and_the_resume_is_pending
+it_should_notify_done_when_the_watch_reports_a_scheduled_resume_without_a_pending_resume
+it_should_notify_done_when_only_unrelated_or_recurring_jobs_are_scheduled
+it_should_notify_done_when_the_watch_finishes_or_needs_input_with_a_resume_still_scheduled
+it_should_notify_done_when_scheduled_resume_data_is_malformed
 
 printf '\n%d passed, %d failed\n' "$pass_count" "$fail_count"
 [ "$fail_count" -eq 0 ]

@@ -251,21 +251,21 @@ def test_should_keep_refusing_a_second_session_after_the_python_call_that_starte
     assert outcome["refused"] == {PR_1: "already watched"}
 
 
-def test_should_keep_refusing_a_second_session_until_the_4_hour_window_and_45_min_poll_wait_of_the_first_watch_ended(tmp_path, monkeypatch):
+def test_should_refuse_a_second_watch_one_second_before_the_first_lock_expires(tmp_path, monkeypatch):
     set_clock(monkeypatch, WATCH_STARTED_AT)
     watch_state.start_watch(tmp_path, SESSION_A, [PR_1])
 
-    set_clock(monkeypatch, WATCH_STARTED_AT + timedelta(hours=4, minutes=44))
+    set_clock(monkeypatch, WATCH_STARTED_AT + timedelta(hours=4, minutes=3, seconds=59))
     outcome = watch_state.start_watch(tmp_path, SESSION_B, [PR_1])
 
     assert outcome["refused"] == {PR_1: "already watched"}
 
 
-def test_should_let_a_later_watch_take_a_pr_once_the_window_of_the_watch_holding_it_ended(tmp_path, monkeypatch):
+def test_should_let_a_second_watch_take_the_pr_four_hours_and_four_minutes_after_the_first_watch_started(tmp_path, monkeypatch):
     set_clock(monkeypatch, WATCH_STARTED_AT)
     watch_state.start_watch(tmp_path, SESSION_A, [PR_1])
 
-    set_clock(monkeypatch, WATCH_STARTED_AT + timedelta(hours=4, minutes=46))
+    set_clock(monkeypatch, WATCH_STARTED_AT + timedelta(hours=4, minutes=4))
     outcome = watch_state.start_watch(tmp_path, SESSION_B, [PR_1])
 
     assert outcome["watching"] == [PR_1]
