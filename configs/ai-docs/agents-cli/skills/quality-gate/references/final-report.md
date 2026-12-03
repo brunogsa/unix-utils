@@ -33,7 +33,7 @@ At §7, build the report from the ledger returned by `/address-verdicts`.
 
 - Count the judge's dismissed records and link its file. If absent, print `dismissed: not counted (no judge file)`.
 
-- Report local source metrics and omissions. Colleague PRs report static performance and coupling, with numeric measurement unavailable.
+- Report the full PR file count or its unavailability reason, including on re-review. Report local source metrics and omissions. Colleague PRs report static performance and coupling, with numeric measurement unavailable.
 
 ## Findings
 

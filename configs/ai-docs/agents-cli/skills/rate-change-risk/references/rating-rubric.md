@@ -10,10 +10,12 @@ the failure scenarios, then score each on two axes.
 | 2 | Several interactions, meaningful complexity, or an unresolved behavior or proof gap | Disruption requiring operator action or coordinated rollback |
 | 3 | Plausible failures remain across coupled, complex, or poorly verified paths | Broad disruption, hard-to-repair writes, or difficult or unproven recovery |
 
-- For likelihood, inspect diff size, actual coupling, change history,
-  foundational code, CRAP where measured, and verified tests for the
-  affected behavior. More than 16 changed files prompts closer inspection.
-  Check what drives the count, including fixture and test-only edits.
+- For likelihood, use the [full PR file count](../../metrics-review/SKILL.md#prepare-a-full-pr-file-count)
+  with actual coupling, change history, foundational code, CRAP where measured,
+  and verified tests. A small, cohesive diff can make a failure less likely.
+  With a large diff, inspect whether the count reflects interacting behaviors
+  or supporting changes such as fixtures, wiring, and tests. Explain when
+  size changes a scenario's likelihood.
 
 - Credit a feature flag only where its effective setting contains the
   scenario. Credit rollback only when documented steps recover the
@@ -32,8 +34,9 @@ Adding an optional diagnostic field is a Low-risk scenario when you verify that 
 At a new run, collect the available evidence before choosing proof depth.
 Create a sorted list of the base SHA and dated, verifiable inputs used in
 the rating. Include the proof artifact content hashes or run IDs and
-outcomes, applicable metrics, and the descriptions or instructions that
-establish flag and rollback behavior. Omit timestamps that only indicate
+outcomes, the full PR file count or its unavailability, applicable metrics,
+and the descriptions or instructions that establish flag and rollback
+behavior. Omit timestamps that only indicate
 when the inputs were fetched. Hash that list with SHA-256 and pass the
 digest as `--basis` to both `check` and `write`. A legacy file without a
 basis is re-rated on the first new run.

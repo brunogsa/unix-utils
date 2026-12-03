@@ -17,7 +17,7 @@ The GitHub adapter passes `Prepared PR snapshot: <snapshot.json>` and `Prepared 
 3. Complete the inventory, receipts and baseline reproductions through [proof-review](../../proof-review/SKILL.md).
    For PRs prefer the pinned CI bundle and fill eligible gaps through the [targeted local fallback](../../pr-review/SKILL.md).
 
-   Complete [metrics preparation](../../measure-code-changes/SKILL.md) once, including coupling. Both local gates and PRs use source-only measurement. For PRs, pass coverage receipts from proof preparation into metrics without rerunning tests.
+   Complete [metrics preparation](../../metrics-review/SKILL.md#1-prepare-inputs-in-the-coordinator) once, including the full PR file count and coupling. Both local gates and PRs use source-only measurement. For PRs, pass coverage receipts from proof preparation into metrics without rerunning tests.
 
 4. With a plan, [scope the planned tests](leg-dispatch-details.md#scope-the-compare-plan-and-tests-leg) and prepare the [unplanned-tests input](../../compare-plan-and-tests/SKILL.md) from the pinned changes.
 
@@ -48,7 +48,7 @@ Give each worker one exact verdict path inside its run directory. The proof work
 
 ## Collect the artifacts
 
-- Receive metrics and judgment paths together with coupling status. Advisory coupling entries do not enter apply routing.
+- Receive metrics and judgment paths together with the full PR file count and coupling status. Advisory coupling entries do not enter apply routing.
 - Collect the Scout verdict and classification. Update its tasks only after the merged verdict passes verification.
 - Collect each proof verdict and evidence section. Write the proof once to the local `evidence_<branch-slug>.md`, naming the commit and preserving other sections.
 

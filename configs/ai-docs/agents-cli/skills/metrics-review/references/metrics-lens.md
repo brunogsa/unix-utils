@@ -6,7 +6,15 @@ Read the prepared report or its precise unavailability reason, the pinned diff, 
 
 For a numeric report, use the prepared JSON. Carry its omitted measurements into the availability summary. If unavailable, write `<RUN_DIR>/verdict_metrics_<timestamp>.md` with the reviewed scope, reason, and change-coupling status. Write the judge file below in both cases. Unmeasured values never count as passes.
 
-## 2. Judge static performance
+## 2. Judge PR size and static performance
+
+Report the full PR file count or its unavailability reason in the metrics
+verdict regardless of source measurement status. Above 32 files, explain
+what drives the count. A Recommended `[metrics]` finding needs a specific
+split into independently reviewable changes or duplicated logic worth
+consolidating. Cohesive wiring, barrel exports, or related tests may justify
+a large count. If the issue falls outside the incremental review patch,
+keep it as an advisory observation in the verdict.
 
 Follow [the static performance rubric](static-performance.md) against the prepared diff. Fold a performance issue into the corresponding measured finding when they have the same root cause. Otherwise write one `[metrics]` finding with no record key. Keep coupling advisory in the rendered report, out of the judge findings.
 
