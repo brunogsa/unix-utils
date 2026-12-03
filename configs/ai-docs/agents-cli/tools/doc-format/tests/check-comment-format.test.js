@@ -17,6 +17,8 @@ const path = require('node:path');
 const SCRIPT =
   process.env.CHECK_COMMENT_FORMAT_SCRIPT ||
   path.join(__dirname, '..', 'check-comment-format.js');
+const INTERPRETER =
+  process.env.CHECK_COMMENT_FORMAT_INTERPRETER || process.execPath;
 
 const SHEBANG = '#!/usr/bin/env python3';
 const AGGREGATOR =
@@ -49,7 +51,7 @@ function put(rel, content) {
 function run(args, cwd = work) {
   const outFile = path.join(work, 'run.out');
   const fd = fs.openSync(outFile, 'w');
-  const result = spawnSync(process.execPath, [SCRIPT, ...args], {
+  const result = spawnSync(INTERPRETER, [SCRIPT, ...args], {
     stdio: ['ignore', fd, fd],
     cwd,
   });

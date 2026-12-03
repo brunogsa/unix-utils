@@ -12,12 +12,16 @@ WriteText = Callable[[str], None]
 CheckComments = Callable[[], CommentReport]
 
 
-def _paragraph_offsets(limit: int, max_lines: int) -> Iterator[int]:
-    yield from range(min(max_lines, limit), 0, -1)
-    yield from range(max_lines + 1, limit + 1)
+def _paragraph_offsets(limit: int, max_lines: float) -> Iterator[int]:
+    # JavaScript arrays have no entries at fractional offsets.
+    preferred = min(max_lines, limit)
+    if preferred % 1 == 0:
+        yield from range(int(preferred), 0, -1)
+    if max_lines % 1 == 0:
+        yield from range(int(max_lines) + 1, limit + 1)
 
 
-def _paragraph_break_index(item: ParagraphViolation, report: CommentReport, max_lines: int) -> int | None:
+def _paragraph_break_index(item: ParagraphViolation, report: CommentReport, max_lines: float) -> int | None:
     start = item.start_line - 1
     for offset in _paragraph_offsets(item.length - 1, max_lines):
         index = start + offset
@@ -86,7 +90,7 @@ def _repair_bullet_blanks(report: CommentReport) -> bool:
     return changed
 
 
-def _repair_paragraphs(report: CommentReport, max_lines: int) -> bool:
+def _repair_paragraphs(report: CommentReport, max_lines: float) -> bool:
     changed = False
     for item in reversed(report.paragraphs):
         index = _paragraph_break_index(item, report, max_lines)
@@ -103,7 +107,7 @@ def _repair_round(check: CheckComments, write_text: WriteText, passes: tuple[Rep
 
 
 def fix_comments(
-    read_text: ReadText, write_text: WriteText, check: CheckComments, max_chars: int, max_lines: int
+    read_text: ReadText, write_text: WriteText, check: CheckComments, max_chars: int, max_lines: float
 ) -> bool:
     """Return whether the text stabilizes within ten rounds of fresh checks."""
     passes = (

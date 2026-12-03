@@ -33,9 +33,14 @@ CLEAN_MARKDOWN = (
 
 
 @pytest.mark.parametrize("checker", PYTHON_CHECKERS)
-def test_checker_passes_a_clean_markdown_file_under_isolated_mode(checker, tmp_path):
-    clean_file = tmp_path / "release-notes.md"
-    clean_file.write_text(CLEAN_MARKDOWN, encoding="utf-8")
+def test_checker_passes_a_clean_file_under_isolated_mode(checker, tmp_path):
+    if checker.name == "check-comment-format.py":
+        clean_file = tmp_path / "release_notes.py"
+        source = "# Keep thirty days of export history.\n"
+    else:
+        clean_file = tmp_path / "release-notes.md"
+        source = CLEAN_MARKDOWN
+    clean_file.write_text(source, encoding="utf-8")
 
     result = subprocess.run(
         [sys.executable, "-I", str(checker), str(clean_file)],

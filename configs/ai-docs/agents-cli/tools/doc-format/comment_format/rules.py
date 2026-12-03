@@ -186,7 +186,7 @@ class _ProseViolations:
 
 
 def _prose_violations(
-    lines: list[str], full_lines: set[int], language: Language, max_lines: int
+    lines: list[str], full_lines: set[int], language: Language, max_lines: float
 ) -> _ProseViolations:
     findings = _ProseViolations([], [], [], [])
     for run, end_kind in _prose_runs(lines, full_lines, language):
@@ -204,7 +204,7 @@ def _prose_violations(
     return findings
 
 
-def check_comments(text: str, file: str, language: Language, max_chars: int, max_lines: int) -> CommentReport:
+def check_comments(text: str, file: str, language: Language, max_chars: int, max_lines: float) -> CommentReport:
     lines = text.split("\n")
     line_starts = line_start_offsets(text)
     comment_touched, full = _comment_lines(language.scan(text, file), lines, line_starts)
