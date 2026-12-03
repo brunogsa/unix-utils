@@ -27,4 +27,4 @@ Rules for the verdict's dead code and mutation sections. No entry is a violation
 
 ## Mutants not run
 
-- Report them as not measured. Never call them killed or passing, and write no finding.
+- For unmeasured mutants without a per-file pessimistic entry, report them as not measured. Never call them killed or passing, and write no finding.
