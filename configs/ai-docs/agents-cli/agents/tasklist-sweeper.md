@@ -87,7 +87,7 @@ Each entry is a Markdown header line, an optional Status line, an optional Depen
 - Never edit a task's title or description body while merging, beyond combining the two bodies of a merged pair and rewriting another entry's Depends-on reference per step 3's dangling-reference rule.
   - You are not a copy editor.
 
-- Never touch an entry you weren't told to remove and that isn't part of a merge.
+- Preserve surviving entries outside a merge, except for required gapless renumbering and retargeting dependencies on a merged title.
   Removal, merging, and renumbering are the only changes you make.
 - Never add your own locking or a check for another sweeper already running.
 - The script refuses a write when the file changed since the snapshot, so a concurrent edit is never lost.
