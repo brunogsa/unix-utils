@@ -64,7 +64,7 @@ Each shard writes exactly one JSON object - not wrapped in `sections` - to its a
 
 `section` must match the id assigned below; `render-session-audit.py` requires all five present or refuses to render.
 
-Every duration in `headline`, `findings`, or `ranked` must match `render-session-audit.py`'s format.
+Write time-section ranked values in numeric seconds. Format durations in headlines and findings as shown below.
 
 Specifically: `>= 3600s` becomes `12h 47m`, `>= 60s` becomes `42m`, and only sub-minute values stay as bare `38s` - never raw seconds past a minute (`80,550.5s` unconverted reads as an unparseable measurement).
 
@@ -104,4 +104,4 @@ Each of S1-S4's dispatch prompts must carry: the shard's brief (above), its JSON
 
 S5's dispatch prompt follows step 6b instead - same brief, digest schema, and exact output path.
 
-Every shard returns only its path plus a one-line headline. Its full payload never enters your context, per D3's "must not compact" requirement.
+Every shard returns only its path and one-line headline. Read the saved digests for assembly as directed in steps 5 and 6.

@@ -193,7 +193,7 @@ _TIME_BUCKET_COLORS = {
 }
 
 
-def _render_ranked(ranked):
+def _render_ranked(ranked, time_values=False):
     """Sorted by value descending, top TOP_N_RANKED rows, plus a
     "plus N more, not shown" line when items were dropped -- the
     renderer's own sort decides what counts as "top", never
@@ -203,7 +203,7 @@ def _render_ranked(ranked):
     shown = ordered[:TOP_N_RANKED]
     dropped = len(ordered) - len(shown)
     rows = "".join(
-        f"<li>{_escape(item.get('label', ''))}: {_escape(item.get('value', ''))}</li>\n"
+        f"<li>{_escape(item.get('label', ''))}: {_escape(_format_duration_hours(item['value']) if time_values else item.get('value', ''))}</li>\n"
         for item in shown
     )
     more = (f'<p class="dropped">plus {dropped} more, not shown</p>\n'
@@ -239,7 +239,7 @@ def _render_section(digest, extra_html=""):
         f"<h2>{_escape(title)}</h2>\n"
         f"{extra_html}"
         f'<p class="headline">{_escape(digest.get("headline", ""))}</p>\n'
-        f"{_render_ranked(digest.get('ranked', []))}\n"
+        f"{_render_ranked(digest.get('ranked', []), section == 'time')}\n"
         f"<ul>\n{findings}</ul>\n"
         f"</section>\n"
     )
