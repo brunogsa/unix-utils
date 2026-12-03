@@ -39,7 +39,7 @@ Each state file has exactly this shape:
   On resume, recover both choices from the original pre-flight record if the state file lacks `base`.
 
 - One `tasks[]` entry per task-id that unit resolved, flipped to `"in_progress"` at dispatch.
-  - `branch` / `worktree_path` are set only for a per-task worktree; `worktree`, `pr`, `repo_green_gate.wanted`, and `quality_gate.wanted` come from §1.2's chosen values.
+  - `branch` is set for a stack layer or per-task worktree. Set `worktree_path` only for a per-task worktree; `worktree`, `pr`, `repo_green_gate.wanted`, and `quality_gate.wanted` come from §1.2's chosen values.
   - `quality_gate.auto_fix` is §1.2's auto-fix choice, default true, read only when `wanted` is true.
 
 - Request `task-dependencies PLAN` from [read-plan-tasks](../../read-plan-tasks/SKILL.md) once per validated plan. Require one row per selected task and stop on parser failure.
