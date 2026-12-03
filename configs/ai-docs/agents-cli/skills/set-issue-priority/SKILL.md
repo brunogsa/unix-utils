@@ -41,7 +41,7 @@ pelo risco residual (normalmente regressão → Medium), não pela gravidade do 
 **Exemplos:**
 - Validar dados mandatórios vindos dos legados (dados inválidos já passando e gerando NF com erro - X ocorrências no último mês).
 - Pool de conexões do banco sem limite - em pico de volume, o Integrador vai parar.
-- Credenciais hardcoded em código - risco de segurança com exposição iminente.
+- Credenciais hardcoded em uso indevido confirmado nos logs de produção, com dados incorretos e frequência crescente em menos de dois sprints.
 
 **SLA esperado:** resolução na sprint corrente.
 **Benchmark:** Google trata tech debt com risco de outage como P1; Spotify usa "code red" para débitos críticos.
@@ -103,7 +103,7 @@ pelo risco residual (normalmente regressão → Medium), não pela gravidade do 
 
 Use the same criteria, reading "o débito" as "o problema que o ticket descreve". No new criteria beyond these:
 
-- Active production failure or incorrect data now → Highest.
+- Active production failure or incorrect data now, with evidence of worsening within two sprints → Highest.
 - Unmonitored failure, reliability or security risk, or a costly manual workaround → High.
 - Slows the team or is recurring toil → Medium.
 - One-off request with no stated deadline or impact, in a stable area → Low.
