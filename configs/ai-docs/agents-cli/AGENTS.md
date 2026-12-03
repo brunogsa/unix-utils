@@ -186,7 +186,7 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 
   - [Example] Bad: 3 new `SCHOOL_*` constants inserted between `AGREEMENT_MISSING_PAYMENT_DATA` and `AGREEMENT_INVALID_SHIPPING_TYPE`. Good: append them after the `AGREEMENT_*` family.
 
-- [Instruction] **CRITICAL: Remove unused artifacts** -- code, configs, mocks, env vars, scripts, docs. Trace all orphans and obtain explicit authorization before deleting an existing artifact.
+- [Instruction] **CRITICAL: Remove unused artifacts** -- code, configs, mocks, env vars, scripts, docs. Trace all orphans. The deletion rule under Editing & permissions governs removal.
   - [Why] Orphan code/configs/mocks accumulate as "is this still used?" debt - readers spend cycles auditing dead weight.
   - [Example] Bad: a read of a field the new data model drops, left to degrade to a placeholder plus a `warn`. Good: delete every such read, found by grep.
 
@@ -244,7 +244,7 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 
   - [Example] The hook (`hooks/post-nested-session-vendor-question.py`) injects the full path with the session id filled in; write to that exact path.
 
-- [Instruction] Pass `HEAD` as the base of every Codex worktree.
+- [Instruction] Pass `HEAD` as the base of a Codex worktree. For a parallel wave, resolve `HEAD` once at wave start and use that SHA for every sibling.
   - [Why] Claude branches from HEAD, so Codex needs the same base to start from the same commit.
 
 - [Instruction] When the user names a glossary term, use the entry for your tool.
