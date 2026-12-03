@@ -33,7 +33,7 @@ Your job is to produce your own honest sample of your shard - not to guess what 
 - Self-shard (D15): the heuristics text arrives inlined in your dispatch prompt instead. Never Skill-load `harness-consistency-check` in this case -
   - the inlined text and the Report Format conventions supplied with it are your only source.
 
-- `verify-quote.sh` / `check-refs.sh` - run them yourself to produce the citation every BLOCKING finding must carry (SKILL.md:78-79):
+- `verify-quote.py` / `check-refs.sh` - run them yourself to produce the citation every BLOCKING finding must carry.
   - A BLOCKING finding without a passing citation is dropped, never filed on judgment alone.
 
 ## Procedure

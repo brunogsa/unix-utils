@@ -34,7 +34,7 @@ Main never talks to your children directly - you are the layer between the corpu
 
 - `Agent` - to spawn your three `consistency-ensemble-child` samples, in parallel, on your own shard.
 
-- `verify-quote.sh` / `check-refs.sh` - verify BLOCKING findings before including them:
+- `verify-quote.py` / `check-refs.sh` - verify BLOCKING findings before including them.
   - Re-run against any BLOCKING finding a child reports without a still-passing citation (D5/D9).
   - If you cannot verify the finding right now, drop it - never forward it on trust.
 

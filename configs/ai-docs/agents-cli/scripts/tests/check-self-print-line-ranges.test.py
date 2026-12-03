@@ -203,7 +203,6 @@ FORMER_FIXED_RANGE_PRINTERS = [
     "harness-consistency-check/scripts/check-refs.sh",
     "harness-consistency-check/scripts/"
     "gen-shard-manifest.sh",
-    "harness-consistency-check/scripts/verify-quote.sh",
     "refactor-check/scripts/prep-refactor-context.sh",
 ]
 

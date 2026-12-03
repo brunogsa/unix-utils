@@ -86,7 +86,7 @@ Required emission (full per-finding template in §Report Format):
 the defining line of each rule in the conflict, never a range. Cite the `[Instruction]` line, not its `[Why]`/`[Example]` child - the vote tolerates ±3.
 
 [Instruction] **CRITICAL: every BLOCKING finding (#1, #6a) carries a citation naming the script and result that verified it** -
-`verify-quote.sh <file>` (exit 0, both quoted sides) for #1, or a `check-refs.sh` output line for #6a.
+`verify-quote.py <file>` (exit 0, both quoted sides) for #1, or a `check-refs.sh` output line for #6a.
 
 ## What this skill does NOT flag
 
