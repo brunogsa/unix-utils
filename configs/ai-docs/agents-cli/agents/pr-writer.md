@@ -36,7 +36,7 @@ The caller gives you an INPUT naming the output path to write, plus:
   - A `<parent>` means the Jira/links section carries a `Stacks on #<parent>` bullet, which is what its 4-line budget is for.
 
 - **The `## Jira link` ticket bullet uses exactly the resolved ticket ID** -- link it only with a URL the spec/plan itself carries; never invent a Jira/Linear base URL.
-  - "none" and no `<parent>` either → omit the section entirely, per the template's omit rule; never emit an empty heading.
+  - "none", no `<parent>`, and no resolved stack bullet → omit the section entirely, per the template's omit rule; never emit an empty heading.
 
 ## Sources and tools
 
