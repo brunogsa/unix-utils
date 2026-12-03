@@ -53,7 +53,8 @@ def write_sections(file_arg, lines, titles):
     kept_lines = select_sections(lines, wanted_headings)
     if not kept_lines:
         write_diagnostic(f"warning: no requested section matched in {file_arg}")
-        write_diagnostic(f"hint: list sections with  grep -n '^## ' \"{file_arg}\"")
+        hint_path = f"./{file_arg}" if file_arg.startswith("-") else file_arg
+        write_diagnostic(f"hint: list sections with  grep -n '^## ' \"{hint_path}\"")
         return 2
 
     output = "\n".join(kept_lines).rstrip("\n") + "\n"

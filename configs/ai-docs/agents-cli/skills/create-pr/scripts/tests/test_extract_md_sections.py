@@ -96,3 +96,17 @@ def test_preserves_filename_and_missing_title_bytes_in_diagnostics(tmp_path, std
         b"warning: no requested section matched in " + filename + b"\n"
         b"hint: list sections with  grep -n '^## ' \"" + filename + b"\"\n",
     )
+
+
+def test_displays_a_leading_hyphen_filename_as_a_relative_path_in_the_zero_match_hint(tmp_path):
+    (tmp_path / "-fixture.md").write_bytes(SECTION)
+
+    result = extract(tmp_path, b"-fixture.md", b"Missing")
+
+    assert (result.returncode, result.stdout, result.stderr) == (
+        2,
+        b"",
+        b"warning: section not found: '## Missing'\n"
+        b"warning: no requested section matched in -fixture.md\n"
+        b"hint: list sections with  grep -n '^## ' \"./-fixture.md\"\n",
+    )
