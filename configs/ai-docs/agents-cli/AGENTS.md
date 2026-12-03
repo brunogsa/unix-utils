@@ -186,7 +186,7 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 
   - [Example] Bad: 3 new `SCHOOL_*` constants inserted between `AGREEMENT_MISSING_PAYMENT_DATA` and `AGREEMENT_INVALID_SHIPPING_TYPE`. Good: append them after the `AGREEMENT_*` family.
 
-- [Instruction] **CRITICAL: Remove unused artifacts** -- code, configs, mocks, env vars, scripts, docs. Trace back and remove all orphans.
+- [Instruction] **CRITICAL: Remove unused artifacts** -- code, configs, mocks, env vars, scripts, docs. Trace all orphans and obtain explicit authorization before deleting an existing artifact.
   - [Why] Orphan code/configs/mocks accumulate as "is this still used?" debt - readers spend cycles auditing dead weight.
   - [Example] Bad: a read of a field the new data model drops, left to degrade to a placeholder plus a `warn`. Good: delete every such read, found by grep.
 
