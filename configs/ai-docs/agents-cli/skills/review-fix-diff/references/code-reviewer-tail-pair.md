@@ -31,8 +31,7 @@ YOU MUST:
 - Read the supplied review scope and apply your assigned rubric only.
 - Write your COMPLETE findings - every finding with file:line evidence, no
   summarizing or truncation - to your assigned verdict file: <VERDICT_PATH>.
-- Return a short final message: the report path, the finding count, and the
-  single highest-priority finding, so the caller can triage from the file.
+- Follow the assigned review skill's return format. If it does not specify one, return the report path, finding count and highest-priority finding.
 
 Violating any of the MUST NOT items aborts the whole run.
 ```
