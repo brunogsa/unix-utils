@@ -160,11 +160,7 @@ dependency edge captured by `offload-tasklist` is restored.
 
 Right after an `offload-tasklist` run, the tasklist file can briefly hold two entries sharing the same local id. `offload-tasklist` writes batch-local provisional ids starting at 1 without reading the file first. Only `tasklist-sweeper`'s background pass renumbers them into a unique, gapless sequence.
 
-During that window, naming a specific local id is ambiguous - it may
-match more than one entry. Prefer the no-args form (`/import-tasklist`
-with no ids) over naming one during that window; no-args always takes
-every entry regardless of id collisions, so it is unaffected by the
-ambiguity that only affects id-based selection.
+Before importing any entry, check the backlog for duplicate local IDs. If any repeat, wait for the sweeper to complete and reread the backlog. Start creating tasks only after the local IDs are unique.
 
 ## Reporting
 
@@ -203,7 +199,7 @@ ambiguity that only affects id-based selection.
 
 - Never call `tasklist_update addBlockedBy` for an entry before its own `tasklist_add` and subject-fold-in `tasklist_update` (steps 4-5) have both succeeded.
 
-  - An entry tracked as failed in step 6 has no task id to attach a dependency to.
+  - A failed create has no live task ID. A failed subject update leaves a live ID but an incomplete import. Skip dependency linking in either case until recovery completes.
 
 - Never spawn `tasklist-sweeper` more than once per invocation, and never before every selected entry has been attempted.
 
