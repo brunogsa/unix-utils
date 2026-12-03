@@ -81,6 +81,8 @@ Each entry is a Markdown header line, an optional Status line, an optional Depen
 
      - The result is byte-identical to what `offload-tasklist` originally wrote via `tasklist read`.
 
+On Codex, perform task creation, subject updates and dependency updates through `track-session-tasks` in the live scratchpad `tasklist.md`. The native calls below apply to Claude Code.
+
 4. `tasklist_add` the task, passing the extracted `description`.
 
    - Its initial subject reuses the entry's local id for [tasklist numbering](../track-session-tasks/SKILL.md) as ` <local-id>. [<category>] <title>`.
