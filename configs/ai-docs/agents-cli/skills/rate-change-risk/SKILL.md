@@ -13,9 +13,9 @@ The scale is adapted from the Low / Medium / High table in https://claude.dev/bl
 
 | Tier | Examples | Guide label | Effect |
 |---|---|---|---|
-| Low | Docs, copy, internal-only features, additive changes behind a flag | Baixo | the Low row of "Run count by tier" in the `quality-gate` skill |
-| Medium | Ordinary product changes, and changes to sensitive areas such as caching, the auto-updater or system prompts | Médio | the Medium row of "Run count by tier" in the `quality-gate` skill |
-| High | The highest-risk code: money, security boundaries, data loss (including migrations), shared infrastructure | Alto | the High row of "Run count by tier" in the `quality-gate` skill |
+| Low | Docs, copy, internal-only features, additive changes behind a flag | Baixo | the Low proof requirements in `evidence-standards` |
+| Medium | Ordinary product changes, and changes to sensitive areas such as caching, the auto-updater or system prompts | Médio | the Medium proof requirements in `evidence-standards` |
+| High | The highest-risk code: money, security boundaries, data loss (including migrations), shared infrastructure | Alto | the High proof requirements in `evidence-standards` |
 
 ## Rating rules
 
@@ -32,7 +32,7 @@ The scale is adapted from the Low / Medium / High table in https://claude.dev/bl
   - [Why] Proof and rollout controls affect failure likelihood and recovery cost for the same change.
 
 - [Instruction] Always return exactly one of `Low`, `Medium` or `High`.
-  - [Why] A downstream skill maps the value to its label and run count, and any other word has no mapping.
+  - [Why] A downstream skill maps the value to its label and proof requirements, and any other word has no mapping.
 
 ## Concern text
 
