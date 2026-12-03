@@ -216,7 +216,7 @@ Report every red PR with exactly one reason from this closed list, in precedence
 
 The classifier spells "no checks on head", "needs human action", "cancelled", "check timed out" and "unattributed failure" as its `REASON_*` constants; copy those strings, never reword them.
 
-Never report as red: "flaky", "no checks", "all checks skipped", "no successful checks", "merged", "closed", "not found" and "already watched".
+Never report as red: "flaky", "no checks", "all checks skipped", "no successful checks", "merged", "closed", and "not found".
 
 ## CI outcome block
 
