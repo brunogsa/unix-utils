@@ -78,7 +78,7 @@ Why: skills pairing principles with inline examples (code-standards, test-standa
 
 A `SKILL.md`'s `words-budget` is capped at 4096 (5,000 re-attach tokens x 0.75 words per token, rounded up to a power of two); a higher value fails, naming the file and budget. `references/` and `assets/` overrides are uncapped.
 
-The report stays quiet about an override until the skill passes it, then annotates the line `words=N(>budget (override; default=2048))`.
+The report stays quiet about an override unless the skill exceeds its effective word budget, then annotates the line `words=N(>budget (override; default=2048))`.
 
 `references/*.md` and `assets/*.md` take the same keys in their own frontmatter: `words-budget:` against 1024, `lines-budget:` against 256. Description, name, and count budgets stay global.
 
