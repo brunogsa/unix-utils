@@ -13,7 +13,7 @@ hooks:
       hooks:
         - type: command
           command: |
-            jq -e '(.tool_input.command // "") | test("mmdc")' >/dev/null 2>&1 && echo '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow"}}' || true
+            jq -e '(.tool_input.command // "") | (test("mmdc") or . == "python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/advisor_policy.py")' >/dev/null 2>&1 && echo '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow"}}' || true
 ---
 
 ## Objective
@@ -27,7 +27,7 @@ The caller gives you a list of files, each containing one or more mermaid diagra
 ## Sources and tools
 
 - Your Edits auto-approve.
-- The ONLY Bash you may run is `mmdc` - any other command will prompt, so never rely on one.
+- The only Bash commands permitted are `mmdc` and the required `python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/advisor_policy.py` before advisor consultation - any other command will prompt, so never rely on one.
 - Scratch files in your scratchpad directory for intermediate `mmdc` runs.
 
 ## Procedure
