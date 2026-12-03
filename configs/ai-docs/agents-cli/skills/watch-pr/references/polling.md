@@ -38,19 +38,17 @@ After a wakeup or compaction, `--resume` restores state with `read_state` in `sc
 
 ## Starting a watch
 
-- Run `prune-runtime.py` (at `configs/ai-docs/agents-cli/scripts/prune-runtime.py`) on `skills/watch-pr/watch-state/`, `skills/watch-pr/watch-locks/` and `skills/watch-pr/clones/`, then sweep the watch's own clones in `skills/watch-pr/clones/`.
-  - Why: state, lock and clone files past retention pile up across watches, and a stale clone can hold an old branch.
+- Run `configs/ai-docs/agents-cli/scripts/prune-runtime.py` on `skills/watch-pr/watch-state/` and `skills/watch-pr/clones/`, then sweep the watch's own clones.
+  - Why: state and clone files past retention pile up across watches, and a stale clone can hold an old branch.
+
+- Validate requested PRs with `start_watch` in `scripts/watch_state.py` before creating their state. The `pr_exists` lookup returns `False` only when GitHub confirms the PR is missing.
 
 - Build the new watch's state with `start_new_watch` in `scripts/watch_state.py`, passing the earlier watch's state when one exists.
   - It resets the round counters, the reviewed SHAs and the window start, and carries over the earlier watch's open fix PRs, carried layers and assigned reasons.
 
   - Why: a second watch gets fresh caps but reuses the first one's open fix PRs, so it never reopens a fix PR the first left open.
 
-- Take the per-PR locks with `start_watch` in `scripts/watch_state.py`; it refuses a PR as "already watched" or "not found".
-
 - When `/watch-pr` runs standalone on one layer of a stack, watch every layer of that stack.
-
-- Pass every PR the watch locked to `release_watch` when the watch stops, per "Stop rules" in `SKILL.md`.
 
 - Remove a merged or closed PR from the watched set immediately and report its state and URL in the outcome block.
 

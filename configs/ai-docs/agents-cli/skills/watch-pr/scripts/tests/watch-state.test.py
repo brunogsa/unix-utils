@@ -9,11 +9,6 @@ Usage:
 """
 
 import importlib.util
-import os
-import subprocess
-import sys
-import threading
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -134,179 +129,34 @@ def test_should_refuse_a_watch_key_that_is_not_owner_repo_and_number(tmp_path):
         watch_state.write_state(tmp_path, "../escape", {})
 
 
-SESSION_A = "session-a1f3"
-SESSION_B = "session-b72c"
 PR_1 = "acme-org/shop-api#201"
 PR_2 = "acme-org/shop-api#202"
 PR_3 = "acme-org/shop-api#203"
-LAYER_1 = "acme-org/shop-api#301"
-LAYER_2 = "acme-org/shop-api#302"
-LAYER_3 = "acme-org/shop-api#303"
-STACK = [LAYER_1, LAYER_2, LAYER_3]
+STACK = [PR_1, PR_2, PR_3]
 
 
-def everyone_alive(owner):
-    return True
+def test_should_allow_a_second_watch_for_the_same_pull_request(tmp_path):
+    assert watch_state.start_watch([PR_1], pr_exists=STACK.__contains__)["watching"] == [PR_1]
+    watch_state.write_state(tmp_path, PR_1, build_mid_watch_state())
+
+    outcome = watch_state.start_watch([PR_1, PR_2], pr_exists=STACK.__contains__)
+
+    assert outcome == {"watching": [PR_1, PR_2], "refused": {}}
 
 
-def only_alive(*session_ids):
-    return lambda owner: owner["session_id"] in session_ids
+def test_should_allow_a_second_watch_for_another_layer_of_the_stack(tmp_path):
+    for pull_request in STACK[:2]:
+        watch_state.write_state(tmp_path, pull_request, build_mid_watch_state())
+
+    outcome = watch_state.start_watch([PR_3], pr_exists=STACK.__contains__)
+
+    assert outcome == {"watching": [PR_3], "refused": {}}
 
 
-def test_should_watch_only_the_new_pr_and_report_the_one_a_live_watch_covers_as_already_watched(tmp_path):
-    watch_state.start_watch(tmp_path, SESSION_A, [PR_1], everyone_alive)
+def test_should_report_a_missing_pull_request_and_watch_the_existing_pull_request():
+    outcome = watch_state.start_watch([PR_1, PR_2], pr_exists=lambda key: key == PR_2)
 
-    outcome = watch_state.start_watch(tmp_path, SESSION_B, [PR_1, PR_2], everyone_alive)
-
-    assert outcome["watching"] == [PR_2]
-    assert outcome["refused"] == {PR_1: "already watched"}
-
-
-def test_should_let_a_later_watch_take_the_prs_of_a_watch_whose_session_closed(tmp_path):
-    watch_state.start_watch(tmp_path, SESSION_A, [PR_1], everyone_alive)
-
-    outcome = watch_state.start_watch(tmp_path, SESSION_B, [PR_1], only_alive(SESSION_B))
-
-    assert outcome["watching"] == [PR_1]
-    assert outcome["refused"] == {}
-
-
-def test_should_leave_exactly_one_watch_on_a_pr_when_two_starts_race_for_it(tmp_path):
-    barrier = threading.Barrier(2)
-    outcomes = {}
-
-    def start(session_id):
-        barrier.wait()
-        outcomes[session_id] = watch_state.start_watch(
-            tmp_path, session_id, [PR_3], everyone_alive
-        )
-
-    threads = [threading.Thread(target=start, args=(s,)) for s in (SESSION_A, SESSION_B)]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join()
-
-    winners = [s for s, outcome in outcomes.items() if outcome["watching"] == [PR_3]]
-    losers = [s for s, outcome in outcomes.items() if outcome["refused"] == {PR_3: "already watched"}]
-    assert len(winners) == 1
-    assert len(losers) == 1
-
-
-def test_should_report_a_pr_that_is_not_found_and_leave_it_unwatched_and_unlocked(tmp_path):
-    outcome = watch_state.start_watch(
-        tmp_path, SESSION_A, [PR_1, PR_2], everyone_alive,
-        find_pr=lambda key: [] if key == PR_2 else None,
-    )
-
-    assert outcome["watching"] == [PR_2]
-    assert outcome["refused"] == {PR_1: "not found"}
-    assert watch_state.start_watch(tmp_path, SESSION_B, [PR_1], everyone_alive)["watching"] == [PR_1]
-
-
-def test_should_refuse_a_stack_layer_when_another_layer_of_its_stack_is_held_by_a_live_watch(tmp_path):
-    watch_state.start_watch(tmp_path, SESSION_A, [LAYER_1, LAYER_2], everyone_alive)
-
-    outcome = watch_state.start_watch(
-        tmp_path, SESSION_B, [LAYER_3], everyone_alive, find_pr=lambda key: STACK
-    )
-
-    assert outcome["watching"] == []
-    assert outcome["refused"] == {LAYER_3: "already watched"}
-
-
-def test_should_let_one_watch_take_several_layers_of_the_same_stack(tmp_path):
-    outcome = watch_state.start_watch(
-        tmp_path, SESSION_A, [LAYER_1, LAYER_2], everyone_alive, find_pr=lambda key: STACK
-    )
-
-    assert outcome["watching"] == [LAYER_1, LAYER_2]
-
-
-# One python3 call that takes the lock and exits, as the skill's
-# start step does while the watch itself keeps polling.
-ONE_SHOT_START = """
-import importlib.util, sys
-spec = importlib.util.spec_from_file_location("watch_state", sys.argv[1])
-module = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(module)
-module.start_watch(sys.argv[2], sys.argv[3], [sys.argv[4]])
-"""
-WATCH_STARTED_AT = datetime(2026, 11, 28, 9, 0, tzinfo=timezone.utc)
-
-
-def set_clock(monkeypatch, moment):
-    monkeypatch.setattr(watch_state, "get_current_time", lambda: moment)
-
-
-def test_should_keep_refusing_a_second_session_after_the_python_call_that_started_the_first_watch_has_exited(tmp_path):
-    subprocess.run(
-        [sys.executable, "-I", "-c", ONE_SHOT_START, str(SCRIPT), str(tmp_path), SESSION_A, PR_1],
-        check=True,
-    )
-
-    outcome = watch_state.start_watch(tmp_path, SESSION_B, [PR_1])
-
-    assert outcome["watching"] == []
-    assert outcome["refused"] == {PR_1: "already watched"}
-
-
-def test_should_refuse_a_second_watch_one_second_before_the_first_lock_expires(tmp_path, monkeypatch):
-    set_clock(monkeypatch, WATCH_STARTED_AT)
-    watch_state.start_watch(tmp_path, SESSION_A, [PR_1])
-
-    set_clock(monkeypatch, WATCH_STARTED_AT + timedelta(hours=4, minutes=3, seconds=59))
-    outcome = watch_state.start_watch(tmp_path, SESSION_B, [PR_1])
-
-    assert outcome["refused"] == {PR_1: "already watched"}
-
-
-def test_should_let_a_second_watch_take_the_pr_four_hours_and_four_minutes_after_the_first_watch_started(tmp_path, monkeypatch):
-    set_clock(monkeypatch, WATCH_STARTED_AT)
-    watch_state.start_watch(tmp_path, SESSION_A, [PR_1])
-
-    set_clock(monkeypatch, WATCH_STARTED_AT + timedelta(hours=4, minutes=4))
-    outcome = watch_state.start_watch(tmp_path, SESSION_B, [PR_1])
-
-    assert outcome["watching"] == [PR_1]
-
-
-def test_should_let_another_session_take_a_pr_the_moment_its_watch_stops(tmp_path, monkeypatch):
-    set_clock(monkeypatch, WATCH_STARTED_AT)
-    watch_state.start_watch(tmp_path, SESSION_A, [PR_1])
-
-    watch_state.release_watch(tmp_path, SESSION_A, [PR_1])
-
-    outcome = watch_state.start_watch(tmp_path, SESSION_B, [PR_1])
-    assert outcome["watching"] == [PR_1]
-
-
-def test_should_keep_the_lock_of_a_watch_when_another_session_releases_the_same_pr(tmp_path, monkeypatch):
-    set_clock(monkeypatch, WATCH_STARTED_AT)
-    watch_state.start_watch(tmp_path, SESSION_A, [PR_1])
-
-    watch_state.release_watch(tmp_path, SESSION_B, [PR_1])
-
-    outcome = watch_state.start_watch(tmp_path, SESSION_B, [PR_1])
-    assert outcome["refused"] == {PR_1: "already watched"}
-
-
-def test_should_count_a_lock_owner_alive_only_while_its_process_runs():
-    finished = subprocess.Popen([sys.executable, "-c", ""])
-    finished.wait()
-
-    assert watch_state.is_process_running({"pid": os.getpid()}) is True
-    assert watch_state.is_process_running({"pid": finished.pid}) is False
-    assert watch_state.is_process_running({}) is False
-
-
-def test_should_let_a_session_start_again_on_a_pr_whose_lock_it_already_holds(tmp_path, monkeypatch):
-    set_clock(monkeypatch, WATCH_STARTED_AT)
-    watch_state.start_watch(tmp_path, SESSION_A, [PR_1])
-
-    outcome = watch_state.start_watch(tmp_path, SESSION_A, [PR_1])
-
-    assert outcome == {"watching": [PR_1], "refused": {}}
+    assert outcome == {"watching": [PR_2], "refused": {PR_1: "not found"}}
 
 
 def test_should_refuse_a_state_that_cannot_be_saved_as_json_and_leave_no_file_behind(tmp_path):

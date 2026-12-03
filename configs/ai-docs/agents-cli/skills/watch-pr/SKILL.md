@@ -41,7 +41,7 @@ Polling, waiting, clones, fixing and review-thread handling are all documented, 
     and the previous poll's end. A head without checks still gets 45 minutes
     for CI checks to appear.
 
-- `scripts/watch_state.py` stores each watch's state and holds the per-PR lock that keeps two watches off one PR.
+- `scripts/watch_state.py` stores watch state for each PR.
 
 ## Polling, clones and call failures
 
@@ -141,11 +141,7 @@ Check them at the end of every poll, in this order. The deploy flag adds the mer
 
 - The last poll was reached, per "Fix rounds", and neither rule above holds at it: stop with stop reason "window ended".
 
-Never start another poll after a stop.
-
-- On every stop, release the watch's locks with `release_watch` in `scripts/watch_state.py`, then print the outcome block.
-  - Why: an unreleased lock keeps a later watch off the same PRs until it
-    expires, one poll interval (4 minutes) after the watch window.
+Never start another poll after a stop. Print the outcome block when the watch stops.
 
 ## After-merge deploy watch
 

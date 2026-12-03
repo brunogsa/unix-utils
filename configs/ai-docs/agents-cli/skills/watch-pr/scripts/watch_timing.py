@@ -1,4 +1,4 @@
-"""Timing shared by PR polling and watch locks."""
+"""Timing for PR polling."""
 
 from datetime import timedelta
 
