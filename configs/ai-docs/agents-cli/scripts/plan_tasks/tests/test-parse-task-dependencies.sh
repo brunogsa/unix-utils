@@ -1,22 +1,20 @@
 #!/usr/bin/env bash
-# test-parse-task-dependencies.sh - plain-bash test file for
-# parse-task-dependencies.sh, the one parser of the Task
-# Breakdown's **Depends on** grammar.
-#
-# Usage:
-#   bash test-parse-task-dependencies.sh
-#
-# Exits 0 when every assertion passes, non-zero otherwise.
-# No bats dependency by design, matching the other scripts in
-# this skill's test suite.
 
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SCRIPT="$script_dir/parse-task-dependencies.sh"
+SCRIPT="$script_dir/parse-task-dependencies.py"
+
+# Rerun under an allowlisted environment, so no inherited
+# credential or user configuration reaches the scripts under test.
+if [ "${PLAN_READER_TEST_ISOLATED-}" != 1 ]; then
+  exec env -i PLAN_READER_TEST_ISOLATED=1 PATH="$PATH" LC_ALL=C bash "${BASH_SOURCE[0]}" "$@"
+fi
 
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
+export HOME="$work_dir/home"
+mkdir "$HOME"
 
 pass_count=0
 fail_count=0
@@ -34,12 +32,9 @@ assert_eq() {
   fi
 }
 
-# run_script - invokes parse-task-dependencies.sh against a
-# plan-file fixture, capturing stdout/stderr/exit code into
-# VERDICT_OUT/VERDICT_ERR/VERDICT_EXIT.
 run_script() {
   local plan_file="$1"
-  bash "$SCRIPT" "$plan_file" >"$work_dir/stdout.txt" 2>"$work_dir/stderr.txt"
+  "$SCRIPT" "$plan_file" >"$work_dir/stdout.txt" 2>"$work_dir/stderr.txt"
   VERDICT_EXIT=$?
   VERDICT_OUT=$(cat "$work_dir/stdout.txt")
   VERDICT_ERR=$(cat "$work_dir/stderr.txt")
@@ -162,7 +157,7 @@ it_should_report_a_missing_section_when_the_plan_has_no_task_breakdown_heading()
 it_should_error_on_a_missing_plan_file_and_on_a_wrong_argument_count() {
   run_script "$work_dir/absent.md"
   assert_eq "should error on a missing plan file (exit code)" "2" "$VERDICT_EXIT"
-  bash "$SCRIPT" >/dev/null 2>&1
+  "$SCRIPT" >/dev/null 2>&1
   assert_eq "should error on a wrong argument count (exit code)" "2" "$?"
 }
 

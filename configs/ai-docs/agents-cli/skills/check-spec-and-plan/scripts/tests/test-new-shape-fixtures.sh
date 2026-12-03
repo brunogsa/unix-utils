@@ -184,14 +184,14 @@ it_should_pass_tasks_dag_on_the_new_shape_plan() {
   local out rc
   out=$("$sdd_scripts_dir/../../../scripts/read-plan-tasks" validate-tasks "$plan_file" 2>&1)
   rc=$?
-  assert_eq "check-tasks-dag.sh should pass on the new-shape plan's Task Breakdown" "0" "$rc"
+  assert_eq "check-tasks-dag.py should pass on the new-shape plan's Task Breakdown" "0" "$rc"
 }
 
 it_should_pass_pr_dag_on_the_new_shape_plan() {
   local out rc
   out=$("$sdd_scripts_dir/../../../scripts/read-plan-tasks" validate-prs "$plan_file" 2>&1)
   rc=$?
-  assert_eq "check-pr-dag.sh should pass on the new-shape plan's PR Breakdown" "0" "$rc"
+  assert_eq "check-pr-dag.py should pass on the new-shape plan's PR Breakdown" "0" "$rc"
 }
 
 it_should_pass_test_distribution_on_the_new_shape_plan() {
@@ -205,8 +205,8 @@ it_should_parse_the_new_shape_pr_breakdown_row() {
   local out rc
   out=$("$sdd_scripts_dir/../../../scripts/read-plan-tasks" pr-breakdown "$plan_file" 2>&1)
   rc=$?
-  assert_eq "parse-pr-breakdown.sh should parse the new-shape PR Breakdown (exit code)" "0" "$rc"
-  assert_contains "parse-pr-breakdown.sh should emit the PR-1 row with its Tasks and Branch" "PR-1	1, 2" "$out"
+  assert_eq "parse-pr-breakdown.py should parse the new-shape PR Breakdown (exit code)" "0" "$rc"
+  assert_contains "parse-pr-breakdown.py should emit the PR-1 row with its Tasks and Branch" "PR-1	1, 2" "$out"
 }
 
 it_should_not_block_the_stop_hook_on_a_clean_new_shape_pair() {

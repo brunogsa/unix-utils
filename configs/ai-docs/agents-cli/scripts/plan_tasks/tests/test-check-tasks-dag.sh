@@ -1,21 +1,20 @@
 #!/usr/bin/env bash
-# test-check-tasks-dag.sh - plain-bash test file for
-# check-tasks-dag.sh.
-#
-# Usage:
-#   bash test-check-tasks-dag.sh
-#
-# Exits 0 when every assertion passes, non-zero otherwise.
-# No bats dependency by design, matching the other scripts in
-# this skill's test suite.
 
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SCRIPT="$script_dir/check-tasks-dag.sh"
+SCRIPT="$script_dir/check-tasks-dag.py"
+
+# Rerun under an allowlisted environment, so no inherited
+# credential or user configuration reaches the scripts under test.
+if [ "${PLAN_READER_TEST_ISOLATED-}" != 1 ]; then
+  exec env -i PLAN_READER_TEST_ISOLATED=1 PATH="$PATH" LC_ALL=C bash "${BASH_SOURCE[0]}" "$@"
+fi
 
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
+export HOME="$work_dir/home"
+mkdir "$HOME"
 
 pass_count=0
 fail_count=0
@@ -46,14 +45,10 @@ assert_contains() {
   fi
 }
 
-# run_script - invokes check-tasks-dag.sh against a plan-file
-# fixture, capturing stderr/exit code into
-# VERDICT_ERR/VERDICT_EXIT (stdout is discarded - these tests
-# assert on exit code and diagnostic presence only).
 run_script() {
   local plan_file="$1"
   local err_file="$work_dir/stderr.txt"
-  bash "$SCRIPT" "$plan_file" >/dev/null 2>"$err_file"
+  "$SCRIPT" "$plan_file" >/dev/null 2>"$err_file"
   VERDICT_EXIT=$?
   VERDICT_ERR=$(cat "$err_file")
 }

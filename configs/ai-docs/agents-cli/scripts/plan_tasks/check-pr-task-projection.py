@@ -6,8 +6,8 @@ partition, respects PR order.
 Usage:
   check-pr-task-projection.py <plan-file>
 
-check-tasks-dag.sh validates the Task Breakdown's own graph.
-check-pr-dag.sh validates the PR Breakdown's own graph.
+check-tasks-dag.py validates the Task Breakdown's own graph.
+check-pr-dag.py validates the PR Breakdown's own graph.
 Neither validates the PROJECTION of one onto the other, so a
 plan can pass both individually while still being wrong: a
 task in an early PR can depend on a task that lives in a
@@ -63,7 +63,7 @@ from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 PLAN_SECTION = SCRIPT_DIR / "plan-section.py"
-PARSE_TASK_DEPENDENCIES = SCRIPT_DIR / "parse-task-dependencies.sh"
+PARSE_TASK_DEPENDENCIES = SCRIPT_DIR / "parse-task-dependencies.py"
 
 # One "### PR-N." heading opens each entry.
 #
@@ -72,7 +72,7 @@ PARSE_TASK_DEPENDENCIES = SCRIPT_DIR / "parse-task-dependencies.sh"
 # recognized.
 #
 # Which one applies is decided per section in parse_pr_entries,
-# mirroring check-pr-dag.sh's own boundary choice.
+# mirroring check-pr-dag.py's own boundary choice.
 #
 # Either shape tolerates the optional "[<status>]" marker around
 # the label.
@@ -143,7 +143,7 @@ def parse_pr_entries(section: str):
 
 def parse_task_entries(plan_file: Path) -> dict[str, list[str]]:
     """Return task id -> the task ids it depends on, read via
-    parse-task-dependencies.sh, the one **Depends on**
+    parse-task-dependencies.py, the one **Depends on**
     parser. Any failure there ends this script with the
     parser's own exit code and diagnostic: 1 for a plan
     defect, 2 for a usage error."""
@@ -167,7 +167,7 @@ def parse_task_entries(plan_file: Path) -> dict[str, list[str]]:
 def get_ancestor_prs(pid: str, pr_deps: dict[str, list[str]]) -> set[str]:
     """Return every PR reachable by following "Depends on"
     edges from pid, cycle-safe via the visited set (a genuine
-    PR-graph cycle is check-pr-dag.sh's own diagnostic, not
+    PR-graph cycle is check-pr-dag.py's own diagnostic, not
     this script's)."""
     seen: set[str] = set()
     stack = list(pr_deps.get(pid, []))
