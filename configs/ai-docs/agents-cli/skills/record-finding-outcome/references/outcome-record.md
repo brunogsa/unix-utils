@@ -68,7 +68,7 @@ its source (`developer`, `reviewer`, or `assumed`) from the caller.
 
 ## One final record per finding
 
-Every run ends with exactly one final record per finding, or the finding appears in one of these three lists of the run report:
+For each finding requiring a record under the selection rules, the run ends with exactly one final record or the finding appears in one of these three lists of the run report:
 
 - Failed to apply, pending retry.
 - A failed record write, named in the run's warning so it is never silently missing.
