@@ -17,7 +17,7 @@ later PR the early PR never lists as a dependency.
 dispatches the task before its real prerequisite has run.
 
 Extracts "## Task Breakdown" and "## PR Breakdown" via
-plan-section.sh (never a per-line regex - PR Breakdown
+plan-section.py (never a per-line regex - PR Breakdown
 entries wrap across physical lines, and a line-oriented
 read silently drops the wrapped clause).
 A "### N. [Clarify] ..." task settles a question only an
@@ -62,7 +62,7 @@ import sys
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-PLAN_SECTION = SCRIPT_DIR / "plan-section.sh"
+PLAN_SECTION = SCRIPT_DIR / "plan-section.py"
 PARSE_TASK_DEPENDENCIES = SCRIPT_DIR / "parse-task-dependencies.sh"
 
 # One "### PR-N." heading opens each entry.

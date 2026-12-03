@@ -1,0 +1,144 @@
+#!/usr/bin/env -S PYTHONCOERCECLOCALE=0 python3
+import os
+import runpy
+import subprocess
+import sys
+from pathlib import Path
+
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+FENCES = runpy.run_path(str(SCRIPTS / "parse-fences.py"))
+FENCE_CLOSER_WHITESPACE = " \t"
+USAGE = "usage: plan-section.py <plan-file> <marker> <heading-pattern>"
+
+
+def main(args):
+    if args in (["-h"], ["--help"]):
+        print_help()
+        return 0
+    if len(args) != 3:
+        print(USAGE, file=sys.stderr)
+        return 2
+
+    plan_file, marker, pattern = args
+    try:
+        records = read_records(plan_file)
+    except FileNotFoundError:
+        write_error(f"error: plan file not found: {plan_file}")
+        return 2
+    except OSError as error:
+        write_error(f"error: cannot read plan file {plan_file}: {error.strerror}")
+        return 2
+
+    fence_lines = [record.decode("latin-1") for record in records]
+    opener_line = FENCES["find_unclosed_fence"](
+        fence_lines, closing_whitespace=FENCE_CLOSER_WHITESPACE
+    )
+    if opener_line is not None:
+        write_error(f"error: unclosed code fence opened at line {opener_line} in {plan_file}")
+        return 2
+
+    try:
+        body = section_body(records, fence_lines=fence_lines, marker=marker, pattern=pattern)
+    except subprocess.CalledProcessError as error:
+        return error.returncode
+    except OSError as error:
+        write_error(f"error: cannot run awk to match plan headings in {plan_file}: {error.strerror}")
+        return 2
+
+    for line in body:
+        sys.stdout.buffer.write(line + b"\n")
+    return 0
+
+
+def read_records(plan_file):
+    if not os.path.isfile(plan_file):
+        raise FileNotFoundError(plan_file)
+
+    with open(plan_file, "rb") as document:
+        return [record.removesuffix(b"\n") for record in document]
+
+
+def section_body(records, *, fence_lines, marker, pattern):
+    prefix = os.fsencode(marker) + b" "
+    headings = heading_rows(records, fence_lines=fence_lines, prefix=prefix)
+    titles = [records[row][len(prefix):] for row in headings]
+    matches = matching_rows(titles, pattern=pattern)
+    if not matches:
+        return []
+
+    first_match = matches[0]
+    start_row = headings[first_match] + 1
+    next_heading = first_match + 1
+    stop_row = headings[next_heading] if next_heading < len(headings) else len(records)
+    return without_trailing_formatting(records[start_row:stop_row])
+
+
+def heading_rows(records, *, fence_lines, prefix):
+    headings = []
+    in_fence, fence_marker, fence_length = False, "", 0
+    for row, (record, fence_line) in enumerate(zip(records, fence_lines)):
+        in_fence, fence_marker, fence_length = FENCES["toggle_fence"](
+            fence_line,
+            in_fence,
+            fence_marker,
+            fence_length,
+            closing_whitespace=FENCE_CLOSER_WHITESPACE,
+        )
+        if not in_fence and record.startswith(prefix):
+            headings.append(row)
+    return headings
+
+
+def matching_rows(records, *, pattern):
+    if not records:
+        return []
+
+    # Keep the host AWK's POSIX regex and locale rules.
+    matched = subprocess.run(
+        ["awk", "-v", f"pat={pattern}", "$0 ~ pat { print NR - 1 }"],
+        input=b"\n".join(records) + b"\n",
+        stdout=subprocess.PIPE,
+        check=True,
+    )
+    return [int(number) for number in matched.stdout.splitlines()]
+
+
+def without_trailing_formatting(body):
+    formatting_rows = set(matching_rows(body, pattern=r"^(---)?[[:space:]]*$"))
+    end = end_before_blank_lines(body, formatting_rows=formatting_rows, end=len(body))
+    if end - 1 in formatting_rows:
+        end = end_before_blank_lines(body, formatting_rows=formatting_rows, end=end - 1)
+    return body[:end]
+
+
+def end_before_blank_lines(body, *, formatting_rows, end):
+    while end - 1 in formatting_rows and not body[end - 1].startswith(b"---"):
+        end -= 1
+    return end
+
+
+def write_error(message):
+    sys.stderr.buffer.write(os.fsencode(message + "\n"))
+
+
+def print_help():
+    print("""plan-section.py - extract the first matching Markdown section
+
+Usage:
+  read-plan-tasks section <plan-file> <marker> <heading-pattern>
+  plan-section.py <plan-file> <marker> <heading-pattern>
+
+Pass a heading marker such as ## or ###. The POSIX extended regular
+expression matches the heading text after the marker and one space.
+Anchor both ends for an exact match. Use [.] to match a literal dot.
+The next heading at the same level ends the section. Fenced headings
+are ignored. Trailing blank lines and a final divider are trimmed.
+
+stdin: unused
+stdout: section body, or empty if no heading matches
+exit: 0 on success, 2 for invalid input or an unclosed code fence""")
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

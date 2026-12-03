@@ -77,7 +77,7 @@ esac
 # Checked BEFORE form detection, for both forms: a missing task
 # heading is a plan defect whichever Test Design form the plan
 # uses.
-section=$("$script_dir/plan-section.sh" "$plan" "###" "^${task_n}[.]")
+section=$("$script_dir/plan-section.py" "$plan" "###" "^${task_n}[.]")
 
 if [ -z "$section" ]; then
   echo "error: no '### $task_n.' task heading found in $plan" >&2

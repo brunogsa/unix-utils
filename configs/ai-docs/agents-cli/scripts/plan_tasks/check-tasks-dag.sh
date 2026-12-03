@@ -21,7 +21,7 @@
 #       (diagnostic on stderr).
 #
 #   2 - gate could not run: wrong arg count, plan file missing,
-#       or a code fence plan-section.sh rejects.
+#       or a code fence the section reader rejects.
 
 set -eo pipefail
 

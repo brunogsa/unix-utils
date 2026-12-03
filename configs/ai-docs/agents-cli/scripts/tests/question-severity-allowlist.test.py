@@ -30,7 +30,6 @@ OPEN_QUESTION_MARKER_FILES = {
     "skills/check-spec-and-plan/scripts/check-open-questions.awk",
     "skills/check-spec-and-plan/scripts/check-open-questions.sh",
     "skills/check-spec-and-plan/scripts/tests/test-check-open-questions.sh",
-    "scripts/plan_tasks/tests/test-plan-section.sh",
     "skills/plan-status-markers/SKILL.md",
 }
 OTHER_PROSE_FILES = {

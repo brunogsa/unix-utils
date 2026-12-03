@@ -11,7 +11,7 @@
 # exit: 0 parsed; 1 plan defect: an unparsable field, no Task
 #       Breakdown section, or no task entries; 2 usage error:
 #       wrong arg count, plan file missing, or a fence
-#       plan-section.sh rejects (diagnostic on stderr)
+#       the plan section reader rejects (diagnostic on stderr)
 
 set -eo pipefail
 
@@ -29,7 +29,7 @@ fi
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-section=$("$script_dir/plan-section.sh" "$plan_file" "##" '^Task Breakdown[[:space:]]*$')
+section=$("$script_dir/plan-section.py" "$plan_file" "##" '^Task Breakdown[[:space:]]*$')
 
 # Each task entry looks like:
 #   ### N. [<status>] Title
@@ -120,7 +120,7 @@ if [ -n "$ungrammatical" ]; then
   exit 1
 fi
 
-# plan-section.sh prints nothing for both a missing heading and
+# The reader prints nothing for both a missing heading and
 # an empty section, so the heading is probed separately to keep
 # the two diagnostics from sending a reader hunting for entries
 # in a section that does not exist.

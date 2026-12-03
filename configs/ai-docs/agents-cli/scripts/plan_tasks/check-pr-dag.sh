@@ -46,7 +46,7 @@ fi
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-section=$("$script_dir/plan-section.sh" "$plan_file" "##" '^PR Breakdown[[:space:]]*$')
+section=$("$script_dir/plan-section.py" "$plan_file" "##" '^PR Breakdown[[:space:]]*$')
 
 trimmed=$(printf '%s' "$section" | sed '/^[[:space:]]*$/d')
 
