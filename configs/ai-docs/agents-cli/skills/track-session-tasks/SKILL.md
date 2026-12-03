@@ -16,6 +16,9 @@ Accept the approved plan or task entries, the running CLI, and the requested sta
 - [Instruction] Seed the live tasklist from every approved plan before executing it, including a single task or a plan approved in chat.
   - [Why] The tasklist preserves the approved scope and progress across turns regardless of where the plan was written.
 
+- [Instruction] In Codex, seed one live entry for each approved plan task, including gates and clarifications that produce no commit.
+  - [Why] Combining approved tasks hides which outcomes have landed and which still block dependents.
+
 - [Instruction] Use `<session scratchpad>/tasklist.md` as the sole live tasklist in Codex.
   - [Why] The HUD reads this session's file, so it reflects the same task state the agent sees.
 
@@ -30,8 +33,21 @@ Accept the approved plan or task entries, the running CLI, and the requested sta
 - [Instruction] On request, use `open-in-tmux` to show Codex's full tasklist file in a side pane.
   - [Why] The HUD preview leaves details and past work in the file.
 
-- [Instruction] Create a TaskList entry as a Task only when it produces one or more small, isolated commits of its own; anything smaller is a Sub-Step under its parent.
+- [Instruction] Size work that changes the repo around one outcome with its own small, isolated commit or commits.
   - [Why] Without a commit boundary an AI fragments the plan into steps no reviewer can take one at a time.
+
+  - [Example] Adding a command and migrating an independent caller get separate entries. Edits and checks for each outcome go under its entry as sub-steps.
+
+- [Instruction] In Codex, split ad hoc work before starting into independently verifiable outcomes sized like [to-plan](../to-plan/SKILL.md) tasks.
+  - [Why] An entry that spans several outcomes stays open after some are already delivered.
+
+- [Instruction] Give each Codex task a completion condition in its plan or task description.
+  - [Why] A named check lets the agent close the entry as soon as it satisfies its own outcome.
+
+- [Instruction] Split an active Codex task's remaining work when it grows to cover multiple independently verifiable outcomes.
+  - [Why] Splitting the remainder makes earned progress visible while the rest proceeds.
+
+  - [Example] Keep the existing ID and history for the original outcome. Append IDs for the other outcomes and record any prerequisites with `**Blocked by**`.
 
 - [Instruction] In Claude Code, build the task subject using the ID returned by `TaskCreate`.
   - [Why] The manual id is referenceable in chat immediately, and pinning the system id keeps later updates unambiguous.
@@ -54,6 +70,12 @@ Accept the approved plan or task entries, the running CLI, and the requested sta
   - [Why] The HUD uses the status line as the source of truth.
 
   - [Example] `**Status**: in_progress` after a blank line. Status values are `pending`, `in_progress`, `completed`, `dropped`, and `canceled`. Omitted status means `pending`.
+
+- [Instruction] Mark a Codex task `in_progress` when its work starts.
+  - [Why] The HUD entry then reflects what the agent is actively working on.
+
+- [Instruction] Mark a Codex task `completed` as soon as its completion condition passes and its commits land, if it has any.
+  - [Why] Waiting until batch end makes finished tasks look open while later work proceeds.
 
 - [Instruction] Record Codex task prerequisites as `**Blocked by**: #12, #13` below the status, before the description.
   - [Why] The HUD locks the task until every prerequisite has status `completed`.
