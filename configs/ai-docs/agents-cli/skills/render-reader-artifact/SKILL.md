@@ -78,7 +78,7 @@ When an interactive page wins, produce it with the native **Artifact tool** - ho
 - Load the `artifact-design` skill BEFORE writing the page (the harness mandates it), and `dataviz` before any chart/graph/dashboard.
 - Publishing sends the content to claude.ai hosting - an external service - so the propose-first gate below is the consent moment.
 
-Fall back to a **local single-file `.html`** only when hosting is wrong: sensitive content that must not leave the machine, or a page that must open offline.
+Fall back to a **local single-file `.html`** when the native Artifact tool is unavailable in Codex, or when hosting is unsuitable: sensitive content that must not leave the machine, or a page that must open offline.
 
 - To share an existing `.md`, run `md-to-html` (below) - never hand-reimplement it.
 - A hand-authored local page must be one self-contained file with zero external references.
