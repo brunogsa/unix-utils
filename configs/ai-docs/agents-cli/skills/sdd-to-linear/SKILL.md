@@ -97,7 +97,7 @@ Set initiative, project, the `Application` label, the `Issue Type` label, and th
 
 The body carries the tasks that roll into that PR, in the user's own content shape, never Acme's suggested body.
 
-Write every Linear issue in PT-BR, matching the user's flat rule for PR and Linear text.
+Write every Linear issue in PT-BR. For a non-PT-BR plan entry, settle the translated title and body before export and use that same title for lookup and creation. Preserve tags, identifiers and task structure.
 
 After each successful create, write that issue's URL into the plan's `**Linear**:` field for that PR, wrapped in backticks.
 
@@ -145,7 +145,7 @@ Write the comments and the project description in PT-BR, the same rule as the is
 
 ### 6. Handle failure
 
-**A write failure partway stops the export.**
+**A failed issue create or update stops the export.**
 
 - Report which PRs got issues and which did not.
 
@@ -157,7 +157,7 @@ Write the comments and the project description in PT-BR, the same rule as the is
 
 - Name that specific relation, finish the rest of the export, and never report a clean export over a partial one.
 
-- Apply the same rule to a rejected comment write and a rejected project-description write.
+- Record a rejected comment or project-description write and continue the remaining eligible operations.
 
 - Name the specific comment, by its PR, or the description that did not land, and finish the rest of the export.
 
