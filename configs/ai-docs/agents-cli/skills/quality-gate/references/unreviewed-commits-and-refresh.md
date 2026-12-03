@@ -7,7 +7,7 @@ Read this in §6.2 with `<REVIEWED>` and `<FINAL_HEAD>`. Use the SHA from final 
 List `git log --format='%h %s' <REVIEWED>..<FINAL_HEAD>`. With no commits the list reads `none`.
 - Why: the legs reviewed `<REVIEWED>`, so a commit landed after it has no review yet.
 
-Append `## Unreviewed commits` with that list to the verdict, rewriting it through `~/unix-utils/configs/ai-docs/agents-cli/scripts/write-atomically.py`.
+Append `## Unreviewed commits` with that list to the verdict, using one Edit or apply_patch operation that checks the current end of the file.
 
 ## Refresh the PR description
 

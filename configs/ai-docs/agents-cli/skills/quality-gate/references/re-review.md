@@ -15,7 +15,7 @@ The stamp is a `Reviewed commit: <sha>` line.
   missing-verdict rule below if a remote stamp has no matching complete verdict. Posted findings
   suppress duplicate comments.
 
-A complete verdict has the stamp and `## Unreviewed commits`. Write that section last with `write-atomically.py` to exclude interrupted runs.
+A complete verdict has the stamp and `## Unreviewed commits`. Write that section last in a single editor operation against the checked file ending to exclude interrupted runs.
 
 Use a complete `Review scope: intent only` verdict for the range and intent fingerprint.
 Read the latest earlier complete code verdict for code findings and receipts.

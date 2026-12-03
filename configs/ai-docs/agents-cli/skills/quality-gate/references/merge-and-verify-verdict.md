@@ -4,7 +4,7 @@ Read this in §4.1 after a leg produced a file or intent preparation produced a 
 
 ## Merge and assemble
 
-**No leg file or new intent finding** → skip this step. Otherwise confirm each leg's file first, per [`confirmation-pass.md`](confirmation-pass.md), then merge the available sources.
+**No leg file, new intent finding or failed leg to report** → skip this step. Otherwise confirm each leg's file first, per [`confirmation-pass.md`](confirmation-pass.md), then merge the available sources.
 
 Record the source paths and the merged path in CWD. Run `git branch --show-current` as its own call and replace each `/` in the name with `-`.
 Run `date "+verdict_quality-gate_<branch-slug>_%Y-%m-%d_%H:%M.md"` with that slug written literally.

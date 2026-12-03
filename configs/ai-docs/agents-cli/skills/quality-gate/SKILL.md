@@ -93,7 +93,7 @@ Verify each declared output path exists and contains its expected verdict or exp
 
 ### 4.1. Merge the legs' files into one verdict
 
-With no leg file or intent finding, skip this step. Otherwise follow [`references/merge-and-verify-verdict.md`](references/merge-and-verify-verdict.md) to merge, assemble, verify, then settle the scout tasks on Pass.
+Skip this step only when there is no leg file, intent finding or failed leg to report. Otherwise follow [`references/merge-and-verify-verdict.md`](references/merge-and-verify-verdict.md) to merge, assemble, verify, then settle the scout tasks on Pass.
 
 On Pass, [`references/item-lifecycle.md`](references/item-lifecycle.md) then drains the run's Scout, Side and Harness TaskList items into findings or `SKIPPED (<reason>)` lines; read it for the lock, offload and delete rules.
 
@@ -127,7 +127,7 @@ Runs after §6 with a recorded `<REVIEWED>`, including when there was nothing to
 
 ## 7. Close with a report
 
-**Open with the timing report**: mark the last open phase's `end` first, then paste the output of `scripts/quality-gate-clock.py report <RUN_DIR> --repo <repo name> --branch <branch>` verbatim. A non-zero exit reports `timing: not measured`, never an empty table, because a missing measurement must never read as a fast run.
+**Open with the merged-or-closed warning when applicable, then the timing report. Otherwise open with timing**: mark the last open phase's `end` first, then paste the output of `scripts/quality-gate-clock.py report <RUN_DIR> --repo <repo name> --branch <branch>` verbatim. A non-zero exit reports `timing: not measured`, never an empty table, because a missing measurement must never read as a fast run.
 
 Point the user to `scripts/quality-gate-clock.py history` for cross-run timings.
 
