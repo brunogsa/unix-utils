@@ -1576,6 +1576,17 @@ describe('check-comment-format', () => {
       const unlexable = unlexableFixture();
       assertContains(run(['--skip-unknown', violating, unlexable]).out, 'WIDTH');
     });
+
+    it('should skip Markdown in a mixed run even with a language override', () => {
+      const prose = `# ${AGGREGATOR}\n`;
+      const markdown = put('notes.MD', prose);
+      const source = readonlyFixture();
+      const result = run(['--skip-unknown', '--lang', 'python', markdown, source]);
+      assert.equal(result.status, 1);
+      assertContains(result.out, source);
+      assert.equal(result.out.includes(markdown), false);
+      assert.equal(fs.readFileSync(markdown, 'utf8'), prose);
+    });
   });
 
   describe('failure scenarios', () => {
@@ -1702,6 +1713,14 @@ describe('check-comment-format', () => {
     it('should still exit 2 on an unlexable file without --skip-unknown', () => {
       const file = unlexableFixture();
       assert.equal(run([file]).status, 2);
+    });
+
+    it('should refuse to check or rewrite Markdown as Python comments', () => {
+      const prose = `# ${AGGREGATOR}\n`;
+      const file = put('notes.md', prose);
+      assert.equal(run(['--lang', 'python', file]).status, 2);
+      assert.equal(run(['--fix', '--lang', 'python', file]).status, 2);
+      assert.equal(fs.readFileSync(file, 'utf8'), prose);
     });
 
     it('should still name the language it cannot tell without --skip-unknown', () => {

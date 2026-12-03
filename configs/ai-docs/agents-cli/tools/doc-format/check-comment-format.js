@@ -214,6 +214,7 @@
 
 'use strict';
 
+const path = require('node:path');
 const { tryResolveLanguage } = require('./comment_format/languages');
 const { parseArgs } = require('./comment_format/cli_args');
 const { readUtf8File, checkFile, getChangedLineSet, reportContentLoss } = require('./comment_format/checking');
@@ -224,17 +225,25 @@ function main() {
     parseArgs(process.argv.slice(2));
   let anyHit = false;
 
+  const isMarkdown = (file) => path.extname(file).toLowerCase() === '.md';
+  const markdown = files.find(isMarkdown);
+  if (markdown && !skipUnknown) {
+    console.error(`check-comment-format.js: Markdown is not source code: ${markdown}`);
+    process.exit(2);
+  }
+  const sourceFiles = files.filter((file) => !isMarkdown(file));
+
   // Every input is read before any is checked or fixed, so an
   // unreadable later file exits 2 before any stdout or rewrite.
   const textByFile = new Map();
-  for (const file of files) textByFile.set(file, readUtf8File(file));
+  for (const file of sourceFiles) textByFile.set(file, readUtf8File(file));
 
   // Dropping the unlexable members here, before any other
   // per-file work, keeps them out of the scope resolution and
   // the exit status alike.
   const targets = skipUnknown
-    ? files.filter((file) => tryResolveLanguage(file, textByFile.get(file), lang) !== null)
-    : files;
+    ? sourceFiles.filter((file) => tryResolveLanguage(file, textByFile.get(file), lang) !== null)
+    : sourceFiles;
 
   // Scope is resolved up front for the same reason: a file with
   // no changed-line scope exits 2 before any stdout or rewrite.
