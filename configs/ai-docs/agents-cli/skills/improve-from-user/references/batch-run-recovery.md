@@ -43,7 +43,7 @@ These rules cover a run that stops, a cluster the developer defers, a landing th
     - Merged: record the merge date as the landing date, and the learnings read "change landed".
     - Closed unmerged: list the learnings as queued again.
     - State unread (timeout, 5xx, 429, 403, network drop): keep them pending and report the failure.
-    - Report the pending-PR learnings captured outside the window among the leftovers, from `read_window`'s `outside_window` list.
+    - Report the pending-PR learnings captured outside the window among the leftovers, from `settle_pending_prs()`’s `still_pending` results whose capture date precedes the window.
     - When the store already deleted their source records, still list them as queued again, carried by their PR, and count none as expired unprocessed.
 
   - An open PR with red CI still reads "pending: <PR url>".

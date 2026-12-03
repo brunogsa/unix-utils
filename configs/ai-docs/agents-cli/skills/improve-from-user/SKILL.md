@@ -43,7 +43,7 @@ Its "Batch run recovery" section points to [`references/batch-run-recovery.md`](
 - **AGENTS.md** (`~/.claude/CLAUDE.md`) -- high-level principles, workflow rules, TL;DRs
 - **Skills** (`~/.claude/skills/*/SKILL.md`) -- detailed examples, domain knowledge, tool docs
 
-Every run shares one write-target rule, resolved by `scripts/resolve-repo-targets.py`: before writing anywhere, it checks that `~/.claude/CLAUDE.md` and `~/.claude/skills/*` are still live symlinks.
+Every run shares one write-target rule, resolved by `scripts/resolve-repo-targets.py`: before writing anywhere, it rejects an existing nonsymlink at ~/.claude/CLAUDE.md or ~/.claude/skills. Verify the specific tracked target before writing.
 
 A detached regular file - left behind by `/config` or `update-config`'s temp+rename - makes it die loudly rather than silently write a file the repo no longer tracks.
 
