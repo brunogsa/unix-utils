@@ -44,7 +44,7 @@ Keep a follow-up turn for what a batch's own output revealed - a file a grep hit
 
 1. Read the plan (scoped to the given task ids, if any) and the test suite the caller points you to.
 
-2. For each AC in the task's `## Task Details` entry, check a planned or existing test exercises it.
+2. For planned-test presence, follow the supplied matching procedure. Check each acceptance criterion against the tests when the caller requests behavioral coverage.
 
    Presence alone doesn't pass; the test must exist and cover the stated behavior.
 
