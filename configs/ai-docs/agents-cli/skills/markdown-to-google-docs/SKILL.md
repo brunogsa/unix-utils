@@ -76,7 +76,7 @@ The command above applies three bundled assets, so every doc looks the same with
 
   - 6pt after a paragraph or a list, and no gap inside a list.
 
-- `assets/tablebullets.lua` - turns every table into bullets, so the doc contains no tables.
+- `assets/tablebullets.lua` - converts tables without merged cells to bullets and rejects tables with merged cells.
   - Each row becomes a top-level bullet holding its first cell; each other column becomes a sub-bullet `<header>: <value>`, skipping empty cells.
 
   - A table caption becomes a paragraph before the list.
@@ -93,9 +93,9 @@ The filters run in that order: tablebullets, then listend.
 
 - **Regenerate the reference doc:** run `pandoc -o default-ref.docx --print-default-data-file reference.docx`, then `python3 <skill>/scripts/mkref.py default-ref.docx out.docx [body]`, with the body size in half-points.
 
-### 2. Ask the user how to deliver (it's their call)
+### 2. Use the requested delivery method or ask when it remains open
 
-Filling an **existing** doc in place needs the Drive re-auth above; a zero-setup fallback exists. Surface both:
+Filling an **existing** doc in place needs the Drive re-auth above; a zero-setup fallback exists. If the caller has not chosen a method, surface both:
 
 - **Fill an existing doc in place** - same URL, sharing, and revision history are kept; the doc's content is replaced.
   - Best when the user gave you a specific doc link. Needs the `--enable-gdrive-access` re-auth.
@@ -139,7 +139,7 @@ Export the final doc and confirm content landed - diagrams, headings, key text, 
 
 ```bash
 python3 <skill>/scripts/gdoc_upload.py export <fileId> <scratchpad>/final.html
-grep -o '<img ' <scratchpad>/final.html | wc -l          # = expected diagram count; use -o | wc -l, NOT grep -c
+grep -o '<img ' <scratchpad>/final.html | wc -l          # = expected total count of rendered diagrams and ordinary images; use -o | wc -l, NOT grep -c
 grep -oE '<h[1-6]' <scratchpad>/final.html | sort | uniq -c
 grep -o '<table' <scratchpad>/final.html | wc -l          # expected 0: every table became bullets
 ```
