@@ -2,7 +2,7 @@
 
 ## Every line traces to an AC (toggle)
 
-Dispatch `agent(subAgent=plan-reviewer, title=Judge machinery-to-AC traceability)` with plan and spec: every piece of machinery must trace to a spec AC or requirement.
+Dispatch `agent(subAgent=plan-reviewer, title=Judge machinery-to-AC traceability)` with the plan and any paired spec. Trace each piece of machinery to a spec AC or requirement, or to the plan’s task acceptance criteria for a plan-only run.
 
 Output: untraceable items (empty = pass); block if non-empty - cut it, or earn an AC. Exempt `[Clarify]` tasks.
 
