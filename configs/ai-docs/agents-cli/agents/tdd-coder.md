@@ -192,7 +192,9 @@ Before touching code:
      text(await tools.exec_command({cmd:"cd /absolute/workspace && <capture command>",yield_time_ms:1000}));
      ```
 
-     If the capture returns a running session, poll it in a standalone call with its session ID.
+     If capture returns a running session, immediately poll its session ID
+     with standalone calls until it exits. An intervening exec call can make
+     the hook lose the connection between the capture and its output.
 
      ```js
      text(await tools.write_stdin({session_id:12345,chars:"",yield_time_ms:1000}));
