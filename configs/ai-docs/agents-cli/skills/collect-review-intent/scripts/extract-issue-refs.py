@@ -49,7 +49,7 @@ KEY_BODY = r"[A-Z][A-Z0-9]{1,9}-[0-9]{1,7}"
 #
 # "abcPROJ-123" and "PROJ-12345678" are rejected, while
 # "feat/PROJ-123-fix" and "(PROJ-123)" are accepted.
-BARE_KEY = re.compile(rf"(?<![A-Za-z0-9])({KEY_BODY})(?![0-9])")
+BARE_KEY = re.compile(rf"(?<![A-Za-z0-9])({KEY_BODY})(?![A-Za-z0-9])")
 
 # Keys inside URLs are matched case-insensitively.
 LINEAR_URL_KEY = re.compile(
