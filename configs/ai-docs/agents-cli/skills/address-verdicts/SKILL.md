@@ -166,7 +166,7 @@ Why two marks: [`references/design-rationale.md`](references/design-rationale.md
 
 ## 6. Close with a report
 
-After §4.1, validate the §2 test command using [`references/validation-receipts.md`](references/validation-receipts.md). The quality-gate handoff and stack mode own their final validation, per [`references/lens-dispatch.md`](references/lens-dispatch.md) and [`references/stack-mode.md`](references/stack-mode.md).
+Choose the §2 validation command under the global local-suite eligibility rules. After §4.1, validate the §2 test command using [`references/validation-receipts.md`](references/validation-receipts.md). The quality-gate handoff and stack mode own their final validation, per [`references/lens-dispatch.md`](references/lens-dispatch.md) and [`references/stack-mode.md`](references/stack-mode.md).
 
 - Red is reported, never fixed: list each failing test and the commit range covered, under its own heading.
 - No test command (§2 under `--auto`): report `full suite: not run (no test command)` as a failure, never as clean.

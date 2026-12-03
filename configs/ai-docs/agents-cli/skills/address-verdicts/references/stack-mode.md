@@ -177,7 +177,7 @@ Walk the tree parent before children, siblings by PR number. Every "stop" below 
 
    - Wait for that result before step 9. A failed run or a poll timeout stops the subtree.
 
-9. Move to the next branch in walk order.
+9. Advance to a higher PR only after all lower unmerged PRs on its ancestry need human action alone. Hold the subtree while agent work remains.
 
 A direct child added on a merge-forward request runs steps 1-4 and 7-8 with no marked finding: the merge brings its parent's fixes in, and the push follows whenever the merge changed HEAD.
 
