@@ -105,13 +105,13 @@ function jira-api-request() {
 }
 
 # Check if a Jira API response contains errors
-# Usage: echo "$response" | jira-check-error
+# Usage: printf '%s' "$response" | jira-check-error
 # Returns 0 if no error, 1 if error found
 function jira-check-error() {
   local response
   response=$(cat)
 
-  if printf '%s' "$response" | grep -q '"errorMessages"'; then
+  if printf '%s' "$response" | jq -e '((.errorMessages // []) | length) > 0 or ((.errors // {}) | length) > 0' >/dev/null 2>&1; then
     local error_messages
     error_messages=$(printf '%s' "$response" | jq -r '.errorMessages[]? // empty' 2>/dev/null)
     local errors

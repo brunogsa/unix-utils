@@ -222,7 +222,8 @@ function upsert-jira-issue() {
   local project="$1"
   local issue_type="$2"
   local summary="$3"
-  local extra_fields="${4:-{}}"
+  local extra_fields="${4-}"
+  [[ -n "$extra_fields" ]] || extra_fields="{}"
 
   if [[ -z "$project" ]] || [[ -z "$issue_type" ]] || [[ -z "$summary" ]]; then
     echo "Usage: upsert-jira-issue <project> <issue-type> <summary> [json-fields]" >&2
@@ -250,7 +251,7 @@ function upsert-jira-issue() {
   if [[ -n "$existing_key" ]]; then
     # Issue exists, update it
     echo "Found existing issue: ${existing_key}, updating..." >&2
-    update-jira-issue "$existing_key" "$extra_fields"
+    update-jira-issue "$existing_key" "$extra_fields" || return $?
     echo "$existing_key"
   else
     # Issue doesn't exist, create it
