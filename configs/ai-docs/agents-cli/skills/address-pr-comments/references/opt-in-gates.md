@@ -34,7 +34,7 @@ This is a distinct mechanism from row 2 / 1c above, not a rerun of it. 1c runs t
 
 This gate is repo-wide, actively fixes any regression the batch itself introduced, then blocks the push until the repo is green. A "no" to row 2 has no bearing on whether row 4's internal baseline dispatch runs.
 
-Both dispatches below use the repo's **full**, repo-wide lint + test commands - the same ones you'd run before opening a PR, not just this batch's files.
+Check the global full-suite eligibility rule before either dispatch. If ineligible, report the requested gate unavailable and hold publication. Both eligible dispatches use the repo's **full**, repo-wide lint + test commands - the same ones you'd run before opening a PR, not just this batch's files.
 
 **Baseline - dispatched at the start of step 6, before the first cluster edit.**
 
@@ -63,7 +63,7 @@ What step 7 does with the verdict:
 
 - `GREEN` - return to step 7 and collect focused evidence for any changed target before drafting and judging the batch.
 
-- `GREEN-WITH-EXCEPTIONS` - perform the same recheck and carry the Scout and Unclassifiable lists into step 10.
+- `GREEN-WITH-EXCEPTIONS` - hold publication if a required suite entry is missing. Otherwise perform the same recheck and carry the Scout and Unclassifiable lists into step 10.
 
 - `HALT` - hold publication and report the runner's surviving red set.
 
