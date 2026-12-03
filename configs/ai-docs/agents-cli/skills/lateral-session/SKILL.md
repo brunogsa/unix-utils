@@ -104,6 +104,7 @@ A start that exits closes its window within ~0.3s and loses the error while `new
 | Exit 2, `lateral-session: refused - missing hand-off file: <path>` | Name the path. The window did not open and nothing was copied. Leave the entry open and write the missing file first. |
 | Exit 2, `lateral-session: refused - missing hand-off scratchpad: <dir>` | Name the dir. The window did not open and nothing was copied. Leave the entry open. |
 | Exit 2, `lateral-session: refused - hand-off copy failed into: <dir>` | Name the dir and say the copy may be partial. The window did not open. Leave the entry open. |
+| Exit 2, other `lateral-session: refused` message | Quote the argument refusal and leave the entry open. |
 | Any other non-zero exit | Name that it was tmux's `new-window` that failed, quote its stderr, leave the entry open. |
 | User later reports the window closed at once | Re-open the entry. |
 
