@@ -18,7 +18,7 @@ Hand-invented prompts encode the author's guess at real usage; transcripts are o
    - The baseline runs with no skill, or the pre-change skill snapshot - spawn both in the same turn, not with-skill first and baselines later.
    - Both carry `model=sonnet` for the reason "Skill evals target `sonnet`" gives in SKILL.md: the bar is the model driving most day-to-day sessions, not the stronger one running the loop.
 
-   - Save outputs under `<skill-name>-workspace/iteration-<N>/eval-<id>/{with_skill,without_skill}/outputs/`.
+   - Save outputs under `<skill-name>-workspace/iteration-<N>/eval-<id>/{with_skill,without_skill}/run-<N>/outputs/`.
 
 2. **While runs are in flight, draft assertions** - objectively verifiable checks with descriptive names. Subjective qualities (style, tone) are better judged by the human reviewer than forced into an assertion.
 

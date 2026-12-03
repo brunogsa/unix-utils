@@ -68,7 +68,7 @@ cloud-deploy/
 - [Instruction] Skim skill-creator's upstream changes for ideas worth stealing, never to re-sync wholesale.
   - [Why] Treating it as a live dependency again reintroduces the overwrite risk that absorbing it removed.
 
-- [Instruction] Run this skill's eval loop (`scripts/run_loop.py`, `scripts/run_eval.py`, `eval-viewer/generate_review.py`) with `--model claude-sonnet-5` as the pass/fail bar.
+- [Instruction] Run this skill's eval loop (`scripts/run_loop.py`, `scripts/run_eval.py`) with `--model claude-sonnet-5` as the pass/fail bar.
   - [Why] Opus- and fable-class models trigger more reliably than sonnet, so grading against them tests the wrong population.
 
 See [`references/eval-workflow.md`](references/eval-workflow.md) for the full run/grade/improve process.
