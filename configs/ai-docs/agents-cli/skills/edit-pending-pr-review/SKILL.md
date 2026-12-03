@@ -11,8 +11,7 @@ accept routed findings, the local verdict and earlier posting receipts. Follow
 [staging](references/stage.md) to publish and save the reviewed originals.
 Return verified IDs, exact bodies, their anchor locations and the review URL.
 
-For read, revise or remove, recover the matching verified ID and staged body
-from the original run. A legacy verdict is sufficient only when repository,
+For a staged finding, recover the matching verified ID and staged body from the original run. For a marker-only comment explicitly requesting its own removal, verify the authenticated author, draft membership, ID and exact current body. Verify its parent ID for a reply. A legacy verdict is sufficient only when repository,
 PR, review, reviewed commit and the particular finding can be matched
 unambiguously. For a human-authored reply, verify its membership in the
 pending review and its parent through GraphQL `replyTo`.
