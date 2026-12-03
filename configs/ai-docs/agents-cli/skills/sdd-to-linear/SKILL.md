@@ -107,9 +107,9 @@ After the run's first issue lands, write the plan's document-level `Linear:` lin
 
 A run that writes zero issues writes no `Linear:` line, matching the zero-PR rule.
 
-Once every issue this run creates exists, mirror the plan's dependency graph: write each PR's `Depends on` as a `blockedBy` relation on that PR's issue through `save_issue`.
+Once every issue this run creates exists, mirror the plan's dependency graph: for writable targets only, write each PR's `Depends on` as a `blockedBy` relation on that PR's issue through `save_issue`.
 
-Also, on each PR issue holding at least 1 task whose `**Depends on**:` lists a clarify task, write a `blockedBy` relation pointing at that clarify task's issue.
+Also, on each writable PR issue holding at least 1 task whose `**Depends on**:` lists a clarify task, write a `blockedBy` relation pointing at that clarify task's issue.
 
 Write relations only after all the issues exist, because a relation needs both endpoints.
 
@@ -121,7 +121,7 @@ Why: Linear documents no cycle detection and no depth limit on `blocks`/`blocked
 
 Rejecting cyclic or inconsistent graphs locally keeps an uncheckable cycle out of Linear.
 
-Once the issues exist, write each PR's decisions as one comment on that PR's issue through `save_comment`.
+Once the issues exist, skip handed-back issues and write each writable PR's decisions as one comment on that PR's issue through `save_comment`.
 
 The comment carries the decisions recorded in the tasks that roll into that PR, and the alternatives each one discarded.
 
@@ -149,7 +149,7 @@ Write the comments and the project description in PT-BR, the same rule as the is
 
 - Report which PRs got issues and which did not.
 
-- Write the `**Linear**:` field only for the issues actually created.
+- Write the `**Linear**:` field for issues successfully created or uniquely verified as existing matches.
 
 - Never retry silently. Offer the retry to the user instead.
 
