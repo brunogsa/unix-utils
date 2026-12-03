@@ -4,7 +4,7 @@
 A separate report on the review skills' escape counts, outside the run order above. It adds no step; Steps 0-7 stay as they are.
 
 ```bash
-$S/claude-usage-report.py --review-measures [--change-date YYYY-MM-DD] > <scratchpad>/review-measures.txt 2>&1; echo "exit: $?"; tail -60 <scratchpad>/review-measures.txt
+$S/claude-usage-report.py --review-measures [--change-date YYYY-MM-DD] > <scratchpad>/review-measures.txt 2>&1; rc=$?; echo "exit: $rc" >> <scratchpad>/review-measures.txt; tail -60 <scratchpad>/review-measures.txt; exit "$rc"
 ```
 
 - `--change-date` is a UTC date; with it, each skill's rates and percentiles also read before and after that date.

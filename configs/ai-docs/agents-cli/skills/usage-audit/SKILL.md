@@ -44,7 +44,7 @@ git ls-files configs/ai-docs/agents-cli/skills/usage-audit/usage-history/snapsho
 ### Step 2 - Backfill the missing days
 
 ```bash
-$S/claude-usage-report.py --backfill --since <SINCE> > <scratchpad>/usage-report.txt 2>&1; echo "exit: $?"; tail -40 <scratchpad>/usage-report.txt
+$S/claude-usage-report.py --backfill --since <SINCE> > <scratchpad>/usage-report.txt 2>&1; rc=$?; echo "exit: $rc" >> <scratchpad>/usage-report.txt; tail -40 <scratchpad>/usage-report.txt; exit "$rc"
 ```
 
 - **Never re-implement the aggregation**; `--rebuild` is the only other flag this flow uses.
@@ -160,7 +160,7 @@ $S/build-usage-viewer.py --open
 
   - The backlog holds the user's standing questions; without a per-audit pull, fresh hypotheses crowd them out indefinitely.
 
-- **End by offering to commit** the new snapshots plus the experiments edits - never commit without the user's ask.
+- Commit the verified snapshot and experiment changes under the global commit rule.
 
   - Uncommitted history dies with the working tree, but this repertoire is the user's record, so the commit is theirs.
 
