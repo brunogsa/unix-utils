@@ -37,7 +37,7 @@ Skip every `verdict_*.md` file, even inside a named folder: an `[AI!]` tag in a 
 
 ## Workflow
 
-This runs entirely inline in the main session - no subagent fan-out.
+Handle markers inline, subject to the large-scan exception below. The optional follow-up reviews use the dispatch workflow in review-fix-diff.
 
 It's the current experiment: earlier versions delegated gather+classify+cluster to a Haiku subagent, but on real usage that added a full agent round-trip (tokens, tool calls, latency).
 
@@ -116,7 +116,7 @@ See "When a subagent might still help" below for the one case worth revisiting.
 
 6. **Report back compactly.** Reply with the tasks created/executed and their file:line references, not a full transcript of every file region you read.
    - Report once, after all clusters are resolved - never an incremental report per cluster.
-   - When step 5 ran, append its two report paths, top findings, and the tail pair's apply-offer to this report.
+   - When step 5 ran, append the three review verdict paths, top findings, and the applicable apply offer to this report.
 
 7. **Print the done marker.** After every other step, print this as the last line of your main-session output, alone on its own line:
 
