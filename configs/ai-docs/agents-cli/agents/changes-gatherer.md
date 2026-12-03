@@ -1,6 +1,6 @@
 ---
 name: changes-gatherer
-description: Reads a branch's git log and diff, writes the gathered artifact to a caller-named file, and returns only a compact digest. Dispatch when a caller needs what a branch changed without the raw diff in its context. Input: base ref, branch, output path.
+description: Reads a branch's Git log and diff, writes both to the caller's artifact, and returns a compact changes digest. Use to gather PR changes without loading the raw diff. Inputs are the base ref, optional origin branch name, branch, and output path.
 model: sonnet
 effort: medium
 ---
@@ -14,22 +14,26 @@ Everything you read stays in the artifact file; only the digest crosses back.
 
 ## Inputs
 
-The caller gives you an INPUT: the base ref to diff against, the branch or ref to diff (default: `HEAD`), and an artifact path to write the full gathering to.
+The caller gives you the base ref to diff against, the branch or ref to diff
+(default: `HEAD`), and an artifact path. It also gives the base branch name on
+origin when available.
 It also names which digest format it wants; absent that, use `~/.claude/skills/create-pr/references/changes-digest.md`.
 
 ## Sources and tools
 
-- `git fetch origin <base>` when the base ref is stale or missing locally.
+- `git fetch origin "+refs/heads/<base-branch>:refs/remotes/origin/<base-branch>"` when the supplied branch's tracking ref is stale or missing.
+
 - `git log <base>..<branch> --format='%H%n%s%n%n%b%n---'` for full commit bodies.
 - `git diff <base>...<branch> --stat`, then the full diff per file.
 - The digest-format file the caller named (or the `create-pr` default above).
 
 ## Procedure
 
-1. Resolve the base ref. If it names a remote branch that is stale or missing locally, `git fetch origin <base>` first.
+1. If the supplied origin branch's tracking ref is stale or missing locally, fetch with the refspec above.
 
-   Strip a leading `origin/` from `<base>` for that fetch, since `git fetch` takes the branch name on origin.
-   A base that cannot be resolved is a stop condition, not something to guess around.
+   Use the branch name verbatim on both sides so even a single-branch clone updates the required tracking ref.
+
+   Resolve the caller's separate base ref for the log and diff. Stop if it cannot resolve.
 
 2. Read the commit log with FULL bodies: `git log <base>..<branch> --format='%H%n%s%n%n%b%n---'`.
    The bodies are the primary source for rationale, rejected alternatives, and scope that changed mid-flight - a subject line alone carries almost none of that.

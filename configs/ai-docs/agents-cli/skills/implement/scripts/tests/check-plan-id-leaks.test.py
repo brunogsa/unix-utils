@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -7,6 +8,12 @@ import pytest
 SCRIPT = Path(__file__).resolve().parent.parent / "check-plan-id-leaks.py"
 
 GIT_IDENTITY = ["-c", "user.name=Test Runner", "-c", "user.email=test@example.com"]
+GIT_ENV = {
+    "PATH": os.environ["PATH"],
+    "GIT_CONFIG_GLOBAL": os.devnull,
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "GIT_ALLOW_PROTOCOL": "file",
+}
 
 SPEC_PATH = "core/test/foo.spec.ts"
 
@@ -25,6 +32,7 @@ def git(repo, *args):
         capture_output=True,
         text=True,
         check=True,
+        env=GIT_ENV,
     )
 
 
@@ -61,6 +69,7 @@ def run_script(repo, *args):
         cwd=repo,
         capture_output=True,
         text=True,
+        env={**GIT_ENV, "HOME": str(repo.parent)},
     )
 
 
@@ -115,6 +124,29 @@ class TestHappyPath:
 
 
 class TestCornerCases:
+    def test_reports_new_plan_ids_when_two_branches_share_origins_default_name(self, tmp_path):
+        repo = make_repo(tmp_path)
+        git(repo, "update-ref", "refs/remotes/origin/main", "main")
+        git(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+        add_spec_lines(repo, "    // AC-9 T4")
+        git(repo, "branch", "origin/main")
+        git(repo, "update-ref", "refs/remotes/origin/remotes/origin/main", "HEAD")
+
+        result = run_script(repo)
+
+        assert result.returncode == 1
+        assert f"{SPEC_PATH}:4:" in result.stdout
+
+    def test_uses_local_base_when_a_tag_looks_like_its_missing_origin_ref(self, tmp_path):
+        repo = make_repo(tmp_path)
+        add_spec_lines(repo, "    // AC-9")
+        git(repo, "tag", "refs/remotes/origin/main")
+
+        result = run_script(repo)
+
+        assert result.returncode == 1
+        assert result.stdout.splitlines() == [f"{SPEC_PATH}:4: AC-9 - // AC-9"]
+
     @pytest.mark.parametrize(
         "doc_path",
         [

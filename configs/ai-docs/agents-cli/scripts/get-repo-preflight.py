@@ -42,7 +42,7 @@ DEFAULT_LOG_COUNT = 20
 COMMANDS_PER_FILE_CAP = 5
 MAX_DECLARER_BYTES = 256 * 1024
 
-RESOLVE_BASE_REF_SCRIPT = Path(__file__).resolve().parent / "resolve-base-ref.sh"
+RESOLVE_BASE_REF_SCRIPT = Path(__file__).resolve().parent / "resolve-base-ref.py"
 
 # The declarer precedence a caller would follow by hand:
 # the repo's own instructions first, then its package
@@ -151,7 +151,7 @@ def resolve_base_ref(cwd: Path, requested_base: str | None) -> str | None:
     if requested_base:
         return requested_base
     result = subprocess.run(
-        ["bash", str(RESOLVE_BASE_REF_SCRIPT)],
+        [sys.executable, str(RESOLVE_BASE_REF_SCRIPT)],
         cwd=cwd,
         capture_output=True,
         text=True,
@@ -409,7 +409,7 @@ def main() -> int:
     )
     parser.add_argument(
         "--base",
-        help="base ref to log against; defaults to resolve-base-ref.sh's answer",
+        help="base ref to log against; defaults to the output of resolve-base-ref.py",
     )
     parser.add_argument(
         "--log-count",

@@ -36,7 +36,7 @@ assert_eq() {
 # mktemp dir with a single "master" branch and one commit
 # adding tracked.txt, "master" left checked out as HEAD.
 #
-# Base resolution falls back to resolve-base-ref.sh's local
+# Base resolution falls back to resolve-base-ref.py's local
 # "master" lookup, so this repo needs no origin remote.
 # Echoes the repo path.
 make_scratch_repo() {

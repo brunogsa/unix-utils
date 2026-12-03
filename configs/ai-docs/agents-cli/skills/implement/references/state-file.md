@@ -15,6 +15,7 @@ Each state file has exactly this shape:
   "phase": "tasks",
   "start_sha": "<HEAD before this run touched anything>",
   "batch_base_sha": "",
+  "base": { "ref": "<Git ref chosen in pre-flight>", "branch_override": null },
   "tasks": [{ "id": "1", "status": "pending", "depends_on": [], "branch": "", "worktree_path": "" }],
   "attempts": [],
   "gate_dispatches": 0,
@@ -32,6 +33,11 @@ Each state file has exactly this shape:
 
 - `start_sha` is `git rev-parse HEAD`, identical in every unit's file - the run's anchor.
 - `batch_base_sha` stays `""` until that unit starts (§3.2) - a dependent PR branches off its parent, so its base doesn't exist yet.
+
+- Seed `base.ref` with the Git ref chosen in §1.2 and `base.branch_override` with the exact explicit branch name, or `null` for resolver output.
+
+  On resume, recover both choices from the original pre-flight record if the state file lacks `base`.
+
 - One `tasks[]` entry per task-id that unit resolved, flipped to `"in_progress"` at dispatch.
   - `branch` / `worktree_path` are set only for a per-task worktree; `worktree`, `pr`, `repo_green_gate.wanted`, and `quality_gate.wanted` come from §1.2's chosen values.
   - `quality_gate.auto_fix` is §1.2's auto-fix choice, default true, read only when `wanted` is true.

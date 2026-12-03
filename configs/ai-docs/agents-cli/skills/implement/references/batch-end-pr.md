@@ -54,13 +54,18 @@ A pushed branch with no PR is normal: pushing doesn't depend on a PR being wante
 
     - State this in the dispatch prompt: left unsaid, the agent pushes by default.
 
-    - **`<base-branch>` is the parent PR's branch for a dependent PR; §1.2's base branch, with a leading `origin/` stripped, for a zero-parent PR or a plain `<task-ids>` run.**
+    - **`<base-branch>` is the literal parent PR branch for a dependent PR.**
 
-      Read the parent's branch from its PR Breakdown entry's `Branch:` field - the fail-fast stop predicate guarantees the parent's batch-end push already wrote it.
+      Read its PR Breakdown entry's `Branch:` field verbatim. The fail-fast
+      stop predicate guarantees the parent's batch-end push already wrote it.
+      Give the composer the parent branch's
+      `refs/remotes/origin/<parent-branch>` as its base ref for Git.
 
       - Targeting the confirmed base instead shows the parent's commits inside this PR's diff until the parent merges.
 
-      - `--base` takes a branch name on GitHub, while `resolve-base-ref.sh`, §1.2's default, prints the remote-tracking ref `origin/main` whenever origin/HEAD resolves.
+    - For zero-parent and plain-task runs, pass the unit state's `base.ref` to the composer for Git.
+
+      Use `base.branch_override` verbatim for GitHub. When it is null, apply the automatic-ref rule in [create-pr](../../create-pr/SKILL.md).
 
     - A diamond PR (2+ parents) targets its **first-listed** parent's branch.
 

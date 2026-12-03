@@ -8,7 +8,7 @@
 #   bash test-diffview-in-tmux.sh
 
 # No bats dependency by design - same precedent as
-# scripts/tests/test-resolve-base-ref.sh.
+# scripts/tests/resolve-base-ref.test.py.
 
 # SAFETY: this suite runs inside a live tmux session and must
 # never open a real pane. open-in-tmux.sh exits 2 and prints

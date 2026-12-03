@@ -52,8 +52,14 @@ A gap in evidence, or an ambiguity those steps' rules don't cover, becomes an un
   - Single PR plan or no plan resolved → omit `_pr<N>`, auto-resolved.
   - Count the entries with `/read-plan-tasks pr-breakdown <plan>`, one line per `PR-N`; 2+ → open question **(B) Which PR-N**, setting `<N>` to that number.
 
-- **Resolve the base branch (used by `changes-gatherer` below and by step 4)**: default is `~/unix-utils/configs/ai-docs/agents-cli/scripts/resolve-base-ref.sh`, which falls back from origin/HEAD to local main to local master.
-  - Empty result (none of the three resolve) → omit `--base` in step 4.
+- **Resolve the base ref and GitHub base branch.** The default ref comes from
+  `~/unix-utils/configs/ai-docs/agents-cli/scripts/resolve-base-ref.py`.
+  - For a shortened automatic ref, run
+    `git rev-parse --symbolic-full-name --verify "<base-ref>"`. Remove the
+    `refs/remotes/origin/` or `refs/heads/` prefix from the full ref to obtain
+    the branch name used by GitHub and `git fetch`.
+
+  - When no base resolves, omit `--base` in step 4.
 
 - **Resolve the Jira/Linear ticket ID** -- it prefixes the PR title and fills the `## Jira link` bullet; [`references/ticket-id.md`](references/ticket-id.md) holds the rule and open question **(D) Ticket ID**.
   - A caller-passed ID or "none" is final; never ask.
@@ -62,7 +68,8 @@ A gap in evidence, or an ambiguity those steps' rules don't cover, becomes an un
   - Resolution, digest-scoping, and hand-off rules: [`references/parent-arg.md`](references/parent-arg.md).
 
 - **Delegate diff/log reading to a subagent, and start it HERE** -- dispatch `agent(subAgent=changes-gatherer, title=Gather PR changes digest)` in the background, then continue into the interview below without waiting on it.
-  - Give it the resolved base branch and an absolute artifact path in the session scratchpad (`<scratchpad>/pr-changes.txt`).
+  - Give it the base ref, the branch name on origin, and an absolute artifact
+    path in the session scratchpad (`<scratchpad>/pr-changes.txt`).
 
   - It writes the full commit log and diff there and returns only the **changes digest** (`references/changes-digest.md`).
 
@@ -180,10 +187,9 @@ What to write, how to evidence it, and how to format it: [`references/writing-st
   - `<title>` is the line step 3's agent returned; never compose one here, never drop the flag.
     - Without it `gh` prompts for a title, and this session is not a TTY.
 
-  - `<base-branch>` is the value step 1 resolved, with a leading `origin/` stripped, dropped when empty.
-    - A `<parent>` run → that value is the parent's head branch, resolved in step 1.
-
-    - `--base` takes a branch name on GitHub, while `resolve-base-ref.sh` prints the remote-tracking ref `origin/main` whenever origin/HEAD resolves.
+  - `<base-branch>` is the GitHub branch name from step 1. Omit the flag when empty.
+    - For a `<parent>` run, pass the parent's head branch verbatim, including
+      any `origin/` in its name.
 
   - The user reviews on GitHub, where the rendered body is the artifact they will judge; a chat-side approval would review a different one.
 

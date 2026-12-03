@@ -8,7 +8,7 @@
 #     [<path>...]
 #
 # --base-ref <ref> diffs from <ref>, ahead of the upstream and
-#   of resolve-base-ref.sh.
+#   of resolve-base-ref.py.
 #
 # stdin: none
 # stdout: one "<name>: <path>" line per file written into
@@ -47,8 +47,9 @@ git rev-parse --show-toplevel >/dev/null 2>&1 \
 # tracks a remote, else the repo default branch, which is all
 # a fresh /implement branch has: its tail runs before the
 # first push.
+resolver="$(dirname "${BASH_SOURCE[0]}")/../../../scripts/resolve-base-ref.py"
 base=${explicit_base:-$(git rev-parse --abbrev-ref --symbolic-full-name "@{upstream}" 2>/dev/null)} \
-  || base=$(~/unix-utils/configs/ai-docs/agents-cli/scripts/resolve-base-ref.sh) \
+  || base=$("$resolver") \
   || { echo "prep-refactor-context: could not resolve a base ref (no upstream, no origin/HEAD, no local main or master)" >&2; exit 1; }
 
 # The merge-base, not $base directly: if $base has advanced past

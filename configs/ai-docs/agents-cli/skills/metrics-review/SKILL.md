@@ -11,7 +11,7 @@ Measure the branch against its base, inspect changed paths for performance regre
 
 `/metrics-review [--base-ref <ref>] [--source-only]`
 
-A standalone run creates a scratch run directory and resolves the base with `resolve-base-ref.sh` when omitted. If detection fails, report the failure with its stderr. Outside Git, measure session-edited files and mark Git-only checks unavailable.
+A standalone run creates a scratch run directory and resolves the base with `resolve-base-ref.py` when omitted. If detection fails, report the failure with its stderr. Outside Git, measure session-edited files and mark Git-only checks unavailable.
 
 A caller supplies the absolute run directory, repository, base, reviewed SHA, prepared diff and execution policy. Use the supplied snapshot. Standalone full measurement uses the session ID for its tool map.
 

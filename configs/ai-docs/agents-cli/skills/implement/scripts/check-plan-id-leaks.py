@@ -19,11 +19,9 @@ plan code fences:
 Usage:
   check-plan-id-leaks.py [--base <ref>] [--exclude <glob>]...
 
-  --base     ref to diff from as `<ref>...HEAD`; default: the
-             ref ~/.claude/scripts/resolve-base-ref.sh prints
-             (`origin/<name>` when origin/HEAD is set); when it
-             falls back to a bare local `<name>`,
-             `origin/<name>` is still preferred if fetched
+  --base     ref to diff from as `<ref>...HEAD`. Defaults to the
+             base from resolve-base-ref.py. When it selects a
+             local branch, prefer its fetched origin ref.
   --exclude  extra fnmatch glob of paths to skip, repeatable;
              spec_*.md, plan_*.md and docs/designs/** are
              always skipped
@@ -38,12 +36,14 @@ exit: 0 no leak; 1 at least one leak; 2 usage error, not a git
 
 import argparse
 import fnmatch
+import os
 import re
 import subprocess
 import sys
 from pathlib import Path, PurePosixPath
 
-RESOLVE_BASE_REF = Path.home() / ".claude" / "scripts" / "resolve-base-ref.sh"
+RESOLVE_BASE_REF = Path(__file__).resolve().parents[3] / "scripts" / "resolve-base-ref.py"
+LOCAL_BRANCH_REFS = "refs/heads/"
 
 AC_TOKEN = re.compile(r"\bAC-\d+\b")
 TASK_TOKEN = re.compile(r"\bT\d+\b")
@@ -79,25 +79,31 @@ def is_commit(ref):
 
 
 def find_default_base():
-    """The resolver's ref as printed when it is already
-    `origin/<name>`; for a bare `<name>`, `origin/<name>` when
-    fetched, else the local `<name>`; None when the repo names
-    no base branch."""
-    result = subprocess.run(["bash", str(RESOLVE_BASE_REF)], capture_output=True, text=True)
-    branch = result.stdout.strip()
-    if result.returncode != 0 or not branch:
+    result = subprocess.run([sys.executable, str(RESOLVE_BASE_REF)], capture_output=True)
+    if result.returncode != 0 or not result.stdout:
         return None
 
-    # The resolver prints origin/<name> itself when origin/HEAD
-    # is set; only its bare-name fallback (origin/HEAD unset)
-    # still needs origin/<name> tried first, since a local
-    # branch can lag its fetched remote.
+    base = os.fsdecode(result.stdout).rstrip("\n")
+    full_ref = base
+    if not base.startswith("refs/"):
+        result = subprocess.run(
+            ["git", "rev-parse", "--symbolic-full-name", "--verify", base], capture_output=True
+        )
+        if result.returncode != 0:
+            return None
+        full_ref = os.fsdecode(result.stdout).rstrip("\n")
+    if not full_ref.startswith(LOCAL_BRANCH_REFS):
+        return full_ref or None
 
-    candidates = (branch,) if branch.startswith("origin/") else (f"origin/{branch}", branch)
-    for candidate in candidates:
-        if is_commit(candidate):
-            return candidate
-    return None
+    fetched_ref = f"refs/remotes/origin/{full_ref.removeprefix(LOCAL_BRANCH_REFS)}"
+    return fetched_ref if is_fetched_commit(fetched_ref) else full_ref
+
+
+def is_fetched_commit(full_ref):
+    result = subprocess.run(
+        ["git", "show-ref", "--verify", "--hash", full_ref], capture_output=True
+    )
+    return result.returncode == 0 and is_commit(result.stdout.decode("ascii").strip())
 
 
 def is_excluded(path, extra_globs):

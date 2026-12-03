@@ -14,7 +14,7 @@ When given a prepared context directory, read its receipts and compare the repos
 
 Resolve the repository, merge base, comparison start, and reviewed commit in the caller. The comparison starts at the merge base on a full review and at the prior reviewed commit on an incremental review. Reuse the caller's pinned intent and risk inputs.
 
-For a standalone review without a pinned scope, run `resolve-base-ref.sh` and require a valid HEAD and merge base.
+For a standalone review without a pinned scope, run `resolve-base-ref.py` and require a valid HEAD and merge base.
 
 A base-only request returns the validated base, common ancestor and reviewed commit.
 

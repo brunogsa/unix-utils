@@ -65,8 +65,8 @@ flowchart TD
   end
   n2 --> n2a --> n2b --> n2c --> n2d
   n2d --> n3["3. Step 1 · Load evidence-standards and discover context and proof sources"]:::skill
-  n3 --> n4["4. Resolve base from explicit parent or repository defaults"]
-  n4 --> n5["5. Dispatch changes-gatherer · agent-pinned · background · ∥ with input resolution"]:::dispatch
+  n3 --> n4["4. Resolve the Git base ref and literal origin branch when available"]
+  n4 -->|"Git ref and optional origin branch"| n5["5. Dispatch changes-gatherer · agent-pinned · background · ∥ with input resolution"]:::dispatch
   n5 --> n6{"6. Spec, plan batch, evidence, ticket, or report choice unresolved?"}
   n6 -->|"Yes"| n6a["6a. Ask each unresolved question in one interview"]:::gate --> n7
   n6 -->|"No"| n7["7. Create ideal file with resolved answers in its hidden comment"]:::state
@@ -108,7 +108,7 @@ flowchart TD
 ~~~mermaid
 flowchart TD
   n17["17. Step 4 · Push the branch, setting its upstream when absent"]:::state
-  n17 --> n18["18. Create draft PR with title, body file, and base when resolved"]:::hook
+  n17 --> n18["18. Create draft PR with title, body file, and literal base branch when resolved"]:::hook
   n18 --> n19{"19. Branch already has an open PR?"}
   n19 -->|"Yes"| n19a["19a. Use existing PR number and schedule a body update"] --> n21
   n19 -->|"No"| n21
@@ -161,12 +161,12 @@ def create_pr(parent=None, risk_tier_file=None):                 # 1 ·
 
     # 3 · Step 1 · Discover spec and plan, evidence, and delivery report independently.
     context = load_and_discover_sources()
-    base = resolve_parent_or_default_base(parent)              # 4 ·
-    gatherer = dispatch_changes_gatherer(base)                 # 5 ·
+    base_ref, origin_branch = resolve_parent_or_default_base(parent)  # 4 ·
+    gatherer = dispatch_changes_gatherer(base_ref, origin_branch)     # 5 ·
     selection = resolve_paths_batch_and_ticket(context)        # 6 ·
     if selection.has_questions:
         selection = interview_once(selection)                  # 6a ·
-    ideal_path = record_resolved_answers(selection, base)      # 7 ·
+    ideal_path = record_resolved_answers(selection, base_ref, origin_branch)  # 7 ·
     appendix, tier = derive_appendix_and_risk(selection, risk_tier_file)  # 8 ·
     digest = collect_digest(gatherer)                          # 9 ·
 
@@ -179,13 +179,13 @@ def create_pr(parent=None, risk_tier_file=None):                 # 1 ·
     while not exists_and_nonempty(final_body):                  # 15 · Step 4
         finalizer = redispatch_pr_finalizer(finalizer)          # 15a ·
         final_body, title = collect_final_body_and_title(finalizer)
-    pull_request, existed = publish_draft(base, final_body, title)  # 16 ·
+    pull_request, existed = publish_draft(origin_branch, final_body, title)  # 16 ·
     refresh_if_triggered(pull_request, final_body, existed)
 
 
-def publish_draft(base, final_body, title):
+def publish_draft(origin_branch, final_body, title):
     push_branch_setting_upstream_when_needed()                 # 17 · Step 4
-    draft = create_draft_pr(base, final_body, title)            # 18 ·
+    draft = create_draft_pr(origin_branch, final_body, title)   # 18 ·
     existed = already_open(draft)                              # 19 ·
     if existed:
         draft = resolve_existing_pr(draft)                     # 19a ·

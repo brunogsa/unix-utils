@@ -93,17 +93,9 @@ Resolve candidates with this decision tree - it never prompts; ambiguity becomes
 
 ### 1.2. Pre-flight defaults, stated - never asked
 
-Take a default for every run option below, then state the chosen values in chat as assumptions, in one block, before the first dispatch.
+Before dispatch, state all chosen options in one chat block so the developer can correct assumptions without a pre-flight interview.
 
-Each default matches what the run would pick anyway, so asking only delays the dispatch.
-
-The stated block keeps every assumption visible and correctable.
-
-A choice the developer already wrote in the invocation or conversation overrides its default - read it, never ask it.
-
-Examples of such a choice: "no PRs", "stack it", "skip quality-gate".
-
-Mid-run `.env` needs are self-served (copied from the original checkout), never asked.
+Use the listed defaults unless the developer already chose otherwise in the invocation or conversation. Copy any needed `.env` mid-run from the original checkout without asking.
 
 - **Worktree**: no - an explicit request turns it on, and §1.4 creates it from HEAD and symlinks files in.
 - **Draft PR at batch end**: yes - decides the PR only.
@@ -134,7 +126,13 @@ Mid-run `.env` needs are self-served (copied from the original checkout), never 
 - **Watch CI after the last push**: yes, with auto-solve of review threads yes - an answer independent of the quality-gate's auto-fix choice.
   - Yes starts `watch-pr` after the run's last push, per [`references/watch-after-push.md`](references/watch-after-push.md), which owns the flags, the cases that start no watch, and the interrupted-watch report.
 
-- **Base branch**: `~/unix-utils/configs/ai-docs/agents-cli/scripts/resolve-base-ref.sh`'s output.
+- **Base ref**: `~/unix-utils/configs/ai-docs/agents-cli/scripts/resolve-base-ref.py`'s output by default.
+
+  For an explicit branch override, validate the literal with `git check-ref-format "refs/heads/<branch>"`.
+
+  Verify `refs/heads/<branch>` exists, falling back to `refs/remotes/origin/<branch>` only when the local branch is absent.
+
+  Stop if neither exists. Save the exact Git ref and the literal override in the state file for batch-end PR dispatch.
 
 Ask only what has no default, in one ask-me call (the glossary's "ask me"):
 

@@ -1,4 +1,4 @@
-"""Blackbox CLI tests for resolve-base-ref.sh.
+"""Blackbox CLI tests for resolve-base-ref.py.
 
 The script prints the base branch ref the five skill docs diff
 against: origin/HEAD's remote-tracking branch, else local main,
@@ -14,16 +14,20 @@ Usage:
 
 import os
 import subprocess
+import sys
 from pathlib import Path
 
-SCRIPT = Path(__file__).parent.parent / "resolve-base-ref.sh"
+import pytest
+
+SCRIPT = Path(__file__).parent.parent / "resolve-base-ref.py"
 
 # Isolated identity and no global/system config, so a fixture
 # never depends on the machine's real git settings.
 GIT_ENV = {
-    **os.environ,
+    "PATH": os.environ["PATH"],
     "GIT_CONFIG_GLOBAL": os.devnull,
     "GIT_CONFIG_NOSYSTEM": "1",
+    "GIT_ALLOW_PROTOCOL": "file",
     "GIT_AUTHOR_NAME": "Test",
     "GIT_AUTHOR_EMAIL": "test@example.com",
     "GIT_COMMITTER_NAME": "Test",
@@ -32,7 +36,7 @@ GIT_ENV = {
 
 
 def _git(repo, *args):
-    subprocess.run(
+    return subprocess.run(
         ["git", "-C", str(repo), *args],
         check=True,
         capture_output=True,
@@ -147,6 +151,30 @@ class TestResolveBaseRefHappy:
 
 
 class TestResolveBaseRefFallback:
+    def test_resolves_the_local_main_branch_when_a_tag_shares_its_name(self, tmp_path):
+        repo = _fresh_repo(tmp_path)
+        _commit_on(repo, "trunk")
+        _git(repo, "tag", "main")
+        _commit_on(repo, "main")
+
+        ref, status = _resolve(repo)
+
+        assert status == 0
+        assert _git(repo, "rev-parse", "--verify", ref).stdout == _git(
+            repo, "rev-parse", "--verify", "refs/heads/main"
+        ).stdout
+        assert _git(repo, "rev-parse", "--symbolic-full-name", "--verify", ref).stdout == (
+            "refs/heads/main\n"
+        )
+
+    def test_uses_main_when_origin_head_points_to_a_local_branch(self, tmp_path):
+        repo = _fresh_repo(tmp_path)
+        _commit_on(repo, "main")
+        _commit_on(repo, "trunk")
+        _git(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/heads/trunk")
+
+        assert _resolve(repo) == ("main", 0)
+
     def test_should_print_local_main_when_origin_head_points_at_a_remote_branch_that_no_longer_exists(
         self, tmp_path
     ):
@@ -186,3 +214,47 @@ class TestResolveBaseRefFailure:
         repo = _fresh_repo(tmp_path)
 
         assert _resolve(repo) == ("", 1)
+
+
+def _resolve_cli(repo, *args, path=GIT_ENV["PATH"]):
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), *args],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        env={**GIT_ENV, "PATH": path},
+    )
+
+
+@pytest.fixture
+def repo_with_main(tmp_path):
+    repo = _fresh_repo(tmp_path)
+    _commit_on(repo, "main")
+    return repo
+
+
+class TestResolveBaseRefCli:
+    @pytest.mark.parametrize("help_flag", ["-h", "--help"])
+    def test_prints_usage_on_stdout_and_exits_zero_for_help(self, repo_with_main, help_flag):
+        result = _resolve_cli(repo_with_main, help_flag)
+
+        assert result.returncode == 0
+        assert "Usage:\n  resolve-base-ref.py\n" in result.stdout
+        assert result.stderr == ""
+
+    def test_rejects_an_unexpected_argument_with_only_a_stderr_diagnostic(self, repo_with_main):
+        result = _resolve_cli(repo_with_main, "--unexpected")
+
+        assert result.returncode == 2
+        assert result.stdout == ""
+        assert "Expected no arguments" in result.stderr
+
+    def test_exits_one_without_output_when_git_is_missing(self, repo_with_main, tmp_path):
+        empty_path = tmp_path / "empty-path"
+        empty_path.mkdir()
+
+        result = _resolve_cli(repo_with_main, path=str(empty_path))
+
+        assert result.returncode == 1
+        assert result.stdout == ""
+        assert result.stderr == ""

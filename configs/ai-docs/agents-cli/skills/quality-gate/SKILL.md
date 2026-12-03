@@ -52,7 +52,7 @@ Read the [risk tier and run count rules](references/run-count-and-flags.md#risk-
 
 ## 1. Validate arguments and resolve the review base
 
-Validate the arguments and require a Git worktree with a committed HEAD. Use `--base-ref` if given. Otherwise run `~/unix-utils/configs/ai-docs/agents-cli/scripts/resolve-base-ref.sh`.
+Validate the arguments and require a Git worktree with a committed HEAD. Use `--base-ref` if given. Otherwise run `~/unix-utils/configs/ai-docs/agents-cli/scripts/resolve-base-ref.py`.
 
 Verify that the base resolves to a commit with a common ancestor with HEAD. Stop on failure before asking questions or dispatching review legs. Use the [base error messages](references/resolve-spec-plan-base.md#base-ref).
 
