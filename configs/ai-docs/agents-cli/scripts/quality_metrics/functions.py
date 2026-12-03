@@ -41,7 +41,7 @@ LOWER_IS_WORSE_METRICS = frozenset({"coverage"})
 
 # Sonar's rule S3776 uses 15 as its default limit, and so does
 # Biome's noExcessiveCognitiveComplexity.
-COGNITIVE_COMPLEXITY_LIMIT = 15
+COGNITIVE_COMPLEXITY_LIMIT = 14
 
 DISPLAY_STEP = Decimal("0.01")
 

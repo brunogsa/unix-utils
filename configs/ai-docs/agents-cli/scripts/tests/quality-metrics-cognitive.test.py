@@ -12,7 +12,7 @@ from quality_metrics_support import (
     SHIPPED_DECLARATION, make_repo, measure_report, run_measure,
 )
 
-COGNITIVE_LIMIT = 15
+COGNITIVE_LIMIT = 14
 
 DECLARATION = """\
 excluded_paths: [dist/]
@@ -79,20 +79,20 @@ def measure_added(tmp_path, file_name, text):
     ids=["python", "typescript"],
 )
 class TestCognitiveComplexityOfTouchedFunctions:
-    def test_should_flag_a_function_at_cognitive_complexity_16_against_limit_15(
-        self, tmp_path, file_name, build
-    ):
-        report = measure_added(tmp_path, file_name, build("route_order", 16))
-
-        assert cognitive_summary(report) == [("route_order", 16, COGNITIVE_LIMIT)]
-        assert violation_names(report) == ["route_order"]
-
-    def test_should_pass_a_function_at_cognitive_complexity_15(
+    def test_should_flag_a_function_at_cognitive_complexity_15_against_limit_14(
         self, tmp_path, file_name, build
     ):
         report = measure_added(tmp_path, file_name, build("route_order", 15))
 
+        assert violation_names(report) == ["route_order"]
         assert cognitive_summary(report) == [("route_order", 15, COGNITIVE_LIMIT)]
+
+    def test_should_pass_a_function_at_cognitive_complexity_14(
+        self, tmp_path, file_name, build
+    ):
+        report = measure_added(tmp_path, file_name, build("route_order", 14))
+
+        assert cognitive_summary(report) == [("route_order", 14, COGNITIVE_LIMIT)]
         assert violation_names(report) == []
 
 
