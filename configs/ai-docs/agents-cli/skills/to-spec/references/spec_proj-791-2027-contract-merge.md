@@ -9,7 +9,7 @@ lines-budget: 2048
 
 # Spec: one merged SALES agreement per 2027 B2C school (ALFA, BETA, GAMA)
 
-Design doc (LLD, PT-BR): [docs/designs/sales-agreements_2027-contract-merge_lld.md](docs/designs/sales-agreements_2027-contract-merge_lld.md), on [PR #2671](https://github.com/acme-org/acme-integrator/pull/2671).
+Design doc (LLD, PT-BR): `docs/designs/sales-agreements_2027-contract-merge_lld.md`, on [PR #2671](https://github.com/acme-org/acme-integrator/pull/2671).
 
 ## Contents
 
@@ -2651,5 +2651,5 @@ Local, untracked files at the repo root that hold this spec's evidence and worki
 
   - `proj-791-evidence/raw-bodies-contact-data/` holds school contact data; never share or upload it.
 
-- Committed design doc: [docs/designs/sales-agreements_2027-contract-merge_lld.md](docs/designs/sales-agreements_2027-contract-merge_lld.md).
+- Committed design doc: `docs/designs/sales-agreements_2027-contract-merge_lld.md`.
   - It absorbed the former ADR 25, which was removed; the single-agreement decision and its discarded alternatives are in its D-01 section.

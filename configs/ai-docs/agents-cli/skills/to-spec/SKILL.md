@@ -11,7 +11,7 @@ Write `spec_<slug>.md` from context that already exists, self-review it, and off
 
 This skill consumes context and never builds it.
 
-It builds no context through an interview - it asks only to settle the written spec's open questions - writes no findings of its own, and appends nothing to any brief or to `notes.md`.
+It builds no context through an interview - it asks about missing end-user proof before drafting and settles remaining open questions in the written spec - writes no findings of its own, and appends nothing to any brief or to `notes.md`.
 
 Why: the skill that produced a finding owns persisting it, so a `to-spec` that had to append would be repairing an upstream skill's omission.
 
