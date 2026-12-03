@@ -20,7 +20,7 @@ commands.
 Union of:
 
 ```bash
-git diff --name-only          # tracked, modified vs HEAD
+git diff --name-only HEAD          # tracked, modified vs HEAD
 git ls-files --others --exclude-standard   # untracked
 ```
 
@@ -41,7 +41,7 @@ fixer agent - a clean tree is a no-op.
 ### 4. Drop deleted files from each batch
 
 For each file in either batch, check whether it was deleted in the working
-tree - `git diff --name-status` showing a `D` status, or the file missing on
+tree - `git diff --name-status HEAD` showing a `D` status, or the file missing on
 disk while `git ls-files` still lists it. Skip a deleted file: don't pass it
 to any fixer, and name it explicitly in the final report as
 skipped-because-deleted.
