@@ -28,7 +28,7 @@ Candidate questions, in priority order (only those whose condition holds are sen
 
 ## Row 4 vs row 2
 
-Row 4 is independent of row 2 - a "yes" here never re-runs row 2's file-scoped 1c baseline. It captures its own full-repo baseline internally (see `opt-in-gates.md`'s "Repo-green gate" section) purely so the pre-push gate has something to diff against; that internal capture is never surfaced as a second baseline question.
+Row 4 is independent of row 2 - a "yes" here never re-runs row 2's selected-command 1c baseline. It captures its own full-repo baseline internally (see `opt-in-gates.md`'s "Repo-green gate" section) purely so the pre-push gate has something to diff against; that internal capture is never surfaced as a second baseline question.
 
 ## Batching rule
 

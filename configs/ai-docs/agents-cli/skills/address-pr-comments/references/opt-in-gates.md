@@ -20,8 +20,8 @@ Discover the runners (cheap probe, no full project scan):
 If multiple or no markers matched, use the persisted step-0 answer instead. Run lint then test:
 
 ```bash
-<lint-cmd> > <scratchpad>/apc-lint.txt 2>&1; echo "exit: $?"; tail -20 <scratchpad>/apc-lint.txt
-<test-cmd> > <scratchpad>/apc-test.txt 2>&1; echo "exit: $?"; tail -30 <scratchpad>/apc-test.txt
+(<lint-cmd> > <scratchpad>/apc-lint.txt 2>&1; rc=$?; echo "exit: $rc" >> <scratchpad>/apc-lint.txt; tail -20 <scratchpad>/apc-lint.txt; exit "$rc")
+(<test-cmd> > <scratchpad>/apc-test.txt 2>&1; rc=$?; echo "exit: $rc" >> <scratchpad>/apc-test.txt; tail -30 <scratchpad>/apc-test.txt; exit "$rc")
 ```
 
 If either is red, abort - fix pre-existing breakage first so cluster commits don't conflate new regressions with old.
@@ -30,11 +30,11 @@ If either is red, abort - fix pre-existing breakage first so cluster commits don
 
 Runs only on a yes to step 0 row 4 - a single toggle covering both the internal baseline dispatch below and the pre-push gate. The user is asked about the pre-push outcome only, never about the baseline capture separately.
 
-This is a distinct mechanism from row 2 / 1c above, not a rerun of it. 1c is file-scoped and only aborts on pre-existing red before starting.
+This is a distinct mechanism from row 2 / 1c above, not a rerun of it. 1c runs the selected commands and aborts on pre-existing red before starting.
 
 This gate is repo-wide, actively fixes any regression the batch itself introduced, then blocks the push until the repo is green. A "no" to row 2 has no bearing on whether row 4's internal baseline dispatch runs.
 
-Unlike 1c's file-scoped discovery, both dispatches below use the repo's **full**, repo-wide lint + test commands - the same ones you'd run before opening a PR, not just this batch's files.
+Both dispatches below use the repo's **full**, repo-wide lint + test commands - the same ones you'd run before opening a PR, not just this batch's files.
 
 **Baseline - dispatched at the start of step 6, before the first cluster edit.**
 
