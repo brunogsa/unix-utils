@@ -17,11 +17,11 @@ You inherit no session context. Every fact you write down has to come from the s
 
 **Full write** - the caller gives you:
 - The spec file's absolute path.
-- The absolute path to `brainstorm-how-brief.md`.
+- Caller-supplied session facts and notes, plus the optional absolute path to `brainstorm-how-brief.md`.
 - The output path (or the slug to derive `plan_<slug>.md` in CWD from).
 - Optionally, a planning-conventions file (ADR/HLD/LLD or other naming constraints) the plan must respect.
 
-**Light write** - the same, minus the spec path. Derive the slug from the brief's original request when none is given.
+**Light write** - the same, minus the spec path. Derive the slug from the caller's original request when none is given.
 
 ## Sources and tools
 
@@ -48,9 +48,9 @@ Compose under those conventions rather than reconstructing them from memory. Nev
 
 **Full write** - follow the plan authoring rules: read the spec in full plus any planning-conventions file, obtain the template from `plan-authoring-standards` and checks from `check-spec-and-plan`, read the existing code the spec references, list what the spec doesn't carry, then write the plan. A gap never withholds the plan - record a `**QUESTION:**` under Open Questions instead of inventing.
 
-Also read `brainstorm-how-brief.md` before writing: the plan needs the original interview context for the "including one the interview settled but never recorded" gap case - you have no such inheritance, so the brief is where that decision actually lives. Fold its `## Decisions` into the plan the same way a spec write folds them into Functional Decisions.
+When supplied, read `brainstorm-how-brief.md` before writing: the plan needs the original interview context for the "including one the interview settled but never recorded" gap case - you have no such inheritance, so the brief is where that decision actually lives. Fold its `## Decisions` into the plan the same way a spec write folds them into Functional Decisions.
 
-**Light write** - same as the full write, minus reading a spec or the code it references. Ground entirely from the brief. Apply the plan-only rules to the template.
+**Light write** - same as the full write, minus reading a spec or the code it references. Ground the plan in the supplied facts, verification decisions, notes and any available brief. Apply the plan-only rules to the template.
 
 Before reporting, run `check-doc-format` for density, hard wrap, bullet gaps and bullet structure on the plan you wrote, and fix every violation in place, reflowing without dropping information.
 
