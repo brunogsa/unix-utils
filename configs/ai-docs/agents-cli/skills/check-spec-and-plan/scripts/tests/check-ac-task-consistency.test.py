@@ -24,6 +24,7 @@ Usage:
   pytest scripts/tests/check-ac-task-consistency.test.py
 """
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -132,10 +133,21 @@ def _write_plan(
 
 
 def _run(*args):
+    # An allowlisted environment with a HOME holding nothing, so
+    # no inherited credential or user configuration reaches the
+    # gate or the plan reader it runs.
+    environment = {
+        "PATH": os.pathsep.join((str(Path(sys.executable).parent), os.defpath)),
+        "LC_ALL": "C",
+        "HOME": "/nonexistent-check-ac-task-consistency-home",
+    }
     return subprocess.run(
         [sys.executable, str(SCRIPT), *args],
         capture_output=True,
         text=True,
+        stdin=subprocess.DEVNULL,
+        env=environment,
+        timeout=60,
     )
 
 
@@ -676,6 +688,50 @@ def test_still_fails_on_a_task_without_a_task_details_entry_when_the_test_design
     result = _run(str(plan))
     assert result.returncode == 1
     assert "Task 2 has no Task Details entry" in result.stderr
+
+
+# A tilde fence whose info string reads like a test call opens a
+# code block; it is not a Test Design row.
+TILDE_OPENER_EXAMPLE = '~~~it("example")\n~~~\n'
+
+
+def test_passes_with_nothing_to_check_when_an_n_a_test_design_shows_a_tilde_fence_whose_info_string_reads_like_a_test(
+    tmp_path,
+):
+    plan = _write_plan(
+        tmp_path,
+        design_body=f"N/A - Provisioning only\n\n{TILDE_OPENER_EXAMPLE}",
+        task_body=CONSISTENT_TASKS,
+        details_body=CONSISTENT_DETAILS,
+    )
+    result = _run(str(plan))
+    assert result.returncode == 0, result.stderr
+    assert "nothing to check" in result.stdout
+
+
+def test_reports_a_wrapped_row_mismatch_at_its_title_line_after_a_tilde_fence_whose_info_string_reads_like_a_test(
+    tmp_path,
+):
+    design = TILDE_OPENER_EXAMPLE + "\n" + (
+        "```\n"
+        'describe("fixture", () => {\n'
+        '  it("should write one Linear issue per plan PR");            // AC-1 T1\n'
+        '  it.each(["title", "body"])(\n'
+        '    "should keep the named PR %s in existing-PR mode"); // AC-2 T2\n'
+        "});\n"
+        "```\n"
+    )
+    plan = _write_plan(
+        tmp_path,
+        design_body=design,
+        task_body=CONSISTENT_TASKS,
+        details_body=ONE_LACKING_DETAILS,
+    )
+    expected_line = _line_of(plan, "existing-PR mode")
+    result = _run(str(plan))
+    assert result.returncode == 1, result.stderr
+    assert f"line {expected_line}: T2 lacks AC-2" in result.stderr
+    assert "T1 lacks" not in result.stderr
 
 
 # Word-boundary guard, the rule check-test-distribution.sh

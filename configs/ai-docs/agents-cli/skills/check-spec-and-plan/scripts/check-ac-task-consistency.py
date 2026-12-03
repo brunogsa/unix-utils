@@ -43,6 +43,7 @@ exit: 0 consistent, or a Test Design reading "N/A - <reason>"
 
 import importlib.util
 import re
+import runpy
 import subprocess
 import sys
 from pathlib import Path
@@ -54,11 +55,6 @@ SECTION_HEADING = re.compile(r"^## ")
 DESIGN_HEADING = re.compile(r"^## Test Design[ \t]*$")
 TASKS_HEADING = re.compile(r"^## Task Breakdown[ \t]*$")
 DETAILS_HEADING = re.compile(r"^## Task Details[ \t]*$")
-DESCRIBE_CALL = re.compile(r'describe\("[^"]*"')
-IT_CALL = re.compile(r'it\("[^"]*"')
-IT_EACH_CALL = re.compile(r'it\.each\(.*\)\("[^"]*"')
-IT_EACH_OPENER = re.compile(r"it\.each\(.*\)\([ \t]*$")
-WRAPPED_TITLE = re.compile(r'^[ \t]*"[^"]*"')
 TASK_HEADING = re.compile(r"^### (\d+)\.")
 SUMMARY_TASK = re.compile(r"<summary>Task (\d+)")
 AC_FIELD = re.compile(r"\*\*Testable Acceptance criteria\*\*")
@@ -92,6 +88,7 @@ NA_ESCAPE = re.compile(r"^N/A([^a-zA-Z]|$)", re.IGNORECASE | re.MULTILINE)
 #
 # Loaded by path because the hyphenated name blocks an import.
 PARSE_FENCES = SCRIPT_DIR.parents[2] / "scripts" / "parse-fences.py"
+DESIGN_TESTS_PATH = SCRIPT_DIR.parents[2] / "scripts" / "plan_tasks" / "extract-design-tests.py"
 _spec = importlib.util.spec_from_file_location("parse_fences", PARSE_FENCES)
 
 # A load failure exits 2, the same as any other diagnostic here.
@@ -100,9 +97,10 @@ try:
         raise ImportError("no import spec")
     parse_fences = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(parse_fences)
+    DESIGN_TESTS = runpy.run_path(str(DESIGN_TESTS_PATH))
 except Exception as error:
     print(
-        f"check-ac-task-consistency.py: cannot load {PARSE_FENCES}: {error}",
+        f"check-ac-task-consistency.py: cannot load a plan reader: {error}",
         file=sys.stderr,
     )
     sys.exit(2)
@@ -113,53 +111,6 @@ toggle_fence = parse_fences.toggle_fence
 def exit_with_usage_error(message):
     print(f"error: {message}", file=sys.stderr)
     sys.exit(2)
-
-
-def find_design_row_lines(lines):
-    """The 1-based plan line number of every Test Design it()
-    row.
-
-    extract-design-tests.sh emits exactly one row per such line
-    and has no line-number mode, so this walk mirrors the four
-    rules its awk shares: the `## ` section bounds
-    (fence-guarded so a fenced sample heading never ends the
-    section early), the describe() skip, and the it() /
-    it.each() match. An it.each() whose title wraps onto the
-    next line is that title line's row, since the annotation
-    sits there. The caller zips the two by position and
-    refuses to guess when the counts disagree."""
-    row_lines = []
-    in_design = False
-    in_fence = False
-    fence_char = ""
-    fence_len = 0
-    is_title_wrapped = False
-
-    for number, text in enumerate(lines, 1):
-        if not in_fence and SECTION_HEADING.match(text):
-            if in_design:
-                break
-            in_design = bool(DESIGN_HEADING.match(text))
-            in_fence, fence_char, fence_len = toggle_fence(
-                text, in_fence, fence_char, fence_len
-            )
-            continue
-        in_fence, fence_char, fence_len = toggle_fence(
-            text, in_fence, fence_char, fence_len
-        )
-        if not in_design:
-            continue
-        if DESCRIBE_CALL.search(text):
-            continue
-        if IT_EACH_OPENER.search(text):
-            is_title_wrapped = True
-            continue
-        is_wrapped_title = is_title_wrapped and WRAPPED_TITLE.match(text)
-        is_title_wrapped = False
-        if is_wrapped_title or IT_EACH_CALL.search(text) or IT_CALL.search(text):
-            row_lines.append(number)
-
-    return row_lines
 
 
 def read_task_headings(lines):
@@ -290,17 +241,14 @@ def find_pairing_mismatches(headings, detail_entries):
 
 
 def read_annotation_rows(plan):
-    """The `<title>\tcrumb\t<ACs>\t<tasks>` rows of the plan's
-    Test Design, delegated to the single-source annotation
-    parser, or None when it finds no it() row at all."""
-    result = subprocess.run(
-        [str(PLAN_READER), "design-tests", "--annotations", str(plan)],
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
-        return None
-    return [line.split("\t") for line in result.stdout.splitlines()]
+    """The plan's Test Design rows with their plan line numbers,
+    read by the one shared extractor so both agree on which line
+    is a row, or None when it finds no it() row at all."""
+    try:
+        rows = DESIGN_TESTS["read_design_rows"](str(plan))
+    except DESIGN_TESTS["PlanSectionError"] as error:
+        exit_with_usage_error(f"cannot read the Test Design rows of {plan}: {error.message}")
+    return rows or None
 
 
 def reads_test_design_na(plan):
@@ -320,36 +268,38 @@ def reads_test_design_na(plan):
     return bool(NA_ESCAPE.search(result.stdout))
 
 
-def find_citation_mismatches(rows, row_lines, headings, declared):
+def find_citation_mismatches(rows, headings, declared):
     """Every cited (task, AC) pair the task's Task Details
     entry does not declare, plus the count of pairs actually
     checked."""
     mismatches = []
     checked = 0
 
-    for row, line in zip(rows, row_lines):
-        acs = row[2].split()
-        for task_token in row[3].split():
-            task = int(task_token[1:])
-            if task not in headings:
-                mismatches.append(
-                    f"line {line}: {task_token} has no task heading"
-                )
-                continue
-            if task not in declared:
-                mismatches.append(
-                    f"line {line}: {task_token} has no "
-                    f"**Testable Acceptance criteria** field"
-                )
-                continue
-            for ac in acs:
-                checked += 1
-                if ac not in declared[task]:
-                    mismatches.append(
-                        f"line {line}: {task_token} lacks {ac}"
-                    )
+    for row in rows:
+        for task_token in row.task_tokens:
+            token_mismatches, token_checked = find_token_mismatches(
+                row, task_token=task_token, headings=headings, declared=declared
+            )
+            mismatches += token_mismatches
+            checked += token_checked
 
     return mismatches, checked
+
+
+def find_token_mismatches(row, *, task_token, headings, declared):
+    """One cited task's mismatches on a row, and how many of
+    the row's ACs were checked against its declared set."""
+    line = row.line_number
+    task = int(task_token[1:])
+    if task not in headings:
+        return [f"line {line}: {task_token} has no task heading"], 0
+    if task not in declared:
+        return [
+            f"line {line}: {task_token} has no "
+            f"**Testable Acceptance criteria** field"
+        ], 0
+    missing = [ac for ac in row.acs if ac not in declared[task]]
+    return [f"line {line}: {task_token} lacks {ac}" for ac in missing], len(row.acs)
 
 
 def main():
@@ -394,21 +344,12 @@ def main():
         is_design_na = True
         rows = []
 
-    row_lines = find_design_row_lines(lines)
-
-    if len(rows) != len(row_lines):
-        exit_with_usage_error(
-            f"{len(rows)} annotation rows but {len(row_lines)} it() lines "
-            f"found in {plan}; the shared extract-design-tests.sh parser "
-            f"and this one disagree"
-        )
-
     headings = read_task_headings(lines)
     detail_entries, declared = read_task_details(lines)
 
     mismatches = find_pairing_mismatches(headings, detail_entries)
     citation_mismatches, checked = find_citation_mismatches(
-        rows, row_lines, headings, declared
+        rows, headings, declared
     )
     mismatches.extend(citation_mismatches)
 

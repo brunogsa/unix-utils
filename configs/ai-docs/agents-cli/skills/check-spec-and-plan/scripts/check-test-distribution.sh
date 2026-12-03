@@ -6,7 +6,7 @@
 #   check-test-distribution.sh <plan-path>
 #
 # Two Test Design forms, detected per-plan from
-# extract-design-tests.sh --annotations (any it() line carrying
+# extract-design-tests.py --annotations (any it() line carrying
 # an `// AC-<n>` or `T<n>` token puts the WHOLE plan in
 # annotated form).
 #
@@ -32,7 +32,7 @@
 #
 #   A = every Test Design title as a breadcrumb (<describe> [>
 #       class] > it), reconstructed by the shared
-#       extract-design-tests.sh (the design, single source).
+#       extract-design-tests.py (the design, single source).
 #
 #   B = the union of every task's `**Tests (planned)**:` bullet
 #       list (the distribution), which carries those same
@@ -52,7 +52,7 @@
 # A byte-level difference surfaces as the title in A\B and its
 # near-twin in B\A.
 #
-# Reuses extract-planned-tests-for-task.sh (sibling) for B, so
+# Reuses extract-planned-tests-for-task.py (sibling) for B, so
 # bullet/quote/[on-demand]/[skip] normalization stays in one
 # place.
 # N/A tasks contribute nothing (correct).
@@ -119,7 +119,7 @@ if ! set_a=$("$plan_reader" design-tests "$plan" 2>"$design_err"); then
   # word-boundary so "N/Ax" misses) designs no test, so
   # there is no distribution to check.
   #
-  # Mirrors the same escape in check-pr-dag.sh.
+  # Mirrors the same escape in check-pr-dag.py.
   #
   # Tested HERE, after extraction, not against the raw
   # body: the AC -> test coverage list shares this
@@ -173,7 +173,7 @@ if [ "$is_annotated" = true ]; then
   # ANNOTATED form: the distribution lives ONLY as
   # `T<n>` tokens on each it() line, so there is no
   # per-task `**Tests (planned)**:` bullet list to reuse
-  # extract-planned-tests-for-task.sh on.
+  # extract-planned-tests-for-task.py on.
   fail=0
 
   untagged=$(printf '%s\n' "$annotation_rows" | awk -F'\t' '$4 == "" { print $1 }')

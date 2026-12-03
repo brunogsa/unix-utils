@@ -102,7 +102,7 @@ Heading presence only - an `N/A - <reason>` body satisfies it, a dropped heading
 
 Output: `A \ B` (designed, no task) + `B \ A` (invented test); empty = pass, block otherwise.
 
-Both checks share `scripts/extract-design-tests.sh`; breadcrumbs are copied verbatim from its output, never hand-typed.
+Both checks share `scripts/plan_tasks/extract-design-tests.py`; breadcrumbs are copied verbatim from its output, never hand-typed.
 
 ## How would this break?
 

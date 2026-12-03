@@ -1,14 +1,4 @@
 #!/usr/bin/env bash
-# test-extract-planned-tests-for-task.sh - plain-bash test file
-# for extract-planned-tests-for-task.sh.
-#
-# Usage:
-#   bash test-extract-planned-tests-for-task.sh
-#
-# Exits 0 when every assertion passes, non-zero otherwise.
-# No bats dependency by design, matching the other scripts in
-# this skill's test suite.
-#
 # Covers BOTH forms the script must accept:
 # - annotated form (new): filters Test Design by the task's T<n>
 #   tokens.
@@ -33,10 +23,18 @@
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SCRIPT="$script_dir/extract-planned-tests-for-task.sh"
+SCRIPT="$script_dir/extract-planned-tests-for-task.py"
+
+# Rerun under an allowlisted environment, so no inherited
+# credential or user configuration reaches the scripts under test.
+if [ "${PLAN_READER_TEST_ISOLATED-}" != 1 ]; then
+  exec env -i PLAN_READER_TEST_ISOLATED=1 PATH="$PATH" LC_ALL=C bash "${BASH_SOURCE[0]}" "$@"
+fi
 
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
+export HOME="$work_dir/home"
+mkdir "$HOME"
 
 pass_count=0
 fail_count=0
@@ -54,12 +52,10 @@ assert_eq() {
   fi
 }
 
-# run_script - invokes extract-planned-tests-for-task.sh,
-# capturing stdout/exit code into VERDICT_OUT/VERDICT_EXIT.
 run_script() {
   local plan_file="$1" task_n="$2"
   local out_file="$work_dir/stdout.txt"
-  bash "$SCRIPT" "$plan_file" "$task_n" >"$out_file" 2>/dev/null
+  "$SCRIPT" "$plan_file" "$task_n" >"$out_file" 2>/dev/null
   VERDICT_EXIT=$?
   VERDICT_OUT=$(cat "$out_file")
 }

@@ -7,8 +7,8 @@ case "$operation" in
   pr-breakdown) script=parse-pr-breakdown.py ;;
   pr-tasks) script=get-pr-tasks.py ;;
   task-dependencies) script=parse-task-dependencies.py ;;
-  planned-tests) script=extract-planned-tests-for-task.sh ;;
-  design-tests) script=extract-design-tests.sh ;;
+  planned-tests) script=extract-planned-tests-for-task.py ;;
+  design-tests) script=extract-design-tests.py ;;
   section) script=plan-section.py ;;
   validate-prs) script=check-pr-dag.py ;;
   validate-tasks) script=check-tasks-dag.py ;;

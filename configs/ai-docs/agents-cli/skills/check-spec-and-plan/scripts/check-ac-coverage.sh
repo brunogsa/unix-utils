@@ -6,7 +6,7 @@
 #   check-ac-coverage.sh <plan-path> <spec-path>
 #
 # Two Test Design forms, detected per-plan from
-# extract-design-tests.sh --annotations (any it() or
+# extract-design-tests.py --annotations (any it() or
 # it.each line carrying an `// AC-<n>` or `T<n>` token
 # puts the WHOLE plan in annotated form).
 #
@@ -59,7 +59,7 @@
 #
 #   HONESTY - every cited breadcrumb exists verbatim among the
 #   plan's Test Design breadcrumbs (reconstructed by the shared
-#   extract-design-tests.sh; a `...`-truncated or invented
+#   extract-design-tests.py; a `...`-truncated or invented
 #   citation simply won't match -> flagged).
 #
 # Honesty is a SUBSET check (cited ⊆ design), not equality: one
@@ -148,7 +148,7 @@ if [ -z "$spec_acs" ]; then
   exit 1
 fi
 
-# Detect the plan's Test Design form via extract-design-tests.sh
+# Detect the plan's Test Design form via extract-design-tests.py
 # --annotations: any it() row with a non-empty AC or T column
 # puts the WHOLE plan in annotated form (see header comment).
 if ! annotation_rows=$("$plan_reader" design-tests --annotations "$plan"); then
