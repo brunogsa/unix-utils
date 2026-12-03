@@ -690,7 +690,7 @@ flowchart LR
 
 - Shadow preview: temporary querystring `contractMerge2=true` on `GET /v1/schools/{CNPJ}/sales-agreements`, `GET .../sales-agreements/{id}/skus` and `GET .../skus/{sku}`; it selects the v2 algorithm, and its name marks that second merge version.
 
-- Only the literal value `true` opts in; any other value, an empty value, or absence means today's output.
+- Only the literal value `true` opts in; `false` or absence means today's output. An empty or other invalid value returns HTTP 400.
 
 - BKO and the shadow test send it; Meu Acme B2C does not; there is no caller allowlist.
 
@@ -1027,7 +1027,7 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 <summary>Scenario</summary>
 
 - **Given** a contract with a blank `anoCompetencia`
-- **When** it is listed with `contractMerge2=true`
+- **When** it is listed with `contractMerge2=true&dataQualityErrors=true`
 - **Then** `errors` has the `AGREEMENT_INVALID_YEAR` entry and no agreement is returned for it
 - **And** a malformed value (e.g. "20X7") behaves the same
 
