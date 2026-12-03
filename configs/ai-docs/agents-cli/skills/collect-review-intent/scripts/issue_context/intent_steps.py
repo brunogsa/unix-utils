@@ -40,9 +40,8 @@ def run_intent_step(
 ):
     """Write the PR's intent sources as .md files there.
 
-    Every ticket is fetched on one pool, then every project and
-    epic on another. A ref the PR itself links that no tracker
-    knows also gets a broken-refs.md finding.
+    This pass fetches tickets and records unknown tracker references
+    in broken-refs.md. The follow-up pass fetches projects and epics.
 
     Record unavailable sources alongside successful reads."""
     failures = []
