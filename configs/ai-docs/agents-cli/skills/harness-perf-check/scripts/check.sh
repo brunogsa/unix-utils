@@ -127,14 +127,13 @@ readonly WHY_BYTES_BUDGET=128
 # once - touching code, its comments, and its tests fires
 # code/doc/test-standards together, so they share a budget.
 #
-# The authoring skills fire on narrower surfaces: skills,
-# agents and repository instruction files. Their own caps
-# keep those authoring budgets independent of code review.
+# These skills cover narrower work on skills, agents,
+# repository instructions, glossaries, plans, and specs.
 #
 # Each stays gated by its own frontmatter
 # `instructions-budget:` and still appears in the
 # CRITICAL-ratio table below.
-readonly STANDARDS_SUBTOTAL_EXCLUDED="skill-standards agent-standards agents-md-standards"
+readonly STANDARDS_SUBTOTAL_EXCLUDED="skill-standards agent-standards agents-md-standards glossary-standards plan-authoring-standards spec-authoring-standards"
 
 # Resolve targets
 if [ -z "${1:-}" ]; then

@@ -197,13 +197,17 @@ it_should_enforce_the_measured_standards_budget_at_200() {
     rm -rf "$d"
 }
 
-it_should_exclude_authoring_standards_from_both_totals_and_check_their_own_budgets() {
-    echo "it_should_exclude_authoring_standards_from_both_totals_and_check_their_own_budgets"
+it_should_exclude_specialized_standards_from_both_totals_and_check_their_own_budgets() {
+    echo "it_should_exclude_specialized_standards_from_both_totals_and_check_their_own_budgets"
     local d; d=$(new_fixture)
+    local excluded="skill-standards agent-standards agents-md-standards glossary-standards plan-authoring-standards spec-authoring-standards"
     write_standards "$d" "foo-standards" "instructions-budget: 200"
     write_standards "$d" "skill-standards" "instructions-budget: 90"
     write_standards "$d" "agent-standards" "instructions-budget: 90"
     write_standards "$d" "agents-md-standards" "instructions-budget: 1"
+    write_standards "$d" "glossary-standards" "instructions-budget: 4"
+    write_standards "$d" "plan-authoring-standards" "instructions-budget: 1"
+    write_standards "$d" "spec-authoring-standards" "instructions-budget: 1"
     cat >> "$d/skills/agents-md-standards/SKILL.md" <<'EOF'
 
 - [Instruction] Document exact commands for important workflows.
@@ -211,10 +215,16 @@ it_should_exclude_authoring_standards_from_both_totals_and_check_their_own_budge
 EOF
     local report
     report=$(HOME="$FAKE_HOME" bash "$CHECK" "$d")
-    assert_eq "declared subtotal" "| *-standards declared instructions-budget total (excl. skill-standards agent-standards agents-md-standards) | 200 | 200 | OK |" \
+    assert_eq "declared subtotal" "| *-standards declared instructions-budget total (excl. $excluded) | 200 | 200 | OK |" \
         "$(printf '%s\n' "$report" | grep -F '| *-standards declared instructions-budget total (')"
-    assert_eq "measured subtotal" "| *-standards [Instruction] total (excl. skill-standards agent-standards agents-md-standards) | 1 | 200 | OK |" \
+    assert_eq "measured subtotal" "| *-standards [Instruction] total (excl. $excluded) | 1 | 200 | OK |" \
         "$(printf '%s\n' "$report" | grep -F '| *-standards [Instruction] total (')"
+    assert_eq "glossary budget" "| glossary-standards [Instruction] count | 1 | 4 | OK |" \
+        "$(printf '%s\n' "$report" | grep -F '| glossary-standards [Instruction] count |')"
+    assert_eq "plan budget" "| plan-authoring-standards [Instruction] count | 1 | 1 | OK |" \
+        "$(printf '%s\n' "$report" | grep -F '| plan-authoring-standards [Instruction] count |')"
+    assert_eq "spec budget" "| spec-authoring-standards [Instruction] count | 1 | 1 | OK |" \
+        "$(printf '%s\n' "$report" | grep -F '| spec-authoring-standards [Instruction] count |')"
     assert_eq "individual overage" "- agents-md-standards: 2 [Instruction] (>1 budget)" \
         "$(printf '%s\n' "$report" | grep -F -- '- agents-md-standards: 2 [Instruction] (>1 budget)')"
     rm -rf "$d"
@@ -288,7 +298,7 @@ it_should_stay_silent_when_a_standards_skill_declares_its_instructions_budget
 it_should_ignore_an_ordinary_skill_that_declares_no_instructions_budget
 it_should_report_the_declared_budget_total_as_ok_when_the_standards_skills_declare_exactly_200
 it_should_enforce_the_measured_standards_budget_at_200
-it_should_exclude_authoring_standards_from_both_totals_and_check_their_own_budgets
+it_should_exclude_specialized_standards_from_both_totals_and_check_their_own_budgets
 it_should_keep_the_declared_budget_total_ok_when_a_subtotal_excluded_standards_skill_declares_no_budget
 it_should_report_the_declared_budget_total_as_over_when_the_standards_skills_declare_201
 it_should_report_the_declared_budget_total_as_over_when_a_standards_skill_declares_no_budget
