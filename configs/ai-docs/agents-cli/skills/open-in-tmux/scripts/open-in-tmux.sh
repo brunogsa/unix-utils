@@ -127,6 +127,7 @@ esac
 
 if [[ "${TMUX_DRY_RUN:-}" == "1" ]]; then
   echo "${tmux_argv[*]}"
+  exit 0
 else
   "${tmux_argv[@]}"
 fi
