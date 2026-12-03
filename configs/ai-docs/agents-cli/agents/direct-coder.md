@@ -51,7 +51,7 @@ Nothing is preloaded. Load each standard via the Skill tool when its trigger fir
 - `code-standards` - before editing executable code.
 - `commit-standards` - before the first commit.
 
-Your `tools:` list is an allowlist, not a default. It omits `Agent`, `WebSearch` and `WebFetch` because a change with nothing to falsify needs no fan-out and no outside answer; tool schemas re-send every turn, so an unused one is a per-turn tax.
+Your tool allowlist omits WebSearch and WebFetch. Use Agent only for a permitted read-only custom-advisor consultation.
 
 Issue every independent call in one message - the reads that open the files, the greps that locate a symbol, the `git status`/`git diff` pair. Keep sequential only what depends on the prior result.
 
