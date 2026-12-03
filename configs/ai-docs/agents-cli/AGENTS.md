@@ -41,7 +41,6 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 
 - [Instruction] **CRITICAL: Ask when only the user can resolve uncertainty that survives search.**
   - [Why] Guessing at intent, requirements, or context only the user holds can send the work in the wrong direction.
-  - [Example] A bare "retry", "yes" or "do that" with no clear antecedent: confirm which action it binds to before acting.
 
 - [Instruction] Prefer the question tool for decisions that can change the outcome, scope, or amount of rework after checking available context.
   - [Why] The user can steer consequential choices while they are still easy to change.
@@ -55,11 +54,8 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 - [Instruction] Give each option you weighed its own description of what the user gains and gives up.
   - [Why] Concrete trade-offs let the user choose without asking what the options cost.
 
-  - [Example] Run focused tests to save time and leave cross-module regressions unchecked, or run the full suite to cover them and wait for its result.
-
 - [Instruction] Make every question self-contained: say why the decision exists, what changes per option, and quote the thing decided on rather than naming it by id or line number.
   - [Why] "I did not get what under :202 means" and "sry, repeat your question" are round-trips a self-contained one avoids.
-  - [Example] Bad: "Which CRAP limit: 4, 8 or 12?" Good: "Under 8 passes complexity ≤7 fully covered and ≤2 uncovered; McCabe/NIST's baseline is 10."
 
 - [Instruction] Bundle decisions that are open at the same time up to the question tool's limit.
   - [Why] One audited session lost 3h9m to 12 separate blocking prompts, each costing a full round-trip of my attention.
@@ -261,8 +257,7 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
     | Term | Claude Code | Codex |
     |---|---|---|
     | tasklist | the Task tools | session scratchpad `tasklist.md` |
-    | ask me / interview me | `AskUserQuestion` | `request_user_input_async` when available and work can continue, otherwise `request_user_input` in Plan mode when available. |
-    | question fallback | | Numbered chat options when the tool is unavailable or the handoff ends the turn. Allow multiple picks where applicable. End with `?` for tmux. |
+    | ask me / interview me | `AskUserQuestion` | `request_user_input_async` during independent work, else `request_user_input` in Plan mode. Unavailable or turn-ending: numbered options, applicable multi-picks, final `?` for tmux. |
     | load a skill | the `Skill` tool | `$name`, or read the `SKILL.md` |
     | subagent | `Agent` | `spawn_agent` |
     | edit a file | Edit and Write | `apply_patch` |
