@@ -150,11 +150,11 @@ flowchart TD
   n6["6. Step 1.2 · Load stacked delivery rules"]:::skill
   n7{"7. Is the gh-stack extension installed?"}:::hook
   n7a["7a. Offer forced non-stacked delivery"]
-  n8{"8. What does resolve-task-order.sh return?"}:::hook
+  n8{"8. What does resolve-task-order.py return?"}:::hook
   n8a["8a. Offer non-stacked delivery and list tasks with multiple in-scope parents"]
   n8b(["8b. Stop with the plan or invocation diagnostic"])
   n9["9. Ask to accept the layer order, reorder it, or confirm forced fallback"]:::gate
-  n9a{"9a. Does resolve-task-order.sh --verify accept the proposed order?"}:::hook
+  n9a{"9a. Does resolve-task-order.py --verify accept the proposed order?"}:::hook
 
   n5 -->|"No"| n5a
   n5 -->|"Yes"| n6

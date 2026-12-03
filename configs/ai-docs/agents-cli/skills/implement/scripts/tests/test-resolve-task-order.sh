@@ -1,21 +1,20 @@
 #!/usr/bin/env bash
-# test-resolve-task-order.sh - plain-bash test file for
-# resolve-task-order.sh.
-#
-# Usage:
-#   bash test-resolve-task-order.sh
-#
-# Exits 0 when every assertion passes, non-zero otherwise.
-# No bats dependency by design, matching the other scripts in
-# this skill's test suite.
 
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SCRIPT="$script_dir/resolve-task-order.sh"
+SCRIPT="$script_dir/resolve-task-order.py"
+
+# Rerun under an allowlisted environment, so no inherited
+# credential or user configuration reaches the scripts under test.
+if [ "${PLAN_READER_TEST_ISOLATED-}" != 1 ]; then
+  exec env -i PLAN_READER_TEST_ISOLATED=1 PATH="$PATH" LC_ALL=C bash "${BASH_SOURCE[0]}" "$@"
+fi
 
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
+export HOME="$work_dir/home"
+mkdir "$HOME"
 
 pass_count=0
 fail_count=0
@@ -46,14 +45,11 @@ assert_true() {
   fi
 }
 
-# run_script - invokes resolve-task-order.sh against a plan-file
-# fixture and a task-ids list, capturing stdout/stderr/exit code
-# into VERDICT_OUT/VERDICT_ERR/VERDICT_EXIT.
 run_script() {
   local plan_file="$1" task_ids="$2"
   local out_file="$work_dir/stdout.txt"
   local err_file="$work_dir/stderr.txt"
-  bash "$SCRIPT" "$plan_file" "$task_ids" >"$out_file" 2>"$err_file"
+  "$SCRIPT" "$plan_file" "$task_ids" >"$out_file" 2>"$err_file"
   VERDICT_EXIT=$?
   VERDICT_OUT=$(cat "$out_file")
   VERDICT_ERR=$(cat "$err_file")
@@ -69,18 +65,11 @@ write_plan() {
   printf '%s' "$path"
 }
 
-# run_verify_script - invokes resolve-task-order.sh in --verify
-# mode against a plan-file fixture, the in-scope task-ids set
-# (what the user was shown), and a candidate task-order list
-# (what the user typed back).
-#
-# Captures stdout/stderr/exit code into
-# VERDICT_OUT/VERDICT_ERR/VERDICT_EXIT.
 run_verify_script() {
   local plan_file="$1" task_ids="$2" candidate_order="$3"
   local out_file="$work_dir/verify-stdout.txt"
   local err_file="$work_dir/verify-stderr.txt"
-  bash "$SCRIPT" --verify "$plan_file" "$task_ids" "$candidate_order" >"$out_file" 2>"$err_file"
+  "$SCRIPT" --verify "$plan_file" "$task_ids" "$candidate_order" >"$out_file" 2>"$err_file"
   VERDICT_EXIT=$?
   VERDICT_OUT=$(cat "$out_file")
   VERDICT_ERR=$(cat "$err_file")
@@ -309,7 +298,7 @@ it_should_error_when_invoked_with_the_wrong_number_of_arguments() {
 
 **Depends on**: none')
   local err_file="$work_dir/wrong-args-stderr.txt"
-  bash "$SCRIPT" "$fixture" >/dev/null 2>"$err_file"
+  "$SCRIPT" "$fixture" >/dev/null 2>"$err_file"
   local exit_code=$?
   assert_eq "should error when invoked with the wrong number of arguments (exit code)" "2" "$exit_code"
   assert_true "should error when invoked with the wrong number of arguments (diagnostic present)" "$([ -s "$err_file" ] && echo true || echo false)"
@@ -616,7 +605,7 @@ it_should_error_when_verify_is_invoked_with_the_wrong_number_of_arguments() {
 
 **Depends on**: none')
   local err_file="$work_dir/verify-wrong-args-stderr.txt"
-  bash "$SCRIPT" --verify "$fixture" >/dev/null 2>"$err_file"
+  "$SCRIPT" --verify "$fixture" >/dev/null 2>"$err_file"
   local exit_code=$?
   assert_eq "should error when --verify is invoked with the wrong number of arguments (exit code)" "2" "$exit_code"
   assert_true "should error when --verify is invoked with the wrong number of arguments (diagnostic present)" "$([ -s "$err_file" ] && echo true || echo false)"

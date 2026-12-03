@@ -37,7 +37,7 @@ When either fires the unit is not stacked: report which one fired and continue w
 - **A task in scope has two or more in-scope parents** - a true join:
 
   ```bash
-  ~/.claude/skills/implement/scripts/resolve-task-order.sh <plan-file> <task-ids>
+  ~/.claude/skills/implement/scripts/resolve-task-order.py <plan-file> <task-ids>
   ```
 
   Exit 1 names every offending task and its parents; surface that diagnostic verbatim. Exit 2 is a usage/parse error and stops the run like any other §1.3 failure.
@@ -61,7 +61,7 @@ Exit 0 prints a topological order - a task never precedes one it depends on, tie
 Never judge a reordering by eye - put the user's candidate back through the same script:
 
 ```bash
-~/.claude/skills/implement/scripts/resolve-task-order.sh --verify <plan-file> <task-ids> <candidate-order>
+~/.claude/skills/implement/scripts/resolve-task-order.py --verify <plan-file> <task-ids> <candidate-order>
 ```
 
 `<task-ids>` is this unit's scope, unchanged from the gate call above; `<candidate-order>` is what the user typed back.

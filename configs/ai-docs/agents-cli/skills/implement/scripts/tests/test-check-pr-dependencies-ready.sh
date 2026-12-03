@@ -1,14 +1,4 @@
 #!/usr/bin/env bash
-# test-check-pr-dependencies-ready.sh - plain-bash test file for
-# check-pr-dependencies-ready.sh.
-#
-# Usage:
-#   bash test-check-pr-dependencies-ready.sh
-#
-# Exits 0 when every assertion passes, non-zero otherwise.
-# No bats dependency by design, matching the other scripts in
-# this skill's test suite.
-#
 # Unlike its sibling scripts' tests (pure text-fixture
 # parsing), this script performs a real `git merge-base
 # --is-ancestor` check.
@@ -20,10 +10,19 @@
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SCRIPT="$script_dir/check-pr-dependencies-ready.sh"
+SCRIPT="$script_dir/check-pr-dependencies-ready.py"
+
+# Rerun under an allowlisted environment, so no inherited
+# credential or user configuration reaches the scripts under test,
+# and no system git configuration reaches the fixture repos.
+if [ "${PLAN_READER_TEST_ISOLATED-}" != 1 ]; then
+  exec env -i PLAN_READER_TEST_ISOLATED=1 PATH="$PATH" LC_ALL=C GIT_CONFIG_NOSYSTEM=1 bash "${BASH_SOURCE[0]}" "$@"
+fi
 
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
+export HOME="$work_dir/home"
+mkdir "$HOME"
 
 pass_count=0
 fail_count=0
@@ -70,18 +69,11 @@ assert_contains() {
   esac
 }
 
-# run_script - invokes check-pr-dependencies-ready.sh against a
-# plan-file fixture, a PR-N label, and a worktree path,
-# capturing stderr/exit code into VERDICT_ERR/VERDICT_EXIT.
-#
-# stdout is discarded to a file (not captured into a variable)
-# since no assertion below needs it - every test asserts on the
-# exit code and/or the stderr diagnostic only.
 run_script() {
   local plan_file="$1" pr_label="$2" worktree_path="$3"
   local out_file="$work_dir/stdout.txt"
   local err_file="$work_dir/stderr.txt"
-  bash "$SCRIPT" "$plan_file" "$pr_label" "$worktree_path" >"$out_file" 2>"$err_file"
+  "$SCRIPT" "$plan_file" "$pr_label" "$worktree_path" >"$out_file" 2>"$err_file"
   VERDICT_EXIT=$?
   VERDICT_ERR=$(cat "$err_file")
 }

@@ -1,6 +1,6 @@
 # Creating a PR's branch when a checkout is needed
 
-When `need-git-checkout.sh` prints `yes`, create or adopt the PR branch below. [PR awareness](pr-awareness.md) owns the checkout decision and the no-branch path.
+When `need-git-checkout.py` prints `yes`, create or adopt the PR branch below. [PR awareness](pr-awareness.md) owns the checkout decision and the no-branch path.
 
 ## Resolving the branch name, and adopting one that already exists
 
@@ -44,7 +44,7 @@ When `need-git-checkout.sh` prints `yes`, create or adopt the PR branch below. [
 
     - No parent to guard against or record.
 
-  - **Exactly one parent** → resolve the parent's branch name from column 4 of `/read-plan-tasks pr-breakdown <plan-file>`, the field `check-pr-dependencies-ready.sh`'s own `branch_for_pr()` uses.
+  - **Exactly one parent** → resolve the parent's branch name from column 4 of `/read-plan-tasks pr-breakdown <plan-file>`, the field `check-pr-dependencies-ready.py` checks for ancestry.
 
     - `git checkout -b <pr_branch> <parent-branch>` - explicit base ref, same as the "Zero parents" bullet, never bare HEAD.
 
@@ -55,10 +55,10 @@ When `need-git-checkout.sh` prints `yes`, create or adopt the PR branch below. [
     - Then the dependency guard, against the new branch's HEAD:
 
       ```bash
-      ~/.claude/skills/implement/scripts/check-pr-dependencies-ready.sh <plan-file> <PR-N> <worktree-path>
+      ~/.claude/skills/implement/scripts/check-pr-dependencies-ready.py <plan-file> <PR-N> <worktree-path>
       ```
 
-    The guard's own `branch_for_pr()` hard-requires the parent's PR Breakdown entry to already carry a `Branch:` field - no fallback ancestry source, absence is always a hard block. That precondition always holds here.
+    The guard hard-requires the parent's PR Breakdown entry to already carry a `Branch:` field - no fallback ancestry source, absence is always a hard block. That precondition always holds here.
 
     The stop predicate ([`pr-awareness.md`](pr-awareness.md)'s "The per-PR loop and fail-fast") starts this PR only after the parent's whole batch completed. That batch's §8 push is the sole writer of the parent's `Branch:` clause ([`batch-end-pr-branch-record.md`](batch-end-pr-branch-record.md)).
 
@@ -99,7 +99,7 @@ When `need-git-checkout.sh` prints `yes`, create or adopt the PR branch below. [
     - Only once every parent is merged in, call the dependency guard exactly once, against the now-merged HEAD:
 
       ```bash
-      ~/.claude/skills/implement/scripts/check-pr-dependencies-ready.sh <plan-file> <PR-N> <worktree-path>
+      ~/.claude/skills/implement/scripts/check-pr-dependencies-ready.py <plan-file> <PR-N> <worktree-path>
       ```
 
       Its ancestry check (`git merge-base --is-ancestor <parent_branch> HEAD`) cannot pass for the second and later parents until their commits land via merge. Calling it earlier would always fail, even when every parent is Done.

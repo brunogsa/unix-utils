@@ -148,7 +148,7 @@ Record all chosen values - §2.3 persists them to the state file.
 Run all three checkers on the resolved plan, before §2 seeds anything:
 
 ```bash
-bash ~/unix-utils/configs/ai-docs/agents-cli/scripts/read-plan-tasks validate <plan-file>
+~/unix-utils/configs/ai-docs/agents-cli/scripts/read-plan-tasks validate <plan-file>
 ```
 
 The first two validate one graph each in isolation - the Task Breakdown's, and the PR Breakdown's.
@@ -262,7 +262,7 @@ On a plain `<task-ids>` run there's nothing to do: the run stays on the current 
 On a PR-label run, ask once (under `--auto`, never ask: run the script and act on its answer), then act:
 
 ```bash
-~/.claude/skills/implement/scripts/need-git-checkout.sh <plan-file> <PR-N>
+~/.claude/skills/implement/scripts/need-git-checkout.py <plan-file> <PR-N>
 ```
 
 `no` → dispatch this PR's tasks on the current branch. `yes` → create this PR's branch now, per [`references/pr-branch-creation.md`](references/pr-branch-creation.md).

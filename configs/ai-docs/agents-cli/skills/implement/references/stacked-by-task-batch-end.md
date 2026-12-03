@@ -42,4 +42,4 @@ Two records, both written here, neither replacing the other:
 
   Recording the last layer is what makes a dependent unit root on its parent's tip rather than beside it.
 
-  Its consumers - `check-pr-dependencies-ready.sh`'s `branch_for_pr()`, `pr-branch-creation.md`'s parent resolution, `batch-end-pr.md`'s `--base` - all resolve correctly with no change.
+  Its consumers - `check-pr-dependencies-ready.py`'s parent check, `pr-branch-creation.md`'s parent resolution, `batch-end-pr.md`'s `--base` - all resolve correctly with no change.

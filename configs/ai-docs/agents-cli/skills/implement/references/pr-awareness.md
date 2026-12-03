@@ -17,7 +17,7 @@ SKILL.md §1.3 ran both DAG checkers once for the whole invocation before §2 se
 For each `PR-N` in the arg, in order, resolve its task-id list:
 
 ```bash
-bash ~/unix-utils/configs/ai-docs/agents-cli/scripts/read-plan-tasks pr-tasks <plan-file> <PR-N>
+~/unix-utils/configs/ai-docs/agents-cli/scripts/read-plan-tasks pr-tasks <plan-file> <PR-N>
 ```
 
 Exit 0 prints the comma-space task-id list in `<task-ids>` format - feed it straight into §3.3's exact-match loop. Exit 1 (label not found) or exit 2 (usage/parse error) surfaces the diagnostic and stops before dispatching anything for that PR.
@@ -57,7 +57,7 @@ That leftover file is a visible record of work that never started.
 
 ## Branch creation (only when a checkout is needed)
 
-`need-git-checkout.sh` (SKILL.md §3.1) answers from the plan alone: this PR's `Depends on:` field, plus whether any PR entry already carries a `Branch:` field from an earlier batch's push.
+`need-git-checkout.py` (SKILL.md §3.1) answers from the plan alone: this PR's `Depends on:` field, plus whether any PR entry already carries a `Branch:` field from an earlier batch's push.
 
 On `no`, the PR's commits land on the current branch, `<feat_branch>`, and its `Branch:` clause isn't written here - see "Branch recording", below.
 
