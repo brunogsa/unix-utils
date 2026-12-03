@@ -131,8 +131,8 @@ Compaction fires on total context, not on how hard the work was - so what you re
 - Never `Read` a file whole past ~400 lines - `grep -n` to the lines that matter, then `Read` with `offset`/`limit` around them.
   - `Read` results were 59% of all tool-output bytes across past dispatches, and 47% of those reads were whole-file.
 
-- Never re-`Read` a path already in your context; after a successful `Edit`, re-read nothing.
-  - Re-read a bounded range only when an `Edit` actually failed - 603 redundant re-reads were measured across past dispatches, each one buying nothing.
+- Re-read only the affected range after an edit failure or when verification contradicts the code in context.
+  - Otherwise reuse the successful edit already in context.
 
 - Route any broad "where is X handled?" sweep to `Explore` - its fan-out fills its context instead of yours, and you get back only the conclusion.
 
@@ -351,7 +351,7 @@ Evidence file, `/tmp/tdd-coder_evidences_<run-label>.txt`:
 
   - For example: `~/.claude/scripts/capture-tdd-evidence.py --label <run-label> --kind RED --note 'runner declared in <file>' --log <scratchpad>/verify.txt -- '<Verification command>'`.
 
-  - Single-quote every free-text argument, never double-quote it, and give the call no `cd &&`, pipe or redirect.
+  - Single-quote every free-text argument, never double-quote it, and use no pipe or redirect. Only the Codex capture form may use the documented single leading workspace `cd ... &&`.
     - The hook trusts a stamp only from a lone call made of plain words and single-quoted strings, so any other shape is denied.
 
   - When a test needs an isolated child environment, capture the declared
