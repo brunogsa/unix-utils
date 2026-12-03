@@ -10,7 +10,7 @@ Accept the discovery, location, impact, and relationship to the current goal. Ap
 
 ## Scout discipline
 
-- [Instruction] **Scout rule** -- when you notice pre-existing issues, auto-add them to the task list as `[Scout]` items.
+- [Instruction] **Scout rule** -- auto-add a pre-existing issue to the task list as `[Scout]` when no other discovery route below applies.
   - [Why] Per-Scout confirmation friction tempts skipping; auto-add neutralizes the temptation and keeps commits clean.
   - [Example] Budget overruns, lint gaps, dead config, type-check failures, circular deps, dead code.
 
