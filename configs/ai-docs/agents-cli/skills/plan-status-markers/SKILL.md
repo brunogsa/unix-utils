@@ -21,7 +21,7 @@ Status is a file edit only, never committed - the plan stays session-scoped thro
 ## Semantics
 
 - `[Doing]` - actively in progress this session (dispatched, not yet verified-done).
-- `[Done]` - finished, verified, and committed.
+- `[Done]` - finished and verified, with a commit when the task requires one.
 - `[Blocked]` - external dependency unresolvable in this session. Pair with a `**QUESTION:**` marker naming what's needed to unblock.
 - `[Deferred]` - deliberately postponed to a later session, but still planned.
 - `[Dropped]` - decided not to do at all (scope reduction). Pair with `**DECISION (Task N):**` capturing the reason.
