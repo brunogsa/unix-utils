@@ -79,7 +79,7 @@ Reveals: secrets reached the workflow ✓, but didn't propagate to the build scr
 - [Instruction] Generate 3-5 ranked, falsifiable hypotheses before testing any; work through them most-likely first.
   - [Why] The first idea anchors; forced breadth before depth stops tunneling, and ranking spends cheap tests on likely causes.
 
-- [Instruction] **State the hypothesis explicitly before changing anything - "I believe X causes the bug because Y; the test for that is Z".**
+- [Instruction] **State the hypothesis explicitly before changing the system to test that hypothesis - "I believe X causes the bug because Y; the test for that is Z".**
   - [Why] An unstated hypothesis can't be falsified; naming the prediction first tells a confirmed cause from a lucky change.
 
 - [Instruction] **Make the smallest change that tests only that hypothesis.**
