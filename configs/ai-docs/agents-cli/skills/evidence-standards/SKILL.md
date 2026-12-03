@@ -87,7 +87,7 @@ Turning a manual check into an automated test follows the manual-verification ch
 
   - [Example] The AI proposes in the spec stages from the final user's view, and in the plan stages only when the spec records no agreed list.
 
-- [Instruction] Apply the proof-unavailable chain to every agreed item in this order: prove before merge, file the repo's missing ability, fall back to the next-best proof, write `NOT PROVEN`.
+- [Instruction] Apply the proof-unavailable chain to every agreed before-merge item in this order: prove before merge, file the repo's missing ability, fall back to the next-best proof, write `NOT PROVEN`.
   - [Why] Each later step is reached only after the earlier one failed, so a gap is filed before it is accepted.
 
   - [Example] Infra gets its step 6 from a pre-prod/UAT/stage environment or the real account (`terraform plan`); Observability only from the alarm reproduced in a pre-prod/UAT/stage environment.
