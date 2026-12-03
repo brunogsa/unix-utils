@@ -51,7 +51,7 @@ Write each settled answer to `notes.md` as its round closes: decisions under `##
 
 ## Close the interview
 
-End the rounds once the latest round changed no decision, the frontier is empty, and every remaining question has been explicitly parked.
+End the rounds once the frontier is empty and every remaining question has been explicitly parked.
 
 A node the user cannot settle after one re-ask is parked, not re-asked: record it under `## Open questions` in `notes.md`, drop it and its children from the frontier, and carry it into the brief.
 
