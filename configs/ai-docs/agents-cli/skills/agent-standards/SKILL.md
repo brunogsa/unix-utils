@@ -113,7 +113,7 @@ Use [skill-standards](../skill-standards/SKILL.md) for description authoring.
 
   - [Example] A non-empty description that buries its trigger behind procedure passes frontmatter validation but fails this rule.
 
-- [Instruction] Keep every agent description at 250 chars or fewer, exempting only a guard the caller must read BEFORE dispatching, such as an ask-the-user-first rule.
+- [Instruction] Keep each non-shadow agent description at 250 chars or fewer, exempting only a guard the caller must read BEFORE dispatching, such as an ask-the-user-first rule.
   - [Why] Nothing truncates an agent description the way a skill's tail past 250 chars stops routing - every word stays live.
 
   - [Example] That exempt guard cannot move to the body: `## Boundaries` loads only after the dispatch decision the guard exists to gate.
