@@ -15,7 +15,7 @@ The public command `~/.claude/scripts/get-authoring-template plan` returns the t
 
 ## Plan without a spec
 
-Write `N/A - plan-only run` on the `Spec:` line and `N/A - no spec` for the acceptance-criterion coverage list. Put each task's acceptance criteria in its own Task Details entry so its test requirements can still be reviewed.
+Write `N/A - plan-only run` on the `Spec:` line. Put each task's acceptance criteria in its own Task Details entry so its test requirements can still be reviewed.
 
 Use [test-driven-development](../test-driven-development/SKILL.md) by default. A task can opt out with `**Tests (planned)**: N/A - <reason>`. Keep the tasklist and plan status aligned using [plan-status-markers](../plan-status-markers/SKILL.md) and record deviations after each task. Under implement, the live tasklist tracks parent tasks and each worker keeps its own substep checklist.
 

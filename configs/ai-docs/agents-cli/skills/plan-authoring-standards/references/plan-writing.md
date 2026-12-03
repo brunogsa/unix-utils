@@ -121,7 +121,7 @@ When the change touches a retry, migration, queue, timeout, idempotency or persi
 
 - Write the plan in English regardless of the spec's language, per `SKILL.md`.
 
-- Every spec AC must map to one Test Design test - an unmapped AC is the same gap as missing spec content.
+- Every spec AC must map to a Test Design test or, for prose-only criteria, its standalone direct-review marker - an unmapped AC is the same gap as missing spec content.
 
 - Never modify the spec file - a spec-shaped gap goes in Open Questions; the caller fixes the spec.
 
