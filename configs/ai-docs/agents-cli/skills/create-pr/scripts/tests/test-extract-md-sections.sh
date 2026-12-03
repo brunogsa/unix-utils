@@ -284,13 +284,17 @@ EOF
 info_string_out=$("$SCRIPT" "$info_string_doc" "Wanted Section" 2>/dev/null)
 assert_contains "should not close a fence on an inner line that carries an info string" "$info_string_out" "After the info-string line."
 
-relative_out=$(
+(
   cd "$script_dir/.." &&
-    env -i PATH="$PATH" CDPATH=. ./scripts/extract-md-sections.py \
+    env -i PATH="$PATH" CDPATH=. scripts/extract-md-sections.py \
       "$no_appendix_doc" "Task Design"
-)
-assert_eq "should extract through a relative command when CDPATH is exported" \
-  $'## Task Design\n\n- row one\n- row two' "$relative_out"
+) >"$work_dir/relative.out"
+assert_eq "should exit successfully for a scripts-relative command when CDPATH is exported" \
+  "0" "$?"
+printf '%s\n' '## Task Design' '' '- row one' '- row two' >"$work_dir/relative.expected"
+cmp -s "$work_dir/relative.expected" "$work_dir/relative.out"
+assert_eq "should print exact section bytes for a scripts-relative command when CDPATH is exported" \
+  "0" "$?"
 
 printf '%s\n' '## Wanted' 'Literal filename' >"$work_dir/-fixture.md"
 literal_out=$(
