@@ -27,7 +27,7 @@ Shard the corpus to fit context. Sample each shard three times in parallel and k
 | **Shard-orchestrator** | dispatched by main, once per shard per wave | spawns 3 `consistency-ensemble-child`, runs the 2/3 vote, returns a fixed-schema digest |
 | **Ensemble child** | dispatched by `consistency-shard-orchestrator` | runs §Lifecycle on its own shard only, emits the raw `[KEY]`-tagged report |
 
-[Instruction] **CRITICAL: an ensemble child must NOT spawn further children** - enforced structurally by its own `disallowedTools: Agent`.
+[Instruction] **CRITICAL: An ensemble child performs its own sampling and may dispatch only a read-only custom-advisor consultation permitted by the global advisor policy.**
 
 [Instruction] **CRITICAL: A no-argument invocation dispatches every shard the manifest emits - the default; never silently narrow the corpus, sample a subset, or stop early because the shard count looks expensive.**
 A consistency audit's value is cross-file coverage; quietly narrowing the corpus reports 'no findings' for files it never read.
