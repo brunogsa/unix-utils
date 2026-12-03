@@ -42,7 +42,7 @@ A batch run (`/improve-from-user last <n> weeks`, or `/improve-from-user <PR>` f
    - An applied AI-caught learning: target a stage before review (implement, a standards skill, or a deterministic check that runs before the reviewer).
      - For an applied low-agreement finding, target the primary reviewer as well.
 
-   - A cluster of 1 learning, a one-off: the proposal is "no change, because one-off: <evidence>".
+   - A cluster of 1 learning whose class no existing reliability-checklist item covers: the proposal is "no change, because one-off: <evidence>".
 
 5. Decide each cluster with the developer, then record outcomes per learning in the record's `learning_outcome` field.
    - Before presenting the clusters, call `learning_window.claim_clusters(folder, clusters, session_id=<this session's id>, now=...)`, and write that `session_id` on every outcome record, so the outcome closes the claim.
