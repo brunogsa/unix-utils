@@ -74,7 +74,7 @@
 
 - Require `state: PENDING`, `submitted_at: null` and the expected commit.
 
-- Re-read its comments and verify the sorted `(path, body)` pairs against the requested comments and any reused prior draft comments.
+- Re-read its comments and verify the sorted `(path, body, line, side, start_line, start_side)` tuples against the requested comments and any reused prior draft comments.
 
 - When the review has a top-level body, verify it as well.
 
