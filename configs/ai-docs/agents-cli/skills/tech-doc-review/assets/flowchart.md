@@ -83,7 +83,7 @@ flowchart TD
   n8a1 -->|"Same contract"| n8b
   n8 -->|"No"| n9["9. Step 7 · Write a new PT-BR report from the template"]:::state
   n8b --> n9
-  n9 --> n10["10. Step 8 · Run check-report.sh on the draft"]:::hook
+  n9 --> n10["10. Step 8 · Run check-report.py on the draft"]:::hook
   n10 --> n11{"11. Report check result?"}
   n11 -->|"1 and lower tiers remain"| n11a["11a. Cut and record the lowest finding of the lowest tier"]:::state
   n11a --> n10
@@ -116,7 +116,7 @@ flowchart TD
   n14a --> n14b{"14b. All checklist items 1 to 19 covered?"}
   n14 -->|"Error or empty"| n15["15. Say check incomplete"]
   n14b -->|"No"| n15
-  n14b -->|"Yes"| n16["16. Step 11 · Run check-report.sh again"]:::hook
+  n14b -->|"Yes"| n16["16. Step 11 · Run check-report.py again"]:::hook
   n15 --> n16
   n16 --> n17{"17. Report check result?"}
   n17 -->|"1 and lower tiers remain"| n17a["17a. Cut and name the lowest finding of the lowest tier"]:::state

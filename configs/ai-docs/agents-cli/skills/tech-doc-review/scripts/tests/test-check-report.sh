@@ -9,11 +9,16 @@
 # exit: 0 when every case passes, 1 when any case fails
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SCRIPT="$HERE/../check-report.sh"
+SCRIPT="$HERE/../check-report.py"
 WORKDIR="$(mktemp -d)"
 trap 'rm -rf "$WORKDIR"' EXIT
 
 failures=0
+
+run_checker() {
+  env -i PATH="$PATH" LANG="${LANG-}" LC_ALL="${LC_ALL-}" LC_CTYPE="${LC_CTYPE-}" \
+    "$SCRIPT" "$@"
+}
 
 # build_report <file> <target-words> <tier-heading>...
 # Writes the fixed report preamble and one finding per tier
@@ -60,7 +65,7 @@ build_report() {
 assert_case() {
   local name="$1" want_exit="$2" want_out="$3" file="$4"
   local got_out got_exit
-  got_out=$(bash "$SCRIPT" "$file" 2>/dev/null)
+  got_out=$(run_checker "$file" 2>/dev/null)
   got_exit=$?
   if [ "$got_exit" = "$want_exit" ] && [ "$got_out" = "$want_out" ]; then
     echo "PASS: $name"
@@ -149,7 +154,7 @@ assert_case "should exit 0 when the resolvidos line has 29 words by wc -w" \
 
 # No file exists to count on a usage error.
 # Stdout must therefore stay empty.
-got_out=$(bash "$SCRIPT" 2>/dev/null)
+got_out=$(run_checker 2>/dev/null)
 got_exit=$?
 if [ "$got_exit" = 3 ] && [ -z "$got_out" ]; then
   echo "PASS: should exit 3 and print nothing on stdout when no argument is given"
@@ -160,6 +165,19 @@ fi
 
 assert_case "should exit 3 and print nothing on stdout when the file does not exist" \
   3 "" "$WORKDIR/no-such-report.md"
+
+for suffix in / /.; do
+  path="$WORKDIR/ordered.md$suffix"
+  path_out=$(run_checker "$path" 2>"$WORKDIR/path-stderr")
+  path_exit=$?
+  if [ "$path_exit" = 3 ] && [ -z "$path_out" ] &&
+    grep -Fq -- "'$path'" "$WORKDIR/path-stderr"; then
+    echo "PASS: should reject regular-file path ending in '$suffix' and report its original spelling"
+  else
+    echo "FAIL: regular-file path '$path' (exit=$path_exit; stdout='$path_out'; stderr='$(cat "$WORKDIR/path-stderr")')"
+    failures=$((failures + 1))
+  fi
+done
 
 # A last line with no trailing newline must still be checked.
 printf '## Resumo executivo\n## Boa prática\n## Bloqueia' > "$WORKDIR/no-trailing-newline.md"
@@ -184,6 +202,26 @@ assert_case "should count a tier heading ending with CRLF as that tier" \
 printf '## Resumo executivo\n## Bloqueia \n' > "$WORKDIR/trailing-space-heading.md"
 assert_case "should count a tier heading with trailing whitespace as that tier" \
   0 "words=5" "$WORKDIR/trailing-space-heading.md"
+
+printf '## Resumo executivo\342\200\203\n' > "$WORKDIR/summary-with-em-space.md"
+lang_out=$(env -i PATH="$PATH" LANG=C "$SCRIPT" "$WORKDIR/summary-with-em-space.md")
+lang_exit=$?
+if [ "$lang_exit" = 2 ] && [ "$lang_out" = words=3 ]; then
+  echo "PASS: should reject a summary ending in an em space with only LANG=C"
+else
+  echo "FAIL: summary with only LANG=C (exit want=2 got=$lang_exit; stdout want='words=3' got='$lang_out')"
+  failures=$((failures + 1))
+fi
+LC_ALL=C assert_case "should reject a summary ending in an em space under the C locale" \
+  2 "words=3" "$WORKDIR/summary-with-em-space.md"
+utf8_locale=$(locale -a | awk 'tolower($0) ~ /^(en_us|c)\.utf-?8$/ { print; exit }')
+if [ -n "$utf8_locale" ]; then
+  LANG=C LC_ALL= LC_CTYPE="$utf8_locale" \
+    assert_case "should accept a summary ending in an em space with LC_CTYPE=$utf8_locale" \
+    0 "words=3" "$WORKDIR/summary-with-em-space.md"
+else
+  echo "SKIP: em-space acceptance requires an installed en_US or C UTF-8 locale"
+fi
 
 # Executive summary rules.
 printf 'Olá.\n\n## Bloqueia\n\n### Achado\n' > "$WORKDIR/no-summary.md"
@@ -255,6 +293,33 @@ printf '\n%s\ncodigo\n\n## Pedidos\n' "$fence" >> "$WORKDIR/unclosed-fence.md"
 words=$(wc -w < "$WORKDIR/unclosed-fence.md" | tr -d ' ')
 assert_case "should treat everything after an unclosed fence as fenced" \
   0 "words=$words" "$WORKDIR/unclosed-fence.md"
+
+printf '## Resumo executivo\n    %smarkdown\n## Pedidos\n' "$fence" > "$WORKDIR/four-space-indent.md"
+assert_case "should reject a foreign heading after backticks indented by four spaces" \
+  2 "words=6" "$WORKDIR/four-space-indent.md"
+
+printf '## Resumo executivo\n%s`markdown\n%s\n## Pedidos\n%s`\n' \
+  "$fence" "$fence" "$fence" > "$WORKDIR/short-closer.md"
+assert_case "should ignore a quoted heading after three backticks inside a four-backtick fence" \
+  0 "words=8" "$WORKDIR/short-closer.md"
+
+printf '## Resumo executivo\n%s`markdown\n%s\n%s`` \t\r\n## Pedidos' \
+  "$fence" "$fence" "$fence" > "$WORKDIR/long-closer.md"
+assert_case "should reject a foreign heading at EOF after a longer closer with trailing spaces and CRLF" \
+  2 "words=8" "$WORKDIR/long-closer.md"
+
+printf '## Resumo executivo\n%smarkdown\n%smesmo\n## Pedidos' \
+  "$fence" "$fence" > "$WORKDIR/info-on-closer.md"
+assert_case "should ignore a foreign heading at EOF when backticks with info text leave a fence open" \
+  0 "words=7" "$WORKDIR/info-on-closer.md"
+
+printf '## Resumo executivo\n%sexample%s\n## Pedidos\n' "$fence" "$fence" > "$WORKDIR/inline-span.md"
+assert_case "should reject a foreign heading after an inline backtick span" \
+  2 "words=6" "$WORKDIR/inline-span.md"
+
+printf '## Resumo executivo\n~~~markdown\n## Pedidos\n~~~\n' > "$WORKDIR/tilde-delimiter.md"
+assert_case "should reject a foreign heading between tilde delimiters" \
+  2 "words=7" "$WORKDIR/tilde-delimiter.md"
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures case(s) failed"

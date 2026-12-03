@@ -115,7 +115,7 @@ An engineer reads it before anything is sent. The control flow is in [`assets/fl
 
    - An empty slug becomes `doc`; keep only `[a-z0-9-]`. A name collision appends `-2`.
 
-8. Run `bash <this skill's dir>/scripts/check-report.sh <report>`; it prints `words=<n>`.
+8. Run `<this skill's dir>/scripts/check-report.py <report>` to get `words=<n>`.
 
    - Exit 1 (over 2,400 words): cut the lowest-ranked finding of the lowest tier and record the cut (title, item, place). Rerun.
 
@@ -139,7 +139,7 @@ An engineer reads it before anything is sent. The control flow is in [`assets/fl
 
     - A reply that returns nothing or errors: apply nothing, say "check incomplete" in chat.
 
-11. Rerun `check-report.sh` and handle its exit code as in step 8; name each cut in chat.
+11. Rerun `check-report.py` and handle its exit code as in step 8. Name each cut in chat.
 
 12. Chat: report path, cuts, items not applicable, check result, word count.
 
