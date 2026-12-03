@@ -38,6 +38,7 @@ sequenceDiagram
 
 ~~~mermaid
 sequenceDiagram
+    autonumber
     participant UI
     participant BFF
     participant Int as Integrator
