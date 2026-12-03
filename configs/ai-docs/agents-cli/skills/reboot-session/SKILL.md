@@ -37,9 +37,9 @@ It takes no `--auto` flag: it asks the user nothing, and a step that cannot proc
 
 2. **Write down what lives only in your head.**
 
-   - Every piece of state a later step needs becomes an entry under the [tasklist rules](../track-session-tasks/SKILL.md).
+   - Track pending actions under the [tasklist rules](../track-session-tasks/SKILL.md). When an action has no eligible task or parent sub-step, record its state and next action in notes.md.
 
-     - Example: a local service you pointed at prod values gets a task to restore its local values.
+     - Example: record how to restore a local service’s settings in its eligible task or handoff notes.
 
    - Every finding or decision not yet in `notes.md` goes there, under its usual heading.
 
@@ -128,7 +128,7 @@ The previous session compacted <N times, or "many times" when the count is unkno
 
 The previous session's scratchpad, called SP below, is `<its absolute path>`. It is not your scratchpad: read from it, and write new scratch to your own.
 
-- Working notes: `SP/notes.md`. Read it first.
+- Working notes: `SP/notes.md`. Read it immediately after importing the tasklist.
 
 - <each spec, plan, design or evidence file, by absolute path>: <one line on what it holds>.
 
