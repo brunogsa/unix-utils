@@ -105,7 +105,7 @@ Use the same criteria, reading "o débito" as "o problema que o ticket descreve"
 
 - Active production failure or incorrect data now, with evidence of worsening within two sprints → Highest.
 - Unmonitored failure, reliability or security risk, or a costly manual workaround → High.
-- Slows the team or is recurring toil → Medium.
+- Slows the team or is recurring toil → Medium unless a High or Highest criterion applies.
 - One-off request with no stated deadline or impact, in a stable area → Low.
 - Obsolete system or no activity for more than 6 months → Lowest, and raise a `Dúvida` asking whether to cancel the ticket instead.
 
