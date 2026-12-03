@@ -484,9 +484,8 @@ def build_timeline_payload(sid):
     turns = _build_turns(human_epochs, turn_duration_events, last_epoch,
                          main_activity_epochs, main_away_summary_epochs)
 
-    # Subagent scan moved ahead of the partition and reused for
-    # BOTH agent_runs and agent_occupied_intervals below - never
-    # re-read a subagent transcript twice.
+    # Reuse the event scan for both agent_runs and occupied intervals.
+    # A missing model in the sidecar requires a separate model lookup.
     #
     # Scout #32: agent_occupied must measure each subagent's own
     # first/last event epoch, not the main transcript's dispatch
