@@ -1,0 +1,65 @@
+import json
+import subprocess
+from bisect import bisect_left
+from pathlib import Path
+
+from .lexing import CommentRange
+
+
+ADAPTER = Path(__file__).with_name("read-typescript-comments.js")
+
+
+class TypeScriptScannerError(Exception):
+    """The native scanner is unavailable or returned an invalid response."""
+
+
+def _surrogate_gaps(text: str) -> list[int]:
+    gaps = []
+    if not text.isascii():
+        for index, char in enumerate(text):
+            if ord(char) > 0xFFFF:
+                gaps.append(index + len(gaps) + 1)
+    return gaps
+
+
+def _code_point_offset(offset: int, gaps: list[int], length: int) -> int:
+    if type(offset) is not int or not 0 <= offset <= length + len(gaps):
+        raise ValueError("offset outside the source")
+    additional_units = bisect_left(gaps, offset)
+    if additional_units < len(gaps) and gaps[additional_units] == offset:
+        raise ValueError("offset between UTF-16 surrogate units")
+    return offset - additional_units
+
+
+def _decode_ranges(text: str, response: str, file: str | Path) -> list[CommentRange]:
+    gaps = _surrogate_gaps(text)
+    try:
+        ranges = json.loads(response)
+        if not isinstance(ranges, list):
+            raise ValueError("ranges must form an array")
+        return [
+            (
+                _code_point_offset(span["start"], gaps, len(text)),
+                _code_point_offset(span["end"], gaps, len(text)),
+            )
+            for span in ranges
+        ]
+    except (ValueError, TypeError, KeyError) as error:
+        raise TypeScriptScannerError(f"invalid TypeScript scanner response for {file}") from error
+
+
+def scan_typescript_comments(text: str, file: str | Path) -> list[CommentRange]:
+    try:
+        result = subprocess.run(
+            ["node", str(ADAPTER)],
+            input=json.dumps({"file": str(file), "text": text}),
+            encoding="utf-8",
+            capture_output=True,
+            check=False,
+        )
+    except OSError as error:
+        raise TypeScriptScannerError(f"cannot start the TypeScript scanner for {file}: {error}") from error
+    if result.returncode:
+        detail = result.stderr.rstrip() or f"TypeScript scanner exited {result.returncode} for {file}"
+        raise TypeScriptScannerError(detail)
+    return _decode_ranges(text, result.stdout, file)
