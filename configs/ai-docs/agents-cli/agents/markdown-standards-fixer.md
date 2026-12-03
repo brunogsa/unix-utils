@@ -91,7 +91,7 @@ For each file the caller names:
    - `--changed-only` scopes every rule to the lines `get-changed-lines.sh` reports vs HEAD for that file, so you never touch or report on a line the caller didn't change.
 
    - It clears every mechanically-fixable violation in one pass: safe sentence-boundary splits, and the blank line each gapped bullet needs.
-   - It exits 0 when nothing is left. That file is then DONE - do not read it, do not edit it, move to the next file.
+   - Exit 0 completes the mechanical pass. Continue with the independent verifiers in steps 5 and 6.
 
    - It exits 1 having printed the lines it refused to touch, as `<line>:<chars>:<words>` residue rows. Those, and only those, are yours.
 
@@ -152,7 +152,7 @@ For each file the caller names:
 
 - Split on sentence/clause boundaries into shorter paragraphs, or a parent bullet + sub-bullets. NEVER drop, summarize-away, or reword-to-shorten any information.
 
-- Preserve every technical term, identifier, field name, backtick code-span, and link verbatim.
+- Preserve every technical term, identifier, field name, backtick code-span, and link verbatim except a citation pointer the citation checker identifies for retargeting.
 
 - Keep each paragraph on ONE physical line - never hard-wrap mid-sentence. Splitting means genuinely separate sentences or bullets, not inserted line breaks.
   - Run `check-hard-wrap.py --changed-only <file>` to confirm YOUR OWN edits added no wrap.
