@@ -15,7 +15,10 @@ For standalone use, run /prepare-review-context to prepare the current scope for
 
 Load /code-standards. Start with the pinned diff and inspect related source only to settle a finding. Use the supplied evidence for runtime claims.
 
-Trace the changed entry points through their callers, success paths, and failure paths. Compare their behavior with the established intent. Quote the specific intent and anchor the divergence when recording an `[Intent]` finding. Use the shared intent finding for absent, unavailable, or unresolved sources.
+Trace the changed entry points through their callers, success paths, and failure paths.
+Compare their behavior with the established intent. For a confirmed divergence, quote
+the specific intent and cite the code location in a `[correctness]` finding.
+Use the shared `[Intent]` finding for absent, unavailable, or unresolved intent sources.
 
 Check reachable empty or boundary inputs, invalid runtime values, timeouts and retries, encoding and timezones, repeated or concurrent calls, and partial failure. Check comparisons, arithmetic, return paths, asynchronous ordering, and side effects visible to callers. Flag swallowed errors or fallback values that make a failed operation appear successful. Flag a newly suppressed correctness check if it still protects an invariant on the reviewed path.
 
