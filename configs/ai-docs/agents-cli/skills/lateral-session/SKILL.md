@@ -61,7 +61,7 @@ The launcher detects the current CLI with `get-agent-vendor.py` and opens the sa
 
 Add these flags when the user hands the current task to the other tool, so the new session starts with the open tasks, `notes.md` and scratchpad files.
 
-- `--handoff-dest <dir>`: a hand-off folder I create, for example `<my scratchpad>/handoff/`.
+- `--handoff-dest <dir>`: a hand-off folder I create, outside the source scratchpad, for example a new sibling directory.
   - Use the hand-off folder because Codex assigns the receiving session's ID only at startup. Its scratchpad lives at `/tmp/agent-cli/codex/<sessionId>/scratchpad`.
 
   - The prompt's first line tells the new session to adopt it: "Read `<dir>/tasklist.md` as your tasklist and `<dir>/scratchpad/notes.md` as your notes before anything else."
