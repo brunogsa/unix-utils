@@ -9,7 +9,7 @@ Check which plan titles have matching tests and which added tests the plan misse
 
 **Report only** - this skill never writes a test, never edits source, never commits.
 
-Fixing what it finds is a separate step, run by hand or by `/quality-gate`, which writes these misses on every run that dispatches this leg.
+Fixing what it finds is a separate step, run by hand or by `/quality-gate`, which writes missing tests when the caller’s fix policy permits edits and otherwise reports the misses.
 
 ## Usage
 
