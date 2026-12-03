@@ -23,7 +23,7 @@ Usam exatamente estes nomes: a correspondência com o relatório anterior (item 
 - Regra da aba ou seção vazia: uma aba ou seção legível sem nenhuma linha de dados abaixo do cabeçalho vira um achado que a nomeia, e a revisão continua nas demais.
   - Vazia inclui só cabeçalho e só espaços em branco.
 
-- Um contrato de referência, quando existe, fornece o exemplo dos achados que ele cobre.
+- Um contrato de referência, quando existe, fornece o trecho para a sugestão opcional dos achados que ele cobre.
 
 ## Itens para qualquer documento
 
