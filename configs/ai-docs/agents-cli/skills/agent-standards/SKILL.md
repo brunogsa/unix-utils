@@ -44,7 +44,7 @@ No instruction here to remember it.
 
 A shadow file exists only to pin settings on a Claude Code built-in agent (e.g. `general-purpose`, `Explore`) - it never defines new behavior of its own.
 
-- [Instruction] Give a shadow file exactly one heading, `## Shadows`, naming the built-in it shadows and the single setting it overrides.
+- [Instruction] Give a shadow file exactly one heading, `## Shadows`, naming the built-in it shadows and each setting it overrides.
   - [Why] Inventing an Objective/Procedure would contradict a file whose whole point is to behave like the built-in it shadows.
 
 - [Instruction] Never write placeholder Procedure/Objective content into a shadow file "just to pass the check."
