@@ -17,7 +17,7 @@ HTML_QUOTE = re.compile(r"<(pre|code|blockquote)\b[^>]*>", re.IGNORECASE)
 FINDING_HEADING = re.compile(r"^#{1,6}\s+(\d+)[.\s]")
 
 
-def add_mark(result, text, number, verbatim, *, authored_by=None):
+def add_mark(result, text, number, verbatim, *, authored_by=None, allow_empty_instruction=True):
     match = MARK.fullmatch(text.strip())
     if not match:
         return
@@ -25,7 +25,7 @@ def add_mark(result, text, number, verbatim, *, authored_by=None):
     punctuation, tail = match["punct"], match["tail"]
     kind = KINDS.get(punctuation)
     message = tail.lstrip()
-    if (not kind or (kind != "instruction" and not message)
+    if (not kind or (not message and (kind != "instruction" or not allow_empty_instruction))
             or (":" not in punctuation and tail and not tail[0].isspace())):
         result["errors"].append(entry)
         return
@@ -60,7 +60,7 @@ def prose_lines(lines):
         if line.lstrip().startswith(">"):
             quoted_paragraph = True
             continue
-        if not line.strip():
+        if not line.strip() or re.match(r"^ {0,3}#{1,6}(?:\s|$)", line):
             quoted_paragraph = False
         if quoted_paragraph:
             continue
@@ -79,7 +79,12 @@ def verdict_annotations(lines, result):
         if in_provenance and entry:
             provenance.setdefault(entry[1], []).append(entry[2])
     finding = None
+    in_provenance = False
     for number, line in lines:
+        if line.startswith(("# ", "## ")):
+            in_provenance = line.strip() == "## Triage marker provenance"
+        if in_provenance:
+            continue
         heading = FINDING_HEADING.match(line)
         if heading:
             finding = heading[1]
@@ -106,7 +111,7 @@ def annotations(source, text):
     for number, line in enumerate(text.splitlines(), 1):
         comment = re.sub(r"^\s*(?://+|#+|/\*+|\*|<!--|--)\s*", "", line)
         comment = re.sub(r"\s*(?:\*/|-->)\s*$", "", comment)
-        add_mark(result, comment, number, line)
+        add_mark(result, comment, number, line, allow_empty_instruction=False)
     return result
 
 
