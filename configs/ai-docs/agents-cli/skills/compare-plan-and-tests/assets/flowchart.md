@@ -128,6 +128,8 @@ def sdd_test_review(args, caller):  # 1 ·
     if inputs.stopped:
         return
     for attempt in range(2):
+        if attempt:
+            inputs.path = fresh_verdict_path()
         dispatch_test_reviewer(inputs)  # 4 · Step 4, runs 5
         if verdict_present_and_nonempty(inputs.path):  # 7 · Step 7
             return report_full_verdict(read_end_to_end(inputs.path))  # 8 ·

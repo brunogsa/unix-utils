@@ -50,7 +50,7 @@ Skip this leg when no plan resolved. With prepared inputs the worker uses the su
 
 ## 1. Resolve the plan
 
-If the argument is a readable file path, use it as-is. Otherwise glob CWD, top-level only:
+If the argument is a readable file path, use it as-is. If an explicit path is unreadable, stop and report that path. Glob CWD, top-level only, for an omitted argument or the bare word `plan`:
 
 ```bash
 ls -1 plan_*.md 2>/dev/null
@@ -113,7 +113,7 @@ Rules the schema depends on:
   - Its title is exactly `Unplanned tests added by the branch`, which `get-test-sdd-dispatch-list.py` matches to keep it away from `tdd-coder`.
   - The gate is the `Gate: <name>` trailer value the script returns, and `gate unknown` when it has none.
   - Zero unplanned tests → write no such finding and no learning record.
-  - For each unplanned test it lists, also pipe one JSON record on stdin to `~/unix-utils/configs/ai-docs/agents-cli/scripts/append-learning-record.py`.
+  - After validating the verdict, the caller or coordinator pipes one JSON record per listed unplanned test to `~/unix-utils/configs/ai-docs/agents-cli/scripts/append-learning-record.py` on stdin.
 
   - The record is this object:
 
@@ -155,7 +155,7 @@ After the agent returns:
 
 3. Tell the user the full report is at `$VERDICT_PATH`.
 
-If the file is missing or empty after the agent returns, treat the run as failed and re-dispatch once; do not report from the truncated return alone.
+If the file is missing or empty after the agent returns, treat the run as failed and re-dispatch once with the same context and a fresh verdict path; do not report from the truncated return alone.
 
 **Stop here.** Writing the missing tests is not part of this flow - that is `/quality-gate`, or a direct ask.
 
