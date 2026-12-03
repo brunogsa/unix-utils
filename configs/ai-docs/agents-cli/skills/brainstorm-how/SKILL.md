@@ -30,7 +30,7 @@ An approved `spec_<slug>.md` in CWD is the best seed but is optional.
 Resolve it before step 1:
 
 - **Exactly one `spec_*.md`** → use it, printing the resolved path.
-- **Several** → list them numbered and ask which one in an ask-me call (the glossary's "ask me").
+- **Several** → use the spec identified by the invocation; otherwise list them numbered and ask which one in an ask-me call (the glossary's "ask me").
 - **None** → proceed without one, seeding from the settled problem as found in the conversation and any artifacts the user points at (investigation docs, tickets, threads).
   - If the why/what is genuinely still open, say so and suggest `brainstorm-why` instead of interviewing on it.
 
@@ -40,7 +40,7 @@ Seed the tasklist per AGENTS.md's `[Reminder]` category with one entry per step 
 
 ### 1. Run the interview
 
-This skill wraps no module: it offers no choice at pre-flight, runs no `get-enabled-modules.py`, and nests no `Skill()` call.
+This skill wraps no module: it offers no choice at pre-flight, and runs no `get-enabled-modules.py`.
 
 It never offers `sdd-grill-tech`, even on a machine where the Acme plugin is present.
 
