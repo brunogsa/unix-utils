@@ -70,7 +70,7 @@ git stash push -m "save changes" -- configs/foo.txt
 git stash pop
 
 # worktree: add, list, remove, unlock, prune
-git worktree add -b feat/new-branch /path/to/worktree origin/master
+git worktree add -b feat/new-branch /path/to/worktree HEAD
 git worktree list
 git worktree remove /path/to/worktree
 git worktree unlock /path/to/worktree   # a finished agent's stale lock; then remove it

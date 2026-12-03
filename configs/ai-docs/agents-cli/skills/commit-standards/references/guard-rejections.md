@@ -17,7 +17,7 @@ Each row's reason is the guard's own: it keeps lost work, a peer's staged files 
 | `git commit --trailer "Gate: metrics"` | A `Gate: metrics` line directly above the `Co-Authored-By` line, inside the last `-m` |
 | Subject over 64 characters | A shorter subject, with the detail in the body |
 | No `Co-Authored-By: Claude ...` as the last `-m` | Add it |
-| `git ... 2>&1 \| tail`, `> file`, `; git ...`, `git status && git push ...` | The guarded command alone; filter its output in the next call |
+| `git ... 2>&1 \| tail`, `> file`, `; git ...`, `git status && git push ...` | The guarded command alone; for a slow command, save its tool output and exit status separately in the scratchpad before filtering; identify any truncation |
 | `X=$(git branch --show-current)`, `date "+$(git branch ...)"` | Run `git branch --show-current` alone, then write its output literally into the next command |
 | `git push`, `git push -u origin HEAD`, `git push origin main` | The [explicit feature-branch push form](guarded-git-forms.md#push) |
 | `git push --force`, a bare `--force-with-lease`, `--force-if-includes`, `+branch` | An [explicit lease pinned to the reviewed remote commit](guarded-git-forms.md#push) for an authorized rewrite |
