@@ -59,7 +59,7 @@ A gap in evidence, or an ambiguity those steps' rules don't cover, becomes an un
     `refs/remotes/origin/` or `refs/heads/` prefix from the full ref to obtain
     the branch name used by GitHub and `git fetch`.
 
-  - When no base resolves, omit `--base` in step 4.
+  - If no comparison base resolves, stop before digest collection and request the intended base ref.
 
 - **Resolve the Jira/Linear ticket ID** -- it prefixes the PR title and fills the `## Jira link` bullet; [`references/ticket-id.md`](references/ticket-id.md) holds the rule and open question **(D) Ticket ID**.
   - A caller-passed ID or "none" is final; never ask.
@@ -170,7 +170,7 @@ What to write, how to evidence it, and how to format it: [`references/writing-st
 
 - Apply the [GitHub Markdown submission checks](../gh-cli-usage/SKILL.md) to the final body before the push, comparing against the untouched repo template when present.
 
-- **Check the artifact, not the gates** -- `pr_<slug>_pr<N>.final.md` must exist and be non-empty before anything is pushed.
+- **Check the artifact, not the gates** -- `pr_<slug>_pr<N>.final.md` must exist and be non-empty, and the finalizer must report successful completion of its required gates, before anything is pushed.
 
   - Missing or empty means step 3's agent never finished; re-dispatch it, never compose a replacement body here.
 

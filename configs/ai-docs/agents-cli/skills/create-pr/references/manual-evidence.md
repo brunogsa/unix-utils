@@ -23,12 +23,11 @@ Read before writing any `<a id="scenario-N"></a>` block in `## Evidences`.
 
 ## Redaction and elision
 
-- **Redaction is credential values only, replaced in place with a visible `<redacted>` marker** -- the header line stays, so the reader sees that auth was sent.
+- Replace credentials, secrets and personal data in place with a visible `<redacted>` marker. Keep header names.
   - Good: `Authorization: Bearer <redacted>`.
   - Bad: deleting the whole `Authorization` line -- the reader can no longer tell whether the request carried auth.
 
-- **Hosts and URLs are never redacted** -- redacting them destroys the reproducibility that is the artifact's whole job.
-  - A scenario whose host is blacked out can't be re-run against the same environment.
+- Retain reproducible URL components and hosts where safe. Mask sensitive values in any URL component.
 
 - **Elision happens only inside an oversized payload, marked explicitly with what was removed and how much** -- e.g. `… 118 of 120 items elided …`.
   - Prose never replaces an artifact; eliding trims volume inside one, it doesn't summarize what ran.

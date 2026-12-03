@@ -308,7 +308,7 @@ Catálogo completo, opcional - o diff e a descrição já bastam para revisar.
 
 Each criterion is observable and testable - the projection of the LLD's field mapping into behavior.
 
-The criteria below carry the field-by-field mapping (source → destination → value), for execution without reopening the LLD; the LLD ([Field mappings](./docs/designs/sync-agreements_sge-translator_lld.md)) remains the durable source.
+The criteria below carry the field-by-field mapping (source → destination → value), for execution without reopening the LLD; the Component LLD listed in References remains the durable source.
 
 #### Happy path
 
@@ -565,7 +565,7 @@ Chronological log. Editable during refinement; after approval and an execution s
 
 - **DECISION:** __Chose__ an SGE-specific error distinct from `orders`' `KitPriceIrreconcilableError`, __because__ the purpose and context are distinct (SGE collection→kits vs Omicron kit→standalone items), even though both are retryable.
 
-- **DECISION:** __Chose__ to accept the assumptions in [`sge-duvidas.md`](./sge-duvidas.md) as fact.
+- **DECISION:** __Chose__ to accept the assumptions listed below as fact.
     - Includes: term 01/03-31/12, `tipoEndereco` 3/1, `situacaoContrato`=1 (kept for now), the 4-key `sistema` mapping, séries de/para, quantities as ignored attrs, pre-registered SKUs, redrive idempotency.
 
     - __Because__ working agreement: build on the assumptions now, validate with the client later (LLD + `sge-duvidas.md`).
