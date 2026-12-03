@@ -119,8 +119,9 @@ class TaskDependencies:
             self.has_inline_dependencies = True
 
     def read_bullet(self, line):
-        if TASK_BULLET.match(line):
-            self.deps.append(TASK_LABEL.search(line).group())
+        label = TASK_LABEL.search(line) if TASK_BULLET.match(line) else None
+        if label:
+            self.deps.append(label.group())
         elif NONE_BULLET.match(line):
             self.none_bullets += 1
         else:

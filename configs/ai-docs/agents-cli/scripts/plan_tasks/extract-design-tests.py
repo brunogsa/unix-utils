@@ -80,7 +80,7 @@ def main(args):
         )
         return 1
 
-    format_row = ROW_FORMATS.get(mode, breadcrumb_row)
+    format_row = ROW_FORMATS[mode] if mode else breadcrumb_row
     output = "".join(format_row(row) + "\n" for row in rows)
     sys.stdout.buffer.write(output.encode("latin-1"))
     return 0

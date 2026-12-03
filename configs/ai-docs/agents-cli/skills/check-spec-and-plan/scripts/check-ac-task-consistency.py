@@ -47,6 +47,7 @@ import runpy
 import subprocess
 import sys
 from pathlib import Path
+from typing import NoReturn
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 PLAN_READER = SCRIPT_DIR.parents[2] / "scripts" / "read-plan-tasks"
@@ -108,7 +109,7 @@ except Exception as error:
 toggle_fence = parse_fences.toggle_fence
 
 
-def exit_with_usage_error(message):
+def exit_with_usage_error(message) -> NoReturn:
     print(f"error: {message}", file=sys.stderr)
     sys.exit(2)
 

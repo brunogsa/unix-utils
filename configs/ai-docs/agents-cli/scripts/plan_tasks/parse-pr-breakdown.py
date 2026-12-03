@@ -158,7 +158,8 @@ def heading_label(line):
 
 def bold_span_label(line):
     span = BOLD_PR_SPAN.search(line)
-    return PR_LABEL.search(span.group()).group() if span else ""
+    label = PR_LABEL.search(span.group()) if span else None
+    return label.group() if label else ""
 
 
 class EntryDraft:
