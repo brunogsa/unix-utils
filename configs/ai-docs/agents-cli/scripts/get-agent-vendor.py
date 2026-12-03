@@ -6,7 +6,7 @@
 #
 # stdin: unused
 # stdout: "codex" or "claude"
-# exit: 0 on success, 1 on bad input
+# exit: 0 on success, 1 on unresolved vendor, 2 on invalid arguments
 
 import argparse
 import json
