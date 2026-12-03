@@ -24,19 +24,18 @@ def main(args):
     try:
         lines = read_records(file_arg)
     except (FileNotFoundError, IsADirectoryError, NotADirectoryError):
-        print(f"error: file not found: {file_arg}", file=sys.stderr)
+        write_diagnostic(f"error: file not found: {file_arg}")
         return 1
     except OSError as error:
-        print(f"error: cannot read {file_arg}: {error.strerror}", file=sys.stderr)
+        write_diagnostic(f"error: cannot read {file_arg}: {error.strerror}")
         return 1
 
     opener = FENCES["find_unclosed_fence"](
         lines, closing_whitespace=HORIZONTAL_WHITESPACE
     )
     if opener is not None:
-        print(
-            f"error: unclosed code fence opened at line {opener} in {file_arg}",
-            file=sys.stderr,
+        write_diagnostic(
+            f"error: unclosed code fence opened at line {opener} in {file_arg}"
         )
         return 1
 
@@ -53,11 +52,8 @@ def write_sections(file_arg, lines, titles):
     wanted_headings = requested_headings(titles, set(lines))
     kept_lines = select_sections(lines, wanted_headings)
     if not kept_lines:
-        print(f"warning: no requested section matched in {file_arg}", file=sys.stderr)
-        print(
-            f"hint: list sections with  grep -n '^## ' \"{file_arg}\"",
-            file=sys.stderr,
-        )
+        write_diagnostic(f"warning: no requested section matched in {file_arg}")
+        write_diagnostic(f"hint: list sections with  grep -n '^## ' \"{file_arg}\"")
         return 2
 
     output = "\n".join(kept_lines).rstrip("\n") + "\n"
@@ -77,10 +73,10 @@ def read_records(path):
 def requested_headings(titles, document_lines):
     wanted_headings = set()
     for title in titles:
-        heading = HEADING_PREFIX + title
+        heading = HEADING_PREFIX + os.fsencode(title).decode("utf-8", errors="surrogateescape")
         patterns = heading.split("\n")
         if document_lines.isdisjoint(patterns):
-            print(f"warning: section not found: '{heading}'", file=sys.stderr)
+            write_diagnostic(f"warning: section not found: '{HEADING_PREFIX}{title}'")
         wanted_headings.update(patterns)
     return wanted_headings
 
@@ -105,6 +101,10 @@ def select_sections(lines, wanted_headings):
         if is_kept:
             kept_lines.append(line)
     return kept_lines
+
+
+def write_diagnostic(message):
+    sys.stderr.buffer.write(os.fsencode(message + "\n"))
 
 
 def print_usage(stream=sys.stdout):

@@ -71,3 +71,28 @@ def test_returns_a_zero_match_for_an_empty_document(tmp_path):
 
     assert result.returncode == 2
     assert result.stdout == b""
+
+
+@pytest.mark.parametrize("utf8_mode", ["1", "0"], ids=["UTF-8 argv", "ASCII argv"])
+def test_matches_utf8_title_bytes_in_either_argument_mode(tmp_path, utf8_mode):
+    (tmp_path / "fixture.md").write_bytes(SECTION)
+
+    result = extract(tmp_path, b"fixture.md", TITLE, utf8_mode=utf8_mode)
+
+    assert (result.returncode, result.stdout, result.stderr) == (0, SECTION, b"")
+
+
+@pytest.mark.parametrize("stdio_encoding", ["utf-8", "ascii"])
+def test_preserves_filename_and_missing_title_bytes_in_diagnostics(tmp_path, stdio_encoding):
+    filename = TITLE + b".md"
+    (tmp_path / filename.decode("utf-8")).write_bytes(SECTION)
+
+    result = extract(tmp_path, filename, TITLE + b"?", stdio_encoding=stdio_encoding)
+
+    assert (result.returncode, result.stdout, result.stderr) == (
+        2,
+        b"",
+        b"warning: section not found: '## " + TITLE + b"?'\n"
+        b"warning: no requested section matched in " + filename + b"\n"
+        b"hint: list sections with  grep -n '^## ' \"" + filename + b"\"\n",
+    )
