@@ -352,6 +352,12 @@ Evidence file, `/tmp/tdd-coder_evidences_<run-label>.txt`:
   - Single-quote every free-text argument, never double-quote it, and give the call no `cd &&`, pipe or redirect.
     - The hook trusts a stamp only from a lone call made of plain words and single-quoted strings, so any other shape is denied.
 
+  - When a test needs an isolated child environment, capture the declared
+    test runner and pass an explicit environment allowlist in the fixture's
+    subprocess call.
+    - The hook recognizes the runner command, and the fixture keeps caller
+      credentials out of the child process.
+
   - It appends the entry to this run's evidence file, opening it with `=== RED <timestamp> ===` or `=== GREEN <timestamp> ===`, and exits with the command's own exit code.
 
   - It ends its output with an `evidence-stamp: <KIND> <sha256>` line, which is what the hook matches the entry against.
