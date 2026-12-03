@@ -74,6 +74,6 @@ Then append two sections after `## Dropped`, in this order, each as its own `##`
   - Example categories: live-service behavior a payment call needs, or a leg that failed.
   - Write the single line `none` when every check ran.
 
-Then settle the scout tasks as [Scout settlement](../../scout-review/SKILL.md) says: delete each in-goal one the merged file carries, complete each already fixed, keep the rest, and write `<RUN_DIR>/scout-outcomes.md`.
+Then settle the scout tasks as [Scout settlement](../../scout-review/SKILL.md) says: queue in-goal items for the item lifecycle to delete only after required offload and exact outcome verification, complete each already fixed, keep the rest, and write `<RUN_DIR>/scout-outcomes.md`.
 
 **Fail** → follow [`merge-check-failure.md`](merge-check-failure.md), which restores the sources and leaves the scout tasks pending.

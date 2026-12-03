@@ -1,6 +1,6 @@
 # Item lifecycle
 
-After the merge in §4.1, convert scoped Scout, Side and Harness items. Remove each item once its outcome is in the verdict.
+After the merge in §4.1, convert scoped Scout, Side and Harness items. Stage eligible deletions until the entire lifecycle succeeds.
 
 ## Start of the run
 
@@ -91,7 +91,7 @@ The append step's own success result, naming the entry it appended, is the check
 
 ## Delete only after the outcome is found
 
-Delete an item from the TaskList only after its outcome is found in the verdict file by its `**Item**: #<task-id>` line outside code fences.
+Delete an item from the TaskList while its lock is held, only after the whole drain succeeds, required offload is confirmed, and its outcome is found in the verdict file by its `**Item**: #<task-id>` line outside code fences.
 - A `SKIPPED (duplicate of finding <n>)` reason never counts as item `#<n>`'s outcome: a duplicate line under `#14` with no `**Item**: #12` line still leaves `#12` kept.
 
 - An item that fails the check stays, reported as `kept: outcome not found`, because deleting it loses it for good.

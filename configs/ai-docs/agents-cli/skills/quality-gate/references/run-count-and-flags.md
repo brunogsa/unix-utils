@@ -23,7 +23,7 @@ Read this when `--intent-dir`, `--review-guide`, `--runs` or `--risk-tier-file` 
 
 - `--risk-tier-file <path>` - the risk-tier file to read the tier from, per "Risk tier".
 
-- Any flag this list does not name exits non-zero with an error before any leg starts.
+- Any flag named in neither the main skill's Usage section nor this list exits non-zero with an error before any leg starts.
   - A flag the skill does not know is never dropped silently, since the developer would believe it took effect.
 
 ## Risk tier

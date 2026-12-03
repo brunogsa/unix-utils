@@ -40,7 +40,7 @@ For `/quality-gate render-review-stamp <body-file> [--reviewed <full SHA>]`, run
 
 - `--auto` takes setup defaults and errors if a choice has none. It selects auto-solve unless combined with `--report-only`.
 
-- `--report-only` applies only missing planned tests. Add `--auto` to skip prompts.
+- `--report-only` applies only missing planned tests. Add `--auto` to skip prompts. When invoked by /pr-review, report all missing tests and apply none, for every author.
 
 - Reject `--auto-solve` before any work with `--auto-solve is retired; use --auto`.
 
@@ -105,7 +105,7 @@ Report-only, merge fallback and the colleague-PR caller skip triage.
 
 ## 5. Select required planned tests
 
-Run `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-test-sdd-dispatch-list.py <verdict>` against the merged file, or the original `compare-plan-and-tests` verdict on merge fallback. Follow [Required planned tests](references/fix-judge.md#required-planned-tests) for automatic marks and explicit fallback selection. A colleague-PR caller applies nothing, including planned tests.
+Run `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-test-sdd-dispatch-list.py <verdict>` against the merged file, or the original `compare-plan-and-tests` verdict on merge fallback. Follow [Required planned tests](references/fix-judge.md#required-planned-tests) for automatic marks and explicit fallback selection. A /pr-review caller, regardless of author, or a colleague-PR caller applies nothing, including planned tests.
 
 ## 6. Apply through `/address-verdicts`
 

@@ -56,7 +56,7 @@ An attempt fails when the fix exits 1, `tdd-coder` reports "blocked", or the fix
   - The reason is the red tests, the blocked reason, the stall, or `not run: no headroom`.
   - The fix step's apply list leaves that finding out, and the verdict file does not list the fix as done.
 
-- Delete the item from the TaskList after either outcome is in the verdict file.
+- Queue the item for lifecycle deletion after its outcome is in the verdict. Retain the live task until the entire drain succeeds.
 
 ## Rate limits
 
