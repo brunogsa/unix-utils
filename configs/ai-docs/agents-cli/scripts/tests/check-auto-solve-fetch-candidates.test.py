@@ -115,6 +115,69 @@ class TestEligibility:
 
         assert result.returncode == 0, result.stdout + result.stderr
 
+    def test_reports_a_signed_question_as_waiting_for_its_author_to_reply(self, tmp_path):
+        question = review_comment(
+            number=1234568, author=ME, created_at=REPLY_TIME,
+            body=f"Posso alterar o limite?\n\n<!-- address-pr-comments: awaiting-author-decision -->\n"
+                 f"{CODEX_AUTO_SIGNATURE}",
+        )
+
+        result = run_checker(
+            tmp_path, [thread(review_comment(), question)], [], "--signed-replies-json",
+        )
+
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert json.loads(result.stdout) == [{
+            "thread_id": THREAD_ID,
+            "url": question["url"],
+            "state": "awaiting_author_decision",
+        }]
+
+    def test_reports_a_signed_answer_needing_only_human_resolution(self, tmp_path):
+        answer = review_comment(
+            number=1234568, author=ME, created_at=REPLY_TIME,
+            body=f"Corrigido no cliente.\n\n<!-- address-pr-comments: final-answer -->\n"
+                 f"{CODEX_AUTO_SIGNATURE}",
+        )
+
+        result = run_checker(
+            tmp_path, [thread(review_comment(), answer)], [], "--signed-replies-json",
+        )
+
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert json.loads(result.stdout) == [{
+            "thread_id": THREAD_ID,
+            "url": answer["url"],
+            "state": "answered",
+        }]
+
+    def test_reports_a_legacy_signed_reply_for_completion_review(self, tmp_path):
+        question = review_comment(
+            number=1234568, author=ME, created_at=REPLY_TIME,
+            body=f"Posso alterar o limite?\n\n{CODEX_AUTO_SIGNATURE}",
+        )
+
+        result = run_checker(
+            tmp_path, [thread(review_comment(), question)], [], "--signed-replies-json",
+        )
+
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert json.loads(result.stdout) == [{
+            "thread_id": THREAD_ID,
+            "url": question["url"],
+            "state": "legacy_signed_reply",
+        }]
+
+    def test_keeps_a_signed_opening_comment_that_has_received_no_reply(self, tmp_path):
+        opening = review_comment(author=ME, body=f"Pode explicar este limite?\n\n{CODEX_AUTO_SIGNATURE}")
+
+        result = run_checker(
+            tmp_path, [thread(opening)], [candidate(THREAD_ID, opening)], "--signed-replies-json",
+        )
+
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert json.loads(result.stdout) == []
+
     @pytest.mark.parametrize("author", [ME, REVIEWER])
     def test_keeps_all_comments_when_a_follow_up_arrives_after_my_signature(self, tmp_path, author):
         comments = [
@@ -134,6 +197,7 @@ class TestEligibility:
         (ME, "Trace: APPLIED - re: https://github.com/acme/widgets/pull/7#discussion_r1234567"),
         (ME, f"> {CLAUDE_SIGNATURE}"),
         (ME, f"{CLAUDE_SIGNATURE}\n\nMy follow-up needs more context."),
+        (ME, CLAUDE_SIGNATURE),
         (REVIEWER, CLAUDE_SIGNATURE),
     ])
     def test_keeps_latest_comments_without_a_matching_signature_from_me(self, tmp_path, author, body):

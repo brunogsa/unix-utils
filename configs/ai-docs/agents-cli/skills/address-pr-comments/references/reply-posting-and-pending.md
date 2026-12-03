@@ -14,8 +14,10 @@ holds the entire push. A stale reply-only target is held independently.
 Apply the [GitHub Markdown submission checks](../../gh-cli-usage/SKILL.md) to each exact authored reply body before presenting the draft for approval. Hold a reply if the check fails again after any edit.
 
 If the run created commits, push the exact proved commit once with
-`git push origin '<VERIFIED_HEAD>^{commit}:refs/heads/<CUR_BRANCH>'` using
-literal values. Require a fast-forward and verify from GitHub that the PR
+`git push <HEAD_REMOTE> '<VERIFIED_HEAD>^{commit}:refs/heads/<PR_HEAD_BRANCH>'`
+using literal values. Use `origin` when it is the original PR head repository.
+In a watch, verify the remote matches the head repository and ref supplied by
+the watch, including for a fork. Require a fast-forward and verify that the PR
 head equals the published SHA. A failure or ambiguous result holds every
 reply until the remote state is known. If the run created no commits,
 require the PR head still equals the proved SHA.
@@ -30,9 +32,15 @@ Verify the current PR head and request a freshness check from [select-review-thr
 
 If the latest comment from the authenticated account is already the exact
 signed draft body, record its URL as delivered without posting again.
-If there is already a different skill-signed latest reply, hold the target.
+If there is already a different verified signed latest reply, hold the target
+unless it is the same legacy reply pinned and judged incomplete in
+[completion verification](auto-completion.md). A footer-only comment is an
+ordinary part of the pinned history. In either case, require the existing
+freshness and publication checks before replying.
 Use the [signature rules](../../select-review-threads/SKILL.md) and persisted delivery results
 to distinguish an existing delivery from a newer conversation.
+When the latest signed reply awaits an author decision, leave it outstanding
+until the conversation changes or the thread is resolved.
 
 Extract the exact body from the saved Markdown into a scratchpad file
 and post it via the inline GraphQL mutation:

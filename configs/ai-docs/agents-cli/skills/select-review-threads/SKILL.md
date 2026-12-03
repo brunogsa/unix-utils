@@ -12,9 +12,21 @@ Use [gh-cli-usage](../gh-cli-usage/SKILL.md) and the named [GraphQL operations](
 
 Save the complete response in `<run>/gql.json`. Flatten pages under `.data.repository.pullRequest.reviewThreads`, mark complete connections with `pageInfo.hasNextPage: false`, and order comments by creation time, preserving page order on ties.
 
-Apply `by` to the opening author's login and `in` to file path prefixes. Combine supplied filters. Write all eligible threads with full ordered histories to `<run>/eligible.json`. Check it once with the harness command `check-auto-solve-fetch-candidates.py --threads <snapshot> --candidates <selected> --me <login>`, forwarding the supplied filters. Return diagnostics on failure.
+Apply `by` to the opening author's login and `in` to file path prefixes.
+Combine supplied filters. Write all eligible threads with full ordered
+histories to `<run>/eligible.json`. Check them with
+`check-auto-solve-fetch-candidates.py --threads <snapshot> --candidates <selected> --me <login> --signed-replies-json`,
+forwarding the supplied filters. Return diagnostics on failure. The JSON
+output lists each filtered open thread with a verified latest signed reply,
+its reply URL and its state (`answered`, `awaiting_author_decision`, or
+`legacy_signed_reply`).
 
-Return the verified selection and snapshot paths, the snapshot's SHA-256, repo, PR, head, login, filters, excluded IDs with reasons, and author provenance. For unattended watches return the trusted subset separately. A trusted opening author is the authenticated user, an owner, member, collaborator, or a verified repository-installed bot. Record missing trust evidence as an exclusion. The empty set is valid.
+Return the verified selection and snapshot paths, the snapshot's SHA-256, repo,
+PR, head, login, filters, signed reply states and author provenance. For
+unattended watches return the trusted subset of candidates and signed reply
+states. A trusted opening author is the authenticated user, an owner, member,
+collaborator, or a verified repository-installed bot. Record exclusions with
+their URLs and reasons. The empty set is valid.
 
 For a freshness check of one target, check its resolution first. If open, page its full current history and compare the ordered IDs, authors, timestamps and bodies to the supplied snapshot. Return changed, unchanged, resolved or incomplete. A changed conversation invalidates its judgment even when the PR head has stayed fixed.
 
@@ -22,8 +34,9 @@ Consider open GitHub inline review threads. Top-level comments and review
 summaries are outside this fetch, including review guides. Skip resolved
 threads before fetching their comment bodies.
 
-An open thread is answered when its newest comment is from the authenticated
-GitHub account and its last nonblank line is one of these signatures:
+A verified signed reply follows the opening comment, has substantive text,
+comes from the authenticated GitHub account, and ends with one of these
+signatures.
 
 ~~~text
 _via Claude Code (`address-pr-comments`)_
@@ -34,7 +47,15 @@ _via Codex (`address-pr-comments --auto`, juiz automático)_
 
 A signature quoted within a body, a signature from another account or a
 `Trace:` line alone leaves the thread eligible. A newer comment by any author
-makes the thread eligible again.
+makes the thread eligible again. A signed opening comment alone is not a reply.
+
+Classify the nonblank line immediately above the signature. The
+`<!-- address-pr-comments: final-answer -->` marker identifies an answer.
+The `<!-- address-pr-comments: awaiting-author-decision -->` marker
+identifies a pending decision. A signed reply without either marker is
+legacy. Return its state separately so the caller can read the conversation
+and determine whether the reply answered it. The next comment makes the
+thread eligible again. A resolved thread needs no follow-up.
 
 Attribute unsigned replies from the authenticated account to the developer.
 When that account's comment has a recognized AI footer, such as the

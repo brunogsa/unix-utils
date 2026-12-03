@@ -13,6 +13,8 @@ SKILL_SIGNATURES = {
     f"_via {vendor} (`address-pr-comments --auto`, juiz automático)_"
     for vendor in ("Claude Code", "Codex")
 }
+AWAITING_AUTHOR_DECISION = "<!-- address-pr-comments: awaiting-author-decision -->"
+FINAL_ANSWER = "<!-- address-pr-comments: final-answer -->"
 
 
 def get_author(comment):
@@ -78,9 +80,20 @@ def keeps_opening_comment(comment, *, by_logins, in_paths):
     return is_owned and is_under_path
 
 
-def is_signed_reply(comment, *, me):
-    lines = comment["body"].rstrip().splitlines()
-    return comment["author"] == me and bool(lines) and lines[-1] in SKILL_SIGNATURES
+def signed_reply_state(transcript, *, me):
+    if len(transcript) < 2:
+        return None
+    comment = transcript[-1]
+    lines = [line.rstrip() for line in comment["body"].splitlines() if line.strip()]
+    if comment["author"] != me or len(lines) < 2 or lines[-1] not in SKILL_SIGNATURES:
+        return None
+    if not any(not line.startswith(("Trace: ", "<!--")) for line in lines[:-1]):
+        return None
+    if lines[-2] == AWAITING_AUTHOR_DECISION:
+        return "awaiting_author_decision"
+    if lines[-2] == FINAL_ANSWER:
+        return "answered"
+    return "legacy_signed_reply"
 
 
 def open_thread_transcript(thread):
@@ -99,8 +112,9 @@ def open_thread_transcript(thread):
     return ordered_comments[0], transcript
 
 
-def expected_candidates(threads, *, me, by_logins, in_paths):
+def expected_selection(threads, *, me, by_logins, in_paths):
     transcripts = {}
+    signed_replies = []
     seen_thread_ids = set()
     for thread in threads:
         thread_id = thread["id"]
@@ -114,11 +128,15 @@ def expected_candidates(threads, *, me, by_logins, in_paths):
         if thread["isResolved"] is not False:
             raise ValueError(f"{thread_id}: isResolved must be a boolean")
         opening_comment, transcript = open_thread_transcript(thread)
-        if is_signed_reply(transcript[-1], me=me):
+        if not keeps_opening_comment(opening_comment, by_logins=by_logins, in_paths=in_paths):
             continue
-        if keeps_opening_comment(opening_comment, by_logins=by_logins, in_paths=in_paths):
-            transcripts[thread_id] = transcript
-    return transcripts
+        latest = transcript[-1]
+        state = signed_reply_state(transcript, me=me)
+        if state:
+            signed_replies.append({"thread_id": thread_id, "url": latest["url"], "state": state})
+            continue
+        transcripts[thread_id] = transcript
+    return transcripts, signed_replies
 
 
 def list_problems(expected, *, actual):
@@ -139,6 +157,8 @@ def main():
     parser.add_argument("--candidates", required=True, type=Path,
                         help="JSON list of eligible threads, each with a thread_id and comments")
     parser.add_argument("--me", required=True, help="the authenticated GitHub login")
+    parser.add_argument("--signed-replies-json", action="store_true",
+                        help="print verified signed reply states after candidate validation")
     parser.add_argument("--by", nargs="+", default=[], metavar="LOGIN",
                         help="keep only threads whose first comment is by one of these")
     parser.add_argument("--in", dest="in_paths", nargs="+", default=[], metavar="PATH",
@@ -147,7 +167,7 @@ def main():
 
     try:
         threads = load_threads(arguments.threads)
-        expected = expected_candidates(
+        expected, signed_replies = expected_selection(
             threads, me=arguments.me, by_logins=set(arguments.by), in_paths=arguments.in_paths,
         )
     except (OSError, KeyError, TypeError, AttributeError, ValueError) as error:
@@ -163,6 +183,8 @@ def main():
     problems = list_problems(expected, actual=actual)
     for problem in problems:
         print(problem)
+    if arguments.signed_replies_json and not problems:
+        print(json.dumps(signed_replies))
     return int(bool(problems))
 
 

@@ -87,11 +87,63 @@ def test_should_not_count_that_pr_green_while_a_watched_pr_has_a_check_still_run
     assert classify_checks.stop_rule_met([green_pr, running_pr]) is False
 
 
-def test_should_count_it_green_and_report_it_as_no_checks_where_no_check_run_or_status_exists_on_a_head_pushed_at_least_45_min_before_the_poll_nor_on_any_earlier_head():
+def test_reports_no_checks_without_passing_ci_when_no_checks_have_run():
     result = classify([], pushed_at=PUSHED_1H_BEFORE, earlier_heads_had_checks=False)
 
-    assert result["state"] == "green"
+    assert result["state"] == "no checks"
     assert result["label"] == "no checks"
+
+def test_reports_no_successful_checks_when_only_neutral_and_skipped_checks_ran():
+    result = classify([
+        build_check_run("coverage note", conclusion="neutral", run_id=9251),
+        build_check_run("deploy preview", conclusion="skipped", run_id=9252),
+    ])
+
+    assert result["state"] == "no successful checks"
+    assert result["fix"] is False
+
+@pytest.mark.parametrize("mergeable,merge_state,expected", [
+    ("MERGEABLE", "CLEAN", "ready"),
+    ("MERGEABLE", "BLOCKED", "ready"),
+    ("CONFLICTING", "DIRTY", "update"),
+    ("MERGEABLE", "BEHIND", "update"),
+    ("UNKNOWN", "UNKNOWN", "pending"),
+    ("MERGEABLE", "UNKNOWN", "pending"),
+])
+def test_updates_only_branches_with_conflicts_or_a_required_base_update(
+    mergeable, merge_state, expected,
+):
+    assert classify_checks.classify_mergeability(mergeable, merge_state) == expected
+
+def test_waits_for_unanswered_threads_even_when_ci_has_passed():
+    passing_ci = classify([build_check_run("unit tests")])
+
+    result = classify_checks.classify_watch_result(
+        branch="ready", threads="pending", ci=passing_ci,
+    )
+
+    assert result["state"] == "pending"
+    assert result["fix"] is False
+    assert classify_checks.stop_rule_met([result]) is False
+
+def test_allows_a_green_stop_after_review_threads_are_answered():
+    passing_ci = classify([build_check_run("unit tests")])
+
+    result = classify_checks.classify_watch_result(
+        branch="ready", threads="complete", ci=passing_ci,
+    )
+
+    assert result["state"] == "green"
+
+def test_reports_blocked_review_threads_separately_from_ci_failure():
+    passing_ci = classify([build_check_run("unit tests")])
+
+    result = classify_checks.classify_watch_result(
+        branch="ready", threads="blocked", ci=passing_ci,
+    )
+
+    assert result["reason"] == "review threads outstanding"
+    assert result["fix"] is False
 
 
 def test_should_count_a_head_pushed_10_min_before_the_poll_with_no_check_yet_as_pending_not_no_checks():

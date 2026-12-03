@@ -9,34 +9,33 @@ Read this file when auto-solve is on, at each poll start and after every compact
 
 ## Running address-pr-comments
 
-- At each poll, check out the PR head for this stack layer. Request [select-review-threads](../../select-review-threads/SKILL.md) for the repo, PR, head and login, with unattended trust checks enabled.
+- After verifying mergeability, check out the pinned PR head in the watch
+  clone. Give [address-pr-comments](../../address-pr-comments/SKILL.md)
+  `--auto --in-watch`, the pinned head and base, and the remaining watch
+  round and push budget. It owns thread selection, changes, and verification.
 
-- List unaddressed exclusions and their reasons in the outcome block.
-
-- Give `address-pr-comments --auto --in-watch` the selection and snapshot paths, digest, exclusions, provenance and head-bound trusted IDs. An empty trusted set has no work.
-
-- Refresh the selection if the head or source snapshot changes. A stale handoff requires a fresh poll.
-
-- The callee keeps the complete history of trusted threads and handles the selected batch without starting another watch. At the next poll the selector observes any replies or reopened conversations.
+- Use its completion result. An open thread with a final signed answer needs
+  only human resolution. Outstanding trusted threads hold the CI step.
+  Report excluded threads and their reasons separately.
 
 - A run that pushes code spends one round of that PR, however many commits it pushed, per "Fix rounds" in `SKILL.md`.
   - Its commits join the diff-only review of the watch's fix commits.
+  - Recheck branch mergeability on the new head before continuing. Before a
+    stop, call `address-pr-comments --auto --in-watch --check-completion` for
+    the read-only verification in [poll order](polling.md#poll-order-and-final-verification).
 
-- A run that errors runs again at the next poll, per `references/push-and-conflicts.md`.
+- Allow reply-only work after the fix-round cap. Pass a blocked thread result
+  when the remaining work requires a push that the budget forbids.
 
 ## What the watch state records
 
 The per-PR state in `scripts/watch_state.py` already holds `rounds_spent` and `reviewed_shas`, and a run that pushes code spends the first and adds its commits to the second.
 
-Two keys count the rest, and a missing key reads as zero.
+`address_retries` counts consecutive errors and defaults to zero. Retry at
+the next due poll and reset it after a verified read. On the second error settle
+the PR red `review threads outstanding` and report the failed read. A stale
+result due to a changed head or base restarts branch preflight.
 
-- `address_retries` counts the runs that errored, so the second failure lists the PR's threads as open.
-
-- `thread_reopens` counts, per thread, the reopens since the last code push to that PR, and a push clears it.
-
-## Reopened threads
-
-- A thread that reopens a second time with no code pushed between is listed open in the outcome block, with its URL.
-  - It does not hold the watch, so the watch stops at that poll when nothing else holds it.
-
-  - Rule it again only when a code push has cleared its count.
+A new comment makes a previously answered thread actionable again subject to
+the same watch budget. Awaiting a human decision stays pending on each due
+poll until a new comment or resolution arrives or the watch expires.

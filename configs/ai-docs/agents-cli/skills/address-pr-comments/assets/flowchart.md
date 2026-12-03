@@ -11,7 +11,7 @@ execution.
 
 ## Glossary
 
-- **Answered exchange** is an open thread whose latest comment comes from your GitHub account and ends with the skill's signature. [Eligibility rules](../../select-review-threads/SKILL.md)
+- **Answered exchange** is an open thread with a final signed reply from your account as its latest comment. [Eligibility rules](../../select-review-threads/SKILL.md)
 
 - **Batch review** is one pass over addressed findings, committed fixes, and exact replies. `--skip-batch-judge` skips this pass while preserving ordinary checks.
 
@@ -50,11 +50,13 @@ flowchart TD
   n3["3. Turn verdict marks into decisions"]
   n4["4. Apply fixes and review the draft once"]
   n5["5. Push the verified head and post replies"]
+  n6["6. Verify which threads still need an answer"]
 
   n1 -->|"Complete histories"| n2
   n2 -->|"Findings"| n3
   n3 -->|"Selected fixes or replies"| n4
   n4 -->|"Proved fixes and replies"| n5
+  n5 -->|"Auto mode"| n6
 
   classDef start fill:#fef3c7,stroke:#d97706,color:#111827
 ```
@@ -67,7 +69,7 @@ flowchart TD
   n2{"2. Invocation and checkout checks pass?"}
   n3{"3. Called by a watch?"}
   n4["4. Request a verified selection from select-review-threads"]
-  n4a["4a. Open the caller's head-bound selection"]
+  n4a["4a. Request a trusted selection for the watch head"]
   n5{"5. Complete and valid for this scope?"}
   n5a(["5a. Report a failed check or stale selection"])
   n6(["6. Continue with verified histories"])
@@ -179,7 +181,9 @@ flowchart TD
   n4b{"4b. Open and current, with cited commits on remote?"}
   n4b1["4b1. Post exact draft once"]
   n4b2["4b2. Record delivery, skip or hold"]
-  n5(["5. Run enabled follow-up and report outcomes"])
+  n5{"5. Auto mode?"}
+  n6["6. Verify fresh thread completion"]
+  n7(["7. Run enabled follow-up and report outcomes"])
 
   n1 --> n2
   n2 -->|"Yes"| n3
@@ -192,6 +196,8 @@ flowchart TD
   n4b -->|"Yes"| n4b1 --> n4
   n4b -->|"No"| n4b2 --> n4
   n4 -->|"No"| n5
+  n5 -->|"Yes"| n6 --> n7
+  n5 -->|"No"| n7
 
   classDef start fill:#fef3c7,stroke:#d97706,color:#111827
 ```
@@ -215,14 +221,22 @@ flowchart TD
 Function names describe workflow actions.
 
 ```python
-def address_pr_comments(pr, filters, auto, in_watch, skip_batch_judge):
+def address_pr_comments(pr, filters, auto, in_watch, skip_batch_judge, check_completion):
+    if check_completion:
+        return read_live_thread_completion(pr, filters, trusted_only=True)
     options = preflight(pr, auto, in_watch)
-    if in_watch:
-        selection = require_matching_watch_selection(pr, options)
-        eligible = selection.trusted_threads
-    else:
-        selection = select_review_threads(pr, filters, options.developer_login)
-        eligible = selection.eligible_threads
+    selection = select_review_threads(pr, filters, options, trusted_only=in_watch)
+    while True:
+        batch = address_selected_batch(pr, selection, options, auto, skip_batch_judge)
+        completion = refresh_and_verify_threads(pr, filters, options) if auto else None
+        if in_watch or not can_continue(completion, batch):
+            run_enabled_follow_up(options, batch)
+            return report_outcomes(batch, completion)
+        selection = completion.selection
+
+
+def address_selected_batch(pr, selection, options, auto, skip_batch_judge):
+    eligible = selection.actionable_threads
     verdict = create_new_verdict(pr, eligible.with_full_history())
     if not verdict.findings:
         return report_no_findings(verdict)
@@ -277,6 +291,5 @@ def address_pr_comments(pr, filters, auto, in_watch, skip_batch_judge):
     # 6.1 to 6.4 · Run the enabled report-only tails over the batch range.
     if options.review_tails:
         call_review_common_tails(options.start_commit, final)
-    run_enabled_follow_up(options, final)
-    return report_outcomes(verdict, draft)
+    return record_batch_outcomes(verdict, draft)
 ```

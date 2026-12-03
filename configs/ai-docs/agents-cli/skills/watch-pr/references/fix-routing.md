@@ -54,8 +54,9 @@ Every fetch, fix, cherry-pick and push runs in the watch's own clone, as `refere
 
 ## Cases that get no fix
 
-- A PR that conflicts with its base: make no fix, report it red "conflicts with base", never "no checks" and never "all checks skipped".
-  - Why: a conflicted head can show no checks or only skipped ones, and either would read as a pass.
+- A PR with an unresolved base conflict remains blocked by
+  [branch verification](mergeability.md). Its head checks do not decide this
+  outcome.
 
 - A watched layer whose failure is caused by a lower layer outside the watched set: make no fix and commit nothing to any layer.
   - Report it red "lower layer red: <layer> not watched".

@@ -8,6 +8,8 @@
 #     requested_at=..., previous_poll_ended_at=None).
 #
 #   classify_checks.stop_rule_met(pr_results).
+#   classify_checks.classify_mergeability(mergeable, merge_state).
+#   classify_checks.classify_watch_result(branch=..., threads=..., ci=...).
 #
 # stdin: none
 # stdout: none; a library module, not a command
@@ -41,6 +43,8 @@ RED = "red"
 
 # Settled like green, but neither green nor red.
 ALL_SKIPPED = "all skipped"
+NO_CHECKS = "no checks"
+NO_SUCCESSFUL_CHECKS = "no successful checks"
 
 LABEL_ALL_CHECKS_SKIPPED = "all checks skipped"
 REASON_NO_CHECKS_ON_HEAD = "no checks on head"
@@ -48,6 +52,7 @@ REASON_NEEDS_HUMAN_ACTION = "needs human action"
 REASON_CANCELLED = "cancelled"
 REASON_CHECK_TIMED_OUT = "check timed out"
 REASON_UNATTRIBUTED_FAILURE = "unattributed failure"
+REASON_OUTSTANDING_REVIEW_THREADS = "review threads outstanding"
 
 # Green, but a re-run check passed on its second run.
 LABEL_FLAKY = "flaky"
@@ -94,7 +99,7 @@ def get_passed_rerun_keys(latest_runs, history):
         for run in latest_runs
         if get_run_key(run) in rerun_keys
         and run["status"] == "completed"
-        and run["conclusion"] in PASSING_CONCLUSIONS
+        and run["conclusion"] == "success"
     ]
 
 
@@ -160,7 +165,7 @@ def classify_head_without_checks(head, poll_at, earlier_heads_had_checks):
         return build_result(state=PENDING, label=PENDING)
     if earlier_heads_had_checks:
         return build_red_result(REASON_NO_CHECKS_ON_HEAD)
-    return build_result(state=GREEN, label="no checks")
+    return build_result(state=NO_CHECKS, label=NO_CHECKS, fix=False)
 
 
 def normalize_history(history):
@@ -217,12 +222,38 @@ def classify_pr(head, check_runs, statuses, poll_at, history=None):
             state=ALL_SKIPPED, label=LABEL_ALL_CHECKS_SKIPPED, fix=False
         )
     if all(outcome in PASSING_CONCLUSIONS for outcome in outcomes):
+        if "success" not in outcomes:
+            return build_result(
+                state=NO_SUCCESSFUL_CHECKS, label=NO_SUCCESSFUL_CHECKS, fix=False
+            )
         if get_passed_rerun_keys(latest_runs, history):
             return build_result(state=GREEN, label=LABEL_FLAKY)
         return build_result(state=GREEN, label=GREEN)
 
     # Unknown conclusion: fail closed, as needs human action.
     return build_red_result(REASON_NEEDS_HUMAN_ACTION)
+
+
+def classify_mergeability(mergeable, merge_state):
+    if mergeable == "CONFLICTING" or merge_state == "DIRTY":
+        return "update"
+    if mergeable != "MERGEABLE":
+        return PENDING
+    if merge_state == "BEHIND":
+        return "update"
+    if merge_state in {"BLOCKED", "CLEAN", "DRAFT", "HAS_HOOKS", "UNSTABLE"}:
+        return "ready"
+    return PENDING
+
+
+def classify_watch_result(*, branch, threads, ci=None):
+    if branch != "ready":
+        return build_result(state=PENDING, label=PENDING, fix=False)
+    if threads == "blocked":
+        return build_red_result(REASON_OUTSTANDING_REVIEW_THREADS)
+    if threads not in {"complete", "opted out"} or ci is None:
+        return build_result(state=PENDING, label=PENDING, fix=False)
+    return ci
 
 
 def is_poll_due(*, push_times, requested_at, previous_poll_ended_at=None):

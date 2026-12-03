@@ -5,15 +5,21 @@ description: "Address GitHub PR review comments in open inline threads. Make a f
 
 # Address PR Comments
 
-`/address-pr-comments <PR#> [by <logins>] [in <paths>] [--auto] [--skip-batch-judge] [--in-watch]`
+`/address-pr-comments <PR#> [by <logins>] [in <paths>] [--auto] [--skip-batch-judge] [--in-watch [--check-completion]]`
 
 [Fetch and eligibility](references/fetch-cluster-propose.md) defines both filters.
 `--auto` delegates triage before main writes marks. `--skip-batch-judge` omits
 only the batch judgment. Reserve `--in-watch` for `watch-pr` with `--auto` so
-a watch can handle trusted threads without starting another watch. Reject
+a watch can handle trusted threads without starting another watch.
+`--check-completion` requires `--auto --in-watch` and returns a fresh completion
+result without making changes. Reject
 `--auto-solve` and `--no-ask` with an error naming `--auto`.
 
 ## Steps 0 to 2. Preflight
+
+For `--check-completion`, verify the pinned live PR identity and refs, then
+use [thread completion](references/auto-completion.md). Skip checkout
+validation and optional gates for this read-only operation.
 
 Use the [preflight interview](references/preflight-interview.md) for manual runs.
 For `--auto`, use its defaults for optional gates and watch, ask nothing, and
@@ -33,7 +39,12 @@ as they occur so a resumed run can continue from the right step.
 
 ## Step 3. Fetch and create the verdict
 
-Use the [selection handoff](references/fetch-cluster-propose.md) to obtain a verified selection, or reuse the one the watch supplied. Write one fresh `verdict_pr-comments_*.md` even when no threads qualify. In a watch the trusted allowlist limits which threads can authorize fixes; the verdict preserves the full selected histories.
+Use the [selection handoff](references/fetch-cluster-propose.md) to obtain a
+verified selection. Write a fresh `verdict_pr-comments_*.md` for the action
+pass even when no threads qualify. In a watch the trusted allowlist limits
+which threads can authorize fixes. The verdict preserves full histories.
+For `--auto`, apply the [legacy reply judgments](references/auto-completion.md)
+before building the action batch.
 
 ## Step 4. Mark and decide
 
@@ -41,7 +52,8 @@ Follow [the marks round](references/mark-round.md) in both modes. Manual mode
 asks the developer to confirm once their marks are ready. In auto mode, a fresh
 `reviewer` judges the verdict and main records the supported marks. Apply nothing
 and post nothing for a finding with no valid mark. If no valid mark remains,
-report the verdict and finish.
+report the verdict and, in auto mode, verify [thread completion](references/auto-completion.md)
+before returning.
 
 ## Steps 5 and 6. Cluster and apply
 
@@ -64,14 +76,17 @@ unproved work and finalize only outcomes backed by the recorded evidence.
 Use [publication and pending replies](references/reply-posting-and-pending.md)
 for freshness, duplicate checks, one guarded push, and posting the exact draft
 bodies. Main posts to existing open inline threads. The developer resolves
-threads. Follow [after replies](references/after-replies.md) for optional review
+threads. In auto mode re-read the threads using [thread completion](references/auto-completion.md)
+after every action pass, including reply-only and held work.
+Follow [after replies](references/after-replies.md) for optional review
 tails, an explicitly requested direct-child merge, or a CI watch after a push.
 
 ## Step 10. Report
 
 Report the verdict and draft paths, applied commits and push status, batch
 judgment and focused proof, posted and held replies with target links, unmarked
-findings, and the remaining open threads. Include opt-in gate, tail, merge and
+findings, and the remaining open threads. In auto mode include the completion
+result. Include opt-in gate, tail, merge and
 watch results when applicable.
 
 End with `<!-- claude-done: address-pr-comments[ scope=<base>..<head>] -->` alone

@@ -69,12 +69,9 @@ The watch's clone, and the rule never to touch the developer's working tree, are
 
   - List in the outcome block what it could not finish.
 
-- An address-pr-comments run inside the watch that errors runs again at the next poll.
-  - After its second failure, list that PR's threads as open with the error.
-
-  - Those threads do not hold the watch.
-
-  - Leave no merge or cherry-pick in progress after either failure.
+- For thread action failures, apply the retry and completion rules in
+  [Review threads](review-threads.md). Leave no merge or cherry-pick in
+  progress after an attempt.
 
 ## Merges left in progress
 

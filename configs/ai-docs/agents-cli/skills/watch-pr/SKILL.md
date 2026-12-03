@@ -1,11 +1,13 @@
 ---
 name: watch-pr
-description: "Watch PR checks, fix failures and address eligible review threads in auto-solve mode (default for a standalone watch). Use --no-auto-solve for monitoring. Optionally follow a named GitHub Actions deploy workflow after merge."
+description: "Watch PRs. Push base updates and CI fixes, and address trusted review threads by default. Use --no-auto-solve to skip review threads. Optionally follow a named GitHub Actions deploy after merge."
 ---
 
 # Watch PR
 
-Watch a set of PRs until a stop rule ends the watch, then print the CI outcome block.
+Verify branch mergeability, complete trusted review threads, and fix
+configured GitHub checks in that order. Print the CI outcome block when the
+watch stops.
 
 Polling, waiting, clones, fixing and review-thread handling are all documented, so a watch runs end to end from this file and its references.
 
@@ -31,8 +33,9 @@ Polling, waiting, clones, fixing and review-thread handling are all documented, 
 
 ## Scripts
 
-- `scripts/classify-checks.py` judges each PR's head checks.
-  - `classify_pr` returns the PR's state: green, pending, red or "all skipped", plus its label and, for red, its reason.
+- `scripts/classify-checks.py` judges mergeability, head checks and the combined watch result.
+  - `classify_pr` returns the CI state, including separate outcomes for no
+    checks, all checks skipped, or no successful checks.
   - `stop_rule_met` is true once no watched PR is pending.
   - `is_poll_due` says whether a poll may run: the last push and the end of the previous poll must each be at least 45 minutes old.
 
@@ -40,8 +43,8 @@ Polling, waiting, clones, fixing and review-thread handling are all documented, 
 
 ## Polling, clones and call failures
 
-- Read `references/polling.md` before the first poll and after every turn end or compaction.
-  - It covers the wait between polls, `--resume`, the start-up sweep, judging by head check runs, the watch's clones, and what each call failure reports.
+- Read [polling](references/polling.md) before the first poll and after every
+  turn end or compaction. Follow its poll order and final verification rules.
 
 ## Fix routing
 
@@ -56,7 +59,8 @@ Polling, waiting, clones, fixing and review-thread handling are all documented, 
 ## Review threads
 
 - With auto-solve on, read `references/review-threads.md` at each poll start and after every compaction.
-  - It covers which threads count as addressed, running `address-pr-comments` with `--auto` and the recursion flag, and what the watch state counts: its retries and each thread's reopens.
+  - It covers the completion result from `address-pr-comments --auto --in-watch`,
+    retry limits, and the read-only recheck before stopping.
 
   - A standalone `/watch-pr` has auto-solve on by default.
 
@@ -114,18 +118,22 @@ Check them at the end of every poll, in this order. The deploy flag adds the mer
 
   - One green PR plus one that left on an auth failure is not empty, and stops with "no PR left to fix", since the PR that left counts as settled red.
 
-- `stop_rule_met` is true, every watched PR is green and no PR is settled red: stop at that poll.
-  - "Green" here includes "no checks", "all checks skipped" and "flaky".
+- `stop_rule_met` is true, every watched PR is green on fresh branch, thread,
+  and CI evidence and no PR is settled red. Stop that poll.
+  - A successful rerun can count as green. Report `no checks`,
+    `all checks skipped` and `no successful checks` separately from green.
 
-  - With auto-solve on, first run the diff-only review of the watch's own fix commits, per "Fix rounds", and stop only when it returns no Important finding.
-    - Stop reason "all green", then print the outcome block.
+  - Apply the fix-commit review rules before the stop and complete the final
+    verification in [poll order](references/polling.md#poll-order-and-final-verification).
+    Stop reason `all green`.
 
-    - Reply to no comment posted after the stop.
-
-  - With auto-solve off, ignore review threads, never run address-pr-comments, and report each PR's open review threads in the block.
-    - Stop reason "all green".
+  - With auto-solve off, report each PR's open review thread count. The
+    fix-commit review still applies to branch and CI commits.
 
 - `stop_rule_met` is true and at least one PR is settled red: stop at that poll with stop reason "no PR left to fix".
+
+- `stop_rule_met` is true, no PR is settled red, and at least one watched PR
+  has no successful CI evidence. Stop with reason `CI pass not verified`.
 
 - The last poll was reached, per "Fix rounds", and neither rule above holds at it: stop with stop reason "window ended".
 
@@ -194,6 +202,8 @@ Report every red PR with exactly one reason from this closed list, in precedence
 - "lower layer red: <layer> <reason>", where "not watched" is a valid reason
 - "main red"
 - "needs human action"
+- "review threads outstanding"
+- "required check failed"
 - "no checks on head"
 - "conflict unresolved"
 - "fix needs a test change"
@@ -205,14 +215,15 @@ Report every red PR with exactly one reason from this closed list, in precedence
 
 The classifier spells "no checks on head", "needs human action", "cancelled", "check timed out" and "unattributed failure" as its `REASON_*` constants; copy those strings, never reword them.
 
-Never report as red: "flaky", "no checks", "all checks skipped", "merged", "closed", "not found" and "already watched".
+Never report as red: "flaky", "no checks", "all checks skipped", "no successful checks", "merged", "closed", "not found" and "already watched".
 
 ## CI outcome block
 
 Print the block from `assets/ci-outcome-block.md`, filled in, once, when the watch stops.
 
-- Show every watched PR with its URL and one final state: green, "all checks skipped", red with its reason, or merged or closed.
+- Show every watched PR with its URL and final state from the outcome block.
 - Show every fix with its SHA, the check it fixed, its layer, where it propagated, and any fix PR opened and linked.
-- List the threads addressed, the stop reason and the fix-commit review result.
+- List threads answered and awaiting human resolution, outstanding trusted
+  threads, excluded threads, the stop reason and the fix-commit review result.
 - Report poll-wait minutes and working minutes as two separate figures.
 - Print no money or token figure.
