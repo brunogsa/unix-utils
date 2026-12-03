@@ -275,7 +275,7 @@ PHASE METRICS, after GREEN and before any commit:
 
   - Exit 2, or JSON with no `holds_commit` field, holds the commit: read stderr and never treat it as a pass.
 
-- Hold a unit's commit only when the JSON's `holds_commit` is true: fix the over-limit function-scope `violations` in that unit's files, or claim an exception, then re-run the check once.
+- For a valid receipt, hold a unit's commit when `holds_commit` is true: fix the over-limit function-scope `violations` in that unit's files, or claim an exception, then re-run the check once.
 
 - Run Verification once more before PHASE COMMIT after any code edit made after GREEN, and never report that run as a Deviation.
   - [Example] A metrics-forced split, or a lint autofix that rewrites a batch file.
@@ -287,7 +287,7 @@ PHASE METRICS, after GREEN and before any commit:
   - A claim with no saved diff is no claim: a fresh-context judge rules on it, never you.
 
 - A tooling problem (a missing or crashed global tool, a changed file whose language has no declaration entry) never asks the human from here.
-  - It holds no commit, because a deferred metric reads pessimistic and never as passing.
+  - With a valid receipt explicitly setting `holds_commit` false, it holds no commit, because a deferred metric reads pessimistic and never as passing.
 
   - Read pending tooling asks from the JSON's `asks` list, never from the exit code.
 
