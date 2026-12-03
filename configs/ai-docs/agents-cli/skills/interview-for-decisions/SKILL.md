@@ -25,15 +25,15 @@ Each round covers only the frontier. When a round settles a node, its children j
 
 Why: a question asked before its prerequisite is settled gets answered against an assumption, and reopens once the prerequisite moves.
 
-## Ask one numbered question at a time
+## Group independent numbered questions
 
-Number each question, and ask one at a time through an ask-me call (the glossary's "ask me"), recommended answer first.
+Number each question. Group open decisions whose prerequisites are settled up to the ask-me tool's limit, recommended answer first.
 
 Give the reasoning for the recommendation in one line, so the user confirms or overrides instead of writing an essay.
 
 Fall back to free-text chat only when a question cannot be shaped into options.
 
-Why one at a time: the answer often reshapes the frontier, so a batch asks questions the answer has already made moot.
+Recompute the frontier after each batch so dependent questions use the answers just given.
 
 ## Dispatch subagents for environment-answerable facts
 
@@ -51,7 +51,7 @@ Write each settled answer to `notes.md` as its round closes: decisions under `##
 
 ## Close the interview
 
-End the rounds once the latest round changed no decision, the frontier is empty, and no question raised is still open.
+End the rounds once the latest round changed no decision, the frontier is empty, and every remaining question has been explicitly parked.
 
 A node the user cannot settle after one re-ask is parked, not re-asked: record it under `## Open questions` in `notes.md`, drop it and its children from the frontier, and carry it into the brief.
 
