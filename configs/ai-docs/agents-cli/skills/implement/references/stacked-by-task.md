@@ -56,7 +56,7 @@ Forks and disconnected tasks are not joins and never block.
 
 ## The layer order is the user's to set
 
-Exit 0 prints a topological order - a task never precedes one it depends on, ties broken lowest-id-first. Show that order in the follow-up call and let the user reorder it.
+Exit 0 prints a topological order - a task never precedes one it depends on, ties broken lowest-id-first. In interactive mode show that order and let the user reorder it. Under `--auto` use the verified supplied order, or the resolver's order by default.
 
 Never judge a reordering by eye - put the user's candidate back through the same script:
 
