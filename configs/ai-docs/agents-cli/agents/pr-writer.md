@@ -66,7 +66,7 @@ The format has to stay stable, because the page-fit script can only hold a secti
 3. Build the appendix by running the section extractor, never by summarizing the source sections:
 
    ```bash
-   ~/.claude/skills/create-pr/scripts/extract-md-sections.sh <file> "<section>" ["<section>" ...]
+   ~/.claude/skills/create-pr/scripts/extract-md-sections.py <file> "<section>" ["<section>" ...]
    ```
 
    Paste each extracted section verbatim inside its collapsed block, then apply the numbered-token strip that the "ZERO references to untracked session docs" rule in `writing-style.md` mandates for pasted spec/plan text.

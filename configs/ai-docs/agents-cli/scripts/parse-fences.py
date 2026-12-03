@@ -24,26 +24,27 @@
 FENCE_MARKERS = ("```", "~~~")
 
 
-def toggle_fence(text, in_fence, fence_char, fence_len):
+def toggle_fence(text, in_fence, fence_char, fence_len, *, closing_whitespace=None):
     if not text.startswith(FENCE_MARKERS):
         return in_fence, fence_char, fence_len
     marker = text[0]
     run = len(text) - len(text.lstrip(marker))
     if not in_fence:
         return True, marker, run
-    is_closer = marker == fence_char and run >= fence_len and not text[run:].strip()
+    tail = text[run:].strip(closing_whitespace)
+    is_closer = marker == fence_char and run >= fence_len and not tail
     if is_closer:
         return False, fence_char, fence_len
     return in_fence, fence_char, fence_len
 
 
-def find_unclosed_fence(lines):
+def find_unclosed_fence(lines, *, closing_whitespace=None):
     in_fence, fence_char, fence_len = False, "", 0
     opener_line = None
     for number, text in enumerate(lines, start=1):
         was_in_fence = in_fence
         in_fence, fence_char, fence_len = toggle_fence(
-            text, in_fence, fence_char, fence_len
+            text, in_fence, fence_char, fence_len, closing_whitespace=closing_whitespace
         )
         if in_fence and not was_in_fence:
             opener_line = number

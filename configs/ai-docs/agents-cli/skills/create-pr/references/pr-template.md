@@ -24,7 +24,7 @@ The appendix's subsections are `<details>` wrappers rather than headings, so `##
 
 Script-extracted spec/plan sections therefore demote to `###`, and each level nested inside them shifts down by the same one.
 
-`extract-md-sections.sh` prints level-2 headings verbatim, so pasted unshifted a spec section outranks the very appendix containing it.]
+`extract-md-sections.py` prints level-2 headings verbatim, so pasted unshifted a spec section outranks the very appendix containing it.]
 
 ## Jira link
 [Budget: 4 lines. Bullet list of the ticket(s) this PR closes, plus any related PR - including the `Stacks on #<parent>` pointer on a stacked run, per `references/parent-arg.md`. The ticket is step 1's resolved ID.

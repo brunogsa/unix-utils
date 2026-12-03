@@ -11,7 +11,7 @@
 # silently diverges from the one the spec/plan was reviewed
 # against.
 #
-# Sibling of extract-md-sections.sh, which cherry-picks "## "
+# Sibling of extract-md-sections.py, which cherry-picks "## "
 # sections instead; together they cover both halves of a
 # spec/plan (headings and diagrams).
 #

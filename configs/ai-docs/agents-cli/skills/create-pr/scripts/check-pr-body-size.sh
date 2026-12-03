@@ -37,7 +37,7 @@
 #   check-pr-body-size.sh pr_<slug>_pr<N>.final.md 5000
 #
 # Over the limit? Trim embedded docs to selected sections with
-# the sibling extract-md-sections.sh, then re-run this check.
+# the sibling extract-md-sections.py, then re-run this check.
 
 set -euo pipefail
 

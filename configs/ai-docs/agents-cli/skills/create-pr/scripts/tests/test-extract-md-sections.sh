@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # test-extract-md-sections.sh - plain-bash test file for
-# extract-md-sections.sh.
+# extract-md-sections.py.
 #
 # Usage:
 #   bash test-extract-md-sections.sh
@@ -19,7 +19,7 @@
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SCRIPT="$script_dir/extract-md-sections.sh"
+SCRIPT="$script_dir/extract-md-sections.py"
 
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
@@ -283,6 +283,34 @@ EOF
 
 info_string_out=$("$SCRIPT" "$info_string_doc" "Wanted Section" 2>/dev/null)
 assert_contains "should not close a fence on an inner line that carries an info string" "$info_string_out" "After the info-string line."
+
+relative_out=$(
+  cd "$script_dir/.." &&
+    env -i PATH="$PATH" CDPATH=. ./scripts/extract-md-sections.py \
+      "$no_appendix_doc" "Task Design"
+)
+assert_eq "should extract through a relative command when CDPATH is exported" \
+  $'## Task Design\n\n- row one\n- row two' "$relative_out"
+
+printf '%s\n' '## Wanted' 'Literal filename' >"$work_dir/-fixture.md"
+literal_out=$(
+  cd "$work_dir" &&
+    env -i PATH="$PATH" "$SCRIPT" "-fixture.md" "Wanted"
+)
+assert_eq "should extract a document whose filename begins with a hyphen" \
+  $'## Wanted\nLiteral filename' "$literal_out"
+
+partial_out=$("$SCRIPT" "$no_appendix_doc" "Missing" "Task Design" 2>"$work_dir/partial.err")
+assert_eq "should return success when only one requested section exists" "0" "$?"
+assert_eq "should print the matching section on a partial match" \
+  $'## Task Design\n\n- row one\n- row two' "$partial_out"
+assert_eq "should warn about the absent title on a partial match" \
+  "warning: section not found: '## Missing'" "$(cat "$work_dir/partial.err")"
+
+help_out=$("$SCRIPT" --help 2>"$work_dir/help.err")
+assert_eq "should exit successfully for help without a document" "0" "$?"
+assert_contains "should name the Python command in its help" "$help_out" "extract-md-sections.py <file>"
+assert_eq "should write help to stdout only" "" "$(cat "$work_dir/help.err")"
 
 printf '\n%d passed, %d failed\n' "$pass_count" "$fail_count"
 [ "$fail_count" -eq 0 ]
