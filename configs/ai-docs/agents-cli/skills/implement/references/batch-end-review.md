@@ -132,7 +132,7 @@ The human reviews this package once every task is `[Done]`. Unfinished units hal
 
 - **Missing planned tests** - the `compare-plan-and-tests` leg's misses, called out on their own line, not buried in the finding list; the gap this batch exists to close, attempted every run.
 
-- **Every recorded `[Scout]` note**, pre-existing issues surfaced along the way (§4.3, §8.3) - this run never fixes one.
+- **Every recorded `[Scout]` note**, pre-existing issues surfaced along the way (§4.3, §8.3) - report off-goal findings as open and in-goal findings with the gate’s recorded disposition.
   - Off-goal ones stay in the tasklist for the human; the gate's scout leg turns an in-goal one into a `[scout]` finding.
   - Find it in the merged verdict by its `**Scout task**: #<id>` line; the gate may apply it and delete the task.
 

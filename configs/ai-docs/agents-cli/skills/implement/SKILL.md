@@ -370,7 +370,7 @@ Its one check: every SHA the subagent reported under **Commits** (§4.4) resolve
 git cat-file -e <sha>^{commit}
 ```
 
-Run it once per reported SHA; exit 0 on all of them is the pass - existence only, never content.
+Run it once per reported SHA; exit 0 confirms existence only. Check the corresponding artifact or diff against the assigned unit before acceptance.
 
 - **`done`, every reported SHA resolves** → §5.4, which records the attempt.
 - **`done`, any SHA missing or none reported** → §5.2, like any other failure.
@@ -399,7 +399,7 @@ Flip that task to `status: "done"` and `reason: "done"` in the state file - befo
 
 The script picks by `status`, so a passed task left `pending` gets re-dispatched later.
 
-Also flip the plan to `[Done]` (§6), file the subagent's `[Scout]` items per §4.3, and `tasklist_update` its tasklist status to `completed`.
+Only on the task's final accepted chunk, flip the plan to `[Done]` (§6), file the subagent's `[Scout]` items per §4.3, and `tasklist_update` its tasklist status to `completed`.
 
 Run `~/.claude/skills/implement/scripts/implement-loop-state.py <state-file>` and obey the verdict:
 

@@ -31,7 +31,7 @@ Run both gates the moment §1.2 reads the request, **before** composing the foll
 
 This call may still ask, since it runs only on the developer's opt-in.
 
-When either fires the unit is not stacked: report which one fired and confirm the forced downgrade in that follow-up call.
+When either fires the unit is not stacked: report which one fired and continue with ordinary delivery.
 
 - **`gh stack` is not installed** - `gh stack --help` exits non-zero. Without it a stack can be built but never registered.
 - **A task in scope has two or more in-scope parents** - a true join:
@@ -44,7 +44,7 @@ When either fires the unit is not stacked: report which one fired and confirm th
 
 **Neither gate is overridable.** A user who answers `yes` still gets a non-stacked run when one fired.
 
-The confirmation exists so the downgrade is never silent, not to offer a way past it.
+Report the downgrade and its cause.
 
 A join is refused by policy, not by impossibility.
 

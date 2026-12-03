@@ -8,7 +8,7 @@ It replaces the single-PR path in [`batch-end-pr.md`](batch-end-pr.md); everythi
 
 ## Push, open the PRs, register the stack
 
-1. **Push every layer branch** in one command, in layer order.
+1. **Push every layer branch** with one guarded push per branch, in layer order.
 
 2. **Open one PR per layer, bottom-up**, one `pr-creator` dispatch each, so every parent PR exists before its child targets it.
    - `--base` is the **previous layer's branch**; layer 1's `--base` is whatever `batch-end-pr.md` already resolves for the unit.
