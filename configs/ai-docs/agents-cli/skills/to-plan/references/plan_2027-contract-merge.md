@@ -13,7 +13,7 @@ Spec: the companion contract-merge example in [to-spec](../../to-spec/SKILL.md)
 
 Linear: `https://linear.example/acme/project/contract-merge`
 
-LLD (PT-BR, owns structure, contracts, error codes, flows and phases): [docs/designs/sales-agreements_2027-contract-merge_lld.md](docs/designs/sales-agreements_2027-contract-merge_lld.md). This plan recaps and links it. The code design below (the base use case and the pure pipeline functions) refines the LLD's single merge function, and the LLD follows in its own update.
+LLD (PT-BR, owns structure, contracts, error codes, flows and phases): `docs/designs/sales-agreements_2027-contract-merge_lld.md` in the implementation repository. This plan recaps it. The code design below (the base use case and the pure pipeline functions) refines the LLD's single merge function, and the LLD follows in its own update.
 
 ## Contents
 
@@ -2700,6 +2700,7 @@ Leaving out a daily or monthly quota deviates on purpose from LLD D-25 (`docs/de
   - Task 4: types, mandatory fields, repeated lines and the contract set.
   - Task 5: the B2C merge and the B2B translation.
   - Task 6: the supplementary class, the SKU-line checks and the grades.
+  - Superseded by the final Task Breakdown: Task 5 owns the B2C SKU index, supplementary class and SKU-line checks. Task 6 owns B2C merge, B2B translation and grades.
   - __Because__ each task then ships stops whose inputs already exist, and the PR-4 review reads in pipeline order.
   - __Discarded__ grouping by rule family (contract checks, SKU checks, assembly), which split one stop across tasks.
 

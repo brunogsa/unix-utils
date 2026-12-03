@@ -90,7 +90,7 @@ Machine-facing means the derived `## Files to Create or Modify` union and any ot
 
 Why the heading stays outside: a script grepping `## ` and a reader's outline both still find every section.
 
-**This session never writes the plan itself.** Every later edit goes through `agent(subAgent=plan-editor, title=Apply plan edits)` carrying the exact changes.
+**This session never writes the plan itself.** A failed Mermaid render goes to mermaid-fixer. Every other later edit goes through `agent(subAgent=plan-editor, title=Apply plan edits)` carrying the exact changes.
 
 **A failed dispatch ends the run.** When the dispatch errors, or returns and `plan_<slug>.md` does not exist on disk, report the failure with the agent's error and stop.
 
@@ -114,7 +114,7 @@ Before the first gate run, copy the plan file to the session scratchpad. The pla
 
 Run the deterministic gates first with `/check-spec-and-plan validate <plan> [<spec>]`, passing the spec path when one exists, and fix each miss through `plan-editor`. Re-run the same gates after every `plan-editor` batch in this step, and send each new miss back through `plan-editor` the same way.
 
-A runner exit of 1 is a finding to fix. **Exit 2, or a `FAIL exit=2` line, means a gate could not run** - report it to the user, never route it to `plan-editor`, and never count the plan as gated.
+A runner exit of 1 is a finding to fix. For exit 2 or `FAIL exit=2`, inspect the diagnostic. Route a reported plan-content defect such as an unclosed fence or missing required section to `plan-editor` and rerun the gates. Report invocation, template and dependency errors as unavailable. Neither outcome passes the gate.
 
 Then dispatch `agent(subAgent=plan-reviewer, effort=high, title=Fresh-eyes review of plan)` in the background, pointed at the plan file alone (plus the spec path when one exists).
 
