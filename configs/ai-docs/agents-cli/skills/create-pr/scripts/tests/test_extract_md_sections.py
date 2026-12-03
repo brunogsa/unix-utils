@@ -8,8 +8,10 @@ import pytest
 
 
 EXTRACTOR = Path(__file__).resolve().parents[1] / "extract-md-sections.py"
+USAGE_FIXTURE = Path(__file__).with_name("fixtures") / "extract-md-sections-usage.txt"
 TITLE = b"Revis\xc3\xa3o"
 SECTION = b"## " + TITLE + b"\nline\n"
+TASK_DESIGN = b"## Task Design\n\n- row one\n- row two\n"
 
 
 def extract(directory, *args, utf8_mode="1", stdio_encoding="utf-8"):
@@ -31,6 +33,166 @@ def extract(directory, *args, utf8_mode="1", stdio_encoding="utf-8"):
             str(EXTRACTOR),
         ]
     return subprocess.run(command + list(args), cwd=directory, env=env, capture_output=True)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param(b"Here is the closing line of the last human-body section.\n", id="plain"),
+        pytest.param(
+            b"```bash\n# a bash comment, not a markdown heading\n"
+            b'echo "still inside the fenced block"\n```\n\n'
+            b"More prose after the fence, still in General Flow.\n",
+            id="fenced-shell-comment",
+        ),
+    ],
+)
+def test_stops_at_the_appendix_after_retaining_the_section_body(tmp_path, body):
+    section = b"## General Flow\n\n" + body
+    (tmp_path / "plan.md").write_bytes(
+        b"# Plan\n\n" + section + b"\n# Appendix\n\n## Task Details\n\n- appendix-only content\n"
+    )
+
+    result = extract(tmp_path, b"plan.md", b"General Flow")
+
+    assert (result.returncode, result.stdout, result.stderr) == (0, section, b"")
+
+
+@pytest.mark.parametrize(
+    "fenced_body",
+    [
+        pytest.param(
+            b"```markdown\n## Not Wanted Section\n```\n",
+            id="backtick-fence",
+        ),
+        pytest.param(
+            b"~~~markdown\n## Not Wanted Section\n~~~\n",
+            id="tilde-fence",
+        ),
+        pytest.param(
+            b"`````markdown\n````mermaid\n## Heading quoted as sample markup\n````\n`````\n",
+            id="shorter-inner-fence",
+        ),
+        pytest.param(
+            b"```\n```mermaid\n## Heading quoted as sample markup\n```\n",
+            id="inner-info-string",
+        ),
+    ],
+)
+def test_retains_fenced_headings_up_to_the_next_real_section(tmp_path, fenced_body):
+    section = b"## Wanted Section\n\nBody before the block.\n\n" + fenced_body
+    section += b"\nBody after the block.\n"
+    (tmp_path / "plan.md").write_bytes(
+        b"# Plan\n\n" + section + b"\n## Not Wanted Section\n\nReal section content.\n"
+    )
+
+    result = extract(tmp_path, b"plan.md", b"Wanted Section")
+
+    assert (result.returncode, result.stdout, result.stderr) == (0, section, b"")
+
+
+def test_extracts_to_eof_without_an_appendix(tmp_path):
+    (tmp_path / "plan.md").write_bytes(b"# Plan\n\n" + TASK_DESIGN)
+
+    result = extract(tmp_path, b"plan.md", b"Task Design")
+
+    assert (result.returncode, result.stdout, result.stderr) == (0, TASK_DESIGN, b"")
+
+
+@pytest.mark.parametrize("opener", [b"```", b"~~~"], ids=["backtick", "tilde"])
+def test_refuses_an_unclosed_fence_without_printing_a_partial_section(tmp_path, opener):
+    (tmp_path / "plan.md").write_bytes(
+        b"# Plan\n\n## Wanted Section\n\nBody line one.\n\n"
+        + opener + b"\nUnclosed fence content.\n"
+    )
+
+    result = extract(tmp_path, b"plan.md", b"Wanted Section")
+
+    assert (result.returncode, result.stdout, result.stderr) == (
+        1, b"", b"error: unclosed code fence opened at line 7 in plan.md\n"
+    )
+
+
+def test_extracts_via_the_scripts_relative_entrypoint_with_cdpath(tmp_path):
+    document = tmp_path / "plan.md"
+    document.write_bytes(b"# Plan\n\n" + TASK_DESIGN)
+
+    result = subprocess.run(
+        ["scripts/extract-md-sections.py", str(document), "Task Design"],
+        cwd=EXTRACTOR.parent.parent,
+        env={"PATH": f"{Path(sys.executable).parent}:/usr/bin:/bin", "CDPATH": ".", "LC_ALL": "C"},
+        capture_output=True,
+    )
+
+    assert (result.returncode, result.stdout, result.stderr) == (0, TASK_DESIGN, b"")
+
+
+def test_extracts_from_a_literal_filename_starting_with_a_hyphen(tmp_path):
+    section = b"## Wanted\nLiteral filename\n"
+    (tmp_path / "-fixture.md").write_bytes(section)
+
+    result = extract(tmp_path, b"-fixture.md", b"Wanted")
+
+    assert (result.returncode, result.stdout, result.stderr) == (0, section, b"")
+
+
+def test_reports_missing_titles_while_printing_the_matching_section(tmp_path):
+    (tmp_path / "plan.md").write_bytes(b"# Plan\n\n" + TASK_DESIGN)
+
+    result = extract(tmp_path, b"plan.md", b"Missing", b"Task Design")
+
+    assert (result.returncode, result.stdout, result.stderr) == (
+        0, TASK_DESIGN, b"warning: section not found: '## Missing'\n"
+    )
+
+
+def test_help_prints_the_complete_usage_on_stdout(tmp_path):
+    result = extract(tmp_path, b"--help")
+
+    assert (result.returncode, result.stdout, result.stderr) == (
+        0, USAGE_FIXTURE.read_bytes(), b""
+    )
+
+
+def test_reports_a_missing_file_argument_with_usage(tmp_path):
+    result = extract(tmp_path)
+
+    assert (result.returncode, result.stdout, result.stderr) == (
+        1, b"", b"error: missing <file> argument\n" + USAGE_FIXTURE.read_bytes()
+    )
+
+
+def test_reports_a_document_that_does_not_exist(tmp_path):
+    result = extract(tmp_path, b"missing.md", b"Context")
+
+    assert (result.returncode, result.stdout, result.stderr) == (
+        1, b"", b"error: file not found: missing.md\n"
+    )
+
+
+def test_reports_a_missing_title_argument_with_usage(tmp_path):
+    (tmp_path / "draft.md").write_bytes(b"## Context\nRelease overview\n")
+
+    result = extract(tmp_path, b"draft.md")
+
+    assert (result.returncode, result.stdout, result.stderr) == (
+        1, b"", b"error: name at least one section title to extract\n" + USAGE_FIXTURE.read_bytes()
+    )
+
+
+def test_reports_unmatched_titles_in_request_order(tmp_path):
+    (tmp_path / "draft.md").write_bytes(b"## Context\nRelease overview\n")
+
+    result = extract(tmp_path, b"draft.md", b"context", b"Unknown")
+
+    assert (result.returncode, result.stdout, result.stderr) == (
+        2,
+        b"",
+        b"warning: section not found: '## context'\n"
+        b"warning: section not found: '## Unknown'\n"
+        b"warning: no requested section matched in draft.md\n"
+        b"hint: list sections with  grep -n '^## ' \"draft.md\"\n",
+    )
 
 
 @pytest.mark.parametrize("suffix", [b"/", b"/."])
