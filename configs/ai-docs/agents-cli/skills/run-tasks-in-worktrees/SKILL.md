@@ -92,7 +92,7 @@ Anything such a query returns must clear both file predicates against the **live
 
 ## Merge-back - rebase in the worktree, fast-forward in the main tree
 
-Merge back only after every item in the set has reported and been accepted by the caller's own acceptance check, one at a time, in ascending id order.
+After every item reports a terminal outcome, merge only the items the caller accepted, one at a time in ascending ID order, unless the caller’s chain-abort rule halts the wave.
 
 Ascending id makes the resulting history identical to a sequential run's - the same commits, in the same order, on one line.
 
