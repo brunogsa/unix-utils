@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os
 import runpy
 import sys
 from pathlib import Path
@@ -21,7 +22,7 @@ def main(args):
         return 1
 
     try:
-        lines = read_records(Path(file_arg))
+        lines = read_records(file_arg)
     except (FileNotFoundError, IsADirectoryError, NotADirectoryError):
         print(f"error: file not found: {file_arg}", file=sys.stderr)
         return 1
@@ -65,14 +66,12 @@ def write_sections(file_arg, lines, titles):
 
 
 def read_records(path):
-    if not path.is_file():
+    if not os.path.isfile(path):
         raise FileNotFoundError(path)
-    text = path.read_bytes().decode("utf-8", errors="surrogateescape")
-    # Only LF ends a record. Newline conversion would change the output bytes.
-    lines = text.split("\n")
-    if not lines[-1]:
-        lines.pop()
-    return lines
+
+    # Split on LF to preserve carriage returns in the output.
+    with open(path, encoding="utf-8", errors="surrogateescape", newline="\n") as document:
+        return [line.removesuffix("\n") for line in document]
 
 
 def requested_headings(titles, document_lines):
