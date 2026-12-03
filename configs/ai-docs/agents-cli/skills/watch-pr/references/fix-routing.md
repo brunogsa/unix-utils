@@ -21,6 +21,8 @@ Every fetch, fix, cherry-pick and push runs in the watch's own clone, as `refere
 
 - Check the no-fix cases in "Cases that get no fix" before routing any fix.
 
+- Route a stale expectation that qualifies under the [test guard](push-and-conflicts.md#the-test-guard) to the PR whose intended behavior change caused the failure, even when the test came from its base.
+
 ## A red the PR's own diff introduced
 
 - Push a fix commit to that PR's branch with a plain push, never a force push.
@@ -62,7 +64,7 @@ Every fetch, fix, cherry-pick and push runs in the watch's own clone, as `refere
   - Report it red "lower layer red: <layer> not watched".
   - Example: a watch over layers 2 and 3 where layer 1's change breaks layer 2 reports layer 2 red "lower layer red: layer 1 not watched".
 
-- A failure whose only fix needs a change the test guard forbids: make no fix and report the PR red "fix needs a test change".
+- If the only fix requires a change the test guard forbids, report the PR red "fix needs a test change".
 
 ## Propagating a fix
 

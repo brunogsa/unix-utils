@@ -83,12 +83,18 @@ The watch's clone, and the rule never to touch the developer's working tree, are
 - No commit the watch writes, an address-pr-comments commit inside the watch included, may skip, delete or loosen a test, a lint rule or a CI step.
   - Add no skip, delete no test, relax no lint rule and remove no CI step.
 
-  - Weaken no assertion of an existing test, and change no expected value of one.
+  - Keep existing test inputs, assertion coverage, and matcher strictness when updating an expected value.
 
   - Why: a green check reached by weakening the check proves nothing.
 
-  - Example: a failing test the PR's own diff added, whose quickest green path is to skip it; the fix repairs the code and leaves the test as written.
+- Automatically correct stale expected values in assertions or golden fixtures when CI identifies the mismatch and documented PR intent establishes the exact new result for the same inputs.
 
-- When the only fix needs such a change, make no fix and report the PR red "fix needs a test change"; `references/fix-routing.md` owns that case.
+  - Cite the PR description, linked acceptance criteria, or agreed contract that establishes the new value. Actual output alone establishes no intent.
+
+  - Change only the affected expected values. Keep unrelated fields and checks intact. Run the usual fresh CI and fix-commit review.
+
+  - Example: if CI returns the documented billing email where a test expects the school email, update the expected address and keep the exact equality assertion.
+
+- If the intended result is ambiguous or the fix would weaken a check, apply the red outcome in [Cases that get no fix](fix-routing.md#cases-that-get-no-fix).
 
 - Check the diff of every watch commit against this guard before pushing it, and drop a commit that breaks it.
