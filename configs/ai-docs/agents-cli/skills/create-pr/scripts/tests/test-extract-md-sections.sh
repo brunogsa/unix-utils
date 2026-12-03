@@ -311,9 +311,11 @@ assert_eq "should print the matching section on a partial match" \
 assert_eq "should warn about the absent title on a partial match" \
   "warning: section not found: '## Missing'" "$(cat "$work_dir/partial.err")"
 
+expected_usage="$script_dir/tests/fixtures/extract-md-sections-usage.txt"
 env -i PATH="$PATH" "$SCRIPT" --help >"$work_dir/help.out" 2>"$work_dir/help.err"
 assert_eq "should exit successfully for help without a document" "0" "$?"
-assert_contains "should name the Python command in its help" "$(cat "$work_dir/help.out")" "extract-md-sections.py <file>"
+diff -u "$expected_usage" "$work_dir/help.out"
+assert_eq "should print the complete usage for help" "0" "$?"
 assert_eq "should write help to stdout only" "" "$(cat "$work_dir/help.err")"
 
 assert_extraction_failure() {
@@ -332,7 +334,7 @@ assert_extraction_failure() {
 
 {
   printf '%s\n' 'error: missing <file> argument'
-  cat "$work_dir/help.out"
+  cat "$expected_usage"
 } >"$work_dir/no-file-argument.expected"
 assert_extraction_failure "should print the missing file argument error and usage" \
   "1" "$work_dir/no-file-argument.expected"
@@ -344,7 +346,7 @@ assert_extraction_failure "should name the document when it does not exist" \
 printf '%s\n' '## Context' 'Release overview' >"$work_dir/draft.md"
 {
   printf '%s\n' 'error: name at least one section title to extract'
-  cat "$work_dir/help.out"
+  cat "$expected_usage"
 } >"$work_dir/no-title-argument.expected"
 assert_extraction_failure "should print the missing section title error and usage" \
   "1" "$work_dir/no-title-argument.expected" "draft.md"
