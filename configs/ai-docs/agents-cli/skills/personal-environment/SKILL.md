@@ -48,6 +48,6 @@ For an absolute path in a Claude Code file permission, use two leading slashes, 
 
 ## Platform differences (macOS vs Linux)
 
-Home directory paths differ - `/Users/brunoagostini` on macOS, `/home/brunogsa` on Linux. Any path-based config (permissions, hooks, scripts) needs both entries.
+Home directory paths differ - `/Users/brunoagostini` on macOS, `/home/brunogsa` on Linux. A config that embeds a literal home path needs both platform entries. A supported `~` path covers both.
 
 Why: rules baked for one platform break silently on the other. Cross-platform setup requires explicit parallel entries.
