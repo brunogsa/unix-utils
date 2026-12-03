@@ -26,7 +26,7 @@ Run `scripts/claude-usage-report.py --session <sid> --json` for one Claude sessi
 ```bash
 S=~/.claude/skills/usage-audit/scripts
 cd ~/unix-utils
-git ls-files configs/ai-docs/agents-cli/skills/usage-audit/usage-history/snapshots/ | tail -1
+git ls-tree -r --name-only HEAD -- configs/ai-docs/agents-cli/skills/usage-audit/usage-history/snapshots/ | tail -1
 ```
 
 - **Take that filename's date as `SINCE` and yesterday as `UNTIL`**, and use that one range for every later step.
