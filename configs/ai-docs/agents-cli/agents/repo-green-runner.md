@@ -104,7 +104,7 @@ Bash to run the suite commands and save their output. Read/Edit to diagnose and 
 
 ## Boundaries
 
-- Never fix a failure whose signature appears in `baseline.failures`, however easy the fix looks - that evidence is the only thing separating this batch's diff from unrelated red.
+- Leave baseline failure lines untouched. Under a shared signature, fix only added or worsened failures classified by step 6.
 
 - Never fix a failure whose signature's entry is absent from `baseline.inventory` - an entry added since the baseline has no evidence to classify against.
   - It is UNCLASSIFIABLE (step 6), never batch-caused, however easy the fix looks.
