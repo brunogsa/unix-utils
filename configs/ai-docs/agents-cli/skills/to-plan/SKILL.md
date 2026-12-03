@@ -47,7 +47,7 @@ Why: a compaction between `brainstorm-how` and `to-plan` must lose nothing, and 
 
 ### 2. Settle the three rigor toggles
 
-One ask-me call (the glossary's "ask me"), recommended answer first, before anything is dispatched:
+Use choices supplied for this run. Before dispatch, ask once for any unresolved toggles, recommended answers first:
 
 - **"Every line traces to an AC?"** - `traces_to_ac`.
 - **"Right-sized plan?"** - `right_sized`.
@@ -55,7 +55,7 @@ One ask-me call (the glossary's "ask me"), recommended answer first, before anyt
 
 Persist the answers to `<scratchpad>/sdd_<session_id>.json` as booleans under exactly those three field names, keeping any other field already in the file.
 
-Answer them fresh each run, and never write them into the plan or any committed file.
+Resolve them from the current invocation or its follow-up, and never write them into the plan or any committed file.
 
 A no on `qualitative_pass` drops the qualitative checklist and nothing else; the fail-closed judged checks run regardless.
 
@@ -67,7 +67,7 @@ Use `evidence-standards` to select the proof rows to cite.
 
 Reuse the final-user verification, the proof list and the prod-check intent from the spec's `## How success is verified (final user's view)` or from `<scratchpad>/brainstorm-how-brief.md`, and ask only for what neither records, once.
 
-With no recorded proof list, propose items yourself, each citing the closest catalog row by its delivery-type name, and ask the user to confirm them in one ask-me call, recommended answer first. Ask the final-user verification and `Prod check after deploy: yes|no` in that same call, on every tier.
+With no recorded proof list, propose items yourself, each citing the closest catalog row by its delivery-type name, and ask the user to confirm them in one ask-me call, recommended answer first. Include final-user verification and `Prod check after deploy: yes|no` in that call only for the choices still missing.
 
 Pass the confirmed result to `plan-writer` in step 4, to record in the plan's `## Verification`.
 
