@@ -110,7 +110,7 @@ instructions-budget: 90
 
 The override is enforced **in addition to** the cross-skill `*-standards` total cap (200) - or **instead of** it for a skill that total exempts - allocating the 200 on purpose, e.g. test-standards over doc-standards since testing fires more often.
 
-A non-`*-standards` skill without it participates only in the *-standards total, silently - an exempt one is ungated entirely. A `*-standards` skill without it fails the run, naming the skill.
+A non-`*-standards` skill without it is outside the standards subtotal and has no per-skill instruction budget - an exempt one is ungated entirely. A `*-standards` skill without it fails the run, naming the skill.
 
 **Same user-only rule applies**: AI must not set or raise `instructions-budget`.
 
