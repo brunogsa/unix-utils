@@ -96,7 +96,7 @@ it('should filter by assignee', ...);
 
   - [Example] A CLI invocation ending with `--output` exercises the missing-value branch. The expected exit status signals refusal to scripts, and stderr identifies `--output` as missing its value.
 
-- [Instruction] **Observably-non-empty BEFORE and AFTER** - for filter/transition tests (UI or API), baseline and final state must both be non-empty.
+- [Instruction] For filter or transition tests (UI or API), start with an observable non-empty baseline and assert the expected final state, including an empty result when no items should remain.
   - [Why] Empty-to-something only proves the filter renders/returns something - not that it changes the result meaningfully.
 
 The [global test policy](../../AGENTS.md#slow-commands) sets the local and CI run conditions. A full suite covers every reachable test tier across the workspace, including unit, integration, contract and end-to-end tests.
@@ -212,10 +212,8 @@ The tell is which file the assertion reads. A path into the repo's own committed
   - [Why] Distinct paths are the unit of safety; duplicates on one path add upkeep and suite time with no coverage gain.
   - [Example] If "max 10" is enforced, one test at 11 covers it; tests at 12, 15, 100 are redundant - boundary + 1 is the contract.
 
-- [Instruction] When multiple events produce the same outcome (different filters reset the page, different errors roll back one transaction), write ONE test on the outcome, not N one-per-trigger.
-  - [Why] One-per-trigger tests miss the next trigger someone adds; a test on the shared outcome covers new triggers too.
-
-Distinguish the two rules above: the code-path rule collapses cases that reach one shared branch; this one collapses independent branches that converge on a single observable outcome.
+- [Instruction] When independent event paths converge on one outcome, exercise each path, parametrizing the shared assertion where useful.
+  - [Why] An isolated broken trigger can leave the shared outcome correct for the others.
 
 ### Splitting & grouping by behavior
 
