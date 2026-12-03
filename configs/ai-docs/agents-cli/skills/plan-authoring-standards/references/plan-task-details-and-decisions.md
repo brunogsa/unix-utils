@@ -16,7 +16,7 @@ Field placement:
 
 Adding a task writes both entries - a task with only one is incomplete.
 
-**Tests (planned)**: dropped everywhere except one opt-out - when a task's tests are fully covered elsewhere, state `**Tests (planned)**: N/A - <reason>` inside that task's body entry.
+Omit `**Tests (planned)**:` except when recording an N/A reason for tests covered elsewhere, prose-only work, a Clarify task, or a Gate task. Put the reason in that task’s body entry.
 
 A task whose deliverable is prose or markdown (a prompt file, a markdown template, a doc) gets `**Tests (planned)**: N/A - prose deliverable, no test`, never a planned test.
 
@@ -26,7 +26,7 @@ A task whose deliverable is prose or markdown (a prompt file, a markdown templat
 
 A plan-only run (no spec) carries each task's acceptance criteria inline in Task Details, since there's no spec AC to point back to.
 
-`Commits (sketch, minimum)` is a floor - drift fixes, scout findings, refactor sub-steps, review follow-ups become extra commits, each tagged `[Drift]`/`[Scout]`/`[Refactor]`.
+`Commits (sketch, minimum)` is a floor - nontrivial drift fixes, scout findings, refactor sub-steps, review follow-ups become extra commits, each tagged `[Drift]`/`[Scout]`/`[Refactor]`.
 
 ## Decision logs
 
