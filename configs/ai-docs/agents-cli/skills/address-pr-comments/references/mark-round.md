@@ -2,14 +2,9 @@
 
 ## Manual run
 
-Show the fresh verdict's absolute path and finding count. Ask the developer
-to mark it and confirm when the marks are ready. Use `AskUserQuestion` in
-Claude Code with a recommended confirmation after editing and an option to
-stop. In Codex, follow the ask-me glossary: present numbered chat options and
-make the final sentence the confirmation question ending in `?`. With hooks
-enabled, the Stop hook treats the final question as a notification and tints
-the tmux window. Leave `request_user_input` unused on this path. Save the
-completion marker for the final report so the pause still ends in `?`.
+Show the fresh verdict's absolute path and finding count, then ask the developer to mark it. Use `AskUserQuestion` in Claude Code with a recommended confirmation after editing and an option to stop.
+
+In Codex, end the turn so the developer can edit the verdict. Use the numbered chat fallback with the confirmation question ending in `?`. With hooks enabled, that ending tells the Stop hook to tint the tmux window. Save the completion marker for the final report so the pause still ends in `?`.
 
 Persist the pause and the exact artifact path. Resume on explicit
 confirmation for that run only. A fresh invocation fetches again and creates

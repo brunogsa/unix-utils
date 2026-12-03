@@ -8,12 +8,9 @@ Loaded by main at Step 0, before any other step. Probe read-only - run nothing y
 
 - The live PR head and local HEAD. A preflight commit is available only when leaving a different branch, so the PR starts at the exact remote head.
 
-Then ask the user (the glossary's "ask me") only the questions whose condition
-holds. Use AskUserQuestion in Claude Code and the numbered chat options in
-Codex, with a question last so tmux signals a wait. In `--auto` use defaults
-without prompting and stop on any unapproved branch switch or dirty tree.
+Use the global glossary's "ask me" mapping for the questions whose condition holds. In `--auto` use defaults without prompting and stop on any unapproved branch switch or dirty tree.
 
-Each option gets a `description` (what picking it does) and a `preview` (the detail behind "what you mean" - dirty-file list, runner candidates, what the gate runs) so the user checks detail without a round trip. Recommended option always first, labeled "(Recommended)".
+Describe what each option gains and gives up. Put details such as the dirty file list, candidate commands, and gate steps in the option preview when supported. Otherwise, include those details in the prompt or option text.
 
 ## Candidate questions
 
@@ -35,8 +32,6 @@ Row 4 is independent of row 2 - a "yes" here never re-runs row 2's file-scoped 1
 
 ## Batching rule
 
-The ask-me call caps at 4 questions per call. Send the first 4 rows whose condition holds, in the table's order, in one call; send the rest as an immediate second call, before doing anything else.
-
-Rows 2, 4 and 5 always hold, and row 6 holds unless it is skipped. A second call happens whenever 1 or more of rows 0, 1 and 3 hold, or, when row 6 is skipped, whenever 2 or more of them hold.
+Send eligible rows in table order, up to the question tool's limit per call. `AskUserQuestion` allows four questions and `request_user_input` allows three. Use consecutive calls when more rows qualify. In the numbered chat fallback, bundle all eligible rows in one message.
 
 Persist the answers the moment they arrive; steps 1a-1d consume them and never ask again.

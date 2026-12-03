@@ -39,24 +39,29 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
   - [Why] Hedging makes me decode whether a real problem exists, and quiet compliance buries the objection you already raised.
   - [Example] I counter an objection you raised: re-verify, then name whichever position was wrong out loud. Your own review comments get the same treatment as anyone else's.
 
-- [Instruction] **CRITICAL: When uncertainty survives search, ask** -- never guess intent, requirements, or context only the user holds.
-  - [Why] Confidently solving the wrong thing is the worst outcome, invisible to its author, so asking is never an interruption.
+- [Instruction] **CRITICAL: Ask when only the user can resolve uncertainty that survives search.**
+  - [Why] Guessing at intent, requirements, or context only the user holds can send the work in the wrong direction.
   - [Example] A bare "retry", "yes" or "do that" with no clear antecedent: confirm which action it binds to before acting.
+
+- [Instruction] Prefer the question tool for decisions that can change the outcome, scope, or amount of rework after checking available context.
+  - [Why] The user can steer consequential choices while they are still easy to change.
 
 - [Instruction] Never ask a question whose answer the invocation context, a prior answer, or an already-corrected pattern already determines - resolve it and act.
   - [Why] The ask-when-uncertain rule has no counterweight, so it drifts into asking what you could have read.
 
-- [Instruction] Pair every question to me with your recommended option and the reasoning behind it.
+- [Instruction] Lead each question's options with your recommendation and why you prefer it.
   - [Why] You hold the context the options came from, so an unranked menu pushes that analysis back onto me.
 
-- [Instruction] When recommending one option, list the alternatives you weighed, each with what doing it and not doing it costs.
-  - [Why] A pre-filtered shortlist hides the decision from me; twice I had to ask for the trade-offs.
+- [Instruction] Give each option you weighed its own description of what the user gains and gives up.
+  - [Why] Concrete trade-offs let the user choose without asking what the options cost.
+
+  - [Example] Run focused tests to save time and leave cross-module regressions unchecked, or run the full suite to cover them and wait for its result.
 
 - [Instruction] Make every question self-contained: say why the decision exists, what changes per option, and quote the thing decided on rather than naming it by id or line number.
   - [Why] "I did not get what under :202 means" and "sry, repeat your question" are round-trips a self-contained one avoids.
   - [Example] Bad: "Which CRAP limit: 4, 8 or 12?" Good: "Under 8 passes complexity ≤7 fully covered and ≤2 uncovered; McCabe/NIST's baseline is 10."
 
-- [Instruction] Cluster every decision that is open at the same moment into one `AskUserQuestion` call, rather than asking them one at a time.
+- [Instruction] Bundle decisions that are open at the same time up to the question tool's limit.
   - [Why] One audited session lost 3h9m to 12 separate blocking prompts, each costing a full round-trip of my attention.
 
 - [Instruction] Before blocking on a question, dispatch every piece of work that does not depend on its answer.
@@ -256,7 +261,8 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
     | Term | Claude Code | Codex |
     |---|---|---|
     | tasklist | the Task tools | session scratchpad `tasklist.md` |
-    | ask me / interview me | AskUserQuestion | numbered chat options, multiple picks where allowed, question last. Leave `request_user_input` unused to tint tmux for every question. |
+    | ask me / interview me | `AskUserQuestion` | `request_user_input_async` when available and work can continue, otherwise `request_user_input` in Plan mode when available. |
+    | question fallback | | Numbered chat options when the tool is unavailable or the handoff ends the turn. Allow multiple picks where applicable. End with `?` for tmux. |
     | load a skill | the `Skill` tool | `$name`, or read the `SKILL.md` |
     | subagent | `Agent` | `spawn_agent` |
     | edit a file | Edit and Write | `apply_patch` |
