@@ -311,10 +311,52 @@ assert_eq "should print the matching section on a partial match" \
 assert_eq "should warn about the absent title on a partial match" \
   "warning: section not found: '## Missing'" "$(cat "$work_dir/partial.err")"
 
-help_out=$("$SCRIPT" --help 2>"$work_dir/help.err")
+env -i PATH="$PATH" "$SCRIPT" --help >"$work_dir/help.out" 2>"$work_dir/help.err"
 assert_eq "should exit successfully for help without a document" "0" "$?"
-assert_contains "should name the Python command in its help" "$help_out" "extract-md-sections.py <file>"
+assert_contains "should name the Python command in its help" "$(cat "$work_dir/help.out")" "extract-md-sections.py <file>"
 assert_eq "should write help to stdout only" "" "$(cat "$work_dir/help.err")"
+
+assert_extraction_failure() {
+  local description="$1" expected_status="$2" expected_stderr="$3"
+  shift 3
+  (
+    cd "$work_dir" &&
+      env -i PATH="$PATH" "$SCRIPT" "$@"
+  ) >"$work_dir/failure.out" 2>"$work_dir/failure.err"
+  assert_eq "$description (exit status)" "$expected_status" "$?"
+  cmp -s /dev/null "$work_dir/failure.out"
+  assert_eq "$description (empty stdout)" "0" "$?"
+  diff -u "$expected_stderr" "$work_dir/failure.err"
+  assert_eq "$description (exact stderr)" "0" "$?"
+}
+
+{
+  printf '%s\n' 'error: missing <file> argument'
+  cat "$work_dir/help.out"
+} >"$work_dir/no-file-argument.expected"
+assert_extraction_failure "should print the missing file argument error and usage" \
+  "1" "$work_dir/no-file-argument.expected"
+
+printf '%s\n' 'error: file not found: missing.md' >"$work_dir/missing-file.expected"
+assert_extraction_failure "should name the document when it does not exist" \
+  "1" "$work_dir/missing-file.expected" "missing.md" "Context"
+
+printf '%s\n' '## Context' 'Release overview' >"$work_dir/draft.md"
+{
+  printf '%s\n' 'error: name at least one section title to extract'
+  cat "$work_dir/help.out"
+} >"$work_dir/no-title-argument.expected"
+assert_extraction_failure "should print the missing section title error and usage" \
+  "1" "$work_dir/no-title-argument.expected" "draft.md"
+
+cat >"$work_dir/no-matching-section.expected" <<'EOF'
+warning: section not found: '## context'
+warning: section not found: '## Unknown'
+warning: no requested section matched in draft.md
+hint: list sections with  grep -n '^## ' "draft.md"
+EOF
+assert_extraction_failure "should warn in request order when none of the titles match" \
+  "2" "$work_dir/no-matching-section.expected" "draft.md" "context" "Unknown"
 
 printf '\n%d passed, %d failed\n' "$pass_count" "$fail_count"
 [ "$fail_count" -eq 0 ]

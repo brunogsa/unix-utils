@@ -1,3 +1,5 @@
+import errno
+import runpy
 import subprocess
 import sys
 from pathlib import Path
@@ -40,6 +42,27 @@ def test_rejects_a_directory_suffix_on_a_regular_file(tmp_path, suffix):
 
     assert (result.returncode, result.stdout, result.stderr) == (
         1, b"", b"error: file not found: " + operand + b"\n"
+    )
+
+
+def test_reports_permission_denied_for_an_existing_document(tmp_path, monkeypatch, capsysbinary):
+    (tmp_path / "draft.md").write_bytes(SECTION)
+    original_open = open
+
+    def deny_document_open(filename, *args, **kwargs):
+        if filename == "draft.md":
+            raise PermissionError(errno.EACCES, "Permission denied", filename)
+        return original_open(filename, *args, **kwargs)
+
+    with monkeypatch.context() as cli, pytest.raises(SystemExit) as exit_status:
+        cli.chdir(tmp_path)
+        cli.setattr(sys, "argv", [str(EXTRACTOR), "draft.md", "Context"])
+        cli.setattr("builtins.open", deny_document_open)
+        runpy.run_path(str(EXTRACTOR), run_name="__main__")
+
+    stdout, stderr = capsysbinary.readouterr()
+    assert (exit_status.value.code, stdout, stderr) == (
+        1, b"", b"error: cannot read draft.md: Permission denied\n"
     )
 
 
