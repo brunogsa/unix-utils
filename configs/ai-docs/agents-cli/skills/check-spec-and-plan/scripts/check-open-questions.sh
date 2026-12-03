@@ -32,13 +32,13 @@
 #
 #   2 - usage error (wrong arg count, a named file
 #       missing, or a ``` / ~~~ fence left open at EOF
-#       in a given document, inherited from
-#       plan-section.sh's whole-file fence check).
+#       in a given document, inherited from the section
+#       reader's whole-file fence check).
 #
 # The awk below loads parse-fences.awk with fence_indent=1,
 # which exits 2 on an unclosed fence, new to this filter.
-# plan-section.sh only checks column-0 fences, so an unclosed
-# indented one (in a list item) still reaches it here.
+# The section reader recognizes only column-0 fence openers,
+# so an unclosed indented opener still reaches this check.
 #
 # That check sees only the extracted section, so it is told the
 # document's coordinates -- fence_file and fence_line_offset --

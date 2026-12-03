@@ -20,7 +20,7 @@
 # search first, then each "### " sub-heading is sliced from
 # that bounded text.
 #
-# plan-section.sh only stops at a heading of the SAME depth,
+# The section reader stops at headings of the same depth,
 # and Failure category checklist has no later "### " sibling
 # to stop it -- without the outer bound its slice would run
 # past Functional Decisions to EOF.
@@ -55,13 +55,12 @@
 #
 #   2 - usage error (wrong arg count, spec/taxonomy file
 #       missing, or a ``` / ~~~ fence left open at EOF
-#       in the spec, inherited from plan-section.sh's
+#       in the spec, inherited from the section reader's
 #       whole-file fence check).
 #
-# Loading parse-fences.awk in strip_fences brought an exit 2
-# on an unclosed fence that this script did not have before.
-# plan-section.sh rejects such a spec first, which masks it;
-# reordering or dropping that call exposes it.
+# Section extraction rejects an unclosed fence first.
+# If extraction is bypassed, strip_fences can also exit 2
+# on an unclosed fence.
 
 set -eo pipefail
 
@@ -114,7 +113,7 @@ labels_under() {
 labels_under '^Corner cases' > "$work_dir/corner-labels.txt"
 labels_under '^Failure modes' > "$work_dir/failure-labels.txt"
 
-# coverage_section - written to a file because plan-section.sh
+# coverage_section - written to a file because the reader
 # needs a real path; this is the outer bound described above.
 coverage_section=$("$script_dir/../../../scripts/read-plan-tasks" section "$spec_file" "##" \
   '^Coverage Checklists[[:space:]]*$')

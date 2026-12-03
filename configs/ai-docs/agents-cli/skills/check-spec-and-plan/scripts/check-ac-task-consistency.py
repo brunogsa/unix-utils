@@ -305,8 +305,8 @@ def read_annotation_rows(plan):
 
 def reads_test_design_na(plan):
     """Whether the plan's Test Design body is the
-    "N/A - <reason>" escape, sliced by the same
-    plan-section.sh call check-test-distribution.sh makes."""
+    "N/A - <reason>" escape, using the same section extraction
+    as check-test-distribution.sh."""
     result = subprocess.run(
         [
             str(PLAN_READER), "section",
