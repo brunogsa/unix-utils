@@ -164,7 +164,7 @@ is_annotated=false
 
 if [ "$is_design_na" = false ]; then
   annotation_rows=$("$plan_reader" design-tests --annotations "$plan")
-  if printf '%s\n' "$annotation_rows" | awk -F'\t' '$4 != "" { found = 1 } END { exit !found }'; then
+  if printf '%s\n' "$annotation_rows" | awk -F'\t' '$3 != "" || $4 != "" { found = 1 } END { exit !found }'; then
     is_annotated=true
   fi
 fi
