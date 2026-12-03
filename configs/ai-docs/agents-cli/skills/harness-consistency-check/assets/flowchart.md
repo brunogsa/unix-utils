@@ -8,6 +8,8 @@ Numbered comments link the pseudo-code steps to their diagram nodes.
 
 - **BLOCKING and ADVISORY** - Script-verified contradictions or broken links can trigger a rerun. Advisory findings are ranked and capped at five.
 
+- **`--auto` and reviewers** - Three independent reviewers vote on fixes after a complete audit with findings. Two must approve the same edit before main can apply it.
+
 - **Dispatch notation** - Agent-pinned uses the agent's configured model. `∥` means parallel. Wave 1 refills each of its four slots when a digest arrives.
 
 - **Ensemble** - Three independent reads of one shard or pair. A finding needs two votes. Main receives a digest from the shard orchestrator.
@@ -29,7 +31,7 @@ Numbered comments link the pseudo-code steps to their diagram nodes.
 ```mermaid
 flowchart TD
   sample["Sample selected shards and overlapping pairs"]:::start
-  merge["Merge verified findings and report"]
+  merge["Merge verified findings and review fixes with --auto"]
   done(["Hand back the report"])
 
   sample -->|"Shard digests, then overlap-pair digests"| merge
@@ -41,11 +43,11 @@ flowchart TD
 
 ### Sample selected shards and overlapping pairs
 
-The manifest lists the whole corpus. Choose scope before dispatch and carry both waves’ digests into the merge.
+The manifest lists the whole corpus. Remove `--auto` before choosing scope and carry both waves’ digests into the merge.
 
 ```mermaid
 flowchart TD
-  n1(["1. /harness-consistency-check with optional skills or paths"]):::start
+  n1(["1. /harness-consistency-check with optional --auto and scope"]):::start
   n2["2. Step 1 · Generate the complete shard manifest"]:::hook
   n3{"3. Did the user specify a scope?"}
   n3a["3a. Select shards matching the named skills or paths"]
@@ -83,15 +85,27 @@ flowchart TD
   n13{"13. Did a shard or pair fail the digest or citation checks?"}
   n13a["13a. Step 8 · Report INCOMPLETE and name each failed shard or pair"]
   n14["14. Step 7 · Keep five ADVISORY findings by confidence and heuristic priority"]
-  n15["15. Strip KEY lines and deliver the merged report"]
-  n16{"16. Blocking findings, fixes applied, and fewer than five rounds?"}
-  n16a(["16a. Re-run from manifest generation"])
-  n17(["17. Hand back the report"])
+  n15["15. Prepare the merged report without KEY lines"]
+  n15a{"15a. Is --auto set with a complete round and findings?"}
+  n15b["15b. Dispatch three independent reviewers in parallel"]:::dispatch
+  n15c{"15c. Did two judges approve the same edit?"}
+  n15d["15d. Skip the finding"]
+  n15e["15e. Main checks approved edits together before applying them"]
+  n15f["15f. Keep each round's applied and skipped decisions"]
+  n16{"16. Blocking fix applied and fewer than five rounds?"}
+  n16a(["16a. Rerun at the original scope"])
+  n17(["17. Hand back the latest report and prior auto decisions"])
 
   n11 --> n12 --> n13
   n13 -->|"Yes"| n13a --> n14
   n13 -->|"No"| n14
-  n14 --> n15 --> n16
+  n14 --> n15 --> n15a
+  n15a -->|"No, default run"| n16
+  n15a -->|"No, auto run without reviewable findings"| n17
+  n15a -->|"Yes"| n15b --> n15c
+  n15c -->|"No"| n15d --> n15f
+  n15c -->|"Yes"| n15e --> n15f
+  n15f --> n16
   n16 -->|"Yes"| n16a
   n16 -->|"No"| n17
 
@@ -108,7 +122,9 @@ flowchart TD
 Function names represent workflow actions. They are illustrative and cannot run.
 
 ```python
-def audit_consistency(scope=None):                                # 1 ·
+def audit_consistency(arguments):                                  # 1 ·
+    auto, scope = separate_auto_flag(arguments)
+    auto_decisions = []
     for round_number in range(1, 6):
         manifest = generate_complete_shard_manifest()              # 2 · Step 1
         shards = manifest                                          # 3 ·
@@ -131,12 +147,26 @@ def audit_consistency(scope=None):                                # 1 ·
 
         blocking = sum_ok_blocking_counts_and_emit_trailer(digests)  # 12 · Step 6
         failures = find_digests_with_all_children_dead_or_invalid(digests) # 13 ·
-        if failures:
-            report_incomplete_without_a_clean_result(failures)       # 13a · Step 8
         advisory = rank_advisory(digests, limit=5)                   # 14 · Step 7
-        report = deliver_report_without_key_lines(blocking, advisory) # 15 ·
+        report = merge_report_without_key_lines(blocking, advisory) # 15 ·
+        if failures:
+            report.mark_incomplete(failures)                        # 13a · Step 8
+        applied_blocking = False
+        if auto and not failures and report.has_findings:           # 15a ·
+            verdicts = request_three_parallel_reviewer_verdicts(report) # 15b ·
+            edits = approved_edits_from_two_judges(report, verdicts) # 15c ·
+            decisions = verify_and_apply_approved_edits(edits)      # 15e ·
+            for finding in report.findings:
+                if finding in edits:
+                    decision = decisions[finding]
+                else:
+                    decision = skip_without_two_agreeing_judges()  # 15d ·
+                auto_decisions.append((round_number, finding, decision)) # 15f ·
+                applied_blocking |= finding.is_blocking and decision.applied
+        elif not auto and blocking:
+            applied_blocking = user_has_applied_blocking_fixes()
 
-        if blocking and round_number < 5 and user_has_applied_fixes(): # 16 ·
+        if applied_blocking and round_number < 5:                   # 16 ·
             continue                                                # 16a ·
-        return report                                               # 17 ·
+        return report.with_auto_decisions(auto_decisions)           # 17 ·
 ```

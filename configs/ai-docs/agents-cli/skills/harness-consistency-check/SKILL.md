@@ -1,6 +1,6 @@
 ---
 name: harness-consistency-check
-description: "Audit AGENTS.md + skills for semantic coherence (contradictions, untagged constraints, stale cross-refs). Trigger: 'consistency check'. Heavy: sharded two-wave fanout; BLOCKING findings script-verified, ADVISORY capped top 5. Report-only."
+description: "Audit AGENTS.md and skills for contradictions, hidden constraints, and stale references. Trigger on 'consistency check'. Report-only by default. With --auto, apply verified edits approved by at least two of three judges."
 ---
 
 ## Usage
@@ -9,17 +9,17 @@ description: "Audit AGENTS.md + skills for semantic coherence (contradictions, u
 /harness-consistency-check           # user ~/.claude CLAUDE.md and skills by default
 /harness-consistency-check <path>
 /harness-consistency-check skill X   # accepts natural language
+/harness-consistency-check --auto [scope]
 ```
 
 # Harness consistency check
 
-Audit AGENTS.md file and skills for semantic coherence issues.
-Report findings; never auto-fix.
+Remove `--auto` before resolving scope. Default runs report findings.
+For complete auto rounds with findings, follow [auto review](references/auto-review.md) after merging.
 
 ## Modes (main vs shard-orchestrator vs ensemble child)
 
-LLM cross-file reading is stochastic (over-flags) and the full corpus (~162 files) doesn't fit one context window.
-Fix: **shard, then self-consistency** - split the corpus into shards, sample each 3× in parallel, keep only what ≥2 agree on.
+Shard the corpus to fit context. Sample each shard three times in parallel and keep findings backed by two reads to reduce false positives.
 
 | Role | Trigger | Behavior |
 |---|---|---|
@@ -41,7 +41,7 @@ A finished orchestrator frees its own slot plus its 3 children's, so refilling t
 [Instruction] **Dispatch a shard-orchestrator's 3 ensemble children in one uncapped message.**
 Only the parent count needs throttling - each shard's fixed 3 children never do.
 
-[Instruction] **Dispatch by name, never `general-purpose`** - `subAgent=consistency-shard-orchestrator` from main, `subAgent=consistency-ensemble-child` from a shard-orchestrator; each file's own frontmatter pins its model/effort tier.
+[Instruction] **Use pinned agents for shard sampling** - main dispatches `consistency-shard-orchestrator`, which dispatches `consistency-ensemble-child`.
 
 [Instruction] **Forward each shard's own file list verbatim**, never the whole corpus - main to its shard-orchestrator, then unchanged again to its 3 children.
 
@@ -64,7 +64,7 @@ Only the parent count needs throttling - each shard's fixed 3 children never do.
 
 **Merge and report.**
 
-6. Sum BLOCKING across every shard/pair that returned OK; emit a `[BLOCKING] count=N` trailer. Re-run after fixes until N=0 (cap 5 rounds), then hand back.
+6. Sum BLOCKING across OK digests and emit `[BLOCKING] count=N`. In report-only mode, rerun after the user applies blocking fixes. Cap runs at five rounds.
 
 7. Take ADVISORY from every shard/pair, rank by confidence then heuristic priority, keep the top 5 for the whole run.
 8. **Fail loud, never silent:** a shard/pair whose children all died, digest is malformed, or BLOCKING findings all fail their citation gate -
@@ -112,7 +112,7 @@ LLM judges over-flag; ~77% of judge false positives are "non-essential gaps" (me
 
 ## Heuristics (priority order)
 
-**BLOCKING** (script-verified, gates the fix-loop): #1, #6a. **ADVISORY** (report-only, never gates): #2, #3, #4, #5, #6b, #7, #8.
+**BLOCKING** (script-verified, fixes trigger a rerun): #1, #6a. **ADVISORY** (fixes never trigger a rerun): #2, #3, #4, #5, #6b, #7, #8.
 
 ### 1. Contradictions - BLOCKING
 
