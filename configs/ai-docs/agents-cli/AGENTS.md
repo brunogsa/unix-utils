@@ -42,8 +42,8 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 - [Instruction] **CRITICAL: Ask when only the user can resolve uncertainty that survives search.**
   - [Why] Guessing at intent, requirements, or context only the user holds can send the work in the wrong direction.
 
-- [Instruction] Prefer the question tool for decisions that can change the outcome, scope, or amount of rework after checking available context.
-  - [Why] The user can steer consequential choices while they are still easy to change.
+- [Instruction] Use the question tool whenever it is available to ask the user a question.
+  - [Why] The question UI keeps open decisions visible and makes answers easier to give.
 
 - [Instruction] Never ask a question whose answer the invocation context, a prior answer, or an already-corrected pattern already determines - resolve it and act.
   - [Why] The ask-when-uncertain rule has no counterweight, so it drifts into asking what you could have read.
@@ -257,7 +257,7 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
     | Term | Claude Code | Codex |
     |---|---|---|
     | tasklist | the Task tools | session scratchpad `tasklist.md` |
-    | ask me / interview me | `AskUserQuestion` | `request_user_input_async` during independent work, else `request_user_input` in Plan mode. Unavailable or turn-ending: numbered options, applicable multi-picks, final `?` for tmux. |
+    | ask me / interview me | `AskUserQuestion` | `request_user_input_async` when available, else `request_user_input` in Plan mode. With neither available, use numbered chat options, applicable multi-picks, and final `?` for tmux. |
     | load a skill | the `Skill` tool | `$name`, or read the `SKILL.md` |
     | subagent | `Agent` | `spawn_agent` |
     | edit a file | Edit and Write | `apply_patch` |
