@@ -181,7 +181,7 @@ For each file the caller names:
 
 ## Report format
 
-Report only once every file the caller named exits 0 on ALL THREE verifiers.
+Report once every named file has a terminal result. Claim a file is clean only after its required verifiers pass. Report each skipped file, verifier failure, and unresolved citation with its reason.
 
 Give one line per file, carrying three counts: residue lines `fix-density.py` left you, how many of those you rephrased, and how many citations you retargeted.
 
