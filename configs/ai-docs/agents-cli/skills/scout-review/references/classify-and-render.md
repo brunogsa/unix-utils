@@ -83,14 +83,14 @@ The source file main merges. `<ts>` is `date +%Y-%m-%d_%H:%M`.
 
 - Number from `### 1.`, ordered by severity; main's merge agent renumbers.
 
-- With no in-goal scout that reproduces, still write `## Findings`, then the line `No in-goal scout among <N> pending scouts.`, with `<N>` the exported count.
+- With no in-goal scout that reproduces, still write `## Findings`, then the line `No in-goal scout still reproduces among <N> pending scouts.`, with `<N>` the exported count.
   - Reason: an empty file triggers a re-dispatch.
 
 - The caller's shared verdict validation checks finding bodies. When standalone, request validation of <RUN_DIR>/scout-leg_<ts>.md from [validate-review-verdict](../../validate-review-verdict/SKILL.md) and report any failures.
 
 ### `<RUN_DIR>/scout-classification.md`
 
-One line per exported scout id, none omitted: `#<id> - in-goal|off-goal - <one-line reason>`. An already-fixed scout reads `#<id> - in-goal, already fixed - <path:line at HEAD that shows the fix>`, and gets no finding.
+One line per exported scout id, none omitted: `#<id> - in-goal|off-goal - <one-line reason>`. An already-fixed scout reads `#<id> - in-goal, already fixed - <path:line at the reviewed revision that shows the fix>`, and gets no finding.
 
 Main reads it for the final report and keeps it as the audit trail. It is never merged and never copied into a findings report.
 

@@ -34,7 +34,7 @@ In a standalone run dispatch one fresh `reviewer` on the prepared snapshot. In q
 
 Verify that the worker supplied both the findings and the classification files. Report their paths and the exported, in-goal, and off-goal counts. A missing file is a failed review.
 
-Standalone review leaves the tasklist untouched. For a settlement request, accept the verified merged verdict and the matching Scout classifications. Apply [settlement](references/settle-merged-scouts.md) and return task IDs with their final states.
+Standalone review leaves existing Scout entries untouched. For a settlement request, accept the verified merged verdict and the matching Scout classifications. Apply [settlement](references/settle-merged-scouts.md) and return task IDs with their final states.
 
 ## Flowchart (human-facing)
 
