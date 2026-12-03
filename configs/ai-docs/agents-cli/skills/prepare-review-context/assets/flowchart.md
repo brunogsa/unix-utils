@@ -15,7 +15,7 @@ flowchart TD
   prep["1. Prepare or accept pinned context"]:::start
   submit["2. Return the pinned context directory and availability records"]
   proof[["1a. Call /proof-review to prepare shared evidence"]]:::skill
-  prep -->|"Shared proof required"| proof
+  prep -->|"New context needs shared proof"| proof
   proof -->|"Prepared evidence"| submit
   prep -->|"Context ready"| submit
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
@@ -27,7 +27,7 @@ flowchart TD
 ~~~text
 # 1. Prepare or accept pinned context
 context = prepare_context(scope)
-if shared_proof_required:
+if context.is_new and shared_proof_required:
     context.proof = call proof-review (prepare)  # 1a
 
 # 2. Return the reusable inputs to the caller

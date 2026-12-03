@@ -14,7 +14,7 @@
 
 - Run `/check-doc-format comments --skip-unknown` once over the locally reviewed source paths. Give the result or failure to the docs leg.
 
-  For a colleague's PR, mark it unavailable because it can load a project dependency.
+  For any PR review, mark this unavailable unless an approved local fallback authorizes it in the separate test clone, because it can load a project dependency.
 
 - For PRs, workers use trusted tools to read Git objects, metadata, source, and prepared evidence. The coordinator alone executes checks allowed by the [local fallback](../../pr-review/SKILL.md), in a separate test clone.
 
