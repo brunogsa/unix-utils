@@ -20,5 +20,4 @@ Keep paths as separate shell arguments so a plan name can contain spaces.
 | `validate PLAN` | Validate the task graph, PR graph, and projection of task dependencies onto PRs. |
 | `validate-tasks PLAN`, `validate-prs PLAN`, `validate-projection PLAN` | Run only the requested structural check. |
 
-Propagate parser diagnostics and failure status. An invalid plan must stay
-distinguishable from a valid plan with an empty selection.
+Propagate parser diagnostics and failure status. Run `validate PLAN` first when the caller must distinguish an invalid plan from a valid empty selection.
