@@ -4,7 +4,7 @@
 # code review and output it as markdown.
 #
 # Outputs a human-readable markdown block with issue summary,
-# description, and epic context.
+# description, and immediate parent context.
 # Uses jira-api-request from jira.sh for authentication.
 #
 # Usage:
@@ -97,7 +97,7 @@ function fetch-jira-review-context() {
   echo ""
 
   if [[ -n "$epic_key" ]]; then
-    printf '**Epic**: %s - %s\n' "$epic_key" "$epic_summary"
+    printf '**Parent**: %s - %s\n' "$epic_key" "$epic_summary"
     echo ""
   fi
 

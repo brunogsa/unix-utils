@@ -14,6 +14,7 @@ Source the utilities before use:
 
 ```bash
 source ~/unix-utils/configs/ai-docs/agents-cli/scripts/jira/jira-utilities.sh
+source ~/unix-utils/configs/ai-docs/agents-cli/scripts/jira/fetch-jira-review-context.sh
 ```
 
 Required environment variables:
@@ -65,7 +66,7 @@ export JIRA_API_TOKEN='your-api-token'
 
 ### Review Context
 
-- `fetch-jira-review-context <jira-url|issue-key>` -- fetch issue summary, description, and epic as markdown
+- `fetch-jira-review-context <jira-url|issue-key>` -- fetch issue summary, description, and immediate parent as markdown
 
 ### Markdown -> ADF (Jira REST API v3 rich-text)
 
