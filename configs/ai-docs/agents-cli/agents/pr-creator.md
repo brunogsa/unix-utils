@@ -37,9 +37,19 @@ You cannot ask the user, so treat a missing ticket input as "none" and flag it a
 4. **Caller asked for the drafted body only**: write it to the exact output path given, then stop.
    Do not push, do not run `gh pr create`, do not touch any existing PR.
 5. **Caller asked you to go all the way**: continue the `create-pr` skill's own process instead of stopping at the drafted body.
-   Push the branch if needed, create or update the PR exactly as that skill prescribes, and return the PR URL.
 
-   Before pushing, when `.github/` holds a PR template (`pull_request_template.md` or `PULL_REQUEST_TEMPLATE.md`), run `~/.claude/skills/create-pr/scripts/check-pr-template-headings.sh <final-body> <template>` and fix the body until it exits 0, whoever composed it. It is the only template check left when `pr-finalizer` was skipped: two real PRs composed without it dropped template sections.
+   When `.github/` holds `pull_request_template.md` or `PULL_REQUEST_TEMPLATE.md`,
+   run `~/.claude/skills/create-pr/scripts/check-pr-template-headings.py <final-body> <template>`
+   on the exact body you will submit. Check before any push or PR
+   creation or update, including when the caller already pushed the
+   branch. This catches missing template sections even when
+   `pr-finalizer` was skipped.
+
+   On exit 1, fix the missing or misplaced headings and check the revised
+   body. On exit 2, report the checker error and stop before publishing.
+   Once the check passes or if the repository has no template, proceed
+   with any push the caller authorized, create or update the PR as the
+   skill prescribes, and return the PR URL.
 
 ## Boundaries
 
