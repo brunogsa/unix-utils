@@ -41,7 +41,7 @@ A finished orchestrator frees its own slot plus its 3 children's, so refilling t
 [Instruction] **Dispatch a shard-orchestrator's 3 ensemble children in one uncapped message.**
 Only the parent count needs throttling - each shard's fixed 3 children never do.
 
-[Instruction] **Use pinned agents for shard sampling** - main dispatches `consistency-shard-orchestrator`, which dispatches `consistency-ensemble-child`.
+[Instruction] **Use pinned agents for shard sampling** - main dispatches [consistency-shard-orchestrator](../../agents/consistency-shard-orchestrator.md), which dispatches [consistency-ensemble-child](../../agents/consistency-ensemble-child.md).
 
 [Instruction] **Forward each shard's own file list verbatim**, never the whole corpus - main to its shard-orchestrator, then unchanged again to its 3 children.
 
