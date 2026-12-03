@@ -1,3 +1,3 @@
 {
-  "entry": ["check-comment-format.js", "tests/**/*.test.js"]
+  "entry": ["comment_format/read-typescript-comments.js", "tests/**/*.test.js"]
 }

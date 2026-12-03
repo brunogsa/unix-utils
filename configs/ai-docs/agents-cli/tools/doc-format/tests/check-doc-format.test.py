@@ -25,6 +25,17 @@ def test_comments_supports_extension_discovery():
     assert "py" in result.stdout
 
 
+def test_comments_displays_usage_on_request():
+    result = subprocess.run(
+        [COMMAND, "comments", "--help"], capture_output=True, text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "--list-extensions" in result.stdout
+    assert "--changed-only" in result.stdout
+    assert result.stderr == ""
+
+
 def test_preserves_violations_and_rejects_repairs(tmp_path):
     document = tmp_path / "notes.md"
     source = "- First.\n  - Detail.\n- Second.\n"

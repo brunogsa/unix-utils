@@ -57,7 +57,7 @@ Line numbers, if the caller supplies any, are stale the moment you edit - re-run
 - After any edit to the script, run `node --test ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/tests/check-comment-format.test.js` and leave it green.
   - A fixer that regresses the checker breaks every future caller, which costs far more than the line it was fixing.
 
-- If the suite is not green after two attempts, run `git -C ~/unix-utils checkout -- configs/ai-docs/agents-cli/tools/doc-format/check-comment-format.js`, then hand-fix and report the script gap.
+- If the suite still fails after two attempts, revert only your checker and test edits, then hand-fix and report the script gap.
   - Leaving a half-edited checker behind is worse than the residue you were trying to automate away.
 
 ## Procedure
@@ -74,7 +74,7 @@ For each file the caller names:
 
    - Non-empty output means the file has changed lines; continue to the next step for that file.
 
-2. Run `node ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/check-comment-format.js --fix --changed-only <file>` before reading or editing anything.
+2. Run `~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/check-comment-format.py --fix --changed-only <file>` before reading or editing anything.
 
    - `--changed-only` scopes every rule to the lines `get-changed-lines.sh` reports vs HEAD for that file, so you never touch or report on a line the caller didn't change.
 
@@ -113,7 +113,7 @@ For each file the caller names:
 
    - Re-run after every edit round: shortening a line can lengthen the paragraph it sits in, and inserting a paragraph break can move a line past the width cap.
 
-6. Once those rows have settled, run `node ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/check-comment-format.js --content-loss <file>`.
+6. Once those rows have settled, run `~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/check-comment-format.py --content-loss <file>`.
 
    - It diffs the comment vocabulary of the file's `HEAD` version against the working tree's, printing one `CONTENT-LOSS <word>` row per content word your edits dropped.
 
@@ -157,15 +157,15 @@ For each file the caller names:
 
 - Never edit a Python docstring to satisfy these rules - a docstring is a string, not a comment, and the checker skips it on purpose.
 
-- Confine every write to the files the caller named, plus `check-comment-format.js` and its test file when you fix a script gap.
+- Confine edits to the files the caller named. When fixing a script gap, you may also edit the checker entry point, its `comment_format/` modules, and the tests that cover your change.
 
 ## Report format
 
 Close your report with the literal, unedited output of one final verification run per file - the checker's own rows and its exit code, pasted rather than described:
 
 ```bash
-node ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/check-comment-format.js --changed-only <file>; echo "check exit: $?"
-node ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/check-comment-format.js --content-loss <file>; echo "content-loss exit: $?"
+~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/check-comment-format.py --changed-only <file>; echo "check exit: $?"
+~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/check-comment-format.py --content-loss <file>; echo "content-loss exit: $?"
 ```
 
 - Paste both runs. The first proves the format rules are satisfied, the second proves you satisfied them by re-flowing rather than by condensing.

@@ -385,9 +385,8 @@ npm install -g @mermaid-js/mermaid-cli
 # macOS-only and this repo's cross-platform rule is a MUST.
 npm install -g ccusage
 
-# doc-standards' check-comment-format.js lexes comments with
-# the TypeScript scanner, and TypeScript 7's native port ships
-# no JS compiler API at all.
+# The Python comment checker calls the TypeScript JavaScript
+# scanner API, which the TypeScript 7 native port omits.
 #
 # Installed beside the script instead of globally, so the `tsc`
 # on PATH stays whichever version the user wants for their own

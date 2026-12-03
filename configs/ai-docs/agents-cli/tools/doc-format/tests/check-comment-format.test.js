@@ -1,6 +1,6 @@
 'use strict';
 
-// Tests for check-comment-format.js, covering its --fix passes
+// Tests for check-comment-format.py, covering its --fix passes
 // and the --changed-only and --content-loss modes.
 //
 // Run: node --test check-comment-format.test.js
@@ -16,9 +16,10 @@ const path = require('node:path');
 // instead of the working-tree checker.
 const SCRIPT =
   process.env.CHECK_COMMENT_FORMAT_SCRIPT ||
-  path.join(__dirname, '..', 'check-comment-format.js');
+  path.join(__dirname, '..', 'check-comment-format.py');
 const INTERPRETER =
-  process.env.CHECK_COMMENT_FORMAT_INTERPRETER || process.execPath;
+  process.env.CHECK_COMMENT_FORMAT_INTERPRETER ||
+  (path.extname(SCRIPT) === '.py' ? 'python3' : process.execPath);
 
 const SHEBANG = '#!/usr/bin/env python3';
 const AGGREGATOR =
@@ -1818,6 +1819,50 @@ describe('--list-extensions', () => {
   it('should exit 2 when combined with another mode flag', () => {
     assert.equal(run(['--list-extensions', '--fix']).status, 2);
     assert.equal(run(['--content-loss', '--list-extensions']).status, 2);
+  });
+});
+
+describe('comment checker option values', () => {
+  it('should report a width violation under a lower --max-chars limit', () => {
+    const file = put('source.py', lines('# The parser validates each option.', 'VALUE = 1'));
+
+    assert.equal(check(file).status, 0);
+    const result = run(['--max-chars', '24', file]);
+    assert.equal(result.status, 1);
+    assertContains(result.out, 'WIDTH 1:35');
+  });
+
+  it('should report a paragraph violation under a lower --max-lines limit', () => {
+    const file = put('source.py', lines('# Preserve the input text.', '# Report a missing argument.', 'VALUE = 1'));
+
+    assert.equal(check(file).status, 0);
+    const result = run(['--max-lines', '1', file]);
+    assert.equal(result.status, 1);
+    assertContains(result.out, 'PARAGRAPH 1-2:2');
+  });
+
+  it('should use --lang to scan comments using a different language', () => {
+    const file = put(
+      'source.py',
+      lines('// The parser validates each option before it reads the file passed on the command line.'),
+    );
+
+    assert.equal(check(file).status, 0);
+    const result = run(['--lang', 'typescript', file]);
+    assert.equal(result.status, 1);
+    assertContains(result.out, 'WIDTH 1:');
+  });
+
+  it('should exit 2 and report an unknown --lang value on stderr', () => {
+    const file = put('source.py', lines('# A comment.', 'VALUE = 1'));
+
+    const result = spawnSync(INTERPRETER, [SCRIPT, '--lang', 'not-a-language', file], {
+      cwd: work,
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 2);
+    assert.equal(result.stdout, '');
+    assertContains(result.stderr, `${path.basename(SCRIPT)}: unknown --lang: not-a-language`);
   });
 });
 

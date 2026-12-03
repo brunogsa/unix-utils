@@ -6,7 +6,7 @@ case "${1-}" in
   hard-wrap) checker=check-hard-wrap.py ;;
   bullet-gap) checker=check-bullet-gap.py ;;
   bullet-structure) checker=check-bullet-structure.py ;;
-  comments) checker=check-comment-format.js ;;
+  comments) checker=check-comment-format.py ;;
   rule-citations) checker=check-rule-citations.py ;;
   *) echo 'usage: check-doc-format <density|hard-wrap|bullet-gap|bullet-structure|comments|rule-citations> [options] <files...>' >&2; exit 2 ;;
 esac

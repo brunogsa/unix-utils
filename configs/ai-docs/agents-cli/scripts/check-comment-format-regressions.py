@@ -7,8 +7,8 @@
 #
 # stdin: none.
 #
-# stdout: check-comment-format.js's own report, verbatim,
-#   for every scanned file that violates
+# stdout: the comment checker's report for every file
+#   with a violation
 #
 # exit: 0 nothing violates, 1 at least one scanned file
 #   violates, 2 the checker could not list its extensions
@@ -21,7 +21,7 @@ CLAUDE_DIR = Path(__file__).resolve().parents[1]
 
 DEFAULT_REPO_ROOT = Path(__file__).resolve().parents[4]
 
-CHECKER = CLAUDE_DIR / "tools/doc-format/check-comment-format.js"
+CHECKER = CLAUDE_DIR / "tools/doc-format/check-comment-format.py"
 
 
 def list_source_globs():
@@ -35,14 +35,14 @@ def list_source_globs():
     would scan nothing and pass, which is the silent pass this
     gate exists to prevent."""
     completed = subprocess.run(
-        ["node", str(CHECKER), "--list-extensions"],
+        [sys.executable, str(CHECKER), "--list-extensions"],
         capture_output=True,
         text=True,
     )
     extensions = completed.stdout.split()
     if completed.returncode != 0 or not extensions:
         print(
-            f"`node {CHECKER} --list-extensions` gave no extensions "
+            f"`{sys.executable} {CHECKER} --list-extensions` gave no extensions "
             f"(exit {completed.returncode}): {completed.stderr.strip()}",
             file=sys.stderr,
         )
@@ -103,7 +103,7 @@ def main():
         return 0
 
     return subprocess.run(
-        ["node", str(CHECKER), *[str(p) for p in scan]]
+        [sys.executable, str(CHECKER), *scan]
     ).returncode
 
 

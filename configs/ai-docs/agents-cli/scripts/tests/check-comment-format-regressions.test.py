@@ -11,6 +11,7 @@ check-comment-format-regressions.test.py
 """
 
 import importlib.util
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -72,11 +73,12 @@ def _commit(repo, relpath, content):
     return path
 
 
-def _run(repo):
+def _run(repo, *, env=None):
     return subprocess.run(
         [sys.executable, str(SCRIPT), "--repo-root", str(repo)],
         capture_output=True,
         text=True,
+        env=env,
     )
 
 
@@ -118,6 +120,28 @@ def test_untracked_yml_file_is_scanned_by_the_gate(tmp_path):
     assert "arrival.yml" in result.stdout
 
 
+def test_reports_shell_comment_violations_without_node(tmp_path):
+    repo = _make_repo(tmp_path)
+    (repo / "overwide.sh").write_text(
+        f"#!/usr/bin/env bash\n{OVERWIDE_COMMENT}", encoding="utf-8",
+    )
+    tools = tmp_path / "bin"
+    tools.mkdir()
+    git = shutil.which("git")
+    assert git is not None
+    (tools / "git").symlink_to(git)
+    (tools / "python3").symlink_to(sys.executable)
+    home = tmp_path / "home"
+    home.mkdir()
+
+    result = _run(repo, env={"HOME": str(home), "PATH": str(tools)})
+
+    assert result.returncode == 1, result.stderr
+    assert "overwide.sh" in result.stdout
+    assert "WIDTH" in result.stdout
+    assert result.stderr == ""
+
+
 def _load_script():
     spec = importlib.util.spec_from_file_location("regressions", SCRIPT)
     assert spec is not None and spec.loader is not None
@@ -128,7 +152,7 @@ def _load_script():
 
 @pytest.mark.parametrize(
     "checker_body",
-    ["process.exit(1)", "process.exit(0)"],
+    ["raise SystemExit(1)", "raise SystemExit(0)"],
     ids=["checker exits non-zero", "checker prints no extensions"],
 )
 def test_unlistable_checker_extensions_abort_instead_of_scanning_nothing(
@@ -137,7 +161,7 @@ def test_unlistable_checker_extensions_abort_instead_of_scanning_nothing(
     """An empty extension list would make git ls-files match no
     file and the gate pass over an empty corpus, which is the
     silent pass this gate exists to prevent."""
-    fake = tmp_path / "fake-checker.js"
+    fake = tmp_path / "fake-checker.py"
     fake.write_text(f"{checker_body}\n", encoding="utf-8")
     module = _load_script()
     monkeypatch.setattr(module, "CHECKER", fake)
@@ -164,7 +188,7 @@ def test_tracked_file_deleted_from_the_worktree_is_skipped(tmp_path):
 
 @pytest.mark.skipif(
     not TYPESCRIPT.is_dir(),
-    reason="check-comment-format.js needs typescript for .js/.ts files; "
+    reason="check-comment-format.py needs typescript for .js/.ts files; "
     "run install.sh to bootstrap it",
 )
 def test_this_repo_passes_its_own_comment_format_gate():
