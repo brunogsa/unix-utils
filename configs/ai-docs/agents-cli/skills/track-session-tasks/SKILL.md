@@ -33,7 +33,10 @@ Accept the approved plan or task entries, the running CLI, and the requested sta
 - [Instruction] On request, use `open-in-tmux` to show Codex's full tasklist file in a side pane.
   - [Why] The HUD preview leaves details and past work in the file.
 
-- [Instruction] Size work that changes the repo around one outcome with its own small, isolated commit or commits.
+- [Instruction] In Claude Code, track work as a Task only if it produces one or more small, isolated commits of its own. Track smaller work as a Sub-Step under its parent.
+  - [Why] A commit boundary keeps each Task reviewable on its own.
+
+- [Instruction] In Codex, size work that changes the repo around one outcome with its own small, isolated commit or commits.
   - [Why] Without a commit boundary an AI fragments the plan into steps no reviewer can take one at a time.
 
   - [Example] Adding a command and migrating an independent caller get separate entries. Edits and checks for each outcome go under its entry as sub-steps.
