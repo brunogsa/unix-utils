@@ -52,7 +52,7 @@ Read before writing any `<a id="scenario-N"></a>` block in `## Evidences`.
 
 ## Verification gaps
 
-- Follow the [shared evidence format](../../format-pr-evidence/references/evidence-section.md) to show the level reached, the required check, and the owner and timing for a scheduled check.
+- Use [format-pr-evidence](../../format-pr-evidence/SKILL.md) to show the level reached, the required check, and the owner and timing for a scheduled check.
 
 - Use a scenario anchor for captured evidence. Keep other verification gaps visible under `Lacunas de verificação`.
 

@@ -10,7 +10,7 @@ the failure scenarios, then score each on two axes.
 | 2 | Several interactions, meaningful complexity, or an unresolved behavior or proof gap | Disruption requiring operator action or coordinated rollback |
 | 3 | Plausible failures remain across coupled, complex, or poorly verified paths | Broad disruption, hard-to-repair writes, or difficult or unproven recovery |
 
-- For likelihood, use the [full PR file count](../../metrics-review/SKILL.md#prepare-a-full-pr-file-count)
+- For likelihood, use the full PR file count from [metrics-review](../../metrics-review/SKILL.md)
   with actual coupling, change history, foundational code, CRAP where measured,
   and verified tests. A small, cohesive diff can make a failure less likely.
   With a large diff, inspect whether the count reflects interacting behaviors

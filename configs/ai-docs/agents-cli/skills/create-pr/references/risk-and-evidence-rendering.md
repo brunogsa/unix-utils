@@ -12,7 +12,7 @@ CI results. The renderer uses the exact head and preserves older run SHAs.
 - Read the resolved delivery report before drafting. From the PR worktree run
   `/implement validate-delivery-report <report>`.
 
-  - Translate legacy proof findings into the achieved and required levels from the [shared format](../../format-pr-evidence/references/evidence-section.md). Report a checker failure as an evidence source issue with its diagnostic.
+  - Use [format-pr-evidence](../../format-pr-evidence/SKILL.md) to translate legacy proof findings into achieved and required levels. Report a checker failure as an evidence source issue with its diagnostic.
 
   - With no report, record the missing report under coverage gaps and keep any independently verified proof.
 
