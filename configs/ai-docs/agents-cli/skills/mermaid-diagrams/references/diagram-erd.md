@@ -18,7 +18,7 @@ Shows the data model: entities (tables/collections), the attributes that carry a
 
 ~~~mermaid
 erDiagram
-  CUSTOMER ||--o{ ORDER : places
+  CUSTOMER ||..o{ ORDER : places
   ORDER ||--|{ ORDER_LINE : contains
   PRODUCT ||--o{ ORDER_LINE : "appears in"
 
@@ -59,7 +59,7 @@ The crow's foot (`{` / `}`) always points outward, away from the line.
 | `}o` | `o{` | zero or more |
 | `}\|` | `\|{` | one or more |
 
-[Instruction] **Read the glyph nearest an entity as the count of *that* entity.** In `CUSTOMER ||--o{ ORDER`, the `o{` next to `ORDER` means one customer has zero or more orders.
+[Instruction] **Read the glyph nearest an entity as the count of *that* entity.** In `CUSTOMER ||..o{ ORDER`, the `o{` next to `ORDER` means one customer has zero or more orders.
 
 [Why] Reading an asymmetric pair left to right reverses its relationship without triggering a parser error.
 
@@ -67,14 +67,14 @@ The crow's foot (`{` / `}`) always points outward, away from the line.
 
 [Instruction] Use `--` (solid) when the child cannot exist without the parent, because the parent's key is part of the child's primary key.
 
-[Instruction] Use `..` (dotted) when the child stands on its own and the foreign key is optional or nullable.
+[Instruction] Use `..` (dotted) when the parent's key is not part of the child's primary key, whether its foreign key is required or nullable.
 
-[Why] The ERD line style records parent-deletion behavior where readers check the relationship.
+[Why] The ERD line style records key participation where readers check the relationship.
 
 ~~~mermaid
 erDiagram
   ORDER ||--|{ ORDER_LINE : "contains"
-  USER_ACCOUNT ||..o{ AUDIT_EVENT : "triggers"
+  USER_ACCOUNT |o..o{ AUDIT_EVENT : "triggers"
 
   AUDIT_EVENT {
     uuid id PK
