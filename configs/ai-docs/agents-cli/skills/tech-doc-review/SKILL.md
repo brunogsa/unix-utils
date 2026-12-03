@@ -116,6 +116,7 @@ An engineer reads it before anything is sent. The control flow is in [`assets/fl
    - An empty slug becomes `doc`; keep only `[a-z0-9-]`. A name collision appends `-2`.
 
 8. Run `<this skill's dir>/scripts/check-report.py <report>` to get `words=<n>`.
+   Shape checks ignore headings inside backtick fences and count headings between tilde delimiters.
 
    - Exit 1 (over 2,400 words): cut the lowest-ranked finding of the lowest tier and record the cut (title, item, place). Rerun.
 
