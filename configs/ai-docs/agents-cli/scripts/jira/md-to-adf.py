@@ -14,8 +14,8 @@ for typical issue descriptions:
   - Inline: **bold**, `code`, [text](url)
 
 Anything more exotic (tables, blockquotes, fenced code blocks,
-images, nested lists) falls back to paragraphs of plain text -
-preserves the words, not the formatting.
+images) falls back to paragraphs of plain text -
+preserves the words, not the formatting. Nested list items flatten into a single list level.
 
 Usage:
     python3 md-to-adf.py < input.md > output.adf.json
