@@ -374,12 +374,13 @@ def _static_run_for(options, judged_against, head_ref, changed_files):
 
 
 def _targets_from(options):
-    if options.files and options.per_unit:
-        # A file with no diff stays whole, never zero targets.
-        touched = touched_files_since(options.base)
-        return {path: touched.get(path, WHOLE_FILE) for path in options.files}
     if options.files:
-        return {path: WHOLE_FILE for path in options.files}
+        invalid_paths = [path for path in options.files if not Path(path).is_file()]
+        if invalid_paths:
+            names = ", ".join(map(repr, invalid_paths))
+            raise ToolError(f"--files requires existing regular files. Invalid paths: {names}")
+        touched = touched_files_since(options.base) if options.per_unit else {}
+        return {path: touched.get(path, WHOLE_FILE) for path in options.files}
     if options.diff:
         base_ref, head_ref = range_ends(options.diff)
         return touched_files_between(base_ref, head_ref)

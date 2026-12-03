@@ -59,6 +59,26 @@ class TestUntrackedNonAsciiFile:
         assert result.returncode == 1
 
 
+class TestExplicitFiles:
+    @pytest.mark.parametrize("mode_flags", [(), ("--per-unit",)], ids=["batch-end", "per-unit"])
+    def test_should_name_missing_explicit_source_files_without_emitting_a_partial_metrics_report(
+        self, tmp_path, mode_flags
+    ):
+        repo = make_repo(tmp_path, {"current.sh": "current() {\n  echo ok\n}\n"})
+        declaration_path = write_declaration(tmp_path, ["size"])
+
+        result = run_measure(
+            repo, declaration_path, *mode_flags, "--files", "current.sh", "retired.sh", "absent.sh",
+        )
+
+        assert result.returncode == 2
+        assert result.stdout == ""
+        assert "measure-quality-metrics:" in result.stderr
+        assert "retired.sh" in result.stderr
+        assert "absent.sh" in result.stderr
+        assert "Traceback" not in result.stderr
+
+
 class TestUndecodableChangedFile:
     def test_should_exit_clean_when_the_diff_range_modifies_a_binary_file_and_no_limit_is_exceeded(
         self, tmp_path
