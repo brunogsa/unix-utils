@@ -44,19 +44,17 @@ Read before writing any `<a id="scenario-N"></a>` block in `## Evidences`.
 
 ## No artifact, no scenario
 
-- **CRITICAL: Delete any unsupported scenario claim.** Use the proof status forms below for missing or post-deploy proof.
+- **CRITICAL: Delete any unsupported scenario claim.** Record the missing or scheduled check under `Lacunas de verificação`.
   - A PR that ships is a PR whose evidence already exists.
   - This is the remedy that makes `scripts/check-pr-evidence.sh` always satisfiable: that gate fails when a `<a id="scenario-N"></a>` block has no fenced code block and no image.
 
   - A scenario that can't produce one was never ready to be a scenario -- collect its artifact first, or delete it.
 
-## Proof status blocks
+## Verification gaps
 
-- Put every `NOT PROVEN` and `PENDING AFTER DEPLOY` line in a fenced block under `## Evidences`. Include the status capture date as `YYYY-MM-DD` inside each fence.
+- Follow the [shared evidence format](../../format-pr-evidence/references/evidence-section.md) to show the level reached, the required check, and the owner and timing for a scheduled check.
 
-- When recording a new status, use the date you recorded it.
-
-- For a scenario, place its `<a id="scenario-N"></a>` anchor before the collapsed block as usual. The dated status satisfies the evidence check while keeping the proof gap visible.
+- Use a scenario anchor for captured evidence. Keep other verification gaps visible under `Lacunas de verificação`.
 
 ## Beyond HTTP
 

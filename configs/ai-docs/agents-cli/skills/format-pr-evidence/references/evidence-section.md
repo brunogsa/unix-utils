@@ -29,10 +29,9 @@ Use the PR merge base and the full snapshot SHA to classify tests.
 
 - Indent complete JSON with one field per line. Preserve all tokens, surrounding transcript lines and their order. Link the original run.
 
-- Name each relevant gap and its consequence. Distinguish absent tests,
-  unverified execution, and missing real-system proof. Keep unresolved
-  `NOT PROVEN` and `PENDING AFTER DEPLOY`, with owner and timing for the
-  latter. Keep agreed proof requirements when the risk changes.
+- Name each relevant gap and its consequence. Distinguish absent tests, unverified execution, and missing real-system proof.
+
+- Translate legacy proof statuses into the achieved and required levels. Keep the agreed proof targets when the risk changes.
 
 ## Markdown contract
 
@@ -70,19 +69,18 @@ Commit: `0123456789abcdef0123456789abcdef01234567`
 
 #### Antes do merge
 
-- Falta verificar a recusa pelo provedor real.
+- Recusa pelo provedor · Nível 2 (inspeção de código) / Nível 6 (execução em QA) · Enviar a cotação vencida ao provedor em QA.
 
 ### Nível de risco
 
-**Categoria de entrega** Backend e integrações · Nível 2 de 6 · Inspeção de código rumo à execução em ambiente real.
+**Categoria de entrega** Backend e integrações · Nível 2 (inspeção de código) / Nível 6 (execução com o provedor real)
 
 **Falta para o nível exigido** Falta executar o fluxo com o provedor real.
 
 <details>
 <summary>Risco: Médio</summary>
 
-Uma resposta fora do prazo pode atrasar a finalização da compra.
-Reverter a versão restaura o fluxo anterior. Falta medir a resposta real.
+Uma resposta fora do prazo pode atrasar a finalização da compra. Reverter a versão restaura o fluxo anterior. Falta medir a resposta real.
 
 </details>
 
@@ -96,13 +94,19 @@ Reverter a versão restaura o fluxo anterior. Falta medir a resposta real.
 </details>
 ```
 
-- Give each catalog target one line. Use `Nível <alcançado> de <exigido> · <explicação>` or `Sem prova de Nível <exigido> · <explicação>`.
+- Give each catalog target one line. Use `Nível <alcançado> (<evidência>) / Nível <exigido> (<verificação>)` even when the target is met.
+
+- Use `Nível não aferido` in place of the achieved level when the receipts cannot establish it.
 
 - Explain applicable levels in PT-BR using the [proof scale](../../evidence-standards/SKILL.md).
 
 - For a shortfall or no assigned level, put `**Falta para o nível exigido** <lacuna específica>` in its own paragraph directly below that category.
 
 - Show only populated gap subsections, in before-merge then after-deploy order. Use `- Nenhum.` directly below the heading if both are empty.
+
+- In before-merge gaps, name the claim, give its evidence levels, and say what observation closes the gap. Use prose for source and tooling issues with no agreed level.
+
+- In after-deploy gaps, use `- <item> · <níveis> · Responsável: <pessoa ou função> · Quando: <momento>`. Omit `<níveis>` for an action with no proof target.
 
 - In the manual block each claim is a stamped bullet. Each captured run
   is a nested collapsed `Scenario N - <fluxo>: <verificação>` with its

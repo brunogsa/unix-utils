@@ -12,19 +12,20 @@ CI results. The renderer uses the exact head and preserves older run SHAs.
 - Read the resolved delivery report before drafting. From the PR worktree run
   `/implement validate-delivery-report <report>`.
 
-  - Render each finding as `NOT PROVEN: <subject> - <reason>`. On checker exit 2, render the checker failure as `NOT PROVEN: delivery report - <reason>`.
+  - Translate legacy proof findings into the achieved and required levels from the [shared format](../../format-pr-evidence/references/evidence-section.md). Report a checker failure as an evidence source issue with its diagnostic.
 
   - With no report, record the missing report under coverage gaps and keep any independently verified proof.
 
 - Render the report's fresh proof under `## Evidências` using the shared format.
   - Paste publishable text. Link only to tracked proof at the PR head or to URLs reviewers can open. For local images or videos, use an approved reviewer-accessible attachment.
 
-  - If the proof cannot be shared safely, render `NOT PROVEN` with the reason. Keep local paths out of GitHub links.
+  - If the proof cannot be shared safely, explain the limitation in `Lacunas de verificação`. Use `Nível não aferido` when the reader has no inspectable receipt for the claimed level.
 
-- Read the plan's after-deploy rows and render each as `PENDING AFTER DEPLOY: <item> - step <N> - <who checks, when>`. Omit the step segment for a stepless action.
-  - For the same item, keep the pending line in place of a premature `NOT PROVEN` status. List human-checked rows in the delivery report's Attention list with owner and timing.
+- Render the plan's after-deploy rows under `Após o deploy` with the required level, owner, and timing. Use one row per item and omit the level for a stepless action.
 
-- Carry forward unresolved report statuses, deduplicated against checker findings and after-deploy rows. Use [dated fences and scenario anchors](manual-evidence.md#proof-status-blocks).
+  - List human-checked rows in the delivery report's Attention list with owner and timing.
+
+- Carry forward unresolved report statuses as evidence levels and explain what closes each gap. Deduplicate against checker findings and after-deploy rows.
 
 - **A real run of the changed path, kept in the CWD `evidence_<branch-slug>.md`, is copied under `## Evidências` inside a collapsed `<details>`** -- never expanded, never outside the section.
   - Expanded or loose, the run spends page lines that a collapsed block gets for 1.

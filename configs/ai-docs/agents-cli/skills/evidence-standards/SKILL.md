@@ -41,17 +41,17 @@ Every proof item reaches one step of this 7-step scale, lowest first.
 
   - [Example] Prod-like means a non-local environment only: a QA sandbox, or prod read-only. A mock replaying captured real responses still counts as mocked.
 
-- [Instruction] Write `NOT PROVEN: <item> - reached step <N>, needs step <M> - <why>` for each agreed item short of its step, as an Important finding that never blocks.
+- [Instruction] Record each agreed proof shortfall as a nonblocking Important finding using `NOT PROVEN: <item> - reached step <N>, needs step <M> - <why>` in delivery records.
   - [Why] Without the step, `NOT PROVEN` says only that proof is missing, not how far it got.
 
   - [Example] `NOT PROVEN: Protheus readback - reached step 4, needs step 6 - no Protheus sandbox reachable`.
 
-  - [Example] The line sits in a fenced block under its scenario, in the delivery report and in the PR `## Evidences` copied from it.
+  - [Example] The delivery report carries the legacy line in the scenario fence. [PR evidence](../format-pr-evidence/SKILL.md) shows the reached and required levels.
 
-- [Instruction] In our delivery proof, label a check that only runs after merge `PENDING AFTER DEPLOY: <item> - step <N> - <who checks, when>`.
+- [Instruction] In delivery records, label a check that only runs after merge `PENDING AFTER DEPLOY: <item> - step <N> - <who checks, when>`.
   - [Why] A check not yet runnable is not a failed proof, so it raises no finding.
 
-  - [Example] Our PR body includes that line for every agreed post-deploy check.
+  - [Example] [PR evidence](../format-pr-evidence/SKILL.md) shows the required level, the owner, and when the check runs.
 
   - [Example] An after-deploy action with no proof step, such as a terraform apply, reads `PENDING AFTER DEPLOY: <action> - <who, when>`.
 
@@ -103,7 +103,7 @@ Turning a manual check into an automated test follows the manual-verification ch
 - [Instruction] On a High delivery, or a Medium one with prod-check intent yes, run a verification just after the deploy.
   - [Why] Step 7 is the only proof of prod behavior, and the decision it feeds cannot wait for a later report.
 
-  - [Example] The plan's `## Verification` rows marked "after deploy" are the single list of after-deploy items, and create-pr renders one `PENDING AFTER DEPLOY` line per row.
+  - [Example] An "after deploy" row in the plan's `## Verification` appears once under `Após o deploy` in the PR evidence.
 
   - [Example] Each row reads: item | required step, or `-` for a stepless action | before or after deploy | who checks | when.
 

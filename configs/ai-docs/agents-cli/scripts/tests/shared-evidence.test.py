@@ -14,6 +14,9 @@ BASE = "4" * 40
 LIVE_BASE = "5" * 40
 EXAMPLE = (SKILLS / "format-pr-evidence/references/evidence-section.md").read_text(encoding="utf-8")
 EVIDENCE = EXAMPLE.split("\x60\x60\x60markdown\n", 1)[1].split("\x60\x60\x60", 1)[0]
+SCALE = "Nível 2 (inspeção de código) / Nível 6 (execução com o provedor real)"
+LEGACY_SCALE = "Nível 2 de 6 · Inspeção de código rumo à execução em ambiente real."
+GAP_REASON = "**Falta para o nível exigido** Falta executar o fluxo com o provedor real."
 CHECK = runpy.run_path(str(SKILLS.parent / "scripts/check-evidence-section.py"))["check_evidence"]
 COMMENT_CONTENT = runpy.run_path(str(SKILLS.parent / "scripts/check-evidence-section.py"))["comment_content"]
 STAMP = runpy.run_path(str(SKILLS / "quality-gate/scripts/pr-review-stamp.py"))
@@ -32,7 +35,8 @@ def test_authored_and_comment_modes_share_one_valid_evidence_section():
         ("#### Preexistentes", "#### Outros", "both test groups"),
         ("Commit: \x600123456789abcdef0123456789abcdef01234567\x60", "", "title, level and commit"),
         ("### Lacunas de verificação", "### Guia de review", "evidence headings"),
-        ("Nível 2 de 6", "validado", "delivery category"),
+        (SCALE, "validado", "delivery category"),
+        (SCALE, "Nível 2 () / Nível 6 ()", "delivery category"),
         ("Risco: Médio", "Risco: Baixo", "Risco: Médio"),
     ],
 )
@@ -153,14 +157,62 @@ def test_comment_needs_one_closed_wrapper_at_the_pinned_snapshot():
 
 
 def test_proof_shortfall_needs_a_visible_reason():
-    category = "Nível 2 de 6 · Inspeção de código rumo à execução em ambiente real."
-    gap = "**Falta para o nível exigido** Falta executar o fluxo com o provedor real."
     with pytest.raises(ValueError, match="shortfall"):
-        CHECK(EVIDENCE.replace(gap, ""), "Medium")
-    CHECK(
-        EVIDENCE.replace(category, "Nível 6 de 6 · Execução em ambiente real.").replace(gap, ""),
-        "Medium",
+        CHECK(EVIDENCE.replace(GAP_REASON, ""), "Medium")
+
+
+def test_required_level_met_has_two_described_levels_and_needs_no_gap_reason():
+    met = SCALE.replace("Nível 2 (inspeção de código)", "Nível 6 (resposta do provedor em QA)")
+    CHECK(EVIDENCE.replace(SCALE, met).replace(GAP_REASON, ""), "Medium")
+
+
+def test_unknown_evidence_level_preserves_the_target_and_gap_reason():
+    unknown = SCALE.replace("Nível 2 (inspeção de código)", "Nível não aferido")
+    CHECK(EVIDENCE.replace(SCALE, unknown), "Medium")
+    with pytest.raises(ValueError, match="shortfall"):
+        CHECK(EVIDENCE.replace(SCALE, unknown).replace(GAP_REASON, ""), "Medium")
+
+
+def test_legacy_evidence_remains_readable():
+    CHECK(EVIDENCE.replace(SCALE, LEGACY_SCALE), "Medium")
+
+
+def test_scaled_evidence_rejects_binary_labels_in_authored_gaps():
+    old_gap = "- Recusa pelo provedor · Nível 2 (inspeção de código) / Nível 6 (execução em QA)"
+    for label in ("NOT PROVEN", "PROVEN"):
+        binary = EVIDENCE.replace(old_gap, f"- {label}: recusa pelo provedor real.")
+        with pytest.raises(ValueError, match="binary proof label"):
+            CHECK(binary, "Medium")
+
+
+def test_scaled_evidence_preserves_binary_labels_in_captured_output():
+    evidence = "\n".join((
+        '<a id="scenario-1"></a>',
+        "<details>",
+        "<summary>Scenario 1 - Consulta ao provedor</summary>",
+        "",
+        f"Commit: `{HEAD}` · Nível 5",
+        "",
+        "```text",
+        "NOT PROVEN: legacy command output",
+        "```",
+        "",
+        "</details>",
+    ))
+    CHECK(EVIDENCE.replace("### Evidências manuais\n\n- Nenhum.", f"### Evidências manuais\n\n{evidence}"), "Medium")
+
+
+def test_pending_deploy_evidence_keeps_the_owner_and_timing():
+    pending = (
+        "#### Após o deploy\n\n"
+        "- Leitura da regra no Stage · Nível não aferido / Nível 6 (leitura no Stage) "
+        "· Responsável: Integrações · Quando: após o deploy.\n\n"
     )
+    section = EVIDENCE.replace("### Nível de risco", pending + "### Nível de risco")
+    CHECK(section, "Medium")
+    for field in (" · Responsável: Integrações", " · Quando: após o deploy."):
+        with pytest.raises(ValueError, match="owner and timing"):
+            CHECK(section.replace(field, ""), "Medium")
 
 
 def publish_guide(base=None):

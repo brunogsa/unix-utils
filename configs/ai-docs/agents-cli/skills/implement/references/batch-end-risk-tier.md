@@ -23,7 +23,7 @@ Rate the branch's risk tier once with the `rate-change-risk` skill, over the who
 
   - Low and Medium without yes keep any existing after-deploy rows, including a stage-only step 6 or a human-run action.
 
-- Carry each after-deploy row into the delivery report and PR as `PENDING AFTER DEPLOY`.
+- Carry each after-deploy row into the delivery report as `PENDING AFTER DEPLOY` and use the [shared PR evidence format](../../format-pr-evidence/SKILL.md) for the PR.
 
   - Name the item, step when applicable, owner and timing. Also list human-owned rows in the report's Attention section.
 

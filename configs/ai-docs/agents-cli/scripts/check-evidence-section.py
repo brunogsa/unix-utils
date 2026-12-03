@@ -13,11 +13,19 @@ LEVEL = re.compile(r"\bNível [1-7]\b")
 TITLE = re.compile(r"^- (\x60+).+\1(?=\s|$)")
 FILE = re.compile(r"^##### \[[^]]+\]\(https://[^)]+\)$")
 RECOMMENDATION = re.compile(r"^- \[[^]]+\]\(https://[^)]+\) \S.*$")
-CATEGORY = re.compile(
-    r"^\*\*Categoria de entrega\*\* .+? · "
+CATEGORY_PREFIX = r"^\*\*Categoria de entrega\*\* .+? · "
+PROOF_SCALE = (
+    r"(?:Nível (?P<achieved>[1-7]) \(\S(?:.*\S)?\)|Nível não aferido) / "
+    r"Nível (?P<required>[1-7]) \(\S(?:.*\S)?\)"
+)
+CATEGORY = re.compile(CATEGORY_PREFIX + PROOF_SCALE)
+LEGACY_CATEGORY = re.compile(
+    CATEGORY_PREFIX +
     r"(?:Nível (?P<achieved>[1-7]) de |Sem prova de Nível )"
     r"(?P<required>[1-7]) · \S.*$"
 )
+BINARY_LABEL = re.compile(r"^\s*(?:- )?(?:\*\*)?(?:NOT PROVEN|PROVEN)\b")
+AFTER_DEPLOY = re.compile(r"- \S.* · Responsável: \S.* · Quando: \S.*")
 PROOF_GAP = "**Falta para o nível exigido** "
 SCRIPTS = Path(__file__).resolve().parent
 TOGGLE_FENCE = runpy.run_path(str(SCRIPTS / "parse-fences.py"))["toggle_fence"]
@@ -168,19 +176,27 @@ def evidence_sections(lines):
     return [lines[start + 1:end] for start, end in zip(boundaries, boundaries[1:])][:len(HEADINGS)]
 
 
-def check_coverage_gaps(lines):
+def check_coverage_gaps(lines, *, scaled):
     if lines == [EMPTY]:
         return
     headings = [line for line in lines if line.startswith("#### ")]
     expected = [heading for heading in GAP_HEADINGS if heading in headings]
     if not headings or headings != expected or lines[0] != headings[0]:
         raise ValueError("coverage gaps need Antes do merge or Após o deploy headings in order")
+    if scaled and GAP_HEADINGS[1] in headings:
+        pending = lines[lines.index(GAP_HEADINGS[1]) + 1 :]
+        tasks = [line for line in pending if line.startswith("- ")]
+        if not tasks or any(not AFTER_DEPLOY.fullmatch(task) for task in tasks):
+            raise ValueError("after-deploy checks need an owner and timing")
 
 
 def check_risk(lines, label):
     index = 0
+    scaled = False
     while index < len(lines):
         category = CATEGORY.fullmatch(lines[index])
+        scaled |= category is not None
+        category = category or LEGACY_CATEGORY.fullmatch(lines[index])
         if category is None:
             break
         index += 1
@@ -196,10 +212,12 @@ def check_risk(lines, label):
     _, end = collapsed_block(lines, index, f"Risco: {label}")
     if end != len(lines):
         raise ValueError("unexpected content after the collapsed risk rating")
+    return scaled
 
 
 def check_evidence(text, tier):
-    automated, manual, gaps, risk, recommendations = evidence_sections(evidence_lines(text))
+    lines = evidence_lines(text)
+    automated, manual, gaps, risk, recommendations = evidence_sections(lines)
     tests, end = collapsed_block(automated, 0, "Resultados por arquivo")
     if end != len(automated):
         raise ValueError("unexpected content after the collapsed automated tests")
@@ -207,9 +225,11 @@ def check_evidence(text, tier):
     if not manual:
         raise ValueError("manual evidence needs an entry or an empty marker")
     check_manual(manual)
-    check_coverage_gaps(gaps)
     label, cap = RISK[tier]
-    check_risk(risk, label)
+    scaled = check_risk(risk, label)
+    if scaled and any(BINARY_LABEL.match(line) for line in lines):
+        raise ValueError("use the evidence scale instead of a binary proof label")
+    check_coverage_gaps(gaps, scaled=scaled)
     guide, end = collapsed_block(recommendations, 0, "Arquivos recomendados")
     files = [line for line in guide if line.startswith("- [")]
     if len(files) > cap:
