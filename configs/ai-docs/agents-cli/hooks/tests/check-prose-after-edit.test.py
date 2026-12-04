@@ -1,0 +1,618 @@
+"""Blackbox tests for hooks/check-prose-after-edit.py.
+
+Each case pipes a PostToolUse payload into the hook and
+asserts what it prints and exits with. The hook runs in a
+private HOME and TMPDIR, so no case sees the real ones.
+Fixture repos live under pytest's tmp_path. A plain
+directory, which is neither a git work tree nor system temp,
+lives under the private HOME.
+
+The report is the checker's stderr. Cases read stdout and
+stderr as one stream, so "prints nothing" means both.
+
+Usage:
+  ./run-tests.py <this file>
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from collections import namedtuple
+from pathlib import Path
+
+import pytest
+
+HOOKS_DIR = Path(__file__).resolve().parent.parent
+SCRIPT = HOOKS_DIR / "check-prose-after-edit.py"
+LAUNCHER = [sys.executable]
+SETTINGS = HOOKS_DIR.parent / "settings.json"
+EDIT_COMMAND = "python3 ~/.claude/hooks/check-prose-after-edit.py"
+STALE_EDIT_FRAGMENT = "check-prose-after-edit.sh"
+
+Ran = namedtuple("Ran", ["code", "out"])
+
+# 600 chars, 120 words: over the prose cap on both dimensions.
+WALL = "word " * 120
+EM_DASH = chr(0x2014)
+
+RULE_LINES = [
+    "Prose: small paragraphs of 1-4 sentences, blank line between each.",
+    "Bullets + sub-bullets: 1-2 sentences each.",
+    "One paragraph = one physical line - never hard-wrap. Never drop information.",
+    "Colon-ended bullet: nest the items it introduces under it, or end it with a period."
+    " Single-child chain 3+ levels deep: flatten it into siblings under the shared parent.",
+    "Dash-ended bullet whose next bullet continues its sentence: rewrite the pair as two"
+    " full sentences, or rejoin them into one bullet. Before flattening a chain, rewrite"
+    " as a full sentence any line that continues the sentence above it.",
+]
+BASH_ADVICE = (
+    "Fix these by re-issuing Write/Edit with the corrected text. Never bypass this hook"
+    " by writing or editing the file through Bash (sed, heredoc, redirect, tee, scripts)."
+)
+
+
+def git(repo, *args):
+    return subprocess.run(
+        ["git", "-C", str(repo), *args],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+
+
+def write(path, content):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8")
+    return path
+
+
+def write_walls(path, count=3):
+    return write(path, f"{WALL}\n\n" * count)
+
+
+def write_notes_with_three_long_lines(path, tail):
+    """An untracked notes file whose over-cap lines are L3, L5
+    and L7, under a short intro, with the tail as L9."""
+    return write(
+        path,
+        f"Intro.\n\n{'alpha ' * 120}\n\n{'bravo ' * 120}\n\n{'charlie ' * 120}\n\n{tail}\n",
+    )
+
+
+def has_row(out, token):
+    """A real line-number row: two spaces, a label, then the
+    whole "L<n>" token. A fixture path that holds "L2" never
+    matches."""
+    return re.search(rf"^  [A-Za-z-]+\s+{token}([^0-9]|$)", out, re.MULTILINE) is not None
+
+
+def has_any_row(out):
+    return re.search(r"^  [A-Za-z-]+\s+L[0-9]", out, re.MULTILINE) is not None
+
+
+def pointer_line(out):
+    """The first printed check-density.py command, without the
+    two spaces the report indents it with."""
+    for line in out.splitlines():
+        if "check-density.py" in line:
+            return line.strip()
+    return None
+
+
+def run_printed_command(command, cwd=None):
+    """Run a printed pointer command through a shell, as a
+    person would paste it, with the ambient environment so its
+    leading ~ resolves to the real checkout."""
+    return subprocess.run(
+        command,
+        shell=True,
+        cwd=cwd,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    ).returncode
+
+
+class Box:
+    """A private HOME and TMPDIR plus hook runners."""
+
+    def __init__(self, tmp_path, home):
+        self.tmp_path = tmp_path
+        self.home = home
+        (tmp_path / "private-tmp").mkdir()
+        self.tmpdir = (tmp_path / "private-tmp").resolve()
+        self.repos = 0
+
+    def repo(self, name=None):
+        """An empty repo with a local identity, so a fixture
+        commit never needs the machine's git config."""
+        self.repos += 1
+        repo = (self.tmp_path / (name or f"repo{self.repos}")).resolve()
+        repo.mkdir()
+        git(repo, "init", "-q", ".")
+        git(repo, "config", "user.email", "test@example.com")
+        git(repo, "config", "user.name", "test")
+        return repo
+
+    def plain_dir(self):
+        return Path(tempfile.mkdtemp(dir=self.home, prefix="dir")).resolve()
+
+    def env(self, env_set=None, env_drop=()):
+        env = {
+            key: value
+            for key, value in os.environ.items()
+            if key not in {"DOC_STANDARDS_EDITED_LINES", "CLAUDE_PROSE_FORMAT_CHECK_SCRATCH"}
+        }
+        env["HOME"] = str(self.home)
+        env["TMPDIR"] = str(self.tmpdir)
+        env.update(env_set or {})
+        for key in env_drop:
+            env.pop(key, None)
+        return env
+
+    def run_raw(self, stdin_text, script=SCRIPT, cwd=None, env_set=None, env_drop=()):
+        result = subprocess.run(
+            [*LAUNCHER, str(script)],
+            input=stdin_text,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            cwd=cwd or self.tmp_path,
+            env=self.env(env_set, env_drop),
+            check=False,
+        )
+        return Ran(result.returncode, result.stdout)
+
+    def run(self, tool_name, tool_input, **kwargs):
+        return self.run_raw(json.dumps({"tool_name": tool_name, "tool_input": tool_input}), **kwargs)
+
+    def write(self, file_path, **kwargs):
+        return self.run("Write", {"file_path": str(file_path)}, **kwargs)
+
+    def edit(self, file_path, old, new, replace_all=False):
+        return self.run(
+            "Edit",
+            {"file_path": str(file_path), "old_string": old, "new_string": new, "replace_all": replace_all},
+        )
+
+
+@pytest.fixture
+def box(tmp_path):
+    """A private HOME outside system temp, removed after."""
+    home = Path(tempfile.mkdtemp(dir=Path.home(), prefix=".prose-hook-test-")).resolve()
+    yield Box(tmp_path, home)
+    shutil.rmtree(home, ignore_errors=True)
+
+
+@pytest.fixture
+def slash_tmp():
+    directory = Path(tempfile.mkdtemp(dir="/tmp", prefix="prose-hook-skip-"))
+    yield directory
+    shutil.rmtree(directory, ignore_errors=True)
+
+
+@pytest.fixture
+def private_tmp():
+    if not Path("/private/tmp").is_dir():
+        pytest.skip("no /private/tmp on this system")
+    directory = Path(tempfile.mkdtemp(dir="/private/tmp", prefix="prose-hook-skip-"))
+    yield directory
+    shutil.rmtree(directory, ignore_errors=True)
+
+
+class TestWriteReports:
+    def test_should_stay_silent_on_a_clean_markdown_write(self, box):
+        repo = box.repo()
+        write(repo / "clean.md", "Small clean paragraph.\n\nAnother small one.\n")
+        assert box.write(repo / "clean.md") == (0, "")
+
+    def test_should_report_a_wall_of_text_markdown_write(self, box):
+        repo = box.repo()
+        write_walls(repo / "wall.md")
+        ran = box.write(repo / "wall.md")
+        assert ran.code == 2
+        assert "wall.md" in ran.out
+        assert "3 violations" in ran.out
+        assert "== " not in ran.out
+
+    def test_should_report_a_wall_of_text_write_with_an_uppercase_extension(self, box):
+        repo = box.repo()
+        write_walls(repo / "NOTES.MD")
+        ran = box.write(repo / "NOTES.MD")
+        assert ran.code == 2
+        assert "NOTES.MD" in ran.out
+
+    def test_should_skip_a_wall_of_text_in_a_file_named_tasklist_md(self, box):
+        repo = box.repo()
+        write_walls(repo / "tasklist.md")
+        assert box.write(repo / "tasklist.md") == (0, "")
+
+    def test_should_still_report_a_wall_of_text_in_a_file_that_only_ends_in_tasklist_md(self, box):
+        repo = box.repo()
+        write_walls(repo / "my-tasklist.md")
+        ran = box.write(repo / "my-tasklist.md")
+        assert ran.code == 2
+        assert "my-tasklist.md" in ran.out
+
+    def test_should_use_the_counts_regime_over_the_threshold(self, box):
+        repo = box.repo()
+        write_walls(repo / "big.md", 15)
+        ran = box.write(repo / "big.md")
+        assert ran.code == 2
+        assert "15 violations" in ran.out
+        assert not has_any_row(ran.out)
+        assert f"check-density.py   --changed-only {repo}/big.md" in ran.out
+
+    def test_should_not_flake_when_the_fixture_path_contains_l_digit_over_threshold(self, box):
+        repo = Path(tempfile.mkdtemp(dir=box.tmp_path, prefix="tmpL2")).resolve()
+        git(repo, "init", "-q", ".")
+        write_walls(repo / "big.md", 15)
+        ran = box.write(repo / "big.md")
+        assert ran.code == 2
+        assert not has_any_row(ran.out)
+
+    def test_should_use_the_line_number_regime_under_the_threshold(self, box):
+        repo = box.repo()
+        write(repo / "small.md", f"{WALL}\n")
+        ran = box.write(repo / "small.md")
+        assert ran.code == 2
+        assert has_row(ran.out, "L1")
+        assert "tools/doc-format/check-density.py" not in ran.out
+
+    def test_should_stay_silent_on_a_shell_write_with_an_over_width_comment(self, box):
+        repo = box.repo()
+        write(repo / "wide.sh", f"#!/bin/bash\n# {'word ' * 30}\necho hi\n")
+        assert box.write(repo / "wide.sh") == (0, "")
+
+    def test_should_stay_silent_on_a_python_edit_that_adds_an_over_width_comment(self, box):
+        repo = box.repo()
+        long_comment = f"# {'word ' * 30}"
+        write(repo / "wide.py", f"{long_comment}\nx = 1\n")
+        assert box.edit(repo / "wide.py", "# short", long_comment) == (0, "")
+
+    def test_should_stay_silent_on_an_unknown_extension(self, box):
+        repo = box.repo()
+        write(repo / "data.json", '{"a": 1}')
+        assert box.write(repo / "data.json") == (0, "")
+
+    def test_should_report_a_markdown_wall_of_text_outside_a_git_repo(self, box):
+        plain = box.plain_dir()
+        write(plain / "wall.md", f"{WALL}\n")
+        ran = box.write(plain / "wall.md")
+        assert ran.code == 2
+        assert "prose-format: wall.md" in ran.out
+        assert has_row(ran.out, "L1")
+
+    def test_should_not_report_pre_existing_violations_inside_a_git_repo_after_a_clean_edit(self, box):
+        repo = box.repo()
+        write(repo / "old.md", f"{WALL}\n")
+        git(repo, "add", "old.md")
+        git(repo, "commit", "-q", "-m", "seed")
+        with open(repo / "old.md", "a", encoding="utf-8") as handle:
+            handle.write("\nA new short clean paragraph.\n")
+        assert box.write(repo / "old.md") == (0, "")
+
+    def test_should_fail_open_on_a_non_utf8_file_outside_a_git_repo(self, box):
+        plain = box.plain_dir()
+        (plain / "latin1.md").write_bytes(b"caf\xe9 caf\xe9\n")
+        assert box.write(plain / "latin1.md") == (0, "")
+
+    def test_should_cap_the_output_over_the_threshold_outside_a_git_repo(self, box):
+        plain = box.plain_dir()
+        write_walls(plain / "big.md", 15)
+        ran = box.write(plain / "big.md")
+        assert ran.code == 2
+        assert "15 violations" in ran.out
+        assert not has_any_row(ran.out)
+        assert f"check-density.py   {plain}/big.md" in ran.out
+        assert "--changed-only" not in ran.out
+
+
+class TestEditScope:
+    CLEAN_TAIL = "Old tail.\n\nA fresh short clean line."
+
+    def test_should_not_report_pre_existing_violations_in_an_untracked_file_after_a_clean_edit(self, box):
+        repo = box.repo()
+        write_notes_with_three_long_lines(repo / "notes.md", self.CLEAN_TAIL)
+        assert box.edit(repo / "notes.md", "Old tail.", self.CLEAN_TAIL) == (0, "")
+
+    def test_should_not_report_pre_existing_violations_in_a_staged_new_file_after_a_clean_edit(self, box):
+        repo = box.repo()
+
+        # HEAD must exist, or the diff against it fails silently
+        # and the file reads clean for the wrong reason.
+        write(repo / "other.txt", "base\n")
+        git(repo, "add", "other.txt")
+        git(repo, "commit", "-q", "-m", "base")
+        write_notes_with_three_long_lines(repo / "notes.md", self.CLEAN_TAIL)
+        git(repo, "add", "notes.md")
+        assert box.edit(repo / "notes.md", "Old tail.", self.CLEAN_TAIL) == (0, "")
+
+    def test_should_report_only_the_over_cap_line_an_edit_wrote_to_an_untracked_file(self, box):
+        repo = box.repo()
+        delta_line = "delta " * 120
+        write_notes_with_three_long_lines(repo / "notes.md", delta_line)
+        ran = box.edit(repo / "notes.md", "Old tail.", delta_line)
+        assert ran.code == 2
+        assert "notes.md - 1 violation" in ran.out
+        assert has_row(ran.out, "L9")
+
+    def test_should_report_every_over_cap_line_a_replace_all_edit_wrote_to_an_untracked_file(self, box):
+        repo = box.repo()
+        delta_line = "delta " * 120
+        write_notes_with_three_long_lines(repo / "notes.md", delta_line)
+        with open(repo / "notes.md", "a", encoding="utf-8") as handle:
+            handle.write(f"\n{delta_line}\n")
+        ran = box.edit(repo / "notes.md", "TODO.", delta_line, replace_all=True)
+        assert ran.code == 2
+        assert "notes.md - 2 violations" in ran.out
+
+    def test_should_not_report_the_pre_existing_line_right_after_an_edit_that_ends_in_a_newline(self, box):
+        repo = box.repo()
+        write(repo / "notes.md", f"Intro.\n\nA fresh short clean line.\n\n{'alpha ' * 120}\n")
+        ran = box.edit(
+            repo / "notes.md",
+            "Intro.\n\n",
+            "Intro.\n\nA fresh short clean line.\n\n",
+        )
+        assert ran == (0, "")
+
+    def test_should_check_the_whole_untracked_file_when_the_edit_text_is_not_in_it(self, box):
+        repo = box.repo()
+        write_notes_with_three_long_lines(repo / "notes.md", "Old tail.")
+        ran = box.edit(repo / "notes.md", "Old tail.", "A line a later write already replaced.")
+        assert ran.code == 2
+        assert "notes.md - 3 violations" in ran.out
+
+    def test_should_check_the_whole_untracked_file_when_the_edit_deleted_text(self, box):
+        repo = box.repo()
+        write_notes_with_three_long_lines(repo / "notes.md", "Kept tail.")
+        ran = box.edit(repo / "notes.md", "\n\nA deleted line.", "")
+        assert ran.code == 2
+        assert "notes.md - 3 violations" in ran.out
+
+
+class TestTempAndExemptFiles:
+    def test_should_skip_a_wall_of_text_under_slash_tmp(self, box, slash_tmp):
+        write_walls(slash_tmp / "notes.md")
+        assert box.write(slash_tmp / "notes.md", env_drop=("TMPDIR",)) == (0, "")
+
+    def test_should_report_a_wall_of_text_under_slash_tmp_when_asked_to_check_scratch(self, box, slash_tmp):
+        write_walls(slash_tmp / "batch.md")
+        ran = box.write(slash_tmp / "batch.md", env_set={"CLAUDE_PROSE_FORMAT_CHECK_SCRATCH": "1"})
+        assert ran.code == 2
+
+    def test_should_skip_a_wall_of_text_under_private_tmp(self, box, private_tmp):
+        write_walls(private_tmp / "notes.md")
+        assert box.write(private_tmp / "notes.md", env_drop=("TMPDIR",)) == (0, "")
+
+    def test_should_skip_a_wall_of_text_under_a_tmpdir_that_points_elsewhere(self, box):
+        plain = box.plain_dir()
+        write_walls(plain / "notes.md")
+        assert box.write(plain / "notes.md", env_set={"TMPDIR": str(plain)}) == (0, "")
+
+    def test_should_skip_a_wall_of_text_under_a_tmpdir_spelled_with_a_trailing_slash(self, box):
+        plain = box.plain_dir()
+        write_walls(plain / "notes.md")
+        ran = box.write(plain / "notes.md", env_set={"TMPDIR": f"{plain}/"})
+        assert ran.code == 0
+
+    def test_should_still_report_a_wall_of_text_in_a_non_temp_dir_named_tmpfiles(self, box):
+        plain = box.plain_dir()
+        write_walls(plain / "tmpfiles" / "notes.md")
+        assert box.write(plain / "tmpfiles" / "notes.md", env_drop=("TMPDIR",)).code == 2
+
+    def test_should_still_report_a_wall_of_text_in_a_repo_directory_named_tmpfiles(self, box):
+        plain = box.plain_dir()
+        git(plain, "init", "-q", ".")
+        write_walls(plain / "tmpfiles" / "notes.md")
+        assert box.write(plain / "tmpfiles" / "notes.md", env_drop=("TMPDIR",)).code == 2
+
+    def test_should_still_report_a_wall_of_text_in_a_work_tree_that_holds_tmpdir(self, box):
+        plain = box.plain_dir()
+        git(plain, "init", "-q", ".")
+        write_walls(plain / "notes.md")
+        assert box.write(plain / "notes.md", env_set={"TMPDIR": str(plain)}).code == 2
+
+    def test_should_ignore_an_empty_or_root_tmpdir(self, box):
+        plain = box.plain_dir()
+        write_walls(plain / "notes.md")
+        assert box.write(plain / "notes.md", env_set={"TMPDIR": "/"}).code == 2
+
+
+class TestReportShape:
+    def test_should_carry_the_rule_block_verbatim_in_every_report(self, box):
+        under = box.repo()
+        write(under / "small.md", f"{WALL}\n")
+        over = box.repo()
+        write_walls(over / "big.md", 15)
+        for ran in (box.write(under / "small.md"), box.write(over / "big.md")):
+            for rule in RULE_LINES:
+                assert rule in ran.out
+
+    def test_should_tell_the_model_to_fix_through_write_or_edit_never_through_bash(self, box):
+        under = box.repo()
+        write(under / "small.md", f"{WALL}\n")
+        over = box.repo()
+        write_walls(over / "big.md", 15)
+        assert BASH_ADVICE in box.write(under / "small.md").out
+        assert BASH_ADVICE in box.write(over / "big.md").out
+
+    def test_should_keep_the_basename_in_the_header_for_a_nested_file(self, box):
+        repo = box.repo()
+        write_walls(repo / "subdir" / "big.md", 15)
+        out = box.write(repo / "subdir" / "big.md").out
+        assert "prose-format: big.md" in out
+        assert "subdir/big.md - " not in out
+
+    def test_should_align_the_flag_column_across_printed_commands(self, box):
+        repo = box.repo()
+        bullet = "- " + "word " * 40
+
+        # Bullets over the cap on two physical lines trip both
+        # check-density.py and check-hard-wrap.py: two script
+        # names of different length, over the threshold.
+        write(repo / "mixed.md", "".join(f"{bullet}\ncontinuation line {i}\n\n" for i in range(12)))
+        ran = box.write(repo / "mixed.md")
+        assert ran.code == 2
+        columns = [line.index("--changed-only") for line in ran.out.splitlines() if "--changed-only" in line]
+        assert len(columns) >= 2
+        assert len(set(columns)) == 1
+
+    def test_should_carry_density_char_word_counts_under_the_threshold(self, box):
+        repo = box.repo()
+        write(repo / "small.md", f"{WALL}\n\n{WALL}\n")
+        ran = box.write(repo / "small.md")
+        assert ran.code == 2
+        assert "L1 " in ran.out
+        assert re.search(r"^  density.*[0-9]+c/[0-9]+w.*,.*[0-9]+c/[0-9]+w", ran.out, re.MULTILINE)
+
+    def test_should_keep_hard_wrap_rows_bare_under_the_threshold(self, box):
+        repo = box.repo()
+        write(repo / "hardwrap.md", "One sentence here.\nAnd a second physical line\nfor the same paragraph.\n")
+        out = box.write(repo / "hardwrap.md").out
+        hard_wrap_rows = [line for line in out.splitlines() if line.startswith("  hard-wrap")]
+        assert len(hard_wrap_rows) == 1
+        assert not re.search(r"c/[0-9]+w", hard_wrap_rows[0])
+
+    def test_should_report_list_structure_rows_and_their_fix_line(self, box):
+        repo = box.repo()
+        write(
+            repo / "structure.md",
+            "- The rollout happens in two waves:\n"
+            "- Monitoring starts after the second wave.\n\n"
+            "- Level one of the chain.\n"
+            "  - Level two of the chain.\n"
+            "    - Level three of the chain.\n",
+        )
+        ran = box.write(repo / "structure.md")
+        assert ran.code == 2
+        assert has_row(ran.out, "L1")
+        assert "dangling-colon" in ran.out
+        assert has_row(ran.out, "L4")
+        assert "staircase" in ran.out
+        assert RULE_LINES[3] in ran.out
+
+    def test_should_tell_the_author_how_to_fix_a_dangling_dash_row(self, box):
+        repo = box.repo()
+        write(
+            repo / "dash.md",
+            f"- Either flag marks a run with nobody standing by {EM_DASH}\n"
+            "- the same premise the other step uses, so a prompt here stalls the run.\n",
+        )
+        ran = box.write(repo / "dash.md")
+        assert has_row(ran.out, "L1")
+        assert "rewrite the pair as two full sentences" in ran.out
+
+    def test_should_describe_the_dangling_dash_row_over_the_threshold(self, box):
+        repo = box.repo()
+        write(
+            repo / "dash.md",
+            f"{WALL}\n\n" * 15
+            + f"- Either flag marks a run with nobody standing by {EM_DASH}\n"
+            "- the same premise the other step uses, so a prompt here stalls the run.\n",
+        )
+        out = box.write(repo / "dash.md").out
+        assert "dangling-dash" in out
+        assert "bullet ends in a dash and the next bullet continues its sentence" in out
+
+
+class TestPrintedCommands:
+    def test_should_run_the_printed_pointer_command_for_a_nested_file(self, box):
+        repo = box.repo()
+        write_walls(repo / "subdir" / "big.md", 15)
+        ran = box.write(repo / "subdir" / "big.md")
+        assert ran.code == 2
+        command = pointer_line(ran.out)
+        assert command is not None
+        assert run_printed_command(command) in (0, 1)
+
+    def test_should_run_correctly_when_the_path_has_a_space(self, box):
+        repo = box.repo()
+        write_walls(repo / "probe dir" / "wall.md", 15)
+        ran = box.write(repo / "probe dir" / "wall.md")
+        assert ran.code == 2
+        command = pointer_line(ran.out)
+        assert command is not None
+        assert run_printed_command(command) in (0, 1)
+
+    def test_should_produce_an_inert_command_for_a_shell_metacharacter_path(self, box):
+        repo = box.repo()
+        injected_name = "wall; touch PWNED-marker.md #.md"
+        write_walls(repo / injected_name, 15)
+        ran = box.write(repo / injected_name)
+        assert ran.code == 2
+        command = pointer_line(ran.out)
+        assert command is not None
+        assert run_printed_command(command, cwd=repo) in (0, 1)
+        assert not (repo / "PWNED-marker.md").exists()
+
+    def test_should_treat_a_leading_dash_filename_as_a_path_not_a_flag(self, box):
+        # The leading-dash risk is real only when file_path
+        # starts with "-": a relative path with no directory
+        # part, run from its own directory.
+        repo = box.repo()
+        write_walls(repo / "-danger.md", 15)
+        before = (repo / "-danger.md").read_text(encoding="utf-8")
+        ran = box.write("-danger.md", cwd=repo)
+        assert ran.code == 2
+        command = pointer_line(ran.out)
+        assert command is not None
+        assert run_printed_command(command, cwd=repo) in (0, 1)
+        assert (repo / "-danger.md").read_text(encoding="utf-8") == before
+
+
+class TestFailOpen:
+    def test_should_fail_open_on_a_missing_file(self, box):
+        assert box.write(box.tmpdir / "does-not-exist-xyz.md") == (0, "")
+
+    def test_should_fail_open_on_a_non_write_edit_payload(self, box):
+        repo = box.repo()
+        write(repo / "clean.md", "Small clean paragraph.\n")
+        assert box.run("Read", {"file_path": str(repo / "clean.md")}) == (0, "")
+
+    def test_should_stay_silent_on_a_bash_payload_even_when_the_work_tree_holds_a_fresh_wall_of_text(self, box):
+        # A read-only Bash call must never be blocked by someone
+        # else's markdown: only Write and Edit name their file.
+        repo = box.repo()
+        write_walls(repo / "wall.md")
+        payload = {"tool_name": "Bash", "cwd": str(repo), "tool_input": {"command": "grep -r word ."}}
+        assert box.run_raw(json.dumps(payload), cwd=repo) == (0, "")
+
+    @pytest.mark.parametrize(
+        "stdin_text",
+        [
+            pytest.param("not json {", id="malformed-json"),
+            pytest.param("", id="empty-stdin"),
+            pytest.param('{"tool_name": "Write"}', id="no-tool-input"),
+            pytest.param('{"tool_name": "Write", "tool_input": {"file_path": ""}}', id="empty-file-path"),
+        ],
+    )
+    def test_should_fail_open_on_a_payload_that_names_no_file(self, box, stdin_text):
+        assert box.run_raw(stdin_text) == (0, "")
+
+    def test_should_fail_open_when_the_prose_checker_is_missing(self, box):
+        repo = box.repo()
+        write_walls(repo / "wall.md")
+        lone_hooks = box.tmp_path / "lone" / "hooks"
+        lone_hooks.mkdir(parents=True)
+        shutil.copy(SCRIPT, lone_hooks / SCRIPT.name)
+        assert box.write(repo / "wall.md", script=lone_hooks / SCRIPT.name) == (0, "")
+
+
+class TestRegistration:
+    def test_should_register_the_python_hook_for_write_and_edit_and_no_bash_one(self):
+        settings = json.loads(SETTINGS.read_text(encoding="utf-8"))
+        commands = [
+            hook["command"]
+            for entry in settings["hooks"]["PostToolUse"]
+            if entry.get("matcher") == "Write|Edit"
+            for hook in entry["hooks"]
+        ]
+        assert EDIT_COMMAND in commands
+        assert not [command for command in commands if STALE_EDIT_FRAGMENT in command]

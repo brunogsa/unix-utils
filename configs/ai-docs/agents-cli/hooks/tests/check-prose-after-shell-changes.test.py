@@ -1,0 +1,259 @@
+"""Blackbox tests for hooks/check-prose-after-shell-changes.py.
+
+Each case drives the hook the way Claude Code does: the
+PreToolUse --mark step, then the Bash command itself, then the
+PostToolUse step, all with one tool_use_id.
+
+Every case gets its own fixture repo and a private HOME and
+TMPDIR, and the TMPDIR also holds the markers, so no case sees
+another's files.
+
+Usage:
+  ./run-tests.py <this file>
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from collections import namedtuple
+from pathlib import Path
+
+import pytest
+
+HOOKS_DIR = Path(__file__).resolve().parent.parent
+SCRIPT = HOOKS_DIR / "check-prose-after-shell-changes.py"
+LAUNCHER = [sys.executable]
+SETTINGS = HOOKS_DIR.parent / "settings.json"
+MARK_COMMAND = "python3 ~/.claude/hooks/check-prose-after-shell-changes.py --mark"
+CHECK_COMMAND = "python3 ~/.claude/hooks/check-prose-after-shell-changes.py"
+
+# One paragraph on two physical lines: a hard-wrap finding.
+HARD_WRAPPED_PROSE = "This paragraph was typed by hand and\nhard-wrapped across two lines.\n"
+NOT_OUR_FILE_LINE = (
+    "A flagged file this command never wrote may be another session's: leave it to its owner, do not edit it."
+)
+
+Ran = namedtuple("Ran", ["code", "stdout", "stderr"])
+
+
+def git(repo, *args):
+    return subprocess.run(
+        ["git", "-C", str(repo), *args],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+
+
+class Fixture:
+    """A repo with one committed README.md, an ignored build/
+    and an empty docs/, plus a scratch directory outside it
+    holding a hard-wrapped a.md."""
+
+    def __init__(self, base):
+        self.base = base
+        self.home = base / "home"
+        self.tmpdir = base / "tmp"
+        self.repo = base / "repo"
+        self.scratch = base / "scratch"
+        self.calls = 0
+        for directory in (self.home, self.tmpdir, self.repo / "docs", self.repo / "build", self.scratch):
+            directory.mkdir(parents=True)
+        git(self.repo, "init", "-q", ".")
+        git(self.repo, "config", "user.email", "test@example.com")
+        git(self.repo, "config", "user.name", "Test")
+        (self.repo / "README.md").write_text("# Readme\n", encoding="utf-8")
+        (self.repo / ".gitignore").write_text("build/\n", encoding="utf-8")
+        git(self.repo, "add", "README.md", ".gitignore")
+        git(self.repo, "commit", "-q", "-m", "init")
+        (self.scratch / "a.md").write_text(HARD_WRAPPED_PROSE, encoding="utf-8")
+
+    def marker(self, tool_use_id):
+        return self.tmpdir / "claude-bash-prose-aftercheck" / tool_use_id
+
+    def env(self, env_set=None):
+        env = {key: value for key, value in os.environ.items() if key not in {"DOC_STANDARDS_EDITED_LINES"}}
+        env["HOME"] = str(self.home)
+        env["TMPDIR"] = str(self.tmpdir)
+        env.update(env_set or {})
+        return env
+
+    def run_hook(self, cwd, payload, *args, env_set=None):
+        result = subprocess.run(
+            [*LAUNCHER, str(SCRIPT), *args],
+            input=json.dumps(payload),
+            capture_output=True,
+            text=True,
+            cwd=cwd,
+            env=self.env(env_set),
+            check=False,
+        )
+        return Ran(result.returncode, result.stdout, result.stderr)
+
+    def mark(self, cwd, tool_use_id):
+        return self.run_hook(cwd, {"tool_name": "Bash", "tool_use_id": tool_use_id}, "--mark")
+
+    def aftercheck(self, cwd, tool_use_id, env_set=None):
+        return self.run_hook(cwd, {"tool_name": "Bash", "tool_use_id": tool_use_id}, env_set=env_set)
+
+    def run_command_with_hooks(self, cwd, command):
+        """Mark, run the command, then run the after-check, all
+        in cwd under one tool_use_id."""
+        self.calls += 1
+        tool_use_id = f"toolu_01AfterCheck{self.calls}"
+        self.mark(cwd, tool_use_id)
+
+        # A later stamp needs a clock tick past the marker's.
+        time.sleep(0.05)
+        subprocess.run(
+            ["bash", "-c", command],
+            cwd=cwd,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        return self.aftercheck(cwd, tool_use_id)
+
+
+@pytest.fixture
+def fixture(tmp_path):
+    return Fixture(tmp_path.resolve())
+
+
+class TestReportsWhatABashCommandLanded:
+    def test_should_report_a_markdown_file_copied_into_a_directory_the_same_command_created(self, fixture):
+        ran = fixture.run_command_with_hooks(
+            fixture.repo, f"mkdir docs/new && cp {fixture.scratch}/a.md docs/new"
+        )
+        assert ran.code == 2
+        assert "a.md" in ran.stderr
+        assert "hard-wrap" in ran.stderr
+
+    def test_should_report_a_markdown_file_moved_in_inside_a_directory_the_same_command_created(self, fixture):
+        # mv keeps a file's mtime, so only its ctime shows the
+        # move: b.md is written before the marker.
+        (fixture.scratch / "b.md").write_text(HARD_WRAPPED_PROSE, encoding="utf-8")
+        ran = fixture.run_command_with_hooks(
+            fixture.repo,
+            f"mkdir {fixture.scratch}/d && mv {fixture.scratch}/b.md {fixture.scratch}/d/ && mv {fixture.scratch}/d docs/",
+        )
+        assert ran.code == 2
+        assert "b.md" in ran.stderr
+        assert "hard-wrap" in ran.stderr
+
+    def test_should_report_a_markdown_file_written_from_a_heredoc(self, fixture):
+        ran = fixture.run_command_with_hooks(
+            fixture.repo, f"cat > docs/x.md <<'EOF'\n{HARD_WRAPPED_PROSE}EOF"
+        )
+        assert ran.code == 2
+        assert "x.md" in ran.stderr
+        assert "hard-wrap" in ran.stderr
+
+    def test_should_warn_that_a_flagged_file_this_command_never_wrote_may_be_another_sessions(self, fixture):
+        # A parallel session's write lands in the same report,
+        # and the fix line alone would have the model edit it.
+        ran = fixture.run_command_with_hooks(fixture.repo, f"cp {fixture.scratch}/a.md docs/x.md")
+        assert NOT_OUR_FILE_LINE in ran.stderr
+
+    def test_should_report_a_markdown_file_written_by_a_command_that_then_exits_non_zero(self, fixture):
+        # A non-zero exit fires PostToolUseFailure, so a
+        # trailing `false` must not hide a write.
+        tool_use_id = "toolu_01AfterCheckFailed"
+        fixture.mark(fixture.repo, tool_use_id)
+        time.sleep(0.05)
+        subprocess.run(
+            ["bash", "-c", f"cp {fixture.scratch}/a.md docs/x.md; false"],
+            cwd=fixture.repo,
+            check=False,
+        )
+        payload = {
+            "hook_event_name": "PostToolUseFailure",
+            "tool_name": "Bash",
+            "tool_input": {"command": "cp a.md docs/x.md; false"},
+            "tool_use_id": tool_use_id,
+            "error": "Exit code 1",
+            "is_interrupt": False,
+        }
+        ran = fixture.run_hook(fixture.repo, payload)
+        assert ran.code == 2
+        assert "x.md" in ran.stderr
+        assert not fixture.marker(tool_use_id).exists()
+
+
+class TestStaysSilentWhenNothingToCheckChanged:
+    def test_should_stay_silent_when_the_command_changes_no_work_tree_file(self, fixture):
+        ran = fixture.run_command_with_hooks(fixture.repo, f"printf 'done\\n' > {fixture.scratch}/out.txt")
+        assert (ran.code, ran.stderr) == (0, "")
+
+    def test_should_stay_silent_about_a_dirty_file_the_command_did_not_touch(self, fixture):
+        (fixture.repo / "docs" / "old.md").write_text(HARD_WRAPPED_PROSE, encoding="utf-8")
+        ran = fixture.run_command_with_hooks(fixture.repo, f"printf 'done\\n' > {fixture.scratch}/out.txt")
+        assert (ran.code, ran.stderr) == (0, "")
+
+    def test_should_stay_silent_when_no_marker_was_recorded_for_the_call(self, fixture):
+        (fixture.repo / "docs" / "a.md").write_text(HARD_WRAPPED_PROSE, encoding="utf-8")
+        ran = fixture.aftercheck(fixture.repo, "toolu_01NeverMarked")
+        assert (ran.code, ran.stderr) == (0, "")
+
+    def test_should_stay_silent_when_the_cwd_is_not_a_git_work_tree(self, fixture):
+        plain_dir = fixture.base / "plain"
+        plain_dir.mkdir()
+        ran = fixture.run_command_with_hooks(plain_dir, f"cp {fixture.scratch}/a.md notes.md")
+        assert (ran.code, ran.stderr) == (0, "")
+
+    def test_should_stay_silent_when_the_changed_file_is_git_ignored(self, fixture):
+        ran = fixture.run_command_with_hooks(fixture.repo, f"cp {fixture.scratch}/a.md build/a.md")
+        assert (ran.code, ran.stderr) == (0, "")
+
+    def test_should_stay_silent_when_git_is_not_installed(self, fixture):
+        tool_use_id = "toolu_01NoGit"
+        fixture.mark(fixture.repo, tool_use_id)
+        time.sleep(0.05)
+        (fixture.repo / "docs" / "x.md").write_text(HARD_WRAPPED_PROSE, encoding="utf-8")
+
+        # A PATH with every tool but git, so only git differs.
+        bin_dir = fixture.base / "bin-without-git"
+        bin_dir.mkdir()
+        for tool in ("cat", "dirname", "jq", "mkdir", "python3", "rm"):
+            found = shutil.which(tool)
+            if found:
+                (bin_dir / tool).symlink_to(found)
+        ran = fixture.aftercheck(fixture.repo, tool_use_id, env_set={"PATH": str(bin_dir)})
+        assert (ran.code, ran.stderr) == (0, "")
+
+
+class TestMarkerIds:
+    def test_should_stamp_a_marker_named_by_the_tool_use_id(self, fixture):
+        ran = fixture.mark(fixture.repo, "toolu_01Stamped")
+        assert ran.code == 0
+        assert fixture.marker("toolu_01Stamped").is_file()
+
+    @pytest.mark.parametrize("tool_use_id", ["", "../escape", "nested/id", "with space"])
+    def test_should_exit_0_and_write_no_marker_for_an_id_that_is_not_a_plain_name(self, fixture, tool_use_id):
+        ran = fixture.mark(fixture.repo, tool_use_id)
+        written = [path for path in fixture.tmpdir.rglob("*") if path.is_file()]
+        assert (ran.code, written) == (0, [])
+
+
+class TestRegistration:
+    @staticmethod
+    def commands_for(event):
+        settings = json.loads(SETTINGS.read_text(encoding="utf-8"))
+        return [
+            hook["command"]
+            for entry in settings["hooks"].get(event, [])
+            if entry.get("matcher") == "Bash"
+            for hook in entry["hooks"]
+        ]
+
+    def test_should_mark_every_bash_call_before_it_runs(self):
+        assert MARK_COMMAND in self.commands_for("PreToolUse")
+
+    def test_should_run_the_after_check_once_every_bash_call_succeeds(self):
+        assert self.commands_for("PostToolUse") == [CHECK_COMMAND]
+
+    def test_should_run_the_after_check_once_every_bash_call_fails(self):
+        assert self.commands_for("PostToolUseFailure") == [CHECK_COMMAND]
