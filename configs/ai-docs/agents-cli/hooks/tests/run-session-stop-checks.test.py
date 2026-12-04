@@ -3,7 +3,6 @@ import os
 import shutil
 import subprocess
 import sys
-import uuid
 from pathlib import Path
 
 import pytest
@@ -40,14 +39,6 @@ STUB_GATES = {
     "check-spec-and-plan-coverage.py": ("sdd", "STUB_SDD_BLOCKS"),
     "check-script-references-before-stop.py": ("rename-guard", "STUB_RENAME_GUARD_BLOCKS"),
 }
-
-
-@pytest.fixture
-def session_id():
-    sid = f"pyorch-{uuid.uuid4().hex[:8]}"
-    yield sid
-    for path in Path("/tmp").glob(f"implement_{sid}*"):
-        path.unlink()
 
 
 @pytest.fixture

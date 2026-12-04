@@ -2,7 +2,6 @@ import json
 import os
 import subprocess
 import sys
-import uuid
 from pathlib import Path
 
 import pytest
@@ -37,14 +36,6 @@ DRAINED_TASKS = [{"id": "7", "status": "done"}, {"id": "8", "status": "done"}]
 
 def unfinished_tasks(last_status):
     return [{"id": "7", "status": "done"}, {"id": "31", "status": "in_progress"}, {"id": "42", "status": last_status}]
-
-
-@pytest.fixture
-def session_id():
-    prefix = f"test-compact-reminder-{uuid.uuid4().hex}"
-    yield prefix
-    for path in STATE_DIR.glob(f"implement_{prefix}*.json"):
-        path.unlink()
 
 
 @pytest.fixture

@@ -2,7 +2,6 @@ import json
 import os
 import subprocess
 import sys
-import uuid
 from pathlib import Path
 
 import pytest
@@ -16,17 +15,6 @@ MID_FLIGHT = 0
 NOT_MID_FLIGHT = 1
 USAGE_ERROR = 2
 BLOCKED = 2
-
-
-@pytest.fixture
-def session_id():
-    sid = f"pyunf-{uuid.uuid4().hex[:8]}"
-    yield sid
-    for path in Path("/tmp").glob(f"implement_{sid}*"):
-        if path.is_dir() and not path.is_symlink():
-            path.rmdir()
-        else:
-            path.unlink()
 
 
 @pytest.fixture

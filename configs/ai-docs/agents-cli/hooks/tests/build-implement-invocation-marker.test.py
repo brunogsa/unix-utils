@@ -2,7 +2,6 @@ import json
 import os
 import subprocess
 import sys
-import uuid
 from pathlib import Path
 
 import pytest
@@ -10,17 +9,6 @@ import pytest
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 HOOK = HOOKS_DIR / "build-implement-invocation-marker.py"
 SHIM = HOOKS_DIR / "build-implement-invocation-marker.sh"
-
-
-@pytest.fixture
-def session_id():
-    sid = f"pymarker-{uuid.uuid4().hex[:8]}"
-    yield sid
-    for path in Path("/tmp").glob(f"implement_{sid}*"):
-        if path.is_dir() and not path.is_symlink():
-            path.rmdir()
-        else:
-            path.unlink()
 
 
 @pytest.fixture
