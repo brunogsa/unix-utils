@@ -215,10 +215,10 @@ it_should_not_block_the_stop_hook_on_a_clean_new_shape_pair() {
   mkdir -p "$stop_hook_work"
   cp "$spec_file" "$stop_hook_work/spec_widget.md"
   cp "$plan_file" "$stop_hook_work/plan_widget.md"
-  out=$(cd "$stop_hook_work" && printf '{}' | bash "$hooks_dir/check-spec-and-plan-coverage.sh" 2>&1)
+  out=$(cd "$stop_hook_work" && printf '{}' | python3 "$hooks_dir/check-spec-and-plan-coverage.py" 2>&1)
   rc=$?
-  assert_eq "check-spec-and-plan-coverage.sh should exit 0 on a clean new-shape pair" "0" "$rc"
-  assert_eq "check-spec-and-plan-coverage.sh should emit nothing on a clean new-shape pair" "" "$out"
+  assert_eq "check-spec-and-plan-coverage.py should exit 0 on a clean new-shape pair" "0" "$rc"
+  assert_eq "check-spec-and-plan-coverage.py should emit nothing on a clean new-shape pair" "" "$out"
 }
 
 it_should_block_the_stop_hook_when_an_ac_loses_its_test_design_annotation() {
@@ -232,9 +232,9 @@ it_should_block_the_stop_hook_when_an_ac_loses_its_test_design_annotation() {
   # (sniffed the same way as before the reshape) has no Test
   # Design citation left.
   sed 's#// AC-3 T2#// T2#' "$plan_file" > "$drifted_plan"
-  out=$(cd "$stop_hook_work" && printf '{}' | bash "$hooks_dir/check-spec-and-plan-coverage.sh" 2>&1)
+  out=$(cd "$stop_hook_work" && printf '{}' | python3 "$hooks_dir/check-spec-and-plan-coverage.py" 2>&1)
   decision=$(printf '%s' "$out" | python3 -c 'import json, sys; print(json.load(sys.stdin)["decision"])' 2>/dev/null)
-  assert_eq "check-spec-and-plan-coverage.sh should block when a new-shape spec AC loses its Test Design annotation" "block" "$decision"
+  assert_eq "check-spec-and-plan-coverage.py should block when a new-shape spec AC loses its Test Design annotation" "block" "$decision"
 }
 
 it_should_pass_open_questions_on_both_new_shape_docs
