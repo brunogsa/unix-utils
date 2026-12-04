@@ -729,7 +729,7 @@ def test_reports_a_wrapped_row_mismatch_at_its_title_line_after_a_tilde_fence_wh
     assert "T1 lacks" not in result.stderr
 
 
-# Word-boundary guard, the rule check-test-distribution.sh
+# Word-boundary guard, the rule check-test-distribution.py
 # applies too: the escape is the literal "N/A", so a typo
 # like "N/Ax" is not it.
 def test_exits_two_when_the_test_design_starts_with_n_a_x_rather_than_the_n_a_escape(

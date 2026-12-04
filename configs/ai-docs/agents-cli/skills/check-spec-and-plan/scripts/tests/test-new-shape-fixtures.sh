@@ -12,7 +12,7 @@
 # Those headings stay on the body side of the Appendix line,
 # so none of these gates needed a change for the reshape.
 
-# check-coverage-checklists.sh and check-ac-task-consistency.py
+# check-coverage-checklists.py and check-ac-task-consistency.py
 # are deliberately absent here.
 
 # Both read fields the reshape moved into the Appendix (the
@@ -167,17 +167,17 @@ plan_file="$sdd_scripts_dir/../../../scripts/tests/fixtures/plan_widget.md"
 
 it_should_pass_open_questions_on_both_new_shape_docs() {
   local out rc
-  out=$(bash "$sdd_scripts_dir/check-open-questions.sh" "$plan_file" "$spec_file" 2>&1)
+  out=$("$sdd_scripts_dir/check-open-questions.py" "$plan_file" "$spec_file" 2>&1)
   rc=$?
-  assert_eq "check-open-questions.sh should pass on the settled new-shape pair" "0" "$rc"
+  assert_eq "check-open-questions.py should pass on the settled new-shape pair" "0" "$rc"
 }
 
 it_should_pass_ac_coverage_on_the_new_shape_pair() {
   local out rc
-  out=$(bash "$sdd_scripts_dir/check-ac-coverage.sh" "$plan_file" "$spec_file" 2>&1)
+  out=$("$sdd_scripts_dir/check-ac-coverage.py" "$plan_file" "$spec_file" 2>&1)
   rc=$?
-  assert_eq "check-ac-coverage.sh should pass on the new-shape pair (exit code)" "0" "$rc"
-  assert_contains "check-ac-coverage.sh should confirm all 3 ACs annotated" "all 3 spec ACs are annotated" "$out"
+  assert_eq "check-ac-coverage.py should pass on the new-shape pair (exit code)" "0" "$rc"
+  assert_contains "check-ac-coverage.py should confirm all 3 ACs annotated" "all 3 spec ACs are annotated" "$out"
 }
 
 it_should_pass_tasks_dag_on_the_new_shape_plan() {
@@ -196,9 +196,9 @@ it_should_pass_pr_dag_on_the_new_shape_plan() {
 
 it_should_pass_test_distribution_on_the_new_shape_plan() {
   local out rc
-  out=$(bash "$sdd_scripts_dir/check-test-distribution.sh" "$plan_file" 2>&1)
+  out=$("$sdd_scripts_dir/check-test-distribution.py" "$plan_file" 2>&1)
   rc=$?
-  assert_eq "check-test-distribution.sh should pass on the new-shape plan" "0" "$rc"
+  assert_eq "check-test-distribution.py should pass on the new-shape plan" "0" "$rc"
 }
 
 it_should_parse_the_new_shape_pr_breakdown_row() {

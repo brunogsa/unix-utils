@@ -1,27 +1,21 @@
 #!/usr/bin/env bash
-# test-check-test-distribution.sh - plain-bash test file for
-# check-test-distribution.sh.
-#
-# Usage:
-#   bash test-check-test-distribution.sh
-#
-# Exits 0 when every assertion passes, non-zero otherwise.
-# No bats dependency by design, matching the other scripts in
-# this skill's test suite.
-
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SCRIPT="$script_dir/check-test-distribution.sh"
+SCRIPT="$script_dir/check-test-distribution.py"
+
+if [ "${PLAN_READER_TEST_ISOLATED-}" != 1 ]; then
+  exec env -i PLAN_READER_TEST_ISOLATED=1 PATH="$PATH" LC_ALL=C bash "${BASH_SOURCE[0]}" "$@"
+fi
 
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
+export HOME="$work_dir/home"
+mkdir "$HOME"
 
 pass_count=0
 fail_count=0
 
-# assert_eq - inline assert helper: compares expected vs actual,
-# prints ok/not-ok.
 assert_eq() {
   local description="$1" expected="$2" actual="$3"
   if [ "$expected" = "$actual" ]; then
@@ -33,8 +27,6 @@ assert_eq() {
   fi
 }
 
-# assert_contains - passes when the haystack carries the given
-# literal text.
 assert_contains() {
   local description="$1" haystack="$2" needle="$3"
   if grep -qF -- "$needle" <<<"$haystack"; then
@@ -46,14 +38,10 @@ assert_contains() {
   fi
 }
 
-# run_script - invokes check-test-distribution.sh against a
-# plan-file fixture, capturing stderr/exit code into
-# VERDICT_ERR/VERDICT_EXIT (stdout is discarded - these tests
-# assert on exit code and diagnostic presence only).
 run_script() {
   local plan_file="$1"
   local err_file="$work_dir/stderr.txt"
-  bash "$SCRIPT" "$plan_file" >/dev/null 2>"$err_file"
+  "$SCRIPT" "$plan_file" >/dev/null 2>"$err_file"
   VERDICT_EXIT=$?
   VERDICT_ERR=$(cat "$err_file")
 }
@@ -372,6 +360,77 @@ it_should_fail_when_the_test_design_is_the_n_a_escape_but_a_task_with_a_very_lon
     "1" "$VERDICT_EXIT"
 }
 
+# A copy of the checker in a private tree whose plan reader fails its
+# design-tests call with the status written to design-tests-status, and
+# delegates every other subcommand to the real reader.
+stub_tree="$work_dir/stub-tree"
+build_stub_extractor_tree() {
+  mkdir -p "$stub_tree/skills/check-spec-and-plan/scripts" "$stub_tree/scripts"
+  cp "$SCRIPT" "$stub_tree/skills/check-spec-and-plan/scripts/"
+  cat > "$stub_tree/scripts/read-plan-tasks" <<STUB
+#!/usr/bin/env bash
+if [ "\$1" = design-tests ]; then
+  echo STUB-EXTRACTOR-DIAGNOSTIC >&2
+  exit "\$(cat "$stub_tree/design-tests-status")"
+fi
+exec "$script_dir/../../../scripts/read-plan-tasks" "\$@"
+STUB
+  chmod +x "$stub_tree/scripts/read-plan-tasks"
+}
+
+run_stub_tree_script() {
+  local err_file="$work_dir/stderr.txt"
+  "$stub_tree/skills/check-spec-and-plan/scripts/check-test-distribution.py" "$1" >/dev/null 2>"$err_file"
+  VERDICT_EXIT=$?
+  VERDICT_ERR=$(cat "$err_file")
+}
+
+it_should_keep_the_extractors_status_and_diagnostic_when_its_failure_is_not_a_missing_section_even_on_an_n_a_test_design() {
+  local fixture
+  build_stub_extractor_tree
+  printf '2\n' > "$stub_tree/design-tests-status"
+  fixture=$(write_plan "stub-broken-extractor" \
+    'N/A - no spec, terraform-only change.' \
+    '### 1. Add the dashboard widgets
+
+**Depends on**: none')
+  run_stub_tree_script "$fixture"
+  assert_eq "should exit with the extractor's own status 2 instead of reading the N/A escape" "2" "$VERDICT_EXIT"
+  assert_contains "should replay the extractor's diagnostic" "$VERDICT_ERR" "STUB-EXTRACTOR-DIAGNOSTIC"
+}
+
+it_should_read_the_n_a_escape_when_the_extractor_reports_no_test_titles() {
+  local fixture
+  build_stub_extractor_tree
+  printf '1\n' > "$stub_tree/design-tests-status"
+  fixture=$(write_plan "stub-true-n-a" \
+    'N/A - no spec, terraform-only change.' \
+    '### 1. Add the dashboard widgets
+
+**Depends on**: none')
+  run_stub_tree_script "$fixture"
+  assert_eq "should pass on an N/A Test Design when the extractor exits 1 for no titles" "0" "$VERDICT_EXIT"
+  assert_eq "should hold back the extractor's diagnostic once the N/A escape explains it" "" "$VERDICT_ERR"
+}
+
+it_should_exit_two_when_the_extractor_cannot_be_executed() {
+  local fixture
+  build_stub_extractor_tree
+  printf '1\n' > "$stub_tree/design-tests-status"
+  chmod -x "$stub_tree/scripts/read-plan-tasks"
+  fixture=$(write_plan "stub-unrunnable" \
+    'N/A - no spec, terraform-only change.' \
+    '### 1. Add the dashboard widgets
+
+**Depends on**: none')
+  run_stub_tree_script "$fixture"
+  assert_eq "should exit 2 when the plan reader cannot be executed, instead of reading the N/A escape" "2" "$VERDICT_EXIT"
+  assert_contains "should name the plan reader it could not run" "$VERDICT_ERR" "read-plan-tasks"
+}
+
+it_should_keep_the_extractors_status_and_diagnostic_when_its_failure_is_not_a_missing_section_even_on_an_n_a_test_design
+it_should_read_the_n_a_escape_when_the_extractor_reports_no_test_titles
+it_should_exit_two_when_the_extractor_cannot_be_executed
 it_should_pass_in_annotated_form_when_a_t_token_names_an_early_task_of_a_very_long_task_breakdown
 it_should_pass_when_the_test_design_is_the_n_a_escape_followed_by_a_very_long_explanation
 it_should_fail_when_the_test_design_is_the_n_a_escape_but_a_task_with_a_very_long_body_still_plans_a_real_test

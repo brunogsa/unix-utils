@@ -11,7 +11,7 @@ field lives instead in the `## Task Details` appendix, in a
 `<details><summary>Task N - ...` entry. Nothing else joins the
 three, so a row can cite an AC its task's entry never claims,
 or a task can be missing its entry entirely (or vice versa).
-check-ac-coverage.sh does not cover this: in annotated form it
+check-ac-coverage.py does not cover this: in annotated form it
 runs completeness against the spec only, and never reads the
 task-side field at all.
 
@@ -77,7 +77,7 @@ DETAILS_CLOSE = re.compile(r"</details>")
 AC_DECLARATION = re.compile(r"^\s*[-*]\s+(AC-\d+(?:\s*,\s*AC-\d+)*)")
 
 # The plan template's per-section escape, matched by the same
-# rule check-test-distribution.sh applies, so the two gates
+# rule check-test-distribution.py applies, so the two gates
 # agree on which Test Design designs no test.
 #
 # The word boundary keeps a typo like "N/Ax" from matching.
@@ -255,7 +255,7 @@ def read_annotation_rows(plan):
 def reads_test_design_na(plan):
     """Whether the plan's Test Design body is the
     "N/A - <reason>" escape, using the same section extraction
-    as check-test-distribution.sh."""
+    as check-test-distribution.py."""
     result = subprocess.run(
         [
             str(PLAN_READER), "section",
