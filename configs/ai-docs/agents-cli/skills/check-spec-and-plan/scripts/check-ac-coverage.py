@@ -138,8 +138,6 @@ def annotated_failures(spec_acs, *, annotation_rows, plan):
 
 
 def third_field(row):
-    """cut -f3's view of a row: the third tab field, or the
-    whole row when it holds no tab."""
     fields = row.split("\t")
     if len(fields) == 1:
         return row

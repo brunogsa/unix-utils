@@ -130,8 +130,6 @@ def read_taxonomy_labels(taxonomy_file, category):
 
 
 def read_section(path, *, marker, pattern):
-    """Return the section body as a shell $(...) capture holds
-    it: latin-1 text without its trailing newlines."""
     try:
         result = subprocess.run(
             [str(PLAN_READER), "section", path, marker, pattern],

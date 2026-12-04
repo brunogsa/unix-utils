@@ -120,8 +120,6 @@ def field(row, number):
 
 
 def cut_field(row, number):
-    """cut -f's view of a row: the numbered tab field, or the
-    whole row when it holds no tab."""
     return row if "\t" not in row else field(row, number)
 
 

@@ -86,9 +86,6 @@ def read_section_lines(doc):
     if result.returncode != 0:
         raise CheckError(result.returncode, None)
 
-    # A shell $(...) capture drops every trailing newline, and
-    # the line numbers the fence error reports count from that
-    # text.
     return result.stdout.decode("latin-1").rstrip("\n").split("\n")
 
 
