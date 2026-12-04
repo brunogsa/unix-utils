@@ -66,6 +66,10 @@ GREEN_ENTRY = (
 )
 
 RAW_LOG_DIR = Path(f"/tmp/tdd-coder-raw-logs-{RUN_LABEL}")
+# The hook's store of the RED pins it let tdd-red-verifier commit,
+# moved per test run so no test reads the machine's real store.
+RED_PIN_DIR = Path(f"/tmp/tdd-red-pins-{RUN_LABEL}")
+RED_PIN_STORE = RED_PIN_DIR / "red-pins.txt"
 ASSERTION_FAILURE_OUTPUT = (
     "_____________________ test_should_parse_a_negative_amount _____________________\n"
     "\n"
@@ -131,6 +135,9 @@ def remove_evidence_files():
     EVIDENCE.unlink(missing_ok=True)
     OTHER_EVIDENCE.unlink(missing_ok=True)
     shutil.rmtree(RAW_LOG_DIR, ignore_errors=True)
+    if RED_PIN_STORE.exists() and not RED_PIN_STORE.is_symlink():
+        RED_PIN_STORE.chmod(0o600)
+    shutil.rmtree(RED_PIN_DIR, ignore_errors=True)
 
 
 def tool_use_record(name, tool_input):
@@ -199,7 +206,9 @@ def payload(command, transcript_path, agent_type="tdd-coder", agent_id=AGENT_ID,
 # rg's config file can add --pre, so a test sets that variable
 # only on purpose.
 GIT_ENV = {key: value for key, value in os.environ.items() if key != "RIPGREP_CONFIG_PATH"}
-GIT_ENV.update({"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"})
+GIT_ENV.update(
+    {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "AGENT_CLI_TDD_RED_PIN_DIR": str(RED_PIN_DIR)}
+)
 
 
 def run_hook(stdin_text):
@@ -3779,6 +3788,32 @@ class TestRedVerifierCommit:
 
         assert reason is None
 
+    def test_should_record_the_sha256_and_raw_log_it_pins_in_the_owner_only_pin_store_when_it_lets_its_red_commit_through(
+        self, tmp_path
+    ):
+        # A later GREEN step trusts a pin only from this store, which
+        # only the hook writes, never from a commit message alone.
+        repo = red_commit_repo(tmp_path)
+        EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
+        command = red_commit("tests/test_parser.py parser.py", VERIFIER_RED_MESSAGE)
+
+        check_commit_as_written(tmp_path, red_verifier_records(), command=command, cwd=str(repo), agent_type=RED_VERIFIER)
+
+        assert RED_PIN_STORE.read_text(encoding="utf-8") == f"{recorded_log_digest(RED_ENTRY)}\t{raw_log_path(RED_ENTRY)}\n"
+        assert (RED_PIN_DIR.stat().st_mode & 0o777, RED_PIN_STORE.stat().st_mode & 0o777) == (0o700, 0o600)
+
+    def test_should_record_no_pin_when_it_denies_its_red_commit(self, tmp_path):
+        repo = red_commit_repo(tmp_path)
+        EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
+        command = red_commit("tests/test_parser.py parser.py", RED_LOG_MESSAGE)
+
+        reason = check_commit_as_written(
+            tmp_path, red_verifier_records(), command=command, cwd=str(repo), agent_type=RED_VERIFIER
+        )
+
+        assert reason is not None
+        assert not RED_PIN_STORE.exists()
+
     def test_should_deny_its_red_commit_when_the_message_names_the_raw_log_but_not_the_sha256_its_entry_recorded(
         self, tmp_path
     ):
@@ -3830,27 +3865,18 @@ class TestRedVerifierCommit:
 
 
 class TestRedDigestPinOutsideTheVerifier:
-    @pytest.mark.parametrize(
-        "pin_message",
-        [
-            f"-m 'RED sha256: {recorded_log_digest(RED_ENTRY)}'",
-            f"-m 'RED sha2''56: {recorded_log_digest(RED_ENTRY)}'",
-        ],
-        ids=["own-paragraph", "split-by-quotes"],
-    )
-    def test_should_deny_a_tdd_coder_commit_whose_message_pins_a_red_log_sha256_even_after_green(
-        self, tmp_path, pin_message
-    ):
-        # A later per-layer GREEN step trusts a RED entry through
-        # this pin, so only tdd-red-verifier may write one.
+    def test_should_let_a_tdd_coder_commit_through_whose_message_carries_a_red_sha256_line_after_green(self, tmp_path):
+        # A GREEN step trusts a pin only from the hook's pin store,
+        # so a pin another agent writes vouches for nothing.
         repo = red_commit_repo(tmp_path, stub_written_at=time.time())
         EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        pin_message = f"-m 'RED sha256: {recorded_log_digest(RED_ENTRY)}'"
         command = GREEN_COMMIT.replace(CO_AUTHOR_MESSAGE, f"{pin_message} {CO_AUTHOR_MESSAGE}")
 
         reason = check_commit(tmp_path, command=command, cwd=str(repo))
 
-        assert reason is not None
-        assert "RED sha256:" in reason and "tdd-red-verifier" in reason
+        assert reason is None
+        assert not RED_PIN_STORE.exists()
 
 
 GIT_IDENTITY =("-c", "user.name=Ana Ribeiro", "-c", "user.email=ana.ribeiro@example.com")
@@ -3862,12 +3888,36 @@ VERIFIER_COMMITTED_AT = RUN_START - timedelta(minutes=1)
 TEST_AND_STUB = ("tests/test_parser.py", "parser.py")
 
 
-def per_layer_repo(tmp_path, red_message, on_side_branch=False, committed_at=VERIFIER_COMMITTED_AT, red_paths=TEST_AND_STUB):
+RED_PIN_LINES = re.compile(r"^RED output: (\S+)\nRED sha256: ([0-9a-f]{64})$", re.MULTILINE)
+STORED_FROM_MESSAGE = object()
+
+
+def store_red_pins(pins):
+    """Write the hook's pin store as the hook leaves it after letting
+    the verifier's RED commit of `pins`, (digest, log path) pairs,
+    through."""
+    RED_PIN_DIR.mkdir(mode=0o700, exist_ok=True)
+    RED_PIN_STORE.write_text("".join(f"{digest}\t{log_path}\n" for digest, log_path in pins), encoding="utf-8")
+    RED_PIN_STORE.chmod(0o600)
+
+
+def per_layer_repo(
+    tmp_path,
+    red_message,
+    on_side_branch=False,
+    committed_at=VERIFIER_COMMITTED_AT,
+    red_paths=TEST_AND_STUB,
+    stored_pins=STORED_FROM_MESSAGE,
+    message_file=False,
+):
     """A repo whose history holds the verifier's RED commit of
     `red_paths`, carrying `red_message` and dated `committed_at`,
     with the stub then filled in by the GREEN step. With
     `on_side_branch` the RED commit sits on a branch HEAD does
-    not reach."""
+    not reach. The pin store holds `stored_pins`, by default the
+    pins `red_message` carries, as when the hook let the verifier
+    commit it. With `message_file` the RED commit reads its
+    message through `git commit -F <file>`."""
     repo = red_commit_repo(tmp_path)
     write_dated_file(repo / "README.md", "# parser\n")
     git(repo, "add", "README.md")
@@ -3875,12 +3925,22 @@ def per_layer_repo(tmp_path, red_message, on_side_branch=False, committed_at=VER
     if on_side_branch:
         git(repo, "checkout", "-q", "-b", "red-side")
     git(repo, "add", *red_paths)
+    full_message = f"test(parser): pin negative amounts\n\n{red_message}\n"
+    if message_file:
+        message_path = tmp_path / "red-commit-message.txt"
+        message_path.write_text(full_message, encoding="utf-8")
+        message_options = ["-F", str(message_path)]
+    else:
+        message_options = ["-m", "test(parser): pin negative amounts", "-m", red_message]
     subprocess.run(
-        ["git", "-C", str(repo), *GIT_IDENTITY, "commit", "-q", "-m", "test(parser): pin negative amounts", "-m", red_message],
+        ["git", "-C", str(repo), *GIT_IDENTITY, "commit", "-q", *message_options],
         check=True,
         capture_output=True,
         env={**GIT_ENV, "GIT_COMMITTER_DATE": committed_at.isoformat()},
     )
+    pins = [(digest, log) for log, digest in RED_PIN_LINES.findall(red_message)] if stored_pins is STORED_FROM_MESSAGE else stored_pins
+    if pins:
+        store_red_pins(pins)
     if on_side_branch:
         git(repo, "checkout", "-q", "-")
     (repo / "parser.py").write_text("from decimal import Decimal\n\n\ndef parse_amount(text):\n    return Decimal(text)\n")
@@ -3920,6 +3980,54 @@ class TestPerLayerGreenCommitOnTheVerifierRedCapture:
         repo = per_layer_repo(tmp_path, red_proof_message(red_log, recorded_log_digest(RED_ENTRY)))
 
         assert check_green_commit(tmp_path, repo) is None
+
+    @pytest.mark.parametrize("message_file", [False, True], ids=["message-option", "message-file"])
+    def test_should_deny_the_green_commit_when_the_red_commit_pins_the_red_entry_but_the_hook_never_stored_that_pin(
+        self, tmp_path, message_file
+    ):
+        # Any agent can write a pin into a commit message, with -m
+        # or through a -F file the hook never reads, so only a pin
+        # the hook stored when it let the verifier commit vouches.
+        red_log = verifier_red_entry_and_log()
+        message = red_proof_message(red_log, recorded_log_digest(RED_ENTRY))
+        repo = per_layer_repo(tmp_path, message, stored_pins=(), message_file=message_file)
+
+        reason = check_green_commit(tmp_path, repo)
+
+        assert reason is not None
+        assert "RED entry" in reason and "matches no evidence-stamp line" in reason
+
+    def test_should_deny_the_green_commit_when_the_stored_pin_names_another_raw_log_than_the_red_commit(self, tmp_path):
+        red_log = verifier_red_entry_and_log()
+        message = red_proof_message(red_log, recorded_log_digest(RED_ENTRY))
+        stored = [(recorded_log_digest(RED_ENTRY), str(RAW_LOG_DIR / "other-run.txt"))]
+        repo = per_layer_repo(tmp_path, message, stored_pins=stored)
+
+        reason = check_green_commit(tmp_path, repo)
+
+        assert reason is not None
+        assert "RED entry" in reason and "matches no evidence-stamp line" in reason
+
+    @pytest.mark.parametrize(
+        "spoil_store",
+        [
+            lambda: RED_PIN_STORE.unlink(),
+            lambda: RED_PIN_STORE.chmod(0o000),
+            lambda: RED_PIN_STORE.chmod(0o666),
+            lambda: RED_PIN_DIR.chmod(0o777),
+            lambda: (RED_PIN_STORE.rename(RED_PIN_DIR / "real-pins.txt"), RED_PIN_STORE.symlink_to(RED_PIN_DIR / "real-pins.txt")),
+        ],
+        ids=["missing", "unreadable", "writable-by-others", "dir-writable-by-others", "symlink"],
+    )
+    def test_should_deny_the_green_commit_when_the_pin_store_cannot_be_trusted(self, tmp_path, spoil_store):
+        red_log = verifier_red_entry_and_log()
+        repo = per_layer_repo(tmp_path, red_proof_message(red_log, recorded_log_digest(RED_ENTRY)))
+        spoil_store()
+
+        reason = check_green_commit(tmp_path, repo)
+
+        assert reason is not None
+        assert "RED entry" in reason and "matches no evidence-stamp line" in reason
 
     def test_should_deny_the_green_commit_when_the_red_commit_pinning_the_log_sits_on_a_branch_head_does_not_reach(
         self, tmp_path
