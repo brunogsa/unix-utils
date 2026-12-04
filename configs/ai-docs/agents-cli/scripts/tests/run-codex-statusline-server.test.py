@@ -1266,7 +1266,7 @@ def test_should_count_every_task_type_and_status_and_preview_the_oldest_in_progr
         "### ✓ 3. [Reminder] Completed\n\n**Status**: completed\n\n"
         "### 4. [#17][Harness] In progress second\n\n**Status**: in progress\n\n"
         "### 5. [Reminder] Pending second\n\n**Status**: pending\n\n"
-        "### 6. [Scout] Dropped\n\n**Status**: dropped\n\n"
+        "### 6. [Scout] Deferred\n\n**Status**: deferred\n\n"
         "### 7. [Task] Pending third\n\n**Status**: TODO\n\n"
         "### 8. [Follow-up] Pending fourth\n\n"
         "### 9. [Harness] Canceled\n\n**Status**: canceled\n\n"
@@ -1280,7 +1280,7 @@ def test_should_count_every_task_type_and_status_and_preview_the_oldest_in_progr
     assert text.splitlines() == [
         LINE_ONE,
         f"{LINE_TWO} · ◐ 1 agent",
-        "12 tasks (6 open, 2 done, 4 other) · ◼ 12, ◼ 17, 3, 5 …",
+        "12 tasks (6 open, 3 done, 3 other) · ◼ 12, ◼ 17, 3, 5 …",
         "◼ 2. [#12][Scout][Important] In progress first",
     ]
 
@@ -1314,8 +1314,8 @@ def test_should_preserve_task_rows_when_limits_and_agents_are_absent(tmp_path):
     assert text.splitlines() == [LINE_ONE, "", "1 task (1 open, 0 done) · 1", "◻ 1. [Task] Pending"]
 
 
-def test_should_show_the_total_without_a_preview_when_all_tasks_are_dropped(tmp_path):
-    text = tasklist_hud(tmp_path, "### 1. [Harness] Dropped\n\n**Status**: dropped\n")
+def test_should_show_the_total_without_a_preview_when_every_task_has_an_unknown_status(tmp_path):
+    text = tasklist_hud(tmp_path, "### 1. [Harness] Deferred\n\n**Status**: deferred\n")
 
     assert text.splitlines()[2:] == ["1 task (0 open, 0 done, 1 other)"]
 
