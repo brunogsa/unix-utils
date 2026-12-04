@@ -69,6 +69,10 @@ Validate the assembled body through `format-pr-evidence`. For a wrapped comment 
 
 Apply the [GitHub Markdown submission checks](../gh-cli-usage/SKILL.md) to the exact draft before handoff or publication.
 
+## Review TACs one at a time
+
+When the reviewer asks to review a PR's acceptance criteria one at a time, follow [the TAC review loop](references/tac-review-loop.md). It traces each TAC with `scripts/trace-tac.py`, then shows one TAC per turn and waits for the reviewer's verdict.
+
 ## Publish the comment
 
 Read the PR state and head before posting. When the caller supplied a snapshot, check its reported base and live target tip too. Stop on a closed PR or moved ref and tell the caller the observed state. Use the caller's per-PR lock when it already holds one. For direct invocations use the same lock described in [PR Review](../pr-review/SKILL.md).
