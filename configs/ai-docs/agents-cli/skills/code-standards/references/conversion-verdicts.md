@@ -104,9 +104,9 @@ Every `convert` verdict below targets `py` - no script in either repo carries a 
 | `configs/ai-docs/agents-cli/skills/review-common/scripts/extract-commentable-lines.sh` | convert | py | awk | - |
 | `configs/ai-docs/agents-cli/skills/review-common/scripts/extract-skipped-files.sh` | convert | py | awk | - |
 | `configs/ai-docs/agents-cli/skills/harness-consistency-check/scripts/check-refs.sh` | convert | py | sed -E; 288 lines (>128) | Converted to `check-refs.py` - conversion already done |
-| `configs/ai-docs/agents-cli/skills/harness-consistency-check/scripts/gen-shard-manifest.sh` | convert | py | awk+here-doc; 323 lines (>128) | - |
+| `configs/ai-docs/agents-cli/skills/harness-consistency-check/scripts/gen-shard-manifest.sh` | convert | py | awk+here-doc; 323 lines (>128) | Converted to `gen-shard-manifest.py` - conversion already done |
 | `configs/ai-docs/agents-cli/skills/harness-consistency-check/scripts/tests/test-check-refs.sh` | convert | py | 275 lines (>128) | Delete - subject already converted to `check-refs.py` |
-| `configs/ai-docs/agents-cli/skills/harness-consistency-check/scripts/tests/test-gen-shard-manifest.sh` | convert | py | awk+here-doc; 522 lines (>128) | Delete alongside subject's conversion |
+| `configs/ai-docs/agents-cli/skills/harness-consistency-check/scripts/tests/test-gen-shard-manifest.sh` | convert | py | awk+here-doc; 522 lines (>128) | Delete - subject already converted to `gen-shard-manifest.py` |
 | `configs/ai-docs/agents-cli/skills/harness-consistency-check/scripts/tests/test-verify-quote.sh` | convert | py | here-doc; 182 lines (>128) | Port to pytest - subject stays `.sh` |
 | `configs/ai-docs/agents-cli/skills/harness-consistency-check/scripts/verify-quote.sh` | stays-sh | py | no risky construct, <=128 lines | - |
 | `configs/ai-docs/agents-cli/skills/create-pr/scripts/check-pr-body-size.sh` | convert | py | awk | - |

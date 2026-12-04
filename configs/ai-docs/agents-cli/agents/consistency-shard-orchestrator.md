@@ -18,7 +18,7 @@ Main never talks to your children directly - you are the layer between the corpu
 ## Inputs
 
 - Shard slug and its file list:
-  - Wave 1: as emitted by `gen-shard-manifest.sh` - the shard's own skill directory (or its dedicated set, for the CLAUDE.md shard) plus CLAUDE.md.
+  - Wave 1: as emitted by `gen-shard-manifest.py` - the shard's own skill directory (or its dedicated set, for the CLAUDE.md shard) plus CLAUDE.md.
   - Wave 2: the union of two paired shards' file lists (D20).
 
 - Wave number (1 or 2) - wave 2 additionally carries the paired shard's already-filed findings, needed for the dedup pass against wave-1 findings before you emit your digest (D20).

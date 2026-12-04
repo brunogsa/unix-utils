@@ -33,7 +33,8 @@ Shard the corpus to fit context. Sample each shard three times in parallel and k
 A consistency audit's value is cross-file coverage; quietly narrowing the corpus reports 'no findings' for files it never read.
 
 [Instruction] **A scoped invocation dispatches only the shard(s) whose slug matches the given skill name(s) or path(s), including more than one skill at once.**
-`gen-shard-manifest.sh` always emits every shard; scoping happens entirely at this dispatch-selection step, not inside the script - it has no name-filter flag.
+
+`gen-shard-manifest.py` always emits every shard; scoping happens entirely at this dispatch-selection step, not inside the script - it has no name-filter flag.
 
 [Instruction] **Keep at most 4 shard-orchestrators in flight - dispatch a replacement the instant any digest lands, never waiting for the rest of the batch.**
 A finished orchestrator frees its own slot plus its 3 children's, so refilling to 4 parents never exceeds the 16-agent `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` cap (4×3=16) - the hazard is deadlock, not slowness.
@@ -49,7 +50,7 @@ Only the parent count needs throttling - each shard's fixed 3 children never do.
 
 **Wave 1 - shard and sample.**
 
-1. Run `gen-shard-manifest.sh [path]` - one `[SHARD] <slug>` block per skill dir plus a dedicated `claude-md` shard; dispatch follows the scoping rule above.
+1. Run `gen-shard-manifest.py [path]` - one `[SHARD] <slug>` block per skill dir plus a dedicated `claude-md` shard; dispatch follows the scoping rule above.
 
 2. Dispatch `consistency-shard-orchestrator` per shard, per the ≤4 rolling window above, forwarding that shard's file list (the skill's own shard inlines heuristics for its children).
    - Mint `<scratchpad>/consistency_{runid}_{shard-slug}.md`; pass its absolute path for the orchestrator to write.
