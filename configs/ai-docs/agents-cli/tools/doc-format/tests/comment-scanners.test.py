@@ -1,5 +1,7 @@
+import json
 import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -197,3 +199,87 @@ def test_missing_scanner_reports_the_target_and_install_command(local_node, monk
         typescript.scan_typescript_comments("// example", target)
     assert target in str(error.value)
     assert "run install.sh" in str(error.value)
+
+
+@pytest.mark.parametrize(
+    "response",
+    ["{}", "not json", '[{"start":1}]', '[{"start":0,"end":99}]', '[{"start":11,"end":12}]'],
+    ids=["object", "not-json", "missing-end", "past-source", "mid-surrogate"],
+)
+def test_malformed_scanner_reply_is_rejected_instead_of_read_as_no_comments(response):
+    from comment_format.typescript import TypeScriptScannerError, _decode_ranges
+
+    with pytest.raises(TypeScriptScannerError, match="invalid TypeScript scanner response for f.ts"):
+        _decode_ranges('const a = "\U0001f600"; // x', response, "f.ts")
+
+
+def test_missing_node_reports_that_the_scanner_cannot_start(monkeypatch, tmp_path):
+    from comment_format.typescript import TypeScriptScannerError, scan_typescript_comments
+
+    monkeypatch.setenv("PATH", str(tmp_path))
+    with pytest.raises(TypeScriptScannerError, match="cannot start the TypeScript scanner for f.ts: .*'node'"):
+        scan_typescript_comments("// example", "f.ts")
+
+
+def test_scanner_crash_without_stderr_reports_its_exit_status(monkeypatch, tmp_path):
+    from comment_format.typescript import TypeScriptScannerError, scan_typescript_comments
+
+    fake_node = tmp_path / "node"
+    fake_node.write_text("#!/bin/sh\nexit 3\n")
+    fake_node.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    with pytest.raises(TypeScriptScannerError, match="^TypeScript scanner exited 3 for f.ts$"):
+        scan_typescript_comments("// example", "f.ts")
+
+
+HIDE_TYPESCRIPT_PRELOAD = """\
+const Module = require('node:module');
+const resolveFilename = Module._resolveFilename;
+Module._resolveFilename = function (request, ...rest) {
+  if (request === 'typescript') {
+    throw new Error('typescript hidden by the test preload');
+  }
+  return resolveFilename.call(this, request, ...rest);
+};
+"""
+
+
+def run_bridge(tmp_path, node_options=(), bridge_args=(), request=""):
+    from comment_format.typescript import ADAPTER
+
+    return subprocess.run(
+        ["node", *node_options, str(ADAPTER), *bridge_args],
+        input=request,
+        env={"PATH": os.environ["PATH"], "HOME": str(tmp_path)},
+        cwd=tmp_path,
+        capture_output=True,
+        encoding="utf-8",
+        timeout=10,
+    )
+
+
+def test_bridge_exits_2_naming_the_target_when_every_typescript_lookup_throws(local_node, tmp_path):
+    preload = tmp_path / "hide-typescript.js"
+    preload.write_text(HIDE_TYPESCRIPT_PRELOAD)
+    target = str(tmp_path / "fixture.ts")
+    result = run_bridge(
+        tmp_path,
+        node_options=("--require", str(preload)),
+        request=json.dumps({"file": target, "text": "// example"}),
+    )
+    assert (result.returncode, result.stdout) == (2, "")
+    assert result.stderr == (
+        f"no TypeScript with a JS scanner API found for {target} - "
+        "run install.sh, or 'npm install' in this script's own directory\n"
+    )
+
+
+def test_bridge_help_describes_its_request_reply_and_exit_codes(local_node, tmp_path):
+    result = run_bridge(tmp_path, bridge_args=("--help",))
+    assert (result.returncode, result.stderr) == (0, "")
+    assert result.stdout == (
+        "Usage: node read-typescript-comments.js < request.json\n"
+        "Input: UTF-8 JSON object with file and text strings.\n"
+        "Output: JSON comment ranges measured in UTF-16 code units.\n"
+        "Exit: 0 on success or 2 if the TypeScript scanner is unavailable.\n"
+    )

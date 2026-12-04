@@ -59,6 +59,25 @@ def test_later_non_utf8_file_prevents_any_repairs(tmp_path):
     assert first.read_bytes() == LONG_LINE
 
 
+def test_typescript_file_fails_with_a_usage_error_when_node_is_missing(tmp_path):
+    (tmp_path / "note.ts").write_text("// A short note.\n")
+
+    result = subprocess.run(
+        [sys.executable, str(CHECKER), "note.ts"],
+        cwd=tmp_path,
+        env={"PATH": str(tmp_path), "HOME": str(tmp_path), "LC_ALL": "C"},
+        capture_output=True,
+        timeout=10,
+    )
+
+    assert result.returncode == 2
+    assert result.stdout == b""
+    assert result.stderr == (
+        b"check-comment-format.py: cannot start the TypeScript scanner for note.ts:"
+        b" [Errno 2] No such file or directory: 'node'\n"
+    )
+
+
 def test_missing_later_git_scope_prevents_any_repairs(tmp_path):
     tracked = tmp_path / "project"
     tracked.mkdir()
