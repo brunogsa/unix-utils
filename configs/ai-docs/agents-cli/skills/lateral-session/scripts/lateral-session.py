@@ -25,8 +25,9 @@ stderr reports how many were skipped.
 
 Exits 2 with a `lateral-session: refused` stderr prefix when $TMUX is
 unset, <repo-dir> does not exist, the tool is unknown, a hand-off source
-is missing, <dir>, <dir>/scratchpad or <dir>/tasklist.md is a symlink
-or a value flag has no value; no window
+is missing, <dir>, <dir>/scratchpad, <dir>/tasklist.md or any entry
+inside an existing <dir>/scratchpad is a symlink, or a value flag has
+no value; no window
 opens and nothing is copied.
 
 Fire-and-forget: no stdout, and tmux's exit code and stderr pass through
@@ -85,6 +86,13 @@ def symlink_skipper(skipped_paths):
     return ignore_symlinks
 
 
+def get_destination_scratchpad_symlinks(destination_scratchpad):
+    return [os.path.join(directory, name)
+            for directory, directory_names, file_names in os.walk(destination_scratchpad)
+            for name in sorted(directory_names + file_names)
+            if os.path.islink(os.path.join(directory, name))]
+
+
 def copy_handoff(destination, *, tasklist, notes, scratchpad):
     if os.path.islink(destination):
         raise Refusal(f"hand-off destination is a symlink: {destination}")
@@ -92,6 +100,9 @@ def copy_handoff(destination, *, tasklist, notes, scratchpad):
         child_path = os.path.join(destination, child)
         if os.path.islink(child_path):
             raise Refusal(f"hand-off destination entry is a symlink: {child_path}")
+    nested_symlinks = get_destination_scratchpad_symlinks(os.path.join(destination, "scratchpad"))
+    if nested_symlinks:
+        raise Refusal(f"hand-off destination entry is a symlink: {nested_symlinks[0]}")
     skipped_paths = []
     try:
         os.makedirs(os.path.join(destination, "scratchpad"), exist_ok=True)
