@@ -307,7 +307,8 @@ def _violations_section(violations, keys):
 
 def _describe_open(violation_and_rejection):
     item, is_rejected = violation_and_rejection
-    return _describe(item) + (REJECTED_NOTE if is_rejected else "")
+    text = _describe_dead_code(item) if item["metric"] == "dead_code" else _describe(item)
+    return text + (REJECTED_NOTE if is_rejected else "")
 
 
 def _duplication_section(candidates, keys):
@@ -315,15 +316,15 @@ def _duplication_section(candidates, keys):
 
 
 def _new_candidate_sections(report, keys):
-    """Dead code and mutation sections; the mutation keys are
+    """Type cast and mutation sections; the mutation keys are
     absent until `--mutation` runs, and then so are the
     sections."""
     sections = [
         _counted_section(
-            "Dead code candidates",
-            report.get("dead_code_candidates", []),
-            _describe_dead_code,
-            keys["dead_code"],
+            "Type cast candidates",
+            report.get("type_cast_candidates", []),
+            _describe,
+            keys["type_casts"],
         )
     ]
     survivors = report.get("surviving_mutants", [])
@@ -443,7 +444,7 @@ def _debt_section(report):
     counted = (
         report["violations"]
         + report.get("duplication_candidates", [])
-        + report.get("dead_code_candidates", [])
+        + report.get("type_cast_candidates", [])
         + report.get("surviving_mutants", [])
     )
     score = debt.debt_score(counted, debt.measured_nloc(report["measurements"]))

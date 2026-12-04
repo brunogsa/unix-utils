@@ -53,7 +53,12 @@ def _report():
         "metric": "unused_code", "value": 1, "limit": 0, "line": None,
         "findings": [{"line": 106, "rule": "F841", "name": "derived_later"}],
     }
-    violations = [_size(184, 407), _size(657, 936), unused]
+    dead_error = {
+        "file": "src/errors.py", "function": None, "scope": "file",
+        "metric": "dead_code", "value": 1, "limit": 0, "line": 6,
+        "name": "InvalidItemDisciplineError", "kind": "class", "tool": "vulture",
+    }
+    violations = [_size(184, 407), _size(657, 936), unused, dead_error]
     return {
         "measurements": violations,
         "violations": violations,
@@ -64,11 +69,6 @@ def _report():
             "file": SPEC, "function": None, "scope": "file",
             "metric": "test_duplication", "value": 1.0, "limit": 0.82,
             "line": 186, "other_file": SPEC, "other_line": 874,
-        }],
-        "dead_code_candidates": [{
-            "file": "src/errors.py", "function": None, "scope": "file",
-            "metric": "dead_code", "value": 1, "limit": 0, "line": 6,
-            "name": "InvalidItemDisciplineError", "kind": "class", "tool": "vulture",
         }],
         "surviving_mutants": [{
             "file": "src/merged_agreement.py", "line": 42, "scope": "file",

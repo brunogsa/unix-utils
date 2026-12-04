@@ -11,7 +11,7 @@ whose keys still match get ` #2`, ` #3` in report order.
 
 import collections
 
-RULED_SECTIONS = ("violations", "gate_inputs", "duplication", "dead_code", "survivors")
+RULED_SECTIONS = ("violations", "gate_inputs", "duplication", "type_casts", "survivors")
 
 
 def keys_by_section(open_violations, report):
@@ -26,7 +26,7 @@ def keys_by_section(open_violations, report):
         "violations": open_violations,
         "gate_inputs": report.get("gate_input_violations", []),
         "duplication": report.get("duplication_candidates", []),
-        "dead_code": report.get("dead_code_candidates", []),
+        "type_casts": report.get("type_cast_candidates", []),
         "survivors": report.get("surviving_mutants", []),
     }
     seen_counts = collections.Counter()
@@ -48,9 +48,10 @@ def _base_key(section, record):
     if section == "duplication" and record.get("other_file"):
         return f"{record['metric']} {where} ~ {_location(record['other_file'], record.get('other_line'))}"
     detail = {
-        "violations": record.get("function"),
+        # A dead code record names its unused symbol, not a function.
+        "violations": record.get("function") or record.get("name"),
         "duplication": None,
-        "dead_code": record.get("name"),
+        "type_casts": None,
         "survivors": record.get("mutator"),
     }[section]
     metric = "mutation" if section == "survivors" else record["metric"]

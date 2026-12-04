@@ -1,6 +1,7 @@
-"""The soft metrics dead_code and mutation, wired through the
-measuring CLI: the --mutation flag, dead-code candidates for
-changed files, and the mutation phase of --diff --mutation.
+"""The dead_code metric and the soft mutation metric, wired
+through the measuring CLI: the --mutation flag, dead-code
+violations for changed files, and the mutation phase of
+--diff --mutation.
 
 Usage:
   ./run-tests.py <this file>
@@ -110,8 +111,8 @@ class TestMutationFlag:
         assert "mutants_not_run" not in report
 
 
-class TestDeadCodeCandidates:
-    def test_should_list_an_unused_function_of_a_changed_file_as_a_candidate_and_exit_0(self, tmp_path):
+class TestDeadCode:
+    def test_should_list_an_unused_function_of_a_changed_file_as_a_violation_that_holds_the_commit(self, tmp_path):
         repo = make_repo(tmp_path, {"cart.py": LIVE_MODULE})
         base = head_of(repo)
         (repo / "cart.py").write_text(DEAD_FUNCTION_MODULE)
@@ -121,14 +122,13 @@ class TestDeadCodeCandidates:
             repo, write_declaration(tmp_path, DEAD_CODE_DECLARATION), "--diff", f"{base}...HEAD"
         )
 
-        assert result.returncode == EXIT_CLEAN, result.stderr
+        assert result.returncode == EXIT_VIOLATION, result.stderr
         report = json.loads(result.stdout)
-        found = report["dead_code_candidates"]
+        found = report["violations"]
         assert [(item["file"], item["name"], item["kind"], item["tool"]) for item in found] == [
             ("cart.py", "helper_never_called", "function", "vulture")
         ], found
-        assert report["violations"] == []
-        assert report["holds_commit"] is False
+        assert report["holds_commit"] is True
 
     def test_should_declare_dead_code_for_the_languages_whose_tool_follows_imports(self):
         declaration = declaring.load_declaration(SHIPPED_DECLARATION)

@@ -57,8 +57,8 @@ def _dead_code(file, line, name):
 
 
 def _records_run():
-    """2 open violations, one with uncovered lines and one with
-    2 findings, plus 2 duplication and 2 dead code
+    """4 open violations, one with uncovered lines, one with
+    2 findings and 2 dead code symbols, plus 2 duplication
     candidates."""
     risky = crap_record("src/pricing/discounts.py", "applyTieredDiscount", 42)
     risky["uncovered_lines"] = ["14-19", "27"]
@@ -73,11 +73,9 @@ def _records_run():
             unused,
             _duplicate("src/pricing/discounts.py", 48, "src/pricing/coupons.py", 59),
             _duplicate("src/pricing/invoice.py", 66, "src/pricing/invoice.py", 137),
-        ),
-        "dead_code_candidates": [
             _dead_code("src/pricing/errors.py", 6, "InvalidDiscountError"),
             _dead_code("src/pricing/errors.py", 9, "ExpiredCouponError"),
-        ],
+        ),
     }
 
 

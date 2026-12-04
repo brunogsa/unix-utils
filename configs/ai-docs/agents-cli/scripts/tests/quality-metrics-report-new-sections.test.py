@@ -35,14 +35,14 @@ def with_extras(**extras):
     return run
 
 
-class TestDeadCodeCandidates:
-    def test_should_list_each_candidate_with_file_line_name_kind_and_tool(self):
-        run = with_extras(dead_code_candidates=[
+class TestDeadCodeViolations:
+    def test_should_list_each_unused_symbol_as_an_open_violation_with_file_line_name_kind_and_tool(self):
+        run = measured(
             dead_code_record("src/a.py", 7, "unused_helper"),
             dead_code_record("web/b.ts", 3, "oldExport", "export", "knip"),
-        ])
+        )
 
-        text = section(report.build_verdict(run), "Dead code candidates")
+        text = section(report.build_verdict(run), "Open violations")
 
         assert "(2)" in text.splitlines()[0]
         first, second = record_bullets(text)
@@ -50,13 +50,33 @@ class TestDeadCodeCandidates:
         assert "function" in first and "vulture" in first
         assert "web/b.ts:3" in second and "export" in second and "knip" in second
 
-    def test_should_count_dead_code_and_mutants_in_debt_like_duplication(self):
-        candidate = dead_code_record("src/a.py", 7, "unused_helper")
+    def test_should_render_no_dead_code_candidates_section_now_that_dead_code_blocks(self):
+        run = measured(dead_code_record("src/a.py", 7, "unused_helper"))
+
+        assert "Dead code candidates" not in report.build_verdict(run)
+
+
+class TestTypeCastCandidates:
+    def test_should_list_each_type_cast_for_the_judge_under_its_own_section(self):
+        record = file_record("src/a.ts", "type_casts", 1, 0)
+        record["findings"] = [
+            {"line": 4, "rule": "@typescript-eslint/consistent-type-assertions"},
+        ]
+
+        text = section(report.build_verdict(measured(record)), "Type cast candidates")
+
+        assert "(1)" in text.splitlines()[0]
+        assert "  - line 4: @typescript-eslint/consistent-type-assertions" in text.splitlines()
+
+
+class TestDebt:
+    def test_should_count_dead_code_type_casts_and_mutants_in_debt_like_duplication(self):
+        dead = dead_code_record("src/a.py", 7, "unused_helper")
+        cast_record = file_record("src/a.ts", "type_casts", 1, 0)
         mutant = mutant_record("src/a.py", 4, "ArithmeticOperator", "a - b")
-        run = with_extras(
-            dead_code_candidates=[candidate], surviving_mutants=[mutant]
-        )
-        minutes = debt.minutes_for(candidate) + debt.minutes_for(mutant)
+        run = measured(file_record("src/a.py", "size", 100, 512), dead, cast_record)
+        run["surviving_mutants"] = [mutant]
+        minutes = sum(debt.minutes_for(item) for item in (dead, cast_record, mutant))
 
         text = section(report.build_verdict(run), "Debt")
 
@@ -107,16 +127,6 @@ class TestFindingLines:
 
         assert "line 3: F401 os" in text
         assert "line 9: F841 tmp" in text
-
-    def test_should_list_a_type_cast_finding_by_line_and_rule_since_a_cast_has_no_name(self):
-        record = file_record("src/a.ts", "type_casts", 1, 0)
-        record["findings"] = [
-            {"line": 4, "rule": "@typescript-eslint/consistent-type-assertions"},
-        ]
-
-        text = section(report.build_verdict(measured(record)), "Open violations")
-
-        assert "  - line 4: @typescript-eslint/consistent-type-assertions" in text.splitlines()
 
     def test_should_list_one_line_per_type_error(self):
         record = file_record("src/a.py", "type_errors", 2, 0)

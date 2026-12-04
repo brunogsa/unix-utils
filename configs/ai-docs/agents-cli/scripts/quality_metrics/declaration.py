@@ -35,9 +35,15 @@ METRIC_NAMES = (
 SOFT_METRIC_KEYS = {
     "code_duplication": "duplication_candidates",
     "test_duplication": "duplication_candidates",
-    "dead_code": "dead_code_candidates",
+    "type_casts": "type_cast_candidates",
     "mutation": "surviving_mutants",
 }
+
+# A file-scoped finding of these metrics blocks the commit like
+# a function over its limit, since no judgment can excuse it.
+HARD_FILE_METRICS = frozenset({
+    "dead_code", "dependency_direction", "type_errors", "unused_code",
+})
 
 # Too slow, or too judgment-bound, to run on every unit.
 # unused_code and type_casts bypass the repo's own config, so

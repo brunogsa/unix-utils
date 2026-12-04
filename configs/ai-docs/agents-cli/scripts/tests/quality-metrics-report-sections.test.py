@@ -415,16 +415,17 @@ def every_section_run(tmp_path):
             deferred,
             valueless,
             file_record("src/pricing.py", "code_duplication", 0.91, 0.82),
+            {
+                "file": "src/a.py", "line": 7, "function": None, "scope": "file",
+                "metric": "dead_code", "value": 1, "limit": 0,
+                "name": "unused_helper", "kind": "function", "tool": "vulture",
+            },
+            file_record("src/b.ts", "type_casts", 1, 0),
         ),
         "asks": [{"tool": "c8", "metric": "coverage", "reason": "c8 crashed with exit 1"}],
         "gate_input_violations": [
             {"kind": "opt_out", "file": "layers.yaml", "value": "ts.size"}
         ],
-        "dead_code_candidates": [{
-            "file": "src/a.py", "line": 7, "function": None, "scope": "file",
-            "metric": "dead_code", "value": 1, "limit": 0,
-            "name": "unused_helper", "kind": "function", "tool": "vulture",
-        }],
         "surviving_mutants": [{
             "file": "src/a.py", "line": 4, "scope": "file", "metric": "mutation",
             "value": 1, "limit": 0, "mutator": "ArithmeticOperator",
@@ -466,7 +467,8 @@ class TestRawRecordBullets:
         ("Open violations", "splitCells in src/cells.py - CRAP 36"),
         ("Gate input violations", "opt_out in layers.yaml - ts.size"),
         ("Duplication candidates", "src/pricing.py - Code duplication 0.91"),
-        ("Dead code candidates", "src/a.py:7 - unused_helper"),
+        ("Open violations", "src/a.py:7 - unused_helper"),
+        ("Type cast candidates", "src/b.ts - Type casts"),
         ("Surviving mutants", "src/a.py:4 - ArithmeticOperator -> a - b"),
         ("Mutants not run", "src/c.ts lines 10-20"),
         ("Not applicable", "tools/sync.py - Dependency direction"),
@@ -506,7 +508,7 @@ class TestMetricTitles:
          lambda metric: function_record("src/report.py", "build", metric, 30, 10)),
         ("code_duplication", "Code duplication", "Duplication candidates",
          lambda metric: file_record("src/report.py", metric, 30, 10)),
-        ("type_casts", "Type casts", "Open violations",
+        ("type_casts", "Type casts", "Type cast candidates",
          lambda metric: file_record("src/report.ts", metric, 1, 0)),
     ])
     def test_should_title_a_listed_measurement_with_the_display_name_not_the_raw_metric_key(

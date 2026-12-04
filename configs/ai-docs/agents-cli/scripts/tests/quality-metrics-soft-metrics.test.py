@@ -96,7 +96,7 @@ class TestSoftRouting:
     @pytest.mark.parametrize(
         ("metric", "key"),
         [
-            ("dead_code", "dead_code_candidates"),
+            ("type_casts", "type_cast_candidates"),
             ("mutation", "surviving_mutants"),
             ("code_duplication", "duplication_candidates"),
             ("test_duplication", "duplication_candidates"),
@@ -110,13 +110,13 @@ class TestSoftRouting:
         assert [item["metric"] for item in report[key]] == [metric]
         assert report["violations"] == []
 
-    @pytest.mark.parametrize("metric", ["dead_code", "mutation"])
+    @pytest.mark.parametrize("metric", ["type_casts", "mutation"])
     def test_should_exit_0_when_a_soft_record_is_the_only_finding(self, capsys, metric):
         exit_code, _ = print_report_for(metric, capsys)
 
         assert exit_code == 0
 
-    @pytest.mark.parametrize("metric", ["dead_code", "mutation"])
+    @pytest.mark.parametrize("metric", ["type_casts", "mutation"])
     def test_should_not_hold_the_commit_for_an_over_limit_soft_function_record(
         self, metric
     ):
@@ -125,9 +125,39 @@ class TestSoftRouting:
     def test_should_report_empty_soft_lists_when_nothing_soft_is_over_limit(self, capsys):
         _, report = print_report_for("size", capsys)
 
-        assert report["dead_code_candidates"] == []
+        assert report["type_cast_candidates"] == []
         assert report["surviving_mutants"] == []
         assert len(report["violations"]) == 1
+
+
+HARD_FILE_METRICS = ["dead_code", "unused_code", "dependency_direction", "type_errors"]
+
+
+def over_limit_file_record(metric, **extra):
+    return {**over_limit_record(metric), "scope": "file", "value": 1, **extra}
+
+
+class TestHardFileMetrics:
+    @pytest.mark.parametrize("metric", HARD_FILE_METRICS)
+    def test_should_hold_the_commit_for_an_over_limit_file_scoped_hard_record(self, metric):
+        assert failures.holds_commit([over_limit_file_record(metric)]) is True
+
+    @pytest.mark.parametrize("metric", HARD_FILE_METRICS)
+    def test_should_not_hold_the_commit_for_a_hard_record_scored_pessimistically_after_a_tool_failure(
+        self, metric
+    ):
+        record = over_limit_file_record(metric, pessimistic=True)
+
+        assert failures.holds_commit([record]) is False
+
+    def test_should_list_unused_code_found_by_the_dead_code_tool_as_a_violation_and_exit_1(
+        self, capsys
+    ):
+        exit_code, report = print_report_for("dead_code", capsys)
+
+        assert [item["metric"] for item in report["violations"]] == ["dead_code"]
+        assert "dead_code_candidates" not in report
+        assert exit_code == 1
 
 
 class TestBenchmarkPlacement:

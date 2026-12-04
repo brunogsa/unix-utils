@@ -70,15 +70,19 @@ def target(file):
 
 def measured(*records):
     """A measure report: every record, and the over-limit ones
-    as violations."""
+    as violations, duplication or type cast candidates."""
     over_limit = [item for item in records if is_over_limit(item)]
     return {
         "measurements": list(records),
         "violations": [
-            item for item in over_limit if item["metric"] not in DUPLICATION_METRICS
+            item for item in over_limit
+            if item["metric"] not in DUPLICATION_METRICS and item["metric"] != "type_casts"
         ],
         "duplication_candidates": [
             item for item in over_limit if item["metric"] in DUPLICATION_METRICS
+        ],
+        "type_cast_candidates": [
+            item for item in over_limit if item["metric"] == "type_casts"
         ],
         "gate_input_violations": [],
     }

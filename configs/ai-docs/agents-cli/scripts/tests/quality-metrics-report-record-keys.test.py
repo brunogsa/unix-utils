@@ -41,15 +41,16 @@ def _ruled_run():
             function_record("src/cells.py", "splitCells", "crap", 36, 16),
             file_record("src/a.py", "unused_code", 2, 0),
             _duplicate("tests/cells_test.py", 186, "tests/cells_test.py", 874),
+            {
+                "file": "src/a.py", "line": 7, "function": None, "scope": "file",
+                "metric": "dead_code", "value": 1, "limit": 0,
+                "name": "unused_helper", "kind": "function", "tool": "vulture",
+            },
+            file_record("src/b.ts", "type_casts", 1, 0),
         ),
         "gate_input_violations": [
             {"kind": "opt_out", "file": "layers.yaml", "value": "ts.size"}
         ],
-        "dead_code_candidates": [{
-            "file": "src/a.py", "line": 7, "function": None, "scope": "file",
-            "metric": "dead_code", "value": 1, "limit": 0,
-            "name": "unused_helper", "kind": "function", "tool": "vulture",
-        }],
         "surviving_mutants": [{
             "file": "src/a.py", "line": 4, "scope": "file", "metric": "mutation",
             "value": 1, "limit": 0, "mutator": "ArithmeticOperator",
@@ -72,7 +73,8 @@ class TestRecordLineUnderEachRuledRecord:
         ("Open violations", "unused_code src/a.py"),
         ("Gate input violations", "opt_out layers.yaml"),
         ("Duplication candidates", "test_duplication tests/cells_test.py:186 ~ tests/cells_test.py:874"),
-        ("Dead code candidates", "dead_code src/a.py:7 unused_helper"),
+        ("Open violations", "dead_code src/a.py:7 unused_helper"),
+        ("Type cast candidates", "type_casts src/b.ts"),
         ("Surviving mutants", "mutation src/a.py:4 ArithmeticOperator"),
     ])
     def test_should_print_the_records_key_under_its_bullet_after_one_blank_line(

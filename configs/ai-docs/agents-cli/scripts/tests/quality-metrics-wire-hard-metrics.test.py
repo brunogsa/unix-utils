@@ -204,7 +204,7 @@ class TestTypeCastsEslintCrash:
         ])
 
         report = json.loads(capsys.readouterr().out)
-        flagged = [item for item in report["violations"] if item["metric"] == "type_casts"]
+        flagged = [item for item in report["type_cast_candidates"] if item["metric"] == "type_casts"]
         assert code == 1
         assert [(item["value"], item["pessimistic"]) for item in flagged] == [(1, True)]
         assert ("eslint", "type_casts") in [(ask["tool"], ask["metric"]) for ask in report["asks"]]
