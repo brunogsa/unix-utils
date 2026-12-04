@@ -21,6 +21,7 @@
 import json
 import os
 import sys
+import unicodedata
 
 from lib.lib_modules import load_lib_module
 
@@ -35,22 +36,47 @@ def names_scratchpad_notes(path):
     return filename == NOTES_FILENAME and parent_dir == SCRATCHPAD_DIRNAME
 
 
+def get_folded_spelling(path):
+    # APFS matches file names case- and normalization-insensitively.
+    return unicodedata.normalize("NFC", path).casefold()
+
+
+def is_same_existing_file(path, other_path):
+    try:
+        return os.path.samefile(path, other_path)
+    except (OSError, ValueError):
+        return False
+
+
+def get_absolute_path_against(cwd):
+    if not isinstance(cwd, str) or not os.path.isabs(cwd):
+        return os.path.normpath
+    return lambda path: os.path.normpath(os.path.join(cwd, path))
+
+
 def get_session_notes_matcher(payload):
     # https://code.claude.com/docs/en/hooks#common-input-fields
     scratchpad_dir = payload.get("scratchpad_dir")
     if not isinstance(scratchpad_dir, str) or not os.path.isabs(scratchpad_dir):
         return names_scratchpad_notes
 
-    scratchpad_spellings = [os.path.normpath(scratchpad_dir)]
+    session_notes = os.path.join(scratchpad_dir, NOTES_FILENAME)
+    session_notes_spellings = {get_folded_spelling(os.path.normpath(session_notes))}
     try:
-        scratchpad_spellings.append(os.path.realpath(scratchpad_dir))
+        resolved_notes = os.path.join(os.path.realpath(scratchpad_dir), NOTES_FILENAME)
+        session_notes_spellings.add(get_folded_spelling(resolved_notes))
     except (OSError, ValueError):
         pass
-    session_notes = {
-        os.path.join(spelling, NOTES_FILENAME).casefold()
-        for spelling in scratchpad_spellings
-    }
-    return lambda path: path.casefold() in session_notes
+    get_absolute_path = get_absolute_path_against(payload.get("cwd"))
+
+    def names_session_notes(path):
+        absolute_path = get_absolute_path(path)
+        return (
+            get_folded_spelling(absolute_path) in session_notes_spellings
+            or is_same_existing_file(absolute_path, session_notes)
+        )
+
+    return names_session_notes
 
 
 def is_main_session_notes(file_path, names_session_notes):
