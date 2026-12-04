@@ -161,6 +161,31 @@ class TestHandoff:
         assert result.stderr == f"{REFUSAL_PREFIX} - hand-off destination is a symlink: {destination}\n"
         assert list(real_destination.iterdir()) == []
 
+    @pytest.mark.parametrize("child", ["scratchpad", "tasklist.md"])
+    def test_refuses_without_writing_through_a_symlink_already_sitting_at_a_destination_child(self, launch, child):
+        outside = launch.root / "outside"
+        outside.mkdir()
+        target = outside / child
+        if child == "scratchpad":
+            target.mkdir()
+        else:
+            target.write_text("UNTOUCHED\n", encoding="utf-8")
+        destination = launch.root / "dest" / "session"
+        destination.mkdir(parents=True)
+        (destination / child).symlink_to(target, target_is_directory=child == "scratchpad")
+
+        result = run_lateral(
+            "--tool", "claude",
+            *handoff_arguments(destination, tasklist=launch.sources / "tasklist.md",
+                               notes=launch.sources / "notes.md", scratchpad=launch.sources / "scratchpad"),
+            str(launch.repo), str(launch.prompt), env=launch.env)
+
+        assert_refused(result, launch.fakes)
+        assert result.stderr == f"{REFUSAL_PREFIX} - hand-off destination entry is a symlink: {destination / child}\n"
+        assert sorted(path.name for path in outside.rglob("*")) == [child]
+        if child == "tasklist.md":
+            assert target.read_text(encoding="utf-8") == "UNTOUCHED\n"
+
     def test_refuses_without_a_window_when_the_copy_fails_because_the_destination_sits_under_a_file(self, launch):
         blocker = launch.root / "blocker"
         blocker.write_text("not a dir", encoding="utf-8")
