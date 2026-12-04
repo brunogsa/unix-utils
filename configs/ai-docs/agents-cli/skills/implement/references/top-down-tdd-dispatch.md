@@ -42,7 +42,7 @@ The e2e test is the TAC's contract, so after its RED commit it is frozen.
 
 - The PR body lists every `unfreeze(e2e):` commit, so the reviewer sees each time the contract moved.
 
-The check that enforces this lock is planned as a separate task, `check-e2e-hash-lock`; until it lands, the orchestrator reads the PR's `unfreeze(e2e):` subjects into the PR body by hand.
+[`check-e2e-hash-lock.py <base>..<head>`](../scripts/check-e2e-hash-lock.py) enforces this lock, exiting 1 on a violation, and prints the `unfreeze(e2e):` commits as JSON for the PR body.
 
 ## What the orchestrator checks
 
