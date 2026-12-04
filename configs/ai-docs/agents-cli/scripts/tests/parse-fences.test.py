@@ -327,8 +327,6 @@ class TestAwkAndPythonAgree:
         assert f"opened at line {opener_line} in" in result.stderr
 
 
-# Prints, per input line, the fence state after it, the event
-# it caused, and the text after the marker run.
 AWK_EVENT_HARNESS = '{ print (in_fence + 0) "|" fence_event "|" (fence_event == "" ? "" : fence_tail) }\n'
 
 INDENTED_CORPUS = {

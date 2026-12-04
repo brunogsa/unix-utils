@@ -34,7 +34,6 @@ run_script() {
   VERDICT_ERR=$(cat "$err_file")
 }
 
-# A body of "-" writes a doc with no Open Questions section at all.
 write_doc() {
   local name="$1" body="$2"
   local path="$work_dir/$name.md"

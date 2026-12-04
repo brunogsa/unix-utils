@@ -35,8 +35,6 @@ assert_eq() {
   fi
 }
 
-# The Async delivery row nested under Failure modes mirrors the
-# real file's structure.
 taxonomy_file="$work_dir/taxonomy.md"
 cat > "$taxonomy_file" <<'EOF'
 ## Corner cases (data-shape boundaries)

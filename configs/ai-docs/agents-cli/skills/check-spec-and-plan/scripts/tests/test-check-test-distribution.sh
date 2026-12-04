@@ -360,9 +360,6 @@ it_should_fail_when_the_test_design_is_the_n_a_escape_but_a_task_with_a_very_lon
     "1" "$VERDICT_EXIT"
 }
 
-# A copy of the checker in a private tree whose plan reader fails its
-# design-tests call with the status written to design-tests-status, and
-# delegates every other subcommand to the real reader.
 stub_tree="$work_dir/stub-tree"
 build_stub_extractor_tree() {
   mkdir -p "$stub_tree/skills/check-spec-and-plan/scripts" "$stub_tree/scripts"

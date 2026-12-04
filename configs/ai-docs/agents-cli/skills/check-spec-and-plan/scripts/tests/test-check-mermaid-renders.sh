@@ -13,9 +13,6 @@ trap 'rm -rf "$work_dir"' EXIT
 export HOME="$work_dir/home"
 mkdir "$HOME"
 
-# A fake renderer stands in for mmdc, so no test launches Chromium or reaches
-# the network. It fails like mmdc on a ';' inside a diagram, and fails with no
-# stderr at all on a diagram holding SILENT.
 mkdir "$work_dir/bin"
 cat > "$work_dir/bin/mmdc" <<'STUB'
 #!/usr/bin/env bash
