@@ -1320,6 +1320,15 @@ def test_should_show_the_total_without_a_preview_when_every_task_has_an_unknown_
     assert text.splitlines()[2:] == ["1 task (0 open, 0 done, 1 other)"]
 
 
+def test_should_count_a_canceled_task_as_done_and_preview_it_struck_through(tmp_path):
+    text = tasklist_hud(tmp_path, "### ✓ 1. [#1][Spike] Try the fcntl lock\n\n**Status**: canceled\n")
+
+    assert text.splitlines()[2:] == [
+        "1 task (0 open, 1 done)",
+        completed_task_row("1. [#1][Spike] Try the fcntl lock"),
+    ]
+
+
 @pytest.mark.parametrize(
     ("thread_id", "markdown"),
     [

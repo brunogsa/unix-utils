@@ -254,6 +254,20 @@ class TestCodexTasklist:
         )
         assert tasklist.read_text(encoding="utf-8") == source
 
+    def test_should_leave_out_a_canceled_scout(self, tmp_path):
+        tasks_root = tmp_path / "codex"
+        _write_codex_tasklist(
+            tasks_root,
+            "### ✓ 3. [#3][Scout][Nit] Reword the retry log\n\n**Status**: canceled\n\n"
+            "### 4. [#4][Scout][Important] Pin the flaky fixture\n\n**Status**: pending\n",
+        )
+        out_path = tmp_path / "open-scouts.md"
+
+        completed = _run(tasks_root, out_path, vendor="codex")
+
+        assert completed.returncode == 0, completed.stderr
+        assert _section_headings(out_path) == ["## #4 [Scout][Important] Pin the flaky fixture"]
+
     @pytest.mark.parametrize("vendor", ["codex", "claude"])
     def test_should_distinguish_an_absent_tasklist_when_vendor_is_explicit(
         self, tmp_path, vendor
