@@ -21,6 +21,8 @@ from pathlib import Path
 
 HOOK = Path(__file__).resolve().parent.parent / "check-new-typescript-casts.py"
 ESLINT_OVERRIDE_VARIABLE = "TYPE_CAST_GUARD_ESLINT"
+DEFAULT_ESLINT = HOOK.parent.parent / "scripts" / "quality_metrics" / "node_tools" / "node_modules" / ".bin" / "eslint"
+HAS_ESLINT = bool(os.environ.get(ESLINT_OVERRIDE_VARIABLE)) or DEFAULT_ESLINT.is_file()
 HOOK_TIMEOUT_SECONDS = 60
 CRASH_MESSAGE = "simulated crash reading the call"
 
@@ -106,6 +108,9 @@ class TypeCastGuardTestCase(unittest.TestCase):
 
 
 class DeniedCastsTestCase(TypeCastGuardTestCase):
+    @unittest.skipUnless(
+        HAS_ESLINT, "the line number needs the pinned ESLint from `npm ci` in quality_metrics/node_tools"
+    )
     def test_should_deny_an_edit_that_adds_an_as_cast_naming_its_count_and_line(self):
         reason = self.assert_edit_denied(
             "order-service.ts", "  return parseOrder(raw);", "  return raw as Order;")
