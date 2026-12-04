@@ -106,12 +106,16 @@ def issue_path(issue_key, suffix=""):
 def _read_response(request):
     try:
         with _OPENER.open(request) as response:
-            return response.read()
+            return response.status, response.read()
     except urllib.error.HTTPError as error:
-        return error.read()
+        return error.code, error.read()
 
 
 def api_request(method, endpoint, body=""):
+    return api_request_with_status(method, endpoint, body)[1]
+
+
+def api_request_with_status(method, endpoint, body=""):
     if not method or not endpoint:
         fail(API_REQUEST_USAGE)
     validate_env()
@@ -122,10 +126,10 @@ def api_request(method, endpoint, body=""):
         headers={"Authorization": _basic_auth(), "Accept": "application/json", "Content-Type": "application/json"},
     )
     try:
-        raw = _read_response(request)
+        status, raw = _read_response(request)
     except (urllib.error.URLError, OSError, ValueError) as error:
         fail(f"Error: Failed to make Jira API request: {getattr(error, 'reason', error)}")
-    return raw.decode("utf-8", "surrogateescape").rstrip("\n")
+    return status, raw.decode("utf-8", "surrogateescape").rstrip("\n")
 
 
 def _jq_length(value):
@@ -164,6 +168,16 @@ def check_error(response):
 def require_clean(response):
     if response and not check_error(response):
         raise CommandFailed(1)
+
+
+def require_success(status, response):
+    """Fail on an HTTP error status even when the body carries
+    no Jira error JSON, such as a proxy's HTML 500 page."""
+    if status < 400:
+        return
+    if check_error(response):
+        write_err(f"Error: Jira API returned HTTP {status}\n")
+    raise CommandFailed(1)
 
 
 def print_checked(response):

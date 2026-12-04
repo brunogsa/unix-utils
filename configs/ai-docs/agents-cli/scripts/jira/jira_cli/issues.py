@@ -1,9 +1,9 @@
 import urllib.parse
 
 from jira_cli.core import (
-    NOT_JSON, CommandFailed, api_request, check_error, fail, issue_path, jq_text, load_json, padded,
-    parse_fields_object, parse_json_argument, print_checked, require_clean, to_json, validate_env,
-    write_err, write_out,
+    NOT_JSON, CommandFailed, api_request, api_request_with_status, check_error, fail, issue_path, jq_text,
+    load_json, padded, parse_fields_object, parse_json_argument, print_checked, require_clean,
+    require_success, to_json, validate_env, write_err, write_out,
 )
 
 SEARCH_PATH = "/rest/api/3/search/jql"
@@ -32,9 +32,13 @@ def get_jira_issue(arguments):
     print_checked(api_request("GET", issue_path(issue_key, "?fields=" + urllib.parse.quote(fields or DEFAULT_ISSUE_FIELDS, safe=",._-"))))
 
 
-def create_issue_response(project, issue_type, summary, extra_fields):
+def _create_body(project, issue_type, summary, extra_fields):
     fields = {"project": {"key": project}, "issuetype": {"name": issue_type}, "summary": summary}
-    return api_request("POST", CREATE_PATH, to_json({"fields": {**fields, **extra_fields}}))
+    return to_json({"fields": {**fields, **extra_fields}})
+
+
+def create_issue_response(project, issue_type, summary, extra_fields):
+    return api_request("POST", CREATE_PATH, _create_body(project, issue_type, summary, extra_fields))
 
 
 def create_jira_issue(arguments):
@@ -50,7 +54,7 @@ def create_jira_issue(arguments):
 
 
 def update_issue(issue_key, fields):
-    require_clean(api_request("PUT", issue_path(issue_key),to_json({"fields": fields})))
+    require_success(*api_request_with_status("PUT", issue_path(issue_key), to_json({"fields": fields})))
     write_out(f"Issue {issue_key} updated successfully\n")
 
 
@@ -86,7 +90,10 @@ def _created_key(response):
 
 def _create_for_upsert(project, issue_type, summary, extra_fields):
     write_err("No existing issue found, creating new...\n")
-    response = create_issue_response(project, issue_type, summary, extra_fields)
+    status, response = api_request_with_status(
+        "POST", CREATE_PATH, _create_body(project, issue_type, summary, extra_fields),
+    )
+    require_success(status, response)
     if not check_error(response):
         raise CommandFailed(1)
     new_key = _created_key(response)

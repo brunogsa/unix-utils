@@ -9,6 +9,7 @@ LABELS_ERROR_LINES = (
     "Error: Jira API returned error messages:\n"
     "Field 'labels' cannot be set. It is not on the appropriate screen.\n"
 )
+HTML_500 = "<html><body><h1>500 Internal Server Error</h1></body></html>"
 CREATED = '{"id":"10042","key":"PROJ-8","self":"https://acme.atlassian.net/rest/api/3/issue/10042"}'
 
 
@@ -234,6 +235,26 @@ class TestUpsertJiraIssue:
         assert result.returncode == 1
         assert result.stdout == ""
         assert result.stderr == "No existing issue found, creating new...\n" + LABELS_ERROR_LINES
+
+    def test_exits_one_with_the_status_when_the_update_fails_with_an_html_page(self, env, jira):
+        jira.reply("POST", SEARCH_PATH, 200, '{"issues":[{"key":"PROJ-7"}]}')
+        jira.reply("PUT", "/rest/api/3/issue/PROJ-7", 500, HTML_500)
+
+        result = run_jira(env, "upsert-jira-issue", "PROJ", "Story", "Checkout retries", '{"labels":["team-a"]}')
+
+        assert result.returncode == 1
+        assert result.stdout == ""
+        assert result.stderr == "Found existing issue: PROJ-7, updating...\nError: Jira API returned HTTP 500\n"
+
+    def test_exits_one_with_the_status_when_the_create_fails_with_an_html_page(self, env, jira):
+        jira.reply("POST", SEARCH_PATH, 200, '{"issues":[]}')
+        jira.reply("POST", CREATE_PATH, 500, HTML_500)
+
+        result = run_jira(env, "upsert-jira-issue", "PROJ", "Story", "Checkout retries")
+
+        assert result.returncode == 1
+        assert result.stdout == ""
+        assert result.stderr == "No existing issue found, creating new...\nError: Jira API returned HTTP 500\n"
 
     def test_prints_usage_without_a_summary(self, env):
         result = run_jira(env, "upsert-jira-issue", "PROJ", "Story")
