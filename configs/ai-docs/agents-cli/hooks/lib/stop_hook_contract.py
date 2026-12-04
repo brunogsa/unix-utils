@@ -1,14 +1,9 @@
 import json
 import sys
 
-from .hook_vendor_adapter import get_field_text, json_object_or_none
+from .hook_vendor_adapter import get_field_text
 
 WAKING_TASK_TYPES = ("subagent", "workflow")
-
-
-def read_stop_payload(stdin):
-    text = stdin.read().decode("utf-8", "replace")
-    return json_object_or_none(text) or {}
 
 
 def is_reentered_stop(payload):

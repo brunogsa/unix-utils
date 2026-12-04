@@ -5,8 +5,8 @@ import json
 import sys
 from pathlib import Path
 
-from lib.hook_vendor_adapter import BLOCKING_EXIT_CODE, get_field_text
-from lib.stop_hook_contract import count_waking_background_tasks, is_reentered_stop, print_block, read_stop_payload
+from lib.hook_vendor_adapter import BLOCKING_EXIT_CODE, get_field_text, read_payload_or_empty
+from lib.stop_hook_contract import count_waking_background_tasks, is_reentered_stop, print_block
 
 MID_FLIGHT_PHASES = ("tasks", "gates", "tails")
 CHECK_FLAG = "--check"
@@ -100,7 +100,7 @@ def main(args, stdin=sys.stdin.buffer):
             file=sys.stderr,
         )
         return BLOCKING_EXIT_CODE
-    payload = read_stop_payload(stdin)
+    payload = read_payload_or_empty(stdin)
     if is_check:
         return answer_check(payload)
     session_id = get_field_text(payload.get("session_id"))

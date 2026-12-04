@@ -3,7 +3,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from lib.stop_hook_contract import is_reentered_stop, print_block, read_stop_payload
+from lib.hook_vendor_adapter import read_payload_or_empty
+from lib.stop_hook_contract import is_reentered_stop, print_block
 
 CHECKER = Path(__file__).resolve().parent / "check-rename-references.py"
 DANGLING_REFERENCE_EXIT_CODE = 1
@@ -23,7 +24,7 @@ def get_dangling_reference_fail_lines(args):
 
 
 def main(args, stdin=sys.stdin.buffer):
-    if is_reentered_stop(read_stop_payload(stdin)) or not CHECKER.is_file():
+    if is_reentered_stop(read_payload_or_empty(stdin)) or not CHECKER.is_file():
         return ALLOWED
     fail_lines = get_dangling_reference_fail_lines(args)
     if fail_lines:

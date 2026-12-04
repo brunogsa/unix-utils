@@ -5,7 +5,7 @@ import sys
 import time
 from pathlib import Path
 
-from lib.hook_vendor_adapter import BLOCKING_EXIT_CODE, get_field_text, json_object_or_none
+from lib.hook_vendor_adapter import BLOCKING_EXIT_CODE, get_field_text, read_payload_or_empty
 
 ALLOWED = 0
 SEARCH_LIMIT = 6
@@ -72,7 +72,7 @@ def record_search_and_count_window(state_file):
 
 
 def main(args, stdin=sys.stdin.buffer):
-    payload = json_object_or_none(stdin.read().decode("utf-8", "replace")) or {}
+    payload = read_payload_or_empty(stdin)
     session_key = get_session_key(payload)
     if not session_key:
         return ALLOWED

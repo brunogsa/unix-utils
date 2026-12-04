@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 from typing import NamedTuple
 
-from lib.hook_vendor_adapter import get_field_text, json_object_or_none
+from lib.hook_vendor_adapter import get_field_text, read_payload_or_empty
 
 STATE_FILE_DIR = "/tmp"
 MID_FLIGHT_PHASES = ("tasks", "gates", "tails")
@@ -123,7 +123,7 @@ def build_reminder(states):
 
 
 def main(stdin=sys.stdin.buffer):
-    payload = json_object_or_none(stdin.read().decode("utf-8", "replace")) or {}
+    payload = read_payload_or_empty(stdin)
     session_id = get_field_text(payload.get("session_id"))
     if not session_id or get_field_text(payload.get("agent_id")):
         return 0

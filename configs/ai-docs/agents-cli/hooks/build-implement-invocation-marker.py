@@ -3,8 +3,7 @@ import re
 import sys
 from pathlib import Path
 
-from lib.hook_vendor_adapter import get_field_text
-from lib.stop_hook_contract import read_stop_payload
+from lib.hook_vendor_adapter import get_field_text, read_payload_or_empty
 
 IMPLEMENT_COMMAND = re.compile(r"[ \t\n\r\f\v]*/implement(?:[ \t\n\r\f\v]|\Z)")
 ALLOWED = 0
@@ -25,7 +24,7 @@ def write_implement_expected_marker(session_id):
 
 
 def main(args, stdin=sys.stdin.buffer):
-    payload = read_stop_payload(stdin)
+    payload = read_payload_or_empty(stdin)
     session_id = get_field_text(payload.get("session_id"))
     prompt = get_field_text(payload.get("prompt"))
     if session_id and IMPLEMENT_COMMAND.match(prompt):

@@ -355,6 +355,11 @@ def json_object_or_none(text):
     return value if isinstance(value, dict) else None
 
 
+def read_payload_or_empty(stdin):
+    text = stdin.read().decode("utf-8", "replace")
+    return json_object_or_none(text) or {}
+
+
 def read_hook_call(stdin):
     """Parse stdin once; block unless it is a JSON object."""
     raw = stdin.read()
