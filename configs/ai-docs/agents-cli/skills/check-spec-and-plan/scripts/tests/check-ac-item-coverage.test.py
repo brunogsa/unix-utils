@@ -1,0 +1,188 @@
+"""Blackbox CLI tests for check-ac-item-coverage.py.
+
+Fixtures: each test writes its own spec to tmp_path, built from
+the spec template's Testable Acceptance Criteria shape: an
+`**E<n>:**` list under Corner cases, an `**F<n>:**` list under
+Failure modes, and a `**Covers:**` line under each corner and
+failure AC.
+
+Usage:
+  pytest scripts/tests/check-ac-item-coverage.test.py
+"""
+
+import subprocess
+import sys
+from pathlib import Path
+
+SCRIPT = Path(__file__).parent.parent / "check-ac-item-coverage.py"
+
+HAPPY = "#### Happy path\n\n### AC-1: When the operator exports a batch, the system shall stream a CSV\n\n"
+
+
+def corner(items, acs):
+    return "#### Corner cases\n\n**Edge inputs and states**\n\n" + items + "\n" + acs
+
+
+def failure(items, acs):
+    return "#### Failure modes\n\n**What can go wrong in the happy path**\n\n" + items + "\n" + acs
+
+
+def ac(number, covers=None):
+    covers_line = f"**Covers:** {covers}\n" if covers is not None else ""
+    return (
+        f"### AC-{number}: When the batch hits case {number}, the system shall answer it\n"
+        f"{covers_line}<details>\n<summary>Scenario</summary>\n\n- **Given** a batch\n\n</details>\n\n"
+    )
+
+
+def spec_text(corner_part, failure_part):
+    return (
+        "# Spec\n\n## Testable Acceptance Criteria\n\n" + HAPPY + corner_part + failure_part + "## Open Questions\n\nNone.\n"
+    )
+
+
+def write_spec(tmp_path, text):
+    spec = tmp_path / "spec_export.md"
+    spec.write_text(text)
+    return spec
+
+
+def run_checker(*paths):
+    return subprocess.run([sys.executable, str(SCRIPT), *map(str, paths)], capture_output=True, text=True)
+
+
+EDGE_ITEMS = "- **E1:** an empty batch\n"
+EDGE_ACS = ac(2, "E1")
+
+
+# Happy cases
+
+
+def test_should_pass_when_every_edge_and_failure_item_is_cited_by_an_acceptance_criterion(tmp_path):
+    spec = write_spec(
+        tmp_path,
+        spec_text(
+            corner(EDGE_ITEMS, EDGE_ACS),
+            failure("- **F1:** the row cap is exceeded\n- **F2:** the disk is full\n", ac(3, "F1, F2")),
+        ),
+    )
+    result = run_checker(spec)
+    assert (result.returncode, result.stdout) == (0, ""), result.stderr
+
+
+def test_should_pass_an_item_no_criterion_cites_when_it_is_marked_not_applicable_with_a_reason(tmp_path):
+    spec = write_spec(
+        tmp_path,
+        spec_text(
+            corner(EDGE_ITEMS, EDGE_ACS),
+            failure("- **F1:** the row cap is exceeded\n- **F2:** N/A - the export never writes to disk\n", ac(3, "F1")),
+        ),
+    )
+    result = run_checker(spec)
+    assert (result.returncode, result.stdout) == (0, ""), result.stderr
+
+
+def test_should_ignore_item_and_covers_shapes_inside_a_fenced_block(tmp_path):
+    fenced = "```\n- **F9:** quoted example item\n```\n\n"
+    spec = write_spec(
+        tmp_path,
+        spec_text(corner(EDGE_ITEMS, EDGE_ACS), failure("- **F1:** the row cap is exceeded\n" + fenced, ac(3, "F1"))),
+    )
+    result = run_checker(spec)
+    assert (result.returncode, result.stdout) == (0, ""), result.stderr
+
+
+# Failure scenarios
+
+
+def test_should_fail_naming_a_failure_item_that_no_criterion_cites_and_is_not_marked_not_applicable(tmp_path):
+    spec = write_spec(
+        tmp_path,
+        spec_text(
+            corner(EDGE_ITEMS, EDGE_ACS),
+            failure("- **F1:** the row cap is exceeded\n- **F2:** the disk is full\n", ac(3, "F1")),
+        ),
+    )
+    result = run_checker(spec)
+    assert result.returncode == 1
+    assert "F2" in result.stdout
+    assert "F1" not in result.stdout
+
+
+def test_should_fail_an_item_marked_not_applicable_without_a_reason(tmp_path):
+    spec = write_spec(
+        tmp_path,
+        spec_text(
+            corner(EDGE_ITEMS + "- **E2:** N/A\n", EDGE_ACS),
+            failure("- **F1:** the row cap is exceeded\n", ac(3, "F1")),
+        ),
+    )
+    result = run_checker(spec)
+    assert result.returncode == 1
+    assert "E2" in result.stdout
+
+
+def test_should_fail_a_corner_case_criterion_with_no_covers_line(tmp_path):
+    spec = write_spec(
+        tmp_path,
+        spec_text(
+            corner(EDGE_ITEMS, EDGE_ACS + ac(4)),
+            failure("- **F1:** the row cap is exceeded\n", ac(3, "F1")),
+        ),
+    )
+    result = run_checker(spec)
+    assert result.returncode == 1
+    assert "AC-4" in result.stdout
+
+
+def test_should_fail_a_failure_mode_criterion_that_cites_only_an_edge_item(tmp_path):
+    spec = write_spec(
+        tmp_path,
+        spec_text(
+            corner(EDGE_ITEMS, EDGE_ACS),
+            failure("- **F1:** the row cap is exceeded\n", ac(3, "F1") + ac(5, "E1")),
+        ),
+    )
+    result = run_checker(spec)
+    assert result.returncode == 1
+    assert "AC-5" in result.stdout
+
+
+def test_should_fail_a_covers_line_citing_an_item_no_list_defines(tmp_path):
+    spec = write_spec(
+        tmp_path,
+        spec_text(
+            corner(EDGE_ITEMS, EDGE_ACS),
+            failure("- **F1:** the row cap is exceeded\n", ac(3, "F1, F7")),
+        ),
+    )
+    result = run_checker(spec)
+    assert result.returncode == 1
+    assert "F7" in result.stdout
+
+
+def test_should_fail_a_spec_whose_failure_modes_list_no_item(tmp_path):
+    spec = write_spec(tmp_path, spec_text(corner(EDGE_ITEMS, EDGE_ACS), failure("", ac(3))))
+    result = run_checker(spec)
+    assert result.returncode == 1
+    assert "F<n>" in result.stdout
+
+
+def test_should_fail_a_spec_with_no_testable_acceptance_criteria_section(tmp_path):
+    spec = write_spec(tmp_path, "# Spec\n\n## Background\n\n- **E1:** an empty batch\n")
+    result = run_checker(spec)
+    assert result.returncode == 1
+    assert "## Testable Acceptance Criteria" in result.stdout
+
+
+def test_should_exit_2_with_usage_when_given_no_file():
+    result = run_checker()
+    assert result.returncode == 2
+    assert "usage:" in result.stderr
+
+
+def test_should_exit_2_naming_the_file_when_the_spec_is_missing(tmp_path):
+    missing = tmp_path / "absent.md"
+    result = run_checker(missing)
+    assert result.returncode == 2
+    assert str(missing) in result.stderr
