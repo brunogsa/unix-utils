@@ -58,6 +58,10 @@ cloud-deploy/
     └── azure.md
 ```
 
+- [Instruction] Keep a SKILL.md body tool-neutral, putting steps that differ by tool in `references/claude-code.md` or `references/codex.md` behind a pointer saying when to read each.
+  - [Why] A session runs one tool, so the other tool's file never enters context.
+  - [Example] A skill whose body states the shared rules, then points to `references/codex.md` for the CLI commands and to `references/claude-code.md` for the Task tool calls.
+
 ## Absorbed skill-creator tooling
 
 `scripts/`, `agents/`, `references/schemas.md`, `eval-viewer/`, and `assets/` are absorbed locally from Anthropic's `skill-creator` plugin, not loaded at runtime.
