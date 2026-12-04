@@ -71,8 +71,9 @@
 #   skill): the Stop hook's block reason names `trash
 #   /tmp/implement_<session_id>.expected`.
 #
-#   It says trash rather than rm because check-file-removal-recoverability.sh
-#   blocks rm on /tmp paths.
+#   It says trash rather than rm because
+#   check-file-removal-recoverability.py blocks rm on /tmp
+#   paths.
 #
 # Coverage limits - real gaps, stated so no reader assumes this
 # is total:

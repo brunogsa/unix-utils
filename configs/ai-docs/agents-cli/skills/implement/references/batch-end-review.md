@@ -197,7 +197,7 @@ When quality-gate ran, require `.quality_gate.publication_gate` to be `clear` be
 
 7. **Finalize the phase.**
    - Set `phase: "presented"`, then dispose of the state file with `trash <state-file>`, never `rm`.
-   - It lives in `/tmp`, outside any git repo, the unrecoverable case `check-file-removal-recoverability.sh` blocks `rm` on.
+   - It lives in `/tmp`, outside any git repo, the unrecoverable case `check-file-removal-recoverability.py` blocks `rm` on.
    - With the last state file, `trash /tmp/implement_<session_id>.expected` if present; left armed, it blocks this Stop.
    - The Stop hook releases on this phase; a presented batch is never resumed.
    - **`presented` is written here and nowhere earlier.**

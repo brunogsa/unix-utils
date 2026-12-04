@@ -307,7 +307,7 @@ class StopHookStateFileGuardTestCase(unittest.TestCase):
         self.assertIn(
             f"trash {marker_path(self.sid)}", decision["reason"],
             msg="an aborted pre-flight leaves the marker behind; the reason must "
-                "say how to clear it, and with trash (check-file-removal-recoverability.sh blocks rm "
+                "say how to clear it, and with trash (check-file-removal-recoverability.py blocks rm "
                 "on /tmp paths)")
 
     def test_should_leave_the_marker_in_place_when_it_blocks_so_a_later_stop_still_blocks(self):
