@@ -1,0 +1,236 @@
+"""Blackbox tests for the post-codex-session-state-reinject.py hook.
+
+Each test runs the real hook as a subprocess with a SessionStart
+JSON payload on stdin. The session scratchpad lives under the real
+Codex scratch root, keyed by a session id only this file uses, and
+each test removes it afterwards. The tasklist is written through
+run-tasklist.py, the CLI Codex sessions edit it with.
+
+Usage:
+  ./run-tests.py configs/ai-docs/agents-cli/hooks/tests/\
+post-codex-session-state-reinject.test.py
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import uuid
+from pathlib import Path
+
+import pytest
+
+AGENTS_CLI = Path(__file__).resolve().parents[2]
+HOOK = AGENTS_CLI / "hooks" / "post-codex-session-state-reinject.py"
+RUN_TASKLIST = AGENTS_CLI / "scripts" / "run-tasklist.py"
+CODEX_SCRATCH_ROOT = Path("/tmp/agent-cli/codex")
+SESSION_ID_NAMESPACE = uuid.UUID("0c0de5e5-7a5c-4e11-9b0b-5e55107e1d01")
+NOTES_CAP_BYTES = 6000
+
+EDIT_LINE = (
+    "Edit it only through: python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/run-tasklist.py"
+    " <add|start|done|cancel|drop|block|edit|list|validate>"
+)
+SKILL_LINE = "Load the track-session-tasks skill if you need the tasklist rules."
+NOTES = "## Findings\n\n- The parser rejects CRLF headings (scripts/codex_tasklist.py:43).\n"
+
+
+@pytest.fixture
+def session_id(request):
+    # pytest.ini runs 3 xdist workers against the one shared scratch root, so each test needs its own session.
+    return str(uuid.uuid5(SESSION_ID_NAMESPACE, request.node.nodeid))
+
+
+@pytest.fixture
+def scratchpad(session_id):
+    session = CODEX_SCRATCH_ROOT / session_id
+    shutil.rmtree(session, ignore_errors=True)
+    path = session / "scratchpad"
+    path.mkdir(parents=True)
+    yield path
+    shutil.rmtree(session, ignore_errors=True)
+
+
+def codex_env(thread_id=None):
+    env = {name: value for name, value in os.environ.items() if name != "CODEX_THREAD_ID"}
+    if thread_id is not None:
+        env["CODEX_THREAD_ID"] = thread_id
+    return env
+
+
+def run_hook(payload, thread_id=None):
+    return subprocess.run(
+        [sys.executable, str(HOOK)],
+        input=payload if isinstance(payload, str) else json.dumps(payload),
+        env=codex_env(thread_id),
+        capture_output=True,
+        text=True,
+    )
+
+
+def session_start(source, session_id):
+    return {"session_id": session_id, "hook_event_name": "SessionStart", "source": source}
+
+
+def run_tasklist(tasklist, *args):
+    completed = subprocess.run(
+        [sys.executable, str(RUN_TASKLIST), "--file", str(tasklist), *args],
+        capture_output=True,
+        text=True,
+        env=codex_env(),
+    )
+    assert completed.returncode == 0, completed.stderr
+
+
+def write_deploy_chain(scratchpad):
+    tasklist = scratchpad / "tasklist.md"
+    run_tasklist(tasklist, "add", "--category", "Task", "--title", "Build the parser")
+    run_tasklist(tasklist, "add", "--category", "Task", "--title", "Write the CLI", "--blocked-by", "1")
+    run_tasklist(tasklist, "add", "--category", "Task", "--title", "Deploy", "--blocked-by", "1,2")
+    run_tasklist(tasklist, "done", "1")
+    run_tasklist(tasklist, "start", "2")
+    return tasklist
+
+
+def additional_context(result):
+    assert result.returncode == 0, result.stderr
+    output = json.loads(result.stdout)["hookSpecificOutput"]
+    assert output["hookEventName"] == "SessionStart"
+    return output["additionalContext"]
+
+
+class TestReinjection:
+    @pytest.mark.parametrize("source", ["compact", "resume"])
+    def test_puts_the_open_tasks_the_tasklist_cli_and_the_notes_back_in_context(self, scratchpad, session_id, source):
+        tasklist = write_deploy_chain(scratchpad)
+        notes = scratchpad / "notes.md"
+        notes.write_text(NOTES, encoding="utf-8")
+
+        context = additional_context(run_hook(session_start(source, session_id)))
+
+        assert context == (
+            "This session's tasklist and notes, re-read from its Codex scratchpad.\n"
+            "\n"
+            f"Tasklist: {tasklist}\n"
+            "Open tasks:\n"
+            "#2 [in_progress] [Task] Write the CLI\n"
+            "#3 [pending] [Task] Deploy 🔒 blocked by #2\n"
+            f"{EDIT_LINE}\n"
+            f"{SKILL_LINE}\n"
+            "\n"
+            f"Notes: {notes}\n"
+            f"{NOTES}"
+        )
+
+    def test_leaves_out_completed_and_canceled_tasks(self, scratchpad, session_id):
+        tasklist = write_deploy_chain(scratchpad)
+        run_tasklist(tasklist, "cancel", "3")
+
+        context = additional_context(run_hook(session_start("compact", session_id)))
+
+        assert "Build the parser" not in context
+        assert "Deploy" not in context
+        assert "#2 [in_progress] [Task] Write the CLI" in context
+
+    def test_says_there_are_no_open_tasks_when_every_task_is_finished(self, scratchpad, session_id):
+        tasklist = scratchpad / "tasklist.md"
+        run_tasklist(tasklist, "add", "--category", "Task", "--title", "Build the parser")
+        run_tasklist(tasklist, "done", "1")
+
+        context = additional_context(run_hook(session_start("compact", session_id)))
+
+        assert "Open tasks: none\n" in context
+
+    def test_injects_only_the_tasklist_when_the_session_has_no_notes(self, scratchpad, session_id):
+        tasklist = write_deploy_chain(scratchpad)
+
+        context = additional_context(run_hook(session_start("compact", session_id)))
+
+        assert f"Tasklist: {tasklist}\n" in context
+        assert context.endswith(f"{SKILL_LINE}\n")
+        assert "Notes:" not in context
+
+    def test_injects_only_the_notes_when_the_session_has_no_tasklist(self, scratchpad, session_id):
+        notes = scratchpad / "notes.md"
+        notes.write_text(NOTES, encoding="utf-8")
+
+        context = additional_context(run_hook(session_start("compact", session_id)))
+
+        assert context.endswith(f"Notes: {notes}\n{NOTES}")
+        assert "Tasklist:" not in context
+        assert "run-tasklist.py" not in context
+
+    def test_resolves_the_session_from_the_codex_thread_id_when_the_payload_names_none(self, scratchpad, session_id):
+        notes = scratchpad / "notes.md"
+        notes.write_text(NOTES, encoding="utf-8")
+
+        context = additional_context(run_hook({"source": "compact"}, thread_id=session_id))
+
+        assert f"Notes: {notes}\n" in context
+
+
+class TestNotesCap:
+    def test_injects_only_the_first_6000_bytes_and_points_at_the_file_for_the_rest(self, scratchpad, session_id):
+        notes = scratchpad / "notes.md"
+        kept = "k" * NOTES_CAP_BYTES
+        notes.write_text(kept + "DROPPED TAIL", encoding="utf-8")
+
+        context = additional_context(run_hook(session_start("compact", session_id)))
+
+        assert context.endswith(
+            f"Notes: {notes}\n{kept}\n"
+            f"[notes cut at {NOTES_CAP_BYTES} of {NOTES_CAP_BYTES + 12} bytes; read the rest in {notes}]\n"
+        )
+
+    def test_survives_a_cut_that_lands_inside_a_multibyte_character(self, scratchpad, session_id):
+        notes = scratchpad / "notes.md"
+        notes.write_text("k" * (NOTES_CAP_BYTES - 1) + "é and more", encoding="utf-8")
+
+        context = additional_context(run_hook(session_start("compact", session_id)))
+
+        assert "k" * (NOTES_CAP_BYTES - 1) in context
+        assert "and more" not in context
+        assert f"[notes cut at {NOTES_CAP_BYTES} of " in context
+
+
+class TestNothingToInject:
+    def test_prints_nothing_when_the_session_has_neither_tasklist_nor_notes(self, scratchpad, session_id):
+        result = run_hook(session_start("compact", session_id))
+
+        assert result.returncode == 0
+        assert result.stdout == ""
+
+    @pytest.mark.parametrize(
+        "payload",
+        [pytest.param("{not json", id="not JSON"), pytest.param("[1, 2]", id="JSON array")],
+    )
+    def test_prints_nothing_and_lets_the_session_start_on_malformed_stdin(self, scratchpad, session_id, payload):
+        (scratchpad / "notes.md").write_text(NOTES, encoding="utf-8")
+
+        result = run_hook(payload, thread_id=session_id)
+
+        assert result.returncode == 0
+        assert result.stdout == ""
+
+    @pytest.mark.parametrize(
+        ("payload", "thread_id"),
+        [
+            pytest.param({"source": "compact"}, None, id="no session id anywhere"),
+            pytest.param(session_start("compact", "../escape"), None, id="not a session id"),
+        ],
+    )
+    def test_prints_nothing_when_no_session_scratchpad_can_be_resolved(self, payload, thread_id):
+        result = run_hook(payload, thread_id=thread_id)
+
+        assert result.returncode == 0
+        assert result.stdout == ""
+
+    def test_prints_nothing_and_lets_the_session_start_when_the_tasklist_is_unreadable(self, scratchpad, session_id):
+        tasklist = write_deploy_chain(scratchpad)
+        tasklist.chmod(0)
+
+        result = run_hook(session_start("compact", session_id))
+
+        assert result.returncode == 0
+        assert result.stdout == ""

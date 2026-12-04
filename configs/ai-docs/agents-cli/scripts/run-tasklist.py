@@ -26,8 +26,6 @@ from pathlib import Path
 
 from codex_scratchpad import reuse_legacy_scratchpad, scratchpad_path
 from codex_tasklist import (
-    DONE_PRIORITY,
-    HEADING_LABELS,
     NewTask,
     TasklistError,
     add_task,
@@ -35,8 +33,8 @@ from codex_tasklist import (
     edit_title,
     set_blocked_by,
     set_status,
-    status_priority,
     task_blocks,
+    task_rows,
     tasklist_segments,
     validate,
 )
@@ -132,24 +130,6 @@ def apply_change(args, path):
         updated, headline = changed_markdown(args, markdown)
         write_atomically(path, updated)
     return updated, headline
-
-
-def task_rows(markdown, *, open_only):
-    blocks = task_blocks(tasklist_segments(markdown))
-    done_ids = {block.task_id for block in blocks if status_priority(block.status) == DONE_PRIORITY}
-    rows = []
-    for block in blocks:
-        is_done = block.task_id in done_ids
-        if open_only and is_done:
-            continue
-        heading = HEADING_LABELS.match(block.heading)
-        labels_after_id = heading["labels"].split("]", 1)[1]
-        row = f"#{block.task_id} [{block.status or 'pending'}] {labels_after_id} {heading['title']}"
-        unmet_ids = [prerequisite for prerequisite in block.prerequisite_ids if prerequisite not in done_ids]
-        if unmet_ids and not is_done:
-            row += " 🔒 blocked by " + ", ".join(f"#{prerequisite}" for prerequisite in unmet_ids)
-        rows.append(row)
-    return rows
 
 
 def read_markdown(path):

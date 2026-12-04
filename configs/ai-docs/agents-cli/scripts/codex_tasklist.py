@@ -381,10 +381,36 @@ def edit_title(markdown, task_id, title):
     title = checked_line(title, "title")
 
     def retitled(_, block):
-        labels = HEADING_LABELS.match(block.heading)["labels"]
-        return replace(block, heading=f"{labels} {title}")
+        labels = HEADING_LABELS.match(block.heading)
+        if labels is None:
+            raise TasklistError(f"task #{task_id} heading has no closed [label] to keep: {block.heading}")
+        return replace(block, heading=f"{labels['labels']} {title}")
 
     return changed_task(markdown, task_id, retitled)
+
+
+def task_row_text(heading):
+    labels = HEADING_LABELS.match(heading)
+    if labels is None:
+        return heading.split(". ", 1)[1]
+    labels_after_id = labels["labels"].split("]", 1)[1]
+    return f"{labels_after_id} {labels['title']}"
+
+
+def task_rows(markdown, *, open_only):
+    blocks = task_blocks(tasklist_segments(markdown))
+    done_ids = {block.task_id for block in blocks if status_priority(block.status) == DONE_PRIORITY}
+    rows = []
+    for block in blocks:
+        is_done = block.task_id in done_ids
+        if open_only and is_done:
+            continue
+        row = f"#{block.task_id} [{block.status or 'pending'}] {task_row_text(block.heading)}"
+        unmet_ids = [prerequisite for prerequisite in block.prerequisite_ids if prerequisite not in done_ids]
+        if unmet_ids and not is_done:
+            row += " 🔒 blocked by " + ", ".join(f"#{prerequisite}" for prerequisite in unmet_ids)
+        rows.append(row)
+    return rows
 
 
 def drop_task(markdown, task_id):

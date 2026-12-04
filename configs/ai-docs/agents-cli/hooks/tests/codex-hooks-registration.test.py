@@ -29,6 +29,9 @@ TDD_CODER_GATE_COMMAND = (
 EXPLORE_MANDATE_SCRIPT ="check-repeated-main-session-searches.sh"
 TMUX_COMPACT_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/render-codex-tmux-compaction-count.py"
 TMUX_STATE_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/post-codex-tmux-attention-state.py"
+SESSION_STATE_REINJECT_COMMAND = (
+    "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/post-codex-session-state-reinject.py"
+)
 
 
 def load_hooks_file():
@@ -137,6 +140,33 @@ def test_compact_session_start_keeps_the_implement_reminder_without_updating_the
 
     assert any("post-implement-progress-reminder.sh" in command for command in commands)
     assert all("tmux" not in command for command in commands)
+
+
+@pytest.mark.parametrize("source", ["compact", "resume"])
+def test_reinjects_the_session_tasklist_and_notes_after_a_codex_compaction_or_resume(source):
+    assert SESSION_STATE_REINJECT_COMMAND in commands_for_matcher("SessionStart", source)
+
+
+@pytest.mark.parametrize("source", ["startup", "clear", "fork"])
+def test_leaves_a_fresh_or_forked_codex_session_without_the_tasklist_and_notes_reinjection(source):
+    commands = commands_for_matcher("SessionStart", source) + commands_for_every_source("SessionStart")
+
+    assert SESSION_STATE_REINJECT_COMMAND not in commands
+
+
+def test_registers_the_tasklist_and_notes_reinjection_as_its_own_entry_beside_the_compact_implement_reminder():
+    groups = load_hooks_file()["hooks"]["SessionStart"]
+    reinject_groups = [
+        group for group in groups
+        if SESSION_STATE_REINJECT_COMMAND in [hook["command"] for hook in group["hooks"]]
+    ]
+    implement_reminder_groups = [
+        group for group in groups
+        if any("post-implement-progress-reminder.sh" in hook["command"] for hook in group["hooks"])
+    ]
+
+    assert [group["matcher"] for group in reinject_groups] == ["compact|resume"]
+    assert [group["matcher"] for group in implement_reminder_groups] == ["compact"]
 
 
 @pytest.mark.parametrize(

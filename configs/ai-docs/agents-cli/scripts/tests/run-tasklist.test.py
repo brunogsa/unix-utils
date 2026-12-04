@@ -196,8 +196,27 @@ class TestBlockAndEdit:
 
         assert completed.stdout == "#1 [pending] [Task] Build the strict parser\n"
 
+    def test_should_refuse_to_retitle_a_hand_written_heading_whose_label_is_never_closed(self, tmp_path):
+        tasklist = tmp_path / "tasklist.md"
+        tasklist.write_text("### 1. [Task Build the parser\n\n**Status**: pending\n", encoding="utf-8")
+
+        completed = _run(tasklist, "edit", "1", "--title", "Build the strict parser")
+
+        assert completed.returncode == 2
+        assert "1. [Task Build the parser" in completed.stderr
+        assert tasklist.read_text(encoding="utf-8") == "### 1. [Task Build the parser\n\n**Status**: pending\n"
+
 
 class TestList:
+    def test_should_list_a_hand_written_heading_whose_label_is_never_closed_by_its_raw_text(self, tmp_path):
+        tasklist = tmp_path / "tasklist.md"
+        tasklist.write_text("### 1. [Task Build the parser\n\n**Status**: pending\n", encoding="utf-8")
+
+        completed = _run(tasklist, "list")
+
+        assert completed.returncode == 0, completed.stderr
+        assert completed.stdout == "#1 [pending] [Task Build the parser\n"
+
     def test_should_list_every_task_by_default_and_only_unfinished_ones_with_open(self, tmp_path):
         tasklist = tmp_path / "tasklist.md"
         _build_deploy_chain(tasklist)
