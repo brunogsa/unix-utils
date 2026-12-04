@@ -135,14 +135,9 @@ COMMANDS = {"list": list_criteria, "validate": validate_assignment, "check-body"
 
 
 def find_evidence_misses(body, *, titles, stack, position):
-    evidence = read_section(body, heading=EVIDENCE_HEADING, end=NEXT_SECTION)
+    evidence = read_evidence_outside_out_of_scope(body)
     if evidence is None:
         return ["no Evidências section"]
-    # The out-of-scope list may sit as a subsection of Evidências,
-    # and the later criteria it quotes are not evidence.
-    out_of_scope = read_section(evidence, heading=OUT_OF_SCOPE_HEADING, end=NEXT_HEADING)
-    if out_of_scope:
-        evidence = evidence.replace(out_of_scope, "")
 
     this_pr = stack[position]
     failures = [
@@ -156,6 +151,15 @@ def find_evidence_misses(body, *, titles, stack, position):
             if names_criterion(evidence, criterion=criterion, title=titles.get(criterion)):
                 failures.append(f"Evidências lists {criterion}, which belongs to {other.label}")
     return failures
+
+
+def read_evidence_outside_out_of_scope(body):
+    """The Evidências section minus an out-of-scope subsection
+    inside it, or None when the body has no Evidências
+    section."""
+    evidence = read_section(body, heading=EVIDENCE_HEADING, end=NEXT_SECTION)
+    out_of_scope = evidence and read_section(evidence, heading=OUT_OF_SCOPE_HEADING, end=NEXT_HEADING)
+    return evidence.replace(out_of_scope, "") if out_of_scope else evidence
 
 
 def find_stack_position_misses(body, *, stack, position):
