@@ -21,7 +21,7 @@ At §7, build the report from the ledger returned by `/address-verdicts`.
 - Name the validation inventory and receipt directory. Count executed and
   reused checks by commit, and link every red or unavailable result.
 
-- Report `mutation testing: disabled`.
+- Report mutation from the metrics JSON's `mutation_estimates`: each file that ran, and each `mutation: not run, estimate N min` record as a failing finding with its test time and mutant count.
 
 - Name each deferred integration suite with its final commit, outcome and
   receipt. Report blocked publication with the missing or failing proof.

@@ -1,6 +1,8 @@
 # Source-only PR metrics
 
-Measure every declared metric except mutation on the files the pinned range changes. Coverage and CRAP read only imported LCOV, because source-only runs no tests.
+Measure every declared metric on the files the pinned range changes. Coverage and CRAP read only imported LCOV, because source-only runs no repo test run.
+
+Add `--mutation` in trusted runs. It times one run of each file's related tests, multiplies that by the file's mutant count on the changed lines, and mutates only files whose estimate fits `--mutation-budget` (300 s by default). Every other file gets a failing `mutation: not run, estimate N min` record. An untrusted PR omits `--mutation`, so its JSON lists mutation in `omitted_measurements`, and that counts as a failing finding.
 
 A missing, crashed or timed-out tool yields a failing pessimistic record, never a skip, so a broken tool cannot pass the gate.
 
