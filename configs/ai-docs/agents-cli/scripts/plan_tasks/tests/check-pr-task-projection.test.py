@@ -477,3 +477,15 @@ def test_should_report_a_task_claimed_by_no_pr_when_its_heading_lacks_the_direct
     result = _run(plan)
     assert result.returncode == 1
     assert "Task 1 is defined in the Task Breakdown but claimed by no PR" in result.stderr
+
+
+@pytest.mark.parametrize("flag", ["--help", "-h"])
+def test_should_print_its_usage_and_exit_0_when_asked_for_help_with_a_flag(flag):
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), flag],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0
+    assert result.stderr == ""
+    assert "check-pr-task-projection.py <plan-file>" in result.stdout.split("Usage:")[1]

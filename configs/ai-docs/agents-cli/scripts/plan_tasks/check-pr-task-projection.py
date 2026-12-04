@@ -252,7 +252,32 @@ def find_projection_problems(task_deps, pr_tasks, pr_deps, no_code_tags) -> list
     return problems
 
 
+def print_help():
+    print("""check-pr-task-projection.py - check the Task Breakdown's dependencies against the PR order
+
+Usage:
+  read-plan-tasks validate-projection <plan-file>
+  check-pr-task-projection.py <plan-file>
+
+Reports a task claimed by no PR or by several, a PR naming an
+undefined task, and a task depending on a task in a PR that is
+neither its own PR nor an ancestor of it.
+A [Clarify], [Gate] or [Direct] task sits outside the PR
+partition and is exempt.
+
+stdin: unused
+stdout: the OK summary
+stderr: every defect found
+exit: 0 consistent, or the PR Breakdown is absent or reads
+  "Single PR."; 1 a defect found or the Task Breakdown is
+  unparsable; 2 usage error, unreadable plan, or an unparsable
+  PR Breakdown""")
+
+
 def main() -> int:
+    if sys.argv[1:] in (["-h"], ["--help"]):
+        print_help()
+        return 0
     if len(sys.argv) != 2:
         print(f"usage: {Path(sys.argv[0]).name} <plan-file>", file=sys.stderr)
         return 2
