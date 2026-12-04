@@ -24,7 +24,7 @@ When it does, remove exactly those entries before anything else.
 
 ## Sources and tools
 
-`Bash`, to run `~/unix-utils/configs/ai-docs/agents-cli/scripts/run-tasklist-merged-write.py` on the tasklist file, in the entry format below.
+`Bash`, to run `~/unix-utils/configs/ai-docs/agents-cli/scripts/run-tasklist-merged-write.py` on the tasklist file, in the entry format linked below.
 - `--snapshot <file>` prints the file's content and records its length and hash.
 - `--write <file>` takes the swept content on stdin. It writes that content, then any tail appended to the file since the snapshot.
 - `--write` exits 1 and leaves the file unchanged when the file was edited in the middle, shrank, or has no snapshot.
@@ -33,31 +33,10 @@ When it does, remove exactly those entries before anything else.
 
 ### Entry format
 
-Each entry is a Markdown header line, an optional Status line, an optional Depends-on line, and a Description line:
+The [offload-tasklist skill](../skills/offload-tasklist/SKILL.md) defines the backlog file format under "Backlog file format". Read that section before sweeping.
 
-```
-### <local-id>. [<category>] <title>
-
-**Status**: in_progress
-
-**Depends on**: <title>[; <title>...]
-
-**Description**: <description body>
-```
-
-- The header line matches exactly `### `, digits, `. `, then `[` - the only signal that a new entry starts.
-- The `**Status**` line is optional and sits right after the header line.
-  - Present only when the task was `in_progress`; absent means `pending`.
-  - Keep it verbatim when you write the entry back.
-
-- The `**Depends on**` line is optional and holds a `; `-separated list of the titles the task depends on.
-  - Present only when the task has one or more dependencies.
-  - Absent entirely when it has none.
-
-- The `**Description**` line is always present and holds the task's full description, verbatim, across as many lines as it needs.
-- Exactly one blank line separates the end of a description from the next entry's header (or from EOF, for the file's last entry) - never zero, never two or more.
-  - That fixed separator lets a reader recover the description text byte-identical, the same role the old format's three-space padding played.
-  - When you write the file back in step 5, reproduce this same one-blank-line separator between every entry.
+- Keep each entry's `**Status**` line verbatim when you write it back.
+- Reproduce the one-blank-line separator between every entry when you write the file back in step 5.
 
 ## Procedure
 

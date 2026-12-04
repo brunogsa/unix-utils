@@ -7,9 +7,63 @@ description: "Move not-done tasklist tasks into a tasklist file (tasklist.md in 
 
 Moves not-done tasks out of the current session's tasklist into a plain markdown backlog file, so tasks that diverge from this session's goal stop taking up tasklist space without being lost.
 
-"The tasklist file" below means the path given with `--file`, or `tasklist.md` in CWD when none is given. A relative path resolves against CWD.
+Two different artifacts appear below - never conflate them:
 
-You append entries; you never read the file and never edit or delete an existing entry in it. All other mutation of the tasklist file (dedup, merge, renumber) is the `tasklist-sweeper` background agent's job, dispatched at the end of this skill.
+- **The session tasklist**: the live task list of the running session.
+- **The backlog file**: the path given with `--file`, or `tasklist.md` in CWD when none is given. A relative path resolves against CWD.
+
+You append entries to the backlog file; you never read it and never edit or delete an existing entry in it. All other mutation of the backlog file (dedup, merge, renumber) is the `tasklist-sweeper` background agent's job, dispatched at the end of this skill.
+
+## Session tasklist operations
+
+The steps name four tool-neutral operations on the session tasklist: **list tasks**, **read a task**, **delete a task**, and (in `import-tasklist`) **create** and **update** a task.
+
+- Under Claude Code, read [references/claude-code.md](references/claude-code.md) for the Task tool calls behind each operation.
+- Under Codex, read [references/codex.md](references/codex.md) for the `run-tasklist.py` commands behind each operation.
+
+## Backlog file format
+
+This section is the single definition of the backlog file format. `import-tasklist` and `tasklist-sweeper` read and write against it.
+
+Each entry is a header line, an optional Status line, an optional Depends-on line, and a Description line, one blank line between each:
+
+```
+### <local-id>. [<category>] <title>
+
+**Status**: in_progress
+
+**Depends on**: <title>[; <title>...]
+
+**Description**: <description body>
+```
+
+- **Header line**: exactly `### `, digits, `. `, then `[`. It is the only signal that a new entry starts.
+
+  - Blank lines inside a description are not boundaries.
+
+  - It is distinct from the single-space ` <id>. [#<returned-id>][<category>] <title>` session tasklist subject convention.
+
+- **`<category>` and `<title>`**: what remains of a session task's subject after stripping its leading ` <id>. [#<returned-id>]`.
+
+- **`**Status**` line**: present only for an `in_progress` task, written exactly as `**Status**: in_progress`. Absent means `pending`; never write `**Status**: pending`.
+
+- **`**Depends on**` line**: present only when the task has one or more dependencies. Never write `**Depends on**: none`.
+
+  - It holds the depended-on tasks' `<title>`s (category dropped), joined with `; `.
+
+  - [Why] Ids do not survive renumbering, and a title rarely contains a semicolon.
+
+- **`**Description**` line**: always present. The text starts right after the label and continues verbatim and unindented across as many lines as it needs.
+
+- **Separator**: exactly one blank line after each description, before the next header or EOF - never zero, never two.
+
+  - A reader strips exactly that one blank line to recover the description byte-identical.
+
+- **Local ids**: after a sweep they form a gapless sequence starting at 1, in file order.
+
+  - Between an offload and its sweep, ids can repeat, because this skill writes provisional ids without reading the file.
+
+- **Ordering**: entries keep file order; new entries are appended at the end.
 
 ## Usage
 
@@ -19,152 +73,76 @@ You append entries; you never read the file and never edit or delete an existing
 
 ## Scope selection
 
-- No arguments: select every task with status `pending`. An
-  `in_progress` task is left untouched - a bare sweep must not yank a
-  task out from under work already in flight.
+- No arguments: select every task with status `pending`. An `in_progress` task is left untouched - a bare sweep must not yank a task out from under work already in flight.
 
-- Named ids: select exactly those tasklist ids, drawn from `pending` or
-  `in_progress`. Naming an id explicitly means the caller already knows
-  they want it moved, even mid-flight.
+- Named ids: select exactly those session task ids, drawn from `pending` or `in_progress`. Naming an id explicitly means the caller already knows they want it moved, even mid-flight.
 
-- Selection empty (no pending tasks, or none of the named ids resolve):
-  report plainly that nothing was offloaded, write no file, and spawn
-  no sweeper - stop here.
+- Selection empty (no pending tasks, or none of the named ids resolve): report plainly that nothing was offloaded, write no file, and spawn no sweeper - stop here.
 
 ## Steps
 
-1. `tasklist` to enumerate candidates, then apply the scope rule above.
+1. List tasks to enumerate candidates, then apply the scope rule above.
 
-   - A named id absent from that live output, or present but not `pending`/`in_progress`, is excluded from selection right here.
+   - A named id absent from that list, or present but not `pending`/`in_progress`, is excluded from selection right here.
 
-   - So `tasklist read` in the next step only ever runs against an id already confirmed to exist and be selectable.
+   - Keep this list on hand: step 3 resolves each blocking id to a title from it.
 
-2. For each selected task, `tasklist read` it.
+2. For each selected task, read the task to get its description and its blockers.
 
-   - `tasklist` alone returns `subject`, `status`, `owner`, `blockedBy`, and `id`, but never `description`.
+3. Append one entry per selected task to the backlog file (create the file if missing), in the format above. Never read the file first.
 
-   - `tasklist read` is the only call that returns the body this skill needs to write into the file.
+   Do this in two moves, never with Write or Edit on the backlog file itself. Write replaces the whole file - a real risk of clobbering entries this skill never read. Edit requires reading the file first, which the hard rules forbid.
 
-   - `tasklist read` also reports the task's blockers as a `Blocked by: #<id>[, #<id>...]` line, omitted when it has none.
+   - Write the whole batch to a fresh file in your session scratchpad directory, e.g. `<scratchpad>/offload-batch.md`.
 
-   - Keep step 1's `tasklist` output on hand too, because step 3 needs it to resolve each blocking id to a title.
+   - Append it with one shell call, `cat <scratchpad>/offload-batch.md >> <the backlog file>`.
 
-3. Append one entry per selected task to the tasklist file (create
-   the file if missing). Never read the file first - appending is the
-   only file operation this skill performs before dispatching the
-   sweeper.
+   Never type the entries into the shell command itself (a heredoc, `echo`, `printf`) - the bash write guard blocks that, because typed text would skip the prose-format checker.
 
-   Do this in two moves, never with the Write or Edit tool on the tasklist file itself. Write replaces the whole file - a real risk of clobbering entries this skill never read. Edit requires reading the file first, which the hard rule below forbids outright.
+   Offload-specific rules for filling the format:
 
-   - Write the whole batch with the Write tool to a fresh file in your session scratchpad directory, e.g. `<scratchpad>/offload-batch.md`.
+   - Resolve each blocking id to its title from step 1's list.
 
-   - Append it with one Bash call, `cat <scratchpad>/offload-batch.md >> <the tasklist file>`.
+   - A blocking id absent from that list falls back to `task #<id>` as that reference's text, rather than failing the whole entry.
 
-   Never type the entries into the Bash command itself (a heredoc, `echo`, `printf`) - the bash write guard blocks that, because typed text would skip the prose-format checker. A `cat` copy of an existing file passes once the guard runs the destination's format checker on the scratch file and it comes back clean.
+   - Rewrite each description reference to a same-batch session id (`#13`, `task 13`, `tasks 10 and 11`) as that task's quoted `<title>`.
 
-   Entry format, exactly (matches `tasklist-sweeper`'s own contract):
-   ```
-   ### <local-id>. [<category>] <title>
+   - Leave a reference to an id outside the batch as-is.
 
-   **Status**: in_progress
+     - This is the one exception to "verbatim".
 
-   **Depends on**: <title>[; <title>...]
+     - [Why] Session ids do not survive the sweeper's renumbering, so a kept id would point at the wrong entry.
 
-   **Description**: <description body>
-   ```
-   - Header line: `### `, then digits, `. `, then `[`.
+   - Write provisional local ids starting at 1 for this batch; the sweeper resolves any collision with existing entries.
 
-     - This is only the file's own entry marker.
+4. Once the append has succeeded (the shell command exited 0), delete each appended task from the session tasklist.
 
-     - It is distinct from the single-space ` <id>. [#<returned-id>][<category>] <description>` tasklist subject convention.
+   - A non-zero exit means the append failed: delete nothing for this batch, and report the write failure instead.
 
-   - `<category>` and `<title>`: derived the same way as before - strip a tasklist subject's leading ` <id>. [#<returned-id>]`; what remains is `[<category>] <title>`.
-   - `**Status**` line: include it only when the task's status is `in_progress`, written exactly as `**Status**: in_progress`.
+5. Check every delete's result for failure, as the reference for your tool describes - a delete can fail without raising an error.
 
-     - Omit the whole line for a `pending` task - absent means pending, so never write `**Status**: pending`.
-
-     - It sits right after the header line and before the `**Depends on**` line, one blank line between each.
-
-   - `**Depends on**` line: include it only when `tasklist read` reported one or more blockers.
-
-     - Resolve each blocking id to a title using step 1's `tasklist` output.
-
-     - Apply the same `[<category>] <title>` stripping to that id's subject, then keep only `<title>` (drop the `[<category>]`).
-
-     - Join multiple titles with `; `, chosen over `, ` because a title is far less likely to contain a semicolon than a comma.
-
-     - Omit the whole line - never write `**Depends on**: none` - when the task has no blockers.
-
-     - A blocking id absent from `tasklist`'s output (should not happen, since it enumerates every task) falls back to writing `task #<id>` as that reference's text, rather than failing the whole entry.
-
-   - Before writing the batch, rewrite each description reference to a same-batch tasklist id (`#13`, `task 13`, `tasks 10 and 11`) as that task's quoted `<title>`.
-
-     - The title is stripped the way the `**Depends on**` line strips it (category dropped).
-
-     - A reference to an id not in the batch is left as-is.
-
-     - This is the one deliberate exception to "verbatim" below. tasklist ids do not survive the sweeper's renumbering, so a kept id would point at the wrong entry or at nothing.
-
-     - Titles do survive, the same reason `**Depends on**` uses titles.
-
-   - `**Description**` line: `tasklist read`'s `description` field, written verbatim (apart from the rewrite above) starting right after the label, continuing unindented across as many lines as it needs.
-
-     - The header regex (`### `, digits, `. `, `[`) is precise enough that a description's own text colliding with it is effectively impossible.
-
-   - After the description text, write exactly one blank line before
-     the next entry's header (or before EOF, for the batch's last
-     entry) - never zero, never two or more. That fixed one-line
-     separator is what lets `import-tasklist` strip exactly one
-     trailing blank line back off and recover the description
-     byte-identical, the same role the old format's three-space
-     padding played.
-   - `<local-id>`: this skill never reads the file, so it cannot know
-     the next free id. Write provisional ids starting at 1 for this
-     batch - the sweeper is the sole renumbering authority and
-     resolves any collision with existing entries once it runs.
-
-4. Once the append itself has succeeded (the Bash command exited 0), issue one `tasklist_update status=deleted` per appended task.
-
-   - A non-zero exit means the append failed: issue no `tasklist_update` calls for this batch, and report the write failure instead.
-
-   - Never delete before the append lands - a failed write must never lose a task outright.
-
-5. `tasklist_update` returns a result object rather than throwing on failure (`success: false`, with `error: "Failed to delete task"` or `error: "Task not found"`).
-
-   - Inspect every call's `success` field.
-
-   - Watching only for a thrown error would silently swallow a well-formed delete request that still failed.
-
-6. Spawn `agent(subAgent=tasklist-sweeper, title=Dedup and renumber tasklist)` in the background, naming the tasklist file's absolute path in the dispatch prompt.
+6. Spawn `agent(subAgent=tasklist-sweeper, title=Dedup and renumber tasklist)` in the background, naming the backlog file's absolute path in the dispatch prompt.
 
    - Do this once the append has succeeded, regardless of whether every delete also succeeded.
 
 ## Reporting
 
-- All deletes succeeded: report how many tasks were offloaded. If any
-  named id was excluded at Step 1 (not found, or not `pending`/
-  `in_progress`), name it as skipped rather than staying silent about
-  it.
+- All deletes succeeded: report how many tasks were offloaded. Name any named id excluded at step 1 (not found, or not `pending`/`in_progress`) as skipped.
 
-- The append itself failed (non-zero exit): report the write failure and stop.
+- The append failed (non-zero exit): report the write failure and stop. No task was deleted and no sweeper was spawned.
 
-  - No `tasklist_update` calls were issued, no sweeper was spawned, and no task in the tasklist was touched.
+- Any delete failed: name every failed task id and its error.
 
-- Any delete returned `success: false`: name every failed task id and its `error`.
+  - Warn that each one now exists in both the backlog file and the session tasklist until the caller resolves it by hand.
 
-  - Warn that each one now exists in both the tasklist file and the tasklist until the caller resolves it by hand.
-
-- Empty selection: report that nothing was offloaded. No file write,
-  no sweeper spawn - see Scope selection above.
+- Empty selection: report that nothing was offloaded. No file write, no sweeper spawn.
 
 ## Hard rules
 
-- Never read the tasklist file - this skill only appends.
-- Never write to the tasklist file except by appending new entries - no
-  edit, no delete, no rewrite of an existing line.
-- Never issue `tasklist_update status=deleted` before that task's entry has
-  been appended.
-- Never skip inspecting a `tasklist_update` result's `success` field.
+- Never read the backlog file - this skill only appends.
+- Never write to the backlog file except by appending new entries - no edit, no delete, no rewrite of an existing line.
+- Never delete a session task before its entry has been appended.
+- Never skip checking a delete's result for failure.
 
 ## Flowchart (human-facing)
 
