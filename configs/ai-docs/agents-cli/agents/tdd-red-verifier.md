@@ -7,6 +7,12 @@ effort: medium
 maxTurns: 64
 tools: Bash, Read, Grep, Glob
 disallowedTools: Workflow
+hooks:
+  PreToolUse:
+    - matcher: Bash
+      hooks:
+        - type: command
+          command: "python3 ~/.claude/hooks/run-committed-hook.py ~/.claude/hooks/check-tdd-coder-commit-evidence.py || true"
 ---
 
 ## Objective

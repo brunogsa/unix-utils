@@ -2270,7 +2270,7 @@ class TestAgentFileWiring:
 
     def test_should_accept_the_entries_the_capture_calls_the_agent_body_shows_write(self, tmp_path):
         red_run = body_capture_run_records("toolu_01BodyRed", "RED", FAILING_TEST_COMMAND)
-        green_run = body_capture_run_records("toolu_01BodyGreen", "GREEN", "echo '9 passed'")
+        green_run = body_capture_run_records("toolu_01BodyGreen", "GREEN", "echo 9 passed")
 
         assert check_commit_as_written(tmp_path, [*RUN_RECORDS_START, *red_run, *green_run]) is None
 
@@ -3772,13 +3772,18 @@ class TestRedVerifierCommit:
         assert reason is not None
         assert f"names no raw log of its RED run ({raw_log_path(RED_ENTRY)})" in reason
 
-    def test_should_deny_its_commit_through_its_frontmatter_command_when_home_links_this_repo_hooks(self, tmp_path):
+    def test_should_deny_its_commit_through_the_hook_its_frontmatter_names_when_home_links_this_repo_hooks(
+        self, tmp_path
+    ):
+        # run-committed-hook.py runs HEAD's copy of the hook, so
+        # this runs the named hook itself, as edited.
         transcript_path = write_agent_transcript(tmp_path, [prompt_record("Files: tests/test_parser.py")])
         (tmp_path / ".claude").mkdir()
         (tmp_path / ".claude" / "hooks").symlink_to(HOOKS_DIR)
+        named_hook = shlex.split(frontmatter_pretooluse_command(RED_VERIFIER_FILE))[2]
 
         result = subprocess.run(
-            ["bash", "-c", frontmatter_pretooluse_command(RED_VERIFIER_FILE)],
+            ["bash", "-c", f"python3 {named_hook}"],
             input=json.dumps(payload(COMMIT, transcript_path, agent_type=RED_VERIFIER)),
             capture_output=True,
             text=True,

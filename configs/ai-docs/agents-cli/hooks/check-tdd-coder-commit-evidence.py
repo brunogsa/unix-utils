@@ -157,6 +157,7 @@ plain_search = load_module("plain_search", HOOKS_DIR / "lib" / "plain_search.py"
 stamp_lib = load_module("tdd_evidence_stamp", HOOKS_DIR / "lib" / "tdd_evidence_stamp.py")
 staged_file_checks = load_module("staged_file_checks", HOOKS_DIR / "lib" / "staged_file_checks.py")
 raw_log_checks = load_module("raw_log_checks", HOOKS_DIR / "lib" / "raw_log_checks.py")
+red_proof = load_module("per_layer_red_proof", HOOKS_DIR / "lib" / "per_layer_red_proof.py")
 
 # The script is trusted at the install path tdd-coder.md names
 # and beside this hook, since a worktree runs its own copy.
@@ -1945,15 +1946,20 @@ def get_checked_entries(entries: list[tuple[str, str, str]]) -> list[tuple[str, 
     return [*get_latest_attempt(entries), *([green] if green is not None else [])]
 
 
-def get_stamp_problem(evidence_path: Path, records: list[dict], *, vendor: str) -> str | None:
+def get_stamp_problem(
+    evidence_path: Path, records: list[dict], *, vendor: str, vouched_logs: dict[str, str]
+) -> str | None:
     # A typed entry can carry any time and exit code, so only an
-    # entry the capture script printed a stamp for counts.
+    # entry the capture script printed a stamp for counts, or a
+    # RED entry a RED commit's named log vouches for.
     entries = get_entries(evidence_path.read_text(encoding="utf-8", errors="replace"))
     windows_by_stamp = get_capture_windows(records)
     windows = []
     checked_entries = get_checked_entries(entries)
     for kind, header, body in checked_entries:
         stamp = (kind, stamp_lib.get_entry_digest(header + body))
+        if stamp not in windows_by_stamp and header + body in vouched_logs:
+            continue
         if stamp not in windows_by_stamp:
             guidance = CAPTURE_GUIDANCE + (CODEX_CAPTURE_GUIDANCE if vendor == vendor_adapter.VENDOR_CODEX else "")
             return (
@@ -1962,7 +1968,7 @@ def get_stamp_problem(evidence_path: Path, records: list[dict], *, vendor: str) 
             )
         windows.append(windows_by_stamp[stamp])
     is_closed = checked_entries[-1][0] == "GREEN"
-    if is_closed and windows[-1].launched <= max(window.finished for window in windows[:-1]):
+    if is_closed and len(windows) > 1 and windows[-1].launched <= max(window.finished for window in windows[:-1]):
         return (
             f"{evidence_path}'s GREEN capture started before its RED or NEVER-RED capture finished; "
             "let the RED or NEVER-RED capture finish before launching its GREEN capture"
@@ -1982,7 +1988,9 @@ def get_raw_log_path(command: str) -> str | None:
     return paths[-1] if paths else None
 
 
-def get_red_captures(evidence_path: Path, records: list[dict]) -> list[tuple[str, str, str | None]]:
+def get_red_captures(
+    evidence_path: Path, records: list[dict], vouched_logs: dict[str, str]
+) -> list[tuple[str, str, str | None]]:
     # (header, body, raw log path) for each RED entry of the
     # latest attempt.
     entries = get_entries(evidence_path.read_text(encoding="utf-8", errors="replace"))
@@ -1990,9 +1998,38 @@ def get_red_captures(evidence_path: Path, records: list[dict]) -> list[tuple[str
     captures = []
     for kind, header, body in get_latest_attempt(entries):
         window = windows.get((kind, stamp_lib.get_entry_digest(header + body)))
+        log_path = get_raw_log_path(window.command) if window is not None else vouched_logs.get(header + body)
         if kind == "RED":
-            captures.append((header, body, get_raw_log_path(window.command) if window is not None else None))
+            captures.append((header, body, log_path))
     return captures
+
+
+def get_log_digest_line(log_path: str) -> str | None:
+    try:
+        return stamp_lib.format_log_digest_line(Path(log_path).expanduser().read_bytes())
+    except OSError:
+        return None
+
+
+def get_vouched_red_logs(evidence_path: Path, command: str, cwd: str | None) -> dict[str, str]:
+    # A per-layer tdd-coder's RED entry was captured by
+    # tdd-red-verifier, whose stamp this run's transcript lacks.
+    committed = get_committed_paths(command) if cwd is not None else None
+    repo = str(Path(cwd, committed[0] or ".")) if committed is not None and cwd is not None else cwd
+    history = run_git(repo, "log", "--format=%B", red_proof.RED_LOG_LINE_GREP, "HEAD")
+    messages = history.stdout if history is not None and history.returncode == 0 else ""
+    entries = get_entries(evidence_path.read_text(encoding="utf-8", errors="replace"))
+    recorded_digest_lines = {
+        header + body: digest_lines[-1]
+        for kind, header, body in get_latest_attempt(entries)
+        if kind == "RED"
+        and (digest_lines := [line for line in get_entry_parts(body)[0] if stamp_lib.LOG_DIGEST_LINE.match(line)])
+    }
+    return red_proof.get_vouched_red_logs(
+        recorded_digest_lines=recorded_digest_lines,
+        named_red_logs=red_proof.get_named_red_logs(messages),
+        get_log_digest_line=get_log_digest_line,
+    )
 
 
 def get_entry_parts(body: str) -> tuple[list[str], list[str]]:
@@ -2033,10 +2070,10 @@ def get_raw_log_copy_problem(header: str, body: str, log_path: str | None) -> st
     return f"names the raw log {log_path}, but {output_problem}" if output_problem is not None else None
 
 
-def get_raw_log_problem(evidence_path: Path, records: list[dict]) -> str | None:
+def get_raw_log_problem(evidence_path: Path, records: list[dict], vouched_logs: dict[str, str]) -> str | None:
     # A tail of 40 lines or a typed summary can hide why a run
     # failed, so each RED entry's verdict comes from its full log.
-    for header, body, log_path in get_red_captures(evidence_path, records):
+    for header, body, log_path in get_red_captures(evidence_path, records, vouched_logs):
         problem = get_raw_log_copy_problem(header, body, log_path)
         if problem is not None:
             return f"{evidence_path}'s RED entry `{header}` {problem}"
@@ -2195,13 +2232,15 @@ def get_unnamed_log_problem(command: str, log_paths: list[str | None]) -> str | 
     return f"but its message names no raw log of its RED run ({', '.join(unnamed)}); name each log path in a -m paragraph"
 
 
-def get_red_commit_problem(evidence_path: Path, records: list[dict], command: str, cwd: str | None) -> str | None:
+def get_red_commit_problem(
+    evidence_path: Path, records: list[dict], vouched_logs: dict[str, str], command: str, cwd: str | None
+) -> str | None:
     # Before GREEN, only a commit of the tests and stubs the RED
     # run proved may land, and it must point at that run's log.
     entries = get_entries(evidence_path.read_text(encoding="utf-8", errors="replace"))
     if get_closing_green(entries) is not None:
         return None
-    captures = get_red_captures(evidence_path, records)
+    captures = get_red_captures(evidence_path, records, vouched_logs)
     red_finished_at = max(stamp for header, _, _ in captures if (stamp := get_entry_time(header)) is not None)
     log_paths = [log_path for _, _, log_path in captures]
     problem = get_red_commit_paths_problem(command, cwd, red_finished_at) or get_unnamed_log_problem(command, log_paths)
@@ -2351,27 +2390,38 @@ def get_run_records(payload: dict) -> list[dict]:
     return vendor_adapter.codex_records_as_claude(records) if is_codex else records
 
 
+def get_run_labels(payload: dict, records: list[dict]) -> list[str]:
+    if payload.get("agent_type") != red_proof.RED_VERIFIER_AGENT_TYPE:
+        return get_written_labels(records)
+    capture_words = [get_capture_words(window.command) or [] for window in get_capture_windows(records).values()]
+    labels = {red_proof.get_capture_label(words) for words in capture_words}
+    return sorted(label for label in labels if label is not None)
+
+
 def get_run_problem(payload: dict, command: str, cwd: str | None) -> str | None:
     records = get_run_records(payload)
-    labels = get_written_labels(records)
+    labels = get_run_labels(payload, records)
     label_problem = get_label_problem(labels)
     if label_problem is not None:
         return label_problem
 
     evidence_path = Path(EVIDENCE_PATH.format(label=labels[0]))
+    file_problem = get_evidence_problem(evidence_path, command, cwd) or get_staleness_problem(evidence_path, records)
+    if file_problem is not None:
+        return file_problem
+    vouched_logs = get_vouched_red_logs(evidence_path, command, cwd)
     return (
-        get_evidence_problem(evidence_path, command, cwd)
-        or get_staleness_problem(evidence_path, records)
-        or get_stamp_problem(evidence_path, records, vendor=vendor_adapter.vendor_of(payload))
-        or get_raw_log_problem(evidence_path, records)
-        or get_red_commit_problem(evidence_path, records, command, cwd)
+        get_stamp_problem(evidence_path, records, vendor=vendor_adapter.vendor_of(payload), vouched_logs=vouched_logs)
+        or get_raw_log_problem(evidence_path, records, vouched_logs)
+        or get_red_commit_problem(evidence_path, records, vouched_logs, command, cwd)
     )
 
 
 def get_tdd_coder_command(payload: dict | None) -> str | None:
-    # A nested Explore's call can reach this agent's hooks, and
-    # main never carries tdd-coder as its agent_type.
-    if payload is None or payload.get("agent_type") != report_files.AGENT_TYPE:
+    # A nested Explore's call can reach these agents' hooks, and
+    # main never carries either agent_type.
+    gated_agent_types = {report_files.AGENT_TYPE, red_proof.RED_VERIFIER_AGENT_TYPE}
+    if payload is None or payload.get("agent_type") not in gated_agent_types:
         return None
     tool_input = payload.get("tool_input")
     command = tool_input.get("command") if isinstance(tool_input, dict) else None

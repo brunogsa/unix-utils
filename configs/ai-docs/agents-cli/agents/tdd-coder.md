@@ -221,9 +221,10 @@ Per-layer mode, in place of PHASE RED:
   - [Why] A GREEN step that changes its own tests can make any implementation pass, which is the gaming the split exists to prevent.
   - A test you find wrong goes back to the caller as `blocked`, quoting the test and why, for a new `tdd-test-writer` dispatch.
 
-- Before the first production edit, capture one RED run of the committed tests through the capture script, with its own absolute `--log`.
-  - [Why] The hook reads RED and GREEN stamps only from your own transcript, so the verifier's capture never unlocks your commit.
-  - That run must show the same intent failure the verifier accepted; any other failure is `blocked`, quoting the log lines.
+- Capture no RED run of your own: the verifier's RED entry in the shared evidence file stands in for it.
+  - [Why] The hook trusts that entry when a RED commit in HEAD's history names, in its `RED output:` line, a log whose sha256 the entry recorded.
+
+  - Your GREEN commit still needs your own GREEN capture, since the hook reads that stamp only from your transcript.
 
 - Then continue at PHASE CODE.
 
@@ -391,6 +392,9 @@ Evidence file, `/tmp/tdd-coder_evidences_<run-label>.txt`:
   - Twice an agent rewrote its headers with estimated times; the script takes the time, exit code and tail from the run it makes, so none can be estimated.
 
   - For example: `~/.claude/scripts/capture-tdd-evidence.py --label <run-label> --kind RED --note 'runner declared in <file>' --log /absolute/scratchpad/red_<run-label>.txt -- '<Verification command>'`.
+
+  - The GREEN capture saves to its own log: `~/.claude/scripts/capture-tdd-evidence.py --label <run-label> --kind GREEN --note 'runner declared in <file>' --log /absolute/scratchpad/green_<run-label>.txt -- '<Verification command>'`.
+    - [Why] A GREEN run sharing the RED log path overwrites the RED log, so the RED entry's sha256 no longer matches it.
 
   - Give every RED capture an absolute `--log` path, which saves the run's full raw output.
     - [Why] The hook denies a RED entry with no log, or a log that does not end with the entry's lines or is newer than its header.
