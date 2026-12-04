@@ -1,0 +1,217 @@
+"""Tests for scripts/check-green-revert.py, which proves a GREEN
+commit is what makes its tests pass and that the RED tests fail
+on an assertion without it.
+
+Each test builds a small git repo under tmp_path holding a
+python module and its pytest suite, then runs the script in a
+subprocess whose environment is an explicit allowlist, so the
+caller's git config and credentials never reach it.
+
+Usage:
+  ./run-tests.py <this file>
+"""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parent.parent / "check-green-revert.py"
+TEST_COMMAND = f"{sys.executable} -m pytest -p no:cacheprovider test_invoice.py"
+
+STUB_SOURCE = "def get_invoice_total(line_amounts):\n    return 0\n"
+NOT_IMPLEMENTED_SOURCE = "def get_invoice_total(line_amounts):\n    raise NotImplementedError\n"
+REAL_SOURCE = "def get_invoice_total(line_amounts):\n    return round(sum(line_amounts), 2)\n"
+WRONG_SOURCE = "def get_invoice_total(line_amounts):\n    return round(sum(line_amounts))\n"
+TEST_SOURCE = (
+    "from invoice import get_invoice_total\n\n\n"
+    "def test_should_sum_every_line_amount_to_the_cent():\n"
+    "    assert get_invoice_total([1058.33, 33.33, 12.5]) == 1104.16\n"
+)
+
+
+@pytest.fixture
+def environment(tmp_path):
+    home = tmp_path / "home"
+    scratch = tmp_path / "scratch"
+    home.mkdir()
+    scratch.mkdir()
+    return {
+        "PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin",
+        "HOME": str(home),
+        "TMPDIR": str(scratch),
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_AUTHOR_NAME": "Ana Souza",
+        "GIT_AUTHOR_EMAIL": "ana.souza@example.com",
+        "GIT_COMMITTER_NAME": "Ana Souza",
+        "GIT_COMMITTER_EMAIL": "ana.souza@example.com",
+    }
+
+
+@pytest.fixture
+def repo(tmp_path, environment):
+    path = tmp_path / "repo"
+    path.mkdir()
+    run_git(path, environment, "init", "-q", "-b", "main")
+    return path
+
+
+def run_git(repo_path, environment, *arguments):
+    result = subprocess.run(
+        ["git", "-C", str(repo_path), *arguments], env=environment, capture_output=True, text=True, check=True
+    )
+    return result.stdout.strip()
+
+
+def record(repo_path, environment, files, message):
+    for name, source in files.items():
+        (repo_path / name).write_text(source, encoding="utf-8")
+    run_git(repo_path, environment, "add", "-A")
+    run_git(repo_path, environment, "commit", "-q", "-m", message)
+    return run_git(repo_path, environment, "rev-parse", "HEAD")
+
+
+def build_red_green(repo_path, environment, *, red_stub, green_source):
+    red = record(repo_path, environment, {"invoice.py": red_stub, "test_invoice.py": TEST_SOURCE}, "test: RED")
+    green = record(repo_path, environment, {"invoice.py": green_source}, "feat: GREEN")
+    return red, green
+
+
+def check(repo_path, environment, red, green, command=TEST_COMMAND):
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--repo", str(repo_path), "--red", red, "--green", green, "--", command],
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return result, json.loads(result.stdout.strip().splitlines()[-1])
+
+
+class TestProvenGreen:
+    def test_should_pass_when_reverting_green_brings_back_the_assertion_failure_and_green_makes_it_pass(
+        self, repo, environment
+    ):
+        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+
+        result, report = check(repo, environment, red, green)
+
+        assert report["verdict"] == "PASS"
+        assert result.returncode == 0
+
+    def test_should_report_both_runs_exit_codes_and_the_intent_failure_beside_the_commits(self, repo, environment):
+        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+
+        _, report = check(repo, environment, red, green)
+
+        assert report == {
+            "red_commit": red,
+            "green_commit": green,
+            "reverted_exit": 1,
+            "reverted_is_intent_failure": True,
+            "green_exit": 0,
+            "verdict": "PASS",
+        }
+
+
+class TestUnprovenGreen:
+    def test_should_fail_when_the_tests_without_green_fail_on_a_not_implemented_throw_before_asserting(
+        self, repo, environment
+    ):
+        red, green = build_red_green(repo, environment, red_stub=NOT_IMPLEMENTED_SOURCE, green_source=REAL_SOURCE)
+
+        result, report = check(repo, environment, red, green)
+
+        assert (report["reverted_is_intent_failure"], report["verdict"]) == (False, "FAIL")
+        assert result.returncode == 1
+
+    def test_should_fail_when_the_tests_already_pass_with_green_reverted(self, repo, environment):
+        red = record(repo, environment, {"invoice.py": REAL_SOURCE, "test_invoice.py": TEST_SOURCE}, "test: RED")
+        green = record(repo, environment, {"README.md": "Invoice totals.\n"}, "docs: readme")
+
+        _, report = check(repo, environment, red, green)
+
+        assert (report["reverted_exit"], report["verdict"]) == (0, "FAIL")
+
+    def test_should_fail_when_the_tests_still_fail_with_green_applied(self, repo, environment):
+        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=WRONG_SOURCE)
+
+        _, report = check(repo, environment, red, green)
+
+        assert (report["green_exit"], report["verdict"]) == (1, "FAIL")
+
+    def test_should_fail_when_the_failing_output_comes_from_no_runner_the_commit_hook_reads(self, repo, environment):
+        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+        command = "test -n \"$(grep -l 'round(sum' invoice.py)\" || { echo 'totals differ'; exit 1; }"
+
+        _, report = check(repo, environment, red, green, command)
+
+        assert (report["reverted_exit"], report["reverted_is_intent_failure"], report["verdict"]) == (1, False, "FAIL")
+
+    def test_should_fail_when_the_test_command_cannot_run(self, repo, environment):
+        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+
+        _, report = check(repo, environment, red, green, "no-such-test-runner test_invoice.py")
+
+        assert (report["reverted_is_intent_failure"], report["verdict"]) == (False, "FAIL")
+
+
+class TestUnusableCommits:
+    def test_should_fail_with_a_report_line_when_the_green_commit_does_not_exist(self, repo, environment):
+        red, _ = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+        missing = "0123456789abcdef0123456789abcdef01234567"
+
+        result, report = check(repo, environment, red, missing)
+
+        assert (report["green_commit"], report["verdict"], result.returncode) == (missing, "FAIL", 1)
+
+    def test_should_fail_when_the_red_commit_is_not_in_the_green_commit_history(self, repo, environment):
+        base = record(repo, environment, {"invoice.py": STUB_SOURCE, "test_invoice.py": TEST_SOURCE}, "test: RED")
+        green = record(repo, environment, {"invoice.py": REAL_SOURCE}, "feat: GREEN")
+        run_git(repo, environment, "checkout", "-q", "-b", "side", base)
+        unrelated = record(repo, environment, {"notes.md": "side work\n"}, "docs: side")
+
+        _, report = check(repo, environment, unrelated, green)
+
+        assert report["verdict"] == "FAIL"
+
+
+class TestThrowawayCheckout:
+    def test_should_run_the_tests_in_a_temp_checkout_that_is_gone_afterwards(self, tmp_path, repo, environment):
+        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+        marker = tmp_path / "checkout-path.txt"
+
+        check(repo, environment, red, green, f"pwd >> {marker}; {TEST_COMMAND}")
+
+        checkout_paths = marker.read_text(encoding="utf-8").split() if marker.exists() else []
+        assert len(checkout_paths) == 2
+        assert all(path.startswith(environment["TMPDIR"]) for path in checkout_paths)
+        assert [Path(path).exists() for path in checkout_paths] == [False, False]
+
+    def test_should_leave_the_real_working_tree_and_its_worktree_list_unchanged_after_a_passing_check(
+        self, repo, environment
+    ):
+        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+
+        _, report = check(repo, environment, red, green)
+
+        assert report["verdict"] == "PASS"
+        assert run_git(repo, environment, "status", "--porcelain") == ""
+        assert len(run_git(repo, environment, "worktree", "list").splitlines()) == 1
+
+    def test_should_fail_and_still_remove_the_temp_checkout_when_reverting_green_errors(self, repo, environment):
+        red = record(repo, environment, {"invoice.py": STUB_SOURCE, "test_invoice.py": TEST_SOURCE}, "test: RED")
+        run_git(repo, environment, "checkout", "-q", "-b", "fix")
+        record(repo, environment, {"invoice.py": REAL_SOURCE}, "feat: GREEN")
+        run_git(repo, environment, "checkout", "-q", "main")
+        record(repo, environment, {"README.md": "Invoice totals.\n"}, "docs: readme")
+        run_git(repo, environment, "merge", "-q", "--no-ff", "-m", "merge fix", "fix")
+        merge = run_git(repo, environment, "rev-parse", "HEAD")
+
+        _, report = check(repo, environment, red, merge)
+
+        assert report["verdict"] == "FAIL"
+        assert len(run_git(repo, environment, "worktree", "list").splitlines()) == 1
+        assert list(Path(environment["TMPDIR"]).iterdir()) == []
