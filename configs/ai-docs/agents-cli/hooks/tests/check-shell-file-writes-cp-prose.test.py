@@ -70,8 +70,7 @@ class Sandbox:
     def run(self, command, guard=GUARD):
         """The guard cwd'd into the repo on the given command:
         exit 0 allows, exit 2 blocks."""
-        env = {key: value for key, value in os.environ.items()}
-        env["HOME"] = str(self.base)
+        env = {"PATH": os.environ["PATH"], "HOME": str(self.base), "LANG": "C.UTF-8"}
         result = subprocess.run(
             [*LAUNCHER, str(guard)],
             input=json.dumps({"tool_input": {"command": command}}),
