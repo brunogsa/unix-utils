@@ -328,6 +328,56 @@ it_should_error_when_a_requested_task_id_does_not_exist_in_the_task_breakdown() 
   esac
 }
 
+it_should_error_under_verify_when_a_task_id_exists_only_in_the_candidate_order() {
+  local fixture
+  fixture=$(write_plan "verify-unknown-candidate-id" '### 1. First task
+
+**Depends on**: none
+
+### 2. Second task
+
+**Depends on**:
+- Task 1')
+  run_verify_script "$fixture" "1, 2" "1, 9, 2"
+  assert_eq "should error under verify when a task id exists only in the candidate order (exit code)" "2" "$VERDICT_EXIT"
+  case "$VERDICT_ERR" in
+  *"9"*)
+    pass_count=$((pass_count + 1))
+    printf 'ok - should error under verify when a task id exists only in the candidate order (names the missing id)\n'
+    ;;
+  *)
+    fail_count=$((fail_count + 1))
+    printf 'not ok - should error under verify when a task id exists only in the candidate order (names the missing id)\n  actual stderr: %s\n' "$VERDICT_ERR"
+    ;;
+  esac
+}
+
+it_should_error_when_two_requested_tasks_depend_on_each_other() {
+  local fixture
+  fixture=$(write_plan "mutual-cycle" '### 1. First task
+
+**Depends on**:
+- Task 2
+
+### 2. Second task
+
+**Depends on**:
+- Task 1')
+  run_script "$fixture" "1, 2"
+  assert_eq "should error when two requested tasks depend on each other (exit code)" "2" "$VERDICT_EXIT"
+  assert_eq "should error when two requested tasks depend on each other (empty stdout)" "" "$VERDICT_OUT"
+  case "$VERDICT_ERR" in
+  *"could not place every requested task"*)
+    pass_count=$((pass_count + 1))
+    printf 'ok - should error when two requested tasks depend on each other (names the unplaced tasks)\n'
+    ;;
+  *)
+    fail_count=$((fail_count + 1))
+    printf 'not ok - should error when two requested tasks depend on each other (names the unplaced tasks)\n  actual stderr: %s\n' "$VERDICT_ERR"
+    ;;
+  esac
+}
+
 it_should_error_when_the_plan_has_no_task_breakdown_section() {
   local path="$work_dir/no-breakdown.md"
   printf '## Some Other Section\n\nnothing relevant here\n' >"$path"
@@ -680,6 +730,8 @@ it_should_be_tolerant_of_task_ids_without_spaces_after_commas
 it_should_error_when_the_plan_file_does_not_exist
 it_should_error_when_invoked_with_the_wrong_number_of_arguments
 it_should_error_when_a_requested_task_id_does_not_exist_in_the_task_breakdown
+it_should_error_under_verify_when_a_task_id_exists_only_in_the_candidate_order
+it_should_error_when_two_requested_tasks_depend_on_each_other
 it_should_error_when_the_plan_has_no_task_breakdown_section
 it_should_accept_a_valid_non_obvious_reorder_under_verify_that_is_not_the_lowest_id_order
 it_should_reject_under_verify_a_task_ordered_before_its_dependency
