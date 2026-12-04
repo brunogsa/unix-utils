@@ -67,7 +67,10 @@ def bash_payload(command, cwd=SESSION_CWD, *, codex=False):
     return json.dumps(payload)
 
 
-def run_raw(stdin, cwd, home, argv=None):
+def run_raw(stdin, cwd, home, argv=None, *, pwd=None):
+    env = private_env(home)
+    if pwd is not None:
+        env["PWD"] = str(pwd)
     return subprocess.run(
         argv or [sys.executable, str(GUARD)],
         input=stdin,
@@ -75,7 +78,7 @@ def run_raw(stdin, cwd, home, argv=None):
         text=True,
         timeout=30,
         cwd=str(cwd),
-        env=private_env(home),
+        env=env,
     )
 
 
@@ -520,6 +523,17 @@ class TestPayloadShapes:
         stdin = json.dumps({"tool_name": "Write", "tool_input": {"file_path": f"{base}/verdict_x.md"}})
 
         assert run_raw(stdin, base, home).returncode == ALLOWED
+
+    def test_ignores_a_pwd_naming_another_directory_when_the_payload_has_no_cwd(self, repo_base, home):
+        base = repo_base.resolve() / "hook-dir"
+        stale_pwd = repo_base.resolve() / "stale-pwd"
+        base.mkdir()
+        stale_pwd.mkdir()
+        stdin = json.dumps({"tool_name": "Write", "tool_input": {"file_path": f"{base}/verdict_x.md"}})
+
+        result = run_raw(stdin, base, home, pwd=stale_pwd)
+
+        assert result.returncode == ALLOWED
 
 
 def test_prints_its_usage_without_reading_stdin_when_asked_for_help(tmp_path, home):
