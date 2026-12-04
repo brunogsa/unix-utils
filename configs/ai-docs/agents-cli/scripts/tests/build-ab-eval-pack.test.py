@@ -1,0 +1,288 @@
+"""Tests for scripts/build-ab-eval-pack.py, which packs two implement
+runs of one spec - one top-down, one bottom-up - into blind X/Y
+folders for a fresh-context judge, plus a private key.json.
+
+Each test builds a small git repo under tmp_path with a base commit
+and one branch per mode, then runs the script in a subprocess whose
+environment is an explicit allowlist, so the caller's git config and
+credentials never reach it.
+
+Usage:
+  ./run-tests.py <this file>
+"""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parent.parent / "build-ab-eval-pack.py"
+TOP_DOWN_BRANCH = "ab/widget-export/top-down/run1"
+BOTTOM_UP_BRANCH = "ab/widget-export/bottom-up/run1"
+SPEC_TEXT = "# Spec: Widget export\n\n### AC-1: When the operator requests an export, the system shall stream the file\n"
+
+
+@pytest.fixture
+def environment(tmp_path):
+    home = tmp_path / "home"
+    home.mkdir()
+    return {
+        "PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin",
+        "HOME": str(home),
+        "GIT_CONFIG_NOSYSTEM": "1",
+        "GIT_AUTHOR_NAME": "Ana Souza",
+        "GIT_AUTHOR_EMAIL": "ana.souza@example.com",
+        "GIT_COMMITTER_NAME": "Ana Souza",
+        "GIT_COMMITTER_EMAIL": "ana.souza@example.com",
+    }
+
+
+def run_git(repo, environment, *args):
+    return subprocess.run(
+        ["git", "-C", str(repo), *args],
+        env=environment, check=True, capture_output=True, text=True,
+    ).stdout.strip()
+
+
+def write_files_on_branch(repo, environment, branch, files_by_path):
+    run_git(repo, environment, "checkout", "-q", "-b", branch, "main")
+    for relative_path, text in files_by_path.items():
+        path = repo / relative_path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+    run_git(repo, environment, "add", "-A")
+    run_git(repo, environment, "commit", "-q", "-m", f"work on {branch}")
+    run_git(repo, environment, "checkout", "-q", "main")
+
+
+@pytest.fixture
+def repo(tmp_path, environment):
+    path = tmp_path / "repo"
+    path.mkdir()
+    run_git(path, environment, "init", "-q", "-b", "main")
+    (path / "README.md").write_text("widget service\n")
+    run_git(path, environment, "add", "-A")
+    run_git(path, environment, "commit", "-q", "-m", "base")
+    write_files_on_branch(path, environment, TOP_DOWN_BRANCH, {
+        "src/export.py": "def export_widgets(rows):\n    return 'top-down stream'\n",
+        "tests/e2e/test_export_e2e.py": "def test_streams_the_file():\n    assert True\n",
+        "plan_widget-export.md": "# Plan\n\ntdd-mode: top-down\n",
+    })
+    write_files_on_branch(path, environment, BOTTOM_UP_BRANCH, {
+        "src/export.py": "def export_widgets(rows):\n    return 'bottom-up stream'\n",
+        "src/export.test.js": "test('streams the file', () => {});\n",
+        "plan_widget-export.md": "# Plan\n\ntdd-mode: bottom-up\n",
+    })
+    return path
+
+
+@pytest.fixture
+def spec_path(tmp_path):
+    path = tmp_path / "spec_widget-export.md"
+    path.write_text(SPEC_TEXT)
+    return path
+
+
+def run_pack(repo, environment, out_dir, spec_path, seed=7, extra_args=()):
+    base = run_git(repo, environment, "rev-parse", "main")
+    return subprocess.run(
+        [
+            sys.executable, str(SCRIPT),
+            "--repo", str(repo),
+            "--base", base,
+            "--top-down", TOP_DOWN_BRANCH,
+            "--bottom-up", BOTTOM_UP_BRANCH,
+            "--spec", str(spec_path),
+            "--out", str(out_dir),
+            "--seed", str(seed),
+            *extra_args,
+        ],
+        env=environment, capture_output=True, text=True,
+    )
+
+
+def read_key(out_dir):
+    key_path = out_dir / "key.json"
+    assert key_path.is_file(), f"no key.json written under {out_dir}"
+    return json.loads(key_path.read_text())
+
+
+def read_judge_file(out_dir, label, name):
+    path = out_dir / "judge" / label / name
+    assert path.is_file(), f"no {name} written for label {label}"
+    return path.read_text()
+
+
+def find_label_for_mode(key, mode):
+    labels = [label for label, entry in key["labels"].items() if entry["mode"] == mode]
+    assert len(labels) == 1, f"expected one label for {mode}, got {key['labels']}"
+    return labels[0]
+
+
+def write_usage_report(path, total, session_hours, compactions):
+    path.write_text(json.dumps({
+        "total": total,
+        "main_cost": 4.44,
+        "subagent_cost": round(total - 4.44, 2),
+        "compactions": compactions,
+        "kpis": {"session_hours": session_hours},
+    }))
+    return path
+
+
+class TestBlindPacking:
+    def test_writes_each_runs_diff_into_the_label_the_private_key_names_for_its_mode(
+            self, repo, environment, tmp_path, spec_path):
+        out_dir = tmp_path / "pack"
+
+        result = run_pack(repo, environment, out_dir, spec_path)
+
+        assert result.returncode == 0, result.stderr
+        key = read_key(out_dir)
+        top_down_label = find_label_for_mode(key, "top-down")
+        bottom_up_label = find_label_for_mode(key, "bottom-up")
+        assert "top-down stream" in read_judge_file(out_dir, top_down_label, "diff.patch")
+        assert "bottom-up stream" in read_judge_file(out_dir, bottom_up_label, "diff.patch")
+
+    def test_lists_only_the_test_files_each_run_added_or_changed(
+            self, repo, environment, tmp_path, spec_path):
+        out_dir = tmp_path / "pack"
+
+        run_pack(repo, environment, out_dir, spec_path)
+
+        key = read_key(out_dir)
+        top_down_tests = read_judge_file(out_dir, find_label_for_mode(key, "top-down"), "tests.txt")
+        bottom_up_tests = read_judge_file(out_dir, find_label_for_mode(key, "bottom-up"), "tests.txt")
+        assert top_down_tests.splitlines() == ["tests/e2e/test_export_e2e.py"]
+        assert bottom_up_tests.splitlines() == ["src/export.test.js"]
+
+    def test_keeps_the_plan_file_and_its_tdd_mode_line_out_of_the_judge_folders(
+            self, repo, environment, tmp_path, spec_path):
+        out_dir = tmp_path / "pack"
+
+        run_pack(repo, environment, out_dir, spec_path)
+
+        for label in ("X", "Y"):
+            diff_text = read_judge_file(out_dir, label, "diff.patch")
+            assert "plan_widget-export.md" not in diff_text
+            assert "tdd-mode" not in diff_text
+
+    def test_copies_the_spec_beside_the_label_folders_for_the_judge(
+            self, repo, environment, tmp_path, spec_path):
+        out_dir = tmp_path / "pack"
+
+        run_pack(repo, environment, out_dir, spec_path)
+
+        spec_copy = out_dir / "judge" / "spec.md"
+        assert spec_copy.is_file()
+        assert spec_copy.read_text() == SPEC_TEXT
+
+
+class TestSeededLabels:
+    def test_repeats_the_same_label_assignment_for_the_same_seed(
+            self, repo, environment, tmp_path, spec_path):
+        run_pack(repo, environment, tmp_path / "first", spec_path, seed=11)
+        run_pack(repo, environment, tmp_path / "second", spec_path, seed=11)
+
+        first_key = read_key(tmp_path / "first")
+        second_key = read_key(tmp_path / "second")
+        assert first_key["labels"] == second_key["labels"]
+        assert first_key["seed"] == 11
+
+    def test_gives_top_down_label_x_for_some_seeds_and_label_y_for_others(
+            self, repo, environment, tmp_path, spec_path):
+        top_down_labels = set()
+        for seed in range(8):
+            out_dir = tmp_path / f"pack-{seed}"
+            run_pack(repo, environment, out_dir, spec_path, seed=seed)
+            top_down_labels.add(find_label_for_mode(read_key(out_dir), "top-down"))
+
+        assert top_down_labels == {"X", "Y"}
+
+
+class TestCostFields:
+    def test_prints_each_modes_cost_wall_time_and_compactions_from_its_usage_report(
+            self, repo, environment, tmp_path, spec_path):
+        top_down_usage = write_usage_report(tmp_path / "td.json", total=41.37, session_hours=2.3, compactions=2)
+        bottom_up_usage = write_usage_report(tmp_path / "bu.json", total=28.05, session_hours=1.6, compactions=0)
+
+        result = run_pack(repo, environment, tmp_path / "pack", spec_path, extra_args=(
+            "--usage-top-down", str(top_down_usage),
+            "--usage-bottom-up", str(bottom_up_usage),
+        ))
+
+        assert result.returncode == 0, result.stderr
+        assert "top-down: total=$41.37 main=$4.44 subagents=$36.93 hours=2.3 compactions=2" in result.stdout
+        assert "bottom-up: total=$28.05 main=$4.44 subagents=$23.61 hours=1.6 compactions=0" in result.stdout
+
+    def test_prints_not_available_for_a_mode_given_no_usage_report(
+            self, repo, environment, tmp_path, spec_path):
+        result = run_pack(repo, environment, tmp_path / "pack", spec_path)
+
+        assert "top-down: cost n/a (no usage report given)" in result.stdout
+        assert "bottom-up: cost n/a (no usage report given)" in result.stdout
+
+    def test_records_the_cost_fields_only_in_the_private_key_never_in_the_judge_folders(
+            self, repo, environment, tmp_path, spec_path):
+        top_down_usage = write_usage_report(tmp_path / "td.json", total=41.37, session_hours=2.3, compactions=2)
+        out_dir = tmp_path / "pack"
+
+        run_pack(repo, environment, out_dir, spec_path, extra_args=("--usage-top-down", str(top_down_usage)))
+
+        assert read_key(out_dir)["cost"]["top-down"]["total"] == 41.37
+        judge_text = "".join(path.read_text() for path in (out_dir / "judge").rglob("*") if path.is_file())
+        assert "41.37" not in judge_text
+
+
+class TestRefusals:
+    def test_refuses_a_run_whose_diff_names_its_tdd_mode_outside_the_plan_file(
+            self, repo, environment, tmp_path, spec_path):
+        run_git(repo, environment, "checkout", "-q", TOP_DOWN_BRANCH)
+        (repo / "src" / "export.py").write_text("# tdd-mode: top-down slice 1\ndef export_widgets(rows):\n    return ''\n")
+        run_git(repo, environment, "commit", "-q", "-am", "leak the mode")
+        run_git(repo, environment, "checkout", "-q", "main")
+        out_dir = tmp_path / "pack"
+
+        result = run_pack(repo, environment, out_dir, spec_path)
+
+        assert result.returncode == 1
+        assert TOP_DOWN_BRANCH in result.stderr
+        assert not (out_dir / "judge").exists()
+
+    def test_refuses_an_output_folder_that_already_holds_files(
+            self, repo, environment, tmp_path, spec_path):
+        out_dir = tmp_path / "pack"
+        out_dir.mkdir()
+        (out_dir / "notes.md").write_text("judge scores from round 1\n")
+
+        result = run_pack(repo, environment, out_dir, spec_path)
+
+        assert result.returncode == 1
+        assert str(out_dir) in result.stderr
+        assert (out_dir / "notes.md").read_text() == "judge scores from round 1\n"
+
+    def test_refuses_a_branch_the_repo_does_not_have(
+            self, repo, environment, tmp_path, spec_path):
+        base = run_git(repo, environment, "rev-parse", "main")
+        result = subprocess.run(
+            [
+                sys.executable, str(SCRIPT), "--repo", str(repo), "--base", base,
+                "--top-down", "ab/widget-export/top-down/run9",
+                "--bottom-up", BOTTOM_UP_BRANCH,
+                "--spec", str(spec_path), "--out", str(tmp_path / "pack"), "--seed", "7",
+            ],
+            env=environment, capture_output=True, text=True,
+        )
+
+        assert result.returncode == 1
+        assert "ab/widget-export/top-down/run9" in result.stderr
+
+    def test_prints_usage_to_stdout_and_exits_zero_for_help(self, environment):
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "--help"], env=environment, capture_output=True, text=True,
+        )
+
+        assert result.returncode == 0
+        assert "--top-down" in result.stdout
