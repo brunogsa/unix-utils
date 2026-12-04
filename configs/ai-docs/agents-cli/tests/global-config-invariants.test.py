@@ -266,6 +266,15 @@ class TestTmuxTitleSessionStartWiring:
         assert session_start_matchers_for(committed_settings, command) == "startup|clear|resume|fork"
 
 
+class TestOpenInTmuxPermissions:
+    def test_should_prompt_for_every_open_in_tmux_call_since_it_runs_any_shell_command_it_is_given(
+        self, working_settings
+    ):
+        allow = working_settings["permissions"]["allow"]
+
+        assert [entry for entry in allow if "open-in-tmux.py" in entry and "*" in entry] == []
+
+
 class TestSuiteExecBitPermissions:
     def test_should_mark_every_run_tests_discovered_suite_executable_in_the_git_index(self, git_env):
         assert suite_exec_bit_violations(git_env) == []
