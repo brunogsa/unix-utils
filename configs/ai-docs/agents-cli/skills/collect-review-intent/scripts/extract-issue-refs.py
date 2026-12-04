@@ -32,12 +32,9 @@ LISTING_TIMEOUT_ENV = "EXTRACT_ISSUE_REFS_LISTING_TIMEOUT_SECONDS"
 DEFAULT_LISTING_TIMEOUT_SECONDS = 30
 EXIT_LISTING_FAILURE = 3
 
-# The Jira helper is sourced, never executed; it lists every
-# project the token can see.
 JIRA_LISTING_COMMAND = [
-    "bash", "-c",
-    'source "$HOME/unix-utils/configs/ai-docs/agents-cli/scripts/jira/jira.sh" && '
-    'jira-api-request GET "/rest/api/3/project"',
+    os.path.join(os.path.expanduser("~"), "unix-utils/configs/ai-docs/agents-cli/scripts/jira/jira.py"),
+    "jira-api-request", "GET", "/rest/api/3/project",
 ]
 
 # 2-10 characters of project prefix, then 1-7 issue digits.

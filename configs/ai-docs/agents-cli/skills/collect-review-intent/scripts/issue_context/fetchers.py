@@ -22,14 +22,9 @@ SKIP_JIRA_UNSET = "JIRA_URL unset"
 SKIP_JIRA_NO_CREDENTIALS = "JIRA_EMAIL or JIRA_API_TOKEN unset"
 SKIP_LINEAR_MISSING = "linear CLI not installed"
 
-# The helper is an existing bash function, so it is sourced
-# rather than executed; the key arrives as $1, never spliced in.
 JIRA_COMMAND = [
-    "bash", "-c",
-    'source "$HOME/unix-utils/configs/ai-docs/agents-cli/scripts/jira/'
-    'fetch-jira-review-context.sh" && '
-    'fetch-jira-review-context "$1"',
-    "_",
+    os.path.join(os.path.expanduser("~"), "unix-utils/configs/ai-docs/agents-cli/scripts/jira/jira.py"),
+    "fetch-jira-review-context",
 ]
 LINEAR_COMMAND = ["linear", "issue", "view"]
 LINEAR_FLAGS = ["--no-comments", "--no-pager", "--no-download"]

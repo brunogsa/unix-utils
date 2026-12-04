@@ -91,21 +91,31 @@ def _make_linear(
     return bin_dir
 
 
-def _make_jira_helper(tmp_path):
-    """Fake Jira helper under tmp_path/home, records each call
-    in jira-called.log."""
-    helper = tmp_path / "home/unix-utils/configs/ai-docs/agents-cli/scripts/jira/fetch-jira-review-context.sh"
-    helper.parent.mkdir(parents=True, exist_ok=True)
-    helper.write_text(
-        "fetch-jira-review-context() {\n"
-        f'  echo "$1" >> "{tmp_path}/jira-called.log"\n'
-        f'  if [ "$1" = "{JIRA_KEY}" ]; then\n'
-        f"    printf '%s\\n' '{JIRA_BLOCK}'\n"
-        "    return 0\n"
-        "  fi\n"
-        "  return 1\n"
-        "}\n",
+def _write_jira_entry_point(home, body):
+    """Fake jira.py under home: a bash script that answers only
+    the fetch-jira-review-context subcommand, its key in $2."""
+    entry_point = home / "unix-utils/configs/ai-docs/agents-cli/scripts/jira/jira.py"
+    entry_point.parent.mkdir(parents=True, exist_ok=True)
+    entry_point.write_text(
+        "#!/bin/bash\n"
+        '[ "$1" = "fetch-jira-review-context" ] || { echo "unexpected subcommand: $1" >&2; exit 2; }\n'
+        f"{body}",
         encoding="utf-8",
+    )
+    entry_point.chmod(0o755)
+
+
+def _make_jira_helper(tmp_path):
+    """Fake Jira entry point under tmp_path/home, records each
+    call in jira-called.log."""
+    _write_jira_entry_point(
+        tmp_path / "home",
+        f'echo "$2" >> "{tmp_path}/jira-called.log"\n'
+        f'if [ "$2" = "{JIRA_KEY}" ]; then\n'
+        f"  printf '%s\\n' '{JIRA_BLOCK}'\n"
+        "  exit 0\n"
+        "fi\n"
+        "exit 1\n",
     )
 
 
@@ -481,18 +491,15 @@ def _make_intent_stubs(tmp_path, tickets, delays=None, errors=None, jira_errors=
     gh = bin_dir / "gh"
     gh.write_text(f'#!/bin/bash\necho "$@" >> "{tmp_path}/gh-called.log"\nexit 1\n', encoding="utf-8")
     gh.chmod(0o755)
-    helper = home / "unix-utils/configs/ai-docs/agents-cli/scripts/jira/fetch-jira-review-context.sh"
-    helper.parent.mkdir(parents=True, exist_ok=True)
-    helper.write_text(
-        "fetch-jira-review-context() {\n"
-        f'  echo "$1" >> "{tmp_path}/jira-called.log"\n'
-        f'  [ -e "{data}/$1.slow" ] && sleep "$(cat "{data}/$1.slow")"\n'
-        f'  [ -e "{data}/$1.err" ] && {{ cat "{data}/$1.err" >&2; return 1; }}\n'
-        f'  [ -e "{data}/$1.jira-err" ] && {{ cat "{data}/$1.jira-err" >&2; return 1; }}\n'
-        f'  [ -e "{data}/$1.md" ] || {{ echo "Issue $1 not found" >&2; return 1; }}\n'
-        f'  cat "{data}/$1.md"\n'
-        "}\n",
-        encoding="utf-8",
+    _write_jira_entry_point(
+        home,
+        'key="$2"\n'
+        f'echo "$key" >> "{tmp_path}/jira-called.log"\n'
+        f'[ -e "{data}/$key.slow" ] && sleep "$(cat "{data}/$key.slow")"\n'
+        f'[ -e "{data}/$key.err" ] && {{ cat "{data}/$key.err" >&2; exit 1; }}\n'
+        f'[ -e "{data}/$key.jira-err" ] && {{ cat "{data}/$key.jira-err" >&2; exit 1; }}\n'
+        f'[ -e "{data}/$key.md" ] || {{ echo "Issue $key not found" >&2; exit 1; }}\n'
+        f'cat "{data}/$key.md"\n',
     )
     env = dict(os.environ)
     env["HOME"] = str(home)

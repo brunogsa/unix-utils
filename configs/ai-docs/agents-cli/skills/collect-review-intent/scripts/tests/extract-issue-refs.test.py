@@ -160,6 +160,20 @@ def test_a_cap_flag_is_rejected_because_no_cap_exists():
 GENEROUS_LISTING_TIMEOUT_SECONDS = "600"
 
 
+def _write_jira_entry_point(tmp_path, body):
+    """Fake jira.py under tmp_path/home: a bash script that
+    answers only the Jira project listing request."""
+    entry_point = tmp_path / "home/unix-utils/configs/ai-docs/agents-cli/scripts/jira/jira.py"
+    entry_point.parent.mkdir(parents=True, exist_ok=True)
+    entry_point.write_text(
+        "#!/bin/bash\n"
+        '[ "$*" = "jira-api-request GET /rest/api/3/project" ] || { echo "unexpected call: $*" >&2; exit 2; }\n'
+        f"{body}",
+        encoding="utf-8",
+    )
+    entry_point.chmod(0o755)
+
+
 def _make_key_listings(tmp_path, linear_teams, jira_projects, linear_error=None,
                        linear_sleep_seconds=None):
     """Fake `linear team list` and Jira project listing under
@@ -184,14 +198,10 @@ def _make_key_listings(tmp_path, linear_teams, jira_projects, linear_error=None,
     )
     linear.chmod(0o755)
     projects = json.dumps([{"key": key} for key in jira_projects])
-    jira_lib = tmp_path / "home/unix-utils/configs/ai-docs/agents-cli/scripts/jira/jira.sh"
-    jira_lib.parent.mkdir(parents=True)
-    jira_lib.write_text(
-        "jira-api-request() {\n"
-        f'  echo "$@" >> "{tmp_path}/jira-listed.log"\n'
-        f"  echo '{projects}'\n"
-        "}\n",
-        encoding="utf-8",
+    _write_jira_entry_point(
+        tmp_path,
+        f'echo "$@" >> "{tmp_path}/jira-listed.log"\n'
+        f"echo '{projects}'\n",
     )
     env = dict(os.environ)
     env["HOME"] = str(tmp_path / "home")
@@ -256,8 +266,7 @@ class TestSharedIntentFetchRefExtraction:
 
     def test_stops_with_exit_three_naming_the_jira_project_list_when_the_listing_is_not_json(self, tmp_path):
         env = _make_key_listings(tmp_path, [], [])
-        jira_lib = tmp_path / "home/unix-utils/configs/ai-docs/agents-cli/scripts/jira/jira.sh"
-        jira_lib.write_text("jira-api-request() {\n  echo 'not json'\n}\n", encoding="utf-8")
+        _write_jira_entry_point(tmp_path, "echo 'not json'\n")
         result = _run_known_only("Mentions SHA-256", env)
         assert result.returncode == 3
         assert "jira project list" in result.stderr
