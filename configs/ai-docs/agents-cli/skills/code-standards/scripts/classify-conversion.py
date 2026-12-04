@@ -38,21 +38,6 @@ RISKY_CONSTRUCT_PATTERNS = (
     re.compile(r"<<[-~]?\s*['\"]?[A-Za-z_][A-Za-z0-9_]*"),
 )
 
-# Every script here runs on a path hot enough that a fresh
-# interpreter cold start per invocation is measurable, so it
-# stays .sh regardless of its own construct/line-cap verdict.
-#
-# Two invocation shapes qualify: a hook firing on every tool
-# call, and a ccstatusline Custom Command firing once per
-# widget on every status-line render.
-#
-# A script invoked once per event (a Stop or SessionStart
-# hook, a one-shot CLI helper) is not in this set and takes
-# the ordinary verdict below.
-COLD_START_SENSITIVE_BASENAMES = frozenset({
-    "statusline-tier.sh",
-})
-
 # Three standing exclusions apply with no exception: the
 # vendored skill-authoring toolkit, node_modules, and the
 # stale duplicate worktree.
@@ -102,13 +87,9 @@ def has_risky_construct(text: str) -> bool:
     return any(pattern.search(executable) for pattern in RISKY_CONSTRUCT_PATTERNS)
 
 
-def compute_verdict(path: Path, text: str) -> str:
+def compute_verdict(text: str) -> str:
     """Return "convert" or "stays-sh" for a non-excluded script:
-    a risky construct or an over-cap line count converts it,
-    except a cold-start-sensitive script always stays shell
-    regardless of either trigger."""
-    if path.name in COLD_START_SENSITIVE_BASENAMES:
-        return "stays-sh"
+    a risky construct or an over-cap line count converts it."""
     if has_risky_construct(text):
         return "convert"
     if len(text.splitlines()) > LINE_CAP:
@@ -166,7 +147,7 @@ def classify_file(path: Path, tree_root: Path | None = None) -> dict:
         return result
 
     text = path.read_text(encoding="utf-8")
-    verdict = compute_verdict(path, text)
+    verdict = compute_verdict(text)
     result["verdict"] = verdict
 
     # Still parsed unconditionally so a malformed Requires-npm
