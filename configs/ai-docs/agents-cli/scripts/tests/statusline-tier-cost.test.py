@@ -78,10 +78,11 @@ class Session:
     def agent(self, name):
         return self.subagents / f"agent-{name}.jsonl"
 
-    def render(self, mode, main_cost=0, binary=None, transcript=None, **overrides):
+    def render(self, mode, main_cost=0, transcript=None, **overrides):
+        """`overrides` go to env(), so `binary=` picks the catalog."""
         payload = {"cost": {"total_cost_usd": main_cost}, "transcript_path": str(transcript or self.transcript)}
         stdin = json.dumps(payload).encode()
-        return run_cli([mode], self.env(binary, **overrides), stdin=stdin)
+        return run_cli([mode], self.env(**overrides), stdin=stdin)
 
 
 def replies(path, model, usage_json, count):

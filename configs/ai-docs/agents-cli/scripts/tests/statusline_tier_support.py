@@ -195,11 +195,17 @@ def make_home(tmp_path):
     return home
 
 
-def write_fake_security(bin_dir, fakes, mode, mdat=KEYCHAIN_MDAT, kill_parent="", delay="0", sentinel=""):
+def write_fake_security(bin_dir, fakes, mode, **options):
     """Install the fake `security` in bin_dir. `mode` is the secret
     JSON the `-w` read prints, or "hang" for a password prompt
-    that never returns."""
-    fixture = f"{mdat}\n{kill_parent}\n{delay}\n{sentinel}\n{mode}\n"
+    that never returns. `options` may set kill_parent, delay or
+    sentinel."""
+    settings = {"kill_parent": "", "delay": "0", "sentinel": ""}
+    unknown = set(options) - set(settings)
+    if unknown:
+        raise TypeError(f"unknown fake security options: {sorted(unknown)}")
+    settings.update(options)
+    fixture = f"{KEYCHAIN_MDAT}\n{settings['kill_parent']}\n{settings['delay']}\n{settings['sentinel']}\n{mode}\n"
     bin_dir.mkdir(parents=True, exist_ok=True)
     (bin_dir / "security-fixture").write_text(fixture)
     fakes.link("security", bin_dir)
