@@ -8,7 +8,8 @@ ENVIRONMENT_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 
 WRAPPERS = ("sudo", "command", "env", "nice", "nohup", "time", "xargs")
 
-# perl's slurp switch puts digits in the cluster: `-0pi`, `-0777pi`.
+# perl's slurp switch puts digits in the cluster: `-0pi`,
+# `-0777pi`.
 IN_PLACE_SWITCH_CLUSTER = re.compile(r"^-[A-Za-z0-9]*i")
 
 
@@ -40,7 +41,8 @@ def get_redirect_at(tokens, index):
         return None
     attached = match.group(2)
     if attached:
-        # `2>&1` and `>&2` duplicate a file descriptor and open no file.
+        # `2>&1` and `>&2` duplicate a file descriptor and
+        # open no file.
         return (None if attached.startswith("&") else attached, index + 1)
     following = tokens[index + 1] if index + 1 < len(tokens) else "&"
     return (None if following.startswith("&") else following, index + 2)
