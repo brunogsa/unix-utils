@@ -158,6 +158,10 @@ def _node_style_extension(file: FileName) -> str:
     return base[dot:]
 
 
+def is_markdown(file: FileName) -> bool:
+    return _node_style_extension(file).lower() == ".md"
+
+
 def try_resolve_language(file: FileName, text: str, override: str | None = None) -> Language | None:
     if override:
         return LANGUAGES.get(override)

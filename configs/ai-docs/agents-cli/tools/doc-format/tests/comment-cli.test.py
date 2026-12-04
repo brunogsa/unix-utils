@@ -59,6 +59,58 @@ def test_later_non_utf8_file_prevents_any_repairs(tmp_path):
     assert first.read_bytes() == LONG_LINE
 
 
+MARKDOWN_PROSE = b"# Release notes\n"
+
+
+@pytest.mark.parametrize("name", ["notes.md", "notes.MD"])
+@pytest.mark.parametrize("extra", [(), ("--fix",)])
+def test_markdown_is_refused_as_source_code_even_with_a_language_override(
+    tmp_path, name, extra
+):
+    (tmp_path / name).write_bytes(MARKDOWN_PROSE)
+
+    result = run_checker(tmp_path, *extra, "--lang", "python", name)
+
+    assert result.returncode == 2
+    assert result.stdout == b""
+    assert result.stderr == (
+        f"check-comment-format.py: Markdown is not source code: {name}\n".encode()
+    )
+    assert (tmp_path / name).read_bytes() == MARKDOWN_PROSE
+
+
+def test_markdown_refusal_names_the_first_markdown_file_before_reading_any_file(
+    tmp_path,
+):
+    (tmp_path / "first.py").write_bytes(LONG_LINE)
+    (tmp_path / "later.md").write_bytes(MARKDOWN_PROSE)
+    (tmp_path / "invalid.py").write_bytes(b"# caf\xe9\n")
+
+    result = run_checker(tmp_path, "--fix", "first.py", "later.md", "invalid.py")
+
+    assert result.returncode == 2
+    assert result.stdout == b""
+    assert result.stderr == (
+        b"check-comment-format.py: Markdown is not source code: later.md\n"
+    )
+    assert (tmp_path / "first.py").read_bytes() == LONG_LINE
+
+
+def test_skip_unknown_drops_markdown_before_reading_even_with_a_language_override(
+    tmp_path,
+):
+    (tmp_path / "notes.MD").write_bytes(MARKDOWN_PROSE + b"\xe9\n")
+    (tmp_path / "release.py").write_bytes(LONG_LINE)
+
+    result = run_checker(tmp_path, "--skip-unknown", "--lang", "python",
+                         "--max-chars", "20", "notes.MD", "release.py")
+
+    assert result.returncode == 1
+    assert result.stdout == f"== release.py\nWIDTH 1:{len(LONG_LINE) - 1}\n".encode()
+    assert result.stderr == b""
+    assert (tmp_path / "notes.MD").read_bytes() == MARKDOWN_PROSE + b"\xe9\n"
+
+
 def test_typescript_file_fails_with_a_usage_error_when_node_is_missing(tmp_path):
     (tmp_path / "note.ts").write_text("// A short note.\n")
 

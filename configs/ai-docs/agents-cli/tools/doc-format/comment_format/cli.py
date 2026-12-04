@@ -3,7 +3,7 @@ import sys
 from .checking import changed_lines, check_file, lost_comment_words, read_utf8
 from .cli_args import PROGRAM, CommandError, Options, parse_options, print_help
 from .fixing import MAX_FIX_ITERATIONS, fix_comments
-from .languages import list_extensions, try_resolve_language
+from .languages import is_markdown, list_extensions, try_resolve_language
 from .rules import CommentReport
 from .typescript import TypeScriptScannerError
 
@@ -63,7 +63,15 @@ def _file_rows(file: str, options: Options) -> list[str]:
     return _report_rows(check_file(file, options))
 
 
+def _drop_markdown(options: Options) -> None:
+    markdown = [file for file in options.files if is_markdown(file)]
+    if markdown and not options.skip_unknown:
+        raise CommandError(f"{PROGRAM}: Markdown is not source code: {markdown[0]}")
+    options.files = [file for file in options.files if not is_markdown(file)]
+
+
 def _check_targets(options: Options) -> int:
+    _drop_markdown(options)
     targets = _target_files(options)
     if options.changed_only:
         for file in targets:
