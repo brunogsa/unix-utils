@@ -29,7 +29,7 @@ Script-extracted spec/plan sections therefore demote to `###`, and each level ne
 ## Jira link
 [Budget: 4 lines. Bullet list of the ticket(s) this PR closes, plus any related PR - including the `Stacks on #<parent>` pointer on a stacked run, per `references/parent-arg.md`. The ticket is step 1's resolved ID.
 
-The PR's stack position is one more bullet here, per `references/revert-and-stack.md`.
+The PR's stack position is one more bullet here, per `references/revert-and-stack.md`. It opens with `PR <i> of <n>, base: <branch>`, which `scripts/check-pr-criteria.py check-body` matches.
 
 Omit only when the ticket resolved to "none" and the run is not stacked.]
 
@@ -100,6 +100,15 @@ Diagrams are the fastest thing in the PR to review, so they must not start colla
 See the [evidence sources](risk-and-evidence-rendering.md) and
 [section contract](../../format-pr-evidence/SKILL.md).]
 
+[With a plan, list exactly this PR's acceptance criteria, one bullet each, quoting the spec title and naming where its proof sits. Never list a criterion another PR of the stack owns. The "List exactly this PR's acceptance criteria" rule in writing-style.md owns why.]
+
+```
+- "<criterion title from spec>" - <test path or manual scenario link>
+```
+
+### Out of scope
+[Ships as `### Fora de escopo`. Present when later PRs of the stack exist. One bullet per criterion a later PR owns, quoting its spec title and naming that PR's place in the stack. Omit on the last PR and on a single-PR plan.]
+
 ## Appendix - optional reading
 [Budget: 5 lines - this heading, at most 1 line of intro, and one collapsed block per subsection.
 
@@ -121,7 +130,7 @@ SKILL.md's "Derive the appendix's section list" owns the included/excluded lists
 
 Omit these subsections entirely when no spec/plan resolved.
 
-Acceptance criteria live here and ONLY here - the body's Evidences carries just their count, never their titles or their BDD body.
+Acceptance criteria keep their full BDD body here and ONLY here - the body's Evidências carries their count and this PR's titles, never their BDD body.
 
 The decision catalog likewise lives here in full and verbatim, including the low-level entries the body's summary cut.
 

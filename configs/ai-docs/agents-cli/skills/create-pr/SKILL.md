@@ -177,6 +177,10 @@ What to write, how to evidence it, and how to format it: [`references/writing-st
   - Its density, body-size and mermaid gates already ran inside that agent; a failure still announces itself.
     - An over-budget body shows in the rendered PR; an over-cap one makes `gh pr create` fail loudly at the API.
 
+- **With a spec and a plan, run `scripts/check-pr-criteria.py check-body pr_<slug>_pr<N>.final.md <spec> <plan> <PR-N>` before pushing** -- exit 1 names each miss; re-dispatch step 3's agent with them.
+  - It fails when Evidências misses or misquotes this PR's criteria, lists another PR's, or the stack-position or out-of-scope part is missing.
+  - Why: a stacked PR's reader must know which criteria it proves and what is deliberately out of scope, and no other gate compares the body with the plan.
+
 - **Push the branch here, never earlier.** Use the
   [feature-branch push form](../commit-standards/SKILL.md), with `-u` when it has no upstream.
 

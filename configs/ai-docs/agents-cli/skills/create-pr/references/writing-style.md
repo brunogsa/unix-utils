@@ -49,6 +49,9 @@ Read before drafting PR-body prose.
 
   - Outranks "copy reused content verbatim": strip every `AC-N`/`PR-N`/`D-N`/`R-N`/`OQ-N` token from pasted spec/plan text, appendix included - replace each with the behavior it names, or drop it.
 
+  - The strip removes lookup numbers, never the criteria themselves: Evidências and the out-of-scope list quote each criterion by its title, and the stack-position bullet reads `PR <i> of <n>, base: <branch>`.
+    - Why: a stacked PR's reader must know which criteria this PR proves and what it leaves to later PRs, and a bare number resolves to nothing.
+
 - **Split a pasted plan/spec line over the density cap into a lead line plus sub-bullets**
   - Cap per `check-density.py`: 256 chars / 32 words for a bullet, 512 / 64 for prose.
   - Keep every fact, one thought per sub-bullet, no rewording - verbatim means the content, not the line shape.
@@ -60,10 +63,19 @@ Read before drafting PR-body prose.
 
 - **CRITICAL: Evidences proves the work was tested** -- automated coverage first, then manual evidence; nothing else belongs here.
 
-- **CRITICAL: Automated coverage is ONE counted line** -- the count of tests added and of criteria they cover, pointing at the appendix.
+- **CRITICAL: Automated coverage opens with ONE counted line** -- the count of tests added and of criteria they cover; the criteria list below it names which ones.
   - "covered by automated tests at path/spec.ts" isn't evidence; the count is, checkable against the diff.
 
-- **CRITICAL: Never index the acceptance criteria in the body** -- no per-criterion bullets, no happy-path/failure/corner-case groups; the tests already prove coverage.
+- **CRITICAL: List exactly this PR's acceptance criteria in Evidências, each by its quoted title** -- one bullet per criterion this PR proves, none that another PR of the stack owns.
+  - Why: a stacked PR's reader must know which criteria this PR proves; a count hides which, and another PR's criterion claims proof this diff lacks.
+
+  - Keep the Given/When/Then body in the appendix only; the bullet carries the title and where its proof sits.
+
+- **List the criteria later PRs own under `### Fora de escopo`, each by its quoted title** -- omit it on a stack's last PR and on a single-PR plan.
+  - Why: a reviewer who cannot see what is deliberately out of scope raises the missing behavior as a gap in this PR.
+
+- **Run `scripts/check-pr-criteria.py check-body` on every body built from a plan** -- step 4 of `SKILL.md` gives the call.
+  - It fails on a missing, foreign or unquoted criterion, a missing stack-position bullet, or a later criterion the out-of-scope list omits.
 
 - **Manual evidence covers only what automation could not prove, and its rules live in [`manual-evidence.md`](manual-evidence.md)** -- omit the whole part if fully automated.
 

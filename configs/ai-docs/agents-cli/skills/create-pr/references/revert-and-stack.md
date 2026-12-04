@@ -21,6 +21,9 @@ Every description carries the steps that undo the PR, in one collapsed `<details
 
 Every description names the PR's place in its stack, as one bullet in `## Jira link`.
 
+- Open the bullet with `PR <i> of <n>, base: <branch>`, the shape `scripts/check-pr-criteria.py check-body` matches.
+  - Why: a reader of a stacked PR checks its position and its base before judging what it proves.
+
 - With a plan, list the stack from the plan's PR breakdown, marking this PR.
 
 - Without a plan, list it from the open PRs, found with `gh pr list`.
