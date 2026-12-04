@@ -68,14 +68,14 @@ Source: the Claude Code 2.1.292 binary (`~/.local/share/claude/versions/2.1.292`
 - A 1M-context model gets 150,000.
 - Warning text: "Large <file> will impact performance (<n> chars > <limit>)".
 - `<n>` is the file's JS string length, which equals characters for non-astral text.
-- `check.sh` counts code points with a locale-free `tr -d '\200-\277' | wc -c`.
+- `check.py` counts code points as the file's bytes minus its UTF-8 continuation bytes (`0x80`-`0xBF`), independent of locale.
 
 Why 40,000 rather than the model-specific limit: it is the strictest value across every model, so a CLAUDE.md that passes never triggers the warning.
 
 Known non-gate: a second warning, "Instruction files will impact performance: N files, X chars in total > Y".
 
 - Y = `max(120000, per-file limit)`, summed over all loaded instruction files (user, project and local CLAUDE.md, plus rules dirs).
-- `check.sh` does not gate this total, because it depends on which project the session runs in.
+- `check.py` does not gate this total, because it depends on which project the session runs in.
 
 Official doc: https://code.claude.com/docs/en/memory does not state 40k. It says "target under 200 lines per CLAUDE.md file" (see [CLAUDE.md length](#claudemd-length)) and "Claude Code skips a file over 4 MiB" (the binary has `CB=4194304`).
 
@@ -99,9 +99,9 @@ Official doc https://code.claude.com/docs/en/memory:
 - "Each CLAUDE.md, rules file, and `@path` import counts as a separate file."
 - "Import parsing skips Markdown code spans and fenced code blocks."
 
-Why zero: every `check.sh` CLAUDE.md row sees only the file itself, so an import loads more always-on content while bypassing all of them, including the 40,000-character warning.
+Why zero: every `check.py` CLAUDE.md row sees only the file itself, so an import loads more always-on content while bypassing all of them, including the 40,000-character warning.
 
-`check.sh` mirrors the parser, so a CLAUDE.md documenting the rule in backticks passes. It over-flags an `@x` inside an HTML comment on purpose: the rule is "never".
+`check.py` mirrors the parser, so a CLAUDE.md documenting the rule in backticks passes. It over-flags an `@x` inside an HTML comment on purpose: the rule is "never".
 
 Re-derive: byte-search the current binary for `(?:^|\s)@((?:[^\s\\]|\\ )+)`, not the minified function name.
 

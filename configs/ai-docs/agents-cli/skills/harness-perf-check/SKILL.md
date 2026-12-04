@@ -84,7 +84,7 @@ The report stays quiet about an override unless the skill exceeds its effective 
 
 Double from the default until the file fits (1024 → 2048 → 4096), setting only the key actually over; an unneeded `lines-budget` misreads as a real exemption.
 
-A `#` comment line inside the frontmatter is skipped (`check.sh` parses with `NF == 2`); use one to record why the file resisted trimming.
+A `#` comment line inside the frontmatter is skipped (`check.py` reads only a line of exactly two fields); use one to record why the file resisted trimming.
 
 The heading gate takes no override; the fix is always `## ` landmarks.
 
@@ -137,8 +137,8 @@ Fix it by rewriting it as a directive, or by demoting it to an unmarked fact not
 Invoke the bundled script:
 
 ```bash
-bash scripts/check.sh           # user mode
-bash scripts/check.sh <path>    # repo mode
+scripts/check.py           # user mode
+scripts/check.py <path>    # repo mode
 ```
 
 - Both modes also audit `agents/*.md` against the canonical `~/.claude/agents` dir (resolved via `readlink -f`), hard-failing if unresolvable.

@@ -135,8 +135,8 @@ Every `convert` verdict below targets `py` - no script in either repo carries a 
 | `configs/ai-docs/agents-cli/skills/jira-cli/scripts/jira.sh` | convert | py | jq | - |
 | `configs/ai-docs/agents-cli/skills/open-in-tmux/scripts/diffview-in-tmux.sh` | stays-sh | py | no risky construct, <=128 lines | - |
 | `configs/ai-docs/agents-cli/skills/open-in-tmux/scripts/open-in-tmux.sh` | convert | py | awk | - |
-| `configs/ai-docs/agents-cli/skills/harness-perf-check/scripts/check.sh` | convert | py | awk; 685 lines (>128) | - |
-| `configs/ai-docs/agents-cli/skills/harness-perf-check/scripts/tests/test-check-missing-why.sh` | convert | py | awk+here-doc; 232 lines (>128) | Delete - subject is `check.sh` (converts), not a same-stem file |
+| `configs/ai-docs/agents-cli/skills/harness-perf-check/scripts/check.sh` | convert | py | awk; 685 lines (>128) | Converted to `check.py` - conversion already done |
+| `configs/ai-docs/agents-cli/skills/harness-perf-check/scripts/tests/test-check-missing-why.sh` | convert | py | awk+here-doc; 232 lines (>128) | Delete - subject already converted to `check.py` |
 | `configs/ai-docs/agents-cli/skills/spec-driven-development/scripts/check-ac-coverage.sh` | convert | py | awk; 147 lines (>128) | - |
 | `configs/ai-docs/agents-cli/skills/spec-driven-development/scripts/check-coverage-checklists.sh` | convert | py | awk; 224 lines (>128) | - |
 | `configs/ai-docs/agents-cli/skills/spec-driven-development/scripts/check-open-questions.sh` | convert | py | awk | - |

@@ -72,7 +72,7 @@ Bash to run the suite commands and save their output. Read/Edit to diagnose and 
    - A signature present in `baseline.failures`, whose entry sits in **both** inventories, is pre-existing by evidence only when its failure lines match too.
      - Diff that test's failure lines between `baseline.log_path` and this gate's log.
 
-     - Why: an aggregate test such as `test-repo-budgets.sh` or the single `pytest` entry keeps one signature while a batch adds offenders under it.
+     - Why: an aggregate test such as `repo-budgets.test.py` or the single `pytest` entry keeps one signature while a batch adds offenders under it.
 
      - Every added or worsened failure line was introduced by this batch. Fix it (step 7).
      - When the failure lines cannot be diffed, the signature is **UNCLASSIFIABLE**, never pre-existing. Report it the same way as the inventory cases below.

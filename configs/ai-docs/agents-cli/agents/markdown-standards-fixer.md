@@ -122,7 +122,7 @@ For each file the caller names:
    - Apply hand-fix Edits from the end of the file toward the top (descending line number).
      - An edit above a lower line never shifts that lower line, so working bottom-up keeps every row's reported line number valid for the edit that comes after it.
 
-   - Never "fix" the script to split these instead. `fix-density.py`'s module docstring records why each refusal is deliberate, and a fabricated marker corrupts the counts `performance-check/check.sh` measures.
+   - Never "fix" the script to split these instead. `fix-density.py`'s module docstring records why each refusal is deliberate, and a fabricated marker corrupts the counts `harness-perf-check/scripts/check.py` measures.
 
 5. Run `check-density.py`, `check-bullet-gap.py` and `check-bullet-structure.py` from the tool directory above, each with `--changed-only <file>`. Fix the file until all three checks pass.
    - Re-run all three after every edit round: splitting a long line adds bullets, which can open a new gap, and gapping a bullet never fixes a density hit.

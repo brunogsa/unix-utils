@@ -1,0 +1,135 @@
+"""Shared helpers for the check.py suites in this directory.
+
+check.py always audits $HOME/.claude/agents, so a bare
+checkout with no installed ~/.claude, or an unrelated edit in
+the live agents dir, would flip these suites' assertions for
+reasons unrelated to the gate under test. `build_fake_home`
+gives each test a private HOME instead.
+"""
+
+import os
+import re
+import subprocess
+from pathlib import Path
+
+TESTS_DIR = Path(__file__).resolve().parent
+CHECK_SCRIPT = TESTS_DIR.parent / "check.py"
+AGENTS_CLI_DIR = TESTS_DIR.parents[3]
+HELPER_SCRIPTS = (
+    "check-agent-contract.sh",
+    "check-doc-format.py",
+    "check-skill-boundaries.py",
+)
+
+MARKED_CLAUDE_MD = (
+    "# Principles\n"
+    "\n"
+    "- [Instruction] Highlight every assumption you make.\n"
+    "  - [Why] Unspoken assumptions silently drive the wrong outcome.\n"
+)
+BRIEF_CLAUDE_MD = (
+    "# Principles\n\n- [Instruction] Be brief.\n  - [Why] Brevity saves tokens.\n"
+)
+REAL_SKILL_MD = (
+    '---\nname: real-skill\ndescription: "Real."\n---\n\n- [Instruction] Do the thing.\n'
+)
+FILLER_WORDS_PER_LINE = 10
+
+
+def build_fake_home(root):
+    """A HOME under `root` holding empty agents/ and skills/
+    dirs plus symlinks to this repo's tools and the three
+    helper scripts check.py runs."""
+    home = Path(root) / "home"
+    claude = home / ".claude"
+    for name in ("agents", "skills", "scripts"):
+        (claude / name).mkdir(parents=True)
+    (claude / "tools").symlink_to(AGENTS_CLI_DIR / "tools")
+    for helper in HELPER_SCRIPTS:
+        (claude / "scripts" / helper).symlink_to(AGENTS_CLI_DIR / "scripts" / helper)
+    return home
+
+
+def new_fixture(root, claude_md):
+    """A repo tree with an empty skills/ dir and a CLAUDE.md
+    holding `claude_md`."""
+    fixture = Path(root) / "fixture"
+    (fixture / "skills").mkdir(parents=True)
+    (fixture / "CLAUDE.md").write_text(claude_md, encoding="utf-8")
+    return fixture
+
+
+def write_skill(fixture, name, content):
+    """The written skills/<name>/SKILL.md path."""
+    path = Path(fixture) / "skills" / name / "SKILL.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8")
+    return path
+
+
+def write_skill_with_words(fixture, name, total_words, words_budget=None):
+    """A SKILL.md whose whitespace-separated word count is
+    exactly `total_words`, its filler wrapped 10 words per line
+    so no line trips the density budget."""
+    budget_line = f"words-budget: {words_budget}\n" if words_budget else ""
+    header = f'---\nname: {name}\ndescription: "Demo skill."\n{budget_line}---\n'
+    filler = ["filler"] * (total_words - len(header.split()))
+    lines = [
+        " ".join(filler[start : start + FILLER_WORDS_PER_LINE])
+        for start in range(0, len(filler), FILLER_WORDS_PER_LINE)
+    ]
+    body = "".join(f"{line}\n" for line in lines)
+    return write_skill(fixture, name, header + body)
+
+
+def words_line(count):
+    """One line of `count` repetitions of "word "."""
+    return "word " * count + "\n"
+
+
+def run_check(target, home):
+    """check.py run against `target` under the given HOME,
+    stdout and stderr kept apart."""
+    return subprocess.run(
+        [str(CHECK_SCRIPT), str(target)],
+        env={**os.environ, "HOME": str(home)},
+        capture_output=True,
+        text=True,
+    )
+
+
+def section_lines(report, heading_pattern, line_pattern=r"^- "):
+    """The lines matching `line_pattern` under the report
+    heading matching `heading_pattern`, up to the next `## `
+    heading."""
+    matched = []
+    is_inside = False
+    for line in report.splitlines():
+        if re.search(heading_pattern, line):
+            is_inside = True
+            continue
+        if line.startswith("## "):
+            is_inside = False
+        if is_inside and re.search(line_pattern, line):
+            matched.append(line)
+    return matched
+
+
+def table_row(report, label_prefix):
+    """The first report line holding `| <label_prefix>`, or ""
+    when none does."""
+    rows = [line for line in report.splitlines() if f"| {label_prefix}" in line]
+    return rows[0] if rows else ""
+
+
+def row_cell(row, index):
+    """The `|`-separated cell at `index` (cell 1 is the label),
+    stripped, or "" when the row is missing or too short."""
+    cells = row.split("|")
+    return cells[index].strip() if index < len(cells) else ""
+
+
+def strip_fixture_prefix(lines, fixture):
+    """Each line with its first `<fixture>/` prefix removed."""
+    prefix = f"{fixture}/"
+    return [line.replace(prefix, "", 1) for line in lines]

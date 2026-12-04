@@ -178,7 +178,7 @@ Perf-check counts the CRITICAL ratio; this heuristic asks *whether the right rul
 
 Look for **under-marked** rules - a non-CRITICAL rule that other rules defer to.
 
-Do NOT hand-check for a missing `[Why]` under a CRITICAL `[Instruction]` - `check.sh` already settles that.
+Do NOT hand-check for a missing `[Why]` under a CRITICAL `[Instruction]` - harness-perf-check's `check.py` already settles that.
 
 HIGH confidence cites the other rule(s) that defer to it.
 

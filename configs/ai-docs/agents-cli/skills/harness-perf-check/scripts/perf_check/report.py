@@ -1,0 +1,168 @@
+"""Runs every audit for one set of targets and prints the
+report; the exit code is 1 when any budget is over."""
+
+import os
+import sys
+
+from perf_check.budgets import WHY_BYTES_BUDGET, status_of
+from perf_check.bundled_audit import bundled_row, bundled_section, measure_bundled
+from perf_check.claude_md import claude_md_rows, claude_md_sections, measure_claude_md
+from perf_check.external_checks import agent_contract, density_section, skill_boundaries_failed
+from perf_check.file_listing import (
+    agent_entry_count,
+    agent_files,
+    bundled_files,
+    density_skill_files,
+    has_top_level_skill,
+    skill_dirs,
+    top_level_skill_files,
+)
+from perf_check.skill_audit import (
+    instruction_overage_sections,
+    instruction_overages,
+    measure_skill,
+    skill_rows,
+    skill_sections,
+)
+from perf_check.standards_audit import (
+    excluded_rows,
+    missing_budget_section,
+    ratio_section,
+    standards_failed,
+    standards_rows,
+    unmigrated_section,
+)
+
+TABLE_HEADER = ["| Target | Measured | Budget | Status |", "|---|---|---|---|"]
+MISSING_WHY_TEXT = (
+    "Fix each by adding the missing `[Why]`, or by dropping the `CRITICAL` prefix - an"
+    " unexplained tiebreaker cannot be weighed against the rule it overrides."
+)
+WHY_OVER_TEXT = (
+    "A `[Why]` adds no constraint, so every byte past the cap is always-on context"
+    " buying no rule - trim each to one decision-shaping sentence.",
+    "An over-cap `[Why]` fails this check.",
+)
+
+
+def run_report(targets):
+    claude = measure_claude_md(targets.claude_md) if os.path.isfile(targets.claude_md) else None
+    skills = [measure_skill(path) for path in top_level_skill_files(targets.skills_dir)]
+    bundled = [measure_bundled(path, targets.skills_dir) for path in bundled_files(targets.skills_dir)]
+    standards = [skill for skill in skills if skill.is_standards]
+    missing_why = (claude.missing_why if claude else []) + [
+        site for skill in standards for site in skill.missing_why
+    ]
+    why_over = (
+        (claude.why_over if claude else [])
+        + [line for skill in skills for line in skill.why_over]
+        + [line for file in bundled for line in file.why_over]
+    )
+    table, is_table_over, contract_section = _status_table(
+        targets, claude, skills, bundled, (missing_why, why_over)
+    )
+    sections = (
+        (claude_md_sections(claude) if claude else [])
+        + skill_sections(skills)
+        + contract_section
+        + bundled_section(bundled)
+        + ratio_section(standards)
+        + _missing_why_section(missing_why)
+        + _why_over_section(why_over)
+        + instruction_overage_sections(skills)
+        + missing_budget_section(standards)
+        + unmigrated_section(standards)
+    )
+    density, is_density_over = _density(targets, claude is not None)
+    title = f"# Performance Check - {targets.label}"
+    print("\n".join([title, "", *TABLE_HEADER, *table, "", *sections, *density]))
+    is_boundary_over = _boundaries(targets)
+    is_over = (
+        is_table_over
+        or bool(instruction_overages(skills))
+        or standards_failed(standards)
+        or is_density_over
+        or is_boundary_over
+    )
+    if is_over:
+        return 1
+    print("All budgets met ✓")
+    return 0
+
+
+def _status_table(targets, claude, skills, bundled, marker_findings):
+    """The status-table rows, whether any row is over, and the
+    agent-contract failure section its row summarizes."""
+    missing_why, why_over = marker_findings
+    claude_rows, is_claude_over = (
+        claude_md_rows(claude)
+        if claude
+        else ([f"| CLAUDE.md | - | - | NOT FOUND at {targets.claude_md} |"], False)
+    )
+    rows_of_skills, is_skills_over = skill_rows(len(skill_dirs(targets.skills_dir)), skills)
+    bundle_row, is_bundled_over = bundled_row(bundled)
+    contract_row, contract_section, is_contract_over = agent_contract(
+        targets.contract_script, targets.agents_dir, agent_entry_count(targets.agents_dir)
+    )
+    standards = [skill for skill in skills if skill.is_standards]
+    total_rows, is_standards_over = standards_rows(standards)
+    marker_rows = [
+        f"| CRITICAL [Instruction] missing [Why] | {len(missing_why)} | 0"
+        f" | {status_of(len(missing_why), 0)} |",
+        f"| [Why] lines over {WHY_BYTES_BUDGET} bytes | {len(why_over)} | 0"
+        f" | {status_of(len(why_over), 0)} |",
+    ]
+    rows = [
+        *claude_rows,
+        *rows_of_skills,
+        bundle_row,
+        contract_row,
+        *total_rows,
+        *marker_rows,
+        *excluded_rows(standards),
+    ]
+    is_over = any(
+        (is_claude_over, is_skills_over, is_bundled_over, is_contract_over, is_standards_over)
+    ) or bool(missing_why or why_over)
+    return rows, is_over, contract_section
+
+
+def _missing_why_section(missing_why):
+    if not missing_why:
+        return []
+    heading = "## CRITICAL [Instruction] lines with no [Why] in the next 3 non-blank lines"
+    return [heading, "", MISSING_WHY_TEXT, *missing_why, ""]
+
+
+def _why_over_section(why_over):
+    if not why_over:
+        return []
+    return [f"## [Why] lines over {WHY_BYTES_BUDGET} bytes", "", *WHY_OVER_TEXT, "", *why_over, ""]
+
+
+def _density(targets, has_claude_md):
+    """The density section across CLAUDE.md, every skill file
+    and the installed agents, and whether it fails."""
+    script = f"{targets.scripts_dir}/check-doc-format.py"
+    if not os.access(script, os.X_OK):
+        return [f"FAIL density checker missing: {script}"], True
+    files = (
+        ([targets.claude_md] if has_claude_md else [])
+        + density_skill_files(targets.skills_dir)
+        + agent_files(targets.agents_dir)
+    )
+    if not files:
+        return [], False
+    return density_section(script, files)
+
+
+def _boundaries(targets):
+    if not has_top_level_skill(targets.skills_dir):
+        print("Skill boundary check: no skill entry points in this audit.")
+        return False
+    script = f"{targets.scripts_dir}/check-skill-boundaries.py"
+    if skill_boundaries_failed(script, targets.skills_dir):
+        print("FAIL skill boundary check")
+        sys.stdout.flush()
+        return True
+    return False

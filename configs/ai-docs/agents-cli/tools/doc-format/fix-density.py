@@ -55,7 +55,7 @@ gaps in this script to close:
     second half is a second constraint (a sibling
     [Instruction]) or an elaboration (which has no marker
     at all). Guessing is not merely inelegant:
-    performance-check/check.sh counts marker totals and
+    harness-perf-check/scripts/check.py counts marker totals and
     ratios, so a fabricated marker inflates the counts and
     shifts the CRITICAL ratio the convention exists to
     make measurable.

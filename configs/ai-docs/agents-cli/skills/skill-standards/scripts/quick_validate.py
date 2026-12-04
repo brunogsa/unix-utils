@@ -23,7 +23,7 @@ CLAUDE_CODE_PROPERTIES = {
     'compatibility',
 }
 
-# Repo part: budget overrides that check.sh reads from a
+# Repo part: budget overrides that check.py reads from a
 # SKILL.md (harness-perf-check).
 REPO_PROPERTIES = {'words-budget', 'instructions-budget', 'cap-usd', 'cap-developer-minutes', 'cap-harness-minutes', 'cap-developer-minutes-runs', 'cap-harness-minutes-runs'}
 ALLOWED_PROPERTIES = CLAUDE_CODE_PROPERTIES | REPO_PROPERTIES
