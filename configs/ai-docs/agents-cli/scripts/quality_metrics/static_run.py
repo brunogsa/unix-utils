@@ -56,20 +56,21 @@ class StaticRun:
 
     def dead_code_records_for(self, target):
         """The `dead_code` records of `target`'s file; raises
-        only the ToolError of the tool reading its language."""
+        only the ToolError of the tool reading its language, or
+        of the one knip package holding it."""
         tool = DEAD_CODE_TOOLS.get(target.language)
         if tool is None:
             return []
-        outcome = self._dead_code(tool)
+        outcome = self._cached_dead_code_outcome(tool)
         if isinstance(outcome, ToolError):
             raise outcome
+        records_by_name, errors_by_name = outcome
         name = repo_relative(self.repo_dir, target.repo_path)
-        return [{**record, "file": str(target.path)} for record in outcome.get(name, [])]
+        if name in errors_by_name:
+            raise errors_by_name[name]
+        return [{**record, "file": str(target.path)} for record in records_by_name.get(name, [])]
 
-    def _dead_code(self, tool):
-        """`tool`'s records by repo path, or the ToolError it
-        raised, kept so every file it reads gets the same
-        failure."""
+    def _cached_dead_code_outcome(self, tool):
         if tool not in self._dead_code_outcomes:
             try:
                 self._dead_code_outcomes[tool] = self._find_dead_code(tool)
@@ -84,11 +85,15 @@ class StaticRun:
             for name, language in self.changed_files.items()
             if DEAD_CODE_TOOLS.get(language) == tool and (tree / name).is_file()
         ]
+        package_errors = {}
         records_by_name = {}
-        for record in dead_code.dead_code_records(tree, targets):
+        for record in dead_code.dead_code_records(tree, targets, package_errors):
             name = str(Path(record["file"]).relative_to(tree))
             records_by_name.setdefault(name, []).append(record)
-        return records_by_name
+        errors_by_name = {
+            str(Path(path).relative_to(tree)): error for path, error in package_errors.items()
+        }
+        return records_by_name, errors_by_name
 
     def _type_errors(self):
         """Records by repo path, or the ToolError the checkers

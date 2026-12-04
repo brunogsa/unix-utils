@@ -4,6 +4,8 @@ Measure every declared metric except mutation on the files the pinned range chan
 
 A missing, crashed or timed-out tool yields a failing pessimistic record, never a skip, so a broken tool cannot pass the gate.
 
+A knip run that crashes in one package fails only that package's changed files, so the other packages keep their real dead-code findings. Their reason names the package and knip's error as a work-repo harness gap to report, not a defect in those files.
+
 Resolve trusted parsers outside the clone and disable Git system and global configuration for PRs. Reject analysis paths outside the checkout. Skip tool discovery and test execution.
 
 Pass `--layers <map>` when a layer map exists, so dependency direction is judged against it.

@@ -228,9 +228,6 @@ echo '{"issues":[{"file":"src/sku-mapper.ts","exports":[{"name":"unusedSkuMapper
 
 
 class TestKnipCrashingInOnePackageOfAMonorepo:
-    """A change touching the core and uat packages, where knip
-    cannot load uat's cucumber.js config."""
-
     @pytest.fixture
     def monorepo_run(self, tmp_path, monkeypatch):
         repo = make_repo(tmp_path, {

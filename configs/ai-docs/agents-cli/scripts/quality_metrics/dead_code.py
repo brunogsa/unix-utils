@@ -44,7 +44,7 @@ GO_NO_MAIN = "no main packages"
 SKIPPED_DIRECTORIES = {".venv", "node_modules", ".git"}
 
 
-def dead_code_records(tree, targets):
+def dead_code_records(tree, targets, package_errors=None):
     """One `dead_code` record per finding in a changed file.
 
     Targets are files inside the checked tree at `tree`.
@@ -52,7 +52,11 @@ def dead_code_records(tree, targets):
     package.json above it, cannot be analysed, so each such
     changed file gets one flagged pessimistic record instead
     of none.
-    Raises ToolError when a tool crashes.
+    Raises ToolError when a tool crashes. When `package_errors`
+    is a dict, a knip package that crashes maps each of its
+    changed files' paths to its ToolError there instead, so
+    one package's broken config costs no other package its
+    findings.
     """
     tree = Path(tree)
     python = _with_suffix(targets, (".py",))
@@ -62,7 +66,7 @@ def dead_code_records(tree, targets):
     if python:
         records += _kept(python, _vulture_findings(tree), "vulture")
     if javascript:
-        records += _javascript_records(tree, javascript)
+        records += _javascript_records(tree, javascript, package_errors)
     if go:
         records += _go_records(tree, go)
     return records
@@ -129,7 +133,7 @@ def _vulture_findings(tree):
     ]
 
 
-def _javascript_records(tree, targets):
+def _javascript_records(tree, targets, package_errors):
     """knip needs a package.json in its working directory, so it
     runs once in each changed file's nearest package."""
     packages = {}
@@ -141,8 +145,28 @@ def _javascript_records(tree, targets):
         else:
             packages.setdefault(package, []).append(target)
     for package, package_targets in packages.items():
-        records += _kept(package_targets, _knip_findings(package), "knip")
+        records += _knip_package_records(tree, package, package_targets, package_errors)
     return records
+
+
+def _knip_package_records(tree, package, targets, package_errors):
+    try:
+        findings = _knip_findings(package)
+    except ToolError as error:
+        package_error = _knip_package_error(tree, package, error)
+        if package_errors is None:
+            raise package_error from error
+        package_errors.update({target.path: package_error for target in targets})
+        return []
+    return _kept(targets, findings, "knip")
+
+
+def _knip_package_error(tree, package, error):
+    package_name = package.relative_to(_resolved(tree)).as_posix()
+    return ToolError(
+        f"knip could not run in package {package_name}, a work-repo harness gap: "
+        f"fix that package's knip config or its dependencies, not the changed files. {error}"
+    )
 
 
 def _knip_findings(tree):
@@ -156,7 +180,7 @@ def _knip_findings(tree):
     except (ValueError, KeyError) as error:
         raise ToolError(f"knip gave no JSON report: {result.stderr.strip()}") from error
     if result.returncode != 0:
-        raise ToolError(f"knip failed in {tree}: {result.stderr.strip()}")
+        raise ToolError(f"knip failed: {result.stderr.strip()}")
     return [finding for issue in issues for finding in _knip_issue_findings(tree, issue)]
 
 
