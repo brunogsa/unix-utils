@@ -300,6 +300,13 @@ class TestPayloadShapes:
         assert "hook stdin is not a JSON object" in result.stderr
 
 
+def test_prints_its_usage_without_reading_stdin_when_asked_for_help(sandbox, home):
+    result = run_raw("", sandbox, home, argv=[sys.executable, str(GUARD), "--help"])
+
+    assert result.returncode == ALLOWED
+    assert "exit: 0 to allow, 2 to block" in result.stdout
+
+
 class TestLegacyShellRegistrations:
     """Sessions started before the port still run the .sh names
     from their loaded settings, so both must reach the guard."""

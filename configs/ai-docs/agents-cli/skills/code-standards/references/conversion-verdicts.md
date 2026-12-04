@@ -71,7 +71,7 @@ Every `convert` verdict below targets `py` - no script in either repo carries a 
 | `configs/ai-docs/agents-cli/hooks/post-implement-progress-reminder.sh` | convert | py | jq+here-doc; 188 lines (>128) | - |
 | `configs/ai-docs/agents-cli/hooks/check-unfinished-implement-units.sh` | convert | py | jq; 159 lines (>128) | - |
 | `configs/ai-docs/agents-cli/hooks/claude-markdown-standards-stop-hook.sh` | convert | py | awk+jq; 282 lines (>128) | - |
-| `configs/ai-docs/agents-cli/hooks/check-file-removal-recoverability.sh` | stays-sh | py | per-call hook exemption (fires every tool call) | - |
+| `configs/ai-docs/agents-cli/hooks/check-file-removal-recoverability.sh` | stays-sh | py | per-call hook exemption (fires every tool call) | Converted to `check-file-removal-recoverability.py` - conversion already done despite the per-call exemption, since the `.sh` already started python3 for every command naming rm; the `.sh` is a forwarding shim for older sessions |
 | `configs/ai-docs/agents-cli/hooks/check-spec-and-plan-coverage.sh` | convert | py | jq | - |
 | `configs/ai-docs/agents-cli/hooks/run-session-stop-checks.sh` | convert | py | jq; 197 lines (>128) | - |
 | `configs/ai-docs/agents-cli/hooks/post-resume-prompt-after-api-error.sh` | convert | py | jq; 193 lines (>128) | Converted to `post-resume-prompt-after-api-error.py` - conversion already done |
@@ -86,7 +86,7 @@ Every `convert` verdict below targets `py` - no script in either repo carries a 
 | `configs/ai-docs/agents-cli/hooks/tests/test-claude-git-guard.sh` | convert | py | jq+here-doc; 142 lines (>128) | Port to pytest - subject stays `.sh` |
 | `configs/ai-docs/agents-cli/hooks/tests/test-post-implement-progress-reminder.sh` | convert | py | jq+here-doc; 313 lines (>128) | Delete alongside subject's conversion |
 | `configs/ai-docs/agents-cli/hooks/tests/test-check-unfinished-implement-units.sh` | convert | py | jq; 248 lines (>128) | Delete alongside subject's conversion |
-| `configs/ai-docs/agents-cli/hooks/tests/test-check-file-removal-recoverability.sh` | convert | py | jq+here-doc; 210 lines (>128) | Port to pytest - subject stays `.sh` |
+| `configs/ai-docs/agents-cli/hooks/tests/test-check-file-removal-recoverability.sh` | convert | py | jq+here-doc; 210 lines (>128) | Delete - subject already converted to `check-file-removal-recoverability.py` |
 | `configs/ai-docs/agents-cli/hooks/tests/test-run-session-stop-checks.sh` | convert | py | jq+here-doc; 217 lines (>128) | Delete alongside subject's conversion |
 | `configs/ai-docs/agents-cli/hooks/tests/test-post-resume-prompt-after-api-error.sh` | convert | py | awk+here-doc; 296 lines (>128) | Delete - subject already converted to `post-resume-prompt-after-api-error.py` |
 | `configs/ai-docs/agents-cli/hooks/tests/test-claude-tmux-compact-bump.sh` | convert | py | here-doc; 153 lines (>128) | Delete - subject already converted to `claude-tmux-compact-bump.py` |

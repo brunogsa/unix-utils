@@ -170,7 +170,7 @@
           },
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/check-file-removal-recoverability.sh"
+            "command": "python3 ~/.claude/hooks/check-file-removal-recoverability.py || exit 2"
           },
           {
             "type": "command",
