@@ -514,6 +514,13 @@ class TestPayloadShapes:
 
         assert guard(stdin).returncode == ALLOWED
 
+    def test_judges_an_absolute_verdict_path_against_the_hooks_own_directory_when_the_payload_has_no_cwd(
+            self, repo_base, home):
+        base = repo_base.resolve()
+        stdin = json.dumps({"tool_name": "Write", "tool_input": {"file_path": f"{base}/verdict_x.md"}})
+
+        assert run_raw(stdin, base, home).returncode == ALLOWED
+
 
 def test_prints_its_usage_without_reading_stdin_when_asked_for_help(tmp_path, home):
     result = run_raw("", tmp_path, home, argv=[sys.executable, str(GUARD), "--help"])
