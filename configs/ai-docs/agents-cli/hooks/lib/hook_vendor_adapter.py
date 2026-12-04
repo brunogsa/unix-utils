@@ -329,7 +329,7 @@ def _codex_shell_chunk(item):
     preamble, result = parts
     if not CODEX_EXEC_PREAMBLE.fullmatch(preamble["text"]):
         return None
-    chunk = _json_object_or_none(result["text"])
+    chunk = json_object_or_none(result["text"])
     if chunk is not None and _is_codex_shell_chunk(chunk):
         return chunk
     return None
@@ -347,7 +347,7 @@ def _is_codex_shell_chunk(chunk):
     return type(chunk.get("exit_code")) is int
 
 
-def _json_object_or_none(text):
+def json_object_or_none(text):
     try:
         value = json.loads(text)
     except json.JSONDecodeError:
