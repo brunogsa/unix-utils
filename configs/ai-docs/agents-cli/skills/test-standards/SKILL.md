@@ -292,6 +292,12 @@ The tell is which file the assertion reads. A path into the repo's own committed
 
   - [Example] Bad: `buildSaeOrder()`, then asserting the CNPJ its default supplies. Good: `buildSaeOrder({ schoolDocNumber: '12345678000195' })` before that assertion.
 
+- [Instruction] Write a fake executable that receives a prompt or another long argument as a `#!/bin/sh` script, never one with a Python shebang.
+
+  - [Why] On macOS a Python-shebang stub was SIGKILLed (exit -9) when called as `stub -- <2000-byte argument>`, while a `/bin/sh` stub given the same arguments exited normally.
+
+  - [Example] The lateral-session suite's agent stub, which receives the hand-off prompt, is a `#!/bin/sh` script; its tmux stub receives only short window arguments.
+
 ## Test integrity & maintenance
 
 ### Assert real behavior, not implementation
