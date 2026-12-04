@@ -1,8 +1,3 @@
-"""check.py flags SKILL.md body bullets scoped to one tool -
-"In Codex, ...", "Under Claude Code, ..." - since skill-standards
-keeps a SKILL.md body tool-neutral and moves per-tool steps to
-references/claude-code.md or references/codex.md."""
-
 import pytest
 
 from perf_check_support import (

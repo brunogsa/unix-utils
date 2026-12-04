@@ -17,6 +17,9 @@ DESCRIPTION_KEY = re.compile(rb"^description:\s")
 WHOLE_NUMBER = re.compile(rb"[0-9]+")
 CONTINUATION_BYTES = bytes(range(0x80, 0xC0))
 WHY_WINDOW_LINES = 3
+LIST_BULLET = re.compile(rb"^\s*(?:[-*]|[0-9]+\.)\s")
+TOOL_SCOPE = re.compile(rb"\b(?:In|Under|On|For) (?:Codex|Claude Code)\b")
+TOOL_REFERENCE_LINK = re.compile(rb"references/(?:claude-code|codex)\.md")
 
 
 def read_bytes(path):
@@ -129,6 +132,26 @@ def over_cap_why_lines(label, lines):
         for number, line in enumerate(lines, 1)
         if WHY.match(line) and len(line) > WHY_BYTES_BUDGET
     ]
+
+
+def unreferenced_tool_scoped_bullet_sites(label, lines):
+    body_start = _index_after_frontmatter(lines)
+    return [
+        f"- {label}:{number}"
+        for number, line in enumerate(lines[body_start:], body_start + 1)
+        if LIST_BULLET.match(line)
+        and TOOL_SCOPE.search(line)
+        and not TOOL_REFERENCE_LINK.search(line)
+    ]
+
+
+def _index_after_frontmatter(lines):
+    if not lines or not FRONTMATTER_FENCE.match(lines[0]):
+        return 0
+    for index, line in enumerate(lines[1:], 1):
+        if FRONTMATTER_FENCE.match(line):
+            return index + 1
+    return len(lines)
 
 
 def ratio_percent(part, total):

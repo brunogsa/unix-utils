@@ -45,6 +45,7 @@ Examples:
 | CRITICAL [Instruction] lines with no [Why] in the next 3 non-blank lines | 0 | A tiebreaker with no stated rationale can't be weighed against the rule it overrides |
 | [Why] lines over 128 bytes | 0 | User preference - below the median [Why] length, so it binds typical rationale |
 | Agent-authoring contract failures (canonical agents dir) | 0 | Every agent file must pass the [agent-authoring contract](../agent-standards/SKILL.md) |
+| SKILL.md body bullets scoped to one tool (In/Under/On/For Codex or Claude Code) | 0 | [skill-standards](../skill-standards/SKILL.md) keeps the body tool-neutral; a bullet linking `references/codex.md` or `references/claude-code.md` is the allowed pointer |
 | Cross-skill private dependencies | 0 | Callers must satisfy the public contract in [skill-standards](../skill-standards/SKILL.md). |
 
 `synced/` is excluded from every check above: upstream reverts local edits there, so these budgets govern only authored skills.

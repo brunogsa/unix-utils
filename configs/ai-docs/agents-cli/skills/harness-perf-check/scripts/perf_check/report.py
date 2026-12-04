@@ -23,6 +23,7 @@ from perf_check.skill_audit import (
     measure_skill,
     skill_rows,
     skill_sections,
+    tool_scoped_bullet_section,
 )
 from perf_check.standards_audit import (
     excluded_rows,
@@ -64,6 +65,7 @@ def run_report(targets):
     sections = (
         (claude_md_sections(claude) if claude else [])
         + skill_sections(skills)
+        + tool_scoped_bullet_section(skills)
         + contract_section
         + bundled_section(bundled)
         + ratio_section(standards)

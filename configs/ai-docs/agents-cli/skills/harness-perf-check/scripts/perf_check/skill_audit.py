@@ -25,7 +25,15 @@ from perf_check.text_measures import (
     over_cap_why_lines,
     read_bytes,
     split_lines,
+    unreferenced_tool_scoped_bullet_sites,
     word_count,
+)
+
+TOOL_SCOPED_LABEL = "SKILL.md bullets naming one tool"
+TOOL_SCOPED_TEXT = (
+    "Each bullet opens a clause with In/Under/On/For Codex or Claude Code. Move its"
+    " steps to references/codex.md or references/claude-code.md, keeping a pointer"
+    " saying when to read each."
 )
 
 
@@ -40,6 +48,7 @@ class Skill:
     instructions_budget: str | None
     missing_why: list
     why_over: list
+    tool_scoped_bullets: list
 
     @property
     def issues(self):
@@ -70,6 +79,7 @@ def measure_skill(path):
         instructions_budget=frontmatter_budget(frontmatter, b"instructions-budget"),
         missing_why=missing_why_sites(path, lines),
         why_over=over_cap_why_lines(path, lines),
+        tool_scoped_bullets=unreferenced_tool_scoped_bullet_sites(path, lines),
     )
 
 
@@ -117,6 +127,7 @@ def skill_rows(skill_count, skills):
     widest_desc = _widest((skill.desc_chars, skill.name) for skill in skills)
     widest_name = _widest((len(skill.name), skill.name) for skill in skills)
     size_over = sum(1 for skill in skills if skill.size_issues)
+    tool_scoped = sum(len(skill.tool_scoped_bullets) for skill in skills)
     rows = [
         f"| Skill count (excl. synced/) | {skill_count} | {SKILLS_COUNT_BUDGET}"
         f" | {status_of(skill_count, SKILLS_COUNT_BUDGET)} |",
@@ -126,8 +137,14 @@ def skill_rows(skill_count, skills):
         f" | {status_of(widest_name[0], SKILL_NAME_BUDGET)} |",
         f"| Skills failing line/word checks (excl. synced/) | {size_over} of {skill_count}"
         f" | 0 | {status_of(size_over, 0)} |",
+        f"| {TOOL_SCOPED_LABEL} (In/Under/On/For Codex or Claude Code, excl. synced/)"
+        f" | {tool_scoped} | 0 | {status_of(tool_scoped, 0)} |",
     ]
-    is_over = skill_count > SKILLS_COUNT_BUDGET or any(skill.issues for skill in skills)
+    is_over = (
+        skill_count > SKILLS_COUNT_BUDGET
+        or any(skill.issues for skill in skills)
+        or tool_scoped > 0
+    )
     return rows, is_over
 
 
@@ -149,6 +166,13 @@ def skill_sections(skills):
         f" name >{SKILL_NAME_BUDGET}c)"
     )
     return [heading, "", *overages, ""]
+
+
+def tool_scoped_bullet_section(skills):
+    sites = [site for skill in skills for site in skill.tool_scoped_bullets]
+    if not sites:
+        return []
+    return [f"## {TOOL_SCOPED_LABEL}", "", TOOL_SCOPED_TEXT, "", *sites, ""]
 
 
 def instruction_overage_sections(skills):
