@@ -139,6 +139,34 @@ def test_language_override_extension_and_shebang_order():
     ).split()
 
 
+@pytest.mark.parametrize(
+    ("file", "language"),
+    [
+        ("..sh", "shell"),
+        ("...sh", "shell"),
+        ("a/..sh", "shell"),
+        ("A..SH", "shell"),
+        ("a/.b.sh", "shell"),
+        (".x.ts", "typescript"),
+        ("a/b.c.py", "python"),
+        (".sh", None),
+        ("a/.sh", None),
+        ("..", None),
+        ("...", None),
+        ("....", None),
+        ("x.", None),
+        ("x..", None),
+        ("a.b/c", None),
+        ("x", None),
+    ],
+)
+def test_extension_is_the_text_after_the_last_dot_unless_only_a_leading_dot_precedes_it(file, language):
+    from comment_format.languages import LANGUAGES, try_resolve_language
+
+    resolved = try_resolve_language(file, "# ordinary text")
+    assert resolved is (LANGUAGES[language] if language else None)
+
+
 @pytest.fixture
 def local_node(monkeypatch):
     node = shutil.which("node")

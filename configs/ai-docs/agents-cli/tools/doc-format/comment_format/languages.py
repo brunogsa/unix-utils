@@ -1,7 +1,7 @@
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
-from os.path import splitext
+from os.path import basename
 from pathlib import Path
 
 from .dialects import AWK, GO, JSONC, YAML, shell_dialect, terraform_dialect
@@ -150,10 +150,18 @@ def list_extensions() -> list[str]:
     return sorted(LANGUAGE_BY_EXTENSION)
 
 
+def _node_style_extension(file: FileName) -> str:
+    base = basename(file)
+    dot = base.rfind(".")
+    if dot <= 0 or base == "..":
+        return ""
+    return base[dot:]
+
+
 def try_resolve_language(file: FileName, text: str, override: str | None = None) -> Language | None:
     if override:
         return LANGUAGES.get(override)
-    extension = splitext(file)[1].lower()
+    extension = _node_style_extension(file).lower()
     language = LANGUAGE_BY_EXTENSION.get(extension)
     if language is not None:
         return language
