@@ -15,11 +15,26 @@ LIMIT_COUNT = 0
 
 
 def problem_records(target, repo_path, layer_map_source, problems):
-    return [
+    """One record per problem the file is part of, or one clean
+    record, so a checked file always shows the metric ran."""
+    records = [
         _problem_record(target, repo_path, layer_map_source, problem)
         for problem in problems
         if _covers(problem["paths"], repo_path)
     ]
+    return records or [_clean_record(target, repo_path, layer_map_source)]
+
+
+def _clean_record(target, repo_path, layer_map_source):
+    return {
+        **measurement(target, METRIC, LIMIT_COUNT, LIMIT_COUNT),
+        "file": repo_path,
+        "kind": None,
+        "detail": None,
+        "other_file": None,
+        "layer_map_source": layer_map_source,
+        "hotspot": False,
+    }
 
 
 def _problem_record(target, repo_path, layer_map_source, problem):

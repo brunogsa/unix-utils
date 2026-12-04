@@ -2,9 +2,21 @@
 whatever its language.
 """
 
+from dataclasses import dataclass
+from typing import Optional
+
 CYCLE_KIND = "cycle"
 LAYER_KIND = "layer"
 LAYER_RULE_PREFIX = "layer-"
+
+
+@dataclass(frozen=True)
+class ToolFindings:
+    """One tool run's problems, and the repo-relative files it
+    reports having read; None when the tool lists no files."""
+
+    problems: list
+    checked_files: Optional[frozenset] = None
 
 
 def layer_problem(rule, importer, imported):

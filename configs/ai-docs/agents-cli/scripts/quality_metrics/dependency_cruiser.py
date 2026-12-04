@@ -7,6 +7,7 @@ from pathlib import Path
 
 from quality_metrics.dependency_problems import (
     LAYER_RULE_PREFIX,
+    ToolFindings,
     cycle_problem,
     layer_problem,
 )
@@ -34,10 +35,12 @@ def find_with_dependency_cruiser(tree, excluded_paths, layer_map):
         report = json.loads(result.stdout)
     except json.JSONDecodeError as error:
         raise ToolError(f"depcruise wrote no report: {result.stderr.strip()}") from error
-    return [
+    problems = [
         _problem_from_dependency_cruiser(violation)
         for violation in report["summary"]["violations"]
     ]
+    cruised_files = frozenset(module["source"] for module in report["modules"])
+    return ToolFindings(problems, cruised_files)
 
 
 def _dependency_cruiser_config(excluded_paths, layer_map):

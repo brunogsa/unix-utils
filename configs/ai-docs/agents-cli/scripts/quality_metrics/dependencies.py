@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Optional
 
 from quality_metrics.dependency_cruiser import find_with_dependency_cruiser
+from quality_metrics.dependency_problems import ToolFindings
 from quality_metrics.dependency_records import (
     FLAGGED_COUNT,
     LIMIT_COUNT,
@@ -73,6 +74,11 @@ OUTSIDE_PACKAGE_DETAIL = (
 )
 
 
+class UncheckedFileError(ToolError):
+    """The tool ran but its report never lists the file, so a
+    clean result would be unproven."""
+
+
 @dataclass(frozen=True)
 class RefRange:
     """The ref the problems are compared against, and the ref
@@ -95,6 +101,7 @@ class DependencyRun:
         self.excluded_paths = excluded_paths
         self.layer_map = layer_map
         self._problems_by_tool = {}
+        self._checked_files_by_tool = {}
         self._not_applicable = []
 
     def problems_by(self, tool):
@@ -116,18 +123,29 @@ class DependencyRun:
 
     def _find_problems(self, tool):
         head = self._find_in_head(tool)
+        self._checked_files_by_tool[tool] = head.checked_files
         with tempfile.TemporaryDirectory() as base_dir:
             extract_tree_at(self.repo_dir, self.base_ref, Path(base_dir))
             try:
-                base = self._find_in(tool, Path(base_dir))
+                base = self._find_in(tool, Path(base_dir)).problems
             except NoPythonPackageError:
                 # The branch may add the repo's first package.
                 base = []
         base_keys = {problem["key"] for problem in base}
         return [
             {**problem, "is_introduced": problem["key"] not in base_keys}
-            for problem in head
+            for problem in head.problems
         ]
+
+    def require_checked(self, tool, repo_path):
+        """Raise UncheckedFileError for a file the tool's own
+        report never lists, so a file it skipped cannot read as
+        clean."""
+        checked_files = self._checked_files_by_tool.get(tool)
+        if checked_files is not None and repo_path not in checked_files:
+            raise UncheckedFileError(
+                f"{tool} never read this file, so its imports went unchecked"
+            )
 
     def require_checkable(self, tool, repo_path):
         """Raise ToolError for a Python file outside every
@@ -172,20 +190,22 @@ class DependencyRun:
                 tree, self.excluded_paths, self.layer_map
             )
         if tool == GO_ARCH_LINT:
-            return find_with_go_arch_lint(tree, self.layer_map)
+            return ToolFindings(find_with_go_arch_lint(tree, self.layer_map))
         if tool == IMPORT_LINTER:
-            return find_with_import_linter(tree, self.layer_map)
+            return ToolFindings(find_with_import_linter(tree, self.layer_map))
         raise ValueError(f"no import finder for tool {tool!r}")
 
 
 def measure(target, metrics, dependency_run):
-    """One record per problem the target is part of.
+    """One record per problem the target is part of, or one
+    clean record when it is part of none.
 
-    An introduced problem is flagged. One the base ref already
-    had is a hotspot: listed with no count past the limit, so
-    it never binds the change. A Go or Python file whose tool
-    failed must not read as clean, so it is scored as a
-    deferred violation.
+    - An introduced problem is flagged. One the base ref already
+      had is a hotspot: listed with no count past the limit, so
+      it never binds the change.
+    - A Go or Python file whose tool failed, or a file the tool's
+      report never lists, must not read as clean, so it is
+      scored as a deferred violation.
     """
     tool = TOOL_BY_LANGUAGE.get(target.language)
     if METRIC not in metrics or tool is None:
@@ -196,9 +216,14 @@ def measure(target, metrics, dependency_run):
     try:
         problems = dependency_run.problems_by(tool)
         dependency_run.require_checkable(tool, repo_path)
+        dependency_run.require_checked(tool, repo_path)
     except (NoPythonPackageError, OutsidePackageError):
         dependency_run.mark_not_applicable(repo_path)
         return []
+    except UncheckedFileError as error:
+        return [deferred_tool_failure(
+            target, repo_path, str(error), layer_map_source
+        )]
     except ToolError as error:
         if tool not in DEFERRABLE_TOOLS:
             raise
