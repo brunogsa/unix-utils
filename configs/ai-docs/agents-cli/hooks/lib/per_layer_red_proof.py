@@ -27,9 +27,15 @@ it trusts a verifier-run commit as the verifier's: a stored pin,
 the RED entry's header and the committer date the verifier's
 commit carries. The store sits outside every repo tree.
 
-The store-path screen reads only a call's literal text, so a path
-built at run time still writes the store, as does any process
-running as this user outside the hooked tools.
+The store screen denies a gated call whose literal text names the
+store directory's leaf name in any letter case, and a file edit
+whose path, as given or resolved, does. Limits:
+- a name built at run time, as by variable concatenation, still
+  passes, as does a script whose text names the store
+- any process running as this user outside the hooked tools
+  still writes the store
+- only an HMAC key the agents cannot read, or a store owned by
+  another OS user, closes these, which is left to the user
 """
 
 import errno
@@ -71,6 +77,10 @@ SIBLING_DIRECTORY_NAME_CHARACTER = r"[A-Za-z0-9._-]"
 RED_PIN_STORE_PROBLEM = (
     f"this call names the RED pin store directory or {RED_PIN_DIR_ENV}, and only this hook writes the "
     "RED pin store, from its own process, so no agent call may name it"
+)
+RED_PIN_STORE_WRITE_PROBLEM = (
+    "this call writes a path inside the RED pin store directory, or one this hook cannot read, and only this "
+    "hook writes the RED pin store, from its own process, so no agent call may write there"
 )
 
 
@@ -210,10 +220,19 @@ def get_red_pin_dir() -> Path:
 def names_red_pin_store(command: str) -> bool:
     if RED_PIN_DIR_ENV in command:
         return True
+    # The leaf alone catches a path reached from the store's
+    # parent, and macOS's default APFS volume ignores letter case.
     pin_dir = os.path.normpath(get_red_pin_dir())
-    dir_forms = sorted({pin_dir, os.path.realpath(pin_dir)})
-    dir_pattern = "|".join(re.escape(dir_form) for dir_form in dir_forms)
-    return re.search(f"(?:{dir_pattern})(?!{SIBLING_DIRECTORY_NAME_CHARACTER})", command) is not None
+    leaf_names = sorted({os.path.basename(pin_dir), os.path.basename(os.path.realpath(pin_dir))})
+    leaf_pattern = "|".join(re.escape(leaf_name) for leaf_name in leaf_names)
+    store_leaf = re.compile(f"(?:{leaf_pattern})(?!{SIBLING_DIRECTORY_NAME_CHARACTER})", re.IGNORECASE)
+    return store_leaf.search(command) is not None
+
+
+def writes_red_pin_store(file_path: str, cwd: str | None) -> bool:
+    joined_path = os.path.join(cwd or os.getcwd(), file_path)
+    path_forms = [file_path, os.path.normpath(joined_path), os.path.realpath(joined_path)]
+    return any(names_red_pin_store(path_form) for path_form in path_forms)
 
 
 def open_owner_only_or_raise(path: str | Path, flags: int, *, kind: int, dir_fd: int | None = None) -> int:

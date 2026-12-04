@@ -16,6 +16,10 @@ hooks:
       hooks:
         - type: command
           command: "python3 ~/.claude/hooks/run-committed-hook.py ~/.claude/hooks/check-tdd-coder-commit-evidence.py || true"
+    - matcher: Write|Edit|MultiEdit|NotebookEdit
+      hooks:
+        - type: command
+          command: "python3 ~/.claude/hooks/run-committed-hook.py ~/.claude/hooks/check-tdd-coder-commit-evidence.py || exit 2"
   Stop:
     - hooks:
         - type: command

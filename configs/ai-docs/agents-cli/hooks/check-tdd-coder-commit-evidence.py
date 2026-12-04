@@ -66,8 +66,11 @@
 # time, so it trusts a verifier-run commit as the verifier's:
 # its stored pin, header time and committer date.
 #
-# A pin-store path built at run time, or a process outside the
-# hooked tools, still writes the store.
+# It denies a call naming the pin store's leaf name, and a
+# Write, Edit, MultiEdit, NotebookEdit or apply_patch into the
+# store. A name built at run time, a script whose text names
+# the store, or a process outside the hooked tools still
+# writes it; only an HMAC key or another OS user closes that.
 #
 # A deny caused by a relative script after a `;`-joined cd,
 # or by a path part starting with a bare * or ?, names that
@@ -173,6 +176,8 @@ stamp_lib = load_module("tdd_evidence_stamp", HOOKS_DIR / "lib" / "tdd_evidence_
 staged_file_checks = load_module("staged_file_checks", HOOKS_DIR / "lib" / "staged_file_checks.py")
 raw_log_checks = load_module("raw_log_checks", HOOKS_DIR / "lib" / "raw_log_checks.py")
 red_proof = load_module("per_layer_red_proof", HOOKS_DIR / "lib" / "per_layer_red_proof.py")
+
+FILE_EDIT_PATH_KEYS = {"Write": "file_path", "Edit": "file_path", "MultiEdit": "file_path", "NotebookEdit": "notebook_path"}
 
 # The script is trusted at the install path tdd-coder.md names
 # and beside this hook, since a worktree runs its own copy.
@@ -2507,11 +2512,47 @@ def get_run_problem(payload: dict, command: str, cwd: str | None) -> str | None:
     return problem
 
 
-def get_tdd_coder_command(payload: dict | None) -> str | None:
+def is_gated_agent_call(payload: dict | None) -> bool:
     # A nested Explore's call can reach these agents' hooks, and
     # main never carries either agent_type.
     gated_agent_types = {report_files.AGENT_TYPE, red_proof.RED_VERIFIER_AGENT_TYPE}
-    if payload is None or payload.get("agent_type") not in gated_agent_types:
+    return payload is not None and payload.get("agent_type") in gated_agent_types
+
+
+def is_file_edit_call(payload: dict | None) -> bool:
+    tool_name = payload.get("tool_name") if payload is not None else None
+    return is_gated_agent_call(payload) and (
+        tool_name in FILE_EDIT_PATH_KEYS or tool_name == vendor_adapter.APPLY_PATCH_TOOL
+    )
+
+
+# Codex's apply_patch names its paths in the patch text.
+def get_edited_paths(payload: dict) -> list[str]:
+    tool_input = payload.get("tool_input")
+    if not isinstance(tool_input, dict):
+        raise ValueError("a file edit call carries no tool_input object")
+    if payload.get("tool_name") == vendor_adapter.APPLY_PATCH_TOOL:
+        calls = vendor_adapter.parse_apply_patch(tool_input["command"])
+        return [call_input["file_path"] for _, call_input in calls]
+    return [tool_input[FILE_EDIT_PATH_KEYS[payload.get("tool_name")]]]
+
+
+def writes_red_pin_store_or_is_unreadable(payload: dict) -> bool:
+    try:
+        cwd = payload.get("cwd") if isinstance(payload.get("cwd"), str) else None
+        return any(red_proof.writes_red_pin_store(path, cwd) for path in get_edited_paths(payload))
+    except Exception:
+        return True
+
+
+def screen_file_edit_for_pin_store_only(payload: dict) -> int:
+    if writes_red_pin_store_or_is_unreadable(payload):
+        print_deny_reason(red_proof.RED_PIN_STORE_WRITE_PROBLEM)
+    return 0
+
+
+def get_tdd_coder_command(payload: dict | None) -> str | None:
+    if not is_gated_agent_call(payload):
         return None
     tool_input = payload.get("tool_input")
     command = tool_input.get("command") if isinstance(tool_input, dict) else None
@@ -2529,6 +2570,8 @@ def get_screened_problem(payload: dict, command: str) -> str | None:
 
 def main() -> int:
     payload = read_payload()
+    if is_file_edit_call(payload):
+        return screen_file_edit_for_pin_store_only(payload)
     command = get_tdd_coder_command(payload)
     if payload is None or command is None:
         return 0
