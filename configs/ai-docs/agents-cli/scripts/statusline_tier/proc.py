@@ -42,11 +42,6 @@ class Deadline:
             raise TimedOut()
 
 
-def _exit_status(returncode):
-    """A signal death reads as the shell's 128+N exit status."""
-    return 128 - returncode if returncode < 0 else returncode
-
-
 def _terminate_group(pid):
     try:
         os.killpg(pid, signal.SIGTERM)
@@ -76,4 +71,4 @@ def run_with_timeout(argv, timeout, env, merge_stderr=False):
     except subprocess.TimeoutExpired:
         _terminate_group(child.pid)
         out, _ = child.communicate()
-    return _exit_status(child.returncode), out
+    return child.returncode, out
