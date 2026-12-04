@@ -20,21 +20,9 @@ GLOB_WILDCARD_REGEX = {"**": ".*", "*": "[^/]*"}
 
 
 def find_with_dependency_cruiser(tree, excluded_paths, layer_map):
-    config = _dependency_cruiser_config(excluded_paths, layer_map)
-    with tempfile.TemporaryDirectory() as config_dir:
-        config_path = Path(config_dir) / "dependency-cruiser.json"
-        config_path.write_text(json.dumps(config))
-        result = run_bounded(
-            ["depcruise", "--config", str(config_path), "--output-type", "json", "."],
-            cwd=tree,
-        )
-
-    # depcruise exits with its error count, so only a missing
-    # report means it failed.
-    try:
-        report = json.loads(result.stdout)
-    except json.JSONDecodeError as error:
-        raise ToolError(f"depcruise wrote no report: {result.stderr.strip()}") from error
+    report = dependency_cruiser_report(
+        tree, dependency_cruiser_config(excluded_paths, layer_map)
+    )
     problems = [
         _problem_from_dependency_cruiser(violation)
         for violation in report["summary"]["violations"]
@@ -43,7 +31,27 @@ def find_with_dependency_cruiser(tree, excluded_paths, layer_map):
     return ToolFindings(problems, cruised_files)
 
 
-def _dependency_cruiser_config(excluded_paths, layer_map):
+def dependency_cruiser_report(tree, config, focus_arguments=()):
+    """depcruise's JSON report of the whole tree under `config`,
+    narrowed by any `--focus` style arguments."""
+    with tempfile.TemporaryDirectory() as config_dir:
+        config_path = Path(config_dir) / "dependency-cruiser.json"
+        config_path.write_text(json.dumps(config))
+        result = run_bounded(
+            ["depcruise", "--config", str(config_path), *focus_arguments,
+             "--output-type", "json", "."],
+            cwd=tree,
+        )
+
+    # depcruise exits with its error count, so only a missing
+    # report means it failed.
+    try:
+        return json.loads(result.stdout)
+    except json.JSONDecodeError as error:
+        raise ToolError(f"depcruise wrote no report: {result.stderr.strip()}") from error
+
+
+def dependency_cruiser_config(excluded_paths, layer_map):
     ignored = "|".join(
         ["node_modules"] + [re.escape(path.rstrip("/")) for path in excluded_paths]
     )
