@@ -53,13 +53,13 @@ Function names represent orchestrator actions and serve as non-runnable examples
 # 1 · /offload-tasklist [--file <path>] [id...]
 def offload_tasklist(ids, file="tasklist.md"):
     # 2 · Step 1 · Keep the full live snapshot for blocker lookups.
-    live_tasks = tasklist()
+    live_tasks = list_tasks()
     selected, excluded = select_eligible_tasks(live_tasks, ids)
     if not selected:                                      # 3 ·
         return report_nothing_offloaded()                 # 3a ·
 
     # 4 · Step 2 · Read each description and Blocked by list.
-    details = [tasklist_read(task.id) for task in selected]
+    details = [read_task(task.id) for task in selected]
 
     # 5 · Step 3 · Write the batch to scratchpad, then append it with cat.
     # Provisional local IDs start at 1. Include Status only for in_progress.
@@ -72,7 +72,7 @@ def offload_tasklist(ids, file="tasklist.md"):
         return report_append_failed()                     # 6a ·
 
     # 7 · Step 4 · Delete only after the append succeeds.
-    deletions = [tasklist_update(task.id, status="deleted") for task in selected]
+    deletions = [delete_task(task.id) for task in selected]
     # 8 · Step 5 · A returned failure may carry no exception.
     failures = [result for result in deletions if not result.success]
     # 9 · Step 6 · Dispatch after a successful append even if a delete failed.
