@@ -44,10 +44,10 @@ Prefer OS-independent paths. If a tool requires literal home paths, cover both `
 
 ## Testing
 
-Run affected suites by path through the repository runner.
+Run affected suites by suite file path through the repository runner. It refuses a directory.
 
 ```bash
-./run-tests.py <test-path> [<test-path>...]
+./run-tests.py <suite-file-path> [<suite-file-path>...]
 ```
 
 - Find affected suites by searching for the changed script or entrypoint. The runner discovers Bash and Node suites by filename and Python suites through `pytest.ini`.
