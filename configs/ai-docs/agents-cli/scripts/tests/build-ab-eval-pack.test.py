@@ -21,6 +21,7 @@ import pytest
 SCRIPT = Path(__file__).resolve().parent.parent / "build-ab-eval-pack.py"
 TOP_DOWN_BRANCH = "ab/widget-export/top-down/run1"
 BOTTOM_UP_BRANCH = "ab/widget-export/bottom-up/run1"
+DEFAULT_SEED_ARGS = ("--seed", "7")
 SPEC_TEXT = "# Spec: Widget export\n\n### AC-1: When the operator requests an export, the system shall stream the file\n"
 
 
@@ -85,7 +86,7 @@ def spec_path(tmp_path):
     return path
 
 
-def run_pack(repo, environment, out_dir, spec_path, seed=7, extra_args=()):
+def run_pack(repo, environment, out_dir, spec_path, extra_args=DEFAULT_SEED_ARGS):
     base = run_git(repo, environment, "rev-parse", "main")
     return subprocess.run(
         [
@@ -96,7 +97,6 @@ def run_pack(repo, environment, out_dir, spec_path, seed=7, extra_args=()):
             "--bottom-up", BOTTOM_UP_BRANCH,
             "--spec", str(spec_path),
             "--out", str(out_dir),
-            "--seed", str(seed),
             *extra_args,
         ],
         env=environment, capture_output=True, text=True,
@@ -183,8 +183,8 @@ class TestBlindPacking:
 class TestSeededLabels:
     def test_repeats_the_same_label_assignment_for_the_same_seed(
             self, repo, environment, tmp_path, spec_path):
-        run_pack(repo, environment, tmp_path / "first", spec_path, seed=11)
-        run_pack(repo, environment, tmp_path / "second", spec_path, seed=11)
+        run_pack(repo, environment, tmp_path / "first", spec_path, extra_args=("--seed", "11"))
+        run_pack(repo, environment, tmp_path / "second", spec_path, extra_args=("--seed", "11"))
 
         first_key = read_key(tmp_path / "first")
         second_key = read_key(tmp_path / "second")
@@ -196,7 +196,7 @@ class TestSeededLabels:
         top_down_labels = set()
         for seed in range(8):
             out_dir = tmp_path / f"pack-{seed}"
-            run_pack(repo, environment, out_dir, spec_path, seed=seed)
+            run_pack(repo, environment, out_dir, spec_path, extra_args=("--seed", str(seed)))
             top_down_labels.add(find_label_for_mode(read_key(out_dir), "top-down"))
 
         assert top_down_labels == {"X", "Y"}
@@ -209,6 +209,7 @@ class TestCostFields:
         bottom_up_usage = write_usage_report(tmp_path / "bu.json", total=28.05, session_hours=1.6, compactions=0)
 
         result = run_pack(repo, environment, tmp_path / "pack", spec_path, extra_args=(
+            *DEFAULT_SEED_ARGS,
             "--usage-top-down", str(top_down_usage),
             "--usage-bottom-up", str(bottom_up_usage),
         ))
@@ -229,7 +230,9 @@ class TestCostFields:
         top_down_usage = write_usage_report(tmp_path / "td.json", total=41.37, session_hours=2.3, compactions=2)
         out_dir = tmp_path / "pack"
 
-        run_pack(repo, environment, out_dir, spec_path, extra_args=("--usage-top-down", str(top_down_usage)))
+        run_pack(repo, environment, out_dir, spec_path, extra_args=(
+            *DEFAULT_SEED_ARGS, "--usage-top-down", str(top_down_usage),
+        ))
 
         assert read_key(out_dir)["cost"]["top-down"]["total"] == 41.37
         judge_text = "".join(path.read_text() for path in (out_dir / "judge").rglob("*") if path.is_file())
