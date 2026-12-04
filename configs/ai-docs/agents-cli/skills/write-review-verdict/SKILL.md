@@ -6,7 +6,7 @@ user-invocable: false
 
 # Write a review verdict
 
-For a format or rubric request, return the applicable [standard finding template](references/local-review-template.md), [posted-thread, planned-test, or selection variant](references/finding-variants.md), or [candidate checks](references/validator.md). These requests are read-only.
+For a format or rubric request, return the applicable [standard finding template](references/local-review-template.md), [posted-thread, planned-test, or selection variant](references/finding-variants.md), [TAC proof finding for another person's PR](references/tac-proof-finding.md), or [candidate checks](references/validator.md). These requests are read-only.
 
 For a review, accept the pinned scope and evidence, candidate findings, routing tags, and exact output path. Apply the [review principles](references/review-principles.md) and candidate checks. Use the [review checklists](references/review-checklists.md) or [reliability checklist](references/reliability-checklist.md) for those concerns.
 
