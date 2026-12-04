@@ -1,8 +1,8 @@
-"""Prove check-new-typescript-casts denies net-new TypeScript type casts
-and lets everything else through.
+"""Prove check-new-typescript-casts denies net-new TypeScript
+type casts and lets everything else through.
 
-Each test drives the real hooks/check-new-typescript-casts.py as a
-subprocess with a PreToolUse JSON payload on stdin, the way
+Each test drives the real hooks/check-new-typescript-casts.py
+as a subprocess with a PreToolUse JSON payload on stdin, the way
 Claude Code and Codex do. Temp files live outside any
 node_modules path, which ESLint would skip.
 
