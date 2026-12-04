@@ -56,12 +56,25 @@ Line numbers, if the caller supplies any, are stale the moment you edit - re-run
 
 - After any edit to the checker or its `comment_format/` modules, run both suites below and leave both green.
   - `node --test ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/tests/check-comment-format.test.js`.
-  - `~/unix-utils/run-tests.py` on `tests/comment-cli.test.py`, `tests/comment-rules.test.py` and `tests/comment-scanners.test.py`.
+  - Run the Python suites with the repo runner:
+
+    ```bash
+    ~/unix-utils/run-tests.py \
+      ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/tests/comment-cli.test.py \
+      ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/tests/comment-rules.test.py \
+      ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/tests/comment-scanners.test.py
+    ```
+
   - A fixer that regresses the checker breaks every future caller, which costs far more than the line it was fixing.
 
 - If the suites still fail after two attempts, revert with `Edit`, then hand-fix and report the script gap.
   - Undo each of your own edits to the checker, its modules and tests in reverse order.
-  - Confirm with `git -C ~/unix-utils diff --stat -- configs/ai-docs/agents-cli/tools/doc-format/` that no edit of yours remains.
+  - Confirm that no edit of yours remains:
+
+    ```bash
+    git -C ~/unix-utils diff --stat -- configs/ai-docs/agents-cli/tools/doc-format/check-comment-format.py configs/ai-docs/agents-cli/tools/doc-format/comment_format/ configs/ai-docs/agents-cli/tools/doc-format/tests/
+    ```
+
   - Leaving a half-edited checker behind is worse than the residue you were trying to automate away.
 
 ## Procedure
