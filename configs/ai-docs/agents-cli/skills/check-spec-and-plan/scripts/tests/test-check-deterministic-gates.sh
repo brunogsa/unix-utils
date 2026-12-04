@@ -1,14 +1,4 @@
 #!/usr/bin/env bash
-# test-check-deterministic-gates.sh - plain-bash test file for
-# check-deterministic-gates.sh.
-#
-# Usage:
-#   bash test-check-deterministic-gates.sh
-#
-# Exits 0 when every assertion passes, non-zero otherwise.
-# No bats dependency by design, matching the other scripts in
-# this skill's test suite.
-#
 # The runner resolves every gate as a sibling of itself, so
 # each test copies it into a throwaway skills tree whose gates
 # are stubs.
@@ -21,17 +11,21 @@
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-RUNNER_SRC="$script_dir/check-deterministic-gates.sh"
+RUNNER_SRC="$script_dir/check-deterministic-gates.py"
+
+if [ "${PLAN_READER_TEST_ISOLATED-}" != 1 ]; then
+  exec env -i PLAN_READER_TEST_ISOLATED=1 PATH="$PATH" LC_ALL=C bash "${BASH_SOURCE[0]}" "$@"
+fi
 
 work_dir=$(mktemp -d)
 shared_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir" "$shared_dir"' EXIT
+export HOME="$work_dir/home"
+mkdir "$HOME"
 
 pass_count=0
 fail_count=0
 
-# assert_eq - inline assert helper: compares expected vs actual,
-# prints ok/not-ok.
 assert_eq() {
   local description="$1" expected="$2" actual="$3"
   if [ "$expected" = "$actual" ]; then
@@ -43,8 +37,6 @@ assert_eq() {
   fi
 }
 
-# assert_contains - inline assert helper: checks that a
-# captured stream carries an expected substring.
 assert_contains() {
   local description="$1" needle="$2" haystack="$3"
   if [[ "$haystack" == *"$needle"* ]]; then
@@ -56,8 +48,6 @@ assert_contains() {
   fi
 }
 
-# assert_not_contains - inline assert helper: the mirror of
-# assert_contains.
 assert_not_contains() {
   local description="$1" needle="$2" haystack="$3"
   if [[ "$haystack" != *"$needle"* ]]; then
@@ -69,7 +59,7 @@ assert_not_contains() {
   fi
 }
 
-# The four .py gate stubs are exec'd directly by the runner, and
+# The .py gate stubs are exec'd directly by the runner, and
 # macOS scans every newly written executable on its first exec
 # (150 to 450 ms each).
 #
@@ -135,14 +125,14 @@ echo "$template"
 STUB
   chmod +x "$doc/get-authoring-template"
   export TEMPLATE_FIXTURES="$TREE/template-fixtures"
-  cp "$RUNNER_SRC" "$sdd/scripts/check-deterministic-gates.sh"
-  RUNNER="$sdd/scripts/check-deterministic-gates.sh"
+  cp "$RUNNER_SRC" "$sdd/scripts/check-deterministic-gates.py"
+  RUNNER="$sdd/scripts/check-deterministic-gates.py"
   : > "$TREE/template-fixtures/plan-template.md"
   : > "$TREE/template-fixtures/spec-template.md"
   local g
-  for g in check-mermaid-renders.sh check-sections.sh check-test-distribution.sh \
-    check-pr-dag.py check-tasks-dag.py check-pr-task-projection.py check-files-union.sh \
-    check-ac-task-consistency.py check-ac-coverage.sh check-coverage-checklists.sh check-ac-references.py; do
+  for g in check-mermaid-renders.py check-sections.py check-test-distribution.py \
+    check-pr-dag.py check-tasks-dag.py check-pr-task-projection.py check-files-union.py \
+    check-ac-task-consistency.py check-ac-coverage.py check-coverage-checklists.py check-ac-references.py; do
     make_stub "$sdd/scripts/$g" "$g" 0
   done
   make_stub "$doc/check-density.sh" check-density.sh 0
@@ -183,7 +173,7 @@ SH
 # run_runner - runs the runner with the given args, capturing
 # RUN_OUT (stdout), RUN_ERR (stderr) and RUN_EXIT.
 run_runner() {
-  bash "$RUNNER" "$@" >"$work_dir/out.txt" 2>"$work_dir/err.txt"
+  "$RUNNER" "$@" >"$work_dir/out.txt" 2>"$work_dir/err.txt"
   RUN_EXIT=$?
   RUN_OUT=$(cat "$work_dir/out.txt")
   RUN_ERR=$(cat "$work_dir/err.txt")
@@ -195,8 +185,8 @@ it_should_run_every_member_in_the_reference_order_and_pass_when_given_a_plan_and
   assert_eq "should pass when every gate passes (exit code)" "0" "$RUN_EXIT"
   local expected
   expected=$(cat <<EOF2
-check-mermaid-renders.sh $PLAN
-check-mermaid-renders.sh $SPEC
+check-mermaid-renders.py $PLAN
+check-mermaid-renders.py $SPEC
 check-density.sh $PLAN
 check-bullet-gap.py $PLAN
 check-bullet-structure.py $PLAN
@@ -205,16 +195,16 @@ check-density.sh $SPEC
 check-bullet-gap.py $SPEC
 check-bullet-structure.py $SPEC
 check-hard-wrap.py $SPEC
-check-sections.sh $PLAN $TREE/template-fixtures/plan-template.md
-check-sections.sh $SPEC $TREE/template-fixtures/spec-template.md
-check-test-distribution.sh $PLAN
+check-sections.py $PLAN $TREE/template-fixtures/plan-template.md
+check-sections.py $SPEC $TREE/template-fixtures/spec-template.md
+check-test-distribution.py $PLAN
 check-pr-dag.py $PLAN
 check-tasks-dag.py $PLAN
 check-pr-task-projection.py $PLAN
-check-files-union.sh $PLAN
+check-files-union.py $PLAN
 check-ac-task-consistency.py $PLAN
-check-ac-coverage.sh $PLAN $SPEC
-check-coverage-checklists.sh $SPEC
+check-ac-coverage.py $PLAN $SPEC
+check-coverage-checklists.py $SPEC
 check-ac-references.py $PLAN
 check-ac-references.py $SPEC
 EOF2
@@ -228,23 +218,23 @@ it_should_skip_the_spec_taking_gates_and_report_them_as_skipped_when_given_no_sp
   run_runner "$PLAN"
   assert_eq "should exit 0 when every non-skipped gate passes and no spec is given" "0" "$RUN_EXIT"
   assert_not_contains "should never invoke a spec-taking gate without a spec" "spec.md" "$(cat "$CALL_LOG")"
-  assert_not_contains "should never invoke check-ac-coverage without a spec" "check-ac-coverage.sh" "$(cat "$CALL_LOG")"
-  assert_not_contains "should never invoke check-coverage-checklists without a spec" "check-coverage-checklists.sh" "$(cat "$CALL_LOG")"
-  assert_contains "should report check-ac-coverage as SKIP" "SKIP exit=- check-ac-coverage.sh" "$RUN_OUT"
-  assert_contains "should report check-coverage-checklists as SKIP" "SKIP exit=- check-coverage-checklists.sh" "$RUN_OUT"
-  assert_not_contains "should never report a skipped gate as PASS" "PASS exit=0 check-ac-coverage.sh" "$RUN_OUT"
-  assert_not_contains "should never report the skipped spec gate as PASS" "PASS exit=0 check-coverage-checklists.sh" "$RUN_OUT"
+  assert_not_contains "should never invoke check-ac-coverage without a spec" "check-ac-coverage.py" "$(cat "$CALL_LOG")"
+  assert_not_contains "should never invoke check-coverage-checklists without a spec" "check-coverage-checklists.py" "$(cat "$CALL_LOG")"
+  assert_contains "should report check-ac-coverage as SKIP" "SKIP exit=- check-ac-coverage.py" "$RUN_OUT"
+  assert_contains "should report check-coverage-checklists as SKIP" "SKIP exit=- check-coverage-checklists.py" "$RUN_OUT"
+  assert_not_contains "should never report a skipped gate as PASS" "PASS exit=0 check-ac-coverage.py" "$RUN_OUT"
+  assert_not_contains "should never report the skipped spec gate as PASS" "PASS exit=0 check-coverage-checklists.py" "$RUN_OUT"
   assert_eq "should skip exactly the nine spec-only invocations" "9" "$(printf '%s\n' "$RUN_OUT" | grep -c '^SKIP ')"
 }
 
 it_should_keep_running_after_a_failing_gate_show_its_output_and_exit_non_zero() {
   build_tree
-  make_stub "$TREE/check-spec-and-plan/scripts/check-sections.sh" check-sections.sh 1 "MISSING-SECTION-MARKER"
+  make_stub "$TREE/check-spec-and-plan/scripts/check-sections.py" check-sections.py 1 "MISSING-SECTION-MARKER"
   run_runner "$PLAN" "$SPEC"
   assert_eq "should exit 1 when any gate failed" "1" "$RUN_EXIT"
-  assert_contains "should report the failing gate with its exit code" "FAIL exit=1 check-sections.sh" "$RUN_OUT"
+  assert_contains "should report the failing gate with its exit code" "FAIL exit=1 check-sections.py" "$RUN_OUT"
   assert_contains "should show the failing gate's own output" "MISSING-SECTION-MARKER" "$RUN_OUT$RUN_ERR"
-  assert_contains "should still run a gate ordered after the failure" "check-coverage-checklists.sh $SPEC" "$(cat "$CALL_LOG")"
+  assert_contains "should still run a gate ordered after the failure" "check-coverage-checklists.py $SPEC" "$(cat "$CALL_LOG")"
 }
 
 it_should_stay_quiet_about_a_passing_gate_output() {
@@ -330,29 +320,29 @@ it_should_run_exactly_the_spec_gates_and_report_the_plan_gates_as_skipped_when_g
   assert_eq "should exit 0 when every spec gate passes in spec-only mode" "0" "$RUN_EXIT"
   local expected
   expected=$(cat <<EOF2
-check-mermaid-renders.sh $SPEC
+check-mermaid-renders.py $SPEC
 check-density.sh $SPEC
 check-bullet-gap.py $SPEC
 check-bullet-structure.py $SPEC
 check-hard-wrap.py $SPEC
-check-sections.sh $SPEC $TREE/template-fixtures/spec-template.md
-check-coverage-checklists.sh $SPEC
+check-sections.py $SPEC $TREE/template-fixtures/spec-template.md
+check-coverage-checklists.py $SPEC
 check-ac-references.py $SPEC
 EOF2
 )
   assert_eq "should invoke only the spec gates, with the spec template for check-sections" "$expected" "$(cat "$CALL_LOG")"
   assert_not_contains "should never compare the spec against the plan template" "plan-template.md" "$(cat "$CALL_LOG")"
-  assert_contains "should report the plan-only check-test-distribution as SKIP" "SKIP exit=- check-test-distribution.sh" "$RUN_OUT"
-  assert_contains "should report check-ac-coverage as SKIP since it needs a plan" "SKIP exit=- check-ac-coverage.sh" "$RUN_OUT"
+  assert_contains "should report the plan-only check-test-distribution as SKIP" "SKIP exit=- check-test-distribution.py" "$RUN_OUT"
+  assert_contains "should report check-ac-coverage as SKIP since it needs a plan" "SKIP exit=- check-ac-coverage.py" "$RUN_OUT"
   assert_not_contains "should never report a plan gate as PASS in spec-only mode" "PASS exit=0 check-pr-dag.py" "$RUN_OUT"
 }
 
 it_should_exit_1_with_the_failing_gate_when_a_spec_gate_fails_in_spec_only_mode() {
   build_tree
-  make_stub "$TREE/check-spec-and-plan/scripts/check-sections.sh" check-sections.sh 1 "MISSING-SECTION-MARKER"
+  make_stub "$TREE/check-spec-and-plan/scripts/check-sections.py" check-sections.py 1 "MISSING-SECTION-MARKER"
   run_runner --spec-only "$SPEC"
   assert_eq "should exit 1 when a spec gate failed in spec-only mode" "1" "$RUN_EXIT"
-  assert_contains "should report the failing spec gate" "FAIL exit=1 check-sections.sh (spec)" "$RUN_OUT"
+  assert_contains "should report the failing spec gate" "FAIL exit=1 check-sections.py (spec)" "$RUN_OUT"
 }
 
 it_should_exit_2_with_usage_on_stderr_when_spec_only_has_no_file_argument() {

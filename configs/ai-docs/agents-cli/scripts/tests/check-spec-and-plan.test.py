@@ -27,11 +27,11 @@ def test_should_report_both_checks_when_one_cannot_run(tmp_path):
     cli = Path(shutil.copy2(COVERAGE, commands))
     checks = tmp_path / "skills/check-spec-and-plan/scripts"
     checks.mkdir(parents=True)
-    for name, code in [("check-test-distribution.sh", 2), ("check-ac-coverage.sh", 1)]:
+    for name, code in [("check-test-distribution.py", 2), ("check-ac-coverage.py", 1)]:
         check = checks / name
         check.write_text(f"#!/bin/sh\necho '{name}' >&2\nexit {code}\n")
         check.chmod(0o755)
     result = subprocess.run([cli, "coverage", __file__, __file__], capture_output=True, text=True)
     assert result.returncode == 1
-    assert "check-test-distribution.sh" in result.stderr
-    assert "check-ac-coverage.sh" in result.stderr
+    assert "check-test-distribution.py" in result.stderr
+    assert "check-ac-coverage.py" in result.stderr

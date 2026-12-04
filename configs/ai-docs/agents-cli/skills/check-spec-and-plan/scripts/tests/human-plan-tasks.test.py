@@ -13,7 +13,7 @@ def test_should_pass_every_plan_gate_and_the_projection_check_for_a_human_task(t
     plan = fixture / f"plan_{task_kind}.md"
     spec = fixture / "spec_widget.md"
     gates = subprocess.run(
-        [str(SCRIPTS / "check-deterministic-gates.sh"), str(plan), str(spec)],
+        [str(SCRIPTS / "check-deterministic-gates.py"), str(plan), str(spec)],
         capture_output=True, text=True,
     )
     assert gates.returncode == 0, gates.stdout

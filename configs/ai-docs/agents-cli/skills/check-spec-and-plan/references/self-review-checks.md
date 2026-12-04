@@ -8,11 +8,11 @@ A run may write the plan alone (SKILL.md) - never report the absent spec as a fi
 
 **Deterministic** - a script or renderer returns the verdict.
 
-- Members: `scripts/check-mermaid-renders.sh`, the density checks, `check-hard-wrap.py`, `scripts/check-sections.sh`, `scripts/check-test-distribution.sh`.
-  - `/read-plan-tasks validate-prs`, `/read-plan-tasks validate-tasks`, `/read-plan-tasks validate-projection`, `scripts/check-files-union.sh`, `check-ac-task-consistency.py`, `check-ac-references.py`.
-  - With a spec: `check-ac-coverage.sh`, `check-coverage-checklists.sh`, `check-ac-references.py` on the spec.
+- Members: `scripts/check-mermaid-renders.py`, the density checks, `check-hard-wrap.py`, `scripts/check-sections.py`, `scripts/check-test-distribution.py`.
+  - `/read-plan-tasks validate-prs`, `/read-plan-tasks validate-tasks`, `/read-plan-tasks validate-projection`, `scripts/check-files-union.py`, `check-ac-task-consistency.py`, `check-ac-references.py`.
+  - With a spec: `check-ac-coverage.py`, `check-coverage-checklists.py`, `check-ac-references.py` on the spec.
 
-- Run all with `scripts/check-deterministic-gates.sh <plan> [<spec>]`; no spec `SKIP`s the spec-taking gates.
+- Run all with `scripts/check-deterministic-gates.py <plan> [<spec>]`; no spec `SKIP`s the spec-taking gates.
   - `--spec-only <spec>` runs only the spec gates, `SKIP`ping the rest.
 
 - Dispatch the mermaid fixer at its agent file's pinned model - never name one here.
@@ -60,7 +60,7 @@ Dispatch the routed judge (`title=Qualitative review of spec and plan`) over bot
 
 Both measure rather than judge - never inline.
 
-- **Artifacts Valid**: `scripts/check-mermaid-renders.sh` on each resolved doc path; a failure routes to `agent(subAgent=mermaid-fixer, title=Fix spec/plan diagram)`.
+- **Artifacts Valid**: `scripts/check-mermaid-renders.py` on each resolved doc path; a failure routes to `agent(subAgent=mermaid-fixer, title=Fix spec/plan diagram)`.
 
 - **Density**: use `check-doc-format` for density, bullet gaps and structure, and hard wraps on the resolved docs.
   - Runs after mermaid validation: repairing a diagram adds lines density must measure.
@@ -79,7 +79,7 @@ Every `### AC-N:` in the spec is proven by ≥1 test in the plan's AC-grouped co
 
 - No spec - skip the mechanical half; the semantic half reads each task's `## Task Details` acceptance criteria and planned-test fields.
 
-- Mechanical half - `scripts/check-ac-coverage.sh <plan> <spec>` checks coverage completeness and citation honesty; exit 1 blocks.
+- Mechanical half - `scripts/check-ac-coverage.py <plan> <spec>` checks coverage completeness and citation honesty; exit 1 blocks.
 
 - Semantic half - runs after any mechanical half passes, never in parallel.
   - Dispatch `agent(subAgent=plan-reviewer, title=Judge AC-to-test coverage)` to judge whether each cited test *proves* its AC.
@@ -88,7 +88,7 @@ Every `### AC-N:` in the spec is proven by ≥1 test in the plan's AC-grouped co
 
 ## Every template section is written
 
-`scripts/check-sections.sh <doc> <template>` asserts every `## ` heading the template defines is present; exit 1 blocks, listing each absent one.
+`scripts/check-sections.py <doc> <template>` asserts every `## ` heading the template defines is present; exit 1 blocks, listing each absent one.
 
 Never judge a missing section by eye.
 
@@ -98,7 +98,7 @@ Heading presence only - an `N/A - <reason>` body satisfies it, a dropped heading
 
 ## Every test has a task
 
-`scripts/check-test-distribution.sh <plan>` asserts set-equality between the Test Design breadcrumbs and tasks' planned-test lists.
+`scripts/check-test-distribution.py <plan>` asserts set-equality between the Test Design breadcrumbs and tasks' planned-test lists.
 
 Output: `A \ B` (designed, no task) + `B \ A` (invented test); empty = pass, block otherwise.
 
@@ -108,7 +108,7 @@ Both checks share `/read-plan-tasks design-tests`; breadcrumbs are copied verbat
 
 Dispatch the routed judge (`title=Judge failure-mode coverage`) on the docs - never sweep inline; a listed failure mode's realness is a blind spot its author can't see.
 
-With a spec, `scripts/check-coverage-checklists.sh <spec>` settles whether the spec appendix's `## Coverage Checklists` are instantiated; exit 1 blocks.
+With a spec, `scripts/check-coverage-checklists.py <spec>` settles whether the spec appendix's `## Coverage Checklists` are instantiated; exit 1 blocks.
 
 Then ask, for every AC, "how would this break in production?" - flag any with no surfaced failure mode. Fail-closed; no toggle removes it.
 

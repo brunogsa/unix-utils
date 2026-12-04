@@ -13,19 +13,19 @@ def main():
     scripts = Path(__file__).resolve().parents[1] / "skills/check-spec-and-plan/scripts"
     try:
         if args.operation == "validate":
-            return subprocess.run([scripts / "check-deterministic-gates.sh", *args.documents]).returncode
+            return subprocess.run([scripts / "check-deterministic-gates.py", *args.documents]).returncode
         if args.operation == "check-ac-coverage":
             if len(args.documents) != 2:
                 parser.error("check-ac-coverage requires PLAN SPEC")
-            return subprocess.run([scripts / "check-ac-coverage.sh", *args.documents]).returncode
+            return subprocess.run([scripts / "check-ac-coverage.py", *args.documents]).returncode
         if len(args.documents) not in (1, 2):
             parser.error("coverage requires PLAN [SPEC]")
         for document in args.documents:
             if not Path(document).is_file():
                 parser.error(f"file not found: {document}")
-        checks = [[scripts / "check-test-distribution.sh", args.documents[0]]]
+        checks = [[scripts / "check-test-distribution.py", args.documents[0]]]
         if len(args.documents) == 2:
-            checks.append([scripts / "check-ac-coverage.sh", *args.documents])
+            checks.append([scripts / "check-ac-coverage.py", *args.documents])
         status = 0
         for check in checks:
             try:
