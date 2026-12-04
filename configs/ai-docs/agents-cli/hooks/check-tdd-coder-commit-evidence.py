@@ -56,13 +56,15 @@
 #
 # A per-layer GREEN step trusts tdd-red-verifier's RED entry
 # through the `RED sha256:` pin of a RED commit on HEAD's
-# first-parent history, so any other agent's call that writes
-# such a line is denied. Its GREEN capture must launch after
+# first-parent history, but only when this hook's pin store
+# holds that pin. The hook appends it there when it lets the
+# verifier's own call through, since any agent can write the
+# line into a message. Its GREEN capture must launch after
 # both that entry's header time and that commit's date.
 #
-# This hook cannot read the verifier's transcript, so it cannot
-# prove the verifier's capture printed that RED entry; it
-# trusts the verifier's pin, header time and committer date.
+# This hook cannot read the verifier's transcript at GREEN
+# time, so it trusts a verifier-run commit as the verifier's:
+# its stored pin, header time and committer date.
 #
 # A deny caused by a relative script after a `;`-joined cd,
 # or by a path part starting with a bare * or ?, names that
@@ -2057,13 +2059,30 @@ def get_vouched_red_logs(
     history = run_git(
         repo, "log", "--first-parent", "--name-only", red_proof.RED_COMMIT_FORMAT, red_proof.RED_DIGEST_LINE_GREP, "HEAD"
     )
+    stored_pins = red_proof.read_trusted_red_pins_or_empty()
     return red_proof.get_vouched_red_logs(
         red_entries=get_unstamped_red_entries(evidence_path, records),
         red_commits=red_proof.get_red_commits(history.stdout if history is not None and history.returncode == 0 else ""),
         is_test_path=lambda path: is_test_path(path, repo),
-        repo=Path(repo),
+        is_trusted_pin=lambda digest, log_path: (
+            red_proof.is_raw_log_path(log_path, Path(repo)) and (digest, log_path) in stored_pins
+        ),
         clock_slack=timedelta(seconds=HEADER_CLOCK_SLACK_SECONDS),
     )
+
+
+def record_verifier_stamped_red_pins(evidence_path: Path, records: list[dict]) -> None:
+    entries = get_entries(evidence_path.read_text(encoding="utf-8", errors="replace"))
+    windows = get_capture_windows(records)
+    pins = []
+    for kind, header, body in get_latest_attempt(entries):
+        window = windows.get((kind, stamp_lib.get_entry_digest(header + body)))
+        digest = get_recorded_log_digest(body)
+        log_path = get_raw_log_path(window.command) if window is not None else None
+        if kind == "RED" and digest is not None and log_path is not None:
+            pins.append((digest, log_path))
+    if pins:
+        red_proof.append_red_pins_or_raise(pins)
 
 
 def get_entry_parts(body: str) -> tuple[list[str], list[str]]:
@@ -2412,27 +2431,10 @@ def is_prose_only_call(command: str, cwd: str | None) -> bool:
     return has_only_prose and has_dot_git_dir(chain_dir) and not runs_configured_program(chain_dir)
 
 
-def get_red_digest_pin_problem(payload: dict, command: str) -> str | None:
-    # The shell words are read too, since quotes can split the
-    # line's text, as in 'RED sha2''56: ...'.
-    if payload.get("agent_type") == red_proof.RED_VERIFIER_AGENT_TYPE:
-        return None
-    if not red_proof.names_red_digest_line([command, *(get_command_words(command) or [])]):
-        return None
-    return (
-        f"this call writes a `{red_proof.RED_DIGEST_PREFIX.rstrip()}` line, which only "
-        f"{red_proof.RED_VERIFIER_AGENT_TYPE} may commit, since a per-layer GREEN step trusts a RED entry "
-        "through that line; drop it from the message"
-    )
-
-
 def get_commit_problem(payload: dict, command: str) -> str | None:
     cwd = payload.get("cwd") if isinstance(payload.get("cwd"), str) else None
     if not is_possible_commit(command, cwd):
         return None
-    pin_problem = get_red_digest_pin_problem(payload, command)
-    if pin_problem is not None:
-        return pin_problem
     if is_prose_only_call(command, cwd):
         return None
     problem = get_run_problem(payload, command, cwd)
@@ -2482,7 +2484,7 @@ def get_run_problem(payload: dict, command: str, cwd: str | None) -> str | None:
     if file_problem is not None:
         return file_problem
     vouched_logs = get_vouched_red_logs(evidence_path, records, command, cwd)
-    return (
+    problem = (
         get_stamp_problem(evidence_path, records, vendor=vendor_adapter.vendor_of(payload), vouched_logs=vouched_logs)
         or get_raw_log_problem(evidence_path, records, vouched_logs)
         or get_red_commit_problem(
@@ -2493,6 +2495,9 @@ def get_run_problem(payload: dict, command: str, cwd: str | None) -> str | None:
             payload.get("agent_type"),
         )
     )
+    if problem is None and payload.get("agent_type") == red_proof.RED_VERIFIER_AGENT_TYPE:
+        record_verifier_stamped_red_pins(evidence_path, records)
+    return problem
 
 
 def get_tdd_coder_command(payload: dict | None) -> str | None:

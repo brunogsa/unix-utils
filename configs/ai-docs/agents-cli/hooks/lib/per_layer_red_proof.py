@@ -11,16 +11,22 @@ line, the sha256 that RED entry recorded. The raw log itself is
 never re-hashed for this, because a log and an entry rewritten
 together would match each other.
 
-Only tdd-red-verifier may write a `RED sha256:` line, so the hook
-denies any other gated agent's call that does. The GREEN capture
-must launch after both the RED entry's header time and the RED
-commit's committer date, since either one alone is set by a
-single party.
+Any agent can write such lines into a message, through -m, -F,
+-t, -C or an editor, so a pin vouches only when the hook's own
+pin store holds its sha256 and log path. The hook appends a pin
+there only when it lets through a tdd-red-verifier call whose
+evidence passes, and only for a RED entry that verifier's own
+capture stamped. A missing, unreadable, symlinked or
+group/other-accessible store vouches for nothing. The GREEN
+capture must launch after both the RED entry's header time and
+the RED commit's committer date, since either one alone is set
+by a single party.
 
-The hook still cannot read the verifier's transcript, so it
-cannot prove the verifier's capture printed that RED entry: it
-trusts the verifier's pin, the RED entry's header and the
-committer date the verifier's commit carries.
+The hook cannot read the verifier's transcript at GREEN time, so
+it trusts a verifier-run commit as the verifier's: a stored pin,
+the RED entry's header and the committer date the verifier's
+commit carries. The store sits outside every repo tree, but any
+process running as this user can still write it.
 """
 
 import errno
@@ -51,6 +57,13 @@ RED_COMMIT_FORMAT = "--format=%x1e%ct%n%B%x00"
 RAW_LOG_ROOT = Path("/tmp")
 RAW_LOG_SIZE_CAP_BYTES = 16 * 1024 * 1024
 READ_CHUNK_BYTES = 1024 * 1024
+RED_PIN_DIR_ENV = "AGENT_CLI_TDD_RED_PIN_DIR"
+DEFAULT_RED_PIN_DIR = "/tmp/agent-cli/tdd-red-pins"
+RED_PIN_STORE_NAME = "red-pins.txt"
+OWNER_ONLY_DIR_MODE = 0o700
+OWNER_ONLY_FILE_MODE = 0o600
+GROUP_AND_OTHER_BITS = 0o077
+RED_PIN_LINE = re.compile(r"([0-9a-f]{64})\t(\S+)")
 
 
 class RedEntry(NamedTuple):
@@ -117,7 +130,7 @@ def get_vouched_red_logs(
     red_entries: list[RedEntry],
     red_commits: list[RedCommit],
     is_test_path: Callable[[str], bool],
-    repo: Path,
+    is_trusted_pin: Callable[[str, str], bool],
     clock_slack: timedelta,
 ) -> dict[str, RedVouch]:
     # Maps each RED entry's text to the log the RED commit that
@@ -132,7 +145,7 @@ def get_vouched_red_logs(
         pinned_digests = {
             digest: log_path
             for log_path, digest in RED_PROOF_LINES.findall(commit.message)
-            if is_raw_log_path(log_path, repo)
+            if is_trusted_pin(digest, log_path)
         }
         for entry in red_entries:
             is_after_run = commit.committed_at >= entry.finished_at - clock_slack
@@ -140,10 +153,6 @@ def get_vouched_red_logs(
                 red_finished_at = max(commit.committed_at, entry.finished_at)
                 vouches.setdefault(entry.text, RedVouch(pinned_digests[entry.log_digest], red_finished_at))
     return vouches
-
-
-def names_red_digest_line(texts: list[str]) -> bool:
-    return any(RED_DIGEST_PREFIX.rstrip() in text for text in texts)
 
 
 def get_unpinned_digest_lines(command: str, log_digests: list[str]) -> list[str]:
@@ -184,3 +193,53 @@ def read_regular_file(path: Path) -> tuple[bytes, float]:
         return b"".join(chunks), status.st_mtime
     finally:
         os.close(descriptor)
+
+
+def get_red_pin_dir() -> Path:
+    return Path(os.environ.get(RED_PIN_DIR_ENV, DEFAULT_RED_PIN_DIR))
+
+
+def open_owner_only_or_raise(path: str | Path, flags: int, *, kind: int, dir_fd: int | None = None) -> int:
+    descriptor = os.open(path, flags | os.O_NOFOLLOW | os.O_NONBLOCK, OWNER_ONLY_FILE_MODE, dir_fd=dir_fd)
+    status = os.fstat(descriptor)
+    is_owner_only = status.st_uid == os.getuid() and not status.st_mode & GROUP_AND_OTHER_BITS
+    if stat.S_IFMT(status.st_mode) != kind or not is_owner_only:
+        os.close(descriptor)
+        raise OSError(errno.EPERM, "not an owner-only file of the expected kind", str(path))
+    return descriptor
+
+
+def append_red_pins_or_raise(pins: list[tuple[str, str]]) -> None:
+    pin_dir = get_red_pin_dir()
+    pin_dir.parent.mkdir(mode=OWNER_ONLY_DIR_MODE, parents=True, exist_ok=True)
+    try:
+        pin_dir.mkdir(mode=OWNER_ONLY_DIR_MODE)
+    except FileExistsError:
+        pass
+    dir_descriptor = open_owner_only_or_raise(pin_dir, os.O_RDONLY | os.O_DIRECTORY, kind=stat.S_IFDIR)
+    try:
+        flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT
+        descriptor = open_owner_only_or_raise(RED_PIN_STORE_NAME, flags, kind=stat.S_IFREG, dir_fd=dir_descriptor)
+        try:
+            os.write(descriptor, "".join(f"{digest}\t{log_path}\n" for digest, log_path in pins).encode())
+        finally:
+            os.close(descriptor)
+    finally:
+        os.close(dir_descriptor)
+
+
+def read_trusted_red_pins_or_empty() -> frozenset[tuple[str, str]]:
+    try:
+        dir_descriptor = open_owner_only_or_raise(get_red_pin_dir(), os.O_RDONLY | os.O_DIRECTORY, kind=stat.S_IFDIR)
+        try:
+            descriptor = open_owner_only_or_raise(RED_PIN_STORE_NAME, os.O_RDONLY, kind=stat.S_IFREG, dir_fd=dir_descriptor)
+        finally:
+            os.close(dir_descriptor)
+        try:
+            text = os.read(descriptor, RAW_LOG_SIZE_CAP_BYTES).decode("utf-8", errors="replace")
+        finally:
+            os.close(descriptor)
+    except OSError:
+        return frozenset()
+    matches = [RED_PIN_LINE.fullmatch(line) for line in text.splitlines()]
+    return frozenset((match.group(1), match.group(2)) for match in matches if match is not None)
