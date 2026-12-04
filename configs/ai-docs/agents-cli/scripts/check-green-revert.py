@@ -9,9 +9,13 @@ as committed, once with the GREEN commit reverted.
 """
 
 import argparse
+import contextlib
 import importlib.util
 import json
+import os
+import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -23,6 +27,10 @@ FAIL = "FAIL"
 EXIT_PASS = 0
 EXIT_FAIL = 1
 EXIT_USAGE = 2
+DEFAULT_TIMEOUT_SECONDS = 300
+PATH_START_AT_WORD_OR_AFTER_SEPARATOR = r"(?<![^\s=:'\"<>;&|()])"
+PATH_BODY = r"/[^\s'\"<>;&|()]*"
+ABSOLUTE_PATH = re.compile(PATH_START_AT_WORD_OR_AFTER_SEPARATOR + PATH_BODY)
 
 # The commit-evidence hook owns the runner table that decides
 # whether a failing run is an assertion failure, so a RED log
@@ -34,13 +42,17 @@ def print_help():
     print("""check-green-revert.py - prove a GREEN commit makes its RED tests pass
 
 Usage:
-  check-green-revert.py --repo <path> --red <sha> --green <sha> -- '<test command>'
+  check-green-revert.py --repo <path> --red <sha> --green <sha> [--timeout <seconds>] -- '<test command>'
 
-  --repo   the git repo holding both commits
-  --red    the RED commit: tests plus stubs; must be in --green's history
-  --green  the GREEN commit: the implementation
+  --repo     the git repo holding both commits
+  --red      the RED commit: tests plus stubs; must be in --green's history
+  --green    the GREEN commit: the implementation
+  --timeout  seconds each test run may take, default 300; a run that
+             outruns it is killed with its child processes and is FAIL
   the test command is the one the RED log recorded; it runs under
-  `bash -c` from the checkout's root
+  `bash -c` from the checkout's root. A command naming an absolute
+  path inside the real repo, such as `cd /path/to/repo && ...`, would
+  run outside the worktree, so it is FAIL before anything runs
 
 The command runs in a temporary git worktree under $TMPDIR, never
 in the repo's own working tree, which is removed on every exit:
@@ -61,6 +73,7 @@ def parse_arguments(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--repo", required=True, type=Path)
     parser.add_argument("--red", required=True)
     parser.add_argument("--green", required=True)
+    parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT_SECONDS)
     parser.add_argument("command")
     return parser.parse_args(argv)
 
@@ -77,8 +90,13 @@ def run_git(directory: Path, *arguments: str) -> subprocess.CompletedProcess:
     return subprocess.run(["git", "-C", str(directory), *arguments], capture_output=True, text=True, check=False)
 
 
-def run_test_command(checkout: Path, command: str) -> tuple[int, str]:
-    result = subprocess.run(
+def kill_process_group_with_children(process: subprocess.Popen) -> None:
+    with contextlib.suppress(ProcessLookupError):
+        os.killpg(process.pid, signal.SIGKILL)
+
+
+def run_test_command(*, checkout: Path, command: str, timeout_seconds: float) -> tuple[int, str]:
+    process = subprocess.Popen(
         ["bash", "-c", command],
         cwd=checkout,
         stdin=subprocess.DEVNULL,
@@ -86,9 +104,30 @@ def run_test_command(checkout: Path, command: str) -> tuple[int, str]:
         stderr=subprocess.STDOUT,
         text=True,
         errors="replace",
-        check=False,
+        start_new_session=True,
     )
-    return result.returncode, result.stdout
+    try:
+        output, _ = process.communicate(timeout=timeout_seconds)
+    except subprocess.TimeoutExpired:
+        kill_process_group_with_children(process)
+        process.communicate()
+        raise RuntimeError(
+            f"the test command timed out after {timeout_seconds:g} s; a timeout is a failure, never a pass"
+        ) from None
+    return process.returncode, output
+
+
+def get_real_tree_problem(*, repo: Path, command: str) -> str | None:
+    shown_root = Path(run_git(repo, "rev-parse", "--show-toplevel").stdout.strip())
+    repo_roots = {shown_root, shown_root.resolve()}
+    for path_text in ABSOLUTE_PATH.findall(command):
+        path_forms = {Path(os.path.normpath(path_text)), Path(path_text).resolve()}
+        if any(form.is_relative_to(root) for form in path_forms for root in repo_roots):
+            return (
+                f"the test command names {path_text}, inside the real repo {shown_root}, so it would run outside "
+                "the throwaway worktree; name paths relative to the checkout root instead"
+            )
+    return None
 
 
 def get_history_problem(*, repo: Path, red: str, green: str) -> str | None:
@@ -100,10 +139,11 @@ def get_history_problem(*, repo: Path, red: str, green: str) -> str | None:
     return None
 
 
-def get_checkout_runs(*, repo: Path, green: str, command: str) -> tuple[int, int, str]:
+def get_checkout_runs(*, repo: Path, green: str, command: str, timeout_seconds: float) -> tuple[int, int, str]:
     """Return (green_exit, reverted_exit, reverted_output).
 
-    Raises RuntimeError when the checkout or the revert fails.
+    Raises RuntimeError when the checkout or the revert fails, or
+    a test run times out.
     """
     scratch = Path(tempfile.mkdtemp(prefix="check-green-revert-"))
     checkout = scratch / "checkout"
@@ -111,11 +151,13 @@ def get_checkout_runs(*, repo: Path, green: str, command: str) -> tuple[int, int
         added = run_git(repo, "worktree", "add", "--detach", "--quiet", str(checkout), green)
         if added.returncode != 0:
             raise RuntimeError(f"cannot check out GREEN commit {green}: {added.stderr.strip()}")
-        green_exit, _ = run_test_command(checkout, command)
+        green_exit, _ = run_test_command(checkout=checkout, command=command, timeout_seconds=timeout_seconds)
         reverted = run_git(checkout, "revert", "--no-commit", green)
         if reverted.returncode != 0:
             raise RuntimeError(f"cannot revert GREEN commit {green}: {reverted.stderr.strip()}")
-        reverted_exit, reverted_output = run_test_command(checkout, command)
+        reverted_exit, reverted_output = run_test_command(
+            checkout=checkout, command=command, timeout_seconds=timeout_seconds
+        )
         return green_exit, reverted_exit, reverted_output
     finally:
         # Deleting the directory first lets prune drop the
@@ -143,12 +185,14 @@ def check_green_revert(arguments: argparse.Namespace) -> tuple[dict, str | None]
         "green_exit": None,
         "verdict": FAIL,
     }
-    history_problem = get_history_problem(repo=arguments.repo, red=arguments.red, green=arguments.green)
-    if history_problem is not None:
-        return report, history_problem
+    setup_problem = get_history_problem(
+        repo=arguments.repo, red=arguments.red, green=arguments.green
+    ) or get_real_tree_problem(repo=arguments.repo, command=arguments.command)
+    if setup_problem is not None:
+        return report, setup_problem
     try:
         green_exit, reverted_exit, reverted_output = get_checkout_runs(
-            repo=arguments.repo, green=arguments.green, command=arguments.command
+            repo=arguments.repo, green=arguments.green, command=arguments.command, timeout_seconds=arguments.timeout
         )
     except RuntimeError as error:
         return report, str(error)

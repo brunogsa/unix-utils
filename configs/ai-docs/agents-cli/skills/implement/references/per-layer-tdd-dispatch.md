@@ -37,4 +37,5 @@ The orchestrator only dispatches and relays. It never reads test output, never o
 
 - After each GREEN commit, the verifier step runs `scripts/check-green-revert.py` with `--repo`, `--red`, `--green` and the RED log's test command.
   - It proves the tests pass at GREEN and fail by assertion with GREEN reverted.
+  - It fails a run that outruns `--timeout` (default 300 s) and refuses a command naming an absolute path inside the real repo, since that command would run outside the throwaway worktree.
   - A non-zero exit goes to §5.2 like any task failure.
