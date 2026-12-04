@@ -2542,6 +2542,45 @@ NEVER_RED_ENTRY = (
 TEST_COMMIT_MESSAGE = "-m 'test(parser): pin the blank-row skip' -m 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'"
 
 
+CAPTURE_RUN = (
+    f"{CAPTURE_SCRIPT_CALL} --label {RUN_LABEL} --kind RED --log /tmp/red-{RUN_LABEL}.txt "
+    "-- 'pytest tests/test_parser.py'"
+)
+UNPIPED_CAPTURE_GUIDANCE = "run capture-tdd-evidence.py as a Bash call of its own"
+
+
+class TestCaptureCallInsideAPipeOrChain:
+    @pytest.mark.parametrize(
+        ("command", "agent_type"),
+        [
+            (f"{CAPTURE_RUN} | tail -20", "tdd-coder"),
+            (f"{CAPTURE_RUN} && echo done", "tdd-coder"),
+            (f"{CAPTURE_RUN}; echo done", "tdd-coder"),
+            (f"{CAPTURE_RUN} | tail -20", "tdd-red-verifier"),
+        ],
+        ids=["piped-into-tail", "and-chained", "semicolon-chained", "piped-by-the-red-verifier"],
+    )
+    def test_should_deny_a_capture_run_before_it_runs_when_a_pipe_or_chain_would_log_another_exit_code(
+        self, tmp_path, command, agent_type
+    ):
+        reason = check_commit(tmp_path, command=command, cwd=str(git_repo(tmp_path)), agent_type=agent_type)
+
+        assert reason is not None
+        assert UNPIPED_CAPTURE_GUIDANCE in reason
+
+    @pytest.mark.parametrize(
+        "command",
+        [
+            CAPTURE_RUN,
+            f"{CAPTURE_RUN} > /tmp/capture-{RUN_LABEL}.txt 2>&1",
+            f"cd /Users/brunoagostini/unix-utils && {CAPTURE_RUN}",
+        ],
+        ids=["plain-call", "redirected-to-a-file", "after-one-leading-cd"],
+    )
+    def test_should_let_a_capture_run_through_when_nothing_is_piped_or_chained_after_it(self, tmp_path, command):
+        assert check_commit(tmp_path, command=command, cwd=str(git_repo(tmp_path))) is None
+
+
 def guard_chain_commit(paths):
     return f"git diff --cached --quiet && git add {paths} && git commit {TEST_COMMIT_MESSAGE}"
 
