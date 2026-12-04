@@ -5,8 +5,9 @@
 import json
 import os
 import sys
+from pathlib import Path
 
-CHECK_PROSE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "check-prose-file.py")
+CHECK_PROSE = Path(__file__).resolve().parent.parent / "scripts" / "check-prose-file.py"
 WRITE_TOOLS = ("Write", "Edit")
 
 
@@ -48,8 +49,6 @@ def locate_edited_lines(tool_input, file_path):
 
 
 def main():
-    if not os.access(CHECK_PROSE, os.X_OK):
-        return 0
     payload = read_payload()
     tool_name = payload.get("tool_name")
     if tool_name not in WRITE_TOOLS:
@@ -75,9 +74,10 @@ def main():
         edited_lines = locate_edited_lines(tool_input, file_path)
 
     try:
-        os.execv(CHECK_PROSE, [CHECK_PROSE, "--worktree", file_path, edited_lines])
-    except (OSError, ValueError):
-        return 0
+        os.execv(CHECK_PROSE, [str(CHECK_PROSE), "--worktree", file_path, edited_lines])
+    except (OSError, ValueError) as error:
+        print(f"check-prose-after-edit: cannot run {CHECK_PROSE} on {file_path}: {error}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

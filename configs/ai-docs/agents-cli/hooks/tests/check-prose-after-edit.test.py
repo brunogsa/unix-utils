@@ -602,13 +602,29 @@ class TestFailOpen:
     def test_should_fail_open_on_a_payload_that_names_no_file(self, box, stdin_text):
         assert box.run_raw(stdin_text) == (0, "")
 
-    def test_should_fail_open_when_the_prose_checker_is_missing(self, box):
+
+class TestFindsTheProseChecker:
+    def test_should_report_a_wall_of_text_when_the_hook_runs_through_a_symlink(self, box):
+        repo = box.repo()
+        write_walls(repo / "wall.md")
+        linked_hooks = box.tmp_path / "linked-hooks"
+        linked_hooks.mkdir()
+        linked_hook = linked_hooks / SCRIPT.name
+        linked_hook.symlink_to(SCRIPT)
+        ran = box.write(repo / "wall.md", script=linked_hook)
+        assert ran.code == 2
+        assert "3 violations" in ran.out
+
+    def test_should_block_and_name_the_checker_when_the_prose_checker_is_missing(self, box):
         repo = box.repo()
         write_walls(repo / "wall.md")
         lone_hooks = box.tmp_path / "lone" / "hooks"
         lone_hooks.mkdir(parents=True)
         shutil.copy(SCRIPT, lone_hooks / SCRIPT.name)
-        assert box.write(repo / "wall.md", script=lone_hooks / SCRIPT.name) == (0, "")
+        ran = box.write(repo / "wall.md", script=lone_hooks / SCRIPT.name)
+        assert ran.code == 2
+        assert "check-prose-file.py" in ran.out
+        assert "wall.md" in ran.out
 
 
 class TestRegistration:
