@@ -141,6 +141,16 @@ class TestTaskLoopStillRunning:
         assert TASK_LOOP_OPENER in directive
         assert "git push" not in directive
 
+    @pytest.mark.parametrize(("tasks", "listed"), [
+        ({"t31": {"id": "31", "status": "pending"}, "t7": {"id": "7", "status": "done"}}, "1 task(s) not yet done: 31."),
+        ([{"id": 42, "status": "pending"}], "1 task(s) not yet done: 42."),
+    ], ids=["out-of-domain object keyed by task", "out-of-domain numeric task id"])
+    def test_names_the_unfinished_task_for_an_out_of_domain_task_list_that_still_reads_as_tasks_with_scalar_ids(
+            self, hook, session_id, write_state, tasks, listed):
+        write_state(unit_state(tasks))
+
+        assert listed in directive_of(hook(compact(session_id)))
+
 
 class TestBatchEndDirective:
     @pytest.fixture
@@ -184,6 +194,17 @@ class TestBatchEndDirective:
 
         assert "has PR 'pr2' mid-flight (state phase: 'tasks')" in directive
         assert "1 more unit(s) remain after this one." in directive
+
+    @pytest.mark.parametrize("tasks", [
+        [{"id": "31", "status": "pending"}, "task-42"],
+        [{"id": {"number": 31}, "status": "pending"}],
+        [{"id": ["31"], "status": "pending"}],
+    ], ids=["out-of-domain non-object item", "out-of-domain object task id", "out-of-domain list task id"])
+    def test_orders_the_push_despite_a_pending_task_when_the_task_list_names_no_listable_task_id(
+            self, hook, session_id, write_state, tasks):
+        write_state(unit_state(tasks))
+
+        assert PUSH_STEP in directive_of(hook(compact(session_id)))
 
 
 class TestStayingSilent:
