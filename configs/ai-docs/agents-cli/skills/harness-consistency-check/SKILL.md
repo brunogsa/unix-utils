@@ -83,8 +83,7 @@ Required emission (full per-finding template in §Report Format):
    - <body bullets>
 ```
 
-[Instruction] **Emit `lines` as every line number the finding cites in `file`**, comma-separated and ascending -
-the defining line of each rule in the conflict, never a range. Cite the `[Instruction]` line, not its `[Why]`/`[Example]` child - the vote tolerates ±3.
+[Instruction] **Emit `lines` as every line number the finding cites in `file`**, comma-separated and ascending - the defining line of each rule in the conflict, never a range. Cite the `[Instruction]` line, not its `[Why]`/`[Example]` child - the vote tolerates ±3.
 
 [Instruction] **CRITICAL: every BLOCKING finding (#1, #6a) carries a citation naming the script and result that verified it** - `verify-quote.py <file>` (exit 0, both quoted sides) for #1, or a `check-refs.py` output line for #6a.
 
