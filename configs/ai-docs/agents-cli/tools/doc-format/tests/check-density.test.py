@@ -10,7 +10,6 @@ Usage:
 """
 
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -71,15 +70,13 @@ def record_keys(count):
     )
 
 
-def run_density(*args, cwd=None, locale=None, path=None):
+def run_density(*args, cwd=None, locale=None):
     """check-density.py as a subprocess;
     DOC_STANDARDS_EDITED_LINES is dropped so the ambient shell
     never changes a scope."""
     env = {k: v for k, v in os.environ.items() if k != "DOC_STANDARDS_EDITED_LINES"}
     if locale is not None:
         env["LC_ALL"] = locale
-    if path is not None:
-        env["PATH"] = path
     return subprocess.run(
         [sys.executable, str(SCRIPT), *args],
         cwd=cwd,
@@ -155,10 +152,10 @@ class TestCleanFile:
 
 
 class TestMultibyteCharacterAcrossReadBoundary:
-    """A multibyte character straddling iconv's 1024-byte read
-    boundary must not fail the check. Here the em dash starts
-    at byte offset 1022 (3 x 256 + 254 bytes before it), and
-    every line stays under the bullet cap."""
+    """A multibyte character straddling byte offset 1024 must
+    not fail the check. Here the em dash starts at byte offset
+    1022 (3 x 256 + 254 bytes before it), and every line stays
+    under the bullet cap."""
 
     @pytest.fixture
     def result(self, tmp_path):
@@ -216,6 +213,28 @@ class TestNonUtf8File:
         )
 
 
+class TestOutOfRangeUtf8File:
+    """The 4-byte sequence f4 90 80 80 encodes a code point
+    above U+10FFFF: iconv accepts it, strict decode does not."""
+
+    @pytest.fixture
+    def result(self, tmp_path):
+        fixture = plain_dir(tmp_path) / "out-of-range.md"
+        fixture.write_bytes(b"- over \xf4\x90\x80\x80 range\n")
+        return run_density(str(fixture))
+
+    def test_should_exit_2_for_an_out_of_range_sequence(self, result):
+        assert result.returncode == 2
+
+    def test_should_print_nothing_to_stdout_for_an_out_of_range_sequence(self, result):
+        assert result.stdout == ""
+
+    def test_should_name_the_file_and_the_utf8_problem_on_stderr_for_it(self, result):
+        assert result.stderr == (
+            f"{PROGRAM}: cannot read {fixture_of(result)}: not valid UTF-8\n"
+        )
+
+
 class TestDirectoryArgument:
     @pytest.fixture
     def result(self, tmp_path):
@@ -232,33 +251,6 @@ class TestDirectoryArgument:
     def test_should_say_a_directory_is_not_a_readable_file(self, result):
         assert result.stderr == (
             f"{PROGRAM}: cannot read {fixture_of(result)}: not a readable file\n"
-        )
-
-
-class TestIconvUnavailable:
-    """A PATH without iconv."""
-
-    @pytest.fixture
-    def result(self, tmp_path):
-        bin_dir = tmp_path / "no-iconv-bin"
-        bin_dir.mkdir()
-        for tool in ("awk", "dirname", "mktemp", "rm", "cat", "git"):
-            target = shutil.which(tool)
-            if target:
-                (bin_dir / tool).symlink_to(target)
-        fixture = plain_dir(tmp_path) / "plain-for-iconv.md"
-        fixture.write_text("A short line.", encoding="utf-8")
-        return run_density(str(fixture), path=str(bin_dir))
-
-    def test_should_exit_2_when_iconv_is_unavailable(self, result):
-        assert result.returncode == 2
-
-    def test_should_print_nothing_to_stdout_when_iconv_is_unavailable(self, result):
-        assert result.stdout == ""
-
-    def test_should_explain_that_iconv_is_required(self, result):
-        assert result.stderr == (
-            f"{PROGRAM}: iconv is required to check that input is UTF-8\n"
         )
 
 

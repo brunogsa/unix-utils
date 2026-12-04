@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 import importlib.util
 import re
-import shutil
-import subprocess
 import sys
 from collections import namedtuple
 from pathlib import Path
@@ -30,6 +28,7 @@ except Exception as error:
     )
     sys.exit(2)
 
+input_readability = load_sibling_module(__file__, "input_readability.py")
 get_changed_lines = load_sibling_module(__file__, "get-changed-lines.py")
 
 EXIT_CLEAN = 0
@@ -177,11 +176,6 @@ def density_rows(lines, caps, changed_lines):
     return rows
 
 
-def require_iconv():
-    if shutil.which("iconv") is None:
-        raise ExitWith(f"{PROGRAM}: iconv is required to check that input is UTF-8")
-
-
 def read_utf8_lines(path):
     """The file's lines, split on "\\n" only; raises ExitWith
     for an unreadable file or invalid UTF-8."""
@@ -193,16 +187,12 @@ def read_utf8_lines(path):
     except OSError:
         raise unreadable from None
 
-    # iconv decides validity so every locale gets one verdict.
-    check =subprocess.run(
-        ["iconv", "-f", "UTF-8", "-t", "UTF-8"],
-        input=data,
-        capture_output=True,
-        check=False,
-    )
-    if check.returncode != 0:
-        raise ExitWith(f"{PROGRAM}: cannot read {path}: not valid UTF-8")
-    lines = data.decode("utf-8", errors="surrogateescape").split("\n")
+    try:
+        lines = data.decode("utf-8").split("\n")
+    except UnicodeDecodeError as error:
+        raise ExitWith(
+            input_readability.cannot_read_message(PROGRAM, path, error)
+        ) from None
     return lines[:-1] if lines[-1] == "" else lines
 
 
@@ -217,7 +207,6 @@ def load_inputs(options):
     """(path, lines, changed lines) per file, all read and
     scoped before any is checked, so a bad later file fails
     before any stdout."""
-    require_iconv()
     inputs = []
     for path in options.files:
         lines = read_utf8_lines(path)
