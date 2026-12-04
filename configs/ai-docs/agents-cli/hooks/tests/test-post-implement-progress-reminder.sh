@@ -90,6 +90,17 @@ says() {
   esac
 }
 
+# says_before - "yes" when the last emitted directive names
+# its first text before its second, both present; "no"
+# otherwise. The batch-end steps are one ordered sentence,
+# so text position is the order the session will run them.
+says_before() {
+  case "$LAST_DIRECTIVE" in
+    *"$1"*"$2"*) printf 'yes' ;;
+    *)           printf 'no' ;;
+  esac
+}
+
 # write_drained_task_loop_state - lays down one state file
 # for the given fixture id, in the shape the implement
 # skill writes for a run whose every task has landed.
@@ -256,6 +267,27 @@ it_should_order_a_push_that_names_the_branch_rather_than_head() {
     "no" "$(says "origin HEAD")"
 }
 
+# The implement skill opens the PR at its final step, after
+# the quality gate and the repo-green gate, so the
+# description is written once from the final diff.
+it_should_order_the_pr_opened_only_after_the_repo_green_gate_when_the_run_wants_a_pr() {
+  local session_id
+  session_id=$(write_drained_task_loop_state "pr-after-gates")
+  run_hook "{\"session_id\":\"$session_id\",\"source\":\"compact\"}"
+
+  assert_eq "should order the PR opened after the repo-green gate, not right after the first push" \
+    "yes" "$(says_before "§8.3 repo-green gate" "pr-creator agent")"
+}
+
+it_should_not_order_a_pr_description_refresh_after_the_gates() {
+  local session_id
+  session_id=$(write_drained_task_loop_state "no-description-refresh")
+  run_hook "{\"session_id\":\"$session_id\",\"source\":\"compact\"}"
+
+  assert_eq "should not order the PR description refreshed, since the PR opens once after the gates" \
+    "no" "$(says "refresh the PR description")"
+}
+
 # --- corner cases ---
 
 it_should_hand_over_the_batch_end_directive_when_the_unit_records_no_tasks() {
@@ -321,6 +353,8 @@ it_should_keep_the_owner_in_the_task_loop_while_a_task_is_unfinished
 it_should_keep_the_owner_in_the_task_loop_when_the_only_unfinished_task_is_blocked
 it_should_hand_over_the_batch_end_directive_once_every_task_is_done
 it_should_order_a_push_that_names_the_branch_rather_than_head
+it_should_order_the_pr_opened_only_after_the_repo_green_gate_when_the_run_wants_a_pr
+it_should_not_order_a_pr_description_refresh_after_the_gates
 it_should_hand_over_the_batch_end_directive_when_the_unit_records_no_tasks
 it_should_still_remind_the_owner_when_the_payload_carries_an_empty_agent_id
 it_should_stay_silent_when_the_owning_session_has_no_state_file
