@@ -110,9 +110,11 @@ Every `convert` verdict below targets `py` - no script in either repo carries a 
 | `configs/ai-docs/agents-cli/skills/harness-consistency-check/scripts/tests/test-verify-quote.sh` | convert | py | here-doc; 182 lines (>128) | Delete - ported to pytest as `verify-quote.test.py` |
 | `configs/ai-docs/agents-cli/skills/harness-consistency-check/scripts/verify-quote.sh` | convert | py | no risky construct, <=128 lines | Converted to `verify-quote.py` - conversion already done |
 | `configs/ai-docs/agents-cli/skills/create-pr/scripts/check-pr-body-size.sh` | convert | py | awk | - |
+| `configs/ai-docs/agents-cli/skills/create-pr/scripts/check-pr-evidence.sh` | convert | py | awk; 463 lines (>128) | Converted to `check-pr-evidence.py` - conversion already done |
 | `configs/ai-docs/agents-cli/skills/create-pr/scripts/check-pr-page-fit.sh` | convert | py | awk+sed -E; 245 lines (>128) | Converted to `check-pr-page-fit.py` - conversion already done |
 | `configs/ai-docs/agents-cli/skills/create-pr/scripts/extract-md-sections.sh` | convert | py | awk | - |
 | `configs/ai-docs/agents-cli/skills/create-pr/scripts/extract-mermaid-blocks.sh` | convert | py | awk | - |
+| `configs/ai-docs/agents-cli/skills/create-pr/scripts/tests/test-check-pr-evidence.sh` | convert | py | 819 lines (>128) | Delete - ported to pytest as `check-pr-evidence.test.py` |
 | `configs/ai-docs/agents-cli/skills/doc-standards/scripts/check-density.sh` | convert | py | awk | - |
 | `configs/ai-docs/agents-cli/skills/doc-standards/scripts/tests/test-check-bullet-gap-fix.sh` | convert | py | here-doc; 131 lines (>128) | Delete - subject already converted to `check-bullet-gap.py` |
 | `configs/ai-docs/agents-cli/skills/doc-standards/scripts/tests/test-check-comment-format.sh` | convert | py | awk+here-doc; 296 lines (>128) | Delete - subject already converted to `check-comment-format.js` |

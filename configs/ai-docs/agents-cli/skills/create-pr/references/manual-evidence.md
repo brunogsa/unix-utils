@@ -45,7 +45,7 @@ Read before writing any `<a id="scenario-N"></a>` block in `## Evidences`.
 
 - **CRITICAL: Delete any unsupported scenario claim.** Record the missing or scheduled check under `Lacunas de verificação`.
   - A PR that ships is a PR whose evidence already exists.
-  - This is the remedy that makes `scripts/check-pr-evidence.sh` always satisfiable: that gate fails when a `<a id="scenario-N"></a>` block has no fenced code block and no image.
+  - This is the remedy that makes `scripts/check-pr-evidence.py` always satisfiable: that gate fails when a `<a id="scenario-N"></a>` block has no fenced code block and no image.
 
   - A scenario that can't produce one was never ready to be a scenario -- collect its artifact first, or delete it.
 

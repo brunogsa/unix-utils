@@ -80,7 +80,7 @@ The format has to stay stable, because the page-fit script can only hold a secti
    ```bash
    ~/.claude/scripts/check-doc-format.py density <file>
    ~/.claude/skills/create-pr/scripts/check-pr-page-fit.py <file>
-   ~/.claude/skills/create-pr/scripts/check-pr-evidence.sh --risk <stored tier> [--evidence-file <evidence path>] [--flow-order "<riskiest flow>,<next flow>,..."] <file>
+   ~/.claude/skills/create-pr/scripts/check-pr-evidence.py --risk <stored tier> [--evidence-file <evidence path>] [--flow-order "<riskiest flow>,<next flow>,..."] <file>
    ~/.claude/scripts/check-pr-mermaid.sh <file>
    ```
 

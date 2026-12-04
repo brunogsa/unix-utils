@@ -33,7 +33,7 @@ CI results. The renderer uses the exact head and preserves older run SHAs.
 - **Paste each run's fenced output verbatim** -- a paraphrase such as "rounded to 1058.34" is a claim, not the run.
   - [`manual-evidence.md`](manual-evidence.md) is canonical on what the pasted artifact holds.
 
-- **Run `check-pr-evidence.sh --evidence-file <path>` for every selected source.** A missing fenced block from any file fails verification.
+- **Run `check-pr-evidence.py --evidence-file <path>` for every selected source.** A missing fenced block from any file fails verification.
 
 ## Refresh: a finished CI badge replaces that checker's pasted output
 
@@ -47,7 +47,7 @@ CI results. The renderer uses the exact head and preserves older run SHAs.
 
 - **Every refresh applies this rule, whoever runs it** -- create-pr step 5, `implement`'s batch-end refresh through `pr-creator`, and `quality-gate`'s own-branch refresh.
 
-- **Check it with `check-pr-evidence.sh --ci-badges <path>`** -- the file holds one `<checker> <conclusion> <execution SHA>` line per badge, and the check fails when the matching `<checker> output` block is still there.
+- **Check it with `check-pr-evidence.py --ci-badges <path>`** -- the file holds one `<checker> <conclusion> <execution SHA>` line per badge, and the check fails when the matching `<checker> output` block is still there.
   - Confirm each candidate badge against the run's head SHA before writing it to the file. Leave historical runs and unknown SHAs out.
 
   - A PR with no checks yet gives an empty file, which drops nothing.
@@ -67,6 +67,6 @@ CI results. The renderer uses the exact head and preserves older run SHAs.
 
 - **The same scenarios show whether the PR rates Low, Medium or High** -- the tier changes the risk block, never which scenarios are listed.
 
-- **Check it with `check-pr-evidence.sh --flow-order "<riskiest flow>,<next flow>,..."`** -- it fails on a repeated check or a flow split by another.
+- **Check it with `check-pr-evidence.py --flow-order "<riskiest flow>,<next flow>,..."`** -- it fails on a repeated check or a flow split by another.
   - It also fails on flows out of the given order, and on a scenario before the automated-tests block.
   - The order inside a group is a judgment the script does not check.

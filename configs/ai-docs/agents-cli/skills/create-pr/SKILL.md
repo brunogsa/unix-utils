@@ -103,7 +103,7 @@ A gap in evidence, or an ambiguity those steps' rules don't cover, becomes an un
 
 **All four gates belong to the agent - never re-run them here, and never hand-fix its prose.**
 
-- It loops `check-pr-page-fit.py`, `check-pr-evidence.sh` and the shared harness `check-pr-mermaid.sh` until all pass, so a main-session re-run re-measures an already-measured file and pays for a second dispatch.
+- It loops `check-pr-page-fit.py`, `check-pr-evidence.py` and the shared harness `check-pr-mermaid.sh` until all pass, so a main-session re-run re-measures an already-measured file and pays for a second dispatch.
 
 - **The agent fixes density itself** -- never send the file back for it.
   - File no `[Scout]` for the unsplittable lines it reports.

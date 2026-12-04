@@ -38,7 +38,7 @@ Refresh the PR description only when all three hold: the developer started this 
 - Apply the [GitHub Markdown submission checks](../../gh-cli-usage/SKILL.md) to the exact refreshed body against the saved live description before the push.
 
 - The evidence rewrite replaces pasted checker output with a finished badge for the same execution SHA, per `format-pr-evidence`.
-  - Write the badges file for same-SHA replacements and run `check-pr-evidence.sh --ci-badges <that file>` on the rewritten body, as that file says.
+  - Write the badges file for same-SHA replacements and run `check-pr-evidence.py --ci-badges <that file>` on the rewritten body, as that file says.
 
 - Re-read the description's stamp right before writing. When it differs from `<REVIEWED>` and `git merge-base --is-ancestor <REVIEWED> <stamp>` succeeds, a newer run stamped a later commit: leave the description untouched.
   - That covers the completion stamp and shared evidence together.
