@@ -278,16 +278,6 @@ class TestCheckRenameReferencesCorner:
         # hooks run in parallel with no short-circuit), so the
         # chain runs through one orchestrator.
         #
-        # This test asserts that chain: settings.json's Stop
-        # array names the orchestrator.
-        #
-        # The orchestrator names this checker's wrapper
-        # (check-script-references-before-stop.py) at a path
-        # that resolves to a real file.
-        #
-        # The wrapper names this checker (SCRIPT, imported
-        # above) at its own resolved path.
-        #
         # Reads the real repo files on purpose -- the second
         # explicit exception to this suite's fixtures-only
         # convention, alongside the 2-second-budget corner test
