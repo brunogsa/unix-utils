@@ -7,7 +7,7 @@ from pathlib import Path
 
 from lib.stop_hook_contract import is_reentered_stop, print_block, read_stop_payload
 
-TEST_DESIGN_HEADING = re.compile(r"^##[ \t\n\r\f\v].*test design", re.IGNORECASE | re.MULTILINE)
+TEST_DESIGN_HEADING = re.compile(r"^##[ \t\r\f\v].*test design", re.IGNORECASE | re.MULTILINE)
 ACCEPTANCE_CRITERION = re.compile(r"^### AC-[0-9]+", re.MULTILINE)
 DRIFT_EXIT_CODE = 1
 ALLOWED = 0
