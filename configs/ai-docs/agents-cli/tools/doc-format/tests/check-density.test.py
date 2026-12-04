@@ -97,9 +97,7 @@ def plain_dir(tmp_path):
 
 def check_text(tmp_path, name, content, *flags, locale=None):
     """Writes `content` to a fixture in a plain (non-git)
-    directory and checks it. The trailing newlines are stripped,
-    the way the shell driver's command substitution stripped
-    them."""
+    directory and checks it."""
     fixture = plain_dir(tmp_path) / name
     fixture.write_text(content.rstrip("\n"), encoding="utf-8")
     return run_density(*flags, str(fixture), locale=locale)
@@ -157,11 +155,10 @@ class TestCleanFile:
 
 
 class TestMultibyteCharacterAcrossReadBoundary:
-    """macOS iconv failed when its stdout was /dev/null and a
-    multibyte character straddled its 1024-byte read boundary.
-    Here the em dash starts at byte offset 1022 (3 x 256 + 254
-    bytes before it), and every line stays under the bullet
-    cap."""
+    """A multibyte character straddling iconv's 1024-byte read
+    boundary must not fail the check. Here the em dash starts
+    at byte offset 1022 (3 x 256 + 254 bytes before it), and
+    every line stays under the bullet cap."""
 
     @pytest.fixture
     def result(self, tmp_path):
@@ -239,8 +236,7 @@ class TestDirectoryArgument:
 
 
 class TestIconvUnavailable:
-    """A PATH holding only the tools the command may still use,
-    never iconv."""
+    """A PATH without iconv."""
 
     @pytest.fixture
     def result(self, tmp_path):
@@ -639,8 +635,8 @@ class TestChangedOnlyScopeIsRecomputed:
 
 
 class TestMultibyteBulletUnderTheCLocale:
-    """LC_ALL=C is the locale where awk counts bytes, so the
-    command must still measure characters there."""
+    """Under LC_ALL=C the command must still measure
+    characters, not bytes."""
 
     def test_should_not_flag_a_multibyte_bullet_line_under_the_char_cap_in_characters(
         self, tmp_path

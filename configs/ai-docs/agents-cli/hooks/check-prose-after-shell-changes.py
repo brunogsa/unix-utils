@@ -1,12 +1,4 @@
 #!/usr/bin/env python3
-# check-prose-after-shell-changes - run the prose format checker
-# on every work-tree file a Bash command changed.
-#
-# Usage (Claude Code hooks, matcher Bash):
-#   PreToolUse         -> --mark stamps a marker
-#   PostToolUse        -> checks files newer than it
-#   PostToolUseFailure -> the same check
-#
 # PostToolUseFailure needs the check too: a trailing `false`
 # would otherwise hide any write before it.
 #
@@ -20,9 +12,7 @@
 # mtime, so only the ctime shows a move.
 #
 # The marker is keyed by tool_use_id, so parallel Bash calls
-# never share one. Each file goes to
-# the shared prose checker by file path, so
-# findings reach the model on stderr with exit 2 the same way.
+# never share one.
 #
 # Known limits:
 #
@@ -39,12 +29,6 @@
 # - A file inside a directory moved in whole keeps both its
 #   stamps; the write guard blocks a directory copy it sees.
 #
-# Fails open like the Edit/Write after-check: no marker, no
-# work tree, no git, or an unreadable payload all exit 0
-# silently.
-#
-# stdin: the hook payload JSON, read for tool_use_id
-# exit: 2 when a changed file has findings, else 0
 
 import json
 import os

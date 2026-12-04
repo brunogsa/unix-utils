@@ -1,43 +1,4 @@
 #!/usr/bin/env python3
-"""Flag markdown lines that exceed the density caps.
-
-AI-consumed output (compact, parseable):
-  <line>:<chars>:<words>  one per violation
-  == <filename>           header, for each file that has hits
-
-Two caps, chosen by line shape (override with flags):
-- prose line (no bullet marker): 512 chars / 64 words
-  (--max-chars/--max-words).
-- bullet line: 256 chars / 32 words
-  (--bullet-chars/--bullet-words).
-
-A bullet line matches ^\\s*([-*+]|\\d+\\.)\\s, the shape
-check-hard-wrap.py uses, so an indented sub-bullet or an
-ordered "1." line takes the bullet cap.
-
-Skipped lines: leading YAML frontmatter, fenced code blocks,
-blank lines, table rows, HTML-tag-only lines, link-only lines,
-code-span-only lines and record-key lines.
-
-A record-key line is "**Record**: " followed only by
-comma-separated code spans. check-metrics-judge-coverage.py
-reads it with a single-line regex, so splitting it loses keys.
-
-Counts are measured after stripping "(https://...)" and
-"(data:...)" portions and the remaining brackets, so
-"[label](url)" measures as "label".
-
---changed-only scopes violations to the lines
-get-changed-lines.py reports as changed against git HEAD.
-
-Exit codes:
-  0  clean (no in-scope violations)
-  1  in-scope violations found
-  2  failure: a usage error, a file that is missing,
-     unreadable or not valid UTF-8, --changed-only failing to
-     scope a file, or iconv being unavailable
-"""
-
 import re
 import shutil
 import subprocess
@@ -73,23 +34,24 @@ USAGE = (
 Caps = namedtuple("Caps", "prose_chars prose_words bullet_chars bullet_words")
 Options = namedtuple("Options", "caps changed_only files")
 
-# The shell tool's POSIX [[:space:]] class; Python's \s also
-# matches Unicode spaces the original never counted.
-BLANK = r"[ \t\n\v\f\r]"
+ASCII_WHITESPACE = r"[ \t\n\v\f\r]"
 
-FRONTMATTER_DELIMITER = re.compile(rf"---{BLANK}*$")
-CODE_FENCE = re.compile(rf"{BLANK}*(```|~~~)")
-BULLET = re.compile(rf"{BLANK}*([-*+]|[0-9]+\.){BLANK}")
+FRONTMATTER_DELIMITER = re.compile(rf"---{ASCII_WHITESPACE}*$")
+CODE_FENCE = re.compile(rf"{ASCII_WHITESPACE}*(```|~~~)")
+BULLET = re.compile(rf"{ASCII_WHITESPACE}*([-*+]|[0-9]+\.){ASCII_WHITESPACE}")
 SKIPPED_SHAPES = [
-    re.compile(rf"{BLANK}*$"),
-    re.compile(rf"{BLANK}*\|"),
-    re.compile(rf"{BLANK}*</?[a-zA-Z][^>]*>{BLANK}*$"),
+    re.compile(rf"{ASCII_WHITESPACE}*$"),
+    re.compile(rf"{ASCII_WHITESPACE}*\|"),
+    re.compile(rf"{ASCII_WHITESPACE}*</?[a-zA-Z][^>]*>{ASCII_WHITESPACE}*$"),
     re.compile(
-        rf"{BLANK}*([>*+-]|[0-9]+\.)?{BLANK}*\[[^\]]+\]\([^)]+\){BLANK}*\.?{BLANK}*$"
+        rf"{ASCII_WHITESPACE}*([>*+-]|[0-9]+\.)?{ASCII_WHITESPACE}*\[[^\]]+\]\([^)]+\){ASCII_WHITESPACE}*\.?{ASCII_WHITESPACE}*$"
     ),
-    re.compile(rf"{BLANK}*(([-*+]|[0-9]+\.){BLANK}+)?`[^`]+`{BLANK}*$"),
+    re.compile(rf"{ASCII_WHITESPACE}*(([-*+]|[0-9]+\.){ASCII_WHITESPACE}+)?`[^`]+`{ASCII_WHITESPACE}*$"),
+
+    # check-metrics-judge-coverage.py reads a record-key line
+    # with a single-line regex, so splitting it loses keys.
     re.compile(
-        rf"{BLANK}*\*\*Record\*\*:{BLANK}+`[^`]+`({BLANK}*,{BLANK}*`[^`]+`)*{BLANK}*$"
+        rf"{ASCII_WHITESPACE}*\*\*Record\*\*:{ASCII_WHITESPACE}+`[^`]+`({ASCII_WHITESPACE}*,{ASCII_WHITESPACE}*`[^`]+`)*{ASCII_WHITESPACE}*$"
     ),
 ]
 
@@ -124,8 +86,6 @@ def parse_count(flag, value):
 
 
 def parse_args(argv):
-    """The Options for argv; raises ExitWith for a usage
-    error."""
     limits = dict(DEFAULT_LIMITS)
     changed_only = False
     files = []
@@ -157,7 +117,6 @@ def parse_args(argv):
 
 
 def measurable_lines(lines):
-    """(line number, text) for every line the caps apply to."""
     in_fence = False
     in_frontmatter = False
     for number, line in enumerate(lines, 1):
@@ -172,23 +131,18 @@ def measurable_lines(lines):
 
 
 def rendered_text(line):
-    """The line as a reader sees it: URL and data-URI portions
-    and link brackets removed."""
     line = URL_PORTION.sub("", line)
     line = DATA_URI_PORTION.sub("", line)
     return BRACKET.sub("", line)
 
 
 def governing_caps(line, caps):
-    """(max chars, max words) for the line's shape."""
     if BULLET.match(line):
         return caps.bullet_chars, caps.bullet_words
     return caps.prose_chars, caps.prose_words
 
 
 def density_rows(lines, caps, changed_lines):
-    """One "<line>:<chars>:<words>" row per in-scope violation;
-    changed_lines is None for a whole-file check."""
     rows = []
     for number, line in measurable_lines(lines):
         max_chars, max_words = governing_caps(line, caps)
@@ -231,8 +185,6 @@ def read_utf8_lines(path):
 
 
 def changed_line_numbers(path):
-    """The set of changed line numbers (as strings) for path;
-    raises ExitWith when get-changed-lines.py fails."""
     try:
         result = subprocess.run(
             [sys.executable, str(CHANGED_LINES_SCRIPT), path],

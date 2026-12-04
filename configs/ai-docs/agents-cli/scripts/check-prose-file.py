@@ -1,14 +1,4 @@
 #!/usr/bin/env python3
-"""Run the prose-format checkers on one Markdown file.
-
-Usage:
-  check-prose-file.py --worktree|--candidate FILE [edited-lines]
-
-The report goes to stderr and the exit status is 2 when any
-checker found something, else 0. A checker that exits with
-anything but 1 gives no signal and is never read as a finding.
-"""
-
 import os
 import re
 import shlex
@@ -73,7 +63,6 @@ def in_work_tree(directory):
 
 
 def physical_directory(path):
-    """The resolved path of an existing directory, else None."""
     if not path or not os.path.isdir(path):
         return None
     return os.path.realpath(path)
@@ -103,8 +92,6 @@ def is_ephemeral_temp_file(file_path, scope):
 
 
 def fields_of(line):
-    """The colon-separated fields of a checker output line, none
-    for an empty line."""
     return line.split(":") if line else []
 
 
@@ -148,7 +135,6 @@ def rows_from_output(builder, output):
 
 
 def run_checker(checker, scope_flag, file_path, env):
-    """The checker's stdout when it exited 1, else None."""
     arguments = [str(checker)]
     if scope_flag:
         arguments.append(scope_flag)
@@ -168,7 +154,6 @@ def run_checker(checker, scope_flag, file_path, env):
 
 
 def collect_rows(doc_scripts_dir, scope_flag, file_path, env):
-    """The violation rows and the checkers that hit."""
     rows = []
     hit_checkers = []
     for name in CHECKER_NAMES:
@@ -231,8 +216,6 @@ def build_report(file_path, rows, hit_checkers, scope_flag):
 
 
 def check_file(file_path, scope, doc_scripts_dir, env):
-    """Print the report on stderr and return 2 when a checker
-    found anything, else 0."""
     if not os.path.isfile(file_path) or is_ephemeral_temp_file(file_path, scope):
         return 0
 
@@ -243,8 +226,7 @@ def check_file(file_path, scope, doc_scripts_dir, env):
 
     # Outside a work tree there is no baseline, so every line
     # is this write's own and the whole file is the honest
-    # scope. The file's own directory decides it, never the
-    # caller's cwd.
+    # scope.
     scope_flag = "" if scope == "--candidate" else "--changed-only"
     if not in_work_tree(os.path.dirname(file_path) or "."):
         scope_flag = ""

@@ -1,42 +1,6 @@
 #!/usr/bin/env python3
-# check-prose-after-edit - check Markdown after
-# a Write or Edit.
-#
-# Usage (Claude Code hooks):
-#   PostToolUse matcher Write|Edit -> read the stdin
-#   payload, check the file(s) just written, report or stay
-#   silent.
-#
 # PostToolUse surfaces findings to the author through stderr
 # with exit 2.
-#
-# Scope: only lines this session itself added
-# (--changed-only on every checker), never pre-existing
-# content - "I just dont wanna us fixing what is already
-# there."
-#
-# A file outside any git work tree has no baseline to diff
-# against, so every line counts as new: it is checked whole,
-# without --changed-only.
-#
-# Fail-open is the safety property this hook lives or dies
-# by: a missing file, a missing checker, a checker that
-# errors (e.g. a non-UTF-8 file), or an unreadable payload
-# must all read as "no signal" and exit 0, never as a block.
-#
-# Any checker exit code other than 0 (clean) or 1
-# (violations) is treated exactly that way, one checker at a
-# time, so one broken checker never silences the others.
-#
-# Examples:
-#   echo '{"tool_name":"Write",
-#     "tool_input":{"file_path":"/tmp/x.md"}}' \
-#     | python3 check-prose-after-edit.py
-#
-#   echo '{"tool_name":"Read",
-#     "tool_input":{"file_path":"a.md"}}' \
-#     | python3 check-prose-after-edit.py
-#     # not a write -> silent
 
 import json
 import os

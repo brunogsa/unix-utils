@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Print the line numbers of a file that are new against HEAD and,
-during a merge, against every merged commit too.
+"""Print the line numbers of a file that are new against HEAD
+and, during a merge, against every merged commit too.
 
-Callers read the result as the scope of --changed-only runs, so the
-helper is also importable: `changed_lines(file)` returns the same
-numbers and raises ChangedLinesError where the command exits non-zero.
+Callers read the result as the scope of --changed-only runs,
+so the helper is also importable: `changed_lines(file)`
+returns the same numbers and raises ChangedLinesError where
+the command exits non-zero.
 """
 
 import os
@@ -22,8 +23,9 @@ USAGE_STATUS = 2
 
 
 class ChangedLinesError(Exception):
-    """A scope that could not be determined. `str(error)` is the
-    stderr line the command prints, empty when git already said it."""
+    """A scope that could not be determined. `str(error)` is
+    the stderr line the command prints, empty when git already
+    said it."""
 
     def __init__(self, message, status=USAGE_STATUS):
         super().__init__(message)
@@ -40,8 +42,6 @@ def git(repo, *args):
 
 
 def locate_in_repository(file):
-    """The file's own repository root and its path inside it,
-    resolved from the file's directory, never the invoker's cwd."""
     if shutil.which("git") is None:
         raise ChangedLinesError(f"{PROGRAM}: git not found")
     if not os.path.isfile(file):
@@ -81,9 +81,9 @@ def is_untracked(repo_root, rel_file):
 
 
 def rename_source(repo_root, rel_file, commit):
-    """The path at `commit` that rel_file was renamed from, or None.
-    Without it a renamed file is absent there and every line reads as
-    changed. Paths are NUL-separated so spaces and quotes survive."""
+    """Without the rename source, a renamed file is absent at
+    `commit` and every line reads as changed. Paths are
+    NUL-separated so spaces and quotes survive."""
     listing = git(repo_root, "diff", "-M", "-z", "--name-status", commit)
     fields = listing.stdout.split(b"\0")[:-1]
     target = os.fsencode(rel_file)
@@ -112,9 +112,6 @@ def merged_commits(repo_root):
 
 
 def added_lines_against(repo_root, rel_file, commit):
-    """Working-tree line numbers new against `commit`, pairing
-    rel_file with the path it was renamed from there so each parent
-    judges its own rename."""
     source = rename_source(repo_root, rel_file, commit)
     paths = [source, rel_file] if source else [rel_file]
     diff = git(repo_root, "diff", "-U0", "-M", commit, "--", *paths)

@@ -1,12 +1,4 @@
 #!/usr/bin/env python3
-"""Run one doc-format checker read-only.
-
-Usage: check-doc-format.py <rule> [options] <files...>
-
-The checker replaces this process, so its stdout, stderr and
-exit status reach the caller unchanged.
-"""
-
 import os
 import sys
 
