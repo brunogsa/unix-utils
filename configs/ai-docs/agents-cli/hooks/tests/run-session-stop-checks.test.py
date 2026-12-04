@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -14,6 +15,7 @@ SHIM = HOOKS_DIR / "run-session-stop-checks.sh"
 LEGACY_ALIAS = HOOKS_DIR / "claude-stop-orchestrator.sh"
 SETTINGS = HOOKS_DIR.parent / "settings.json"
 NON_BLOCKING_ERROR = 1
+EXIT_2_FALLBACK = re.compile(r"\|\|\s*exit\s+2\s*$")
 WATCH_SCHEDULED = "(_')> Next watch-pr poll scheduled."
 PENDING_RESUME = {"id": "watch", "schedule": "12 10 3 12 *", "recurring": False, "prompt": "/watch-pr --resume"}
 
@@ -249,7 +251,15 @@ class TestLegacyShellRegistrations:
         assert "orchestrator broke" in run.result.stderr
 
 
+def maps_a_crash_to_exit_2(command):
+    return EXIT_2_FALLBACK.search(command) is not None
+
+
 class TestSettingsRegistration:
+    @pytest.mark.parametrize("command", ["run.sh || exit 2", "run.sh ||exit 2"], ids=["spaced", "unspaced"])
+    def test_spots_a_crash_mapped_to_exit_2_with_or_without_a_space(self, command):
+        assert maps_a_crash_to_exit_2(command)
+
     def test_lets_an_orchestrator_crash_end_the_stop(self):
         settings = json.loads(SETTINGS.read_text(encoding="utf-8"))
         orchestrator_commands = [
@@ -261,4 +271,4 @@ class TestSettingsRegistration:
 
         assert orchestrator_commands, settings.get("hooks", {}).get("Stop")
         for command in orchestrator_commands:
-            assert not command.rstrip().endswith("|| exit 2"), command
+            assert not maps_a_crash_to_exit_2(command), command
