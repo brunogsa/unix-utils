@@ -11,30 +11,20 @@
 # exit: 0 always; a failure prints one warning line on stderr
 
 import argparse
-import importlib.util
 import json
 import subprocess
 import sys
 from pathlib import Path
 
+from lib.lib_modules import load_lib_module
+
 HOOKS_DIR = Path(__file__).resolve().parent
 HARNESS = HOOKS_DIR.parent
-LIB_DIR = HOOKS_DIR / "lib"
 RENDERER = HARNESS / "scripts" / "render-codex-agents.py"
 SESSION_START_EVENT = "SessionStart"
 WARNING_PREFIX = "render-codex-agents-on-edit-or-start: "
 AGENT_SOURCE_SUFFIX = ".md"
 CODEX_ONLY_AGENT_SOURCE_SUFFIX = ".toml"
-
-
-def load_lib_module(name):
-    path = LIB_DIR / f"{name}.py"
-    spec = importlib.util.spec_from_file_location(name, path)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load {path}")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def source_suffix_by_folder(args):

@@ -17,7 +17,6 @@
 # exit: 0 always; the deny lives in the JSON, and malformed
 #   input fails open
 
-import importlib.util
 import json
 import os
 import re
@@ -26,8 +25,9 @@ import sys
 from pathlib import Path
 from typing import NamedTuple
 
+from lib.lib_modules import load_lib_module
+
 HOOKS_DIR = Path(__file__).resolve().parent
-LIB_DIR = HOOKS_DIR / "lib"
 NODE_TOOLS = HOOKS_DIR.parent / "scripts" / "quality_metrics" / "node_tools"
 DEFAULT_ESLINT = NODE_TOOLS / "node_modules" / ".bin" / "eslint"
 
@@ -293,16 +293,6 @@ def deny(reason):
             "permissionDecisionReason": reason,
         }
     }))
-
-
-def load_lib_module(name):
-    spec = importlib.util.spec_from_file_location(
-        name, LIB_DIR / f"{name}.py")
-    if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load {name} from {LIB_DIR}")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 # Loaded apart from the adapter, which may be what crashed.

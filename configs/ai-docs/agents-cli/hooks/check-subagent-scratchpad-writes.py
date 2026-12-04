@@ -15,13 +15,12 @@
 # exit: 0 always; the deny lives in the JSON, and malformed
 #   input fails open
 
-import importlib.util
 import json
 import os
 import sys
-from pathlib import Path
 
-LIB_DIR = Path(__file__).resolve().parent / "lib"
+from lib.lib_modules import load_lib_module
+
 NOTES_FILENAME = "notes.md"
 SCRATCHPAD_DIRNAME = "scratchpad"
 PATH_FIELDS = ("file_path", "notebook_path")
@@ -146,16 +145,6 @@ def notes_path_in(tool_input):
         if isinstance(file_path, str) and is_main_session_notes(file_path):
             return file_path
     return None
-
-
-def load_lib_module(name):
-    spec = importlib.util.spec_from_file_location(
-        name, LIB_DIR / f"{name}.py")
-    if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load {name} from {LIB_DIR}")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 # Loaded apart from the adapter, which may be what crashed.

@@ -302,6 +302,7 @@ class CodexApplyPatchTestCase(TypeCastGuardTestCase):
         )
         (hooks / "lib" / adapter.name).write_text(crashing, encoding="utf-8")
         shutil.copy(HOOK.parent / "lib" / "codex_apply_patch.py", hooks / "lib")
+        shutil.copy(HOOK.parent / "lib" / "lib_modules.py", hooks / "lib")
         patch = "*** Begin Patch\n*** Add File: a.ts\n+export const a = 1;\n*** End Patch\n"
 
         out = decision(run_hook(codex_patch_payload(self.tmp, patch), hook=hooks / HOOK.name))
