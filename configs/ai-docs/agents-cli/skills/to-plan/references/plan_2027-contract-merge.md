@@ -18,10 +18,12 @@ LLD (PT-BR, owns structure, contracts, error codes, flows and phases): `docs/des
 ## Contents
 
 - [Glossary](#glossary)
+- [Technical Facts](#technical-facts)
 - [Technical Approach & High Level Architecture](#technical-approach--high-level-architecture)
 - [Threat Model](#threat-model)
 - [General Flow](#general-flow)
 - [Test Design](#test-design)
+- [Verification per TAC](#verification-per-tac)
 - [Task Breakdown](#task-breakdown)
 - [PR Breakdown](#pr-breakdown)
 - [Open Questions](#open-questions)
@@ -62,6 +64,21 @@ LLD (PT-BR, owns structure, contracts, error codes, flows and phases): `docs/des
 - **v1 algorithm** reads contracts using the original implementation.
 
 - **v2 algorithm** merges contracts for year 2027 or later when the request supplies `contractMerge2=true` or the brand is enabled. Algorithm versions are independent of HTTP route versions.
+
+---
+## Technical Facts
+
+- The v1 algorithm use cases are today's code, renamed; 2026 traffic keeps reading through them.
+
+- GAMA exposes its Protheus contracts through the hub, while ALFA and BETA expose their own Protheus.
+
+- The API Gateway cache key includes `contractMerge2`, so a v2 read never serves a cached v1 answer.
+
+- The integrator-middleware validates every request against the OpenAPI document before the controller runs.
+
+- The GAMA SKU use case does not extend the Protheus bases of the v1 algorithm.
+
+- Scripts call the deployed HTTP API with their own API key, separate from BKO's.
 
 ---
 ## Technical Approach & High Level Architecture
@@ -816,6 +833,121 @@ describe("v1 algorithm use cases after the rename", () => {
   it("should behave exactly as before the rename");                                                                  // AC-1 T2
 });
 ```
+
+---
+## Verification per TAC
+
+| TAC | Verification level | Why | Proof artifact |
+|---|---|---|---|
+| AC-1 | 4 - Whitebox test | the existing v1 algorithm specs call the renamed use cases directly | the existing v1 algorithm specs, run unchanged |
+| AC-2 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-3 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-4 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-5 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-6 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.spec.ts` |
+| AC-7 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.spec.ts` |
+| AC-8 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts` |
+| AC-9 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| AC-10 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts` |
+| AC-11 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts` |
+| AC-12 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts` |
+| AC-13 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts` |
+| AC-14 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| AC-15 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts` |
+| AC-16 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts` |
+| AC-17 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts` |
+| AC-18 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| AC-19 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/merge-repeated-sku-lines.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| AC-20 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts` |
+| AC-21 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts` |
+| AC-22 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts` |
+| AC-23 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/classify-supplementary.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts` |
+| AC-24 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts` |
+| AC-25 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-mandatory-fields.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| AC-26 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/merge-repeated-sku-lines.spec.ts` |
+| AC-27 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| AC-28 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-29 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-30 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-31 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-32 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts`, `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-33 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| AC-34 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| AC-35 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| AC-36 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| AC-37 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts` |
+| AC-38 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| AC-39 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| AC-40 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| AC-41 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-42 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts`, `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-43 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-44 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| AC-45 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| AC-46 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-47 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-48 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-49 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-50 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-51 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-52 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-72 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-73 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-74 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts`, `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-75 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-76 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-77 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-78 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-79 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-80 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-81 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
+| AC-82 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-83 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts`, `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-84 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-85 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-86 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-87 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-88 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-89 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-90 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-91 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-92 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-93 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-94 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-95 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-96 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-97 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-98 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-99 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-100 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-101 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-102 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-103 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-104 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-105 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-106 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-107 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-108 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-109 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-53 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
+| AC-54 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
+| AC-55 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
+| AC-56 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
+| AC-57 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
+| AC-58 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
+| AC-59 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
+| AC-60 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
+| AC-61 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
+| AC-62 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
+| AC-63 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
+| AC-64 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-65 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| AC-66 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/classify-supplementary.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts` |
+| AC-67 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/classify-supplementary.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts` |
+| AC-68 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-69 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| AC-70 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
+| AC-71 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-mandatory-fields.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
 
 ---
 ## Task Breakdown
