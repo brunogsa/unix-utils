@@ -1,6 +1,6 @@
 import re
 
-from jira_cli.core import api_request, fail, jq_text, load_json, padded, require_clean, validate_env, write_out
+from jira_cli.core import fail, jq_text, load_json, padded, successful_response, validate_env, write_out
 
 USAGE = (
     "Usage: fetch-jira-review-context <jira-url|issue-key>\n"
@@ -62,8 +62,7 @@ def _field(value, key):
 
 
 def _issue_fields(issue_key):
-    response = api_request("GET", f"/rest/api/3/issue/{issue_key}?fields=summary,description,parent&expand=renderedFields")
-    require_clean(response)
+    response = successful_response("GET", f"/rest/api/3/issue/{issue_key}?fields=summary,description,parent&expand=renderedFields")
     issue = load_json(response)
     if not isinstance(_field(issue, "fields"), dict):
         fail(f"Error: Jira returned an unreadable issue for {issue_key}")
