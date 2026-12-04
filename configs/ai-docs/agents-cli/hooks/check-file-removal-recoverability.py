@@ -57,7 +57,7 @@ def is_repo(cwd):
 
 
 def get_segments(command, shell_parser):
-    pipelines = shell_parser.split_into_pipelines(shell_parser.strip_heredoc_bodies(command))
+    pipelines = shell_parser.split_into_pipelines(command)
     return [stage for stages in pipelines for stage in stages]
 
 
@@ -159,7 +159,8 @@ def get_rm_blocks(cwd, args):
 def get_blocks(command, cwd, shell_parser):
     blocks = []
     is_unparseable = False
-    for segment in get_segments(command, shell_parser):
+    stripped = shell_parser.strip_heredoc_bodies(command)
+    for segment in get_segments(stripped, shell_parser):
         executable, args = get_executable_and_args(segment)
         if executable == UNPARSEABLE:
             is_unparseable = True
@@ -167,7 +168,7 @@ def get_blocks(command, cwd, shell_parser):
             cwd = get_cd_destination(cwd, args)
         elif executable == "rm":
             blocks.extend(get_rm_blocks(cwd, args))
-    if is_unparseable and RM_WORD_NOT_PART_OF_HYPHENATED_NAME.search(command):
+    if is_unparseable and RM_WORD_NOT_PART_OF_HYPHENATED_NAME.search(stripped):
         blocks.append("could not parse an rm command safely (quoting?) - refusing to allow")
     return blocks
 
