@@ -156,8 +156,9 @@ def git_succeeds(args, cwd):
 
 
 def absolute_path(cwd, target):
-    # Bash expands an unquoted leading `~` before the command runs,
-    # and the parsed text cannot tell it from a quoted one.
+    # Bash expands an unquoted leading `~` before the command
+    # runs, and the parsed text cannot tell it from a quoted
+    # one.
     if target == "~" or target.startswith("~/"):
         target = os.path.expanduser("~") + target[1:]
     if os.path.isabs(target):
