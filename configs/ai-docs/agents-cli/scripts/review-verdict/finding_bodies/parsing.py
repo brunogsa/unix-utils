@@ -2,6 +2,7 @@
 lines paired with whether each sits inside a code block."""
 
 import re
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 import runpy
@@ -10,6 +11,20 @@ import runpy
 # read through this day, ISO-8601 2026-12-25, and flagged from
 # the day after. Delete the legacy read once it passes.
 LEGACY_HEADING_LAST_DAY = date(2026, 12, 25)
+
+# A code finding may still omit its **Anchor** line, and an
+# APPLIED one its **Fix anchor** line, through this day,
+# ISO-8601 2026-12-25; both are flagged from the day after.
+# Delete this grace once it passes.
+ANCHOR_OPTIONAL_LAST_DAY = date(2026, 12, 25)
+
+ANCHOR_LABEL = "**Anchor**: "
+FIX_ANCHOR_LABEL = "**Fix anchor**: "
+
+# `<sha> <path>:<start>-<end> <side>`; the path is greedy, so a
+# path holding a colon keeps it. The sha and side are checked
+# by finding_bodies.checks, so a wrong one still parses here.
+ANCHOR_VALUE = re.compile(r"^(\S+)\s+(.+):(\d+)-(\d+)\s+(\S+)$")
 
 FAROLS = "🔴🟡🟢"
 
@@ -30,23 +45,67 @@ toggle_fence = runpy.run_path(
 )["toggle_fence"]
 
 
+@dataclass(frozen=True)
+class LineAnchor:
+    """A commit-pinned line range, like a GitHub review comment's
+    location. `text` is the value after the label; the other
+    fields are None when it is off the documented shape."""
+
+    text: str
+    sha: str | None = None
+    path: str | None = None
+    start: int | None = None
+    end: int | None = None
+    side: str | None = None
+
+
+def _line_anchor(text):
+    match = ANCHOR_VALUE.match(text)
+    if match is None:
+        return LineAnchor(text)
+    sha, path, start, end, side = match.groups()
+    return LineAnchor(text, sha, path, int(start), int(end), side)
+
+
+@dataclass
 class Finding:
     """One numbered finding; `lines` holds (text, is_fenced)
     pairs, with fence delimiter lines counted as fenced."""
 
-    def __init__(self, number, heading_tokens, path, is_expired_legacy_heading=False):
-        self.number = number
-        self.heading_tokens = heading_tokens
-        self.path = path
-        self.is_expired_legacy_heading = is_expired_legacy_heading
-        self.lines = []
+    number: int
+    heading_tokens: list[str]
+    path: str
+    is_expired_legacy_heading: bool = False
+    is_anchor_optional: bool = True
+    lines: list[tuple[str, bool]] = field(default_factory=list)
+
+    def _labelled_anchor(self, label):
+        for line, is_fenced in self.lines:
+            if not is_fenced and line.startswith(label):
+                return _line_anchor(line[len(label):].strip())
+        return None
+
+    @property
+    def anchor(self):
+        """The reviewed-commit location from the body's first
+        **Anchor** line outside a code block, or None."""
+        return self._labelled_anchor(ANCHOR_LABEL)
+
+    @property
+    def fix_anchor(self):
+        """The fix-commit location from the body's first
+        **Fix anchor** line outside a code block, or None."""
+        return self._labelled_anchor(FIX_ANCHOR_LABEL)
 
 
 def _finding_from_heading(heading, today):
     tokens = BRACKET_TOKEN.findall(heading.group(2) + (heading.group(4) or ""))
     has_farol = heading.group(3) is not None
     is_expired = not has_farol and today > LEGACY_HEADING_LAST_DAY
-    return Finding(int(heading.group(1)), tokens, heading.group(5) or "", is_expired)
+    return Finding(
+        int(heading.group(1)), tokens, heading.group(5) or "", is_expired,
+        is_anchor_optional=today <= ANCHOR_OPTIONAL_LAST_DAY,
+    )
 
 
 class _VerdictParser:
