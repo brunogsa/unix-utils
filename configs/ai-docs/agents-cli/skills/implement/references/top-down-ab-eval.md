@@ -16,18 +16,18 @@ Otherwise bottom-up stays the default and top-down stays opt-in. Review findings
 
 ## Fixtures
 
-Use 3 specs of different shapes:
+Use 3 specs of different shapes. Find each spec file by name with `find ~/unix-utils -name <file>`:
 
-| Fixture | Spec | TACs | Repo shape |
+| Fixture | Spec file | TACs | Repo shape |
 |---|---|---|---|
-| `widget` | `skills/check-spec-and-plan/scripts/tests/fixtures/gate-task/spec_widget.md` | 3 | greenfield scratch repo |
-| `contract-merge` | `skills/to-spec/references/spec_proj-791-2027-contract-merge.md` | 109 | large brownfield service, pinned base |
-| `one-pr-flow` | `spec_one-pr-flow-escalation.md` at the unix-utils root | 32 | Python harness repo |
+| `widget` | `spec_widget.md`, the gate-task copy | 3 | greenfield scratch repo |
+| `contract-merge` | `spec_proj-791-2027-contract-merge.md` | 109 | large brownfield service, pinned base |
+| `one-pr-flow` | `spec_one-pr-flow-escalation.md` | 32 | Python harness repo |
 
 Each fixture gets two plans, one per mode:
 
-1. Write the bottom-up plan with `to-plan`, or reuse `scripts/tests/fixtures/plan_widget.md` and `skills/to-plan/references/plan_2027-contract-merge.md`.
-2. Copy it, set `tdd-mode: top-down`, and add the `Layers per slice` part per `skills/to-plan/references/plan-top-down-layers.md`.
+1. Write the bottom-up plan with `/to-plan`, or reuse `plan_widget.md` and `plan_2027-contract-merge.md`.
+2. Copy it, set `tdd-mode: top-down`, and add the `Layers per slice` part the way `/to-plan` writes it for a top-down plan.
 3. Run `diff` on the two plans. Only the mode line and the `Layers per slice` part may differ.
 
 ## Runs per cell
@@ -68,10 +68,9 @@ A fresh clone isolates each run better than a worktree: no run can see another r
 
 Pick a seed for every pair before any run, for example 101 to 109, and write them in the eval log.
 
-For each fixture and run `k`, read each arm's cost, then pack the pair:
+For each fixture and run `k`, save each arm's session cost as `td-run<k>.json` and `bu-run<k>.json`, using the `usage-audit` skill's single-session cost report in JSON. Then pack the pair:
 
 ```bash
-skills/usage-audit/scripts/claude-usage-report.py --session <sid> --json > td-run<k>.json
 scripts/build-ab-eval-pack.py --repo ~/ab-eval/<fixture>/origin.git --base <base-sha> \
   --top-down ab/<fixture>/top-down/run<k> --bottom-up ab/<fixture>/bottom-up/run<k> \
   --spec <spec> --out ~/ab-eval/packs/<fixture>-p<k> --seed <seed> \
@@ -96,7 +95,7 @@ git -C <fixture clone> commit -m "candidate <label>"
 
 In fresh sessions, run `/correctness-review`, `/testing-review` and `/security-review` on that branch against `<base-sha>`. Count the findings in each validated verdict by `[Important]` and `[Nit]` label.
 
-**Cost and wall time.** The packer prints one line per mode from `claude-usage-report.py`: total, main and subagent dollars, `kpis.session_hours`, and compactions. The same fields are stored in `key.json`.
+**Cost and wall time.** The packer prints one line per mode from that report: total, main and subagent dollars, `kpis.session_hours`, and compactions. The same fields are stored in `key.json`.
 
 ## Unblinding
 
