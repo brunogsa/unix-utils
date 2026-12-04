@@ -22,7 +22,7 @@ USAGE = (
     "usage: check-doc-format <density|hard-wrap|bullet-gap|bullet-structure|"
     "comments|rule-citations> [options] <files...>\n"
 )
-TOOL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools", "doc-format")
+TOOL_DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "tools", "doc-format")
 
 
 def main(argv):

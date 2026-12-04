@@ -79,3 +79,17 @@ def test_forwards_the_checker_output_and_exit_status(tmp_path):
 
     assert result.returncode == 1
     assert result.stdout == f"== {document}\n1:600:120\n"
+
+
+def test_runs_the_checker_through_a_scripts_link_with_no_tools_link(tmp_path):
+    install = tmp_path / "install"
+    install.mkdir()
+    (install / "scripts").symlink_to(COMMAND.parent)
+    document = tmp_path / "wall.md"
+    document.write_text("word " * 120 + "\n")
+
+    result = subprocess.run(
+        [install / "scripts" / COMMAND.name, "density", document], capture_output=True, text=True,
+    )
+
+    assert (result.returncode, result.stdout) == (1, f"== {document}\n1:600:120\n")

@@ -66,7 +66,7 @@ ONE_EACH = (
 )
 
 
-def run_prose(*args, cwd=None, env_set=None, env_drop=()):
+def run_prose(*args, cwd=None, env_set=None, env_drop=(), script=SCRIPT):
     """check-prose-file.py as a subprocess. The two variables
     that change a scope or the temp skip are dropped so the
     ambient shell never changes a run."""
@@ -77,7 +77,7 @@ def run_prose(*args, cwd=None, env_set=None, env_drop=()):
     }
     env.update(env_set or {})
     return subprocess.run(
-        [*LAUNCHER, str(SCRIPT), *args],
+        [*LAUNCHER, str(script), *args],
         cwd=cwd,
         env=env,
         capture_output=True,
@@ -621,3 +621,16 @@ class TestScratchFilesUnderTemp:
         document = write(outside_temp, "wall.md", WALL + "\n")
         result = run_prose("--worktree", str(document), env_set={"TMPDIR": str(outside_temp)})
         assert (result.returncode, header_of(result)) == (2, "prose-format: wall.md - 1 violation")
+
+
+class TestInstalledThroughSymlinkedDirectories:
+    def test_should_report_dense_prose_when_run_through_a_scripts_link_beside_a_hooks_link_and_no_tools_link(
+        self, tmp_path
+    ):
+        install = tmp_path / "install"
+        install.mkdir()
+        (install / "scripts").symlink_to(SCRIPT.parent)
+        (install / "hooks").symlink_to(SCRIPT.parent.parent / "hooks")
+        document = write(tmp_path, "wall.md", WALL + "\n")
+        result = run_prose("--candidate", str(document), script=install / "scripts" / SCRIPT.name)
+        assert (result.returncode, result.stderr.splitlines()[:1]) == (2, ["prose-format: wall.md - 1 violation"])

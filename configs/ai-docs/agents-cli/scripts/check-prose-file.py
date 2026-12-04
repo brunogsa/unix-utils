@@ -268,7 +268,7 @@ def main(argv):
     env = {key: value for key, value in os.environ.items() if key != "DOC_STANDARDS_EDITED_LINES"}
     if len(argv) == 3 and argv[2]:
         env["DOC_STANDARDS_EDITED_LINES"] = argv[2]
-    script_dir = Path(os.path.dirname(os.path.abspath(__file__)))
+    script_dir = Path(__file__).resolve().parent
     extensions = markdown_extensions(script_dir.parent / "hooks" / "lib")
     if not has_markdown_extension(file_path, extensions):
         return 0
