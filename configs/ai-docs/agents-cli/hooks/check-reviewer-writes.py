@@ -15,7 +15,7 @@ import re
 import subprocess
 import sys
 
-from lib.hook_vendor_adapter import BLOCKING_EXIT_CODE, read_hook_call
+from lib.hook_vendor_adapter import BLOCKING_EXIT_CODE, get_field_text, get_tool_input_text, read_hook_call
 
 WRITE_TARGET_DENIAL = (
     "Blocked: this reviewer may write only verdict_*.md or verdict_*.html at the top level of a git worktree "
@@ -117,21 +117,6 @@ stdin: the PreToolUse JSON payload; stdin that is no JSON object blocks
 stdout: the allow decision, when auto-approving
 stderr: the denial message, when blocking
 exit: 0 to allow, 2 to block""")
-
-
-def get_field_text(value):
-    if value is None or value is False:
-        return ""
-    if isinstance(value, str):
-        return value.rstrip("\n")
-    if isinstance(value, (dict, list)):
-        return json.dumps(value, indent=2, ensure_ascii=False)
-    return json.dumps(value)
-
-
-def get_tool_input_text(payload, field):
-    tool_input = payload.get("tool_input")
-    return get_field_text(tool_input.get(field)) if isinstance(tool_input, dict) else ""
 
 
 def get_shell_working_directory():

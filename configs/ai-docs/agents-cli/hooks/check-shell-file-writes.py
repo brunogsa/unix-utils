@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 import collections
-import json
 import os
 import re
 import shutil
@@ -10,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 from lib.file_copy_operands import atomic_write, copy_arguments, landed_path
-from lib.hook_vendor_adapter import BLOCKING_EXIT_CODE, read_hook_call
+from lib.hook_vendor_adapter import BLOCKING_EXIT_CODE, get_tool_input_text, read_hook_call
 from lib.in_place_edit_scripts import is_plain_replace_all
 from lib.inline_program_writes import interpreter_write_targets
 from lib.lib_modules import load_lib_module
@@ -86,21 +85,6 @@ Guarded extensions: lib/prose-format-extensions.sh; every extension when it cann
 stdin: the PreToolUse JSON payload; stdin that is no JSON object blocks
 stderr: the block message
 exit: 0 to allow, 2 to block""")
-
-
-def get_field_text(value):
-    if value is None or value is False:
-        return ""
-    if isinstance(value, str):
-        return value.rstrip("\n")
-    if isinstance(value, (dict, list)):
-        return json.dumps(value, indent=2, ensure_ascii=False)
-    return json.dumps(value)
-
-
-def get_tool_input_text(payload, field):
-    tool_input = payload.get("tool_input")
-    return get_field_text(tool_input.get(field)) if isinstance(tool_input, dict) else ""
 
 
 def get_heredoc_body(lines, index, dash, delimiter):

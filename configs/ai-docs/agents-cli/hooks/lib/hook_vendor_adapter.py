@@ -377,6 +377,21 @@ def vendor_of(payload):
     return VENDOR_CODEX if "turn_id" in payload else VENDOR_CLAUDE
 
 
+def get_field_text(value):
+    if value is None or value is False:
+        return ""
+    if isinstance(value, str):
+        return value.rstrip("\n")
+    if isinstance(value, (dict, list)):
+        return json.dumps(value, indent=2, ensure_ascii=False)
+    return json.dumps(value)
+
+
+def get_tool_input_text(payload, field):
+    tool_input = payload.get("tool_input")
+    return get_field_text(tool_input.get(field)) if isinstance(tool_input, dict) else ""
+
+
 def _block_loudly(raw) -> NoReturn:
     print(
         f"hook stdin is not a JSON object, call blocked: {raw[:200]!r}",
