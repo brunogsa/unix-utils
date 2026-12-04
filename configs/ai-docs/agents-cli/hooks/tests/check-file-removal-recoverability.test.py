@@ -235,6 +235,10 @@ class TestUnparseableCommands:
         command = "rm -f \"$(cat <<'EOF'\n/some/untracked/file.md\nEOF\n)\""
         assert guard(command).returncode == BLOCKED
 
+    def test_allows_an_rm_only_in_a_heredoc_body_beside_a_segment_that_fails_to_parse(self, guard):
+        command = "cat <<'EOF' > /tmp/x\nrm stuff\nEOF\necho $'it\\'s'"
+        assert guard(command).returncode == ALLOWED
+
     def test_allows_an_unterminated_quote_that_never_mentions_rm(self, guard):
         assert guard('echo "unbalanced').returncode == ALLOWED
 
