@@ -9,8 +9,11 @@
 # stdin: the PreToolUse JSON payload.
 #
 # stdout: a deny decision as JSON when a subagent targets
-#   <any>/scratchpad/notes.md or sends a Codex patch that
-#   cannot be read; nothing otherwise
+#   notes.md in the session scratchpad the payload's
+#   scratchpad_dir names, or any <dir>/scratchpad/notes.md
+#   when the payload names no absolute scratchpad_dir (a
+#   Codex payload or an older Claude Code), or sends a Codex
+#   patch that cannot be read; nothing otherwise
 #
 # exit: 0 always; the deny lives in the JSON, and malformed
 #   input fails open
@@ -32,11 +35,29 @@ def names_scratchpad_notes(path):
     return filename == NOTES_FILENAME and parent_dir == SCRATCHPAD_DIRNAME
 
 
-def is_main_session_notes(file_path):
+def get_session_notes_matcher(payload):
+    # https://code.claude.com/docs/en/hooks#common-input-fields
+    scratchpad_dir = payload.get("scratchpad_dir")
+    if not isinstance(scratchpad_dir, str) or not os.path.isabs(scratchpad_dir):
+        return names_scratchpad_notes
+
+    scratchpad_spellings = [os.path.normpath(scratchpad_dir)]
+    try:
+        scratchpad_spellings.append(os.path.realpath(scratchpad_dir))
+    except (OSError, ValueError):
+        pass
+    session_notes = {
+        os.path.join(spelling, NOTES_FILENAME).casefold()
+        for spelling in scratchpad_spellings
+    }
+    return lambda path: path.casefold() in session_notes
+
+
+def is_main_session_notes(file_path, names_session_notes):
     # The raw spelling is checked on its own, so a path
     # realpath cannot resolve still denies instead of
     # crashing the hook into an allow.
-    if names_scratchpad_notes(os.path.normpath(file_path)):
+    if names_session_notes(os.path.normpath(file_path)):
         return True
 
     # realpath folds symlinked dirs, and casefold covers
@@ -47,7 +68,7 @@ def is_main_session_notes(file_path):
     except (OSError, ValueError):
         return False
 
-    return names_scratchpad_notes(resolved)
+    return names_session_notes(resolved)
 
 
 def deny_with(reason):
@@ -127,14 +148,15 @@ def deny_for_subagent_call(payload):
             "to markers.",
         )
 
+    names_session_notes = get_session_notes_matcher(payload)
     for _, tool_input in calls:
-        file_path = notes_path_in(tool_input)
+        file_path = notes_path_in(tool_input, names_session_notes)
         if file_path:
             return build_deny(file_path, payload.get("agent_type"))
     return None
 
 
-def notes_path_in(tool_input):
+def notes_path_in(tool_input, names_session_notes):
     # NotebookEdit names its target notebook_path; every other
     # write-capable tool names it file_path. Each field is
     # checked, so one present field never hides another.
@@ -142,7 +164,7 @@ def notes_path_in(tool_input):
         return None
     for field in PATH_FIELDS:
         file_path = tool_input.get(field)
-        if isinstance(file_path, str) and is_main_session_notes(file_path):
+        if isinstance(file_path, str) and is_main_session_notes(file_path, names_session_notes):
             return file_path
     return None
 
