@@ -195,11 +195,11 @@ The Given/When/Then body stayed untouched and keeps carrying the concrete exampl
 
 **Verified before landing - no script reads AC title text**, which is what made the change free to try and free to revert:
 
-- `check-ac-coverage.sh` greps `^### AC-[0-9]+:` in the spec and `^- \*\*AC-[0-9]+\*\*` in the plan, extracting only the `AC-N` token; everything after it is ignored.
+- `check-ac-coverage.py` greps `^### AC-[0-9]+:` in the spec and `^- \*\*AC-[0-9]+\*\*` in the plan, extracting only the `AC-N` token; everything after it is ignored.
 
 - No other script under `spec-driven-development/scripts/`, `create-pr/scripts/`, or `implement/scripts/` matches `AC-` at all.
 
-- Test Design breadcrumbs (`<describe> > it`) are compared verbatim by `check-test-distribution.sh`, and AC titles never enter that comparison.
+- Test Design breadcrumbs (`<describe> > it`) are compared verbatim by `check-test-distribution.py`, and AC titles never enter that comparison.
 
 **The five patterns** live in the Title rule of `configs/ai-docs/agents-cli/skills/spec-authoring-standards/assets/spec-template.md` - not restated here, so the two can't drift apart.
 
@@ -215,7 +215,7 @@ What makes them checkable at all is that they are a closed keyword set in fixed 
   - Same splitting test CLAUDE.md already applies to `[Instruction]` markers, one altitude down.
 
 - A parseable `<trigger>` clause could let a later check derive expected tests from the ACs themselves.
-  - That gives `check-ac-coverage.sh` the direction it cannot check today: design ⊇ derived, not only cited ⊆ design.
+  - That gives `check-ac-coverage.py` the direction it cannot check today: design ⊇ derived, not only cited ⊆ design.
 
 **Measure on the specs written under the rule**: classify their ACs by pattern, and count how many titles needed a reword to fit one.
 
