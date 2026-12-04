@@ -107,6 +107,37 @@ class TestBinaryFiles:
 
         assert skipped(tmp_path, patch) == (b"assets/icon.png\n", b"")
 
+    def test_lists_a_file_a_binary_diff_carries_as_a_git_binary_patch(self, tmp_path):
+        patch = diff(
+            b"diff --git a/assets/logo.png b/assets/logo.png",
+            b"index 8352675d67aed6625ece79af41c27fdb4ee2e867..95d586e774a04676a07a142f0e2f97a4f32562cb 100644",
+            b"GIT binary patch",
+            b"literal 4",
+            b"LcmZSJWMT#Y044wr",
+            b"",
+            b"literal 3",
+            b"KcmZQzWC8#H2LJ>B",
+            b"",
+        )
+
+        assert skipped(tmp_path, patch) == (b"assets/logo.png\n", b"")
+
+    def test_lists_a_deleted_file_a_binary_diff_carries_as_a_git_binary_patch_in_both_lists(self, tmp_path):
+        patch = diff(
+            b"diff --git a/assets/old.png b/assets/old.png",
+            b"deleted file mode 100644",
+            b"index 8352675d67aed6625ece79af41c27fdb4ee2e867..0000000000000000000000000000000000000000",
+            b"GIT binary patch",
+            b"literal 0",
+            b"HcmV?d00001",
+            b"",
+            b"literal 3",
+            b"KcmZQzWC8#H2LJ>B",
+            b"",
+        )
+
+        assert skipped(tmp_path, patch) == (b"assets/old.png\n", b"assets/old.png\n")
+
     def test_keeps_the_whole_binary_path_when_it_contains_the_word_and(self, tmp_path):
         patch = diff(
             b"diff --git a/art/cats and dogs.png b/art/cats and dogs.png",

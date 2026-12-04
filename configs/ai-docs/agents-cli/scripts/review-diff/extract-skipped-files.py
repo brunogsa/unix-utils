@@ -11,6 +11,7 @@ GIT_HEADER = b"diff --git "
 DELETED_FILE_MODE = b"deleted file mode "
 BINARY_FILES = b"Binary files "
 BINARY_DIFFER = b" differ"
+GIT_BINARY_PATCH = b"GIT binary patch"
 BINARY_LIST = "skipped-binary.txt"
 DELETED_LIST = "skipped-deleted.txt"
 
@@ -55,6 +56,8 @@ def get_skipped_paths(diff):
             header_path = get_old_header_path(line)
         elif line.startswith(BINARY_FILES):
             binary.append(get_binary_path(line))
+        elif line == GIT_BINARY_PATCH and header_path is not None:
+            binary.append(header_path)
         elif line.startswith(DELETED_FILE_MODE) and header_path is not None:
             deleted.append(header_path)
     return binary, deleted
