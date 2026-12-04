@@ -698,7 +698,7 @@ flowchart TB
 
 ### Agent-local checks
 
-The three fixer permissions use inline commands in their agent definitions. The reviewer write gate restricts outputs to verdicts, inferred layer maps, and scratch files. [Agent definitions](agents/)
+The three fixer permissions use inline commands in their agent definitions. The reviewer write gate restricts outputs to verdicts, inferred layer maps, and scratch files. `hooks/check-reviewer-writes.sh` stays as a forwarding shim for older reviewer sessions until 2027-01-04. [Agent definitions](agents/)
 
 ```mermaid
 flowchart TB
@@ -1138,7 +1138,7 @@ flowchart TB
 
 ### Shell command guards
 
-The shell Git, rm and scan-hang wrappers remain entrypoints for older Claude sessions. The checked-in registrations call the Python guards directly.
+The shell Git, rm, scan-hang and file-write wrappers remain entrypoints for older Claude sessions. The checked-in registrations call the Python guards directly.
 
 The old filenames for the renamed guard entrypoints are relative symlinks for sessions with cached registrations.
 
