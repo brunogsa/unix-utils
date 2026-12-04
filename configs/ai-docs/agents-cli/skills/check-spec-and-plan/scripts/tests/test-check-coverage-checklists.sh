@@ -318,7 +318,7 @@ it_should_exit_two_when_the_taxonomy_file_is_missing() {
   assert_eq "should report a usage error when the taxonomy file is missing" "2" "$VERDICT_EXIT"
 }
 
-it_should_ignore_a_row_quoted_inside_an_indented_tilde_example_under_a_bullet() {
+it_should_not_read_an_indented_row_under_a_bullet_as_a_checklist_row() {
   local fixture
   fixture=$(write_spec "indented-example" \
     '- empty / single / many: covered (AC-2)
@@ -359,7 +359,7 @@ it_should_exit_two_when_the_taxonomy_lists_no_corner_case_rows
 it_should_exit_two_when_the_taxonomy_has_no_failure_modes_section
 it_should_exit_two_when_the_taxonomy_file_is_empty_even_for_a_spec_with_no_checklists
 it_should_exit_two_when_the_taxonomy_file_is_missing
-it_should_ignore_a_row_quoted_inside_an_indented_tilde_example_under_a_bullet
+it_should_not_read_an_indented_row_under_a_bullet_as_a_checklist_row
 it_should_fail_closed_when_a_fence_is_left_open_in_a_section_after_the_checklists
 it_should_name_an_unrecognized_row_and_a_duplicated_row
 it_should_pass_when_the_whole_checklist_opt_out_marker_is_followed_by_a_very_long_explanation
