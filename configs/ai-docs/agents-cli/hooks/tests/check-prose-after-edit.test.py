@@ -112,10 +112,10 @@ def run_printed_command(command, cwd=None):
         command,
         shell=True,
         cwd=cwd,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
         check=False,
-    ).returncode
+    )
 
 
 class Box:
@@ -530,7 +530,8 @@ class TestPrintedCommands:
         assert ran.code == 2
         command = pointer_line(ran.out)
         assert command is not None
-        assert run_printed_command(command) in (0, 1)
+        ran = run_printed_command(command)
+        assert (ran.returncode, ran.stdout.startswith("== "), ran.stderr) == (1, True, "")
 
     def test_should_run_correctly_when_the_path_has_a_space(self, box):
         repo = box.repo()
@@ -539,7 +540,8 @@ class TestPrintedCommands:
         assert ran.code == 2
         command = pointer_line(ran.out)
         assert command is not None
-        assert run_printed_command(command) in (0, 1)
+        ran = run_printed_command(command)
+        assert (ran.returncode, ran.stdout.startswith("== "), ran.stderr) == (1, True, "")
 
     def test_should_produce_an_inert_command_for_a_shell_metacharacter_path(self, box):
         repo = box.repo()
@@ -549,7 +551,8 @@ class TestPrintedCommands:
         assert ran.code == 2
         command = pointer_line(ran.out)
         assert command is not None
-        assert run_printed_command(command, cwd=repo) in (0, 1)
+        ran = run_printed_command(command, cwd=repo)
+        assert (ran.returncode, ran.stdout.startswith("== "), ran.stderr) == (1, True, "")
         assert not (repo / "PWNED-marker.md").exists()
 
     def test_should_treat_a_leading_dash_filename_as_a_path_not_a_flag(self, box):
@@ -563,7 +566,8 @@ class TestPrintedCommands:
         assert ran.code == 2
         command = pointer_line(ran.out)
         assert command is not None
-        assert run_printed_command(command, cwd=repo) in (0, 1)
+        ran = run_printed_command(command, cwd=repo)
+        assert (ran.returncode, ran.stdout.startswith("== "), ran.stderr) == (1, True, "")
         assert (repo / "-danger.md").read_text(encoding="utf-8") == before
 
 

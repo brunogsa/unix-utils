@@ -407,4 +407,5 @@ class TestFailureScenarios:
 
         result = run_cli("staged.txt", cwd=repo)
 
-        assert (result.stdout, result.returncode != 0) == ("", True)
+        assert (result.stdout, result.returncode) == ("", 128)
+        assert "Traceback" not in result.stderr
