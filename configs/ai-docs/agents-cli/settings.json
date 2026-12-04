@@ -426,6 +426,15 @@
             "command": "python3 ~/.claude/scripts/tmux-window-title.py --bump-counter"
           }
         ]
+      },
+      {
+        "matcher": "compact|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/post-claude-session-notes-reinject.py"
+          }
+        ]
       }
     ],
     "SubagentStop": [
