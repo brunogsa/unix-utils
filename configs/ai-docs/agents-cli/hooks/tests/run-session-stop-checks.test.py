@@ -1,0 +1,247 @@
+import json
+import os
+import shutil
+import subprocess
+import sys
+import uuid
+from pathlib import Path
+
+import pytest
+
+HOOKS_DIR = Path(__file__).resolve().parent.parent
+ORCHESTRATOR = HOOKS_DIR / "run-session-stop-checks.py"
+IMPLEMENT_GATE = HOOKS_DIR / "check-unfinished-implement-units.py"
+SHIM = HOOKS_DIR / "run-session-stop-checks.sh"
+LEGACY_ALIAS = HOOKS_DIR / "claude-stop-orchestrator.sh"
+BLOCKED = 2
+WATCH_SCHEDULED = "(_')> Next watch-pr poll scheduled."
+PENDING_RESUME = {"id": "watch", "schedule": "12 10 3 12 *", "recurring": False, "prompt": "/watch-pr --resume"}
+
+# Each stub gate blocks only when its STUB_*_BLOCKS variable
+# is 1, so one hooks dir serves every case.
+STUB_GATE = """import os
+import sys
+sys.stdin.read()
+sys.stderr.write("{name} gate noise\\n")
+if os.environ.get("{variable}") == "1":
+    print('{{"decision": "block", "reason": "stub {name} gate"}}')
+"""
+STUB_NOTIFY = """import sys
+from pathlib import Path
+
+payload = sys.stdin.read()
+with (Path(__file__).parent / "notify.log").open("a") as log:
+    log.write(" ".join(sys.argv[1:]) + "\\n")
+(Path(__file__).parent / "notify.stdin").write_text(payload)
+"""
+STUB_GATES = {
+    "check-agent-contracts-before-stop.py": ("agent-contract", "STUB_AGENT_CONTRACT_BLOCKS"),
+    "check-spec-and-plan-coverage.py": ("sdd", "STUB_SDD_BLOCKS"),
+    "check-script-references-before-stop.py": ("rename-guard", "STUB_RENAME_GUARD_BLOCKS"),
+}
+
+
+@pytest.fixture
+def session_id():
+    sid = f"pyorch-{uuid.uuid4().hex[:8]}"
+    yield sid
+    for path in Path("/tmp").glob(f"implement_{sid}*"):
+        path.unlink()
+
+
+@pytest.fixture
+def hooks(tmp_path):
+    # The real orchestrator and real implement gate run side
+    # by side: the regression these cases guard lives in how
+    # the two interact, so stubbing the gate would hide it.
+    directory = tmp_path / "hooks"
+    directory.mkdir()
+    shutil.copy(ORCHESTRATOR, directory / ORCHESTRATOR.name)
+    shutil.copy(IMPLEMENT_GATE, directory / IMPLEMENT_GATE.name)
+    shutil.copytree(HOOKS_DIR / "lib", directory / "lib")
+    for name, (label, variable) in STUB_GATES.items():
+        (directory / name).write_text(STUB_GATE.format(name=label, variable=variable), encoding="utf-8")
+    (directory / "post-tmux-attention-notification.py").write_text(STUB_NOTIFY, encoding="utf-8")
+    return directory
+
+
+class Run:
+    def __init__(self, result, hooks_dir):
+        self.result = result
+        log = hooks_dir / "notify.log"
+        self.notified = log.read_text(encoding="utf-8").strip("\n") if log.exists() else ""
+        stdin_copy = hooks_dir / "notify.stdin"
+        self.notify_stdin = stdin_copy.read_text(encoding="utf-8") if stdin_copy.exists() else None
+
+    @property
+    def decision(self):
+        return json.loads(self.result.stdout)
+
+
+@pytest.fixture
+def orchestrate(hooks, tmp_path):
+    home = tmp_path / "home"
+    home.mkdir()
+
+    def run(payload, blocking=(), entry=None):
+        stdin = payload if isinstance(payload, str) else json.dumps(payload)
+        env = {"PATH": os.environ["PATH"], "HOME": str(home), "LANG": "C.UTF-8"}
+        env.update({variable: "1" for variable in blocking})
+        argv = ["bash", str(entry)] if entry else [sys.executable, str(hooks / ORCHESTRATOR.name)]
+        result = subprocess.run(argv, input=stdin, capture_output=True, text=True, timeout=60,
+                                cwd=str(tmp_path), env=env)
+        return Run(result, entry.parent if entry else hooks)
+
+    return run
+
+
+def stop(session_id, stop_hook_active=False, **fields):
+    return {"session_id": session_id, "stop_hook_active": stop_hook_active, **fields}
+
+
+def watch_stop(message=WATCH_SCHEDULED, **fields):
+    return {"hook_event_name": "Stop", "last_assistant_message": message, **fields}
+
+
+def write_state(session_id, phase):
+    Path(f"/tmp/implement_{session_id}.json").write_text(json.dumps({"phase": phase}), encoding="utf-8")
+
+
+def assert_blocked_quietly(run, reason):
+    assert run.result.returncode == 0
+    assert run.decision["reason"] == reason
+    assert run.notified == ""
+
+
+def assert_silent(run):
+    assert (run.result.returncode, run.result.stdout, run.notified) == (0, "", "")
+
+
+def assert_notified_done(run):
+    assert (run.result.returncode, run.result.stdout, run.notified) == (0, "", "done")
+
+
+class TestGateBlocks:
+    @pytest.mark.parametrize(("variable", "reason"), [
+        ("STUB_AGENT_CONTRACT_BLOCKS", "stub agent-contract gate"),
+        ("STUB_SDD_BLOCKS", "stub sdd gate"),
+        ("STUB_RENAME_GUARD_BLOCKS", "stub rename-guard gate"),
+    ], ids=["agent-contract gate", "spec and plan coverage gate", "rename guard"])
+    def test_passes_a_blocking_gates_decision_through_without_notifying(
+            self, orchestrate, session_id, variable, reason):
+        assert_blocked_quietly(orchestrate(stop(session_id), blocking=[variable]), reason)
+
+    def test_passes_through_only_the_first_blocking_gates_decision_in_gate_order(self, orchestrate, session_id):
+        run = orchestrate(stop(session_id), blocking=list(variable for _, variable in STUB_GATES.values()))
+
+        assert run.result.stdout == '{"decision": "block", "reason": "stub agent-contract gate"}\n'
+
+    def test_lets_the_implement_gate_block_before_the_coverage_and_rename_gates(self, orchestrate, session_id):
+        write_state(session_id, "tasks")
+
+        run = orchestrate(stop(session_id), blocking=["STUB_SDD_BLOCKS", "STUB_RENAME_GUARD_BLOCKS"])
+
+        assert "is still in phase 'tasks'" in run.decision["reason"]
+        assert run.notified == ""
+
+    def test_drops_every_gates_stderr(self, orchestrate, session_id):
+        run = orchestrate(stop(session_id), blocking=["STUB_RENAME_GUARD_BLOCKS"])
+
+        assert run.result.stderr == ""
+
+
+class TestStopsThatWaitSilently:
+    def test_stays_silent_on_a_mid_batch_run_whose_gate_loop_guard_disarmed_it(self, orchestrate, session_id):
+        write_state(session_id, "tasks")
+
+        assert_silent(orchestrate(stop(session_id, stop_hook_active=True)))
+
+    @pytest.mark.parametrize("task_type", ["subagent", "workflow"])
+    def test_stays_silent_while_a_background_agent_will_wake_the_session(self, orchestrate, session_id, task_type):
+        run = orchestrate(stop(session_id, background_tasks=[{"type": task_type, "status": "running"}]))
+
+        assert_silent(run)
+
+    def test_stays_silent_when_the_watch_scheduled_its_one_shot_resume(self, orchestrate):
+        crons = [{"id": "other", "schedule": "* * * * *", "recurring": True, "prompt": "Check status"}, PENDING_RESUME]
+
+        assert_silent(orchestrate(watch_stop(session_crons=crons)))
+
+
+class TestDoneNotification:
+    def test_notifies_done_with_the_stop_payload_when_nothing_blocks(self, orchestrate, session_id):
+        payload = json.dumps(stop(session_id))
+
+        run = orchestrate(payload)
+
+        assert_notified_done(run)
+        assert run.notify_stdin == payload
+
+    def test_notifies_done_when_an_implement_run_halted_for_the_human(self, orchestrate, session_id):
+        write_state(session_id, "halted")
+
+        assert_notified_done(orchestrate(stop(session_id, stop_hook_active=True)))
+
+    @pytest.mark.parametrize("background_tasks", [[], [{"type": "shell", "status": "running"}], "unavailable"],
+                             ids=["empty list", "only a shell task", "not a list"])
+    def test_notifies_done_when_no_background_agent_will_wake_the_session(
+            self, orchestrate, session_id, background_tasks):
+        assert_notified_done(orchestrate(stop(session_id, background_tasks=background_tasks)))
+
+    @pytest.mark.parametrize("fields", [
+        {},
+        {"session_crons": [{**PENDING_RESUME, "recurring": True},
+                           {**PENDING_RESUME, "prompt": "Check status"}]},
+        {"session_crons": "unavailable"},
+    ], ids=["no scheduled jobs", "only recurring or unrelated jobs", "malformed schedule data"])
+    def test_notifies_done_when_the_watch_announced_a_resume_that_is_not_pending(self, orchestrate, fields):
+        assert_notified_done(orchestrate(watch_stop(**fields)))
+
+    @pytest.mark.parametrize("message", ["Watch complete. All checks passed.", "Which deploy run should I watch?"])
+    def test_notifies_done_when_the_watch_finished_or_needs_input_despite_a_pending_resume(
+            self, orchestrate, message):
+        assert_notified_done(orchestrate(watch_stop(message, session_crons=[PENDING_RESUME])))
+
+    def test_notifies_done_on_a_subagent_stop_despite_a_pending_resume(self, orchestrate):
+        payload = watch_stop(session_crons=[PENDING_RESUME])
+        payload["hook_event_name"] = "SubagentStop"
+
+        assert_notified_done(orchestrate(payload))
+
+    @pytest.mark.parametrize("stdin", ["{not json at all", ""], ids=["malformed", "empty"])
+    def test_notifies_done_when_stdin_is_no_json_object(self, orchestrate, stdin):
+        assert_notified_done(orchestrate(stdin))
+
+    def test_keeps_going_to_the_notification_when_a_gate_crashes(self, orchestrate, hooks, session_id):
+        (hooks / "check-spec-and-plan-coverage.py").write_text("raise SystemExit(3)\n", encoding="utf-8")
+
+        assert_notified_done(orchestrate(stop(session_id)))
+
+    def test_skips_every_missing_child_and_exits_cleanly(self, orchestrate, hooks, session_id):
+        for child in [*STUB_GATES, IMPLEMENT_GATE.name, "post-tmux-attention-notification.py"]:
+            (hooks / child).unlink()
+
+        assert_silent(orchestrate(stop(session_id)))
+
+
+class TestLegacyShellRegistrations:
+    @pytest.mark.parametrize("entry_name", [SHIM.name, LEGACY_ALIAS.name], ids=["shim", "alias"])
+    def test_notifies_done_through_a_legacy_name(self, orchestrate, hooks, session_id, entry_name):
+        shutil.copy(SHIM, hooks / SHIM.name)
+        entry = hooks / entry_name
+        if entry_name != SHIM.name:
+            entry.symlink_to(SHIM.name)
+
+        assert_notified_done(orchestrate(stop(session_id), entry=entry))
+
+    # Claude Code blocks only on exit 2, so an orchestrator
+    # crash (python exits 1) must still block the stop.
+    def test_blocks_the_stop_when_the_python_orchestrator_crashes(self, orchestrate, tmp_path, session_id):
+        shim = tmp_path / SHIM.name
+        shim.write_text(SHIM.read_text(encoding="utf-8"), encoding="utf-8")
+        (tmp_path / ORCHESTRATOR.name).write_text("raise RuntimeError('orchestrator broke')\n", encoding="utf-8")
+
+        run = orchestrate(stop(session_id), entry=shim)
+
+        assert run.result.returncode == BLOCKED
+        assert "orchestrator broke" in run.result.stderr
