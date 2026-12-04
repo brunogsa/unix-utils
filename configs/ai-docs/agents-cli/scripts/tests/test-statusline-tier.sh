@@ -10,11 +10,9 @@
 # Usage:
 #   bash test-statusline-tier.sh
 
-# No bats dependency by design - same precedent as these
-# sibling suites under configs/ai-docs/agents-cli/:
-#
-# - hooks/tests/test-post-implement-progress-reminder.sh
-# - tests/test-global-config-invariants.sh
+# No bats dependency by design - same precedent as the
+# sibling suite tests/test-global-config-invariants.sh under
+# configs/ai-docs/agents-cli/.
 
 # Every fixture below runs under a scratch $HOME plus explicit
 # STATUSLINE_* path overrides, and PATH is prepended with a

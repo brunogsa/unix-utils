@@ -15,8 +15,7 @@
 #
 # No bats dependency by design - a handful of small checks
 # don't justify a new cross-platform test-runner dependency
-# in install.sh (same precedent as the hook suite
-# hooks/tests/test-post-implement-progress-reminder.sh).
+# in install.sh.
 #
 # Each "describe(...)" comment below marks one test group;
 # bash has no native describe/it, so the group name lives in

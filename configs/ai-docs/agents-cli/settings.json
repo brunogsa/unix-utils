@@ -209,7 +209,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/check-repeated-main-session-searches.sh"
+            "command": "python3 ~/.claude/hooks/check-repeated-main-session-searches.py || exit 2"
           }
         ]
       },
@@ -251,7 +251,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/check-repeated-main-session-searches.sh --reset"
+            "command": "python3 ~/.claude/hooks/check-repeated-main-session-searches.py --reset || exit 2"
           }
         ]
       },
@@ -411,11 +411,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/post-implement-progress-reminder.sh"
+            "command": "python3 ~/.claude/hooks/post-implement-progress-reminder.py || exit 2"
           },
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/post-skill-reload-reminder.sh"
+            "command": "python3 ~/.claude/hooks/post-skill-reload-reminder.py || exit 2"
           },
           {
             "type": "command",

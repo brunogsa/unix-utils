@@ -65,10 +65,10 @@ Every `convert` verdict below targets `py` - no script in either repo carries a 
 |---|---|---|---|---|
 | `configs/ai-docs/agents-cli/hooks/check-agent-contracts-before-stop.sh` | convert | py | awk+jq; 156 lines (>128) | Converted to `check-agent-contracts-before-stop.py` - conversion already done |
 | `configs/ai-docs/agents-cli/hooks/claude-comment-format-stop-hook.sh` | convert | py | awk+jq; 270 lines (>128) | - |
-| `configs/ai-docs/agents-cli/hooks/post-skill-reload-reminder.sh` | convert | py | jq+sed -E+here-doc | - |
-| `configs/ai-docs/agents-cli/hooks/check-repeated-main-session-searches.sh` | convert | py | awk+jq+here-doc | - |
+| `configs/ai-docs/agents-cli/hooks/post-skill-reload-reminder.sh` | convert | py | jq+sed -E+here-doc | Converted to `post-skill-reload-reminder.py` - conversion already done |
+| `configs/ai-docs/agents-cli/hooks/check-repeated-main-session-searches.sh` | convert | py | awk+jq+here-doc | Converted to `check-repeated-main-session-searches.py` - conversion already done |
 | `configs/ai-docs/agents-cli/hooks/claude-git-guard.sh` | stays-sh | py | per-call hook exemption (fires every tool call) | - |
-| `configs/ai-docs/agents-cli/hooks/post-implement-progress-reminder.sh` | convert | py | jq+here-doc; 188 lines (>128) | - |
+| `configs/ai-docs/agents-cli/hooks/post-implement-progress-reminder.sh` | convert | py | jq+here-doc; 188 lines (>128) | Converted to `post-implement-progress-reminder.py` - conversion already done |
 | `configs/ai-docs/agents-cli/hooks/check-unfinished-implement-units.sh` | convert | py | jq; 159 lines (>128) | - |
 | `configs/ai-docs/agents-cli/hooks/claude-markdown-standards-stop-hook.sh` | convert | py | awk+jq; 282 lines (>128) | - |
 | `configs/ai-docs/agents-cli/hooks/check-file-removal-recoverability.sh` | stays-sh | py | per-call hook exemption (fires every tool call) | Converted to `check-file-removal-recoverability.py` - conversion already done despite the per-call exemption, since the `.sh` already started python3 for every command naming rm; the `.sh` is a forwarding shim for older sessions |
@@ -81,10 +81,10 @@ Every `convert` verdict below targets `py` - no script in either repo carries a 
 | `configs/ai-docs/agents-cli/hooks/check-reviewer-writes.sh` | stays-sh | py | per-call hook exemption (fires every tool call) | Converted to `check-reviewer-writes.py` - conversion already done despite the per-call exemption, since the hook fires only on a reviewer agent's own tool calls; the `.sh` is a forwarding shim for older sessions |
 | `configs/ai-docs/agents-cli/hooks/tests/test-check-agent-contracts-before-stop.sh` | convert | py | jq; 167 lines (>128) | Delete - subject already converted to `check-agent-contracts-before-stop.py` |
 | `configs/ai-docs/agents-cli/hooks/tests/test-claude-comment-format-stop-hook.sh` | convert | py | jq; 255 lines (>128) | Delete alongside subject's conversion |
-| `configs/ai-docs/agents-cli/hooks/tests/test-post-skill-reload-reminder.sh` | convert | py | jq | Delete alongside subject's conversion |
-| `configs/ai-docs/agents-cli/hooks/tests/test-check-repeated-main-session-searches.sh` | convert | py | jq; 177 lines (>128) | Delete alongside subject's conversion |
+| `configs/ai-docs/agents-cli/hooks/tests/test-post-skill-reload-reminder.sh` | convert | py | jq | Delete - subject already converted to `post-skill-reload-reminder.py` |
+| `configs/ai-docs/agents-cli/hooks/tests/test-check-repeated-main-session-searches.sh` | convert | py | jq; 177 lines (>128) | Delete - subject already converted to `check-repeated-main-session-searches.py` |
 | `configs/ai-docs/agents-cli/hooks/tests/test-claude-git-guard.sh` | convert | py | jq+here-doc; 142 lines (>128) | Port to pytest - subject stays `.sh` |
-| `configs/ai-docs/agents-cli/hooks/tests/test-post-implement-progress-reminder.sh` | convert | py | jq+here-doc; 313 lines (>128) | Delete alongside subject's conversion |
+| `configs/ai-docs/agents-cli/hooks/tests/test-post-implement-progress-reminder.sh` | convert | py | jq+here-doc; 313 lines (>128) | Delete - subject already converted to `post-implement-progress-reminder.py` |
 | `configs/ai-docs/agents-cli/hooks/tests/test-check-unfinished-implement-units.sh` | convert | py | jq; 248 lines (>128) | Delete alongside subject's conversion |
 | `configs/ai-docs/agents-cli/hooks/tests/test-check-file-removal-recoverability.sh` | convert | py | jq+here-doc; 210 lines (>128) | Delete - subject already converted to `check-file-removal-recoverability.py` |
 | `configs/ai-docs/agents-cli/hooks/tests/test-run-session-stop-checks.sh` | convert | py | jq+here-doc; 217 lines (>128) | Delete alongside subject's conversion |

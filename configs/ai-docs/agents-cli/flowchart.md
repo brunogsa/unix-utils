@@ -1226,7 +1226,7 @@ flowchart TB
     n5[/"Claude Agent or Workflow PreToolUse"/]
     n6{{"check-subagent-tool-permissions.py"}}
     n7[/"Claude Grep or Glob PreToolUse"/]
-    n8{{"check-repeated-main-session-searches.sh"}}
+    n8{{"check-repeated-main-session-searches.py"}}
     n9[["Explore"]]
     n10[/"Claude Agent PostToolUse"/]
     n11[/"Claude SubagentStop"/]
@@ -1400,10 +1400,10 @@ flowchart TB
     n9{{"codex_scratchpad.py"}}
     n10["track-session-tasks"]
     n11[/"Claude and Codex SessionStart compact"/]
-    n12{{"post-implement-progress-reminder.sh"}}
+    n12{{"post-implement-progress-reminder.py"}}
     n13["implement"]
     n14[/"Claude SessionStart compact"/]
-    n15{{"post-skill-reload-reminder.sh"}}
+    n15{{"post-skill-reload-reminder.py"}}
     n16["brainstorm-why"]
     n1 -->|"Warns if a review learning source is stale"| n2
     n2 -->|"Reads review capture results used by the learning pipeline"| n3
