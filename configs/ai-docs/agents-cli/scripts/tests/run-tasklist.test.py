@@ -1,0 +1,300 @@
+"""Blackbox CLI tests for run-tasklist.py.
+
+Each test runs the script as a subprocess against a tasklist
+file under tmp_path, passed with --file.
+
+Usage:
+  pytest configs/ai-docs/agents-cli/scripts/tests/run-tasklist.test.py
+"""
+
+import fcntl
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).parent.parent / "run-tasklist.py"
+
+THREAD_ID = "019b3c52-7e1a-7d44-8f0b-2c6a91d4e5f3"
+
+LOCK_WAIT_SECONDS = 0.5
+
+
+def _env(thread_id=None):
+    env = {key: value for key, value in os.environ.items() if key != "CODEX_THREAD_ID"}
+    if thread_id is not None:
+        env["CODEX_THREAD_ID"] = thread_id
+    return env
+
+
+def _run(tasklist, *args, thread_id=None):
+    file_args = ["--file", str(tasklist)] if tasklist is not None else []
+    return subprocess.run(
+        [sys.executable, str(SCRIPT), *file_args, *args],
+        capture_output=True,
+        text=True,
+        env=_env(thread_id),
+    )
+
+
+def _add(tasklist, title, *extra):
+    completed = _run(tasklist, "add", "--category", "Task", "--title", title, *extra)
+    assert completed.returncode == 0, completed.stderr
+    return completed
+
+
+def _build_deploy_chain(tasklist):
+    _add(tasklist, "Build the parser")
+    _add(tasklist, "Write the CLI", "--blocked-by", "1")
+    _add(tasklist, "Deploy", "--blocked-by", "1,2")
+
+
+class TestAdd:
+    def test_should_create_the_missing_tasklist_with_a_canonical_entry(self, tmp_path):
+        tasklist = tmp_path / "scratchpad" / "tasklist.md"
+        tasklist.parent.mkdir()
+
+        completed = _run(
+            tasklist, "add", "--category", "Harness", "--priority", "Important",
+            "--title", "Own the tasklist format", "--completion", "the CLI writes every entry",
+        )
+
+        assert completed.returncode == 0, completed.stderr
+        assert tasklist.read_text(encoding="utf-8") == (
+            "<!-- tasklist last-id: 1 -->\n\n"
+            "### 1. [#1][Harness][Important] Own the tasklist format\n\n"
+            "**Status**: pending\n\n"
+            "Completion: the CLI writes every entry\n"
+        )
+
+    def test_should_print_the_new_id_and_the_open_tasks_with_blocked_ones_marked(self, tmp_path):
+        tasklist = tmp_path / "tasklist.md"
+        _add(tasklist, "Build the parser")
+
+        completed = _add(tasklist, "Write the CLI", "--blocked-by", "1")
+
+        assert completed.stdout == (
+            "added #2\n"
+            "#1 [pending] [Task] Build the parser\n"
+            "#2 [pending] [Task] Write the CLI 🔒 blocked by #1\n"
+        )
+
+    def test_should_refuse_a_prerequisite_that_is_not_in_the_tasklist(self, tmp_path):
+        tasklist = tmp_path / "tasklist.md"
+        _add(tasklist, "Build the parser")
+        before = tasklist.read_text(encoding="utf-8")
+
+        completed = _run(tasklist, "add", "--category", "Task", "--title", "Deploy", "--blocked-by", "7")
+
+        assert completed.returncode == 2
+        assert "#7" in completed.stderr
+        assert tasklist.read_text(encoding="utf-8") == before
+
+    @pytest.mark.parametrize(
+        "field_args",
+        [
+            pytest.param(["--title", "Build\n### 9. [#9][Task] Injected"], id="title"),
+            pytest.param(["--title", "Build", "--completion", "line one\nline two"], id="completion"),
+        ],
+    )
+    def test_should_refuse_text_that_spans_more_than_one_line(self, tmp_path, field_args):
+        tasklist = tmp_path / "tasklist.md"
+
+        completed = _run(tasklist, "add", "--category", "Task", *field_args)
+
+        assert completed.returncode == 2
+        assert not tasklist.exists()
+
+
+class TestStatusChanges:
+    @pytest.mark.parametrize(
+        ("command", "heading", "status"),
+        [
+            pytest.param("start", "### ◼ 1. [#1][Task] Build the parser", "in_progress", id="start"),
+            pytest.param("done", "### ✓ 1. [#1][Task] Build the parser", "completed", id="done"),
+            pytest.param("cancel", "### ✓ 1. [#1][Task] Build the parser", "canceled", id="cancel"),
+        ],
+    )
+    def test_should_rewrite_the_status_and_heading_mark(self, tmp_path, command, heading, status):
+        tasklist = tmp_path / "tasklist.md"
+        _add(tasklist, "Build the parser")
+
+        completed = _run(tasklist, command, "1")
+
+        assert completed.returncode == 0, completed.stderr
+        assert f"{heading}\n\n**Status**: {status}\n" in tasklist.read_text(encoding="utf-8")
+
+    @pytest.mark.parametrize("command", ["done", "cancel"])
+    def test_should_release_the_dependent_once_its_prerequisite_is_done_or_canceled(self, tmp_path, command):
+        tasklist = tmp_path / "tasklist.md"
+        _add(tasklist, "Build the parser")
+        _add(tasklist, "Write the CLI", "--blocked-by", "1")
+
+        completed = _run(tasklist, command, "1")
+
+        assert completed.stdout == "#2 [pending] [Task] Write the CLI\n"
+        assert "### 2. [#2][Task] Write the CLI" in tasklist.read_text(encoding="utf-8")
+
+    def test_should_exit_2_naming_an_id_that_is_not_in_the_tasklist(self, tmp_path):
+        tasklist = tmp_path / "tasklist.md"
+        _add(tasklist, "Build the parser")
+
+        completed = _run(tasklist, "done", "9")
+
+        assert completed.returncode == 2
+        assert "#9" in completed.stderr
+
+
+class TestDrop:
+    def test_should_delete_the_entry_and_remove_its_id_from_every_blocked_by(self, tmp_path):
+        tasklist = tmp_path / "tasklist.md"
+        _build_deploy_chain(tasklist)
+
+        completed = _run(tasklist, "drop", "1")
+
+        assert completed.returncode == 0, completed.stderr
+        assert completed.stdout == (
+            "#2 [pending] [Task] Write the CLI\n"
+            "#3 [pending] [Task] Deploy 🔒 blocked by #2\n"
+        )
+        markdown = tasklist.read_text(encoding="utf-8")
+        assert "Build the parser" not in markdown
+        assert "**Blocked by**: #2\n" in markdown
+
+    def test_should_give_the_next_task_a_fresh_id_after_the_highest_was_dropped(self, tmp_path):
+        tasklist = tmp_path / "tasklist.md"
+        _build_deploy_chain(tasklist)
+        _run(tasklist, "drop", "3")
+
+        completed = _add(tasklist, "Monitor")
+
+        assert completed.stdout.splitlines()[0] == "added #4"
+
+
+class TestBlockAndEdit:
+    def test_should_add_prerequisites_to_the_ones_already_listed(self, tmp_path):
+        tasklist = tmp_path / "tasklist.md"
+        _add(tasklist, "Build the parser")
+        _add(tasklist, "Write the CLI")
+        _add(tasklist, "Deploy", "--blocked-by", "1")
+
+        completed = _run(tasklist, "block", "3", "--by", "2")
+
+        assert completed.returncode == 0, completed.stderr
+        assert "### 🔒 3. [#3][Task] Deploy\n\n**Status**: pending\n\n**Blocked by**: #1, #2\n" in (
+            tasklist.read_text(encoding="utf-8")
+        )
+
+    def test_should_retitle_a_task_keeping_its_id_and_category(self, tmp_path):
+        tasklist = tmp_path / "tasklist.md"
+        _add(tasklist, "Build the parser")
+
+        completed = _run(tasklist, "edit", "1", "--title", "Build the strict parser")
+
+        assert completed.stdout == "#1 [pending] [Task] Build the strict parser\n"
+
+
+class TestList:
+    def test_should_list_every_task_by_default_and_only_unfinished_ones_with_open(self, tmp_path):
+        tasklist = tmp_path / "tasklist.md"
+        _build_deploy_chain(tasklist)
+        _run(tasklist, "done", "1")
+        _run(tasklist, "start", "2")
+
+        every_task = _run(tasklist, "list")
+        open_tasks = _run(tasklist, "list", "--open")
+
+        assert every_task.stdout == (
+            "#1 [completed] [Task] Build the parser\n"
+            "#2 [in_progress] [Task] Write the CLI\n"
+            "#3 [pending] [Task] Deploy 🔒 blocked by #2\n"
+        )
+        assert open_tasks.stdout == (
+            "#2 [in_progress] [Task] Write the CLI\n"
+            "#3 [pending] [Task] Deploy 🔒 blocked by #2\n"
+        )
+
+
+class TestValidate:
+    def test_should_exit_1_listing_each_problem(self, tmp_path):
+        tasklist = tmp_path / "tasklist.md"
+        tasklist.write_text(
+            "### ✅ 1. [#1][Task] Rename the reviewer agent\n\n**Status**: completed\n\n"
+            "### ◼ 2. [#2][Reminder] Address comments\n\n**Status**: complete\n",
+            encoding="utf-8",
+        )
+
+        completed = _run(tasklist, "validate")
+
+        assert completed.returncode == 1
+        assert completed.stdout == (
+            "line 1: unknown heading mark '✅' (expected ✓, ◼, 🔒 or none)\n"
+            "line 7: unknown status 'complete' (expected pending, in_progress, completed or canceled)\n"
+        )
+
+    def test_should_exit_0_on_a_tasklist_the_cli_wrote(self, tmp_path):
+        tasklist = tmp_path / "tasklist.md"
+        _build_deploy_chain(tasklist)
+        _run(tasklist, "cancel", "1")
+
+        completed = _run(tasklist, "validate")
+
+        assert completed.returncode == 0, completed.stdout
+
+
+class TestFileResolution:
+    def test_should_resolve_the_session_tasklist_from_the_codex_thread_id(self):
+        completed = _run(None, "path", thread_id=THREAD_ID)
+
+        assert completed.returncode == 0, completed.stderr
+        assert completed.stdout == f"/tmp/agent-cli/codex/{THREAD_ID}/scratchpad/tasklist.md\n"
+
+    @pytest.mark.parametrize(
+        "thread_id",
+        [pytest.param(None, id="unset"), pytest.param("../escape", id="not a session id")],
+    )
+    def test_should_exit_2_with_one_line_when_no_session_tasklist_can_be_resolved(self, thread_id):
+        completed = _run(None, "list", thread_id=thread_id)
+
+        assert completed.returncode == 2
+        assert completed.stdout == ""
+        assert len(completed.stderr.splitlines()) == 1
+        assert "CODEX_THREAD_ID" in completed.stderr
+
+
+class TestAtomicWrite:
+    def test_should_replace_the_file_so_an_open_reader_keeps_the_previous_content(self, tmp_path):
+        tasklist = tmp_path / "tasklist.md"
+        _add(tasklist, "Build the parser")
+        before = tasklist.read_text(encoding="utf-8")
+
+        with tasklist.open(encoding="utf-8") as reader:
+            _run(tasklist, "done", "1")
+            seen_by_reader = reader.read()
+
+        assert seen_by_reader == before
+        assert "**Status**: completed" in tasklist.read_text(encoding="utf-8")
+
+    def test_should_wait_for_the_sidecar_lock_before_writing(self, tmp_path):
+        tasklist = tmp_path / "tasklist.md"
+        _add(tasklist, "Build the parser")
+        lock_path = tmp_path / "tasklist.md.lock"
+
+        with lock_path.open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            writer = subprocess.Popen(
+                [sys.executable, str(SCRIPT), "--file", str(tasklist), "done", "1"],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=_env(),
+            )
+            time.sleep(LOCK_WAIT_SECONDS)
+            waited_for_lock = writer.poll() is None
+            unchanged_while_locked = "**Status**: pending" in tasklist.read_text(encoding="utf-8")
+            fcntl.flock(lock, fcntl.LOCK_UN)
+        writer.communicate(timeout=10)
+
+        assert waited_for_lock and unchanged_while_locked
+        assert writer.returncode == 0
+        assert "**Status**: completed" in tasklist.read_text(encoding="utf-8")
