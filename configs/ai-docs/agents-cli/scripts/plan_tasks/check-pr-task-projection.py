@@ -248,10 +248,11 @@ Usage:
   check-pr-task-projection.py <plan-file>
 
 Reports a task claimed by no PR or by several, a PR naming an
-undefined task, and a task depending on a task in a PR that is
-neither its own PR nor an ancestor of it.
+undefined task, a PR naming a [Clarify], [Gate] or [Direct]
+task, and a task depending on a task in a PR that is neither
+its own PR nor an ancestor of it.
 A [Clarify], [Gate] or [Direct] task sits outside the PR
-partition and is exempt.
+partition, so no PR may claim it and it needs no PR.
 
 stdin: unused
 stdout: the OK summary
