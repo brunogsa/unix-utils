@@ -85,7 +85,7 @@ class Sandbox:
 
 
 def is_under_guard_scratch_roots(path):
-    return str(path.resolve()).startswith(GUARD_SCRATCH_ROOTS)
+    return f"{path.resolve()}/".startswith(GUARD_SCRATCH_ROOTS)
 
 
 def make_scratch_free_base():
