@@ -83,16 +83,38 @@ def make_pt_body(summary: str) -> str:
     )
 
 
-def make_finding(number=1, prefix="🔴 [Important]", body=None, location="src/billing/fees.py:42-48"):
+REVIEWED_SHA = "3f9c2a7e1b4d6058c9e2f7a1d3b5c8e0f2a4b6d8"
+FIX_SHA = "8d1e4b7a0c3f6e9b2d5a8c1f4e7b0a3d6c9f2e5b"
+
+# The anchor a finding writes from its heading location.
+ANCHOR_FROM_LOCATION = object()
+
+
+def anchor_line(location, sha=REVIEWED_SHA, side="RIGHT", label="**Anchor**"):
+    """The anchor line of `location`, `path:start-end` or
+    `path:line`, e.g. `**Anchor**: <sha> src/fees.py:42-42 RIGHT`."""
+    path, _, lines = location.partition(":")
+    line_range = lines if "-" in lines else f"{lines or 1}-{lines or 1}"
+    return f"{label}: {sha} {path}:{line_range} {side}"
+
+
+def make_finding(
+    number=1, prefix="🔴 [Important]", body=None, location="src/billing/fees.py:42-48",
+    anchor=ANCHOR_FROM_LOCATION,
+):
     """A numbered finding. `prefix` is the heading text before
     the path; a bare `[Severity]` prefix is written with its
     farol, `🔴 [Important]`, and any other prefix is kept as
-    given."""
+    given. `anchor` is the anchor line opening the body (None
+    leaves it out); by default it anchors `location`."""
     body = make_body() if body is None else body
     severity = prefix.strip("[]")
     if severity in SEVERITY_FAROL:
         prefix = f"{SEVERITY_FAROL[severity]} {prefix}"
-    return f"### {number}. {prefix} `{location}`\n\n{body}\n"
+    if anchor is ANCHOR_FROM_LOCATION:
+        anchor = anchor_line(location)
+    opening = "" if anchor is None else f"{anchor}\n\n"
+    return f"### {number}. {prefix} `{location}`\n\n{opening}{body}\n"
 
 
 def make_verdict(*findings):

@@ -24,9 +24,11 @@ from finding_bodies_support import (
     PT_NIT_PREFIX,
     PT_SUGGESTION,
     PT_TRADEOFF,
+    REVIEWED_SHA,
     SUGGESTION_TEXT,
     SUMMARY,
     TRADEOFF_TEXT,
+    anchor_line,
     assert_passes,
     check_text,
     make_body,
@@ -391,7 +393,73 @@ class TestLegacyHeadingWithoutFarol:
 
     def test_checker_reports_an_expired_legacy_heading_as_missing_its_farol(self):
         finding = _parse_legacy_heading(DAY_AFTER)
-        finding.lines = [(line, False) for line in make_body().splitlines()]
+        body = f"{anchor_line('src/fees.py:42')}\n\n{make_body()}"
+        finding.lines = [(line, False) for line in body.splitlines()]
         reasons = check_finding(finding)
         assert len(reasons) == 1
         assert "farol" in reasons[0] and "2026-12-25" in reasons[0]
+
+
+ANCHOR_SHAPE = "<40-hex SHA> <path>:<start>-<end> <LEFT|RIGHT>"
+
+
+def _check_on(tmp_path, today, *findings, flags=()):
+    return run_script(*flags, "--today", today, write_file(tmp_path, make_verdict(*findings)))
+
+
+def _merged_finding(number, prefix, anchor):
+    opening = "" if anchor is None else f"{anchor}\n\n"
+    severity = "Recommended" if "[Recommended]" in prefix else "Important"
+    body = make_body(tag=severity)
+    return f"### {number}. {prefix} Fees billed 100x too high\n\n{opening}{body}\n"
+
+
+class TestFindingAnchorRequired:
+    def test_finding_with_no_anchor_line_is_flagged_by_number_from_the_day_after_the_anchor_was_optional(
+        self, tmp_path,
+    ):
+        lines = violations_of(_check_on(tmp_path, "2026-12-26", make_finding(number=3, anchor=None)))
+        assert any(": finding 3: " in line and "no **Anchor** line" in line for line in lines)
+
+    def test_finding_with_no_anchor_line_still_passes_on_the_last_day_the_anchor_is_optional(self, tmp_path):
+        assert_passes(_check_on(tmp_path, "2026-12-25", make_finding(anchor=None)))
+
+    def test_merged_finding_whose_heading_names_no_path_is_flagged_without_an_anchor_line(self, tmp_path):
+        finding = _merged_finding(2, "🔴 [Important][auto-review]", None)
+        lines = violations_of(_check_on(tmp_path, "2026-12-26", finding))
+        assert any(": finding 2: " in line and "no **Anchor** line" in line for line in lines)
+
+    def test_merged_finding_passes_once_its_body_anchors_the_primary_site(self, tmp_path):
+        finding = _merged_finding(2, "🔴 [Important][auto-review]", anchor_line("src/billing/fees.ts:42-48"))
+        assert_passes(_check_on(tmp_path, "2026-12-26", finding))
+
+    @pytest.mark.parametrize("prefix", [
+        "🟡 [Recommended][metrics]",
+        "🔴 [Important][auto-review][Intent]",
+        "🔴 [Important][auto-review][proof-review]",
+        "🔴 [Important][verification-evidence][Pre-Existing]",
+        "🟡 [Recommended][test-sdd]",
+    ])
+    def test_finding_with_no_code_location_passes_without_an_anchor_line(self, tmp_path, prefix):
+        assert_passes(_check_on(tmp_path, "2026-12-26", _merged_finding(1, prefix, None)))
+
+    def test_posted_thread_verdict_checked_for_format_only_passes_without_an_anchor_line(self, tmp_path):
+        thread = "### 1. [auto-review] Rename the fee helper\n\n- **Thread**: PRRT_kwDOA1b2 at `src/fees.ts:42`\n"
+        assert_passes(_check_on(tmp_path, "2026-12-26", thread, flags=("--format-only",)))
+
+
+class TestFindingAnchorShape:
+    @pytest.mark.parametrize("value,reason", [
+        ("fa169db4 src/billing/fees.py:42-48 RIGHT",'SHA "fa169db4" must be a full 40-hex commit SHA'),
+        (f"{REVIEWED_SHA} src/billing/fees.py:48-42 RIGHT", "range 48-42 starts after it ends"),
+        (f"{REVIEWED_SHA} src/billing/fees.py:42-48 BOTH", 'side "BOTH" must be LEFT or RIGHT'),
+        ("src/billing/fees.py line 42", f"must read `{ANCHOR_SHAPE}`"),
+    ], ids=["short-sha", "start-after-end", "unknown-side", "off-shape"])
+    def test_malformed_anchor_is_flagged_naming_the_bad_part(self, tmp_path, value, reason):
+        finding = make_finding(number=4, anchor=f"**Anchor**: {value}")
+        lines = violations_of(check_text(tmp_path, make_verdict(finding)))
+        assert any(": finding 4: **Anchor** " in line and reason in line for line in lines), lines
+
+    def test_left_side_anchor_on_a_finding_about_removed_lines_passes(self, tmp_path):
+        finding = make_finding(anchor=anchor_line("src/billing/fees.py:42-48", side="LEFT"))
+        assert_passes(check_text(tmp_path, make_verdict(finding)))

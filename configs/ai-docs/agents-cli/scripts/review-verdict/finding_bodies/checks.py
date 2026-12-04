@@ -5,14 +5,31 @@ import re
 import runpy
 from pathlib import Path
 
-from finding_bodies.parsing import LEGACY_HEADING_LAST_DAY, fence_body_text
+from finding_bodies.parsing import (
+    ANCHOR_LABEL, FIX_ANCHOR_LABEL, LEGACY_HEADING_LAST_DAY, fence_body_text,
+)
+
+APPLIED_PREFIX = "APPLIED ("
 
 # Lines appended after review by /address-verdicts or by the
 # quality-gate judge, including its INVALID ruling, never part
 # of the comment a reviewer wrote.
 ANNOTATION_PREFIXES = (
-    "APPLIED (", "SKIPPED (", "INVALID (", "**Standards check**: ", "**Record**: ",
+    APPLIED_PREFIX, "SKIPPED (", "INVALID (", "**Standards check**: ", "**Record**: ",
 )
+
+# Location lines that pin a finding to commit lines; they are
+# metadata, so the tag position and the length budget skip them.
+LOCATION_PREFIXES = (ANCHOR_LABEL, FIX_ANCHOR_LABEL)
+NON_AUTHORED_PREFIXES = ANNOTATION_PREFIXES + LOCATION_PREFIXES
+
+# Heading tags of findings about no code lines: a measured
+# policy violation, a stated intent, or missing proof
+# (`verification-evidence` is proof's older lens name).
+NON_CODE_TAGS = {"metrics", "Intent", "proof-review", "verification-evidence"}
+ANCHOR_SHAPE = "<40-hex SHA> <path>:<start>-<end> <LEFT|RIGHT>"
+FULL_SHA = re.compile(r"[0-9a-fA-F]{40}")
+ANCHOR_SIDES = ("LEFT", "RIGHT")
 
 # Severity name by the six exact tag lines a body may open
 # with. Only the farol characters below match: a farol followed
@@ -73,10 +90,11 @@ QUOTED_CODE_MARKS = ('"', "'", "=")
 
 
 def _reviewer_lines(finding):
-    """Body lines minus the annotations added after review."""
+    """Body lines minus the annotations added after review and
+    the location lines."""
     return [
         (line, is_fenced) for line, is_fenced in finding.lines
-        if is_fenced or not line.startswith(ANNOTATION_PREFIXES)
+        if is_fenced or not line.startswith(NON_AUTHORED_PREFIXES)
     ]
 
 
@@ -254,6 +272,59 @@ def _check_citations(prose, path):
     ]
 
 
+def _anchor_shape_problems(label, anchor):
+    """Name each bad part of one parsed **Anchor** or
+    **Fix anchor** value."""
+    name = label.removesuffix(": ")
+    if anchor.sha is None:
+        return [f'{name} must read `{ANCHOR_SHAPE}`; got "{anchor.text[:QUOTED_LINE_MAX]}"']
+    problems = []
+    if not FULL_SHA.fullmatch(anchor.sha):
+        problems.append(f'{name} SHA "{anchor.sha}" must be a full 40-hex commit SHA')
+    if anchor.start > anchor.end:
+        problems.append(f"{name} range {anchor.start}-{anchor.end} starts after it ends")
+    if anchor.side not in ANCHOR_SIDES:
+        problems.append(f'{name} side "{anchor.side}" must be LEFT or RIGHT')
+    return problems
+
+
+def _has_applied_outcome(finding):
+    return any(
+        not is_fenced and line.startswith(APPLIED_PREFIX) for line, is_fenced in finding.lines
+    )
+
+
+def _check_anchor(finding):
+    """Require the **Anchor** of a code finding, and pair a
+    **Fix anchor** with an APPLIED outcome both ways; a missing
+    line is flagged only once its optional grace has ended."""
+    is_required = (
+        not finding.is_anchor_optional
+        and NON_CODE_TAGS.isdisjoint(finding.heading_tokens)
+    )
+    anchor, fix_anchor = finding.anchor, finding.fix_anchor
+    is_applied = _has_applied_outcome(finding)
+    problems = []
+    if anchor is not None:
+        problems += _anchor_shape_problems(ANCHOR_LABEL, anchor)
+    elif is_required:
+        problems.append(
+            f"body has no **Anchor** line; a code finding needs `{ANCHOR_LABEL}{ANCHOR_SHAPE}`"
+            " under its heading"
+        )
+    if fix_anchor is not None:
+        problems += _anchor_shape_problems(FIX_ANCHOR_LABEL, fix_anchor)
+        if not is_applied:
+            problems.append("**Fix anchor** line needs an APPLIED (<sha>) outcome on the finding")
+    elif is_applied and is_required:
+        problems.append(
+            "APPLIED outcome has no **Fix anchor** line; add"
+            f" `{FIX_ANCHOR_LABEL}<40-hex fix SHA> <path>:<start>-<end> RIGHT`"
+            " from get-fix-anchor-range.py"
+        )
+    return problems
+
+
 def _split_body(body_lines):
     """Return (body, prose, tag body index, tag) for (text,
     is_fenced) pairs."""
@@ -266,7 +337,7 @@ def _split_body(body_lines):
 def check_finding_format(finding):
     """Check format of authored finding text while leaving later annotations out."""
     lines = [
-        "" if not is_fenced and line.startswith(ANNOTATION_PREFIXES) else line
+        "" if not is_fenced and line.startswith(NON_AUTHORED_PREFIXES) else line
         for line, is_fenced in finding.lines
     ]
     return format_problems("\n".join(lines).strip("\n"))
@@ -280,6 +351,7 @@ def check_finding(finding):
         _check_tag_position(body, tag_body_index, tag)
         + _check_ordinal(finding.heading_tokens, tag)
         + _check_heading_farol(finding)
+        + _check_anchor(finding)
         + _check_pre_existing_spelling(finding.heading_tokens, prose)
         + _check_sections(prose)
         + _check_budget(prose, tag)

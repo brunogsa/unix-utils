@@ -9,8 +9,13 @@
 # The parsing and the per-body checks live in the sibling
 # finding_bodies package; this file is the CLI.
 #
+# A code finding's body carries an **Anchor** line pinning it
+# to the reviewed commit, and an APPLIED one a **Fix anchor**
+# line; both become required after 2026-12-25 (--today pins
+# the day). Planned-test and --format-only findings need none.
+#
 # Usage:
-#   check-finding-bodies.py [--format-only] <verdict.md> [<verdict.md> ...]
+#   check-finding-bodies.py [--format-only] [--today YYYY-MM-DD] <verdict.md> [<verdict.md> ...]
 #   check-finding-bodies.py --findings-json <findings.json>
 #
 # stdout: "<path>: <finding N|line L>: <reason>" per verdict
@@ -26,6 +31,7 @@
 import argparse
 import json
 import sys
+from datetime import date
 from pathlib import Path
 from typing import NoReturn
 
@@ -58,7 +64,18 @@ def _build_parser():
         "--findings-json", metavar="findings.json",
         help="check the 'body' of each element of a JSON array of findings",
     )
+    parser.add_argument(
+        "--today", metavar="YYYY-MM-DD", type=_iso_day,
+        help="the day that decides which dated legacy forms are still read (default: today)",
+    )
     return parser
+
+
+def _iso_day(text):
+    try:
+        return date.fromisoformat(text)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(f"must be a YYYY-MM-DD day; got {text!r}") from error
 
 
 def _exit_unusable(path, why) -> NoReturn:
@@ -100,9 +117,9 @@ def _load_json_findings(json_path):
     return findings
 
 
-def _verdict_report_lines(path, text, *, format_only):
+def _verdict_report_lines(path, text, *, format_only, today):
     """Return one output line per violation of one verdict."""
-    findings, misplaced_heading_lines = parse_findings(text)
+    findings, misplaced_heading_lines = parse_findings(text, today=today)
     lines = [
         f"{path}: line {line_number}: {MISPLACED_HEADING_REASON}"
         for line_number in misplaced_heading_lines
@@ -118,10 +135,10 @@ def _verdict_report_lines(path, text, *, format_only):
     return lines
 
 
-def _report_verdicts(paths, *, format_only):
+def _report_verdicts(paths, *, format_only, today):
     report_lines = []
     for path, text in _read_all(paths).items():
-        report_lines += _verdict_report_lines(path, text, format_only=format_only)
+        report_lines += _verdict_report_lines(path, text, format_only=format_only, today=today)
     for line in report_lines:
         print(line)
     return bool(report_lines)
@@ -148,7 +165,9 @@ def main():
             parser.error("--format-only requires verdict.md paths")
         has_violation = _report_json_findings(args.findings_json)
     else:
-        has_violation = _report_verdicts(args.paths, format_only=args.format_only)
+        has_violation = _report_verdicts(
+            args.paths, format_only=args.format_only, today=args.today,
+        )
     sys.exit(1 if has_violation else 0)
 
 

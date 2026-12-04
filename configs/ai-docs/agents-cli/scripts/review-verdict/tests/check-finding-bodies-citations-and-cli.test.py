@@ -15,12 +15,14 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from finding_bodies_support import (
+    FIX_SHA,
     NON_IMPORTANT_CAP,
     PRE_EXISTING_TAG,
     PT_NIT_PREFIX,
     PT_SUGGESTION,
     PT_TRADEOFF,
     SCRIPT,
+    anchor_line,
     assert_passes,
     check_text,
     make_body,
@@ -86,6 +88,51 @@ class TestExitCodesAndFiles:
             capture_output=True, text=True, encoding="utf-8", cwd=tmp_path,
         )
         assert_passes(result)
+
+    def test_today_that_is_no_iso_date_exits_two_with_usage_on_stderr(self, tmp_path):
+        result = run_script("--today", "26/12/2026", write_file(tmp_path, make_verdict(make_finding())))
+        assert result.returncode == 2
+        assert "--today" in result.stderr
+
+
+APPLIED_LINE = f"APPLIED ({FIX_SHA[:8]}) - the rate is divided by 100 before billing."
+FIX_ANCHOR = anchor_line("src/billing/fees.py:43-44", sha=FIX_SHA, label="**Fix anchor**")
+
+
+def _with_outcome(*lines):
+    return make_finding(number=5, body="\n\n".join([make_body(), *lines]))
+
+
+def _check_on(tmp_path, today, finding):
+    return run_script("--today", today, write_file(tmp_path, make_verdict(finding)))
+
+
+class TestFixAnchor:
+    def test_applied_finding_with_a_fix_anchor_passes(self, tmp_path):
+        assert_passes(_check_on(tmp_path, "2026-12-26", _with_outcome(APPLIED_LINE, FIX_ANCHOR)))
+
+    @pytest.mark.parametrize("outcome", [
+        [], ["SKIPPED (the rate is already a fraction upstream)"], ["INVALID (the rate is stored as a fraction)"],
+    ], ids=["no-outcome", "skipped", "invalid"])
+    def test_fix_anchor_on_a_finding_with_no_applied_outcome_is_flagged(self, tmp_path, outcome):
+        lines = violations_of(check_text(tmp_path, make_verdict(_with_outcome(*outcome, FIX_ANCHOR))))
+        assert any(": finding 5: " in line and "**Fix anchor** line needs an APPLIED (" in line for line in lines)
+
+    def test_applied_finding_with_no_fix_anchor_is_flagged_from_the_day_after_the_anchor_was_optional(
+        self, tmp_path,
+    ):
+        lines = violations_of(_check_on(tmp_path, "2026-12-26", _with_outcome(APPLIED_LINE)))
+        assert any(": finding 5: " in line and "no **Fix anchor** line" in line for line in lines)
+
+    def test_applied_finding_with_no_fix_anchor_still_passes_on_the_last_day_the_anchor_is_optional(
+        self, tmp_path,
+    ):
+        assert_passes(_check_on(tmp_path, "2026-12-25", _with_outcome(APPLIED_LINE)))
+
+    def test_fix_anchor_with_a_short_sha_is_flagged_naming_the_fix_anchor(self, tmp_path):
+        short = anchor_line("src/billing/fees.py:43-44", sha=FIX_SHA[:8], label="**Fix anchor**")
+        lines = violations_of(check_text(tmp_path, make_verdict(_with_outcome(APPLIED_LINE, short))))
+        assert any(": finding 5: **Fix anchor** SHA " in line and "40-hex" in line for line in lines)
 
 
 class TestInternalRuleCitations:
