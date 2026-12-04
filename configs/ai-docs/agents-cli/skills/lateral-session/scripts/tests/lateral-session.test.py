@@ -122,6 +122,45 @@ class TestHandoff:
         assert result.stderr == f"{REFUSAL_PREFIX} - {message.format(path=sources[missing_source])}\n"
         assert not destination.exists()
 
+    def test_leaves_the_scratchpads_symlinks_out_of_the_copy_and_reports_how_many_it_skipped(self, launch):
+        outside = launch.root / "outside"
+        (outside / "secrets").mkdir(parents=True)
+        (outside / "id_rsa").write_text("PRIVATE KEY\n", encoding="utf-8")
+        (outside / "secrets" / "token.txt").write_text("TOKEN\n", encoding="utf-8")
+        scratchpad = launch.sources / "scratchpad"
+        (scratchpad / "key-link").symlink_to(outside / "id_rsa")
+        (scratchpad / "findings" / "secrets-link").symlink_to(outside / "secrets", target_is_directory=True)
+        destination = launch.root / "dest" / "session"
+
+        result = run_lateral(
+            "--tool", "claude",
+            *handoff_arguments(destination, tasklist=launch.sources / "tasklist.md",
+                               notes=launch.sources / "notes.md", scratchpad=scratchpad),
+            str(launch.repo), str(launch.prompt), env=launch.env)
+
+        assert result.returncode == 0
+        assert result.stderr == "lateral-session: skipped 2 symlinks in the hand-off scratchpad\n"
+        copied = destination / "scratchpad"
+        assert sorted(str(path.relative_to(copied)) for path in copied.rglob("*")) == [
+            "diff.txt", "findings", "findings/a.txt", "notes.md",
+        ]
+
+    def test_refuses_before_any_window_or_copy_when_the_handoff_destination_is_a_symlink(self, launch):
+        real_destination = launch.root / "elsewhere"
+        real_destination.mkdir()
+        destination = launch.root / "session-link"
+        destination.symlink_to(real_destination, target_is_directory=True)
+
+        result = run_lateral(
+            "--tool", "claude",
+            *handoff_arguments(destination, tasklist=launch.sources / "tasklist.md",
+                               notes=launch.sources / "notes.md", scratchpad=launch.sources / "scratchpad"),
+            str(launch.repo), str(launch.prompt), env=launch.env)
+
+        assert_refused(result, launch.fakes)
+        assert result.stderr == f"{REFUSAL_PREFIX} - hand-off destination is a symlink: {destination}\n"
+        assert list(real_destination.iterdir()) == []
+
     def test_refuses_without_a_window_when_the_copy_fails_because_the_destination_sits_under_a_file(self, launch):
         blocker = launch.root / "blocker"
         blocker.write_text("not a dir", encoding="utf-8")
