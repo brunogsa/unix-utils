@@ -16,8 +16,22 @@ and hands that file to pytest's own rewrite hook.
 
 import functools
 import importlib.util
+import os
 import sys
 from pathlib import Path
+
+
+def drop_inherited_git_variables():
+    """Remove every GIT_* variable from this process.
+
+    A run started inside a git hook, or by a caller with
+    GIT_DIR set, would point every fixture repo's git, and
+    each script under test, at the caller's repo instead."""
+    for name in [name for name in os.environ if name.startswith("GIT_")]:
+        del os.environ[name]
+
+
+drop_inherited_git_variables()
 
 MODULE_NAME_SUFFIX = "_test"
 DOTTED_TEST_FILE_GLOB = "*.test.py"
