@@ -48,7 +48,12 @@ N/A - no new external integration.
 
 #### Corner cases
 
+**Edge inputs and states**
+
+- **E1:** an empty batch
+
 ### AC-2: When the batch is empty, the system shall return an empty file
+**Covers:** E1
 <details>
 <summary>Scenario</summary>
 
@@ -60,7 +65,12 @@ N/A - no new external integration.
 
 #### Failure modes
 
+**What can go wrong in the happy path**
+
+- **F1:** a batch above the row cap
+
 ### AC-3: If the batch exceeds the row cap, then the system shall reject the export
+**Covers:** F1
 <details>
 <summary>Scenario</summary>
 

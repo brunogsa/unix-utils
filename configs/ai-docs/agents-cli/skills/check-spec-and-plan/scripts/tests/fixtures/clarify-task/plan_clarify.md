@@ -48,7 +48,11 @@ N/A - fixture for the projection check.
 
 ## Verification per TAC
 
-N/A - fixture for the projection check.
+| TAC | Verification level | Why | Proof artifact |
+|---|---|---|---|
+| AC-1 | 4 - Whitebox test | the use case is called directly | `npm test -- widget-export` |
+| AC-2 | 4 - Whitebox test | the use case is called directly | `npm test -- widget-export` |
+| AC-3 | 4 - Whitebox test | the use case is called directly | `npm test -- widget-export` |
 
 ## Task Breakdown
 
