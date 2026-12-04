@@ -313,7 +313,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/build-implement-invocation-marker.sh"
+            "command": "python3 ~/.claude/hooks/build-implement-invocation-marker.py || exit 0"
           },
           {
             "type": "command",
@@ -337,7 +337,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/run-session-stop-checks.sh"
+            "command": "python3 ~/.claude/hooks/run-session-stop-checks.py || exit 2"
           }
         ]
       },

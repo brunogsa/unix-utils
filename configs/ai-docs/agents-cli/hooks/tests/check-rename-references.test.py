@@ -273,29 +273,17 @@ class TestCheckRenameReferencesCorner:
         assert last_result.returncode in (0, 1), last_result.stdout + last_result.stderr
 
     def test_should_be_reachable_from_the_stop_hook_entry_in_settings_json_through_the_orchestrator_at_its_own_resolved_path(self):
-        # [Drift] Task 26's own working title for this test
-        # assumed settings.json would name this checker directly
-        # in its Stop array.
-        #
-        # Reading run-session-stop-checks.sh (Task 26's design
-        # investigation) found every Stop-event gate dispatches
-        # through that single orchestrator instead of a direct
-        # settings.json entry.
-        #
         # A second, independent blocking Stop entry would race
         # the orchestrator's own "done" notification (Stop
-        # hooks run in parallel with no short-circuit).
+        # hooks run in parallel with no short-circuit), so the
+        # chain runs through one orchestrator.
         #
-        # That would reintroduce the double-notify bug the
-        # orchestrator's header docstring says it exists to
-        # prevent.
-        #
-        # This test asserts the real chain instead:
-        # settings.json's Stop array names the orchestrator.
+        # This test asserts that chain: settings.json's Stop
+        # array names the orchestrator.
         #
         # The orchestrator names this checker's wrapper
-        # (check-script-references-before-stop.sh) at a path that
-        # resolves to a real file.
+        # (check-script-references-before-stop.py) at a path
+        # that resolves to a real file.
         #
         # The wrapper names this checker (SCRIPT, imported
         # above) at its own resolved path.
@@ -307,8 +295,8 @@ class TestCheckRenameReferencesCorner:
         repo_root = SCRIPT.parents[4]
         settings_path = repo_root / "configs" / "ai-docs" / "agents-cli" / "settings.json"
         hooks_dir = SCRIPT.parent
-        orchestrator_path = hooks_dir / "run-session-stop-checks.sh"
-        wrapper_path = hooks_dir / "check-script-references-before-stop.sh"
+        orchestrator_path = hooks_dir / "run-session-stop-checks.py"
+        wrapper_path = hooks_dir / "check-script-references-before-stop.py"
 
         settings = json.loads(settings_path.read_text(encoding="utf-8"))
         stop_commands = " ".join(
@@ -316,11 +304,11 @@ class TestCheckRenameReferencesCorner:
             for group in settings.get("hooks", {}).get("Stop", [])
             for hook in group.get("hooks", [])
         )
-        assert "run-session-stop-checks.sh" in stop_commands, stop_commands
+        assert "run-session-stop-checks.py" in stop_commands, stop_commands
 
         assert orchestrator_path.is_file(), orchestrator_path
         orchestrator_src = orchestrator_path.read_text(encoding="utf-8")
-        assert "check-script-references-before-stop.sh" in orchestrator_src
+        assert "check-script-references-before-stop.py" in orchestrator_src
 
         assert wrapper_path.is_file(), wrapper_path
         wrapper_src = wrapper_path.read_text(encoding="utf-8")

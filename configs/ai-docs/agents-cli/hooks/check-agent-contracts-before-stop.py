@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """check-agent-contracts-before-stop.py - at review handoff, gate on agent-file contract violations THIS session wrote.
 
-Usage (Claude Code Stop hook, run by run-session-stop-checks.sh):
+Usage (Claude Code Stop hook, run by run-session-stop-checks.py):
   stdin:  hook event JSON ({ session_id, stop_hook_active, transcript_path, ... })
   stdout: optional JSON ({ "decision": "block", "reason": "..." }) to keep Claude going
 
@@ -33,7 +33,7 @@ Safeguards (all silent exit 0 - never break Claude on a tooling or context gap):
 - the checker is clean, or reports only files this session never touched.
 
 NO env-var opt-out by design - a kill switch would let Claude silence its own contract
-gate via a Bash call. To disable, remove this leg from run-session-stop-checks.sh.
+gate via a Bash call. To disable, remove this leg from run-session-stop-checks.py.
 """
 
 import json

@@ -376,21 +376,21 @@ flowchart TB
 
 ### Claude stop checks
 
-Claude registers `run-session-stop-checks.sh` on Stop, which calls the coverage hook. Codex has a Stop hook for tmux attention. For coverage in Codex, run the same stable command directly from the checkout, `scripts/check-spec-and-plan coverage <plan> [<spec>]`, using the harness scripts directory. [Claude registration](settings.json) · [Codex registration](codex/hooks.json) · [Coverage command](scripts/check-spec-and-plan)
+Claude registers `run-session-stop-checks.py` on Stop, which calls the coverage hook. Codex has a Stop hook for tmux attention. For coverage in Codex, run the same stable command directly from the checkout, `scripts/check-spec-and-plan coverage <plan> [<spec>]`, using the harness scripts directory. [Claude registration](settings.json) · [Codex registration](codex/hooks.json) · [Coverage command](scripts/check-spec-and-plan)
 
 ```mermaid
 flowchart TB
     n1[/"Claude UserPromptSubmit"/]
-    n2{{"build-implement-invocation-marker.sh"}}
-    n3{{"check-unfinished-implement-units.sh"}}
+    n2{{"build-implement-invocation-marker.py"}}
+    n3{{"check-unfinished-implement-units.py"}}
     n4[/"Claude Stop"/]
-    n5{{"run-session-stop-checks.sh"}}
+    n5{{"run-session-stop-checks.py"}}
     n6{{"check-agent-contracts-before-stop.py"}}
     n7["agent-standards"]
     n8["implement"]
-    n9{{"check-spec-and-plan-coverage.sh"}}
+    n9{{"check-spec-and-plan-coverage.py"}}
     n10["check-spec-and-plan"]
-    n11{{"check-script-references-before-stop.sh"}}
+    n11{{"check-script-references-before-stop.py"}}
     n12{{"check-rename-references.py"}}
     n13{{"post-tmux-attention-notification.py"}}
     n1 -->|"Records user intent to start an implementation batch"| n2

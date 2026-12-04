@@ -69,11 +69,11 @@ Every `convert` verdict below targets `py` - no script in either repo carries a 
 | `configs/ai-docs/agents-cli/hooks/check-repeated-main-session-searches.sh` | convert | py | awk+jq+here-doc | Converted to `check-repeated-main-session-searches.py` - conversion already done |
 | `configs/ai-docs/agents-cli/hooks/claude-git-guard.sh` | stays-sh | py | per-call hook exemption (fires every tool call) | - |
 | `configs/ai-docs/agents-cli/hooks/post-implement-progress-reminder.sh` | convert | py | jq+here-doc; 188 lines (>128) | Converted to `post-implement-progress-reminder.py` - conversion already done |
-| `configs/ai-docs/agents-cli/hooks/check-unfinished-implement-units.sh` | convert | py | jq; 159 lines (>128) | - |
+| `configs/ai-docs/agents-cli/hooks/check-unfinished-implement-units.sh` | convert | py | jq; 159 lines (>128) | Converted to `check-unfinished-implement-units.py` - conversion already done |
 | `configs/ai-docs/agents-cli/hooks/claude-markdown-standards-stop-hook.sh` | convert | py | awk+jq; 282 lines (>128) | - |
 | `configs/ai-docs/agents-cli/hooks/check-file-removal-recoverability.sh` | stays-sh | py | per-call hook exemption (fires every tool call) | Converted to `check-file-removal-recoverability.py` - conversion already done despite the per-call exemption, since the `.sh` already started python3 for every command naming rm; the `.sh` is a forwarding shim for older sessions |
-| `configs/ai-docs/agents-cli/hooks/check-spec-and-plan-coverage.sh` | convert | py | jq | - |
-| `configs/ai-docs/agents-cli/hooks/run-session-stop-checks.sh` | convert | py | jq; 197 lines (>128) | - |
+| `configs/ai-docs/agents-cli/hooks/check-spec-and-plan-coverage.sh` | convert | py | jq | Converted to `check-spec-and-plan-coverage.py` - conversion already done |
+| `configs/ai-docs/agents-cli/hooks/run-session-stop-checks.sh` | convert | py | jq; 197 lines (>128) | Converted to `run-session-stop-checks.py` - conversion already done |
 | `configs/ai-docs/agents-cli/hooks/post-resume-prompt-after-api-error.sh` | convert | py | jq; 193 lines (>128) | Converted to `post-resume-prompt-after-api-error.py` - conversion already done |
 | `configs/ai-docs/agents-cli/hooks/post-tmux-attention-notification.sh` | convert | py | jq; 174 lines (>128) | Converted to `post-tmux-attention-notification.py` - conversion already done |
 | `configs/ai-docs/agents-cli/hooks/post-tmux-retitle-reminder-after-compaction.sh` | convert | py | jq+here-doc | Converted to `post-tmux-retitle-reminder-after-compaction.py` - conversion already done |
@@ -85,9 +85,9 @@ Every `convert` verdict below targets `py` - no script in either repo carries a 
 | `configs/ai-docs/agents-cli/hooks/tests/test-check-repeated-main-session-searches.sh` | convert | py | jq; 177 lines (>128) | Delete - subject already converted to `check-repeated-main-session-searches.py` |
 | `configs/ai-docs/agents-cli/hooks/tests/test-claude-git-guard.sh` | convert | py | jq+here-doc; 142 lines (>128) | Port to pytest - subject stays `.sh` |
 | `configs/ai-docs/agents-cli/hooks/tests/test-post-implement-progress-reminder.sh` | convert | py | jq+here-doc; 313 lines (>128) | Delete - subject already converted to `post-implement-progress-reminder.py` |
-| `configs/ai-docs/agents-cli/hooks/tests/test-check-unfinished-implement-units.sh` | convert | py | jq; 248 lines (>128) | Delete alongside subject's conversion |
+| `configs/ai-docs/agents-cli/hooks/tests/test-check-unfinished-implement-units.sh` | convert | py | jq; 248 lines (>128) | Delete - subject already converted to `check-unfinished-implement-units.py` |
 | `configs/ai-docs/agents-cli/hooks/tests/test-check-file-removal-recoverability.sh` | convert | py | jq+here-doc; 210 lines (>128) | Delete - subject already converted to `check-file-removal-recoverability.py` |
-| `configs/ai-docs/agents-cli/hooks/tests/test-run-session-stop-checks.sh` | convert | py | jq+here-doc; 217 lines (>128) | Delete alongside subject's conversion |
+| `configs/ai-docs/agents-cli/hooks/tests/test-run-session-stop-checks.sh` | convert | py | jq+here-doc; 217 lines (>128) | Delete - subject already converted to `run-session-stop-checks.py` |
 | `configs/ai-docs/agents-cli/hooks/tests/test-post-resume-prompt-after-api-error.sh` | convert | py | awk+here-doc; 296 lines (>128) | Delete - subject already converted to `post-resume-prompt-after-api-error.py` |
 | `configs/ai-docs/agents-cli/hooks/tests/test-claude-tmux-compact-bump.sh` | convert | py | here-doc; 153 lines (>128) | Delete - subject already converted to `claude-tmux-compact-bump.py` |
 | `configs/ai-docs/agents-cli/hooks/tests/test-post-tmux-retitle-reminder-after-compaction.sh` | convert | py | jq | Delete - subject already converted to `post-tmux-retitle-reminder-after-compaction.py` |
