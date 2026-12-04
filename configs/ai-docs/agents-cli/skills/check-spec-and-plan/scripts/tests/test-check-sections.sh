@@ -1,27 +1,21 @@
 #!/usr/bin/env bash
-# test-check-sections.sh - plain-bash test file
-# for check-sections.sh.
-#
-# Usage:
-#   bash test-check-sections.sh
-#
-# Exits 0 when every assertion passes, non-zero
-# otherwise. No bats dependency by design, matching
-# the other scripts in this skill's test suite.
-
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SCRIPT="$script_dir/check-sections.sh"
+SCRIPT="$script_dir/check-sections.py"
+
+if [ "${PLAN_READER_TEST_ISOLATED-}" != 1 ]; then
+  exec env -i PLAN_READER_TEST_ISOLATED=1 PATH="$PATH" LC_ALL=C bash "${BASH_SOURCE[0]}" "$@"
+fi
 
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
+export HOME="$work_dir/home"
+mkdir "$HOME"
 
 pass_count=0
 fail_count=0
 
-# assert_eq - inline assert helper: compares
-# expected vs actual, prints ok/not-ok.
 assert_eq() {
   local description="$1" expected="$2" actual="$3"
   if [ "$expected" = "$actual" ]; then
@@ -33,8 +27,6 @@ assert_eq() {
   fi
 }
 
-# assert_contains - asserts the captured stderr
-# mentions the given substring.
 assert_contains() {
   local description="$1" needle="$2" haystack="$3"
   case "$haystack" in
@@ -49,14 +41,8 @@ assert_contains() {
   esac
 }
 
-# run_script - invokes check-sections.sh against a
-# doc/template fixture pair, capturing stderr/exit
-# code into VERDICT_ERR/VERDICT_EXIT.
-#
-# stdout is discarded - these tests assert on exit
-# code and diagnostic presence only.
 run_script() {
-  bash "$SCRIPT" "$@" >/dev/null 2>"$work_dir/stderr.txt"
+  "$SCRIPT" "$@" >/dev/null 2>"$work_dir/stderr.txt"
   VERDICT_EXIT=$?
   VERDICT_ERR=$(cat "$work_dir/stderr.txt")
 }

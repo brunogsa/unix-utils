@@ -66,7 +66,7 @@ gaps in this script to close:
 
   - An ATX heading line. Its second half can be neither a
     heading of its own - that invents a section
-    check-sections.sh would then assert on - nor a
+    check-sections.py would then assert on - nor a
     paragraph, which severs the heading's own text into
     body prose below it, silently renaming the section.
     Only the author can decide how a heading shortens, so
