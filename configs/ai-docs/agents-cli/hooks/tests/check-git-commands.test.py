@@ -825,6 +825,46 @@ def test_blocks_each_unlisted_form(repo, command):
     assert_blocked(run_hook(command, repo))
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param("git init", id="init in the current directory"),
+        pytest.param("git init -q", id="quiet init"),
+        pytest.param("git init --quiet", id="long quiet init"),
+        pytest.param("git init -b main", id="init naming the first branch"),
+        pytest.param("git init --initial-branch=main", id="init naming the first branch with the long option"),
+        pytest.param("git init /tmp/scratch/demo-repo", id="init in an absolute directory"),
+        pytest.param("git init -q -b main /tmp/scratch/demo-repo", id="quiet init of a named branch in an absolute directory"),
+    ],
+)
+def test_allows_creating_a_scratch_repository_with_git_init(repo, command):
+    assert_allowed(run_hook(command, repo))
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param("git init --template=/tmp/templates", id="template that copies hook scripts"),
+        pytest.param("git init --separate-git-dir /tmp/elsewhere /tmp/scratch/demo-repo", id="separate git dir"),
+        pytest.param("git init --bare /tmp/scratch/demo-repo", id="bare repository"),
+        pytest.param("git init --shared=group", id="shared permissions"),
+        pytest.param("git init scratch/demo-repo", id="relative directory"),
+        pytest.param("git init ~/scratch/demo-repo", id="home-relative directory"),
+        pytest.param("git init /tmp/scratch/one /tmp/scratch/two", id="two directories"),
+        pytest.param("git init -b", id="first branch option without a name"),
+        pytest.param("git init /tmp/scratch/demo-repo && git status", id="init chained to another git command"),
+    ],
+)
+def test_blocks_git_init_options_and_directories_outside_the_scratch_form(repo, command):
+    assert_blocked(run_hook(command, repo))
+
+
+def test_block_message_for_git_init_lists_the_allowed_init_form(repo):
+    result = run_hook("git init --bare /tmp/scratch/demo-repo", repo)
+    assert_blocked(result)
+    assert "git init [-q|--quiet] [-b <branch>|--initial-branch=<branch>] [<absolute directory>]" in result.stderr
+
+
 def test_block_message_prints_all_three_push_forms_in_seven_lines_or_fewer(repo):
     result = run_hook("git push --force origin feature-x", repo)
     assert_blocked(result)

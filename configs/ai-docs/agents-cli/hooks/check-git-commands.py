@@ -83,6 +83,7 @@ FORMS = {
                  "git worktree list [--porcelain]  |  remove <path>  |  unlock <path>  |  prune [-n|--dry-run] [-v]"],
     "clone": ["git clone [--no-checkout] [--no-recurse-submodules] <https-url> [<directory>]",
               "for PR review, use the isolated GitHub clone form in the pr-review skill"],
+    "init": ["git init [-q|--quiet] [-b <branch>|--initial-branch=<branch>] [<absolute directory>]"],
 }
 
 # Every form above also runs in another directory through -C;
@@ -448,6 +449,14 @@ def check_remote(args, _base_dir):
     return "git remote supports -v or get-url <remote>"
 
 
+def check_init(args, _base_dir):
+    args = [word for arg in args for word in (arg.split("=", 1) if arg.startswith("--initial-branch=") else [arg])]
+    _, positionals, _ = parse_args(args, {"-q", "--quiet"}, {"-b", "--initial-branch"})
+    if len(positionals) <= 1 and all(os.path.isabs(directory) for directory in positionals):
+        return None
+    return "git init takes [-q] [-b <branch>] and at most one absolute directory"
+
+
 def check_config(args, _base_dir):
     if args[:1] in (["get"], ["list"]):
         options = {"--get-all", "--show-origin", "--show-scope", "--local", "--global", "--system"}
@@ -497,6 +506,7 @@ FORM_CHECKS = {
     "rebase": check_rebase, "fetch": check_fetch, "cherry-pick": check_cherry_pick, "stash": check_stash,
     "remote": check_remote,
     "config": check_config, "symbolic-ref": check_symbolic_ref, "clone": check_clone,
+    "init": check_init,
 }
 
 
