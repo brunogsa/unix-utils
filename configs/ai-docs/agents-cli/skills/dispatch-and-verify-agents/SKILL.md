@@ -8,6 +8,12 @@ user-invocable: false
 
 Accept the scoped task and prepared inputs for dispatch, or the agent report and its artifacts for verification. Apply the rules below and return the dispatch result or fresh verification evidence.
 
+- [Instruction] Read [references/claude-code.md](references/claude-code.md) before dispatching when running under Claude Code.
+  - [Why] It holds the `Agent` description format that only Claude Code uses.
+
+- [Instruction] Read [references/codex.md](references/codex.md) before dispatching when running under Codex.
+  - [Why] It holds the commentary line Codex needs before `spawn_agent`, since its UI shows no dispatch label.
+
 ## Subagents
 
 - [Instruction] **CRITICAL: Default to parallel fan-out** -- when a task splits into independent chunks (one per file/module/target/ERP/service), dispatch one subagent each, all in a single message.
@@ -35,12 +41,8 @@ Accept the scoped task and prepared inputs for dispatch, or the agent report and
 - [Instruction] Treat a subagent running past 32 minutes as a soft-limit breach - decide whether to split its scope or treat it as stuck, rather than letting it run on unexamined.
   - [Why] Half of all subagents finish within 3.3 minutes, so a run past 32 means a scope too big or a stall.
 
-- [Instruction] Identify each dispatch using its brief goal, task number if assigned, and effective model and effort in the vendor format below.
+- [Instruction] Identify each dispatch using its brief goal, task number if assigned, and effective model and effort in your tool's format from its reference.
   - [Why] The user can audit what each agent is doing and the tier it uses as it starts.
-
-  - [Example] Claude Code `Agent` description uses `<goal> - <model> <effort>`. The UI adds the agent type and parentheses.
-
-  - [Example] In Codex, post `⏺ <agent-type>(<goal> - <model> <effort>)` in commentary before `spawn_agent`, as in `⏺ direct-coder(Task 3 show dispatch details - gpt-6.2-sol low)`.
 
 - [Instruction] **CRITICAL: Spawn a fresh-context subagent when writing-session bias would distort the check** -- verification, semantic match, or quality judgment over your own output.
   - [Why] In-session reading carries "I already convinced myself" residue; a subagent sees only the artifact + the question.
