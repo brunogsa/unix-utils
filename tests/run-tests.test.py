@@ -847,6 +847,48 @@ class TestPathArguments:
             assert result.status == 0
             assert result_lines(result) == ["PASS  pytest"]
 
+    class TestPytestFlagsAfterDoubleDash:
+        @pytest.fixture(scope="class")
+        @classmethod
+        def result(cls, tmp_path_factory, shared_stub):
+            root = tmp_path_factory.mktemp("sandbox")
+            sandbox = build_sandbox(root, shared_stub)
+            (sandbox / FIRST_PYTHON_FILE).parent.mkdir(exist_ok=True)
+            (sandbox / FIRST_PYTHON_FILE).write_text("# fake pytest never reads this\n")
+            return run_runner(sandbox, args=[FIRST_PYTHON_FILE, "--", "-x", "-k", "slow"])
+
+        def test_should_pass_the_flags_after_the_double_dash_to_the_pytest_entry(self, result):
+            assert result.status == 0
+            assert tool_calls(result, "pytest") == [f"{PYTEST_FLAG} -x -k slow {FIRST_PYTHON_FILE}"]
+
+    class TestPytestFlagsOnAFullRun:
+        @pytest.fixture(scope="class")
+        @classmethod
+        def result(cls, tmp_path_factory, shared_stub):
+            root = tmp_path_factory.mktemp("sandbox")
+            return run_runner(build_sandbox(root, shared_stub), args=["--", "-x"])
+
+        def test_should_pass_the_flags_to_the_full_run_s_pytest_entry(self, result):
+            assert result.status == 0
+            assert tool_calls(result, "pytest") == [f"{PYTEST_FLAG} -x"]
+
+    class TestPytestFlagsWithoutAPythonSuite:
+        @pytest.fixture(scope="class")
+        @classmethod
+        def result(cls, tmp_path_factory, shared_stub):
+            return run_with_paths(
+                tmp_path_factory,
+                shared_stub,
+                [FAKE_BASH_SUITE, "--", "-x"],
+                bash_suites={FAKE_BASH_SUITE: 0},
+            )
+
+        def test_should_exit_one_and_run_nothing_rather_than_drop_the_flags(self, result):
+            assert result.status == 1
+            assert "pytest flags" in result.output
+            assert not suite_bodies_ran(result)
+            assert result_lines(result) == []
+
     class TestNamedSuiteFails:
         @pytest.fixture(scope="class")
         @classmethod

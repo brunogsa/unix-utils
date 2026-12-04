@@ -4,15 +4,20 @@
 # Usage:
 #   ./run-tests.py
 #   ./run-tests.py <path>...
+#   ./run-tests.py [<path>...] -- <pytest-flag>...
 #
 # With paths, only the named suites run: a test-*.sh file as
 # a bash suite, a *.test.js file as `node --test <path>`, and
 # .py files together as one pytest entry. The headroom gate,
 # report and log replay are the same as a full run.
 #
+# Arguments after `--` go to the pytest entry, before its
+# paths. With paths but no .py file among them, they are
+# refused, so a flag is never silently dropped.
+#
 # Exit codes:
 #   0 - every suite passed
-#   1 - a suite failed, or a named path is unusable
+#   1 - a suite failed, or a named path or flag is unusable
 #   2 - gate NO-GO for 5 min, unmeasurable or missing; no run
 #
 # Three legs run here: the bash suites, the node:test
@@ -101,6 +106,7 @@ EXIT_STATUS_BY_STOP_SIGNAL = {signal.SIGINT: 130, signal.SIGTERM: 143}
 # pytest run and no other python test runs. The collection
 # error still fails the entry, so it never reads as a pass.
 PYTEST_COMMAND = ["pytest", "--continue-on-collection-errors"]
+PYTEST_FLAGS_SEPARATOR = "--"
 
 LAUNCH_PRIORITY = {"pytest": 0, "node": 1}
 LAUNCH_PRIORITY_DEFAULT = 2
@@ -422,7 +428,16 @@ def is_bash_suite_path(path):
     return fnmatch.fnmatch(os.path.basename(path), BASH_SUITE_FILENAME_PATTERN)
 
 
-def get_named_entries(paths):
+def split_pytest_flags(args):
+    """Return (paths, pytest flags): the arguments before and
+    after the first `--`."""
+    if PYTEST_FLAGS_SEPARATOR not in args:
+        return args, []
+    separator = args.index(PYTEST_FLAGS_SEPARATOR)
+    return args[:separator], args[separator + 1:]
+
+
+def get_named_entries(paths, pytest_flags):
     """Return one (suite, command) pair per named bash or node
     file, then one pytest pair over every named python
     file."""
@@ -436,14 +451,16 @@ def get_named_entries(paths):
         else:
             python_paths.append(path)
     if python_paths:
-        entries.append(("pytest", [*PYTEST_COMMAND, *python_paths]))
+        entries.append(("pytest", [*PYTEST_COMMAND, *pytest_flags, *python_paths]))
     return entries
 
 
-def run_all_suites(log_dir, stop_request, named_paths):
+def run_all_suites(log_dir, stop_request, named_paths, pytest_flags):
     tally = Tally()
     if named_paths:
-        return run_suite_entries(get_named_entries(named_paths), log_dir, tally, stop_request)
+        return run_suite_entries(
+            get_named_entries(named_paths, pytest_flags), log_dir, tally, stop_request
+        )
     entries = [(suite, ["bash", suite]) for suite in discover_suites(BASH_SUITE_GLOBS)]
 
     # One entry per node file, unlike the single pytest
@@ -460,7 +477,7 @@ def run_all_suites(log_dir, stop_request, named_paths):
     # suite from one bare `pytest` invocation, so it runs
     # as one more suite and its failures replay like a
     # bash suite's.
-    entries.append(("pytest", PYTEST_COMMAND))
+    entries.append(("pytest", [*PYTEST_COMMAND, *pytest_flags]))
     return run_suite_entries(entries, log_dir, tally, stop_request)
 
 
@@ -503,8 +520,14 @@ def main():
     # Path arguments are the caller's, so they resolve against
     # the caller's directory before the chdir below, then name
     # each suite relative to the repo root.
-    named_paths = [os.path.relpath(os.path.abspath(path), repo_root) for path in sys.argv[1:]]
-    if report_unusable_paths(sys.argv[1:], named_paths, repo_root):
+    given_paths, pytest_flags = split_pytest_flags(sys.argv[1:])
+    named_paths = [os.path.relpath(os.path.abspath(path), repo_root) for path in given_paths]
+    if report_unusable_paths(given_paths, named_paths, repo_root):
+        return 1
+    if pytest_flags and named_paths and not any(
+        path.endswith(PYTHON_SUITE_SUFFIX) for path in named_paths
+    ):
+        print("run-tests.py: pytest flags given, but no .py suite is named", file=sys.stderr, flush=True)
         return 1
     os.chdir(repo_root)
 
@@ -547,7 +570,7 @@ def main():
     # TERM only record a stop, so a stopped run still
     # unwinds through the context manager.
     with tempfile.TemporaryDirectory() as log_dir:
-        tally = run_all_suites(log_dir, stop_request, named_paths)
+        tally = run_all_suites(log_dir, stop_request, named_paths, pytest_flags)
         if stop_request.signum is None:
             replay_failures(tally)
 
