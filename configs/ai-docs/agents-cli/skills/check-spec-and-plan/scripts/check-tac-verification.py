@@ -23,46 +23,28 @@ exit: 0 no finding; 1 at least one finding; 2 usage error, or
       a file missing, unreadable or not valid UTF-8
 """
 
-import importlib.util
 import re
 import sys
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
+PLAN_TASKS_SCRIPTS = SCRIPT_DIR.parents[2] / "scripts" / "plan_tasks"
 USAGE = "usage: check-tac-verification.py <plan> <spec>"
 
 SECTION_HEADING = "## Verification per TAC"
 VERIFICATION_HEADING = re.compile(r"^## Verification per TAC[ \t]*$")
 SECTION_END = re.compile(r"^#{1,2} ")
-SPEC_CRITERION = re.compile(r"^### (AC-\d+):")
 TABLE_ROW = re.compile(r"^[ \t]*\|")
 SEPARATOR_ROW = re.compile(r"^[ \t]*\|(?:[ \t]*:?-+:?[ \t]*\|)+[ \t]*$")
 HEADER_CELL = "tac"
 ROW_CRITERION = re.compile(r"^(AC-\d+)\b")
 
-PARSE_FENCES = SCRIPT_DIR.parents[2] / "scripts" / "parse-fences.py"
-_spec = importlib.util.spec_from_file_location("parse_fences", PARSE_FENCES)
-
 try:
-    if _spec is None or _spec.loader is None:
-        raise ImportError("no import spec")
-    parse_fences = importlib.util.module_from_spec(_spec)
-    _spec.loader.exec_module(parse_fences)
+    sys.path.insert(0, str(PLAN_TASKS_SCRIPTS))
+    from plan_criteria import SPEC_CRITERION, read_unfenced_lines
 except Exception as error:
-    print(f"check-tac-verification.py: cannot load {PARSE_FENCES}: {error}", file=sys.stderr)
+    print(f"check-tac-verification.py: cannot load {PLAN_TASKS_SCRIPTS / 'plan_criteria.py'}: {error}", file=sys.stderr)
     sys.exit(2)
-
-
-def read_unfenced_lines(lines):
-    """(line number, text) pairs of every line outside a fence."""
-    in_fence, fence_char, fence_len = False, "", 0
-    unfenced = []
-    for number, text in enumerate(lines, start=1):
-        was_fenced = in_fence
-        in_fence, fence_char, fence_len = parse_fences.toggle_fence(text, in_fence, fence_char, fence_len)
-        if not (was_fenced or in_fence):
-            unfenced.append((number, text))
-    return unfenced
 
 
 def read_spec_criteria(unfenced):

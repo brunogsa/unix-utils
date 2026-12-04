@@ -41,7 +41,6 @@ exit: 0 consistent, or a Test Design reading "N/A - <reason>"
       it() rows nor the N/A escape
 """
 
-import importlib.util
 import re
 import runpy
 import subprocess
@@ -51,30 +50,11 @@ from typing import NoReturn
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 PLAN_READER = SCRIPT_DIR.parents[2] / "scripts" / "read-plan-tasks"
+PLAN_TASKS_SCRIPTS = SCRIPT_DIR.parents[2] / "scripts" / "plan_tasks"
 
-SECTION_HEADING = re.compile(r"^## ")
 DESIGN_HEADING = re.compile(r"^## Test Design[ \t]*$")
 TASKS_HEADING = re.compile(r"^## Task Breakdown[ \t]*$")
-DETAILS_HEADING = re.compile(r"^## Task Details[ \t]*$")
 TASK_HEADING = re.compile(r"^### (\d+)\.")
-SUMMARY_TASK = re.compile(r"<summary>Task (\d+)")
-AC_FIELD = re.compile(r"\*\*Testable Acceptance criteria\*\*")
-AC_TOKEN = re.compile(r"AC-\d+")
-
-# The criteria field ends at the entry's next field marker or
-# its closing tag, never at a blank line: doc-standards'
-# bullet-gap rule puts a blank line after every long criteria
-# bullet.
-FIELD_MARKER = re.compile(r"^\*\*[^*]+\*\*:")
-DETAILS_CLOSE = re.compile(r"</details>")
-
-# A criteria bullet declares only the IDs that open it, as one
-# ID or a comma list (`- AC-4, AC-7: ...`).
-#
-# An ID later in the bullet text ("the premise of AC-37") is a
-# passing mention. Counting it would let a Test Design row cite
-# an AC the task never declares.
-AC_DECLARATION = re.compile(r"^\s*[-*]\s+(AC-\d+(?:\s*,\s*AC-\d+)*)")
 
 # The plan template's per-section escape, matched by the same
 # rule check-test-distribution.py applies, so the two gates
@@ -83,30 +63,25 @@ AC_DECLARATION = re.compile(r"^\s*[-*]\s+(AC-\d+(?:\s*,\s*AC-\d+)*)")
 # The word boundary keeps a typo like "N/Ax" from matching.
 NA_ESCAPE = re.compile(r"^N/A([^a-zA-Z]|$)", re.IGNORECASE | re.MULTILINE)
 
-# The fence rule is shared repo-wide, so a heading or
-# `<summary>Task N` line quoted as sample markup inside a fence
-# is never mistaken for the real thing.
-#
-# Loaded by path because the hyphenated name blocks an import.
-PARSE_FENCES = SCRIPT_DIR.parents[2] / "scripts" / "parse-fences.py"
-DESIGN_TESTS_PATH = SCRIPT_DIR.parents[2] / "scripts" / "plan_tasks" / "extract-design-tests.py"
-_spec = importlib.util.spec_from_file_location("parse_fences", PARSE_FENCES)
-
 # A load failure exits 2, the same as any other diagnostic here.
+# The extractor is loaded by path because its hyphenated name
+# blocks an import.
 try:
-    if _spec is None or _spec.loader is None:
-        raise ImportError("no import spec")
-    parse_fences = importlib.util.module_from_spec(_spec)
-    _spec.loader.exec_module(parse_fences)
-    DESIGN_TESTS = runpy.run_path(str(DESIGN_TESTS_PATH))
+    sys.path.insert(0, str(PLAN_TASKS_SCRIPTS))
+    from plan_criteria import (
+        DETAILS_HEADING,
+        SECTION_HEADING,
+        parse_fences,
+        read_task_details,
+        toggle_fence,
+    )
+    DESIGN_TESTS = runpy.run_path(str(PLAN_TASKS_SCRIPTS / "extract-design-tests.py"))
 except Exception as error:
     print(
         f"check-ac-task-consistency.py: cannot load a plan reader: {error}",
         file=sys.stderr,
     )
     sys.exit(2)
-
-toggle_fence = parse_fences.toggle_fence
 
 
 def exit_with_usage_error(message) -> NoReturn:
@@ -147,83 +122,6 @@ def read_task_headings(lines):
             headings.add(int(heading.group(1)))
 
     return headings
-
-
-def read_details_section(lines):
-    """Yield every unfenced line under `## Task Details`, up to
-    the next `## ` heading."""
-    in_details = False
-    in_fence = False
-    fence_char = ""
-    fence_len = 0
-
-    for text in lines:
-        in_fence, fence_char, fence_len = toggle_fence(
-            text, in_fence, fence_char, fence_len
-        )
-        if not in_fence and SECTION_HEADING.match(text):
-            if in_details:
-                return
-            in_details = bool(DETAILS_HEADING.match(text))
-            continue
-        if in_details and not in_fence:
-            yield text
-
-
-def read_task_details(lines):
-    """Map each `<summary>Task <n>` entry under `## Task
-    Details` to the AC tokens its
-    `**Testable Acceptance criteria**` field lists.
-
-    Returns the set of task numbers with a Task Details entry,
-    and the subset of those mapped to their declared ACs. An
-    entry missing from the second dict has no criteria field at
-    all, which is a different defect from a field that names no
-    AC token.
-
-    The field's tokens sit on the bullet lines below the field
-    marker, not on the marker's own line, so this reads every
-    line up to the entry's next `**<Name>**:` field marker,
-    its `</details>` or next `<summary>` line, or the next `## `
-    heading as part of the field - blank lines included - and
-    counts only the IDs that open a bullet (see AC_DECLARATION).
-    A `<summary>Task N` line shown as sample markup inside a
-    fenced block is skipped entirely, the same way a fenced
-    real entry never registers as a phantom Task Details
-    entry."""
-    entries = set()
-    declared = {}
-    current = None
-    in_ac_field = False
-
-    for text in read_details_section(lines):
-        summary = SUMMARY_TASK.search(text)
-        if summary:
-            current = int(summary.group(1))
-            entries.add(current)
-            in_ac_field = False
-            continue
-
-        if current is None:
-            continue
-
-        if AC_FIELD.search(text):
-            declared.setdefault(current, set())
-            in_ac_field = True
-            continue
-
-        if not in_ac_field:
-            continue
-
-        if FIELD_MARKER.match(text) or DETAILS_CLOSE.search(text):
-            in_ac_field = False
-            continue
-
-        opening = AC_DECLARATION.match(text)
-        if opening:
-            declared[current] |= set(AC_TOKEN.findall(opening.group(1)))
-
-    return entries, declared
 
 
 def find_pairing_mismatches(headings, detail_entries):
