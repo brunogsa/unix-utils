@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import importlib.util
 import re
 import shutil
 import subprocess
@@ -8,7 +9,28 @@ from pathlib import Path
 
 PROGRAM = Path(sys.argv[0]).name
 SCRIPT_DIR = Path(__file__).resolve().parent
-CHANGED_LINES_SCRIPT = SCRIPT_DIR / "get-changed-lines.py"
+
+# Loaded by path, not imported: python3 -I keeps this
+# directory off sys.path. A missing loader exits 2, the
+# failure code.
+try:
+    loader_spec = importlib.util.spec_from_file_location(
+        "sibling_module_loader", SCRIPT_DIR / "sibling_module_loader.py"
+    )
+    if loader_spec is None or loader_spec.loader is None:
+        raise ImportError("no loader for sibling_module_loader.py")
+    sibling_loader = importlib.util.module_from_spec(loader_spec)
+    loader_spec.loader.exec_module(sibling_loader)
+    load_sibling_module = sibling_loader.load_sibling_module
+except Exception as error:
+    print(
+        f"{PROGRAM}: cannot load sibling_module_loader.py "
+        f"from {SCRIPT_DIR}: {error}",
+        file=sys.stderr,
+    )
+    sys.exit(2)
+
+get_changed_lines = load_sibling_module(__file__, "get-changed-lines.py")
 
 EXIT_CLEAN = 0
 EXIT_HITS = 1
@@ -149,7 +171,7 @@ def density_rows(lines, caps, changed_lines):
         text = rendered_text(line)
         chars = len(text)
         words = len(WORD.findall(text))
-        in_scope = changed_lines is None or str(number) in changed_lines
+        in_scope = changed_lines is None or number in changed_lines
         if (chars > max_chars or words > max_words) and in_scope:
             rows.append(f"{number}:{chars}:{words}")
     return rows
@@ -186,18 +208,9 @@ def read_utf8_lines(path):
 
 def changed_line_numbers(path):
     try:
-        result = subprocess.run(
-            [sys.executable, str(CHANGED_LINES_SCRIPT), path],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-    except OSError as error:
+        return set(get_changed_lines.changed_lines(path))
+    except get_changed_lines.ChangedLinesError as error:
         raise ExitWith(f"{PROGRAM}: cannot scope {path}: {error}") from None
-    if result.returncode != 0:
-        reason = result.stderr.rstrip("\n")
-        raise ExitWith(f"{PROGRAM}: cannot scope {path}: {reason}")
-    return set(result.stdout.split())
 
 
 def load_inputs(options):
