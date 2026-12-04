@@ -217,6 +217,47 @@ class DisguisedPathToMainSessionNotesTest(SubagentNotesGuardTestCase):
             )
 
 
+def write_call_naming_scratchpad(file_path, scratchpad_dir):
+    payload = write_call(file_path, SUBAGENT_ID, SUBAGENT_TYPE)
+    payload["scratchpad_dir"] = scratchpad_dir
+    return payload
+
+
+class PayloadNamesTheSessionScratchpadTest(SubagentNotesGuardTestCase):
+    # Claude Code sends the session's scratchpad as scratchpad_dir:
+    # https://code.claude.com/docs/en/hooks#common-input-fields
+    def test_should_leave_a_subagent_writing_notes_in_a_made_up_session_scratchpad_alone(self):
+        fixture_notes = "/tmp/agent-cli/codex/019b3c52-0000-7000-8000-000000000000/scratchpad/notes.md"
+        self.assert_left_to_normal_flow(
+            write_call_naming_scratchpad(fixture_notes, os.path.dirname(MAIN_SESSION_NOTES))
+        )
+
+    def test_should_deny_a_subagent_writing_the_session_notes_whatever_the_scratchpad_dir_is_named(self):
+        session_scratchpad = "/private/tmp/claude-503/s/419233900758/session-scratch"
+        self.assert_denied(
+            write_call_naming_scratchpad(f"{session_scratchpad}/notes.md", session_scratchpad)
+        )
+
+    def test_should_deny_a_subagent_writing_the_session_notes_through_a_symlinked_dir(self):
+        with tempfile.TemporaryDirectory() as session_dir:
+            scratchpad = Path(session_dir) / "scratchpad"
+            scratchpad.mkdir()
+            alias = Path(session_dir) / "review-scratch"
+            os.symlink(scratchpad, alias)
+            self.assert_denied(
+                write_call_naming_scratchpad(str(alias / "notes.md"), str(scratchpad))
+            )
+
+    def test_should_deny_a_subagent_writing_the_session_notes_in_another_letter_case(self):
+        session_scratchpad = "/private/tmp/claude-503/s/419233900758/session-scratch"
+        self.assert_denied(
+            write_call_naming_scratchpad(f"{session_scratchpad.upper()}/NOTES.md", session_scratchpad)
+        )
+
+    def test_should_deny_any_scratchpad_notes_when_the_payload_scratchpad_is_not_an_absolute_path(self):
+        self.assert_denied(write_call_naming_scratchpad(MAIN_SESSION_NOTES, "scratchpad"))
+
+
 class NoFailOpenOnTheNotesFileTest(SubagentNotesGuardTestCase):
     def test_should_still_deny_the_notes_file_when_its_path_cannot_be_resolved_on_disk(self):
         # A NUL byte in a parent dir makes path resolution
