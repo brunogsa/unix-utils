@@ -154,6 +154,12 @@ class TestStopsThatWaitSilently:
 
         assert_silent(run)
 
+    def test_stays_silent_while_an_out_of_domain_object_of_background_tasks_keyed_by_task_id_holds_a_subagent(
+            self, orchestrate, session_id):
+        background_tasks = {"bg_01JQZ7": {"type": "subagent", "status": "running"}}
+
+        assert_silent(orchestrate(stop(session_id, background_tasks=background_tasks)))
+
     def test_stays_silent_when_the_watch_scheduled_its_one_shot_resume(self, orchestrate):
         crons = [{"id": "other", "schedule": "* * * * *", "recurring": True, "prompt": "Check status"}, PENDING_RESUME]
 
@@ -174,8 +180,12 @@ class TestDoneNotification:
 
         assert_notified_done(orchestrate(stop(session_id, stop_hook_active=True)))
 
-    @pytest.mark.parametrize("background_tasks", [[], [{"type": "shell", "status": "running"}], "unavailable"],
-                             ids=["empty list", "only a shell task", "not a list"])
+    @pytest.mark.parametrize("background_tasks", [
+        [],
+        [{"type": "shell", "status": "running"}],
+        "unavailable",
+        [{"type": "subagent", "status": "running"}, "bg_01JQZ7"],
+    ], ids=["empty list", "only a shell task", "not a list", "out-of-domain list holding a non-object item beside a subagent"])
     def test_notifies_done_when_no_background_agent_will_wake_the_session(
             self, orchestrate, session_id, background_tasks):
         assert_notified_done(orchestrate(stop(session_id, background_tasks=background_tasks)))
