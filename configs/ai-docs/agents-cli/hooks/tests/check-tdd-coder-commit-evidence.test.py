@@ -3829,7 +3829,31 @@ class TestRedVerifierCommit:
         assert deny_reason(result) is not None
 
 
-GIT_IDENTITY = ("-c", "user.name=Ana Ribeiro", "-c", "user.email=ana.ribeiro@example.com")
+class TestRedDigestPinOutsideTheVerifier:
+    @pytest.mark.parametrize(
+        "pin_message",
+        [
+            f"-m 'RED sha256: {recorded_log_digest(RED_ENTRY)}'",
+            f"-m 'RED sha2''56: {recorded_log_digest(RED_ENTRY)}'",
+        ],
+        ids=["own-paragraph", "split-by-quotes"],
+    )
+    def test_should_deny_a_tdd_coder_commit_whose_message_pins_a_red_log_sha256_even_after_green(
+        self, tmp_path, pin_message
+    ):
+        # A later per-layer GREEN step trusts a RED entry through
+        # this pin, so only tdd-red-verifier may write one.
+        repo = red_commit_repo(tmp_path, stub_written_at=time.time())
+        EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        command = GREEN_COMMIT.replace(CO_AUTHOR_MESSAGE, f"{pin_message} {CO_AUTHOR_MESSAGE}")
+
+        reason = check_commit(tmp_path, command=command, cwd=str(repo))
+
+        assert reason is not None
+        assert "RED sha256:" in reason and "tdd-red-verifier" in reason
+
+
+GIT_IDENTITY =("-c", "user.name=Ana Ribeiro", "-c", "user.email=ana.ribeiro@example.com")
 
 
 # The verifier commits after its RED run and before this GREEN
@@ -3999,6 +4023,26 @@ class TestPerLayerGreenCommitOnTheVerifierRedCapture:
         red_log = verifier_red_entry_and_log()
         message = red_proof_message(red_log, recorded_log_digest(RED_ENTRY))
         repo = per_layer_repo(tmp_path, message, committed_at=datetime.now(timezone.utc))
+
+        reason = check_green_commit(tmp_path, repo)
+
+        assert reason is not None
+        assert "GREEN capture started before its RED" in reason
+
+    def test_should_deny_the_green_commit_when_its_green_capture_launched_before_the_red_entry_finished_though_after_the_red_commit_date(
+        self, tmp_path
+    ):
+        # The committer date is the committer's to set, so the
+        # time the capture script wrote into the RED entry's own
+        # header also bounds the GREEN launch, dated RUN_START.
+        run_second = RUN_START.replace(microsecond=0)
+        late_red_entry = with_log_digest(
+            RED_ENTRY_WITHOUT_LOG_DIGEST.replace("Mon Nov 16 11:18:55 -03 2026", date_stamp(run_second + timedelta(seconds=1)))
+        )
+        EVIDENCE.write_text(late_red_entry + GREEN_ENTRY, encoding="utf-8")
+        red_log = write_dated_file(raw_log_path(late_red_entry), raw_log_text(late_red_entry))
+        message = red_proof_message(red_log, recorded_log_digest(late_red_entry))
+        repo = per_layer_repo(tmp_path, message, committed_at=run_second - timedelta(seconds=1))
 
         reason = check_green_commit(tmp_path, repo)
 
