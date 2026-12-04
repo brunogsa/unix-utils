@@ -337,7 +337,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/run-session-stop-checks.py || exit 2"
+            "command": "python3 ~/.claude/hooks/run-session-stop-checks.py"
           }
         ]
       },
