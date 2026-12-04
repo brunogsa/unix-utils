@@ -136,8 +136,10 @@ class TestCoverageDriftBlock:
 
 
 class TestStopsThatAreAllowed:
-    @pytest.mark.parametrize("plan_text", ["# Notes\n\n### Test Design\n", "# Notes\n\nTest design later.\n"],
-                             ids=["test design only as an h3", "no test design heading"])
+    @pytest.mark.parametrize("plan_text", ["# Notes\n\n### Test Design\n", "# Notes\n\nTest design later.\n",
+                                           "##\nNotes on the test design follow later.\n"],
+                             ids=["test design only as an h3", "no test design heading",
+                                  "bare h2 marker line above a test design mention"])
     def test_skips_an_informal_plan_without_an_h2_test_design_heading(self, workspace, plan_text):
         write_doc(workspace, "plan_sample.md", plan_text)
         recording_checker(workspace)
