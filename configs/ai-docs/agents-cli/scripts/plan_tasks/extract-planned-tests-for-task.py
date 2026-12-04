@@ -13,7 +13,8 @@ WRITE_ERROR = PLAN_SECTION["write_error"]
 USAGE = "usage: extract-planned-tests-for-task.py <plan-path> <task-N>"
 TASK_NUMBER = re.compile(r"[0-9]+")
 
-# The C locale's [[:space:]] without the newline a line never holds.
+# The C locale's [[:space:]], without the newline a line never
+# holds.
 BLANK = r"[ \t\v\f\r]"
 TESTS_FIELD = re.compile(rf"\*\*Tests \(planned\)\*\*:{BLANK}*")
 NOT_APPLICABLE = re.compile(r"n/a([^a-z]|$)")
@@ -55,8 +56,6 @@ def read_planned_tests(plan_file, *, task_number):
     if not TASK_NUMBER.fullmatch(task_number):
         raise PlanSectionError(2, f"error: task-N must be a positive integer, got: {task_number}")
 
-    # A missing task heading is a plan defect in either Test
-    # Design form, so it is checked first.
     body = PLAN_SECTION["read_plan_section"](plan_file, marker="###", pattern=f"^{task_number}[.]")
     if not any(body or []):
         raise PlanSectionError(1, f"error: no '### {task_number}.' task heading found in {plan_file}")
@@ -86,8 +85,9 @@ def read_annotated_rows(plan_file):
 
 def tests_block(lines):
     """Yield the lines under each "**Tests (planned)**:" field,
-    up to the next bold field, "### " heading, or "---" divider.
-    An inline "N/A - reason" ends the block with nothing more."""
+    up to the next bold field, "### " heading, or "---"
+    divider. An inline "N/A - reason" ends the block with
+    nothing more."""
     is_in_block = False
     for line in lines:
         field = TESTS_FIELD.match(line)

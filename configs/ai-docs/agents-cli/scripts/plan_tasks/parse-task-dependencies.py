@@ -15,7 +15,8 @@ CANONICAL_GRAMMAR = (
     " either a lone '- none' bullet or one '- Task N' bullet per dependency (never both)"
 )
 
-# The C locale's [[:space:]] without the newline a line never holds.
+# The C locale's [[:space:]], without the newline a line never
+# holds.
 BLANK_CHARACTERS = " \t\v\f\r"
 TASK_HEADING = re.compile(r"### ([0-9]+)\.")
 DEPENDS_ON_FIELD = "**Depends on**:"
@@ -72,8 +73,6 @@ def read_task_edges(plan_file):
 
 
 def parse_tasks(lines):
-    # Lines before the first "### N." heading, such as a mermaid
-    # diagram naming tasks, belong to no task.
     tasks = []
     for line in lines:
         heading = TASK_HEADING.match(line)

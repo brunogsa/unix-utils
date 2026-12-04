@@ -16,8 +16,6 @@ def check_dag(edges, *, kind):
     clean graph, 1 when any check failed."""
     failures = find_dag_failures(edges, kind=kind)
     if failures:
-        # Labels come from the plan, which the readers decode as
-        # latin-1, so encoding back gives the plan's own bytes.
         sys.stderr.buffer.write("".join(line + "\n" for line in failures).encode("latin-1"))
         return 1
 

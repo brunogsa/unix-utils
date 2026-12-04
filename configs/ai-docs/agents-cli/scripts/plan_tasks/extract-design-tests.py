@@ -14,7 +14,8 @@ FENCE_CLOSER_WHITESPACE = PLAN_SECTION["FENCE_CLOSER_WHITESPACE"]
 
 USAGE = "usage: extract-design-tests.py [--pairs|--annotations] <plan-path>"
 
-# The C locale's [[:space:]] without the newline a line never holds.
+# The C locale's [[:space:]], without the newline a line never
+# holds.
 BLANK_CHARACTERS = " \t\v\f\r"
 SECTION_PREFIX = "## "
 DESIGN_HEADING = re.compile(r"## Test Design[ \t\v\f\r]*")
@@ -25,16 +26,9 @@ TEST_CLASSES = {
     "// Failure scenarios": "failure",
 }
 
-# An it.each(cases)( line whose "Title" wraps onto the next line.
 EACH_OPENER = re.compile(r"it\.each\(.*\)\([ \t\v\f\r]*$")
 WRAPPED_TITLE = re.compile(r'[ \t\v\f\r]*"(?P<title>[^"]*)"')
 
-# Tried in order: the greedy ".*" lands on the last ')("', so a
-# cases expression that itself calls a function still yields the
-# title, and the cases-less it.each("Title") form comes after it
-# so a cases expression that is itself a string is never read as
-# the title. Each title match ends at the closing quote, so
-# one-argument and two-argument calls read alike.
 TITLE_CALLS = (
     re.compile(r'it\.each\(.*\)\("(?P<title>[^"]*)"'),
     re.compile(r'it\.each\("(?P<title>[^"]*)"'),
@@ -150,7 +144,6 @@ class DesignRowReader:
 
     def build_row(self, number, *, title, rest):
         crumbs = [self.describe, self.test_class, title] if self.test_class else [self.describe, title]
-        # An annotation is the trailing "// AC-<n>... T<n>..." comment.
         _, _, comment = rest.partition("//")
         return DesignRow(
             line_number=number,

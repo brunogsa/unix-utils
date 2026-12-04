@@ -12,7 +12,6 @@ PlanSectionError = PR_BREAKDOWN["PlanSectionError"]
 WRITE_ERROR = PR_BREAKDOWN["PLAN_SECTION"]["write_error"]
 
 USAGE = "usage: check-pr-dag.py <plan-file>"
-# The escape a repo with no PR workflow writes: "N/A - <reason>".
 NOT_APPLICABLE = re.compile(r"N/A([^a-zA-Z]|$)", re.IGNORECASE)
 
 

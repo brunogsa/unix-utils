@@ -16,7 +16,8 @@ PR_BREAKDOWN_HEADING = r"^PR Breakdown[[:space:]]*$"
 NO_ENTRIES_ERROR = "error: PR Breakdown section found but no PR-N entries could be parsed from it"
 SINGLE_PR = "Single PR."
 
-# The C locale's [[:space:]] without the newline a line never holds.
+# The C locale's [[:space:]], without the newline a line never
+# holds.
 BLANK_CHARACTERS = " \t\v\f\r"
 PR_LABEL = re.compile(r"PR-[0-9]+")
 PR_HEADING = re.compile(r"###[ \t\v\f\r].*PR-[0-9]+")
@@ -66,9 +67,9 @@ def main(args):
 
 
 def read_pr_entries(plan_file):
-    """Return the PR entries, or raise PlanSectionError: status 1
-    for a trivial section, 2 for an unreadable plan or a section
-    with no PR-N entry."""
+    """Return the PR entries, or raise PlanSectionError: status
+    1 for a trivial section, 2 for an unreadable plan or a
+    section with no PR-N entry."""
     breakdown = read_pr_breakdown(plan_file)
     if breakdown.is_trivial:
         raise PlanSectionError(1, None)
@@ -85,8 +86,6 @@ def read_entries_by_label(plan_file, *, pr_label):
     try:
         entries = read_pr_entries(plan_file)
     except PlanSectionError as error:
-        # A trivial section needs this label's own diagnostic; any
-        # other failure already carries the parser's.
         if error.status == 1:
             raise PlanSectionError(
                 1,
@@ -114,10 +113,6 @@ def read_pr_breakdown(plan_file):
 
 def parse_entries(lines):
     content = unfenced_lines(lines)
-    # A plan authored before the heading grammar labels its PRs
-    # in a bold span on a list line. Only an unfenced PR heading
-    # selects the heading grammar, so a sample heading inside a
-    # fence leaves a list-grammar plan readable.
     if any(PR_HEADING.match(line) for line in content):
         label_of = heading_label
     else:

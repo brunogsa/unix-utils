@@ -133,9 +133,6 @@ def _write_plan(
 
 
 def _run(*args):
-    # An allowlisted environment with a HOME holding nothing, so
-    # no inherited credential or user configuration reaches the
-    # gate or the plan reader it runs.
     environment = {
         "PATH": os.pathsep.join((str(Path(sys.executable).parent), os.defpath)),
         "LC_ALL": "C",
@@ -690,8 +687,6 @@ def test_still_fails_on_a_task_without_a_task_details_entry_when_the_test_design
     assert "Task 2 has no Task Details entry" in result.stderr
 
 
-# A tilde fence whose info string reads like a test call opens a
-# code block; it is not a Test Design row.
 TILDE_OPENER_EXAMPLE = '~~~it("example")\n~~~\n'
 
 

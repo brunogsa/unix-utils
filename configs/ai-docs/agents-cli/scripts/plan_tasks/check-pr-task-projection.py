@@ -65,18 +65,6 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 PLAN_SECTION = SCRIPT_DIR / "plan-section.py"
 PARSE_TASK_DEPENDENCIES = SCRIPT_DIR / "parse-task-dependencies.py"
 
-# One "### PR-N." heading opens each entry.
-#
-# A plan authored before that grammar labels its PRs in a bold
-# span on a list line instead, so both boundaries are
-# recognized.
-#
-# Which one applies is decided per section in parse_pr_entries,
-# mirroring check-pr-dag.py's own boundary choice.
-#
-# Either shape tolerates the optional "[<status>]" marker around
-# the label.
-#
 PR_HEADING_SPLIT_RE = re.compile(r"^###[ \t]+[^\n]*?PR-(\d+)", re.M)
 PR_BOLD_SPAN_SPLIT_RE = re.compile(r"\*\*[^*]*PR-(\d+)[^*]*\*\*")
 

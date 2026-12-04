@@ -71,8 +71,6 @@ def read_in_set_parents(plan_file, *, task_ids, candidate):
     try:
         edges = TASK_DEPENDENCIES["read_task_edges"](plan_file)
     except PlanSectionError as error:
-        # This script's own exit 1 means a join, so a plan
-        # finding must not pass the parser's 1 through.
         raise PlanSectionError(2, error.message) from None
 
     requested = sorted(set(split_ids(task_ids)))
@@ -102,7 +100,8 @@ def bullets(task_ids):
 
 def permutation_problems(requested, *, candidate):
     """The candidate must list every requested id exactly once;
-    an id of another PR's stack is out of scope and never named."""
+    an id of another PR's stack is out of scope and never
+    named."""
     duplicates = sorted(task_id for task_id, count in Counter(candidate).items() if count > 1)
     omitted = sorted(set(requested) - set(candidate))
     problems = []

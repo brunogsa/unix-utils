@@ -8,7 +8,6 @@ PLAN = SCRIPTS.parents[2] / "scripts/tests/fixtures/plan_widget.md"
 
 
 def _isolated_environment(home):
-    # An allowlist, so no inherited credential reaches the scripts.
     return {
         "PATH": os.pathsep.join((str(Path(sys.executable).parent), os.defpath)),
         "LC_ALL": "C",

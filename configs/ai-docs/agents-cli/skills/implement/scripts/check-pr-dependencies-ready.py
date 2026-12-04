@@ -127,10 +127,11 @@ class ParentCheck:
 
 
 def check_no_stray_commits(*, pr_label, worktree, parent_branches):
-    """Every parent descending into HEAD does not mean HEAD holds
-    only their commits: HEAD left on a sibling PR's tip would
-    carry that sibling into the new branch. Merge commits are
-    left out, so a diamond PR's merges of its parents pass."""
+    """Every parent descending into HEAD does not mean HEAD
+    holds only their commits: HEAD left on a sibling PR's tip
+    would carry that sibling into the new branch. Merge commits
+    are left out, so a diamond PR's merges of its parents
+    pass."""
     listing = subprocess.run(
         ["git", "-C", worktree, "log", "--no-merges", "--format=%h %s", "HEAD", "--not", *parent_branches],
         stdout=subprocess.PIPE,

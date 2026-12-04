@@ -2,8 +2,6 @@
 
 set -uo pipefail
 
-# Rerun under an allowlisted environment, so no inherited
-# credential or user configuration reaches the scripts under test.
 if [ "${PLAN_READER_TEST_ISOLATED-}" != 1 ]; then
   exec env -i PLAN_READER_TEST_ISOLATED=1 PATH="$PATH" LC_ALL=C bash "${BASH_SOURCE[0]}" "$@"
 fi
