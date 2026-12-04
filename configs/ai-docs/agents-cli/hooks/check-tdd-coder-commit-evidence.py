@@ -194,6 +194,19 @@ CODEX_CAPTURE_GUIDANCE = (
     'yield_time_ms:1000}));` by itself until the capture exits and the stamp has printed. '
     'If Codex yields an outer cell ID, restart the evidence run with short polls.'
 )
+CAPTURE_SCRIPT_NAME = Path(CAPTURE_CALL).name
+CAPTURE_CHAIN_OPERATORS = {"|", "|&", "||", "&&", ";", ";;", "&"}
+CAPTURE_COMMAND_STARTS = {*CAPTURE_CHAIN_OPERATORS, "(", "{"}
+NEWLINE_AS_CHAIN_SEPARATOR = " ; "
+CAPTURE_IN_PIPE_OR_CHAIN_PROBLEM = (
+    f"this call runs {CAPTURE_SCRIPT_NAME} inside a pipe or a ;, &&, || or & chain, so the exit code and "
+    "output you read belong to the pipe or chain, not to the test run, and the entry it appends would "
+    f"block every commit on this run label; run {CAPTURE_SCRIPT_NAME} as a Bash call of its own, with "
+    f"nothing piped or chained after it: `{CAPTURE_CALL} --label <run-label> --kind RED --log "
+    "/absolute/red.txt -- '<command>'`. It already prints only the output tail, so it needs no "
+    "`| tail`; read the full output from its --log file afterwards. A redirect such as `> file 2>&1` "
+    "is not denied, but it hides the evidence-stamp line the commit check reads from this transcript"
+)
 SHELL_OPERATOR = re.compile(r"^[();<>|&]+$")
 PLAIN_WORD = r"(?:[A-Za-z0-9_./=:,@%+~-]|'[^'\n]*')+"
 PLAIN_CAPTURE_CALL = re.compile(rf"(?:cd +{PLAIN_WORD} +&& +)?{PLAIN_WORD}(?: +{PLAIN_WORD})*")
@@ -1892,6 +1905,24 @@ def get_capture_words(command: str) -> list[str] | None:
     return None if any(SHELL_OPERATOR.match(word) for word in words) else words
 
 
+def runs_capture_in_pipe_or_chain(command: str) -> bool:
+    lexer = shlex.shlex(command.replace("\n", NEWLINE_AS_CHAIN_SEPARATOR), posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    try:
+        words = list(lexer)
+    except ValueError:
+        return False
+    if words[:1] == ["cd"] and words[2:3] == ["&&"]:
+        words = words[3:]
+    previous_words = [None, *words[:-1]]
+    runs_capture = any(
+        Path(word).name == CAPTURE_SCRIPT_NAME
+        and (previous is None or previous in CAPTURE_COMMAND_STARTS or Path(previous).name.startswith("python"))
+        for word, previous in zip(words, previous_words)
+    )
+    return runs_capture and any(word in CAPTURE_CHAIN_OPERATORS for word in words)
+
+
 def is_trusted_capture_script(word: str) -> bool:
     # A relative path would resolve against this hook's cwd, not
     # the dir the call moved to, so only absolute ones count.
@@ -2582,6 +2613,9 @@ def main() -> int:
         names_pin_store = True
     if names_pin_store:
         print_deny_reason(red_proof.RED_PIN_STORE_PROBLEM)
+        return 0
+    if runs_capture_in_pipe_or_chain(command):
+        print_deny_reason(CAPTURE_IN_PIPE_OR_CHAIN_PROBLEM)
         return 0
     problem = get_screened_problem(payload, command)
     if problem is not None:
