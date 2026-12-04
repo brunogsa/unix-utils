@@ -890,8 +890,11 @@ def format_report(source, destination):
             return 'could not read {} to check it: {}\n'.format(source, error)
         if file_extension(destination) not in MARKDOWN_EXTENSIONS:
             return ''
-        result = subprocess.run([CHECK_PROSE, '--candidate', copy],
-                                capture_output=True, text=True)
+        try:
+            result = subprocess.run([CHECK_PROSE, '--candidate', copy],
+                                    capture_output=True, text=True)
+        except OSError as error:
+            return 'could not check {}: {}\n'.format(source, error)
     if result.returncode != 2:
         return ''
     return '{}:\n{}'.format(source, result.stderr)

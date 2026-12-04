@@ -151,3 +151,21 @@ def test_should_block_mv_moving_a_scratch_file_that_breaks_the_markdown_format_r
 def test_should_explain_the_format_check_when_a_markdown_move_is_blocked(sandbox):
     ran = sandbox.run(f"mv {sandbox.scratch}/review-guide.md docs/review-guide.md")
     assert "File copies require readable sources and may require Markdown format checks:" in ran.stderr
+
+
+def test_should_block_mv_onto_a_repo_markdown_file_when_the_prose_checker_is_not_executable(sandbox):
+    # An unexecutable checker must skip only that source's
+    # check and report it, never crash the guard: a crash
+    # exits 1, which Claude Code treats as non-blocking.
+    alt = sandbox.base / "alt"
+    shutil.copytree(HOOKS_DIR / "lib", alt / "hooks" / "lib", ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copy(GUARD, alt / "hooks" / GUARD.name)
+    (alt / "scripts").mkdir()
+    checker = alt / "scripts" / "check-prose-file.py"
+    shutil.copy(HOOKS_DIR.parent / "scripts" / "check-prose-file.py", checker)
+    checker.chmod(0o644)
+    ran = sandbox.run(
+        f"mv {sandbox.scratch}/review-guide.md docs/review-guide.md",
+        guard=alt / "hooks" / GUARD.name,
+    )
+    assert ran.code == 2
