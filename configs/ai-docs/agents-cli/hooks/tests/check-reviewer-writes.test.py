@@ -13,8 +13,10 @@ Usage:
 
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -25,6 +27,8 @@ SHIM = HOOKS_DIR / "check-reviewer-writes.sh"
 ALLOWED = 0
 BLOCKED = 2
 SESSION_CWD = "/work/repo"
+HOOK_SCRATCH_ROOTS = ("/tmp/", "/private/tmp/")
+SCRATCH_FREE_TEMP_ROOT = "/dev/shm"
 WRITE_TARGET_DENIAL = (
     "Blocked: this reviewer may write only verdict_*.md or verdict_*.html at the top level of a git worktree "
     "of this repo, verdict_*.md, verdict_*.html or layers_inferred_*.yaml in the working directory, or scratch "
@@ -180,25 +184,43 @@ class TestWriteToolTargets:
         assert allow_reason(result) == "this reviewer may persist its verdict to its verdict file (verdict_x.md)"
 
 
+def is_under_hook_scratch_roots(path):
+    return any(str(candidate).startswith(HOOK_SCRATCH_ROOTS) for candidate in (path, path.resolve()))
+
+
 @pytest.fixture
-def repos(tmp_path):
+def repo_base(tmp_path):
+    if not is_under_hook_scratch_roots(tmp_path):
+        yield tmp_path
+        return
+    try:
+        base = Path(tempfile.mkdtemp(prefix="reviewer-writes-repos.", dir=SCRATCH_FREE_TEMP_ROOT))
+    except OSError as error:
+        pytest.skip(f"NOT PROVEN: pytest tmp_path {tmp_path} sits under the hook's /tmp scratch roots, which the "
+                    f"hook allows, and {SCRATCH_FREE_TEMP_ROOT} is not writable ({error})")
+    yield base
+    shutil.rmtree(base, ignore_errors=True)
+
+
+@pytest.fixture
+def repos(repo_base):
     """A repo with a linked sibling worktree, an unrelated repo
     and a plain directory. Each sits under its own mktemp-style
     dir, whose unresolved /var path on macOS checks that
     directories are compared physically."""
-    repo = tmp_path / "repo"
+    repo = repo_base / "repo"
     (repo / "sub" / "dir").mkdir(parents=True)
     (repo / "other").mkdir()
     init_repo(repo)
     git(repo, "commit", "-q", "--allow-empty", "-m", "fixture base")
-    sibling = tmp_path / "worktrees" / "sibling"
+    sibling = repo_base / "worktrees" / "sibling"
     sibling.parent.mkdir()
     git(repo, "worktree", "add", "-q", str(sibling))
     (sibling / "core").mkdir()
-    unrelated = tmp_path / "unrelated"
+    unrelated = repo_base / "unrelated"
     unrelated.mkdir()
     init_repo(unrelated)
-    plain = tmp_path / "plain"
+    plain = repo_base / "plain"
     (plain / "sub").mkdir(parents=True)
     return {"repo": repo, "sibling": sibling, "unrelated": unrelated, "plain": plain}
 
