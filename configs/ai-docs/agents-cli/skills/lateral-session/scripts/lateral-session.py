@@ -20,12 +20,13 @@ Without --tool, the launcher detects the current CLI.
 --handoff-dest copies the tasklist, the notes and the scratchpad into a
 hand-off folder before the window opens: <dir>/tasklist.md,
 <dir>/scratchpad/notes.md and <dir>/scratchpad/*. All three sources are
-required.
+required. Symlinks inside the scratchpad are left out of the copy, and
+stderr reports how many were skipped.
 
 Exits 2 with a `lateral-session: refused` stderr prefix when $TMUX is
 unset, <repo-dir> does not exist, the tool is unknown, a hand-off source
-is missing or a value flag has no value; no window opens and nothing is
-copied.
+is missing, <dir> is a symlink or a value flag has no value; no window
+opens and nothing is copied.
 
 Fire-and-forget: no stdout, and tmux's exit code and stderr pass through
 on failure.
@@ -74,16 +75,29 @@ def check_handoff_sources(tasklist, notes, scratchpad):
         raise Refusal(f"missing hand-off scratchpad: {scratchpad or '<--scratchpad not passed>'}")
 
 
+def symlink_skipper(skipped_paths):
+    def ignore_symlinks(directory, names):
+        symlink_names = {name for name in names if os.path.islink(os.path.join(directory, name))}
+        skipped_paths.extend(os.path.join(directory, name) for name in symlink_names)
+        return symlink_names
+    return ignore_symlinks
+
+
 def copy_handoff(destination, *, tasklist, notes, scratchpad):
+    if os.path.islink(destination):
+        raise Refusal(f"hand-off destination is a symlink: {destination}")
+    skipped_paths = []
     try:
         os.makedirs(os.path.join(destination, "scratchpad"), exist_ok=True)
         shutil.copy(tasklist, os.path.join(destination, "tasklist.md"))
         shutil.copytree(scratchpad, os.path.join(destination, "scratchpad"), dirs_exist_ok=True,
-                        symlinks=True, copy_function=shutil.copy)
+                        ignore=symlink_skipper(skipped_paths), copy_function=shutil.copy)
         shutil.copy(notes, os.path.join(destination, "scratchpad", "notes.md"))
     except OSError as error:
         print(error, file=sys.stderr)
         raise Refusal(f"hand-off copy failed into: {destination}") from error
+    if skipped_paths:
+        print(f"lateral-session: skipped {len(skipped_paths)} symlinks in the hand-off scratchpad", file=sys.stderr)
 
 
 def launch_window(repo_dir, prompt_file, tool):
