@@ -104,12 +104,9 @@ See [`references/eval-workflow.md`](references/eval-workflow.md) for the full ru
 
 ## Public entry points
 
-To check the skill graph, supply the user-maintained skills directory to
-`python3 ~/.claude/scripts/check-skill-boundaries.py <skills-directory>`.
-The check reads the current tree, including new skills. It reports the caller,
-line and provider for each static private dependency. Use `--show-data` to
-inspect historical and fixture references separately. Review computed paths
-and natural-language instructions that cannot be resolved from literals.
+To check the skill graph, supply the user-maintained skills directory to `python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/check-skill-boundaries.py <skills-directory>`. The check reads the current tree, including new skills. It reports the caller, line and provider for each static private dependency.
+
+Use `--show-data` to inspect historical and fixture references separately. Review computed paths and natural-language instructions that cannot be resolved from literals.
 
 - [Instruction] CRITICAL: Call another skill only through its public entry point.
   - [Why] A provider can reorganize its implementation when every caller depends only on its public contract.

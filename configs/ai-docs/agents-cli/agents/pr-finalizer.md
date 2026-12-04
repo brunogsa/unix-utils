@@ -53,10 +53,10 @@ The repo's template is the base structure, never the thing being replaced.
 4. Write the file, then run these - see **Fixing what a gate flags** for which one you loop on and which one you only report:
 
    ```bash
-   ~/.claude/scripts/check-doc-format.py density <file>
+   ~/unix-utils/configs/ai-docs/agents-cli/scripts/check-doc-format.py density <file>
    ~/.claude/skills/create-pr/scripts/check-pr-body-size.py <file>
-   python3 ~/.claude/scripts/check-evidence-section.py --risk <tier> <file>
-   ~/.claude/scripts/check-pr-mermaid.py <file>
+   python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/check-evidence-section.py --risk <tier> <file>
+   ~/unix-utils/configs/ai-docs/agents-cli/scripts/check-pr-mermaid.py <file>
    ```
 
    Mermaid exit 0 passes; exit 3 means a diagram does not render, with mmdc's parse error on stderr; exit 4 means `mmdc` is not installed - stop and return that as a blocking caveat, never skip the gate.

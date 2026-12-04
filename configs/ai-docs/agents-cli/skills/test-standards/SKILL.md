@@ -14,7 +14,7 @@ Open `references/more-examples.md` only when a case falls outside the inline exa
 
 See [Skipped and redundant tests](references/skipped-and-redundant-tests.md) when encountering a skipped test or considering deleting or combining tests.
 
-For a coverage-taxonomy request, return the corner-case and failure-mode checklists from `~/.claude/scripts/read-coverage-taxonomy`. This read-only operation also supplies deterministic callers.
+For a coverage-taxonomy request, return the corner-case and failure-mode checklists from `~/unix-utils/configs/ai-docs/agents-cli/scripts/read-coverage-taxonomy`. This read-only operation also supplies deterministic callers.
 
 ## Test types
 
@@ -331,4 +331,4 @@ expect(myFunc(items)).toEqual(expectedFiltered);
 - [Instruction] Before refactoring or rewriting untested code, pin its current behavior with tests, then keep them green through the change.
   - [Why] Untested code has no suite to lean on, so pinned current behavior is the only proof the change is equivalent.
 
-  - [Example] For a shell script, `~/.claude/scripts/capture-script-behavior.py` records each row's stdout, stderr, exit code and fixture state, then replays it against the rewrite.
+  - [Example] For a shell script, `~/unix-utils/configs/ai-docs/agents-cli/scripts/capture-script-behavior.py` records each row's stdout, stderr, exit code and fixture state, then replays it against the rewrite.

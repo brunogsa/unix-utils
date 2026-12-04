@@ -34,7 +34,7 @@ Every non-shadow agent file carries these six `## ` headings, in this exact orde
 - [Instruction] Use `## ` (h2) for each of the six headings, never `### ` or deeper.
   - [Why] A deeper heading reads as a subsection of something else to both a skimming human and a heading-level script.
 
-The harness command `~/.claude/scripts/check-agent-contract.py <agents-directory>` validates frontmatter, heading order, heading level and non-empty content.
+The harness command `~/unix-utils/configs/ai-docs/agents-cli/scripts/check-agent-contract.py <agents-directory>` validates frontmatter, heading order, heading level and non-empty content.
 
 The `check-agent-contracts-before-stop.py` Stop gate runs it on each agent file a session edited.
 A broken contract blocks that stop instead of surviving to the next `performance-check` audit.

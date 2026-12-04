@@ -30,12 +30,12 @@ CHECKED_GLOBS = [
 ]
 
 
-# tdd-coder.md names the home-linked path on purpose: the
-# commit-evidence hook trusts only a capture script reached
-# through ~/.claude/scripts.
+# tdd-coder.md and tdd-red-verifier.md name the home-linked
+# path on purpose: the commit-evidence hook trusts only a
+# capture script reached through ~/.claude/scripts.
 #
-# Its frontmatter hooks also run through ~/.claude/hooks.
-EXEMPT_FILES = {"agents/tdd-coder.md"}
+# Their frontmatter hooks also run through ~/.claude/hooks.
+EXEMPT_FILES = {"agents/tdd-coder.md", "agents/tdd-red-verifier.md"}
 
 
 def _checked_files():
