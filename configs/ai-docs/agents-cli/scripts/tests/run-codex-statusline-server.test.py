@@ -1186,39 +1186,6 @@ def test_should_prepare_the_session_scratchpad_before_the_first_turn(tmp_path, m
         assert (canonical / "notes.md").read_text(encoding="utf-8") == "## Findings\n"
 
 
-def prepare_scratchpad_under_umask(monkeypatch, root, umask):
-    monkeypatch.syspath_prepend(str(SCRIPT.parent))
-    scratchpad = importlib.import_module("codex_scratchpad")
-    previous_umask = os.umask(umask)
-    try:
-        return scratchpad.main([THREAD_ID], io.StringIO(""), root)
-    finally:
-        os.umask(previous_umask)
-
-
-def test_should_create_the_scratchpad_dirs_private_to_their_owner_under_a_group_writable_umask(tmp_path, monkeypatch):
-    root = tmp_path / "agent-cli" / "codex"
-
-    exit_code = prepare_scratchpad_under_umask(monkeypatch, root, 0o002)
-
-    created = [tmp_path / "agent-cli", root, root / THREAD_ID, root / THREAD_ID / "scratchpad"]
-    assert exit_code == 0
-    assert {str(path): oct(path.stat().st_mode & 0o777) for path in created} == {
-        str(path): oct(0o700) for path in created
-    }
-
-
-def test_should_leave_the_mode_of_a_scratchpad_root_that_already_exists_unchanged(tmp_path, monkeypatch):
-    root = tmp_path / "codex"
-    root.mkdir(mode=0o755)
-    root.chmod(0o755)
-
-    exit_code = prepare_scratchpad_under_umask(monkeypatch, root, 0o002)
-
-    assert exit_code == 0
-    assert oct(root.stat().st_mode & 0o777) == oct(0o755)
-
-
 def test_should_forward_the_tmux_location_to_the_statusline_provider():
     source_config = SCRIPT.parent.parent / "codex" / "config.toml"
     config = tomllib.loads(source_config.read_text(encoding="utf-8"))

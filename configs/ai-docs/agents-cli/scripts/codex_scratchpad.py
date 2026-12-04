@@ -5,6 +5,7 @@ from pathlib import Path
 from codex_subagents import THREAD_ID_PATTERN
 
 CODEX_SCRATCH_ROOT = Path("/tmp/agent-cli/codex")
+PRIVATE_DIR_MODE = 0o700
 
 
 def scratchpad_path(thread_id, root=CODEX_SCRATCH_ROOT):
@@ -39,6 +40,24 @@ def reuse_legacy_scratchpad(scratchpad):
             pass
 
 
+def make_private_dirs(path):
+    missing = []
+    for directory in (path, *path.parents):
+        if directory.exists() or directory.is_symlink():
+            break
+        missing.append(directory)
+
+    for directory in reversed(missing):
+        try:
+            directory.mkdir(mode=PRIVATE_DIR_MODE)
+        except FileExistsError:
+            continue
+        directory.chmod(PRIVATE_DIR_MODE)
+
+    if not path.is_dir():
+        raise NotADirectoryError(f"{path} is not a directory")
+
+
 def read_thread_id(args, stdin, session_start):
     if session_start:
         payload = json.load(stdin)
@@ -53,7 +72,7 @@ def main(args, stdin, root=CODEX_SCRATCH_ROOT):
         if scratchpad is None:
             raise ValueError("Expected a Codex session ID")
         reuse_legacy_scratchpad(scratchpad)
-        scratchpad.mkdir(parents=True, exist_ok=True)
+        make_private_dirs(scratchpad)
     except (OSError, ValueError) as error:
         message = f"Could not prepare the Codex scratchpad. {error}"
         if session_start:
