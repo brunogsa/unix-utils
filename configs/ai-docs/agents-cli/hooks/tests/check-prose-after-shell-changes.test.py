@@ -81,9 +81,9 @@ class Fixture:
         env.update(env_set or {})
         return env
 
-    def run_hook(self, cwd, payload, *args, env_set=None):
+    def run_hook(self, cwd, payload, *args, env_set=None, script=SCRIPT):
         result = subprocess.run(
-            [*LAUNCHER, str(SCRIPT), *args],
+            [*LAUNCHER, str(script), *args],
             input=json.dumps(payload),
             capture_output=True,
             text=True,
@@ -93,18 +93,18 @@ class Fixture:
         )
         return Ran(result.returncode, result.stdout, result.stderr)
 
-    def mark(self, cwd, tool_use_id):
-        return self.run_hook(cwd, {"tool_name": "Bash", "tool_use_id": tool_use_id}, "--mark")
+    def mark(self, cwd, tool_use_id, script=SCRIPT):
+        return self.run_hook(cwd, {"tool_name": "Bash", "tool_use_id": tool_use_id}, "--mark", script=script)
 
-    def aftercheck(self, cwd, tool_use_id, env_set=None):
-        return self.run_hook(cwd, {"tool_name": "Bash", "tool_use_id": tool_use_id}, env_set=env_set)
+    def aftercheck(self, cwd, tool_use_id, env_set=None, script=SCRIPT):
+        return self.run_hook(cwd, {"tool_name": "Bash", "tool_use_id": tool_use_id}, env_set=env_set, script=script)
 
-    def run_command_with_hooks(self, cwd, command):
+    def run_command_with_hooks(self, cwd, command, script=SCRIPT):
         """Mark, run the command, then run the after-check, all
         in cwd under one tool_use_id."""
         self.calls += 1
         tool_use_id = f"toolu_01AfterCheck{self.calls}"
-        self.mark(cwd, tool_use_id)
+        self.mark(cwd, tool_use_id, script=script)
 
         # A later stamp needs a clock tick past the marker's.
         time.sleep(0.05)
@@ -115,7 +115,7 @@ class Fixture:
             stderr=subprocess.DEVNULL,
             check=False,
         )
-        return self.aftercheck(cwd, tool_use_id)
+        return self.aftercheck(cwd, tool_use_id, script=script)
 
 
 @pytest.fixture
@@ -181,6 +181,27 @@ class TestReportsWhatABashCommandLanded:
         assert ran.code == 2
         assert "x.md" in ran.stderr
         assert not fixture.marker(tool_use_id).exists()
+
+
+class TestFindsTheProseChecker:
+    def test_should_report_a_landed_markdown_file_when_the_hook_runs_through_a_symlink(self, fixture):
+        linked_hooks = fixture.base / "linked-hooks"
+        linked_hooks.mkdir()
+        linked_hook = linked_hooks / SCRIPT.name
+        linked_hook.symlink_to(SCRIPT)
+        ran = fixture.run_command_with_hooks(fixture.repo, f"cp {fixture.scratch}/a.md docs/x.md", script=linked_hook)
+        assert ran.code == 2
+        assert "hard-wrap" in ran.stderr
+
+    def test_should_block_and_name_the_checker_when_a_landed_file_cannot_be_checked(self, fixture):
+        lone_hooks = fixture.base / "lone-hooks"
+        lone_hooks.mkdir()
+        lone_hook = lone_hooks / SCRIPT.name
+        shutil.copy(SCRIPT, lone_hook)
+        ran = fixture.run_command_with_hooks(fixture.repo, f"cp {fixture.scratch}/a.md docs/x.md", script=lone_hook)
+        assert ran.code == 2
+        assert "check-prose-file.py" in ran.stderr
+        assert "x.md" in ran.stderr
 
 
 class TestStaysSilentWhenNothingToCheckChanged:

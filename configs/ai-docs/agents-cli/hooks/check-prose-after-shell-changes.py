@@ -35,8 +35,9 @@ import os
 import re
 import subprocess
 import sys
+from pathlib import Path
 
-CHECK_PROSE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "check-prose-file.py")
+CHECK_PROSE = Path(__file__).resolve().parent.parent / "scripts" / "check-prose-file.py"
 MARKER_DIR = os.path.join(os.environ.get("TMPDIR") or "/tmp", "claude-bash-prose-aftercheck")
 
 # why: the prose hook's own fix line says to re-issue the
@@ -111,14 +112,13 @@ def changed_since_marker(paths, marker):
 
 def check_file(path):
     try:
-        return subprocess.run([CHECK_PROSE, "--worktree", path], check=False).returncode
-    except (OSError, ValueError):
-        return 0
+        return subprocess.run([str(CHECK_PROSE), "--worktree", path], check=False).returncode
+    except (OSError, ValueError) as error:
+        print(f"check-prose-after-shell-changes: cannot run {CHECK_PROSE} on {path}: {error}", file=sys.stderr)
+        return 2
 
 
 def main():
-    if not os.access(CHECK_PROSE, os.X_OK):
-        return 0
     tool_use_id = read_tool_use_id()
     if not tool_use_id:
         return 0
