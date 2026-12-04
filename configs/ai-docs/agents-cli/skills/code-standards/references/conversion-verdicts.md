@@ -94,9 +94,9 @@ Every `convert` verdict below targets `py` - no script in either repo carries a 
 | `configs/ai-docs/agents-cli/hooks/tests/test-subagent-disallowed-tools-guard.sh` | convert | py | jq+here-doc; 156 lines (>128) | Delete - subject already converted to `check-subagent-tool-permissions.py` |
 | `configs/ai-docs/agents-cli/hooks/tests/test-subagent-model-guard.sh` | convert | py | jq+here-doc | Delete - subject already converted to `check-subagent-dispatch-policy.py` |
 | `configs/ai-docs/agents-cli/scripts/resolve-base-ref.sh` | stays-sh | py | no risky construct, <=128 lines | - |
-| `configs/ai-docs/agents-cli/scripts/statusline-tier.sh` | convert | py | awk+jq+here-doc; 827 lines (>128) | - |
+| `configs/ai-docs/agents-cli/scripts/statusline-tier.sh` | convert | py | awk+jq+here-doc; 827 lines (>128) | Converted to `statusline-tier.py`; the .sh is a shim until 2027-01-04 |
 | `configs/ai-docs/agents-cli/scripts/tests/test-resolve-base-ref.sh` | convert | py | 157 lines (>128) | Ported to pytest as `resolve-base-ref.test.py` - port already done |
-| `configs/ai-docs/agents-cli/scripts/tests/test-statusline-tier.sh` | convert | py | awk+jq+sed -E+here-doc; 2164 lines (>128) | Delete alongside subject's conversion |
+| `configs/ai-docs/agents-cli/scripts/tests/test-statusline-tier.sh` | convert | py | awk+jq+sed -E+here-doc; 2164 lines (>128) | Ported to pytest as `statusline-tier-{cost,tier,segments}.test.py` - port already done |
 | `configs/ai-docs/agents-cli/scripts/tests/test-tmux-window-title.sh` | convert | py | 742 lines (>128) | Delete - subject already converted to `tmux-window-title.py` |
 | `configs/ai-docs/agents-cli/scripts/tmux-window-title.sh` | convert | py | awk+sed -E; 526 lines (>128) | Converted to `tmux-window-title.py` - conversion already done |
 | `configs/ai-docs/agents-cli/skills/agent-standards/scripts/check-agent-contract.sh` | convert | py | awk; 252 lines (>128) | Converted to `check-agent-contract.py` - conversion already done |

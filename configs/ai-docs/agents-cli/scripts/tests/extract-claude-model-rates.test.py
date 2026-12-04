@@ -165,7 +165,7 @@ def test_it_should_fail_when_the_only_model_is_inside_a_nested_array(tmp_path):
 def resolve_installed_claude_binary():
     """The realpath of the installed `claude` binary this dev
     machine runs, or None when no such binary can be found -
-    mirrors statusline-tier.sh's own claude_binary_path fallback
+    mirrors statusline_tier.paths.claude_binary's fallback
     order."""
     candidate = shutil.which("claude")
     if not candidate:

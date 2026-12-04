@@ -11,7 +11,7 @@
       {
         "id": "tier",
         "type": "custom-command",
-        "commandPath": "$HOME/.claude/scripts/statusline-tier.sh tier",
+        "commandPath": "$HOME/.claude/scripts/statusline-tier.py tier",
         "timeout": 4000,
         "merge": "no-padding"
       },
@@ -34,7 +34,7 @@
       {
         "id": "advisor",
         "type": "custom-command",
-        "commandPath": "$HOME/.claude/scripts/statusline-tier.sh advisor"
+        "commandPath": "$HOME/.claude/scripts/statusline-tier.py advisor"
       },
       {
         "id": "sep-1",
@@ -65,20 +65,20 @@
       {
         "id": "session-cost",
         "type": "custom-command",
-        "commandPath": "$HOME/.claude/scripts/statusline-tier.sh session-cost",
+        "commandPath": "$HOME/.claude/scripts/statusline-tier.py session-cost",
         "timeout": 4000,
         "color": "green"
       },
       {
         "id": "subagent-cost",
         "type": "custom-command",
-        "commandPath": "$HOME/.claude/scripts/statusline-tier.sh subagent-cost",
+        "commandPath": "$HOME/.claude/scripts/statusline-tier.py subagent-cost",
         "timeout": 4000
       },
       {
         "id": "duration",
         "type": "custom-command",
-        "commandPath": "$HOME/.claude/scripts/statusline-tier.sh duration"
+        "commandPath": "$HOME/.claude/scripts/statusline-tier.py duration"
       }
     ],
     [
@@ -160,7 +160,7 @@
       {
         "id": "spend-limit",
         "type": "custom-command",
-        "commandPath": "$HOME/.claude/scripts/statusline-tier.sh spend-limit"
+        "commandPath": "$HOME/.claude/scripts/statusline-tier.py spend-limit"
       }
     ]
   ],

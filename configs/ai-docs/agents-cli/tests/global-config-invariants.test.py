@@ -144,8 +144,8 @@ class TestInstallScriptContract:
     def test_should_fail_when_the_orphaned_codeburn_npm_global_install_line_survives(self):
         assert install_lines().count("npm install -g codeburn") == 0
 
-    def test_should_install_or_symlink_statusline_tier_sh_via_install_sh(self):
-        assert count_matching("statusline-tier.sh") > 0
+    def test_should_install_or_symlink_statusline_tier_py_via_install_sh(self):
+        assert count_matching("statusline-tier.py") > 0
 
     def test_should_stay_a_no_op_on_re_run_for_the_section_claude_hud_previously_occupied(self):
         counts = [

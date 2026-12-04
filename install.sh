@@ -532,7 +532,7 @@ rm -fr ~/.claude/commands ~/.claude/skills ~/.claude/scripts ~/.claude/agents
 ln -sf ~/unix-utils/configs/ai-docs/agents-cli/AGENTS.md ~/.claude/CLAUDE.md
 ln -sf ~/unix-utils/configs/ai-docs/agents-cli/skills ~/.claude/
 
-# This directory-level symlink covers statusline-tier.sh
+# This directory-level symlink covers statusline-tier.py
 # (the ccstatusline Custom Command widget script) too.
 #
 # No separate ln -sf line is needed for it specifically.
