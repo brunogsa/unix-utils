@@ -1,16 +1,13 @@
 #!/usr/bin/env python3
-import importlib.util
 import json
 import os
 import re
 import shlex
 import sys
 from enum import Enum
-from pathlib import Path
 
 from lib.hook_vendor_adapter import BLOCKING_EXIT_CODE
-
-LIB_DIR = Path(__file__).resolve().parent / "lib"
+from lib.lib_modules import load_lib_module
 
 UNBOUNDED_PRODUCERS = frozenset({"strings"})
 FILTER_STAGES = frozenset({"grep", "egrep", "fgrep", "rg", "ugrep", "sed", "awk"})
@@ -63,13 +60,6 @@ Allowed: anything it cannot parse, since a hang is recoverable by a kill
 stdin: the PreToolUse JSON payload; tool_input.command holds the shell command
 stderr: the denial message, when blocking
 exit: 0 to allow, 2 to block""")
-
-
-def load_lib_module(name):
-    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), LIB_DIR / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def get_command(stdin_text):

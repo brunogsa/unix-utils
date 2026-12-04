@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 import collections
-import importlib.util
 import json
 import os
 import re
@@ -14,6 +13,7 @@ from lib.file_copy_operands import atomic_write, copy_arguments, landed_path
 from lib.hook_vendor_adapter import BLOCKING_EXIT_CODE, read_hook_call
 from lib.in_place_edit_scripts import is_plain_replace_all
 from lib.inline_program_writes import interpreter_write_targets
+from lib.lib_modules import load_lib_module
 from lib.shell_write_tokens import (
     arguments_after,
     has_in_place_flag,
@@ -50,13 +50,6 @@ PLAIN_FILE_NAME = re.compile(r"^[A-Za-z0-9_.-]+$")
 
 Segment = collections.namedtuple("Segment", "exe tokens cwd is_piped_into upstream_cat_sources")
 CopyWrite = collections.namedtuple("CopyWrite", "destination source_path is_directory")
-
-
-def load_lib_module(name):
-    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), LIB_DIR / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 parse_shell_command = load_lib_module("parse-shell-command")

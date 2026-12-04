@@ -8,6 +8,8 @@ LIB_PATH = Path(__file__).resolve().parent.parent / "shell_write_tokens.py"
 
 def _load_module():
     spec = importlib.util.spec_from_file_location("shell_write_tokens", LIB_PATH)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot build an import spec for {LIB_PATH}")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

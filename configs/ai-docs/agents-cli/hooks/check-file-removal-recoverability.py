@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
 import glob
-import importlib.util
 import os
 import re
 import shlex
 import subprocess
 import sys
-from pathlib import Path
 
 from lib.hook_vendor_adapter import BLOCKING_EXIT_CODE, read_hook_call
+from lib.lib_modules import load_lib_module
 
-LIB_DIR = Path(__file__).resolve().parent / "lib"
 UNPARSEABLE = "__UNPARSEABLE__"
 COMMAND_WRAPPERS = frozenset({"sudo", "command", "env", "nice", "nohup", "time", "xargs"})
 ENV_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
@@ -39,13 +37,6 @@ Each rm target is judged by the git repo that owns it:
 stdin: the PreToolUse JSON payload; tool_input.command holds the shell command
 stderr: the blocked targets, when blocking
 exit: 0 to allow, 2 to block (stdin that is no JSON object blocks too)""")
-
-
-def load_lib_module(name):
-    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), LIB_DIR / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def git(args, cwd):
