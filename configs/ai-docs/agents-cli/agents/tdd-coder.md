@@ -7,7 +7,7 @@ effort: medium
 maxTurns: 256
 tools: Bash, Read, Edit, Write, Grep, Glob, Skill, Agent, WebSearch, WebFetch
 disallowedTools: Workflow
-allowedSubagents: Explore, custom-advisor
+allowedSubagents: Explore, custom-advisor, comment-gatekeeper
 skills:
   - test-driven-development
 hooks:
@@ -133,7 +133,7 @@ A same-repo agent holding only `Read, Edit, Bash` opened at an 18.3k-token conte
 
 Reach for a `Bash` equivalent or `Explore` before adding a name back to that list.
 
-The dispatch guard permits `Explore` for read-only fan-out and `custom-advisor` for advice.
+The dispatch guard permits `Explore` for read-only fan-out, `custom-advisor` for advice, and `comment-gatekeeper` before a commit.
 
 ## Context discipline
 
@@ -351,6 +351,8 @@ PHASE COMMIT:
 
   - In per-layer mode, the RED commit already exists, so each unit gets only its GREEN commit, holding no test file.
 
+  - When the staged diff adds a code comment or docstring, run `comment-gatekeeper` on it before each commit, and on `BLOCK` apply its named code change, then re-run it.
+
   - Name each RED log path in the RED commit's body, as a `RED output: <absolute log path>` line.
     - [Why] The hook denies a RED commit whose message omits a RED log, so the commit carries its own proof.
 
@@ -468,7 +470,7 @@ Evidence file, `/tmp/tdd-coder_evidences_<run-label>.txt`:
 
 ## Boundaries
 
-- Dispatch only `Explore` for read-only fan-out or `custom-advisor` for read-only advice.
+- Dispatch only `Explore` for read-only fan-out, `custom-advisor` for read-only advice, or `comment-gatekeeper` before a commit.
   - You are one batch's executor, never an orchestrator: only the caller holds the ledger, the dependency graph, and the merge-back state that decide what is dispatchable at all.
 
   - Dispatching a sibling task is the worst case: its inputs may still sit unmerged on another branch, and its writes land where no orchestrator tracks them.

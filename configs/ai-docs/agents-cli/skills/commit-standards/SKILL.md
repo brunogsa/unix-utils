@@ -73,6 +73,9 @@ A second paragraph goes inside the same quotes." -m "Co-Authored-By: Claude Sonn
   - [Why] We want frequent small commits, and those only stay cheap if each one's tool overhead and context noise stay minimal.
   - [Example] Don't inspect `git log` or prior commits to learn commit style - the format here is authoritative across all repos.
 
+- [Instruction] Before a commit whose staged diff adds a code comment or docstring, get an `ALLOW` from `agent(subAgent=comment-gatekeeper)`, applying each code change a `BLOCK` names.
+  - [Why] Authors rate their own comments as needed, so only a fresh context reliably holds new comments to the doc-standards keep-list.
+
 - [Instruction] The index is a repo-global singleton with no owner - before any operation reads then acts on it, the committer must own its current state or abort.
   - [Why] A repo-global index has no owner, so reading it now and acting later is racy - abort closes that gap.
 

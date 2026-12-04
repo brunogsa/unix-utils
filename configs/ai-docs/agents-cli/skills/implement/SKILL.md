@@ -331,6 +331,8 @@ On expiry, call `TaskStop` on the subagent - the dispatch resolves as a `timeout
 
 Before the first dispatch that needs it, load [`references/coder-metrics-check.md`](references/coder-metrics-check.md): coders cannot spawn the inspector, so you build the tool map and relay their `ask` records.
 
+Both coders run `comment-gatekeeper` before every commit that adds a comment; [`references/comment-gate.md`](references/comment-gate.md) covers what its verdict means for acceptance.
+
 The subagent runs the per-task lifecycle. Its invariant discipline lives in its own agent file: `tdd-coder.md` or `direct-coder.md`.
 
 The prompt pushes only the per-task data below.

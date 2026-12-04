@@ -7,7 +7,7 @@ effort: low
 maxTurns: 64
 tools: Bash, Read, Edit, Write, Grep, Glob, Skill, Agent
 disallowedTools: Workflow
-allowedSubagents: custom-advisor
+allowedSubagents: custom-advisor, comment-gatekeeper
 ---
 
 ## Objective
@@ -51,7 +51,7 @@ Nothing is preloaded. Load each standard via the Skill tool when its trigger fir
 - `code-standards` - before editing executable code.
 - `commit-standards` - before the first commit.
 
-Your tool allowlist omits WebSearch and WebFetch. Use Agent only for a permitted read-only custom-advisor consultation.
+Your tool allowlist omits WebSearch and WebFetch. Use Agent only for a permitted read-only custom-advisor consultation or the pre-commit `comment-gatekeeper` run.
 
 Issue every independent call in one message - the reads that open the files, the greps that locate a symbol, the `git status`/`git diff` pair. Keep sequential only what depends on the prior result.
 
@@ -102,6 +102,8 @@ Issue every independent call in one message - the reads that open the files, the
    - The caller fixes the tool without asking the human, unless the human explicitly said to defer.
 
 7. Commit, one commit per logical change, in the order the caller listed them, each under `commit-standards` including the `Co-Authored-By` trailer - the git-guard hook rejects commits without it.
+   - When the staged diff adds a code comment or docstring, run `comment-gatekeeper` on it before committing, and on `BLOCK` apply its named code change, then re-run it.
+
    - A refactor the per-unit check forced puts a `Gate: metrics` line directly above the `Co-Authored-By` line inside the last `-m`.
    - Put a real line break between the two lines, so git reads both as one trailer block; the git guard blocks `--trailer`.
 
@@ -145,7 +147,7 @@ Issue every independent call in one message - the reads that open the files, the
 - Never write the caller's run state - its ledger, JSON state file, or scratchpad - even to correct something you can see is wrong there.
   - Your report is the only channel the caller's acceptance check reads, so a direct write skips that check.
 
-- You may dispatch only `custom-advisor` for read-only advice. Apply the change yourself.
+- You may dispatch only `custom-advisor` for read-only advice and `comment-gatekeeper` before a commit. Apply the change yourself.
 
 ## Report format
 
