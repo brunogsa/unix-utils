@@ -6,7 +6,7 @@ A stacked run reaches here too, and both edits below still apply to the unit as 
 
 Its *additional* per-task layer records are [`stacked-by-task-batch-end.md`](stacked-by-task-batch-end.md)'s, written in the same pass; on a stacked run the branch recorded here is the unit's topmost layer.
 
-**Dispatched from inside §8.1, right after its always-run push** (`batch-end-review.md`'s §8.1 step 2) - the separate opt-in PR step reached from the same place lives in [`batch-end-pr.md`](batch-end-pr.md).
+**Dispatched from inside §8.1, right after its always-run push** (`batch-end-review.md`'s §8.1 step 2) - the separate opt-in PR step, run later at §8.4 after both gates, lives in [`batch-end-pr.md`](batch-end-pr.md).
 
 ## Branch record & PR-level status marker
 

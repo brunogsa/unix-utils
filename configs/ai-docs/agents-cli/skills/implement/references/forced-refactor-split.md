@@ -4,7 +4,7 @@ Read this only from the first step of `batch-end-review.md`'s Finalize section (
 
 ## When it runs
 
-Only when `pr.wanted: true`, because the split needs an open PR to move commits out of.
+Only when `pr.wanted: true`, because the split exists to give the refactors their own PR. It runs before Finalize opens any PR, so no PR has to be closed or retargeted.
 
 - **Every run with no PR skips it**, which includes a default-branch run such as `unix-utils`, where forced refactors stay as commits in the batch and get no extra PR.
 
@@ -51,11 +51,9 @@ Read `outcome` in the JSON.
 
   - Those pushes replace the next step's plain re-push for the feature branch.
 
-  - Open a draft PR for each branch through the same `pr-creator` dispatch [`batch-end-pr.md`](batch-end-pr.md) owns.
+  - Finalize's PR step then opens one PR per branch instead of the feature PR, through the same `pr-creator` dispatch [`batch-end-pr.md`](batch-end-pr.md) owns.
 
-  - Base the `a` PR on the feature PR's base and the `b` PR on the `a` branch, per the base rule in [`batch-end-pr.md`](batch-end-pr.md) and [`stacked-prs.md`](stacked-prs.md).
-
-  - Close the original feature PR with a comment linking both new PRs, because GitHub cannot change a PR's head branch to the `b` branch.
+  - Base the `a` PR on the unit's base and the `b` PR on the `a` branch, per the base rule in [`batch-end-pr.md`](batch-end-pr.md) and [`stacked-prs.md`](stacked-prs.md).
 
   - Have the package list the moved commits and both new PRs, so the human reviews what left the feature PR.
 

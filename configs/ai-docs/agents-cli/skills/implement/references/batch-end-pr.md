@@ -1,6 +1,6 @@
 # Batch-end - open the PR
 
-When draft PRs are enabled, open the draft after §8.1’s push and before either gate. §8.4 refreshes it after fixes. PR-label branch and status updates always follow [the branch-record procedure](batch-end-pr-branch-record.md).
+When PRs are enabled, open the PR at Finalize step 4 of §8.4, after both gates and the re-push, so its description is written once from the final diff and evidence. PR-label branch and status updates follow [the branch-record procedure](batch-end-pr-branch-record.md) at §8.1.
 
 ## Rate the tier first
 
@@ -20,7 +20,7 @@ It composes the body and creates (or updates) the PR - the orchestrator never wr
 
   It ignores every requirement below.
 
-**The branch is already on the remote - §8.1's step 1 pushed it before this section is reached.**
+**The branch is already on the remote - §8.1 pushed it and Finalize re-pushed the gate fixes before this section is reached.**
 
 A pushed branch with no PR is normal: pushing doesn't depend on a PR being wanted.
 

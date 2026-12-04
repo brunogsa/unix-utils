@@ -29,7 +29,7 @@ The [implement skill](../SKILL.md) defines the workflow. The diagrams and pseudo
 
 - **Plan ID leak** - An internal task ID or PR label in a commit message whose readers lack the plan context.
 
-- **Quality-gate publication hold** - An unresolved fix judgment or a missing or failed required check on the final commit. It stops branch splitting, re-push, and draft refresh.
+- **Quality-gate publication hold** - An unresolved fix judgment or a missing or failed required check on the final commit. It stops branch splitting, re-push, and opening the pull request.
 
 - **Stack mode** - Native mode uses `gh-stack` for a linear cross-unit chain. Merge mode supports multiple parents and serves as the fallback.
 
@@ -59,9 +59,9 @@ flowchart TD
   dispatch["Dispatch and evaluate its report"]
   advance["Record failures and advance"]
   push["Push and record the branches"]
-  draft["Open and link draft pull requests"]
   gates["Run review and full-suite gates"]
-  package["Refresh proof and package the delivery"]
+  package["Split refactors, re-push, and write proof"]
+  draft["Open pull requests and print the package"]
   halt["Halt or close the invocation"]
   deploy["Resume after deployment"]
   finished(["Invocation ends"])
@@ -87,15 +87,15 @@ flowchart TD
   advance -->|"Wait for sibling"| advance
   advance -->|"Unit ready for gates"| push
   advance -->|"Cannot proceed"| halt
-  push -->|"Branch state recorded"| draft
+  push -->|"Branch state recorded"| gates
   push -->|"Push fails"| halt
-  draft -->|"Draft ready or skipped"| gates
-  draft -->|"Draft fails"| halt
   gates -->|"Checks pass or are disabled"| package
   gates -->|"Required check cannot clear"| halt
-  package -->|"Next delivery unit"| unit
-  package -->|"Push or draft refresh fails"| halt
-  package -->|"Final delivery, with CI watch if enabled"| finished
+  package -->|"Proof written"| draft
+  package -->|"Push fails"| halt
+  draft -->|"Next delivery unit"| unit
+  draft -->|"Pull request dispatch fails"| halt
+  draft -->|"Final delivery, with CI watch if enabled"| finished
   halt --> finished
   deploy --> finished
 
@@ -133,7 +133,7 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
-Use a plan without a spec when the plan resolves on its own. Default to no worktree and one PR per unit. Draft a PR unless the repository commits directly.
+Use a plan without a spec when the plan resolves on its own. Default to no worktree and one PR per unit. Open a PR after the gates unless the repository commits directly.
 
 Enable the quality gate and its auto-fixes. Enable the full-suite gate for eligible units. Continuous integration (CI) watch and its review-thread fixes default to enabled. Use `--no-watch` to skip the watch or `--no-watch-auto-solve` to watch without applying fixes to review threads.
 
@@ -229,11 +229,11 @@ flowchart TD
   n16["16. Step 2.2 · Number applicable batch-end reminders in order"]:::state
   subgraph reminders["Seed each applicable batch-end reminder upfront so it survives compaction"]
     direction TB
-    n16a["16a. Add a [Reminder] for pushing, recording the branch, and opening the draft"]:::state
-    n16b["16b. Add a [Reminder] for the plan ID leak check before opening the draft"]:::state
+    n16a["16a. Add a [Reminder] for pushing and recording the branch"]:::state
+    n16b["16b. Add a [Reminder] for the plan ID leak check before the gates"]:::state
     n16c["16c. Add a [Reminder] for the quality gate when enabled"]:::state
     n16d["16d. Add a [Reminder] for the full-suite gate when enabled"]:::state
-    n16e["16e. Add a [Reminder] for re-push, refresh, and the review package"]:::state
+    n16e["16e. Add a [Reminder] for re-push, opening the pull request, and the review package"]:::state
     n16a --> n16b --> n16c --> n16d --> n16e
   end
   n17["17. Step 2.3 · Write all unit state files and scratchpad notes"]:::state
@@ -446,46 +446,7 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
-A failed remote push goes to **Halt or close the invocation**. The leak check runs even on the by-hand route and that route skips its re-push. Either delivery shape proceeds to **Open and link draft pull requests**.
-
-### Open and link draft pull requests
-
-~~~mermaid
-flowchart TD
-  n37{"37. Draft pull request requested on the remote route?"}
-  n37a["37a. Load draft pull request rules"]:::skill
-  n37c["37c. Record risk tier and required after-deploy verification"]:::state
-  n37b{"37b. Is the unit stacked?"}
-  n37b1["37b1. Open and record drafts bottom-up via pr-creator (agent-pinned · background · serial)"]:::dispatch
-  n37b2{"37b2. Every layer's draft opened?"}
-  n37b2a["37b2a. Register the unit's layer stack from its top branch"]:::hook
-  n37b3["37b3. Open and record unit draft via pr-creator (agent-pinned · background · serial)"]:::dispatch
-  n37b4{"37b4. Unit draft opened or updated?"}
-  n38{"38. Native cross-unit stack at its final pull request?"}:::skill
-  n39["39. Link cross-unit stack, falling back to merge mode if linking fails"]:::hook
-
-  n37 -->|"Yes"| n37a
-  n37a --> n37c --> n37b
-  n37b -->|"Yes"| n37b1
-  n37b1 --> n37b2
-  n37b2 -->|"Yes"| n37b2a
-  n37b2a --> n38
-  n37b -->|"No"| n37b3
-  n37b3 --> n37b4
-  n37b4 -->|"Yes"| n38
-  n38 -->|"Yes"| n39
-
-  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
-  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
-  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
-  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
-  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
-  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
-~~~
-
-After each successful create or update, record its PR number under Artifacts in `notes.md` for the run's final watch.
-
-A failed draft dispatch goes to **Halt or close the invocation**. A failed within-unit link is reported in the package. With no draft, no cross-unit link needed, or a completed link attempt, continue to **Run review and full-suite gates**.
+A failed remote push goes to **Halt or close the invocation**. The leak check runs even on the by-hand route and that route skips its re-push. Either delivery shape proceeds to **Run review and full-suite gates**; no pull request opens before the gates.
 
 ### Run review and full-suite gates
 
@@ -531,42 +492,74 @@ Pass the spec or `none`, plan, task IDs, batch base, and risk tier to `/quality-
 
 The runner owns the repository-wide lint, test, and repair loop. Pass the baseline failures, inventory, and log path. Count this dispatch against the run budget.
 
-A green result, green with exceptions, or disabled suite proceeds to **Refresh proof and package the delivery**. A publication hold, missing baseline, remaining batch failures, or timeout goes to **Halt or close the invocation**.
+A green result, green with exceptions, or disabled suite proceeds to **Split refactors, re-push, and write proof**. A publication hold, missing baseline, remaining batch failures, or timeout goes to **Halt or close the invocation**.
 
-### Refresh proof and package the delivery
+### Split refactors, re-push, and write proof
 
 ~~~mermaid
 flowchart TD
-  n44["44. Step 8.4 · Split forced refactors when a draft was requested and opened"]:::hook
+  n44["44. Step 8.4 · Split forced refactors when a pull request is wanted"]:::hook
   n45{"45. New commits to push on the remote route?"}
-  n45a["45a. Re-push explicit branch refspecs before refreshing the draft"]:::gate
+  n45a["45a. Re-push explicit branch refspecs"]:::gate
   n45b{"45b. Re-push succeeded?"}
   n46["46. Write the delivery report at final HEAD"]:::state
   n47["47. Check links and re-capture stale proof"]
   n48["48. Clean up verification resources and mark dead proof links NOT PROVEN"]:::state
-  n49{"49. Existing draft with new commits or moved refactors?"}
-  n49a["49a. Refresh draft via pr-creator (agent-pinned · background · serial)"]:::dispatch
-  n49b{"49b. Refresh succeeded and PR number recorded?"}
-  n50{"50. Was a draft opened or updated?"}
-  n50a["50a. Verify the authored description has the guide for final HEAD"]:::skill
-  n51["51. Step 8.4 · Print review package and complete remaining reminders"]:::state
-  n51a["51a. Set watching and call /watch-pr with opened PRs and watch policy"]:::skill
-  n52["52. Mark presented and remove unit state and final expected marker"]:::state
-  n53{"53. Pull request labels remaining?"}
 
   n44 --> n45
   n45 -->|"Yes"| n45a
   n45a --> n45b
   n45b -->|"Yes"| n46
   n45 -->|"No"| n46
-  n46 --> n47 --> n48 --> n49
-  n49 -->|"Yes"| n49a
-  n49a --> n49b
-  n49b -->|"Yes"| n50
-  n49 -->|"No"| n50
-  n50 -->|"Yes"| n50a
+  n46 --> n47 --> n48
+
+  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
+  classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
+  classDef dispatch fill:#dbeafe,stroke:#2563eb,stroke-width:2px
+  classDef state fill:#dcfce7,stroke:#16a34a,stroke-width:2px
+  classDef skill fill:#f3e8ff,stroke:#9333ea,stroke-width:2px
+  classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
+~~~
+
+When the split moves commits, push the refactor branch and the behavior branch. The next phase opens one pull request per split branch instead of the feature pull request.
+
+Before resuming this phase, confirm a clear publication result when quality-gate ran. A held or missing result goes to **Halt or close the invocation** before any branch mutation or pull request.
+
+A kept outcome leaves the commits on the feature branch. A conflict leaves them in place and adds its finding to the package. Without a wanted pull request, report the skipped split in the package.
+
+A push failure goes to **Halt or close the invocation** without printing a package. Otherwise continue to **Open pull requests and print the package**.
+
+### Open pull requests and print the package
+
+~~~mermaid
+flowchart TD
+  n37{"37. Pull request requested on the remote route?"}
+  n37a["37a. Load pull request rules"]:::skill
+  n37c["37c. Record risk tier and required after-deploy verification"]:::state
+  n37b{"37b. Is the unit stacked?"}
+  n37b1["37b1. Open and record pull requests bottom-up via pr-creator (agent-pinned · background · serial)"]:::dispatch
+  n37b2a["37b2a. Register the unit's layer stack from its top branch"]:::hook
+  n37b3["37b3. Open and record the unit pull request via pr-creator (agent-pinned · background · serial)"]:::dispatch
+  n38{"38. Native cross-unit stack at its final pull request?"}:::skill
+  n39["39. Link cross-unit stack, falling back to merge mode if linking fails"]:::hook
+  n50a["50a. Verify the authored description has the guide for final HEAD"]:::skill
+  n51["51. Step 8.4 · Print review package and complete remaining reminders"]:::state
+  n51a["51a. Set watching and call /watch-pr with opened PRs and watch policy"]:::skill
+  n52["52. Mark presented and remove unit state and final expected marker"]:::state
+  n53{"53. Pull request labels remaining?"}
+
+  n37 -->|"Yes"| n37a
+  n37 -->|"No"| n51
+  n37a --> n37c --> n37b
+  n37b -->|"Yes"| n37b1
+  n37b1 -->|"Every layer opened"| n37b2a
+  n37b2a --> n38
+  n37b -->|"No"| n37b3
+  n37b3 -->|"Opened"| n38
+  n38 -->|"Yes"| n39
+  n39 --> n50a
+  n38 -->|"No"| n50a
   n50a --> n51
-  n50 -->|"No"| n51
   n51 -->|"Final unit, watch enabled, PRs to watch"| n51a
   n51a --> n52
   n51 -->|"No watch for this unit"| n52
@@ -580,13 +573,11 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
-When the split moves commits, push the refactor branch and the rewritten feature branch with its explicit lease. Open and record the refactor draft, retarget the feature draft, and force a refresh.
+The pull request opens after both gates, so its description is written once from the final diff and evidence. A stacked unit opens its layers in the same gate-then-PR order.
 
-Before resuming this phase, confirm a clear publication result when quality-gate ran. A held or missing result goes to **Halt or close the invocation** before any branch or draft mutation.
+After each successful create, record its PR number under Artifacts in `notes.md` for the run's final watch.
 
-A kept outcome leaves the commits on the feature branch. A conflict leaves them in place and adds its finding to the package. Without a draft, report the skipped split in the package.
-
-A push or draft refresh failure goes to **Halt or close the invocation** without printing a package. Start each remaining PR unit at branch checkout.
+A failed pull request dispatch goes to **Halt or close the invocation**. A failed within-unit link is reported in the package. Start each remaining PR unit at branch checkout.
 
 Verify the guide in the authored description at the final commit. Set the watch phase before polling. Pass recorded PR numbers and the watch auto-solve setting to `/watch-pr`, then report its CI outcomes.
 
@@ -668,8 +659,8 @@ def implement(invocation):
 
     # 4 · Step 1.2 · State one assumptions block and persist the options below.
     # Default to no worktree, no task stack, quality gate and auto-fix on,
-    # a local full suite only when eligible, and draft PR unless the repo
-    # commits directly. Resolve the base and ticket, default both watch choices
+    # a local full suite only when eligible, and a PR after the gates unless
+    # the repo commits directly. Resolve the base and ticket, default both watch choices
     # to yes, and warn when more than four PRs would open. Honor explicit choices.
     options = state_defaults_and_overrides(invocation, plan)
     if not options.stacked:                                              # 5 · Step 1.2
@@ -718,13 +709,13 @@ def implement(invocation):
         seed_all_unit_task_entries(unit)                                  # 15 · Step 2.1
         # 16 · Step 2.2 · Number the reminders actually seeded for this unit.
         with number_and_prefix_reminders(unit):
-            remind("Push, record branch, and open draft")                 # 16a ·
+            remind("Push and record branch")                              # 16a ·
             remind("Check plan ID leaks")                                 # 16b ·
             if options.quality_gate:
                 remind("Run quality gate")                                # 16c ·
             if unit.full_suite:
                 remind("Run full-suite gate")                             # 16d ·
-            remind("Re-push, refresh draft, and package")                 # 16e ·
+            remind("Re-push, open PR, and package")                       # 16e ·
     # 17 · Step 2.3 · Create JSON for every unit plus scratchpad notes.
     # Restart interrupted task execution with fresh state and keep it updated.
     persist_all_run_state(units, options, stack)
@@ -864,22 +855,7 @@ def publish_and_gate(unit):
     if state.stack.wanted:                                                    # 36 ·
         record_each_task_layer_branch(unit)                                    # 36a ·
 
-    prs = []
-    if options.draft_pr and route != "by-hand":                                # 37 ·
-        load("batch-end-pr")                                                  # 37a ·
-        record_risk_and_after_deploy_verification(unit)                         # 37c ·
-        if state.stack.wanted:                                                 # 37b ·
-            prs = create_and_record_layer_drafts_serially_bottom_up(unit)                  # 37b1 ·
-            if not all_layer_drafts_opened(prs):                                 # 37b2 ·
-                raise HaltRequired(unit)
-            link_unit_stack_or_note_failure(prs)                                # 37b2a ·
-        else:
-            prs = [dispatch_pr_creator_and_record_unit_draft(unit)]                     # 37b3 ·
-            if not prs[0].opened:                                               # 37b4 ·
-                raise HaltRequired(unit)
-        if is_last_label_in_native_mode(unit):                                  # 38 ·
-            link_cross_unit_stack_or_write_merge_mode(prs)                      # 39 ·
-
+    # No PR opens before the gates: the PR is written once, from final evidence.
     if options.quality_gate:                                                    # 40 ·
         gate = call_quality_gate(plan, unit.task_ids, spec=spec or "none",       # 41 · Step 8.2
                                  base=state.batch_base_sha, risk_tier=risk_tier,
@@ -904,9 +880,10 @@ def publish_and_gate(unit):
                 raise HaltRequired(unit)
 
     # On resume, confirm the recorded publication result again before Finalize.
-    split = skip_split_for_no_draft()
-    if options.draft_pr and prs:                                                # 44 · Step 8.4
-        split = split_forced_refactors_and_apply_outcome_or_halt(unit)
+    split = skip_split_for_no_pr()
+    wants_pr = options.pr and route != "by-hand"
+    if wants_pr:                                                                # 44 · Step 8.4
+        split = split_forced_refactors_and_push_or_halt(unit)
     new_commits = unit_has_new_commits(unit)
     if route != "by-hand" and new_commits and not split.moved:                  # 45 ·
         pushed = repush_explicit_refs(unit)                                       # 45a ·
@@ -915,12 +892,24 @@ def publish_and_gate(unit):
     report = write_delivery_report_at_head(unit)                                  # 46 ·
     check_links_and_recapture_stale_proof(report)                                  # 47 ·
     cleanup_and_mark_dead_proof_links(report)                                      # 48 ·
-    if prs and (new_commits or split.moved):                                      # 49 ·
-        refreshed = refresh_drafts_with_pr_creator(prs)                           # 49a ·
-        record_each_successful_pr_in_notes(refreshed)
-        if refreshed.failed:                                                    # 49b ·
-            raise HaltRequired(refreshed.failure)
-    if prs:                                                                        # 50 ·
+
+    prs = []
+    if wants_pr:                                                                  # 37 ·
+        load("batch-end-pr")                                                      # 37a ·
+        record_risk_and_after_deploy_verification(unit)                             # 37c ·
+        if state.stack.wanted:                                                     # 37b ·
+            prs = create_and_record_layer_prs_serially_bottom_up(unit)              # 37b1 ·
+            if not all_layer_prs_opened(prs):
+                raise HaltRequired(unit)
+            link_unit_stack_or_note_failure(prs)                                    # 37b2a ·
+        else:
+            # One PR per split branch when the split moved commits.
+            prs = dispatch_pr_creator_and_record_unit_prs(unit, split)              # 37b3 ·
+            if not all(pr.opened for pr in prs):
+                raise HaltRequired(unit)
+        if is_last_label_in_native_mode(unit):                                      # 38 ·
+            link_cross_unit_stack_or_write_merge_mode(prs)                          # 39 ·
+    if prs:
         call_code_review_guide_in_main(prs, risk_tier)                               # 50a ·
     print_package_and_complete_reminders(unit)                                     # 51 · Step 8.4
     if unit.is_last and options.watch and opened_prs_for_run():

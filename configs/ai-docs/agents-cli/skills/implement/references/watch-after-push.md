@@ -31,7 +31,7 @@ Both are stated defaults in §1.2, never asked, and a developer's choice or a fl
   - Why: the developer reads the package while checks run, and a watch between two units would delay the next unit for nothing.
 
 - The watched set is every PR the run opened or updated, across all units: each stacked layer's PR counts, and a PR-label run's earlier PRs count.
-  - Record each PR's number in `notes.md` under `## Artifacts` as §8.1 opens it, because an earlier unit's state file is already disposed of when the last unit finishes.
+  - Record each PR's number in `notes.md` under `## Artifacts` as §8.4 opens it, because an earlier unit's state file is already disposed of when the last unit finishes.
 
 - This holds on every end path.
   - A run that halts at its second PR still watches the first PR, and starts the watch after the halt message prints.

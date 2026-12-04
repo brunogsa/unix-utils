@@ -11,7 +11,7 @@ words-budget: 2048
 
 SKILL.md's `§8.1 → §8.2 → §8.3 → §8.4` is the running order and the only place it's written down; this file expands each step without restating it.
 
-## Push, branch record & the draft PR (§8.1)
+## Push & branch record (§8.1)
 
 **Entry: unconditional - batch end's first step, before either gate.**
 
@@ -28,15 +28,16 @@ Delivered work reaches the remote before anything that can stall gets a turn - t
    - **Any push failure is a [`failure-and-halt.md`](failure-and-halt.md) §5.5 halt** - no remote, a rejected non-fast-forward, missing credentials.
      - Name the failure, keep the state file, print nothing further.
 
-1a. **Run `~/.claude/skills/implement/scripts/check-plan-id-leaks.py --base <BATCH_BASE_SHA>` until it exits 0** - right after the push and before the PR dispatch, committing and re-pushing a fix for each line it prints.
+1a. **Run `~/.claude/skills/implement/scripts/check-plan-id-leaks.py --base <BATCH_BASE_SHA>` until it exits 0** - right after the push and before either gate, committing and re-pushing a fix for each line it prints.
    - The rule is owned by [`../SKILL.md`](../SKILL.md) §8.
 
-2. **Record the branch, then open the draft PR** - mechanics in [`batch-end-pr-branch-record.md`](batch-end-pr-branch-record.md) and [`batch-end-pr.md`](batch-end-pr.md).
-   - The `Branch:` clause and PR-level `[Done]` marker land on a PR-label run; the `pr-creator` dispatch runs only on `pr.wanted: true`.
+2. **Record the branch** - mechanics in [`batch-end-pr-branch-record.md`](batch-end-pr-branch-record.md).
+   - The `Branch:` clause and PR-level `[Done]` marker land on a PR-label run.
    - **Any failure there is a §5.5 halt too**, per that file's own closing rule.
-   - `pr.wanted: false` is not a failure - proceed to §8.2 with no PR outcome to report.
 
-`phase` stays `gates` throughout: `hooks/check-unfinished-implement-units.sh` blocks on `gates`, so publishing early never ends the run.
+No PR opens here: Finalize opens it after both gates, so its description carries the final evidence.
+
+`phase` stays `gates` throughout: `hooks/check-unfinished-implement-units.sh` blocks on `gates`, so pushing early never ends the run.
 
 ## The quality-gate tail (§8.2)
 
@@ -171,12 +172,12 @@ PR-2 - branch `feat/parser/pr2` - 4 commits to review - https://github.com/<owne
 
 - The label is this unit's `<this-PR-label>`, or `this batch` on a plain `<task-ids>` run that has none.
 - The count comes from `git rev-list --count <BATCH_BASE_SHA>..HEAD` - run it, never estimate it from the per-task outcomes.
-- The URL appears only when §8.1's opt-in PR-creation step opened or updated a draft PR.
+- The URL appears only when Finalize's opt-in PR step opened a PR.
   - A run with no PR ends the line at the commit count.
 
 ## Finalize - the step order inside §8.4
 
-When quality-gate ran, require `.quality_gate.publication_gate` to be `clear` before any Finalize step, including on resume. If held or missing, halt at §5.5 before splitting branches, re-pushing, or refreshing the PR.
+When quality-gate ran, require `.quality_gate.publication_gate` to be `clear` before any Finalize step, including on resume. If held or missing, halt at §5.5 before splitting branches, re-pushing, or opening the PR.
 
 1. **Split forced refactors off the feature PR - only when `pr.wanted: true`.** Follow [`forced-refactor-split.md`](forced-refactor-split.md), which also says why it runs first.
 
@@ -186,9 +187,11 @@ When quality-gate ran, require `.quality_gate.publication_gate` to be `clear` be
 
 3. **Write and check the [delivery report](delivery-evidence.md#write-the-delivery-report)** for final HEAD, including deliveries without a PR or gate commits.
 
-4. **Refresh the PR description** when §8.1 opened a PR and either gate commits landed or final proof changed. Use [`batch-end-pr.md`](batch-end-pr.md). List any gate commits under **"Unexpected extras"**.
+4. **Open the PR - only when `pr.wanted: true`.** Follow [`batch-end-pr.md`](batch-end-pr.md), which lists gate commits under **"Unexpected extras"**.
+   - **Any failure there is a §5.5 halt**, per that file's own closing rule.
+   - `pr.wanted: false` is not a failure - the package reports no PR.
 
-5. **Check the authored PR evidence if §8.1 opened a PR.** Confirm the shared evidence section in the description reflects the final snapshot.
+5. **Check the authored PR evidence when step 4 opened a PR.** Confirm the shared evidence section in the description reflects the final snapshot.
 
 6. **Print the package**, closing with the review notification.
 
@@ -198,4 +201,4 @@ When quality-gate ran, require `.quality_gate.publication_gate` to be `clear` be
    - With the last state file, `trash /tmp/implement_<session_id>.expected` if present; left armed, it blocks this Stop.
    - The Stop hook releases on this phase; a presented batch is never resumed.
    - **`presented` is written here and nowhere earlier.**
-   - Written before the gates, it would let a run stop with its gates unrun and its PR already open - the state §8.1's early push otherwise makes reachable.
+   - Written before the gates, it would let a run stop with its gates unrun and its branch already pushed - the state §8.1's early push otherwise makes reachable.

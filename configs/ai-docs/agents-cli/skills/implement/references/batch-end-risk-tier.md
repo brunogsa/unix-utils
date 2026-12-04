@@ -27,9 +27,9 @@ Rate the branch's risk tier once with the `rate-change-risk` skill, over the who
 
   - Name the item, step when applicable, owner and timing. Also list human-owned rows in the report's Attention section.
 
-- §8.2's `/quality-gate` invocation and §8.4's refresh pass the same file by the same flag.
-  - Why: a refresh after fix commits runs `check` with the new SHA, so the rating is redone when the head or evidence basis changes.
+- §8.2's `/quality-gate` invocation and §8.4's PR step pass the same file by the same flag.
+  - Why: the PR step after fix commits runs `check` with the new SHA, so the rating is redone when the head or evidence basis changes.
 
-  - Reconcile the rows with the final tier and proof before §8.4 writes the report and refreshes the PR.
+  - Reconcile the rows with the final tier and proof before §8.4 writes the report and opens the PR.
 
   - Remove a generated row if its tier or proof gap no longer warrants it. Preserve agreed rows.

@@ -98,7 +98,7 @@ Before dispatch, state all chosen options in one chat block so the developer can
 Use the listed defaults unless the developer already chose otherwise in the invocation or conversation. Copy any needed `.env` mid-run from the original checkout without asking.
 
 - **Worktree**: no - an explicit request turns it on, and §1.4 creates it from HEAD and symlinks files in.
-- **Draft PR at batch end**: yes - decides the PR only.
+- **PR at batch end, opened after the gates**: yes - decides the PR only.
   - No when the repo's own CLAUDE.md says to commit directly to the default branch with no PR, as a sole-maintainer repo does.
   - Resolve the ticket ID per [create-pr](../create-pr/SKILL.md) without asking; when it stays open, use none and say so in the block.
 
@@ -208,11 +208,11 @@ Never one shared chain: one `completed` flag per task would hide step-level skip
 **A step §1.2 turned off gets no entry at all** - not seeded, not seeded-then-skipped:
 
 ```
-§8.1 (push, record, open draft PR) - always seed
-§8.1 (plan-ID leak check, between the push and the PR dispatch) - always seed
+§8.1 (push, record the branch) - always seed
+§8.1 (plan-ID leak check, right after the push) - always seed
 §8.2 (quality-gate tail) - seed only when quality_gate.wanted
 §8.3 (repo-green gate) - seed only when repo_green_gate.wanted
-§8.4 (re-push, refresh PR description, package) - always seed
+§8.4 (re-push, open the PR, package) - always seed
 ```
 
 Number the entries seeded as `Batch-end <i>/<N>` in the fixed order above.
@@ -454,25 +454,26 @@ Never auto-invoke `/refactor-check`, `/compare-plan-and-tests`, or `/quality-gat
 
 Run the batch-end flow over `<BATCH_BASE_SHA>..HEAD`, then present the batch for your async review.
 
-- [Instruction] Get `~/.claude/skills/implement/scripts/check-plan-id-leaks.py --base <BATCH_BASE_SHA>` to exit 0 right after §8.1's push and before its PR dispatch, committing and re-pushing a fix for each line it prints.
+- [Instruction] Get `~/.claude/skills/implement/scripts/check-plan-id-leaks.py --base <BATCH_BASE_SHA>` to exit 0 right after §8.1's push and before either gate, committing and re-pushing a fix for each line it prints.
   - [Why] A plan `AC-<n>`/`T<n>` ID in code points at a plan never committed, so the PR ships shorthand no reviewer can decode.
 
   - [Example] Bad: `// AC-9 T4`. Good: the rule in plain language, or a committed doc cited as `// AC-4 - docs/designs/<doc>.md#ac-4`.
 
 **Stage order: §8.1 → §8.2 → §8.3 → §8.4**, strictly serial, each waiting for the previous to land:
 
-- **§8.1 - push the branch, record it, open the draft PR via the pr-creator agent.** The push is unconditional unless `~/.claude/skills/implement/scripts/get-push-route.py` prints `by-hand` (main/master); only the PR is opt-in.
+- **§8.1 - push the branch and record it.** The push is unconditional unless `~/.claude/skills/implement/scripts/get-push-route.py` prints `by-hand` (main/master). No PR exists yet.
 
 - **§8.2 - the quality-gate tail.** One `/quality-gate` run scoped to this unit's task-ids, with §1.2's auto-fix flag. Skipped entirely when §1.2 turned it off.
   - Findings it leaves unapplied are the human's, via `/address-verdicts`.
 
-- **§8.3 - repo-green gate.** Full lint + full test suite, repo-wide, fixed in a loop until green. Skipped entirely when §1.2 turned it off.
+- **§8.3 - repo-green gate.** Full lint + full test suite, repo-wide, fixed in a loop until green, once per unit at batch end. Skipped entirely when §1.2 turned it off.
+  - Per-commit green is not required, per [commit-standards](../commit-standards/SKILL.md).
 
-- **§8.4 - re-push gate fixes, check the delivery report, refresh the PR description, package & finalize.** Write the report on every delivery.
+- **§8.4 - re-push gate fixes, write the delivery report, open the PR via the pr-creator agent, package & finalize.** Write the report on every delivery; only the PR is opt-in.
 
 **After §8.4 prints the package of the run's last unit**, the watch starts when §1.2's watch default is yes: `phase` becomes `watching`, `watch-pr` runs nested, and `presented` is written only after its CI outcome block, per [`references/watch-after-push.md`](references/watch-after-push.md).
 
-§8.1 runs first because it opens a **draft** PR whose description §8.4 later refreshes against the final diff - [`references/batch-end-review.md`](references/batch-end-review.md) covers why.
+The PR opens last so its description is written once, from the final diff and the gates' evidence, never refreshed. A stacked run keeps the same order per PR.
 
 `/quality-gate`'s `compare-plan-and-tests` leg carries this run's **only** planned-test check, read against the batch's final state, and writes any tests it finds missing.
 

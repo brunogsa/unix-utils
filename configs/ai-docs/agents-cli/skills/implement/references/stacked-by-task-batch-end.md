@@ -1,8 +1,8 @@
 # Stacked-by-task - batch end
 
-Read this at §8.1, on a run where `stack.wanted` is true.
+Read this at §8.1, on a run where `stack.wanted` is true, and again at §8.4's PR step.
 
-It replaces the single-PR path in [`batch-end-pr.md`](batch-end-pr.md); everything else about §8.1 - when it runs, the halt rule, the `pr-creator` dispatch contract, the body's required content - is unchanged.
+Step 1 replaces §8.1's single-branch push. Steps 2 and 3 replace the single-PR path in [`batch-end-pr.md`](batch-end-pr.md) and run at §8.4's PR step, after both gates, so each PR follows the same gate-then-PR order as a single PR. The halt rule, the `pr-creator` dispatch contract, and the body's required content are unchanged.
 
 [`stacked-by-task.md`](stacked-by-task.md) owns the §1.2 decision that got the run here, and the layer branches this step pushes.
 

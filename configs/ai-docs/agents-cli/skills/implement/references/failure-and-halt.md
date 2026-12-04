@@ -76,7 +76,7 @@ The single exit for every dead end in the run. Entry, from anywhere:
 - §5.3's scan above finding nothing runnable while some task is terminal-without-`[Done]`.
 - [`batch-end-review.md`](batch-end-review.md)'s §8.3 repo-green gate exhausting its fix attempts with a batch-caused failure still red.
 - [`batch-end-review.md`](batch-end-review.md)'s §8.1 push failing - no remote, a rejected non-fast-forward, missing credentials.
-- [`batch-end-review.md`](batch-end-review.md)'s §8.1 PR dispatch failing when a PR was requested.
+- [`batch-end-review.md`](batch-end-review.md)'s §8.4 PR dispatch failing when a PR was requested.
 
 Regardless of entry:
 
