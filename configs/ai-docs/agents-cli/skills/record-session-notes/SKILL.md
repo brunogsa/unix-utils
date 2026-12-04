@@ -19,9 +19,8 @@ Accept the session identity and requested operation. Resolve the scratchpad for 
 - [Instruction] **Write every note-worthy item to its surface the moment it appears - never carry it in working memory.**
   - [Why] AI memory is lossy and silently so - unwritten items vanish on compaction or session end.
 
-- [Instruction] When no scratchpad is named in Codex, use `codex_scratchpad.py` with the session ID to prepare `/tmp/agent-cli/codex/<sessionId>/scratchpad`.
-  - [Why] A session keeps its scratch files across workspace changes, and the resolver reuses an existing legacy directory.
-  - [Example] `python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/codex_scratchpad.py "$CODEX_THREAD_ID"`
+- [Instruction] Read [references/codex.md](references/codex.md) to resolve the scratchpad when running under Codex with no scratchpad named.
+  - [Why] Claude Code names the scratchpad in its system prompt, while Codex must resolve it per session.
 
 - [Instruction] Persist to `notes.md` only state expensive to reconstruct - counts, verdicts, decisions, rejected approaches - pointing at large payloads and references (path, line range, link) instead of copying them in.
   - [Why] An unneeded note buries the notes that matter, and a copied payload goes stale where a pointer re-reads fresh.
