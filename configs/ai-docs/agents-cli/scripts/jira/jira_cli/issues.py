@@ -107,7 +107,9 @@ def upsert_jira_issue(arguments):
         fail("Usage: upsert-jira-issue <project> <issue-type> <summary> [json-fields]")
     extra_fields = parse_fields_object(extra or "{}")
     search = {"jql": _summary_match_jql(project, issue_type, summary), "maxResults": 1, "fields": ["key", "summary"]}
-    existing_key = _first_issue_key(api_request("POST", SEARCH_PATH, to_json(search)))
+    status, found = api_request_with_status("POST", SEARCH_PATH, to_json(search))
+    require_success(status, found)
+    existing_key = _first_issue_key(found)
     if not existing_key:
         _create_for_upsert(project, issue_type, summary, extra_fields)
         return

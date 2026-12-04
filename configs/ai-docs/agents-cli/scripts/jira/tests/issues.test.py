@@ -256,6 +256,31 @@ class TestUpsertJiraIssue:
         assert result.stdout == ""
         assert result.stderr == "No existing issue found, creating new...\nError: Jira API returned HTTP 500\n"
 
+    def test_creates_nothing_and_exits_one_with_the_jql_error_when_jira_rejects_the_search(self, env, jira):
+        jira.reply("POST", SEARCH_PATH, 400, JQL_ERROR)
+
+        result = run_jira(env, "upsert-jira-issue", "PROJ", "Story", "Checkout retries")
+
+        assert result.returncode == 1
+        assert result.stdout == ""
+        assert result.stderr == (
+            "Error: Jira API returned error messages:\n"
+            "Error in the JQL Query: Expecting ')' before the end of the query.\n"
+        )
+        assert jira.bodies("POST", CREATE_PATH) == []
+
+    def test_creates_nothing_and_exits_one_with_the_status_when_the_search_fails_with_an_html_page(
+        self, env, jira,
+    ):
+        jira.reply("POST", SEARCH_PATH, 500, HTML_500)
+
+        result = run_jira(env, "upsert-jira-issue", "PROJ", "Story", "Checkout retries")
+
+        assert result.returncode == 1
+        assert result.stdout == ""
+        assert result.stderr == "Error: Jira API returned HTTP 500\n"
+        assert jira.bodies("POST", CREATE_PATH) == []
+
     def test_prints_usage_without_a_summary(self, env):
         result = run_jira(env, "upsert-jira-issue", "PROJ", "Story")
 
