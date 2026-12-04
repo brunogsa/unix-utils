@@ -194,6 +194,11 @@ CODEX_CAPTURE_GUIDANCE = (
     'yield_time_ms:1000}));` by itself until the capture exits and the stamp has printed. '
     'If Codex yields an outer cell ID, restart the evidence run with short polls.'
 )
+BACKGROUND_CAPTURE_NOTE = (
+    f"a `{CAPTURE_CALL}` call in this run used run_in_background, whose result returns before the run "
+    "ends, so its evidence-stamp line never reached this transcript; rerun that capture in the foreground, "
+    "then "
+)
 CAPTURE_SCRIPT_NAME = Path(CAPTURE_CALL).name
 CAPTURE_CHAIN_OPERATORS = {"|", "|&", "||", "&&", ";", ";;", "&"}
 CAPTURE_COMMAND_STARTS = {*CAPTURE_CHAIN_OPERATORS, "(", "{"}
@@ -521,6 +526,9 @@ ASSIGNMENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*=")
 HARMLESS_ASSIGNMENT = r"(?:LC_[A-Z]+|LANG|LANGUAGE|TZ|NO_COLOR|COLUMNS)=[\w.@:+/-]*"
 HARMLESS_ASSIGNMENT_WORD = re.compile(HARMLESS_ASSIGNMENT)
 HARMLESS_ASSIGNMENT_TEXT = re.compile(rf"(?<![\w$]){HARMLESS_ASSIGNMENT}(?=[ \t\n;&|)]|$)")
+
+UPPERCASE_PLAIN_ASSIGNMENT_WORD = re.compile(r"[A-Z_][A-Z0-9_]*=[\w.@:+/-]*")
+SHELL_COMMAND_LOOKUP_VARIABLE_NAMES = {"PATH", "EXECIGNORE", "BASH_ALIASES", "BASH_CMDS", "FPATH"}
 
 # Backslash-escaped forms inside a backtick body run as the
 # plain ones once the outer backticks are read.
@@ -1386,6 +1394,26 @@ def is_bare_non_shell_run(word: str) -> bool:
     return "/" not in word and get_interpreter(word, True) in NON_SHELL_INTERPRETERS
 
 
+def is_assignment_inert_to_command_resolution(segment: list[str]) -> bool:
+    is_lone_uppercase_assignment = len(segment) == 1 and UPPERCASE_PLAIN_ASSIGNMENT_WORD.fullmatch(segment[0])
+    if not is_lone_uppercase_assignment:
+        return False
+    name = segment[0].split("=", 1)[0]
+    is_lookup_variable = name in SHELL_COMMAND_LOOKUP_VARIABLE_NAMES
+    is_exported_or_git_variable = GIT_ENVIRONMENT_NAME.search(name) is not None
+    return not is_lookup_variable and not is_exported_or_git_variable
+
+
+def get_segments(words: list[str]) -> list[list[str]]:
+    segments: list[list[str]] = [[]]
+    for word in words:
+        if is_command_end(word):
+            segments.append([])
+        else:
+            segments[-1].append(word)
+    return [segment for segment in segments if segment]
+
+
 def runs_only_bare_non_shell_before(words: list[str], index: int) -> bool:
     # Any other earlier command may be an alias, function, hash
     # -p or PATH change that points the bare name at sh.
@@ -1396,11 +1424,11 @@ def runs_only_bare_non_shell_before(words: list[str], index: int) -> bool:
     earlier = words[:index]
     is_command_start = index == 0 or is_command_end(words[index - 1])
     has_expansion = any("$" in word or "`" in word for word in earlier)
-    segment_starts = [
-        word for position, word in enumerate(earlier) if position == 0 or is_command_end(earlier[position - 1])
-    ]
-    are_bare_non_shell_runs = all(is_bare_non_shell_run(word) for word in segment_starts)
-    return is_command_start and not has_expansion and are_bare_non_shell_runs
+    are_trusted_segments = all(
+        is_bare_non_shell_run(segment[0]) or is_assignment_inert_to_command_resolution(segment)
+        for segment in get_segments(earlier)
+    )
+    return is_command_start and not has_expansion and are_trusted_segments
 
 
 def get_interpreters(words: list[str], positions: set[int]) -> list[tuple[int, str]]:
@@ -1964,6 +1992,19 @@ def is_capture_call_block(record_type: object, block: dict) -> bool:
     return is_bash_call and isinstance(command, str) and is_lone_capture_call(command)
 
 
+def has_backgrounded_capture_call(records: list[dict]) -> bool:
+    return any(
+        is_capture_call_block(record_type, block) and block["input"].get("run_in_background") is True
+        for record_type, block, _ in iter_content_blocks(records)
+    )
+
+
+def get_capture_guidance(records: list[dict], vendor: str) -> str:
+    background_note = BACKGROUND_CAPTURE_NOTE if has_backgrounded_capture_call(records) else ""
+    codex_guidance = CODEX_CAPTURE_GUIDANCE if vendor == vendor_adapter.VENDOR_CODEX else ""
+    return background_note + CAPTURE_GUIDANCE + codex_guidance
+
+
 def get_final_stamp(output: str) -> tuple[str, str] | None:
     # The script prints its stamp last, so a stamp-shaped line
     # anywhere earlier came from something else in that call.
@@ -2015,10 +2056,10 @@ def get_stamp_problem(
         if header + body in vouched_logs:
             continue
         if stamp not in windows_by_stamp:
-            guidance = CAPTURE_GUIDANCE + (CODEX_CAPTURE_GUIDANCE if vendor == vendor_adapter.VENDOR_CODEX else "")
             return (
                 f"{evidence_path}'s {kind} entry `{header}` matches no evidence-stamp line a lone `{CAPTURE_CALL}` "
-                f"call printed in this run, so no run of that script wrote it as it reads now; {guidance}"
+                f"call printed in this run, so no run of that script wrote it as it reads now; "
+                f"{get_capture_guidance(records, vendor)}"
             )
         windows.append(windows_by_stamp[stamp])
     is_closed = checked_entries[-1][0] == "GREEN"
