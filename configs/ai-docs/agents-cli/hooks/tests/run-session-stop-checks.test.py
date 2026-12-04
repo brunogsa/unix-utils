@@ -13,7 +13,8 @@ ORCHESTRATOR = HOOKS_DIR / "run-session-stop-checks.py"
 IMPLEMENT_GATE = HOOKS_DIR / "check-unfinished-implement-units.py"
 SHIM = HOOKS_DIR / "run-session-stop-checks.sh"
 LEGACY_ALIAS = HOOKS_DIR / "claude-stop-orchestrator.sh"
-BLOCKED = 2
+SETTINGS = HOOKS_DIR.parent / "settings.json"
+NON_BLOCKING_ERROR = 1
 WATCH_SCHEDULED = "(_')> Next watch-pr poll scheduled."
 PENDING_RESUME = {"id": "watch", "schedule": "12 10 3 12 *", "recurring": False, "prompt": "/watch-pr --resume"}
 
@@ -234,14 +235,29 @@ class TestLegacyShellRegistrations:
 
         assert_notified_done(orchestrate(stop(session_id), entry=entry))
 
-    # Claude Code blocks only on exit 2, so an orchestrator
-    # crash (python exits 1) must still block the stop.
-    def test_blocks_the_stop_when_the_python_orchestrator_crashes(self, orchestrate, tmp_path, session_id):
+    # A Stop exit 2 sends Claude back to work, so a crash must
+    # exit 1: Claude Code shows the error and lets the stop end.
+    def test_fails_open_when_the_python_orchestrator_crashes(self, orchestrate, tmp_path, session_id):
         shim = tmp_path / SHIM.name
         shim.write_text(SHIM.read_text(encoding="utf-8"), encoding="utf-8")
         (tmp_path / ORCHESTRATOR.name).write_text("raise RuntimeError('orchestrator broke')\n", encoding="utf-8")
 
         run = orchestrate(stop(session_id), entry=shim)
 
-        assert run.result.returncode == BLOCKED
+        assert run.result.returncode == NON_BLOCKING_ERROR
         assert "orchestrator broke" in run.result.stderr
+
+
+class TestSettingsRegistration:
+    def test_lets_an_orchestrator_crash_end_the_stop(self):
+        settings = json.loads(SETTINGS.read_text(encoding="utf-8"))
+        orchestrator_commands = [
+            hook.get("command", "")
+            for group in settings.get("hooks", {}).get("Stop", [])
+            for hook in group.get("hooks", [])
+            if ORCHESTRATOR.name in hook.get("command", "")
+        ]
+
+        assert orchestrator_commands, settings.get("hooks", {}).get("Stop")
+        for command in orchestrator_commands:
+            assert not command.rstrip().endswith("|| exit 2"), command
