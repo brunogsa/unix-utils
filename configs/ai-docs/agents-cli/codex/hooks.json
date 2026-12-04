@@ -131,11 +131,11 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/unix-utils/configs/ai-docs/agents-cli/hooks/post-tmux-title-reminder.sh --codex"
+            "command": "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/post-tmux-title-reminder.py --codex"
           },
           {
             "type": "command",
-            "command": "bash ~/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.sh --reset-counter"
+            "command": "python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.py --reset-counter"
           }
         ]
       },
@@ -174,7 +174,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.sh --release-owner",
+            "command": "python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.py --release-owner",
             "timeout": 3
           }
         ]

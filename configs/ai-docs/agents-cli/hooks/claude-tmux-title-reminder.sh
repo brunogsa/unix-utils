@@ -1,1 +1,0 @@
-post-tmux-title-reminder.sh

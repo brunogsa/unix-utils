@@ -66,7 +66,7 @@
 #   check-unfinished-implement-units.sh, check-spec-and-plan-coverage.sh,
 #   check-script-references-before-stop.sh, and
 #
-#   post-tmux-attention-notification.sh stay standalone, independently
+#   post-tmux-attention-notification.py stay standalone, independently
 #   testable, and usable on their own events (the notification
 #   is still wired directly to the Notification event
 #   elsewhere).
@@ -93,7 +93,7 @@ agent_contract="$dir/check-agent-contracts-before-stop.sh"
 implement_gate="$dir/check-unfinished-implement-units.sh"
 sdd_gate="$dir/check-spec-and-plan-coverage.sh"
 rename_guard="$dir/check-script-references-before-stop.sh"
-notify="$dir/post-tmux-attention-notification.sh"
+notify="$dir/post-tmux-attention-notification.py"
 
 # 1. Agent-contract gate. It prints a {decision:"block"} JSON
 #    when an agent file THIS session edited is off the
@@ -268,7 +268,7 @@ fi
 #    Its stdout (none today; forward-safe if a future
 #    variant emits JSON) flows through as this hook's stdout.
 if [ -f "$notify" ]; then
-  printf '%s' "$input" | bash "$notify" "done" 2>/dev/null || true
+  printf '%s' "$input" | python3 "$notify" "done" 2>/dev/null || true
 fi
 
 exit 0

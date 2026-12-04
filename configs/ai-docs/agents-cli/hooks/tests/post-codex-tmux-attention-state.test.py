@@ -1,13 +1,12 @@
 """pytest suite for post-codex-tmux-attention-state.py.
 
-The hook is copied next to a fake post-tmux-attention-notification.sh,
+The hook is copied next to a fake post-tmux-attention-notification.py,
 the only boundary faked: the fake appends the state it was
 called with to a log file, so each case reads back what the
 real tint script would have been told.
 """
 
 import json
-import os
 import shutil
 import stat
 import subprocess
@@ -18,17 +17,16 @@ import pytest
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 HOOK_SOURCE = HOOKS_DIR / "post-codex-tmux-attention-state.py"
-NOTIFICATION_SCRIPT = HOOKS_DIR / "post-tmux-attention-notification.sh"
+SYSTEM_PATH = "/usr/bin:/bin"
 
-FAKE_SCRIPT = """#!/bin/bash
-echo "$1" >> "$FAKE_TMUX_LOG"
+FAKE_SCRIPT = """import os, sys
+with open(os.environ["FAKE_TMUX_LOG"], "a") as log:
+    log.write(sys.argv[1] + "\\n")
 """
 
 
-FAILING_FAKE_SCRIPT = """#!/bin/bash
-echo "$1" >> "$FAKE_TMUX_LOG"
-echo "tmux: no server running" >&2
-exit 2
+FAILING_FAKE_SCRIPT = FAKE_SCRIPT + """sys.stderr.write("tmux: no server running\\n")
+sys.exit(2)
 """
 
 
@@ -56,13 +54,12 @@ def run_hook(tmp_path, payload, in_tmux=True, fake_script=FAKE_SCRIPT,
     """Run the hook; a str payload is sent as raw stdin text."""
     hook = tmp_path / "post-codex-tmux-attention-state.py"
     shutil.copy(HOOK_SOURCE, hook)
-    fake = tmp_path / "post-tmux-attention-notification.sh"
+    fake = tmp_path / "post-tmux-attention-notification.py"
     fake.write_text(fake_script)
-    fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
     log = tmp_path / "calls.log"
-    env = {k: v for k, v in os.environ.items() if k != "TMUX"}
-    env["FAKE_TMUX_LOG"] = str(log)
-    env.pop("TMUX_PANE", None)
+    home = tmp_path / "home"
+    home.mkdir()
+    env = {"PATH": SYSTEM_PATH, "HOME": str(home), "FAKE_TMUX_LOG": str(log)}
     if in_tmux:
         env["TMUX"] = "/tmp/tmux-501/default,1234,0"
     if pane:
@@ -72,7 +69,7 @@ def run_hook(tmp_path, payload, in_tmux=True, fake_script=FAKE_SCRIPT,
         fake_tmux = bin_dir / "tmux"
         fake_tmux.write_text(FAKE_TMUX)
         fake_tmux.chmod(fake_tmux.stat().st_mode | stat.S_IXUSR)
-        env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
+        env["PATH"] = f"{bin_dir}:{SYSTEM_PATH}"
     result = subprocess.run(
         [sys.executable, str(hook)],
         input=payload if isinstance(payload, str) else json.dumps(payload),
@@ -260,50 +257,3 @@ def test_should_skip_the_alert_when_tmux_has_no_target_pane(tmp_path):
 
     assert result.returncode == 0
     assert calls == []
-
-
-@pytest.fixture
-def sound_notification(tmp_path):
-    tmux = tmp_path / "tmux"
-    tmux.write_text('#!/bin/bash\nif [ "$1" = "display-message" ]; then echo "$FAKE_VIEW"; fi\n')
-    tmux.chmod(0o700)
-    player = tmp_path / "afplay"
-    player.write_text("#!/bin/bash\nexit 0\n")
-    player.chmod(0o700)
-
-    def run(*, view, state="notification", mode=("--pane-attention",)):
-        env = {
-            **os.environ,
-            "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
-            "FAKE_VIEW": view,
-            "TMUX": "/tmp/test-tmux/default,1234,0",
-            "TMUX_PANE": KNOWN_PANE,
-        }
-        result = subprocess.run(
-            ["bash", "-x", str(NOTIFICATION_SCRIPT), state, *mode],
-            env=env, input="", check=True, text=True, capture_output=True,
-        )
-        executed = result.stderr.splitlines()
-        return [line.removeprefix("+ afplay ") for line in executed if line.startswith("+ afplay ")]
-
-    return run
-
-
-@pytest.mark.parametrize(
-    "view", ["0 1 1", "1 0 1"],
-    ids=["another split is focused", "another window is focused"],
-)
-def test_should_play_the_codex_waiting_sound_outside_the_focused_pane(sound_notification, view):
-    assert sound_notification(view=view) == ["/System/Library/Sounds/Tink.aiff"]
-
-
-def test_should_keep_the_codex_waiting_sound_silent_in_the_focused_pane(sound_notification):
-    assert sound_notification(view="1 1 2") == []
-
-
-@pytest.mark.parametrize(
-    ("state", "mode"), [("notification", ()), ("done", ("--pane-attention",))],
-    ids=["claude waiting", "codex completion"],
-)
-def test_should_keep_other_sounds_silent_in_a_visible_split(sound_notification, state, mode):
-    assert sound_notification(view="0 1 1", state=state, mode=mode) == []

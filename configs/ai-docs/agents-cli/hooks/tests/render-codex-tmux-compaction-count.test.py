@@ -4,6 +4,7 @@ import re
 import shlex
 import shutil
 import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from uuid import uuid4
@@ -13,13 +14,13 @@ import pytest
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = HOOKS_DIR.parents[3]
 HOOKS_CONFIG = HOOKS_DIR.parent / "codex" / "hooks.json"
-TITLE_SCRIPT = HOOKS_DIR.parent / "scripts" / "tmux-window-title.sh"
+TITLE_SCRIPT = HOOKS_DIR.parent / "scripts" / "tmux-window-title.py"
 
 
 @pytest.fixture
 def title_window(tmp_path, monkeypatch):
-    if not shutil.which("tmux") or not shutil.which("jq"):
-        pytest.skip("The title script requires tmux and jq.")
+    if not shutil.which("tmux"):
+        pytest.skip("The title script requires tmux.")
 
     socket_name = f"codex-compact-{uuid4().hex}"
     tmux = ["tmux", "-L", socket_name]
@@ -38,7 +39,7 @@ def title_window(tmp_path, monkeypatch):
         monkeypatch.setenv("TMUX_PANE", pane)
         monkeypatch.setenv("TMPDIR", str(tmp_path))
         monkeypatch.delenv("CLAUDE_CODE_ENTRYPOINT", raising=False)
-        subprocess.run(["bash", str(TITLE_SCRIPT), "--reset-counter"], check=True)
+        subprocess.run([sys.executable, str(TITLE_SCRIPT),"--reset-counter"], check=True)
         yield tmux
     finally:
         subprocess.run([*tmux, "kill-server"], capture_output=True, check=False)
@@ -71,18 +72,18 @@ def finish_compaction(*, trigger, agent_id=None, env=None, event="PostCompact"):
 
 @pytest.mark.parametrize("trigger", ["manual", "auto"])
 def test_successful_compactions_update_the_count_and_keep_the_existing_tail(title_window, trigger):
-    subprocess.run(["bash", str(TITLE_SCRIPT), "sync-orders"], check=True)
+    subprocess.run([sys.executable, str(TITLE_SCRIPT),"sync-orders"], check=True)
 
     finish_compaction(trigger=trigger)
     assert title_of(title_window) == "sync-orders[1]"
 
-    subprocess.run(["bash", str(TITLE_SCRIPT), "order-tests"], check=True)
+    subprocess.run([sys.executable, str(TITLE_SCRIPT),"order-tests"], check=True)
     finish_compaction(trigger=trigger)
     assert title_of(title_window) == "sync-orders/order-tests[2]"
 
 
 def test_simultaneous_main_and_subagent_compactions_keep_every_increment(title_window):
-    subprocess.run(["bash", str(TITLE_SCRIPT), "sync-orders"], check=True)
+    subprocess.run([sys.executable, str(TITLE_SCRIPT),"sync-orders"], check=True)
     finish_compaction(trigger="auto", agent_id="worker-before-root")
     assert title_of(title_window) == "sync-orders[0+1]"
 
@@ -99,7 +100,7 @@ def test_simultaneous_main_and_subagent_compactions_keep_every_increment(title_w
 
 def test_only_success_in_the_owning_pane_changes_a_leading_dot_title(title_window):
     subprocess.run([*title_window, "rename-window", ".orders"], check=True)
-    subprocess.run(["bash", str(TITLE_SCRIPT), "ignored"], check=True, capture_output=True)
+    subprocess.run([sys.executable, str(TITLE_SCRIPT),"ignored"], check=True, capture_output=True)
     finish_compaction(trigger="auto", event="PreCompact")
     finish_compaction(trigger="auto", env={**os.environ, "TMUX_PANE": "%999999"})
     tmux_socket = os.environ["TMUX"].rsplit(",", maxsplit=2)[0]

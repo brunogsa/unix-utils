@@ -15,7 +15,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-TINT_SCRIPT = Path(__file__).resolve().parent / "post-tmux-attention-notification.sh"
+TINT_SCRIPT = Path(__file__).resolve().parent / "post-tmux-attention-notification.py"
 WAITING_STATE = "notification"
 DONE_STATE = "done"
 PERMISSION_EVENT = "PermissionRequest"
@@ -88,7 +88,7 @@ def main():
             return 0
 
         subprocess.run(
-            [str(TINT_SCRIPT), state, "--pane-attention"],
+            [sys.executable, str(TINT_SCRIPT), state, "--pane-attention"],
             input=json.dumps(payload),
             text=True,
             capture_output=True,

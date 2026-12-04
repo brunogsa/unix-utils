@@ -9,7 +9,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-TITLE_SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "tmux-window-title.sh"
+TITLE_SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "tmux-window-title.py"
 
 
 def compaction_flag(payload):
@@ -49,7 +49,7 @@ def bump_title(*, window_key, flag):
         # hooks share a lock.
         fcntl.flock(lock, fcntl.LOCK_EX)
         subprocess.run(
-            ["bash", str(TITLE_SCRIPT), flag], stdout=subprocess.DEVNULL,
+            [sys.executable, str(TITLE_SCRIPT), flag], stdout=subprocess.DEVNULL,
             pass_fds=(lock.fileno(),), check=True,
         )
 

@@ -1,1 +1,0 @@
-post-tmux-retitle-reminder-after-compaction.sh

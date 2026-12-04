@@ -392,7 +392,7 @@ flowchart TB
     n10["check-spec-and-plan"]
     n11{{"check-script-references-before-stop.sh"}}
     n12{{"check-rename-references.py"}}
-    n13{{"post-tmux-attention-notification.sh"}}
+    n13{{"post-tmux-attention-notification.py"}}
     n1 -->|"Records user intent to start an implementation batch"| n2
     n2 -->|"Lets the stop gate identify an active batch"| n3
     n4 -->|"Runs gates in sequence before the done notification"| n5
@@ -1425,17 +1425,17 @@ flowchart TB
 ```mermaid
 flowchart TB
     n1[/"Claude and Codex SessionStart outside compact"/]
-    n2{{"post-tmux-title-reminder.sh"}}
-    n3{{"tmux-window-title.sh"}}
+    n2{{"post-tmux-title-reminder.py"}}
+    n3{{"tmux-window-title.py"}}
     n4[/"Claude and Codex SessionEnd"/]
     n5[/"Claude SessionStart compact"/]
-    n6{{"post-tmux-retitle-reminder-after-compaction.sh"}}
+    n6{{"post-tmux-retitle-reminder-after-compaction.py"}}
     n7[/"Codex PostCompact"/]
     n8{{"render-codex-tmux-compaction-count.py"}}
     n9[/"Codex PermissionRequest, Stop, and question tool hooks"/]
     n10{{"post-codex-tmux-attention-state.py"}}
     n11[/"Claude Notification"/]
-    n12{{"post-tmux-attention-notification.sh"}}
+    n12{{"post-tmux-attention-notification.py"}}
     n13[/"Claude StopFailure"/]
     n14{{"post-resume-prompt-after-api-error.py"}}
     n15[/"Claude Stop"/]

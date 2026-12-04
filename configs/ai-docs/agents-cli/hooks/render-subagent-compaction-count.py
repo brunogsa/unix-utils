@@ -27,7 +27,7 @@ import sys
 from pathlib import Path
 
 TITLE_SCRIPT = (
-    Path(__file__).resolve().parent.parent / "scripts" / "tmux-window-title.sh"
+    Path(__file__).resolve().parent.parent / "scripts" / "tmux-window-title.py"
 )
 BUMP_FLAG = "--bump-subagent-counter"
 
@@ -139,7 +139,7 @@ def main():
 
     for _ in range(unreported):
         subprocess.run(
-            ["bash", str(TITLE_SCRIPT), BUMP_FLAG],
+            [sys.executable, str(TITLE_SCRIPT), BUMP_FLAG],
             check=False,
             capture_output=True,
         )

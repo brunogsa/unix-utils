@@ -101,11 +101,13 @@ cat > /dev/null
 exit 0
 STUB
 
-  cat > "$dir/post-tmux-attention-notification.sh" <<'STUB'
-#!/usr/bin/env bash
-cat > /dev/null
-printf '%s\n' "$1" >> "$(dirname "$0")/notify.log"
-exit 0
+  cat > "$dir/post-tmux-attention-notification.py" <<'STUB'
+import sys
+from pathlib import Path
+
+sys.stdin.read()
+with (Path(__file__).parent / "notify.log").open("a") as log:
+    log.write(sys.argv[1] + "\n")
 STUB
 
   printf '%s' "$dir"

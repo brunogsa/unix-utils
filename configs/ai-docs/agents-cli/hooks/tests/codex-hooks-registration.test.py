@@ -138,7 +138,7 @@ def test_updates_the_title_as_soon_as_codex_compacts(trigger):
 
 def test_startup_uses_the_codex_goal_title_reminder():
     commands = commands_for_matcher("SessionStart", "startup")
-    assert any(command.endswith("post-tmux-title-reminder.sh --codex") for command in commands)
+    assert any(command.endswith("post-tmux-title-reminder.py --codex") for command in commands)
 
 
 def test_compact_session_start_keeps_the_implement_reminder_without_updating_the_title():

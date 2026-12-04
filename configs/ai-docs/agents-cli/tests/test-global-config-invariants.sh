@@ -307,7 +307,7 @@ it_should_allow_the_subagent_compaction_bump_hook_path_on_both_macos_and_linux()
 
 it_should_bump_the_main_compaction_counter_straight_from_the_title_script_on_a_main_session_compaction() {
   local actual
-  session_start_compact_commands | grep -q 'tmux-window-title.sh --bump-counter' \
+  session_start_compact_commands | grep -q 'tmux-window-title.py --bump-counter' \
     && actual=true || actual=false
   assert_eq \
     "SubagentCompactionCounterWiring > happy > should bump the main compaction counter straight from the title script on a main-session compaction" \
@@ -355,7 +355,7 @@ session_start_matcher_for() {
 
 it_should_wire_the_reset_entry_on_startup_clear_resume_and_fork() {
   local actual
-  actual=$(session_start_matcher_for "bash ~/.claude/scripts/tmux-window-title.sh --reset-counter")
+  actual=$(session_start_matcher_for "python3 ~/.claude/scripts/tmux-window-title.py --reset-counter")
   assert_eq \
     "TmuxTitleSessionStartWiring > happy > should wire the reset entry on startup, clear, resume and fork" \
     "startup|clear|resume|fork" "$actual"
@@ -363,7 +363,7 @@ it_should_wire_the_reset_entry_on_startup_clear_resume_and_fork() {
 
 it_should_wire_the_reminder_entry_on_startup_clear_resume_and_fork_but_never_on_compact() {
   local actual
-  actual=$(session_start_matcher_for "bash ~/.claude/hooks/post-tmux-title-reminder.sh")
+  actual=$(session_start_matcher_for "python3 ~/.claude/hooks/post-tmux-title-reminder.py")
   assert_eq \
     "TmuxTitleSessionStartWiring > happy > should wire the reminder entry on startup, clear, resume and fork but never on compact" \
     "startup|clear|resume|fork" "$actual"

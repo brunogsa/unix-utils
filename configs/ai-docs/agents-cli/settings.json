@@ -96,12 +96,12 @@
       "Bash(python3 /Users/brunoagostini/unix-utils/configs/ai-docs/agents-cli/hooks/render-subagent-compaction-count.py*)",
       "Bash(/home/brunogsa/unix-utils/configs/ai-docs/agents-cli/hooks/render-subagent-compaction-count.py*)",
       "Bash(python3 /home/brunogsa/unix-utils/configs/ai-docs/agents-cli/hooks/render-subagent-compaction-count.py*)",
-      "Bash(~/.claude/scripts/tmux-window-title.sh *)",
-      "Bash(bash ~/.claude/scripts/tmux-window-title.sh *)",
-      "Bash(/Users/brunoagostini/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.sh *)",
-      "Bash(bash /Users/brunoagostini/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.sh *)",
-      "Bash(/home/brunogsa/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.sh *)",
-      "Bash(bash /home/brunogsa/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.sh *)",
+      "Bash(~/.claude/scripts/tmux-window-title.py *)",
+      "Bash(python3 ~/.claude/scripts/tmux-window-title.py *)",
+      "Bash(/Users/brunoagostini/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.py *)",
+      "Bash(python3 /Users/brunoagostini/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.py *)",
+      "Bash(/home/brunogsa/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.py *)",
+      "Bash(python3 /home/brunogsa/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.py *)",
       "Bash(~/.claude/skills/create-pr/scripts/check-pr-page-fit.py *)",
       "Bash(python3 ~/.claude/skills/create-pr/scripts/check-pr-page-fit.py *)",
       "Bash(/Users/brunoagostini/unix-utils/configs/ai-docs/agents-cli/skills/create-pr/scripts/check-pr-page-fit.py *)",
@@ -327,7 +327,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/post-tmux-attention-notification.sh notification"
+            "command": "python3 ~/.claude/hooks/post-tmux-attention-notification.py notification"
           }
         ]
       }
@@ -366,7 +366,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/post-tmux-title-reminder.sh"
+            "command": "python3 ~/.claude/hooks/post-tmux-title-reminder.py"
           }
         ]
       },
@@ -384,7 +384,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/scripts/tmux-window-title.sh --reset-counter"
+            "command": "python3 ~/.claude/scripts/tmux-window-title.py --reset-counter"
           }
         ]
       },
@@ -419,11 +419,11 @@
           },
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/post-tmux-retitle-reminder-after-compaction.sh"
+            "command": "python3 ~/.claude/hooks/post-tmux-retitle-reminder-after-compaction.py"
           },
           {
             "type": "command",
-            "command": "bash ~/.claude/scripts/tmux-window-title.sh --bump-counter"
+            "command": "python3 ~/.claude/scripts/tmux-window-title.py --bump-counter"
           }
         ]
       }
@@ -447,7 +447,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/scripts/tmux-window-title.sh --release-owner"
+            "command": "python3 ~/.claude/scripts/tmux-window-title.py --release-owner"
           }
         ]
       }

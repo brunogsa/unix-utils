@@ -7,12 +7,12 @@ CONFIG_PATH = Path(__file__).resolve().parents[2] / "codex" / "config.toml"
 HOOKS_JSON_PATH = Path(__file__).resolve().parents[2] / "codex" / "hooks.json"
 SESSION_START_SOURCES = ("startup", "resume", "clear", "fork")
 COMPACT_SOURCE = "compact"
-TITLE_REMINDER = "bash ~/unix-utils/configs/ai-docs/agents-cli/hooks/post-tmux-title-reminder.sh --codex"
+TITLE_REMINDER = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/post-tmux-title-reminder.py --codex"
 TITLE_COMPACTION_HANDLER = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/render-codex-tmux-compaction-count.py"
-TITLE_RESET_COUNTER = "bash ~/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.sh --reset-counter"
+TITLE_RESET_COUNTER = "python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.py --reset-counter"
 IMPLEMENT_COMPACT_REMINDER = "bash ~/unix-utils/configs/ai-docs/agents-cli/hooks/post-implement-progress-reminder.sh"
 SKILL_RELOAD = "bash ~/unix-utils/configs/ai-docs/agents-cli/hooks/post-skill-reload-reminder.sh"
-TITLE_RELEASE_OWNER = "bash ~/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.sh --release-owner"
+TITLE_RELEASE_OWNER = "python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.py --release-owner"
 
 
 # The one repo path the source may hold: the harness's own

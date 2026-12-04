@@ -1,7 +1,7 @@
 """Blackbox tests for render-subagent-compaction-count.py.
 
 The hook is the only production caller of
-tmux-window-title.sh's --bump-subagent-counter, so these
+tmux-window-title.py's --bump-subagent-counter, so these
 tests pin the two things that decide whether the tmux title's
 subagent half is ever right:
 
@@ -48,17 +48,18 @@ AGENT_ID = "a859f1768d6aa9f18"
 
 
 def _install_title_stub(tmp_path, title_exit=0):
-    """Write a stand-in for tmux-window-title.sh that appends
+    """Write a stand-in for tmux-window-title.py that appends
     its argv to a capture file, and return both paths."""
     scripts_dir = tmp_path / "scripts"
     scripts_dir.mkdir(parents=True, exist_ok=True)
 
     capture_path = tmp_path / "title-script-argv.txt"
-    stub = scripts_dir / "tmux-window-title.sh"
+    stub = scripts_dir / "tmux-window-title.py"
     stub.write_text(
-        "#!/bin/bash\n"
-        f'printf "%s\\n" "$*" >> "{capture_path}"\n'
-        f"exit {title_exit}\n",
+        "import sys\n"
+        f"with open({str(capture_path)!r}, 'a', encoding='utf-8') as capture:\n"
+        "    capture.write(' '.join(sys.argv[1:]) + '\\n')\n"
+        f"sys.exit({title_exit})\n",
         encoding="utf-8",
     )
     stub.chmod(0o755)
@@ -74,10 +75,12 @@ def _run_hook(title_stub, payload, home_dir):
     stdin = payload if isinstance(payload, str) else json.dumps(payload)
     home_dir.mkdir(parents=True, exist_ok=True)
     real_run = subprocess.run
+    hook_commands = []
 
     def run_stub_in_place_of_title_script(command, **kwargs):
         # Only the script path is swapped; the hook's own
-        # flag and run options pass through untouched.
+        # interpreter, flag and run options pass through untouched.
+        hook_commands.append(list(command))
         return real_run([command[0], str(title_stub), *command[2:]], **kwargs)
 
     spec = importlib.util.spec_from_file_location("resolve_subagent_compaction_bump", HOOK_SOURCE)
@@ -100,6 +103,7 @@ def _run_hook(title_stub, payload, home_dir):
         returncode=exit_info.value.code,
         stdout=stdout.getvalue(),
         stderr=stderr.getvalue(),
+        commands=hook_commands,
     )
 
 
@@ -249,6 +253,16 @@ class TestResolveSubagentCompactionBumpHappy:
         result = _run_hook(hook, _payload(transcript), tmp_path / "fake_home")
 
         assert result.stdout == ""
+
+    def test_should_run_the_repository_python_title_script_with_the_running_interpreter(self, tmp_path):
+        hook, _ = _install_title_stub(tmp_path)
+        transcript = _transcript_with(tmp_path, boundary_count=1)
+
+        result = _run_hook(hook, _payload(transcript), tmp_path / "fake_home")
+
+        title_script = HOOK_SOURCE.parent.parent / "scripts" / "tmux-window-title.py"
+        assert result.commands == [[sys.executable, str(title_script), BUMP_FLAG]]
+        assert title_script.is_file()
 
 
 class TestResolveSubagentCompactionBumpCorner:
