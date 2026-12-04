@@ -14,7 +14,7 @@ import re
 from pathlib import Path
 
 from quality_metrics.functions import measurement
-from quality_metrics.tools import ToolError, run_command
+from quality_metrics.tools import ToolError, run_bounded
 
 METRIC = "unused_code"
 UNUSED_CODE_LIMIT = 0
@@ -38,7 +38,7 @@ def _name_in(message, pattern=QUOTED_NAME):
 def _json_output(command, cwd=None):
     """Parse a linter's JSON; a linter exits 1 when it finds
     something, so only unparsable output is a failure."""
-    result = run_command(command, cwd=cwd)
+    result = run_bounded(command, cwd=cwd)
     try:
         return json.loads(result.stdout)
     except json.JSONDecodeError as error:

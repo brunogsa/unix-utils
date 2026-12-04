@@ -13,7 +13,7 @@ from pathlib import Path
 
 from quality_metrics.deferred import deferred_flagged_measurement
 from quality_metrics.functions import measurement
-from quality_metrics.tools import ToolError, run_command
+from quality_metrics.tools import ToolError, run_bounded
 from quality_metrics.type_check import NODE_TOOLS_BIN
 
 DEAD_CODE_LIMIT = 0
@@ -118,7 +118,7 @@ def _vulture_findings(tree):
             "uvx", VULTURE_VERSION, *files, "--config", str(empty_config),
             "--ignore-names", PYTEST_COLLECTED_NAMES,
         ]
-        result = run_command(command, cwd=tree)
+        result = run_bounded(command, cwd=tree)
     if result.returncode not in (0, VULTURE_FOUND_DEAD_CODE):
         raise ToolError(f"vulture failed in {tree}: {result.stderr.strip()}")
     matches = (VULTURE_LINE.match(line) for line in result.stdout.splitlines())
@@ -150,7 +150,7 @@ def _knip_findings(tree):
         str(NODE_TOOLS_BIN / "knip"), "--reporter", "json",
         "--no-exit-code", "--include", KNIP_ISSUES,
     ]
-    result = run_command(command, cwd=tree)
+    result = run_bounded(command, cwd=tree)
     try:
         issues = json.loads(result.stdout)["issues"]
     except (ValueError, KeyError) as error:
@@ -199,7 +199,7 @@ def _go_records(tree, targets):
 
 
 def _go_module_records(module, targets):
-    result = run_command([str(GO_DEADCODE), "-test", "-json", "-generated", "./..."], cwd=module)
+    result = run_bounded([str(GO_DEADCODE), "-test", "-json", "-generated", "./..."], cwd=module)
     if result.returncode != 0:
         if GO_NO_MAIN in result.stderr:
             return [_unanalysable(target, "deadcode") for target in targets]

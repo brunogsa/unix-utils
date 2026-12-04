@@ -10,7 +10,7 @@ from quality_metrics.dependency_problems import (
     cycle_problem,
     layer_problem,
 )
-from quality_metrics.tools import ToolError, run_command
+from quality_metrics.tools import ToolError, run_bounded
 
 CYCLE_RULE_NAME = "no-circular"
 
@@ -23,7 +23,7 @@ def find_with_dependency_cruiser(tree, excluded_paths, layer_map):
     with tempfile.TemporaryDirectory() as config_dir:
         config_path = Path(config_dir) / "dependency-cruiser.json"
         config_path.write_text(json.dumps(config))
-        result = run_command(
+        result = run_bounded(
             ["depcruise", "--config", str(config_path), "--output-type", "json", "."],
             cwd=tree,
         )

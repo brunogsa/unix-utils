@@ -116,7 +116,7 @@ def test_scores_a_go_file_as_a_deferred_violation_when_go_arch_lint_is_missing(t
 
 def stub_go_arch_lint_output(monkeypatch, stdout, stderr=""):
     monkeypatch.setattr(
-        "quality_metrics.go_arch_lint.run_command",
+        "quality_metrics.go_arch_lint.run_bounded",
         lambda *args, **kwargs: subprocess.CompletedProcess(
             args[0], 1, stdout=stdout, stderr=stderr
         ),

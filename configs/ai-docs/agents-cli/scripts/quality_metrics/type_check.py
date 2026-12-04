@@ -12,7 +12,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from quality_metrics.functions import measurement
-from quality_metrics.tools import ToolError, run_command
+from quality_metrics.tools import ToolError, run_bounded
 
 NODE_TOOLS_BIN = Path(__file__).resolve().parent / "node_tools/node_modules/.bin"
 PYTHON_PROJECT_FILES = ("pyrightconfig.json", "pyproject.toml")
@@ -112,7 +112,7 @@ def _run_pyright(tree, project, files):
     interpreter = _python_interpreter(tree)
     if interpreter:
         command += ["--pythonpath", interpreter]
-    result = run_command(command + [str(path) for path in files], cwd=project)
+    result = run_bounded(command + [str(path) for path in files], cwd=project)
     try:
         diagnostics = json.loads(result.stdout)["generalDiagnostics"]
     except (ValueError, KeyError) as error:
@@ -188,7 +188,7 @@ def _tsc_output_lines(tree, project, config):
         str(_tsc_binary(tree)), "-p", str(config),
         "--noEmit", "--pretty", "false", "--listFiles",
     ]
-    return run_command(command, cwd=project).stdout.splitlines()
+    return run_bounded(command, cwd=project).stdout.splitlines()
 
 
 def _listed_files(lines):
@@ -212,7 +212,7 @@ def _ts_error(match):
 
 
 def _run_go_vet(tree, package_dir, files):
-    result = run_command(["go", "vet", "."], cwd=package_dir)
+    result = run_bounded(["go", "vet", "."], cwd=package_dir)
     errors = {path: [] for path in files}
     parsed_any = False
     for line in result.stderr.splitlines():

@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 
 from quality_metrics.dependency_problems import LAYER_RULE_PREFIX, layer_problem
-from quality_metrics.tools import ToolError, run_command
+from quality_metrics.tools import ToolError, run_bounded
 
 # go-arch-lint exits 1 on warnings alone, so only a missing
 # report means it failed; the cap is set to the tool's own
@@ -21,7 +21,7 @@ def find_with_go_arch_lint(tree, layer_map):
     with tempfile.TemporaryDirectory() as config_dir:
         config_path = Path(config_dir) / "go-arch-lint.yml"
         config_path.write_text(json.dumps(_go_arch_lint_config(layer_map)))
-        result = run_command(
+        result = run_bounded(
             ["go-arch-lint", "check", "--project-path", str(tree),
              "--arch-file", str(config_path), "--json",
              "--max-warnings", GO_ARCH_LINT_MAX_WARNINGS],

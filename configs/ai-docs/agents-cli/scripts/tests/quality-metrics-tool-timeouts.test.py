@@ -3,11 +3,15 @@ only the per-file function tool.
 
 A hang is simulated by the command runner itself: a run with no
 timeout would hang for real, so it fails the test; a run with
-one raises the timeout at once. No test waits on a clock.
+one raises the timeout at once. Only the static tool runs are
+checked against a real hanging stub, under a half-second
+timeout, because they reach the runner through their own
+import of it.
 """
 
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -17,12 +21,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from quality_metrics_support import (
     SCRIPTS_DIR,
     commit_all,
+    install_stub_tool,
     make_repo,
 )
 
 sys.path.insert(0, str(SCRIPTS_DIR))
 from quality_metrics import declaration as declaring
-from quality_metrics import duplication, measuring, size, tools
+from quality_metrics import (
+    dependency_cruiser, duplication, measuring, size, tools, unused_code,
+)
 from quality_metrics.failures import TimeoutPolicy
 from quality_metrics.functions import FunctionToolError
 from quality_metrics.touched import Target
@@ -132,3 +139,37 @@ def test_should_apply_the_timeout_policy_to_resolved_since_base_side_run_when_th
 
     assert error.value.tool == "lizard"
     assert ran == ["lizard", "lizard"]
+
+
+HANGING_TOOL_STUB = "#!/bin/sh\nsleep 30\n"
+SHORT_TIMEOUT_SECONDS = 0.5
+# Well under the stub's 30 seconds, so a pass proves the run
+# was cut short rather than waited out.
+CUT_SHORT_SECONDS = 10
+
+
+def find_dependency_problems(tree):
+    return dependency_cruiser.find_with_dependency_cruiser(tree, [], None)
+
+
+def find_unused_imports(tree):
+    return unused_code._ruff_findings(tree / "cart.py")
+
+
+@pytest.mark.parametrize("tool, run_tool", [
+    ("depcruise", find_dependency_problems),
+    ("uvx", find_unused_imports),
+])
+def test_should_fail_a_static_tool_run_that_hangs_past_the_static_timeout_instead_of_waiting_on_it(
+    tmp_path, monkeypatch, tool, run_tool
+):
+    (tmp_path / "cart.py").write_text(CART_PYTHON)
+    install_stub_tool(tmp_path, monkeypatch, tool, HANGING_TOOL_STUB)
+    monkeypatch.setattr(tools, "STATIC_TOOL_TIMEOUT_SECONDS", SHORT_TIMEOUT_SECONDS)
+    started = time.monotonic()
+
+    with pytest.raises(tools.ToolError) as error:
+        run_tool(tmp_path)
+
+    assert "timed out" in str(error.value)
+    assert time.monotonic() - started < CUT_SHORT_SECONDS

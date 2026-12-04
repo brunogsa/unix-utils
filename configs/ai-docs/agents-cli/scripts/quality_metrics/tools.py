@@ -20,6 +20,22 @@ class ToolError(RuntimeError):
     """A measuring tool is missing or failed on a file."""
 
 
+# A static or dependency tool that runs past this many seconds
+# fails its metric instead of stalling the gate. Read at call
+# time, so a test can lower it.
+STATIC_TOOL_TIMEOUT_SECONDS = 300
+
+
+def run_bounded(command, cwd=None):
+    """`run_command` capped at `STATIC_TOOL_TIMEOUT_SECONDS`;
+    raises ToolError when the tool runs past it."""
+    timeout = STATIC_TOOL_TIMEOUT_SECONDS
+    try:
+        return run_command(command, cwd=cwd, timeout=timeout)
+    except subprocess.TimeoutExpired as error:
+        raise ToolError(f"'{command[0]}' timed out after {timeout}s") from error
+
+
 def run_command(command, input_text=None, cwd=None, env=None, timeout=None):
     """Run a command and return its result whatever its exit
     code.

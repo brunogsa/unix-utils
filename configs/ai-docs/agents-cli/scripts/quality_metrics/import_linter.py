@@ -15,7 +15,7 @@ from quality_metrics.python_packages import (
     NoPythonPackageError,
     python_package_roots,
 )
-from quality_metrics.tools import ToolError, run_command
+from quality_metrics.tools import ToolError, run_bounded
 
 IMPORT_LINTER_EXIT_KEPT, IMPORT_LINTER_EXIT_BROKEN = 0, 1
 IMPORT_LINTER_CONTRACTS_SUMMARY = "Contracts:"
@@ -57,7 +57,7 @@ def find_with_import_linter(tree, layer_map):
         import_dir = _link_packages_into_import_dir(config_dir, tree, package_roots)
 
         # --no-cache: lint-imports must not write into the tree.
-        result = run_command(
+        result = run_bounded(
             ["lint-imports", "--config", str(config_path),
              "--no-cache", "--no-logo"],
             cwd=import_dir,
