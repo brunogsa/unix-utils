@@ -2738,6 +2738,118 @@ class TestNeverRedEntry:
         assert "stages parser.py," in reason
 
 
+def green_entry(exit_line):
+    return (
+        "=== GREEN Mon Nov 16 11:21:30 -03 2026 ===\n"
+        "pytest configs/ai-docs/agents-cli/hooks/tests/check-tdd-coder-commit-evidence.test.py\n"
+        f"{exit_line}"
+        "=================== 1 failed, 14 passed in 0.90s ===================\n"
+    )
+
+
+class TestGreenEntryOfAFailingRun:
+    @pytest.mark.parametrize(
+        ("evidence_text", "command", "recorded"),
+        [
+            (RED_ENTRY + green_entry("exit: 1\n"), COMMIT, "exit 1"),
+            (NEVER_RED_ENTRY + green_entry("exit: 137\n"), guard_chain_commit("tests/test_parser.py"), "exit 137"),
+            (RED_ENTRY + green_entry(""), COMMIT, "no `exit:` line"),
+        ],
+        ids=["failing-run-after-red", "killed-run-after-never-red", "no-exit-line"],
+    )
+    def test_should_deny_a_commit_naming_the_exit_code_when_the_green_run_did_not_pass(
+        self, tmp_path, evidence_text, command, recorded
+    ):
+        EVIDENCE.write_text(evidence_text, encoding="utf-8")
+
+        reason = check_commit(tmp_path, command=command, cwd=str(never_red_repo(tmp_path)))
+
+        assert reason is not None
+        assert f"GREEN entry `=== GREEN Mon Nov 16 11:21:30 -03 2026 ===` records {recorded}" in reason
+
+    def test_should_let_a_commit_through_when_a_passing_green_run_follows_a_failing_one(self, tmp_path):
+        EVIDENCE.write_text(RED_ENTRY + green_entry("exit: 1\n") + GREEN_ENTRY, encoding="utf-8")
+
+        assert check_commit(tmp_path) is None
+
+
+CO_AUTHOR = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+
+
+def body_message_commit(body_option):
+    return guard_chain_commit("tests/test_parser.py").replace(
+        TEST_COMMIT_MESSAGE, f"-m 'test(parser): pin the blank-row skip' {body_option} -m '{CO_AUTHOR}'"
+    )
+
+
+class TestCommitMessageTheShellReadsLiterally:
+    # Inside single quotes the shell expands nothing, so a body
+    # holding a code span, a ref or a glob character stages
+    # nothing beyond the git add steps.
+    @pytest.mark.parametrize(
+        "body_option",
+        [
+            "-m 'Skip a blank row (the parser read it as zero).'",
+            "-m 'Pin the `exit: <code>` line.'",
+            "-m 'Fixes the blank-row skip (#103).'",
+            "-m 'Covers tests/test_parser.py::test_skip[blank-row].'",
+            "-m 'Reads $HOME and ~/notes, *.csv and {a,b} as text.'",
+            "-m 'Runs only after git diff --cached --quiet && git add succeed.'",
+            "--message 'Fixes the blank-row skip (#103).'",
+            "--message='Fixes the blank-row skip (#103).'",
+        ],
+        ids=[
+            "parentheses",
+            "backtick",
+            "hash",
+            "brackets",
+            "dollar-tilde-glob-brace",
+            "double-ampersand",
+            "long-message-option",
+            "attached-message-option",
+        ],
+    )
+    def test_should_read_the_staged_test_paths_when_a_single_quoted_message_holds_shell_characters(
+        self, tmp_path, body_option
+    ):
+        EVIDENCE.write_text(NEVER_RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+
+        assert check_commit(tmp_path, command=body_message_commit(body_option), cwd=str(never_red_repo(tmp_path))) is None
+
+    def test_should_let_a_red_commit_through_when_its_message_holds_a_code_span(self, tmp_path):
+        repo = red_commit_repo(tmp_path)
+        EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
+        messages = f"-m 'Pins the `exit: <code>` line (#103).' -m 'RED output: {raw_log_path(RED_ENTRY)}'"
+        command = red_commit("tests/test_parser.py parser.py", messages)
+
+        assert check_commit(tmp_path, command=command, cwd=str(repo)) is None
+
+    @pytest.mark.parametrize(
+        "body_option",
+        [
+            '-m "Pins $(git add parser.py) too."',
+            "-m 'Pins the skip.'$(git add parser.py)",
+            "-m \\' -m 'Pins the skip.'",
+            "-m \"$( \" -m '$(git add parser.py)' \" )\"",
+            "-m tests*",
+        ],
+        ids=[
+            "double-quoted-substitution",
+            "substitution-glued-to-a-quoted-message",
+            "escaped-quote-before-a-message",
+            "nested-double-quote-inside-a-substitution",
+            "unquoted-glob-message",
+        ],
+    )
+    def test_should_still_deny_a_never_red_commit_whose_message_can_expand(self, tmp_path, body_option):
+        EVIDENCE.write_text(NEVER_RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+
+        reason = check_commit(tmp_path, command=body_message_commit(body_option), cwd=str(never_red_repo(tmp_path)))
+
+        assert reason is not None
+        assert "git diff --cached --quiet && git add <test paths>" in reason
+
+
 def directory_chain_commit(directories, paths):
     """The git guard's chain with each git step run through its
     own -C dir, given as (check, add, commit) dirs."""
