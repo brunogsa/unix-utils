@@ -14,13 +14,13 @@ The same block appears in authored bodies and review comments.
 
 ## File cap by tier
 
-The [risk tier](../../rate-change-risk/SKILL.md) sets the cap. Low lists zero files, Medium at most 2, and High at most 4.
+The [risk tier](../../rate-change-risk/SKILL.md) sets the cap. Low lists zero files, Medium at most 2, and High at most 4 code files. Test files fall outside the cap, per Test files below.
 
 - Rank changed hunks by how directly they contribute to the PR's unresolved scenarios, then by consequence and likelihood. Use concern matches to break risk ties, then diff order.
 
 - List files in the order of their highest-ranked hunk.
 
-- Stop at the tier's file cap. A Low PR lists no file.
+- Stop at the tier's file cap for code files. A Low PR lists no code file.
 
 - On a Low PR show the empty marker and any Human attention entry when available.
 
@@ -38,10 +38,13 @@ The [risk tier](../../rate-change-risk/SKILL.md) sets the cap. Low lists zero fi
 
 ## Test files
 
-- Leave `*.spec.*` and `*.test.*` files off the list.
-  - Why: a reader's limited attention goes to the code under test, not its test.
+- List changed `*.spec.*` and `*.test.*` files ahead of every code file, ranked among themselves by the same hunk order.
+  - Why: the author reviews the tests first to learn what the change must do, then scans the code against them.
 
-- Keep an end-to-end or integration test eligible. The file counts as one when its name matches the rule in `configs/ai-docs/agents-cli/scripts/quality_metrics/related_e2e_specs.py`, the same rule `get-excluded-specs-for-range.py` applies.
+- Leave test files out of the tier's file cap; the cap counts code files only. The line cap still covers test hunks.
+  - Why: the cap bounds the code a reviewer must read, while tests are the reading order's entry point.
+
+- Count end-to-end and integration specs as test files. A file counts as one when its name matches the rule in `configs/ai-docs/agents-cli/scripts/quality_metrics/related_e2e_specs.py`, the same rule `get-excluded-specs-for-range.py` applies.
   - Why: a workspace test script often leaves these specs out of a plain run, so a changed source may be exercised only by them.
 
 ## Concern text
