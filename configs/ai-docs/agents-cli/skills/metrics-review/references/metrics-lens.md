@@ -38,7 +38,38 @@ Run the renderer only when numeric measurements exist. Exit 2 fails the render. 
 
 - Inspect each location of an over-limit clone. Apply code-standards' helper extraction rule and cite the record when extraction improves readability and cognitive load.
 
-- Follow [metrics candidates](metrics-candidates.md) for dead-code and mutation records. A metric record about dead code supports the corresponding refactor finding when they identify the same defect.
+- Hard metrics block the commit: `dead_code`, `dependency_direction`, `unused_code`, `type_errors`, and the function limits.
+  - Confirm each hard record is real and cite it; never dismiss one as acceptable.
+  - Dismiss only a false positive, citing the reference or config line the tool missed.
+
+- Soft metrics are advisory and judged: `code_duplication`, `test_duplication`, `type_casts`, `mutation`, `entangled_tests`.
+  - Each gets a finding or a dismissal with the evidence that settles it.
+
+- A missing tool, crash, or timeout in any record is a failing finding, never a pass.
+
+- `dead_code` (hard): follow [metrics candidates](metrics-candidates.md) to confirm no caller exists.
+  - A confirmed record is a finding, not a judgment call. It supports the matching refactor finding when both name the same symbol.
+
+- `dependency_direction` (hard): a cycle or a layer violation, naming the importing file, the imported file, and the rule broken.
+  - Confirm the import exists in the diff. Cite both `path:line` locations and the layer map entry.
+
+- `unused_code` (hard): an unused import, variable, parameter, or export.
+  - Confirm it with a repo-wide grep. Cite the symbol's `path:line` and the grep.
+
+- `type_errors` (hard): a type-checker error. Confirm the changed code causes it and cite the checker's error line verbatim.
+
+- `type_casts` (soft): a cast or type escape (`as`, `any`, `# type: ignore`, `cast()`).
+  - Judge whether a type guard or a corrected type removes it. Cite the cast's `path:line` and the value's source type.
+
+- `test_duplication` (soft): a clone across test cases.
+  - Judge whether a table-driven test or shared fixture reads better than the repeated setup. Cite both clone locations.
+
+- `entangled_tests` (soft): a test asserting unrelated behaviors, or depending on another test's state.
+  - Judge whether a failure would still name one behavior. Cite the test name and the unrelated assertions.
+
+- `mutation` (soft): follow [metrics candidates](metrics-candidates.md) for surviving mutants.
+  - Mutation runs only when its estimate is 5 minutes or less: measured affected-test time times the mutant count on changed lines.
+  - A `mutation: not run, estimate N min` record is a failing finding citing that estimate, never a dismissal.
 
 - Dismiss a measured record with the evidence that made the proposed action unnecessary. Propose any change to a declared limit or opt-out for the human to decide.
 
