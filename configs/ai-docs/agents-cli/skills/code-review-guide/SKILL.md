@@ -82,3 +82,7 @@ Compute a SHA-256 digest of the pinned rating basis, concern and intent sources.
 Pass `--snapshot <snapshot.json>` for a prepared PR snapshot so the helper checks all its refs before the write and during readback.
 
 Save the returned `body` as the local guide and verify that copy with the same checks. Print the returned URL. On publication failure report the error, recommended files and draft path. Render-only mode ends after verification.
+
+## Flowchart (human-facing)
+
+[`assets/flowchart.md`](assets/flowchart.md) diagrams this skill's flow for the human. Don't load it: the steps above win; regenerate it when the flow changes.

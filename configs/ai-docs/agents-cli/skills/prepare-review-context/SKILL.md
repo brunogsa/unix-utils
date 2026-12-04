@@ -31,3 +31,7 @@ Follow [the leg contract](references/leg-contract.md) to finish preparation and 
 Pass the same context to each leg with its skill name and its own exact verdict path. Each reviewer owns its rubric and output. Prepare once again only when the scope or inputs change. A retry uses the same context and a fresh output path.
 
 Return the context directory and missing inputs to each caller. The caller owns its verdict and can request [verdict writing](../write-review-verdict/SKILL.md) separately.
+
+## Flowchart (human-facing)
+
+[`assets/flowchart.md`](assets/flowchart.md) diagrams this skill's flow for the human. Don't load it: the steps above win; regenerate it when the flow changes.
