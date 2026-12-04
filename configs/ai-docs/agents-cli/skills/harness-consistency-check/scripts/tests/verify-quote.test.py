@@ -290,6 +290,13 @@ def test_c_locale_preserves_em_space(tmp_path, setting, source, quote):
             None,
             id="invalid-encoding-byte",
         ),
+        pytest.param(
+            "LC_ALL",
+            b"first\xff" + EM_SPACE + b"\nsecond\n",
+            b"first\xfe\nsecond\n",
+            MISMATCH,
+            id="different-invalid-encoding-byte",
+        ),
     ],
     indirect=["utf8_environment"],
 )
