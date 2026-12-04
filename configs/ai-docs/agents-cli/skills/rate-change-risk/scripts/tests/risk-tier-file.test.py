@@ -366,7 +366,7 @@ def test_should_write_no_file_and_exit_non_zero_when_asked_to_write_a_sha_that_i
     assert "sha" in result.stderr
 
 
-PROSE_HOOK = Path(__file__).parents[4] / "hooks/check-prose-after-edit.sh"
+PROSE_HOOK = Path(__file__).parents[4] / "hooks/check-prose-after-edit.py"
 
 # Each one runs past 80% of the bullet density cap, the length
 # at which the prose checker wants a blank line between bullets.
@@ -387,7 +387,7 @@ def test_should_draw_no_prose_format_finding_when_the_file_it_writes_lands_in_a_
     assert written.returncode == 0, written.stderr
     payload = json.dumps({"tool_name": "Write", "tool_input": {"file_path": str(risk_file)}})
 
-    hook = subprocess.run(["bash", str(PROSE_HOOK)], input=payload,
+    hook = subprocess.run([sys.executable, str(PROSE_HOOK)], input=payload,
                           capture_output=True, text=True)
 
     assert hook.returncode == 0, hook.stdout + hook.stderr

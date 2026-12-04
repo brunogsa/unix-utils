@@ -1,1 +1,0 @@
-check-prose-after-shell-changes.sh

@@ -180,7 +180,7 @@
           },
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/check-prose-after-shell-changes.sh --mark"
+            "command": "python3 ~/.claude/hooks/check-prose-after-shell-changes.py --mark"
           }
         ]
       },
@@ -258,7 +258,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/check-prose-after-edit.sh"
+            "command": "python3 ~/.claude/hooks/check-prose-after-edit.py"
           },
           {
             "type": "command",
@@ -272,7 +272,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/check-prose-after-shell-changes.sh"
+            "command": "python3 ~/.claude/hooks/check-prose-after-shell-changes.py"
           }
         ]
       },
@@ -301,7 +301,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/check-prose-after-shell-changes.sh"
+            "command": "python3 ~/.claude/hooks/check-prose-after-shell-changes.py"
           }
         ]
       }

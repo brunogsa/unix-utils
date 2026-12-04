@@ -17,7 +17,7 @@
 # This guard is the before-check: it reads the command text and
 # the disk as they are before the command runs.
 #
-# check-prose-after-shell-changes.sh, a PostToolUse Bash hook, is
+# check-prose-after-shell-changes.py, a PostToolUse Bash hook, is
 # the after-check on the work-tree files the command changed.
 # It catches what this guard cannot see from the text, such as
 # an earlier segment of the same command changing the disk.

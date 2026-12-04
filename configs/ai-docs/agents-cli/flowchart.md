@@ -1153,9 +1153,9 @@ flowchart TB
     n9{{"check-file-removal-recoverability.sh"}}
     n10{{"check-shell-scan-commands.sh"}}
     n11{{"check-shell-file-writes.sh"}}
-    n12{{"check-prose-after-shell-changes.sh"}}
+    n12{{"check-prose-after-shell-changes.py"}}
     n13[/"Claude Bash PostToolUse and PostToolUseFailure"/]
-    n14{{"check-prose-after-edit.sh"}}
+    n14{{"check-prose-after-edit.py"}}
     n15[/"scripts/check-prose-file.py"/]
     n16[/"hooks/lib/shell_commands.py"/]
     n1 -->|"Enforces approved Git command forms"| n2
@@ -1187,7 +1187,7 @@ flowchart TB
     n7{{"check-subagent-scratchpad-writes.py"}}
     n8{{"check-new-typescript-casts.py"}}
     n9[/"Claude Write and Edit PostToolUse"/]
-    n10{{"check-prose-after-edit.sh"}}
+    n10{{"check-prose-after-edit.py"}}
     n11["doc-standards"]
     n12[/"Claude Edit, MultiEdit and Write PostToolUse"/]
     n13{{"check-lint-suppressions.py"}}
