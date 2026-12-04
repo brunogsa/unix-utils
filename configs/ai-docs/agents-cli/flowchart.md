@@ -1138,7 +1138,13 @@ flowchart TB
 
 ### Shell command guards
 
-The shell Git wrapper remains an entrypoint for older Claude sessions. Both checked-in client registrations call the Python guard directly. The old filenames for renamed entrypoints are relative symlinks for sessions with cached registrations. [Shell wrapper](hooks/claude-git-guard.sh) · [Claude registrations](settings.json) · [Codex registrations](codex/hooks.json)
+The shell Git wrapper remains an entrypoint for older Claude sessions. Both checked-in client registrations call the Python guard directly.
+
+The old filenames for the renamed guard entrypoints are relative symlinks for sessions with cached registrations.
+
+The two prose hooks keep no old-name entrypoint, so a session started before the Python port must restart to run them.
+
+[Shell wrapper](hooks/claude-git-guard.sh) · [Claude registrations](settings.json) · [Codex registrations](codex/hooks.json)
 
 ```mermaid
 flowchart TB
