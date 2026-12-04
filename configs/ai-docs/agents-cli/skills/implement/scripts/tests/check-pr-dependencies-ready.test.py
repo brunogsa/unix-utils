@@ -128,6 +128,22 @@ class TestBlocked:
         assert result.returncode == 1
         assert "feat-foo/pr1" in result.stderr
 
+    def test_should_block_on_ancestry_alone_when_head_sits_behind_the_parents_branch_tip(self, tmp_path):
+        repo = Repo(tmp_path, "failure-head-behind-parent")
+        repo.branch("feat-foo/pr1")
+        repo.commit("parent.txt", "parent PR commit")
+        repo.branch("current-pr-branch", "main")
+        plan = write_plan(tmp_path, "failure-head-behind-parent", """\
+### 1. [Done] Naming and validators
+### 2. [Done] Core loop""", """\
+1. **[Done] PR-1** - Naming and validators. Tasks: 1. Depends on: none. Branch: `feat-foo/pr1`.
+2. **PR-2** - Core loop. Tasks: 2. Depends on: PR-1.""")
+
+        result = run_script(tmp_path, plan, "PR-2", repo.path)
+
+        assert result.returncode == 1
+        assert "does not descend from PR-1's recorded branch: feat-foo/pr1" in result.stderr
+
     def test_should_block_naming_the_second_parent_when_only_the_second_of_two_parents_has_a_task_not_done(self, tmp_path):
         repo = Repo(tmp_path, "failure-multi-parent")
         repo.branch("feat-foo/pr1")
