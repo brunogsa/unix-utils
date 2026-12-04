@@ -67,8 +67,8 @@ def print_help():
                                 Test Design titles and breadcrumbs
   section <plan> <marker> <heading-pattern>
                                 one Markdown section's body
-  validate-tasks <plan>         reject task dependency cycles
-  validate-prs <plan>           reject PR dependency cycles
+  validate-tasks <plan>         check the task dependency graph
+  validate-prs <plan>           check the PR dependency graph
   validate-projection <plan>    check the PR and task graphs agree
   validate <plan>               the three checks above, in order
 

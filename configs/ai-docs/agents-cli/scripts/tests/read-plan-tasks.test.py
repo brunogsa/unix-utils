@@ -174,6 +174,15 @@ def test_should_print_its_usage_line_and_exit_zero_when_asked_for_help_with_a_fl
     assert f"usage: read-plan-tasks {{{OPERATIONS}}} [arguments...]\n" in result.stdout
 
 
+@pytest.mark.parametrize("gate", ["validate-tasks", "validate-prs"])
+def test_should_not_describe_a_graph_gate_as_checking_only_cycles_since_it_also_rejects_duplicates_and_dangling_references(
+    tmp_path, gate
+):
+    result = run_dispatcher(tmp_path, "--help")
+    gate_line = next(line for line in result.stdout.splitlines() if line.startswith(f"  {gate} "))
+    assert "cycles" not in gate_line
+
+
 @pytest.mark.parametrize("flag", ["--help", "-h"])
 @pytest.mark.parametrize("script", PORTED_SCRIPTS, ids=lambda script: script.name)
 def test_should_print_its_usage_and_exit_zero_when_a_ported_script_is_asked_for_help_with_a_flag(
