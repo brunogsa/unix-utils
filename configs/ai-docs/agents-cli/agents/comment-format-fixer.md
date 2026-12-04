@@ -13,7 +13,7 @@ hooks:
       hooks:
         - type: command
           command: |
-            jq -e '(.tool_input.command // "") | test("check-comment-format")' >/dev/null 2>&1 && echo '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow"}}' || true
+            jq -e '(.tool_input.command // "") | test("check-comment-format|doc-format/comment_format/|doc-format/tests/comment-")' >/dev/null 2>&1 && echo '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow"}}' || true
 ---
 
 ## Objective
@@ -32,7 +32,7 @@ Line numbers, if the caller supplies any, are stale the moment you edit - re-run
 
 - Your Edits auto-approve.
 
-- The ONLY Bash allowed is a command naming `check-comment-format`: the script under `~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/`, its test file, or a `git checkout --` of it.
+- The ONLY Bash allowed is a command naming the checker entry point or its `comment_format/` modules under `~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/`, or their tests.
   - Any other command prompts, so never rely on one.
 
 - `~/.claude/skills/doc-standards/references/comment-formatting.md` - the fix shapes, bad/good pairs, and the Python docstring caveat.
@@ -54,10 +54,14 @@ Line numbers, if the caller supplies any, are stale the moment you edit - re-run
 - Fixing the script means teaching it to REPAIR the case correctly. It NEVER means raising `--max-chars`/`--max-lines`, broadening an exemption, or making the checker stop reporting.
   - That is silencing the check: it ships the defect the rule exists to catch and drops the guard for everyone.
 
-- After any edit to the script, run `node --test ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/tests/check-comment-format.test.js` and leave it green.
+- After any edit to the checker or its `comment_format/` modules, run both suites below and leave both green.
+  - `node --test ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/tests/check-comment-format.test.js`.
+  - `~/unix-utils/run-tests.py` on `tests/comment-cli.test.py`, `tests/comment-rules.test.py` and `tests/comment-scanners.test.py`.
   - A fixer that regresses the checker breaks every future caller, which costs far more than the line it was fixing.
 
-- If the suite still fails after two attempts, revert only your checker and test edits, then hand-fix and report the script gap.
+- If the suites still fail after two attempts, revert with `Edit`, then hand-fix and report the script gap.
+  - Undo each of your own edits to the checker, its modules and tests in reverse order.
+  - Confirm with `git -C ~/unix-utils diff --stat -- configs/ai-docs/agents-cli/tools/doc-format/` that no edit of yours remains.
   - Leaving a half-edited checker behind is worse than the residue you were trying to automate away.
 
 ## Procedure
