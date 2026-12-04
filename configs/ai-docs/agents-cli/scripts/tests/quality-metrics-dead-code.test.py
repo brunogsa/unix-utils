@@ -211,3 +211,65 @@ class TestOneToolFailingInAMixedChange:
 
         with pytest.raises(ToolError, match="knip"):
             static_run.dead_code_records_for(type_check_target(repo / "web/checkout.js", "js"))
+
+
+# Real knip 6.45.1 output when a package's cucumber.js config
+# cannot load: an empty JSON report on stdout, the error on
+# stderr, exit 2. Packages without that config report a finding.
+KNIP_CRASHING_ON_CUCUMBER_CONFIG_STUB = """#!/bin/sh
+if [ -f cucumber.js ]; then
+  echo '{"issues":[]}'
+  echo "ERROR: Error loading cucumber.js (Cannot find module 'dotenv')" >&2
+  echo "ERROR: Please fix or visit https://knip.dev/reference/known-issues" >&2
+  exit 2
+fi
+echo '{"issues":[{"file":"src/sku-mapper.ts","exports":[{"name":"unusedSkuMapper","line":3}]}]}'
+"""
+
+
+class TestKnipCrashingInOnePackageOfAMonorepo:
+    """A change touching the core and uat packages, where knip
+    cannot load uat's cucumber.js config."""
+
+    @pytest.fixture
+    def monorepo_run(self, tmp_path, monkeypatch):
+        repo = make_repo(tmp_path, {
+            "core/package.json": '{"name": "core", "version": "1.0.0"}\n',
+            "core/src/sku-mapper.ts": "export const mapSku = 1;\n\nexport const unusedSkuMapper = 2;\n",
+            "uat/package.json": '{"name": "uat", "version": "1.0.0"}\n',
+            "uat/cucumber.js": "require('dotenv').config();\nmodule.exports = {};\n",
+            "uat/src/sync-orders-steps.ts": "export const syncOrdersStep = 1;\n",
+        })
+        bin_dir = tmp_path / "node_bin"
+        bin_dir.mkdir()
+        (bin_dir / "knip").write_text(KNIP_CRASHING_ON_CUCUMBER_CONFIG_STUB)
+        (bin_dir / "knip").chmod(0o755)
+        monkeypatch.setattr(dead_code, "NODE_TOOLS_BIN", bin_dir)
+        static_run = StaticRun(repo, "HEAD", None, {
+            "core/src/sku-mapper.ts": "ts",
+            "uat/src/sync-orders-steps.ts": "ts",
+        })
+        yield repo, static_run
+        static_run.close()
+
+    def test_keeps_the_real_findings_of_a_package_whose_knip_run_succeeded(self, monorepo_run):
+        repo, static_run = monorepo_run
+
+        records = static_run.dead_code_records_for(type_check_target(repo / "core/src/sku-mapper.ts", "ts"))
+
+        assert [(record["name"], record["line"], record["tool"]) for record in records] == [
+            ("unusedSkuMapper", 3, "knip"),
+        ]
+        assert "pessimistic" not in records[0]
+
+    def test_fails_a_file_of_the_crashed_package_as_a_work_repo_harness_gap_naming_that_package(self, monorepo_run):
+        repo, static_run = monorepo_run
+
+        with pytest.raises(ToolError) as raised:
+            static_run.dead_code_records_for(type_check_target(repo / "uat/src/sync-orders-steps.ts", "ts"))
+
+        message = str(raised.value)
+        assert "package uat" in message
+        assert "work-repo harness gap" in message
+        assert "Error loading cucumber.js (Cannot find module 'dotenv')" in message
+        assert str(Path(static_run.tree()).resolve()) not in message
