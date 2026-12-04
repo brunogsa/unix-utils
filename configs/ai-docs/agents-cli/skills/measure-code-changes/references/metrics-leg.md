@@ -7,7 +7,7 @@ The coordinator prepares these inputs before dispatch. The review worker follows
 For PRs or explicit `--source-only`, follow the
 [source-only execution contract](source-only.md).
 
-For a local quality gate, run `measure-quality-metrics.py --diff <BASE>...<REVIEWED> --source-only` once with the shared heavy-command lock. Save JSON to `<RUN_DIR>/metrics-report.json`. This measures size and function structure. Report the script's `omitted_measurements` separately from its findings. [Proof review](../../proof-review/SKILL.md) owns repository checks. Skip the inspector, layer inference and test setup.
+For a local quality gate, run `measure-quality-metrics.py --diff <BASE>...<REVIEWED> --source-only` once with the shared heavy-command lock. Save JSON to `<RUN_DIR>/metrics-report.json`. This measures every declared metric except mutation, with coverage and CRAP only from imported LCOV. Report the script's `omitted_measurements` separately from its findings. [Proof review](../../proof-review/SKILL.md) owns test, lint and build execution. Skip the inspector and test setup.
 
 ## 1a. Inspect standalone tools
 

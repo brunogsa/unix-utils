@@ -1,17 +1,17 @@
 # Source-only PR metrics
 
-Measure size, nesting, parameters, cognitive complexity and Git churn over the pinned range.
-Resolve trusted parsers outside the clone and disable Git system and global configuration for PRs.
-Reject analysis paths outside the checkout. Skip tool discovery, layer inference and project execution.
+Measure every declared metric except mutation on the files the pinned range changes. Coverage and CRAP read only imported LCOV, because source-only runs no tests.
+
+A missing, crashed or timed-out tool yields a failing pessimistic record, never a skip, so a broken tool cannot pass the gate.
+
+Resolve trusted parsers outside the clone and disable Git system and global configuration for PRs. Reject analysis paths outside the checkout. Skip tool discovery and test execution.
+
+Pass `--layers <map>` when a layer map exists, so dependency direction is judged against it.
 
 ```bash
 measure-quality-metrics.py --diff <BASE>...<REVIEWED> --source-only
 ```
 
-When proof supplies verified LCOV, add `--coverage-commit <REVIEWED>` and one
-`--coverage-lcov <report> <producer checkout root>` per compatible report.
-Use a producer root of `.` for reports with repo-relative paths.
-For paths relative to a workspace, use its repo-relative directory as the producer root.
+When proof supplies verified LCOV, add `--coverage-commit <REVIEWED>` and one `--coverage-lcov <report> <producer checkout root>` per compatible report. Use a producer root of `.` for reports with repo-relative paths. For paths relative to a workspace, use its repo-relative directory as the producer root.
 
-Preserve `unmeasured_coverage_files` and omitted measurements in the verdict.
-Name the affected test scope whenever a receipt omits it.
+Preserve `unmeasured_coverage_files` and omitted measurements in the verdict. Name the affected test scope whenever a receipt omits it.
