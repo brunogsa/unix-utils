@@ -85,8 +85,7 @@ Required emission (full per-finding template in §Report Format):
 [Instruction] **Emit `lines` as every line number the finding cites in `file`**, comma-separated and ascending -
 the defining line of each rule in the conflict, never a range. Cite the `[Instruction]` line, not its `[Why]`/`[Example]` child - the vote tolerates ±3.
 
-[Instruction] **CRITICAL: every BLOCKING finding (#1, #6a) carries a citation naming the script and result that verified it** -
-`verify-quote.py <file>` (exit 0, both quoted sides) for #1, or a `check-refs.sh` output line for #6a.
+[Instruction] **CRITICAL: every BLOCKING finding (#1, #6a) carries a citation naming the script and result that verified it** - `verify-quote.py <file>` (exit 0, both quoted sides) for #1, or a `check-refs.py` output line for #6a.
 
 ## What this skill does NOT flag
 
@@ -186,7 +185,7 @@ HIGH confidence cites the other rule(s) that defer to it.
 
 Cross-file references ("see `<skill>`/`<section>`") rot when targets rename or move, and can carry unnecessary coupling.
 
-**6a. Broken refs - BLOCKING, scripted.** Run `check-refs.sh <file>...` over the shard's files: every `<file>:<line> -> <target>` line is a BLOCKING finding, citation = that line.
+**6a. Broken refs - BLOCKING, scripted.** Run `check-refs.py <file>...` over the shard's files: every `<file>:<line> -> <target>` line is a BLOCKING finding, citation = that line.
 
 **6b. Unnecessary coupling - ADVISORY, judgment.** Look for a coupling that could NOT exist and still keep that skill functioning.
 
