@@ -103,7 +103,7 @@ The format has to stay stable, because the page-fit script can only hold a secti
 ### Fixing what a gate flags
 
 - **Density you fix yourself, on lines you wrote.**
-  - Split each line `check-density.sh` flags into a lead line plus sub-bullets at a clause boundary.
+  - Split each line `check-density.py` flags into a lead line plus sub-bullets at a clause boundary.
   - Re-run it until it is clean or only unsplittable lines remain.
 
   - You wrote the sentence, so you know its clause boundaries; the mid-phrase damage a fixer once did came from reflowing prose it did not write.
@@ -143,7 +143,7 @@ The format has to stay stable, because the page-fit script can only hold a secti
 ## Report format
 
 - **Output path**.
-- **Gate results**: the exit code of each script you ran, on its final run, plus every unsplittable line `check-density.sh` still flags.
+- **Gate results**: the exit code of each script you ran, on its final run, plus every unsplittable line `check-density.py` still flags.
 - **Section budget**: the page-fit breakdown, so the caller sees where the 64 lines went.
 - **Evidence**: each scenario you dropped for lacking a backing artifact, so the caller can surface it to the user as a caveat.
 - **Caveats**: anything the digest or spec/plan could not answer, and any content you dropped to fit a cap.

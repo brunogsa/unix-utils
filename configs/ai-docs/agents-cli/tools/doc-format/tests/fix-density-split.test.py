@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 BULLET_FIRST = (
-    "This clause exists to push the line length past the two hundred and fifty six character density cap that check-density.sh enforces on every prose line in this repository's markdown documents."
+    "This clause exists to push the line length past the two hundred and fifty six character density cap that check-density.py enforces on every prose line in this repository's markdown documents."
 )
 BULLET_SECOND = (
     "This second clause continues the thought after the boundary so the split can balance both halves reasonably well."
@@ -127,7 +127,7 @@ MERMAID_BLOCK = (
 )
 FRONTMATTER = (
     "---\n"
-    "description: A very long router-facing description scalar that exists purely to exceed the density cap on purpose so the frontmatter skip logic inside check-density.sh has a genuine violation to actually skip over during this particular test run instead of trivially passing regardless of whether the skip logic works\n"
+    "description: A very long router-facing description scalar that exists purely to exceed the density cap on purpose so the frontmatter skip logic inside check-density.py has a genuine violation to actually skip over during this particular test run instead of trivially passing regardless of whether the skip logic works\n"
     "---\n\nBody prose stays short.\n"
 )
 CLEAN_FILE = "# Clean fixture\n\nNothing in this short file is anywhere near the density caps.\n"

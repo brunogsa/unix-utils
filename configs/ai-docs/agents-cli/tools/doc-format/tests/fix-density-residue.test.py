@@ -31,13 +31,13 @@ PARAGRAPH_SEMICOLON_ONLY = (
     "This first independent clause exists purely to push the overall line length well past the five hundred and twelve character density cap enforced here today for sure absolutely, padded with a good deal more harmless filler words so it clears the new looser prose threshold comfortably and reliably every single time; this second clause continues the thought cleanly right after the semicolon boundary point without any issue whatsoever today for this particular fixture scenario.\n"
 )
 BULLET_BODY = (
-    "This clause exists to push the line length past the two hundred and fifty six character density cap that check-density.sh enforces on every prose line in this repository's markdown documents. This second clause continues the thought after the boundary so the split can balance both halves reasonably well.\n"
+    "This clause exists to push the line length past the two hundred and fifty six character density cap that check-density.py enforces on every prose line in this repository's markdown documents. This second clause continues the thought after the boundary so the split can balance both halves reasonably well.\n"
 )
 COUNTING_MARKER = "# Counting-marker bullet fixture\n\n- [Instruction] " + BULLET_BODY
 WRAPPED_COUNTING_MARKER = "# Wrapped counting-marker bullet fixture\n\n- **`[Instruction]`** " + BULLET_BODY
 BLOCKQUOTE = (
     "# Blockquote fixture\n\n"
-    "> This clause exists to push the line length past the five hundred and twelve character density cap that check-density.sh enforces on every prose line in this repository's markdown documents, padded with a good deal more harmless filler words so it clears the new looser prose threshold comfortably today. This second clause continues the thought after the boundary so the split can balance both halves reasonably well, padded once more so the whole quoted line clears the new cap with room to spare.\n"
+    "> This clause exists to push the line length past the five hundred and twelve character density cap that check-density.py enforces on every prose line in this repository's markdown documents, padded with a good deal more harmless filler words so it clears the new looser prose threshold comfortably today. This second clause continues the thought after the boundary so the split can balance both halves reasonably well, padded once more so the whole quoted line clears the new cap with room to spare.\n"
 )
 OVER_CAP_HEADING = (
     "# Heading fixture\n\n"

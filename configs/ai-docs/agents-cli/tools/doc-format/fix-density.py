@@ -5,21 +5,21 @@ violations: gap-missing bullets and over-cap lines with a
 safe sentence-boundary split.
 
 Never reimplements check-bullet-gap.py's or
-check-density.sh's skip logic (frontmatter/fenced-code/
+check-density.py's skip logic (frontmatter/fenced-code/
 mermaid/table/HTML-only/link-only lines) - it shells out
 to both and only acts on the lines they report as
 violations, so the two checkers stay the single source of
 truth for what counts as "prose" here.
 
 Two caps, chosen by line shape, mirroring
-check-density.sh's own two tiers:
+check-density.py's own two tiers:
   prose line (no bullet marker):
     512 chars / 64 words (--max-chars/--max-words)
   bullet/sub-bullet/ordered line:
     256 chars / 32 words (--bullet-chars/--bullet-words)
-Both the subprocess call to check-density.sh and this
+Both the subprocess call to check-density.py and this
 script's own candidate-split scoring select the cap pair
-the same way check-density.sh's awk program does - by
+the same way check-density.py does - by
 BULLET_MARKER, so the two never disagree on which lines
 are bullets.
 
@@ -97,7 +97,7 @@ Usage:
     [--changed-only] <file> [<file>...]
 
 --changed-only relays straight through to both inner
-scripts' own --changed-only flag (check-density.sh and
+scripts' own --changed-only flag (check-density.py and
 check-bullet-gap.py) - it never re-derives changed-vs-HEAD
 scoping itself. Each inner call's returncode IS inspected:
 0 (clean) and 1 (violations found/handled) are both normal
@@ -112,7 +112,7 @@ Exit codes:
   1  residue remains - printed as <line>:<chars>:<words>,
      one per line
   2  usage error, an input file is unreadable or not valid
-     UTF-8, or an inner script (check-density.sh or
+     UTF-8, or an inner script (check-density.py or
      check-bullet-gap.py) itself failed - message names
      the file
 """
@@ -145,7 +145,7 @@ except Exception as error:
     )
     sys.exit(2)
 BULLET_GAP_SCRIPT = SCRIPT_DIR / "check-bullet-gap.py"
-DENSITY_SCRIPT = SCRIPT_DIR / "check-density.sh"
+DENSITY_SCRIPT = SCRIPT_DIR / "check-density.py"
 
 # A load failure exits 2: the hook reads exit 1 as findings.
 input_readability = load_sibling_module(__file__, "input_readability.py")
@@ -159,7 +159,7 @@ MAX_ITERATIONS = 10
 BOUNDARY = re.compile(r"\. | - | -- |; ")
 STRUCTURAL_TOKEN = re.compile(r"^(?:[-*+#|>]|\d+\.)")
 
-# Trailing "[ \t]" mirrors check-density.sh's awk bullet test
+# Trailing "[ \t]" mirrors check-density.py's bullet test
 # ("^[[:space:]]*([-*+]|[0-9]+\.)[[:space:]]"), which treats a
 # tab after the marker as a bullet too, so the fixer and
 # checker agree on which lines take the bullet cap.
@@ -179,7 +179,7 @@ DENSITY_HIT = re.compile(r"^(\d+):(\d+):(\d+)$")
 
 
 def measure(text):
-    """Chars and words as check-density.sh counts them, after
+    """Chars and words as check-density.py counts them, after
     the same strips."""
     s = URL.sub("", text)
     s = DATA_URI.sub("", s)
@@ -190,10 +190,10 @@ def measure(text):
 def caps_for_line(line, prose_chars, prose_words, bullet_chars, bullet_words):
     """The (chars, words) cap pair `line` is measured
     against - the bullet pair when `line` matches
-    BULLET_MARKER (the same shape check-density.sh's own
+    BULLET_MARKER (the same shape check-density.py's own
     is_bullet test uses), the prose pair otherwise.
     Classifies on the raw line, before measure()'s strips,
-    matching check-density.sh's own order."""
+    matching check-density.py's own order."""
     if BULLET_MARKER.match(line):
         return bullet_chars, bullet_words
     return prose_chars, prose_words
@@ -316,16 +316,16 @@ def split_line(line, max_chars, max_words):
 def get_density_hits(
     path, prose_chars, prose_words, bullet_chars, bullet_words, changed_only
 ):
-    """Parse check-density.sh's <line>:<chars>:<words> rows
+    """Parse check-density.py's <line>:<chars>:<words> rows
     for one file.
 
-    Passes both cap pairs through as check-density.sh's own
+    Passes both cap pairs through as check-density.py's own
     --max-chars/--max-words (prose) and
     --bullet-chars/--bullet-words (bullet), so the subprocess
     and this script's own split-candidate scoring always agree
     on what counts as over-cap.
 
-    Raises RuntimeError, naming `path`, when check-density.sh
+    Raises RuntimeError, naming `path`, when check-density.py
     itself exits outside {0, 1} - e.g. 2, a usage or
     --changed-only scoping error (a file outside any git work
     tree) - rather than reading that failure back as zero hits,
@@ -347,7 +347,7 @@ def get_density_hits(
     result = subprocess.run(args, capture_output=True, text=True)
     if result.returncode not in (0, 1):
         raise RuntimeError(
-            f"fix-density.py: check-density.sh failed for {path}: "
+            f"fix-density.py: check-density.py failed for {path}: "
             f"{result.stderr.strip()}"
         )
     hits = []
@@ -419,7 +419,7 @@ def converge(path, prose_chars, prose_words, bullet_chars, bullet_words, changed
     changed_only is re-relayed to both inner scripts on every
     iteration, not just the first - get-changed-lines.py
     recomputes its changed-vs-HEAD scope fresh per invocation
-    (see check-density.sh's own docs), so a freshly split half
+    (see check-density.py's own docs), so a freshly split half
     only enters scope once this pass re-asks it."""
     with open(path, encoding="utf-8") as fh:
         previous_content = fh.read()

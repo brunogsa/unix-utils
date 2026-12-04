@@ -28,12 +28,12 @@ nesting) never fire either: team PR templates ship flush
 checklists that every PR body copies verbatim. A task item next
 to a plain bullet keeps the rule.
 
-Density is measured exactly as check-density.sh measures it -
+Density is measured exactly as check-density.py measures it -
 URLs, data URIs, and [] brackets stripped first - so the two
 scripts never disagree about how long a line is.
 
 AI-consumed output (compact, parseable - mirrors
-check-density.sh):
+check-density.py):
   == <filename>                 header, per file with hits
   <line>:sub-bullet             one per violation
   <line>:over-80pct:<N>c/<N>w
@@ -98,7 +98,7 @@ except Exception as error:
 input_readability = load_sibling_module(__file__, "input_readability.py")
 get_changed_lines = load_sibling_module(__file__, "get-changed-lines.py")
 
-# Defaults mirror check-density.sh's bullet cap only (not the
+# Defaults mirror check-density.py's bullet cap only (not the
 # prose cap);
 # this script gates at 80% of it since it only ever measures
 # bullets.
@@ -122,7 +122,7 @@ def indent_of(line):
 
 
 def measure(line):
-    """Chars and words as check-density.sh counts them, after
+    """Chars and words as check-density.py counts them, after
     the same strips."""
     s = URL.sub("", line)
     s = DATA_URI.sub("", s)

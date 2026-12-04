@@ -81,7 +81,7 @@ check_file() {
   # sweeper, so no edit may fix them. Exact basename only.
   [ "$base" = "tasklist.md" ] && return 0
 
-  local checker_names=(check-density.sh check-hard-wrap.py check-bullet-gap.py check-bullet-structure.py)
+  local checker_names=(check-density.py check-hard-wrap.py check-bullet-gap.py check-bullet-structure.py)
   local scope_flag rows_file hit_checkers_file name chk out rc total
 
   # scope_flag is --changed-only only for a file inside a git
@@ -118,7 +118,7 @@ check_file() {
     [ "$rc" -eq 1 ] || continue
 
     case "$name" in
-      check-density.sh)
+      check-density.py)
         printf '%s\n' "$out" | awk -F: '/^== / {next} NF>=3 {print "density\t" $1 "\t" $2 "c/" $3 "w"}' >> "$rows_file"
         ;;
       check-hard-wrap.py)

@@ -2,7 +2,7 @@
 set -eu
 
 case "${1-}" in
-  density) checker=check-density.sh ;;
+  density) checker=check-density.py ;;
   hard-wrap) checker=check-hard-wrap.py ;;
   bullet-gap) checker=check-bullet-gap.py ;;
   bullet-structure) checker=check-bullet-structure.py ;;

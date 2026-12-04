@@ -16,7 +16,7 @@ USAGE = "usage: check-deterministic-gates.py <plan-file> [<spec-file>] | --spec-
 # document, so it warns instead of failing the run.
 PROSE, GATE = "prose", "gate"
 PROSE_RULES = (
-    ("check-density.sh", "density"),
+    ("check-density.py", "density"),
     ("check-bullet-gap.py", "bullet-gap"),
     ("check-bullet-structure.py", "bullet-structure"),
     ("check-hard-wrap.py", "hard-wrap"),

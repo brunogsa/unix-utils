@@ -40,7 +40,7 @@ DEFERRED_LABEL = "pessimistic, tooling deferred"
 DOC_SCRIPTS_DIR = SCRIPTS_DIR.parent / "tools" / "doc-format"
 
 # The checkers the prose-format hook runs on a .md file.
-PROSE_CHECKERS = ("check-density.sh", "check-hard-wrap.py", "check-bullet-gap.py", "check-bullet-structure.py")
+PROSE_CHECKERS = ("check-density.py", "check-hard-wrap.py", "check-bullet-gap.py", "check-bullet-structure.py")
 
 NODE_LINE = re.compile(r'^\s*(n\d+)\["(.*)"\]:::(\w+)$', re.M)
 

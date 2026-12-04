@@ -160,11 +160,11 @@ class TestFixMode:
 
     def test_should_insert_a_blank_line_after_a_bullet_over_80_percent_of_the_density_cap(self, tmp_path):
         # 210 chars: over the 205-char gap threshold, under the
-        # 256-char cap check-density.sh enforces separately.
+        # 256-char cap check-density.py enforces separately.
         long_bullet = (
             "- This bullet is deliberately long enough to cross the eighty percent gap threshold "
             "used by check-bullet-gap.py, comfortably under the two-hundred-fifty-six character "
-            "density cap check-density.sh enforces separately."
+            "density cap check-density.py enforces separately."
         )
         sibling = "- Sibling bullet flush against the long one above (no gap).\n"
         path = tmp_path / "over-80pct.md"
@@ -179,7 +179,7 @@ class TestFixMode:
         long_bullet = (
             "- This bullet is deliberately long enough to cross the eighty percent gap threshold "
             "used by check-bullet-gap.py, comfortably under the two-hundred-fifty-six character "
-            "density cap check-density.sh enforces separately."
+            "density cap check-density.py enforces separately."
         )
         path = tmp_path / "over-80pct.md"
         path.write_text(f"{long_bullet}\n- Sibling bullet flush against the long one above (no gap).\n", encoding="utf-8")

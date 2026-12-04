@@ -209,7 +209,7 @@ Look for:
 - Steps that count, diff, or check presence/format - a `grep`/`awk`/script settles those for free.
 - A rule kept only by the model remembering it, where a `PreToolUse`/`Stop` hook would enforce it.
 - One manual procedure repeated across ≥2 skills - one shared `scripts/` entry replaces N prose copies.
-- Prose restating a check an existing script already runs (e.g. `check-density.sh`) instead of invoking it.
+- Prose restating a check an existing script already runs (e.g. `check-density.py`) instead of invoking it.
 
 Do NOT flag a judgment call (which rule wins, which example to prune) - automation gates those, never makes them.
 

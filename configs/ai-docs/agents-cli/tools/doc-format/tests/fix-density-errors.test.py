@@ -15,7 +15,7 @@ def test_exits_2_naming_the_file_and_inner_script_when_changed_only_runs_outside
 
     assert result.returncode == 2, result.stdout
     assert "plain.md" in result.stdout
-    assert "check-density.sh" in result.stdout
+    assert "check-density.py" in result.stdout
 
 
 def test_leaves_the_file_untouched_when_changed_only_scoping_fails(fixer):

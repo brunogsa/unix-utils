@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # test-check-density-scan.sh - Tests how check.sh's density
-# section reacts to each exit code of check-density.sh:
+# section reacts to each exit code of check-density.py:
 # 0 clean, 1 violations, 2 scan could not complete.
 #
 # Usage:
 #   bash test-check-density-scan.sh
 #
-# A stub check-density.sh stands in for the real one.
+# A stub check-density.py stands in for the real one.
 #
 # That lets each of its exit codes be forced.
 #
@@ -91,11 +91,11 @@ it_should_fail_the_density_section_when_the_scan_cannot_complete() {
     local d; d=$(new_fixture)
     # Prints one violation before dying, like a scan that hits
     # an unreadable file partway through.
-    install_density_stub 'printf "== a.md\n3:300:40\n"; echo "check-density.sh: cannot read b.md" >&2; exit 2'
+    install_density_stub 'printf "== a.md\n3:300:40\n"; echo "check-density.py: cannot read b.md" >&2; exit 2'
     run_check "$d" > /dev/null
     local out; out=$(cat "$OUT_FILE")
     assert_contains "prints a FAIL line carrying the scan's error" \
-        "FAIL density scan could not complete: check-density.sh: cannot read b.md" "$out"
+        "FAIL density scan could not complete: check-density.py: cannot read b.md" "$out"
     assert_not_contains "does not report all budgets met" "All budgets met" "$out"
     rm -rf "$d"
 }
@@ -103,11 +103,11 @@ it_should_fail_the_density_section_when_the_scan_cannot_complete() {
 it_should_fail_the_density_section_even_when_the_partial_scan_found_nothing() {
     echo "it_should_fail_the_density_section_even_when_the_partial_scan_found_nothing"
     local d; d=$(new_fixture)
-    install_density_stub 'echo "check-density.sh: not valid UTF-8: b.md" >&2; exit 2'
+    install_density_stub 'echo "check-density.py: not valid UTF-8: b.md" >&2; exit 2'
     run_check "$d" > /dev/null
     local out; out=$(cat "$OUT_FILE")
     assert_contains "prints a FAIL line carrying the scan's error" \
-        "FAIL density scan could not complete: check-density.sh: not valid UTF-8: b.md" "$out"
+        "FAIL density scan could not complete: check-density.py: not valid UTF-8: b.md" "$out"
     assert_not_contains "does not report zero violations as OK" "Total violations: 0 (OK)" "$out"
     rm -rf "$d"
 }

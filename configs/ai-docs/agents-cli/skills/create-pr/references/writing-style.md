@@ -50,7 +50,7 @@ Read before drafting PR-body prose.
   - Outranks "copy reused content verbatim": strip every `AC-N`/`PR-N`/`D-N`/`R-N`/`OQ-N` token from pasted spec/plan text, appendix included - replace each with the behavior it names, or drop it.
 
 - **Split a pasted plan/spec line over the density cap into a lead line plus sub-bullets**
-  - Cap per `check-density.sh`: 256 chars / 32 words for a bullet, 512 / 64 for prose.
+  - Cap per `check-density.py`: 256 chars / 32 words for a bullet, 512 / 64 for prose.
   - Keep every fact, one thought per sub-bullet, no rewording - verbatim means the content, not the line shape.
   - Bad/good pair: [`bullet-style-example.md`](bullet-style-example.md).
 

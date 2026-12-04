@@ -136,7 +136,7 @@ STUB
     check-ac-item-coverage.py check-ac-references.py; do
     make_stub "$sdd/scripts/$g" "$g" 0
   done
-  make_stub "$doc/check-density.sh" check-density.sh 0
+  make_stub "$doc/check-density.py" check-density.py 0
   make_stub "$doc/check-bullet-gap.py" check-bullet-gap.py 0
   make_stub "$doc/check-bullet-structure.py" check-bullet-structure.py 0
   make_stub "$doc/check-hard-wrap.py" check-hard-wrap.py 0
@@ -144,9 +144,7 @@ STUB
 #!/usr/bin/env bash
 rule="$1"
 shift
-ext=py
-[ "$rule" = density ] && ext=sh
-exec "${0%/*}/check-$rule.$ext" "$@"
+exec "${0%/*}/check-$rule.py" "$@"
 FORMAT
   chmod +x "$doc/check-doc-format"
   mkdir -p "$TREE/../scripts"
@@ -188,11 +186,11 @@ it_should_run_every_member_in_the_reference_order_and_pass_when_given_a_plan_and
   expected=$(cat <<EOF2
 check-mermaid-renders.py $PLAN
 check-mermaid-renders.py $SPEC
-check-density.sh $PLAN
+check-density.py $PLAN
 check-bullet-gap.py $PLAN
 check-bullet-structure.py $PLAN
 check-hard-wrap.py $PLAN
-check-density.sh $SPEC
+check-density.py $SPEC
 check-bullet-gap.py $SPEC
 check-bullet-structure.py $SPEC
 check-hard-wrap.py $SPEC
@@ -278,10 +276,10 @@ it_should_count_a_gate_usage_error_as_a_failure() {
 
 it_should_warn_without_failing_the_run_when_a_density_check_finds_a_violation() {
   build_tree
-  make_stub "$TREE/../scripts/check-density.sh" check-density.sh 1 "TOO-DENSE-MARKER"
+  make_stub "$TREE/../scripts/check-density.py" check-density.py 1 "TOO-DENSE-MARKER"
   run_runner "$PLAN" "$SPEC"
   assert_eq "should exit 0 when only density reports violations (reported, not a blocker)" "0" "$RUN_EXIT"
-  assert_contains "should label the density result WARN" "WARN exit=1 check-density.sh" "$RUN_OUT"
+  assert_contains "should label the density result WARN" "WARN exit=1 check-density.py" "$RUN_OUT"
   assert_contains "should show the density output" "TOO-DENSE-MARKER" "$RUN_OUT$RUN_ERR"
 }
 
@@ -345,7 +343,7 @@ it_should_run_exactly_the_spec_gates_and_report_the_plan_gates_as_skipped_when_g
   local expected
   expected=$(cat <<EOF2
 check-mermaid-renders.py $SPEC
-check-density.sh $SPEC
+check-density.py $SPEC
 check-bullet-gap.py $SPEC
 check-bullet-structure.py $SPEC
 check-hard-wrap.py $SPEC

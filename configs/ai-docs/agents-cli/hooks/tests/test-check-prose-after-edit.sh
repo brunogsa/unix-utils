@@ -249,7 +249,7 @@ it_should_use_the_counts_regime_over_the_threshold() {
   # carries the real file_path (defect 1), never the bare
   # basename the header shows.
   assert_contains "should list the checker's own script pointer over threshold" \
-    "check-density.sh   --changed-only $dir/big.md" "$HOOK_OUT"
+    "check-density.py   --changed-only $dir/big.md" "$HOOK_OUT"
 }
 
 it_should_not_flake_when_the_fixture_path_contains_l_digit_over_threshold() {
@@ -289,7 +289,7 @@ it_should_use_the_line_number_regime_under_the_threshold() {
   assert_eq "should exit 2 under the threshold" "2" "$HOOK_EXIT"
   assert_line_number_row_matches "should print the violated line number" "L1" "$HOOK_OUT"
   assert_not_contains "should not list a script pointer under threshold" \
-    "tools/doc-format/check-density.sh" "$HOOK_OUT"
+    "tools/doc-format/check-density.py" "$HOOK_OUT"
 }
 
 it_should_stay_silent_on_a_shell_write_with_an_over_width_comment() {
@@ -481,7 +481,7 @@ it_should_cap_the_output_over_the_threshold_outside_a_git_repo() {
   # The pointer command is printed to be re-run as shown, and
   # --changed-only itself exits 2 outside a work tree.
   assert_contains "should print a runnable pointer command outside a git work tree" \
-    "check-density.sh   $dir/big.md" "$HOOK_OUT"
+    "check-density.py   $dir/big.md" "$HOOK_OUT"
   assert_not_contains "should not print --changed-only in a pointer command outside a git work tree" \
     "--changed-only" "$HOOK_OUT"
 }
@@ -546,14 +546,14 @@ it_should_run_the_printed_pointer_command_for_a_nested_file() {
   run_hook "Write" "$dir/subdir/big.md"
   assert_eq "should exit 2 over the threshold on a nested file" "2" "$HOOK_EXIT"
 
-  pointer_line=$(printf '%s\n' "$HOOK_OUT" | grep 'check-density.sh' | head -1)
+  pointer_line=$(printf '%s\n' "$HOOK_OUT" | grep 'check-density.py' | head -1)
   if [ -z "$pointer_line" ]; then
     fail_count=$((fail_count + 1))
-    printf 'not ok - should print a check-density.sh pointer line\n  actual:   %s\n' "$HOOK_OUT"
+    printf 'not ok - should print a check-density.py pointer line\n  actual:   %s\n' "$HOOK_OUT"
     return
   fi
   pass_count=$((pass_count + 1))
-  printf 'ok - should print a check-density.sh pointer line\n'
+  printf 'ok - should print a check-density.py pointer line\n'
 
   # Strip the two leading spaces the report indents pointer
   # lines with, then run it verbatim as printed.
@@ -590,7 +590,7 @@ it_should_align_the_flag_column_across_printed_commands() {
   : > "$dir/mixed.md"
 
   # Bullets over the bullet density cap (256c/32w) AND spanning
-  # multiple physical lines - trips both check-density.sh (16
+  # multiple physical lines - trips both check-density.py (16
   # chars) and check-hard-wrap.py (19 chars).
   #
   # Two different-length script names, over the 10-violation
@@ -731,14 +731,14 @@ it_should_run_correctly_when_the_path_has_a_space() {
   run_hook "Write" "$subdir/wall.md"
   assert_eq "should exit 2 over the threshold with a space in the path" "2" "$HOOK_EXIT"
 
-  pointer_line=$(printf '%s\n' "$HOOK_OUT" | grep 'check-density.sh' | head -1)
+  pointer_line=$(printf '%s\n' "$HOOK_OUT" | grep 'check-density.py' | head -1)
   if [ -z "$pointer_line" ]; then
     fail_count=$((fail_count + 1))
-    printf 'not ok - should print a check-density.sh pointer line for a spaced path\n  actual:   %s\n' "$HOOK_OUT"
+    printf 'not ok - should print a check-density.py pointer line for a spaced path\n  actual:   %s\n' "$HOOK_OUT"
     return
   fi
   pass_count=$((pass_count + 1))
-  printf 'ok - should print a check-density.sh pointer line for a spaced path\n'
+  printf 'ok - should print a check-density.py pointer line for a spaced path\n'
 
   cmd=$(printf '%s' "$pointer_line" | sed -e 's/^[[:space:]]*//')
   eval "$cmd" > /dev/null 2>&1
@@ -765,14 +765,14 @@ it_should_produce_an_inert_command_for_a_shell_metacharacter_path() {
   run_hook "Write" "$dir/$injected_name"
   assert_eq "should exit 2 over the threshold with an injected-command filename" "2" "$HOOK_EXIT"
 
-  pointer_line=$(printf '%s\n' "$HOOK_OUT" | grep 'check-density.sh' | head -1)
+  pointer_line=$(printf '%s\n' "$HOOK_OUT" | grep 'check-density.py' | head -1)
   if [ -z "$pointer_line" ]; then
     fail_count=$((fail_count + 1))
-    printf 'not ok - should print a check-density.sh pointer line for an injected-command filename\n  actual:   %s\n' "$HOOK_OUT"
+    printf 'not ok - should print a check-density.py pointer line for an injected-command filename\n  actual:   %s\n' "$HOOK_OUT"
     return
   fi
   pass_count=$((pass_count + 1))
-  printf 'ok - should print a check-density.sh pointer line for an injected-command filename\n'
+  printf 'ok - should print a check-density.py pointer line for an injected-command filename\n'
 
   cmd=$(printf '%s' "$pointer_line" | sed -e 's/^[[:space:]]*//')
   ( cd "$dir" && eval "$cmd" > /dev/null 2>&1 )
@@ -827,14 +827,14 @@ it_should_treat_a_leading_dash_filename_as_a_path_not_a_flag() {
   cd "$orig_pwd" || return
   assert_eq "should exit 2 over the threshold with a leading-dash filename" "2" "$HOOK_EXIT"
 
-  pointer_line=$(printf '%s\n' "$HOOK_OUT" | grep 'check-density.sh' | head -1)
+  pointer_line=$(printf '%s\n' "$HOOK_OUT" | grep 'check-density.py' | head -1)
   if [ -z "$pointer_line" ]; then
     fail_count=$((fail_count + 1))
-    printf 'not ok - should print a check-density.sh pointer line for a leading-dash filename\n  actual:   %s\n' "$HOOK_OUT"
+    printf 'not ok - should print a check-density.py pointer line for a leading-dash filename\n  actual:   %s\n' "$HOOK_OUT"
     return
   fi
   pass_count=$((pass_count + 1))
-  printf 'ok - should print a check-density.sh pointer line for a leading-dash filename\n'
+  printf 'ok - should print a check-density.py pointer line for a leading-dash filename\n'
 
   cmd=$(printf '%s' "$pointer_line" | sed -e 's/^[[:space:]]*//')
   ( cd "$dir" && eval "$cmd" > /dev/null 2>&1 )

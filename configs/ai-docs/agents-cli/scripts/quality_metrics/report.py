@@ -47,7 +47,7 @@ METRIC_TITLES = {
 BULLET_MARK = "- "
 
 # The doc-standards density cap for a bullet line, the one
-# check-density.sh applies; an indented paragraph line gets
+# check-density.py applies; an indented paragraph line gets
 # twice as much.
 BULLET_CAP_CHARS = 256
 BULLET_CAP_WORDS = 32

@@ -34,7 +34,7 @@ The caller gives you a list of files (sometimes with specific line numbers; line
 ## Sources and tools
 
 - Your Edits auto-approve.
-- Limit Bash to these scripts under `~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/`: `fix-density.py`, `check-density.sh`, `check-bullet-gap.py`, `check-bullet-structure.py`, `check-hard-wrap.py`, and `check-rule-citations.py`.
+- Limit Bash to these scripts under `~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/`: `fix-density.py`, `check-density.py`, `check-bullet-gap.py`, `check-bullet-structure.py`, `check-hard-wrap.py`, and `check-rule-citations.py`.
   - Any other command will prompt, so never rely on one.
 
 - Read is unrestricted, which is what lets you settle a citation: the cited file's own headings and bold spans are the only evidence of which file authors a rule.
@@ -124,7 +124,7 @@ For each file the caller names:
 
    - Never "fix" the script to split these instead. `fix-density.py`'s module docstring records why each refusal is deliberate, and a fabricated marker corrupts the counts `performance-check/check.sh` measures.
 
-5. Run `check-density.sh`, `check-bullet-gap.py` and `check-bullet-structure.py` from the tool directory above, each with `--changed-only <file>`. Fix the file until all three checks pass.
+5. Run `check-density.py`, `check-bullet-gap.py` and `check-bullet-structure.py` from the tool directory above, each with `--changed-only <file>`. Fix the file until all three checks pass.
    - Re-run all three after every edit round: splitting a long line adds bullets, which can open a new gap, and gapping a bullet never fixes a density hit.
 
    - `check-bullet-structure.py` has no `--fix`, so fix each row by hand, since nest-versus-flatten is a call only a reader of the text can make.
@@ -146,7 +146,7 @@ For each file the caller names:
    - Fix rows from the end of the file toward the top (descending line number).
      - An edit above a lower line never shifts that lower line, so working bottom-up keeps every row's reported line number valid for the edit that comes after it.
 
-   - Re-run it until it exits 0. Then re-run `check-density.sh --changed-only` once more, since a retargeted pointer can push its line back over the cap.
+   - Re-run it until it exits 0. Then re-run `check-density.py --changed-only` once more, since a retargeted pointer can push its line back over the cap.
 
 ## Boundaries
 
@@ -161,7 +161,7 @@ For each file the caller names:
 
   - Do NOT clear the wraps it reported before you started, and never join lines to silence it.
     - Most docs here are hard-wrapped throughout, and unwrapping them is a separate tracked task.
-    - A join alone recreates the over-cap lines `check-density.sh` rejects, so clearing a wrap means join-THEN-split at a sentence boundary - the authorial call that task exists to make.
+    - A join alone recreates the over-cap lines `check-density.py` rejects, so clearing a wrap means join-THEN-split at a sentence boundary - the authorial call that task exists to make.
 
 - Separate any bullet that has a sub-bullet, or exceeds ~80% of the cap (~205 chars / 26 words), from the next bullet with a blank line.
 

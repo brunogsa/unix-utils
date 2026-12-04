@@ -50,7 +50,7 @@ reported - example content legitimately names files from
 other projects, and there is nothing to verify.
 
 AI-consumed output (compact, parseable - mirrors
-check-density.sh):
+check-density.py):
   == <filename>
      header, per file with hits
   <line>:unresolved-rule:<file>:"<name>"

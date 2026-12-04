@@ -1,6 +1,6 @@
 """Shared fixtures for the fix-density-*.test.py suites.
 
-`fixer` runs fix-density.py (and check-density.sh, to
+`fixer` runs fix-density.py (and check-density.py, to
 re-verify a fix independently) over fixtures written
 under pytest's tmp_path. `over_cap_pair` is the two-
 sentence prose line most split tests are built from.
@@ -14,7 +14,7 @@ import pytest
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 FIX_SCRIPT = SCRIPTS_DIR / "fix-density.py"
-DENSITY_SCRIPT = SCRIPTS_DIR / "check-density.sh"
+DENSITY_SCRIPT = SCRIPTS_DIR / "check-density.py"
 
 
 class Fixer:
@@ -51,7 +51,7 @@ class Fixer:
         )
 
     def density_exit_code(self, target, cwd=None):
-        """check-density.sh run directly - the same tool a
+        """check-density.py run directly - the same tool a
         human would run - not fix-density.py's opinion of
         its own result."""
         return subprocess.run(
@@ -92,7 +92,7 @@ def over_cap_pair():
     """Two sentences that together pass the 512-char prose
     cap and each stay under it, as (first, second)."""
     first = (
-        "This clause exists purely to push the line length well past the five hundred and twelve character density cap that check-density.sh now enforces on every prose line lacking a bullet marker across this repository's markdown documentation, using extra padding words solely to lengthen it convincingly without changing its meaning in any material way today."
+        "This clause exists purely to push the line length well past the five hundred and twelve character density cap that check-density.py now enforces on every prose line lacking a bullet marker across this repository's markdown documentation, using extra padding words solely to lengthen it convincingly without changing its meaning in any material way today."
     )
     second = (
         "This second clause continues the thought after the boundary so the split can balance both halves reasonably well, again padded with a few more harmless extra words so the whole line clears the new prose cap comfortably while each half still stays safely under it."

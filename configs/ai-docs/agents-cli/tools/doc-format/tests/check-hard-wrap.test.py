@@ -444,7 +444,7 @@ def test_consecutive_html_tag_only_lines_are_not_reported(tmp_path):
     """A bare tag on its own line is markup structure, not prose
     to join.
 
-    check-density.sh excludes these from measurement, so joining
+    check-density.py excludes these from measurement, so joining
     them would build a line that script never agreed was a
     paragraph.
     """
@@ -787,7 +787,7 @@ def test_changed_only_scopes_a_continues_bullet_hit_the_same_as_prose(tmp_path):
 def test_each_hitting_file_gets_its_own_header(tmp_path):
     """Matches the MEASURED behaviour of both sibling checkers.
 
-    check-density.sh and check-bullet-gap.py each print
+    check-density.py and check-bullet-gap.py each print
     `== <path>` on the first hit of every file, single-file runs
     included, and a file with no hits contributes no header at
     all.

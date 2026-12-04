@@ -6,7 +6,7 @@ Rule (doc-standards, "Density"): "In standalone markdown docs,
 keep each prose paragraph on a single physical line - never
 hard-wrap mid-paragraph; rely on the editor's soft-wrap."
 
-Nothing else enforced this. check-density.sh only flags lines
+Nothing else enforced this. check-density.py only flags lines
 OVER the cap, so hard-wrapping is not merely unchecked - it
 actively DEFEATS that check: a 60-word paragraph broken into
 three 20-word lines passes every line while costing the reader
@@ -17,7 +17,7 @@ DETECTION ONLY - do not add a --fix pass.
 check-bullet-gap.py has one, so the absence here reads like an
 omission. It is not. The mechanical fix for a hard wrap is
 joining the lines, and a naive join can produce a line over
-check-density.sh's cap: several short wrapped lines concatenate
+check-density.py's cap: several short wrapped lines concatenate
 into one long paragraph line with no regard for where the cap
 falls.
 
@@ -28,7 +28,7 @@ is an authorial decision, not a transform. So unwrapping is
 join-THEN-split, and it has to satisfy both checkers at once.
 
 AI-consumed output (compact, parseable - mirrors
-check-density.sh):
+check-density.py):
   == <filename>          header, printed once per file that has
                          hits
   <line>:continues-prose    the line continues a prose line
@@ -154,12 +154,12 @@ def is_continuable_prose(line):
     wrapped across.
 
     Judges a line on its own markers alone. For those it is the
-    inverse of check-density.sh's skip-set: a line that script
+    inverse of check-density.py's skip-set: a line that script
     declines to MEASURE is a line this script must decline to
     JOIN.
 
     Block context is find_hits()'s job, and there the two
-    checkers diverge deliberately. check-density.sh skips only
+    checkers diverge deliberately. check-density.py skips only
     frontmatter and fenced code, so an INDENTED code block is
     prose to it and unjoinable here.
 

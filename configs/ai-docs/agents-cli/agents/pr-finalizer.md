@@ -91,7 +91,7 @@ The repo's template is the base structure, never the thing being replaced.
 ### Fixing what a gate flags
 
 - **Density you fix yourself, on lines you wrote.**
-  - Split each line `check-density.sh` flags into a lead line plus sub-bullets at a clause boundary.
+  - Split each line `check-density.py` flags into a lead line plus sub-bullets at a clause boundary.
   - Re-run it until it is clean or only unsplittable lines remain.
 
   - You wrote the sentence, so you know its clause boundaries; the mid-phrase damage a fixer once did came from reflowing prose it did not write.
@@ -131,6 +131,6 @@ The repo's template is the base structure, never the thing being replaced.
 
 - **Output path** and whether a template was merged or the ideal description was copied verbatim.
 - **PR title**: the one line the caller hands to `gh pr create --title`, including the `[<ID>] ` prefix when a ticket resolved.
-- **Gate results**: the exit code of each script you ran, on its final run, plus every unsplittable line `check-density.sh` still flags.
+- **Gate results**: the exit code of each script you ran, on its final run, plus every unsplittable line `check-density.py` still flags.
 - **Checklist**: any template checkbox you left unchecked, with the evidence that was missing.
 - **Caveats**: any template slot the ideal description could not fill, and any content you dropped to fit the body-size cap.
