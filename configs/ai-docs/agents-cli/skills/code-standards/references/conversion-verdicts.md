@@ -158,7 +158,7 @@ Every `convert` verdict below targets `py` - no script in either repo carries a 
 | `configs/ai-docs/agents-cli/skills/spec-driven-development/scripts/tests/test-check-sections.sh` | convert | py | 214 lines (>128) | Delete alongside subject's conversion |
 | `configs/ai-docs/agents-cli/skills/spec-driven-development/scripts/tests/test-check-tasks-dag.sh` | convert | py | 160 lines (>128) | Delete alongside subject's conversion |
 | `configs/ai-docs/agents-cli/skills/spec-driven-development/scripts/tests/test-plan-section.sh` | convert | py | awk | Delete alongside subject's conversion |
-| `configs/ai-docs/agents-cli/tests/test-global-config-invariants.sh` | convert | py | awk+jq; 302 lines (>128) | Port to pytest - spans install.sh/settings.json/CLAUDE.md, no single subject |
+| `configs/ai-docs/agents-cli/tests/test-global-config-invariants.sh` | convert | py | awk+jq; 302 lines (>128) | Delete - ported to pytest as `global-config-invariants.test.py` |
 | `run-tests.sh` | stays-sh | py | no risky construct, <=128 lines | - |
 
 ## `oh-my-zsh` - all 29 scripts
