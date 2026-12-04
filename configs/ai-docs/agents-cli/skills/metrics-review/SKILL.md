@@ -38,6 +38,13 @@ Git range. This operation writes no files.
 | 17 to 32 | Large |
 | 33 or more | Review for a split |
 
+Findings target the PR's changed files and changed lines; whole-file metrics apply only to changed files.
+
+- Split a PR whose refactor exceeds 2 files or 64 lines: the refactor lands first as branch `<pr>a`, the behavior change follows as `<pr>b`.
+  - [Why] Refactors land before behavior changes so each diff reviews one kind of change.
+
+- GitHub cannot change an open PR's head branch, so the split opens new draft PRs and closes the original, losing its review threads.
+
 ## 1. Prepare inputs in the coordinator
 
 Collect the full PR file count before measuring source. Above the 32-file soft
