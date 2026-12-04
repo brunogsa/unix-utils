@@ -237,6 +237,26 @@ it_should_keep_running_after_a_failing_gate_show_its_output_and_exit_non_zero() 
   assert_contains "should still run a gate ordered after the failure" "check-coverage-checklists.py $SPEC" "$(cat "$CALL_LOG")"
 }
 
+it_should_report_an_unrunnable_gate_as_a_failure_and_keep_running() {
+  build_tree
+  local gate="$TREE/check-spec-and-plan/scripts/check-sections.py"
+  rm "$gate"
+  : > "$gate"
+  run_runner "$PLAN" "$SPEC"
+  assert_eq "should exit 1 when a gate cannot be executed" "1" "$RUN_EXIT"
+  assert_contains "should report the non-executable gate with the shell's exit 126" "FAIL exit=126 check-sections.py (plan)" "$RUN_OUT"
+  assert_contains "should still run a gate ordered after the unrunnable one" "check-coverage-checklists.py $SPEC" "$(cat "$CALL_LOG")"
+}
+
+it_should_report_a_missing_gate_as_a_failure_and_keep_running() {
+  build_tree
+  rm "$TREE/check-spec-and-plan/scripts/check-sections.py"
+  run_runner "$PLAN" "$SPEC"
+  assert_eq "should exit 1 when a gate is missing" "1" "$RUN_EXIT"
+  assert_contains "should report the missing gate with the shell's exit 127" "FAIL exit=127 check-sections.py (plan)" "$RUN_OUT"
+  assert_contains "should still run a gate ordered after the missing one" "check-coverage-checklists.py $SPEC" "$(cat "$CALL_LOG")"
+}
+
 it_should_stay_quiet_about_a_passing_gate_output() {
   build_tree
   make_stub "$TREE/check-spec-and-plan/scripts/check-pr-dag.py" check-pr-dag.py 0 "PASSING-CHATTER"
@@ -397,6 +417,8 @@ it_should_exit_2_naming_the_directory_when_the_assets_sibling_is_missing() {
 it_should_run_every_member_in_the_reference_order_and_pass_when_given_a_plan_and_a_spec
 it_should_skip_the_spec_taking_gates_and_report_them_as_skipped_when_given_no_spec
 it_should_keep_running_after_a_failing_gate_show_its_output_and_exit_non_zero
+it_should_report_an_unrunnable_gate_as_a_failure_and_keep_running
+it_should_report_a_missing_gate_as_a_failure_and_keep_running
 it_should_stay_quiet_about_a_passing_gate_output
 it_should_count_a_gate_usage_error_as_a_failure
 it_should_warn_without_failing_the_run_when_a_density_check_finds_a_violation
