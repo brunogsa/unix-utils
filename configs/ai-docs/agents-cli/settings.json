@@ -174,7 +174,7 @@
           },
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/check-shell-scan-commands.sh"
+            "command": "python3 ~/.claude/hooks/check-shell-scan-commands.py || exit 2"
           },
           {
             "type": "command",

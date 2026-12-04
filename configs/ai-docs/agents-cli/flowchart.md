@@ -1138,7 +1138,7 @@ flowchart TB
 
 ### Shell command guards
 
-The shell Git and rm wrappers remain entrypoints for older Claude sessions. The checked-in registrations call the Python guards directly.
+The shell Git, rm and scan-hang wrappers remain entrypoints for older Claude sessions. The checked-in registrations call the Python guards directly.
 
 The old filenames for the renamed guard entrypoints are relative symlinks for sessions with cached registrations.
 
@@ -1157,7 +1157,7 @@ flowchart TB
     n7{{"check-shell-secret-paths.py"}}
     n8[/"Claude Bash PreToolUse"/]
     n9{{"check-file-removal-recoverability.py"}}
-    n10{{"check-shell-scan-commands.sh"}}
+    n10{{"check-shell-scan-commands.py"}}
     n11{{"check-shell-file-writes.sh"}}
     n12{{"check-prose-after-shell-changes.py"}}
     n13[/"Claude Bash PostToolUse and PostToolUseFailure"/]
