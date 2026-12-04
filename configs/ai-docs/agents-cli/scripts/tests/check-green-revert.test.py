@@ -14,6 +14,7 @@ Usage:
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -79,15 +80,25 @@ def build_red_green(repo_path, environment, *, red_stub, green_source):
     return red, green
 
 
-def check(repo_path, environment, red, green, command=TEST_COMMAND):
+def run_script(environment, arguments):
     result = subprocess.run(
-        [sys.executable, str(SCRIPT), "--repo", str(repo_path), "--red", red, "--green", green, "--", command],
-        env=environment,
-        capture_output=True,
-        text=True,
-        check=False,
+        [sys.executable, str(SCRIPT), *arguments], env=environment, capture_output=True, text=True, check=False
     )
     return result, json.loads(result.stdout.strip().splitlines()[-1])
+
+
+def check(repo_path, environment, red, green, command=TEST_COMMAND):
+    return run_script(environment, ["--repo", str(repo_path), "--red", red, "--green", green, "--", command])
+
+
+HUNG_SECONDS = 6
+HUNG_COMMAND = f"sleep {HUNG_SECONDS}; {TEST_COMMAND}"
+SHORT_TIMEOUT_SECONDS = 1
+
+
+def check_hung_command(repo_path, environment, red, green):
+    arguments = ["--repo", str(repo_path), "--red", red, "--green", green, "--timeout", str(SHORT_TIMEOUT_SECONDS)]
+    return run_script(environment, [*arguments, "--", HUNG_COMMAND])
 
 
 class TestProvenGreen:
@@ -215,3 +226,65 @@ class TestThrowawayCheckout:
         assert report["verdict"] == "FAIL"
         assert len(run_git(repo, environment, "worktree", "list").splitlines()) == 1
         assert list(Path(environment["TMPDIR"]).iterdir()) == []
+
+
+class TestHungTestCommand:
+    def test_should_fail_with_exit_1_naming_the_timeout_when_the_test_command_outruns_it(self, repo, environment):
+        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+
+        result, report = check_hung_command(repo, environment, red, green)
+
+        assert (report["verdict"], result.returncode) == ("FAIL", 1)
+        assert f"timed out after {SHORT_TIMEOUT_SECONDS} s" in result.stderr
+
+    def test_should_stop_the_child_processes_the_test_command_started_once_it_times_out(self, repo, environment):
+        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+        started = time.monotonic()
+
+        check_hung_command(repo, environment, red, green)
+
+        assert time.monotonic() - started < HUNG_SECONDS
+
+    def test_should_remove_the_temp_checkout_after_the_test_command_times_out(self, repo, environment):
+        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+
+        check_hung_command(repo, environment, red, green)
+
+        assert len(run_git(repo, environment, "worktree", "list").splitlines()) == 1
+        assert list(Path(environment["TMPDIR"]).iterdir()) == []
+
+
+class TestCommandReachingTheRealTree:
+    def test_should_refuse_without_running_a_command_that_changes_into_the_real_repo(self, repo, environment):
+        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+
+        result, report = check(repo, environment, red, green, f"cd {repo} && touch ran-in-real-tree")
+
+        assert (report["verdict"], result.returncode) == ("FAIL", 1)
+        assert not (repo / "ran-in-real-tree").exists()
+
+    @pytest.mark.parametrize(
+        "command_template",
+        [
+            "cd {repo} && " + TEST_COMMAND,
+            f"{sys.executable} -m pytest -p no:cacheprovider {{repo}}/test_invoice.py",
+        ],
+        ids=["changes into the real repo", "names a real repo test file"],
+    )
+    def test_should_explain_that_a_command_naming_a_path_inside_the_real_repo_would_run_outside_the_worktree(
+        self, repo, environment, command_template
+    ):
+        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+
+        result, _ = check(repo, environment, red, green, command_template.format(repo=repo))
+
+        assert "would run outside the throwaway worktree" in result.stderr
+
+    def test_should_still_run_a_command_naming_a_sibling_path_that_only_shares_the_repo_name_prefix(
+        self, repo, environment
+    ):
+        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+
+        _, report = check(repo, environment, red, green, f"pwd >> {repo}-notes.txt; {TEST_COMMAND}")
+
+        assert report["verdict"] == "PASS"
