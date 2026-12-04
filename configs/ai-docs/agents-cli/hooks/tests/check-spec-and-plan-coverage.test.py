@@ -1,45 +1,199 @@
 import json
 import os
-from pathlib import Path
 import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
+HOOKS_DIR = Path(__file__).resolve().parent.parent
+GATE = HOOKS_DIR / "check-spec-and-plan-coverage.py"
+SHIM = HOOKS_DIR / "check-spec-and-plan-coverage.sh"
+LEGACY_ALIAS = HOOKS_DIR / "claude-sdd-stop-hook.sh"
+BLOCKED = 2
+RECONCILE_RULES = (
+    "How to reconcile (Test Design is the source of truth for test titles):\n"
+    "- Twin - a FAIL line that is a clear rename/typo/whitespace variant of a real title on the "
+    "other side: align the CITATION (a per-task Tests-planned entry or an AC citation) to the "
+    "Test Design title. Only if Test Design is itself the lone dissenter is the typo there.\n"
+    "- Genuine gap - a cited/planned test that exists nowhere, a missing AC header, a designed "
+    "test in no task: INTERVIEW the user before editing; it needs the plan author's intent.\n"
+    "- NEVER delete a planned test, invent a Test Design line, or fabricate an AC header/citation "
+    "to force the gates green. Residual drift is fine - one honest pass, no looping (this handoff "
+    "won't re-block).\n"
+    "\n"
+    "Re-run to confirm: ~/.claude/scripts/check-spec-and-plan coverage <plan> [<spec>]."
+)
 
-HOOK = Path(__file__).resolve().parents[1] / "check-spec-and-plan-coverage.sh"
+
+@pytest.fixture
+def workspace(tmp_path):
+    (tmp_path / ".claude" / "scripts").mkdir(parents=True)
+    return tmp_path
 
 
-@pytest.mark.parametrize(("spec_text", "expected_args"), [
-    ("# Spec\n", ["coverage", "plan_sample.md"]),
-    ("### AC-1: proof\n", ["coverage", "plan_sample.md", "spec_sample.md"]),
-])
-def test_stop_reports_drift_from_the_public_coverage_command(tmp_path, spec_text, expected_args):
-    (tmp_path / "plan_sample.md").write_text("## Test Design\n")
-    (tmp_path / "spec_sample.md").write_text(spec_text)
-    scripts = tmp_path / ".claude/scripts"
-    scripts.mkdir(parents=True)
-    command = scripts / "check-spec-and-plan"
-    command.write_text("#!/bin/sh\nprintf '%s\\n' \"$@\" > arguments\necho 'Missing planned test' >&2\nexit 1\n")
-    command.chmod(0o755)
-    result = subprocess.run(
-        ["bash", HOOK], cwd=tmp_path, env={**os.environ, "HOME": str(tmp_path)},
-        input="{}", capture_output=True, text=True, check=True,
+def install_checker(home, body, executable=True):
+    checker = home / ".claude" / "scripts" / "check-spec-and-plan"
+    checker.write_text("#!/bin/sh\n" + body, encoding="utf-8")
+    checker.chmod(0o755 if executable else 0o644)
+    return checker
+
+
+def recording_checker(home, diagnostics="Missing planned test", status=1):
+    # Appends each call's arguments, one per line, then a
+    # separator, so a multi-plan run shows every call.
+    return install_checker(home, (
+        "printf '%s\\n' \"$@\" >> arguments\necho --- >> arguments\n"
+        f"printf '%s\\n' '{diagnostics}' >&2\nexit {status}\n"
+    ))
+
+
+def write_doc(workspace, name, text):
+    (workspace / name).write_text(text, encoding="utf-8")
+
+
+def run_gate(workspace, stdin="{}", argv=None):
+    return subprocess.run(
+        argv or [sys.executable, str(GATE)], cwd=workspace, input=stdin, capture_output=True, text=True,
+        timeout=30, env={"PATH": os.environ["PATH"], "HOME": str(workspace), "LANG": "C.UTF-8"},
     )
+
+
+def reason_of(result):
     decision = json.loads(result.stdout)
     assert decision["decision"] == "block"
-    assert "Missing planned test" in decision["reason"]
-    assert (tmp_path / "arguments").read_text().splitlines() == expected_args
+    return decision["reason"]
 
 
-def test_stop_allows_completion_when_coverage_cannot_run(tmp_path):
-    (tmp_path / "plan_sample.md").write_text("## Test Design\n")
-    scripts = tmp_path / ".claude/scripts"
-    scripts.mkdir(parents=True)
-    command = scripts / "check-spec-and-plan"
-    command.write_text("#!/bin/sh\necho 'coverage checker unavailable' >&2\nexit 2\n")
-    command.chmod(0o755)
-    result = subprocess.run(
-        ["bash", HOOK], cwd=tmp_path, env={**os.environ, "HOME": str(tmp_path)},
-        input="{}", capture_output=True, text=True, check=True,
-    )
-    assert result.stdout == ""
+def recorded_calls(workspace):
+    text = (workspace / "arguments").read_text(encoding="utf-8")
+    return [call.split("\n") for call in text.strip("\n").split("\n---") if call.strip("\n")]
+
+
+def assert_silent(result):
+    assert (result.returncode, result.stdout) == (0, ""), result.stderr
+
+
+class TestCoverageDriftBlock:
+    @pytest.mark.parametrize(("spec_text", "expected_args"), [
+        ("# Spec\n", ["coverage", "plan_sample.md"]),
+        ("### AC-1: proof\n", ["coverage", "plan_sample.md", "spec_sample.md"]),
+    ], ids=["spec without acceptance criteria", "spec with acceptance criteria"])
+    def test_passes_the_spec_only_when_it_carries_acceptance_criteria(self, workspace, spec_text, expected_args):
+        write_doc(workspace, "plan_sample.md", "## Test Design\n")
+        write_doc(workspace, "spec_sample.md", spec_text)
+        recording_checker(workspace)
+
+        assert "Missing planned test" in reason_of(run_gate(workspace))
+        assert [line for line in recorded_calls(workspace)[0] if line] == expected_args
+
+    def test_blocks_with_the_itemized_drift_and_the_reconcile_rules(self, workspace):
+        write_doc(workspace, "plan_sample.md", "## Test Design\n")
+        install_checker(workspace, "echo 'FAIL: AC-2 cites no test' >&2\necho >&2\necho 'FAIL: T3 in no task'\nexit 1\n")
+
+        reason = reason_of(run_gate(workspace))
+
+        assert reason == (
+            "Spec-driven coverage drift in CWD spec/plan docs - reconcile it, then re-run the gates to confirm:\n"
+            "\n"
+            "- plan_sample.md:\nFAIL: AC-2 cites no test\nFAIL: T3 in no task\n"
+            "\n" + RECONCILE_RULES
+        )
+
+    def test_itemizes_each_drifting_plan_in_name_order_and_skips_a_clean_one(self, workspace):
+        for slug in ("zeta", "alpha", "mid"):
+            write_doc(workspace, f"plan_{slug}.md", "## Test Design\n")
+        install_checker(workspace, '[ "$2" = plan_mid.md ] && exit 0\necho "drift in $2" >&2\nexit 1\n')
+
+        reason = reason_of(run_gate(workspace))
+
+        assert "- plan_alpha.md:\ndrift in plan_alpha.md\n- plan_zeta.md:\ndrift in plan_zeta.md\n\nHow" in reason
+        assert "plan_mid.md" not in reason
+
+    def test_matches_the_test_design_heading_in_any_case_and_inside_a_longer_title(self, workspace):
+        write_doc(workspace, "plan_sample.md", "# Plan\n\n## 4. TEST DESIGN and coverage\n")
+        recording_checker(workspace)
+
+        assert "Missing planned test" in reason_of(run_gate(workspace))
+
+    def test_still_blocks_naming_the_plan_when_the_checker_reports_drift_without_diagnostics(self, workspace):
+        write_doc(workspace, "plan_sample.md", "## Test Design\n")
+        install_checker(workspace, "exit 1\n")
+
+        reason = reason_of(run_gate(workspace))
+
+        assert "confirm:\n\n- plan_sample.md:\n\nHow to reconcile" in reason
+
+    def test_prints_the_block_as_indented_json(self, workspace):
+        write_doc(workspace, "plan_sample.md", "## Test Design\n")
+        recording_checker(workspace)
+
+        result = run_gate(workspace)
+
+        assert result.returncode == 0
+        assert result.stdout.startswith('{\n  "decision": "block",\n  "reason": "Spec-driven coverage drift')
+        assert result.stdout.endswith('"\n}\n')
+
+
+class TestStopsThatAreAllowed:
+    @pytest.mark.parametrize("plan_text", ["# Notes\n\n### Test Design\n", "# Notes\n\nTest design later.\n"],
+                             ids=["test design only as an h3", "no test design heading"])
+    def test_skips_an_informal_plan_without_an_h2_test_design_heading(self, workspace, plan_text):
+        write_doc(workspace, "plan_sample.md", plan_text)
+        recording_checker(workspace)
+
+        assert_silent(run_gate(workspace))
+        assert not (workspace / "arguments").exists()
+
+    @pytest.mark.parametrize("status", [0, 2], ids=["clean coverage", "checker cannot run"])
+    def test_allows_the_stop_unless_the_checker_reports_drift(self, workspace, status):
+        write_doc(workspace, "plan_sample.md", "## Test Design\n")
+        recording_checker(workspace, "coverage checker unavailable", status)
+
+        assert_silent(run_gate(workspace))
+
+    def test_stays_silent_when_the_directory_holds_no_plan(self, workspace):
+        recording_checker(workspace)
+
+        assert_silent(run_gate(workspace))
+
+    def test_stays_silent_on_a_stop_its_own_block_caused(self, workspace):
+        write_doc(workspace, "plan_sample.md", "## Test Design\n")
+        recording_checker(workspace)
+
+        assert_silent(run_gate(workspace, stdin=json.dumps({"stop_hook_active": True})))
+
+    @pytest.mark.parametrize("installed", [False, True], ids=["checker missing", "checker not executable"])
+    def test_fails_open_when_the_checker_cannot_be_executed(self, workspace, installed):
+        write_doc(workspace, "plan_sample.md", "## Test Design\n")
+        if installed:
+            install_checker(workspace, "echo drift >&2\nexit 1\n", executable=False)
+
+        assert_silent(run_gate(workspace))
+
+    def test_ignores_a_directory_named_like_a_plan(self, workspace):
+        (workspace / "plan_folder.md").mkdir()
+        recording_checker(workspace)
+
+        assert_silent(run_gate(workspace))
+
+
+class TestLegacyShellRegistrations:
+    @pytest.mark.parametrize("entry", [SHIM, LEGACY_ALIAS], ids=["shim", "alias"])
+    def test_blocks_on_drift_through_a_legacy_name(self, workspace, entry):
+        write_doc(workspace, "plan_sample.md", "## Test Design\n")
+        recording_checker(workspace)
+
+        assert "Missing planned test" in reason_of(run_gate(workspace, argv=["bash", str(entry)]))
+
+    # Claude Code blocks only on exit 2, so a gate crash
+    # (python exits 1) must still block the stop.
+    def test_blocks_the_stop_when_the_python_gate_crashes(self, workspace):
+        shim = workspace / SHIM.name
+        shim.write_text(SHIM.read_text(encoding="utf-8"), encoding="utf-8")
+        (workspace / GATE.name).write_text("raise RuntimeError('coverage gate broke')\n", encoding="utf-8")
+
+        result = run_gate(workspace, argv=["bash", str(shim)])
+
+        assert result.returncode == BLOCKED
+        assert "coverage gate broke" in result.stderr
