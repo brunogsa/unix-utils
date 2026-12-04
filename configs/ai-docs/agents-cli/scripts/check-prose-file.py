@@ -39,8 +39,9 @@ USAGE = "Usage: check-prose-file.py --worktree|--candidate FILE [edited-line-num
 
 
 def markdown_extensions(hooks_lib_dir):
-    """The markdown extensions the shared hooks list names, or
-    an empty set when the list module is absent or unreadable."""
+    """The markdown extensions the shared hooks list names,
+    or an empty set when the list module is absent or
+    unreadable."""
     list_path = hooks_lib_dir / "prose_format_extensions.py"
     spec = importlib.util.spec_from_file_location("prose_format_extensions", list_path)
     module = importlib.util.module_from_spec(spec)
