@@ -30,6 +30,18 @@ Coverage rule: every spec needs happy path + corner cases + failure modes. The t
 
 Group ACs by category for scannability - Happy path / Corner cases / Failure modes - each its own subheading.
 
+## Item lists before corner and failure ACs
+
+Open the Corner cases subheading with an **Edge inputs and states** list, and the Failure modes subheading with a **What can go wrong in the happy path** list.
+
+- Number each item with its own token: `**E1:**`, `**E2:**` for edge items, `**F1:**`, `**F2:**` for failure items. Each item is one line naming the input, state, or fault.
+
+- Give every corner and failure AC a `**Covers:** <tokens>` line directly under its title, citing at least one item of its own list.
+
+- Cover every item with at least one AC, or mark the item `N/A - <reason>` on its own line.
+
+Why: the reader spots an omission by comparing the short list against the ACs, without reading every scenario body.
+
 ## Collapsed AC body
 
 Each AC entry's EARS title (see below) stays visible in the body - it's what a scan-only read needs. The Given/When/Then scenario goes collapsed underneath it, inside a `<details><summary>Scenario</summary>` block, so the body stays scannable while the concrete example values remain one click away.

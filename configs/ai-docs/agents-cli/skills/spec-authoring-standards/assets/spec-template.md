@@ -49,7 +49,12 @@ Use [glossary-standards](../../glossary-standards/SKILL.md) to select and order 
 
 #### Corner cases
 
+**Edge inputs and states**
+
+- **E1:**
+
 ### AC-N:
+**Covers:** E1
 <details>
 <summary>Scenario</summary>
 
@@ -61,7 +66,12 @@ Use [glossary-standards](../../glossary-standards/SKILL.md) to select and order 
 
 #### Failure modes
 
+**What can go wrong in the happy path**
+
+- **F1:**
+
 ### AC-N:
+**Covers:** F1
 <details>
 <summary>Scenario</summary>
 
