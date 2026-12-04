@@ -188,7 +188,7 @@ Steps 2, 5, and 6 quote figures; these rules bind every one.
 
   - It cross-checks the day's four token buckets against ccusage, an independent reader of the same transcripts, and `drift` means the counting disagrees.
 
-- For Codex, use the `codex` block and its own coverage and validation gates.
+- Read Codex usage from the `codex` block and its own coverage and validation gates.
 
   - Spend, human touches, and skill cost each require complete coverage from their own source.
 
@@ -204,7 +204,7 @@ Steps 2, 5, and 6 quote figures; these rules bind every one.
 
   - These four explained ~95% of the 2026-07 overage; new causes are possible, but start where the money was.
 
-  - For Codex, use recorded model and effort, reasoning-token share, and reported agent roles. The Claude skill and model settings have no bearing on Codex usage.
+  - Judge Codex usage by recorded model and effort, reasoning-token share, and reported agent roles. The Claude skill and model settings have no bearing on Codex usage.
 
 - **Treat dollars as LIST-price estimates**; shares and rankings are the reliable signal.
 
