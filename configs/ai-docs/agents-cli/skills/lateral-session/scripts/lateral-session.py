@@ -25,7 +25,8 @@ stderr reports how many were skipped.
 
 Exits 2 with a `lateral-session: refused` stderr prefix when $TMUX is
 unset, <repo-dir> does not exist, the tool is unknown, a hand-off source
-is missing, <dir> is a symlink or a value flag has no value; no window
+is missing, <dir>, <dir>/scratchpad or <dir>/tasklist.md is a symlink
+or a value flag has no value; no window
 opens and nothing is copied.
 
 Fire-and-forget: no stdout, and tmux's exit code and stderr pass through
@@ -33,6 +34,7 @@ on failure.
 """
 
 VALUE_FLAGS = ("--tool", "--handoff-dest", "--tasklist", "--notes", "--scratchpad")
+HANDOFF_DESTINATION_CHILDREN = ("scratchpad", "tasklist.md")
 TOOLS = ("claude", "codex")
 # Hooks inherit the daemon's env, so a daemon-backed codex session
 # tints or titles the wrong pane.
@@ -86,6 +88,10 @@ def symlink_skipper(skipped_paths):
 def copy_handoff(destination, *, tasklist, notes, scratchpad):
     if os.path.islink(destination):
         raise Refusal(f"hand-off destination is a symlink: {destination}")
+    for child in HANDOFF_DESTINATION_CHILDREN:
+        child_path = os.path.join(destination, child)
+        if os.path.islink(child_path):
+            raise Refusal(f"hand-off destination entry is a symlink: {child_path}")
     skipped_paths = []
     try:
         os.makedirs(os.path.join(destination, "scratchpad"), exist_ok=True)
