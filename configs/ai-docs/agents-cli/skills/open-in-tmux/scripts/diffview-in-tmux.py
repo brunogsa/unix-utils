@@ -26,7 +26,8 @@ What it does:
 
 Exit codes:
   0  pane opened
-  1  git missing, not a git work tree, ref names no commit, or no base
+  1  git missing, not a git work tree, ref names no commit, ref holds
+     | or a newline (Vim would run the rest as a command), or no base
   2  not inside tmux (open-in-tmux.py prints the command on stdout)
 
 Env:
@@ -73,6 +74,8 @@ def diffview_command(arguments):
     if not git_succeeds("rev-parse", "--is-inside-work-tree"):
         raise DiffviewError("not inside a git work tree.")
     ref = arguments[0] if arguments and arguments[0] else base_ref()
+    if "|" in ref or "\n" in ref:
+        raise DiffviewError(f"ref holds | or a newline, which Vim runs as a second command: {ref}")
     if not git_succeeds("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"):
         raise DiffviewError(f"ref does not resolve to a commit: {ref}")
     root = git_output("rev-parse", "--show-toplevel")

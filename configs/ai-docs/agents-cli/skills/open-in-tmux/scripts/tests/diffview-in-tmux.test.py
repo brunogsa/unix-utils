@@ -159,6 +159,18 @@ class TestFailure:
         assert result.stderr == "Error: ref does not resolve to a commit: no-such-branch\n"
         assert result.stdout == ""
 
+    def test_refuses_an_existing_branch_whose_name_holds_a_vim_command_bar(self, env, tmux, tmp_path):
+        repo = repo_on(env, tmp_path / "repo", "main")
+        git(env, "-C", str(repo), "branch", "review|tabnew")
+
+        result = run_diffview("review|tabnew", env=env, cwd=repo)
+
+        assert result.returncode == 1
+        assert result.stderr == (
+            "Error: ref holds | or a newline, which Vim runs as a second command: review|tabnew\n"
+        )
+        assert tmux.calls() == []
+
     def test_refuses_when_no_base_branch_exists_and_no_ref_is_given(self, env, tmp_path):
         repo = repo_on(env, tmp_path / "repo", "trunk")
 
