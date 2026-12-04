@@ -15,7 +15,8 @@ import pytest
 
 SCRIPT = Path(__file__).resolve().parent.parent / "split-forced-refactors.py"
 FEATURE_BRANCH = "feature/pr-3-metrics-gate"
-REFACTOR_BRANCH = "refactor/pr-2-forced-refactors"
+REFACTOR_BRANCH = "feature/pr-3-metrics-gatea"
+BEHAVIOR_BRANCH = "feature/pr-3-metrics-gateb"
 
 
 def load_script():
@@ -86,20 +87,23 @@ def build_feature_repo(tmp_path, commits, base_files=None):
     return repo, base
 
 
-def get_split_arguments(repo, base, extra_arguments):
+def get_split_arguments(
+    repo, base, extra_arguments, feature_branch=FEATURE_BRANCH
+):
     return [
         "--repo", str(repo),
         "--base", base,
-        "--feature-branch", FEATURE_BRANCH,
-        "--refactor-branch", REFACTOR_BRANCH,
+        "--feature-branch", feature_branch,
         *extra_arguments,
     ]
 
 
 @pytest.fixture
 def run_split(capsys):
-    def run(repo, base, *extra_arguments):
-        arguments = get_split_arguments(repo, base, extra_arguments)
+    def run(repo, base, *extra_arguments, feature_branch=FEATURE_BRANCH):
+        arguments = get_split_arguments(
+            repo, base, extra_arguments, feature_branch
+        )
         assert split_forced_refactors.main(arguments) == 0
         return json.loads(capsys.readouterr().out)
 

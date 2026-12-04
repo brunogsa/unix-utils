@@ -63,13 +63,28 @@ def test_should_append_the_refactor_prs_entry_and_make_the_feature_pr_depend_on_
     assert re.findall(r"^### (PR-\d+)\.", plan_text, re.M) == [
         "PR-1", "PR-2", "PR-3",
     ]
-    assert f"**Branch**: `{REFACTOR_BRANCH}`" in new_entry
+    assert "**Branch**: `feature/pr-3-metrics-gatea`" in new_entry
     assert "**Depends on**: PR-1\n" in new_entry
     assert "**Depends on**: PR-1, PR-3\n" in get_pr_entry(plan_text, "PR-2")
     assert plan_text.index("### PR-3.") < plan_text.index("## Open Questions")
     assert run_plan_checker("validate-prs", plan).returncode == 0
     projection = run_plan_checker("validate-projection", plan)
     assert projection.returncode == 0, projection.stderr
+
+
+def test_should_point_the_feature_prs_plan_entry_at_the_b_branch_that_now_holds_its_behavior(
+    tmp_path, run_split,
+):
+    repo, base = build_feature_repo(tmp_path, [
+        ("refactor: rewrite parser", {"parser.py": 65}, "metrics"),
+    ])
+    plan = tmp_path / "plan_fixture.md"
+    plan.write_text(PLAN_TEXT)
+
+    run_split(repo, base, "--plan", str(plan), "--feature-pr", "PR-2")
+
+    feature_entry = get_pr_entry(plan.read_text(), "PR-2")
+    assert "**Branch**: `feature/pr-3-metrics-gateb`" in feature_entry
 
 
 def test_should_exit_2_and_leave_the_repo_untouched_when_the_plan_has_no_pr_breakdown(

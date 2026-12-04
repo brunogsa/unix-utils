@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import split_forced_refactors_support as support
 from split_forced_refactors_support import (
+    BEHAVIOR_BRANCH,
     FEATURE_BRANCH,
     PLAN_TEXT,
     REFACTOR_BRANCH,
@@ -63,6 +64,7 @@ def assert_repo_restored_after_conflict(repo, original_head):
     for leftover in ("CHERRY_PICK_HEAD", "rebase-merge", "rebase-apply"):
         assert not (repo / ".git" / leftover).exists()
     assert git(repo, "branch", "--list", REFACTOR_BRANCH) == ""
+    assert git(repo, "branch", "--list", BEHAVIOR_BRANCH) == ""
     assert git(repo, "status", "--porcelain") == ""
 
 
@@ -83,6 +85,7 @@ def assert_conflict_kept_the_commits_in_the_feature_pr(
     assert report["conflict_operation"] == operation
     assert report["commits"] == [original_head]
     assert report["refactor_branch"] is None
+    assert report["behavior_branch"] is None
     assert report["needs_push"] == []
     assert report["pr_entry"] is None
     assert report["finding"] == str(finding)

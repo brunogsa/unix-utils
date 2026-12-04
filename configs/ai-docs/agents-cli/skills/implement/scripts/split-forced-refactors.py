@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
-# split-forced-refactors.py - Move forced refactors to a branch;
-# local git only, never pushes.
+# split-forced-refactors.py - Split forced refactors off a PR
+# branch into <branch>a, its behavior into <branch>b; local git
+# only, never pushes, and never moves the PR branch itself.
+#
+# Splitting a <stem>b part again continues the letters:
+# <stem>c holds its refactors, <stem>d its behavior.
 #
 # Usage:
 #   split-forced-refactors.py --repo <path> --base <ref>
-#     --feature-branch <name> --refactor-branch <name>
+#     --feature-branch <name>
 #     [--plan <file> --feature-pr <PR-N>] [--finding-out <file>]
 #
 # stdin: unused.
 #
 # stdout: one JSON object: outcome (moved, kept or conflict),
-#   files, lines, commits, refactor_branch, needs_push,
-#   pr_entry (label or null); a conflict adds
+#   files, lines, commits, refactor_branch, behavior_branch,
+#   needs_push, pr_entry (label or null); a conflict adds
 #   conflict_operation and finding (path or null)
 #
 # exit: 0 on moved, kept or conflict, 2 on bad usage or plan
@@ -19,18 +23,20 @@
 import argparse
 import json
 import re
+import string
 import subprocess
 import sys
 from pathlib import Path
-from typing import NoReturn
+from typing import NamedTuple, NoReturn
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 
 from quality_metrics.atomic_write import write_text_atomically
 
 FORCED_REFACTOR_GATE = "metrics"
-MAX_FILES = 5
-MAX_CHANGED_LINES = 100
+MAX_FILES = 2
+MAX_CHANGED_LINES = 64
+SPLIT_LETTERS = string.ascii_lowercase
 PLAN_TEMP_PREFIX = ".split-forced-refactors-"
 FINDING_TEMP_PREFIX = ".split-forced-refactors-finding-"
 PR_BREAKDOWN_HEADING_RE = re.compile(r"^## PR Breakdown[ \t]*$", re.M)
@@ -40,6 +46,7 @@ PR_ENTRY_HEADING_RE = re.compile(r"^### PR-(\d+)\.", re.M)
 # A PR entry ends at the next heading or the --- divider.
 PR_ENTRY_END_RE = re.compile(r"^(#{2,3} |---)", re.M)
 DEPENDS_LINE_RE = re.compile(r"^\*\*Depends on\*\*:[ \t]*(.*)$", re.M)
+BRANCH_LINE_RE = re.compile(r"^\*\*Branch\*\*:[ \t]*(.*)$", re.M)
 PR_LABEL_RE = re.compile(r"PR-\d+")
 REFACTOR_PR_ENTRY_TEMPLATE = """\
 ### {label}. Forced refactors split out of {feature_pr}
@@ -76,6 +83,11 @@ The PR keeps {lines} lines of forced refactor beside the feature, which is harde
 """
 
 
+class SplitBranches(NamedTuple):
+    refactor: str
+    behavior: str
+
+
 def run_git(repo, *args):
     result = subprocess.run(
         ["git", *args], cwd=repo, check=True, capture_output=True, text=True
@@ -90,7 +102,6 @@ def parse_arguments(argv):
     parser.add_argument("--repo", required=True)
     parser.add_argument("--base", required=True)
     parser.add_argument("--feature-branch", required=True)
-    parser.add_argument("--refactor-branch", required=True)
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--feature-pr")
     parser.add_argument("--finding-out", type=Path)
@@ -135,7 +146,16 @@ def add_dependency_to_feature_pr(plan_text, feature_pr, label):
     return updated_text, dependencies
 
 
-def get_plan_with_refactor_entry(plan_text, feature_pr, refactor_branch):
+def get_plan_with_feature_pr_branch(plan_text, feature_pr, behavior_branch):
+    feature_start, feature_end = get_pr_entry_span(plan_text, feature_pr)
+    branch = BRANCH_LINE_RE.search(plan_text, feature_start, feature_end)
+    if branch is None:
+        fail_on_bad_plan(f"{feature_pr} has no Branch field")
+    branch_line = f"**Branch**: `{behavior_branch}`"
+    return plan_text[: branch.start()] + branch_line + plan_text[branch.end():]
+
+
+def get_plan_with_refactor_entry(plan_text, feature_pr, split_branches):
     start, end = get_pr_breakdown_span(plan_text)
     numbers = PR_ENTRY_HEADING_RE.findall(plan_text, start, end)
     if not numbers:
@@ -145,11 +165,14 @@ def get_plan_with_refactor_entry(plan_text, feature_pr, refactor_branch):
     plan_text, dependencies = add_dependency_to_feature_pr(
         plan_text, feature_pr, label
     )
+    plan_text = get_plan_with_feature_pr_branch(
+        plan_text, feature_pr, split_branches.behavior
+    )
     new_entry = REFACTOR_PR_ENTRY_TEMPLATE.format(
         label=label,
         feature_pr=feature_pr,
         dependencies=", ".join(dependencies) or "none",
-        refactor_branch=refactor_branch,
+        refactor_branch=split_branches.refactor,
     )
     _, last_end = get_pr_entry_span(plan_text, last_label)
     head = plan_text[:last_end].rstrip("\n")
@@ -158,13 +181,46 @@ def get_plan_with_refactor_entry(plan_text, feature_pr, refactor_branch):
     return f"{head}\n\n{new_entry}\n{separator}", label
 
 
-def list_forced_refactor_commits(repo, base, feature_branch, refactor_branch):
-    # A moved run left the feature branch on top of the refactor
-    # branch, so list only what sits above it.
-    if git_succeeds(
-        repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{refactor_branch}"
-    ):
-        base = refactor_branch
+def branch_exists(repo, branch):
+    return git_succeeds(
+        repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"
+    )
+
+
+def get_split_stem_and_letter(repo, branch):
+    stem, letter = branch[:-1], branch[-1:]
+    if letter in SPLIT_LETTERS[1:] and branch_exists(repo, f"{stem}a"):
+        return stem, letter
+    return branch, ""
+
+
+def get_split_branches(repo, feature_branch):
+    """Return the next two free split parts for the feature
+    branch, or None once a split already ran from it.
+
+    A split already ran when a part lettered after the feature
+    branch's own letter exists, as <stem>a does for <stem>.
+    """
+    stem, own_letter = get_split_stem_and_letter(repo, feature_branch)
+    taken_letters = [
+        letter for letter in SPLIT_LETTERS
+        if branch_exists(repo, f"{stem}{letter}")
+    ]
+    if any(letter > own_letter for letter in taken_letters):
+        return None
+    next_index = (
+        SPLIT_LETTERS.index(taken_letters[-1]) + 1 if taken_letters else 0
+    )
+    if next_index + 1 >= len(SPLIT_LETTERS):
+        print(f"error: {stem} has no split letters left after z", file=sys.stderr)
+        raise SystemExit(2)
+    return SplitBranches(
+        refactor=f"{stem}{SPLIT_LETTERS[next_index]}",
+        behavior=f"{stem}{SPLIT_LETTERS[next_index + 1]}",
+    )
+
+
+def list_forced_refactor_commits(repo, base, feature_branch):
     shas = run_git(
         repo, "rev-list", "--reverse", "--no-merges", f"{base}..{feature_branch}"
     ).splitlines()
@@ -202,29 +258,32 @@ def git_succeeds(repo, *args):
     return result.returncode == 0
 
 
-def move_onto_refactor_branch(
-    *, repo, base, shas, refactor_branch, feature_branch
+def move_onto_split_branches(
+    *, repo, base, shas, split_branches, feature_branch
 ):
     """Return None once moved, else the operation that
     conflicted.
 
     A conflict is aborted and the repo goes back to the branch
-    and commit it started on, with no refactor branch left
+    and commit it started on, with neither split branch left
     behind. A detached start goes back to its commit.
     """
     original_ref = run_git(repo, "rev-parse", "--abbrev-ref", "HEAD")
     if original_ref == "HEAD":
         original_ref = run_git(repo, "rev-parse", "HEAD")
-    run_git(repo, "checkout", "-b", refactor_branch, base)
+    run_git(repo, "branch", split_branches.behavior, feature_branch)
+    run_git(repo, "checkout", "-b", split_branches.refactor, base)
     conflicting_operation = None
     if not git_succeeds(repo, "cherry-pick", *shas):
         conflicting_operation = "cherry-pick"
-    elif not git_succeeds(repo, "rebase", refactor_branch, feature_branch):
+    elif not git_succeeds(
+        repo, "rebase", split_branches.refactor, split_branches.behavior
+    ):
         conflicting_operation = "rebase"
     if conflicting_operation is not None:
         run_git(repo, conflicting_operation, "--abort")
         run_git(repo, "checkout", original_ref)
-        run_git(repo, "branch", "-D", refactor_branch)
+        run_git(repo, "branch", "-D", *split_branches)
     return conflicting_operation
 
 
@@ -235,29 +294,31 @@ def get_kept_report(shas, files, lines):
         "lines": lines,
         "commits": shas,
         "refactor_branch": None,
+        "behavior_branch": None,
         "needs_push": [],
         "pr_entry": None,
     }
 
 
-def get_moved_report_fields(refactor_branch, feature_branch):
+def get_moved_report_fields(split_branches):
     return {
         "outcome": "moved",
-        "refactor_branch": refactor_branch,
+        "refactor_branch": split_branches.refactor,
+        "behavior_branch": split_branches.behavior,
         "needs_push": [
-            {"branch": refactor_branch, "force_with_lease": False},
-            {"branch": feature_branch, "force_with_lease": True},
+            {"branch": branch, "force_with_lease": False}
+            for branch in split_branches
         ],
     }
 
 
-def read_plan_with_refactor_entry(arguments):
+def read_plan_with_refactor_entry(arguments, split_branches):
     if arguments.plan is None:
         return None
     return get_plan_with_refactor_entry(
         arguments.plan.read_text(),
         arguments.feature_pr,
-        arguments.refactor_branch,
+        split_branches,
     )
 
 
@@ -286,24 +347,22 @@ def get_conflict_report_fields(arguments, operation, report):
     }
 
 
-def move_forced_refactors(arguments, report):
+def move_forced_refactors(arguments, report, split_branches):
     # Read the plan before any git move, so a bad
     # plan leaves the repo untouched.
-    plan_update = read_plan_with_refactor_entry(arguments)
-    conflicting_operation = move_onto_refactor_branch(
+    plan_update = read_plan_with_refactor_entry(arguments, split_branches)
+    conflicting_operation = move_onto_split_branches(
         repo=arguments.repo,
         base=arguments.base,
         shas=report["commits"],
-        refactor_branch=arguments.refactor_branch,
+        split_branches=split_branches,
         feature_branch=arguments.feature_branch,
     )
     if conflicting_operation is not None:
         return get_conflict_report_fields(
             arguments, conflicting_operation, report
         )
-    fields = get_moved_report_fields(
-        arguments.refactor_branch, arguments.feature_branch
-    )
+    fields = get_moved_report_fields(split_branches)
     if plan_update is not None:
         plan_text, label = plan_update
         write_text_atomically(arguments.plan, plan_text, PLAN_TEMP_PREFIX)
@@ -313,16 +372,16 @@ def move_forced_refactors(arguments, report):
 
 def main(argv):
     arguments = parse_arguments(argv)
-    shas = list_forced_refactor_commits(
-        arguments.repo,
-        arguments.base,
-        arguments.feature_branch,
-        arguments.refactor_branch,
+    split_branches = get_split_branches(
+        arguments.repo, arguments.feature_branch
+    )
+    shas = [] if split_branches is None else list_forced_refactor_commits(
+        arguments.repo, arguments.base, arguments.feature_branch
     )
     files, lines = sum_changed_files_and_lines(arguments.repo, shas)
     report = get_kept_report(shas, files, lines)
     if files > MAX_FILES or lines > MAX_CHANGED_LINES:
-        report.update(move_forced_refactors(arguments, report))
+        report.update(move_forced_refactors(arguments, report, split_branches))
     print(json.dumps(report))
     return 0
 

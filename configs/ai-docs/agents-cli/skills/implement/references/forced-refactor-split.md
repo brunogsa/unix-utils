@@ -24,16 +24,17 @@ Run `scripts/split-forced-refactors.py` (next to this skill's `SKILL.md`) with t
 
   - `<base>` is the bare branch name, so a confirmed base of `origin/main` passes `origin/main`, never `origin/origin/main`.
 
-- Record the feature branch's reviewed remote commit before the split with `git ls-remote origin refs/heads/<feature-branch>`.
-  Use that commit ID as the explicit lease if the split rewrites the feature branch.
+- The script names the split branches itself: `<feature-branch>a` holds the refactors and `<feature-branch>b` the behavior, so `PR1` splits into `PR1a` and `PR1b`.
 
-- `--refactor-branch <feature-branch>-forced-refactor`, so the new branch name traces back to its feature branch.
+  - Splitting a `b` branch again continues the letters, so `PR1b` splits into `PR1c` (refactors) and `PR1d` (behavior).
+
+  - The feature branch itself never moves, so no push needs a lease.
 
 - `--finding-out verdict_metrics-split_<branch>_<ts>.md` in CWD, with every `/` in `<branch>` replaced by `-` because a slash would name a missing subdirectory and crash the write, where a conflict writes its finding.
 
 - `--plan <plan-file> --feature-pr <PR-N>` only on a PR-label run, because only then does the plan have a PR Breakdown for the script to extend.
 
-  - The script then appends the refactor PR's entry and the feature PR's dependency on it.
+  - The script then appends the refactor PR's entry, adds the feature PR's dependency on it, and points the feature PR's `**Branch**:` at the `b` branch.
 
 The script does local git only and never pushes, so this run owns every push - permission prompts render only in the main session.
 
@@ -41,23 +42,22 @@ The script does local git only and never pushes, so this run owns every push - p
 
 Read `outcome` in the JSON.
 
-- **`kept`** - nothing to do, because the forced refactors are under the size limit.
+- **`kept`** - nothing to do, because the forced refactors are within 2 files and 64 changed lines, or a split already ran from this branch.
 
-- **`moved`** - the commits now sit on the refactor branch and the feature branch was rebased.
+- **`moved`** - the refactor commits now sit on `refactor_branch` (the `a` branch), and the behavior commits were rebased onto it as `behavior_branch` (the `b` branch).
 
   - Push each branch in `needs_push` with its own call, using the
     [commit-standards](../../commit-standards/SKILL.md).
-    Include the explicit lease for the feature branch when its `force_with_lease` is true.
 
-  - That push replaces the next step's plain re-push for the feature branch.
+  - Those pushes replace the next step's plain re-push for the feature branch.
 
-  - A `moved` outcome always refreshes the feature PR description, whatever that step's `@{u}..HEAD` count says, because the force push leaves it at 0 while the moved commits left the PR.
+  - Open a draft PR for each branch through the same `pr-creator` dispatch [`batch-end-pr.md`](batch-end-pr.md) owns.
 
-  - Open the refactor branch's draft PR through the same `pr-creator` dispatch [`batch-end-pr.md`](batch-end-pr.md) owns.
+  - Base the `a` PR on the feature PR's base and the `b` PR on the `a` branch, per the base rule in [`batch-end-pr.md`](batch-end-pr.md) and [`stacked-prs.md`](stacked-prs.md).
 
-  - Retarget the feature PR's base to the refactor branch, so its diff drops the moved commits: base rule in [`batch-end-pr.md`](batch-end-pr.md), REST retarget in [`stacked-prs.md`](stacked-prs.md).
+  - Close the original feature PR with a comment linking both new PRs, because GitHub cannot change a PR's head branch to the `b` branch.
 
-  - Have the package list the moved commits and the new PR, so the human reviews what left the feature PR.
+  - Have the package list the moved commits and both new PRs, so the human reviews what left the feature PR.
 
 - **`conflict`** - the script aborted the cherry-pick or rebase (`conflict_operation` names it), so nothing moved and nothing needs a push.
 

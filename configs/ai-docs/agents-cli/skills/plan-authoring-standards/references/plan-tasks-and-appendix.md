@@ -119,16 +119,19 @@ PR slicing (set by the user on 2026-11-06; replaces the earlier "prefer independ
 - [Instruction] Make a PR depend only on PRs whose code it calls; never chain PRs in sequence for ordering alone.
   - [Why] A PDP decision blocked every PR above PR-2. Regrouping cut the longest chain from eight to four.
 
-- [Instruction] If a PR's refactors total over 5 files or 100 lines (insertions plus deletions), give them their own PR ahead of the behavior PR; else they stay isolated commits there.
-  - [Why] A 100-line refactor takes a quarter of a 400-line review. Five files estimates the cost of wide moves.
-
-Retune the five-file threshold with `split-forced-refactors.py`.
+- [Instruction] If a PR's refactors total over 2 files or 64 lines (insertions plus deletions), give them their own PR ahead of the behavior PR; else they stay isolated commits there.
+  - [Why] A refactor inside a behavior PR hides the behavior change, while a refactor-only PR is reviewed by "existing tests still pass".
 
   - [Example] SmartBear's Cisco study: 200-400 lines per review, about 400 at most (https://smartbear.com/learn/code-review/best-practices-for-peer-code-review/).
 
   - [Example] Google's "Small CLs": 100 lines is usually reasonable; refactorings get their own CL (https://google.github.io/eng-practices/review/developer/small-cls.html).
 
   - [Example] No code exists yet, so estimate from the files and functions the task names.
+
+Retune both thresholds with `split-forced-refactors.py`.
+
+- [Instruction] Name the split PRs' branches `<pr-branch>a` for the refactors and `<pr-branch>b` for the behavior, continuing with `c`, `d` when a part splits again.
+  - [Why] The shared stem and letter order show which PR each part came from and the order they land in.
 
 - [Instruction] Treat a task with no code as a gate on the PR whose behavior it guards, never as a member of a PR.
   - [Why] Production gates on the last PR left the earliest changes unguarded.
