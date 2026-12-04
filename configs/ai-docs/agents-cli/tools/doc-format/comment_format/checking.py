@@ -12,7 +12,7 @@ from .lexing import JS_SPACE_CLASS, JS_WHITESPACE
 from .rules import CommentReport, check_comments, filter_changed_lines
 
 
-CHANGED_LINES_SCRIPT = Path(__file__).resolve().parents[1] / "get-changed-lines.sh"
+CHANGED_LINES_SCRIPT = Path(__file__).resolve().parents[1] / "get-changed-lines.py"
 COMMENT_MARKER = re.compile(rf"^{JS_SPACE_CLASS}*(?:/\*\*|\*/|//|/\*|#|\*){JS_SPACE_CLASS}?")
 BACKTICK_SPAN = re.compile(r"`[^`]*`")
 PROSE_SPACE = re.compile(rf"{JS_SPACE_CLASS}+")
@@ -35,7 +35,7 @@ def changed_lines(file: str) -> set[int]:
     heading = f"{PROGRAM}: could not determine changed lines for {file}"
     try:
         result = subprocess.run(
-            [str(CHANGED_LINES_SCRIPT), os.path.basename(file)],
+            [sys.executable, str(CHANGED_LINES_SCRIPT), os.path.basename(file)],
             cwd=_target_directory(file),
             stdin=subprocess.DEVNULL,
             capture_output=True,

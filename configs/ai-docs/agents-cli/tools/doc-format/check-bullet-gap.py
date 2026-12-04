@@ -45,7 +45,7 @@ own insertion shifting the line numbers of hits still queued
 above it.
 
 --changed-only scopes both modes to the lines
-get-changed-lines.sh reports as changed vs HEAD for that file. A
+get-changed-lines.py reports as changed vs HEAD for that file. A
 hit whose reported line isn't in that set is entirely invisible
 - not printed, not counted toward the exit code, and not
 inserted-into by --fix - so a caller looping "until exit 0"
@@ -62,14 +62,13 @@ Exit codes:
   0  clean
   1  violations found (or, with --fix, violations remained after
      fixing)
-  2  usage error, get-changed-lines.sh itself failed (not a git
+  2  usage error, get-changed-lines.py itself failed (not a git
      work tree, missing file), or an input file is unreadable or
      not valid UTF-8
 """
 
 import importlib.util
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -94,10 +93,10 @@ except Exception as error:
         file=sys.stderr,
     )
     sys.exit(2)
-CHANGED_LINES_SCRIPT = SCRIPT_DIR / "get-changed-lines.sh"
 
 # A load failure exits 2: the hook reads exit 1 as findings.
 input_readability = load_sibling_module(__file__, "input_readability.py")
+get_changed_lines = load_sibling_module(__file__, "get-changed-lines.py")
 
 # Defaults mirror check-density.sh's bullet cap only (not the
 # prose cap);
@@ -202,35 +201,27 @@ def find_hits(lines, max_chars, max_words):
 
 def get_changed_line_set(path):
     """Line numbers `path` changed vs HEAD, per
-    get-changed-lines.sh's own contract (docstring at the top of
-    that script): every line for an untracked file, only
-    `git diff -U0 HEAD`'s added lines for a tracked and modified
-    one, empty for a tracked and unmodified one.
+    get-changed-lines.py's own contract: every line for an
+    untracked file, only `git diff -U0 HEAD`'s added lines for a
+    tracked and modified one, empty for a tracked and unmodified
+    one.
 
-    Shells out rather than reimplementing the git/awk logic
-    locally, and is called fresh on every invocation - no
-    caching - so a caller re-running --fix in a convergence loop
-    always scopes against the file's current diff, not a stale
-    one from an earlier pass.
+    Called fresh on every invocation - no caching - so a caller
+    re-running --fix in a convergence loop always scopes against
+    the file's current diff, not a stale one from an earlier pass.
 
-    Raises RuntimeError, naming `path`, when
-    get-changed-lines.sh itself exits non-zero (not a git work
-    tree, missing file) - the caller must treat that as a hard
-    failure, never as "clean" or "whole file in scope"."""
-    result = subprocess.run(
-        [str(CHANGED_LINES_SCRIPT), str(path)],
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
-        raise RuntimeError(
-            f"get-changed-lines.sh failed for {path}: {result.stderr.strip()}"
-        )
-    return {int(line) for line in result.stdout.split()}
+    Raises RuntimeError, naming `path`, when get-changed-lines.py
+    cannot scope the file (not a git work tree, missing file) -
+    the caller must treat that as a hard failure, never as
+    "clean" or "whole file in scope"."""
+    try:
+        return set(get_changed_lines.changed_lines(str(path)))
+    except get_changed_lines.ChangedLinesError as error:
+        raise RuntimeError(f"get-changed-lines.py failed for {path}: {error}") from error
 
 
 def in_scope_hits(hits, path, changed_only):
-    """`hits` filtered to get-changed-lines.sh's changed-line
+    """`hits` filtered to get-changed-lines.py's changed-line
     set for `path`, or `hits` unchanged when --changed-only
     wasn't requested."""
     if not changed_only:

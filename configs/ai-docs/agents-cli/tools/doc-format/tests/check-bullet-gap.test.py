@@ -327,8 +327,8 @@ class TestChangedOnly:
 
 class TestFailureScenarios:
     NOT_A_WORK_TREE = (
-        "check-bullet-gap.py: get-changed-lines.sh failed for plain.md: "
-        "get-changed-lines.sh: not inside a git work tree\n"
+        "check-bullet-gap.py: get-changed-lines.py failed for plain.md: "
+        "get-changed-lines.py: not inside a git work tree\n"
     )
 
     def test_should_exit_2_when_changed_lines_lookup_fails_outside_a_git_work_tree_in_check_mode(self, tmp_path):

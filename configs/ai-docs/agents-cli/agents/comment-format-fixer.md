@@ -81,7 +81,7 @@ Line numbers, if the caller supplies any, are stale the moment you edit - re-run
 
 For each file the caller names:
 
-1. Run `~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/get-changed-lines.sh <file>` FIRST, before touching the checker.
+1. Run `~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/get-changed-lines.py <file>` FIRST, before touching the checker.
 
    - Empty output (exit 0) means the file has no lines changed vs HEAD.
 
@@ -93,7 +93,7 @@ For each file the caller names:
 
 2. Run `~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/check-comment-format.py --fix --changed-only <file>` before reading or editing anything.
 
-   - `--changed-only` scopes every rule to the lines `get-changed-lines.sh` reports vs HEAD for that file, so you never touch or report on a line the caller didn't change.
+   - `--changed-only` scopes every rule to the lines `get-changed-lines.py` reports vs HEAD for that file, so you never touch or report on a line the caller didn't change.
 
    - It repairs every mechanically-fixable violation in one pass and re-checks until it converges.
 

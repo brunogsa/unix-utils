@@ -24,7 +24,7 @@ git diff --name-only HEAD          # tracked, modified vs HEAD
 git ls-files --others --exclude-standard   # untracked
 ```
 
-This mirrors how `get-changed-lines.sh` already treats an untracked file as
+This mirrors how `get-changed-lines.py` already treats an untracked file as
 whole-file-changed.
 
 ### 2. Handle an empty union

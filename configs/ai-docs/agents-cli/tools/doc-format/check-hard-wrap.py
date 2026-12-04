@@ -47,7 +47,7 @@ Usage:
 original, such as a PR description fetched from GitHub.
 
 --changed-only scopes every reported hit to the lines
-get-changed-lines.sh reports as changed vs HEAD for that same
+get-changed-lines.py reports as changed vs HEAD for that same
 file, so a fixer's convergence loop never re-reports a
 violation that predates the session's own edits. The scope
 check is the CONTINUATION line's own number (the line already
@@ -57,14 +57,13 @@ docstring.
 Exit codes:
   0  clean
   1  violations found
-  2  usage error, (with --changed-only) get-changed-lines.sh
+  2  usage error, (with --changed-only) get-changed-lines.py
      failed, or an input file is unreadable or not valid UTF-8
 """
 
 import importlib.util
 from difflib import SequenceMatcher
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -89,10 +88,10 @@ except Exception as error:
         file=sys.stderr,
     )
     sys.exit(2)
-CHANGED_LINES_SCRIPT = SCRIPT_DIR / "get-changed-lines.sh"
 
 # A load failure exits 2: the hook reads exit 1 as findings.
 input_readability = load_sibling_module(__file__, "input_readability.py")
+get_changed_lines = load_sibling_module(__file__, "get-changed-lines.py")
 toggle_fence = load_sibling_module(
     __file__, "../../scripts/parse-fences.py"
 ).toggle_fence
@@ -303,26 +302,22 @@ def find_hits(lines):
 
 
 class ChangedLinesError(Exception):
-    """get-changed-lines.sh failed to determine scope for one
+    """get-changed-lines.py failed to determine scope for one
     file."""
 
 
 def get_changed_line_numbers(path):
-    """The set of line numbers get-changed-lines.sh reports as
-    changed for `path` vs HEAD. Never reimplements its git/awk
-    logic - shells out to the one shared helper every
-    doc-standards checker's --changed-only scopes itself
-    against, so they can never disagree on what "changed"
-    means. Raises ChangedLinesError on a non-zero exit rather
-    than treating failure as clean or as whole-file-in-scope."""
-    result = subprocess.run(
-        [str(CHANGED_LINES_SCRIPT), str(path)],
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
-        raise ChangedLinesError(path)
-    return {int(line) for line in result.stdout.splitlines() if line.strip()}
+    """The set of line numbers get-changed-lines.py reports as
+    changed for `path` vs HEAD. Never reimplements its git
+    logic - calls the one shared helper every doc-standards
+    checker's --changed-only scopes itself against, so they can
+    never disagree on what "changed" means. Raises
+    ChangedLinesError on a failure rather than treating it as
+    clean or as whole-file-in-scope."""
+    try:
+        return set(get_changed_lines.changed_lines(str(path)))
+    except get_changed_lines.ChangedLinesError as error:
+        raise ChangedLinesError(path) from error
 
 
 def find_new_hits(original, revised):
@@ -398,7 +393,7 @@ def main(argv):
             for path in files:
                 get_changed_line_numbers(path)
         except ChangedLinesError as err:
-            print(f"check-hard-wrap.py: get-changed-lines.sh failed for {err}", file=sys.stderr)
+            print(f"check-hard-wrap.py: get-changed-lines.py failed for {err}", file=sys.stderr)
             return 2
 
     total = 0
@@ -412,7 +407,7 @@ def main(argv):
             print(message, file=sys.stderr)
             return 2
         except ChangedLinesError as err:
-            print(f"check-hard-wrap.py: get-changed-lines.sh failed for {err}", file=sys.stderr)
+            print(f"check-hard-wrap.py: get-changed-lines.py failed for {err}", file=sys.stderr)
             return 2
 
     return 1 if total else 0

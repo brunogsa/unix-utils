@@ -1650,7 +1650,7 @@ describe('check-comment-format', () => {
       assert.equal(run(['--changed-only', file]).status, 1);
     });
 
-    it('should exit 2 in check mode when get-changed-lines.sh cannot run', () => {
+    it('should exit 2 in check mode when get-changed-lines.py cannot run', () => {
       const file = notARepo();
       assert.equal(run(['--changed-only', file]).status, 2);
     });
@@ -1660,7 +1660,7 @@ describe('check-comment-format', () => {
       assertContains(run(['--changed-only', file]).out, 'orphan.py');
     });
 
-    it('should exit 2 in fix mode when get-changed-lines.sh cannot run', () => {
+    it('should exit 2 in fix mode when get-changed-lines.py cannot run', () => {
       const file = notARepo();
       assert.equal(run(['--fix', '--changed-only', file]).status, 2);
     });

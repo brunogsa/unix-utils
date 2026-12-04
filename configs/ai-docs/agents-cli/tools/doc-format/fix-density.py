@@ -417,7 +417,7 @@ def converge(path, prose_chars, prose_words, bullet_chars, bullet_words, changed
     pair.
 
     changed_only is re-relayed to both inner scripts on every
-    iteration, not just the first - get-changed-lines.sh
+    iteration, not just the first - get-changed-lines.py
     recomputes its changed-vs-HEAD scope fresh per invocation
     (see check-density.sh's own docs), so a freshly split half
     only enters scope once this pass re-asks it."""

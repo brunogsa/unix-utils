@@ -69,7 +69,7 @@ def git(repo, *args):
 def new_repo(tmp_path, base_content):
     """A scratch repo with `doc.md` committed as `base_content`.
 
-    resolve() matters on macOS: get-changed-lines.sh compares
+    resolve() matters on macOS: get-changed-lines.py compares
     paths against `git rev-parse --show-toplevel`, which is
     always physical (/private/var).
     """

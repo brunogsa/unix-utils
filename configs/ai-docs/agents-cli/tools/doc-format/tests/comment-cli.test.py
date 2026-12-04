@@ -144,9 +144,9 @@ def test_missing_later_git_scope_prevents_any_repairs(tmp_path):
     assert result.returncode == 2
     assert result.stdout == b""
     assert result.stderr == (
-        b"get-changed-lines.sh: not inside a git work tree\n"
+        b"get-changed-lines.py: not inside a git work tree\n"
         b"check-comment-format.py: could not determine changed lines for outside.py\n"
-        b"get-changed-lines.sh: not inside a git work tree\n"
+        b"get-changed-lines.py: not inside a git work tree\n"
     )
     assert (tmp_path / first).read_bytes() == LONG_LINE
 

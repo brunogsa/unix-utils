@@ -88,7 +88,7 @@ check_file() {
   # work tree, resolved from the FILE's own directory - never
   # the hook's cwd, which sits in a repo while the file may not.
   #
-  # Outside a work tree get-changed-lines.sh has no baseline and
+  # Outside a work tree get-changed-lines.py has no baseline and
   # exits 2, which every checker passes on as exit 2 and this
   # hook reads as "no signal". With no baseline every line is
   # this write's own, so the whole file is the honest scope.

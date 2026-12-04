@@ -57,7 +57,7 @@
 #     [--bullet-chars N] [--bullet-words N]
 #     [--changed-only] <file> [<file>...]
 #
-# --changed-only scopes violations to lines get-changed-lines.sh
+# --changed-only scopes violations to lines get-changed-lines.py
 # reports as changed vs git HEAD (see that script's own
 # docstring for what counts as changed).
 #
@@ -67,7 +67,7 @@
 # Scope is recomputed fresh per file on every run; nothing is
 # cached.
 #
-# When get-changed-lines.sh itself fails for a file (not a git
+# When get-changed-lines.py itself fails for a file (not a git
 # repo, missing file), this script exits 2 and names the file,
 # rather than treating that file as clean or as fully in scope.
 #
@@ -208,7 +208,7 @@ for f in "${FILES[@]}"; do
 
   changed_csv=""
   if [[ $CHANGED_ONLY -eq 1 ]]; then
-    if ! lines=$("$script_dir/get-changed-lines.sh" "$f" 2>"$err_file"); then
+    if ! lines=$("$script_dir/get-changed-lines.py" "$f" 2>"$err_file"); then
       echo "check-density.sh: cannot scope $f: $(cat "$err_file")" >&2
       exit 2
     fi

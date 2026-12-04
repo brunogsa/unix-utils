@@ -82,7 +82,7 @@ print(" ".join(str(n) for n in sorted(lines)))
 
 # why: an untracked or staged-new file has no git baseline, so
 # without the Edit's own lines every pre-existing violation in
-# it gets reported. get-changed-lines.sh applies the set to
+# it gets reported. get-changed-lines.py applies the set to
 # such files only, so a file in HEAD keeps its git-diff scope.
 #
 # A new_string not found, a python3 failure, or a Write leaves

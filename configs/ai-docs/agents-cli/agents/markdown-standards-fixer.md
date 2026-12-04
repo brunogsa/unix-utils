@@ -75,7 +75,7 @@ The caller gives you a list of files (sometimes with specific line numbers; line
 
 For each file the caller names:
 
-1. Run `~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/get-changed-lines.sh <file>` FIRST, before touching any verifier.
+1. Run `~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/get-changed-lines.py <file>` FIRST, before touching any verifier.
 
    - Empty output (exit 0) means the file has no lines changed vs HEAD.
 
@@ -88,14 +88,14 @@ For each file the caller names:
 2. Read it. Read `~/.claude/skills/doc-standards/references/density-rules.md` once for the rewrite patterns and what the verifiers exclude (code fences, tables, link-only lines).
 3. Run `fix-density.py --changed-only <file>` before reading or editing anything.
 
-   - `--changed-only` scopes every rule to the lines `get-changed-lines.sh` reports vs HEAD for that file, so you never touch or report on a line the caller didn't change.
+   - `--changed-only` scopes every rule to the lines `get-changed-lines.py` reports vs HEAD for that file, so you never touch or report on a line the caller didn't change.
 
    - It clears every mechanically-fixable violation in one pass: safe sentence-boundary splits, and the blank line each gapped bullet needs.
    - Exit 0 completes the mechanical pass. Continue with the independent verifiers in steps 5 and 6.
 
    - It exits 1 having printed the lines it refused to touch, as `<line>:<chars>:<words>` residue rows. Those, and only those, are yours.
 
-   - It exits 2 when `get-changed-lines.sh` cannot scope the file - not a git work tree, or a missing file. Report that file and move on; re-running never clears it.
+   - It exits 2 when `get-changed-lines.py` cannot scope the file - not a git work tree, or a missing file. Report that file and move on; re-running never clears it.
 
    - It also exits 2 when the file is not valid UTF-8. Report that file and move on.
 
@@ -157,7 +157,7 @@ For each file the caller names:
 - Keep each paragraph on ONE physical line - never hard-wrap mid-sentence. Splitting means genuinely separate sentences or bullets, not inserted line breaks.
   - Run `check-hard-wrap.py --changed-only <file>` to confirm YOUR OWN edits added no wrap.
 
-  - `--changed-only` scopes every hit to lines `get-changed-lines.sh` reports as changed, so it never reports a wrap you did not introduce.
+  - `--changed-only` scopes every hit to lines `get-changed-lines.py` reports as changed, so it never reports a wrap you did not introduce.
 
   - Do NOT clear the wraps it reported before you started, and never join lines to silence it.
     - Most docs here are hard-wrapped throughout, and unwrapping them is a separate tracked task.

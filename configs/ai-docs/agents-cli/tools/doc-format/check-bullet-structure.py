@@ -27,7 +27,7 @@ ending it with a period, or flattening a chain versus keeping
 one level, is an authorial call.
 
 --changed-only keeps a hit when ANY line it spans changed vs
-HEAD, per get-changed-lines.sh - the colon or dash line or the
+HEAD, per get-changed-lines.py - the colon or dash line or the
 item after it, any chain level.
 
 Usage:
@@ -36,7 +36,7 @@ Usage:
 Exit codes:
   0  clean
   1  violations found
-  2  usage error, get-changed-lines.sh failed,
+  2  usage error, get-changed-lines.py failed,
      check-bullet-gap.py could not be loaded (one stderr line
      names it and the directory), or an input file is
      unreadable or not valid UTF-8

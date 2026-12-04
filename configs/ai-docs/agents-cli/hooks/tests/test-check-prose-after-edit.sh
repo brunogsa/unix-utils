@@ -123,7 +123,7 @@ new_repo_fixture() {
 
   # A committer identity is needed for later commands in
   # this repo, even though these fixtures never commit -
-  # git init alone is enough for get-changed-lines.sh's
+  # git init alone is enough for get-changed-lines.py's
   # "is this a work tree" check.
   printf '%s' "$dir"
 }
@@ -805,7 +805,7 @@ it_should_treat_a_leading_dash_filename_as_a_path_not_a_flag() {
   # and the checker's --changed-only git lookup resolve it
   # there.
 
-  # get-changed-lines.sh (a shared dependency every
+  # get-changed-lines.py (a shared dependency every
   # --changed-only checker calls) used to crash on a bare
   # leading-dash name via a dirname/basename option-parsing bug,
   # forcing this hook to fail open with no signal.

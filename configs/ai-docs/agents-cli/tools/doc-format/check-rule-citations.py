@@ -67,7 +67,7 @@ there is one owner to cite.
 
 --changed-only scopes every reported row to lines the
 current git session changed vs HEAD, via the shared
-get-changed-lines.sh helper (never reimplemented here).
+get-changed-lines.py helper (never reimplemented here).
 Every row is single-line-anchored to the line carrying the
 citation pointer, so a row is in scope iff that line number
 is in the get-changed-lines set; an out-of-scope hit is
@@ -84,14 +84,13 @@ Usage:
 Exit codes:
   0  clean
   1  citations found that don't resolve
-  2  usage error, get-changed-lines.sh could not determine
+  2  usage error, get-changed-lines.py could not determine
      changed lines, or an input file is unreadable or not
      valid UTF-8
 """
 
 import importlib.util
 import re
-import subprocess
 import sys
 from functools import lru_cache
 from pathlib import Path
@@ -120,6 +119,7 @@ except Exception as error:
 
 # A load failure exits 2: the hook reads exit 1 as findings.
 input_readability = load_sibling_module(__file__, "input_readability.py")
+get_changed_lines = load_sibling_module(__file__, "get-changed-lines.py")
 
 FENCE = re.compile(r"^\s*(```|~~~)")
 FRONTMATTER = re.compile(r"^---\s*$")
@@ -199,7 +199,7 @@ def iter_prose_lines(path):
 
 
 class ChangedLinesError(Exception):
-    """get-changed-lines.sh could not determine a file's
+    """get-changed-lines.py could not determine a file's
     changed lines (not a git work tree, missing file, etc).
     Never caught into a clean result or a whole-file-in-scope
     fallback - the caller propagates it as exit 2."""
@@ -207,24 +207,15 @@ class ChangedLinesError(Exception):
 
 def changed_line_numbers(path):
     """Line numbers `path` has changed vs git HEAD, via
-    get-changed-lines.sh - the one shared helper every
-    --changed-only checker shells out to, rather than
-    reimplementing its git/awk logic locally.
-
-    cwd is pinned to the file's own directory so the helper's
-    git-rooted lookup resolves against that file's real repo,
-    regardless of whatever directory this script itself
-    happened to be invoked from.
+    get-changed-lines.py - the one shared helper every
+    --changed-only checker calls, rather than reimplementing
+    its git logic locally. The helper resolves the file's own
+    git repo, whatever directory this script was invoked from.
     """
-    result = subprocess.run(
-        [str(SCRIPT_DIR / "get-changed-lines.sh"), str(path)],
-        cwd=str(Path(path).resolve().parent),
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
-        raise ChangedLinesError(result.stderr.strip() or "get-changed-lines.sh failed")
-    return {int(line) for line in result.stdout.split()}
+    try:
+        return set(get_changed_lines.changed_lines(str(path)))
+    except get_changed_lines.ChangedLinesError as error:
+        raise ChangedLinesError(str(error) or "get-changed-lines.py failed") from error
 
 
 def find_skill_root(path):
