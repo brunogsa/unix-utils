@@ -63,7 +63,7 @@
 #   to the top-level session only.
 #
 #   Same precedent as check-repeated-main-session-searches.sh and
-#   post-resume-prompt-after-api-error.sh.
+#   post-resume-prompt-after-api-error.py.
 #
 # Safeguards:
 # - Outside tmux, or a headless/programmatic invocation (same

@@ -1,1 +1,0 @@
-post-resume-prompt-after-api-error.sh

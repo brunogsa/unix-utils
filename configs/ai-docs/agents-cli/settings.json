@@ -343,7 +343,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/post-resume-prompt-after-api-error.sh --reset"
+            "command": "python3 ~/.claude/hooks/post-resume-prompt-after-api-error.py --reset"
           }
         ]
       }
@@ -353,7 +353,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/post-resume-prompt-after-api-error.sh"
+            "command": "python3 ~/.claude/hooks/post-resume-prompt-after-api-error.py"
           }
         ]
       }

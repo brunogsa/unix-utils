@@ -1437,7 +1437,7 @@ flowchart TB
     n11[/"Claude Notification"/]
     n12{{"post-tmux-attention-notification.sh"}}
     n13[/"Claude StopFailure"/]
-    n14{{"post-resume-prompt-after-api-error.sh"}}
+    n14{{"post-resume-prompt-after-api-error.py"}}
     n15[/"Claude Stop"/]
     n1 -->|"Prompts the session to name its tmux window"| n2
     n1 -->|"Resets the title compaction counter"| n3

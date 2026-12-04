@@ -74,7 +74,7 @@ Every `convert` verdict below targets `py` - no script in either repo carries a 
 | `configs/ai-docs/agents-cli/hooks/check-file-removal-recoverability.sh` | stays-sh | py | per-call hook exemption (fires every tool call) | - |
 | `configs/ai-docs/agents-cli/hooks/check-spec-and-plan-coverage.sh` | convert | py | jq | - |
 | `configs/ai-docs/agents-cli/hooks/run-session-stop-checks.sh` | convert | py | jq; 197 lines (>128) | - |
-| `configs/ai-docs/agents-cli/hooks/post-resume-prompt-after-api-error.sh` | convert | py | jq; 193 lines (>128) | - |
+| `configs/ai-docs/agents-cli/hooks/post-resume-prompt-after-api-error.sh` | convert | py | jq; 193 lines (>128) | Converted to `post-resume-prompt-after-api-error.py` - conversion already done |
 | `configs/ai-docs/agents-cli/hooks/post-tmux-attention-notification.sh` | convert | py | jq; 174 lines (>128) | - |
 | `configs/ai-docs/agents-cli/hooks/post-tmux-retitle-reminder-after-compaction.sh` | convert | py | jq+here-doc | - |
 | `configs/ai-docs/agents-cli/hooks/post-tmux-title-reminder.sh` | convert | py | jq+here-doc | - |
@@ -88,7 +88,7 @@ Every `convert` verdict below targets `py` - no script in either repo carries a 
 | `configs/ai-docs/agents-cli/hooks/tests/test-check-unfinished-implement-units.sh` | convert | py | jq; 248 lines (>128) | Delete alongside subject's conversion |
 | `configs/ai-docs/agents-cli/hooks/tests/test-check-file-removal-recoverability.sh` | convert | py | jq+here-doc; 210 lines (>128) | Port to pytest - subject stays `.sh` |
 | `configs/ai-docs/agents-cli/hooks/tests/test-run-session-stop-checks.sh` | convert | py | jq+here-doc; 217 lines (>128) | Delete alongside subject's conversion |
-| `configs/ai-docs/agents-cli/hooks/tests/test-post-resume-prompt-after-api-error.sh` | convert | py | awk+here-doc; 296 lines (>128) | Delete alongside subject's conversion |
+| `configs/ai-docs/agents-cli/hooks/tests/test-post-resume-prompt-after-api-error.sh` | convert | py | awk+here-doc; 296 lines (>128) | Delete - subject already converted to `post-resume-prompt-after-api-error.py` |
 | `configs/ai-docs/agents-cli/hooks/tests/test-claude-tmux-compact-bump.sh` | convert | py | here-doc; 153 lines (>128) | Delete - subject already converted to `claude-tmux-compact-bump.py` |
 | `configs/ai-docs/agents-cli/hooks/tests/test-post-tmux-retitle-reminder-after-compaction.sh` | convert | py | jq | Delete alongside subject's conversion |
 | `configs/ai-docs/agents-cli/hooks/tests/test-subagent-disallowed-tools-guard.sh` | convert | py | jq+here-doc; 156 lines (>128) | Delete - subject already converted to `check-subagent-tool-permissions.py` |
