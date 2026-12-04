@@ -25,8 +25,11 @@ by a single party.
 The hook cannot read the verifier's transcript at GREEN time, so
 it trusts a verifier-run commit as the verifier's: a stored pin,
 the RED entry's header and the committer date the verifier's
-commit carries. The store sits outside every repo tree, but any
-process running as this user can still write it.
+commit carries. The store sits outside every repo tree.
+
+The store-path screen reads only a call's literal text, so a path
+built at run time still writes the store, as does any process
+running as this user outside the hooked tools.
 """
 
 import errno
@@ -64,6 +67,11 @@ OWNER_ONLY_DIR_MODE = 0o700
 OWNER_ONLY_FILE_MODE = 0o600
 GROUP_AND_OTHER_BITS = 0o077
 RED_PIN_LINE = re.compile(r"([0-9a-f]{64})\t(\S+)")
+SIBLING_DIRECTORY_NAME_CHARACTER = r"[A-Za-z0-9._-]"
+RED_PIN_STORE_PROBLEM = (
+    f"this call names the RED pin store directory or {RED_PIN_DIR_ENV}, and only this hook writes the "
+    "RED pin store, from its own process, so no agent call may name it"
+)
 
 
 class RedEntry(NamedTuple):
@@ -197,6 +205,15 @@ def read_regular_file(path: Path) -> tuple[bytes, float]:
 
 def get_red_pin_dir() -> Path:
     return Path(os.environ.get(RED_PIN_DIR_ENV, DEFAULT_RED_PIN_DIR))
+
+
+def names_red_pin_store(command: str) -> bool:
+    if RED_PIN_DIR_ENV in command:
+        return True
+    pin_dir = os.path.normpath(get_red_pin_dir())
+    dir_forms = sorted({pin_dir, os.path.realpath(pin_dir)})
+    dir_pattern = "|".join(re.escape(dir_form) for dir_form in dir_forms)
+    return re.search(f"(?:{dir_pattern})(?!{SIBLING_DIRECTORY_NAME_CHARACTER})", command) is not None
 
 
 def open_owner_only_or_raise(path: str | Path, flags: int, *, kind: int, dir_fd: int | None = None) -> int:

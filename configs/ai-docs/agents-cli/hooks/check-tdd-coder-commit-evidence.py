@@ -66,6 +66,9 @@
 # time, so it trusts a verifier-run commit as the verifier's:
 # its stored pin, header time and committer date.
 #
+# A pin-store path built at run time, or a process outside the
+# hooked tools, still writes the store.
+#
 # A deny caused by a relative script after a `;`-joined cd,
 # or by a path part starting with a bare * or ?, names that
 # screen and its rewrite before the evidence it lacks.
@@ -2331,6 +2334,10 @@ def print_deny(problem: str, vendor: str) -> None:
         f"entry, followed by a confirmed {GREEN_HEADER} entry, appended as each run is read, "
         f"never reconstructed afterwards. {SCREEN_GUIDANCE}. {get_prose_guidance(vendor)}."
     )
+    print_deny_reason(reason)
+
+
+def print_deny_reason(reason: str) -> None:
     output = {
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
@@ -2526,6 +2533,13 @@ def main() -> int:
     if payload is None or command is None:
         return 0
 
+    try:
+        names_pin_store = red_proof.names_red_pin_store(command)
+    except Exception:
+        names_pin_store = True
+    if names_pin_store:
+        print_deny_reason(red_proof.RED_PIN_STORE_PROBLEM)
+        return 0
     problem = get_screened_problem(payload, command)
     if problem is not None:
         print_deny(problem, vendor_adapter.vendor_of(payload))
