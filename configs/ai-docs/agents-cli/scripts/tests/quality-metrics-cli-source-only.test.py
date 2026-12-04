@@ -62,6 +62,12 @@ TWO_LANGUAGE_DECLARATION = PYTHON_DECLARATION + """\
 
 GARBAGE_OUTPUT_STUB = "#!/bin/sh\necho 'Segmentation fault' >&2\nexit 99\n"
 
+# A well-formed dependency-cruiser report that cruised no
+# module, as when it cannot resolve the files it was pointed at.
+NOTHING_CRUISED_STUB = (
+    "#!/bin/sh\necho '{\"modules\": [], \"summary\": {\"violations\": []}}'\n"
+)
+
 
 def write_declaration(tmp_path, text):
     path = tmp_path / "quality-metrics.yaml"
@@ -123,6 +129,52 @@ def test_should_flag_a_domain_to_infra_import_against_the_layer_map_passed_with_
         ("dependency_direction", "layer", "domain/order.js")
     ]
     assert report["holds_commit"] is True
+
+
+def touch_the_order_module(tmp_path):
+    """A JS repo whose branch edits one order module that sits
+    in no import cycle; returns the repo and its base."""
+    repo = make_repo(tmp_path, {
+        "domain/order.js": DOMAIN_ORDER_WITHOUT_DB, "infra/db.js": INFRA_DB,
+    })
+    base = head_of(repo)
+    (repo / "domain/order.js").write_text(DOMAIN_ORDER_WITHOUT_DB + "\nmodule.exports.RETRY_LIMIT = 3;\n")
+    commit_all(repo, "add a retry limit to the order")
+    return repo, base
+
+
+def test_should_list_dependency_direction_as_measured_clean_for_a_changed_file_in_no_cycle_without_a_layer_map(
+    tmp_path,
+):
+    declaration_path = write_declaration(
+        tmp_path, TWO_LANGUAGE_DECLARATION.format(metrics="parameters")
+    )
+    repo, base = touch_the_order_module(tmp_path)
+
+    result, report = measure_branch(repo, declaration_path, base)
+
+    assert result.returncode == 0, result.stderr
+    assert [
+        (item["file"], item["value"], item["limit"])
+        for item in report["measurements"] if item["metric"] == "dependency_direction"
+    ] == [("domain/order.js", 0, 0)]
+
+
+def test_should_fail_dependency_direction_for_a_changed_file_dependency_cruiser_never_cruised(
+    tmp_path, monkeypatch
+):
+    install_stub_tool(tmp_path, monkeypatch, "depcruise", NOTHING_CRUISED_STUB)
+    declaration_path = write_declaration(
+        tmp_path, TWO_LANGUAGE_DECLARATION.format(metrics="parameters")
+    )
+    repo, base = touch_the_order_module(tmp_path)
+
+    result, report = measure_branch(repo, declaration_path, base)
+
+    assert result.returncode == EXIT_VIOLATION, result.stderr
+    assert [
+        (item["metric"], item["file"], item["pessimistic"]) for item in report["violations"]
+    ] == [("dependency_direction", "domain/order.js", True)]
 
 
 def test_should_fail_with_a_pessimistic_record_for_each_metric_whose_tool_crashed_instead_of_stopping_unmeasured(
