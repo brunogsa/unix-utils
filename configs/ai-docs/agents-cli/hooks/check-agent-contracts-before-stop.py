@@ -144,7 +144,7 @@ def main():
     event = read_event(sys.stdin.read())
     if event.get("stop_hook_active") is True:
         return 0
-    checker = os.path.join(os.path.expanduser("~"), ".claude", "scripts", CHECKER_NAME)
+    checker = str(Path(__file__).resolve().parent.parent / "scripts" / CHECKER_NAME)
     if not os.access(checker, os.X_OK):
         return 0
     agent_files = get_touched_agent_files(event)

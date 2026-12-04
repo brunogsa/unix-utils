@@ -66,7 +66,7 @@ def get_drift_block_reason_for_main_session(drift):
 def main(args, stdin=sys.stdin.buffer):
     if is_reentered_stop(read_payload_or_empty(stdin)):
         return ALLOWED
-    checker = Path.home() / ".claude" / "scripts" / "check-spec-and-plan"
+    checker = Path(__file__).resolve().parent.parent / "scripts" / "check-spec-and-plan"
     if not os.access(checker, os.X_OK):
         return ALLOWED
     drifts = [get_coverage_drift_or_none(checker, plan) for plan in get_formal_plans()]
