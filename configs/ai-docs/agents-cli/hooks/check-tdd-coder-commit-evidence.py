@@ -54,6 +54,16 @@
 # the RED run, and names each RED log path in
 # its message, so the commit carries its proof.
 #
+# A per-layer GREEN step trusts tdd-red-verifier's RED entry
+# through the `RED sha256:` pin of a RED commit on HEAD's
+# first-parent history, so any other agent's call that writes
+# such a line is denied. Its GREEN capture must launch after
+# both that entry's header time and that commit's date.
+#
+# This hook cannot read the verifier's transcript, so it cannot
+# prove the verifier's capture printed that RED entry; it
+# trusts the verifier's pin, header time and committer date.
+#
 # A deny caused by a relative script after a `;`-joined cd,
 # or by a path part starting with a bare * or ?, names that
 # screen and its rewrite before the evidence it lacks.
@@ -1977,12 +1987,13 @@ def get_stamp_problem(
             "let the RED or NEVER-RED capture finish before launching its GREEN capture"
         )
     # A vouched RED ran in tdd-red-verifier's transcript, so its
-    # RED commit's committer date stands in for its finish.
-    red_committed_at = max((vouch.committed_at for vouch in vouches), default=None)
-    if is_closed and red_committed_at is not None and not red_proof.is_launched_after(windows[-1].launched_at, red_committed_at):
+    # finish is the later of its header time and its RED commit.
+    red_finished_at = max((vouch.red_finished_at for vouch in vouches), default=None)
+    if is_closed and red_finished_at is not None and not red_proof.is_launched_after(windows[-1].launched_at, red_finished_at):
         return (
-            f"{evidence_path}'s GREEN capture started before its RED commit landed at {red_committed_at.isoformat()}, "
-            "which dates the end of the RED run tdd-red-verifier captured; launch the GREEN capture after that commit"
+            f"{evidence_path}'s GREEN capture started before its RED run finished at {red_finished_at.isoformat()}, "
+            "the later of the RED entry's header time and the RED commit date of the run tdd-red-verifier "
+            "captured; launch the GREEN capture after both"
         )
     return None
 
@@ -2401,9 +2412,28 @@ def is_prose_only_call(command: str, cwd: str | None) -> bool:
     return has_only_prose and has_dot_git_dir(chain_dir) and not runs_configured_program(chain_dir)
 
 
+def get_red_digest_pin_problem(payload: dict, command: str) -> str | None:
+    # The shell words are read too, since quotes can split the
+    # line's text, as in 'RED sha2''56: ...'.
+    if payload.get("agent_type") == red_proof.RED_VERIFIER_AGENT_TYPE:
+        return None
+    if not red_proof.names_red_digest_line([command, *(get_command_words(command) or [])]):
+        return None
+    return (
+        f"this call writes a `{red_proof.RED_DIGEST_PREFIX.rstrip()}` line, which only "
+        f"{red_proof.RED_VERIFIER_AGENT_TYPE} may commit, since a per-layer GREEN step trusts a RED entry "
+        "through that line; drop it from the message"
+    )
+
+
 def get_commit_problem(payload: dict, command: str) -> str | None:
     cwd = payload.get("cwd") if isinstance(payload.get("cwd"), str) else None
-    if not is_possible_commit(command, cwd) or is_prose_only_call(command, cwd):
+    if not is_possible_commit(command, cwd):
+        return None
+    pin_problem = get_red_digest_pin_problem(payload, command)
+    if pin_problem is not None:
+        return pin_problem
+    if is_prose_only_call(command, cwd):
         return None
     problem = get_run_problem(payload, command, cwd)
     if problem is None:

@@ -10,6 +10,17 @@ commit on HEAD's first-parent history whose message pins, as a
 line, the sha256 that RED entry recorded. The raw log itself is
 never re-hashed for this, because a log and an entry rewritten
 together would match each other.
+
+Only tdd-red-verifier may write a `RED sha256:` line, so the hook
+denies any other gated agent's call that does. The GREEN capture
+must launch after both the RED entry's header time and the RED
+commit's committer date, since either one alone is set by a
+single party.
+
+The hook still cannot read the verifier's transcript, so it
+cannot prove the verifier's capture printed that RED entry: it
+trusts the verifier's pin, the RED entry's header and the
+committer date the verifier's commit carries.
 """
 
 import errno
@@ -56,7 +67,9 @@ class RedCommit(NamedTuple):
 
 class RedVouch(NamedTuple):
     log_path: str
-    committed_at: datetime
+    # The later of the RED entry's header time and its RED
+    # commit's committer date, which its committer can set.
+    red_finished_at: datetime
 
 
 def get_capture_label(words: list[str]) -> str | None:
@@ -107,10 +120,11 @@ def get_vouched_red_logs(
     repo: Path,
     clock_slack: timedelta,
 ) -> dict[str, RedVouch]:
-    # Maps each RED entry's text to the log and committer date
-    # of the RED commit that pinned the sha256 the entry
-    # recorded. That commit must hold a test file and land after
-    # the run; an entry no such commit pins is left out.
+    # Maps each RED entry's text to the log the RED commit that
+    # pinned the sha256 the entry recorded names, and to when
+    # that RED run finished. That commit must hold a test file
+    # and land after the run; an entry no such commit pins is
+    # left out.
     vouches = {}
     for commit in red_commits:
         if not any(is_test_path(path) for path in commit.paths):
@@ -123,8 +137,13 @@ def get_vouched_red_logs(
         for entry in red_entries:
             is_after_run = commit.committed_at >= entry.finished_at - clock_slack
             if entry.log_digest in pinned_digests and is_after_run:
-                vouches.setdefault(entry.text, RedVouch(pinned_digests[entry.log_digest], commit.committed_at))
+                red_finished_at = max(commit.committed_at, entry.finished_at)
+                vouches.setdefault(entry.text, RedVouch(pinned_digests[entry.log_digest], red_finished_at))
     return vouches
+
+
+def names_red_digest_line(texts: list[str]) -> bool:
+    return any(RED_DIGEST_PREFIX.rstrip() in text for text in texts)
 
 
 def get_unpinned_digest_lines(command: str, log_digests: list[str]) -> list[str]:
