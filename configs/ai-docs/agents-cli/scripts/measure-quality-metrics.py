@@ -15,7 +15,9 @@
 # lists one.
 #
 # Use --source-only when proof review owns test, lint, and
-# build execution. The JSON reports excluded measurements.
+# build execution: every declared metric but mutation runs, and
+# coverage and CRAP read only imported LCOV. A tool that fails
+# fails its metric. The JSON reports excluded measurements.
 #
 # stdin: none (run inside the repo, or pass --files).
 #
@@ -50,7 +52,7 @@ from quality_metrics.leaked_processes import reclaim_leaked_processes
 from quality_metrics.measuring import (
     COVERAGE_MODULE,
     METRIC_MODULES,
-    SOURCE_ONLY_MODULES,
+    MUTATION_MODULE,
     MeasureSetup,
     measure_files,
     range_ends,
@@ -90,7 +92,7 @@ def main(arguments):
         _anchor_at_repo_root(options)
         head_ref = range_ends(options.diff)[1] if options.diff else None
         checkout = (
-            nullcontext(Path.cwd()) if options.source_only
+            nullcontext(Path.cwd()) if options.source_only and not options.diff
             else _inside_clean_checkout_of(head_ref)
         )
         with checkout as user_checkout:
@@ -123,19 +125,15 @@ def _measure(options, head_ref, user_checkout):
     returns the exit code."""
     judged_against = _judged_against_ref(options)
     declaration = _load_committed_declaration(options, judged_against)
-    mode = declaring.PER_UNIT_MODE if options.per_unit else declaring.BATCH_END_MODE
+    mode = _mode_for(options)
     touched_by_file = _targets_from(options)
-    changed_files = {}
+    changed_files = _changed_files_by_language(declaration, touched_by_file)
+    refs = dependencies.RefRange(judged_against, head_ref)
     if options.source_only:
-        coverage_run = CoverageRun(Path.cwd())
-        imported = imported_lcov_hits(options.coverage_lcov) if options.coverage_lcov else None
-        setup = MeasureSetup(declaration, mode, coverage_run, None, source_only=True, imported_coverage=imported)
+        setup = _source_only_setup(options, declaration, refs, changed_files)
     else:
         require_clean_working_tree(declaration, mode, touched_by_file, head_ref)
-        changed_files = _changed_files_by_language(declaration, touched_by_file)
-        setup = _full_measurement_setup(
-            options, declaration, mode, judged_against, head_ref, changed_files, user_checkout
-        )
+        setup = _full_measurement_setup(options, declaration, refs, changed_files, user_checkout)
     try:
         measurements, unclaimed = measure_files(setup, touched_by_file, head_ref)
         mutated = (
@@ -165,7 +163,9 @@ def _measure(options, head_ref, user_checkout):
 
 
 def _source_only_status(setup, measurements):
-    available = set(SOURCE_ONLY_MODULES)
+    """Source-only never mutates, and reads coverage and CRAP
+    only from imported LCOV, so those metrics list as omitted."""
+    available = set(METRIC_MODULES.values()) - {MUTATION_MODULE, COVERAGE_MODULE}
     status = {}
     if setup.imported_coverage is not None:
         available.add(COVERAGE_MODULE)
@@ -178,15 +178,32 @@ def _source_only_status(setup, measurements):
     return status
 
 
-def _full_measurement_setup(options, declaration, mode, base_ref, head_ref, changed_files, checkout):
-    coverage_run = _coverage_run_for(options, base_ref, head_ref, changed_files, checkout)
-    layer_map = dependencies.load_layer_map(options.layers) if options.layers else None
-    dependency_run = dependencies.DependencyRun(
-        Path.cwd(), dependencies.RefRange(base_ref, head_ref),
-        declaration.excluded_paths, layer_map,
+def _mode_for(options):
+    return declaring.PER_UNIT_MODE if options.per_unit else declaring.BATCH_END_MODE
+
+
+def _full_measurement_setup(options, declaration, refs, changed_files, checkout):
+    coverage_run = _coverage_run_for(options, refs.base_ref, refs.head_ref, changed_files, checkout)
+    dependency_run = _dependency_run_for(options, declaration, refs)
+    static_run = _static_run_for(options, refs.base_ref, refs.head_ref, changed_files)
+    return MeasureSetup(declaration, _mode_for(options), coverage_run, dependency_run, static_run)
+
+
+def _source_only_setup(options, declaration, refs, changed_files):
+    """The full run's dependency and static tools, with no test
+    or coverage run: coverage comes only from imported LCOV."""
+    imported = imported_lcov_hits(options.coverage_lcov) if options.coverage_lcov else None
+    return MeasureSetup(
+        declaration, _mode_for(options), CoverageRun(Path.cwd()),
+        _dependency_run_for(options, declaration, refs),
+        _static_run_for(options, refs.base_ref, refs.head_ref, changed_files),
+        source_only=True, imported_coverage=imported,
     )
-    static_run = _static_run_for(options, base_ref, head_ref, changed_files)
-    return MeasureSetup(declaration, mode, coverage_run, dependency_run, static_run)
+
+
+def _dependency_run_for(options, declaration, refs):
+    layer_map = dependencies.load_layer_map(options.layers) if options.layers else None
+    return dependencies.DependencyRun(Path.cwd(), refs, declaration.excluded_paths, layer_map)
 
 
 def _anchor_at_repo_root(options):
@@ -282,7 +299,8 @@ def _parse_arguments(arguments):
                         help="with --diff, also mutate the changed lines and "
                              "report the survivors (up to 5 minutes)")
     parser.add_argument("--source-only", action="store_true",
-                        help="measure size and function structure without running repo tools")
+                        help="measure every declared metric but mutation from the head ref, "
+                             "without the repo's test or coverage run; a failed tool fails its metric")
     parser.add_argument("--coverage-lcov", action="append", nargs=2, metavar=("REPORT", "SOURCE_ROOT"),
                         help="read LCOV with --source-only; SOURCE_ROOT is its absolute checkout root "
                              "or the repo-relative workspace for relative report paths")
@@ -298,8 +316,8 @@ def _parse_arguments(arguments):
         parser.error("--diff cannot be combined with --files or --per-unit")
     if options.mutation and not options.diff:
         parser.error("--mutation requires --diff")
-    if options.source_only and (options.mutation or options.layers or options.session_id):
-        parser.error("--source-only cannot be combined with --mutation, --layers, or --session-id")
+    if options.source_only and (options.mutation or options.session_id):
+        parser.error("--source-only cannot be combined with --mutation or --session-id")
     if options.diff and "..." not in options.diff:
         parser.error("--diff takes a range written BASE...HEAD")
     _validate_imported_lcov(parser, options)

@@ -17,6 +17,7 @@ from quality_metrics.failures import (
     function_tool_failure_records,
     static_tool_failure_records,
     unclaimed_file_records,
+    unrunnable_tool_records,
 )
 from quality_metrics.functions import FunctionToolError, measure_functions
 from quality_metrics.resolved import resolved_measurements
@@ -72,7 +73,6 @@ METRIC_MODULES = {
     "dead_code": DEAD_CODE_MODULE,
     "mutation": MUTATION_MODULE,
 }
-SOURCE_ONLY_MODULES = {"size", "functions"}
 
 # No script module on purpose: the reviewer metrics
 # lens judges entangled_tests.
@@ -198,7 +198,6 @@ def measure_target(setup, target):
     duplication scan would be discarded.
     """
     measurements = []
-    coverage_run = setup.coverage_run
     metrics = _metrics_binding(
         setup.declaration, target.language, setup.mode, target.repo_path
     )
@@ -208,17 +207,29 @@ def measure_target(setup, target):
                 target, module_metrics, setup.declaration, setup.imported_coverage.get(target.repo_path)
             )
             continue
-        if setup.source_only and module_name not in SOURCE_ONLY_MODULES:
+        if setup.source_only and module_name == COVERAGE_MODULE:
             continue
         try:
             measurements += _measure_module(setup, target, module_name, module_metrics)
-        except FunctionToolError as error:
-            if coverage_run is None or coverage_run.tool_map is None:
-                raise
-            measurements += function_tool_failure_records(
-                target, module_metrics, error, coverage_run
-            )
+        except ToolError as error:
+            measurements += _records_for_failed_tool(setup, target, module_metrics, error)
     return measurements
+
+
+def _records_for_failed_tool(setup, target, module_metrics, error):
+    """Pessimistic records for a module whose tool failed.
+
+    Source-only fails the metric in place; a full run defers a
+    function tool through its tool map, and with none to defer
+    to it raises, so the run reads unmeasured.
+    """
+    if setup.source_only:
+        return unrunnable_tool_records(target, module_metrics, error)
+    coverage_run = setup.coverage_run
+    has_tool_map = coverage_run is not None and coverage_run.tool_map is not None
+    if not (isinstance(error, FunctionToolError) and has_tool_map):
+        raise error
+    return function_tool_failure_records(target, module_metrics, error, coverage_run)
 
 
 def _measure_module(setup, target, module_name, module_metrics):

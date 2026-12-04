@@ -243,6 +243,23 @@ def static_tool_failure_records(target, metric, error, coverage_run):
     ]
 
 
+def unrunnable_tool_records(target, metrics, error):
+    """The flagged pessimistic records for `metrics` when a
+    source-only run's tool is missing, crashed or timed out.
+
+    Source-only has no tool map to defer to, so there is no ask:
+    the failing record alone keeps the run from reading clean.
+    """
+    records = []
+    for metric in metrics:
+        if metric in HARD_FILE_METRICS or metric == "type_casts":
+            record = deferred_flagged_measurement(target, metric, 1, STATIC_METRIC_LIMIT)
+        else:
+            record = _deferred_function_metric(target, metric)
+        records.append({**record, "reason": str(error)})
+    return records
+
+
 def tooling_ask(tool, metric, reason):
     """The `ask` record the main session renders as a prompt.
 
