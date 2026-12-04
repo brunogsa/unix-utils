@@ -30,6 +30,9 @@ Exit:   the command's own exit code, 128 + N when signal N
         killed it, or 2 with nothing run or written on bad
         usage or on an evidence path that is a symlink, a
         hardlink, no regular file, or another user's file.
+        Also 2, with the command run but nothing written, when
+        --log names a file an earlier entry's log-sha256 still
+        records and this run's output differs from it.
 """
 
 import argparse
@@ -45,6 +48,7 @@ from pathlib import Path
 EVIDENCE_PATH = "/tmp/tdd-coder_evidences_{label}.txt"
 KINDS = ("RED", "GREEN", "NEVER-RED")
 TAIL_LINES = 40
+ENTRY_HEADER = re.compile(rf"^=== ({'|'.join(KINDS)})\b")
 
 # A label names a file under /tmp, so it may hold no path part.
 LABEL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
@@ -106,6 +110,35 @@ def open_evidence(evidence: Path) -> int:
     return descriptor
 
 
+def find_entry_recording_log(descriptor: int, log_digest_line: str) -> str | None:
+    size = os.fstat(descriptor).st_size
+    evidence_text = os.pread(descriptor, size, 0).decode("utf-8", errors="replace")
+    entry_header = None
+    for line in evidence_text.splitlines():
+        if ENTRY_HEADER.match(line):
+            entry_header = line
+        elif line == log_digest_line and entry_header is not None:
+            return entry_header
+    return None
+
+
+def get_log_reuse_refusal(*, descriptor: int, log_path: Path, new_log: bytes, stamp_lib) -> str | None:
+    try:
+        existing_log = log_path.read_bytes()
+    except FileNotFoundError:
+        return None
+    if existing_log == new_log:
+        return None
+    earlier_entry = find_entry_recording_log(descriptor, stamp_lib.format_log_digest_line(existing_log))
+    if earlier_entry is None:
+        return None
+    return (
+        f"capture-tdd-evidence.py: refusing to overwrite {log_path}: the earlier entry "
+        f"{earlier_entry!r} records its sha256, and this run's output differs. "
+        f"Pass a --log path of its own."
+    )
+
+
 def append_entry(descriptor: int, entry: str) -> None:
     # A file a hand edit left without a final newline would glue
     # this header onto its last line, where no reader finds it.
@@ -136,6 +169,13 @@ def main(argv: list[str]) -> int:
     log_digest_line = None
     if arguments.log is not None:
         log = run.stdout.encode("utf-8")
+        refusal = get_log_reuse_refusal(
+            descriptor=descriptor, log_path=arguments.log, new_log=log, stamp_lib=stamp_lib
+        )
+        if refusal is not None:
+            os.close(descriptor)
+            print(refusal, file=sys.stderr)
+            return 2
         arguments.log.write_bytes(log)
         log_digest_line = stamp_lib.format_log_digest_line(log)
 
