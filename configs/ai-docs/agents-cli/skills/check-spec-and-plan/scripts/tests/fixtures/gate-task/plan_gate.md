@@ -46,6 +46,10 @@ describe("WidgetExportUseCase", () => {
 
 N/A - fixture for the projection check.
 
+## Verification per TAC
+
+N/A - fixture for the projection check.
+
 ## Task Breakdown
 
 ### 1. Stream the CSV writer

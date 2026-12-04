@@ -94,6 +94,18 @@ Write the plan the way a human technical writer would: facts first, then the sol
 
 Why: a reader who meets the facts first can check each design step against them, instead of reverse-engineering why the solution looks the way it does.
 
+## Verification per TAC
+
+Give every Testable Acceptance Criterion (TAC, a `### AC-N` entry in the spec) one row, in the user's decision from the `to-plan` interview.
+
+- **Verification level** is a step of the `evidence-standards` proof scale, written as its number and name, such as `4 - Whitebox test`.
+
+- A TAC the user chose not to verify keeps its row, with `not verified` as the level and the user's reason under Why.
+
+- **Proof artifact** names what a reviewer opens: a test path, an `evidence_<slug>.md` section, a log query.
+
+Why: one row per TAC lets a reader see which criteria carry weak or no proof before the work starts.
+
 ## Glossary
 
 - Write the Glossary before the first diagram. Select and order terms using [glossary-standards](../../glossary-standards/SKILL.md).

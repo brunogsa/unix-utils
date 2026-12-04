@@ -49,6 +49,13 @@ Confirmed by user:
 Prod check after deploy: yes|no
 
 ---
+## Verification per TAC
+
+| TAC | Verification level | Why | Proof artifact |
+|---|---|---|---|
+|  |  |  |  |
+
+---
 ## Task Breakdown
 
 ### 1.

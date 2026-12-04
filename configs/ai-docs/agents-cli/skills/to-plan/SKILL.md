@@ -71,6 +71,18 @@ With no recorded proof list, propose items yourself, each citing the closest cat
 
 Pass the confirmed result to `plan-writer` in step 4, to record in the plan's `## Verification`.
 
+Then interview the user on how each Testable Acceptance Criterion (TAC, a `### AC-N` entry in the spec) will be verified. Skip this when no spec exists.
+
+- Ask with the ask-me tool, one bundled round per up to 4 TACs.
+
+- For each TAC, quote its title and suggest a level from the `evidence-standards` proof scale with its proof artifact, recommended option first.
+
+- Always offer `not verified`, which asks the user for the reason.
+
+- The user decides what will and will not be done. Pass every answer, including each `not verified` reason, to `plan-writer` for the plan's `## Verification per TAC` table.
+
+Why ask per TAC: the user owns the cost of each proof, and a level picked silently hides which criteria ship with weak proof.
+
 Why once: a question already answered upstream makes the user repeat a decision they already gave.
 
 ### 4. Dispatch `plan-writer`
