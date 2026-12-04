@@ -8,10 +8,9 @@ import sys
 
 from lib.hook_vendor_adapter import BLOCKING_EXIT_CODE, read_hook_call
 from lib.lib_modules import load_lib_module
+from lib.shell_write_tokens import executable_index
 
 UNPARSEABLE = "__UNPARSEABLE__"
-COMMAND_WRAPPERS = frozenset({"sudo", "command", "env", "nice", "nohup", "time", "xargs"})
-ENV_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 REDIRECTIONS_TAKING_A_WORD = frozenset({">", ">>", "<", "2>", "2>>", "&>", "1>", ">&", "<<", "<<<"})
 ATTACHED_REDIRECTION = re.compile(r"^\d*>>?$")
 SHELL_EXPANSION = re.compile(r"[$`]")
@@ -57,11 +56,7 @@ def get_executable_and_args(segment):
         tokens = shlex.split(segment.strip(), comments=True)
     except ValueError:
         return UNPARSEABLE, []
-    index = 0
-    while index < len(tokens) and ENV_ASSIGNMENT.match(tokens[index]):
-        index += 1
-    while index < len(tokens) and tokens[index] in COMMAND_WRAPPERS:
-        index += 1
+    index = executable_index(tokens)
     if index >= len(tokens):
         return None, []
     return os.path.basename(tokens[index]), tokens[index + 1:]

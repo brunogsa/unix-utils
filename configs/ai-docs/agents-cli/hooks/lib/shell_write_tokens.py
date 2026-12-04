@@ -12,6 +12,15 @@ WRAPPERS = ("sudo", "command", "env", "nice", "nohup", "time", "xargs")
 IN_PLACE_SWITCH_CLUSTER = re.compile(r"^-[A-Za-z0-9]*i")
 
 
+def executable_index(tokens):
+    index = 0
+    while index < len(tokens) and ENVIRONMENT_ASSIGNMENT.match(tokens[index]):
+        index += 1
+    while index < len(tokens) and tokens[index] in WRAPPERS:
+        index += 1
+    return index
+
+
 def parse_segment(segment):
     try:
         tokens = shlex.split(segment.strip(), comments=True)
@@ -19,11 +28,7 @@ def parse_segment(segment):
         return (None, [])
     if not tokens:
         return (None, [])
-    index = 0
-    while index < len(tokens) and ENVIRONMENT_ASSIGNMENT.match(tokens[index]):
-        index += 1
-    while index < len(tokens) and tokens[index] in WRAPPERS:
-        index += 1
+    index = executable_index(tokens)
     if index >= len(tokens):
         return (None, tokens)
     return (os.path.basename(tokens[index]), tokens)

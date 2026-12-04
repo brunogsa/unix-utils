@@ -8,15 +8,14 @@ from enum import Enum
 
 from lib.hook_vendor_adapter import BLOCKING_EXIT_CODE
 from lib.lib_modules import load_lib_module
+from lib.shell_write_tokens import executable_index
 
 UNBOUNDED_PRODUCERS = frozenset({"strings"})
 FILTER_STAGES = frozenset({"grep", "egrep", "fgrep", "rg", "ugrep", "sed", "awk"})
 REGEX_FILTERS = frozenset({"grep", "egrep", "rg", "ugrep"})
 FIXED_STRING_FLAGS = frozenset({"-F", "--fixed-strings"})
 MULTIPLYING_QUANTIFIER_THRESHOLD = 2
-COMMAND_WRAPPERS = frozenset({"sudo", "command", "env", "nice", "nohup", "time", "xargs"})
 BOUNDED_REPETITION_BODY = re.compile(r"^\d+(,\d*)?$")
-ENV_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 POSIX_BRACKET_MARKERS = (":", ".", "=")
 PRODUCER_ADVICE = """`| head -N` bounds output, never work: a filter that never matches leaves head
 short of its N lines, so head never exits, no SIGPIPE ever reaches the producer,
@@ -77,11 +76,7 @@ def get_executable_and_args(stage):
         tokens = shlex.split(stage.strip(), comments=True)
     except ValueError:
         return None, []
-    index = 0
-    while index < len(tokens) and ENV_ASSIGNMENT.match(tokens[index]):
-        index += 1
-    while index < len(tokens) and tokens[index] in COMMAND_WRAPPERS:
-        index += 1
+    index = executable_index(tokens)
     if index >= len(tokens):
         return None, []
     return os.path.basename(tokens[index]), tokens[index + 1:]
