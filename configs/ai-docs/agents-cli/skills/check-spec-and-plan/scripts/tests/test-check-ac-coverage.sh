@@ -1,27 +1,21 @@
 #!/usr/bin/env bash
-# test-check-ac-coverage.sh - plain-bash test file for
-# check-ac-coverage.sh.
-#
-# Usage:
-#   bash test-check-ac-coverage.sh
-#
-# Exits 0 when every assertion passes, non-zero otherwise.
-# No bats dependency by design, matching the other scripts in
-# this skill's test suite.
-
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SCRIPT="$script_dir/check-ac-coverage.sh"
+SCRIPT="$script_dir/check-ac-coverage.py"
+
+if [ "${PLAN_READER_TEST_ISOLATED-}" != 1 ]; then
+  exec env -i PLAN_READER_TEST_ISOLATED=1 PATH="$PATH" LC_ALL=C bash "${BASH_SOURCE[0]}" "$@"
+fi
 
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
+export HOME="$work_dir/home"
+mkdir "$HOME"
 
 pass_count=0
 fail_count=0
 
-# assert_eq - inline assert helper: compares expected vs actual,
-# prints ok/not-ok.
 assert_eq() {
   local description="$1" expected="$2" actual="$3"
   if [ "$expected" = "$actual" ]; then
@@ -33,8 +27,6 @@ assert_eq() {
   fi
 }
 
-# assert_contains - passes when the haystack carries the given
-# literal text.
 assert_contains() {
   local description="$1" haystack="$2" needle="$3"
   if printf '%s\n' "$haystack" | grep -qF -- "$needle"; then
@@ -46,12 +38,9 @@ assert_contains() {
   fi
 }
 
-# run_script - invokes check-ac-coverage.sh on a plan and a
-# spec, capturing stderr into VERDICT_ERR and the exit code into
-# VERDICT_EXIT.
 run_script() {
   local err_file="$work_dir/stderr.txt"
-  bash "$SCRIPT" "$@" >/dev/null 2>"$err_file"
+  "$SCRIPT" "$@" >/dev/null 2>"$err_file"
   VERDICT_EXIT=$?
   VERDICT_ERR=$(cat "$err_file")
 }

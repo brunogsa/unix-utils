@@ -56,7 +56,7 @@ LINE_ANCHORS = (
     re.compile(r"^[ \t]*- \*\*AC-\d+\*\*"),
 )
 
-# check-ac-coverage.sh's PROSE_AC_MARKER_RE, the one line it
+# check-ac-coverage.py's PROSE_AC_MARKER, the one line it
 # accepts as coverage of a prose criterion.
 PROSE_MARKER = re.compile(
     r"^[ \t]*// AC-\d+ - prose, verified by direct-coder diff review, no test[ \t]*$"
