@@ -106,6 +106,48 @@ class TestEntryWrittenByTheRun:
         ]
 
 
+class TestLogPathReuse:
+    def test_should_refuse_a_run_that_would_overwrite_an_earlier_entrys_log_with_other_output(self, tmp_path):
+        log = tmp_path / "verification.txt"
+        capture("RED", FAILING_RUN, "--log", str(log))
+        earlier_header = EVIDENCE.read_text(encoding="utf-8").splitlines()[0]
+
+        result = capture("GREEN", PASSING_RUN, "--log", str(log))
+
+        assert result.returncode == 2
+        assert str(log) in result.stderr
+        assert earlier_header in result.stderr
+
+    def test_should_keep_the_earlier_log_and_evidence_file_unchanged_when_it_refuses_the_reuse(self, tmp_path):
+        log = tmp_path / "verification.txt"
+        capture("RED", FAILING_RUN, "--log", str(log))
+        evidence_before = EVIDENCE.read_text(encoding="utf-8")
+
+        capture("GREEN", PASSING_RUN, "--log", str(log))
+
+        assert log.read_text(encoding="utf-8") == "2 failed, 7 passed in 0.41s\n"
+        assert EVIDENCE.read_text(encoding="utf-8") == evidence_before
+
+    def test_should_allow_reusing_an_earlier_entrys_log_when_the_new_output_is_byte_identical(self, tmp_path):
+        log = tmp_path / "verification.txt"
+        capture("GREEN", PASSING_RUN, "--log", str(log))
+
+        result = capture("GREEN", PASSING_RUN, "--log", str(log))
+
+        assert result.returncode == 0
+        entry_headers = [line for line in EVIDENCE.read_text(encoding="utf-8").splitlines() if DATE_HEADER.match(line)]
+        assert len(entry_headers) == 2
+
+    def test_should_overwrite_an_existing_log_file_that_no_earlier_entry_records(self, tmp_path):
+        log = tmp_path / "verification.txt"
+        log.write_text("output of a debugging run nobody captured\n", encoding="utf-8")
+
+        result = capture("GREEN", PASSING_RUN, "--log", str(log))
+
+        assert result.returncode == 0
+        assert log.read_text(encoding="utf-8") == "9 passed in 0.38s\n"
+
+
 class TestAppendOnly:
     def test_should_keep_a_prior_attempt_and_start_the_new_entry_on_its_own_line(self):
         EVIDENCE.write_text("=== GREEN Mon Nov 16 11:20:49 -03 2026 ===\nexit: 0", encoding="utf-8")
