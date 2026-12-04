@@ -58,7 +58,24 @@ Save stdout, stderr and the exit status as preparation artifacts. Each finding n
 
 - Without Git, report `change coupling: unavailable outside Git` without invoking the script.
 
-Return the numeric-report path or unavailability reason, layer-map path if produced, and the coupling output and status. Every judge consumes this same bundle.
+## PR dependency graph
+
+Run this once for the same range from the repo root. It draws the changed JS/TS files and their direct importers and imports as Mermaid, since the whole-repo graph is too big to read. Cycle and layer-breaking edges are labelled and drawn in red.
+
+```sh
+~/unix-utils/configs/ai-docs/agents-cli/scripts/render-pr-dependency-graph.py \
+  --range <BASE>..<REVIEWED> --layers <LAYER_MAP> > <RUN_DIR>/pr-dependency-graph.mmd
+```
+
+Omit `--layers` without a layer map. Save stderr and the exit status beside the graph.
+
+- Exit 0 reports the graph path.
+
+- Exit 3 reports `PR dependency graph: no dependency edge`.
+
+- Exit 1 reports `PR dependency graph: FAIL (<stderr>)`. A graph over 500 edges is refused, never cut down.
+
+Return the numeric-report path or unavailability reason, layer-map path if produced, the coupling output and status, and the dependency graph path or status. Every judge consumes this same bundle.
 
 ## 2. Tooling asks
 

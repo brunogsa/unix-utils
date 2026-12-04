@@ -118,5 +118,11 @@ Uma resposta fora do prazo pode atrasar a finalização da compra. Reverter a ve
   missing evidence driving the rating in one short paragraph. State why
   High was used when the rating failed.
 
-- Use the [risk-aware read list](read-list.md) for the final block.
+- Use the [risk-aware read list](read-list.md) for the read-list block.
   With zero files, write `- Nenhum.` and any required attention note.
+
+- After `### Guia de review`, add the optional `### Dependências deste PR` block when the metrics leg returns a dependency graph.
+
+- Put that graph in a `mermaid` fence inside `<details><summary>Arquivos alterados e vizinhos diretos</summary>`.
+
+- Omit that block on `no dependency edge` or on a refusal for no changed JS/TS file. For any other refusal, write `- Grafo não gerado: <motivo>` in place of the fence.
