@@ -62,7 +62,7 @@ Both measure rather than judge - never inline.
 
 - **Artifacts Valid**: `scripts/check-mermaid-renders.py` on each resolved doc path; a failure routes to `agent(subAgent=mermaid-fixer, title=Fix spec/plan diagram)`.
 
-- **Density**: use `check-doc-format` for density, bullet gaps and structure, and hard wraps on the resolved docs.
+- **Density**: use `check-doc-format.py` for density, bullet gaps and structure, and hard wraps on the resolved docs.
   - Runs after mermaid validation: repairing a diagram adds lines density must measure.
 
   - On any violation, name the file and the off-standard lines in the self-review output - never file a `[Scout]` for it.

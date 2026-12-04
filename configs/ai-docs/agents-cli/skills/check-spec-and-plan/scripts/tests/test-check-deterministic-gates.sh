@@ -140,13 +140,13 @@ STUB
   make_stub "$doc/check-bullet-gap.py" check-bullet-gap.py 0
   make_stub "$doc/check-bullet-structure.py" check-bullet-structure.py 0
   make_stub "$doc/check-hard-wrap.py" check-hard-wrap.py 0
-  cat > "$doc/check-doc-format" <<'FORMAT'
+  cat > "$doc/check-doc-format.py" <<'FORMAT'
 #!/usr/bin/env bash
 rule="$1"
 shift
 exec "${0%/*}/check-$rule.py" "$@"
 FORMAT
-  chmod +x "$doc/check-doc-format"
+  chmod +x "$doc/check-doc-format.py"
   mkdir -p "$TREE/../scripts"
   cat > "$TREE/../scripts/read-plan-tasks" <<'SH'
 #!/usr/bin/env bash
@@ -401,7 +401,7 @@ it_should_exit_2_naming_the_file_when_the_spec_is_missing() {
 
 it_should_exit_2_naming_the_directory_when_the_doc_standards_sibling_is_missing() {
   build_tree
-  rm "$TREE/../scripts/check-doc-format"
+  rm "$TREE/../scripts/check-doc-format.py"
   run_runner "$PLAN" "$SPEC"
   assert_eq "should exit 2 when the document format checker is unavailable" "2" "$RUN_EXIT"
   assert_contains "should name the missing document format checker on stderr" "error: cannot execute document format checker" "$RUN_ERR"

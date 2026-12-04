@@ -53,7 +53,7 @@ The repo's template is the base structure, never the thing being replaced.
 4. Write the file, then run these - see **Fixing what a gate flags** for which one you loop on and which one you only report:
 
    ```bash
-   ~/.claude/scripts/check-doc-format density <file>
+   ~/.claude/scripts/check-doc-format.py density <file>
    ~/.claude/skills/create-pr/scripts/check-pr-body-size.py <file>
    python3 ~/.claude/scripts/check-evidence-section.py --risk <tier> <file>
    ~/.claude/scripts/check-pr-mermaid.sh <file>

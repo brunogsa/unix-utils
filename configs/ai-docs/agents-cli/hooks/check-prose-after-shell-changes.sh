@@ -48,7 +48,7 @@
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-CHECK_PROSE="$script_dir/../scripts/check-prose-file"
+CHECK_PROSE="$script_dir/../scripts/check-prose-file.py"
 [ -x "$CHECK_PROSE" ] || exit 0
 MARKER_DIR="${TMPDIR:-/tmp}/claude-bash-prose-aftercheck"
 
@@ -98,7 +98,7 @@ fi
 # work-tree check; ":/" lists the whole tree from a subdir.
 status=0
 while IFS= read -r -d '' changed_path; do
-  bash "$CHECK_PROSE" --worktree "$changed_path" || status=2
+  "$CHECK_PROSE" --worktree "$changed_path" || status=2
 done < <(git ls-files -m -o --exclude-standard -z -- ':/' 2>/dev/null \
   | python3 -c "$CHANGED_SINCE_MARKER_PY" "$marker" 2>/dev/null)
 

@@ -170,7 +170,7 @@ Prove node coverage rather than eyeballing it: extract every declared mermaid no
 
 Anything under 100% is an unwritten step, not a formatting nit.
 
-Use `check-doc-format` to check the file's prose density. Fenced blocks are skipped, so a violation in the preamble identifies prose to revise.
+Use `check-doc-format.py` to check the file's prose density. Fenced blocks are skipped, so a violation in the preamble identifies prose to revise.
 
 Both renderings count toward the same bundled-resource budgets, so a first pseudo-code pass roughly doubles the file.
 

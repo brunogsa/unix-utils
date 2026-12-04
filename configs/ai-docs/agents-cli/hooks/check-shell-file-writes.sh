@@ -192,7 +192,7 @@ COPY_OPTION_ARGUMENT_FLAGS = {
     'install': ('-m', '-o', '-g'),
 }
 
-CHECK_PROSE = os.path.join(os.environ['CLAUDE_HOOKS_DIR'], '..', 'scripts', 'check-prose-file')
+CHECK_PROSE = os.path.join(os.environ['CLAUDE_HOOKS_DIR'], '..', 'scripts', 'check-prose-file.py')
 
 IN_PLACE_EDITORS = ('sed', 'gsed', 'perl')
 
@@ -890,7 +890,7 @@ def format_report(source, destination):
             return 'could not read {} to check it: {}\n'.format(source, error)
         if file_extension(destination) not in MARKDOWN_EXTENSIONS:
             return ''
-        result = subprocess.run(['bash', CHECK_PROSE, '--candidate', copy],
+        result = subprocess.run([CHECK_PROSE, '--candidate', copy],
                                 capture_output=True, text=True)
     if result.returncode != 2:
         return ''

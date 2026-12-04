@@ -61,7 +61,7 @@ Compose under those conventions rather than reconstructing them from memory. Nev
 
 5. Write in English regardless of the brief's language, per `spec-authoring-standards`.
 
-6. Before reporting, run `check-doc-format` for density, hard wrap, bullet gaps and bullet structure on the spec you wrote.
+6. Before reporting, run `check-doc-format.py` for density, hard wrap, bullet gaps and bullet structure on the spec you wrote.
    - Fix every violation in place, reflowing without dropping information.
    - Why: the self-review reports density without filing a `[Scout]`, so a violation not fixed while writing never gets fixed.
 

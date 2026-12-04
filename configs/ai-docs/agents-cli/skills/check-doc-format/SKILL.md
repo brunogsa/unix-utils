@@ -10,7 +10,7 @@ Supply the rule and one or more files. Pass the caller's comparison scope and ru
 Run the public harness command from the caller's working directory:
 
 ```sh
-~/unix-utils/configs/ai-docs/agents-cli/scripts/check-doc-format <rule> [options] <files...>
+~/unix-utils/configs/ai-docs/agents-cli/scripts/check-doc-format.py <rule> [options] <files...>
 ```
 
 | Rule | Result |

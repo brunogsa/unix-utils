@@ -7,7 +7,7 @@ from pathlib import Path
 SKILL_SCRIPTS = Path(__file__).resolve().parent
 SHARED_SCRIPTS = SKILL_SCRIPTS.parents[2] / "scripts"
 TEMPLATE_LOOKUP = SHARED_SCRIPTS / "get-authoring-template"
-FORMAT_CHECKER = SHARED_SCRIPTS / "check-doc-format"
+FORMAT_CHECKER = SHARED_SCRIPTS / "check-doc-format.py"
 PLAN_READER = SHARED_SCRIPTS / "read-plan-tasks"
 
 USAGE = "usage: check-deterministic-gates.py <plan-file> [<spec-file>] | --spec-only <spec-file>"

@@ -875,7 +875,7 @@ fi
 
 # Density check across CLAUDE.md + all SKILL.md
 # + references + assets + the installed agents
-density_script="$HOME/.claude/scripts/check-doc-format"
+density_script="$HOME/.claude/scripts/check-doc-format.py"
 if [ -x "$density_script" ]; then
     density_targets=()
     [ "$has_claude_md" -eq 1 ] && density_targets+=("$CLAUDE_MD")

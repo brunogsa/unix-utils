@@ -1156,7 +1156,7 @@ flowchart TB
     n12{{"check-prose-after-shell-changes.sh"}}
     n13[/"Claude Bash PostToolUse and PostToolUseFailure"/]
     n14{{"check-prose-after-edit.sh"}}
-    n15[/"scripts/check-prose-file"/]
+    n15[/"scripts/check-prose-file.py"/]
     n16[/"hooks/lib/shell_commands.py"/]
     n1 -->|"Enforces approved Git command forms"| n2
     n1 -->|"Gates Terraform apply commands"| n3

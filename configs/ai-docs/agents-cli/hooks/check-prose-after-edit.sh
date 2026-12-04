@@ -41,7 +41,7 @@
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-CHECK_PROSE="$script_dir/../scripts/check-prose-file"
+CHECK_PROSE="$script_dir/../scripts/check-prose-file.py"
 [ -x "$CHECK_PROSE" ] || exit 0
 INPUT=$(cat)
 TOOL_NAME=$(printf '%s' "$INPUT" | jq -r '.tool_name // empty' 2>/dev/null)

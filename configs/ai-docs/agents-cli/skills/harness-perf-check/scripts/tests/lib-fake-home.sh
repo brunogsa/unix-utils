@@ -16,7 +16,7 @@ _LIB_FAKE_HOME_SKILLS_DIR="$(cd "$_LIB_FAKE_HOME_DIR/../../.." && pwd)"
 FAKE_HOME=$(mktemp -d)
 mkdir -p "$FAKE_HOME/.claude/agents" "$FAKE_HOME/.claude/skills" "$FAKE_HOME/.claude/scripts"
 ln -s "$_LIB_FAKE_HOME_SKILLS_DIR/../tools" "$FAKE_HOME/.claude/tools"
-for helper in check-agent-contract.sh check-doc-format check-skill-boundaries.py; do
+for helper in check-agent-contract.sh check-doc-format.py check-skill-boundaries.py; do
     ln -s "$_LIB_FAKE_HOME_SKILLS_DIR/../scripts/$helper" "$FAKE_HOME/.claude/scripts/$helper"
 done
 trap 'rm -rf "$FAKE_HOME"' EXIT

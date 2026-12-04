@@ -52,7 +52,7 @@ When supplied, read `brainstorm-how-brief.md` before writing: the plan needs the
 
 **Light write** - same as the full write, minus reading a spec or the code it references. Ground the plan in the supplied facts, verification decisions, notes and any available brief. Apply the plan-only rules to the template.
 
-Before reporting, run `check-doc-format` for density, hard wrap, bullet gaps and bullet structure on the plan you wrote, and fix every violation in place, reflowing without dropping information.
+Before reporting, run `check-doc-format.py` for density, hard wrap, bullet gaps and bullet structure on the plan you wrote, and fix every violation in place, reflowing without dropping information.
 
 - Why: the gates runner is the caller's gate, run after handover, so skipping this check would hand back a plan already known to be dirty.
 

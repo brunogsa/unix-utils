@@ -78,7 +78,7 @@ The format has to stay stable, because the page-fit script can only hold a secti
 5. Write the file, then run every gate - see **Fixing what a gate flags** for which ones you loop on and which one you only report:
 
    ```bash
-   ~/.claude/scripts/check-doc-format density <file>
+   ~/.claude/scripts/check-doc-format.py density <file>
    ~/.claude/skills/create-pr/scripts/check-pr-page-fit.py <file>
    ~/.claude/skills/create-pr/scripts/check-pr-evidence.sh --risk <stored tier> [--evidence-file <evidence path>] [--flow-order "<riskiest flow>,<next flow>,..."] <file>
    ~/.claude/scripts/check-pr-mermaid.sh <file>

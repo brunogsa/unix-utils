@@ -61,7 +61,7 @@ assert_not_contains() {
 
 # Each stub exercises one result through the installed format checker.
 install_density_stub() {
-    local checker="$FAKE_HOME/.claude/scripts/check-doc-format"
+    local checker="$FAKE_HOME/.claude/scripts/check-doc-format.py"
     rm -f "$checker"
     printf '#!/usr/bin/env bash\n[[ $1 == density ]] || exit 2\nshift\n%s\n' "$1" > "$checker"
     chmod +x "$checker"
