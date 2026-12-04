@@ -170,7 +170,7 @@ class TestArguments:
     @pytest.mark.parametrize("arguments", BAD_ARGUMENTS)
     def test_should_print_the_usage_line_to_stderr_on_bad_arguments(self, arguments):
         result = run_prose(*arguments)
-        assert result.stderr.startswith("Usage: check-prose-file")
+        assert result.stderr.startswith("Usage: check-prose-file.py ")
         assert result.stderr.endswith(f" {USAGE_TAIL}")
         assert len(result.stderr.splitlines()) == 1
 

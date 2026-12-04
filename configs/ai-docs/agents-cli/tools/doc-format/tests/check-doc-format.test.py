@@ -56,7 +56,7 @@ def test_rejects_a_missing_or_unknown_rule_with_the_usage_line(arguments):
     result = subprocess.run([COMMAND, *arguments], capture_output=True, text=True)
 
     assert (result.returncode, result.stdout) == (2, "")
-    assert result.stderr.startswith("usage: check-doc-format")
+    assert result.stderr.startswith("usage: check-doc-format.py ")
     assert result.stderr.endswith(f" {RULES_USAGE}")
 
 
@@ -68,7 +68,7 @@ def test_names_the_read_only_rule_when_it_refuses_a_repair(tmp_path):
 
     assert (refused.returncode, refused.stdout) == (2, "")
     assert refused.stderr.endswith("accepts read-only checks\n")
-    assert refused.stderr.startswith("check-doc-format")
+    assert refused.stderr.startswith("check-doc-format.py ")
 
 
 def test_forwards_the_checker_output_and_exit_status(tmp_path):

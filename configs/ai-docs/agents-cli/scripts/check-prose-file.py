@@ -45,7 +45,7 @@ RULE_BLOCK = (
     "Fix these by re-issuing Write/Edit with the corrected text. Never bypass this hook"
     " by writing or editing the file through Bash (sed, heredoc, redirect, tee, scripts).\n"
 )
-USAGE = "Usage: check-prose-file --worktree|--candidate FILE [edited-line-numbers]\n"
+USAGE = "Usage: check-prose-file.py --worktree|--candidate FILE [edited-line-numbers]\n"
 
 
 def markdown_extensions(hooks_lib_dir):

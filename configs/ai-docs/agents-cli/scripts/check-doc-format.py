@@ -19,7 +19,7 @@ CHECKERS = {
     "rule-citations": "check-rule-citations.py",
 }
 USAGE = (
-    "usage: check-doc-format <density|hard-wrap|bullet-gap|bullet-structure|"
+    "usage: check-doc-format.py <density|hard-wrap|bullet-gap|bullet-structure|"
     "comments|rule-citations> [options] <files...>\n"
 )
 TOOL_DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "tools", "doc-format")
@@ -32,15 +32,14 @@ def main(argv):
         return 2
     options = argv[1:]
     if "--fix" in options:
-        sys.stderr.write("check-doc-format accepts read-only checks\n")
+        sys.stderr.write("check-doc-format.py accepts read-only checks\n")
         return 2
     checker = os.path.normpath(os.path.join(TOOL_DIR, CHECKERS[rule]))
     try:
         os.execv(checker, [checker, *options])
     except OSError as error:
-        sys.stderr.write(f"check-doc-format: cannot run {checker}: {error}\n")
+        sys.stderr.write(f"check-doc-format.py: cannot run {checker}: {error}\n")
         return 126
-    return 0
 
 
 if __name__ == "__main__":
