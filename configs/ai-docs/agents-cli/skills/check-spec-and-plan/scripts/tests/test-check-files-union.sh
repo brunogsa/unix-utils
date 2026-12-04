@@ -1,27 +1,21 @@
 #!/usr/bin/env bash
-# test-check-files-union.sh - plain-bash test file for
-# check-files-union.sh.
-#
-# Usage:
-#   bash test-check-files-union.sh
-#
-# Exits 0 when every assertion passes, non-zero otherwise.
-# No bats dependency by design, matching the other scripts in
-# this skill's test suite.
-
 set -uo pipefail
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SCRIPT="$script_dir/check-files-union.sh"
+SCRIPT="$script_dir/check-files-union.py"
+
+if [ "${PLAN_READER_TEST_ISOLATED-}" != 1 ]; then
+  exec env -i PLAN_READER_TEST_ISOLATED=1 PATH="$PATH" LC_ALL=C bash "${BASH_SOURCE[0]}" "$@"
+fi
 
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
+export HOME="$work_dir/home"
+mkdir "$HOME"
 
 pass_count=0
 fail_count=0
 
-# assert_eq - inline assert helper: compares expected vs actual,
-# prints ok/not-ok.
 assert_eq() {
   local description="$1" expected="$2" actual="$3"
   if [ "$expected" = "$actual" ]; then
@@ -33,8 +27,6 @@ assert_eq() {
   fi
 }
 
-# assert_contains - inline assert helper: checks that a
-# captured stream carries an expected substring.
 assert_contains() {
   local description="$1" needle="$2" haystack="$3"
   if [[ "$haystack" == *"$needle"* ]]; then
@@ -46,18 +38,13 @@ assert_contains() {
   fi
 }
 
-# run_script - invokes check-files-union.sh against a plan
-# fixture, capturing stderr/exit code into
-# VERDICT_ERR/VERDICT_EXIT (stdout is discarded).
 run_script() {
   local err_file="$work_dir/stderr.txt"
-  bash "$SCRIPT" "$@" >/dev/null 2>"$err_file"
+  "$SCRIPT" "$@" >/dev/null 2>"$err_file"
   VERDICT_EXIT=$?
   VERDICT_ERR=$(cat "$err_file")
 }
 
-# write_plan - writes a plan fixture with the given Task
-# Details body and files-union body, returns its path.
 write_plan() {
   local name="$1" details="$2" union="$3"
   local path="$work_dir/$name.md"
