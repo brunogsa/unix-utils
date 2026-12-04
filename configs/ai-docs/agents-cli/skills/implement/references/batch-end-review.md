@@ -37,7 +37,7 @@ Delivered work reaches the remote before anything that can stall gets a turn - t
 
 No PR opens here: Finalize opens it after both gates, so its description carries the final evidence.
 
-`phase` stays `gates` throughout: `hooks/check-unfinished-implement-units.sh` blocks on `gates`, so pushing early never ends the run.
+`phase` stays `gates` throughout: `hooks/check-unfinished-implement-units.py` blocks on `gates`, so pushing early never ends the run.
 
 ## The quality-gate tail (§8.2)
 

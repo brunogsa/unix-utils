@@ -85,8 +85,6 @@ def emit_eligible_set(tasks: list, running: int, exhausted: bool, reason: str) -
 
 
 def fail(message: str) -> NoReturn:
-    # Fail-loud by design: this is not the fail-open component
-    # -- that role belongs to check-unfinished-implement-units.sh.
     print(f"error: {message}", file=sys.stderr)
     sys.exit(1)
 
