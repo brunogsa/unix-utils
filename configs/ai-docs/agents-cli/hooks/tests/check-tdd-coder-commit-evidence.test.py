@@ -1373,6 +1373,23 @@ class TestPlaceholderFillHoldingAPath:
         possible_commit_reason(tmp_path, "ls *.jsonl | xargs -Ifoo head -1 foo.jsonl")
 
 
+RANKING_SCRIPT_BODY = (
+    "rows = [('invoice-2026-11', 1058.33), ('invoice-2026-12', 977.10)]\n"
+    "best = max(\n"
+    "    rows,\n"
+    "    key=lambda row: row[1],\n"
+    ")\n"
+    "print(best)\n"
+)
+
+
+def write_ranking_script(tmp_path):
+    script = tmp_path / "scratchpad" / "rank_invoices.py"
+    script.parent.mkdir()
+    script.write_text(RANKING_SCRIPT_BODY, encoding="utf-8")
+    return script
+
+
 class TestEnvironmentWriteBeforeAnyProgram:
     @pytest.mark.parametrize(
         "command",
@@ -1406,6 +1423,29 @@ class TestEnvironmentWriteBeforeAnyProgram:
 
         command = 'python3 -c "_, digits = divmod(10483945000165, 100); print(digits)"'
         assert check_commit(tmp_path, command=command, cwd=str(git_repo(tmp_path))) is None
+
+    # Read as shell, `key=lambda row: row[1],` is an assignment
+    # exported to a program named `row:`.
+    def test_should_let_a_python_script_with_keyword_arguments_through_after_a_plain_assignment(self, tmp_path):
+        script = write_ranking_script(tmp_path)
+
+        command = f"REPORT_DIR={tmp_path}; python3 -I {script}"
+        assert check_commit(tmp_path, command=command, cwd=str(git_repo(tmp_path))) is None
+
+    # EXECIGNORE makes bash skip a matching python3 on PATH, and a
+    # zsh aliases=( ) array can point python3 at sh, so either
+    # one leaves the script to be read as shell.
+    @pytest.mark.parametrize(
+        "assignment",
+        ["EXECIGNORE=/usr/bin/python3", "aliases=(python3 sh)"],
+        ids=["bash-execignore", "zsh-alias-array"],
+    )
+    def test_should_deny_a_python_script_with_keyword_arguments_after_an_assignment_that_repoints_python(
+        self, tmp_path, assignment
+    ):
+        script = write_ranking_script(tmp_path)
+
+        possible_commit_reason(tmp_path, f"{assignment}; python3 -I {script}", cwd=str(git_repo(tmp_path)))
 
     @pytest.mark.parametrize(
         "command",
@@ -2393,6 +2433,19 @@ class TestEntryNoCaptureRunWrote:
         reason = check_commit_as_written(tmp_path, [*RUN_RECORDS_START, *green_run, *red_run])
 
         assert reason is not None and "finish before launching its GREEN capture" in reason
+
+    # Claude Code answers a run_in_background call with a task id
+    # at once, so the stamp line never reaches this transcript.
+    def test_should_tell_the_agent_to_rerun_a_backgrounded_capture_in_the_foreground(self, tmp_path):
+        red_run = capture_run_records("toolu_01RedRun", "RED", FAILING_TEST_COMMAND)
+        green_call, green_result = capture_run_records("toolu_01GreenRun", "GREEN", "echo '9 passed'")
+        green_call["message"]["content"][0]["input"]["run_in_background"] = True
+        green_result["message"]["content"][0]["content"] = "Command running in background with ID: bk3f9a2"
+
+        reason = check_commit_as_written(tmp_path, [*RUN_RECORDS_START, *red_run, green_call, green_result])
+
+        assert reason is not None and "GREEN entry" in reason
+        assert "run_in_background" in reason and "foreground" in reason
 
     @pytest.mark.parametrize(
         "shell_syntax",
