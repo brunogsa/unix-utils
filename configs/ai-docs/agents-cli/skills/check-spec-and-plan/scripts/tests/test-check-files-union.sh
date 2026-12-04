@@ -136,6 +136,22 @@ it_should_exit_zero_when_the_only_entry_is_an_na_line() {
   assert_eq "an N/A entry names no path" "0" "$VERDICT_EXIT"
 }
 
+it_should_fail_when_a_union_row_joins_two_task_paths_with_a_space() {
+  local fixture
+  fixture=$(write_plan "spaced-span" '### 1. First
+
+**Files (logical order)**:
+- `a.md`
+- `b.md`
+- `c.md`' '- `a b.md`
+- `c.md`')
+  run_script "$fixture"
+  assert_eq "should fail when only a space-joined union row names two task paths" "1" "$VERDICT_EXIT"
+  assert_contains "should name the first path the space-joined row hides" "missing from files union: a.md" "$VERDICT_ERR"
+  assert_contains "should name the second path the space-joined row hides" "missing from files union: b.md" "$VERDICT_ERR"
+}
+
+it_should_fail_when_a_union_row_joins_two_task_paths_with_a_space
 it_should_exit_zero_when_the_only_entry_is_an_na_line
 it_should_exit_zero_when_the_files_union_entry_is_not_the_first_bullet_token
 it_should_exit_two_when_the_plan_has_no_files_union_section

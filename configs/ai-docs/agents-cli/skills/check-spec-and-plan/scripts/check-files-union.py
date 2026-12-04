@@ -28,8 +28,8 @@ def main(args):
             print(f"error: no '## {heading}' section in {plan_file}", file=sys.stderr)
             return 2
 
-    union = set(path_words(entries.union_spans))
-    task_paths = path_words(entries.task_spans)
+    union = set(entries.union_spans)
+    task_paths = [span for span in entries.task_spans if span]
     missing = [path for path in task_paths if path not in union]
     if missing:
         write_stderr_lines(f"FAIL: per-task Files entry missing from files union: {path}" for path in missing)
@@ -75,13 +75,6 @@ def first_backtick_span(line):
     if line.startswith(NOT_APPLICABLE_ROW) or line.count("`") < 2:
         return ""
     return line.split("`")[1]
-
-
-def path_words(spans):
-    """Split each span on blanks, as the shell's unquoted loop
-    over the entries did, so a span holding a space yields one
-    entry per word."""
-    return [word for span in spans for word in span.replace("\t", " ").split(" ") if word]
 
 
 def read_lines(path):
