@@ -427,3 +427,43 @@ class TestHeadingWithNoFarolReadUntilItsRemovalDay:
             in completed.stderr
         )
         assert LEGACY_LAST_DAY in completed.stderr
+
+
+REVIEWED_SHA = "3f9c2a7e1b4d6058c9e2f7a1d3b5c8e0f2a4b6d8"
+FIX_SHA = "8d1e4b7a0c3f6e9b2d5a8c1f4e7b0a3d6c9f2e5b"
+
+ANCHORED_MERGED_VERDICT_BODY = f"""# quality-gate verdict
+
+## Findings
+
+### 1. [Done]🔴 [Important][auto-review] Null dereference in parser
+
+**Anchor**: {REVIEWED_SHA} src/parse.ts:18-21 RIGHT
+
+APPLIED ({FIX_SHA[:8]})
+
+**Fix anchor**: {FIX_SHA} src/parse.ts:18-19 RIGHT
+
+### 2. 🟢 [Nit][test-sdd] Missing planned test - task 2: "parses a quoted field"
+
+- **Task:** 2 - Parse quoted fields
+
+### 3. 🟡 [Recommended][refactor] Split the long function
+
+**Anchor**: {REVIEWED_SHA} src/parse.ts:40-96 RIGHT
+"""
+
+
+class TestLensFindingsOpeningWithAnAnchorLine:
+    def test_should_list_only_the_test_sdd_finding_when_the_lens_findings_around_it_open_with_anchor_lines(
+        self, tmp_path
+    ):
+        verdict = tmp_path / "verdict_quality-gate_master_2026-12-03_10:00.md"
+        verdict.write_text(ANCHORED_MERGED_VERDICT_BODY, encoding="utf-8")
+
+        completed = _run(verdict, today=DAY_AFTER_LEGACY_LAST_DAY)
+
+        assert completed.returncode == 0, completed.stderr
+        assert completed.stdout.splitlines() == [
+            '### 2. 🟢 [Nit][test-sdd] Missing planned test - task 2: "parses a quoted field"',
+        ]

@@ -45,6 +45,12 @@ class ReviewRunYieldTest(unittest.TestCase):
             4, "Important", "found by 1 of 3 runs (run 2)"))
         self.assertTrue(review_run_yield.read_verdict(text).adds_unique_important)
 
+    def test_should_still_mark_a_unique_important_finding_from_run_2_when_its_body_opens_with_an_anchor_line(self):
+        anchored = finding(4, "Important", "found by 1 of 3 runs (run 2)").replace(
+            "\n\nBody text.", "\n\n**Anchor**: 3f9c2a7e1b4d6058c9e2f7a1d3b5c8e0f2a4b6d8"
+            " src/handler.py:10-10 RIGHT\n\nBody text.")
+        self.assertTrue(review_run_yield.read_verdict(verdict("High", 3, anchored)).adds_unique_important)
+
     def test_should_mark_no_unique_finding_when_the_only_found_by_1_of_3_runs_finding_names_run_1_or_the_finding_is_a_nit(self):
         run_1_only = verdict("High", 3, finding(
             4, "Important", "found by 1 of 3 runs (run 1)"))

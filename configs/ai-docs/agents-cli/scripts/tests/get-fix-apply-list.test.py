@@ -734,3 +734,45 @@ class TestSitesFile:
         assert apply_list.returncode == 1
         assert f"sites file missing: {sites_path}" in apply_list.stderr
         assert apply_list.stdout.splitlines() == ["2"]
+
+
+REVIEWED_SHA = "3f9c2a7e1b4d6058c9e2f7a1d3b5c8e0f2a4b6d8"
+FIX_SHA = "8d1e4b7a0c3f6e9b2d5a8c1f4e7b0a3d6c9f2e5b"
+
+
+def _anchored_verdict(sites_path):
+    """Merged findings whose bodies open with an **Anchor** line:
+    one with a sites file, one the judge skipped, and one
+    applied with its **Fix anchor**."""
+    return (
+        "## Findings\n\n"
+        "### 1. 🔴 [Important][auto-review] Wrong tax base in the invoice total\n\n"
+        f"**Anchor**: {REVIEWED_SHA} billing/total.py:12-14 RIGHT\n\n"
+        f"**Sites file**: {sites_path}\n\n"
+        "### 2. 🟡 [Recommended][refactor] Split the long loader\n\n"
+        f"**Anchor**: {REVIEWED_SHA} billing/load.py:40-88 RIGHT\n\n"
+        f"{SKIP_RULING}\n"
+        "### 3. [Done]🔴 [Important][auto-review] Fee rate read as a fraction\n\n"
+        f"**Anchor**: {REVIEWED_SHA} billing/fees.py:42-42 RIGHT\n\n"
+        f"APPLIED ({FIX_SHA[:8]})\n\n"
+        f"**Fix anchor**: {FIX_SHA} billing/fees.py:42-43 RIGHT\n\n"
+        "### 4. 🟢 [Nit][auto-review] Null dereference in the invoice parser\n\n"
+        f"**Anchor**: {REVIEWED_SHA} billing/parse.py:7-7 LEFT\n"
+    )
+
+
+class TestFindingBodiesOpeningWithAnAnchorLine:
+    def test_should_list_the_same_entries_and_sites_when_each_body_opens_with_an_anchor_line(
+        self, tmp_path
+    ):
+        sites_path = tmp_path / "sites-1.txt"
+        sites_path.write_text("billing/total.py:12\nbilling/credit.py:30\n", encoding="utf-8")
+        verdict = _write(tmp_path, _anchored_verdict(sites_path))
+
+        apply_list = _run(verdict)
+        sites = _run(verdict, "--sites")
+
+        assert apply_list.returncode == 0, apply_list.stderr
+        assert apply_list.stdout.splitlines() == ["1", "4"]
+        assert sites.returncode == 0, sites.stderr
+        assert sites.stdout.splitlines() == ["1\tbilling/total.py:12", "1\tbilling/credit.py:30"]

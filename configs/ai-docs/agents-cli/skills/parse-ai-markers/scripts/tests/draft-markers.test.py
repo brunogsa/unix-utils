@@ -52,3 +52,26 @@ def test_should_parse_body_marks_and_credit_generated_heading_only_on_matching_p
         "generated", "human question", "human note", "edited", "human instruction"]
     assert marks[0]["authored_by"] == "ai_judge"
     assert marks[3]["authored_by"] == "developer"
+
+
+def test_should_read_the_same_marks_from_a_verdict_whose_finding_bodies_open_with_anchor_lines():
+    reviewed = "3f9c2a7e1b4d6058c9e2f7a1d3b5c8e0f2a4b6d8"
+    fix = "8d1e4b7a0c3f6e9b2d5a8c1f4e7b0a3d6c9f2e5b"
+    text = (
+        "## Findings\n\n"
+        "### 1. [AI!]🔴 [Important][auto-review] Fee rate read as a fraction\n\n"
+        f"**Anchor**: {reviewed} src/billing/fees.ts:42-42 RIGHT\n\n"
+        "AI!: divide by 100 in the helper instead\n\n"
+        f"APPLIED ({fix[:8]})\n\n"
+        f"**Fix anchor**: {fix} src/billing/fees.ts:42-43 RIGHT\n\n"
+        "### 2. 🟢 [Nit][refactor] Rename the fee helper\n\n"
+        f"**Anchor**: {reviewed} src/billing/fees.ts:10-12 LEFT\n\n"
+        "AI?: is the old name exported?\n"
+    )
+    result = parser["annotations"]("verdict", text)
+    assert [(mark["line"], mark["kind"], mark["message"]) for mark in result["markers"]] == [
+        (3, "instruction", ""),
+        (7, "instruction", "divide by 100 in the helper instead"),
+        (17, "question", "is the old name exported?"),
+    ]
+    assert result["errors"] == []
