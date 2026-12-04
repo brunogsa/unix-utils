@@ -4,7 +4,7 @@ Read this at §4.0 only when the plan's header sets `tdd-mode: top-down`. A plan
 
 Top-down (outside-in) TDD starts each testable acceptance criterion (TAC) from a black-box end-to-end test, then drives the code in from the entry layer. It is built on [`per-layer-tdd-dispatch.md`](per-layer-tdd-dispatch.md): every layer below runs that file's three dispatches.
 
-Why a selectable mode: bottom-up stays the default until an A/B eval shows which mode delivers better, so the user picks top-down per plan in the to-plan interview.
+Why a selectable mode: bottom-up stays the default until the [A/B eval](top-down-ab-eval.md) shows which mode delivers better, so the user picks top-down per plan in the to-plan interview.
 
 ## Order of work per TAC
 
