@@ -51,6 +51,15 @@ def test_preserves_violations_and_rejects_repairs(tmp_path):
     assert document.read_text() == source
 
 
+@pytest.mark.parametrize("flag", ["--help", "-h"])
+def test_prints_its_usage_and_each_rule_to_stdout_on_request(flag):
+    result = subprocess.run([COMMAND, flag], capture_output=True, text=True)
+
+    assert (result.returncode, result.stderr) == (0, "")
+    assert f"check-doc-format.py {RULES_USAGE}" in result.stdout
+    assert "rule-citations" in result.stdout
+
+
 @pytest.mark.parametrize("arguments", [[], ["spelling"], ["--fix"]])
 def test_rejects_a_missing_or_unknown_rule_with_the_usage_line(arguments):
     result = subprocess.run([COMMAND, *arguments], capture_output=True, text=True)

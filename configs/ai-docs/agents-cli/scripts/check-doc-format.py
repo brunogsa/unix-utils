@@ -17,7 +17,21 @@ USAGE = (
 TOOL_DIR = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "tools", "doc-format")
 
 
+def print_help():
+    sys.stdout.write(f"""check-doc-format.py - run one read-only doc-format checker
+
+{USAGE}
+Runs tools/doc-format/<checker> on the files with the given
+options; `<rule> --help` prints that checker's own options.
+
+exit: the checker's own status; 2 on bad input or --fix
+""")
+
+
 def main(argv):
+    if argv in (["--help"], ["-h"]):
+        print_help()
+        return 0
     rule = argv[0] if argv else ""
     if rule not in CHECKERS:
         sys.stderr.write(USAGE)

@@ -13,6 +13,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).resolve().parent.parent / "get-changed-lines.py"
 
 EIGHT_LINES = "alpha\nbravo\ncharlie\ndelta\necho\nfoxtrot\ngolf\nhotel\n"
@@ -409,3 +411,12 @@ class TestFailureScenarios:
 
         assert (result.stdout, result.returncode) == ("", 128)
         assert "Traceback" not in result.stderr
+
+
+class TestHelp:
+    @pytest.mark.parametrize("flag", ["--help", "-h"])
+    def test_should_print_the_usage_to_stdout_and_exit_0_on_request(self, tmp_path, flag):
+        result = run_cli(flag, cwd=tmp_path)
+
+        assert (result.returncode, result.stderr) == (0, "")
+        assert "get-changed-lines.py <file>" in result.stdout

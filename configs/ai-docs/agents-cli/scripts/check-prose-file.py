@@ -244,7 +244,24 @@ def has_markdown_extension(file_path, extensions):
     return extension in extensions
 
 
+def print_help():
+    sys.stdout.write(f"""check-prose-file.py - check one markdown file's prose format
+
+{USAGE}
+--worktree   Check only the lines git shows as changed;
+             skip a scratch file under system temp.
+--candidate  Check the whole file, even under system temp.
+edited-line-numbers  Space-separated line numbers to check.
+
+stderr: the report, with the rules to follow
+exit: 0 clean or skipped, 2 findings or bad input
+""")
+
+
 def main(argv):
+    if argv in (["--help"], ["-h"]):
+        print_help()
+        return 0
     if not 2 <= len(argv) <= 3 or argv[0] not in SCOPES:
         sys.stderr.write(USAGE)
         return 2

@@ -174,6 +174,12 @@ class TestArguments:
         assert result.stderr.endswith(f" {USAGE_TAIL}")
         assert len(result.stderr.splitlines()) == 1
 
+    @pytest.mark.parametrize("flag", ["--help", "-h"])
+    def test_should_print_the_usage_to_stdout_and_exit_0_on_request(self, flag):
+        result = run_prose(flag)
+        assert (result.returncode, result.stderr) == (0, "")
+        assert f"check-prose-file.py {USAGE_TAIL}" in result.stdout
+
     @pytest.mark.parametrize("scope", ["--worktree", "--candidate"])
     def test_should_accept_each_scope_on_a_clean_file(self, tmp_path, scope):
         document = write(tmp_path, "clean.md", "A short line.\n")

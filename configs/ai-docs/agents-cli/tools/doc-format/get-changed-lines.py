@@ -140,7 +140,24 @@ def changed_lines(file, environ=None):
     return sorted(set.intersection(*new_against_each))
 
 
+def print_help():
+    print(f"""{PROGRAM} - print a file's lines that are new in git
+
+usage: {PROGRAM} <file>
+
+A line counts as new when it is new against HEAD and, during
+a merge, against every merged commit too. An untracked file
+counts every line, or only the {EDITED_LINES_VARIABLE} set.
+
+env: {EDITED_LINES_VARIABLE}, space-separated line numbers
+stdout: one line number per row
+exit: 0 on success, 2 on bad input, git's status on git errors""")
+
+
 def main(argv):
+    if argv in (["--help"], ["-h"]):
+        print_help()
+        return 0
     if len(argv) != 1:
         print(f"usage: {PROGRAM} <file>", file=sys.stderr)
         return USAGE_STATUS
