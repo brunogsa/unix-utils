@@ -19,6 +19,8 @@ Trace each changed behavior to the tests that would fail if it regressed. Check 
 
 Review changed tests for unjustified skips, focus markers that suppress other tests, removed tests without equivalent coverage, and snapshots accepted without evidence that the changed behavior is intended. For each finding, name the behavior that lost protection. Prefer behavior descriptions in test titles over implementation calls and references that need a separate document to decode.
 
+When the diff changes test files, run the [assertion lens](references/assertion-lens.md) on them. It finds tests whose bodies assert nothing that the code under test controls.
+
 Use coverage only when supplied. For a changed branch or condition the report shows as uncovered, name the input that reaches it and propose a concrete test. A coverage percentage or an uncovered straight-line statement alone is insufficient evidence.
 
 Missing behavior coverage is `Recommended`. When compare-plan-and-tests is active and the gap is solely the absence of a named planned test, leave it to that skill. This review owns a present test's weak assertions and any missing scenario the plan did not already name.
