@@ -13,6 +13,7 @@ from quality_metrics import declaration, mutation, mutation_python
 from quality_metrics.checked_trees import gitignored_files_linked
 from quality_metrics.executable_code import has_no_executable_code
 from quality_metrics.failures import add_ask_once
+from quality_metrics.mutation_budget import MutationBudget
 from quality_metrics.static_run import CONFIG_NAMES
 
 BUDGET_SECONDS = 300
@@ -23,21 +24,23 @@ JAVASCRIPT_LANGUAGES = ("js", "ts")
 
 def run_mutation(setup, touched_by_file, changed_files, budget_seconds=BUDGET_SECONDS):
     """`{surviving_mutants, mutants_not_run, mutation_summary,
-    mutation_opted_out}` for the changed files whose language
-    declares `mutation`.
+    mutation_estimates, mutation_opted_out}` for the changed
+    files whose language declares `mutation`.
 
-    Each tool's asks join the run's asks, once per tool. A repo
-    test run that timed out or never started opts every
-    language out.
+    - Every file runs only when its estimate fits what is left of
+      `budget_seconds`, which both languages share.
+    - Each tool's asks join the run's asks, once per tool.
+    - A repo test run that timed out or never started opts every
+      language out.
     """
-    deadline = time.monotonic() + BUDGET_SECONDS
+    deadline = time.monotonic() + budget_seconds
     tree = setup.static_run.tree()
-    survivors, not_run, summary = [], [], Counter()
+    survivors, not_run, estimates, summary = [], [], [], Counter()
     opt_out_reason = getattr(setup.coverage_run, "mutation_opt_out_reason", None)
     is_opted_out = opt_out_reason is not None
-    for measure, languages, tree_for in (
-        (mutation.measure_javascript_mutation, JAVASCRIPT_LANGUAGES, _with_gitignored_files),
-        (mutation_python.measure_python_mutation, PYTHON_LANGUAGES, _as_built),
+    for measure, estimate, languages, tree_for in (
+        (mutation.measure_javascript_mutation, mutation.estimate_javascript_file, JAVASCRIPT_LANGUAGES, _with_gitignored_files),
+        (mutation_python.measure_python_mutation, mutation_python.estimate_python_file, PYTHON_LANGUAGES, _as_built),
     ):
         changed = _changed_ranges(setup, tree, touched_by_file, changed_files, languages)
         if not changed:
@@ -46,9 +49,11 @@ def run_mutation(setup, touched_by_file, changed_files, budget_seconds=BUDGET_SE
             result = _opted_out(changed, opt_out_reason)
         else:
             with tree_for(setup, tree) as run_tree:
-                result = measure(run_tree, changed, deadline)
+                seconds_left = max(0.0, deadline - time.monotonic())
+                result = measure(run_tree, changed, deadline, budget=MutationBudget(seconds_left, estimate))
         survivors += result["surviving_mutants"]
         not_run += result["mutants_not_run"]
+        estimates += result.get("mutation_estimates", [])
         summary.update(result["mutation_summary"])
         for ask in result.get("asks", []):
             add_ask_once(setup.coverage_run, ask)
@@ -56,6 +61,7 @@ def run_mutation(setup, touched_by_file, changed_files, budget_seconds=BUDGET_SE
         "surviving_mutants": survivors,
         "mutants_not_run": not_run,
         "mutation_summary": dict(summary),
+        "mutation_estimates": estimates,
         "mutation_opted_out": is_opted_out,
     }
 

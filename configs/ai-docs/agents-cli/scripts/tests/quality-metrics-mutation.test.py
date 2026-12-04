@@ -39,6 +39,7 @@ from quality_metrics.mutation_budget import (
     ASSUMED_MUTANTS_PER_LINE,
     ESTIMATE_FORMULA,
     TEST_TIME_SOURCE,
+    MutationBudget,
     MutationEstimate,
 )
 from quality_metrics.sourcing import MAX_RELATED_SPECS_PER_SOURCE
@@ -661,8 +662,8 @@ class TestMutationBudget:
 
         measure_javascript_mutation(
             Path("/tree"), {"src/cart.ts": [(4, 9)]}, time.monotonic() + 300,
-            run_batch=recording_batch(calls), estimate=estimates_by_path({"src/cart.ts": (2.5, 40)}),
-            budget_seconds=300,
+            run_batch=recording_batch(calls),
+            budget=MutationBudget(300, estimates_by_path({"src/cart.ts": (2.5, 40)})),
         )
 
         assert calls == ["src/cart.ts"]
@@ -670,8 +671,8 @@ class TestMutationBudget:
     def test_records_the_formula_and_both_inputs_of_the_estimate_of_a_file_that_ran(self):
         result = measure_javascript_mutation(
             Path("/tree"), {"src/cart.ts": [(4, 9)]}, time.monotonic() + 300,
-            run_batch=recording_batch([]), estimate=estimates_by_path({"src/cart.ts": (2.5, 40)}),
-            budget_seconds=300,
+            run_batch=recording_batch([]),
+            budget=MutationBudget(300, estimates_by_path({"src/cart.ts": (2.5, 40)})),
         )
 
         assert result["mutation_estimates"] == [{
@@ -685,8 +686,8 @@ class TestMutationBudget:
 
         measure_javascript_mutation(
             Path("/tree"), {"src/cart.ts": [(4, 9)]}, time.monotonic() + 300,
-            run_batch=recording_batch(calls), estimate=estimates_by_path({"src/cart.ts": (4.2, 120)}),
-            budget_seconds=300,
+            run_batch=recording_batch(calls),
+            budget=MutationBudget(300, estimates_by_path({"src/cart.ts": (4.2, 120)})),
         )
 
         assert calls == []
@@ -694,8 +695,8 @@ class TestMutationBudget:
     def test_records_a_failing_not_run_finding_quoting_the_estimate_when_it_exceeds_the_budget(self):
         result = measure_javascript_mutation(
             Path("/tree"), {"src/cart.ts": [(4, 9)]}, time.monotonic() + 300,
-            run_batch=recording_batch([]), estimate=estimates_by_path({"src/cart.ts": (4.2, 120)}),
-            budget_seconds=300,
+            run_batch=recording_batch([]),
+            budget=MutationBudget(300, estimates_by_path({"src/cart.ts": (4.2, 120)})),
         )
 
         assert result["surviving_mutants"] == [{
@@ -711,7 +712,7 @@ class TestMutationBudget:
 
         result = measure_javascript_mutation(
             Path("/tree"), {"c.ts": [(1, 2)], "b.ts": [(1, 2)], "a.ts": [(1, 2)]}, time.monotonic() + 300,
-            run_batch=recording_batch(calls), estimate=estimate, budget_seconds=300,
+            run_batch=recording_batch(calls), budget=MutationBudget(300, estimate),
         )
 
         assert calls == ["a.ts", "b.ts"]
@@ -725,7 +726,7 @@ class TestMutationBudget:
 
         result = measure_javascript_mutation(
             Path("/tree"), {"src/cart.ts": [(4, 9)]}, time.monotonic() + 300,
-            run_batch=recording_batch(calls), estimate=missing_stryker, budget_seconds=300,
+            run_batch=recording_batch(calls), budget=MutationBudget(300, missing_stryker),
         )
 
         [record] = result["surviving_mutants"]
@@ -769,12 +770,12 @@ def estimate_in_workspace(tmp_path):
     def run(stdout, returncode=0):
         tree = write_tree(tmp_path / "tree", {**WORKSPACE_FILES, "core/src/discount.ts": ESTIMATED_SOURCE})
         fake = FakeStrykerDryRun(stdout, returncode)
-        tools = StrykerTools(list_tests=lambda tree, path: [str(tree / "core/test/discount.spec.ts")], run=fake)
         readings = iter([10.0, 13.5])
-        estimate = estimate_javascript_file(
-            tree, "core/src/discount.ts", [(2, 4)], time.monotonic() + 60,
-            tools=tools, clock=lambda: next(readings),
+        tools = StrykerTools(
+            list_tests=lambda tree, path: [str(tree / "core/test/discount.spec.ts")], run=fake,
+            clock=lambda: next(readings),
         )
+        estimate = estimate_javascript_file(tree, "core/src/discount.ts", [(2, 4)], time.monotonic() + 60, tools=tools)
         return fake, estimate
 
     return run

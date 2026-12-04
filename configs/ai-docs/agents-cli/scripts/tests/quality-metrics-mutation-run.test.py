@@ -404,12 +404,12 @@ class TestMutationBudgetOfThePhase:
     def test_hands_stryker_the_seconds_left_of_the_caller_set_budget(self, budgeted_mutation_phase):
         measure, _ = budgeted_mutation_phase(budget_seconds=60)
 
-        assert 55 < measure.options["budget_seconds"] <= 60
+        assert 55 < measure.options["budget"].seconds <= 60
 
     def test_hands_stryker_the_dry_run_estimator(self, budgeted_mutation_phase):
         measure, _ = budgeted_mutation_phase()
 
-        assert measure.options["estimate"] is mutation.estimate_javascript_file
+        assert measure.options["budget"].estimate is mutation.estimate_javascript_file
 
     def test_collects_each_files_estimate_into_the_phase_result(self, budgeted_mutation_phase):
         entry = {"file": "src/discount.ts", "estimate_seconds": 12.0, "ran": True}
@@ -465,7 +465,7 @@ class TestMutationOnTheCommandLine:
         _, measure, _ = source_only_mutation_run("--source-only", "--mutation", "--mutation-budget", "60")
 
         assert measure.options is not None
-        assert measure.options["budget_seconds"] <= 60
+        assert measure.options["budget"].seconds <= 60
 
     def test_lists_mutation_as_measured_rather_than_omitted_on_a_source_only_mutation_run(
         self, source_only_mutation_run,

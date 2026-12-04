@@ -20,7 +20,7 @@ import pytest
 from quality_metrics.deadline import DeadlineResult
 from quality_metrics.deferred import DEFERRED_LABEL
 from quality_metrics.mutation import NOT_RUN_LABEL
-from quality_metrics.mutation_budget import ASSUMED_MUTANTS_PER_LINE, MutationEstimate
+from quality_metrics.mutation_budget import ASSUMED_MUTANTS_PER_LINE, MutationBudget, MutationEstimate
 from quality_metrics.mutation_python import (
     MutmutTools,
     estimate_python_file,
@@ -474,7 +474,7 @@ def python_estimate(tmp_path):
         readings = iter([20.0, 21.25])
         estimate = estimate_python_file(
             str(tree), "pkg/price.py", [(2, 3)], time.monotonic() + FIVE_MINUTES,
-            run=fake, clock=lambda: next(readings),
+            tools=MutmutTools(run=fake, clock=lambda: next(readings)),
         )
         return tree, fake, estimate
 
@@ -522,7 +522,7 @@ class TestMutmutBudget:
 
         measure_python_mutation(
             str(tree), {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES, tools,
-            estimate=fixed_python_estimate(6.0, 80), budget_seconds=FIVE_MINUTES,
+            budget=MutationBudget(FIVE_MINUTES, fixed_python_estimate(6.0, 80)),
         )
 
         assert mutmut_calls.calls == []
@@ -533,7 +533,7 @@ class TestMutmutBudget:
 
         result = measure_python_mutation(
             str(tree), {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES, tools,
-            estimate=fixed_python_estimate(6.0, 80), budget_seconds=FIVE_MINUTES,
+            budget=MutationBudget(FIVE_MINUTES, fixed_python_estimate(6.0, 80)),
         )
 
         [record] = result["surviving_mutants"]
@@ -550,7 +550,7 @@ class TestMutmutBudget:
         tools = MutmutTools(run=FakePytestRun(), results=lambda tree: "", show=lambda tree, name: "")
         result = measure_python_mutation(
             str(tree), {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES, tools,
-            estimate=missing_uv, budget_seconds=FIVE_MINUTES,
+            budget=MutationBudget(FIVE_MINUTES, missing_uv),
         )
 
         [record] = result["surviving_mutants"]

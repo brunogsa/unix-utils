@@ -59,7 +59,7 @@ from quality_metrics.measuring import (
     require_clean_working_tree,
     resolved_since,
 )
-from quality_metrics.mutation_run import run_mutation
+from quality_metrics.mutation_run import BUDGET_SECONDS, run_mutation
 from quality_metrics.repo_paths import repo_relative
 from quality_metrics.sourcing import lazy_tool_map_for
 from quality_metrics.static_run import StaticRun
@@ -137,7 +137,7 @@ def _measure(options, head_ref, user_checkout):
     try:
         measurements, unclaimed = measure_files(setup, touched_by_file, head_ref)
         mutated = (
-            run_mutation(setup, touched_by_file, changed_files)
+            run_mutation(setup, touched_by_file, changed_files, options.mutation_budget)
             if options.mutation else None
         )
     finally:
@@ -157,15 +157,15 @@ def _measure(options, head_ref, user_checkout):
         "unclaimed_files": unclaimed,
     }
     if options.source_only:
-        found.update(_source_only_status(setup, measurements))
+        found.update(_omitted_metrics_of_source_only(setup, measurements, options.mutation))
     delta = branch_debt_delta(judged_against, head_ref or "HEAD", declaration)
     return _print_report(measurements, found, setup.coverage_run, delta)
 
 
-def _source_only_status(setup, measurements):
-    """Source-only never mutates, and reads coverage and CRAP
-    only from imported LCOV, so those metrics list as omitted."""
+def _omitted_metrics_of_source_only(setup, measurements, is_mutated):
     available = set(METRIC_MODULES.values()) - {MUTATION_MODULE, COVERAGE_MODULE}
+    if is_mutated:
+        available.add(MUTATION_MODULE)
     status = {}
     if setup.imported_coverage is not None:
         available.add(COVERAGE_MODULE)
@@ -296,12 +296,15 @@ def _parse_arguments(arguments):
                              "the committed range changes, and list the over-limit "
                              "functions it removes as resolved")
     parser.add_argument("--mutation", action="store_true",
-                        help="with --diff, also mutate the changed lines and "
-                             "report the survivors (up to 5 minutes)")
-    parser.add_argument("--mutation-budget", type=float, metavar="SECONDS")
+                        help="with --diff, also mutate the changed lines of each file whose "
+                             "estimate (test time x mutant count) fits the mutation budget, "
+                             "and report the survivors; every other file fails as not run")
+    parser.add_argument("--mutation-budget", type=float, metavar="SECONDS",
+                        help=f"with --mutation, the seconds the estimates must fit (default {BUDGET_SECONDS:g})")
     parser.add_argument("--source-only", action="store_true",
-                        help="measure every declared metric but mutation from the head ref, "
-                             "without the repo's test or coverage run; a failed tool fails its metric")
+                        help="measure every declared metric but mutation, unless --mutation is given, "
+                             "from the head ref, without the repo's test or coverage run; "
+                             "a failed tool fails its metric")
     parser.add_argument("--coverage-lcov", action="append", nargs=2, metavar=("REPORT", "SOURCE_ROOT"),
                         help="read LCOV with --source-only; SOURCE_ROOT is its absolute checkout root "
                              "or the repo-relative workspace for relative report paths")
@@ -317,8 +320,12 @@ def _parse_arguments(arguments):
         parser.error("--diff cannot be combined with --files or --per-unit")
     if options.mutation and not options.diff:
         parser.error("--mutation requires --diff")
-    if options.source_only and (options.mutation or options.session_id):
-        parser.error("--source-only cannot be combined with --mutation or --session-id")
+    if options.mutation_budget is not None and not options.mutation:
+        parser.error("--mutation-budget requires --mutation")
+    if options.mutation_budget is None:
+        options.mutation_budget = BUDGET_SECONDS
+    if options.source_only and options.session_id:
+        parser.error("--source-only cannot be combined with --session-id")
     if options.diff and "..." not in options.diff:
         parser.error("--diff takes a range written BASE...HEAD")
     _validate_imported_lcov(parser, options)

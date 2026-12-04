@@ -20,7 +20,7 @@ from quality_metrics.cannot_run import MUTATION_LIMIT, cannot_run_ask, cannot_ru
 from quality_metrics.deadline import run_until
 from quality_metrics.gate_inputs import config_names
 from quality_metrics.jest_specs import specs_by_stem
-from quality_metrics.mutation_budget import MutationEstimate
+from quality_metrics.mutation_budget import TEST_TIME_SOURCE, MutationEstimate, line_estimate, split_by_budget
 from quality_metrics.sourcing import (
     declared_ignore_patterns, jest_env, jest_workspace_of, related_specs, specs_exercising, without_ignored_specs,
 )
@@ -41,6 +41,9 @@ SURVIVED_STATUSES = {"Survived": "survived", "NoCoverage": "no coverage"}
 KILLED_STATUSES = ("Killed", "Timeout")
 
 SECONDS_PER_MINUTE = 60
+
+STRYKER_INSTRUMENTED_LINE = re.compile(r"Instrumented \d+ source file\(s\) with (\d+) mutant")
+JS_COMMENT_PREFIXES = ("//", "/*", "*")
 
 
 @dataclass(frozen=True)
@@ -65,11 +68,12 @@ def related_tests(tree, path):
 
 
 class StrykerTools(NamedTuple):
-    """The two outside calls a batch makes, which tests
-    replace."""
+    """The outside calls a batch or an estimate makes, which
+    tests replace."""
 
     list_tests: Callable = related_tests
     run: Callable = run_until
+    clock: Callable = time.monotonic
 
 
 def jest_runner_options(tests, config_file):
@@ -173,6 +177,26 @@ def _report_keyed_by_repo_path(report, workspace):
     return {**report, "files": {str(Path(workspace) / name): data for name, data in files_by_run_path.items()}}
 
 
+def _stryker_config_for_changed_ranges(tree, path, ranges, deadline, tests):
+    workspace = jest_workspace_of(tree, path)
+    return stryker_config(
+        path=str(Path(path).relative_to(workspace)), ranges=ranges,
+        jest_options=jest_runner_options(tests=tests, config_file=_jest_config_file(Path(tree) / workspace)),
+        report_path=Path("report.json"), minutes_left=(deadline - time.monotonic()) / SECONDS_PER_MINUTE,
+    )
+
+
+def _write_config_and_run_stryker(tree, path, config, deadline, run):
+    run_dir = Path(tree) / jest_workspace_of(tree, path)
+    config_path = Path(config["jsonReporter"]["fileName"]).parent / "stryker.config.json"
+    config_path.write_text(json.dumps(config))
+    return run([str(STRYKER), "run", str(config_path)], deadline, run_dir, jest_env(tree, run_dir))
+
+
+def _reporting_to(config, report_path):
+    return {**config, "jsonReporter": {"fileName": str(report_path)}}
+
+
 def run_stryker_batch(tree, path, ranges, deadline, tools=StrykerTools()):
     """Mutate one file's changed ranges from its jest workspace;
     None when the deadline killed Stryker, a ToolError when it
@@ -181,19 +205,10 @@ def run_stryker_batch(tree, path, ranges, deadline, tools=StrykerTools()):
     if not tests:
         return _no_related_test_result(path, ranges)
     workspace = jest_workspace_of(tree, path)
-    run_dir = Path(tree) / workspace
-    workspace_path = str(Path(path).relative_to(workspace))
     with tempfile.TemporaryDirectory() as work_dir:
         report_path = Path(work_dir) / "report.json"
-        minutes_left = (deadline - time.monotonic()) / SECONDS_PER_MINUTE
-        config = stryker_config(
-            path=workspace_path, ranges=ranges,
-            jest_options=jest_runner_options(tests=tests, config_file=_jest_config_file(run_dir)),
-            report_path=report_path, minutes_left=minutes_left,
-        )
-        config_path = Path(work_dir) / "stryker.config.json"
-        config_path.write_text(json.dumps(config))
-        result = tools.run([str(STRYKER), "run", str(config_path)], deadline, run_dir, jest_env(tree, run_dir))
+        config = _reporting_to(_stryker_config_for_changed_ranges(tree, path, ranges, deadline, tests), report_path)
+        result = _write_config_and_run_stryker(tree, path, config, deadline, tools.run)
         if result.killed:
             return None
         if result.returncode == 0 and not report_path.is_file():
@@ -213,25 +228,54 @@ def _not_run_records(path, ranges):
     ]
 
 
-def estimate_javascript_file(tree, path, ranges, deadline, tools=StrykerTools(), clock=time.monotonic):
-    return MutationEstimate(test_seconds=0.0, mutants=0, mutant_source="")
+def estimate_javascript_file(tree, path, ranges, deadline, tools=StrykerTools()):
+    """One file's estimate inputs: the wall time of a Stryker dry
+    run of its related tests, and the mutants Stryker says it
+    instrumented on the changed lines.
 
-
-def measure_javascript_mutation(
-    tree, changed, deadline, run_batch=run_stryker_batch, estimate=None, budget_seconds=None,
-):
-    """Surviving mutants, not-run ranges and a summary for the
-    changed JS/TS files; `changed` maps a path to its changed
-    line ranges.
-
-    A finished batch keeps its results. The first killed batch
-    means the deadline passed, so it and every batch after it
-    list their ranges as not run. A file whose tools failed gets
-    one flagged pessimistic record, and the run gets one ask.
+    Raises a ToolError when the dry run failed. A file with no
+    related test runs no mutant, so its estimate is zero.
     """
-    survivors, not_run, killed = [], [], 0
-    failed_paths, last_error = [], None
-    paths = sorted(changed)
+    tests = tools.list_tests(tree, path)
+    if not tests:
+        return MutationEstimate(test_seconds=0.0, mutants=0, mutant_source=NO_RELATED_TEST, test_time_source=TEST_TIME_SOURCE)
+    with tempfile.TemporaryDirectory() as work_dir:
+        config = _reporting_to(
+            _stryker_config_for_changed_ranges(tree, path, ranges, deadline, tests), Path(work_dir) / "report.json",
+        )
+        started = tools.clock()
+        result = _write_config_and_run_stryker(tree, path, {**config, "dryRunOnly": True}, deadline, tools.run)
+        test_seconds = tools.clock() - started
+    if not result.killed and result.returncode != 0:
+        output = (result.stdout + result.stderr).strip()
+        raise ToolError(f"Stryker dry run failed on {path}: {output}")
+    counted = STRYKER_INSTRUMENTED_LINE.search(result.stdout + result.stderr)
+    if counted:
+        mutants, mutant_source = int(counted.group(1)), "stryker dry run"
+    else:
+        text = (Path(tree) / path).read_text()
+        mutants, mutant_source = line_estimate(text, ranges, JS_COMMENT_PREFIXES, "Stryker printed no mutant count")
+    return MutationEstimate(test_seconds, mutants, mutant_source, TEST_TIME_SOURCE)
+
+
+def measure_javascript_mutation(tree, changed, deadline, run_batch=run_stryker_batch, budget=None):
+    """Surviving mutants, not-run ranges, a summary and the
+    budget estimates for the changed JS/TS files; `changed` maps
+    a path to its changed line ranges.
+
+    - With a `budget`, only the files whose summed estimates fit
+      its seconds run; each other file gets one failing record
+      quoting its estimate.
+    - A finished batch keeps its results. The first killed batch
+      means the deadline passed, so it and every batch after it
+      list their ranges as not run.
+    - A file whose tools failed gets one flagged pessimistic
+      record, and the run gets one ask.
+    """
+    split = split_by_budget(tree, changed, deadline, budget, CANNOT_RUN_STATUS)
+    survivors, not_run, killed = list(split.records), [], 0
+    failed_paths, last_error = list(split.failed_paths), split.last_error
+    paths = sorted(split.fitting)
     for position, path in enumerate(paths):
         try:
             batch = run_batch(tree, path, changed[path], deadline) if time.monotonic() < deadline else None
@@ -252,4 +296,5 @@ def measure_javascript_mutation(
         "mutants_not_run": not_run,
         "mutation_summary": {"killed": killed, "survived": len(survivors), "not_run_ranges": len(not_run)},
         "asks": asks,
+        "mutation_estimates": split.estimates,
     }

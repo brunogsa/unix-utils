@@ -20,7 +20,7 @@ from typing import Callable, NamedTuple
 from quality_metrics.deadline import run_until
 from quality_metrics.cannot_run import MUTATION_LIMIT, cannot_run_ask, cannot_run_record
 from quality_metrics.mutation import NOT_RUN_LABEL
-from quality_metrics.mutation_budget import MutationEstimate
+from quality_metrics.mutation_budget import TEST_TIME_SOURCE, MutationEstimate, line_estimate, split_by_budget
 from quality_metrics.python_test_selection import copy_into_mutants, imported_file, python_test_texts
 from quality_metrics.tools import ToolError, run_command
 
@@ -31,6 +31,7 @@ MUTMUT_COMMAND = [
 ]
 
 CANNOT_RUN_STATUS = "mutmut could not run"
+PYTHON_COMMENT_PREFIXES = ("#",)
 
 # The two files mutmut reads its config from, and the table or
 # section it reads in each.
@@ -86,12 +87,13 @@ def _show_mutant(tree, name):
 
 
 class MutmutTools(NamedTuple):
-    """The three outside calls a batch makes, which tests
-    replace."""
+    """The outside calls a batch or an estimate makes, which
+    tests replace."""
 
     run: Callable = run_until
     results: Callable = _read_results
     show: Callable = _show_mutant
+    clock: Callable = time.monotonic
 
 
 def module_name(path):
@@ -364,15 +366,38 @@ def _not_run_records(path, ranges):
     ]
 
 
-def estimate_python_file(tree, path, ranges, deadline, run=run_until, clock=time.monotonic):
-    return MutationEstimate(test_seconds=0.0, mutants=0, mutant_source="")
+def estimate_python_file(tree, path, ranges, deadline, tools=MutmutTools()):
+    """One file's estimate inputs: the wall time of one pytest
+    run of the tests naming it, the whole suite when none does,
+    and its mutants assumed from the changed lines.
+
+    Raises a ToolError when that run failed.
+    """
+    tree = Path(tree)
+    imported = imported_file(path, python_test_texts(tree))
+    folder = tree / imported.import_root if imported else tree
+    tests = sorted(_local_path(tree, folder, test) for test in imported.tests) if imported else []
+    command = [*MUTMUT_COMMAND[:-1], "python", "-m", "pytest", *tests]
+    started = tools.clock()
+    outcome = tools.run(command, deadline, folder, None)
+    test_seconds = tools.clock() - started
+    if not outcome.killed and outcome.returncode != 0:
+        output = (outcome.stdout + outcome.stderr).strip()
+        raise ToolError(f"the tests of {path} failed before mutation: {output}")
+    mutants, mutant_source = line_estimate(
+        (tree / path).read_text(), ranges, PYTHON_COMMENT_PREFIXES, "mutmut cannot list mutants without running them",
+    )
+    return MutationEstimate(test_seconds, mutants, mutant_source, TEST_TIME_SOURCE)
 
 
-def measure_python_mutation(tree, changed, deadline, tools=MutmutTools(), estimate=None, budget_seconds=None):
-    """Surviving mutants, not-run ranges, a summary and any asks
-    for the changed Python files; `changed` maps a path to its
-    changed line ranges.
+def measure_python_mutation(tree, changed, deadline, tools=MutmutTools(), budget=None):
+    """Surviving mutants, not-run ranges, a summary, any asks and
+    the budget estimates for the changed Python files; `changed`
+    maps a path to its changed line ranges.
 
+    - With a `budget`, only the files whose summed estimates fit
+      its seconds run; each other file gets one failing record
+      quoting its estimate.
     - The first batch the deadline killed, and every file after
       it, lists its ranges as not run.
     - A file mutmut cannot run on gets one flagged pessimistic
@@ -382,18 +407,21 @@ def measure_python_mutation(tree, changed, deadline, tools=MutmutTools(), estima
       run from the folder their tests import them from.
     """
     tree_path = Path(tree)
-    paths = sorted(changed)
+    split = split_by_budget(tree_path, changed, deadline, budget, CANNOT_RUN_STATUS)
+    paths = sorted(split.fitting)
     if _pyproject_declares_mutmut(tree_path) or _setup_cfg_declares_mutmut(tree_path):
         runs, untested = [_MutmutRun(tree_path, paths, None)], []
     else:
         runs, untested = _runs_by_import_root(tree_path, paths)
     survivors, not_run, killed, failed_paths, last_error = _measure_runs(tree_path, runs, changed, deadline, tools)
-    survivors = [*_uncovered_records(untested, changed), *survivors]
+    survivors = [*split.records, *_uncovered_records(untested, changed), *survivors]
+    failed_paths = [*split.failed_paths, *failed_paths]
+    last_error = last_error or split.last_error
     asks = [cannot_run_ask("mutmut", failed_paths, last_error)] if failed_paths else []
     summary = {"killed": killed, "survived": len(survivors), "not_run_ranges": len(not_run)}
     return {
         "surviving_mutants": survivors, "mutants_not_run": not_run,
-        "mutation_summary": summary, "asks": asks,
+        "mutation_summary": summary, "asks": asks, "mutation_estimates": split.estimates,
     }
 
 
