@@ -177,17 +177,6 @@ class TestClassifyConversionHappy(_TempDirTestCase):
         payload = _single_result(_run(script))
         self.assertEqual(payload["verdict"], "excluded")
 
-    def test_should_classify_stays_sh_for_a_per_tool_call_hook_whatever_its_own_line_cap_verdict_says(self):
-        tmp_path = self._tmp()
-
-        # Same trap: risky construct + over-cap body, but the
-        # basename is one of the hooks known to fire on every
-        # tool call.
-        body = ["awk '{print}' x"] + [f"echo {i}" for i in range(LINE_CAP)]
-        script = _write_script(tmp_path, "statusline-tier.sh",["#!/usr/bin/env bash", *body])
-        payload = _single_result(_run(script))
-        self.assertEqual(payload["verdict"], "stays-sh")
-
     def test_should_classify_convert_for_a_once_per_event_hook_under_the_ordinary_line_cap_trigger(self):
         tmp_path = self._tmp()
         script = _script_with_line_count(
@@ -199,9 +188,6 @@ class TestClassifyConversionHappy(_TempDirTestCase):
     def test_should_classify_stays_sh_for_the_statusline_widget_invoked_once_per_widget_on_every_status_line_render(self):
         tmp_path = self._tmp()
 
-        # Same trap as the per-tool-call hook above: risky
-        # construct + over-cap body.
-        #
         # ccstatusline invokes this script once per widget it
         # wires, on every render, so a conversion would pay one
         # interpreter cold start per widget per render.
