@@ -142,7 +142,7 @@ class Box:
     def plain_dir(self):
         return Path(tempfile.mkdtemp(dir=self.home, prefix="dir")).resolve()
 
-    def env(self, env_set=None, env_drop=()):
+    def env(self, overrides=None):
         env = {
             key: value
             for key, value in os.environ.items()
@@ -150,12 +150,14 @@ class Box:
         }
         env["HOME"] = str(self.home)
         env["TMPDIR"] = str(self.tmpdir)
-        env.update(env_set or {})
-        for key in env_drop:
-            env.pop(key, None)
+        for key, value in (overrides or {}).items():
+            if value is None:
+                env.pop(key, None)
+            else:
+                env[key] = value
         return env
 
-    def run_raw(self, stdin_text, script=SCRIPT, cwd=None, env_set=None, env_drop=()):
+    def run_raw(self, stdin_text, script=SCRIPT, cwd=None, env=None):
         result = subprocess.run(
             [*LAUNCHER, str(script)],
             input=stdin_text,
@@ -163,7 +165,7 @@ class Box:
             stderr=subprocess.STDOUT,
             text=True,
             cwd=cwd or self.tmp_path,
-            env=self.env(env_set, env_drop),
+            env=self.env(env),
             check=False,
         )
         return Ran(result.returncode, result.stdout)
@@ -380,49 +382,49 @@ class TestEditScope:
 class TestTempAndExemptFiles:
     def test_should_skip_a_wall_of_text_under_slash_tmp(self, box, slash_tmp):
         write_walls(slash_tmp / "notes.md")
-        assert box.write(slash_tmp / "notes.md", env_drop=("TMPDIR",)) == (0, "")
+        assert box.write(slash_tmp / "notes.md", env={"TMPDIR": None}) == (0, "")
 
     def test_should_report_a_wall_of_text_under_slash_tmp_when_asked_to_check_scratch(self, box, slash_tmp):
         write_walls(slash_tmp / "batch.md")
-        ran = box.write(slash_tmp / "batch.md", env_set={"CLAUDE_PROSE_FORMAT_CHECK_SCRATCH": "1"})
+        ran = box.write(slash_tmp / "batch.md", env={"CLAUDE_PROSE_FORMAT_CHECK_SCRATCH": "1"})
         assert ran.code == 2
 
     def test_should_skip_a_wall_of_text_under_private_tmp(self, box, private_tmp):
         write_walls(private_tmp / "notes.md")
-        assert box.write(private_tmp / "notes.md", env_drop=("TMPDIR",)) == (0, "")
+        assert box.write(private_tmp / "notes.md", env={"TMPDIR": None}) == (0, "")
 
     def test_should_skip_a_wall_of_text_under_a_tmpdir_that_points_elsewhere(self, box):
         plain = box.plain_dir()
         write_walls(plain / "notes.md")
-        assert box.write(plain / "notes.md", env_set={"TMPDIR": str(plain)}) == (0, "")
+        assert box.write(plain / "notes.md", env={"TMPDIR": str(plain)}) == (0, "")
 
     def test_should_skip_a_wall_of_text_under_a_tmpdir_spelled_with_a_trailing_slash(self, box):
         plain = box.plain_dir()
         write_walls(plain / "notes.md")
-        ran = box.write(plain / "notes.md", env_set={"TMPDIR": f"{plain}/"})
+        ran = box.write(plain / "notes.md", env={"TMPDIR": f"{plain}/"})
         assert ran.code == 0
 
     def test_should_still_report_a_wall_of_text_in_a_non_temp_dir_named_tmpfiles(self, box):
         plain = box.plain_dir()
         write_walls(plain / "tmpfiles" / "notes.md")
-        assert box.write(plain / "tmpfiles" / "notes.md", env_drop=("TMPDIR",)).code == 2
+        assert box.write(plain / "tmpfiles" / "notes.md", env={"TMPDIR": None}).code == 2
 
     def test_should_still_report_a_wall_of_text_in_a_repo_directory_named_tmpfiles(self, box):
         plain = box.plain_dir()
         git(plain, "init", "-q", ".")
         write_walls(plain / "tmpfiles" / "notes.md")
-        assert box.write(plain / "tmpfiles" / "notes.md", env_drop=("TMPDIR",)).code == 2
+        assert box.write(plain / "tmpfiles" / "notes.md", env={"TMPDIR": None}).code == 2
 
     def test_should_still_report_a_wall_of_text_in_a_work_tree_that_holds_tmpdir(self, box):
         plain = box.plain_dir()
         git(plain, "init", "-q", ".")
         write_walls(plain / "notes.md")
-        assert box.write(plain / "notes.md", env_set={"TMPDIR": str(plain)}).code == 2
+        assert box.write(plain / "notes.md", env={"TMPDIR": str(plain)}).code == 2
 
     def test_should_ignore_an_empty_or_root_tmpdir(self, box):
         plain = box.plain_dir()
         write_walls(plain / "notes.md")
-        assert box.write(plain / "notes.md", env_set={"TMPDIR": "/"}).code == 2
+        assert box.write(plain / "notes.md", env={"TMPDIR": "/"}).code == 2
 
 
 class TestReportShape:
