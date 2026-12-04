@@ -50,9 +50,11 @@ The formal checks run in sequence:
 | Every diagram renders | `check-mermaid-renders.py` | a diagram `mmdc` cannot parse | Always on |
 | Every template section is written | `check-sections.py` | a dropped `## ` heading in either doc | Always on |
 | Every AC has a test | `check-ac-coverage.py`, then `plan-reviewer` | AC↔Test Design coverage | Always on |
+| Every AC has a verification row | `check-tac-verification.py` | a spec `### AC-<n>:` with no row in the plan's `## Verification per TAC` table, or that section missing | Always on |
 | Every cited AC is its task's | `check-ac-task-consistency.py` | a Test Design row citing an AC its own task never declares | Always on |
 | Every test has a task | `check-test-distribution.py` | Test Design↔per-task assignment | Always on |
 | How would this break? | `check-coverage-checklists.py`, then `spec-reviewer` for specs or `plan-reviewer` for plans | checklist completeness + inversion sweep, merged | Always on |
+| Every edge and failure item is covered | `check-ac-item-coverage.py` | an `**E<n>:**`/`**F<n>:**` item no AC's `**Covers:**` line cites and not marked `N/A - <reason>`, or a corner or failure AC citing no item | Always on |
 | PR dependencies form a DAG | `/read-plan-tasks validate-prs` | cyclic, dangling, or duplicate PR-N label in the PR Breakdown | Always on |
 | Task dependencies form a DAG | `/read-plan-tasks validate-tasks` | cyclic, dangling, or duplicate task id in the Task Breakdown | Always on |
 | Task graph fits the PR order | `/read-plan-tasks validate-projection` | a code task in no PR or 2+ PRs, a `[Gate]`/`[Clarify]` task under a PR's `**Tasks**:`, an undefined task id in a PR, or a dependency on a non-ancestor PR's task | Always on |

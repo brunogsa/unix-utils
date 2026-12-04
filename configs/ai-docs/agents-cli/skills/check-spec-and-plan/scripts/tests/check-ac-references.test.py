@@ -104,6 +104,18 @@ def test_should_pass_criteria_bullets_after_a_blank_line_inside_the_task_details
     assert (result.returncode, result.stdout) == (0, "")
 
 
+def test_should_pass_the_criterion_cell_of_a_verification_per_tac_row(tmp_path):
+    # check-tac-verification.py joins each row to its spec
+    # criterion on this first cell.
+    doc = write_doc(
+        tmp_path,
+        "## Verification per TAC\n\n| TAC | Verification level | Why | Proof artifact |\n|---|---|---|---|\n"
+        "| AC-3 | 4 - Whitebox test | pure merge code | `test/merge.spec.ts` |\n",
+    )
+    result = run_checker(doc)
+    assert (result.returncode, result.stdout) == (0, "")
+
+
 def test_should_pass_a_document_that_spells_out_every_behavior(tmp_path):
     doc = write_doc(tmp_path, "- Covers the no-CNPJ rule: the event goes to the DLQ.\n")
     result = run_checker(doc)
@@ -169,6 +181,22 @@ def test_should_flag_a_criterion_cited_after_the_task_details_criteria_field_end
     result = run_checker(doc)
     assert result.returncode == 1
     assert result.stdout == f"{doc}:8: **Verification**: the test proving AC-4\n"
+
+
+def test_should_flag_a_criterion_cited_in_a_later_cell_of_a_verification_per_tac_row(tmp_path):
+    line = "| AC-3 | 4 - Whitebox test | same proof as AC-2 | `test/merge.spec.ts` |"
+    doc = write_doc(tmp_path, f"## Verification per TAC\n\n{line}\n")
+    result = run_checker(doc)
+    assert result.returncode == 1
+    assert result.stdout == f"{doc}:3: {line}\n"
+
+
+def test_should_flag_a_table_row_led_by_a_criterion_outside_the_verification_per_tac_section(tmp_path):
+    line = "| AC-3 | merge rule |"
+    doc = write_doc(tmp_path, f"## Technical Approach\n\n{line}\n")
+    result = run_checker(doc)
+    assert result.returncode == 1
+    assert result.stdout == f"{doc}:3: {line}\n"
 
 
 def test_should_report_hits_from_every_named_file(tmp_path):

@@ -11,6 +11,9 @@ Anchors - the places another gate joins on the ID - are exempt:
     line
     `// AC-<n> - prose, verified by direct-coder diff review,
     no test`
+  - the `AC-<n>` opening the first cell of a table row under
+    the plan's `## Verification per TAC`, the join key
+    check-tac-verification.py reads
   - the bullet lines of a `## Task Details` entry's
     `**Testable Acceptance criteria**` field, read with the
     same rule check-ac-task-consistency.py uses to join them
@@ -39,6 +42,8 @@ USAGE = "usage: check-ac-references.py <doc> [<doc>...]"
 AC_ID = re.compile(r"AC-\d+")
 SECTION_HEADING = re.compile(r"^## ")
 DETAILS_HEADING = re.compile(r"^## Task Details[ \t]*$")
+VERIFICATION_HEADING = re.compile(r"^## Verification per TAC[ \t]*$")
+VERIFICATION_ROW_ANCHOR = re.compile(r"^[ \t]*\|[ \t]*AC-\d+")
 SUMMARY_TASK = re.compile(r"<summary>Task \d+")
 AC_FIELD = re.compile(r"\*\*Testable Acceptance criteria\*\*")
 
@@ -88,13 +93,15 @@ except Exception as error:
 toggle_fence = parse_fences.toggle_fence
 
 
-def strip_anchors(text, is_fenced):
+def strip_anchors(text, is_fenced, is_verification_row):
     """The line with every anchor removed, leaving only the text
     an ID citation would be prose in."""
     if is_fenced:
         if PROSE_MARKER.match(text):
             return ""
         return TRAILING_ANNOTATION.sub("", text)
+    if is_verification_row:
+        text = VERIFICATION_ROW_ANCHOR.sub("", text, count=1)
     for anchor in LINE_ANCHORS:
         text = anchor.sub("", text, count=1)
     return text
@@ -131,6 +138,7 @@ def find_citations(lines):
     fence_len = 0
     in_details = False
     in_ac_field = False
+    in_verification = False
 
     for number, text in enumerate(lines, start=1):
         in_fence, fence_char, fence_len = toggle_fence(
@@ -142,10 +150,12 @@ def find_citations(lines):
             in_details, in_ac_field, is_field_line = read_field_state(
                 text, in_details, in_ac_field
             )
+            if SECTION_HEADING.match(text):
+                in_verification = bool(VERIFICATION_HEADING.match(text))
         if is_field_line:
             continue
 
-        if AC_ID.search(strip_anchors(text, in_fence)):
+        if AC_ID.search(strip_anchors(text, in_fence, in_verification)):
             citations.append(number)
 
     return citations

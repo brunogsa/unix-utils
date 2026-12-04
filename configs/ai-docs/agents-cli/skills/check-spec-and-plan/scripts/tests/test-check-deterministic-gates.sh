@@ -132,7 +132,8 @@ STUB
   local g
   for g in check-mermaid-renders.py check-sections.py check-test-distribution.py \
     check-pr-dag.py check-tasks-dag.py check-pr-task-projection.py check-files-union.py \
-    check-ac-task-consistency.py check-ac-coverage.py check-coverage-checklists.py check-ac-references.py; do
+    check-ac-task-consistency.py check-ac-coverage.py check-tac-verification.py check-coverage-checklists.py \
+    check-ac-item-coverage.py check-ac-references.py; do
     make_stub "$sdd/scripts/$g" "$g" 0
   done
   make_stub "$doc/check-density.sh" check-density.sh 0
@@ -204,13 +205,15 @@ check-pr-task-projection.py $PLAN
 check-files-union.py $PLAN
 check-ac-task-consistency.py $PLAN
 check-ac-coverage.py $PLAN $SPEC
+check-tac-verification.py $PLAN $SPEC
 check-coverage-checklists.py $SPEC
+check-ac-item-coverage.py $SPEC
 check-ac-references.py $PLAN
 check-ac-references.py $SPEC
 EOF2
 )
   assert_eq "should invoke every member in the reference order, plan before spec for check-ac-coverage" "$expected" "$(cat "$CALL_LOG")"
-  assert_eq "should print one line per gate invocation" "22" "$(printf '%s\n' "$RUN_OUT" | grep -c '^PASS ')"
+  assert_eq "should print one line per gate invocation" "24" "$(printf '%s\n' "$RUN_OUT" | grep -c '^PASS ')"
 }
 
 it_should_skip_the_spec_taking_gates_and_report_them_as_skipped_when_given_no_spec() {
@@ -224,7 +227,8 @@ it_should_skip_the_spec_taking_gates_and_report_them_as_skipped_when_given_no_sp
   assert_contains "should report check-coverage-checklists as SKIP" "SKIP exit=- check-coverage-checklists.py" "$RUN_OUT"
   assert_not_contains "should never report a skipped gate as PASS" "PASS exit=0 check-ac-coverage.py" "$RUN_OUT"
   assert_not_contains "should never report the skipped spec gate as PASS" "PASS exit=0 check-coverage-checklists.py" "$RUN_OUT"
-  assert_eq "should skip exactly the nine spec-only invocations" "9" "$(printf '%s\n' "$RUN_OUT" | grep -c '^SKIP ')"
+  assert_contains "should report the plan+spec check-tac-verification as SKIP" "SKIP exit=- check-tac-verification.py" "$RUN_OUT"
+  assert_eq "should skip exactly the eleven spec-taking invocations" "11" "$(printf '%s\n' "$RUN_OUT" | grep -c '^SKIP ')"
 }
 
 it_should_keep_running_after_a_failing_gate_show_its_output_and_exit_non_zero() {
@@ -347,6 +351,7 @@ check-bullet-structure.py $SPEC
 check-hard-wrap.py $SPEC
 check-sections.py $SPEC $TREE/template-fixtures/spec-template.md
 check-coverage-checklists.py $SPEC
+check-ac-item-coverage.py $SPEC
 check-ac-references.py $SPEC
 EOF2
 )

@@ -119,7 +119,15 @@ def list_gates(docs):
         doc_gate(
             GATE, "plan+spec", "check-ac-coverage.py", plan and spec, [script("check-ac-coverage.py"), plan, spec]
         ),
+        doc_gate(
+            GATE,
+            "plan+spec",
+            "check-tac-verification.py",
+            plan and spec,
+            [script("check-tac-verification.py"), plan, spec],
+        ),
         doc_gate(GATE, "spec", "check-coverage-checklists.py", spec, [script("check-coverage-checklists.py"), spec]),
+        doc_gate(GATE, "spec", "check-ac-item-coverage.py", spec, [script("check-ac-item-coverage.py"), spec]),
         doc_gate(GATE, "plan", "check-ac-references.py", plan, [script("check-ac-references.py"), plan]),
         doc_gate(GATE, "spec", "check-ac-references.py", spec, [script("check-ac-references.py"), spec]),
     ]
