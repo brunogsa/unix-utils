@@ -67,7 +67,8 @@ def test_runs_the_tdd_coder_commit_evidence_gate_on_every_codex_shell_command():
 
 def test_runs_the_tdd_coder_pin_store_screen_on_every_codex_apply_patch_edit():
     # apply_patch is how a Codex tdd-coder would write a forged
-    # RED pin, and a crash here must block like the other guards.
+    # RED pin, and a crash here must block like the other
+    # guards.
     assert TDD_CODER_PATCH_GATE_COMMAND in commands_for_matcher("PreToolUse", "apply_patch")
 
 
