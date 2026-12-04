@@ -27,12 +27,19 @@ from quality_metrics.deferred import DEFERRED_LABEL
 from quality_metrics.mutation import (
     BatchResult,
     StrykerTools,
+    estimate_javascript_file,
     jest_runner_options,
     measure_javascript_mutation,
     related_tests,
     run_stryker_batch,
     stryker_config,
     survivors_from_report,
+)
+from quality_metrics.mutation_budget import (
+    ASSUMED_MUTANTS_PER_LINE,
+    ESTIMATE_FORMULA,
+    TEST_TIME_SOURCE,
+    MutationEstimate,
 )
 from quality_metrics.sourcing import MAX_RELATED_SPECS_PER_SOURCE
 from quality_metrics.tools import ToolError
@@ -625,3 +632,181 @@ class TestCannotRunAsk:
 
     def test_says_no_output_for_an_empty_message(self):
         assert cannot_run_ask("mutmut", ["a.py"], "")["reason"].endswith(": no output")
+
+
+def estimates_by_path(estimates):
+    """An estimator handing each path its `(test seconds,
+    mutants)` from `estimates`."""
+    def estimate(tree, path, ranges, deadline):
+        test_seconds, mutants = estimates[path]
+        return MutationEstimate(
+            test_seconds=test_seconds, mutants=mutants,
+            mutant_source="stryker dry run", test_time_source=TEST_TIME_SOURCE,
+        )
+
+    return estimate
+
+
+def recording_batch(calls):
+    def run_batch(tree, path, ranges, deadline):
+        calls.append(path)
+        return BatchResult(killed=3, survivors=[])
+
+    return run_batch
+
+
+class TestMutationBudget:
+    def test_runs_the_stryker_batch_when_the_estimate_fits_the_budget(self):
+        calls = []
+
+        measure_javascript_mutation(
+            Path("/tree"), {"src/cart.ts": [(4, 9)]}, time.monotonic() + 300,
+            run_batch=recording_batch(calls), estimate=estimates_by_path({"src/cart.ts": (2.5, 40)}),
+            budget_seconds=300,
+        )
+
+        assert calls == ["src/cart.ts"]
+
+    def test_records_the_formula_and_both_inputs_of_the_estimate_of_a_file_that_ran(self):
+        result = measure_javascript_mutation(
+            Path("/tree"), {"src/cart.ts": [(4, 9)]}, time.monotonic() + 300,
+            run_batch=recording_batch([]), estimate=estimates_by_path({"src/cart.ts": (2.5, 40)}),
+            budget_seconds=300,
+        )
+
+        assert result["mutation_estimates"] == [{
+            "file": "src/cart.ts", "test_seconds": 2.5, "test_time_source": TEST_TIME_SOURCE,
+            "mutants": 40, "mutant_source": "stryker dry run", "formula": ESTIMATE_FORMULA,
+            "estimate_seconds": 100.0, "budget_seconds": 300, "ran": True,
+        }]
+
+    def test_runs_no_stryker_batch_when_the_estimate_exceeds_the_budget(self):
+        calls = []
+
+        measure_javascript_mutation(
+            Path("/tree"), {"src/cart.ts": [(4, 9)]}, time.monotonic() + 300,
+            run_batch=recording_batch(calls), estimate=estimates_by_path({"src/cart.ts": (4.2, 120)}),
+            budget_seconds=300,
+        )
+
+        assert calls == []
+
+    def test_records_a_failing_not_run_finding_quoting_the_estimate_when_it_exceeds_the_budget(self):
+        result = measure_javascript_mutation(
+            Path("/tree"), {"src/cart.ts": [(4, 9)]}, time.monotonic() + 300,
+            run_batch=recording_batch([]), estimate=estimates_by_path({"src/cart.ts": (4.2, 120)}),
+            budget_seconds=300,
+        )
+
+        assert result["surviving_mutants"] == [{
+            "file": "src/cart.ts", "line": 4, "metric": "mutation", "value": 1, "limit": 0,
+            "scope": "file", "mutator": None, "replacement": None,
+            "status": "mutation: not run, estimate 8.4 min (test time 4.2 s x 120 mutants)",
+            "mutant_source": "stryker dry run",
+        }]
+
+    def test_runs_files_in_order_until_their_summed_estimates_no_longer_fit_the_budget(self):
+        calls = []
+        estimate = estimates_by_path({"a.ts": (2.0, 50), "b.ts": (2.0, 50), "c.ts": (3.0, 50)})
+
+        result = measure_javascript_mutation(
+            Path("/tree"), {"c.ts": [(1, 2)], "b.ts": [(1, 2)], "a.ts": [(1, 2)]}, time.monotonic() + 300,
+            run_batch=recording_batch(calls), estimate=estimate, budget_seconds=300,
+        )
+
+        assert calls == ["a.ts", "b.ts"]
+        assert [item["file"] for item in result["surviving_mutants"]] == ["c.ts"]
+
+    def test_fails_the_file_and_asks_for_stryker_when_the_estimate_cannot_start_stryker(self):
+        calls = []
+
+        def missing_stryker(tree, path, ranges, deadline):
+            raise ToolError("'stryker' is not installed; run install.sh")
+
+        result = measure_javascript_mutation(
+            Path("/tree"), {"src/cart.ts": [(4, 9)]}, time.monotonic() + 300,
+            run_batch=recording_batch(calls), estimate=missing_stryker, budget_seconds=300,
+        )
+
+        [record] = result["surviving_mutants"]
+        assert (calls, record["status"], record["pessimistic"]) == ([], "stryker could not run", True)
+        [ask] = result["asks"]
+        assert (ask["tool"], ask["failed_paths"]) == ("stryker", ["src/cart.ts"])
+        assert "not installed" in ask["reason"]
+
+
+ESTIMATED_SOURCE = """export function discount(total: number): number {
+  // ten off a big total
+
+  return total > 100 ? total - 10 : total;
+}
+"""
+
+INSTRUMENTED_LOG = (
+    "12:00:01 (4242) INFO ProjectReader Found 1 of 3 file(s) to be mutated.\n"
+    "12:00:02 (4242) INFO Instrumenter Instrumented 1 source file(s) with 14 mutant(s)\n"
+    "12:00:05 (4242) INFO DryRunExecutor Initial test run succeeded. Ran 2 tests in 3 seconds.\n"
+)
+
+
+class FakeStrykerDryRun:
+    """Stands in for `run_until` running Stryker's dry run:
+    keeps the config it was given and prints `stdout`."""
+
+    def __init__(self, stdout, returncode=0):
+        self.stdout, self.returncode, self.config = stdout, returncode, None
+
+    def __call__(self, command, deadline, cwd, env):
+        self.config = json.loads(Path(command[2]).read_text())
+        return type("R", (), {"killed": False, "returncode": self.returncode, "stdout": self.stdout, "stderr": ""})()
+
+
+@pytest.fixture
+def estimate_in_workspace(tmp_path):
+    """Estimates core/src/discount.ts lines 2-4 with a fake
+    Stryker printing `stdout`, under a clock reading 10.0 s
+    then 13.5 s; returns the fake and the estimate."""
+    def run(stdout, returncode=0):
+        tree = write_tree(tmp_path / "tree", {**WORKSPACE_FILES, "core/src/discount.ts": ESTIMATED_SOURCE})
+        fake = FakeStrykerDryRun(stdout, returncode)
+        tools = StrykerTools(list_tests=lambda tree, path: [str(tree / "core/test/discount.spec.ts")], run=fake)
+        readings = iter([10.0, 13.5])
+        estimate = estimate_javascript_file(
+            tree, "core/src/discount.ts", [(2, 4)], time.monotonic() + 60,
+            tools=tools, clock=lambda: next(readings),
+        )
+        return fake, estimate
+
+    return run
+
+
+class TestStrykerEstimate:
+    def test_runs_stryker_as_a_dry_run_that_mutates_only_the_changed_lines(self, estimate_in_workspace):
+        fake, _ = estimate_in_workspace(INSTRUMENTED_LOG)
+
+        assert (fake.config["dryRunOnly"], fake.config["mutate"]) == (True, ["src/discount.ts:2-4"])
+
+    def test_takes_the_test_time_from_the_wall_time_of_the_dry_run(self, estimate_in_workspace):
+        _, estimate = estimate_in_workspace(INSTRUMENTED_LOG)
+
+        assert estimate.test_seconds == 3.5
+
+    def test_counts_the_mutants_stryker_instruments_on_the_changed_lines(self, estimate_in_workspace):
+        _, estimate = estimate_in_workspace(INSTRUMENTED_LOG)
+
+        assert (estimate.mutants, estimate.mutant_source) == (14, "stryker dry run")
+
+    def test_falls_back_to_changed_executable_lines_times_the_assumed_mutants_per_line_when_stryker_prints_no_count(
+        self, estimate_in_workspace,
+    ):
+        _, estimate = estimate_in_workspace("12:00:05 (4242) INFO DryRunExecutor Initial test run succeeded.\n")
+
+        assert estimate.mutants == 1 * ASSUMED_MUTANTS_PER_LINE
+        assert estimate.mutant_source == (
+            f"estimated as 1 changed executable lines x {ASSUMED_MUTANTS_PER_LINE} mutants per line "
+            "(assumed: no documented per-line count): Stryker printed no mutant count"
+        )
+
+    def test_raises_a_tool_error_quoting_stryker_when_the_dry_run_fails(self, estimate_in_workspace):
+        with pytest.raises(ToolError, match="Initial test run failed"):
+            estimate_in_workspace("12:00:05 (4242) ERROR DryRunExecutor Initial test run failed.\n", returncode=1)

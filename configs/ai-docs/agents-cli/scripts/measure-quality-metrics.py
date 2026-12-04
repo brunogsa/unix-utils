@@ -298,6 +298,7 @@ def _parse_arguments(arguments):
     parser.add_argument("--mutation", action="store_true",
                         help="with --diff, also mutate the changed lines and "
                              "report the survivors (up to 5 minutes)")
+    parser.add_argument("--mutation-budget", type=float, metavar="SECONDS")
     parser.add_argument("--source-only", action="store_true",
                         help="measure every declared metric but mutation from the head ref, "
                              "without the repo's test or coverage run; a failed tool fails its metric")

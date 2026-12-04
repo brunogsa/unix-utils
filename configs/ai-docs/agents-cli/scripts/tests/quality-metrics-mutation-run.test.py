@@ -6,7 +6,9 @@ type-only file or a barrel of re-exports has no mutant at all,
 so neither is run nor listed in any mutation record.
 """
 
+import json
 import sys
+import time
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,12 +17,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_support import (
     SCRIPTS_DIR,
+    commit_all,
     coverage_records_of,
     coverage_run_for,
     git,
     head_of,
     install_global_collector,
     install_repo_tool_that_always_times_out,
+    load_measure_script,
     make_repo,
 )
 
@@ -28,11 +32,12 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 
 import pytest
 
-from quality_metrics import mutation
+from quality_metrics import mutation, mutation_python
 from quality_metrics.declaration import Declaration, Language
 from quality_metrics.failures import TimeoutPolicy
 from quality_metrics.touched import Target
 from quality_metrics.mutation import BatchResult
+from quality_metrics.mutation_budget import MutationEstimate
 from quality_metrics.mutation_run import run_mutation
 from quality_metrics.static_run import StaticRun
 
@@ -70,6 +75,12 @@ export { buildLines } from './build-lines';
 """
 
 
+def fitting_estimate(tree, path, ranges, deadline):
+    """An estimate of one second, which fits any budget the
+    tests here set."""
+    return MutationEstimate(test_seconds=0.5, mutants=2, mutant_source="stryker dry run")
+
+
 @pytest.fixture
 def mutated_paths(tmp_path, monkeypatch):
     """Runs the mutation phase over `files` (repo path to text),
@@ -85,6 +96,7 @@ def mutated_paths(tmp_path, monkeypatch):
         mutation, "measure_javascript_mutation",
         partial(mutation.measure_javascript_mutation, run_batch=record_batch),
     )
+    monkeypatch.setattr(mutation, "estimate_javascript_file", fitting_estimate)
 
     def run(files):
         git(tmp_path, "init", "--quiet", "--initial-branch=main")
@@ -257,6 +269,7 @@ def tree_during_mutation(tmp_path, monkeypatch):
             mutation, "measure_javascript_mutation",
             partial(mutation.measure_javascript_mutation, run_batch=read_batch),
         )
+        monkeypatch.setattr(mutation, "estimate_javascript_file", fitting_estimate)
         repo = make_repo(tmp_path, {"src/discount.ts": DISCOUNT_SOURCE, **files})
         base_ref, head_ref = _tree_refs(repo, mode)
         after_commit(repo)
@@ -342,3 +355,127 @@ def test_keeps_the_head_ref_copy_of_a_file_the_working_tree_now_ignores_beside_a
     )
 
     assert read == {"src/assets/integrator.json": OPENAPI_BUNDLE, "src/assets/schema.json": '{"type": "object"}\n'}
+
+
+class RecordingMeasure:
+    """Stands in for one language's mutation tool: records the
+    deadline and options it was handed and returns `estimates`
+    as its estimate entries."""
+
+    def __init__(self, estimates=()):
+        self.deadline, self.options, self.estimates = None, None, list(estimates)
+
+    def __call__(self, tree, changed, deadline, **options):
+        self.deadline, self.options = deadline, options
+        return {
+            "surviving_mutants": [], "mutants_not_run": [], "mutation_summary": {},
+            "mutation_estimates": self.estimates,
+        }
+
+
+@pytest.fixture
+def budgeted_mutation_phase(tmp_path, monkeypatch):
+    """Runs the mutation phase on one changed TS source with a
+    recording Stryker stand-in; returns the stand-in and the
+    phase's result."""
+    def run(estimates=(), **budget):
+        measure = RecordingMeasure(estimates)
+        monkeypatch.setattr(mutation, "measure_javascript_mutation", measure)
+        repo = make_repo(tmp_path, {"src/discount.ts": DISCOUNT_SOURCE})
+        setup = SimpleNamespace(
+            declaration=TS_MUTATION_DECLARATION,
+            static_run=SimpleNamespace(repo_dir=repo, tree=lambda: repo),
+            coverage_run=SimpleNamespace(),
+        )
+        result = run_mutation(setup, {"src/discount.ts": None}, {"src/discount.ts": "ts"}, **budget)
+        return measure, result
+
+    return run
+
+
+class TestMutationBudgetOfThePhase:
+    def test_hands_stryker_a_deadline_the_caller_set_budget_away(self, budgeted_mutation_phase):
+        started = time.monotonic()
+
+        measure, _ = budgeted_mutation_phase(budget_seconds=60)
+
+        assert started + 60 <= measure.deadline <= time.monotonic() + 60
+
+    def test_hands_stryker_the_seconds_left_of_the_caller_set_budget(self, budgeted_mutation_phase):
+        measure, _ = budgeted_mutation_phase(budget_seconds=60)
+
+        assert 55 < measure.options["budget_seconds"] <= 60
+
+    def test_hands_stryker_the_dry_run_estimator(self, budgeted_mutation_phase):
+        measure, _ = budgeted_mutation_phase()
+
+        assert measure.options["estimate"] is mutation.estimate_javascript_file
+
+    def test_collects_each_files_estimate_into_the_phase_result(self, budgeted_mutation_phase):
+        entry = {"file": "src/discount.ts", "estimate_seconds": 12.0, "ran": True}
+
+        _, result = budgeted_mutation_phase(estimates=[entry])
+
+        assert result["mutation_estimates"] == [entry]
+
+
+PYTHON_MUTATION_DECLARATION = """\
+excluded_paths: []
+ignored_extensions: [.md, .json, .yaml, .toml]
+per_unit: []
+languages:
+  python:
+    extensions: [.py]
+    metrics: [mutation]
+"""
+
+CART_MODULE = "def total(items):\n    return sum(items)\n"
+
+
+@pytest.fixture
+def source_only_mutation_run(tmp_path, monkeypatch, capsys):
+    """Runs the measuring CLI with `arguments` on a committed
+    change to cart.py, with a recording mutmut stand-in; returns
+    the exit code, the stand-in and the JSON report, or None
+    when the run printed none."""
+    def run(*arguments):
+        measure = RecordingMeasure()
+        monkeypatch.setattr(mutation_python, "measure_python_mutation", measure)
+        repo = make_repo(tmp_path, {"cart.py": CART_MODULE})
+        base = head_of(repo)
+        (repo / "cart.py").write_text(CART_MODULE + "\n\ndef count(items):\n    return len(items)\n")
+        commit_all(repo, "add count")
+        monkeypatch.chdir(repo)
+        declaration = tmp_path / "quality-metrics.yaml"
+        declaration.write_text(PYTHON_MUTATION_DECLARATION)
+        try:
+            code = load_measure_script().main(
+                ["--diff", f"{base}...HEAD", *arguments, "--declaration", str(declaration)]
+            )
+        except SystemExit as stopped:
+            code = stopped.code
+        out = capsys.readouterr().out
+        return code, measure, json.loads(out) if out.strip() else None
+
+    return run
+
+
+class TestMutationOnTheCommandLine:
+    def test_runs_mutation_on_a_source_only_diff_within_the_mutation_budget(self, source_only_mutation_run):
+        _, measure, _ = source_only_mutation_run("--source-only", "--mutation", "--mutation-budget", "60")
+
+        assert measure.options is not None
+        assert measure.options["budget_seconds"] <= 60
+
+    def test_lists_mutation_as_measured_rather_than_omitted_on_a_source_only_mutation_run(
+        self, source_only_mutation_run,
+    ):
+        _, _, report = source_only_mutation_run("--source-only", "--mutation")
+
+        assert report is not None
+        assert "mutation" not in report["omitted_measurements"]
+
+    def test_rejects_a_mutation_budget_without_mutation_as_a_usage_error(self, source_only_mutation_run):
+        code, measure, _ = source_only_mutation_run("--mutation-budget", "60")
+
+        assert (code, measure.options) == (2, None)

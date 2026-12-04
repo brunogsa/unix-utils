@@ -20,6 +20,7 @@ from typing import Callable, NamedTuple
 from quality_metrics.deadline import run_until
 from quality_metrics.cannot_run import MUTATION_LIMIT, cannot_run_ask, cannot_run_record
 from quality_metrics.mutation import NOT_RUN_LABEL
+from quality_metrics.mutation_budget import MutationEstimate
 from quality_metrics.python_test_selection import copy_into_mutants, imported_file, python_test_texts
 from quality_metrics.tools import ToolError, run_command
 
@@ -363,7 +364,11 @@ def _not_run_records(path, ranges):
     ]
 
 
-def measure_python_mutation(tree, changed, deadline, tools=MutmutTools()):
+def estimate_python_file(tree, path, ranges, deadline, run=run_until, clock=time.monotonic):
+    return MutationEstimate(test_seconds=0.0, mutants=0, mutant_source="")
+
+
+def measure_python_mutation(tree, changed, deadline, tools=MutmutTools(), estimate=None, budget_seconds=None):
     """Surviving mutants, not-run ranges, a summary and any asks
     for the changed Python files; `changed` maps a path to its
     changed line ranges.

@@ -20,8 +20,10 @@ import pytest
 from quality_metrics.deadline import DeadlineResult
 from quality_metrics.deferred import DEFERRED_LABEL
 from quality_metrics.mutation import NOT_RUN_LABEL
+from quality_metrics.mutation_budget import ASSUMED_MUTANTS_PER_LINE, MutationEstimate
 from quality_metrics.mutation_python import (
     MutmutTools,
+    estimate_python_file,
     measure_python_mutation,
     run_mutmut_batch,
 )
@@ -448,3 +450,110 @@ class TestMutmutCannotRun:
         assert [item["file"] for item in result["surviving_mutants"]] == ["pkg/mod.py"]
         [ask] = result["asks"]
         assert "boom" in ask["reason"]
+
+
+class FakePytestRun:
+    """Stands in for `run_until` running the related tests:
+    records each call and ends with `returncode`."""
+
+    def __init__(self, returncode=0, stdout="2 passed in 0.31s\n"):
+        self.calls, self.returncode, self.stdout = [], returncode, stdout
+
+    def __call__(self, command, deadline, cwd, env):
+        self.calls.append((command, Path(cwd)))
+        return DeadlineResult(killed=False, returncode=self.returncode, stdout=self.stdout)
+
+
+@pytest.fixture
+def python_estimate(tmp_path):
+    """Estimates pkg/price.py lines 2-3 with a fake test run,
+    under a clock reading 20.0 s then 21.25 s; returns the tree,
+    the fake and the estimate."""
+    def run(fake):
+        tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE}, WEAK_TEST)
+        readings = iter([20.0, 21.25])
+        estimate = estimate_python_file(
+            str(tree), "pkg/price.py", [(2, 3)], time.monotonic() + FIVE_MINUTES,
+            run=fake, clock=lambda: next(readings),
+        )
+        return tree, fake, estimate
+
+    return run
+
+
+class TestMutmutEstimate:
+    def test_runs_the_tests_naming_the_changed_file_once_with_pytest(self, python_estimate):
+        tree, fake, _ = python_estimate(FakePytestRun())
+
+        [(command, cwd)] = fake.calls
+        assert (command[-3:], cwd) == (["-m", "pytest", "tests/test_price.py"], tree)
+
+    def test_takes_the_test_time_from_the_wall_time_of_that_run(self, python_estimate):
+        _, _, estimate = python_estimate(FakePytestRun())
+
+        assert estimate.test_seconds == 1.25
+
+    def test_estimates_mutants_from_changed_executable_lines_saying_mutmut_cannot_list_them(self, python_estimate):
+        _, _, estimate = python_estimate(FakePytestRun())
+
+        assert estimate.mutants == 2 * ASSUMED_MUTANTS_PER_LINE
+        assert estimate.mutant_source == (
+            f"estimated as 2 changed executable lines x {ASSUMED_MUTANTS_PER_LINE} mutants per line "
+            "(assumed: no documented per-line count): mutmut cannot list mutants without running them"
+        )
+
+    def test_raises_a_tool_error_quoting_pytest_when_the_related_tests_fail(self, python_estimate):
+        with pytest.raises(ToolError, match="1 failed"):
+            python_estimate(FakePytestRun(returncode=1, stdout="E   assert 150 == 140\n1 failed in 0.20s\n"))
+
+
+def fixed_python_estimate(test_seconds, mutants):
+    def estimate(tree, path, ranges, deadline):
+        return MutationEstimate(test_seconds=test_seconds, mutants=mutants, mutant_source="estimated")
+
+    return estimate
+
+
+class TestMutmutBudget:
+    def test_runs_no_mutmut_when_the_estimate_exceeds_the_budget(self, tmp_path):
+        tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE}, WEAK_TEST)
+        mutmut_calls = FakePytestRun()
+        tools = MutmutTools(run=mutmut_calls, results=lambda tree: "", show=lambda tree, name: "")
+
+        measure_python_mutation(
+            str(tree), {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES, tools,
+            estimate=fixed_python_estimate(6.0, 80), budget_seconds=FIVE_MINUTES,
+        )
+
+        assert mutmut_calls.calls == []
+
+    def test_records_a_failing_not_run_finding_quoting_the_estimate_when_it_exceeds_the_budget(self, tmp_path):
+        tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE}, WEAK_TEST)
+        tools = MutmutTools(run=FakePytestRun(), results=lambda tree: "", show=lambda tree, name: "")
+
+        result = measure_python_mutation(
+            str(tree), {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES, tools,
+            estimate=fixed_python_estimate(6.0, 80), budget_seconds=FIVE_MINUTES,
+        )
+
+        [record] = result["surviving_mutants"]
+        assert (record["file"], record["value"], record["limit"], record["status"]) == (
+            "pkg/price.py", 1, 0, "mutation: not run, estimate 8.0 min (test time 6.0 s x 80 mutants)",
+        )
+
+    def test_fails_the_file_and_asks_for_mutmut_when_the_estimate_cannot_start_uv(self, tmp_path):
+        tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE}, WEAK_TEST)
+
+        def missing_uv(tree, path, ranges, deadline):
+            raise ToolError("'uv' is not installed; run install.sh")
+
+        tools = MutmutTools(run=FakePytestRun(), results=lambda tree: "", show=lambda tree, name: "")
+        result = measure_python_mutation(
+            str(tree), {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES, tools,
+            estimate=missing_uv, budget_seconds=FIVE_MINUTES,
+        )
+
+        [record] = result["surviving_mutants"]
+        assert (record["status"], record["pessimistic"]) == ("mutmut could not run", True)
+        [ask] = result["asks"]
+        assert (ask["tool"], ask["failed_paths"]) == ("mutmut", ["pkg/price.py"])

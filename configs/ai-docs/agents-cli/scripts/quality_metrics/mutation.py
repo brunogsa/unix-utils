@@ -20,6 +20,7 @@ from quality_metrics.cannot_run import MUTATION_LIMIT, cannot_run_ask, cannot_ru
 from quality_metrics.deadline import run_until
 from quality_metrics.gate_inputs import config_names
 from quality_metrics.jest_specs import specs_by_stem
+from quality_metrics.mutation_budget import MutationEstimate
 from quality_metrics.sourcing import (
     declared_ignore_patterns, jest_env, jest_workspace_of, related_specs, specs_exercising, without_ignored_specs,
 )
@@ -212,7 +213,13 @@ def _not_run_records(path, ranges):
     ]
 
 
-def measure_javascript_mutation(tree, changed, deadline, run_batch=run_stryker_batch):
+def estimate_javascript_file(tree, path, ranges, deadline, tools=StrykerTools(), clock=time.monotonic):
+    return MutationEstimate(test_seconds=0.0, mutants=0, mutant_source="")
+
+
+def measure_javascript_mutation(
+    tree, changed, deadline, run_batch=run_stryker_batch, estimate=None, budget_seconds=None,
+):
     """Surviving mutants, not-run ranges and a summary for the
     changed JS/TS files; `changed` maps a path to its changed
     line ranges.
