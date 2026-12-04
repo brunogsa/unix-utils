@@ -11,7 +11,7 @@ hooks:
     - matcher: "Write|Edit|Bash"
       hooks:
         - type: command
-          command: "bash ~/unix-utils/configs/ai-docs/agents-cli/hooks/check-reviewer-writes.sh"
+          command: "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/check-reviewer-writes.py || exit 2"
 ---
 
 ## Objective
@@ -63,7 +63,7 @@ Deciding what may be cut, merged, or extracted without losing a rule is judgment
 
 ## Report format
 
-Persist the menu to the caller's verdict path, else `verdict_performance-check.md`, in the repo path. The `verdict_` prefix is load-bearing: `check-reviewer-writes.sh` denies every other basename at the tool layer, and the harness swallows a `report_`- or `findings_`-stemmed write before that hook ever runs.
+Persist the menu to the caller's verdict path, else `verdict_performance-check.md`, in the repo path. The `verdict_` prefix is load-bearing: `check-reviewer-writes.py` denies every other basename at the tool layer, and the harness swallows a `report_`- or `findings_`-stemmed write before that hook ever runs.
 
 Per offending file, give its measured count against budget, then the candidates in the skill's width, grouping and quoting terms. Each carries the verified count it lands, why you suggest it, and what the user misses if they apply it.
 

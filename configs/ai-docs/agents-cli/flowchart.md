@@ -703,7 +703,7 @@ The three fixer permissions use inline commands in their agent definitions. The 
 ```mermaid
 flowchart TB
     n1[["reviewer"]]
-    n2{{"check-reviewer-writes.sh"}}
+    n2{{"check-reviewer-writes.py"}}
     n3[["plan-reviewer"]]
     n4[["spec-reviewer"]]
     n5[["test-reviewer"]]

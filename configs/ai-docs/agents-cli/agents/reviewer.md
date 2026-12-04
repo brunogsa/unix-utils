@@ -10,7 +10,7 @@ hooks:
     - matcher: "Write|Edit|Bash"
       hooks:
         - type: command
-          command: "bash ~/unix-utils/configs/ai-docs/agents-cli/hooks/check-reviewer-writes.sh"
+          command: "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/check-reviewer-writes.py || exit 2"
 ---
 
 ## Objective

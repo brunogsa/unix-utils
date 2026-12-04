@@ -80,4 +80,4 @@ Otherwise dispatch the [shared review tails](../../review-fix-diff/SKILL.md).
 
 Pass `<BASE_REF>` = `<BATCH_BASE_SHA>` and no `<SPEC_PLAN_PATHS>`, since this flow has no spec/plan.
 
-The tails are report-only (the `check-reviewer-writes.sh` PreToolUse hook enforces it), so they need no new lint/test gate.
+The tails are report-only (the `check-reviewer-writes.py` PreToolUse hook enforces it), so they need no new lint/test gate.

@@ -78,7 +78,7 @@ Every `convert` verdict below targets `py` - no script in either repo carries a 
 | `configs/ai-docs/agents-cli/hooks/post-tmux-attention-notification.sh` | convert | py | jq; 174 lines (>128) | Converted to `post-tmux-attention-notification.py` - conversion already done |
 | `configs/ai-docs/agents-cli/hooks/post-tmux-retitle-reminder-after-compaction.sh` | convert | py | jq+here-doc | Converted to `post-tmux-retitle-reminder-after-compaction.py` - conversion already done |
 | `configs/ai-docs/agents-cli/hooks/post-tmux-title-reminder.sh` | convert | py | jq+here-doc | Converted to `post-tmux-title-reminder.py` - conversion already done |
-| `configs/ai-docs/agents-cli/hooks/check-reviewer-writes.sh` | stays-sh | py | per-call hook exemption (fires every tool call) | - |
+| `configs/ai-docs/agents-cli/hooks/check-reviewer-writes.sh` | stays-sh | py | per-call hook exemption (fires every tool call) | Converted to `check-reviewer-writes.py` - conversion already done despite the per-call exemption, since the hook fires only on a reviewer agent's own tool calls; the `.sh` is a forwarding shim for older sessions |
 | `configs/ai-docs/agents-cli/hooks/tests/test-check-agent-contracts-before-stop.sh` | convert | py | jq; 167 lines (>128) | Delete - subject already converted to `check-agent-contracts-before-stop.py` |
 | `configs/ai-docs/agents-cli/hooks/tests/test-claude-comment-format-stop-hook.sh` | convert | py | jq; 255 lines (>128) | Delete alongside subject's conversion |
 | `configs/ai-docs/agents-cli/hooks/tests/test-post-skill-reload-reminder.sh` | convert | py | jq | Delete alongside subject's conversion |
