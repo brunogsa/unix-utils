@@ -49,6 +49,7 @@ def isolated_gate(tmp_path, checker_source=None, entry=GATE):
     hooks = tmp_path / "isolated-hooks"
     hooks.mkdir(exist_ok=True)
     shutil.copy(GATE, hooks / GATE.name)
+    shutil.copytree(HOOKS_DIR / "lib", hooks / "lib", dirs_exist_ok=True)
     if entry != GATE:
         shutil.copy(entry, hooks / entry.name)
     if checker_source is not None:
