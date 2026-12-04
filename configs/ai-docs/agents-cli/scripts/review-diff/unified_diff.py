@@ -5,7 +5,8 @@ import sys
 DEV_NULL = b"/dev/null"
 QUOTED_NAME = re.compile(rb'"(?:[^"\\]|\\.)*"', re.DOTALL)
 ESCAPE = re.compile(rb"\\([0-3][0-7]{2}|.)", re.DOTALL)
-C_ESCAPES = {b"a": b"\a", b"b": b"\b", b"t": b"\t", b"n": b"\n", b"v": b"\v", b"f": b"\f", b"r": b"\r"}
+CONTROL_BYTE = re.compile(rb"[\x00-\x1f\x7f]")
+C_ESCAPES ={b"a": b"\a", b"b": b"\b", b"t": b"\t", b"n": b"\n", b"v": b"\v", b"f": b"\f", b"r": b"\r"}
 
 
 def read_diff(source):
@@ -22,10 +23,16 @@ def get_unescaped_byte(escape):
     return C_ESCAPES.get(code, code)
 
 
+def get_octal_escape(control_byte):
+    """Re-escape a control byte so a path cannot start a new line in a list file."""
+    return b"\\%03o" % control_byte.group()[0]
+
+
 def get_unquoted_name(name):
     if not QUOTED_NAME.fullmatch(name):
         return name
-    return ESCAPE.sub(get_unescaped_byte, name[1:-1])
+    decoded = ESCAPE.sub(get_unescaped_byte, name[1:-1])
+    return CONTROL_BYTE.sub(get_octal_escape, decoded)
 
 
 def get_side_path(label, prefix):

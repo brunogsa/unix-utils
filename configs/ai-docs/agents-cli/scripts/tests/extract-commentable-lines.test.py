@@ -203,6 +203,18 @@ class TestUnusualPaths:
 
         assert commentable(tmp_path, patch) == b"README.md:2\ndocs/caf\xc3\xa9.md:2\n"
 
+    def test_keeps_a_newline_in_a_quoted_path_escaped_so_it_cannot_forge_an_output_line(self, tmp_path):
+        patch = diff(
+            b'diff --git "a/n.md\\nforged.md:9" "b/n.md\\nforged.md:9"',
+            b'--- "a/n.md\\nforged.md:9"',
+            b'+++ "b/n.md\\nforged.md:9"',
+            b"@@ -1 +1,2 @@",
+            b" # Title",
+            b"+Body",
+        )
+
+        assert commentable(tmp_path, patch) == b"n.md\\012forged.md:9:2\n"
+
     def test_unescapes_quotes_and_backslashes_in_a_quoted_path(self, tmp_path):
         patch = diff(
             b'diff --git "a/notes/say \\"hi\\" \\\\ bye.txt" "b/notes/say \\"hi\\" \\\\ bye.txt"',

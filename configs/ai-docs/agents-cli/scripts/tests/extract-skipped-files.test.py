@@ -125,6 +125,28 @@ class TestBinaryFiles:
 
         assert skipped(tmp_path, patch) == (b"img/caf\xc3\xa9.png\n", b"")
 
+    def test_keeps_a_newline_in_a_quoted_binary_path_escaped_so_it_cannot_forge_a_list_line(self, tmp_path):
+        patch = diff(
+            b'diff --git "a/x.png\\nsecrets/key.pem" "b/x.png\\nsecrets/key.pem"',
+            b"index 6666666..7777777 100644",
+            b'Binary files "a/x.png\\nsecrets/key.pem" and "b/x.png\\nsecrets/key.pem" differ',
+        )
+
+        assert skipped(tmp_path, patch) == (b"x.png\\012secrets/key.pem\n", b"")
+
+    def test_keeps_a_carriage_return_in_a_quoted_deleted_path_escaped(self, tmp_path):
+        patch = diff(
+            b'diff --git "a/old\\rname.txt" "b/old\\rname.txt"',
+            b"deleted file mode 100644",
+            b"index 9f8e7d6..0000000",
+            b'--- "a/old\\rname.txt"',
+            b"+++ /dev/null",
+            b"@@ -1 +0,0 @@",
+            b"-gone",
+        )
+
+        assert skipped(tmp_path, patch) == (b"", b"old\\015name.txt\n")
+
 
 class TestDeletedFiles:
     def test_lists_a_deleted_binary_file_in_both_lists(self, tmp_path):
