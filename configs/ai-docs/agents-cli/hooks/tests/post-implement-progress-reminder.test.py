@@ -195,16 +195,48 @@ class TestBatchEndDirective:
         assert "has PR 'pr2' mid-flight (state phase: 'tasks')" in directive
         assert "1 more unit(s) remain after this one." in directive
 
-    @pytest.mark.parametrize("tasks", [
-        [{"id": "31", "status": "pending"}, "task-42"],
-        [{"id": {"number": 31}, "status": "pending"}],
-        [{"id": ["31"], "status": "pending"}],
-    ], ids=["out-of-domain non-object item", "out-of-domain object task id", "out-of-domain list task id"])
-    def test_orders_the_push_despite_a_pending_task_when_the_task_list_names_no_listable_task_id(
-            self, hook, session_id, write_state, tasks):
+
+UNREADABLE_TASK_CASES = pytest.mark.parametrize(("tasks", "named_item"), [
+    ([{"id": "31", "status": "pending"}, "task-42"], "tasks[1] (not an object)"),
+    ([{"id": "7", "status": "done"}, None], "tasks[1] (not an object)"),
+    ({"t31": "pending", "t7": {"id": "7", "status": "done"}}, 'tasks["t31"] (not an object)'),
+    ([{"id": {"number": 31}, "status": "pending"}], "tasks[0] (its id is not a scalar)"),
+    ([{"id": ["31"], "status": "pending"}], "tasks[0] (its id is not a scalar)"),
+    ([{"status": "pending"}], "tasks[0] (it has no id)"),
+    ([{"id": "", "status": "pending"}], "tasks[0] (it has no id)"),
+    ("31, 42", "tasks (not a list or object)"),
+], ids=[
+    "out-of-domain non-object item beside a pending task",
+    "out-of-domain null item beside a done task",
+    "out-of-domain non-object item in a task object",
+    "out-of-domain object id on a pending task",
+    "out-of-domain list id on a pending task",
+    "out-of-domain pending task with no id",
+    "out-of-domain pending task with an empty id",
+    "out-of-domain task list that is a plain string",
+])
+
+
+class TestUnreadableTaskItem:
+    @UNREADABLE_TASK_CASES
+    def test_orders_no_batch_end_step_while_any_task_item_is_unreadable(self, hook, session_id, write_state, tasks, named_item):
         write_state(unit_state(tasks))
 
-        assert PUSH_STEP in directive_of(hook(compact(session_id)))
+        directive = directive_of(hook(compact(session_id)))
+
+        assert "git push" not in directive
+        assert "§8" not in directive
+
+    @UNREADABLE_TASK_CASES
+    def test_names_each_unreadable_task_item_and_why_it_cannot_be_read(self, hook, session_id, write_state, tasks, named_item):
+        write_state(unit_state(tasks))
+
+        assert named_item in directive_of(hook(compact(session_id)))
+
+    def test_asks_the_owner_to_fix_the_unreadable_item_in_place_in_the_named_state_file(self, hook, session_id, write_state):
+        path = write_state(unit_state([{"id": "31", "status": "pending"}, "task-42"]))
+
+        assert f"Fix each unreadable task item in place in {path} before proceeding" in directive_of(hook(compact(session_id)))
 
 
 class TestStayingSilent:
