@@ -634,3 +634,45 @@ class TestInstalledThroughSymlinkedDirectories:
         document = write(tmp_path, "wall.md", WALL + "\n")
         result = run_prose("--candidate", str(document), script=install / "scripts" / SCRIPT.name)
         assert (result.returncode, result.stderr.splitlines()[:1]) == (2, ["prose-format: wall.md - 1 violation"])
+
+
+def copy_install(tmp_path, keep_extensions_file, checker_mode=None):
+    """A copy of the command, its checkers and the shared
+    extension list under tmp_path, laid out as installed:
+    scripts/, tools/doc-format/ and hooks/lib/ side by side."""
+    install = tmp_path / "install"
+    source = SCRIPT.parent.parent
+    ignore = shutil.ignore_patterns("__pycache__", "tests")
+    (install / "scripts").mkdir(parents=True)
+    shutil.copy2(SCRIPT, install / "scripts" / SCRIPT.name)
+    shutil.copy2(SCRIPT.parent / "parse-fences.py", install / "scripts" / "parse-fences.py")
+    shutil.copytree(source / "tools" / "doc-format", install / "tools" / "doc-format", ignore=ignore)
+    (install / "hooks" / "lib").mkdir(parents=True)
+    if keep_extensions_file:
+        shutil.copy2(
+            source / "hooks" / "lib" / "prose-format-extensions.sh",
+            install / "hooks" / "lib" / "prose-format-extensions.sh",
+        )
+    if checker_mode is not None:
+        (install / "tools" / "doc-format" / "check-density.py").chmod(checker_mode)
+    return install / "scripts" / SCRIPT.name
+
+
+class TestSilentSkipsInACopiedInstall:
+    def test_should_exit_0_and_report_nothing_for_every_markdown_file_when_the_extension_list_is_missing(
+        self, tmp_path
+    ):
+        copied = copy_install(tmp_path, keep_extensions_file=False)
+        document = write(tmp_path, "wall.md", WALL + "\n")
+        result = run_prose("--candidate", str(document), script=copied)
+        assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
+
+    def test_should_report_only_the_hard_wrap_row_when_the_density_checker_has_no_exec_bit(self, tmp_path):
+        copied = copy_install(tmp_path, keep_extensions_file=True, checker_mode=0o644)
+        document = write(tmp_path, "both.md", WALL + "\n\n" + TWO_LINE_PARAGRAPH)
+        result = run_prose("--candidate", str(document), script=copied)
+        assert (result.returncode, header_of(result), report_rows(result)) == (
+            2,
+            "prose-format: both.md - 1 violation",
+            ["  hard-wrap   L4"],
+        )
