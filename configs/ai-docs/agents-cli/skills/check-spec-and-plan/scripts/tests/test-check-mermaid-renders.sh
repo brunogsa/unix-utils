@@ -281,6 +281,14 @@ MD
   assert_contains "should count the tilde-fenced diagram" "1" "$VERDICT_OUT"
 }
 
+it_should_render_a_mermaid_diagram_fenced_under_a_list_item() {
+  local fixture="$work_dir/list-item.md"
+  printf '# Doc\n\n- Flow:\n\n  ```mermaid\n  graph TD\n    A --> B;\n  ```\n' > "$fixture"
+  run_script "$fixture"
+  assert_eq "should render a diagram fenced under a list item and fail on its parse error (exit code)" "1" "$VERDICT_EXIT"
+  assert_contains "should name the line the list item's indented fence opened on" "list-item.md:5" "$VERDICT_ERR"
+}
+
 it_should_fail_closed_when_a_fence_is_left_open_at_eof() {
   local fixture="$work_dir/unclosed.md"
   printf '# Doc\n\n```mermaid\ngraph TD\n  A[Start] --> B[End]\n' > "$fixture"
@@ -331,6 +339,7 @@ it_should_ignore_a_mermaid_opener_after_an_inner_bare_line_inside_a_longer_backt
 it_should_ignore_a_mermaid_opener_quoted_inside_a_longer_tilde_fence
 it_should_ignore_a_mermaid_line_inside_a_same_length_backtick_fence_because_it_carries_an_info_string
 it_should_render_a_diagram_written_with_a_tilde_fence
+it_should_render_a_mermaid_diagram_fenced_under_a_list_item
 it_should_fail_closed_when_a_fence_is_left_open_at_eof
 it_should_report_a_usage_error_when_no_argument_is_given
 it_should_report_a_usage_error_when_a_second_argument_is_given
