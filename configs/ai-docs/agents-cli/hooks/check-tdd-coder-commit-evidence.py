@@ -176,6 +176,7 @@ stamp_lib = load_module("tdd_evidence_stamp", HOOKS_DIR / "lib" / "tdd_evidence_
 staged_file_checks = load_module("staged_file_checks", HOOKS_DIR / "lib" / "staged_file_checks.py")
 raw_log_checks = load_module("raw_log_checks", HOOKS_DIR / "lib" / "raw_log_checks.py")
 red_proof = load_module("per_layer_red_proof", HOOKS_DIR / "lib" / "per_layer_red_proof.py")
+quoted_message_text = load_module("quoted_message_text", HOOKS_DIR / "lib" / "quoted_message_text.py")
 
 FILE_EDIT_PATH_KEYS = {"Write": "file_path", "Edit": "file_path", "MultiEdit": "file_path", "NotebookEdit": "notebook_path"}
 
@@ -1882,10 +1883,27 @@ def get_red_output_problem(output: str) -> str | None:
     return None
 
 
+def is_passing_green(entry: tuple[str, str, str]) -> bool:
+    exit_codes = [int(code) for code in EXIT_LINE.findall(entry[2])]
+    return exit_codes[:1] == [0]
+
+
 def get_closing_green(entries: list[tuple[str, str, str]]) -> tuple[str, str, str] | None:
-    # The GREEN entry after the latest RED or NEVER-RED entry.
     latest_proof = max(index for index, entry in enumerate(entries) if entry[0] in PROOF_KINDS)
-    return next((entry for entry in entries[latest_proof + 1 :] if entry[0] == "GREEN"), None)
+    greens = [entry for entry in entries[latest_proof + 1 :] if entry[0] == "GREEN"]
+    first_green = greens[0] if greens else None
+    return next((entry for entry in greens if is_passing_green(entry)), first_green)
+
+
+def get_failing_green_problem(evidence_path: Path, green: tuple[str, str, str] | None) -> str | None:
+    if green is None or is_passing_green(green):
+        return None
+    exit_codes = EXIT_LINE.findall(green[2])
+    recorded = f"exit {int(exit_codes[0])}" if exit_codes else "no `exit:` line"
+    return (
+        f"{evidence_path}'s GREEN entry `{green[1]}` records {recorded}, so its run did not pass; "
+        "fix the failing tests, then capture a passing GREEN run"
+    )
 
 
 def get_evidence_problem(evidence_path: Path, command: str, cwd: str | None) -> str | None:
@@ -1901,12 +1919,14 @@ def get_evidence_problem(evidence_path: Path, command: str, cwd: str | None) -> 
         return f"{evidence_path} holds no {RED_HEADER} entry"
     attempt = get_latest_attempt(entries)
     has_red = any(entry[0] == "RED" for entry in attempt)
-    if get_closing_green(entries) is None and not has_red:
+    closing_green = get_closing_green(entries)
+    if closing_green is None and not has_red:
         return f"{evidence_path} holds no GREEN entry after its latest RED or NEVER-RED entry"
 
     now = datetime.now(timezone.utc)
     problems = (get_entry_problem(evidence_path, entry, now) for entry in attempt)
-    entry_problem = next((problem for problem in problems if problem is not None), None)
+    proof_problem = next((problem for problem in problems if problem is not None), None)
+    entry_problem = proof_problem or get_failing_green_problem(evidence_path, closing_green)
     if entry_problem is not None or has_red:
         return entry_problem
     return get_never_red_problem(evidence_path, command, cwd)
@@ -2238,7 +2258,8 @@ def get_committed_paths(command: str) -> tuple[str | None, list[str]] | None:
     # Returns the chain's -C dir (None when it names none) and
     # those paths, or None for any other shape, whose staged
     # paths the text cannot show.
-    segments = get_chain_segments(command) if "#" not in command and "\\" not in command else None
+    text = quoted_message_text.get_command_with_masked_messages(command)
+    segments = get_chain_segments(text) if "#" not in text and "\\" not in text else None
     chain = get_chain_without_directory(segments) if segments is not None else None
     if chain is None or len(chain[0]) < 3:
         return None
