@@ -330,6 +330,14 @@ it_should_not_read_an_indented_row_under_a_bullet_as_a_checklist_row() {
   assert_eq "should pass when a nested ~~~md example under a bullet quotes a row" "0" "$VERDICT_EXIT"
 }
 
+it_should_not_require_a_row_the_taxonomy_only_quotes_inside_a_fence() {
+  local fixture taxonomy="$work_dir/taxonomy-fenced.md"
+  printf '## Corner cases\n\n- empty / single / many\n\n```md\n- quoted example row\n```\n\n## Failure modes\n\n- validation error (4xx)\n' > "$taxonomy"
+  fixture=$(write_spec "fenced-taxonomy" '- empty / single / many: covered (AC-2)' '- validation error (4xx): covered (AC-3)')
+  run_script "$fixture" "$taxonomy"
+  assert_eq "should pass when the taxonomy quotes an example row inside a fence" "0" "$VERDICT_EXIT"
+}
+
 it_should_fail_closed_when_a_fence_is_left_open_in_a_section_after_the_checklists() {
   local fixture
   fixture=$(write_spec "later-unclosed" \
@@ -375,6 +383,7 @@ it_should_not_count_a_row_quoted_inside_a_longer_fence_after_an_inner_opener
 it_should_not_count_a_row_quoted_after_an_inner_bare_line_inside_a_longer_fence
 it_should_fail_closed_when_a_backtick_fence_is_left_open_at_eof
 it_should_fail_closed_when_a_tilde_fence_is_left_open_at_eof
+it_should_not_require_a_row_the_taxonomy_only_quotes_inside_a_fence
 
 printf '\n%d passed, %d failed\n' "$pass_count" "$fail_count"
 [ "$fail_count" -eq 0 ]
