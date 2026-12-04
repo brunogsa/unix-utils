@@ -15,6 +15,9 @@ Follow `design-docs` for what this section holds and how long it runs.
 Use [glossary-standards](../../glossary-standards/SKILL.md) to select and order terms. Give each retained term one bullet with what it means and why readers need it. Write "None." when this plan adds no new term.
 
 ---
+## Technical Facts
+
+---
 ## Technical Approach & High Level Architecture
 
 ---

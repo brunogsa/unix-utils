@@ -10,6 +10,10 @@ N/A - fixture for the projection check.
 
 None.
 
+## Technical Facts
+
+N/A - fixture for the projection check.
+
 ## Technical Approach & High Level Architecture
 
 Stream a CSV from the widgets table.

@@ -80,6 +80,20 @@ Every section keeps its heading even when it doesn't apply - write `N/A - <reaso
 
 - Test Design: for a pure refactor, config edit, or similar no-behavior-change work, mark "N/A" with a short reason.
 
+## Reading order and prose
+
+Write the plan the way a human technical writer would: facts first, then the solution built from them.
+
+- **Technical Facts** comes before Technical Approach and states facts only, never a design choice.
+  - List what already exists, the constraints, and the contracts the change must honor.
+  - Give each fact its `file:line` or doc URL as evidence.
+
+- **Technical Approach** and every later section assemble those facts into the working solution, citing a fact instead of restating it.
+
+- Keep every paragraph to 5 lines or fewer. Write a list of three or more items as bullets, and same-shape items as a table.
+
+Why: a reader who meets the facts first can check each design step against them, instead of reverse-engineering why the solution looks the way it does.
+
 ## Glossary
 
 - Write the Glossary before the first diagram. Select and order terms using [glossary-standards](../../glossary-standards/SKILL.md).

@@ -86,7 +86,7 @@ The rule above covers doc→doc pointers, which may point anywhere. This one cov
 
 - **A forward pointer must be linkless**: "detalhado adiante" / "detailed ahead" with no anchor, token, or section number - it signals detail is coming without demanding the jump.
 
-- Use this order for ADRs, HLDs, LLDs and specs. For an implementation plan, use its template’s section order and keep references backward where possible.
+- Use this order for ADRs, HLDs, LLDs, specs and implementation plans. A plan's knowns are its Technical Facts section, which precedes the solution.
 
 ## RFC is a status, not a doc
 
