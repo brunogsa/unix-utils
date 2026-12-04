@@ -32,6 +32,26 @@
 # --staged <files>` naming literal files also passes, since
 # unstaging commits nothing.
 #
+# Each RED entry's capture call must save the run's full
+# output with an absolute `--log <path>`. That log must end
+# with the lines the entry recorded and be no newer than the
+# entry's header.
+#
+# The log must show a failed assertion from a runner this hook
+# reads: pytest, jest, vitest, go test, node:test, bats, or a
+# bash suite printing `N passed, M failed`.
+#
+# A log showing an import, syntax, compile or typecheck error,
+# or a not-implemented throw, is denied, since such a run
+# failed before any test asserted anything. Output from any
+# other runner is denied too, since no failure can be read
+# off it.
+#
+# Before GREEN, a RED commit of tests plus stubs passes. It
+# must be a guard chain that stages a test file, holds no file
+# changed after the RED run, and names each RED log path in
+# its message, so the commit carries its proof.
+#
 # A deny caused by a relative script after a `;`-joined cd,
 # or by a path part starting with a bare * or ?, names that
 # screen and its rewrite before the evidence it lacks.
@@ -168,6 +188,110 @@ PROOF_KINDS = ("RED", "NEVER-RED")
 # A failing run is the only proof a RED entry records, so its
 # body must carry the exit code the run returned.
 EXIT_LINE = re.compile(r"^exit(?: code)?:[ \t]*(-?\d+)[ \t]*$", re.MULTILINE | re.IGNORECASE)
+
+LOG_OPTION = "--log"
+ATTACHED_LOG_PREFIX = "--log="
+
+# The capture script dates its header in whole seconds and
+# writes the log just after, so the log can read up to a
+# second newer than the header.
+HEADER_CLOCK_SLACK_SECONDS = 2
+
+
+class RedOutputRunner(NamedTuple):
+    # Patterns are searched line by line (re.MULTILINE).
+    name: str
+    signature: str
+    intent: str
+    disqualifiers: tuple[tuple[str, str], ...]
+
+
+IMPORT_ERROR = "import or module-not-found error"
+SYNTAX_ERROR = "syntax error"
+COMPILE_ERROR = "compile or typecheck error"
+NOT_IMPLEMENTED_THROW = "not-implemented throw"
+NOT_IMPLEMENTED_LINE = r"^\s*(?:[\w.]*(?:Error|Exception): )?not implemented\b"
+PYTEST_ERROR_LINE = r"^(?:E\s+|(?:ERROR|FAILED) \S+ - )"
+
+# A shell names the script and line before its own error, which
+# keeps a test's quoted expectation text from matching.
+SHELL_ERROR_LINE = r"^\s*\S+: line \d+: "
+
+RED_OUTPUT_RUNNERS = (
+    RedOutputRunner(
+        name="pytest",
+        signature=r"^=+ .*\b(?:failed|passed|errors?)\b.* in [\d.]+s\b.*=+$",
+        intent=r"^E\s+(?:AssertionError\b|assert\s)|^FAILED \S+ - (?:AssertionError\b|assert\s)",
+        disqualifiers=(
+            (IMPORT_ERROR, PYTEST_ERROR_LINE + r"(?:ModuleNotFoundError|ImportError)\b"),
+            (SYNTAX_ERROR, PYTEST_ERROR_LINE + r"(?:SyntaxError|IndentationError)\b"),
+            (NOT_IMPLEMENTED_THROW, PYTEST_ERROR_LINE + r"NotImplementedError\b"),
+            ("test collection or setup error", r"^_+ ERROR (?:collecting|at (?:setup|teardown) of) "),
+        ),
+    ),
+    RedOutputRunner(
+        name="vitest",
+        signature=r"^\s*Test Files\s+\d+",
+        intent=r"AssertionError: expected\b|^\s*- Expected\b|^\s*\+ Received\b",
+        disqualifiers=(
+            (COMPILE_ERROR, r"\berror TS\d+|\bTypeCheckError\b"),
+            (IMPORT_ERROR, r"Failed to load url\b|Failed to resolve import\b|Cannot find (?:module|package)\b|ERR_MODULE_NOT_FOUND"),
+            (SYNTAX_ERROR, r"\bSyntaxError:|Transform failed\b"),
+            (NOT_IMPLEMENTED_THROW, NOT_IMPLEMENTED_LINE),
+        ),
+    ),
+    RedOutputRunner(
+        name="jest",
+        signature=r"^Tests:\s+(?:\d+ \w+, )*\d+ (?:failed|passed|total)",
+        intent=r"^\s*Expected\b.*:|^\s*Received\b.*:|\bexpect\(",
+        disqualifiers=(
+            (COMPILE_ERROR, r"\berror TS\d+"),
+            (IMPORT_ERROR, r"Cannot find module\b|ERR_MODULE_NOT_FOUND"),
+            (SYNTAX_ERROR, r"^\s*SyntaxError:"),
+            (NOT_IMPLEMENTED_THROW, NOT_IMPLEMENTED_LINE),
+            ("test suite that failed to load", r"Test suite failed to run\b"),
+        ),
+    ),
+    RedOutputRunner(
+        name="go test",
+        signature=r"^--- FAIL: |^FAIL\s+\S+\s+[\d.]+s$|^FAIL\s+\S+ \[(?:build|setup) failed\]$",
+        intent=r"^\s+\S+_test\.go:\d+: ",
+        disqualifiers=(
+            (IMPORT_ERROR, r"no required module provides package\b|cannot find package\b|\[setup failed\]"),
+            (SYNTAX_ERROR, r"\bsyntax error\b"),
+            (COMPILE_ERROR, r"\[build failed\]|\.go:\d+:\d+: "),
+            (f"{NOT_IMPLEMENTED_THROW} or panic", r"^panic: "),
+        ),
+    ),
+    RedOutputRunner(
+        name="node:test",
+        signature=r"^# fail \d+|^ℹ fail \d+",
+        intent=r"\bAssertionError\b|\bERR_ASSERTION\b",
+        disqualifiers=(
+            (IMPORT_ERROR, r"ERR_MODULE_NOT_FOUND|Cannot find module\b"),
+            (SYNTAX_ERROR, r"\bSyntaxError:"),
+            (NOT_IMPLEMENTED_THROW, NOT_IMPLEMENTED_LINE),
+        ),
+    ),
+    RedOutputRunner(
+        name="bats",
+        signature=r"^#?\s+\(in test file \S+\.bats, line \d+\)|^\d+ tests?, \d+ failures?",
+        intent=r"`.+' failed$|^\s*-- .+ --$",
+        disqualifiers=(
+            (IMPORT_ERROR, SHELL_ERROR_LINE + r"(?:.*: )?command not found"),
+            (SYNTAX_ERROR, SHELL_ERROR_LINE + r"syntax error"),
+        ),
+    ),
+    RedOutputRunner(
+        name="bash suite",
+        signature=r"^\d+ passed, \d+ failed$",
+        intent=r"^not ok - .+\n\s+expected: .*\n\s+actual:",
+        disqualifiers=(
+            (IMPORT_ERROR, SHELL_ERROR_LINE + r"(?:.*: )?command not found"),
+            (SYNTAX_ERROR, SHELL_ERROR_LINE + r"syntax error"),
+        ),
+    ),
+)
 
 # The `date` default output, e.g. `Mon Nov 16 11:18:55 -03
 # 2026`, or an ISO 8601 time such as 2026-11-16T14:10:30Z.
@@ -1665,6 +1789,39 @@ def get_entry_problem(evidence_path: Path, entry: tuple[str, str, str], now: dat
     return None
 
 
+def get_red_output_problem(output: str) -> str | None:
+    # Only an assertion that ran and failed proves the tests
+    # pin behavior the code lacks.
+    runners = [runner for runner in RED_OUTPUT_RUNNERS if re.search(runner.signature, output, re.MULTILINE)]
+    if not runners:
+        names = ", ".join(runner.name for runner in RED_OUTPUT_RUNNERS)
+        return f"it shows no test runner this hook reads ({names}), so no failed assertion can be read off it"
+
+    early_failures = (
+        (category, match.group(0).strip())
+        for runner in runners
+        for category, pattern in runner.disqualifiers
+        if (match := re.search(pattern, output, re.MULTILINE)) is not None
+    )
+    early_failure = next(early_failures, None)
+    if early_failure is not None:
+        category, text = early_failure
+        return (
+            f"it shows a {category} (`{text}`), so the tests failed before any assertion ran; add stubs "
+            "with the real signatures until the run fails on an assertion"
+        )
+    if not any(re.search(runner.intent, output, re.MULTILINE) for runner in runners):
+        names = ", ".join(runner.name for runner in runners)
+        return f"it shows no failed assertion in its {names} output, so the run proves no missing behavior"
+    return None
+
+
+def get_closing_green(entries: list[tuple[str, str, str]]) -> tuple[str, str, str] | None:
+    # The GREEN entry after the latest RED or NEVER-RED entry.
+    latest_proof = max(index for index, entry in enumerate(entries) if entry[0] in PROOF_KINDS)
+    return next((entry for entry in entries[latest_proof + 1 :] if entry[0] == "GREEN"), None)
+
+
 def get_evidence_problem(evidence_path: Path, command: str, cwd: str | None) -> str | None:
     try:
         text = evidence_path.read_text(encoding="utf-8", errors="replace")
@@ -1674,18 +1831,17 @@ def get_evidence_problem(evidence_path: Path, command: str, cwd: str | None) -> 
         return f"{evidence_path} cannot be read ({error})"
 
     entries = get_entries(text)
-    kinds = [entry[0] for entry in entries]
-    proof_kinds = [kind for kind in kinds if kind in PROOF_KINDS]
-    if not proof_kinds:
+    if not any(entry[0] in PROOF_KINDS for entry in entries):
         return f"{evidence_path} holds no {RED_HEADER} entry"
-    if "GREEN" not in kinds[len(kinds) - 1 - kinds[::-1].index(proof_kinds[-1]) :]:
+    attempt = get_latest_attempt(entries)
+    has_red = any(entry[0] == "RED" for entry in attempt)
+    if get_closing_green(entries) is None and not has_red:
         return f"{evidence_path} holds no GREEN entry after its latest RED or NEVER-RED entry"
 
-    attempt = get_latest_attempt(entries)
     now = datetime.now(timezone.utc)
     problems = (get_entry_problem(evidence_path, entry, now) for entry in attempt)
     entry_problem = next((problem for problem in problems if problem is not None), None)
-    if entry_problem is not None or any(entry[0] == "RED" for entry in attempt):
+    if entry_problem is not None or has_red:
         return entry_problem
     return get_never_red_problem(evidence_path, command, cwd)
 
@@ -1762,6 +1918,7 @@ def get_final_stamp(output: str) -> tuple[str, str] | None:
 class CaptureWindow(NamedTuple):
     launched: int
     finished: int
+    command: str
 
 
 def get_capture_windows(records: list[dict]) -> dict[tuple[str, str], CaptureWindow]:
@@ -1769,20 +1926,19 @@ def get_capture_windows(records: list[dict]) -> dict[tuple[str, str], CaptureWin
     windows = {}
     for position, (record_type, block) in enumerate(iter_content_blocks(records)):
         if is_capture_call_block(record_type, block):
-            launches[block.get("id")] = position
-        elif record_type == "user" and (launched := launches.pop(block.get("tool_use_id"), None)) is not None:
+            launches[block.get("id")] = (position, block["input"]["command"])
+        elif record_type == "user" and (launch := launches.pop(block.get("tool_use_id"), None)) is not None:
             stamp = get_final_stamp(get_result_text(block))
             if stamp is not None:
-                windows.setdefault(stamp, CaptureWindow(launched, position))
+                windows.setdefault(stamp, CaptureWindow(launch[0], position, launch[1]))
     return windows
 
 
-def get_closed_attempt(entries: list[tuple[str, str, str]]) -> list[tuple[str, str, str]]:
+def get_checked_entries(entries: list[tuple[str, str, str]]) -> list[tuple[str, str, str]]:
     # The latest attempt's RED or NEVER-RED entries, then the
-    # GREEN entry that closes it.
-    latest_proof = max(index for index, entry in enumerate(entries) if entry[0] in PROOF_KINDS)
-    green = next(entry for entry in entries[latest_proof + 1 :] if entry[0] == "GREEN")
-    return [*get_latest_attempt(entries), green]
+    # GREEN entry that closes it, when one does.
+    green = get_closing_green(entries)
+    return [*get_latest_attempt(entries), *([green] if green is not None else [])]
 
 
 def get_stamp_problem(evidence_path: Path, records: list[dict], *, vendor: str) -> str | None:
@@ -1791,7 +1947,8 @@ def get_stamp_problem(evidence_path: Path, records: list[dict], *, vendor: str) 
     entries = get_entries(evidence_path.read_text(encoding="utf-8", errors="replace"))
     windows_by_stamp = get_capture_windows(records)
     windows = []
-    for kind, header, body in get_closed_attempt(entries):
+    checked_entries = get_checked_entries(entries)
+    for kind, header, body in checked_entries:
         stamp = (kind, stamp_lib.get_entry_digest(header + body))
         if stamp not in windows_by_stamp:
             guidance = CAPTURE_GUIDANCE + (CODEX_CAPTURE_GUIDANCE if vendor == vendor_adapter.VENDOR_CODEX else "")
@@ -1800,11 +1957,77 @@ def get_stamp_problem(evidence_path: Path, records: list[dict], *, vendor: str) 
                 f"call printed in this run, so no run of that script wrote it as it reads now; {guidance}"
             )
         windows.append(windows_by_stamp[stamp])
-    if windows[-1].launched <= max(window.finished for window in windows[:-1]):
+    is_closed = checked_entries[-1][0] == "GREEN"
+    if is_closed and windows[-1].launched <= max(window.finished for window in windows[:-1]):
         return (
             f"{evidence_path}'s GREEN capture started before its RED or NEVER-RED capture finished; "
             "let the RED or NEVER-RED capture finish before launching its GREEN capture"
         )
+    return None
+
+
+def get_raw_log_path(command: str) -> str | None:
+    # The capture script's own options end at its `--`.
+    words = get_capture_words(command) or []
+    options = words[1 : words.index(END_OF_OPTIONS)] if END_OF_OPTIONS in words else words[1:]
+    paths = [
+        option.removeprefix(ATTACHED_LOG_PREFIX) if option.startswith(ATTACHED_LOG_PREFIX) else value
+        for option, value in zip(options, [*options[1:], None])
+        if option == LOG_OPTION or option.startswith(ATTACHED_LOG_PREFIX)
+    ]
+    return paths[-1] if paths else None
+
+
+def get_red_captures(evidence_path: Path, records: list[dict]) -> list[tuple[str, str, str | None]]:
+    # (header, body, raw log path) for each RED entry of the
+    # latest attempt.
+    entries = get_entries(evidence_path.read_text(encoding="utf-8", errors="replace"))
+    windows = get_capture_windows(records)
+    captures = []
+    for kind, header, body in get_latest_attempt(entries):
+        window = windows.get((kind, stamp_lib.get_entry_digest(header + body)))
+        if kind == "RED":
+            captures.append((header, body, get_raw_log_path(window.command) if window is not None else None))
+    return captures
+
+
+def get_entry_tail(body: str) -> list[str]:
+    # The output lines the capture script copied under `exit:`.
+    lines = body.splitlines()
+    exit_index = next((index for index, line in enumerate(lines) if EXIT_LINE.fullmatch(line)), len(lines))
+    return lines[exit_index + 1 :]
+
+
+def get_raw_log_copy_problem(header: str, body: str, log_path: str | None) -> str | None:
+    if log_path is None or not log_path.startswith(("/", "~/")):
+        return (
+            "was captured with no absolute `--log <path>`, so no full raw output of its run is saved; rerun "
+            "its capture with `--log /absolute/path.txt`"
+        )
+    path = Path(log_path).expanduser()
+    try:
+        output = path.read_text(encoding="utf-8", errors="replace")
+        written_at = path.stat().st_mtime
+    except OSError as error:
+        return f"saved its raw output to {log_path}, which cannot be read ({error})"
+
+    tail = get_entry_tail(body)
+    if tail and output.splitlines()[-len(tail) :] != tail:
+        return f"names the raw log {log_path}, which does not end with the output lines its entry recorded, so it is no full copy of that run's output"
+    finished_at = get_entry_time(header)
+    if finished_at is None or written_at > finished_at.timestamp() + HEADER_CLOCK_SLACK_SECONDS:
+        return f"names the raw log {log_path}, which was written after its RED run finished, so that run did not save it"
+    output_problem = get_red_output_problem(output)
+    return f"names the raw log {log_path}, but {output_problem}" if output_problem is not None else None
+
+
+def get_raw_log_problem(evidence_path: Path, records: list[dict]) -> str | None:
+    # A tail of 40 lines or a typed summary can hide why a run
+    # failed, so each RED entry's verdict comes from its full log.
+    for header, body, log_path in get_red_captures(evidence_path, records):
+        problem = get_raw_log_copy_problem(header, body, log_path)
+        if problem is not None:
+            return f"{evidence_path}'s RED entry `{header}` {problem}"
     return None
 
 
@@ -1914,6 +2137,55 @@ def get_never_red_problem(evidence_path: Path, command: str, cwd: str | None) ->
             "entry for the unit that changes it"
         )
     return None
+
+
+def is_changed_since(path: Path, moment: datetime) -> bool:
+    try:
+        return path.stat().st_mtime > moment.timestamp() + HEADER_CLOCK_SLACK_SECONDS
+    except OSError:
+        return True
+
+
+def get_red_commit_paths_problem(command: str, cwd: str | None, red_finished_at: datetime) -> str | None:
+    committed = get_committed_paths(command) if cwd is not None else None
+    if not committed or not committed[1]:
+        return (
+            "and this call's staged paths cannot be read off its text; commit them as "
+            "`git diff --cached --quiet && git add <test and stub paths> && git commit -m ...`"
+        )
+    directory, paths = committed
+    chain_dir = Path(str(cwd), directory or ".")
+    if not any(is_test_path(path, str(chain_dir)) for path in paths):
+        return "but this call stages no test file"
+    changed = next((path for path in paths if is_changed_since(chain_dir / path, red_finished_at)), None)
+    if changed is not None:
+        return f"but {changed} changed after its RED run, so that run does not prove the code this commit holds"
+    return None
+
+
+def get_unnamed_log_problem(command: str, log_paths: list[str | None]) -> str | None:
+    unnamed = [str(log_path) for log_path in log_paths if log_path is None or log_path not in command]
+    if not unnamed:
+        return None
+    return f"but its message names no raw log of its RED run ({', '.join(unnamed)}); name each log path in a -m paragraph"
+
+
+def get_red_commit_problem(evidence_path: Path, records: list[dict], command: str, cwd: str | None) -> str | None:
+    # Before GREEN, only a commit of the tests and stubs the RED
+    # run proved may land, and it must point at that run's log.
+    entries = get_entries(evidence_path.read_text(encoding="utf-8", errors="replace"))
+    if get_closing_green(entries) is not None:
+        return None
+    captures = get_red_captures(evidence_path, records)
+    red_finished_at = max(stamp for header, _, _ in captures if (stamp := get_entry_time(header)) is not None)
+    log_paths = [log_path for _, _, log_path in captures]
+    problem = get_red_commit_paths_problem(command, cwd, red_finished_at) or get_unnamed_log_problem(command, log_paths)
+    if problem is None:
+        return None
+    return (
+        f"{evidence_path} holds no GREEN entry after its latest RED or NEVER-RED entry, so only a RED "
+        f"commit of tests and stubs may land, {problem}"
+    )
 
 
 def print_deny(problem: str, vendor: str) -> None:
@@ -2066,6 +2338,8 @@ def get_run_problem(payload: dict, command: str, cwd: str | None) -> str | None:
         get_evidence_problem(evidence_path, command, cwd)
         or get_staleness_problem(evidence_path, records)
         or get_stamp_problem(evidence_path, records, vendor=vendor_adapter.vendor_of(payload))
+        or get_raw_log_problem(evidence_path, records)
+        or get_red_commit_problem(evidence_path, records, command, cwd)
     )
 
 

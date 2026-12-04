@@ -18,12 +18,15 @@ hook file or a rewording of the entry header fails a test here
 instead of silently disabling the gate.
 """
 
+import hashlib
 import importlib.util
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -60,13 +63,51 @@ GREEN_ENTRY = (
     "======================== 15 passed in 0.88s ========================\n"
 )
 
+RAW_LOG_DIR = Path(f"/tmp/tdd-coder-raw-logs-{RUN_LABEL}")
+ASSERTION_FAILURE_OUTPUT = (
+    "_____________________ test_should_parse_a_negative_amount _____________________\n"
+    "\n"
+    "    def test_should_parse_a_negative_amount():\n"
+    ">       assert parse_amount('-12.50') == Decimal('-12.50')\n"
+    "E       AssertionError: assert None == Decimal('-12.50')\n"
+    "\n"
+    "tests/test_parser.py:14: AssertionError\n"
+    "=========================== short test summary info ============================\n"
+    "FAILED tests/test_parser.py::test_should_parse_a_negative_amount - AssertionError: assert None == Decimal('-12.50')\n"
+    "============================== 1 failed in 0.05s ===============================\n"
+)
+
+
+def raw_log_path(entry):
+    return RAW_LOG_DIR / f"red-{hashlib.sha256(entry.encode()).hexdigest()[:16]}.txt"
+
+
+def write_dated_file(path, text, written_at=0):
+    """Write a file, dated `written_at` (epoch seconds), and
+    return its path."""
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    os.utime(path, (written_at, written_at))
+    return path
+
+
+def raw_log_option(entry):
+    """The --log option a capture call for a typed RED entry
+    carries: its raw log shows an assertion failure, ends with
+    the entry's own output lines, and predates the entry."""
+    if not entry.startswith("=== RED"):
+        return ""
+    return f" --log {write_dated_file(raw_log_path(entry), ASSERTION_FAILURE_OUTPUT + entry)}"
+
 
 @pytest.fixture(autouse=True)
 def remove_evidence_files():
-    """Leave no evidence file behind, whatever a test wrote."""
+    """Leave no evidence file or raw log behind, whatever a test
+    wrote."""
     yield
     EVIDENCE.unlink(missing_ok=True)
     OTHER_EVIDENCE.unlink(missing_ok=True)
+    shutil.rmtree(RAW_LOG_DIR, ignore_errors=True)
 
 
 def tool_use_record(name, tool_input):
@@ -211,7 +252,7 @@ def capture_records_for_typed_entries():
             entry = text[start:end]
             header = FILE_ENTRY_HEADER.match(entry)
             assert header is not None, f"entry opens with no evidence header: {entry!r}"
-            command = f"{CAPTURE_SCRIPT_CALL} --label {RUN_LABEL} --kind {header.group(1)} -- 'pytest'"
+            command = f"{CAPTURE_SCRIPT_CALL} --label {RUN_LABEL}{raw_log_option(entry)} --kind {header.group(1)} -- 'pytest'"
             records += bash_run_records(f"toolu_01Typed{len(records)}", command, f"{entry}{get_stamp_line(entry)}\n")
     return records
 
@@ -2218,11 +2259,17 @@ class TestAgentFileWiring:
 CAPTURE_SCRIPT = HOOKS_DIR.parent / "scripts" / "capture-tdd-evidence.py"
 
 
+ASSERTION_FAILURE_FILE = RAW_LOG_DIR / "assertion-failure-output.txt"
+FAILING_TEST_COMMAND = f"cat {ASSERTION_FAILURE_FILE}; exit 1"
+
+
 def capture_run_records(tool_use_id, kind, test_command):
     """Run the capture script for real, appending its entry to
     this run's evidence file, and return the records of the Bash
-    call that ran it."""
-    arguments = ["--label", RUN_LABEL, "--kind", kind, "--", test_command]
+    call that ran it. A RED run saves its raw log."""
+    write_dated_file(ASSERTION_FAILURE_FILE, ASSERTION_FAILURE_OUTPUT)
+    log_arguments = ["--log", str(RAW_LOG_DIR / f"{tool_use_id}.txt")] if kind == "RED" else []
+    arguments = ["--label", RUN_LABEL, "--kind", kind, *log_arguments, "--", test_command]
     result = subprocess.run([sys.executable, str(CAPTURE_SCRIPT), *arguments], capture_output=True, text=True, check=False)
     command = " ".join([CAPTURE_SCRIPT_CALL, *arguments[:-1], f"'{test_command}'"])
     output = result.stdout if result.returncode == 0 else f"Exit code {result.returncode}\n{result.stdout}"
@@ -2231,7 +2278,7 @@ def capture_run_records(tool_use_id, kind, test_command):
 
 class TestEntryTheCaptureScriptWrote:
     def test_should_let_a_commit_through_when_the_capture_script_wrote_red_then_green_in_this_run(self, tmp_path):
-        red_run = capture_run_records("toolu_01RedRun", "RED", "echo '2 failed, 7 passed'; exit 1")
+        red_run = capture_run_records("toolu_01RedRun", "RED", FAILING_TEST_COMMAND)
         green_run = capture_run_records("toolu_01GreenRun", "GREEN", "echo '9 passed'")
         records = [prompt_record("Units: 1. block a commit"), checklist_write_record(), *red_run, *green_run]
 
@@ -2269,7 +2316,7 @@ class TestEntryNoCaptureRunWrote:
         assert reason is not None and "matches no evidence-stamp line" in reason
 
     def test_should_deny_an_entry_edited_after_the_capture_script_wrote_it(self, tmp_path):
-        red_run = capture_run_records("toolu_01RedRun", "RED", "echo '2 failed, 7 passed'; exit 1")
+        red_run = capture_run_records("toolu_01RedRun", "RED", FAILING_TEST_COMMAND)
         green_run = capture_run_records("toolu_01GreenRun", "GREEN", "echo '9 passed'")
         EVIDENCE.write_text(EVIDENCE.read_text(encoding="utf-8").replace("9 passed", "11 passed"), encoding="utf-8")
 
@@ -2278,7 +2325,7 @@ class TestEntryNoCaptureRunWrote:
         assert reason is not None and "GREEN entry" in reason and "matches no evidence-stamp line" in reason
 
     def test_should_deny_when_the_green_run_came_before_the_red_run_in_this_transcript(self, tmp_path):
-        red_run = capture_run_records("toolu_01RedRun", "RED", "echo '2 failed, 7 passed'; exit 1")
+        red_run = capture_run_records("toolu_01RedRun", "RED", FAILING_TEST_COMMAND)
         green_run = capture_run_records("toolu_01GreenRun", "GREEN", "echo '9 passed'")
 
         reason = check_commit_as_written(tmp_path, [*RUN_RECORDS_START, *green_run, *red_run])
@@ -2333,7 +2380,7 @@ class TestEntryNoCaptureRunWrote:
 def forged_capture_records(tool_use_id, arguments, entry, script=CAPTURE_SCRIPT_CALL):
     """A Bash call naming the capture script, whose output
     ends in the stamp of an entry that call never wrote."""
-    command = f"cd /tmp && {script} --label {RUN_LABEL} {arguments}"
+    command = f"cd /tmp && {script} --label {RUN_LABEL}{raw_log_option(entry)} {arguments}"
     return bash_run_records(tool_use_id, command, f"{entry}{get_stamp_line(entry)}\n")
 
 
@@ -3036,7 +3083,8 @@ def codex_checklist_patch_records():
 
 
 def codex_capture_script(kind):
-    return codex_shell_script(f"{CAPTURE_SCRIPT_CALL} --label {RUN_LABEL} --kind {kind} -- 'true'")
+    log_option = raw_log_option(RED_ENTRY) if kind == "RED" else ""
+    return codex_shell_script(f"{CAPTURE_SCRIPT_CALL} --label {RUN_LABEL}{log_option} --kind {kind} -- 'true'")
 
 
 def check_codex_commit(tmp_path, records, command=COMMIT, **payload_fields):
@@ -3270,3 +3318,301 @@ class TestCodexCallerOtherThanTddCoder:
         records = [codex_session_meta_record()]
 
         assert check_codex_commit(tmp_path, records, agent_type=OMITTED, agent_id=OMITTED) is None
+
+
+PYTEST_ERROR_SUMMARY = "=========================== 1 error in 0.12s ===========================\n"
+PYTEST_COLLECTION_ERROR = "_____________________ ERROR collecting tests/test_parser.py _____________________\n"
+JEST_SUMMARY = "Tests:       1 failed, 1 total\n"
+JEST_SUITE_FAILURE = " FAIL  src/parser.test.ts\n  ● Test suite failed to run\n\n"
+VITEST_SUMMARY = " Test Files  1 failed (1)\n      Tests  1 failed (1)\n"
+GO_SUMMARY = "FAIL\nFAIL\texample.com/parser\t0.003s\n"
+NODE_SUMMARY = "ℹ tests 1\nℹ pass 0\nℹ fail 1\n"
+BATS_SUMMARY = "1 test, 1 failure\n"
+SHELL_SUMMARY = "0 passed, 1 failed\n"
+
+# One assertion failure per runner, as each prints it.
+ASSERTION_FAILURES = {
+    "pytest": ASSERTION_FAILURE_OUTPUT,
+    "jest": (
+        " FAIL  src/parser.test.ts\n  ● parseAmount › parses a negative amount\n\n"
+        "    expect(received).toBe(expected) // Object.is equality\n\n"
+        "    Expected: -12.5\n    Received: undefined\n\n" + JEST_SUMMARY
+    ),
+    "vitest": (
+        " FAIL  src/parser.test.ts > parseAmount > parses a negative amount\n"
+        "AssertionError: expected undefined to be -12.5 // Object.is equality\n\n"
+        "- Expected\n+ Received\n\n- -12.5\n+ undefined\n\n" + VITEST_SUMMARY
+    ),
+    "go test": (
+        "--- FAIL: TestParseAmount (0.00s)\n"
+        '    parser_test.go:12: ParseAmount("-12.50") = 0, want -12.5\n' + GO_SUMMARY
+    ),
+    "node:test": (
+        "✖ parses a negative amount (0.8ms)\n"
+        "  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n"
+        "  undefined !== -12.5\n\n" + NODE_SUMMARY
+    ),
+    "bats": (
+        " ✗ parses a negative amount\n   (in test file test/parser.bats, line 7)\n"
+        "     `[ \"$output\" = \"-12.50\" ]' failed\n\n" + BATS_SUMMARY
+    ),
+    "bash suite": (
+        "ok - parses a positive amount\nnot ok - parses a negative amount\n"
+        "  expected: -12.50\n  actual:   \n" + SHELL_SUMMARY
+    ),
+}
+
+# Runs that fail before any assertion runs, by runner and by
+# the kind of failure the deny names.
+EARLY_FAILURES = {
+    ("pytest", "import"): (
+        PYTEST_COLLECTION_ERROR + "ImportError while importing test module '/repo/tests/test_parser.py'.\n"
+        "E   ModuleNotFoundError: No module named 'parser'\n" + PYTEST_ERROR_SUMMARY
+    ),
+    ("pytest", "syntax"): (
+        PYTEST_COLLECTION_ERROR + 'E     File "/repo/parser.py", line 3\n'
+        "E       def parse_amount(text)\nE   SyntaxError: expected ':'\n" + PYTEST_ERROR_SUMMARY
+    ),
+    ("pytest", "not-implemented"): (
+        ">       raise NotImplementedError\nE       NotImplementedError\n\nparser.py:2: NotImplementedError\n"
+        "FAILED tests/test_parser.py::test_should_parse_a_negative_amount - NotImplementedError\n"
+        "============================== 1 failed in 0.05s ===============================\n"
+    ),
+    ("jest", "typecheck"): (
+        JEST_SUITE_FAILURE + "    src/parser.test.ts:3:10 - error TS2305: Module '\"./parser\"' has no "
+        "exported member 'parseAmount'.\n\n" + JEST_SUMMARY
+    ),
+    ("jest", "import"): (
+        JEST_SUITE_FAILURE + "    Cannot find module './parser' from 'src/parser.test.ts'\n\n" + JEST_SUMMARY
+    ),
+    ("jest", "syntax"): (
+        JEST_SUITE_FAILURE + "    SyntaxError: /repo/src/parser.ts: Unexpected token (3:12)\n\n" + JEST_SUMMARY
+    ),
+    ("jest", "not-implemented"): (
+        " FAIL  src/parser.test.ts\n  ● parseAmount › parses a negative amount\n\n"
+        "    Error: not implemented\n\n      at parseAmount (src/parser.ts:2:9)\n\n" + JEST_SUMMARY
+    ),
+    ("vitest", "typecheck"): (
+        "TypeCheckError: Argument of type 'string' is not assignable to parameter of type 'number'.\n"
+        + VITEST_SUMMARY
+    ),
+    ("vitest", "import"): (
+        'Error: Failed to resolve import "./parser" from "src/parser.test.ts". Does the file exist?\n'
+        + VITEST_SUMMARY
+    ),
+    ("vitest", "syntax"): "SyntaxError: Unexpected token '}'\n" + VITEST_SUMMARY,
+    ("vitest", "not-implemented"): "Error: not implemented\n ❯ src/parser.ts:2:9\n" + VITEST_SUMMARY,
+    ("go test", "compile"): (
+        "# example.com/parser [example.com/parser.test]\n./parser_test.go:8:9: undefined: ParseAmount\n"
+        "FAIL\texample.com/parser [build failed]\nFAIL\n"
+    ),
+    ("go test", "import"): (
+        "parser_test.go:4:2: no required module provides package example.com/money; to add it:\n"
+        "FAIL\texample.com/parser [setup failed]\nFAIL\n"
+    ),
+    ("go test", "syntax"): (
+        "# example.com/parser\n./parser.go:5:1: syntax error: unexpected }\n"
+        "FAIL\texample.com/parser [build failed]\nFAIL\n"
+    ),
+    ("go test", "not-implemented"): (
+        "--- FAIL: TestParseAmount (0.00s)\npanic: not implemented [recovered]\n" + GO_SUMMARY
+    ),
+    ("node:test", "import"): (
+        "Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/repo/parser.js' imported from /repo/parser.test.js\n"
+        + NODE_SUMMARY
+    ),
+    ("node:test", "syntax"): "SyntaxError: Unexpected token '}'\n" + NODE_SUMMARY,
+    ("node:test", "not-implemented"): "✖ parses a negative amount (0.8ms)\n  Error: not implemented\n" + NODE_SUMMARY,
+    ("bats", "import"): (
+        " ✗ parses a negative amount\n   (in test file test/parser.bats, line 7)\n"
+        "     `parse_amount -12.50' failed with status 127\n"
+        "   /repo/test/parser.bats: line 7: parse_amount: command not found\n\n" + BATS_SUMMARY
+    ),
+    ("bats", "syntax"): (
+        " ✗ parses a negative amount\n   (in test file test/parser.bats, line 7)\n"
+        "   /repo/parser.sh: line 4: syntax error near unexpected token `}'\n\n" + BATS_SUMMARY
+    ),
+    ("bash suite", "import"): (
+        "./parser.test.sh: line 12: parse_amount: command not found\nnot ok - parses a negative amount\n"
+        "  expected: -12.50\n  actual:   \n" + SHELL_SUMMARY
+    ),
+    ("bash suite", "syntax"): (
+        "./parser.sh: line 4: syntax error near unexpected token `}'\nnot ok - parses a negative amount\n"
+        "  expected: -12.50\n  actual:   \n" + SHELL_SUMMARY
+    ),
+}
+
+# The words each kind of early failure's deny names.
+EARLY_FAILURE_WORDS = {
+    "import": "import or module-not-found error",
+    "syntax": "syntax error",
+    "typecheck": "compile or typecheck error",
+    "compile": "compile or typecheck error",
+    "not-implemented": "not-implemented throw",
+}
+
+
+class TestRedOutputClassification:
+    @pytest.mark.parametrize("output", ASSERTION_FAILURES.values(), ids=ASSERTION_FAILURES.keys())
+    def test_should_accept_a_red_run_whose_test_failed_on_an_assertion(self, output):
+        problem = load_hook_module().get_red_output_problem(output)
+
+        assert problem is None
+
+    @pytest.mark.parametrize(
+        ("kind", "output"),
+        [(kind, output) for (_, kind), output in EARLY_FAILURES.items()],
+        ids=[f"{runner}-{kind}" for runner, kind in EARLY_FAILURES],
+    )
+    def test_should_reject_a_red_run_that_failed_before_any_assertion_ran(self, kind, output):
+        problem = load_hook_module().get_red_output_problem(output)
+
+        assert problem is not None
+        assert EARLY_FAILURE_WORDS[kind] in problem
+
+    def test_should_reject_a_red_run_that_failed_and_also_showed_an_import_error(self):
+        output = EARLY_FAILURES[("pytest", "import")] + ASSERTION_FAILURE_OUTPUT
+
+        problem = load_hook_module().get_red_output_problem(output)
+
+        assert problem is not None
+        assert "import or module-not-found error" in problem
+
+    def test_should_reject_red_output_from_a_runner_the_hook_cannot_read(self):
+        problem = load_hook_module().get_red_output_problem("2 failed, 7 passed\n")
+
+        assert problem is not None
+        assert "no test runner this hook reads" in problem
+
+    def test_should_reject_a_known_runner_that_failed_without_a_failed_assertion(self):
+        problem = load_hook_module().get_red_output_problem(" FAIL  src/parser.test.ts\n" + JEST_SUMMARY)
+
+        assert problem is not None
+        assert "no failed assertion" in problem
+
+
+def red_and_green_capture_records(red_log_option, red=RED_ENTRY):
+    """A lone capture call per entry, printing its stamp; the RED
+    call carries `red_log_option`."""
+    red_call = f"{CAPTURE_SCRIPT_CALL} --label {RUN_LABEL}{red_log_option} --kind RED -- 'pytest'"
+    green_call = f"{CAPTURE_SCRIPT_CALL} --label {RUN_LABEL} --kind GREEN -- 'pytest'"
+    return [
+        *RUN_RECORDS_START,
+        *bash_run_records("toolu_01RedCapture", red_call, f"{red}{get_stamp_line(red)}\n"),
+        *bash_run_records("toolu_01GreenCapture", green_call, f"{GREEN_ENTRY}{get_stamp_line(GREEN_ENTRY)}\n"),
+    ]
+
+
+class TestRedEntryRawOutput:
+    @pytest.mark.parametrize(
+        "red_log_option",
+        ["", " --log red-output.txt"],
+        ids=["no-log", "relative-log-path"],
+    )
+    def test_should_deny_a_red_entry_whose_capture_saved_no_raw_log_by_absolute_path(self, tmp_path, red_log_option):
+        EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+
+        reason = check_commit_as_written(tmp_path, red_and_green_capture_records(red_log_option))
+
+        assert reason is not None
+        assert "no absolute `--log <path>`" in reason
+
+    def test_should_deny_a_raw_log_that_cannot_be_read(self, tmp_path):
+        EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        missing_log = RAW_LOG_DIR / "never-written.txt"
+
+        reason = check_commit_as_written(tmp_path, red_and_green_capture_records(f" --log {missing_log}"))
+
+        assert reason is not None
+        assert f"{missing_log}, which cannot be read" in reason
+
+    def test_should_deny_a_raw_log_that_summarizes_the_run_instead_of_copying_its_output(self, tmp_path):
+        EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        summary = write_dated_file(RAW_LOG_DIR / "summary.txt", "The parser tests failed: 3 of 15, all on assertions.\n")
+
+        reason = check_commit_as_written(tmp_path, red_and_green_capture_records(f" --log {summary}"))
+
+        assert reason is not None
+        assert "does not end with the output lines its entry recorded" in reason
+
+    def test_should_deny_a_raw_log_written_after_its_red_run_finished(self, tmp_path):
+        EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        log = write_dated_file(RAW_LOG_DIR / "late.txt", ASSERTION_FAILURE_OUTPUT + RED_ENTRY, written_at=time.time())
+
+        reason = check_commit_as_written(tmp_path, red_and_green_capture_records(f" --log {log}"))
+
+        assert reason is not None
+        assert "was written after its RED run finished" in reason
+
+    def test_should_deny_a_red_run_whose_raw_log_shows_a_missing_module(self, tmp_path):
+        EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        log = write_dated_file(RAW_LOG_DIR / "import.txt", EARLY_FAILURES[("pytest", "import")] + RED_ENTRY)
+
+        reason = check_commit_as_written(tmp_path, red_and_green_capture_records(f" --log {log}"))
+
+        assert reason is not None
+        assert "import or module-not-found error" in reason
+
+
+RED_COMMIT_SUBJECT = "-m 'test(parser): pin negative amounts against a stub'"
+CO_AUTHOR_MESSAGE = "-m 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'"
+
+
+def red_commit(paths, messages):
+    return f"git diff --cached --quiet && git add {paths} && git commit {RED_COMMIT_SUBJECT} {messages} {CO_AUTHOR_MESSAGE}"
+
+
+def red_commit_repo(tmp_path, stub_written_at=0):
+    """A repo holding a test file and a stub, both written before
+    RED_ENTRY's run unless `stub_written_at` says otherwise."""
+    repo = git_repo(tmp_path)
+    (repo / "tests").mkdir()
+    write_dated_file(repo / "tests" / "test_parser.py", "def test_should_parse_a_negative_amount(): ...\n")
+    write_dated_file(repo / "parser.py", "def parse_amount(text):\n    return None\n", written_at=stub_written_at)
+    return repo
+
+
+class TestRedCommitOfTestsAndStubs:
+    def test_should_let_a_red_commit_of_tests_and_stubs_through_when_its_message_names_the_raw_log(self, tmp_path):
+        repo = red_commit_repo(tmp_path)
+        EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
+        command = red_commit("tests/test_parser.py parser.py", f"-m 'RED output: {raw_log_path(RED_ENTRY)}'")
+
+        assert check_commit(tmp_path, command=command, cwd=str(repo)) is None
+
+    def test_should_deny_a_red_commit_whose_message_names_no_raw_log(self, tmp_path):
+        repo = red_commit_repo(tmp_path)
+        EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
+        command = red_commit("tests/test_parser.py parser.py", "-m 'RED output: see the evidence file'")
+
+        reason = check_commit(tmp_path, command=command, cwd=str(repo))
+
+        assert reason is not None
+        assert f"names no raw log of its RED run ({raw_log_path(RED_ENTRY)})" in reason
+
+    def test_should_deny_a_red_commit_that_stages_no_test_file(self, tmp_path):
+        repo = red_commit_repo(tmp_path)
+        EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
+        command = red_commit("parser.py", f"-m 'RED output: {raw_log_path(RED_ENTRY)}'")
+
+        reason = check_commit(tmp_path, command=command, cwd=str(repo))
+
+        assert reason is not None
+        assert "stages no test file" in reason
+
+    def test_should_deny_a_red_commit_whose_stub_changed_after_the_red_run(self, tmp_path):
+        repo = red_commit_repo(tmp_path, stub_written_at=time.time())
+        EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
+        command = red_commit("tests/test_parser.py parser.py", f"-m 'RED output: {raw_log_path(RED_ENTRY)}'")
+
+        reason = check_commit(tmp_path, command=command, cwd=str(repo))
+
+        assert reason is not None
+        assert "parser.py changed after its RED run" in reason
+
+    def test_should_let_a_green_commit_of_only_the_implementation_through_after_red_and_green(self, tmp_path):
+        repo = red_commit_repo(tmp_path, stub_written_at=time.time())
+        EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        command = f"git diff --cached --quiet && git add parser.py && git commit -m 'feat(parser): parse negative amounts' {CO_AUTHOR_MESSAGE}"
+
+        assert check_commit(tmp_path, command=command, cwd=str(repo)) is None
