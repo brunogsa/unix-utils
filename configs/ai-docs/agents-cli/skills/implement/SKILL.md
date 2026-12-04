@@ -313,6 +313,8 @@ Run `/read-plan-tasks planned-tests <plan-path> <task-N>` before dispatch.
 Non-empty stdout routes to `tdd-coder` (§4.1). Empty stdout routes to [`direct-coder`](references/direct-coder-dispatch.md).
 See the [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) for the rationale.
 
+A tdd-coder-lane task runs one `tdd-coder` dispatch by default. When its plan entry sets `tdd-mode: per-layer`, run [`references/per-layer-tdd-dispatch.md`](references/per-layer-tdd-dispatch.md) instead: three dispatches per layer, with RED judged by `tdd-red-verifier`, never by you.
+
 Exit 1 (malformed task section) is a plan defect, not a lane choice - stop, per §1.3's non-zero-exit rule.
 
 §5.4's `run-tasks-in-worktrees` wave dispatches per-lane: check every eligible id, then spawn each lane's subset as its own batch - never one mixed dispatch.

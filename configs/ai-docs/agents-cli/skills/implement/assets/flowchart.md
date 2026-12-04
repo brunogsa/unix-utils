@@ -19,6 +19,8 @@ The [implement skill](../SKILL.md) defines the workflow. The diagrams and pseudo
 
 - **Dispatch lane** - Planned tests select `tdd-coder`. A task without tests selects `direct-coder`.
 
+- **Per-layer TDD mode** - A plan's `tdd-mode: per-layer` splits a TDD task into layers. Each layer runs `tdd-test-writer`, then `tdd-red-verifier`, then `tdd-coder` in per-layer mode.
+
 - **Full-suite gate** - Runs repository-wide lint and tests against a preflight baseline. The local full-suite policy controls eligibility.
 
 - **Full-suite verdicts** - `GREEN` passes. `GREEN-WITH-EXCEPTIONS` keeps baseline or unclassifiable findings for the package. `HALT` stops on surviving failures or missing input.
@@ -341,9 +343,8 @@ flowchart TD
   n24d1["24d1. Apply subagent-model-guard and git-guard"]:::hook
   n24d2["24d2. Stop direct-coder on 30-minute Monitor timeout"]:::hook
   n24e["24e. Step 4.1 · Prepare a TDD chunk of up to three units"]
+  n24g["24g. Per layer: tdd-test-writer, tdd-red-verifier, tdd-coder per-layer (agent-pinned · background · serial)"]:::dispatch
   n25["25. Step 4 · Dispatch tdd-coder (agent-pinned · background · serial)"]:::dispatch
-  n25a["25a. Apply subagent-model-guard and git-guard"]:::hook
-  n25b["25b. TDD subagent owns its checklist and records mid-task RED-GREEN substeps"]:::state
   n25c["25c. Stop tdd-coder on 30-minute Monitor timeout"]:::hook
   n25d["25d. Step 4.4 · Save masked RED evidence or note missing proof"]:::state
   n26{"26. Step 4.4 · Done, blocked, partial, or Needs-TDD?"}
@@ -358,9 +359,10 @@ flowchart TD
   n24d -->|"30-minute timeout"| n24d2
   n24d -->|"Report"| n26
   n24b -->|"Planned tests"| n24e
-  n24e --> n25
-  n25 -.->|"Guards"| n25a
-  n25 -.->|"Owns"| n25b
+  n24e -->|"Default"| n25
+  n24e -->|"Plan sets tdd-mode: per-layer"| n24g
+  n24g -->|"Each report"| n26
+  n25 -.->|"Guards"| n24d1
   n25 -->|"30-minute timeout"| n25c
   n25 -->|"Report"| n25d
   n25d --> n26
@@ -377,6 +379,8 @@ flowchart TD
 ~~~
 
 Before the first dispatch that needs metrics, load the metrics-check rules and relay the agent's tool requests.
+
+`tdd-coder` owns its checklist and records mid-task RED-GREEN substeps. In per-layer mode, layers run breadth-first and the orchestrator only dispatches and checks that each reported commit exists. `tdd-red-verifier` judges RED and makes the RED commit.
 
 Run a task's TDD chunks serially on the same branch and index. Give each chunk its own run label. Give later chunks the base and a summary of landed work.
 
@@ -806,10 +810,14 @@ def run_task(task, activate=True):
             if report.timed_out:
                 task_stop(report.agent)                                    # 24d2 ·
         if lane.tdd or report.status == "Needs-TDD":
-            # 25a · The model and Git guards apply.
-            # 25b · The subagent owns checklist updates and mid-task substeps.
+            # 24d1 · The model and Git guards apply.
+            # 25 · The subagent owns checklist updates and mid-task substeps.
             chunk = make_tdd_chunk(task, max_units=3)                      # 24e · Step 4.1
-            report = dispatch_tdd_coder(chunk, timeout_minutes=30)           # 25 · Step 4
+            if task.tdd_mode == "per-layer":
+                # 24g · Breadth-first over layers; RED is judged by the verifier only.
+                report = dispatch_writer_then_red_verifier_then_coder_per_layer(task)
+            else:
+                report = dispatch_tdd_coder(chunk, timeout_minutes=30)       # 25 · Step 4
             if report.timed_out:
                 task_stop(report.agent)                                    # 25c ·
             else:
