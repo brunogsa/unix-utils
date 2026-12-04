@@ -63,7 +63,7 @@ Every `convert` verdict below targets `py` - no script in either repo carries a 
 
 | Path | Verdict | Target | Triggering reason | Harness fate |
 |---|---|---|---|---|
-| `configs/ai-docs/agents-cli/hooks/check-agent-contracts-before-stop.sh` | convert | py | awk+jq; 156 lines (>128) | - |
+| `configs/ai-docs/agents-cli/hooks/check-agent-contracts-before-stop.sh` | convert | py | awk+jq; 156 lines (>128) | Converted to `check-agent-contracts-before-stop.py` - conversion already done |
 | `configs/ai-docs/agents-cli/hooks/claude-comment-format-stop-hook.sh` | convert | py | awk+jq; 270 lines (>128) | - |
 | `configs/ai-docs/agents-cli/hooks/post-skill-reload-reminder.sh` | convert | py | jq+sed -E+here-doc | - |
 | `configs/ai-docs/agents-cli/hooks/check-repeated-main-session-searches.sh` | convert | py | awk+jq+here-doc | - |
@@ -79,7 +79,7 @@ Every `convert` verdict below targets `py` - no script in either repo carries a 
 | `configs/ai-docs/agents-cli/hooks/post-tmux-retitle-reminder-after-compaction.sh` | convert | py | jq+here-doc | Converted to `post-tmux-retitle-reminder-after-compaction.py` - conversion already done |
 | `configs/ai-docs/agents-cli/hooks/post-tmux-title-reminder.sh` | convert | py | jq+here-doc | Converted to `post-tmux-title-reminder.py` - conversion already done |
 | `configs/ai-docs/agents-cli/hooks/check-reviewer-writes.sh` | stays-sh | py | per-call hook exemption (fires every tool call) | - |
-| `configs/ai-docs/agents-cli/hooks/tests/test-check-agent-contracts-before-stop.sh` | convert | py | jq; 167 lines (>128) | Delete alongside subject's conversion |
+| `configs/ai-docs/agents-cli/hooks/tests/test-check-agent-contracts-before-stop.sh` | convert | py | jq; 167 lines (>128) | Delete - subject already converted to `check-agent-contracts-before-stop.py` |
 | `configs/ai-docs/agents-cli/hooks/tests/test-claude-comment-format-stop-hook.sh` | convert | py | jq; 255 lines (>128) | Delete alongside subject's conversion |
 | `configs/ai-docs/agents-cli/hooks/tests/test-post-skill-reload-reminder.sh` | convert | py | jq | Delete alongside subject's conversion |
 | `configs/ai-docs/agents-cli/hooks/tests/test-check-repeated-main-session-searches.sh` | convert | py | jq; 177 lines (>128) | Delete alongside subject's conversion |
@@ -99,8 +99,8 @@ Every `convert` verdict below targets `py` - no script in either repo carries a 
 | `configs/ai-docs/agents-cli/scripts/tests/test-statusline-tier.sh` | convert | py | awk+jq+sed -E+here-doc; 2164 lines (>128) | Delete alongside subject's conversion |
 | `configs/ai-docs/agents-cli/scripts/tests/test-tmux-window-title.sh` | convert | py | 742 lines (>128) | Delete - subject already converted to `tmux-window-title.py` |
 | `configs/ai-docs/agents-cli/scripts/tmux-window-title.sh` | convert | py | awk+sed -E; 526 lines (>128) | Converted to `tmux-window-title.py` - conversion already done |
-| `configs/ai-docs/agents-cli/skills/agent-standards/scripts/check-agent-contract.sh` | convert | py | awk; 252 lines (>128) | - |
-| `configs/ai-docs/agents-cli/skills/agent-standards/scripts/tests/test-check-agent-contract.sh` | convert | py | here-doc; 778 lines (>128) | Delete alongside subject's conversion |
+| `configs/ai-docs/agents-cli/skills/agent-standards/scripts/check-agent-contract.sh` | convert | py | awk; 252 lines (>128) | Converted to `check-agent-contract.py` - conversion already done |
+| `configs/ai-docs/agents-cli/skills/agent-standards/scripts/tests/test-check-agent-contract.sh` | convert | py | here-doc; 778 lines (>128) | Delete - subject already converted to `check-agent-contract.py` |
 | `configs/ai-docs/agents-cli/skills/review-common/scripts/extract-commentable-lines.sh` | convert | py | awk | - |
 | `configs/ai-docs/agents-cli/skills/review-common/scripts/extract-skipped-files.sh` | convert | py | awk | - |
 | `configs/ai-docs/agents-cli/skills/harness-consistency-check/scripts/check-refs.sh` | convert | py | sed -E; 288 lines (>128) | Converted to `check-refs.py` - conversion already done |

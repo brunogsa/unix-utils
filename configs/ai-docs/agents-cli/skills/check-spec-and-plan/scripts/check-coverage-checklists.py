@@ -103,7 +103,7 @@ def write_default_taxonomy(work_dir):
     taxonomy_file = work_dir / "taxonomy.md"
     try:
         with open(taxonomy_file, "wb") as output:
-            result = subprocess.run(["bash", str(TAXONOMY_READER)], stdout=output, check=False)
+            result = subprocess.run([sys.executable, str(TAXONOMY_READER)], stdout=output, check=False)
         is_read = result.returncode == 0
     except OSError:
         is_read = False

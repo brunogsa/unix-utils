@@ -23,7 +23,7 @@ class Targets:
 
     @property
     def contract_script(self):
-        return f"{self.scripts_dir}/check-agent-contract.sh"
+        return f"{self.scripts_dir}/check-agent-contract.py"
 
 
 def resolve_targets(path_argument, home):

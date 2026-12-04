@@ -80,11 +80,12 @@ build_hook_dir() {
   cp "$ORCHESTRATOR" "$dir/run-session-stop-checks.sh"
   cp "$IMPLEMENT_GATE" "$dir/check-unfinished-implement-units.sh"
 
-  cat > "$dir/check-agent-contracts-before-stop.sh" <<'STUB'
-#!/usr/bin/env bash
-cat > /dev/null
-[ "${STUB_AGENT_CONTRACT_BLOCKS:-0}" = "1" ] && printf '%s\n' '{"decision": "block", "reason": "stub agent-contract gate"}'
-exit 0
+  cat > "$dir/check-agent-contracts-before-stop.py" <<'STUB'
+import os
+import sys
+sys.stdin.read()
+if os.environ.get("STUB_AGENT_CONTRACT_BLOCKS", "0") == "1":
+    print('{"decision": "block", "reason": "stub agent-contract gate"}')
 STUB
 
   cat > "$dir/check-spec-and-plan-coverage.sh" <<'STUB'

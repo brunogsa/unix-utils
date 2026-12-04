@@ -34,9 +34,9 @@ Every non-shadow agent file carries these six `## ` headings, in this exact orde
 - [Instruction] Use `## ` (h2) for each of the six headings, never `### ` or deeper.
   - [Why] A deeper heading reads as a subsection of something else to both a skimming human and a heading-level script.
 
-The harness command `~/.claude/scripts/check-agent-contract.sh <agents-directory>` validates frontmatter, heading order, heading level and non-empty content.
+The harness command `~/.claude/scripts/check-agent-contract.py <agents-directory>` validates frontmatter, heading order, heading level and non-empty content.
 
-The `check-agent-contracts-before-stop.sh` Stop gate runs it on each agent file a session edited.
+The `check-agent-contracts-before-stop.py` Stop gate runs it on each agent file a session edited.
 A broken contract blocks that stop instead of surviving to the next `performance-check` audit.
 No instruction here to remember it.
 
@@ -98,7 +98,7 @@ slice of subagent spend in usage telemetry and had no native turn cap.
 
   - [Example] Each minutes cap sits beside `cap-developer-minutes-runs` or `cap-harness-minutes-runs`, a positive integer: the run count the cap was picked from.
 
-`check-agent-contract.sh` extends the same fail-closed intent to build time.
+`check-agent-contract.py` extends the same fail-closed intent to build time.
 It flags an empty `allowedSubagents:` list, and flags `allowedSubagents:` declared alongside a `disallowedTools:` that still contains `Agent` -- a contradiction where the carve-out can never fire because `Agent` itself is already blocked.
 The Stop-hook coverage described above applies here too; no separate instruction to run it.
 
@@ -118,7 +118,7 @@ Use [skill-standards](../skill-standards/SKILL.md) for description authoring.
 
   - [Example] That exempt guard cannot move to the body: `## Boundaries` loads only after the dispatch decision the guard exists to gate.
 
-`check-agent-contract.sh` gates this budget, exempting every shadow file: a shadow's description must mirror the built-in it shadows, so trimming diverges the routing the shadow exists to leave alone.
+`check-agent-contract.py` gates this budget, exempting every shadow file: a shadow's description must mirror the built-in it shadows, so trimming diverges the routing the shadow exists to leave alone.
 Any other exemption is a deliberate edit to that script's `DESC_BUDGET_EXEMPT` list, with its reason written beside the name.
 
 - [Instruction] Name the INPUT the caller must supply to dispatch the agent - the specific data, file path, or decision it needs up front.

@@ -1,1 +1,0 @@
-check-agent-contracts-before-stop.sh

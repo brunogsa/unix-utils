@@ -385,7 +385,7 @@ flowchart TB
     n3{{"check-unfinished-implement-units.sh"}}
     n4[/"Claude Stop"/]
     n5{{"run-session-stop-checks.sh"}}
-    n6{{"check-agent-contracts-before-stop.sh"}}
+    n6{{"check-agent-contracts-before-stop.py"}}
     n7["agent-standards"]
     n8["implement"]
     n9{{"check-spec-and-plan-coverage.sh"}}

@@ -16,7 +16,7 @@ TESTS_DIR = Path(__file__).resolve().parent
 CHECK_SCRIPT = TESTS_DIR.parent / "check.py"
 AGENTS_CLI_DIR = TESTS_DIR.parents[3]
 HELPER_SCRIPTS = (
-    "check-agent-contract.sh",
+    "check-agent-contract.py",
     "check-doc-format.py",
     "check-skill-boundaries.py",
 )

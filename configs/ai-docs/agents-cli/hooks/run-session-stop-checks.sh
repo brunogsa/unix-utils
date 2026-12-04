@@ -62,7 +62,7 @@
 #   See step 9.
 #
 # This does NOT merge the child scripts:
-#   check-agent-contracts-before-stop.sh,
+#   check-agent-contracts-before-stop.py,
 #   check-unfinished-implement-units.sh, check-spec-and-plan-coverage.sh,
 #   check-script-references-before-stop.sh, and
 #
@@ -89,7 +89,7 @@
 input=$(cat)
 
 dir=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd) || dir="$HOME/.claude/hooks"
-agent_contract="$dir/check-agent-contracts-before-stop.sh"
+agent_contract="$dir/check-agent-contracts-before-stop.py"
 implement_gate="$dir/check-unfinished-implement-units.sh"
 sdd_gate="$dir/check-spec-and-plan-coverage.sh"
 rename_guard="$dir/check-script-references-before-stop.sh"
@@ -105,7 +105,7 @@ notify="$dir/post-tmux-attention-notification.py"
 #    batch ends, long after the edit.
 agent_contract_out=""
 if [ -f "$agent_contract" ]; then
-  agent_contract_out=$(printf '%s' "$input" | bash "$agent_contract" 2>/dev/null || true)
+  agent_contract_out=$(printf '%s' "$input" | python3 "$agent_contract" 2>/dev/null || true)
 fi
 
 # 2. Gate blocked → pass its decision straight through and
