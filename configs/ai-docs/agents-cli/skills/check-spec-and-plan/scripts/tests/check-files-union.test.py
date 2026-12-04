@@ -1,0 +1,92 @@
+"""Blackbox CLI tests for check-files-union.py.
+
+Fixtures: each case writes its plan to tmp_path and runs the
+checker with a private HOME and LC_ALL=C.
+
+Usage:
+  pytest scripts/tests/check-files-union.test.py
+"""
+
+import os
+import subprocess
+from pathlib import Path
+
+SCRIPT = Path(__file__).parent.parent / "check-files-union.py"
+
+
+def run_checker(tmp_path, *args):
+    home = tmp_path / "home"
+    home.mkdir(exist_ok=True)
+    env = {"PATH": os.environ["PATH"], "LC_ALL": "C", "HOME": str(home)}
+    return subprocess.run([str(SCRIPT), *map(str, args)], capture_output=True, text=True, env=env)
+
+
+def write_plan(tmp_path, details, union):
+    path = tmp_path / "plan.md"
+    path.write_text(
+        f"## Task Details\n\n{details}\n\n## Files to Create or Modify\n\n{union}\n\n"
+        "## Next Section\n\n- `not/in/union.txt`\n"
+    )
+    return path
+
+
+def write_raw(tmp_path, text):
+    path = tmp_path / "plan.md"
+    path.write_text(text)
+    return path
+
+
+def test_should_exit_non_zero_and_name_each_missing_path_when_a_per_task_files_entry_is_absent(tmp_path):
+    details = (
+        "### 1. First\n\n**Files (logical order)**:\n- `a/one.sh`\n- `a/missing-one.sh`\n\n"
+        "### 2. Second\n\n**Files (logical order)**:\n- `b/two.sh`\n- `b/missing-two.sh`"
+    )
+    result = run_checker(tmp_path, write_plan(tmp_path, details, "- `a/one.sh`\n- `b/two.sh`"))
+    assert result.returncode == 1
+    assert "a/missing-one.sh" in result.stderr
+    assert "b/missing-two.sh" in result.stderr
+
+
+def test_should_exit_zero_when_every_per_task_files_entry_is_in_the_files_union(tmp_path):
+    details = (
+        "### 1. First\n\n**Files (logical order)**:\n- `a/one.sh`\n- N/A - nothing else\n\n"
+        "### 2. Second\n\n**Files (logical order)**:\n- `a/one.sh`\n- `b/two.sh`"
+    )
+    union = "<details>\n\n- `a/one.sh`\n- `b/two.sh` (edited, then deleted)\n\n</details>"
+    result = run_checker(tmp_path, write_plan(tmp_path, details, union))
+    assert result.returncode == 0, result.stderr
+
+
+def test_should_exit_two_when_the_plan_file_is_missing_or_arg_count_is_wrong(tmp_path):
+    assert run_checker(tmp_path).returncode == 2
+    assert run_checker(tmp_path, tmp_path / "nope.md").returncode == 2
+
+
+def test_should_exit_two_when_the_plan_has_no_task_details_section(tmp_path):
+    result = run_checker(tmp_path, write_raw(tmp_path, "## Files to Create or Modify\n\n- `a/one.sh`\n"))
+    assert result.returncode == 2
+
+
+def test_should_exit_two_when_the_plan_has_no_files_union_section(tmp_path):
+    result = run_checker(tmp_path, write_raw(tmp_path, "## Task Details\n\n**Files (logical order)**:\n- `a/one.sh`\n"))
+    assert result.returncode == 2
+
+
+def test_should_exit_zero_when_the_files_union_entry_is_not_the_first_bullet_token(tmp_path):
+    details = "### 1. First\n\n**Files (logical order)**:\n- `a/one.sh` (new)"
+    result = run_checker(tmp_path, write_plan(tmp_path, details, "- `a/one.sh`"))
+    assert result.returncode == 0, result.stderr
+
+
+def test_should_exit_zero_when_the_only_entry_is_an_na_line(tmp_path):
+    details = "### 1. First\n\n**Files (logical order)**:\n- N/A - `/tmp`-scoped, no source files"
+    result = run_checker(tmp_path, write_plan(tmp_path, details, "- `a/one.sh`"))
+    assert result.returncode == 0, result.stderr
+
+
+def test_should_fail_when_a_union_row_joins_two_task_paths_with_a_space(tmp_path):
+    details = "### 1. First\n\n**Files (logical order)**:\n- `a.md`\n- `b.md`\n- `c.md`"
+    result = run_checker(tmp_path, write_plan(tmp_path, details, "- `a b.md`\n- `c.md`"))
+    assert result.returncode == 1
+    assert "missing from files union: a.md" in result.stderr
+    assert "missing from files union: b.md" in result.stderr
