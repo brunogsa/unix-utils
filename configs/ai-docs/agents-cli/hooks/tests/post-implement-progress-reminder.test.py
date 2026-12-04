@@ -78,6 +78,15 @@ def compact(session_id, **fields):
     return {"session_id": session_id, "source": "compact", **fields}
 
 
+@pytest.fixture
+def directive_for_tasks(hook, session_id, write_state):
+    def run(tasks):
+        write_state(unit_state(tasks))
+        return directive_of(hook(compact(session_id)))
+
+    return run
+
+
 class TestOwningSession:
     def test_tells_the_session_that_owns_the_state_file_not_to_end_the_batch_at_the_last_task(self, hook, session_id, write_state):
         write_state(unit_state(DRAINED_TASKS))
@@ -146,10 +155,8 @@ class TestTaskLoopStillRunning:
         ([{"id": 42, "status": "pending"}], "1 task(s) not yet done: 42."),
     ], ids=["out-of-domain object keyed by task", "out-of-domain numeric task id"])
     def test_names_the_unfinished_task_for_an_out_of_domain_task_list_that_still_reads_as_tasks_with_scalar_ids(
-            self, hook, session_id, write_state, tasks, listed):
-        write_state(unit_state(tasks))
-
-        assert listed in directive_of(hook(compact(session_id)))
+            self, directive_for_tasks, tasks, listed):
+        assert listed in directive_for_tasks(tasks)
 
 
 class TestBatchEndDirective:
@@ -219,19 +226,15 @@ UNREADABLE_TASK_CASES = pytest.mark.parametrize(("tasks", "named_item"), [
 
 class TestUnreadableTaskItem:
     @UNREADABLE_TASK_CASES
-    def test_orders_no_batch_end_step_while_any_task_item_is_unreadable(self, hook, session_id, write_state, tasks, named_item):
-        write_state(unit_state(tasks))
-
-        directive = directive_of(hook(compact(session_id)))
+    def test_orders_no_batch_end_step_while_any_task_item_is_unreadable(self, directive_for_tasks, tasks, named_item):
+        directive = directive_for_tasks(tasks)
 
         assert "git push" not in directive
         assert "§8" not in directive
 
     @UNREADABLE_TASK_CASES
-    def test_names_each_unreadable_task_item_and_why_it_cannot_be_read(self, hook, session_id, write_state, tasks, named_item):
-        write_state(unit_state(tasks))
-
-        assert named_item in directive_of(hook(compact(session_id)))
+    def test_names_each_unreadable_task_item_and_why_it_cannot_be_read(self, directive_for_tasks, tasks, named_item):
+        assert named_item in directive_for_tasks(tasks)
 
     def test_asks_the_owner_to_fix_the_unreadable_item_in_place_in_the_named_state_file(self, hook, session_id, write_state):
         path = write_state(unit_state([{"id": "31", "status": "pending"}, "task-42"]))

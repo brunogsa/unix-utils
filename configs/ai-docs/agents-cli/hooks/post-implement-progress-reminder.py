@@ -31,9 +31,26 @@ Verify the batch-end [Reminder] tasks are still in your TaskList; if this compac
 """
 
 
-class UnfinishedTasks(NamedTuple):
-    ids: str
-    total: str
+UNREADABLE_TASKS_DIRECTIVE = """A /implement batch for '{slug}' has {unit} still in phase '{phase}', and its state file holds task item(s) this reminder cannot read: {unreadable_items}. An unreadable item may still be an unfinished task, so the batch isn't done yet.
+
+Fix each unreadable task item in place in {state_path} before proceeding, then ask implement-loop-state.py for the unit's next verdict and dispatch from there. Do NOT start the batch-end procedure while any task item is unreadable.
+{remaining}
+"""
+
+NOT_AN_OBJECT = "not an object"
+ID_NOT_SCALAR = "its id is not a scalar"
+NO_ID = "it has no id"
+TASKS_NOT_A_COLLECTION = "not a list or object"
+
+
+class SessionState(NamedTuple):
+    path: str
+    data: object
+
+
+class TaskListReading(NamedTuple):
+    unfinished_ids: list
+    unreadable_items: list
 
 
 def read_state(path):
@@ -54,31 +71,42 @@ def get_phase(state):
 
 
 def get_task_id_text(task):
-    task_id = task.get("id") if task else None
-    if isinstance(task_id, (dict, list)):
-        raise TypeError("a task id must be a scalar to be listed")
-    if task_id is None:
-        return ""
+    task_id = task["id"]
     return task_id if isinstance(task_id, str) else json.dumps(task_id)
 
 
-def get_task_items(state):
-    tasks = state.get("tasks")
+def get_labeled_task_items(tasks):
     if isinstance(tasks, dict):
-        return list(tasks.values())
-    return tasks if isinstance(tasks, list) else []
+        return [(f"tasks[{json.dumps(key)}]", item) for key, item in tasks.items()]
+    return [(f"tasks[{index}]", item) for index, item in enumerate(tasks)]
 
 
-def get_unfinished_tasks(state):
-    items = get_task_items(state)
-    if any(item is not None and not isinstance(item, dict) for item in items):
-        return UnfinishedTasks(ids="", total="")
-    unfinished = [item for item in items if (item or {}).get("status") != DONE_STATUS]
-    total = str(len(unfinished))
-    try:
-        return UnfinishedTasks(ids=", ".join(get_task_id_text(item) for item in unfinished), total=total)
-    except TypeError:
-        return UnfinishedTasks(ids="", total=total)
+def get_unreadable_reason(item):
+    if not isinstance(item, dict):
+        return NOT_AN_OBJECT
+    if item.get("status") == DONE_STATUS:
+        return None
+    task_id = item.get("id")
+    if isinstance(task_id, (dict, list)):
+        return ID_NOT_SCALAR
+    if task_id is None or task_id == "":
+        return NO_ID
+    return None
+
+
+def read_task_list(state):
+    tasks = state.get("tasks")
+    if tasks is None:
+        return TaskListReading(unfinished_ids=[], unreadable_items=[])
+    if not isinstance(tasks, (dict, list)):
+        return TaskListReading(unfinished_ids=[], unreadable_items=[f"tasks ({TASKS_NOT_A_COLLECTION})"])
+    labeled_items = get_labeled_task_items(tasks)
+    labeled_reasons = [(label, get_unreadable_reason(item)) for label, item in labeled_items]
+    unreadable_items = [f"{label} ({reason})" for label, reason in labeled_reasons if reason]
+    if unreadable_items:
+        return TaskListReading(unfinished_ids=[], unreadable_items=unreadable_items)
+    unfinished_ids = [get_task_id_text(item) for _, item in labeled_items if item.get("status") != DONE_STATUS]
+    return TaskListReading(unfinished_ids=unfinished_ids, unreadable_items=[])
 
 
 def is_pr_wanted(state):
@@ -86,19 +114,23 @@ def is_pr_wanted(state):
     return isinstance(pr, dict) and get_field_text(pr.get("wanted")) == "true"
 
 
-def build_directive(state, phase, pending_after):
+def build_directive(session_state, phase, pending_after):
+    state = session_state.data
     slug = state.get("slug")
     pr_label = get_field_text(state.get("pr_label"))
-    unfinished = get_unfinished_tasks(state)
+    task_list = read_task_list(state)
     fields = {
         "slug": "unknown" if slug is None or slug is False else get_field_text(slug),
         "unit": f"PR '{pr_label}'" if pr_label else "the plain run",
         "phase": phase,
         "remaining": f"{pending_after} more unit(s) remain after this one." if pending_after else "",
     }
-    if unfinished.ids:
+    if task_list.unreadable_items:
+        template = UNREADABLE_TASKS_DIRECTIVE
+        fields.update(unreadable_items="; ".join(task_list.unreadable_items), state_path=session_state.path)
+    elif task_list.unfinished_ids:
         template = TASK_LOOP_DIRECTIVE
-        fields.update(unfinished_ids=unfinished.ids, unfinished_count=unfinished.total)
+        fields.update(unfinished_ids=", ".join(task_list.unfinished_ids), unfinished_count=len(task_list.unfinished_ids))
     else:
         template = BATCH_END_DIRECTIVE
         base_sha = get_field_text(state.get("batch_base_sha"))
@@ -108,12 +140,12 @@ def build_directive(state, phase, pending_after):
 
 def get_session_states(session_id):
     pattern = f"{STATE_FILE_DIR}/implement_{glob.escape(session_id)}*.json"
-    states = [read_state(path) for path in sorted(glob.glob(pattern))]
-    return [state for state in states if state is not UNREADABLE]
+    states = [SessionState(path=path, data=read_state(path)) for path in sorted(glob.glob(pattern))]
+    return [state for state in states if state.data is not UNREADABLE]
 
 
 def build_reminder(states):
-    phases = [get_phase(state) for state in states]
+    phases = [get_phase(state.data) for state in states]
     chosen = next((index for index, phase in enumerate(phases) if phase in MID_FLIGHT_PHASES), None)
     if chosen is None:
         return None
