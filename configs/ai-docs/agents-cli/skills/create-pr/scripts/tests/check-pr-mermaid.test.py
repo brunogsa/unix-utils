@@ -1,4 +1,4 @@
-"""Blackbox CLI tests for scripts/check-pr-mermaid.sh.
+"""Blackbox CLI tests for scripts/check-pr-mermaid.py.
 
 Needs mmdc on PATH: every render case runs the real
 mermaid-cli, since a stubbed renderer would pass a diagram
@@ -12,11 +12,14 @@ Usage:
 
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[4] / "scripts" / "check-pr-mermaid.sh"
+SCRIPTS_DIR = Path(__file__).resolve().parents[4] / "scripts"
+SCRIPT = SCRIPTS_DIR / "check-pr-mermaid.py"
+SHIM = SCRIPTS_DIR / "check-pr-mermaid.sh"
 
 
 def write_body(tmp_path, body):
@@ -37,7 +40,7 @@ def run(tmp_path):
     }
 
     def run_script(*args):
-        return subprocess.run(["bash", str(SCRIPT), *map(str, args)], capture_output=True, text=True, env=env)
+        return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True, env=env)
 
     return run_script
 
@@ -133,7 +136,7 @@ sequenceDiagram
 def test_should_fail_with_an_install_hint_when_mmdc_is_not_installed(tmp_path):
     fixture = write_body(tmp_path, '```mermaid\nflowchart LR\n    a["start"] --> b["end"]\n```')
     result = subprocess.run(
-        ["/bin/bash", str(SCRIPT), str(fixture)],
+        [sys.executable, str(SCRIPT), str(fixture)],
         capture_output=True,
         text=True,
         env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)},
@@ -163,3 +166,13 @@ def test_should_exit_1_when_the_file_does_not_exist(tmp_path, run):
 
 def test_should_exit_1_when_called_with_no_argument(run):
     assert run().returncode == 1
+
+
+def test_the_shell_shim_execs_the_python_entry_script(tmp_path):
+    completed = subprocess.run(
+        [str(SHIM), "--help"],
+        capture_output=True,
+        text=True,
+        env={"HOME": str(tmp_path), "PATH": os.environ["PATH"]},
+    )
+    assert (completed.returncode, completed.stdout.startswith("check-pr-mermaid.py - ")) == (0, True)

@@ -56,7 +56,7 @@ The repo's template is the base structure, never the thing being replaced.
    ~/.claude/scripts/check-doc-format.py density <file>
    ~/.claude/skills/create-pr/scripts/check-pr-body-size.py <file>
    python3 ~/.claude/scripts/check-evidence-section.py --risk <tier> <file>
-   ~/.claude/scripts/check-pr-mermaid.sh <file>
+   ~/.claude/scripts/check-pr-mermaid.py <file>
    ```
 
    Mermaid exit 0 passes; exit 3 means a diagram does not render, with mmdc's parse error on stderr; exit 4 means `mmdc` is not installed - stop and return that as a blocking caveat, never skip the gate.
@@ -101,7 +101,7 @@ The repo's template is the base structure, never the thing being replaced.
 
 - **Body size you fix yourself** - no fixer agent knows the appendix's drop order, and which section is lowest-value is a content decision.
 
-- **Mermaid you loop until it passes, through `mermaid-fixer`**: on exit 3, dispatch `agent(subAgent=mermaid-fixer, title=Fix PR body diagrams)` with the file path, then re-run `check-pr-mermaid.sh` until it exits 0.
+- **Mermaid you loop until it passes, through `mermaid-fixer`**: on exit 3, dispatch `agent(subAgent=mermaid-fixer, title=Fix PR body diagrams)` with the file path, then re-run `check-pr-mermaid.py` until it exits 0.
   - GitHub silently shows a parse error in place of a diagram it cannot render, and no other gate renders mermaid.
   - The fix is syntax only, never content, so it re-authors nothing the ideal description carries.
 

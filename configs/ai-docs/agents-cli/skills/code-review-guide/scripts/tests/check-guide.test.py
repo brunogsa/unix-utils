@@ -33,13 +33,14 @@ Veja [o PR](https://github.com/org/repo/pull/1).
 
 
 def install_fake_mermaid_check(home, exit_code, message):
-    """Put a stub check-pr-mermaid.sh under a fake HOME."""
+    """Put a stub check-pr-mermaid.py under a fake HOME."""
     script_dir = home / "unix-utils/configs/ai-docs/agents-cli/scripts"
     script_dir.mkdir(parents=True)
-    stub = script_dir / "check-pr-mermaid.sh"
+    stub = script_dir / "check-pr-mermaid.py"
     stub.write_text(
-        f'#!/usr/bin/env bash\necho "{message}" >&2\n'
-        f"exit {exit_code}\n"
+        "#!/usr/bin/env python3\nimport sys\n"
+        f"print({message!r}, file=sys.stderr)\n"
+        f"sys.exit({exit_code})\n"
     )
     stub.chmod(0o755)
 

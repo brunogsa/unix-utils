@@ -29,7 +29,7 @@ MAX_MERMAID_EXCERPT_CHARS = 300
 
 MERMAID_CHECK = (
     Path.home()
-    / "unix-utils/configs/ai-docs/agents-cli/scripts/check-pr-mermaid.sh"
+    / "unix-utils/configs/ai-docs/agents-cli/scripts/check-pr-mermaid.py"
 )
 MERMAID_FAILED_EXIT = 3
 MERMAID_MISSING_EXIT = 4
@@ -203,7 +203,7 @@ def main(argv):
     if mermaid_exit == MERMAID_FAILED_EXIT:
         violations.append((1, "mermaid", one_line(mermaid_stderr)))
     elif mermaid_exit != 0:
-        message = f"check-pr-mermaid.sh exited {mermaid_exit}"
+        message = f"check-pr-mermaid.py exited {mermaid_exit}"
         print(f"error: {message}: {mermaid_stderr}", file=sys.stderr)
         return 2
 

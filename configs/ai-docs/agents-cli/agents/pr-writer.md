@@ -81,7 +81,7 @@ The format has to stay stable, because the page-fit script can only hold a secti
    ~/.claude/scripts/check-doc-format.py density <file>
    ~/.claude/skills/create-pr/scripts/check-pr-page-fit.py <file>
    ~/.claude/skills/create-pr/scripts/check-pr-evidence.py --risk <stored tier> [--evidence-file <evidence path>] [--flow-order "<riskiest flow>,<next flow>,..."] <file>
-   ~/.claude/scripts/check-pr-mermaid.sh <file>
+   ~/.claude/scripts/check-pr-mermaid.py <file>
    ```
 
    Run the evidence check once per selected source with its `--evidence-file` path, or once without that option for an empty list. Pass `--flow-order` when the body lists manual scenarios, riskiest flow first.
@@ -117,7 +117,7 @@ The format has to stay stable, because the page-fit script can only hold a secti
 - **Evidence you also loop until it passes**, like page fit: for each scenario the script flags, either paste the artifact from the resolved manual-evidence file, or delete the scenario entirely.
   - Both are content decisions the author owns, which is why the gate is always satisfiable - there is no case where you are stuck. Re-run the script after each fix.
 
-- **Mermaid you loop until it passes, through `mermaid-fixer`**: on exit 3, dispatch `agent(subAgent=mermaid-fixer, title=Fix PR body diagrams)` with the file path, then re-run `check-pr-mermaid.sh` until it exits 0.
+- **Mermaid you loop until it passes, through `mermaid-fixer`**: on exit 3, dispatch `agent(subAgent=mermaid-fixer, title=Fix PR body diagrams)` with the file path, then re-run `check-pr-mermaid.py` until it exits 0.
   - GitHub silently shows a parse error in place of a diagram it cannot render, and no other gate renders mermaid.
   - The fix is syntax only, never content, so the fixer owns it rather than you.
 
