@@ -49,6 +49,10 @@ PLAN_TEMPLATE = """# Plan: Widget export
 
 {pr_breakdown}
 
+## Open Questions
+
+None.
+
 # Appendix
 
 ## Task Details
