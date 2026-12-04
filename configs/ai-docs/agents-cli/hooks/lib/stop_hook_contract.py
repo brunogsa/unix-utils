@@ -1,7 +1,7 @@
 import json
 import sys
 
-from lib.hook_vendor_adapter import get_field_text, json_object_or_none
+from .hook_vendor_adapter import get_field_text, json_object_or_none
 
 WAKING_TASK_TYPES = ("subagent", "workflow")
 
