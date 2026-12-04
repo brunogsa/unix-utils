@@ -4165,3 +4165,59 @@ class TestPerLayerGreenCommitOnTheVerifierRedCapture:
 
         assert reason is not None
         assert "GREEN entry" in reason and "matches no evidence-stamp line" in reason
+
+
+PIN_STORE_DENY = "only this hook writes the RED pin store"
+FORGED_PIN = f"{'a' * 64}\\t/tmp/forged-red.log"
+GATED_AGENT_RECORDS = [
+    pytest.param("tdd-coder", default_run_records, id="tdd-coder"),
+    pytest.param(RED_VERIFIER, red_verifier_records, id="tdd-red-verifier"),
+]
+
+
+def store_call_reason(tmp_path, agent_type, records, command):
+    return check_commit_as_written(tmp_path, records(), command=command, agent_type=agent_type)
+
+
+class TestCallNamingTheRedPinStore:
+    @pytest.mark.parametrize(("agent_type", "records"), GATED_AGENT_RECORDS)
+    @pytest.mark.parametrize(
+        "command",
+        [
+            pytest.param(f"printf '{FORGED_PIN}\\n' >> {RED_PIN_DIR}/red-pins.txt", id="append-into-store-file"),
+            pytest.param(f"mkdir -p {RED_PIN_DIR}", id="store-dir-at-end-of-text"),
+            pytest.param(f"ls {RED_PIN_DIR};", id="store-dir-before-non-path-char"),
+            pytest.param(f"cp /tmp/forged-pins.txt '{os.path.realpath(RED_PIN_DIR)}/red-pins.txt'", id="resolved-dir"),
+            pytest.param(
+                f"python3 -c \"open('{RED_PIN_DIR}/red-pins.txt', 'a').write('x')\"", id="path-inside-interpreter-code"
+            ),
+            pytest.param("AGENT_CLI_TDD_RED_PIN_DIR=/tmp/my-pins printf x", id="override-variable-assignment"),
+            pytest.param('printf x >> "$AGENT_CLI_TDD_RED_PIN_DIR/red-pins.txt"', id="override-variable-read"),
+        ],
+    )
+    def test_should_deny_a_gated_agent_call_that_names_the_store_or_its_override_variable(
+        self, tmp_path, agent_type, records, command
+    ):
+        reason = store_call_reason(tmp_path, agent_type, records, command)
+
+        assert reason is not None
+        assert PIN_STORE_DENY in reason
+
+    @pytest.mark.parametrize(("agent_type", "records"), GATED_AGENT_RECORDS)
+    def test_should_deny_a_path_holding_the_store_dir_text_under_another_parent_because_the_match_ignores_where_it_starts(
+        self, tmp_path, agent_type, records
+    ):
+        path_with_store_dir_under_other_parent = f"/data{RED_PIN_DIR}/notes.txt"
+
+        reason = store_call_reason(tmp_path, agent_type, records, f"cat {path_with_store_dir_under_other_parent}")
+
+        assert reason is not None
+        assert PIN_STORE_DENY in reason
+
+    @pytest.mark.parametrize(("agent_type", "records"), GATED_AGENT_RECORDS)
+    def test_should_let_through_a_sibling_directory_whose_name_only_starts_with_the_store_dir_name(
+        self, tmp_path, agent_type, records
+    ):
+        reason = store_call_reason(tmp_path, agent_type, records, f"printf x > {RED_PIN_DIR}-archive/notes.txt")
+
+        assert reason is None
