@@ -178,7 +178,7 @@
           },
           {
             "type": "command",
-            "command": "bash ~/.claude/hooks/check-shell-file-writes.sh"
+            "command": "python3 ~/.claude/hooks/check-shell-file-writes.py || exit 2"
           },
           {
             "type": "command",

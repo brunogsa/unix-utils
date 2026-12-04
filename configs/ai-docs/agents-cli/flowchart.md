@@ -1158,7 +1158,7 @@ flowchart TB
     n8[/"Claude Bash PreToolUse"/]
     n9{{"check-file-removal-recoverability.py"}}
     n10{{"check-shell-scan-commands.py"}}
-    n11{{"check-shell-file-writes.sh"}}
+    n11{{"check-shell-file-writes.py"}}
     n12{{"check-prose-after-shell-changes.py"}}
     n13[/"Claude Bash PostToolUse and PostToolUseFailure"/]
     n14{{"check-prose-after-edit.py"}}

@@ -1,4 +1,4 @@
-"""Blackbox tests for hooks/check-shell-file-writes.sh: a `cp`
+"""Blackbox tests for hooks/check-shell-file-writes.py: a `cp`
 onto a markdown file versus a `cp` onto a code file.
 
 A Write of a markdown file that breaks the format rules is
@@ -24,8 +24,8 @@ from pathlib import Path
 import pytest
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
-GUARD = HOOKS_DIR / "check-shell-file-writes.sh"
-LAUNCHER = [shutil.which("bash") or "bash"]
+GUARD = HOOKS_DIR / "check-shell-file-writes.py"
+LAUNCHER = [shutil.which("python3") or "python3"]
 
 Ran = namedtuple("Ran", ["code", "stderr"])
 
@@ -111,15 +111,18 @@ def test_should_block_a_copy_run_through_a_local_script_named_cp_onto_a_repo_mar
     assert ran.code == 2
 
 
+def copy_hooks_with_every_lib_module_but_the_extension_list(base):
+    copy_dir = base / "hooks-without-extension-list"
+    shutil.copytree(HOOKS_DIR / "lib", copy_dir / "lib", ignore=shutil.ignore_patterns("__pycache__"))
+    (copy_dir / "lib" / "prose-format-extensions.sh").unlink()
+    shutil.copy(GUARD, copy_dir / GUARD.name)
+    return copy_dir
+
+
 def test_should_block_cp_onto_a_repo_markdown_file_when_the_shared_extension_list_is_missing(sandbox):
     # With the list unreadable the guard cannot tell markdown
     # from code, so it fails closed on a cp onto markdown too.
-    # The copy keeps lib/parse-shell-command.py: without it the
-    # python import dies first, proving nothing about the list.
-    copy_dir = sandbox.base / "hooks-without-extension-list"
-    (copy_dir / "lib").mkdir(parents=True)
-    shutil.copy(GUARD, copy_dir / GUARD.name)
-    shutil.copy(HOOKS_DIR / "lib" / "parse-shell-command.py", copy_dir / "lib")
+    copy_dir = copy_hooks_with_every_lib_module_but_the_extension_list(sandbox.base)
     ran = sandbox.run(
         f"cp {sandbox.scratch}/review-guide.md docs/review-guide.md",
         guard=copy_dir / GUARD.name,

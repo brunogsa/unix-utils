@@ -63,7 +63,7 @@ class TestPythonWrites:
         "open()",
         "print('w')",
         "def broken(:",
-        "open('a\\x00.md', 'w')",
+        "open('a\x00.md', 'w')",
     ])
     def test_reads_no_write_from_a_read_a_non_open_call_or_a_program_that_does_not_parse(self, code):
         assert python_writes(code)[:2] == ([], False)

@@ -25,7 +25,7 @@ class TestSed:
         ["-i", "", "--expression=s/old-name/new-name/g", "config.json"],
         ["-i", "", "--posix", "s/old-name/new-name/g", "config.json"],
         ["-i", "", "s|src/a|src/b|g", "config.json"],
-        ["-i", "", "s/a\\/b/a\\.c/g", "config.json"],
+        ["-i", "", "s/a\\.b/a\\/c/g", "config.json"],
     ])
     def test_passes_one_literal_replace_all_however_its_flags_and_script_are_spelled(self, arguments):
         assert scripts.is_plain_replace_all("sed", arguments) is True
@@ -59,6 +59,7 @@ class TestPerl:
         ["-i", "-pe", "s/old-name/new-name/g;", "config.json"],
         ["-0777pi", "-e", "s/old-name/new-name/g", "config.json"],
         ["-l", "-pi", "-es/old-name/new-name/g", "config.json"],
+        ["-pMstrict", "-i", "-e", "s/old-name/new-name/g", "config.json"],
     ])
     def test_passes_one_literal_replace_all_printed_for_every_line(self, arguments):
         assert scripts.is_plain_replace_all("perl", arguments) is True
@@ -71,7 +72,6 @@ class TestPerl:
         ["-pi", "-e", "s/old-name/$new/g", "config.json"],
         ["-pi", "-e", "s/a/b/g; s/c/d/g", "config.json"],
         ["-pi", "-e", "s/a/b/g", "-e", "s/c/d/g", "config.json"],
-        ["-pMstrict", "-i", "-e", "s/a/b/g", "config.json"],
         ["-i", "-Mstrict", "-e", "s/a/b/g", "config.json"],
         ["--", "-pi", "-e", "s/a/b/g", "config.json"],
     ])

@@ -2,7 +2,7 @@
 # PostToolUseFailure needs the check too: a trailing `false`
 # would otherwise hide any write before it.
 #
-# check-shell-file-writes.sh decides before the command runs,
+# check-shell-file-writes.py decides before the command runs,
 # from its text and the disk as it is then. An earlier part
 # of the same command can change the disk first, as in
 # `mkdir d && cp a.md d`, so only what landed tells the truth.
