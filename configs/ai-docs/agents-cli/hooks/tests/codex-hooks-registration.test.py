@@ -34,6 +34,7 @@ TMUX_STATE_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/post
 SESSION_STATE_REINJECT_COMMAND = (
     "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/post-codex-session-state-reinject.py"
 )
+EXIT_2_FALLBACK = re.compile(r"\|\|\s*exit\s+2\s*$")
 
 
 def load_hooks_file():
@@ -114,6 +115,15 @@ def test_rerenders_the_codex_agents_after_a_codex_apply_patch_edit():
     assert RENDER_AGENTS_HOOK_COMMAND in commands_for_matcher("PostToolUse", "apply_patch")
 
 
+def maps_a_crash_to_exit_2(command):
+    return EXIT_2_FALLBACK.search(command) is not None
+
+
+@pytest.mark.parametrize("command", ["run.py || exit 2", "run.py ||exit 2"], ids=["spaced", "unspaced"])
+def test_spots_a_crash_mapped_to_exit_2_with_or_without_a_space(command):
+    assert maps_a_crash_to_exit_2(command)
+
+
 def test_lets_codex_go_on_when_the_agent_rerender_hook_crashes():
     registered = [
         hook["command"]
@@ -124,7 +134,7 @@ def test_lets_codex_go_on_when_the_agent_rerender_hook_crashes():
     ]
 
     assert registered
-    assert not any(command.endswith(" || exit 2") for command in registered)
+    assert not any(maps_a_crash_to_exit_2(command) for command in registered)
 
 
 def test_registers_no_grep_glob_guard_because_codex_has_no_such_tools():
