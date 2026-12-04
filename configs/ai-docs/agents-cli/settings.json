@@ -60,6 +60,7 @@
       "Bash(python3 /Users/brunoagostini/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/check-comment-format.py*)",
       "Bash(/home/brunogsa/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/check-comment-format.py*)",
       "Bash(python3 /home/brunogsa/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/check-comment-format.py*)",
+      "Bash(~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/get-changed-lines.py *)",
       "Bash(~/.claude/skills/harness-perf-check/scripts/check.py *)",
       "Bash(python3 ~/.claude/skills/harness-perf-check/scripts/check.py *)",
       "Bash(/Users/brunoagostini/unix-utils/configs/ai-docs/agents-cli/skills/harness-perf-check/scripts/check.py *)",
