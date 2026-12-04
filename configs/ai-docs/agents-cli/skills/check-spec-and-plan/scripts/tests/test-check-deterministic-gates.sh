@@ -141,7 +141,7 @@ STUB
   : > "$TREE/template-fixtures/spec-template.md"
   local g
   for g in check-mermaid-renders.sh check-sections.sh check-test-distribution.sh \
-    check-pr-dag.sh check-tasks-dag.sh check-pr-task-projection.py check-files-union.sh \
+    check-pr-dag.py check-tasks-dag.py check-pr-task-projection.py check-files-union.sh \
     check-ac-task-consistency.py check-ac-coverage.sh check-coverage-checklists.sh check-ac-references.py; do
     make_stub "$sdd/scripts/$g" "$g" 0
   done
@@ -162,8 +162,8 @@ FORMAT
   cat > "$TREE/../scripts/read-plan-tasks" <<'SH'
 #!/usr/bin/env bash
 case "$1" in
-  validate-prs) stub=check-pr-dag.sh ;;
-  validate-tasks) stub=check-tasks-dag.sh ;;
+  validate-prs) stub=check-pr-dag.py ;;
+  validate-tasks) stub=check-tasks-dag.py ;;
   validate-projection) stub=check-pr-task-projection.py ;;
   *) exit 2 ;;
 esac
@@ -208,8 +208,8 @@ check-hard-wrap.py $SPEC
 check-sections.sh $PLAN $TREE/template-fixtures/plan-template.md
 check-sections.sh $SPEC $TREE/template-fixtures/spec-template.md
 check-test-distribution.sh $PLAN
-check-pr-dag.sh $PLAN
-check-tasks-dag.sh $PLAN
+check-pr-dag.py $PLAN
+check-tasks-dag.py $PLAN
 check-pr-task-projection.py $PLAN
 check-files-union.sh $PLAN
 check-ac-task-consistency.py $PLAN
@@ -249,17 +249,17 @@ it_should_keep_running_after_a_failing_gate_show_its_output_and_exit_non_zero() 
 
 it_should_stay_quiet_about_a_passing_gate_output() {
   build_tree
-  make_stub "$TREE/check-spec-and-plan/scripts/check-pr-dag.sh" check-pr-dag.sh 0 "PASSING-CHATTER"
+  make_stub "$TREE/check-spec-and-plan/scripts/check-pr-dag.py" check-pr-dag.py 0 "PASSING-CHATTER"
   run_runner "$PLAN" "$SPEC"
   assert_not_contains "should not replay a passing gate's output" "PASSING-CHATTER" "$RUN_OUT$RUN_ERR"
 }
 
 it_should_count_a_gate_usage_error_as_a_failure() {
   build_tree
-  make_stub "$TREE/check-spec-and-plan/scripts/check-tasks-dag.sh" check-tasks-dag.sh 2 "USAGE-MARKER"
+  make_stub "$TREE/check-spec-and-plan/scripts/check-tasks-dag.py" check-tasks-dag.py 2 "USAGE-MARKER"
   run_runner "$PLAN" "$SPEC"
   assert_eq "should exit 1 when a gate exits 2" "1" "$RUN_EXIT"
-  assert_contains "should report the gate's exit 2" "FAIL exit=2 check-tasks-dag.sh" "$RUN_OUT"
+  assert_contains "should report the gate's exit 2" "FAIL exit=2 check-tasks-dag.py" "$RUN_OUT"
 }
 
 it_should_warn_without_failing_the_run_when_a_density_check_finds_a_violation() {
@@ -344,7 +344,7 @@ EOF2
   assert_not_contains "should never compare the spec against the plan template" "plan-template.md" "$(cat "$CALL_LOG")"
   assert_contains "should report the plan-only check-test-distribution as SKIP" "SKIP exit=- check-test-distribution.sh" "$RUN_OUT"
   assert_contains "should report check-ac-coverage as SKIP since it needs a plan" "SKIP exit=- check-ac-coverage.sh" "$RUN_OUT"
-  assert_not_contains "should never report a plan gate as PASS in spec-only mode" "PASS exit=0 check-pr-dag.sh" "$RUN_OUT"
+  assert_not_contains "should never report a plan gate as PASS in spec-only mode" "PASS exit=0 check-pr-dag.py" "$RUN_OUT"
 }
 
 it_should_exit_1_with_the_failing_gate_when_a_spec_gate_fails_in_spec_only_mode() {

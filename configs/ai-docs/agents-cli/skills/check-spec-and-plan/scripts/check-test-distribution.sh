@@ -51,10 +51,6 @@
 #
 # A byte-level difference surfaces as the title in A\B and its
 # near-twin in B\A.
-#
-# Reuses extract-planned-tests-for-task.py (sibling) for B, so
-# bullet/quote/[on-demand]/[skip] normalization stays in one
-# place.
 # N/A tasks contribute nothing (correct).
 #
 # A Test Design section whose body reads "N/A - <reason>"

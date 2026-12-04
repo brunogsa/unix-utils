@@ -249,14 +249,14 @@ These are standing rules, not one-off edits, so they belong in the `code-standar
 Landing them first also gives the conversion pass a bar to convert *against*, instead of re-deciding per script.
 
 - **Brief, simple usage header** - the header comment on top stays, but is as short and plain as it can be while still telling a caller how to run the script.
-  - Today's headers run long: `check-density.sh` spends 14 lines before any code, `implement-loop-state.sh` 14, `dag-check-helper.sh` 14.
+  - Today's headers run long: `check-density.sh` spends 14 lines before any code, `implement-loop-state.sh` 14.
   - Decide what the header MUST carry (invocation forms? input/output contract? the non-obvious WHY?) and what moves to the skill's `SKILL.md` or drops entirely.
 
 - **Unix philosophy - built to be reused** - one job per script, input on stdin or argv, result on stdout, diagnostics on stderr, meaning in the exit code.
-  - This is what makes scripts composable via pipes instead of copy-pasted between skills; `dag-check-helper.sh` is the existing example of the shape done right.
+  - This is what makes scripts composable via pipes instead of copy-pasted between skills.
 
 - **Self-describing filename** - the name states WHAT it does and WHAT it is about, decodable without opening the file or knowing its skill.
-  - Weakest current names: `check.sh` (performance-check skill), `utils.py` / `shared.py`, `jira-utilities.sh`, `dag-check-helper.sh`.
+  - Weakest current names: `check.sh` (performance-check skill), `utils.py` / `shared.py`, `jira-utilities.sh`, `dag-check-helper.py`.
 
 ### The conversion rule
 
