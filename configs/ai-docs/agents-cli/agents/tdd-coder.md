@@ -222,9 +222,12 @@ Per-layer mode, in place of PHASE RED:
   - A test you find wrong goes back to the caller as `blocked`, quoting the test and why, for a new `tdd-test-writer` dispatch.
 
 - Capture no RED run of your own: the verifier's RED entry in the shared evidence file stands in for it.
-  - [Why] The hook trusts that entry when a RED commit in HEAD's history names, in its `RED output:` line, a log whose sha256 the entry recorded.
+  - [Why] The hook trusts that entry only through a RED commit on HEAD's first-parent history that pins its sha256.
+    - That commit carries a `RED sha256:` line under its `RED output:` line, holds a test file, and landed after the RED run.
 
   - Your GREEN commit still needs your own GREEN capture, since the hook reads that stamp only from your transcript.
+
+  - Launch that GREEN capture only after the RED commit landed, since the hook dates the verifier's RED run by that commit.
 
 - Then continue at PHASE CODE.
 

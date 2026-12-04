@@ -64,13 +64,19 @@ You may not spawn any subagent.
    - The caller re-dispatches `tdd-test-writer` to fix the test or stub, because you hold no tool to fix it.
 
 5. On every unit accepted, make the RED commit holding only the Files, naming each RED log path in the body.
+   - Put a `RED sha256: <digest>` line right after each `RED output:` line, copying the digest from the `log-sha256:` line of that run's RED entry.
+     - [Why] The GREEN step's hook trusts your RED entry only through the sha256 this commit pins, since the log file itself can be rewritten later.
+
    - [Example] The RED commit chain, with the attribution line your system prompt gives:
 
      ```bash
      git -C <repo> diff --cached --quiet && git -C <repo> add <test and stub paths> && git -C <repo> commit -q -m "test(<scope>): pin <layer behavior>" -m "<why these tests exist>
 
-     RED output: /absolute/scratchpad/red_<run-label>.txt" -m "Co-Authored-By: <attribution>"
+     RED output: /absolute/scratchpad/red_<run-label>.txt
+     RED sha256: <the log-sha256 digest of that RED entry>" -m "Co-Authored-By: <attribution>"
      ```
+
+   - Keep the RED log under `/tmp`, outside the repo, since the hook vouches for no log elsewhere.
 
    - Stage only the Files, and never a path changed after the RED run.
      - [Why] The hook denies a RED commit staging a file changed after the run, since that file is not the code the log proves.
