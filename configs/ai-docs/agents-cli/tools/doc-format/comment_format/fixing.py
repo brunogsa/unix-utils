@@ -109,7 +109,6 @@ def _repair_round(check: CheckComments, write_text: WriteText, passes: tuple[Rep
 def fix_comments(
     read_text: ReadText, write_text: WriteText, check: CheckComments, max_chars: int, max_lines: float
 ) -> bool:
-    """Return whether the text stabilizes within ten rounds of fresh checks."""
     passes = (
         _repair_bullet_spacing,
         _repair_code_gaps,

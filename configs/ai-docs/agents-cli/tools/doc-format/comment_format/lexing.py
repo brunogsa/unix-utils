@@ -18,7 +18,6 @@ HEREDOC_BARE_DELIMITER = re.compile(r"[a-zA-Z0-9_.-]+")
 
 
 def line_start_offsets(text: str) -> list[int]:
-    """Return zero-based code-point offsets after LF, plus zero."""
     return [0, *(index + 1 for index, char in enumerate(text) if char == "\n")]
 
 
@@ -27,7 +26,6 @@ def line_index_of(offset: int, line_starts: Sequence[int]) -> int:
 
 
 def utf16_length(text: str) -> int:
-    """Count the code units used by JavaScript comment width rules."""
     if text.isascii():
         return len(text)
     return len(text.encode("utf-16-le", errors="surrogatepass")) // 2

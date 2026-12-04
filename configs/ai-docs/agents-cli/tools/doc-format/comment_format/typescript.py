@@ -10,7 +10,7 @@ ADAPTER = Path(__file__).with_name("read-typescript-comments.js")
 
 
 class TypeScriptScannerError(Exception):
-    """The native scanner is unavailable or returned an invalid response."""
+    pass
 
 
 def _surrogate_gaps(text: str) -> list[int]:
