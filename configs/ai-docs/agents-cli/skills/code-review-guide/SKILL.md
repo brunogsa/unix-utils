@@ -61,7 +61,9 @@ Wrap comments in `<details>` with `<summary>Snapshot do PR: <code>FULL_SHA</code
 
 Start the body with `## Contexto do PR`. Explain the business outcome and architecture boundary. Use one physical line per paragraph.
 
-Separate paragraphs, optional diagrams and the intent link with blank lines. Append the shared section and close the wrapper after a blank line.
+Separate paragraphs, optional diagrams and the intent link with blank lines.
+
+After the context, fill [the guide template](assets/guide-template.md) under [the guide-writing rules](references/guide-writing-rules.md), then run `scripts/stamp-reading-time.py <path>` to fill its reading times. Its acceptance-criteria coverage block comes before the flows, because the reviewer judges the tests first and scans the code after. Append the shared section and close the wrapper after a blank line.
 
 Validate the assembled body through `format-pr-evidence`. For a wrapped comment supply the snapshot SHA and run `scripts/check-guide.py <path>` for links, size and Mermaid. Use commit permalinks. Before delivering, check test titles, proof, risk and the recommended files against the pinned source and published results.
 

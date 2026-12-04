@@ -84,6 +84,21 @@ For the writer subagent: the rules the template and the example do not show.
 - Show at most 3 titles of one `it.each`, chosen to show as many distinct parameter values as fit, then the "e mais N" line.
   - Write "caso" when N is 1, "casos" otherwise.
 
+## Camada 2: acceptance-criteria coverage
+
+- Quote each testable acceptance criterion verbatim from a spec `### AC-N` body among the intent sources.
+  - Never cite it by number alone, since the reader cannot open a bare number.
+
+- Map a test to a criterion only when its body exercises the criterion's input and asserts its outcome. A title that only names the criterion does not count.
+
+- List every criterion with no mapped test under **UNCOVERED**, above every covered criterion.
+  - Why: whether the tests cover the criteria is the hardest question the reviewer answers, so a gap must be the first thing they see.
+
+- Write each test's "what it asserts" line from its assertion statements, never from its title.
+
+- Back each of the three judgments with the `file:line` the reviewer opens to confirm it.
+  - The two title judgments cite the title line, and the body judgment cites the assertion line.
+
 ## Camada 2: diagrams
 
 - Draw one `flowchart TD` per flow, never a sequence diagram. Split a flowchart that passes about 10 nodes into two flows.

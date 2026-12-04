@@ -2,9 +2,6 @@
 
 Remove HTML comments. Keep headings and fixed PT-BR sentences verbatim, in order. Fill all slots except script-stamped {EST1} and {EST2}.
 
-- {PR_NUMBER}: PR number.
-- {SHORT_SHA}: first seven head-SHA characters.
-- {COMMIT_URL}: https://github.com/<owner>/<repo>/pull/<number>/commits/<short_sha>.
 - {BLOB}: code-link prefix https://github.com/<owner>/<repo>/blob/<short_sha>.
 - {PATH}, {FILE}, {LINE}: repo-relative path, basename, head line.
 - {STACK_GOAL}, {STACK_GOAL_URL}: stack business goal and source.
@@ -34,11 +31,12 @@ Remove HTML comments. Keep headings and fixed PT-BR sentences verbatim, in order
 - {EXTERNAL_SYSTEM}, {PROTOCOL}, {CALLS}: a system outside the repo.
 - {EDGE_LABEL}: what an edge carries, in PT-BR.
 - {METRIC}, {VALUE}, {LIMIT}, {UNTESTED_LINES}: a metric over its limit, or untested lines.
+- {TAC_TEXT}, {TAC_URL}: one testable acceptance criterion quoted verbatim from a spec `### AC-N` heading's body, and its commit-pinned link.
+- {ASSERTS}: one PT-BR line on what the test body asserts, taken from its assertions.
+- {VERDICT}: sim or não; {JUDGMENT_NOTE}: one PT-BR clause backing it.
+- {ASSERT_LINE}: the line of the assertion that proves the behavior.
 
 -->
-# Guia de review: PR #{PR_NUMBER}
-
-Snapshot gerado sobre o commit [`{SHORT_SHA}`]({COMMIT_URL}).
 
 <!-- STACK BLOCK: include for a supplied stack.md (parent or child, any base). Omit for "not stacked". Choose one goal line as for the business goal. -->
 
@@ -119,6 +117,34 @@ Feature flags lidas:
   - Desligada: {FLAG_OFF}
 
 <!-- END FEATURE FLAGS BLOCK -->
+
+<!-- TAC COVERAGE: always present. With no spec among the intent sources, keep only the "nenhum critério" line. -->
+
+**Cobertura dos critérios de aceite.** Leia estes testes antes do código: cada critério traz os testes que o cobrem, e o revisor confirma os três julgamentos pela linha citada.
+
+**Critérios de aceite não encontrados** nas fontes lidas: {SOURCES_READ}.
+
+<!-- UNCOVERED: one bullet per criterion no test covers, above every covered criterion. Omit when every criterion is covered. -->
+
+**UNCOVERED.** Critérios sem nenhum teste:
+
+- {TAC_TEXT} ([fonte]({TAC_URL}))
+
+<!-- END UNCOVERED -->
+
+<!-- TAC: repeat per covered criterion, in spec order; repeat the test bullet per covering test. -->
+
+- **Critério:** {TAC_TEXT} ([fonte]({TAC_URL}))
+  - [{FILE}:{LINE}]({BLOB}/{SPEC_PATH}#L{LINE}) `{TEST_TITLE}`: {ASSERTS}
+    - Título claro: {VERDICT}, {JUDGMENT_NOTE}
+
+    - Título explica o comportamento: {VERDICT}, {JUDGMENT_NOTE}
+
+    - Corpo afirma o comportamento: {VERDICT} ([{FILE}:{ASSERT_LINE}]({BLOB}/{SPEC_PATH}#L{ASSERT_LINE}))
+
+<!-- END TAC -->
+
+<!-- END TAC COVERAGE -->
 
 Cada fluxo abaixo traz primeiro os seus testes, depois o seu diagrama. Cada teste aparece uma vez, no primeiro fluxo que o executa; um fluxo que reusa o mesmo código aponta para lá.
 
