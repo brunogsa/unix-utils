@@ -25,7 +25,7 @@ from lib.shell_write_tokens import (
 
 HOOKS_DIR = Path(__file__).resolve().parent
 LIB_DIR = HOOKS_DIR / "lib"
-EXTENSION_LIST_PATH = LIB_DIR / "prose-format-extensions.sh"
+EXTENSION_LIST_PATH = LIB_DIR / "prose_format_extensions.py"
 CHECK_PROSE = os.path.join(str(HOOKS_DIR), "..", "scripts", "check-prose-file.py")
 
 SCRATCH_PREFIXES = ("/tmp/", "/private/tmp/")
@@ -54,17 +54,12 @@ CopyWrite = collections.namedtuple("CopyWrite", "destination source_path is_dire
 parse_shell_command = load_lib_module("parse-shell-command")
 
 
-def read_extension_list(variable):
-    try:
-        text = EXTENSION_LIST_PATH.read_text(encoding="utf-8")
-    except (OSError, ValueError):
-        return set()
-    match = re.search(rf"^{variable}='([^']*)'", text, re.MULTILINE)
-    return set(match.group(1).split()) if match else set()
+try:
+    from lib.prose_format_extensions import MARKDOWN_EXTENSIONS, SOURCE_WRITE_GUARD_EXTENSIONS
+except ImportError:
+    MARKDOWN_EXTENSIONS = SOURCE_WRITE_GUARD_EXTENSIONS = frozenset()
 
-
-MARKDOWN_EXTENSIONS = read_extension_list("PROSE_FORMAT_MARKDOWN_EXTENSIONS")
-GUARDED_EXTENSIONS = MARKDOWN_EXTENSIONS | read_extension_list("SOURCE_WRITE_GUARD_EXTENSIONS")
+GUARDED_EXTENSIONS = MARKDOWN_EXTENSIONS | SOURCE_WRITE_GUARD_EXTENSIONS
 
 
 def print_help():
@@ -80,7 +75,7 @@ Blocked: an in-place sed/perl edit whose script is not one `s/<literal>/<literal
   program write whose path or mode the guard cannot read
 Allowed: everything else
 
-Guarded extensions: lib/prose-format-extensions.sh; every extension when it cannot be read
+Guarded extensions: lib/prose_format_extensions.py; every extension when it cannot be read
 
 stdin: the PreToolUse JSON payload; stdin that is no JSON object blocks
 stderr: the block message

@@ -650,8 +650,8 @@ def copy_install(tmp_path, keep_extensions_file, checker_mode=None):
     (install / "hooks" / "lib").mkdir(parents=True)
     if keep_extensions_file:
         shutil.copy2(
-            source / "hooks" / "lib" / "prose-format-extensions.sh",
-            install / "hooks" / "lib" / "prose-format-extensions.sh",
+            source / "hooks" / "lib" / "prose_format_extensions.py",
+            install / "hooks" / "lib" / "prose_format_extensions.py",
         )
     if checker_mode is not None:
         (install / "tools" / "doc-format" / "check-density.py").chmod(checker_mode)

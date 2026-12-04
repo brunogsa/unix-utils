@@ -130,7 +130,7 @@ def test_should_block_a_copy_run_through_a_local_script_named_cp_onto_a_repo_mar
 def copy_hooks_with_every_lib_module_but_the_extension_list(base):
     copy_dir = base / "hooks-without-extension-list"
     shutil.copytree(HOOKS_DIR / "lib", copy_dir / "lib", ignore=shutil.ignore_patterns("__pycache__"))
-    (copy_dir / "lib" / "prose-format-extensions.sh").unlink()
+    (copy_dir / "lib" / "prose_format_extensions.py").unlink()
     shutil.copy(GUARD, copy_dir / GUARD.name)
     return copy_dir
 

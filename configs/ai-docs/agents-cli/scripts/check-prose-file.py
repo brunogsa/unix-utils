@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
+import importlib.util
 import os
-import re
 import shlex
 import subprocess
 import sys
@@ -39,14 +39,16 @@ USAGE = "Usage: check-prose-file.py --worktree|--candidate FILE [edited-line-num
 
 
 def markdown_extensions(hooks_lib_dir):
-    """The extensions the shared shell list names, or an empty
-    set when the list file is absent or unreadable."""
+    """The markdown extensions the shared hooks list names, or
+    an empty set when the list module is absent or unreadable."""
+    list_path = hooks_lib_dir / "prose_format_extensions.py"
+    spec = importlib.util.spec_from_file_location("prose_format_extensions", list_path)
+    module = importlib.util.module_from_spec(spec)
     try:
-        text = (hooks_lib_dir / "prose-format-extensions.sh").read_text(encoding="utf-8")
+        spec.loader.exec_module(module)
     except OSError:
         return set()
-    match = re.search(r"^PROSE_FORMAT_MARKDOWN_EXTENSIONS='([^']*)'", text, re.MULTILINE)
-    return set(match.group(1).split()) if match else set()
+    return set(module.MARKDOWN_EXTENSIONS)
 
 
 def in_work_tree(directory):

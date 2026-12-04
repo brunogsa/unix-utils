@@ -12,7 +12,7 @@ HOOKS_DIR = Path(__file__).resolve().parent.parent
 GUARD = HOOKS_DIR / "check-shell-file-writes.py"
 SHIM = HOOKS_DIR / "check-shell-file-writes.sh"
 ALIAS = HOOKS_DIR / "claude-bash-write-guard.sh"
-EXTENSION_LIST_NAME = "prose-format-extensions.sh"
+EXTENSION_LIST_NAME = "prose_format_extensions.py"
 ALLOWED = 0
 BLOCKED = 2
 
