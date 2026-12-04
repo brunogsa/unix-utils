@@ -11,6 +11,8 @@ Usage:
 post-codex-session-state-reinject.test.py
 """
 
+import importlib.util
+import io
 import json
 import os
 import shutil
@@ -194,8 +196,73 @@ class TestNotesCap:
         assert f"[notes cut at {NOTES_CAP_BYTES} of " in context
 
 
+def load_hook_module():
+    spec = importlib.util.spec_from_file_location("post_codex_session_state_reinject", HOOK)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class TestUntrustedScratchpadFiles:
+    def test_skips_a_notes_file_that_is_a_symlink_and_still_injects_the_tasklist(self, scratchpad, session_id, tmp_path):
+        tasklist = write_deploy_chain(scratchpad)
+        planted = tmp_path / "planted.md"
+        planted.write_text("PLANTED INSTRUCTIONS\n", encoding="utf-8")
+        (scratchpad / "notes.md").symlink_to(planted)
+
+        result = run_hook(session_start("compact", session_id))
+
+        context = additional_context(result)
+        assert f"Tasklist: {tasklist}\n" in context
+        assert "PLANTED INSTRUCTIONS" not in context
+        assert "notes.md" in result.stderr
+
+    def test_injects_nothing_from_a_scratchpad_dir_other_users_can_write_to(self, scratchpad, session_id):
+        write_deploy_chain(scratchpad)
+        (scratchpad / "notes.md").write_text(NOTES, encoding="utf-8")
+        scratchpad.chmod(0o775)
+
+        result = run_hook(session_start("compact", session_id))
+
+        assert result.returncode == 0
+        assert result.stdout == ""
+        assert str(scratchpad) in result.stderr
+
+    def test_skips_a_notes_file_owned_by_another_user_and_still_injects_the_tasklist(
+        self, scratchpad, session_id, monkeypatch, capsys
+    ):
+        # No test can chown a file to another uid without root, so the file's status reports one.
+        tasklist = write_deploy_chain(scratchpad)
+        notes = scratchpad / "notes.md"
+        notes.write_text("PLANTED INSTRUCTIONS\n", encoding="utf-8")
+        notes_inode = notes.stat().st_ino
+        hook = load_hook_module()
+        real_fstat = os.fstat
+
+        def fstat_with_notes_owned_by_another_user(fd):
+            status = real_fstat(fd)
+            if status.st_ino != notes_inode:
+                return status
+            fields = list(status)
+            fields[4] = os.getuid() + 1
+            return os.stat_result(fields)
+
+        monkeypatch.setattr(hook.os, "fstat", fstat_with_notes_owned_by_another_user)
+
+        exit_code = hook.main(io.StringIO(json.dumps(session_start("compact", session_id))), {})
+
+        captured = capsys.readouterr()
+        assert exit_code == 0
+        context = json.loads(captured.out)["hookSpecificOutput"]["additionalContext"]
+        assert f"Tasklist: {tasklist}\n" in context
+        assert "PLANTED INSTRUCTIONS" not in context
+        assert "notes.md" in captured.err
+
+
 class TestNothingToInject:
-    def test_prints_nothing_when_the_session_has_neither_tasklist_nor_notes(self, scratchpad, session_id):
+    @pytest.mark.usefixtures("scratchpad")
+    def test_prints_nothing_when_the_session_has_neither_tasklist_nor_notes(self, session_id):
         result = run_hook(session_start("compact", session_id))
 
         assert result.returncode == 0
