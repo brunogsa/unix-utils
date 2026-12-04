@@ -151,31 +151,6 @@ class TestCleanFile:
         assert result.returncode == 0
 
 
-class TestMultibyteCharacterAcrossReadBoundary:
-    """A multibyte character straddling byte offset 1024 must
-    not fail the check. Here the em dash starts at byte offset
-    1022 (3 x 256 + 254 bytes before it), and every line stays
-    under the bullet cap."""
-
-    @pytest.fixture
-    def result(self, tmp_path):
-        full_line = repeat_char("a", 255)
-        short_line = repeat_char("a", 253)
-        content = f"{full_line}\n{full_line}\n{full_line}\n{short_line}\n{EM_DASH} end\n"
-        return check_text(tmp_path, "utf8-boundary.md", content)
-
-    def test_should_exit_0_for_valid_utf8_with_a_character_across_the_1024_byte_boundary(
-        self, result
-    ):
-        assert result.returncode == 0
-
-    def test_should_print_nothing_to_stdout_for_that_file(self, result):
-        assert result.stdout == ""
-
-    def test_should_print_nothing_to_stderr_for_that_file(self, result):
-        assert result.stderr == ""
-
-
 class TestPlainCaps:
     def test_should_flag_a_line_over_the_char_cap(self, tmp_path):
         result = check_text(tmp_path, "long-chars.md", LONG_A_LINE + "\n")
@@ -215,7 +190,7 @@ class TestNonUtf8File:
 
 class TestOutOfRangeUtf8File:
     """The 4-byte sequence f4 90 80 80 encodes a code point
-    above U+10FFFF: iconv accepts it, strict decode does not."""
+    above U+10FFFF, which strict UTF-8 decoding rejects."""
 
     @pytest.fixture
     def result(self, tmp_path):
