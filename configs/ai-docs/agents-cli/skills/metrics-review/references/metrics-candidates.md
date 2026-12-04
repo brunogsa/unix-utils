@@ -1,6 +1,6 @@
 # Metrics Candidates
 
-Rules for the verdict's dead code and mutation sections. No entry is a violation by itself; you rule each one.
+Rules for the verdict's dead code and mutation sections. Whether a metric blocks or is judged follows the hard/soft split in [metrics lens §4](metrics-lens.md#4-rule-measured-records): a `dead_code` entry is confirmed or dismissed as a false positive, while a surviving mutant is advisory and you rule it.
 
 ## Dead code candidate
 
