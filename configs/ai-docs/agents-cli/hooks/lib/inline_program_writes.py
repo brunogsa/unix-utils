@@ -68,8 +68,13 @@ def get_literal_python_path(node, bindings):
     part_nodes = get_path_parts(node)
     if part_nodes is None:
         return None
-    parts = [get_literal_python_path(part, bindings) for part in part_nodes]
-    return None if None in parts else os.path.join(*parts)
+    parts = []
+    for part in part_nodes:
+        literal_part = get_literal_python_path(part, bindings)
+        if literal_part is None:
+            return None
+        parts.append(literal_part)
+    return os.path.join(*parts)
 
 
 def get_name_store_counts(tree):
@@ -82,16 +87,16 @@ def get_name_store_counts(tree):
 
 def get_bindings_of_names_assigned_once(tree):
     store_counts = get_name_store_counts(tree)
-    single_assignments = [
-        node for node in ast.walk(tree)
-        if isinstance(node, ast.Assign) and len(node.targets) == 1
-        and isinstance(node.targets[0], ast.Name) and store_counts[node.targets[0].id] == 1
-    ]
     bindings = {}
-    for node in single_assignments:
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Assign) or len(node.targets) != 1:
+            continue
+        target = node.targets[0]
+        if not isinstance(target, ast.Name) or store_counts[target.id] != 1:
+            continue
         path = get_literal_python_path(node.value, {})
         if path is not None:
-            bindings[node.targets[0].id] = path
+            bindings[target.id] = path
     return bindings
 
 
@@ -101,8 +106,11 @@ def get_open_path_expression(call):
     mode = call.args[1] if len(call.args) > 1 else keywords.get("mode")
     if path is None or mode is None:
         return None
-    is_literal_mode = isinstance(mode, ast.Constant) and isinstance(mode.value, str)
-    is_read_only = is_literal_mode and not set(mode.value) & OPEN_MODE_CHARACTERS_THAT_WRITE
+    is_read_only = (
+        isinstance(mode, ast.Constant)
+        and isinstance(mode.value, str)
+        and not set(mode.value) & OPEN_MODE_CHARACTERS_THAT_WRITE
+    )
     return None if is_read_only else path
 
 
