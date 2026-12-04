@@ -57,6 +57,17 @@ describe("AgreementSyncUseCase", () => {{
 
         assert rows(result) == row(title, "AgreementSyncUseCase", "happy", "AC-1 AC-2", "T3 T4")
 
+    def test_should_keep_every_digit_of_a_two_digit_task_token(self, tmp_path):
+        result = annotations(tmp_path, f"""\
+```
+describe("AgreementSyncUseCase", () => {{
+  // Happy cases
+  it("{PERSIST_TITLE}");   // AC-1 T12
+}});
+```""", "two-digit-task")
+
+        assert rows(result) == row(PERSIST_TITLE, "AgreementSyncUseCase", "happy", "AC-1", "T12")
+
     def test_should_ignore_the_on_demand_tag_when_extracting_ac_and_task_tokens(self, tmp_path):
         result = annotations(tmp_path, f"""\
 ```
