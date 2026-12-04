@@ -153,6 +153,7 @@ suppression_patterns = load_module("suppression_patterns", HOOKS_DIR / "lib" / "
 vendor_adapter = load_module("hook_vendor_adapter", HOOKS_DIR / "lib" / "hook_vendor_adapter.py")
 plain_search = load_module("plain_search", HOOKS_DIR / "lib" / "plain_search.py")
 stamp_lib = load_module("tdd_evidence_stamp", HOOKS_DIR / "lib" / "tdd_evidence_stamp.py")
+staged_file_checks = load_module("staged_file_checks", HOOKS_DIR / "lib" / "staged_file_checks.py")
 
 # The script is trusted at the install path tdd-coder.md names
 # and beside this hook, since a worktree runs its own copy.
@@ -2155,6 +2156,19 @@ def get_red_commit_paths_problem(command: str, cwd: str | None, red_finished_at:
         )
     directory, paths = committed
     chain_dir = Path(str(cwd), directory or ".")
+    # git add reads a dir, an option or pathspec magic as more
+    # than the one file whose mtime this check reads.
+    unprovable = next(
+        (
+            path
+            for path in paths
+            if not is_literal_file_path(path, str(chain_dir))
+            or not staged_file_checks.is_file_inside(chain_dir / path, chain_dir)
+        ),
+        None,
+    )
+    if unprovable is not None:
+        return f"but {unprovable} is no literal file inside {chain_dir}, so no mtime check can date what it stages"
     if not any(is_test_path(path, str(chain_dir)) for path in paths):
         return "but this call stages no test file"
     changed = next((path for path in paths if is_changed_since(chain_dir / path, red_finished_at)), None)

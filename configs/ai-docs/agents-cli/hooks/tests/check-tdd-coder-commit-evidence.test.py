@@ -3562,6 +3562,13 @@ def red_commit(paths, messages):
     return f"git diff --cached --quiet && git add {paths} && git commit {RED_COMMIT_SUBJECT} {messages} {CO_AUTHOR_MESSAGE}"
 
 
+def dated_symlink(link, target):
+    """A link to `target`, a file dated before RED_ENTRY's run."""
+    write_dated_file(target, "import pytest\n")
+    link.symlink_to(target)
+    return link
+
+
 def red_commit_repo(tmp_path, stub_written_at=0):
     """A repo holding a test file and a stub, both written before
     RED_ENTRY's run unless `stub_written_at` says otherwise."""
@@ -3609,6 +3616,34 @@ class TestRedCommitOfTestsAndStubs:
 
         assert reason is not None
         assert "parser.py changed after its RED run" in reason
+
+    # Each entry predates the RED run, so only the literal-file
+    # check can deny it: git add reads the word as a whole dir, as
+    # an option or as pathspec magic, and a symlink dates a file
+    # outside the repo instead of the one staged.
+    @pytest.mark.parametrize(
+        ("staged_word", "make_entry"),
+        [
+            ("fixtures", lambda repo: write_dated_file(repo / "fixtures" / "amounts.csv", "-12.50\n").parent),
+            ("-A", lambda repo: write_dated_file(repo / "-A", "")),
+            (":(exclude)notes.txt", lambda repo: write_dated_file(repo / ":(exclude)notes.txt", "")),
+            ("tests/conftest.py", lambda repo: dated_symlink(repo / "tests" / "conftest.py", repo.parent / "conftest.py")),
+        ],
+        ids=["dir", "option-like-name", "pathspec-magic", "symlink-out-of-the-repo"],
+    )
+    def test_should_deny_a_red_commit_staging_anything_but_a_literal_file_inside_its_repo(
+        self, tmp_path, staged_word, make_entry
+    ):
+        repo = red_commit_repo(tmp_path)
+        entry = make_entry(repo)
+        os.utime(entry, (0, 0), follow_symlinks=False)
+        EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
+        command = red_commit(f"tests/test_parser.py '{staged_word}'", f"-m 'RED output: {raw_log_path(RED_ENTRY)}'")
+
+        reason = check_commit(tmp_path, command=command, cwd=str(repo))
+
+        assert reason is not None
+        assert f"{staged_word} is no literal file inside" in reason
 
     def test_should_let_a_green_commit_of_only_the_implementation_through_after_red_and_green(self, tmp_path):
         repo = red_commit_repo(tmp_path, stub_written_at=time.time())
