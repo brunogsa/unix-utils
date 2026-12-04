@@ -30,6 +30,7 @@ class FakeJira:
     def __init__(self):
         self.routes = {}
         self.requests = []
+        self.locations = {}
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), self._handler_class())
         self.url = f"http://127.0.0.1:{self._server.server_address[1]}"
         self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
@@ -41,6 +42,11 @@ class FakeJira:
     def stop(self):
         self._server.shutdown()
         self._server.server_close()
+
+    def redirect(self, method, path, location):
+        """Answer method + path with a 302 pointing at location."""
+        self.locations[(method, path)] = location
+        self.reply(method, path, 302, "")
 
     def reply(self, method, path, status=200, body=""):
         """Answer method + path (query string included) with
@@ -80,6 +86,9 @@ class FakeJira:
                 status, text = fake._next_answer(self.command, self.path)
                 payload = text.encode("utf-8")
                 self.send_response(status)
+                location = fake.locations.get((self.command, self.path))
+                if location:
+                    self.send_header("Location", location)
                 self.send_header("Content-Length", str(len(payload)))
                 self.end_headers()
                 self.wfile.write(payload)

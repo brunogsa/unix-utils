@@ -1,5 +1,7 @@
+import urllib.parse
+
 from jira_cli.core import (
-    NOT_JSON, CommandFailed, api_request, check_error, fail, jq_text, load_json, padded,
+    NOT_JSON, CommandFailed, api_request, check_error, fail, issue_path, jq_text, load_json, padded,
     parse_fields_object, parse_json_argument, print_checked, require_clean, to_json, validate_env,
     write_err, write_out,
 )
@@ -27,7 +29,7 @@ def get_jira_issue(arguments):
     issue_key, fields = padded(arguments, 2)
     if not issue_key:
         fail("Usage: get-jira-issue <issue-key> [fields]")
-    print_checked(api_request("GET", f"/rest/api/3/issue/{issue_key}?fields={fields or DEFAULT_ISSUE_FIELDS}"))
+    print_checked(api_request("GET", issue_path(issue_key, "?fields=" + urllib.parse.quote(fields or DEFAULT_ISSUE_FIELDS, safe=",._-"))))
 
 
 def create_issue_response(project, issue_type, summary, extra_fields):
@@ -48,7 +50,7 @@ def create_jira_issue(arguments):
 
 
 def update_issue(issue_key, fields):
-    require_clean(api_request("PUT", f"/rest/api/3/issue/{issue_key}", to_json({"fields": fields})))
+    require_clean(api_request("PUT", issue_path(issue_key),to_json({"fields": fields})))
     write_out(f"Issue {issue_key} updated successfully\n")
 
 
@@ -111,8 +113,6 @@ def delete_jira_issue(arguments):
     issue_key, delete_subtasks = padded(arguments, 2)
     if not issue_key:
         fail("Usage: delete-jira-issue <issue-key> [--delete-subtasks]", "Example: delete-jira-issue PROJ-123")
-    endpoint = f"/rest/api/3/issue/{issue_key}"
-    if delete_subtasks == "--delete-subtasks":
-        endpoint += "?deleteSubtasks=true"
+    endpoint = issue_path(issue_key, "?deleteSubtasks=true" if delete_subtasks == "--delete-subtasks" else "")
     require_clean(api_request("DELETE", endpoint))
     write_out(f"Issue {issue_key} deleted successfully\n")

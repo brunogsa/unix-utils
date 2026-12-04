@@ -1,6 +1,6 @@
 import base64
 
-from jira_support import FAKE_EMAIL, FAKE_TOKEN, closed_port_url, run_jira
+from jira_support import FAKE_EMAIL, FAKE_TOKEN, FakeJira, closed_port_url, run_jira
 
 URL_LINES = (
     "Error: JIRA_URL environment variable is not set.\n"
@@ -78,6 +78,19 @@ class TestApiRequest:
 
         assert result.returncode == 0
         assert result.stdout == '{"errorMessages":["Bad request"]}'
+
+    def test_does_not_follow_a_redirect_so_the_credentials_never_reach_another_host(self, env, jira):
+        other_host = FakeJira().start()
+        try:
+            other_host.reply("GET", "/stolen", 200, '{"key":"X-1"}')
+            jira.redirect("GET", ISSUE_PATH, other_host.url + "/stolen")
+
+            result = run_jira(env, "jira-api-request", "GET", ISSUE_PATH)
+
+            assert other_host.requests == []
+            assert (result.returncode, result.stdout) == (0, "")
+        finally:
+            other_host.stop()
 
     def test_prints_usage_when_the_endpoint_is_missing(self, env, jira):
         result = run_jira(env, "jira-api-request", "GET")

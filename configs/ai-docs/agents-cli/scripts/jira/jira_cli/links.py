@@ -1,6 +1,6 @@
 import json
 
-from jira_cli.core import NOT_JSON, CommandFailed, api_request, fail, load_json, padded, require_clean, write_out
+from jira_cli.core import NOT_JSON, CommandFailed, api_request, fail, issue_path, load_json, padded, require_clean, write_out
 
 LINK_PATH = "/rest/api/3/issueLink"
 
@@ -25,7 +25,7 @@ def get_jira_links(arguments):
     issue_key, raw_mode = padded(arguments, 2)
     if not issue_key:
         fail("Usage: get-jira-links <issue-key> [--raw]")
-    response = api_request("GET", f"/rest/api/3/issue/{issue_key}?fields=issuelinks")
+    response = api_request("GET", issue_path(issue_key, "?fields=issuelinks"))
     require_clean(response)
     if raw_mode == "--raw":
         write_out(response)

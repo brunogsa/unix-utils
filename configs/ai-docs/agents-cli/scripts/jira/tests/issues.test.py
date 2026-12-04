@@ -88,6 +88,14 @@ class TestGetJiraIssue:
         assert result.stdout == ""
         assert "Issue does not exist or you do not have permission to see it." in result.stderr
 
+    def test_percent_encodes_an_issue_key_so_it_cannot_add_path_segments_or_query_parameters(self, env, jira):
+        jira.reply("GET", "/rest/api/3/issue/PROJ-1%2F..%2Fmyself%3Fx%3D1?fields=key,summary,status,issuetype,project", 200, "{}")
+
+        result = run_jira(env, "get-jira-issue", "PROJ-1/../myself?x=1")
+
+        assert result.returncode == 0
+        assert len(jira.requests) == 1
+
     def test_prints_usage_without_an_issue_key(self, env):
         result = run_jira(env, "get-jira-issue")
 

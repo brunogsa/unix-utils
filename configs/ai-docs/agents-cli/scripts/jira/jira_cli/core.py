@@ -3,6 +3,7 @@ import json
 import os
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 
 ENV_HINTS = [
@@ -85,9 +86,26 @@ def _basic_auth():
     return "Basic " + base64.b64encode(credentials.encode("utf-8", "surrogateescape")).decode("ascii")
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuse every redirect, as curl without -L does: urllib would
+    resend the Authorization header to the redirect target."""
+
+    def redirect_request(self, *_args, **_kwargs):
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
+def issue_path(issue_key, suffix=""):
+    """The issue's REST path with the key percent-encoded, so a key
+    cannot add path segments or query parameters."""
+    return f"/rest/api/3/issue/{urllib.parse.quote(issue_key, safe='')}{suffix}"
+
+
 def _read_response(request):
     try:
-        with urllib.request.urlopen(request) as response:
+        with _OPENER.open(request) as response:
             return response.read()
     except urllib.error.HTTPError as error:
         return error.read()
