@@ -175,7 +175,7 @@ def local_node(monkeypatch):
     if node is None:
         pytest.skip("TypeScript comment scanning requires Node")
     for key in tuple(os.environ):
-        if key not in {"PATH", "HOME", "TMPDIR", "NODE_PATH"}:
+        if key not in {"PATH", "HOME", "TMPDIR", "NODE_PATH", "NODE_V8_COVERAGE"}:
             monkeypatch.delenv(key)
 
 
@@ -247,10 +247,13 @@ Module._resolveFilename = function (request, ...rest) {
 def run_bridge(tmp_path, node_options=(), bridge_args=(), request=""):
     from comment_format.typescript import ADAPTER
 
+    env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path)}
+    if "NODE_V8_COVERAGE" in os.environ:
+        env["NODE_V8_COVERAGE"] = os.environ["NODE_V8_COVERAGE"]
     return subprocess.run(
         ["node", *node_options, str(ADAPTER), *bridge_args],
         input=request,
-        env={"PATH": os.environ["PATH"], "HOME": str(tmp_path)},
+        env=env,
         cwd=tmp_path,
         capture_output=True,
         encoding="utf-8",
