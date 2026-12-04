@@ -28,6 +28,7 @@ import shutil
 import subprocess
 import sys
 import time
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -3940,23 +3941,34 @@ def store_red_pins(pins):
     RED_PIN_STORE.chmod(0o600)
 
 
-def per_layer_repo(
-    tmp_path,
-    red_message,
-    on_side_branch=False,
-    committed_at=VERIFIER_COMMITTED_AT,
-    red_paths=TEST_AND_STUB,
-    stored_pins=STORED_FROM_MESSAGE,
-    message_file=False,
-):
-    """A repo whose history holds the verifier's RED commit of
-    `red_paths`, carrying `red_message` and dated `committed_at`,
-    with the stub then filled in by the GREEN step. With
+@dataclass(frozen=True)
+class RedCommitOptions:
+    """How per_layer_repo makes the verifier's RED commit. With
     `on_side_branch` the RED commit sits on a branch HEAD does
     not reach. The pin store holds `stored_pins`, by default the
-    pins `red_message` carries, as when the hook let the verifier
-    commit it. With `message_file` the RED commit reads its
-    message through `git commit -F <file>`."""
+    pins the RED message carries, as when the hook let the
+    verifier commit it. With `message_file` the RED commit reads
+    its message through `git commit -F <file>`."""
+
+    on_side_branch: bool = False
+    committed_at: datetime = VERIFIER_COMMITTED_AT
+    red_paths: tuple = TEST_AND_STUB
+    stored_pins: object = STORED_FROM_MESSAGE
+    message_file: bool = False
+
+
+def per_layer_repo(tmp_path, red_message, options=RedCommitOptions()):
+    """A repo whose history holds the verifier's RED commit of
+    `options.red_paths`, carrying `red_message` and dated
+    `options.committed_at`, with the stub then filled in by the
+    GREEN step."""
+    on_side_branch, committed_at, red_paths, stored_pins, message_file = (
+        options.on_side_branch,
+        options.committed_at,
+        options.red_paths,
+        options.stored_pins,
+        options.message_file,
+    )
     repo = red_commit_repo(tmp_path)
     write_dated_file(repo / "README.md", "# parser\n")
     git(repo, "add", "README.md")
@@ -4029,7 +4041,7 @@ class TestPerLayerGreenCommitOnTheVerifierRedCapture:
         # the hook stored when it let the verifier commit vouches.
         red_log = verifier_red_entry_and_log()
         message = red_proof_message(red_log, recorded_log_digest(RED_ENTRY))
-        repo = per_layer_repo(tmp_path, message, stored_pins=(), message_file=message_file)
+        repo = per_layer_repo(tmp_path, message, RedCommitOptions(stored_pins=(), message_file=message_file))
 
         reason = check_green_commit(tmp_path, repo)
 
@@ -4040,7 +4052,7 @@ class TestPerLayerGreenCommitOnTheVerifierRedCapture:
         red_log = verifier_red_entry_and_log()
         message = red_proof_message(red_log, recorded_log_digest(RED_ENTRY))
         stored = [(recorded_log_digest(RED_ENTRY), str(RAW_LOG_DIR / "other-run.txt"))]
-        repo = per_layer_repo(tmp_path, message, stored_pins=stored)
+        repo = per_layer_repo(tmp_path, message, RedCommitOptions(stored_pins=stored))
 
         reason = check_green_commit(tmp_path, repo)
 
@@ -4073,7 +4085,7 @@ class TestPerLayerGreenCommitOnTheVerifierRedCapture:
     ):
         red_log = verifier_red_entry_and_log()
         message = red_proof_message(red_log, recorded_log_digest(RED_ENTRY))
-        repo = per_layer_repo(tmp_path, message, on_side_branch=True)
+        repo = per_layer_repo(tmp_path, message, RedCommitOptions(on_side_branch=True))
 
         reason = check_green_commit(tmp_path, repo)
 
@@ -4123,7 +4135,7 @@ class TestPerLayerGreenCommitOnTheVerifierRedCapture:
     def test_should_deny_the_green_commit_when_the_red_commit_pinning_the_log_predates_the_red_run(self, tmp_path):
         red_log = verifier_red_entry_and_log()
         message = red_proof_message(red_log, recorded_log_digest(RED_ENTRY))
-        repo = per_layer_repo(tmp_path, message, committed_at=BEFORE_THE_RED_RUN)
+        repo = per_layer_repo(tmp_path, message, RedCommitOptions(committed_at=BEFORE_THE_RED_RUN))
 
         reason = check_green_commit(tmp_path, repo)
 
@@ -4133,7 +4145,7 @@ class TestPerLayerGreenCommitOnTheVerifierRedCapture:
     def test_should_deny_the_green_commit_when_the_red_commit_pinning_the_log_holds_no_test_file(self, tmp_path):
         red_log = verifier_red_entry_and_log()
         message = red_proof_message(red_log, recorded_log_digest(RED_ENTRY))
-        repo = per_layer_repo(tmp_path, message, red_paths=("parser.py",))
+        repo = per_layer_repo(tmp_path, message, RedCommitOptions(red_paths=("parser.py",)))
 
         reason = check_green_commit(tmp_path, repo)
 
@@ -4169,7 +4181,7 @@ class TestPerLayerGreenCommitOnTheVerifierRedCapture:
         # and this run's GREEN capture is dated RUN_START.
         red_log = verifier_red_entry_and_log()
         message = red_proof_message(red_log, recorded_log_digest(RED_ENTRY))
-        repo = per_layer_repo(tmp_path, message, committed_at=datetime.now(timezone.utc))
+        repo = per_layer_repo(tmp_path, message, RedCommitOptions(committed_at=datetime.now(timezone.utc)))
 
         reason = check_green_commit(tmp_path, repo)
 
@@ -4189,7 +4201,7 @@ class TestPerLayerGreenCommitOnTheVerifierRedCapture:
         EVIDENCE.write_text(late_red_entry + GREEN_ENTRY, encoding="utf-8")
         red_log = write_dated_file(raw_log_path(late_red_entry), raw_log_text(late_red_entry))
         message = red_proof_message(red_log, recorded_log_digest(late_red_entry))
-        repo = per_layer_repo(tmp_path, message, committed_at=run_second - timedelta(seconds=1))
+        repo = per_layer_repo(tmp_path, message, RedCommitOptions(committed_at=run_second - timedelta(seconds=1)))
 
         reason = check_green_commit(tmp_path, repo)
 
