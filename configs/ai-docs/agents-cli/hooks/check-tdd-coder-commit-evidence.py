@@ -33,9 +33,10 @@
 # unstaging commits nothing.
 #
 # Each RED entry's capture call must save the run's full
-# output with an absolute `--log <path>`. That log must end
-# with the lines the entry recorded and be no newer than the
-# entry's header.
+# output with an absolute `--log <path>`. The entry must copy
+# at least one output line and record the log's sha256. That
+# log must end with those lines, match that sha256 and be no
+# newer than the entry's header.
 #
 # The log must show a failed assertion from a runner this hook
 # reads: pytest, jest, vitest, go test, node:test, bats, or a
@@ -48,8 +49,9 @@
 # off it.
 #
 # Before GREEN, a RED commit of tests plus stubs passes. It
-# must be a guard chain that stages a test file, holds no file
-# changed after the RED run, and names each RED log path in
+# must be a guard chain that stages a test file, stages only
+# literal files inside its repo, holds no file changed after
+# the RED run, and names each RED log path in
 # its message, so the commit carries its proof.
 #
 # A deny caused by a relative script after a `;`-joined cd,
@@ -154,6 +156,7 @@ vendor_adapter = load_module("hook_vendor_adapter", HOOKS_DIR / "lib" / "hook_ve
 plain_search = load_module("plain_search", HOOKS_DIR / "lib" / "plain_search.py")
 stamp_lib = load_module("tdd_evidence_stamp", HOOKS_DIR / "lib" / "tdd_evidence_stamp.py")
 staged_file_checks = load_module("staged_file_checks", HOOKS_DIR / "lib" / "staged_file_checks.py")
+raw_log_checks = load_module("raw_log_checks", HOOKS_DIR / "lib" / "raw_log_checks.py")
 
 # The script is trusted at the install path tdd-coder.md names
 # and beside this hook, since a worktree runs its own copy.
@@ -1992,11 +1995,12 @@ def get_red_captures(evidence_path: Path, records: list[dict]) -> list[tuple[str
     return captures
 
 
-def get_entry_tail(body: str) -> list[str]:
-    # The output lines the capture script copied under `exit:`.
+def get_entry_parts(body: str) -> tuple[list[str], list[str]]:
+    # The lines above `exit:`, then the output lines the capture
+    # script copied under it.
     lines = body.splitlines()
     exit_index = next((index for index, line in enumerate(lines) if EXIT_LINE.fullmatch(line)), len(lines))
-    return lines[exit_index + 1 :]
+    return lines[:exit_index], lines[exit_index + 1 :]
 
 
 def get_raw_log_copy_problem(header: str, body: str, log_path: str | None) -> str | None:
@@ -2007,18 +2011,25 @@ def get_raw_log_copy_problem(header: str, body: str, log_path: str | None) -> st
         )
     path = Path(log_path).expanduser()
     try:
-        output = path.read_text(encoding="utf-8", errors="replace")
+        log = path.read_bytes()
         written_at = path.stat().st_mtime
     except OSError as error:
         return f"saved its raw output to {log_path}, which cannot be read ({error})"
 
-    tail = get_entry_tail(body)
-    if tail and output.splitlines()[-len(tail) :] != tail:
-        return f"names the raw log {log_path}, which does not end with the output lines its entry recorded, so it is no full copy of that run's output"
+    head, tail = get_entry_parts(body)
+    match_problem = raw_log_checks.get_log_match_problem(
+        tail_lines=tail,
+        recorded_digest_lines=[line for line in head if stamp_lib.LOG_DIGEST_LINE.match(line)],
+        log=log,
+        log_path=log_path,
+        log_digest_line=stamp_lib.format_log_digest_line(log),
+    )
+    if match_problem is not None:
+        return match_problem
     finished_at = get_entry_time(header)
     if finished_at is None or written_at > finished_at.timestamp() + HEADER_CLOCK_SLACK_SECONDS:
         return f"names the raw log {log_path}, which was written after its RED run finished, so that run did not save it"
-    output_problem = get_red_output_problem(output)
+    output_problem = get_red_output_problem(log.decode("utf-8", errors="replace"))
     return f"names the raw log {log_path}, but {output_problem}" if output_problem is not None else None
 
 

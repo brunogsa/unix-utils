@@ -17,7 +17,9 @@ Usage:
             failed, written into its header
   --note    one `note:` line under the command, such as the
             file declaring the runner; repeatable
-  --log     also save the full output to this path
+  --log     also save the full output to this path, and
+            record its sha256 as a `log-sha256:` line above
+            the `exit:` line
 
 Input:  the command runs under `bash -c`, inheriting stdin.
 Output: the entry on stdout, then
@@ -76,12 +78,15 @@ def parse_arguments(argv: list[str]) -> argparse.Namespace:
     return arguments
 
 
-def get_entry(*, arguments: argparse.Namespace, exit_code: int, output: str, finished_at: str) -> str:
+def get_entry(
+    *, arguments: argparse.Namespace, exit_code: int, output: str, finished_at: str, log_digest_line: str | None
+) -> str:
     reason = f" {arguments.reason}" if arguments.kind == "NEVER-RED" else ""
     lines = [
         f"=== {arguments.kind} {finished_at}{reason} ===",
         f"command: {arguments.command}",
         *[f"note: {note}" for note in arguments.note],
+        *([log_digest_line] if log_digest_line is not None else []),
         f"exit: {exit_code}",
         *output.splitlines()[-TAIL_LINES:],
     ]
@@ -128,10 +133,19 @@ def main(argv: list[str]) -> int:
         check=False,
     )
     finished_at = time.strftime("%a %b %d %H:%M:%S %z %Y")
+    log_digest_line = None
     if arguments.log is not None:
-        arguments.log.write_text(run.stdout, encoding="utf-8")
+        log = run.stdout.encode("utf-8")
+        arguments.log.write_bytes(log)
+        log_digest_line = stamp_lib.format_log_digest_line(log)
 
-    entry = get_entry(arguments=arguments, exit_code=run.returncode, output=run.stdout, finished_at=finished_at)
+    entry = get_entry(
+        arguments=arguments,
+        exit_code=run.returncode,
+        output=run.stdout,
+        finished_at=finished_at,
+        log_digest_line=log_digest_line,
+    )
     append_entry(descriptor, entry)
     os.close(descriptor)
     print(entry, end="")

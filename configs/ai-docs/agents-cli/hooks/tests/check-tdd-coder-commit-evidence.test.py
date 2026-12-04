@@ -50,7 +50,8 @@ COMMIT = (
     "-- configs/ai-docs/agents-cli/hooks/check-tdd-coder-commit-evidence.py"
 )
 
-RED_ENTRY = (
+# RED_ENTRY, below, adds the sha256 of its raw log to this.
+RED_ENTRY_WITHOUT_LOG_DIGEST = (
     "=== RED Mon Nov 16 11:18:55 -03 2026 ===\n"
     "pytest configs/ai-docs/agents-cli/hooks/tests/check-tdd-coder-commit-evidence.test.py\n"
     "exit: 1\n"
@@ -97,7 +98,28 @@ def raw_log_option(entry):
     the entry's own output lines, and predates the entry."""
     if not entry.startswith("=== RED"):
         return ""
-    return f" --log {write_dated_file(raw_log_path(entry), ASSERTION_FAILURE_OUTPUT + entry)}"
+    return f" --log {write_dated_file(raw_log_path(entry), raw_log_text(entry))}"
+
+
+LOG_DIGEST_PREFIX = "log-sha256: "
+
+
+def raw_log_text(entry, output=ASSERTION_FAILURE_OUTPUT):
+    """A raw log that shows `output`, then ends with the entry's
+    own lines, its log digest line left out."""
+    kept_lines = [line for line in entry.splitlines(keepends=True) if not line.startswith(LOG_DIGEST_PREFIX)]
+    return output + "".join(kept_lines)
+
+
+def with_log_digest(entry, output=ASSERTION_FAILURE_OUTPUT):
+    """`entry` with the sha256 of its raw_log_text under its
+    header, as the capture script records it."""
+    header, rest = entry.split("\n", 1)
+    digest = hashlib.sha256(raw_log_text(entry, output).encode()).hexdigest()
+    return f"{header}\n{LOG_DIGEST_PREFIX}{digest}\n{rest}"
+
+
+RED_ENTRY = with_log_digest(RED_ENTRY_WITHOUT_LOG_DIGEST)
 
 
 @pytest.fixture(autouse=True)
@@ -388,7 +410,7 @@ class TestRedEntryThatProvesNoFailure:
 
     def test_should_let_a_commit_through_when_one_of_several_exit_lines_is_non_zero(self, tmp_path):
         body = "ruff check .\nexit: 0\npytest tests/test_parser.py\nexit: 1\n3 failed\n"
-        EVIDENCE.write_text(red_entry(PAST_STAMP, body) + GREEN_ENTRY, encoding="utf-8")
+        EVIDENCE.write_text(with_log_digest(red_entry(PAST_STAMP, body)) + GREEN_ENTRY, encoding="utf-8")
 
         assert check_commit(tmp_path) is None
 
@@ -3537,7 +3559,7 @@ class TestRedEntryRawOutput:
 
     def test_should_deny_a_raw_log_written_after_its_red_run_finished(self, tmp_path):
         EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
-        log = write_dated_file(RAW_LOG_DIR / "late.txt", ASSERTION_FAILURE_OUTPUT + RED_ENTRY, written_at=time.time())
+        log = write_dated_file(RAW_LOG_DIR / "late.txt", raw_log_text(RED_ENTRY), written_at=time.time())
 
         reason = check_commit_as_written(tmp_path, red_and_green_capture_records(f" --log {log}"))
 
@@ -3545,13 +3567,43 @@ class TestRedEntryRawOutput:
         assert "was written after its RED run finished" in reason
 
     def test_should_deny_a_red_run_whose_raw_log_shows_a_missing_module(self, tmp_path):
+        import_failure = EARLY_FAILURES[("pytest", "import")]
+        red = with_log_digest(RED_ENTRY_WITHOUT_LOG_DIGEST, import_failure)
+        EVIDENCE.write_text(red + GREEN_ENTRY, encoding="utf-8")
+        log = write_dated_file(RAW_LOG_DIR / "import.txt", raw_log_text(red, import_failure))
+
+        reason = check_commit_as_written(tmp_path, red_and_green_capture_records(f" --log {log}", red=red))
+
+        assert reason is not None
+        assert "import or module-not-found error" in reason
+
+    def test_should_deny_a_red_entry_that_records_no_sha256_of_its_raw_log(self, tmp_path):
+        red = RED_ENTRY_WITHOUT_LOG_DIGEST
+        EVIDENCE.write_text(red + GREEN_ENTRY, encoding="utf-8")
+
+        reason = check_commit_as_written(tmp_path, red_and_green_capture_records(raw_log_option(red), red=red))
+
+        assert reason is not None
+        assert "records no `log-sha256:` digest of its raw log" in reason
+
+    def test_should_deny_a_raw_log_whose_bytes_changed_after_its_entry_recorded_their_sha256(self, tmp_path):
         EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
-        log = write_dated_file(RAW_LOG_DIR / "import.txt", EARLY_FAILURES[("pytest", "import")] + RED_ENTRY)
+        edited_output = ASSERTION_FAILURE_OUTPUT.replace("assert None ==", "assert Decimal('12.50') ==")
+        log = write_dated_file(RAW_LOG_DIR / "edited.txt", raw_log_text(RED_ENTRY, edited_output))
 
         reason = check_commit_as_written(tmp_path, red_and_green_capture_records(f" --log {log}"))
 
         assert reason is not None
-        assert "import or module-not-found error" in reason
+        assert "does not match the sha256 its entry recorded" in reason
+
+    def test_should_deny_a_red_entry_that_copied_no_output_line_under_its_exit_line(self, tmp_path):
+        red = with_log_digest(red_entry(PAST_STAMP, "exit: 1\n"))
+        EVIDENCE.write_text(red + GREEN_ENTRY, encoding="utf-8")
+
+        reason = check_commit_as_written(tmp_path, red_and_green_capture_records(raw_log_option(red), red=red))
+
+        assert reason is not None
+        assert "records no output line under its `exit:` line" in reason
 
 
 RED_COMMIT_SUBJECT = "-m 'test(parser): pin negative amounts against a stub'"

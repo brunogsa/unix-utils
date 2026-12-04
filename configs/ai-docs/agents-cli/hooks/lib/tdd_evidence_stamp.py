@@ -8,6 +8,15 @@ digest here, so the two can never disagree on it.
 """
 
 import hashlib
+import re
+
+# The entry line holding the sha256 of the full raw log a run
+# saved, so a log edited after the run no longer matches it.
+LOG_DIGEST_LINE = re.compile(r"^log-sha256: ([0-9a-f]{64})$")
+
+
+def format_log_digest_line(log: bytes) -> str:
+    return f"log-sha256: {hashlib.sha256(log).hexdigest()}"
 
 
 def get_entry_digest(entry: str) -> str:

@@ -93,6 +93,18 @@ class TestEntryWrittenByTheRun:
 
         assert log.read_text(encoding="utf-8").splitlines() == [str(number) for number in range(1, 101)]
 
+    def test_should_record_the_sha256_of_the_full_raw_log_above_the_exit_line_when_a_log_is_saved(self, tmp_path):
+        log = tmp_path / "verification.txt"
+
+        capture("RED", FAILING_RUN, "--log", str(log))
+
+        assert EVIDENCE.read_text(encoding="utf-8").splitlines()[1:] == [
+            f"command: {FAILING_RUN}",
+            f"log-sha256: {hashlib.sha256(b'2 failed, 7 passed in 0.41s\n').hexdigest()}",
+            "exit: 3",
+            "2 failed, 7 passed in 0.41s",
+        ]
+
 
 class TestAppendOnly:
     def test_should_keep_a_prior_attempt_and_start_the_new_entry_on_its_own_line(self):
