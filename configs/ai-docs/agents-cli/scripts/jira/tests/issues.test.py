@@ -46,6 +46,17 @@ class TestQueryJira:
             "Error in the JQL Query: Expecting ')' before the end of the query.\n"
         )
 
+    def test_exits_one_with_the_status_and_prints_no_results_when_the_search_fails_with_an_html_page(
+        self, env, jira,
+    ):
+        jira.reply("POST", SEARCH_PATH, 500, HTML_500)
+
+        result = run_jira(env, "query-jira", "project = PROJ")
+
+        assert result.returncode == 1
+        assert result.stdout == ""
+        assert result.stderr == "Error: Jira API returned HTTP 500\n"
+
     def test_prints_usage_and_sends_nothing_without_a_jql(self, env, jira):
         result = run_jira(env, "query-jira")
 
@@ -97,6 +108,15 @@ class TestGetJiraIssue:
         assert result.returncode == 0
         assert len(jira.requests) == 1
 
+    def test_exits_one_with_the_status_and_prints_no_issue_when_jira_answers_with_an_html_page(self, env, jira):
+        jira.reply("GET", "/rest/api/3/issue/PROJ-123?fields=key,summary,status,issuetype,project", 500, HTML_500)
+
+        result = run_jira(env, "get-jira-issue", "PROJ-123")
+
+        assert result.returncode == 1
+        assert result.stdout == ""
+        assert result.stderr == "Error: Jira API returned HTTP 500\n"
+
     def test_prints_usage_without_an_issue_key(self, env):
         result = run_jira(env, "get-jira-issue")
 
@@ -144,6 +164,15 @@ class TestCreateJiraIssue:
         assert result.returncode == 1
         assert result.stderr == 'Error: json-fields must be a JSON object; got: ["team-a"]\n'
         assert jira.requests == []
+
+    def test_exits_one_with_the_status_and_prints_no_issue_when_the_create_fails_with_an_html_page(self, env, jira):
+        jira.reply("POST", CREATE_PATH, 500, HTML_500)
+
+        result = run_jira(env, "create-jira-issue", "PROJ", "Task", "Rotate the API keys")
+
+        assert result.returncode == 1
+        assert result.stdout == ""
+        assert result.stderr == "Error: Jira API returned HTTP 500\n"
 
 
 class TestUpdateJiraIssue:
@@ -317,6 +346,15 @@ class TestDeleteJiraIssue:
         assert result.stderr == (
             "Error: Jira API returned error messages:\nThe issue has subtasks; pass deleteSubtasks=true.\n"
         )
+
+    def test_exits_one_with_the_status_and_no_success_line_when_the_delete_fails_with_an_html_page(self, env, jira):
+        jira.reply("DELETE", "/rest/api/3/issue/PROJ-123", 500, HTML_500)
+
+        result = run_jira(env, "delete-jira-issue", "PROJ-123")
+
+        assert result.returncode == 1
+        assert result.stdout == ""
+        assert result.stderr == "Error: Jira API returned HTTP 500\n"
 
     def test_prints_two_usage_lines_without_an_issue_key(self, env):
         result = run_jira(env, "delete-jira-issue")

@@ -11,6 +11,7 @@ ADF = {"type": "doc", "version": 1, "content": [
         {"type": "text", "text": "."},
     ]},
 ]}
+HTML_500 = "<html><body><h1>500 Internal Server Error</h1></body></html>"
 CREATED = '{"id":"10042","key":"PROJ-8","self":"https://acme.atlassian.net/rest/api/3/issue/10042"}'
 
 
@@ -73,6 +74,17 @@ class TestCreateJiraIssueFromMd:
         assert result.returncode == 1
         assert result.stderr == f"Markdown file not found: {missing}\n"
         assert jira.requests == []
+
+    def test_exits_one_with_the_status_and_prints_no_issue_when_the_create_fails_with_an_html_page(
+        self, env, jira, tmp_path,
+    ):
+        jira.reply("POST", "/rest/api/3/issue", 500, HTML_500)
+
+        result = run_jira(env, "create-jira-issue-from-md", "PROJ", "Task", "Roll out retries", str(_markdown_file(tmp_path)))
+
+        assert result.returncode == 1
+        assert result.stdout == ""
+        assert result.stderr == "Error: Jira API returned HTTP 500\n"
 
     def test_prints_usage_without_a_markdown_file(self, env):
         result = run_jira(env, "create-jira-issue-from-md", "PROJ", "Task", "Roll out retries")

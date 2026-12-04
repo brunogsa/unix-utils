@@ -3,7 +3,8 @@ from jira_support import run_jira
 LINKS_PATH = "/rest/api/3/issue/PROJ-1?fields=issuelinks"
 LINK_PATH = "/rest/api/3/issueLink"
 BLOCKS = {"name": "Blocks", "inward": "is blocked by", "outward": "blocks"}
-LINK_TYPE_ERROR = {"errorMessages": ["No issue link type with name 'Blockz' found."], "errors": {}}
+HTML_500 = "<html><body><h1>500 Internal Server Error</h1></body></html>"
+LINK_TYPE_ERROR ={"errorMessages": ["No issue link type with name 'Blockz' found."], "errors": {}}
 
 
 class TestGetJiraLinks:
@@ -39,6 +40,15 @@ class TestGetJiraLinks:
 
         assert result.returncode == 0
         assert result.stdout == body
+
+    def test_exits_one_with_the_status_and_prints_no_raw_body_when_jira_answers_with_an_html_page(self, env, jira):
+        jira.reply("GET", LINKS_PATH, 500, HTML_500)
+
+        result = run_jira(env, "get-jira-links", "PROJ-1", "--raw")
+
+        assert result.returncode == 1
+        assert result.stdout == ""
+        assert result.stderr == "Error: Jira API returned HTTP 500\n"
 
     def test_exits_one_with_the_jira_message_for_a_missing_issue(self, env):
         result = run_jira(env, "get-jira-links", "PROJ-1")
@@ -77,6 +87,15 @@ class TestLinkJiraIssues:
             "Error: Jira API returned error messages:\nNo issue link type with name 'Blockz' found.\n"
         )
 
+    def test_exits_one_with_the_status_and_no_link_line_when_jira_answers_with_an_html_page(self, env, jira):
+        jira.reply("POST", LINK_PATH, 500, HTML_500)
+
+        result = run_jira(env, "link-jira-issues", "PROJ-100", "Blocks", "PROJ-101")
+
+        assert result.returncode == 1
+        assert result.stdout == ""
+        assert result.stderr == "Error: Jira API returned HTTP 500\n"
+
     def test_prints_three_usage_lines_without_a_target(self, env):
         result = run_jira(env, "link-jira-issues", "PROJ-100", "Blocks")
 
@@ -97,6 +116,15 @@ class TestDeleteJiraLink:
         assert result.returncode == 0
         assert result.stdout == "Link 12345 deleted successfully\n"
         assert [r["method"] for r in jira.requests] == ["DELETE"]
+
+    def test_exits_one_with_the_status_and_no_success_line_when_the_delete_fails_with_an_html_page(self, env, jira):
+        jira.reply("DELETE", "/rest/api/3/issueLink/12345", 500, HTML_500)
+
+        result = run_jira(env, "delete-jira-link", "12345")
+
+        assert result.returncode == 1
+        assert result.stdout == ""
+        assert result.stderr == "Error: Jira API returned HTTP 500\n"
 
     def test_prints_two_usage_lines_without_a_link_id(self, env):
         result = run_jira(env, "delete-jira-link")
@@ -123,6 +151,18 @@ class TestBulkLinkJiraIssues:
         assert [body["outwardIssue"]["key"] for body in jira.bodies("POST", LINK_PATH)] == [
             "PROJ-101", "PROJ-999", "PROJ-103",
         ]
+
+    def test_counts_a_link_answered_with_an_html_error_page_as_failed(self, env, jira):
+        jira.replies("POST", LINK_PATH, [(201, ""), (500, HTML_500)])
+
+        result = run_jira(env, "bulk-link-jira-issues", "Parent-Child", "PROJ-100", "PROJ-101", "PROJ-102")
+
+        assert result.returncode == 0
+        assert result.stdout == (
+            "Linked PROJ-100 --[Parent-Child]--> PROJ-101\n"
+            "Bulk link complete: 1 succeeded, 1 failed\n"
+        )
+        assert result.stderr == "Error: Jira API returned HTTP 500\n"
 
     def test_prints_two_usage_lines_without_any_target(self, env, jira):
         result = run_jira(env, "bulk-link-jira-issues", "Parent-Child", "PROJ-100")

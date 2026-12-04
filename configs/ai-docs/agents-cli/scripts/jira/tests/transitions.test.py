@@ -1,6 +1,7 @@
 from jira_support import run_jira
 
 TRANSITIONS_PATH = "/rest/api/3/issue/PROJ-123/transitions"
+HTML_500 = "<html><body><h1>500 Internal Server Error</h1></body></html>"
 
 
 class TestGetJiraTransitions:
@@ -49,6 +50,15 @@ class TestTransitionJiraIssue:
         assert result.stderr == (
             "Error: Jira API returned error messages:\nTransition id '99' is not valid for this issue.\n"
         )
+
+    def test_exits_one_with_the_status_and_no_success_line_when_jira_answers_with_an_html_page(self, env, jira):
+        jira.reply("POST", TRANSITIONS_PATH, 500, HTML_500)
+
+        result = run_jira(env, "transition-jira-issue", "PROJ-123", "31")
+
+        assert result.returncode == 1
+        assert result.stdout == ""
+        assert result.stderr == "Error: Jira API returned HTTP 500\n"
 
     def test_prints_two_usage_lines_without_a_transition_id(self, env):
         result = run_jira(env, "transition-jira-issue", "PROJ-123")
