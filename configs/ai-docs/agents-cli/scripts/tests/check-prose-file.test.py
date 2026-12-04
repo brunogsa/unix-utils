@@ -67,14 +67,11 @@ ONE_EACH = (
 
 
 def run_prose(*args, cwd=None, env_set=None, env_drop=(), script=SCRIPT):
-    """check-prose-file.py as a subprocess. The two variables
-    that change a scope or the temp skip are dropped so the
-    ambient shell never changes a run."""
-    env = {
-        key: value
-        for key, value in os.environ.items()
-        if key not in {"DOC_STANDARDS_EDITED_LINES", "CLAUDE_PROSE_FORMAT_CHECK_SCRATCH", *env_drop}
-    }
+    """check-prose-file.py as a subprocess with only PATH, HOME,
+    LANG and TMPDIR passed through, so the ambient shell never
+    changes a run."""
+    env = {key: os.environ[key] for key in ("PATH", "HOME", "TMPDIR") if key in os.environ and key not in env_drop}
+    env["LANG"] = "C.UTF-8"
     env.update(env_set or {})
     return subprocess.run(
         [*LAUNCHER, str(script), *args],

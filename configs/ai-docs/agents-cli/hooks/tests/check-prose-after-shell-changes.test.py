@@ -75,9 +75,7 @@ class Fixture:
         return self.tmpdir / "claude-bash-prose-aftercheck" / tool_use_id
 
     def env(self, env_set=None):
-        env = {key: value for key, value in os.environ.items() if key not in {"DOC_STANDARDS_EDITED_LINES"}}
-        env["HOME"] = str(self.home)
-        env["TMPDIR"] = str(self.tmpdir)
+        env = {"PATH": os.environ["PATH"], "HOME": str(self.home), "TMPDIR": str(self.tmpdir), "LANG": "C.UTF-8"}
         env.update(env_set or {})
         return env
 
