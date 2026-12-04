@@ -1,42 +1,32 @@
 #!/usr/bin/env python3
 import json
 import re
-import runpy
 import sys
-from dataclasses import dataclass
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-SKILLS_DIR = SCRIPT_DIR.parents[1]
-SPEC_PLAN_SCRIPTS = SKILLS_DIR / "check-spec-and-plan" / "scripts"
-PLAN_TASKS_SCRIPTS = SKILLS_DIR.parent / "scripts" / "plan_tasks"
+PLAN_TASKS_SCRIPTS = SCRIPT_DIR.parents[2] / "scripts" / "plan_tasks"
 
-# Loaded by path because the hyphenated names block an import.
-PR_BREAKDOWN = runpy.run_path(str(PLAN_TASKS_SCRIPTS / "parse-pr-breakdown.py"))
-TASK_DETAILS = runpy.run_path(str(SPEC_PLAN_SCRIPTS / "check-ac-task-consistency.py"))
-SPEC_CRITERIA = runpy.run_path(str(SPEC_PLAN_SCRIPTS / "check-tac-verification.py"))
+sys.path.insert(0, str(PLAN_TASKS_SCRIPTS))
+from pr_criteria import (
+    SINGLE_PR_LABEL,
+    CheckFailure,
+    find_pr,
+    read_spec_titles,
+    read_stack,
+    read_text,
+    sorted_criteria,
+)
 
 USAGE = """usage: check-pr-criteria.py list <spec> <plan> <PR-N>
        check-pr-criteria.py validate <spec> <plan>
        check-pr-criteria.py check-body <pr-body.md> <spec> <plan> <PR-N>"""
 ARITY = {"list": 3, "validate": 2, "check-body": 4}
 
-SINGLE_PR_LABEL = "PR-1"
-TASK_NUMBER = re.compile(r"\d+")
 EVIDENCE_HEADING = re.compile(r"^## (?:Evidências|Evidences)[ \t]*$", re.MULTILINE)
 OUT_OF_SCOPE_HEADING = re.compile(r"^#{2,6} (?:Fora de escopo|Out of scope)\b.*$", re.MULTILINE | re.IGNORECASE)
 NEXT_SECTION = re.compile(r"^## ", re.MULTILINE)
 NEXT_HEADING = re.compile(r"^#{1,6} ", re.MULTILINE)
-
-
-class CheckFailure(Exception):
-    pass
-
-
-@dataclass(frozen=True)
-class PrSlice:
-    label: str
-    criteria: frozenset
 
 
 def print_help():
@@ -199,64 +189,6 @@ def quotes_title(text, title):
 
 def names_criterion(text, *, criterion, title):
     return quotes_title(text, title) or re.search(rf"\b{criterion}\b", text) is not None
-
-
-def sorted_criteria(criteria):
-    return sorted(criteria, key=lambda criterion: int(criterion.split("-")[1]))
-
-
-def find_pr(stack, pr_label):
-    for pr in stack:
-        if pr.label == pr_label:
-            return pr
-    raise CheckFailure(f"{pr_label} is not in the plan's PR Breakdown")
-
-
-def read_text(path):
-    try:
-        return Path(path).read_text(encoding="utf-8")
-    except FileNotFoundError:
-        raise CheckFailure(f"file not found: {path}") from None
-    except (OSError, UnicodeDecodeError) as error:
-        raise CheckFailure(f"cannot read {path}: {error}") from None
-
-
-def read_spec_titles(spec):
-    """{criterion id: title} for every `### AC-<n>: <title>`
-    heading outside a fence."""
-    lines = read_text(spec).splitlines()
-    titles = {}
-    for _, text in SPEC_CRITERIA["read_unfenced_lines"](lines):
-        heading = SPEC_CRITERIA["SPEC_CRITERION"].match(text)
-        if heading:
-            titles.setdefault(heading.group(1), text[heading.end() :].strip())
-    return titles
-
-
-def read_stack(plan):
-    """The plan's PRs in stack order, each with the criteria its
-    tasks declare."""
-    lines = read_text(plan).splitlines()
-    _, declared = TASK_DETAILS["read_task_details"](lines)
-    try:
-        breakdown = PR_BREAKDOWN["read_pr_breakdown"](plan)
-    except PR_BREAKDOWN["PlanSectionError"] as error:
-        raise CheckFailure(f"cannot read the PR Breakdown of {plan}: {error.message}") from None
-
-    if breakdown.is_trivial:
-        every_criterion = frozenset().union(*declared.values())
-        return [PrSlice(label=SINGLE_PR_LABEL, criteria=every_criterion)]
-    if not breakdown.entries:
-        raise CheckFailure(f"the PR Breakdown of {plan} has no PR-N entry")
-    return [
-        PrSlice(label=entry.label, criteria=criteria_of_tasks(entry.tasks, declared=declared))
-        for entry in breakdown.entries
-    ]
-
-
-def criteria_of_tasks(tasks, *, declared):
-    task_numbers = [int(number) for number in TASK_NUMBER.findall(tasks)]
-    return frozenset().union(*(declared.get(task, set()) for task in task_numbers))
 
 
 if __name__ == "__main__":
