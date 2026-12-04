@@ -23,6 +23,7 @@ import importlib.util
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -2235,16 +2236,16 @@ class TestRunLabelBinding:
         assert str(EVIDENCE) in reason
 
 
-def frontmatter_pretooluse_command():
-    """The command wired under hooks: PreToolUse: in
-    tdd-coder.md's frontmatter."""
-    frontmatter = AGENT_FILE.read_text(encoding="utf-8").split("---\n")[1]
+def frontmatter_pretooluse_command(agent_file=AGENT_FILE):
+    """The command wired under hooks: PreToolUse: in the agent
+    file's frontmatter."""
+    frontmatter = agent_file.read_text(encoding="utf-8").split("---\n")[1]
     match = re.search(
         r"^  PreToolUse:\n +- matcher: \"?Bash\"?\n(?:^ {4,}.*\n)*?^ +command: \"(.+)\"$",
         frontmatter,
         re.MULTILINE,
     )
-    assert match, "tdd-coder.md frontmatter wires no hooks: PreToolUse: Bash command"
+    assert match, f"{agent_file.name} frontmatter wires no hooks: PreToolUse: Bash command"
     return match.group(1)
 
 
@@ -2267,15 +2268,44 @@ class TestAgentFileWiring:
         assert reason is not None
         assert str(EVIDENCE) in reason
 
-    def test_should_accept_the_entry_headers_the_agent_body_tells_it_to_write(self, tmp_path):
-        agent_body = AGENT_FILE.read_text(encoding="utf-8")
-        red_header = re.search(r"`(=== RED <timestamp> ===)`", agent_body)
-        green_header = re.search(r"`(=== GREEN <timestamp> ===)`", agent_body)
-        assert red_header and green_header, "tdd-coder.md names no RED and GREEN entry header"
-        entries = f"{red_header.group(1)}\nexit: 1\n{green_header.group(1)}\nexit: 0\n"
-        EVIDENCE.write_text(entries.replace("<timestamp>", "2026-11-16T14:10:30Z"), encoding="utf-8")
+    def test_should_accept_the_entries_the_capture_calls_the_agent_body_shows_write(self, tmp_path):
+        red_run = body_capture_run_records("toolu_01BodyRed", "RED", FAILING_TEST_COMMAND)
+        green_run = body_capture_run_records("toolu_01BodyGreen", "GREEN", "echo '9 passed'")
 
-        assert check_commit(tmp_path) is None
+        assert check_commit_as_written(tmp_path, [*RUN_RECORDS_START, *red_run, *green_run]) is None
+
+    def test_should_show_a_separate_raw_log_path_for_the_red_and_the_green_capture(self):
+        # One path for both lets the GREEN run overwrite the RED log
+        # the RED entry's sha256 and the RED commit point at.
+        red_log = shlex.split(agent_body_capture_call("RED"))
+        green_log = shlex.split(agent_body_capture_call("GREEN"))
+
+        assert red_log[red_log.index("--log") + 1] != green_log[green_log.index("--log") + 1]
+
+
+BODY_PLACEHOLDERS = {"<run-label>": RUN_LABEL, "<file>": "pytest.ini", "/absolute/scratchpad/": f"{RAW_LOG_DIR}/"}
+
+
+def agent_body_capture_call(kind, agent_file=AGENT_FILE):
+    """The capture call example the agent body shows for `kind`."""
+    calls = re.findall(r"`(~/\.claude/scripts/capture-tdd-evidence\.py [^`]*--kind (\w+)[^`]*)`", agent_file.read_text(encoding="utf-8"))
+    call = next((call for call, call_kind in calls if call_kind == kind), None)
+    assert call is not None, f"{agent_file.name} shows no {kind} capture-tdd-evidence.py call"
+    return call
+
+
+def body_capture_run_records(tool_use_id, kind, test_command, agent_file=AGENT_FILE):
+    """Run the agent body's `kind` capture call for real, its
+    placeholders filled, and return the records of that Bash
+    call."""
+    call = agent_body_capture_call(kind, agent_file)
+    for placeholder, value in BODY_PLACEHOLDERS.items():
+        call = call.replace(placeholder, value)
+    call = call.replace("'<Verification command>'", shlex.quote(test_command))
+    write_dated_file(ASSERTION_FAILURE_FILE, ASSERTION_FAILURE_OUTPUT)
+    result = subprocess.run([sys.executable, str(CAPTURE_SCRIPT), *shlex.split(call)[1:]], capture_output=True, text=True, check=False)
+    output = result.stdout if result.returncode == 0 else f"Exit code {result.returncode}\n{result.stdout}"
+    return bash_run_records(tool_use_id, call, output, is_error=result.returncode != 0)
 
 
 CAPTURE_SCRIPT = HOOKS_DIR.parent / "scripts" / "capture-tdd-evidence.py"
@@ -3700,6 +3730,149 @@ class TestRedCommitOfTestsAndStubs:
     def test_should_let_a_green_commit_of_only_the_implementation_through_after_red_and_green(self, tmp_path):
         repo = red_commit_repo(tmp_path, stub_written_at=time.time())
         EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
-        command = f"git diff --cached --quiet && git add parser.py && git commit -m 'feat(parser): parse negative amounts' {CO_AUTHOR_MESSAGE}"
+        command = GREEN_COMMIT
 
         assert check_commit(tmp_path, command=command, cwd=str(repo)) is None
+
+
+GREEN_COMMIT = f"git diff --cached --quiet && git add parser.py && git commit -m 'feat(parser): parse negative amounts' {CO_AUTHOR_MESSAGE}"
+RED_VERIFIER_FILE = HOOKS_DIR.parent / "agents" / "tdd-red-verifier.md"
+RED_VERIFIER = "tdd-red-verifier"
+RED_LOG_MESSAGE = f"-m 'RED output: {raw_log_path(RED_ENTRY)}'"
+
+
+def red_verifier_records():
+    """A tdd-red-verifier run: its dispatch prompt and its lone
+    RED capture call. It holds no Write tool, so it writes no
+    checklist."""
+    return [prompt_record("Files: tests/test_parser.py parser.py"), *capture_records_for_typed_entries()]
+
+
+class TestRedVerifierCommit:
+    def test_should_let_its_red_commit_of_tests_and_stubs_through_when_its_message_names_the_raw_log(self, tmp_path):
+        repo = red_commit_repo(tmp_path)
+        EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
+        command = red_commit("tests/test_parser.py parser.py", RED_LOG_MESSAGE)
+
+        reason = check_commit_as_written(
+            tmp_path, red_verifier_records(), command=command, cwd=str(repo), agent_type=RED_VERIFIER
+        )
+
+        assert reason is None
+
+    def test_should_deny_its_red_commit_when_the_message_names_no_raw_log(self, tmp_path):
+        repo = red_commit_repo(tmp_path)
+        EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
+        command = red_commit("tests/test_parser.py parser.py", "-m 'RED output: see the evidence file'")
+
+        reason = check_commit_as_written(
+            tmp_path, red_verifier_records(), command=command, cwd=str(repo), agent_type=RED_VERIFIER
+        )
+
+        assert reason is not None
+        assert f"names no raw log of its RED run ({raw_log_path(RED_ENTRY)})" in reason
+
+    def test_should_deny_its_commit_through_its_frontmatter_command_when_home_links_this_repo_hooks(self, tmp_path):
+        transcript_path = write_agent_transcript(tmp_path, [prompt_record("Files: tests/test_parser.py")])
+        (tmp_path / ".claude").mkdir()
+        (tmp_path / ".claude" / "hooks").symlink_to(HOOKS_DIR)
+
+        result = subprocess.run(
+            ["bash", "-c", frontmatter_pretooluse_command(RED_VERIFIER_FILE)],
+            input=json.dumps(payload(COMMIT, transcript_path, agent_type=RED_VERIFIER)),
+            capture_output=True,
+            text=True,
+            check=False,
+            env={**os.environ, "HOME": str(tmp_path)},
+        )
+
+        assert deny_reason(result) is not None
+
+
+GIT_IDENTITY = ("-c", "user.name=Ana Ribeiro", "-c", "user.email=ana.ribeiro@example.com")
+
+
+def per_layer_repo(tmp_path, red_message, on_side_branch=False):
+    """A repo whose history holds the verifier's RED commit of
+    the test and stub, carrying `red_message`, with the stub
+    then filled in by the GREEN step. With `on_side_branch` the
+    RED commit sits on a branch HEAD does not reach."""
+    repo = red_commit_repo(tmp_path)
+    write_dated_file(repo / "README.md", "# parser\n")
+    git(repo, "add", "README.md")
+    git(repo, *GIT_IDENTITY, "commit", "-q", "-m", "docs: add the readme")
+    if on_side_branch:
+        git(repo, "checkout", "-q", "-b", "red-side")
+    git(repo, "add", "tests/test_parser.py", "parser.py")
+    git(repo, *GIT_IDENTITY, "commit", "-q", "-m", "test(parser): pin negative amounts", "-m", red_message)
+    if on_side_branch:
+        git(repo, "checkout", "-q", "-")
+    (repo / "parser.py").write_text("from decimal import Decimal\n\n\ndef parse_amount(text):\n    return Decimal(text)\n")
+    return repo
+
+
+def verifier_red_entry_and_log():
+    """The verifier's captured RED entry, then the GREEN entry,
+    in the shared evidence file, with the RED raw log saved
+    before its run finished."""
+    EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+    return write_dated_file(raw_log_path(RED_ENTRY), raw_log_text(RED_ENTRY))
+
+
+def per_layer_green_records():
+    """The per-layer tdd-coder's own run: its checklist write and
+    its lone GREEN capture call, with no RED capture."""
+    green_call = f"{CAPTURE_SCRIPT_CALL} --label {RUN_LABEL} --kind GREEN -- 'pytest'"
+    green_run = bash_run_records("toolu_01GreenOnly", green_call, f"{GREEN_ENTRY}{get_stamp_line(GREEN_ENTRY)}\n")
+    return [*RUN_RECORDS_START, *green_run]
+
+
+class TestPerLayerGreenCommitOnTheVerifierRedCapture:
+    def test_should_let_the_green_commit_through_when_a_red_commit_in_head_history_names_the_red_entry_log(self, tmp_path):
+        red_log = verifier_red_entry_and_log()
+        repo = per_layer_repo(tmp_path, f"RED output: {red_log}")
+
+        assert check_commit_as_written(tmp_path, per_layer_green_records(), command=GREEN_COMMIT, cwd=str(repo)) is None
+
+    def test_should_deny_the_green_commit_when_the_red_commit_naming_the_log_sits_on_a_branch_head_does_not_reach(
+        self, tmp_path
+    ):
+        red_log = verifier_red_entry_and_log()
+        repo = per_layer_repo(tmp_path, f"RED output: {red_log}", on_side_branch=True)
+
+        reason = check_commit_as_written(tmp_path, per_layer_green_records(), command=GREEN_COMMIT, cwd=str(repo))
+
+        assert reason is not None
+        assert "RED entry" in reason and "matches no evidence-stamp line" in reason
+
+    def test_should_deny_the_green_commit_when_the_red_commit_names_another_log_than_the_red_entry_recorded(self, tmp_path):
+        verifier_red_entry_and_log()
+        other_log = write_dated_file(RAW_LOG_DIR / "other-run.txt", ASSERTION_FAILURE_OUTPUT)
+        repo = per_layer_repo(tmp_path, f"RED output: {other_log}")
+
+        reason = check_commit_as_written(tmp_path, per_layer_green_records(), command=GREEN_COMMIT, cwd=str(repo))
+
+        assert reason is not None
+        assert "RED entry" in reason and "matches no evidence-stamp line" in reason
+
+    def test_should_deny_the_green_commit_when_the_named_red_log_changed_after_its_entry_recorded_its_sha256(
+        self, tmp_path
+    ):
+        red_log = verifier_red_entry_and_log()
+        edited_output = ASSERTION_FAILURE_OUTPUT.replace("assert None ==", "assert Decimal('12.50') ==")
+        write_dated_file(red_log, raw_log_text(RED_ENTRY, edited_output))
+        repo = per_layer_repo(tmp_path, f"RED output: {red_log}")
+
+        reason = check_commit_as_written(tmp_path, per_layer_green_records(), command=GREEN_COMMIT, cwd=str(repo))
+
+        assert reason is not None
+        assert "RED entry" in reason and "matches no evidence-stamp line" in reason
+
+    def test_should_deny_the_green_commit_when_its_own_run_captured_no_green_entry(self, tmp_path):
+        red_log = verifier_red_entry_and_log()
+        repo = per_layer_repo(tmp_path, f"RED output: {red_log}")
+
+        reason = check_commit_as_written(tmp_path, RUN_RECORDS_START, command=GREEN_COMMIT, cwd=str(repo))
+
+        assert reason is not None
+        assert "GREEN entry" in reason and "matches no evidence-stamp line" in reason
