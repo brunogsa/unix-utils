@@ -27,7 +27,8 @@ TDD_CODER_GATE_COMMAND = (
     " ~/unix-utils/configs/ai-docs/agents-cli/hooks/check-tdd-coder-commit-evidence.py || true"
 )
 TDD_CODER_PATCH_GATE_COMMAND = TDD_CODER_GATE_COMMAND.replace(" || true", " || exit 2")
-EXPLORE_MANDATE_SCRIPT ="check-repeated-main-session-searches.sh"
+EXPLORE_MANDATE_SCRIPT = "check-repeated-main-session-searches"
+IMPLEMENT_REMINDER_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/post-implement-progress-reminder.py"
 TMUX_COMPACT_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/render-codex-tmux-compaction-count.py"
 TMUX_STATE_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/post-codex-tmux-attention-state.py"
 SESSION_STATE_REINJECT_COMMAND = (
@@ -145,7 +146,7 @@ def test_compact_session_start_keeps_the_implement_reminder_without_updating_the
     commands = commands_for_matcher("SessionStart", "compact")
     commands += commands_for_every_source("SessionStart")
 
-    assert any("post-implement-progress-reminder.sh" in command for command in commands)
+    assert IMPLEMENT_REMINDER_COMMAND in commands
     assert all("tmux" not in command for command in commands)
 
 
@@ -169,7 +170,7 @@ def test_registers_the_tasklist_and_notes_reinjection_as_its_own_entry_beside_th
     ]
     implement_reminder_groups = [
         group for group in groups
-        if any("post-implement-progress-reminder.sh" in hook["command"] for hook in group["hooks"])
+        if IMPLEMENT_REMINDER_COMMAND in [hook["command"] for hook in group["hooks"]]
     ]
 
     assert [group["matcher"] for group in reinject_groups] == ["compact|resume"]

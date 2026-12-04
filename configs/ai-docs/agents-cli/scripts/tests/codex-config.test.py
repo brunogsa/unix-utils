@@ -10,8 +10,8 @@ COMPACT_SOURCE = "compact"
 TITLE_REMINDER = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/post-tmux-title-reminder.py --codex"
 TITLE_COMPACTION_HANDLER = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/render-codex-tmux-compaction-count.py"
 TITLE_RESET_COUNTER = "python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.py --reset-counter"
-IMPLEMENT_COMPACT_REMINDER = "bash ~/unix-utils/configs/ai-docs/agents-cli/hooks/post-implement-progress-reminder.sh"
-SKILL_RELOAD = "bash ~/unix-utils/configs/ai-docs/agents-cli/hooks/post-skill-reload-reminder.sh"
+IMPLEMENT_COMPACT_REMINDER = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/post-implement-progress-reminder.py"
+SKILL_RELOAD = "post-skill-reload-reminder"
 TITLE_RELEASE_OWNER = "python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/tmux-window-title.py --release-owner"
 
 
@@ -238,7 +238,7 @@ def test_should_register_the_compaction_re_ground_hook_on_codexs_matching_events
     # The skill-reload hook greps a Claude transcript for Skill
     # tool calls, which a Codex transcript never holds, so it
     # would run and do nothing.
-    assert SKILL_RELOAD not in commands
+    assert not any(SKILL_RELOAD in command for command in commands)
 
 
 def test_should_release_the_title_owner_on_codexs_session_end_within_its_3_second_cap():
