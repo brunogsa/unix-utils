@@ -18,11 +18,10 @@ BEFORE continuing the task, RELOAD -- as your FIRST action -- any of these that 
 
 def get_loaded_skills(transcript):
     try:
-        lines = transcript.read_bytes().split(b"\n")
+        with transcript.open("rb") as lines:
+            names = {name for line in lines if SKILL_TOOL_MARKER in line for name in SKILL_NAME.findall(line)}
     except OSError:
         return []
-    skill_call_lines = [line for line in lines if SKILL_TOOL_MARKER in line]
-    names = {name for line in skill_call_lines for name in SKILL_NAME.findall(line)}
     return [name.decode("utf-8", "replace") for name in sorted(names)]
 
 
