@@ -5,9 +5,9 @@ A Write of a markdown file that breaks the format rules is
 only reported, never blocked, so a `cp` onto a markdown file
 must not be stricter than the tool the guard points to.
 
-The fixture repo lives under a throwaway directory in the home
-directory, because the guard allows every path under /tmp and
-/private/tmp. Each case runs the guard in a private HOME.
+The fixture repo lives in a throwaway directory outside /tmp and
+/private/tmp, because the guard allows every path under them.
+Each case runs the guard in a private HOME.
 
 Usage:
   ./run-tests.py <this file>
@@ -26,6 +26,8 @@ import pytest
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 GUARD = HOOKS_DIR / "check-shell-file-writes.py"
 LAUNCHER = [shutil.which("python3") or "python3"]
+GUARD_SCRATCH_ROOTS = ("/tmp/", "/private/tmp/")
+SCRATCH_FREE_TEMP_ROOT = "/dev/shm"
 
 Ran = namedtuple("Ran", ["code", "stderr"])
 
@@ -82,9 +84,23 @@ class Sandbox:
         return Ran(result.returncode, result.stderr)
 
 
+def is_under_guard_scratch_roots(path):
+    return str(path.resolve()).startswith(GUARD_SCRATCH_ROOTS)
+
+
+def make_scratch_free_base():
+    default_root = Path(tempfile.gettempdir())
+    root = SCRATCH_FREE_TEMP_ROOT if is_under_guard_scratch_roots(default_root) else str(default_root)
+    try:
+        return Path(tempfile.mkdtemp(dir=root, prefix="check-shell-file-writes-cp-prose-test.")).resolve()
+    except OSError as error:
+        pytest.skip(f"NOT PROVEN: the default temp dir {default_root} sits under the guard's /tmp scratch roots, "
+                    f"which the guard allows, and {root} is not writable ({error})")
+
+
 @pytest.fixture
 def sandbox():
-    base = Path(tempfile.mkdtemp(dir=Path.home(), prefix=".check-shell-file-writes-cp-prose-test.")).resolve()
+    base = make_scratch_free_base()
     scratch = Path(tempfile.mkdtemp(dir="/tmp", prefix="check-shell-file-writes-cp-prose-scratch."))
     yield Sandbox(base, scratch)
     shutil.rmtree(base, ignore_errors=True)
