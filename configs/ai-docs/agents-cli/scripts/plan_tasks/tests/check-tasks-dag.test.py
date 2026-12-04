@@ -1,26 +1,17 @@
-import os
-import subprocess
+import sys
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parent.parent / "check-tasks-dag.py"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import plan_tasks_cli_support as support
 
 
 def write_plan(tmp_path, name, body):
-    path = tmp_path / f"{name}.md"
-    path.write_text(f"## Task Breakdown\n\n{body}\n", encoding="utf-8")
-    return path
+    return support.write_plan(tmp_path, name, "Task Breakdown", body)
 
 
 def run_script(tmp_path, plan_path):
-    home = tmp_path / "home"
-    home.mkdir(exist_ok=True)
-    env = {"PATH": os.environ["PATH"], "LC_ALL": "C", "HOME": str(home)}
-    return subprocess.run(
-        [str(SCRIPT), str(plan_path)],
-        capture_output=True,
-        text=True,
-        env=env,
-    )
+    return support.run_cli(tmp_path, "check-tasks-dag.py", plan_path)
 
 
 class TestValidGraphs:
