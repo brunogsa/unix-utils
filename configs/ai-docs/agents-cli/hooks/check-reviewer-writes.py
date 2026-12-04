@@ -6,9 +6,10 @@
 # Why `verdict_` and not `report_`/`findings_`: the Claude Code
 # harness itself intercepts a subagent Write whose basename
 # matches a reserved stem, before this hook ever runs, and
-# silently returns the findings as text instead. The full
-# trigger is documented once, in agent-standards' "Subagent
-# dispatch" section.
+# silently returns the findings as text instead.
+#
+# The full trigger is documented once, in agent-standards'
+# "Subagent dispatch" section.
 import json
 import os
 import re
@@ -156,6 +157,7 @@ def is_at_a_worktree_top_level(path, cwd):
         return False
     if get_git_output(cwd, "rev-parse", "--show-toplevel") is None:
         return False
+
     # Compared by physical path, since git may print a worktree
     # with symlinks resolved (macOS /tmp, /var).
     directory = get_physical_directory(path.rsplit("/", 1)[0] or "/")
@@ -189,10 +191,11 @@ def get_quoted_stand_in(char, *, is_single_quoted):
 
 class QuoteRemover:
     """- A backslash-newline is dropped, since bash joins the
-      lines before it splits words, so `te\\<newline>e` runs tee.
+      lines before it splits words, so `te\\<newline>e` runs
+      tee.
     - A comment stays raw text up to its line break, since bash
-      reads no quote or backslash inside, so `#x\\<newline>tee f`
-      runs tee.
+      reads no quote or backslash inside, so
+      `#x\\<newline>tee f` runs tee.
     """
 
     def __init__(self, text):
@@ -310,8 +313,8 @@ def is_unreadable_write(command, unquoted):
 
 
 def has_escaped_tee(unquoted):
-    """Bash drops a backslash inside an unquoted word, so `t\\ee`
-    runs tee."""
+    """Bash drops a backslash inside an unquoted word, so
+    `t\\ee` runs tee."""
     return any(match.group(0).replace("\\", "") == "tee" for match in ESCAPED_NAME.finditer(unquoted))
 
 
