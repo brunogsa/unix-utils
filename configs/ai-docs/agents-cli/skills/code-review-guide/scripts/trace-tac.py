@@ -8,14 +8,15 @@ from pathlib import Path
 from typing import TypedDict
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-SKILLS_DIR = SCRIPT_DIR.parents[1]
-PLAN_TASKS_SCRIPTS = SKILLS_DIR.parent / "scripts" / "plan_tasks"
+PLAN_TASKS_SCRIPTS = SCRIPT_DIR.parents[2] / "scripts" / "plan_tasks"
 
-# Loaded by path because the hyphenated names block an import.
-CRITERIA = runpy.run_path(str(SKILLS_DIR / "create-pr" / "scripts" / "check-pr-criteria.py"))
+sys.path.insert(0, str(PLAN_TASKS_SCRIPTS))
+from plan_criteria import read_task_details
+from pr_criteria import CheckFailure, read_spec_titles, read_stack, read_text, sorted_criteria
+
+# Loaded by path because the hyphenated name blocks an import.
 PLANNED_TESTS = runpy.run_path(str(PLAN_TASKS_SCRIPTS / "extract-planned-tests-for-task.py"))
 DESIGN_TESTS = PLANNED_TESTS["DESIGN_TESTS"]
-CheckFailure = CRITERIA["CheckFailure"]
 PlanSectionError = PLANNED_TESTS["PlanSectionError"]
 
 USAGE = "usage: trace-tac.py <spec> <plan> [--repo DIR] [--tac AC-N]"
@@ -108,16 +109,16 @@ def parse_args(args):
 
 
 def trace_criteria(spec, plan, *, repo, only):
-    titles = CRITERIA["read_spec_titles"](spec)
+    titles = read_spec_titles(spec)
     if only and only not in titles:
         raise CheckFailure(f"{only} is not defined in {spec}")
-    _, declared = CRITERIA["TASK_DETAILS"]["read_task_details"](CRITERIA["read_text"](plan).splitlines())
-    owners = {criterion: pr.label for pr in reversed(CRITERIA["read_stack"](plan)) for criterion in pr.criteria}
+    _, declared = read_task_details(read_text(plan).splitlines())
+    owners = {criterion: pr.label for pr in reversed(read_stack(plan)) for criterion in pr.criteria}
     planned = read_planned_titles_by_criterion(plan, declared=declared)
     repo_tests = read_repo_test_titles(repo)
 
     rows = []
-    for criterion in CRITERIA["sorted_criteria"]([only] if only else titles):
+    for criterion in sorted_criteria([only] if only else titles):
         tasks = sorted(task for task, criteria in declared.items() if criterion in criteria)
         tests = [
             test for test in repo_tests
