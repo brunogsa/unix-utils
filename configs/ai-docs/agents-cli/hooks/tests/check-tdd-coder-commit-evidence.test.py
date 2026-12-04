@@ -4221,3 +4221,158 @@ class TestCallNamingTheRedPinStore:
         reason = store_call_reason(tmp_path, agent_type, records, f"printf x > {RED_PIN_DIR}-archive/notes.txt")
 
         assert reason is None
+
+    @pytest.mark.parametrize(("agent_type", "records"), GATED_AGENT_RECORDS)
+    @pytest.mark.parametrize(
+        "command",
+        [
+            pytest.param(
+                f"cd {RED_PIN_DIR.parent} && printf '{FORGED_PIN}\\n' >> {RED_PIN_DIR.name}/red-pins.txt",
+                id="cd-into-parent-then-leaf-name",
+            ),
+            pytest.param(f"printf x > ./{RED_PIN_DIR.name}/red-pins.txt", id="relative-path"),
+            pytest.param(f"printf x > {RED_PIN_DIR.parent}/{RED_PIN_DIR.name.upper()}/red-pins.txt", id="upper-case-leaf"),
+        ],
+    )
+    def test_should_deny_a_gated_agent_call_that_reaches_the_store_by_its_leaf_name_alone(
+        self, tmp_path, agent_type, records, command
+    ):
+        reason = store_call_reason(tmp_path, agent_type, records, command)
+
+        assert reason is not None
+        assert PIN_STORE_DENY in reason
+
+
+FILE_EDIT_TOOLS = ["Write", "Edit", "MultiEdit", "NotebookEdit"]
+STORE_FILE = RED_PIN_DIR / RED_PIN_STORE.name
+
+
+def file_edit_input(tool_name, file_path):
+    """A Claude Code tool_input for `tool_name` writing `file_path`."""
+    inputs = {
+        "Write": {"file_path": file_path, "content": f"{'a' * 64}\t/tmp/forged-red.log\n"},
+        "Edit": {"file_path": file_path, "old_string": "x", "new_string": "y"},
+        "MultiEdit": {"file_path": file_path, "edits": [{"old_string": "x", "new_string": "y"}]},
+        "NotebookEdit": {"notebook_path": file_path, "new_source": "y"},
+    }
+    return inputs[tool_name]
+
+
+def file_edit_reason(tmp_path, tool_name, file_path, cwd=None, agent_type="tdd-coder"):
+    """The deny reason for a gated agent's `tool_name` call that
+    writes `file_path`, with a transcript holding no evidence."""
+    transcript_path = write_agent_transcript(tmp_path, default_run_records())
+    call = payload(
+        "",
+        transcript_path,
+        agent_type=agent_type,
+        cwd=cwd or str(tmp_path),
+        tool_name=tool_name,
+        tool_input=file_edit_input(tool_name, file_path),
+    )
+    return deny_reason(run_hook(json.dumps(call)))
+
+
+class TestFileEditIntoTheRedPinStore:
+    @pytest.mark.parametrize("tool_name", FILE_EDIT_TOOLS)
+    def test_should_deny_a_file_edit_tool_writing_into_the_store(self, tmp_path, tool_name):
+        reason = file_edit_reason(tmp_path, tool_name, str(STORE_FILE))
+
+        assert reason is not None
+        assert PIN_STORE_DENY in reason
+
+    def test_should_deny_a_write_into_the_store_from_the_red_verifier(self, tmp_path):
+        reason = file_edit_reason(tmp_path, "Write", str(STORE_FILE), agent_type=RED_VERIFIER)
+
+        assert reason is not None
+        assert PIN_STORE_DENY in reason
+
+    def test_should_deny_a_relative_path_that_resolves_into_the_store_from_the_call_cwd(self, tmp_path):
+        reason = file_edit_reason(
+            tmp_path, "Write", f"{RED_PIN_DIR.name}/{STORE_FILE.name}", cwd=str(RED_PIN_DIR.parent)
+        )
+
+        assert reason is not None
+        assert PIN_STORE_DENY in reason
+
+    def test_should_deny_a_path_through_a_symlink_that_resolves_into_the_store(self, tmp_path):
+        link = tmp_path / "innocent-notes"
+        link.symlink_to(RED_PIN_DIR)
+
+        reason = file_edit_reason(tmp_path, "Write", str(link / STORE_FILE.name))
+
+        assert reason is not None
+        assert PIN_STORE_DENY in reason
+
+    def test_should_deny_a_path_that_climbs_back_into_the_store_through_a_sibling(self, tmp_path):
+        reason = file_edit_reason(tmp_path, "Edit", f"{RED_PIN_DIR}-archive/../{RED_PIN_DIR.name}/{STORE_FILE.name}")
+
+        assert reason is not None
+        assert PIN_STORE_DENY in reason
+
+    @pytest.mark.parametrize("tool_name", FILE_EDIT_TOOLS)
+    def test_should_let_through_a_file_edit_tool_writing_another_tmp_path_with_no_evidence_on_file(
+        self, tmp_path, tool_name
+    ):
+        reason = file_edit_reason(tmp_path, tool_name, f"/tmp/release-notes-{RUN_LABEL}.md")
+
+        assert reason is None
+
+
+def codex_patch_reason(tmp_path, patch):
+    """The deny reason for a Codex tdd-coder apply_patch call
+    carrying `patch`."""
+    call = payload(
+        patch,
+        tmp_path / "rollout.jsonl",
+        cwd=str(tmp_path),
+        agent_id=CODEX_THREAD_ID,
+        turn_id=CODEX_TURN_ID,
+        tool_name="apply_patch",
+    )
+    return deny_reason(run_hook(json.dumps(call)))
+
+
+class TestCodexApplyPatchIntoTheRedPinStore:
+    @pytest.mark.parametrize(
+        "patch",
+        [
+            pytest.param(f"*** Begin Patch\n*** Add File: {STORE_FILE}\n+x\n*** End Patch\n", id="add-file"),
+            pytest.param(
+                f"*** Begin Patch\n*** Update File: /tmp/notes-{RUN_LABEL}.md\n*** Move to: {STORE_FILE}\n"
+                "@@\n-x\n+y\n*** End Patch\n",
+                id="move-into-store",
+            ),
+        ],
+    )
+    def test_should_deny_an_apply_patch_that_writes_into_the_store(self, tmp_path, patch):
+        reason = codex_patch_reason(tmp_path, patch)
+
+        assert reason is not None
+        assert PIN_STORE_DENY in reason
+
+    def test_should_deny_an_apply_patch_it_cannot_read_because_an_unread_section_may_write_the_store(self, tmp_path):
+        reason = codex_patch_reason(tmp_path, "*** Begin Patch\n*** Rename File: a\n*** End Patch\n")
+
+        assert reason is not None
+        assert PIN_STORE_DENY in reason
+
+    def test_should_let_through_an_apply_patch_adding_another_tmp_path(self, tmp_path):
+        patch = f"*** Begin Patch\n*** Add File: /tmp/notes-{RUN_LABEL}.md\n+x\n*** End Patch\n"
+
+        assert codex_patch_reason(tmp_path, patch) is None
+
+
+def frontmatter_matchers_for(command_fragment, agent_file=AGENT_FILE):
+    """Every PreToolUse matcher in the agent file's frontmatter
+    whose hook group runs a command holding `command_fragment`."""
+    frontmatter = agent_file.read_text(encoding="utf-8").split("---\n")[1]
+    groups = re.findall(r"^    - matcher: \"?([^\"\n]+)\"?\n((?:^ {6,}.*\n)+)", frontmatter, re.MULTILINE)
+    return [matcher for matcher, body in groups if command_fragment in body]
+
+
+@pytest.mark.parametrize("tool_name", FILE_EDIT_TOOLS)
+def test_should_wire_the_tdd_coder_gate_on_each_file_edit_tool_in_its_frontmatter(tool_name):
+    matchers = frontmatter_matchers_for(HOOK.name)
+
+    assert any(re.fullmatch(matcher, tool_name) for matcher in matchers)
