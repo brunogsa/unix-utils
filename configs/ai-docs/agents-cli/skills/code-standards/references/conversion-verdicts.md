@@ -133,8 +133,8 @@ Every `convert` verdict below targets `py` - no script in either repo carries a 
 | `configs/ai-docs/agents-cli/skills/jira-cli/scripts/fetch-jira-review-context.sh` | convert | py | jq | Converted to `scripts/jira/jira.py fetch-jira-review-context` - conversion already done |
 | `configs/ai-docs/agents-cli/skills/jira-cli/scripts/jira-utilities.sh` | convert | py | jq; 587 lines (>128) | Converted to `scripts/jira/jira.py` subcommands - conversion already done |
 | `configs/ai-docs/agents-cli/skills/jira-cli/scripts/jira.sh` | convert | py | jq | Converted to `scripts/jira/jira.py` subcommands - conversion already done |
-| `configs/ai-docs/agents-cli/skills/open-in-tmux/scripts/diffview-in-tmux.sh` | stays-sh | py | no risky construct, <=128 lines | - |
-| `configs/ai-docs/agents-cli/skills/open-in-tmux/scripts/open-in-tmux.sh` | convert | py | awk | - |
+| `configs/ai-docs/agents-cli/skills/open-in-tmux/scripts/diffview-in-tmux.sh` | stays-sh | py | no risky construct, <=128 lines | Converted to `diffview-in-tmux.py` - conversion already done |
+| `configs/ai-docs/agents-cli/skills/open-in-tmux/scripts/open-in-tmux.sh` | convert | py | awk | Converted to `open-in-tmux.py` - conversion already done |
 | `configs/ai-docs/agents-cli/skills/harness-perf-check/scripts/check.sh` | convert | py | awk; 685 lines (>128) | Converted to `check.py` - conversion already done |
 | `configs/ai-docs/agents-cli/skills/harness-perf-check/scripts/tests/test-check-missing-why.sh` | convert | py | awk+here-doc; 232 lines (>128) | Delete - subject already converted to `check.py` |
 | `configs/ai-docs/agents-cli/skills/spec-driven-development/scripts/check-ac-coverage.sh` | convert | py | awk; 147 lines (>128) | - |

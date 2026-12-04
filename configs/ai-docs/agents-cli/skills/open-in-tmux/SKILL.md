@@ -12,7 +12,7 @@ The user observes the pane; I keep going.
 ## How to invoke
 
 ```
-~/.claude/skills/open-in-tmux/scripts/open-in-tmux.sh <mode> <command>
+~/.claude/skills/open-in-tmux/scripts/open-in-tmux.py <mode> <command>
 ```
 
 `<command>` is the full shell command to run in the pane. Common patterns:
@@ -49,7 +49,7 @@ For multi-pane layouts in one exchange, invoke once per command with the matchin
 For the common "let me review what you did" case - the whole-branch diff, or the diff since some commit - use the sibling helper instead of hand-writing the nvim command:
 
 ```
-~/.claude/skills/open-in-tmux/scripts/diffview-in-tmux.sh [<ref>]
+~/.claude/skills/open-in-tmux/scripts/diffview-in-tmux.py [<ref>]
 ```
 
 - No `<ref>` → diffs the working tree vs the repo's base branch (origin/HEAD → main → master), i.e. the whole-branch diff.
@@ -96,4 +96,4 @@ Tell the user: "I can't open a tmux pane from here, but you can run the printed 
 
 **Interactive bulk diff-walking.** `vimreview` and the neovim diffview keymaps (`<leader>td/tD/th`) are the user's own interactive TTY tools for stepping through many changes - Claude can't drive them (they need a hands-on terminal).
 
-For a git branch/commit diff Claude CAN open on request, use the `diffview-in-tmux.sh` helper above - that leaves `vimreview` for the human's own review, no overlap.
+For a git branch/commit diff Claude CAN open on request, use the `diffview-in-tmux.py` helper above - that leaves `vimreview` for the human's own review, no overlap.

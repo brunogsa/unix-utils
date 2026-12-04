@@ -370,7 +370,7 @@ def test_should_show_a_requested_task_in_the_tasklist_hud():
 # Lateral-session hand-off probe.
 
 LATERAL_SESSION = (HARNESS_DIR / "skills" / "lateral-session"
-                   / "scripts" / "lateral-session.sh")
+                   / "scripts" / "lateral-session.py")
 
 
 def list_window_ids():
@@ -444,7 +444,7 @@ def run_handoff_to(tool, work_dir, has_handoff_dest):
     window = None
     try:
         result = subprocess.run(
-            ["bash", str(LATERAL_SESSION), "--tool", tool,
+            [sys.executable, str(LATERAL_SESSION), "--tool", tool,
              *handoff_args, str(work_dir), str(prompt_file)],
             capture_output=True, text=True, timeout=60)
         assert result.returncode == 0, result.stderr

@@ -79,7 +79,7 @@ A missing tasklist, notes file or scratchpad refuses the launch before the windo
 ## Launch
 
 ```
-~/.claude/skills/lateral-session/scripts/lateral-session.sh [--tool claude|codex] <repo-dir> <prompt-file>
+~/.claude/skills/lateral-session/scripts/lateral-session.py [--tool claude|codex] <repo-dir> <prompt-file>
 ```
 
 - Pass no window name: the lateral session's own title hook names the window.
