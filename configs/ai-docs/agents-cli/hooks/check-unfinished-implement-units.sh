@@ -4,9 +4,10 @@
 # started before the cut-over is still running: such a
 # session still names this .sh in its loaded settings.
 
-# Claude Code blocks only on exit 2, so a guard crash (python
-# exits 1) must still block the call. --check answers through
-# exit 1 on purpose, so it forwards the exit code unchanged.
+# Claude Code treats exit 1 as a non-blocking error, so a gate
+# crash (python exits 1) maps to exit 2 to keep Claude running.
+# --check answers through exit 1 on purpose, so it forwards
+# the exit code unchanged.
 if [ "${1:-}" = "--check" ]; then
   exec python3 "$(dirname "$0")/check-unfinished-implement-units.py" "$@"
 fi

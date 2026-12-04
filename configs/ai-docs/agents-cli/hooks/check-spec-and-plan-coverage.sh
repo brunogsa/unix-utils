@@ -4,6 +4,6 @@
 # started before the cut-over is still running: such a
 # session still names this .sh in its loaded settings.
 
-# Claude Code blocks only on exit 2, so a guard crash (python
-# exits 1) must still block the call.
+# Claude Code treats exit 1 as a non-blocking error, so a gate
+# crash (python exits 1) maps to exit 2 to keep Claude running.
 python3 "$(dirname "$0")/check-spec-and-plan-coverage.py" "$@" || exit 2
