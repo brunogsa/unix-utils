@@ -878,11 +878,32 @@ flowchart LR
 ---
 ## Testable Acceptance Criteria
 
+The ACs below are grouped by topic, not by Happy path / Corner cases / Failure modes. Each corner or failure item is cited by the AC that covers it.
+
+**Edge inputs and states**
+
+- **E1:** a request without `contractMerge2`, with `contractMerge2=false`, or for a 2026 agreement
+- **E2:** a B2C school with no Bonificado
+- **E3:** a blank (null, empty or whitespace-only) `modeloNegocio` or `tipoContrato`
+- **E4:** a SKU repeated in one contract with identical match fields
+- **E5:** a Remessa student quantity equal to or above the Venda quantity
+- **E6:** a grade with only teacher, coordinator or other SKUs
+
+**What can go wrong in the happy path**
+
+- **F1:** a rejected agreement is served from cache after Protheus fixes it
+- **F2:** a B2C school lacks its Venda or its Remessa
+- **F3:** a related-contract fetch times out or fails on the listing
+- **F4:** an agreement published OK is later rejected on sync
+- **F5:** a fetched 2027+ contract lacks a mandatory field
+- **F6:** the agreements-by-CNPJ GET for one CNPJ times out or returns 5xx
+
 #### Compatibility and opt-in
 
 Covers the 2026 and non-opted-in behavior that stays unchanged, the switch to the v2 algorithm when a brand is enabled, the cache key and cached rejections.
 
 ### AC-1: While a request has no `contractMerge2` (before enablement), has `contractMerge2=false`, or concerns a 2026 agreement, the GET endpoints, events and orders shall behave exactly as today, except for the changes that ship regardless of opt-in
+**Covers:** E1
 <details>
 <summary>Scenario</summary>
 
@@ -933,6 +954,7 @@ Covers the 2026 and non-opted-in behavior that stays unchanged, the switch to th
 </details>
 
 ### AC-5: When a rejected agreement was served from cache, the GET endpoint shall keep serving that rejection until the cache TTL expires
+**Covers:** F1
 <details>
 <summary>Scenario</summary>
 
@@ -958,6 +980,7 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 </details>
 
 ### AC-7: Where a B2C school has no Bonificado, the listing endpoint shall compose the agreement from the Venda and the Remessa without an error
+**Covers:** E2
 <details>
 <summary>Scenario</summary>
 
@@ -988,6 +1011,7 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 </details>
 
 ### AC-10: If a 2027 contract has a blank (null, empty or whitespace-only) `modeloNegocio` or `tipoContrato`, then the listing shall reject the school-year B2C agreement with `AGREEMENT_BLANK_CONTRACT_CLASSIFICATION`
+**Covers:** E3
 <details>
 <summary>Scenario</summary>
 
@@ -1001,6 +1025,7 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 </details>
 
 ### AC-11: If a B2C school lacks its Venda or its Remessa, then the listing shall reject the agreement with `AGREEMENT_B2C_MISSING_SALES_OR_SHIPMENT`
+**Covers:** F2
 <details>
 <summary>Scenario</summary>
 
@@ -1092,6 +1117,7 @@ Covers how student, teacher, coordinator and other SKUs are taken from the Venda
 </details>
 
 ### AC-19: When a SKU is repeated in one contract with identical match fields, the merge shall sum quantities, sold with sold and bonified with bonified
+**Covers:** E4
 <details>
 <summary>Scenario</summary>
 
@@ -1102,6 +1128,7 @@ Covers how student, teacher, coordinator and other SKUs are taken from the Venda
 </details>
 
 ### AC-20: Where the Remessa student quantity equals or exceeds the Venda quantity, the merge shall leave sold and bonified quantities unchanged
+**Covers:** E5
 <details>
 <summary>Scenario</summary>
 
@@ -1247,6 +1274,7 @@ Covers the SKU fields whose output and OpenAPI declaration apply to every contra
 Covers how grades are derived from the SKUs: `estimatedStudentCount`, `bonused[]` and repeated grade codes.
 
 ### AC-32: When a grade has only teacher, coordinator or other SKUs, the listing endpoint shall return it with `estimatedStudentCount` 0 and pass OpenAPI validation
+**Covers:** E6
 <details>
 <summary>Scenario</summary>
 
@@ -1381,6 +1409,7 @@ Covers what the listing and the SKU GETs return for a rejected agreement, and ho
 </details>
 
 ### AC-44: If a related-contract fetch times out or fails on the listing, then the endpoint shall not retry and shall report `ERP_TIMEOUT_ERROR` or `ERP_SERVER_INTERNAL_ERROR` (or `AGREEMENT_B2C_RELATED_CONTRACT_FETCH_FAILED` for other causes) on the Venda's id
+**Covers:** F3
 <details>
 <summary>Scenario</summary>
 
@@ -1443,6 +1472,7 @@ Covers what the sync consumers publish and what the Vela and Lojix order flows d
 </details>
 
 ### AC-49: If an agreement that was published OK is later rejected, then the sync consumer shall publish no Upserted and no ProductChanged and raise an error callback, leaving downstream state as last published
+**Covers:** F4
 <details>
 <summary>Scenario</summary>
 
@@ -1983,6 +2013,7 @@ Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand
 </details>
 
 ### AC-61: If the GET for one CNPJ times out or returns 5xx, then agreements by CNPJ shall report it, continue with the rest and exit non-zero
+**Covers:** F6
 <details>
 <summary>Scenario</summary>
 
@@ -2102,6 +2133,7 @@ Covers the flag-off behavior of the v2 algorithm's B2C 2027+ merge; the flag-on 
 </details>
 
 ### AC-71: If a fetched 2027+ contract lacks a mandatory field, then the agreement shall be rejected on the v1 routes, events and orders with `AGREEMENT_PROTHEUS_MANDATORY_FIELD_MISSING` before any later rule runs
+**Covers:** F5
 <details>
 <summary>Scenario</summary>
 
