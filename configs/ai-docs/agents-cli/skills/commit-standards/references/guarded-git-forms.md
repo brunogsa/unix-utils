@@ -19,6 +19,8 @@ Use `git status`, `diff`, `log`, `show`, `rev-parse`, `rev-list`, `ls-files`, `c
 and `blame` for inspection. `git symbolic-ref --short HEAD`, read-only `git config`, and
 `git remote -v` or `git remote get-url origin` also work. Use `git-hunk list` or `git-hunk show` to inspect hunks.
 
+For a scratch repository, `git init [-q] [-b <branch>] [<absolute directory>]` and `git config [--local] user.name|user.email <value>` also work. No other `git init` option and no other writable `git config` key is allowed, because `--template`, `core.hooksPath` and `alias.*` can run programs.
+
 Common working forms include the following.
 
 ```bash
