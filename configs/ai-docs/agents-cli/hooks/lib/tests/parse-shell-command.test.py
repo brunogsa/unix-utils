@@ -139,7 +139,7 @@ class TestStripCommitMessageHeredocBodies:
     def test_should_drop_the_body_when_variables_appear_only_in_the_pathspecs_after_the_double_dash(self):
         command = (
             "cd ~/unix-utils && d=configs/ai-docs/agents-cli/skills/open-in-tmux && "
-            "git commit -q -F - -- \"$d/SKILL.md\" \"$d/scripts/diffview-in-tmux.sh\" <<'EOF'\n"
+            "git commit -q -F - -- \"$d/SKILL.md\" \"$d/scripts/diffview-in-tmux.py\" <<'EOF'\n"
             "docs(open-in-tmux): name the since-last-push diff\n"
             "EOF"
         )
