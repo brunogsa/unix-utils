@@ -3739,6 +3739,23 @@ GREEN_COMMIT = f"git diff --cached --quiet && git add parser.py && git commit -m
 RED_VERIFIER_FILE = HOOKS_DIR.parent / "agents" / "tdd-red-verifier.md"
 RED_VERIFIER = "tdd-red-verifier"
 RED_LOG_MESSAGE = f"-m 'RED output: {raw_log_path(RED_ENTRY)}'"
+ENTRY_LOG_DIGEST = re.compile(r"^log-sha256: ([0-9a-f]{64})$", re.MULTILINE)
+
+
+def recorded_log_digest(entry):
+    """The sha256 of its raw log that `entry` recorded."""
+    match = ENTRY_LOG_DIGEST.search(entry)
+    assert match is not None, f"entry records no log digest: {entry!r}"
+    return match.group(1)
+
+
+def red_proof_message(log_path, digest):
+    """The RED commit body lines tdd-red-verifier writes: its raw
+    log path, then the sha256 its RED entry recorded for it."""
+    return f"RED output: {log_path}\nRED sha256: {digest}"
+
+
+VERIFIER_RED_MESSAGE = f"{RED_LOG_MESSAGE} -m 'RED sha256: {recorded_log_digest(RED_ENTRY)}'"
 
 
 def red_verifier_records():
@@ -3749,7 +3766,24 @@ def red_verifier_records():
 
 
 class TestRedVerifierCommit:
-    def test_should_let_its_red_commit_of_tests_and_stubs_through_when_its_message_names_the_raw_log(self, tmp_path):
+    def test_should_let_its_red_commit_of_tests_and_stubs_through_when_its_message_names_the_raw_log_and_its_sha256(
+        self, tmp_path
+    ):
+        repo = red_commit_repo(tmp_path)
+        EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
+        command = red_commit("tests/test_parser.py parser.py", VERIFIER_RED_MESSAGE)
+
+        reason = check_commit_as_written(
+            tmp_path, red_verifier_records(), command=command, cwd=str(repo), agent_type=RED_VERIFIER
+        )
+
+        assert reason is None
+
+    def test_should_deny_its_red_commit_when_the_message_names_the_raw_log_but_not_the_sha256_its_entry_recorded(
+        self, tmp_path
+    ):
+        # A GREEN step later trusts the RED entry only through the
+        # sha256 this commit pins, so the commit must carry it.
         repo = red_commit_repo(tmp_path)
         EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
         command = red_commit("tests/test_parser.py parser.py", RED_LOG_MESSAGE)
@@ -3758,7 +3792,8 @@ class TestRedVerifierCommit:
             tmp_path, red_verifier_records(), command=command, cwd=str(repo), agent_type=RED_VERIFIER
         )
 
-        assert reason is None
+        assert reason is not None
+        assert f"RED sha256: {recorded_log_digest(RED_ENTRY)}" in reason
 
     def test_should_deny_its_red_commit_when_the_message_names_no_raw_log(self, tmp_path):
         repo = red_commit_repo(tmp_path)
@@ -3797,19 +3832,31 @@ class TestRedVerifierCommit:
 GIT_IDENTITY = ("-c", "user.name=Ana Ribeiro", "-c", "user.email=ana.ribeiro@example.com")
 
 
-def per_layer_repo(tmp_path, red_message, on_side_branch=False):
+# The verifier commits after its RED run and before this GREEN
+# run's capture calls, which the transcript dates at RUN_START.
+VERIFIER_COMMITTED_AT = RUN_START - timedelta(minutes=1)
+TEST_AND_STUB = ("tests/test_parser.py", "parser.py")
+
+
+def per_layer_repo(tmp_path, red_message, on_side_branch=False, committed_at=VERIFIER_COMMITTED_AT, red_paths=TEST_AND_STUB):
     """A repo whose history holds the verifier's RED commit of
-    the test and stub, carrying `red_message`, with the stub
-    then filled in by the GREEN step. With `on_side_branch` the
-    RED commit sits on a branch HEAD does not reach."""
+    `red_paths`, carrying `red_message` and dated `committed_at`,
+    with the stub then filled in by the GREEN step. With
+    `on_side_branch` the RED commit sits on a branch HEAD does
+    not reach."""
     repo = red_commit_repo(tmp_path)
     write_dated_file(repo / "README.md", "# parser\n")
     git(repo, "add", "README.md")
     git(repo, *GIT_IDENTITY, "commit", "-q", "-m", "docs: add the readme")
     if on_side_branch:
         git(repo, "checkout", "-q", "-b", "red-side")
-    git(repo, "add", "tests/test_parser.py", "parser.py")
-    git(repo, *GIT_IDENTITY, "commit", "-q", "-m", "test(parser): pin negative amounts", "-m", red_message)
+    git(repo, "add", *red_paths)
+    subprocess.run(
+        ["git", "-C", str(repo), *GIT_IDENTITY, "commit", "-q", "-m", "test(parser): pin negative amounts", "-m", red_message],
+        check=True,
+        capture_output=True,
+        env={**GIT_ENV, "GIT_COMMITTER_DATE": committed_at.isoformat()},
+    )
     if on_side_branch:
         git(repo, "checkout", "-q", "-")
     (repo / "parser.py").write_text("from decimal import Decimal\n\n\ndef parse_amount(text):\n    return Decimal(text)\n")
@@ -3832,50 +3879,135 @@ def per_layer_green_records():
     return [*RUN_RECORDS_START, *green_run]
 
 
+EDITED_FAILURE_OUTPUT = ASSERTION_FAILURE_OUTPUT.replace("assert None ==", "assert Decimal('12.50') ==")
+# RED_ENTRY's run finished at 11:18:55 -03 that day.
+BEFORE_THE_RED_RUN = datetime(2026, 11, 16, 14, 0, tzinfo=timezone.utc)
+
+
+def check_green_commit(tmp_path, repo):
+    return check_commit_as_written(tmp_path, per_layer_green_records(), command=GREEN_COMMIT, cwd=str(repo))
+
+
 class TestPerLayerGreenCommitOnTheVerifierRedCapture:
-    def test_should_let_the_green_commit_through_when_a_red_commit_in_head_history_names_the_red_entry_log(self, tmp_path):
-        red_log = verifier_red_entry_and_log()
-        repo = per_layer_repo(tmp_path, f"RED output: {red_log}")
-
-        assert check_commit_as_written(tmp_path, per_layer_green_records(), command=GREEN_COMMIT, cwd=str(repo)) is None
-
-    def test_should_deny_the_green_commit_when_the_red_commit_naming_the_log_sits_on_a_branch_head_does_not_reach(
+    def test_should_let_the_green_commit_through_when_a_red_commit_in_head_history_pins_the_red_entry_log_and_sha256(
         self, tmp_path
     ):
         red_log = verifier_red_entry_and_log()
-        repo = per_layer_repo(tmp_path, f"RED output: {red_log}", on_side_branch=True)
+        repo = per_layer_repo(tmp_path, red_proof_message(red_log, recorded_log_digest(RED_ENTRY)))
 
-        reason = check_commit_as_written(tmp_path, per_layer_green_records(), command=GREEN_COMMIT, cwd=str(repo))
+        assert check_green_commit(tmp_path, repo) is None
+
+    def test_should_deny_the_green_commit_when_the_red_commit_pinning_the_log_sits_on_a_branch_head_does_not_reach(
+        self, tmp_path
+    ):
+        red_log = verifier_red_entry_and_log()
+        message = red_proof_message(red_log, recorded_log_digest(RED_ENTRY))
+        repo = per_layer_repo(tmp_path, message, on_side_branch=True)
+
+        reason = check_green_commit(tmp_path, repo)
 
         assert reason is not None
         assert "RED entry" in reason and "matches no evidence-stamp line" in reason
 
-    def test_should_deny_the_green_commit_when_the_red_commit_names_another_log_than_the_red_entry_recorded(self, tmp_path):
+    def test_should_deny_the_green_commit_when_the_red_commit_pins_another_log_than_the_red_entry_recorded(self, tmp_path):
         verifier_red_entry_and_log()
         other_log = write_dated_file(RAW_LOG_DIR / "other-run.txt", ASSERTION_FAILURE_OUTPUT)
-        repo = per_layer_repo(tmp_path, f"RED output: {other_log}")
+        other_digest = hashlib.sha256(ASSERTION_FAILURE_OUTPUT.encode()).hexdigest()
+        repo = per_layer_repo(tmp_path, red_proof_message(other_log, other_digest))
 
-        reason = check_commit_as_written(tmp_path, per_layer_green_records(), command=GREEN_COMMIT, cwd=str(repo))
+        reason = check_green_commit(tmp_path, repo)
 
         assert reason is not None
         assert "RED entry" in reason and "matches no evidence-stamp line" in reason
 
-    def test_should_deny_the_green_commit_when_the_named_red_log_changed_after_its_entry_recorded_its_sha256(
+    def test_should_deny_the_green_commit_when_the_named_red_log_changed_after_the_red_commit_pinned_its_sha256(
         self, tmp_path
     ):
         red_log = verifier_red_entry_and_log()
-        edited_output = ASSERTION_FAILURE_OUTPUT.replace("assert None ==", "assert Decimal('12.50') ==")
-        write_dated_file(red_log, raw_log_text(RED_ENTRY, edited_output))
-        repo = per_layer_repo(tmp_path, f"RED output: {red_log}")
+        repo = per_layer_repo(tmp_path, red_proof_message(red_log, recorded_log_digest(RED_ENTRY)))
+        write_dated_file(red_log, raw_log_text(RED_ENTRY, EDITED_FAILURE_OUTPUT))
 
-        reason = check_commit_as_written(tmp_path, per_layer_green_records(), command=GREEN_COMMIT, cwd=str(repo))
+        reason = check_green_commit(tmp_path, repo)
+
+        assert reason is not None
+        assert "whose sha256 does not match the sha256 its entry recorded" in reason
+
+    def test_should_deny_the_green_commit_when_the_red_entry_and_its_log_were_both_rewritten_after_the_red_commit(
+        self, tmp_path
+    ):
+        # The log is mutable, so a rewritten log can match a
+        # rewritten entry; only the sha256 committed with the RED
+        # commit still names what the verifier saw.
+        red_log = verifier_red_entry_and_log()
+        repo = per_layer_repo(tmp_path, red_proof_message(red_log, recorded_log_digest(RED_ENTRY)))
+        forged_entry = with_log_digest(RED_ENTRY_WITHOUT_LOG_DIGEST, EDITED_FAILURE_OUTPUT)
+        EVIDENCE.write_text(forged_entry + GREEN_ENTRY, encoding="utf-8")
+        write_dated_file(red_log, raw_log_text(forged_entry, EDITED_FAILURE_OUTPUT))
+
+        reason = check_green_commit(tmp_path, repo)
 
         assert reason is not None
         assert "RED entry" in reason and "matches no evidence-stamp line" in reason
+
+    def test_should_deny_the_green_commit_when_the_red_commit_pinning_the_log_predates_the_red_run(self, tmp_path):
+        red_log = verifier_red_entry_and_log()
+        message = red_proof_message(red_log, recorded_log_digest(RED_ENTRY))
+        repo = per_layer_repo(tmp_path, message, committed_at=BEFORE_THE_RED_RUN)
+
+        reason = check_green_commit(tmp_path, repo)
+
+        assert reason is not None
+        assert "RED entry" in reason and "matches no evidence-stamp line" in reason
+
+    def test_should_deny_the_green_commit_when_the_red_commit_pinning_the_log_holds_no_test_file(self, tmp_path):
+        red_log = verifier_red_entry_and_log()
+        message = red_proof_message(red_log, recorded_log_digest(RED_ENTRY))
+        repo = per_layer_repo(tmp_path, message, red_paths=("parser.py",))
+
+        reason = check_green_commit(tmp_path, repo)
+
+        assert reason is not None
+        assert "RED entry" in reason and "matches no evidence-stamp line" in reason
+
+    def test_should_deny_the_green_commit_when_the_pinned_red_log_is_a_symlink(self, tmp_path):
+        red_log = verifier_red_entry_and_log()
+        link = RAW_LOG_DIR / "red-link.txt"
+        link.symlink_to(red_log)
+        repo = per_layer_repo(tmp_path, red_proof_message(link, recorded_log_digest(RED_ENTRY)))
+
+        reason = check_green_commit(tmp_path, repo)
+
+        assert reason is not None
+        assert f"saved its raw output to {link}, which cannot be read" in reason
+
+    def test_should_deny_the_green_commit_when_the_pinned_red_log_sits_in_the_repo_rather_than_the_tmp_dir(
+        self, tmp_path
+    ):
+        verifier_red_entry_and_log()
+        repo_log = tmp_path / "repo" / "red.txt"
+        repo = per_layer_repo(tmp_path, red_proof_message(repo_log, recorded_log_digest(RED_ENTRY)))
+        write_dated_file(repo_log, raw_log_text(RED_ENTRY))
+
+        reason = check_green_commit(tmp_path, repo)
+
+        assert reason is not None
+        assert "RED entry" in reason and "matches no evidence-stamp line" in reason
+
+    def test_should_deny_the_green_commit_when_its_green_capture_launched_before_the_red_commit_landed(self, tmp_path):
+        # The vouched RED run finished when its RED commit landed,
+        # and this run's GREEN capture is dated RUN_START.
+        red_log = verifier_red_entry_and_log()
+        message = red_proof_message(red_log, recorded_log_digest(RED_ENTRY))
+        repo = per_layer_repo(tmp_path, message, committed_at=datetime.now(timezone.utc))
+
+        reason = check_green_commit(tmp_path, repo)
+
+        assert reason is not None
+        assert "GREEN capture started before its RED" in reason
 
     def test_should_deny_the_green_commit_when_its_own_run_captured_no_green_entry(self, tmp_path):
         red_log = verifier_red_entry_and_log()
-        repo = per_layer_repo(tmp_path, f"RED output: {red_log}")
+        repo = per_layer_repo(tmp_path, red_proof_message(red_log, recorded_log_digest(RED_ENTRY)))
 
         reason = check_commit_as_written(tmp_path, RUN_RECORDS_START, command=GREEN_COMMIT, cwd=str(repo))
 
