@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -28,15 +29,32 @@ RECONCILE_RULES = (
 
 @pytest.fixture
 def workspace(tmp_path):
-    (tmp_path / ".claude" / "scripts").mkdir(parents=True)
+    """A copy of the hooks beside an empty scripts directory, the
+    checkout layout the gate resolves its checker through. HOME is
+    the workspace and holds no .claude install."""
+    hooks = tmp_path / "agents-cli" / "hooks"
+    hooks.mkdir(parents=True)
+    (tmp_path / "agents-cli" / "scripts").mkdir()
+    for source in (GATE, SHIM):
+        shutil.copy2(source, hooks / source.name)
+    (hooks / LEGACY_ALIAS.name).symlink_to(SHIM.name)
+    (hooks / "lib").symlink_to(HOOKS_DIR / "lib")
     return tmp_path
 
 
-def install_checker(home, body, executable=True):
-    checker = home / ".claude" / "scripts" / "check-spec-and-plan"
-    checker.write_text("#!/bin/sh\n" + body, encoding="utf-8")
-    checker.chmod(0o755 if executable else 0o644)
-    return checker
+def hook_copy(workspace, name):
+    return workspace / "agents-cli" / "hooks" / name
+
+
+def write_checker(path, body, executable=True):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("#!/bin/sh\n" + body, encoding="utf-8")
+    path.chmod(0o755 if executable else 0o644)
+    return path
+
+
+def install_checker(workspace, body, executable=True):
+    return write_checker(workspace / "agents-cli" / "scripts" / "check-spec-and-plan", body, executable)
 
 
 def recording_checker(home, diagnostics="Missing planned test", status=1):
@@ -54,7 +72,7 @@ def write_doc(workspace, name, text):
 
 def run_gate(workspace, stdin="{}", argv=None):
     return subprocess.run(
-        argv or [sys.executable, str(GATE)], cwd=workspace, input=stdin, capture_output=True, text=True,
+        argv or [sys.executable, str(hook_copy(workspace, GATE.name))], cwd=workspace, input=stdin, capture_output=True, text=True,
         timeout=30, env={"PATH": os.environ["PATH"], "HOME": str(workspace), "LANG": "C.UTF-8"},
     )
 
@@ -173,6 +191,15 @@ class TestStopsThatAreAllowed:
 
         assert_silent(run_gate(workspace))
 
+    def test_runs_the_checker_beside_its_hooks_directory_rather_than_one_installed_under_home(self, workspace):
+        write_doc(workspace, "plan_sample.md", "## Test Design\n")
+        write_checker(workspace / ".claude" / "scripts" / "check-spec-and-plan", "exit 0\n")
+        install_checker(workspace, "echo 'drift seen by the checkout checker' >&2\nexit 1\n")
+
+        result = run_gate(workspace)
+
+        assert "drift seen by the checkout checker" in result.stdout, result.stderr
+
     def test_ignores_a_directory_named_like_a_plan(self, workspace):
         (workspace / "plan_folder.md").mkdir()
         recording_checker(workspace)
@@ -186,7 +213,9 @@ class TestLegacyShellRegistrations:
         write_doc(workspace, "plan_sample.md", "## Test Design\n")
         recording_checker(workspace)
 
-        assert "Missing planned test" in reason_of(run_gate(workspace, argv=["bash", str(entry)]))
+        argv = ["bash", str(hook_copy(workspace, entry.name))]
+
+        assert "Missing planned test" in reason_of(run_gate(workspace, argv=argv))
 
     # Claude Code blocks only on exit 2, so a gate crash
     # (python exits 1) must still block the stop.

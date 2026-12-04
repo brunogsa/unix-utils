@@ -6,10 +6,10 @@ repo standing in for unix-utils. Fixtures under that repo are
 "inside unix-utils"; fixtures elsewhere in tmp_path are "another
 repo".
 
-The checker is not stubbed: HOME is a private directory whose
-.claude/scripts links to this checkout's scripts directory, the
-installed layout the hook resolves the checker through. A stub
-that always reports a violation would assert the filters away.
+The checker is not stubbed: each hook copy sits beside a scripts
+link to this checkout's scripts directory, the layout the hook
+resolves the checker through, and HOME holds no .claude/scripts. A
+stub that always reports a violation would assert the filters away.
 
 Usage:
   ./run-tests.py configs/ai-docs/agents-cli/hooks/tests/check-agent-contracts-before-stop.test.py
@@ -54,6 +54,7 @@ class Outcome:
 def install_hook(directory):
     (directory / "hooks").mkdir(parents=True)
     shutil.copy2(HOOK_SOURCE, directory / "hooks")
+    (directory / "scripts").symlink_to(AGENTS_CLI / "scripts")
     return directory / "hooks" / HOOK_SOURCE.name
 
 
@@ -66,7 +67,6 @@ def fixture(tmp_path):
     root = tmp_path.resolve()
     home = root / "home"
     (home / ".claude").mkdir(parents=True)
-    (home / ".claude" / "scripts").symlink_to(AGENTS_CLI / "scripts")
     repo = root / "unix-utils"
     hook = install_hook(repo)
     subprocess.run(["git", "init", "-q", str(repo)], env=git_env(home), check=True)
@@ -189,10 +189,10 @@ class TestFailOpen:
     def test_stays_silent_without_a_readable_transcript(self, fixture, stdin):
         assert run_hook(fixture, stdin) == Outcome(0, "")
 
-    def test_stays_silent_when_the_installed_checker_is_absent(self, fixture):
+    def test_stays_silent_when_the_checker_beside_the_hook_is_absent(self, fixture):
         agent = write_agent(fixture.repo / "case-nochecker" / "agents", "touched", is_valid=False)
         transcript = write_transcript(fixture.root / "t.jsonl", agent)
-        (fixture.home / ".claude" / "scripts").unlink()
+        (fixture.repo / "scripts").unlink()
         assert run_hook(fixture, stop_event(transcript)) == Outcome(0, "")
 
     def test_skips_malformed_transcript_lines_and_still_blocks_on_the_valid_ones(self, fixture):
