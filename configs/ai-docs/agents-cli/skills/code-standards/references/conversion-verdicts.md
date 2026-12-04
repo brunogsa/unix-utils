@@ -101,8 +101,8 @@ Every `convert` verdict below targets `py` - no script in either repo carries a 
 | `configs/ai-docs/agents-cli/scripts/tmux-window-title.sh` | convert | py | awk+sed -E; 526 lines (>128) | Converted to `tmux-window-title.py` - conversion already done |
 | `configs/ai-docs/agents-cli/skills/agent-standards/scripts/check-agent-contract.sh` | convert | py | awk; 252 lines (>128) | Converted to `check-agent-contract.py` - conversion already done |
 | `configs/ai-docs/agents-cli/skills/agent-standards/scripts/tests/test-check-agent-contract.sh` | convert | py | here-doc; 778 lines (>128) | Delete - subject already converted to `check-agent-contract.py` |
-| `configs/ai-docs/agents-cli/skills/review-common/scripts/extract-commentable-lines.sh` | convert | py | awk | - |
-| `configs/ai-docs/agents-cli/skills/review-common/scripts/extract-skipped-files.sh` | convert | py | awk | - |
+| `configs/ai-docs/agents-cli/skills/review-common/scripts/extract-commentable-lines.sh` | convert | py | awk | Converted to `scripts/review-diff/extract-commentable-lines.py` - conversion already done |
+| `configs/ai-docs/agents-cli/skills/review-common/scripts/extract-skipped-files.sh` | convert | py | awk | Converted to `scripts/review-diff/extract-skipped-files.py` - conversion already done |
 | `configs/ai-docs/agents-cli/skills/harness-consistency-check/scripts/check-refs.sh` | convert | py | sed -E; 288 lines (>128) | Converted to `check-refs.py` - conversion already done |
 | `configs/ai-docs/agents-cli/skills/harness-consistency-check/scripts/gen-shard-manifest.sh` | convert | py | awk+here-doc; 323 lines (>128) | Converted to `gen-shard-manifest.py` - conversion already done |
 | `configs/ai-docs/agents-cli/skills/harness-consistency-check/scripts/tests/test-check-refs.sh` | convert | py | 275 lines (>128) | Delete - subject already converted to `check-refs.py` |

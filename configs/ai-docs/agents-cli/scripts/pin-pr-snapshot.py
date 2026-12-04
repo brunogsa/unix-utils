@@ -231,8 +231,8 @@ def prepare(repository, number, directory):
         write_text(directory / "github-files.json", remote_files)
     write_text(diff, patch)
     with (directory / "commentable-lines.txt").open("x") as output:
-        subprocess.run([EXTRACTORS / "extract-commentable-lines.sh", diff], stdout=output, check=True)
-    subprocess.run([EXTRACTORS / "extract-skipped-files.sh", diff, directory], check=True)
+        subprocess.run([sys.executable, EXTRACTORS / "extract-commentable-lines.py", diff], stdout=output, check=True)
+    subprocess.run([sys.executable, EXTRACTORS / "extract-skipped-files.py", diff, directory], check=True)
     write_text(directory / "snapshot.json", json.dumps(snapshot, indent=2) + "\n")
     return snapshot
 

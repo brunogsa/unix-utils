@@ -198,8 +198,6 @@ REPO_ROOT = Path(__file__).resolve().parents[5]
 # The scripts whose --help once printed a fixed line range of
 # their own file, each range ending before the header did.
 FORMER_FIXED_RANGE_PRINTERS = [
-    "../scripts/review-diff/extract-commentable-lines.sh",
-    "../scripts/review-diff/extract-skipped-files.sh",
     "refactor-check/scripts/prep-refactor-context.sh",
 ]
 
