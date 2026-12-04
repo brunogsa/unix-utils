@@ -256,7 +256,7 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
 
     | Term | Claude Code | Codex |
     |---|---|---|
-    | tasklist | the Task tools | session scratchpad `tasklist.md` |
+    | tasklist | the Task tools | `run-tasklist.py`, per the `track-session-tasks` skill's Codex reference |
     | ask me / interview me | `AskUserQuestion` | `request_user_input_async` when available, else `request_user_input` in Plan mode. With neither available, use numbered chat options, applicable multi-picks, and final `?` for tmux. |
     | load a skill | the `Skill` tool | `$name`, or read the `SKILL.md` |
     | subagent | `Agent` | `spawn_agent` |
@@ -293,7 +293,7 @@ This file is the shared instructions for both tools. Claude Code loads it as `CL
   - [Why] Reload-all cost 10-30k tokens per compaction, and re-invoking a skill the reminder re-injected in full pays twice.
 
 - [Instruction] **Mirror remaining steps as TaskList entries** -- when a step-shaped skill starts, add each remaining step as a `[Reminder]` entry and complete it as it runs.
-  - [Why] Steps were observed skipped after compaction; TaskList survives it and re-surfaces every turn.
+  - [Why] Steps got skipped after compaction; Claude Code re-surfaces tasks every turn, Codex at compact and resume.
 
 - [Instruction] Before producing a reader-facing artifact (report, review, research synthesis), consult the `render-reader-artifact` router - Markdown vs HTML vs Google Docs.
   - [Why] Its router is lazy-loaded, so without this always-on nudge everything defaults to Markdown by omission.
