@@ -22,7 +22,7 @@ layers_inferred_*.yaml
 # inlined data that is fully reproducible, so committing it is pure churn.
 configs/ai-docs/agents-cli/skills/usage-audit/usage-history/viewer.html
 # Restored by install.sh from the committed package.json, which is where the
-# TypeScript version check-comment-format.js needs is actually pinned.
+# TypeScript version the comment checker's scanner bridge needs is pinned.
 configs/ai-docs/agents-cli/tools/doc-format/node_modules/
 configs/ai-docs/agents-cli/tools/doc-format/package-lock.json
 # Restored by install.sh from the committed package.json, which pins
