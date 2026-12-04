@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # check-git-commands.py - Allow specific forms of literal
 # git and git-hunk invocations in Bash and Zsh tool calls.
+# Scratch repos: git init into an absolute directory, and git
+# config writes of only the user.name and user.email keys.
 #
 # Usage:
 #   check-git-commands.py < pretooluse.json
@@ -84,6 +86,9 @@ FORMS = {
     "clone": ["git clone [--no-checkout] [--no-recurse-submodules] <https-url> [<directory>]",
               "for PR review, use the isolated GitHub clone form in the pr-review skill"],
     "init": ["git init [-q|--quiet] [-b <branch>|--initial-branch=<branch>] [<absolute directory>]"],
+    "config": ["git config get|list [--local|--global|--system] [--show-origin|--show-scope] [<key>]",
+               "git config --get|--get-all|--get-regexp <key>  |  git config --list|-l",
+               "git config [--local] user.name|user.email <value>   (no other key is writable)"],
 }
 
 # Every form above also runs in another directory through -C;
@@ -457,7 +462,20 @@ def check_init(args, _base_dir):
     return "git init takes [-q] [-b <branch>] and at most one absolute directory"
 
 
+WRITABLE_CONFIG_KEYS = {"user.name", "user.email"}
+
+
+def is_identity_config_write(args):
+    key_and_value = args[1:] if args[:1] == ["--local"] else args
+    if len(key_and_value) != 2:
+        return False
+    key, value = key_and_value
+    return key.lower() in WRITABLE_CONFIG_KEYS and not value.startswith("-")
+
+
 def check_config(args, _base_dir):
+    if is_identity_config_write(args):
+        return None
     if args[:1] in (["get"], ["list"]):
         options = {"--get-all", "--show-origin", "--show-scope", "--local", "--global", "--system"}
         _, positionals, _ = parse_args(args[1:], options)
@@ -469,7 +487,7 @@ def check_config(args, _base_dir):
         actions = [option for option in options if option in reads]
         if len(actions) == 1 and len(positionals) == int(actions[0] not in {"--list", "-l"}):
             return None
-    return "git config supports read-only get and list forms"
+    return "git config supports read-only get and list forms, and writes only user.name or user.email"
 
 
 def check_symbolic_ref(args, _base_dir):

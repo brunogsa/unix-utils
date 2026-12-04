@@ -865,6 +865,60 @@ def test_block_message_for_git_init_lists_the_allowed_init_form(repo):
     assert "git init [-q|--quiet] [-b <branch>|--initial-branch=<branch>] [<absolute directory>]" in result.stderr
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param("git config user.name 'Ada Lovelace'", id="identity name"),
+        pytest.param("git config user.email ada.lovelace@example.com", id="identity email"),
+        pytest.param("git config --local user.name 'Ada Lovelace'", id="identity name in the local scope"),
+        pytest.param("git config --local user.email ada.lovelace@example.com", id="identity email in the local scope"),
+        pytest.param("git config User.Email ada.lovelace@example.com", id="identity email key in mixed case"),
+        pytest.param("git -C /tmp/scratch/demo-repo config USER.NAME 'Ada Lovelace'", id="identity name key in upper case"),
+    ],
+)
+def test_allows_setting_the_commit_identity_of_a_repository(repo, command):
+    assert_allowed(run_hook(command, repo))
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param("git config --get user.email", id="legacy get of one key"),
+        pytest.param("git config --global --get-regexp '^alias'", id="legacy regexp get in the global scope"),
+        pytest.param("git config --list --show-origin", id="legacy list with origins"),
+        pytest.param("git config list --local", id="list subcommand in the local scope"),
+    ],
+)
+def test_keeps_allowing_read_only_config_forms_beside_the_identity_writes(repo, command):
+    assert_allowed(run_hook(command, repo))
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param("git config core.hooksPath /tmp/hooks", id="hooks path that runs scripts"),
+        pytest.param("git config alias.x '!sh -c id'", id="alias that runs a shell"),
+        pytest.param("git config --global user.name 'Ada Lovelace'", id="identity name in the global scope"),
+        pytest.param("git config --system user.email ada.lovelace@example.com", id="identity email in the system scope"),
+        pytest.param("git config --file /tmp/gitconfig user.name 'Ada Lovelace'", id="identity name in a named file"),
+        pytest.param("git config --unset user.name", id="removing the identity name"),
+        pytest.param("git config --add user.email ada.lovelace@example.com", id="adding a second identity email"),
+        pytest.param("git config --replace-all user.email ada.lovelace@example.com", id="replacing every identity email"),
+        pytest.param("git config user.name 'Ada Lovelace' user.email ada.lovelace@example.com", id="two keys"),
+        pytest.param("git config user.name", id="identity name with no value"),
+        pytest.param("git config user.nameX 'Ada Lovelace'", id="key that only starts with an identity key"),
+    ],
+)
+def test_blocks_config_writes_other_than_the_commit_identity(repo, command):
+    assert_blocked(run_hook(command, repo))
+
+
+def test_block_message_for_git_config_lists_the_identity_write_form(repo):
+    result = run_hook("git config core.hooksPath /tmp/hooks", repo)
+    assert_blocked(result)
+    assert "git config [--local] user.name|user.email <value>" in result.stderr
+
+
 def test_block_message_prints_all_three_push_forms_in_seven_lines_or_fewer(repo):
     result = run_hook("git push --force origin feature-x", repo)
     assert_blocked(result)
