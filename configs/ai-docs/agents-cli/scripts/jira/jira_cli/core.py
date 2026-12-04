@@ -180,6 +180,13 @@ def require_success(status, response):
     raise CommandFailed(1)
 
 
+def successful_response(method, endpoint, body=""):
+    status, response = api_request_with_status(method, endpoint, body)
+    require_success(status, response)
+    require_clean(response)
+    return response
+
+
 def print_checked(response):
     require_clean(response)
     write_out(response)

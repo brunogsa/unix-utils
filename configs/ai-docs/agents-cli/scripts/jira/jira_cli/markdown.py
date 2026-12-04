@@ -3,7 +3,7 @@ import json
 import sys
 from pathlib import Path
 
-from jira_cli.core import fail, padded, parse_fields_object, print_checked, write_out
+from jira_cli.core import fail, padded, parse_fields_object, write_out
 from jira_cli.issues import create_issue_response, update_issue
 
 MD_TO_ADF_SCRIPT = Path(__file__).resolve().parent.parent / "md-to-adf.py"
@@ -49,7 +49,7 @@ def create_jira_issue_from_md(arguments):
     if not (project and issue_type and summary and md_file):
         fail("Usage: create-jira-issue-from-md <project> <type> <summary> <md-file> [extra-fields-json]")
     fields = _fields_with_description(extra, md_file)
-    print_checked(create_issue_response(project, issue_type, summary, fields))
+    write_out(create_issue_response(project, issue_type, summary, fields))
 
 
 def update_jira_issue_from_md(arguments):

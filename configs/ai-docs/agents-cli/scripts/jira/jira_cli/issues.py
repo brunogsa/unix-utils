@@ -1,9 +1,9 @@
 import urllib.parse
 
 from jira_cli.core import (
-    NOT_JSON, CommandFailed, api_request, api_request_with_status, check_error, fail, issue_path, jq_text,
-    load_json, padded, parse_fields_object, parse_json_argument, print_checked, require_clean,
-    require_success, to_json, validate_env, write_err, write_out,
+    NOT_JSON, CommandFailed, api_request_with_status, check_error, fail, issue_path, jq_text,
+    load_json, padded, parse_fields_object, parse_json_argument, require_success, successful_response,
+    to_json, validate_env, write_err, write_out,
 )
 
 SEARCH_PATH = "/rest/api/3/search/jql"
@@ -22,14 +22,14 @@ def query_jira(arguments):
     validate_env()
     limit = parse_json_argument(max_results or "100", "maxResults")
     body = {"jql": jql, "maxResults": limit, "fields": (fields or DEFAULT_QUERY_FIELDS).split(",")}
-    print_checked(api_request("POST", SEARCH_PATH, to_json(body)))
+    write_out(successful_response("POST", SEARCH_PATH, to_json(body)))
 
 
 def get_jira_issue(arguments):
     issue_key, fields = padded(arguments, 2)
     if not issue_key:
         fail("Usage: get-jira-issue <issue-key> [fields]")
-    print_checked(api_request("GET", issue_path(issue_key, "?fields=" + urllib.parse.quote(fields or DEFAULT_ISSUE_FIELDS, safe=",._-"))))
+    write_out(successful_response("GET", issue_path(issue_key, "?fields=" + urllib.parse.quote(fields or DEFAULT_ISSUE_FIELDS, safe=",._-"))))
 
 
 def _create_body(project, issue_type, summary, extra_fields):
@@ -38,7 +38,7 @@ def _create_body(project, issue_type, summary, extra_fields):
 
 
 def create_issue_response(project, issue_type, summary, extra_fields):
-    return api_request("POST", CREATE_PATH, _create_body(project, issue_type, summary, extra_fields))
+    return successful_response("POST", CREATE_PATH, _create_body(project, issue_type, summary, extra_fields))
 
 
 def create_jira_issue(arguments):
@@ -50,7 +50,7 @@ def create_jira_issue(arguments):
             "Example: create-jira-issue PROJ Task \"My task\" '{\"labels\":[\"team-a\"]}'",
         )
     extra_fields = parse_fields_object(extra or "{}")
-    print_checked(create_issue_response(project, issue_type, summary, extra_fields))
+    write_out(create_issue_response(project, issue_type, summary, extra_fields))
 
 
 def update_issue(issue_key, fields):
@@ -123,5 +123,5 @@ def delete_jira_issue(arguments):
     if not issue_key:
         fail("Usage: delete-jira-issue <issue-key> [--delete-subtasks]", "Example: delete-jira-issue PROJ-123")
     endpoint = issue_path(issue_key, "?deleteSubtasks=true" if delete_subtasks == "--delete-subtasks" else "")
-    require_clean(api_request("DELETE", endpoint))
+    successful_response("DELETE", endpoint)
     write_out(f"Issue {issue_key} deleted successfully\n")

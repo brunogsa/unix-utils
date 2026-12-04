@@ -1,6 +1,6 @@
 import json
 
-from jira_cli.core import NOT_JSON, CommandFailed, api_request, fail, issue_path, load_json, padded, require_clean, write_out
+from jira_cli.core import NOT_JSON, CommandFailed, fail, issue_path, load_json, padded, successful_response, write_out
 
 LINK_PATH = "/rest/api/3/issueLink"
 
@@ -25,8 +25,7 @@ def get_jira_links(arguments):
     issue_key, raw_mode = padded(arguments, 2)
     if not issue_key:
         fail("Usage: get-jira-links <issue-key> [--raw]")
-    response = api_request("GET", issue_path(issue_key, "?fields=issuelinks"))
-    require_clean(response)
+    response = successful_response("GET", issue_path(issue_key, "?fields=issuelinks"))
     if raw_mode == "--raw":
         write_out(response)
         return
@@ -51,7 +50,7 @@ def link_jira_issues(arguments):
         )
     # Jira draws "A blocks B" only when A is the inwardIssue and B the outwardIssue.
     body = {"type": {"name": link_type}, "inwardIssue": {"key": source_key}, "outwardIssue": {"key": target_key}}
-    require_clean(api_request("POST", LINK_PATH, json.dumps(body, ensure_ascii=False)))
+    successful_response("POST", LINK_PATH, json.dumps(body, ensure_ascii=False))
     write_out(f"Linked {source_key} --[{link_type}]--> {target_key}\n")
 
 
@@ -59,7 +58,7 @@ def delete_jira_link(arguments):
     (link_id,) = padded(arguments, 1)
     if not link_id:
         fail("Usage: delete-jira-link <link-id>", "Get link IDs using: get-jira-links <issue-key>")
-    require_clean(api_request("DELETE", f"{LINK_PATH}/{link_id}"))
+    successful_response("DELETE", f"{LINK_PATH}/{link_id}")
     write_out(f"Link {link_id} deleted successfully\n")
 
 

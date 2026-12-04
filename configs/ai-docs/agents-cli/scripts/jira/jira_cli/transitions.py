@@ -1,4 +1,4 @@
-from jira_cli.core import api_request, fail, issue_path, jq_text, load_json, padded, require_clean, to_json, write_out
+from jira_cli.core import fail, issue_path, jq_text, load_json, padded, successful_response, to_json, write_out
 
 
 def _transition_list(response, issue_key):
@@ -13,8 +13,7 @@ def get_jira_transitions(arguments):
     (issue_key,) = padded(arguments, 1)
     if not issue_key:
         fail("Usage: get-jira-transitions <issue-key>")
-    response = api_request("GET", issue_path(issue_key, "/transitions"))
-    require_clean(response)
+    response = successful_response("GET", issue_path(issue_key, "/transitions"))
     transitions = _transition_list(response, issue_key)
     write_out("".join(f"{jq_text(item.get('id'))}: {jq_text(item.get('name'))}\n" for item in transitions))
 
@@ -27,5 +26,5 @@ def transition_jira_issue(arguments):
             "Get transition IDs using: get-jira-transitions <issue-key>",
         )
     body = to_json({"transition": {"id": transition_id}})
-    require_clean(api_request("POST", issue_path(issue_key, "/transitions"), body))
+    successful_response("POST", issue_path(issue_key, "/transitions"), body)
     write_out(f"Issue {issue_key} transitioned successfully\n")
