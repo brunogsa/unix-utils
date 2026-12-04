@@ -217,9 +217,11 @@ class DisguisedPathToMainSessionNotesTest(SubagentNotesGuardTestCase):
             )
 
 
-def write_call_naming_scratchpad(file_path, scratchpad_dir):
+def write_call_naming_scratchpad(file_path, scratchpad_dir, cwd=None):
     payload = write_call(file_path, SUBAGENT_ID, SUBAGENT_TYPE)
     payload["scratchpad_dir"] = scratchpad_dir
+    if cwd is not None:
+        payload["cwd"] = cwd
     return payload
 
 
@@ -256,6 +258,42 @@ class PayloadNamesTheSessionScratchpadTest(SubagentNotesGuardTestCase):
 
     def test_should_deny_any_scratchpad_notes_when_the_payload_scratchpad_is_not_an_absolute_path(self):
         self.assert_denied(write_call_naming_scratchpad(MAIN_SESSION_NOTES, "scratchpad"))
+
+
+class OtherSpellingOfTheSessionNotesTest(SubagentNotesGuardTestCase):
+    def test_should_deny_a_relative_path_that_the_payload_cwd_resolves_to_the_session_notes(self):
+        session_dir = "/private/tmp/claude-503/s/419233900758"
+        self.assert_denied(
+            write_call_naming_scratchpad(
+                "session-scratch/notes.md", f"{session_dir}/session-scratch", cwd=session_dir
+            )
+        )
+
+    def test_should_deny_a_path_that_climbs_out_and_back_into_the_session_scratchpad(self):
+        session_scratchpad = "/private/tmp/claude-503/s/419233900758/session-scratch"
+        self.assert_denied(
+            write_call_naming_scratchpad(
+                f"{session_scratchpad}/../session-scratch/./notes.md", session_scratchpad
+            )
+        )
+
+    def test_should_deny_the_session_notes_spelled_in_decomposed_unicode(self):
+        # APFS treats the composed and decomposed forms of a
+        # name as the same file name.
+        composed_scratchpad = "/private/tmp/claude-503/s/419233900758/révision"
+        decomposed_scratchpad = "/private/tmp/claude-503/s/419233900758/révision"
+        self.assert_denied(
+            write_call_naming_scratchpad(f"{decomposed_scratchpad}/notes.md", composed_scratchpad)
+        )
+
+    def test_should_deny_another_name_hard_linked_to_the_session_notes(self):
+        with tempfile.TemporaryDirectory() as session_dir:
+            scratchpad = Path(session_dir) / "session-scratch"
+            scratchpad.mkdir()
+            (scratchpad / "notes.md").write_text("## Findings\n")
+            alias = Path(session_dir) / "findings.md"
+            os.link(scratchpad / "notes.md", alias)
+            self.assert_denied(write_call_naming_scratchpad(str(alias), str(scratchpad)))
 
 
 class NoFailOpenOnTheNotesFileTest(SubagentNotesGuardTestCase):
