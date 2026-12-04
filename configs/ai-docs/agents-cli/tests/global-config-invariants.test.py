@@ -36,6 +36,8 @@ SUITE_GLOBS = [
     "configs/ai-docs/agents-cli/scripts/tests/test-*.sh",
     "configs/ai-docs/agents-cli/hooks/tests/test-*.sh",
     "configs/ai-docs/agents-cli/skills/*/scripts/tests/test-*.sh",
+    "configs/ai-docs/agents-cli/tools/*/tests/test-*.sh",
+    "configs/ai-docs/agents-cli/scripts/*/tests/test-*.sh",
 ]
 
 
