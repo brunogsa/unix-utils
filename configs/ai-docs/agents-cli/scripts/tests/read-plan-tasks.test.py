@@ -10,8 +10,26 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 
 DISPATCHER = Path(__file__).resolve().parents[1] / "read-plan-tasks"
+PLAN_READERS = Path(__file__).resolve().parents[1] / "plan_tasks"
+IMPLEMENT_SCRIPTS = Path(__file__).resolve().parents[2] / "skills" / "implement" / "scripts"
+PORTED_SCRIPTS = (
+    PLAN_READERS / "check-pr-dag.py",
+    PLAN_READERS / "check-pr-task-projection.py",
+    PLAN_READERS / "check-tasks-dag.py",
+    PLAN_READERS / "extract-design-tests.py",
+    PLAN_READERS / "extract-planned-tests-for-task.py",
+    PLAN_READERS / "get-pr-tasks.py",
+    PLAN_READERS / "parse-pr-breakdown.py",
+    PLAN_READERS / "parse-task-dependencies.py",
+    PLAN_READERS / "plan-section.py",
+    IMPLEMENT_SCRIPTS / "check-pr-dependencies-ready.py",
+    IMPLEMENT_SCRIPTS / "need-git-checkout.py",
+    IMPLEMENT_SCRIPTS / "resolve-task-order.py",
+)
 OPERATIONS = (
     "pr-breakdown|pr-tasks|task-dependencies|planned-tests|design-tests|section"
     "|validate|validate-prs|validate-tasks|validate-projection"
@@ -147,3 +165,29 @@ def test_should_end_validation_with_the_task_gates_own_exit_code_when_the_plan_c
     result = run_dispatcher(tmp_path, "validate", str(plan))
     assert (result.returncode, result.stdout) == (2, "")
     assert result.stderr == f"error: unclosed code fence opened at line {opener_line} in {plan}\n"
+
+
+@pytest.mark.parametrize("flag", ["--help", "-h"])
+def test_should_print_its_usage_line_and_exit_zero_when_asked_for_help_with_a_flag(tmp_path, flag):
+    result = run_dispatcher(tmp_path, flag)
+    assert (result.returncode, result.stderr) == (0, "")
+    assert f"usage: read-plan-tasks {{{OPERATIONS}}} [arguments...]\n" in result.stdout
+
+
+@pytest.mark.parametrize("flag", ["--help", "-h"])
+@pytest.mark.parametrize("script", PORTED_SCRIPTS, ids=lambda script: script.name)
+def test_should_print_its_usage_and_exit_zero_when_a_ported_script_is_asked_for_help_with_a_flag(
+    tmp_path, script, flag
+):
+    result = subprocess.run(
+        [str(script), flag],
+        cwd=tmp_path,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+    assert (result.returncode, result.stderr) == (0, "")
+    usage_lines = result.stdout.partition("\nUsage:\n")[2]
+    assert f"  {script.name} " in usage_lines
