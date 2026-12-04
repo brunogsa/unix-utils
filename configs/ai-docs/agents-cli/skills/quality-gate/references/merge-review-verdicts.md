@@ -48,6 +48,11 @@ Write the file in the layout of [verdict format](../../write-review-verdict/SKIL
 
 - Keep every other tag the source heading had after the lens tag. Place `[Pre-Existing]` immediately after severity.
 
+- Every code finding's body opens with its **Anchor** line, `**Anchor**: <full 40-hex SHA> <path>:<start>-<end> <LEFT|RIGHT>`, pinned to `Reviewed commit` in `<RUN_DIR>/stamp.md`.
+  - Copy a leg's Anchor line verbatim. When a leg wrote none, build it from that leg's primary site and the stamp's SHA.
+  - A collapsed duplicate keeps the owner's Anchor line. The other members' sites go to `**Sites file**`.
+  - Metrics, `[test-sdd]`, `[Intent]`, proof-review and verification-evidence findings take no Anchor line.
+
 - Under `## Findings`, count inputs per source, duplicates absorbed, exclusions, and findings written.
 
 ## Exclusions

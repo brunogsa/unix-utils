@@ -16,6 +16,8 @@ python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/review-verdict/check-fin
 python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/review-verdict/check-finding-bodies.py --findings-json <findings.json>
 ```
 
+The verdict mode also checks each code finding's **Anchor** line and any **Fix anchor** line. Pass `--today YYYY-MM-DD` to pin the day the dated legacy forms expire.
+
 Use one input mode per invocation. Routed JSON is an array of objects containing string `path` and `body` fields. Report each diagnostic and the exit status: 0 for accepted bodies, 1 for violations, 2 for unusable input.
 
 Use `--format-only` for standalone planned-test and posted-thread verdicts with their own layout. In merged reports, `[test-sdd]` findings receive formatting checks and retain their planned-test layout.

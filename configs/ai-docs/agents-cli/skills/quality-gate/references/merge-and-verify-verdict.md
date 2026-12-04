@@ -35,6 +35,9 @@ Verify without reading the merged file into main:
 
 - It exists and is non-empty, and the verdict body check and the [`merge-review-verdicts.md`](merge-review-verdicts.md) prose checkers exit 0 on `<RUN_DIR>/merged-findings.md` alone.
   - A prose hit first re-dispatches the merge agent once with that output.
+  - The body check also fails a code finding whose **Anchor** line is malformed, or missing after 2026-12-25.
+
+  - Write the stamp before dispatching the merge, since the merge agent pins each Anchor to its `Reviewed commit`.
 
 - The merged count, fence-aware, equals k plus the sources' summed findings, plus one per leg with no finished run, minus findings absorbed or excluded.
 

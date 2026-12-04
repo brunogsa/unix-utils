@@ -24,6 +24,7 @@ Capture the branch and HEAD. Dispatch one fresh, read-only `reviewer` with the e
 - When a correction returns, add its SHA and proof to the pending evidence. Verify the corrective commit and proof per finding, then finish the pass.
 
 - Record `APPLIED` once per sufficient fix or proved correction. For a correction, cite its SHA in the outcome and retain the initial SHA and both rounds' proof below it.
+  - Pin the **Fix anchor** to the SHA the outcome cites, so it shows the lines of the final fix.
 
 - A relevant landed commit without verified apply proof leaves the finding unresolved. Include it in the same failure path as an unresolved judge ruling or correction.
 

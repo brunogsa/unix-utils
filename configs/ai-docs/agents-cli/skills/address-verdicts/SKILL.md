@@ -144,6 +144,12 @@ Record final skips and invalid rulings as each batch returns. Save pending evide
   - `APPLIED (<sha>)` - the fix commit's SHA, pairs with a `[Done]` heading.
     - For a TDD fix, cite the covering test and evidence file below the outcome.
 
+    - Below it, for a code finding, add `**Fix anchor**: <fix sha> <path>:<start>-<end> RIGHT`, with the path from the finding's **Anchor** line.
+
+    - Print that range with `~/unix-utils/configs/ai-docs/agents-cli/scripts/review-verdict/get-fix-anchor-range.py <fix sha> <path>`, run in the fixed repo.
+
+    - When that script exits 1 because the fix removed the file or left it unchanged, write no Fix anchor and say why below the outcome.
+
   - `SKIPPED (<reason>)` - why not applied; final - no later run selects it until the human deletes the line.
   - `INVALID (<why>)` - the agent judged the finding wrong, with its evidence directly below; held out of every later run exactly like `SKIPPED`, so no later run writes a second one.
 

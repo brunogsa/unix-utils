@@ -30,14 +30,40 @@ The review guide is a separate PR comment.
 
 <for each finding, numbered sequentially by severity order>
 ### N. 🔴 [Important] `path:start_line-line`
+
+**Anchor**: <reviewed-commit SHA> <path>:<start>-<end> RIGHT
+
 <body>
 ```
 
 No signature footer needed - the file belongs to the user.
 
+## Anchor line
+
+Every code finding's body opens with one **Anchor** line, directly under the heading and before the four parts. It pins the finding to the reviewed commit, the way a GitHub review comment pins a commit, a line range and a side:
+
+```markdown
+**Anchor**: <full 40-hex SHA> <path>:<start>-<end> <LEFT|RIGHT>
+```
+
+- The SHA is the reviewed commit: `Reviewed commit` in `<RUN_DIR>/stamp.md`, or the `HEAD` the review read.
+  - Write it in full, since a short SHA can turn ambiguous as the repo grows.
+
+- Write a one-line finding as `N-N`.
+
+- Use `RIGHT` for lines in the reviewed commit. Use `LEFT` only for removed lines, numbered in the reviewed commit's parent.
+
+- A finding with no path in its heading, like a merged finding, still anchors its primary site here. Its other sites stay in `**Sites file**`.
+
+- Only code findings take an anchor. Metrics, intent, proof-review and verification-evidence findings need none.
+
+`/address-verdicts` adds a **Fix anchor** line when it records `APPLIED (<sha>)`. Never write one while reviewing.
+
+The validator requires the Anchor after 2026-12-25. Through that day an anchorless finding still passes, but a malformed anchor fails at once.
+
 ## Body parts
 
-Each finding's body holds exactly four parts: the bold priority tag, the summary, **Suggestion**, **Trade-off of not doing it**.
+After the **Anchor** line, each finding's body holds exactly four parts: the bold priority tag, the summary, **Suggestion**, **Trade-off of not doing it**.
 
 - Use the [Feedback structure section of the review principles](review-principles.md) for the summary and any context it needs.
 
@@ -48,6 +74,8 @@ Each finding's body holds exactly four parts: the bold priority tag, the summary
 
 ````markdown
 ### 1. 🔴 [Important] `src/billing/fees.ts:42-42`
+
+**Anchor**: 3f9c2a7e5b1d4c8f6a0e2b9d7c5a3f1e8b6d4c2a src/billing/fees.ts:42-42 RIGHT
 
 **🔴 [Important]**
 
@@ -66,6 +94,8 @@ Fees come out 100x too high because `ratePercent` (e.g. `3.11`) is multiplied as
 - [+] None - a one-line fix with no caller change.
 
 ### 2. 🟢 [Nit] `src/orders/validate.ts:18-31`
+
+**Anchor**: 3f9c2a7e5b1d4c8f6a0e2b9d7c5a3f1e8b6d4c2a src/orders/validate.ts:18-31 RIGHT
 
 **🟢 [Nit]**
 
