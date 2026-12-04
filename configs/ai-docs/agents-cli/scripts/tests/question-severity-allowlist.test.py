@@ -27,8 +27,7 @@ OPEN_QUESTION_MARKER_FILES = {
     "skills/plan-authoring-standards/references/plan-writing.md",
     "skills/check-spec-and-plan/references/resolving-drift.md",
     "skills/check-spec-and-plan/references/self-review-checks.md",
-    "skills/check-spec-and-plan/scripts/check-open-questions.awk",
-    "skills/check-spec-and-plan/scripts/check-open-questions.sh",
+    "skills/check-spec-and-plan/scripts/check-open-questions.py",
     "skills/check-spec-and-plan/scripts/tests/test-check-open-questions.sh",
     "skills/plan-status-markers/SKILL.md",
 }

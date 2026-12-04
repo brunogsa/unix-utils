@@ -7,10 +7,16 @@
 # Usage:
 #   toggle_fence(text, in_fence, fence_char, fence_len)
 #   find_unclosed_fence(lines)
+#   scan_fence_events(lines, indent=False)
 #
 # toggle_fence returns (in_fence, fence_char, fence_len).
 #
 # find_unclosed_fence returns the opener line number, or None.
+#
+# scan_fence_events returns (one FenceEvent per line, the line
+# number of a fence still open at the end or None). It mirrors
+# the awk twin's per-line variables, including its
+# fence_indent=1 mode.
 #
 # A fence opens on 3+ backticks or tildes at column 0.
 #
@@ -21,7 +27,47 @@
 # stdout: none
 # exit: none - a library, not a command
 
+import re
+from typing import NamedTuple
+
 FENCE_MARKERS = ("```", "~~~")
+COLUMN_ZERO_FENCE = re.compile(r"(```|~~~)")
+INDENTED_FENCE = re.compile(r"[ \t]*(```|~~~)")
+
+
+class FenceEvent(NamedTuple):
+    """event is "open", "close", "inner" (a fence-shaped line
+    that stays content) or "" for any other line; in_fence is
+    the state after the line; tail is the text after the marker
+    run of a fence-shaped line, else ""."""
+
+    event: str
+    in_fence: bool
+    tail: str
+
+
+def scan_fence_events(lines, *, indent=False):
+    pattern = INDENTED_FENCE if indent else COLUMN_ZERO_FENCE
+    in_fence, fence_char, fence_len, opener_line = False, "", 0, None
+    events = []
+    for number, text in enumerate(lines, start=1):
+        match = pattern.match(text)
+        if match is None:
+            events.append(FenceEvent("", in_fence, ""))
+            continue
+        marker = match.group(1)[0]
+        after_lead = text[match.start(1):]
+        run = len(after_lead) - len(after_lead.lstrip(marker))
+        tail = after_lead[run:]
+        if not in_fence:
+            in_fence, fence_char, fence_len, opener_line = True, marker, run, number
+            event = "open"
+        elif marker == fence_char and run >= fence_len and not tail.strip(" \t"):
+            in_fence, event = False, "close"
+        else:
+            event = "inner"
+        events.append(FenceEvent(event, in_fence, tail))
+    return events, opener_line if in_fence else None
 
 
 def toggle_fence(text, in_fence, fence_char, fence_len, *, closing_whitespace=None):

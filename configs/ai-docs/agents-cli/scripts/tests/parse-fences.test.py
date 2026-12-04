@@ -325,3 +325,60 @@ class TestAwkAndPythonAgree:
         lib = load_python_lib()
         opener_line = lib.find_unclosed_fence(UNCLOSED_LINES)
         assert f"opened at line {opener_line} in" in result.stderr
+
+
+# Prints, per input line, the fence state after it, the event
+# it caused, and the text after the marker run.
+AWK_EVENT_HARNESS = '{ print (in_fence + 0) "|" fence_event "|" (fence_event == "" ? "" : fence_tail) }\n'
+
+INDENTED_CORPUS = {
+    "a list item's space-indented fence": ["- item", "  ```md", "  **Note:** x", "  ```", "after"],
+    "a tab-indented tilde fence": ["\t~~~mermaid", "graph TD", "\t~~~", "after"],
+    "an indented closer with trailing spaces": ["```", "code", "    ```  \t", "after"],
+    "a closer with an info string stays inner": ["  ```", "  ```python", "  ```"],
+    "a shorter indented run stays inner": ["  ````", "  ```", "  ````"],
+    "a form feed is not indentation": ["\f```", "text"],
+    "a column-zero fence still opens": ["```", "body", "```"],
+}
+
+
+def awk_events(tmp_path, lines, *assignments):
+    harness = tmp_path / "events.awk"
+    harness.write_text(AWK_EVENT_HARNESS)
+    doc = write_doc(tmp_path, lines)
+    command = ["awk"]
+    for assignment in assignments:
+        command += ["-v", assignment]
+    command += ["-f", str(AWK_LIB), "-f", str(harness), str(doc)]
+    result = subprocess.run(command, capture_output=True, text=True)
+    return [tuple(row.split("|", 2)) for row in result.stdout.splitlines()]
+
+
+def python_events(lines, *, indent):
+    lib = load_python_lib()
+    events, _ = lib.scan_fence_events(lines, indent=indent)
+    return [(str(int(e.in_fence)), e.event, e.tail) for e in events]
+
+
+class TestIndentAwareEventScan:
+    @pytest.mark.parametrize("name", list(INDENTED_CORPUS))
+    def test_python_scan_matches_the_awk_indent_mode_line_for_line(self, name, tmp_path):
+        lines = INDENTED_CORPUS[name]
+        assert python_events(lines, indent=True) == awk_events(
+            tmp_path, lines, "fence_indent=1"
+        )
+
+    @pytest.mark.parametrize("name", list(INDENTED_CORPUS))
+    def test_python_scan_matches_the_awk_column_zero_mode_line_for_line(self, name, tmp_path):
+        lines = INDENTED_CORPUS[name]
+        assert python_events(lines, indent=False) == awk_events(tmp_path, lines)
+
+    def test_reports_the_line_of_an_indented_fence_left_open(self):
+        lib = load_python_lib()
+        _, opener_line = lib.scan_fence_events(["intro", "  ~~~md", "body"], indent=True)
+        assert opener_line == 2
+
+    def test_reports_no_open_fence_when_every_indented_fence_closes(self):
+        lib = load_python_lib()
+        _, opener_line = lib.scan_fence_events(["  ```", "x", "  ```"], indent=True)
+        assert opener_line is None
