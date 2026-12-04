@@ -106,6 +106,16 @@ def test_exits_one_with_the_jira_message_for_a_missing_issue(env):
     assert "Issue does not exist" in result.stderr
 
 
+def test_exits_one_with_the_status_and_prints_no_card_when_jira_answers_with_an_html_page(env, jira):
+    jira.reply("GET", ISSUE_PATH, 500, "<html><body><h1>500 Internal Server Error</h1></body></html>")
+
+    result = run_jira(env, "fetch-jira-review-context", "PROJ-123")
+
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert result.stderr == "Error: Jira API returned HTTP 500\n"
+
+
 def test_exits_one_naming_the_key_when_jira_returns_an_issue_without_fields(env, jira):
     jira.reply("GET", ISSUE_PATH, 200, {"id": "10042", "key": "PROJ-123"})
 
