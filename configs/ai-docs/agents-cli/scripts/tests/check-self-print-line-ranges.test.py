@@ -8,6 +8,7 @@ Usage:
 check-self-print-line-ranges.test.py
 """
 
+import ast
 import subprocess
 import sys
 from pathlib import Path
@@ -195,27 +196,28 @@ class TestLeavesOtherPrintersAlone:
 
 REPO_ROOT = Path(__file__).resolve().parents[5]
 
-# The scripts whose --help once printed a fixed line range of
-# their own file, each range ending before the header did.
+# Python ports of the scripts whose Bash --help once printed a
+# fixed line range of their own file, ending before the header.
 FORMER_FIXED_RANGE_PRINTERS = [
-    "refactor-check/scripts/prep-refactor-context.sh",
+    "refactor-check/scripts/prep-refactor-context.py",
 ]
 
 SKILLS_DIR = REPO_ROOT / "configs" / "ai-docs" / "agents-cli" / "skills"
 
 
-def _last_header_line(script_path):
-    """Return the last line of the comment block right under
-    the shebang, with its leading "# " stripped - the line a
-    truncated --help drops first."""
-    lines = script_path.read_text(encoding="utf-8").splitlines()
-    last = None
-    for line in lines[1:]:
-        if not line.startswith("#"):
-            break
-        last = line
-    assert last is not None
-    return last[2:] if last.startswith("# ") else last[1:]
+def _last_help_line(script_path):
+    """Return the last line of the text print_help() prints -
+    the line a truncated --help drops first."""
+    tree = ast.parse(script_path.read_text(encoding="utf-8"))
+    print_help = next(
+        node for node in ast.walk(tree)
+        if isinstance(node, ast.FunctionDef) and node.name == "print_help"
+    )
+    help_text = next(
+        node.value for node in ast.walk(print_help)
+        if isinstance(node, ast.Constant) and isinstance(node.value, str)
+    )
+    return help_text.splitlines()[-1]
 
 
 class TestThisRepo:
@@ -235,13 +237,13 @@ class TestThisRepo:
     ):
         script_path = SKILLS_DIR / relpath
         result = subprocess.run(
-            ["bash", str(script_path), "--help"],
+            [sys.executable, str(script_path), "--help"],
             capture_output=True,
             text=True,
             stdin=subprocess.DEVNULL,
         )
 
-        last_line = _last_header_line(script_path)
+        last_line = _last_help_line(script_path)
         help_text = result.stdout + result.stderr
         assert last_line in help_text, (
             f"--help dropped {last_line!r}; it printed:\n{help_text}"

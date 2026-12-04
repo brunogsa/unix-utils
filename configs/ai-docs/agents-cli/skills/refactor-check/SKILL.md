@@ -21,7 +21,7 @@ Mint a scratch directory and run this command. Pass any path or glob as the opti
 
 ```bash
 work_dir=$(mktemp -d <scratchpad>/refactor.XXXXXX)
-bash ~/.claude/skills/refactor-check/scripts/prep-refactor-context.sh [--base-ref <ref>] "$work_dir" [<path>...]
+python3 ~/.claude/skills/refactor-check/scripts/prep-refactor-context.py [--base-ref <ref>] "$work_dir" [<path>...]
 ```
 
 The prep script resolves an explicit base first, then the current branch's upstream, then the shared default-base resolver. It compares the merge base with the working tree. On an empty scope or preparation failure, report the reason and stop.

@@ -1,4 +1,4 @@
-"""Blackbox CLI tests for prep-refactor-context.sh.
+"""Blackbox CLI tests for prep-refactor-context.py.
 
 Fixtures: each case builds a scratch git repo under tmp_path,
 so results never depend on this repo's own history, and runs
@@ -12,11 +12,13 @@ Usage:
 
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).parent.parent / "prep-refactor-context.sh"
+SCRIPT = Path(__file__).parent.parent / "prep-refactor-context.py"
+SHIM = Path(__file__).parent.parent / "prep-refactor-context.sh"
 OUTPUT_FILES = ("diff", "changed-files.txt", "untracked-files.txt", "commit-messages.txt")
 
 
@@ -83,7 +85,7 @@ def tracking_repo(scratch_repo, env):
 
 def run_script(cwd, *args, env):
     return subprocess.run(
-        ["bash", str(SCRIPT), *map(str, args)], cwd=cwd, capture_output=True, text=True, env=env
+        [sys.executable, str(SCRIPT), *map(str, args)], cwd=cwd, capture_output=True, text=True, env=env
     )
 
 
@@ -166,8 +168,13 @@ def test_should_print_the_usage_header_and_exit_zero_on_help_flag(tmp_path, env)
     result = run_script(tmp_path, "--help", env=env)
     assert result.returncode == 0
     output = result.stdout + result.stderr
-    assert "prep-refactor-context.sh" in output
+    assert "prep-refactor-context.py" in output
     assert "Usage" in output
+
+
+def test_the_shell_shim_execs_the_python_entry_script(tmp_path, env):
+    result = subprocess.run([str(SHIM), "--help"], cwd=tmp_path, capture_output=True, text=True, env=env)
+    assert (result.returncode, result.stdout.startswith("prep-refactor-context.py - ")) == (0, True)
 
 
 def test_should_diff_from_the_merge_base_excluding_the_base_branchs_own_newer_commits(tmp_path, diverged_repo, env):
