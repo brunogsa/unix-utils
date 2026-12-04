@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """check-agent-contracts-before-stop.py - at review handoff, gate on agent-file contract violations THIS session wrote.
 
-One checker, one gate: ~/.claude/scripts/check-agent-contract.py validates frontmatter
-plus the six-heading body contract, or the "## Shadows" carve-out.
+One checker, one gate: ~/unix-utils/configs/ai-docs/agents-cli/scripts/check-agent-contract.py
+validates frontmatter plus the six-heading body contract, or the "## Shadows" carve-out.
 
 Rationale:
   agent-standards tells the model to run that checker after editing an agent file, but

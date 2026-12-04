@@ -23,7 +23,7 @@ RECONCILE_RULES = (
     "to force the gates green. Residual drift is fine - one honest pass, no looping (this handoff "
     "won't re-block).\n"
     "\n"
-    "Re-run to confirm: ~/.claude/scripts/check-spec-and-plan coverage <plan> [<spec>]."
+    "Re-run to confirm: ~/unix-utils/configs/ai-docs/agents-cli/scripts/check-spec-and-plan coverage <plan> [<spec>]."
 )
 
 
