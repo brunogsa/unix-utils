@@ -315,6 +315,8 @@ See the [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) for
 
 A tdd-coder-lane task runs one `tdd-coder` dispatch by default. When its plan entry sets `tdd-mode: per-layer`, run [`references/per-layer-tdd-dispatch.md`](references/per-layer-tdd-dispatch.md) instead: three dispatches per layer, with RED judged by `tdd-red-verifier`, never by you.
 
+When the plan's header sets `tdd-mode: top-down`, run [`references/top-down-tdd-dispatch.md`](references/top-down-tdd-dispatch.md): each TAC starts with a RED e2e test, then layers outside-in.
+
 Exit 1 (malformed task section) is a plan defect, not a lane choice - stop, per §1.3's non-zero-exit rule.
 
 §5.4's `run-tasks-in-worktrees` wave dispatches per-lane: check every eligible id, then spawn each lane's subset as its own batch - never one mixed dispatch.

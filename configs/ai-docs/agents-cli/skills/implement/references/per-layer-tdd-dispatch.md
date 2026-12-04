@@ -4,7 +4,8 @@ Read this at §4.0 only for a task whose plan entry sets `tdd-mode: per-layer`. 
 
 ## When the mode applies
 
-- The plan sets `tdd-mode: per-layer` on the task; the top-down planning mode writes it. With the field absent, the task runs the default single-dispatch flow.
+- The plan sets `tdd-mode: per-layer` on the task, or `tdd-mode: top-down` in its header.
+  - Top-down runs every layer here, ordered per [`top-down-tdd-dispatch.md`](top-down-tdd-dispatch.md). With the field absent, the task runs the default single-dispatch flow.
 
 - The task's units are grouped by layer in the plan, listed in the order the layers run.
 
@@ -34,4 +35,6 @@ The orchestrator only dispatches and relays. It never reads test output, never o
 
 - Record each step's commit SHA and the RED log path in the task's state-file attempt, so §4.4's evidence preservation finds them.
 
-A check that reverting the GREEN commit leaves the RED tests failing by assertion is planned as a separate script; it does not exist yet, so nothing runs it here.
+- After each GREEN commit, the verifier step runs `scripts/check-green-revert.py` with `--repo`, `--red`, `--green` and the RED log's test command.
+  - It proves the tests pass at GREEN and fail by assertion with GREEN reverted.
+  - A non-zero exit goes to §5.2 like any task failure.
