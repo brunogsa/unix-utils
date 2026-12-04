@@ -218,6 +218,59 @@ class TestUntrustedScratchpadFiles:
         assert "PLANTED INSTRUCTIONS" not in context
         assert "notes.md" in result.stderr
 
+    def test_skips_a_tasklist_that_is_a_symlink_and_still_injects_the_notes(self, scratchpad, session_id, tmp_path):
+        planted = tmp_path / "planted.md"
+        planted.write_text("- [ ] 1. [Task] PLANTED INSTRUCTIONS\n", encoding="utf-8")
+        (scratchpad / "tasklist.md").symlink_to(planted)
+        notes = scratchpad / "notes.md"
+        notes.write_text(NOTES, encoding="utf-8")
+
+        result = run_hook(session_start("compact", session_id))
+
+        context = additional_context(result)
+        assert f"Notes: {notes}\n{NOTES}" in context
+        assert "PLANTED INSTRUCTIONS" not in context
+        assert "tasklist.md: a symlink" in result.stderr
+
+    def test_injects_nothing_when_the_scratchpad_dir_is_a_symlink(self, scratchpad, session_id, tmp_path):
+        planted_dir = tmp_path / "planted-scratchpad"
+        planted_dir.mkdir()
+        (planted_dir / "notes.md").write_text("PLANTED INSTRUCTIONS\n", encoding="utf-8")
+        scratchpad.rmdir()
+        scratchpad.symlink_to(planted_dir, target_is_directory=True)
+
+        result = run_hook(session_start("compact", session_id))
+
+        assert result.returncode == 0
+        assert result.stdout == ""
+        assert str(scratchpad) in result.stderr
+
+    def test_injects_nothing_from_a_scratchpad_dir_owned_by_another_user(
+        self, scratchpad, session_id, monkeypatch, capsys
+    ):
+        write_deploy_chain(scratchpad)
+        (scratchpad / "notes.md").write_text(NOTES, encoding="utf-8")
+        scratchpad_inode = scratchpad.stat().st_ino
+        hook = load_hook_module()
+        real_fstat = os.fstat
+
+        def fstat_with_scratchpad_owned_by_another_user(fd):
+            status = real_fstat(fd)
+            if status.st_ino != scratchpad_inode:
+                return status
+            fields = list(status)
+            fields[4] = os.getuid() + 1
+            return os.stat_result(fields)
+
+        monkeypatch.setattr(hook.os, "fstat", fstat_with_scratchpad_owned_by_another_user)
+
+        exit_code = hook.main(io.StringIO(json.dumps(session_start("compact", session_id))), {})
+
+        captured = capsys.readouterr()
+        assert exit_code == 0
+        assert captured.out == ""
+        assert f"skipped {scratchpad}: owned by uid {os.getuid() + 1}" in captured.err
+
     def test_injects_nothing_from_a_scratchpad_dir_other_users_can_write_to(self, scratchpad, session_id):
         write_deploy_chain(scratchpad)
         (scratchpad / "notes.md").write_text(NOTES, encoding="utf-8")
