@@ -7,7 +7,9 @@ instructions-budget: 1
 
 # Plan authoring standards
 
-Accept the objective, feature slug and optional spec. Return the [plan template](assets/plan-template.md), [writing rules](references/plan-writing.md), [task and PR breakdown format](references/plan-tasks-and-appendix.md), and [task details and decisions](references/plan-task-details-and-decisions.md). For a clarify-task request, return the full heading, body, task details and dependent-task links. The writer or editor owns the checkout document.
+Accept the objective, feature slug and optional spec. Return the [plan template](assets/plan-template.md), [writing rules](references/plan-writing.md), [task and PR breakdown format](references/plan-tasks-and-appendix.md), and [task details and decisions](references/plan-task-details-and-decisions.md). For a clarify-task request, return the full heading, body, task details and dependent-task links.
+
+For a `tdd-mode: top-down` plan, also return the [top-down layers rules](references/plan-top-down-layers.md). The writer or editor owns the checkout document.
 
 Use the [design-docs](../design-docs/SKILL.md) living-document conventions for location, language, naming, appendix structure and lifetime.
 

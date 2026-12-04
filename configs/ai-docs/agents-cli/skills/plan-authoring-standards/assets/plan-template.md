@@ -4,6 +4,8 @@ Spec:
 
 Linear:
 
+tdd-mode: bottom-up|top-down
+
 ---
 ## Executive Summary
 
@@ -34,6 +36,10 @@ Use [glossary-standards](../../glossary-standards/SKILL.md) to select and order 
 
 ---
 ## Test Design
+
+### Layers per slice
+
+Only for `tdd-mode: top-down`; follow the top-down layers rules `plan-authoring-standards` returns. Delete this part for bottom-up.
 
 ---
 ## Verification
