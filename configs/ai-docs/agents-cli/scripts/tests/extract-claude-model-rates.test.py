@@ -123,6 +123,45 @@ def test_it_should_fail_with_no_stdout_when_a_model_names_an_unknown_tier(tmp_pa
     assert result.stderr.strip() != ""
 
 
+def test_it_should_fail_with_a_one_line_error_and_no_traceback_for_a_zero_byte_catalog(tmp_path):
+    catalog_path = tmp_path / "empty.bin"
+    catalog_path.write_bytes(b"")
+
+    result = run_extractor(catalog_path)
+
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert result.stderr.strip() != ""
+    assert "Traceback" not in result.stderr
+
+
+def test_it_should_not_read_a_model_that_only_appears_inside_a_nested_array(tmp_path):
+    body = (
+        b"{tier_a:{input:3,output:15,cache_write_5m:3.75,cache_write_1h:6,cache_read:0.3}},"
+        b'models:[[{id:"nested-model",pricing:"tier_a"}],{id:"model-a",pricing:"tier_a"}]'
+    )
+    catalog_path = write_catalog(tmp_path, body)
+
+    result = run_extractor(catalog_path)
+
+    assert result.returncode == 0
+    assert list(json.loads(result.stdout).keys()) == ["model-a"]
+
+
+def test_it_should_fail_when_the_only_model_is_inside_a_nested_array(tmp_path):
+    body = (
+        b"{tier_a:{input:3,output:15,cache_write_5m:3.75,cache_write_1h:6,cache_read:0.3}},"
+        b'models:[[{id:"nested-model",pricing:"tier_a"}]]'
+    )
+    catalog_path = write_catalog(tmp_path, body)
+
+    result = run_extractor(catalog_path)
+
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert result.stderr.strip() != ""
+
+
 def resolve_installed_claude_binary():
     """The realpath of the installed `claude` binary this dev
     machine runs, or None when no such binary can be found -

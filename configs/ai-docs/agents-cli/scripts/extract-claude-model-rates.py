@@ -19,6 +19,7 @@
 import argparse
 import json
 import mmap
+import os
 import re
 import sys
 
@@ -51,6 +52,8 @@ def load_catalog_text(binary_path):
     never has to load into process memory just to find a few KB
     of JS."""
     with open(binary_path, "rb") as handle:
+        if os.fstat(handle.fileno()).st_size == 0:
+            raise ExtractError(f"empty file {binary_path}")
         with mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ) as mapped:
             marker_index = mapped.find(CATALOG_MARKER)
             if marker_index < 0:
@@ -210,6 +213,8 @@ def iter_array_objects(text, array_start, array_end):
             close = find_matching_bracket(text, i)
             yield i, close
             i = close + 1
+        elif char == "[":
+            i = find_matching_bracket(text, i) + 1
         else:
             i += 1
 
