@@ -40,10 +40,9 @@ Git range. This operation writes no files.
 
 Findings target the PR's changed files and changed lines; whole-file metrics apply only to changed files.
 
-- Split a PR whose refactor exceeds 2 files or 64 lines: the refactor lands first as branch `<pr>a`, the behavior change follows as `<pr>b`.
-  - [Why] Refactors land before behavior changes so each diff reviews one kind of change.
-
-- GitHub cannot change an open PR's head branch, so the split opens new draft PRs and closes the original, losing its review threads.
+- A forced refactor above 2 files or 64 lines is split out before any PR opens, as branch `<pr>a` (refactor) then `<pr>b`.
+  - [Example] `implement`'s forced-refactor-split reference holds the rule.
+  - [Why] Refactors land before behavior changes so each diff reviews one kind of change, and no open PR has to be closed.
 
 ## 1. Prepare inputs in the coordinator
 
