@@ -1,0 +1,360 @@
+"""Blackbox CLI tests for check-deterministic-gates.py.
+
+Fixtures: the runner resolves every gate as a sibling of
+itself, so each case copies it into a throwaway skills tree
+whose gates are stubs. A stub appends "<name> <argv>" to
+$CALL_LOG, prints an optional marker to stderr and exits with
+the code the case picked, read from <gate>.fixture beside it.
+Every .py gate links to one shared stub, since macOS scans
+each newly written executable on its first exec (150 to 450 ms)
+while a link to an already-run file costs about 20 ms.
+
+Usage:
+  pytest scripts/tests/check-deterministic-gates.test.py
+"""
+
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+RUNNER_SRC = Path(__file__).parent.parent / "check-deterministic-gates.py"
+
+SKILL_GATES = (
+    "check-mermaid-renders.py",
+    "check-sections.py",
+    "check-test-distribution.py",
+    "check-pr-dag.py",
+    "check-tasks-dag.py",
+    "check-pr-task-projection.py",
+    "check-files-union.py",
+    "check-ac-task-consistency.py",
+    "check-ac-coverage.py",
+    "check-tac-verification.py",
+    "check-coverage-checklists.py",
+    "check-ac-item-coverage.py",
+    "check-ac-references.py",
+)
+FORMAT_GATES = ("check-density.py", "check-bullet-gap.py", "check-bullet-structure.py", "check-hard-wrap.py")
+
+GATE_STUB = """#!/usr/bin/env bash
+name=${0##*/}
+echo "$name $*" >> "$CALL_LOG"
+{ read -r code; read -r marker; } < "${0%/*}/$name.fixture"
+[ -n "$marker" ] && echo "$marker" >&2
+exit "$code"
+"""
+
+AUTHORING_TEMPLATE_STUB = """#!/usr/bin/env bash
+template="$TEMPLATE_FIXTURES/$1-template.md"
+if [ ! -f "$template" ]; then
+  echo "missing authoring template: $template" >&2
+  exit 2
+fi
+echo "$template"
+"""
+
+DOC_FORMAT_STUB = """#!/usr/bin/env bash
+rule="$1"
+shift
+exec "${0%/*}/check-$rule.py" "$@"
+"""
+
+PLAN_READER_STUB = """#!/usr/bin/env bash
+case "$1" in
+  validate-prs) stub=check-pr-dag.py ;;
+  validate-tasks) stub=check-tasks-dag.py ;;
+  validate-projection) stub=check-pr-task-projection.py ;;
+  *) exit 2 ;;
+esac
+shift
+exec "$(dirname "$0")/../skills/check-spec-and-plan/scripts/$stub" "$@"
+"""
+
+
+def write_executable(path, text):
+    path.write_text(text)
+    path.chmod(0o755)
+
+
+@pytest.fixture(scope="module")
+def gate_stub(tmp_path_factory):
+    shared = tmp_path_factory.mktemp("shared")
+    stub = shared / "gate-stub"
+    write_executable(stub, GATE_STUB)
+    (shared / "gate-stub.fixture").write_text("0\n\n")
+    subprocess.run([str(stub)], env={"PATH": os.environ["PATH"], "CALL_LOG": os.devnull}, check=True)
+    return stub
+
+
+class Tree:
+    def __init__(self, root, gate_stub):
+        self.root = root
+        self.gate_stub = gate_stub
+        self.skills = root / "skills"
+        self.sdd = self.skills / "check-spec-and-plan" / "scripts"
+        self.shared = root / "scripts"
+        self.templates = self.skills / "template-fixtures"
+        for directory in (self.sdd, self.shared, self.templates):
+            directory.mkdir(parents=True)
+        write_executable(self.shared / "get-authoring-template", AUTHORING_TEMPLATE_STUB)
+        write_executable(self.shared / "check-doc-format.py", DOC_FORMAT_STUB)
+        write_executable(self.shared / "read-plan-tasks", PLAN_READER_STUB)
+        self.runner = self.sdd / RUNNER_SRC.name
+        shutil.copy2(RUNNER_SRC, self.runner)
+        (self.templates / "plan-template.md").write_text("")
+        (self.templates / "spec-template.md").write_text("")
+        for gate in SKILL_GATES:
+            self.stub(self.sdd / gate, 0)
+        for gate in FORMAT_GATES:
+            self.stub(self.shared / gate, 0)
+        self.call_log = self.skills / "calls.log"
+        self.call_log.write_text("")
+        self.plan = self.skills / "plan.md"
+        self.spec = self.skills / "spec.md"
+        self.plan.write_text("")
+        self.spec.write_text("")
+
+    def stub(self, path, code, marker=""):
+        if not path.is_symlink():
+            path.unlink(missing_ok=True)
+            path.symlink_to(self.gate_stub)
+        Path(f"{path}.fixture").write_text(f"{code}\n{marker}\n")
+
+    def skill_gate(self, name):
+        return self.sdd / name
+
+    def format_gate(self, name):
+        return self.shared / name
+
+    def run(self, *args):
+        env = {
+            "PATH": os.environ["PATH"],
+            "LC_ALL": "C",
+            "HOME": str(self.root / "home"),
+            "CALL_LOG": str(self.call_log),
+            "TEMPLATE_FIXTURES": str(self.templates),
+        }
+        return subprocess.run([str(self.runner), *map(str, args)], capture_output=True, text=True, env=env)
+
+    def calls(self):
+        return self.call_log.read_text().rstrip("\n")
+
+
+@pytest.fixture
+def tree(tmp_path, gate_stub):
+    (tmp_path / "home").mkdir()
+    return Tree(tmp_path, gate_stub)
+
+
+def count_prefix(text, prefix):
+    return sum(1 for line in text.split("\n") if line.startswith(prefix))
+
+
+def test_should_run_every_member_in_the_reference_order_and_pass_when_given_a_plan_and_a_spec(tree):
+    result = tree.run(tree.plan, tree.spec)
+    assert result.returncode == 0
+    plan, spec, templates = tree.plan, tree.spec, tree.templates
+    assert tree.calls() == "\n".join(
+        [
+            f"check-mermaid-renders.py {plan}",
+            f"check-mermaid-renders.py {spec}",
+            *(f"{gate} {plan}" for gate in FORMAT_GATES),
+            *(f"{gate} {spec}" for gate in FORMAT_GATES),
+            f"check-sections.py {plan} {templates}/plan-template.md",
+            f"check-sections.py {spec} {templates}/spec-template.md",
+            f"check-test-distribution.py {plan}",
+            f"check-pr-dag.py {plan}",
+            f"check-tasks-dag.py {plan}",
+            f"check-pr-task-projection.py {plan}",
+            f"check-files-union.py {plan}",
+            f"check-ac-task-consistency.py {plan}",
+            f"check-ac-coverage.py {plan} {spec}",
+            f"check-tac-verification.py {plan} {spec}",
+            f"check-coverage-checklists.py {spec}",
+            f"check-ac-item-coverage.py {spec}",
+            f"check-ac-references.py {plan}",
+            f"check-ac-references.py {spec}",
+        ]
+    )
+    assert count_prefix(result.stdout, "PASS ") == 24
+
+
+def test_should_skip_the_spec_taking_gates_and_report_them_as_skipped_when_given_no_spec(tree):
+    result = tree.run(tree.plan)
+    assert result.returncode == 0
+    calls = tree.calls()
+    assert "spec.md" not in calls
+    assert "check-ac-coverage.py" not in calls
+    assert "check-coverage-checklists.py" not in calls
+    assert "SKIP exit=- check-ac-coverage.py" in result.stdout
+    assert "SKIP exit=- check-coverage-checklists.py" in result.stdout
+    assert "PASS exit=0 check-ac-coverage.py" not in result.stdout
+    assert "PASS exit=0 check-coverage-checklists.py" not in result.stdout
+    assert "SKIP exit=- check-tac-verification.py" in result.stdout
+    assert count_prefix(result.stdout, "SKIP ") == 11
+
+
+def test_should_keep_running_after_a_failing_gate_show_its_output_and_exit_non_zero(tree):
+    tree.stub(tree.skill_gate("check-sections.py"), 1, "MISSING-SECTION-MARKER")
+    result = tree.run(tree.plan, tree.spec)
+    assert result.returncode == 1
+    assert "FAIL exit=1 check-sections.py" in result.stdout
+    assert "MISSING-SECTION-MARKER" in result.stdout + result.stderr
+    assert f"check-coverage-checklists.py {tree.spec}" in tree.calls()
+
+
+def test_should_report_an_unrunnable_gate_as_a_failure_and_keep_running(tree):
+    gate = tree.skill_gate("check-sections.py")
+    gate.unlink()
+    gate.write_text("")
+    result = tree.run(tree.plan, tree.spec)
+    assert result.returncode == 1
+    assert "FAIL exit=126 check-sections.py (plan)" in result.stdout
+    assert f"check-coverage-checklists.py {tree.spec}" in tree.calls()
+
+
+def test_should_report_a_missing_gate_as_a_failure_and_keep_running(tree):
+    tree.skill_gate("check-sections.py").unlink()
+    result = tree.run(tree.plan, tree.spec)
+    assert result.returncode == 1
+    assert "FAIL exit=127 check-sections.py (plan)" in result.stdout
+    assert f"check-coverage-checklists.py {tree.spec}" in tree.calls()
+
+
+def test_should_stay_quiet_about_a_passing_gate_output(tree):
+    tree.stub(tree.skill_gate("check-pr-dag.py"), 0, "PASSING-CHATTER")
+    result = tree.run(tree.plan, tree.spec)
+    assert "PASSING-CHATTER" not in result.stdout + result.stderr
+
+
+def test_should_count_a_gate_usage_error_as_a_failure(tree):
+    tree.stub(tree.skill_gate("check-tasks-dag.py"), 2, "USAGE-MARKER")
+    result = tree.run(tree.plan, tree.spec)
+    assert result.returncode == 1
+    assert "FAIL exit=2 check-tasks-dag.py" in result.stdout
+
+
+def test_should_warn_without_failing_the_run_when_a_density_check_finds_a_violation(tree):
+    tree.stub(tree.format_gate("check-density.py"), 1, "TOO-DENSE-MARKER")
+    result = tree.run(tree.plan, tree.spec)
+    assert result.returncode == 0
+    assert "WARN exit=1 check-density.py" in result.stdout
+    assert "TOO-DENSE-MARKER" in result.stdout + result.stderr
+
+
+def test_should_warn_without_failing_the_run_when_a_plan_or_spec_has_a_hard_wrapped_paragraph(tree):
+    tree.stub(tree.format_gate("check-hard-wrap.py"), 1, "HARD-WRAP-MARKER")
+    result = tree.run(tree.plan, tree.spec)
+    assert result.returncode == 0
+    assert "WARN exit=1 check-hard-wrap.py (plan)" in result.stdout
+    assert "WARN exit=1 check-hard-wrap.py (spec)" in result.stdout
+    assert "HARD-WRAP-MARKER" in result.stdout + result.stderr
+
+
+def test_should_count_a_hard_wrap_checker_usage_error_as_a_failure(tree):
+    tree.stub(tree.format_gate("check-hard-wrap.py"), 2, "UNREADABLE-MARKER")
+    result = tree.run(tree.plan, tree.spec)
+    assert result.returncode == 1
+    assert "FAIL exit=2 check-hard-wrap.py (plan)" in result.stdout
+
+
+def test_should_exit_2_with_usage_on_stderr_when_given_no_arguments(tree):
+    result = tree.run()
+    assert result.returncode == 2
+    assert "usage:" in result.stderr
+
+
+def test_should_exit_2_with_usage_on_stderr_when_given_more_than_two_arguments(tree):
+    result = tree.run(tree.plan, tree.spec, tree.plan)
+    assert result.returncode == 2
+    assert "usage:" in result.stderr
+
+
+@pytest.mark.parametrize("flag", ["--help", "-h"])
+def test_should_print_usage_on_stdout_and_exit_0_without_running_any_gate_when_given_help_or_h(tree, flag):
+    result = tree.run(flag)
+    assert result.returncode == 0
+    assert "usage:" in result.stdout
+    assert result.stderr == ""
+    assert tree.calls() == ""
+
+
+def test_should_exit_2_naming_the_option_with_usage_on_stderr_when_given_an_unknown_option(tree):
+    result = tree.run("--bogus", tree.plan)
+    assert result.returncode == 2
+    assert "error: unknown option: --bogus" in result.stderr
+    assert "usage:" in result.stderr
+    assert tree.calls() == ""
+
+
+def test_should_run_exactly_the_spec_gates_and_report_the_plan_gates_as_skipped_when_given_spec_only(tree):
+    result = tree.run("--spec-only", tree.spec)
+    assert result.returncode == 0
+    spec = tree.spec
+    assert tree.calls() == "\n".join(
+        [
+            f"check-mermaid-renders.py {spec}",
+            *(f"{gate} {spec}" for gate in FORMAT_GATES),
+            f"check-sections.py {spec} {tree.templates}/spec-template.md",
+            f"check-coverage-checklists.py {spec}",
+            f"check-ac-item-coverage.py {spec}",
+            f"check-ac-references.py {spec}",
+        ]
+    )
+    assert "plan-template.md" not in tree.calls()
+    assert "SKIP exit=- check-test-distribution.py" in result.stdout
+    assert "SKIP exit=- check-ac-coverage.py" in result.stdout
+    assert "PASS exit=0 check-pr-dag.py" not in result.stdout
+
+
+def test_should_exit_1_with_the_failing_gate_when_a_spec_gate_fails_in_spec_only_mode(tree):
+    tree.stub(tree.skill_gate("check-sections.py"), 1, "MISSING-SECTION-MARKER")
+    result = tree.run("--spec-only", tree.spec)
+    assert result.returncode == 1
+    assert "FAIL exit=1 check-sections.py (spec)" in result.stdout
+
+
+def test_should_exit_2_with_usage_on_stderr_when_spec_only_has_no_file_argument(tree):
+    result = tree.run("--spec-only")
+    assert result.returncode == 2
+    assert "usage:" in result.stderr
+    assert tree.calls() == ""
+
+
+def test_should_exit_2_naming_the_file_when_the_spec_only_file_is_missing(tree):
+    result = tree.run("--spec-only", tree.skills / "nospec.md")
+    assert result.returncode == 2
+    assert "nospec.md" in result.stderr
+    assert tree.calls() == ""
+
+
+def test_should_exit_2_naming_the_file_when_the_plan_is_missing(tree):
+    result = tree.run(tree.skills / "nope.md")
+    assert result.returncode == 2
+    assert "nope.md" in result.stderr
+    assert tree.calls() == ""
+
+
+def test_should_exit_2_naming_the_file_when_the_spec_is_missing(tree):
+    result = tree.run(tree.plan, tree.skills / "nospec.md")
+    assert result.returncode == 2
+    assert "nospec.md" in result.stderr
+
+
+def test_should_exit_2_naming_the_directory_when_the_doc_standards_sibling_is_missing(tree):
+    (tree.shared / "check-doc-format.py").unlink()
+    result = tree.run(tree.plan, tree.spec)
+    assert result.returncode == 2
+    assert "error: cannot execute document format checker" in result.stderr
+    assert tree.calls() == ""
+
+
+def test_should_exit_2_naming_the_directory_when_the_assets_sibling_is_missing(tree):
+    shutil.rmtree(tree.templates)
+    result = tree.run(tree.plan, tree.spec)
+    assert result.returncode == 2
+    assert "missing authoring template" in result.stderr
+    assert tree.calls() == ""
