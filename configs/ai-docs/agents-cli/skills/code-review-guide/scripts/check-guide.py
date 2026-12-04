@@ -27,10 +27,7 @@ DETAILS_WRAPPER_RESERVE_CHARS = 256
 MAX_GUIDE_CHARS = POST_LIMIT_CHARS - DETAILS_WRAPPER_RESERVE_CHARS
 MAX_MERMAID_EXCERPT_CHARS = 300
 
-MERMAID_CHECK = (
-    Path.home()
-    / "unix-utils/configs/ai-docs/agents-cli/scripts/check-pr-mermaid.py"
-)
+MERMAID_CHECK = Path(__file__).resolve().parents[3] / "scripts/check-pr-mermaid.py"
 MERMAID_FAILED_EXIT = 3
 MERMAID_MISSING_EXIT = 4
 

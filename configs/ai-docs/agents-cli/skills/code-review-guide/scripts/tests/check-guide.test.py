@@ -7,14 +7,7 @@ from pathlib import Path
 
 SKILL_DIR = Path(__file__).resolve().parent.parent.parent
 SCRIPT = SKILL_DIR / "scripts" / "check-guide.py"
-EXAMPLE_CANDIDATES = [
-    SKILL_DIR / "references" / "example-guide.md",
-    Path(
-        "/private/tmp/claude-503/-Users-brunoagostini-unix-utils/"
-        "bf849179-e929-4e61-b454-bad85c11e57a/scratchpad/"
-        "example-guide.md"
-    ),
-]
+EXAMPLE_GUIDE = SKILL_DIR / "references" / "example-guide.md"
 MAX_GUIDE_CHARS = 65536 - 256
 VIOLATION_LINE = re.compile(r"^(\d+): ([a-z-]+): (.*)$")
 
@@ -32,21 +25,32 @@ Veja [o PR](https://github.com/org/repo/pull/1).
 """
 
 
-def install_fake_mermaid_check(home, exit_code, message):
-    """Put a stub check-pr-mermaid.py under a fake HOME."""
-    script_dir = home / "unix-utils/configs/ai-docs/agents-cli/scripts"
-    script_dir.mkdir(parents=True)
-    stub = script_dir / "check-pr-mermaid.py"
+RUN_WITH_STUBBED_MERMAID_CHECK = """\
+import importlib.util, sys
+from pathlib import Path
+script, stub, guide = sys.argv[1:]
+spec = importlib.util.spec_from_file_location("check_guide", script)
+check = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(check)
+check.MERMAID_CHECK = Path(stub)
+sys.exit(check.main([script, guide]))
+"""
+
+
+def install_fake_mermaid_check(stub_dir, exit_code, message):
+    """Write a stub check-pr-mermaid.py and return its path."""
+    stub_dir.mkdir(parents=True)
+    stub = stub_dir / "check-pr-mermaid.py"
     stub.write_text(
         "#!/usr/bin/env python3\nimport sys\n"
         f"print({message!r}, file=sys.stderr)\n"
         f"sys.exit({exit_code})\n"
     )
     stub.chmod(0o755)
+    return stub
 
 
-def run_check(guide_path, home):
-    env = {**os.environ, "HOME": str(home)}
+def run_check(guide_path, env=None):
     return subprocess.run(
         [sys.executable, str(SCRIPT), str(guide_path)],
         capture_output=True,
@@ -55,13 +59,20 @@ def run_check(guide_path, home):
     )
 
 
+def run_check_with_stub(guide_path, stub):
+    return subprocess.run(
+        [sys.executable, "-c", RUN_WITH_STUBBED_MERMAID_CHECK, str(SCRIPT), str(stub), str(guide_path)],
+        capture_output=True,
+        text=True,
+    )
+
+
 def check_text(tmp_path, text, mermaid_exit=0, mermaid_message=""):
     """Run check-guide on `text`, mermaid check stubbed."""
-    home = tmp_path / "home"
-    install_fake_mermaid_check(home, mermaid_exit, mermaid_message)
+    stub = install_fake_mermaid_check(tmp_path / "stub", mermaid_exit, mermaid_message)
     guide_path = tmp_path / "guide.md"
     guide_path.write_text(text, encoding="utf-8")
-    return run_check(guide_path, home)
+    return run_check_with_stub(guide_path, stub)
 
 
 def violations(result):
@@ -307,25 +318,28 @@ def test_exits_4_never_passing_when_mmdc_is_missing(tmp_path):
 
 
 def test_exits_2_when_the_guide_file_does_not_exist(tmp_path):
-    home = tmp_path / "home"
-    install_fake_mermaid_check(home, 0, "")
+    stub = install_fake_mermaid_check(tmp_path / "stub", 0, "")
 
-    result = run_check(tmp_path / "missing.md", home)
+    result = run_check_with_stub(tmp_path / "missing.md", stub)
 
     assert result.returncode == 2
     assert "missing.md" in result.stderr
 
 
-def test_the_worked_example_guide_passes_every_check():
-    example = next(
-        (path for path in EXAMPLE_CANDIDATES if path.exists()),
-        None,
-    )
-    assert example is not None, (
-        f"no example guide found in {EXAMPLE_CANDIDATES}"
-    )
+def test_finds_the_mermaid_check_beside_itself_whatever_home_is(tmp_path):
+    guide_path = tmp_path / "guide.md"
+    guide_path.write_text(CLEAN_GUIDE, encoding="utf-8")
+    home = tmp_path / "home-without-unix-utils"
+    home.mkdir()
 
-    result = run_check(example, Path.home())
+    result = run_check(guide_path, {**os.environ, "HOME": str(home)})
+
+    assert "not found" not in result.stderr
+    assert result.returncode == 0
+
+
+def test_the_worked_example_guide_passes_every_check():
+    result = run_check(EXAMPLE_GUIDE)
 
     assert result.stdout == ""
     assert result.returncode == 0
