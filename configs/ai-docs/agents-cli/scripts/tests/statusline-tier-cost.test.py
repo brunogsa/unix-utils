@@ -50,8 +50,8 @@ LAST_ITERATION = (
 
 
 class Session:
-    """A private HOME holding one session transcript, its subagents
-    directory and the fixture catalog binary."""
+    """A private HOME holding one session transcript, its
+    subagents directory and the fixture catalog binary."""
 
     def __init__(self, home):
         self.home = home
@@ -64,8 +64,9 @@ class Session:
         self.rates_cache = home / "model-rates-cache.json"
 
     def env(self, binary=None, **caller_env):
-        """The caller's variables, then this fixture's own pinned
-        timeouts, so a loaded machine cannot decide the figure."""
+        """The caller's variables, then this fixture's own
+        pinned timeouts, so a loaded machine cannot decide the
+        figure."""
         settings = dict(caller_env)
         settings.update({
             "STATUSLINE_CLAUDE_BINARY": binary or self.catalog,
@@ -79,7 +80,8 @@ class Session:
         return self.subagents / f"agent-{name}.jsonl"
 
     def render(self, mode, main_cost=0, transcript=None, **overrides):
-        """`overrides` go to env(), so `binary=` picks the catalog."""
+        """`overrides` go to env(), so `binary=` picks the
+        catalog."""
         payload = {"cost": {"total_cost_usd": main_cost}, "transcript_path": str(transcript or self.transcript)}
         stdin = json.dumps(payload).encode()
         return run_cli([mode], self.env(**overrides), stdin=stdin)
@@ -96,14 +98,16 @@ def replies(path, model, usage_json, count):
 
 
 def advisor_consult_entry(message_id, consult_json):
-    """A main-model reply whose iterations carry one advisor consult."""
+    """A main-model reply whose iterations carry one advisor
+    consult."""
     return '{"type":"assistant","message":{"id":"%s","model":"claude-sonnet-5","usage":{%s,"iterations":[%s,%s,%s]}}}\n' % (
         message_id, MAIN_REPLY_USAGE, FIRST_ITERATION, consult_json, LAST_ITERATION,
     )
 
 
 def make_unscannable(path):
-    """Replace a transcript with a directory so reading it fails."""
+    """Replace a transcript with a directory so reading it
+    fails."""
     if path.exists():
         path.unlink()
     path.mkdir(parents=True)
@@ -337,7 +341,8 @@ class TestSessionCostFailure:
 
 
 def priced_figures(session):
-    """The four figures pricing the session's transcript yields."""
+    """The four figures pricing the session's transcript
+    yields."""
     deadline = proc.Deadline(SANDBOX_SCAN_TIMEOUT_SECS)
     model_rates = rates.read_model_rates(session.env(), SCRIPTS_DIR, deadline)
     figures = pricing.price_transcripts([str(session.transcript)], model_rates, deadline)

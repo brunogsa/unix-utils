@@ -1,4 +1,5 @@
-"""Blackbox tests for the extensionless read-coverage-taxonomy command.
+"""Blackbox tests for the extensionless read-coverage-taxonomy
+command.
 
 Each test runs the real command as a child process with an
 allowlisted environment. The installed layout is a symlinked

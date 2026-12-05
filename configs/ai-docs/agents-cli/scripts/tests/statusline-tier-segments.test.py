@@ -1,6 +1,7 @@
-"""The spend-limit, duration, advisor and filter segments, and the
-whole statusline as settings.json's statusLine command renders it
-through a fake and, when installed, the real ccstatusline."""
+"""The spend-limit, duration, advisor and filter segments, and
+the whole statusline as settings.json's statusLine command
+renders it through a fake and, when installed, the real
+ccstatusline."""
 
 import json
 import os
@@ -50,8 +51,9 @@ def statusline_command():
 
 @pytest.fixture
 def home(tmp_path, fakes):
-    """A private HOME whose PATH starts with a fake `security` that
-    hangs on a secret read, so no test reaches the real Keychain."""
+    """A private HOME whose PATH starts with a fake `security`
+    that hangs on a secret read, so no test reaches the real
+    Keychain."""
     home = make_home(tmp_path)
     write_fake_security(home / "bin", fakes, "hang")
     return home
@@ -119,8 +121,8 @@ def render_duration(home, duration_ms, transcript, now):
 
 
 def policy_scripts_dir(tmp_path, enabled):
-    """A scripts dir holding the policy with ADVISOR_ENABLED forced,
-    or none when `enabled` is None."""
+    """A scripts dir holding the policy with ADVISOR_ENABLED
+    forced, or none when `enabled` is None."""
     scripts_dir = tmp_path / "scripts"
     scripts_dir.mkdir()
     if enabled is not None:

@@ -1,6 +1,7 @@
 """Which Claude may title a tmux window: the --claim-owner,
---is-owner and --release-owner modes, the ownership gate on every
-other mode, and the headless-session guard on the hook modes.
+--is-owner and --release-owner modes, the ownership gate on
+every other mode, and the headless-session guard on the hook
+modes.
 
 Usage:
   ./run-tests.py <this file>
@@ -21,8 +22,8 @@ HEADLESS = "sdk-cli"
 
 
 def two_panes():
-    """A window with a second pane split off the first; the first
-    pane holds the title, already claimed."""
+    """A window with a second pane split off the first; the
+    first pane holds the title, already claimed."""
     window = Window()
     return window, window.tmux.split(FIRST_PANE)
 

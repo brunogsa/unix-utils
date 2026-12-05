@@ -43,8 +43,9 @@ def fakes(tmp_path_factory):
 
 @pytest.fixture
 def home(tmp_path, fakes):
-    """A private HOME whose PATH starts with a fake `security` that
-    hangs on a secret read, so no test reaches the real Keychain."""
+    """A private HOME whose PATH starts with a fake `security`
+    that hangs on a secret read, so no test reaches the real
+    Keychain."""
     home = make_home(tmp_path)
     write_fake_security(home / "bin", fakes, "hang")
     return home

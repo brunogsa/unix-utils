@@ -1,5 +1,5 @@
-"""tmux-window-title's length caps: a 16-char bare title, and the
-16-char head plus 16-char tail a counted title splits into.
+"""tmux-window-title's length caps: a 16-char bare title, and
+the 16-char head plus 16-char tail a counted title splits into.
 
 Usage:
   ./run-tests.py <this file>
@@ -18,7 +18,8 @@ ABSURD_COUNT = "123456789012345678901234567890"
 
 
 def with_injected_counter(window, name, next_title):
-    """Show `name` as the script's own last title, then retitle."""
+    """Show `name` as the script's own last title, then
+    retitle."""
     window.inject_counter(name)
     return window.title(next_title)
 

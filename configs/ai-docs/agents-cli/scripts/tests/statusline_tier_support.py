@@ -1,12 +1,13 @@
-"""Fixtures for the statusline-tier*.test.py suites in this directory.
+"""Fixtures for the statusline-tier*.test.py suites in this
+directory.
 
-`run_cli` calls the package's entry point in-process with a private
-environment. `run_script` runs the real entry script as a child
-process. Fake `security`, `ccburn` and `ccstatusline` binaries are
-written once per session and symlinked into each test's sandbox,
-since this host's endpoint scanner charges seconds for the first
-exec of every new script. No test reaches the real Keychain, the
-real Claude config, or a live service.
+`run_cli` calls the package's entry point in-process with a
+private environment. `run_script` runs the real entry script as
+a child process. Fake `security`, `ccburn` and `ccstatusline`
+binaries are written once per session and symlinked into each
+test's sandbox, since this host's endpoint scanner charges
+seconds for the first exec of every new script. No test reaches
+the real Keychain, the real Claude config, or a live service.
 """
 
 import hashlib
@@ -196,10 +197,10 @@ def make_home(tmp_path):
 
 
 def write_fake_security(bin_dir, fakes, mode, **options):
-    """Install the fake `security` in bin_dir. `mode` is the secret
-    JSON the `-w` read prints, or "hang" for a password prompt
-    that never returns. `options` may set kill_parent, delay or
-    sentinel."""
+    """Install the fake `security` in bin_dir. `mode` is the
+    secret JSON the `-w` read prints, or "hang" for a password
+    prompt that never returns. `options` may set kill_parent,
+    delay or sentinel."""
     settings = {"kill_parent": "", "delay": "0", "sentinel": ""}
     unknown = set(options) - set(settings)
     if unknown:
@@ -237,8 +238,8 @@ def run_script(arguments, env, stdin=b"", timeout=30):
 
 
 def snapshot_statusline_command(settings_path):
-    """settings.json's statusLine.command, or None when the file is
-    unreadable or has none.
+    """settings.json's statusLine.command, or None when the file
+    is unreadable or has none.
 
     Read once per session: every concurrent Claude Code session
     rewrites this file through /model, /effort and /advisor."""

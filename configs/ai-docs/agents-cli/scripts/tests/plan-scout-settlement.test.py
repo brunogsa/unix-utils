@@ -1,4 +1,5 @@
-"""Exercise the settlement planner against exported Scouts and a merged verdict."""
+"""Exercise the settlement planner against exported Scouts and a
+merged verdict."""
 
 import subprocess
 import sys

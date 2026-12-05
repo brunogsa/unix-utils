@@ -1,5 +1,6 @@
-"""tmux-window-title's compaction counter and frozen root, driven
-by --bump-counter and --bump-subagent-counter on a fake tmux window.
+"""tmux-window-title's compaction counter and frozen root,
+driven by --bump-counter and --bump-subagent-counter on a fake
+tmux window.
 
 Usage:
   ./run-tests.py <this file>
