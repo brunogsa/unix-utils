@@ -21,10 +21,9 @@ from quality_metrics_support import SCRIPTS_DIR
 sys.path.insert(0, str(SCRIPTS_DIR))
 
 from quality_metrics import executable_code
-from quality_metrics.executable_code import JS_TS_SUFFIXES, has_no_executable_code
+from quality_metrics.executable_code import JS_TS_SUFFIXES, NODE_TOOLS, has_no_executable_code
 from quality_metrics.tools import ToolError
 
-NODE_TOOLS = SCRIPTS_DIR / "quality_metrics" / "node_tools"
 HAS_PARSER = shutil.which("node") is not None and (NODE_TOOLS / "node_modules" / "typescript").is_dir()
 
 pytestmark = pytest.mark.skipif(

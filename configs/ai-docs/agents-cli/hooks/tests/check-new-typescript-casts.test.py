@@ -10,6 +10,7 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib.util
 import json
 import os
 import shutil
@@ -21,7 +22,20 @@ from pathlib import Path
 
 HOOK = Path(__file__).resolve().parent.parent / "check-new-typescript-casts.py"
 ESLINT_OVERRIDE_VARIABLE = "TYPE_CAST_GUARD_ESLINT"
-DEFAULT_ESLINT = HOOK.parent.parent / "scripts" / "quality_metrics" / "node_tools" / "node_modules" / ".bin" / "eslint"
+LOCAL_NODE_MODULES = HOOK.parent.parent / "scripts" / "quality_metrics" / "node_tools" / "node_modules"
+
+
+def load_tool_paths():
+    path = HOOK.parent / "lib" / "installed_tool_paths.py"
+    spec = importlib.util.spec_from_file_location("installed_tool_paths", path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot build an import spec for {path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+DEFAULT_ESLINT = load_tool_paths().installed_path(LOCAL_NODE_MODULES) / ".bin" / "eslint"
 HAS_ESLINT = bool(os.environ.get(ESLINT_OVERRIDE_VARIABLE)) or DEFAULT_ESLINT.is_file()
 HOOK_TIMEOUT_SECONDS = 60
 CRASH_MESSAGE = "simulated crash reading the call"

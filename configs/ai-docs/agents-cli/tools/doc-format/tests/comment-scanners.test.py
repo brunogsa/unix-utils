@@ -180,7 +180,9 @@ def local_node(monkeypatch):
 
 
 def test_typescript_template_and_astral_characters_keep_comment_boundaries(local_node):
-    if not (FORMATTER / "node_modules" / "typescript").is_dir() and not os.environ.get("NODE_PATH"):
+    from comment_format.typescript import installed_node_modules
+
+    if not (installed_node_modules() / "typescript").is_dir() and not os.environ.get("NODE_PATH"):
         pytest.skip("Install TypeScript beside the formatter or supply NODE_PATH")
     source = 'const x = `\U0001f600${{nested: `value ${fn()}`}.nested} // literal`; // \U0001f600\r\n/* final */'
     assert comment_slices("fixture.ts", source) == ["// \U0001f600", "/* final */"]
@@ -194,6 +196,7 @@ def test_missing_scanner_reports_the_target_and_install_command(local_node, monk
     adapter = tmp_path / "read-typescript-comments.js"
     shutil.copy2(typescript.ADAPTER, adapter)
     monkeypatch.setattr(typescript, "ADAPTER", adapter)
+    monkeypatch.setattr(typescript, "NODE_MODULES", tmp_path / "node_modules")
     target = str(tmp_path / "fixture.ts")
     with pytest.raises(typescript.TypeScriptScannerError, match="no TypeScript with a JS scanner API") as error:
         typescript.scan_typescript_comments("// example", target)

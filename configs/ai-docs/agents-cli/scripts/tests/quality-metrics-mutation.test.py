@@ -25,6 +25,7 @@ from quality_metrics.cannot_run import cannot_run_ask
 from quality_metrics.deadline import run_until
 from quality_metrics.deferred import DEFERRED_LABEL
 from quality_metrics.mutation import (
+    STRYKER,
     BatchResult,
     StrykerTools,
     estimate_javascript_file,
@@ -44,8 +45,6 @@ from quality_metrics.mutation_budget import (
 )
 from quality_metrics.sourcing import MAX_RELATED_SPECS_PER_SOURCE
 from quality_metrics.tools import ToolError
-
-STRYKER = SCRIPTS_DIR / "quality_metrics/node_tools/node_modules/.bin/stryker"
 
 PRICE_SOURCE = """function discount(total) {
   if (total > 100) {

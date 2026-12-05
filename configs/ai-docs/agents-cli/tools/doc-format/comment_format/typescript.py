@@ -7,6 +7,11 @@ from .lexing import CommentRange
 
 
 ADAPTER = Path(__file__).with_name("read-typescript-comments.js")
+NODE_MODULES = Path(__file__).resolve().parent.parent / "node_modules"
+
+
+def installed_node_modules():
+    return NODE_MODULES
 
 
 class TypeScriptScannerError(Exception):

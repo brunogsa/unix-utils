@@ -17,8 +17,9 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 
 from quality_metrics.checked_trees import checked_tree
 from quality_metrics.tools import ToolError
+from quality_metrics.type_check import NODE_TOOLS_BIN
 
-TSC = SCRIPTS_DIR / "quality_metrics/node_tools/node_modules/.bin/tsc"
+TSC = NODE_TOOLS_BIN / "tsc"
 
 
 def test_diff_tree_holds_head_code_base_configs_and_no_added_config(tmp_path):
