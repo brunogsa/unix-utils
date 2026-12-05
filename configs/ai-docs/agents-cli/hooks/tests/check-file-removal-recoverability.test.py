@@ -189,6 +189,35 @@ class TestUnrecoverableTargets:
         assert guard("r''m untracked.md").returncode == BLOCKED
 
 
+class TestFindDeleteHasNoTargetListToCheckForRecoverableCopy:
+    @pytest.mark.parametrize("command", [
+        "find . -name x -delete",
+        "find . -name '*.log' -delete",
+        "/usr/bin/find src -type f -delete",
+        "sudo find . -empty -delete",
+        "git status && find . -name build.log -delete",
+    ])
+    def test_blocks_find_with_the_delete_action_even_over_tracked_or_ignored_files(self, guard, command):
+        assert guard(command).returncode == BLOCKED
+
+    def test_names_find_delete_and_the_rm_way_out_when_blocking(self, guard):
+        result = guard("find . -name '*.log' -delete")
+
+        assert "find -delete" in result.stderr
+        assert "use rm on the named paths" in result.stderr
+
+    @pytest.mark.parametrize("command", [
+        "find . -name delete",
+        "find . -name '*.log' -print",
+        "find . -path ./delete-me -prune",
+    ])
+    def test_allows_find_that_only_names_the_word_delete_without_the_delete_action(self, guard, command):
+        assert guard(command).returncode == ALLOWED
+
+    def test_allows_find_exec_rm_as_before_since_the_guard_never_saw_its_targets(self, guard):
+        assert guard("find . -name '*.log' -exec rm {} +").returncode == ALLOWED
+
+
 class TestInertMentionsOfRm:
     """Commands that only mention rm as data must run: each case
     below was a live false block of an earlier guard."""

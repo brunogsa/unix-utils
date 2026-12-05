@@ -19,6 +19,7 @@ GIT_GUARD_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/check
 DASH_GUARD_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/check-new-en-and-em-dashes.py || exit 2"
 NOTES_GUARD_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/check-subagent-scratchpad-writes.py || exit 2"
 TYPE_CAST_GUARD_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/check-new-typescript-casts.py || exit 2"
+RM_GUARD_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/check-file-removal-recoverability.py || exit 2"
 SECRET_READ_GUARD_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/check-shell-secret-paths.py || exit 2"
 SUBAGENT_MODEL_GUARD_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/check-subagent-dispatch-policy.py || exit 2"
 RENDER_AGENTS_HOOK_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/render-codex-agents-on-edit-or-start.py"
@@ -58,6 +59,10 @@ def test_runs_the_git_guard_on_every_codex_shell_command():
 
 def test_runs_the_secret_read_guard_on_every_codex_shell_command():
     assert SECRET_READ_GUARD_COMMAND in commands_for_matcher("PreToolUse", "Bash")
+
+
+def test_runs_the_rm_guard_on_every_codex_shell_command():
+    assert RM_GUARD_COMMAND in commands_for_matcher("PreToolUse", "Bash")
 
 
 def test_runs_the_tdd_coder_commit_evidence_gate_on_every_codex_shell_command():
