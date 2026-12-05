@@ -91,7 +91,8 @@ def start_new_watch(earlier_state, window_start):
 
 
 def start_watch(pr_keys, *, pr_exists):
-    """Return {"watching": [...], "refused": {pr_key: reason}}."""
+    """Return {"watching": [...], "refused": {pr_key:
+    reason}}."""
     watching = []
     refused = {}
     for watch_key in pr_keys:

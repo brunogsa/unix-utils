@@ -208,12 +208,13 @@ def get_changed_line_set(path):
 
     Called fresh on every invocation - no caching - so a caller
     re-running --fix in a convergence loop always scopes against
-    the file's current diff, not a stale one from an earlier pass.
+    the file's current diff, not a stale one from an earlier
+    pass.
 
-    Raises RuntimeError, naming `path`, when get-changed-lines.py
-    cannot scope the file (not a git work tree, missing file) -
-    the caller must treat that as a hard failure, never as
-    "clean" or "whole file in scope"."""
+    Raises RuntimeError, naming `path`, when
+    get-changed-lines.py cannot scope the file (not a git work
+    tree, missing file) - the caller must treat that as a hard
+    failure, never as "clean" or "whole file in scope"."""
     try:
         return set(get_changed_lines.changed_lines(str(path)))
     except get_changed_lines.ChangedLinesError as error:

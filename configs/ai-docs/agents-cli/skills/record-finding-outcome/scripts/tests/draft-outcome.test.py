@@ -1,4 +1,5 @@
-"""Verify durable draft receipts across separate CLI invocations."""
+"""Verify durable draft receipts across separate CLI
+invocations."""
 
 import json
 import subprocess

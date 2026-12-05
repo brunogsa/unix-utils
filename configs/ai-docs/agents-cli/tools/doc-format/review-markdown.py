@@ -40,7 +40,8 @@ def json_problems(body, original):
 
 
 def format_problems(body, *, original=None):
-    """Return formatting diagnostics, scoped to changes when an original is supplied."""
+    """Return formatting diagnostics, scoped to changes when an
+    original is supplied."""
     lines = body.splitlines()
     if original is None:
         wraps = HARD_WRAP["find_hits"](lines)
