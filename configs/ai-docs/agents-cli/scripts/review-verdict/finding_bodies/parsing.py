@@ -47,9 +47,10 @@ toggle_fence = runpy.run_path(
 
 @dataclass(frozen=True)
 class LineAnchor:
-    """A commit-pinned line range, like a GitHub review comment's
-    location. `text` is the value after the label; the other
-    fields are None when it is off the documented shape."""
+    """A commit-pinned line range, like a GitHub review
+    comment's location. `text` is the value after the label; the
+    other fields are None when it is off the documented
+    shape."""
 
     text: str
     sha: str | None = None

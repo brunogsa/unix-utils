@@ -14,7 +14,8 @@ ISO_8601_UTC = "%Y-%m-%dT%H:%M:%SZ"
 
 
 class NotAnInteger(Exception):
-    """A duration the shell's integer arithmetic would reject."""
+    """A duration the shell's integer arithmetic would
+    reject."""
 
 
 def _opening_lines(transcript_path):
@@ -37,8 +38,9 @@ def _timestamps(lines):
 
 
 def _earliest(timestamps):
-    """jq's `min` over the timestamps, None when it is not a string:
-    true and numbers sort below strings, arrays and objects above."""
+    """jq's `min` over the timestamps, None when it is not a
+    string: true and numbers sort below strings, arrays and
+    objects above."""
     if any(value is True or is_number(value) for value in timestamps):
         return None
     strings = [value for value in timestamps if isinstance(value, str)]
@@ -46,8 +48,8 @@ def _earliest(timestamps):
 
 
 def session_start_epoch(transcript_path):
-    """Epoch seconds of the earliest whole-second timestamp in the
-    transcript's first lines, or None."""
+    """Epoch seconds of the earliest whole-second timestamp in
+    the transcript's first lines, or None."""
     try:
         earliest = _earliest(_timestamps(_opening_lines(transcript_path)))
     except (OSError, JqError):
@@ -74,8 +76,8 @@ def _start_from_duration(payload, now):
 
 def session_duration(payload, now):
     """"· ⏱ 3h\n" for whole elapsed hours, falling back to the
-    payload's total_duration_ms when the transcript has no usable
-    timestamp; "" when neither source has a duration."""
+    payload's total_duration_ms when the transcript has no
+    usable timestamp; "" when neither source has a duration."""
     transcript_path = raw_field(payload, "transcript_path")
     start = session_start_epoch(transcript_path) if transcript_path else None
     if start is None:

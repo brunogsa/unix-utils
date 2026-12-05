@@ -335,7 +335,8 @@ def _split_body(body_lines):
 
 
 def check_finding_format(finding):
-    """Check format of authored finding text while leaving later annotations out."""
+    """Check format of authored finding text while leaving later
+    annotations out."""
     lines = [
         "" if not is_fenced and line.startswith(NON_AUTHORED_PREFIXES) else line
         for line, is_fenced in finding.lines

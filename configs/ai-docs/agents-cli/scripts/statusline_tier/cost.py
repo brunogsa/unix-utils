@@ -1,8 +1,9 @@
 """The session-cost and subagent-cost segments, priced from the
 transcripts the statusline JSON points at.
 
-Each scan runs under STATUSLINE_TRANSCRIPT_SCAN_TIMEOUT_SECS, so a
-huge transcript degrades the figure instead of stalling the row."""
+Each scan runs under STATUSLINE_TRANSCRIPT_SCAN_TIMEOUT_SECS, so
+a huge transcript degrades the figure instead of stalling the
+row."""
 
 import glob
 import os
@@ -21,8 +22,8 @@ JQ_RUNTIME_ERROR = 5
 
 @dataclass
 class Scan:
-    """What one priced scan produced: the shell exit status it maps
-    to, and its figures when it printed any."""
+    """What one priced scan produced: the shell exit status it
+    maps to, and its figures when it printed any."""
 
     status: int
     figures: Optional[Figures]
@@ -88,8 +89,9 @@ def _readable_transcript(payload):
 
 
 def session_cost(payload, env, scripts_dir):
-    """"$12.34" for the main transcript, "~" prefixed when a turn had
-    no known rate; the payload's own total when it cannot be priced."""
+    """"$12.34" for the main transcript, "~" prefixed when a
+    turn had no known rate; the payload's own total when it
+    cannot be priced."""
     transcript_path, is_readable = _readable_transcript(payload)
     figures = _priced([transcript_path], env, scripts_dir).figures if is_readable else None
     if figures is not None:
@@ -112,9 +114,9 @@ def _addendum(main, subagents, has_failed_scan):
 
 def subagent_cost(payload, env, scripts_dir):
     """"+ $12.34" for the sub-agents plus the main transcript's
-    advisor consults; "~" marks a floor, "+ ?" a failed scan with
-    nothing priced, and nothing at all when the sum is under a
-    cent."""
+    advisor consults; "~" marks a floor, "+ ?" a failed scan
+    with nothing priced, and nothing at all when the sum is
+    under a cent."""
     transcript_path, is_readable = _readable_transcript(payload)
     if not transcript_path:
         return ""

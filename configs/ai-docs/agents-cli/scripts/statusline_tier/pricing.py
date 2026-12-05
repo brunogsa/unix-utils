@@ -2,9 +2,10 @@
 catalog rates, split into the executor model's turns and the
 advisor consults nested inside them.
 
-A streamed reply is logged once per content block, all sharing one
-message id and each repeating the usage, so only the last entry per
-id counts. API error lines and half-written lines are skipped."""
+A streamed reply is logged once per content block, all sharing
+one message id and each repeating the usage, so only the last
+entry per id counts. API error lines and half-written lines are
+skipped."""
 
 import re
 from dataclasses import dataclass
@@ -16,7 +17,8 @@ TOKEN_FIELDS = ("input_tokens", "output_tokens", "cache_creation_input_tokens", 
 
 
 class UnreadableTranscript(Exception):
-    """A transcript could not be opened; the rest were still priced."""
+    """A transcript could not be opened; the rest were still
+    priced."""
 
     def __init__(self, figures):
         super().__init__("a transcript could not be read")
@@ -25,8 +27,8 @@ class UnreadableTranscript(Exception):
 
 @dataclass
 class Figures:
-    """Executor cost and unpriced-turn count, then the same for the
-    advisor consults."""
+    """Executor cost and unpriced-turn count, then the same for
+    the advisor consults."""
 
     executor_cost: float
     executor_unpriced: int
@@ -98,7 +100,8 @@ def _is_priced_entry(entry):
 
 
 def last_message_per_id(lines, deadline):
-    """The final logged message for each id, in first-seen order."""
+    """The final logged message for each id, in first-seen
+    order."""
     messages = {}
     for line in lines:
         deadline.check()
@@ -125,8 +128,9 @@ def price_messages(messages, rates):
 
 
 def _read_concatenated(transcript_paths, deadline):
-    """Every readable transcript's bytes run together, as `jq -R`
-    reads several files as one stream, and whether one failed."""
+    """Every readable transcript's bytes run together, as `jq
+    -R` reads several files as one stream, and whether one
+    failed."""
     chunks = []
     has_unreadable = False
     for path in transcript_paths:
@@ -140,8 +144,8 @@ def _read_concatenated(transcript_paths, deadline):
 
 
 def price_transcripts(transcript_paths, rates, deadline):
-    """Figures for the transcripts; UnreadableTranscript carries the
-    figures when one of them could not be read."""
+    """Figures for the transcripts; UnreadableTranscript carries
+    the figures when one of them could not be read."""
     stream, has_unreadable = _read_concatenated(transcript_paths, deadline)
     lines = stream.decode("utf-8", "replace").split("\n")
     figures = price_messages(last_message_per_id(lines, deadline), rates)

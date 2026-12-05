@@ -19,8 +19,9 @@ class TimedOut(Exception):
 
 
 def timeout_secs(env, name):
-    """An unset or empty variable is the default; text `sleep` would
-    reject means no wait at all, as the shell watchdog did."""
+    """An unset or empty variable is the default; text `sleep`
+    would reject means no wait at all, as the shell watchdog
+    did."""
     text = env.get(name, "")
     if text == "":
         return DEFAULT_TIMEOUT_SECS
@@ -53,11 +54,11 @@ def _terminate_group(pid):
 
 
 def run_with_timeout(argv, timeout, env, merge_stderr=False):
-    """Run argv with stdin from /dev/null in its own process group
-    and return (exit status, stdout bytes).
+    """Run argv with stdin from /dev/null in its own process
+    group and return (exit status, stdout bytes).
 
-    On timeout the whole group gets SIGTERM, so a grandchild cannot
-    keep the stdout pipe open past the budget."""
+    On timeout the whole group gets SIGTERM, so a grandchild
+    cannot keep the stdout pipe open past the budget."""
     stderr = subprocess.STDOUT if merge_stderr else subprocess.DEVNULL
     try:
         child = subprocess.Popen(

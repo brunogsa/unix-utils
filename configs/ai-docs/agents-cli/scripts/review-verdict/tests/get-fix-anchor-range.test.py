@@ -67,8 +67,8 @@ def _repo_with_baseline(tmp_path):
 
 
 def _lines_with(replacements, dropped=()):
-    """BASELINE with line N replaced by `replacements[N]` and the
-    line numbers in `dropped` removed."""
+    """BASELINE with line N replaced by `replacements[N]` and
+    the line numbers in `dropped` removed."""
     kept = []
     for number in range(1, 11):
         if number in dropped:

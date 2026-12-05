@@ -1,6 +1,6 @@
-"""Where each segment reads and writes. Every path is overridable
-from the environment, so tests never touch the real credentials,
-caches or Claude Code install."""
+"""Where each segment reads and writes. Every path is
+overridable from the environment, so tests never touch the real
+credentials, caches or Claude Code install."""
 
 import hashlib
 import os
@@ -29,17 +29,17 @@ def model_rates_cache(env):
 
 
 def _entered_directory(path):
-    """What `cd path && pwd` prints, or path itself when it cannot
-    be entered."""
+    """What `cd path && pwd` prints, or path itself when it
+    cannot be entered."""
     if not (os.path.isdir(path) and os.access(path, os.X_OK)):
         return path
     return os.path.normpath(os.path.join(os.getcwd(), path))
 
 
 def usage_cache(env):
-    """ccstatusline's usage cache: `usage-<hash>.json`, where <hash>
-    is the first 16 hex digits of the SHA-256 of the Claude config
-    dir, so each config dir gets its own cache."""
+    """ccstatusline's usage cache: `usage-<hash>.json`, where
+    <hash> is the first 16 hex digits of the SHA-256 of the
+    Claude config dir, so each config dir gets its own cache."""
     explicit = env.get("STATUSLINE_USAGE_CACHE", "")
     if explicit:
         return explicit
@@ -52,9 +52,9 @@ def claude_binary(env):
     """The Claude Code binary whose catalog prices this session,
     symlinks resolved, or None when it does not exist.
 
-    A set STATUSLINE_CLAUDE_BINARY is the only candidate, even when
-    it names nothing, so a test stays isolated from the real
-    install."""
+    A set STATUSLINE_CLAUDE_BINARY is the only candidate, even
+    when it names nothing, so a test stays isolated from the
+    real install."""
     if "STATUSLINE_CLAUDE_BINARY" in env:
         candidate = env["STATUSLINE_CLAUDE_BINARY"]
     else:

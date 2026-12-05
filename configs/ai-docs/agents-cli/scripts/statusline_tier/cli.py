@@ -1,9 +1,9 @@
 """Command-line entry for statusline-tier: one segment per run.
 
 ccstatusline's Custom Command widget runs each segment with
-execSync(), which throws on a non-zero exit and renders a visible
-"[Exit: N]" token. So an unavailable segment exits 0 with empty
-stdout, the widget's omission path."""
+execSync(), which throws on a non-zero exit and renders a
+visible "[Exit: N]" token. So an unavailable segment exits 0
+with empty stdout, the widget's omission path."""
 
 import subprocess
 from dataclasses import dataclass
@@ -20,8 +20,9 @@ ADVISOR_POLICY_SCRIPT = "advisor_policy.py"
 @dataclass
 class Invocation:
     """What one run reads and writes: its environment, a stdin
-    reader, its binary output streams, a wall clock in epoch seconds
-    and the directory holding the helper scripts it runs."""
+    reader, its binary output streams, a wall clock in epoch
+    seconds and the directory holding the helper scripts it
+    runs."""
 
     env: Mapping[str, str]
     read_stdin: Callable[[], bytes]

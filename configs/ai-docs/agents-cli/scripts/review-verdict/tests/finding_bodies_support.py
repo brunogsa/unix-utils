@@ -92,7 +92,8 @@ ANCHOR_FROM_LOCATION = object()
 
 def anchor_line(location, sha=REVIEWED_SHA, side="RIGHT", label="**Anchor**"):
     """The anchor line of `location`, `path:start-end` or
-    `path:line`, e.g. `**Anchor**: <sha> src/fees.py:42-42 RIGHT`."""
+    `path:line`, e.g. `**Anchor**: <sha> src/fees.py:42-42
+    RIGHT`."""
     path, _, lines = location.partition(":")
     line_range = lines if "-" in lines else f"{lines or 1}-{lines or 1}"
     return f"{label}: {sha} {path}:{line_range} {side}"
