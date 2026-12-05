@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# check-subagent-scratchpad-writes - Deny a subagent's Write/Edit to the
-# main session's scratchpad notes.md.
+# check-subagent-scratchpad-writes - Deny a subagent's
+# Write/Edit to the main session's scratchpad notes.md.
 #
 # Usage (PreToolUse hook, every write-capable tool's matcher
 # in settings.json):
@@ -37,7 +37,8 @@ def names_scratchpad_notes(path):
 
 
 def get_folded_spelling(path):
-    # APFS matches file names case- and normalization-insensitively.
+    # APFS matches file names case- and
+    # normalization-insensitively.
     return unicodedata.normalize("NFC", path).casefold()
 
 

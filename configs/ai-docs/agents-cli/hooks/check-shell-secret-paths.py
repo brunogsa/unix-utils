@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-# check-shell-secret-paths - Deny a shell command naming a secret path.
+# check-shell-secret-paths - Deny a shell command naming a
+# secret path.
 #
 # Usage (Codex PreToolUse hook, matcher Bash):
 #   check-shell-secret-paths.py < tool-call.json

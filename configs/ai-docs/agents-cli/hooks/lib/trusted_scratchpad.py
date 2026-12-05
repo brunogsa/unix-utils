@@ -23,7 +23,8 @@ def untrusted_reason(status):
 
 
 def open_trusted_dir(path, *, note_skipped):
-    # The dir fd pins the checked dir, so a swap after the check cannot redirect the file reads.
+    # The dir fd pins the checked dir, so a swap after the check
+    # cannot redirect the file reads.
     try:
         fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     except FileNotFoundError:
@@ -37,7 +38,8 @@ def open_trusted_dir(path, *, note_skipped):
 
 
 def read_trusted_file(dir_fd, path, *, note_skipped):
-    # O_NONBLOCK keeps a planted FIFO from hanging the session start.
+    # O_NONBLOCK keeps a planted FIFO from hanging the session
+    # start.
     try:
         fd = os.open(path.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dir_fd)
     except FileNotFoundError:

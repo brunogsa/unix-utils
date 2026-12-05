@@ -2088,6 +2088,7 @@ def get_stamp_problem(
             f"{evidence_path}'s GREEN capture started before its RED or NEVER-RED capture finished; "
             "let the RED or NEVER-RED capture finish before launching its GREEN capture"
         )
+
     # A vouched RED ran in tdd-red-verifier's transcript, so its
     # finish is the later of its header time and its RED commit.
     red_finished_at = max((vouch.red_finished_at for vouch in vouches), default=None)
@@ -2225,7 +2226,8 @@ def get_raw_log_problem(
     evidence_path: Path, records: list[dict], vouched_logs: dict[str, red_proof.RedVouch]
 ) -> str | None:
     # A tail of 40 lines or a typed summary can hide why a run
-    # failed, so each RED entry's verdict comes from its full log.
+    # failed, so each RED entry's verdict comes from its full
+    # log.
     for header, body, log_path in get_red_captures(evidence_path, records, vouched_logs):
         problem = get_raw_log_copy_problem(header, body, log_path)
         if problem is not None:
@@ -2358,6 +2360,7 @@ def get_red_commit_paths_problem(command: str, cwd: str | None, red_finished_at:
         )
     directory, paths = committed
     chain_dir = Path(str(cwd), directory or ".")
+
     # git add reads a dir, an option or pathspec magic as more
     # than the one file whose mtime this check reads.
     unprovable = next(

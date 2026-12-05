@@ -52,15 +52,18 @@ LABEL_OPTION = "--label"
 END_OF_OPTIONS = "--"
 RUN_LABEL = re.compile(r"[A-Za-z0-9._-]+")
 RED_DIGEST_PREFIX = "RED sha256: "
-# git joins -m paragraphs with a blank line, so the two lines may
-# share one paragraph or sit in consecutive ones.
+
+# git joins -m paragraphs with a blank line, so the two lines
+# may share one paragraph or sit in consecutive ones.
 RED_PROOF_LINES = re.compile(r"^RED output: (\S+)\n\n?RED sha256: ([0-9a-f]{64})$", re.MULTILINE)
 RED_DIGEST_LINE_GREP = f"--grep=^{RED_DIGEST_PREFIX}"
-# Each commit prints as <separator><committer epoch>, its message,
-# a NUL, then the paths --name-only lists.
+
+# Each commit prints as <separator><committer epoch>, its
+# message, a NUL, then the paths --name-only lists.
 COMMIT_SEPARATOR = "\x1e"
 MESSAGE_END = "\x00"
 RED_COMMIT_FORMAT = "--format=%x1e%ct%n%B%x00"
+
 # The capture script's documented log paths sit in a scratchpad
 # under /tmp, never in the repo whose tree the agent edits.
 RAW_LOG_ROOT = Path("/tmp")
@@ -98,6 +101,7 @@ class RedCommit(NamedTuple):
 
 class RedVouch(NamedTuple):
     log_path: str
+
     # The later of the RED entry's header time and its RED
     # commit's committer date, which its committer can set.
     red_finished_at: datetime
@@ -175,8 +179,8 @@ def get_vouched_red_logs(
 
 def get_unpinned_digest_lines(command: str, log_digests: list[str]) -> list[str]:
     # The verifier's RED commit message must carry every sha256
-    # its RED entries recorded, since the GREEN step trusts those
-    # entries only through that committed text.
+    # its RED entries recorded, since the GREEN step trusts
+    # those entries only through that committed text.
     pinned_lines = [f"{RED_DIGEST_PREFIX}{digest}" for digest in log_digests]
     return [line for line in pinned_lines if line not in command]
 
@@ -193,9 +197,9 @@ def is_launched_after(launched_at: object, moment: datetime) -> bool:
 
 def read_regular_file(path: Path) -> tuple[bytes, float]:
     # Returns the bytes and mtime of a regular file, reading at
-    # most RAW_LOG_SIZE_CAP_BYTES. A symlink, a FIFO, a device or
-    # a larger file raises OSError, which the caller reports as
-    # unreadable.
+    # most RAW_LOG_SIZE_CAP_BYTES.
+    # A symlink, a FIFO, a device or a larger file raises
+    # OSError, which the caller reports as unreadable.
     descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     try:
         status = os.fstat(descriptor)
@@ -220,8 +224,10 @@ def get_red_pin_dir() -> Path:
 def names_red_pin_store(command: str) -> bool:
     if RED_PIN_DIR_ENV in command:
         return True
+
     # The leaf alone catches a path reached from the store's
-    # parent, and macOS's default APFS volume ignores letter case.
+    # parent, and macOS's default APFS volume ignores letter
+    # case.
     pin_dir = os.path.normpath(get_red_pin_dir())
     leaf_names = sorted({os.path.basename(pin_dir), os.path.basename(os.path.realpath(pin_dir))})
     leaf_pattern = "|".join(re.escape(leaf_name) for leaf_name in leaf_names)

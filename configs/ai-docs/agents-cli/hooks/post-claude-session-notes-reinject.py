@@ -22,7 +22,10 @@ def scratchpad_from_stdin(stdin):
     payload = json.loads(stdin.read())
     if not isinstance(payload, dict):
         raise ValueError(f"SessionStart stdin is not a JSON object: {payload!r}")
-    # scratchpad_dir is absent when the session has no scratchpad: https://code.claude.com/docs/en/hooks#common-input-fields
+
+    # scratchpad_dir is absent when the session has no
+    # scratchpad:
+    # https://code.claude.com/docs/en/hooks#common-input-fields
     scratchpad_dir = payload.get("scratchpad_dir")
     if not isinstance(scratchpad_dir, str) or not os.path.isabs(scratchpad_dir):
         return None

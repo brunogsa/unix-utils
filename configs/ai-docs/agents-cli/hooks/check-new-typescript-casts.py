@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-# check-new-typescript-casts - Deny net-new TypeScript type casts in a
+# check-new-typescript-casts - Deny net-new TypeScript type
+# casts in a
 #   tool call.
 #
 # Usage (PreToolUse hook, matcher set in settings.json and

@@ -1,7 +1,9 @@
 import re
 
 # The shell expands nothing inside single quotes, so a quoted
-# -m value holding a backtick, #, $, a glob or && stages nothing.
+# -m value holding a backtick, #, $, a glob or && stages
+# nothing.
+#
 # Any $(, backtick or $' that could make such a span non-literal
 # sits outside it, so the masked text still shows it.
 MESSAGE_OPTION_BEFORE = re.compile(r"(?:^|[ \t])(?:-m[ \t]+|--message[ \t]+|--message=)\Z")

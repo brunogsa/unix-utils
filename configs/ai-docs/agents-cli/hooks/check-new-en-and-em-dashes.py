@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-# check-new-en-and-em-dashes - Deny net-new em and en dashes in a tool call.
+# check-new-en-and-em-dashes - Deny net-new em and en dashes in
+# a tool call.
 #
 # Usage (PreToolUse hook, matcher set in settings.json):
 #   check-new-en-and-em-dashes.py < tool-call.json
