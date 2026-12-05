@@ -52,12 +52,8 @@ A gap in evidence, or an ambiguity those steps' rules don't cover, becomes an un
   - Single PR plan or no plan resolved → omit `_pr<N>`, auto-resolved.
   - Count the entries with `/read-plan-tasks pr-breakdown <plan>`, one line per `PR-N`; 2+ → open question **(B) Which PR-N**, setting `<N>` to that number.
 
-- **Resolve the base ref and GitHub base branch.** The default ref comes from
-  `~/unix-utils/configs/ai-docs/agents-cli/scripts/resolve-base-ref.py`.
-  - For a shortened automatic ref, run
-    `git rev-parse --symbolic-full-name --verify "<base-ref>"`. Remove the
-    `refs/remotes/origin/` or `refs/heads/` prefix from the full ref to obtain
-    the branch name used by GitHub and `git fetch`.
+- **Resolve the base ref and GitHub base branch.** The default ref comes from `~/unix-utils/configs/ai-docs/agents-cli/scripts/resolve-base-ref.py`.
+  - For a shortened ref, run `git rev-parse --symbolic-full-name --verify "<base-ref>"` and strip `refs/remotes/origin/` or `refs/heads/` to get the GitHub branch name.
 
   - If no comparison base resolves, stop before digest collection and request the intended base ref.
 
@@ -68,8 +64,7 @@ A gap in evidence, or an ambiguity those steps' rules don't cover, becomes an un
   - Resolution, digest-scoping, and hand-off rules: [`references/parent-arg.md`](references/parent-arg.md).
 
 - **Delegate diff/log reading to a subagent, and start it HERE** -- dispatch `agent(subAgent=changes-gatherer, title=Gather PR changes digest)` in the background, then continue into the interview below without waiting on it.
-  - Give it the base ref, the branch name on origin, and an absolute artifact
-    path in the session scratchpad (`<scratchpad>/pr-changes.txt`).
+  - Give it the base ref, the branch name on origin, and an absolute artifact path (`<scratchpad>/pr-changes.txt`).
 
   - It writes the full commit log and diff there and returns only the **changes digest** (`references/changes-digest.md`).
 
@@ -103,7 +98,7 @@ A gap in evidence, or an ambiguity those steps' rules don't cover, becomes an un
 
 **All four gates belong to the agent - never re-run them here, and never hand-fix its prose.**
 
-- It loops `check-pr-page-fit.py`, `check-pr-evidence.py` and the shared harness `check-pr-mermaid.py` until all pass, so a main-session re-run re-measures an already-measured file and pays for a second dispatch.
+- It loops `check-pr-page-fit.py`, `check-pr-evidence.py` and `check-pr-mermaid.py` until all pass, so a main-session re-run only re-measures a measured file.
 
 - **The agent fixes density itself** -- never send the file back for it.
   - File no `[Scout]` for the unsplittable lines it reports.
@@ -179,14 +174,11 @@ What to write, how to evidence it, and how to format it: [`references/writing-st
 
 - **With a spec and a plan, run `scripts/check-pr-criteria.py check-body pr_<slug>_pr<N>.final.md <spec> <plan> <PR-N>` before pushing** -- exit 1 names each miss; re-dispatch step 3's agent with them.
   - It fails when Evidências misses or misquotes this PR's criteria, lists another PR's, or the stack-position or out-of-scope part is missing.
-  - Why: a stacked PR's reader must know which criteria it proves and what is deliberately out of scope, and no other gate compares the body with the plan.
+  - Why: no other gate compares the body with the plan.
 
-- **Push the branch here, never earlier.** Use the
-  [feature-branch push form](../commit-standards/SKILL.md), with `-u` when it has no upstream.
+- **Push the branch here, never earlier.** Use the [feature-branch push form](../commit-standards/SKILL.md), with `-u` when it has no upstream.
 
-  - The push is the run's first outward-facing act - it fires CI and makes the branch visible, while every step above only writes local files.
-
-  - Pushing in step 1 would leave a remote branch behind whenever a compose or gate failed.
+  - The push fires CI and publishes the branch, so pushing earlier would leave a remote branch behind whenever a compose or gate failed.
 
 - **Create the PR as a draft with no chat-side review gate** -- `gh pr create --draft --title "<title>" --body-file pr_<slug>_pr<N>.final.md --base <base-branch>`.
 
@@ -194,13 +186,12 @@ What to write, how to evidence it, and how to format it: [`references/writing-st
     - Without it `gh` prompts for a title, and this session is not a TTY.
 
   - `<base-branch>` is the GitHub branch name from step 1. Omit the flag when empty.
-    - For a `<parent>` run, pass the parent's head branch verbatim, including
-      any `origin/` in its name.
+    - For a `<parent>` run, pass the parent's head branch verbatim, including any `origin/` in its name.
 
   - The user reviews on GitHub, where the rendered body is the artifact they will judge; a chat-side approval would review a different one.
 
   - **Branch already has an open PR** (`gh pr create` errors that one exists) → not a failure: take that PR's number and continue to step 5.
-    - This is the "or update" half of the description; without it a re-run dead-ends, wasting steps 1-3's two paid dispatches.
+    - Without it a re-run dead-ends, wasting steps 1-3's two dispatches.
 
 - Return the PR URL. The authored description already contains the guide.
 

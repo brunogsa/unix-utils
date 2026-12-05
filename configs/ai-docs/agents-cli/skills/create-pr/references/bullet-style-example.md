@@ -29,8 +29,7 @@ Bad:
 - **WARNING:** criar o secret X em QA, Stage e Prod, pois o Terraform não cria e sem ele o pod falha no boot ...
 ```
 
-That is one 220-word line, far over the density cap.
-A long `**DECISION:**` or `**WARNING:**` callout never lands whole.
+That is one 220-word line, far over the density cap. A long `**DECISION:**` or `**WARNING:**` callout never lands whole.
 
 Good:
 
@@ -39,3 +38,19 @@ Good:
   - O Terraform não cria o secret.
   - Sem ele, o pod falha no boot.
 ```
+
+Split any pasted plan/spec line over the density cap the same way: a lead line plus sub-bullets.
+
+- Cap per `check-density.py`: 256 chars / 32 words for a bullet, 512 / 64 for prose.
+
+- Keep every fact, one thought per sub-bullet, no rewording - verbatim means the content, not the line shape.
+
+## Breaking an over-long paragraph
+
+Bad (6 sentences, one topic, no break -- still unreadable):
+
+```markdown
+ABC-574 lets PIC operators declare professor material in `materiais[]` entries. Only Oracle EBS documents a sync flow for it. SAP B1 and Raízes have none, so a `professores[]` payload reaches their mappers undefined. SGE differs: it documents a "no professor material" rule. Its mapper never reads `professores`. So SGE was already safe from that ambiguity.
+```
+
+Good: break it after "…undefined." and after "…never reads `professores`." - three paragraphs of 3, 2, and 1 sentences.
