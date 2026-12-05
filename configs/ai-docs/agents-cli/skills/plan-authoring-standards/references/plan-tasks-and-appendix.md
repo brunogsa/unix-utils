@@ -120,7 +120,7 @@ PR slicing (set by the user on 2026-11-06; replaces the earlier "prefer independ
   - [Why] A PDP decision blocked every PR above PR-2. Regrouping cut the longest chain from eight to four.
 
 - [Instruction] If a PR's refactors total over 2 files or 64 lines (insertions plus deletions), give them their own PR ahead of the behavior PR; else they stay isolated commits there.
-  - [Why] A refactor inside a behavior PR hides the behavior change, while a refactor-only PR is reviewed by "existing tests still pass".
+  - [Why] A refactor inside a behavior PR hides the behavior change; a refactor-only PR reviews as "existing tests pass".
 
   - [Example] SmartBear's Cisco study: 200-400 lines per review, about 400 at most (https://smartbear.com/learn/code-review/best-practices-for-peer-code-review/).
 
