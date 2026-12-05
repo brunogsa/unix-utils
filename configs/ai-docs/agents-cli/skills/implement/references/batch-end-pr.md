@@ -16,7 +16,7 @@ Only when `pr.wanted: true` (§1.2). Skip this section otherwise.
 
 It composes the body and creates (or updates) the PR - the orchestrator never writes a body.
 
-- **CRITICAL: `pr-creator`, never `core:pr-creator`** - the agent list carries both; `core:pr-creator` is a different, unrelated agent (a generic GitHub PR opener with no create-pr-skill awareness).
+- **CRITICAL: `pr-creator`, never `core:pr-creator`** - the agent list carries both; `core:pr-creator` is an unrelated generic GitHub PR opener with no create-pr-skill awareness.
 
   It ignores every requirement below.
 
@@ -56,10 +56,7 @@ A pushed branch with no PR is normal: pushing doesn't depend on a PR being wante
 
     - **`<base-branch>` is the literal parent PR branch for a dependent PR.**
 
-      Read its PR Breakdown entry's `Branch:` field verbatim. The fail-fast
-      stop predicate guarantees the parent's batch-end push already wrote it.
-      Give the composer the parent branch's
-      `refs/remotes/origin/<parent-branch>` as its base ref for Git.
+      Read its PR Breakdown entry's `Branch:` field verbatim; the fail-fast stop predicate guarantees the parent's push wrote it. Give the composer `refs/remotes/origin/<parent-branch>` as its Git base ref.
 
       - Targeting the confirmed base instead shows the parent's commits inside this PR's diff until the parent merges.
 

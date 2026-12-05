@@ -70,11 +70,11 @@ Keep §1.2's worktree for the human. `run-tasks-in-worktrees` owns its own workt
 
 **Run §1 and §2 once** before execution. §3 starts each unit.
 
-**Add a lightweight tasklist tracking entry for any §1.4-§1.6 step before running it**, when that step takes non-trivial wall-clock (worktree creation, dependency install/build, baseline capture) - flip it `in_progress`/`completed` around the step.
+**Track each slow §1.4-§1.6 step (worktree creation, dependency install/build, baseline capture) as a tasklist entry before running it**, flipped `in_progress`/`completed` around the step.
 
 ### 1.1. Locate the plan (and spec)
 
-If the requested plan was approved in chat, use [track-session-tasks](../track-session-tasks/SKILL.md) to record its approved tasks and [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) to dispatch them in dependency order. Carry forward the approved scope and verification, then report the results. The numbered procedure below is for file-based plans.
+If the requested plan was approved in chat, use [track-session-tasks](../track-session-tasks/SKILL.md) to record its approved tasks and [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) to dispatch them in dependency order. Carry forward the approved scope and verification, then report the results.
 
 Otherwise, glob in CWD (top-level only):
 
@@ -89,7 +89,7 @@ Resolve candidates with this decision tree - it never prompts; ambiguity becomes
 - **No plan found** → §1.2 asks for the path; if none provided, **hard-stop** with nothing executed, naming `to-plan` as how to produce one.
 - **Plan but no spec** → proceed plan-only, spec is optional context.
 
-`implement`'s one Linear write is §3.4's: when a task starts, assign its PR's issue to the user and set it In Progress. Every other Linear write belongs to `sdd-to-linear`, and `implement` runs no drift detection. It has no module opt-in to offer on any machine, so it never asks one - §3.4's claim runs whenever the Linear module is enabled.
+`implement`'s one Linear write is §3.4's: a starting task's PR issue is assigned to the user and set In Progress whenever the Linear module is enabled, with no opt-in question. Every other Linear write belongs to `sdd-to-linear`; `implement` runs no drift detection.
 
 ### 1.2. Pre-flight defaults, stated - never asked
 
@@ -130,7 +130,7 @@ Use the listed defaults unless the developer already chose otherwise in the invo
 
   For an explicit branch override, validate the literal with `git check-ref-format "refs/heads/<branch>"`.
 
-  Verify `refs/heads/<branch>` exists, falling back to `refs/remotes/origin/<branch>` only when the local branch is absent.
+  Verify `refs/heads/<branch>` exists, else fall back to `refs/remotes/origin/<branch>`.
 
   Stop if neither exists. Save the exact Git ref and the literal override in the state file for batch-end PR dispatch.
 
@@ -151,11 +151,9 @@ Run all three checkers on the resolved plan, before §2 seeds anything:
 ~/unix-utils/configs/ai-docs/agents-cli/scripts/read-plan-tasks validate <plan-file>
 ```
 
-The first two validate one graph each in isolation - the Task Breakdown's, and the PR Breakdown's.
+The first two validate the Task Breakdown's and the PR Breakdown's graphs, each in isolation.
 
-A plan can pass both and still be wrong: an early-PR task can depend on a later-PR task never listed.
-
-§2.3's "absent id counts as satisfied" rule then dispatches it early - caught only by `/read-plan-tasks validate-projection`.
+A plan can pass both while an early-PR task depends on an unlisted later-PR task, which §2.3's "absent id counts as satisfied" rule dispatches early - only `/read-plan-tasks validate-projection` catches it.
 
 **All three run once per invocation, PR-label or not** - never again per task, per PR, or on retry.
 
@@ -195,9 +193,7 @@ Create one entry for **every** task-id the run resolved - never just the first. 
 
 On a PR-label run, prefix each subject with its owning label: `PR-2 · 5. <task title>`.
 
-The tasklist carries **status only** - attempt counts, gate outcomes, and fix SHAs live in the JSON state file (§2.3).
-
-The tasklist stores task status. The verdict script and Stop hook read the JSON state file for execution details.
+The tasklist carries **status only** - attempt counts, gate outcomes, and fix SHAs live in the JSON state file (§2.3), which the verdict script and Stop hook read.
 
 ### 2.2. One reminder per batch-end step this run will perform (they survive compaction)
 
@@ -205,7 +201,7 @@ After a batch's task entries, seed a **separate** `[Reminder]` entry per AGENTS.
 
 Never one shared chain: one `completed` flag per task would hide step-level skips and failures.
 
-**A step §1.2 turned off gets no entry at all** - not seeded, not seeded-then-skipped:
+**A step §1.2 turned off gets no entry at all** - not seeded, not seeded-then-skipped; only the §8.4 package records its skip:
 
 ```
 §8.1 (push, record the branch) - always seed
@@ -223,8 +219,6 @@ Prefix each with the owning `PR-N ·` on a PR-label run.
 
 Flip each to `in_progress` when its step starts and `completed` when it lands. The push reminder completes as skipped only when get-push-route.py prints by-hand.
 
-A turned-off step's skip is recorded only in the batch-end package (§8.4), never as a tasklist entry.
-
 Keep the subjects free of run-specific values like `BATCH_BASE_SHA` - a subject needing them couldn't be seeded upfront.
 
 ### 2.3. Write the state files and notes.md - now, then keep them current
@@ -241,9 +235,7 @@ Each state file's shape and field meanings live in [`references/state-file.md`](
 
 **Update both artifacts as they go** - every flip, attempt, verdict, report path, and block; a compaction or kill keeps only what's on disk.
 
-Interrupted task execution restarts with a fresh state file.
-
-One leftover is reported first, not deleted silently: phase `watching` means the session closed during the nested watch.
+Interrupted task execution restarts with a fresh state file, except a leftover in phase `watching`, meaning the session closed during the nested watch.
 
 Report it as "interrupted", write phase `presented`, and resume nothing, per [`references/watch-after-push.md`](references/watch-after-push.md).
 
@@ -309,9 +301,7 @@ When a helper or drift surfaces mid-task, the subagent inserts new RED-GREEN lin
 
 ### 4.0. Pick the lane, per task
 
-Run `/read-plan-tasks planned-tests <plan-path> <task-N>` before dispatch.
-Non-empty stdout routes to `tdd-coder` (§4.1). Empty stdout routes to [`direct-coder`](references/direct-coder-dispatch.md).
-See the [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) for the rationale.
+Run `/read-plan-tasks planned-tests <plan-path> <task-N>` before dispatch: non-empty stdout routes to `tdd-coder` (§4.1), empty to [`direct-coder`](references/direct-coder-dispatch.md). [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) gives the rationale.
 
 A tdd-coder-lane task runs one `tdd-coder` dispatch by default. When its plan entry sets `tdd-mode: per-layer`, run [`references/per-layer-tdd-dispatch.md`](references/per-layer-tdd-dispatch.md) instead: three dispatches per layer, with RED judged by `tdd-red-verifier`, never by you.
 
@@ -323,7 +313,7 @@ Exit 1 (malformed task section) is a plan defect, not a lane choice - stop, per 
 
 Spawn one fresh-context `agent(subAgent=<lane>, title=Implement task <N>: <task subject>)` per task, in the background - only a background dispatch can carry the Monitor cap below.
 
-Model is omitted: each agent file pins its own model and the check-subagent-dispatch-policy hook enforces it.
+Omit the model: each agent file pins it, enforced by the check-subagent-dispatch-policy hook.
 
 Cap the dispatch with a 30-minute `Monitor` timeout (`timeout_ms: 1800000` - the tool's maximum).
 
@@ -333,9 +323,7 @@ Before the first dispatch that needs it, load [`references/coder-metrics-check.m
 
 Both coders run `comment-gatekeeper` before every commit that adds a comment; [`references/comment-gate.md`](references/comment-gate.md) covers what its verdict means for acceptance.
 
-The subagent runs the per-task lifecycle. Its invariant discipline lives in its own agent file: `tdd-coder.md` or `direct-coder.md`.
-
-The prompt pushes only the per-task data below.
+The subagent's own agent file, `tdd-coder.md` or `direct-coder.md`, owns the per-task lifecycle; the prompt pushes only the per-task data below.
 
 ### 4.1. Context contract - tdd-coder lane
 
