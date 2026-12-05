@@ -51,7 +51,9 @@ class CommentReport:
     sentence_breaks: list[int]
     bullet_spacing: list[int]
     bullet_blanks: list[int]
-    # 0-based (first, last) line indexes of each width-only docstring.
+
+    # 0-based (first, last) line indexes of each width-only
+    # docstring.
     docstrings: list[tuple[int, int]] = field(default_factory=list)
 
 

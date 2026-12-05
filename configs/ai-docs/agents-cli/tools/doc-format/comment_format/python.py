@@ -13,8 +13,9 @@ from .lexing import (
 
 QUOTES = frozenset(("'", '"'))
 DOCSTRING_OPENING = re.compile(r"([ \t]*)([rRuU]?)(\"\"\"|''')")
-# Prose lines that start a structure (bullet, doctest, field, rst
-# directive, table, fence, commented-out code): a docstring
+
+# Prose lines that start a structure (bullet, doctest, field,
+# rst directive, table, fence, commented-out code): a docstring
 # paragraph holding one is never re-wrapped, and a wrap never
 # starts a line with one.
 DOCSTRING_STRUCTURE = re.compile(
@@ -108,9 +109,10 @@ def scan_python_docstrings(text: str) -> list[CommentRange]:
 
 
 def _prose_content(index: int, text: str, indent: str) -> str | None:
-    # Content of a line that is plain prose at the body indent, or
-    # None for a blank, deeper, tabbed, double-spaced, or structural
-    # line. The first line starts after the opening quotes.
+    # Content of a line that is plain prose at the body indent,
+    # or None for a blank, deeper, tabbed, double-spaced, or
+    # structural line. The first line starts after the opening
+    # quotes.
     if index == 0:
         content = text
     elif text.startswith(indent):
@@ -143,8 +145,9 @@ def _fill(words: list[str], first_prefix: str, rest_prefix: str, max_chars: int)
             has_words = True
             continue
         candidate = current + " " + word
-        # A structural word never starts a line, so it stays on the
-        # line before even when that line runs past the cap.
+
+        # A structural word never starts a line, so it stays on
+        # the line before even when that line runs past the cap.
         if utf16_length(candidate) <= max_chars or DOCSTRING_STRUCTURE.match(word + " "):
             current = candidate
         else:
@@ -155,14 +158,15 @@ def _fill(words: list[str], first_prefix: str, rest_prefix: str, max_chars: int)
 
 
 def wrap_docstring(lines: list[str], over: set[int], max_chars: int) -> list[str] | None:
-    """Re-wrap the over-cap prose paragraphs of one Python docstring.
+    """Re-wrap the over-cap prose paragraphs of a Python
+    docstring.
 
-    `lines` are the source lines the docstring spans and `over`
-    holds the 0-based indexes into `lines` that exceed the cap.
-    Only the line breaks of paragraphs that hold an over-cap line
-    change. Returns None when nothing changes or the docstring is
-    not a shape this rewraps; the word sequence is checked before a
-    result is returned.
+    `lines` are the source lines the docstring spans and
+    `over` holds the 0-based indexes into `lines` that exceed
+    the cap. Only the line breaks of paragraphs that hold an
+    over-cap line change. Returns None when nothing changes or
+    the docstring is not a shape this rewraps; the word
+    sequence is checked before a result is returned.
     """
     head = DOCSTRING_OPENING.match(lines[0])
     if head is None:

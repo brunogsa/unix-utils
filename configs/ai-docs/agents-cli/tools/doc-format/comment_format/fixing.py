@@ -86,7 +86,9 @@ def _repair_width(report: CommentReport, max_chars: int) -> bool:
 
 def _repair_docstring_width(report: CommentReport, max_chars: int) -> bool:
     changed = False
-    # Bottom-up, so a rewrap never shifts a docstring still to come.
+
+    # Bottom-up, so a rewrap never shifts a docstring still to
+    # come.
     for first, last in sorted(report.docstrings, reverse=True):
         over = {item.line - 1 - first for item in report.width if first <= item.line - 1 <= last}
         if not over:
