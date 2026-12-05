@@ -226,3 +226,28 @@ def test_fractional_paragraph_limit_reports_residue_without_splitting(tmp_path):
     assert result.stdout == b"== release.py\nPARAGRAPH 1-4:4\n"
     assert result.stderr == b""
     assert (tmp_path / name).read_bytes() == original
+
+
+def test_fix_rewraps_over_cap_docstring_prose_and_keeps_its_bullets(tmp_path):
+    name = "release.py"
+    original = (
+        b'def run():\n'
+        b'    """Explain how the batch wrapper decides when a step may run again.\n'
+        b'\n'
+        b'    - bullet item kept on its own line even though it is long here.\n'
+        b'    """\n'
+    )
+    (tmp_path / name).write_bytes(original)
+
+    result = run_checker(tmp_path, "--fix", "--max-chars", "40", name)
+
+    assert (result.returncode, result.stderr) == (1, b"")
+    assert result.stdout == b"== release.py\nWIDTH 5:67\n"
+    assert (tmp_path / name).read_bytes() == (
+        b'def run():\n'
+        b'    """Explain how the batch wrapper\n'
+        b'    decides when a step may run again.\n'
+        b'\n'
+        b'    - bullet item kept on its own line even though it is long here.\n'
+        b'    """\n'
+    )

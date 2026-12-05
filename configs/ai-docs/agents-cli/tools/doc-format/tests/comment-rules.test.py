@@ -107,7 +107,9 @@ def test_scoped_paragraph_reporting_uses_overlap_and_repair_requires_all_lines()
             '#\n# https://example.com/keep-this-url',
             24,
             4,
-            '"""An over-long docstring stays intact."""\n'
+            '"""An over-long\n'
+            'docstring stays\n'
+            'intact."""\n'
             'value = "# string literal"  # trailing comment stays\n'
             '\n# Usage:\n#   python --verbose --label "two words"\n'
             '#\n# https://example.com/keep-this-url',

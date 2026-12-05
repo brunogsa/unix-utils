@@ -1,6 +1,7 @@
 from collections.abc import Callable, Iterator
 
 from .lexing import JS_WHITESPACE
+from .python import wrap_docstring
 from .rules import BULLET, CommentReport, ParagraphViolation, comment_text, ends_sentence
 from .wrapping import flow_unit, render_comment_line, split_comment_line, wrap_unit
 
@@ -83,6 +84,20 @@ def _repair_width(report: CommentReport, max_chars: int) -> bool:
     return bool(repairs)
 
 
+def _repair_docstring_width(report: CommentReport, max_chars: int) -> bool:
+    changed = False
+    # Bottom-up, so a rewrap never shifts a docstring still to come.
+    for first, last in sorted(report.docstrings, reverse=True):
+        over = {item.line - 1 - first for item in report.width if first <= item.line - 1 <= last}
+        if not over:
+            continue
+        wrapped = wrap_docstring(report.lines[first:last + 1], over, max_chars)
+        if wrapped is not None:
+            report.lines[first:last + 1] = wrapped
+            changed = True
+    return changed
+
+
 def _repair_bullet_blanks(report: CommentReport) -> bool:
     changed = False
     for line in sorted(report.bullet_blanks, reverse=True):
@@ -113,6 +128,7 @@ def fix_comments(
         _repair_bullet_spacing,
         _repair_code_gaps,
         lambda report: _repair_width(report, max_chars),
+        lambda report: _repair_docstring_width(report, max_chars),
         _repair_bullet_blanks,
         lambda report: _repair_paragraphs(report, max_lines),
     )

@@ -2079,12 +2079,19 @@ describe('python docstrings', () => {
       assert.equal(check(file).out, `== ${file}\nWIDTH 4:97`);
     });
 
-    it('should leave an over-cap docstring byte-identical under --fix and still report it', () => {
-      const original = lines('def collapse(records):', `    """${AGGREGATOR}"""`, '    return 1');
-      const file = put('fixed.py', original);
+    it('should re-wrap an over-cap one-line docstring under --fix, keeping every word', () => {
+      const file = put('fixed.py', lines('def collapse(records):', `    """${AGGREGATOR}"""`, '    return 1'));
       const result = fix(file);
-      assert.equal(read(file), original);
-      assertContains(result.out, 'WIDTH 2:97');
+      assert.equal(
+        read(file),
+        lines(
+          'def collapse(records):',
+          '    """The aggregator collapses the many records one response',
+          '    emits into a single billed unit."""',
+          '    return 1',
+        ),
+      );
+      assert.equal(result.out, '');
     });
 
     it('should leave an over-cap docstring line that opens with # byte-identical under --fix', () => {

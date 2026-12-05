@@ -7,10 +7,19 @@ from .lexing import (
     Dialect,
     index_at_line_end,
     skip_quoted,
+    utf16_length,
 )
 
 
 QUOTES = frozenset(("'", '"'))
+DOCSTRING_OPENING = re.compile(r"([ \t]*)([rRuU]?)(\"\"\"|''')")
+# Prose lines that start a structure (bullet, doctest, field, rst
+# directive, table, fence, commented-out code): a docstring
+# paragraph holding one is never re-wrapped, and a wrap never
+# starts a line with one.
+DOCSTRING_STRUCTURE = re.compile(
+    r"(?:[-*+](?:\s|$)|\d+[.)](?:\s|$)|>>>|\.\.\.|:|\.\.(?:\s|$)|\||`{3}|~{3}|#)"
+)
 IDENTIFIER = re.compile(r"\w*", re.ASCII)
 DOCSTRING_OWNER = re.compile(r"(?:async[ \t]+def|def|class)\b", re.ASCII)
 DOCSTRING_PREFIXES = frozenset(("", "r", "R", "u", "U"))
@@ -96,3 +105,100 @@ def scan_python_docstrings(text: str) -> list[CommentRange]:
     while scan.index < len(text):
         scan.step()
     return scan.ranges
+
+
+def _prose_content(index: int, text: str, indent: str) -> str | None:
+    # Content of a line that is plain prose at the body indent, or
+    # None for a blank, deeper, tabbed, double-spaced, or structural
+    # line. The first line starts after the opening quotes.
+    if index == 0:
+        content = text
+    elif text.startswith(indent):
+        content = text[len(indent):]
+    else:
+        return None
+    if not content or content[0].isspace() or "\t" in content or "  " in content:
+        return None
+    if content.endswith((" ", "\\")) or DOCSTRING_STRUCTURE.match(content):
+        return None
+    return content
+
+
+def _body_indent(body: list[str], fallback: str) -> str:
+    indents = [
+        text[:len(text) - len(text.lstrip(" "))]
+        for text in body[1:]
+        if text.strip()
+    ]
+    return min(indents, key=len) if indents else fallback
+
+
+def _fill(words: list[str], first_prefix: str, rest_prefix: str, max_chars: int) -> list[str]:
+    filled = []
+    current = first_prefix
+    has_words = False
+    for word in words:
+        if not has_words:
+            current += word
+            has_words = True
+            continue
+        candidate = current + " " + word
+        # A structural word never starts a line, so it stays on the
+        # line before even when that line runs past the cap.
+        if utf16_length(candidate) <= max_chars or DOCSTRING_STRUCTURE.match(word + " "):
+            current = candidate
+        else:
+            filled.append(current)
+            current = rest_prefix + word
+    filled.append(current)
+    return filled
+
+
+def wrap_docstring(lines: list[str], over: set[int], max_chars: int) -> list[str] | None:
+    """Re-wrap the over-cap prose paragraphs of one Python docstring.
+
+    `lines` are the source lines the docstring spans and `over`
+    holds the 0-based indexes into `lines` that exceed the cap.
+    Only the line breaks of paragraphs that hold an over-cap line
+    change. Returns None when nothing changes or the docstring is
+    not a shape this rewraps; the word sequence is checked before a
+    result is returned.
+    """
+    head = DOCSTRING_OPENING.match(lines[0])
+    if head is None:
+        return None
+    indent, prefix, quote = head.group(1), head.group(2), head.group(3)
+    opening = indent + prefix + quote
+    body = [lines[0][len(opening):], *lines[1:]]
+    if not body[-1].endswith(quote):
+        return None
+    body[-1] = body[-1][:-len(quote)]
+    body_indent = _body_indent(body, indent)
+
+    result: list[str] = []
+    index = 0
+    while index < len(lines):
+        if _prose_content(index, body[index], body_indent) is None:
+            result.append(lines[index])
+            index += 1
+            continue
+        end = index
+        while end + 1 < len(lines) and _prose_content(end + 1, body[end + 1], body_indent) is not None:
+            end += 1
+        if not any(k in over for k in range(index, end + 1)):
+            result.extend(lines[index:end + 1])
+            index = end + 1
+            continue
+        words: list[str] = []
+        for k in range(index, end + 1):
+            content = body[k] if k == 0 else body[k][len(body_indent):]
+            words.extend(content.split(" "))
+        if end == len(lines) - 1:
+            words[-1] += quote
+        first_prefix = opening if index == 0 else body_indent
+        result.extend(_fill(words, first_prefix, body_indent, max_chars))
+        index = end + 1
+
+    if result == lines or "\n".join(result).split() != "\n".join(lines).split():
+        return None
+    return result

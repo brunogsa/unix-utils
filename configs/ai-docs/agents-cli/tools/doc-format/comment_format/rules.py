@@ -1,6 +1,6 @@
 import re
 from collections.abc import Iterator, Set
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from enum import Enum, auto
 
 from .languages import Language
@@ -51,6 +51,8 @@ class CommentReport:
     sentence_breaks: list[int]
     bullet_spacing: list[int]
     bullet_blanks: list[int]
+    # 0-based (first, last) line indexes of each width-only docstring.
+    docstrings: list[tuple[int, int]] = field(default_factory=list)
 
 
 def _comment_lines(
@@ -221,6 +223,10 @@ def check_comments(text: str, file: str, language: Language, max_chars: int, max
         sentence_breaks=prose.sentence_breaks,
         bullet_spacing=prose.bullet_spacing,
         bullet_blanks=prose.bullet_blanks,
+        docstrings=[
+            (line_index_of(start, line_starts), line_index_of(max(start, end - 1), line_starts))
+            for start, end in width_only
+        ],
     )
 
 
