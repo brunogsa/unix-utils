@@ -1,5 +1,5 @@
-"""Checks the commit-evidence hook runs to tie a RED entry to the
-full raw log its capture saved, before it reads that log.
+"""Checks the commit-evidence hook runs to tie a RED entry to
+the full raw log its capture saved, before it reads that log.
 """
 
 

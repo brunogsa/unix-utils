@@ -2,8 +2,9 @@
 
 Any local user can plant files there, so a dir or file that is a
 symlink, not this user's, or group- or world-writable is skipped
-rather than read. Each skip goes to the caller's note_skipped(path,
-reason), so the hook printing it keeps its own stderr prefix.
+rather than read. Each skip goes to the caller's
+note_skipped(path, reason), so the hook printing it keeps its
+own stderr prefix.
 """
 
 import errno

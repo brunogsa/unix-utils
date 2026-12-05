@@ -19,8 +19,8 @@ def is_message_value(*, command: str, start: int, end: int) -> bool:
 
 def get_command_with_masked_messages(command: str) -> str:
     """Return `command` with each single-quoted `-m`/`--message`
-    value replaced by `'message'`, or `command` unchanged when it
-    holds a backslash or an unclosed quote."""
+    value replaced by `'message'`, or `command` unchanged when
+    it holds a backslash or an unclosed quote."""
     if "\\" in command:
         return command
     pieces = []

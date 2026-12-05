@@ -1,6 +1,6 @@
-"""How the commit-evidence hook reads the per-layer TDD split, where
-tdd-red-verifier captures RED and makes the RED commit, and
-tdd-coder then captures GREEN and makes the GREEN commit.
+"""How the commit-evidence hook reads the per-layer TDD split,
+where tdd-red-verifier captures RED and makes the RED commit,
+and tdd-coder then captures GREEN and makes the GREEN commit.
 
 The hook reads only the committing agent's own transcript, so it
 cannot see the stamp the verifier's capture printed. A tdd-coder
@@ -27,9 +27,9 @@ it trusts a verifier-run commit as the verifier's: a stored pin,
 the RED entry's header and the committer date the verifier's
 commit carries. The store sits outside every repo tree.
 
-The store screen denies a gated call whose literal text names the
-store directory's leaf name in any letter case, and a file edit
-whose path, as given or resolved, does. Limits:
+The store screen denies a gated call whose literal text names
+the store directory's leaf name in any letter case, and a file
+edit whose path, as given or resolved, does. Limits:
 - a name built at run time, as by variable concatenation, still
   passes, as does a script whose text names the store
 - any process running as this user outside the hooked tools

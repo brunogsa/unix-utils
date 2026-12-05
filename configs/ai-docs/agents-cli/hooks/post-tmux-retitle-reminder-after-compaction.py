@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""SessionStart:compact hook: tell the Claude that owns the tmux window
-to re-derive its title's tail.
+"""SessionStart:compact hook: tell the Claude that owns the tmux
+window to re-derive its title's tail.
 
-A companion hook bumps the compaction counter mechanically, but only
-the model can judge whether the tail still names the current sub-goal.
-The root stays with tmux-window-title.py, because a compaction erases
-the first turn it came from.
+A companion hook bumps the compaction counter mechanically, but
+only the model can judge whether the tail still names the
+current sub-goal. The root stays with tmux-window-title.py,
+because a compaction erases the first turn it came from.
 """
 
 import os

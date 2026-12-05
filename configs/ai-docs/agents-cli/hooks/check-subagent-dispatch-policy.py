@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""check-subagent-dispatch-policy - PreToolUse hard-deny gate for Agent
-tool model pins and custom-advisor dispatch.
+"""check-subagent-dispatch-policy - PreToolUse hard-deny gate
+for Agent tool model pins and custom-advisor dispatch.
 
 Usage (Claude Code PreToolUse hook, matcher "Agent"; Codex
 PreToolUse hook, matchers "spawn_agent" and

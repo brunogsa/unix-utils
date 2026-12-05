@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Notification/Stop hook: flag the Claude tmux window and tint its pane
-when Claude waits for input or finishes a turn.
+"""Notification/Stop hook: flag the Claude tmux window and tint
+its pane when Claude waits for input or finishes a turn.
 
-Usage: post-tmux-attention-notification.py <notification|done> [--pane-attention]
+Usage: post-tmux-attention-notification.py <notification|done>
+[--pane-attention]
 
-The window gets @claude_state, which tmux.conf renders as a colored
-icon, and a pane the user is not looking at gets a background tint and
-@claude_pane_state. A sound plays when the alert target is off screen.
---pane-attention counts a waiting pane in an unfocused split as off
-screen, for Codex sharing a window with the user's work.
-Set CLAUDE_TMUX_HOOK_DEBUG=1 to append each raw event to
-/tmp/claude-tmux-hook.log.
+The window gets @claude_state, which tmux.conf renders as a
+colored icon, and a pane the user is not looking at gets a
+background tint and @claude_pane_state. A sound plays when the
+alert target is off screen. --pane-attention counts a waiting
+pane in an unfocused split as off screen, for Codex sharing a
+window with the user's work. Set CLAUDE_TMUX_HOOK_DEBUG=1 to
+append each raw event to /tmp/claude-tmux-hook.log.
 """
 
 import json
@@ -57,9 +58,9 @@ class Viewing:
 
 
 def is_idle_reminder(payload):
-    """Claude Code sends an idle_prompt notification about 60s after
-    every turn; it is not actionable. Any other or unknown type counts
-    as actionable."""
+    """Claude Code sends an idle_prompt notification about 60s
+    after every turn; it is not actionable. Any other or unknown
+    type counts as actionable."""
     try:
         event = json.loads(payload)
     except ValueError:
@@ -74,11 +75,13 @@ def append_debug_line(io, state, payload):
 
 
 def read_viewing(io, pane, counts_any_client):
-    """Whether the user sees the window and the pane `pane` lives in.
+    """Whether the user sees the window and the pane `pane`
+    lives in.
 
-    A failed tmux read leaves every field empty, so nothing counts as
-    viewed. `counts_any_client` accepts any positive client count as a
-    viewer, for a session shared by several clients.
+    A failed tmux read leaves every field empty, so nothing
+    counts as viewed. `counts_any_client` accepts any positive
+    client count as a viewer, for a session shared by several
+    clients.
     """
     code, out = io.run_tmux(["display-message", "-t", pane, "-p", "#{pane_active} #{window_active} #{session_attached}"])
     fields = (out.split() if code == 0 else []) + ["", "", ""]
@@ -92,8 +95,9 @@ def read_viewing(io, pane, counts_any_client):
 
 
 def mark_pane(io, pane, state, viewing):
-    """Set the window flag and pane tint the user cannot already see.
-    Returns tmux's exit code from the first failing write, else 0."""
+    """Set the window flag and pane tint the user cannot already
+    see. Returns tmux's exit code from the first failing write,
+    else 0."""
     writes = []
     if not viewing.is_window_viewed:
         writes.append(["set-option", "-w", "-t", pane, WINDOW_STATE_OPTION, state])
@@ -162,7 +166,8 @@ def read_stdin():
 
 
 def spawn_detached(argv):
-    """Start the player in its own session so the sound outlives the hook."""
+    """Start the player in its own session so the sound outlives
+    the hook."""
     try:
         subprocess.Popen(
             argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True,

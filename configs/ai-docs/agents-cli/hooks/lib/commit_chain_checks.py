@@ -1,9 +1,9 @@
 """Check what one staging step of the guarded commit chain
 stages.
 
-The git guard (check-git-commands.py) loads this module and blocks
-with the rule a check returns; each check returns None when the
-step may run.
+The git guard (check-git-commands.py) loads this module and
+blocks with the rule a check returns; each check returns None
+when the step may run.
 """
 
 import os

@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""check-agent-contracts-before-stop.py - at review handoff, gate on agent-file contract violations THIS session wrote.
+"""check-agent-contracts-before-stop.py - at review handoff,
+gate on agent-file contract violations THIS session wrote.
 
-One checker, one gate: ~/unix-utils/configs/ai-docs/agents-cli/scripts/check-agent-contract.py
-validates frontmatter plus the six-heading body contract, or the "## Shadows" carve-out.
+One checker, one gate:
+~/unix-utils/configs/ai-docs/agents-cli/scripts/check-agent-contract.py
+validates frontmatter plus the six-heading body contract, or the
+"## Shadows" carve-out.
 
 Rationale:
   agent-standards tells the model to run that checker after editing an agent file, but
@@ -22,7 +25,8 @@ Enforcement vs. loop-safety:
   stop_hook_active=true bows out, so this can never spin a stop-block loop. Because that
   guard skips the post-fix stop, the block tells the session to re-run the checker itself.
 
-Safeguards (all silent exit 0 - never break Claude on a tooling or context gap):
+Safeguards (all silent exit 0 - never break Claude on a tooling
+or context gap):
 - the checker is missing or not executable;
 - the event is malformed, or transcript_path is missing or unreadable;
 - no touched agent file, or none inside the hook's git repo;
@@ -70,7 +74,8 @@ def parse_row(line):
 
 
 def get_session_files(transcript):
-    """Malformed transcript lines are skipped, so one bad row cannot hide the rest."""
+    """Malformed transcript lines are skipped, so one bad row
+    cannot hide the rest."""
     paths = set()
     with open(transcript, encoding="utf-8", errors="replace") as lines:
         for line in lines:
@@ -92,7 +97,8 @@ def get_repo_root():
 
 
 def is_inside(path, repo_root):
-    """Compared by physical path, so an edit made through the ~/.claude/agents symlink still counts."""
+    """Compared by physical path, so an edit made through the
+    ~/.claude/agents symlink still counts."""
     directory = os.path.dirname(path)
     if not os.path.isdir(directory):
         return False
