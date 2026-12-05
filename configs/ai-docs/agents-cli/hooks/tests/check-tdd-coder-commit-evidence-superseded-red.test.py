@@ -1,0 +1,146 @@
+import importlib.util
+import shutil
+from pathlib import Path
+
+import pytest
+
+MAIN_SUITE = Path(__file__).resolve().parent / "check-tdd-coder-commit-evidence.test.py"
+
+
+def load_main_suite():
+    spec = importlib.util.spec_from_file_location("check_tdd_coder_commit_evidence_suite", MAIN_SUITE)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load the hook's main suite from {MAIN_SUITE}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+suite = load_main_suite()
+
+PYTEST_SETUP_ERROR = (
+    "____________ ERROR at setup of test_should_parse_a_negative_amount ____________\n"
+    "file /repo/tests/test_parser.py, line 12\n"
+    "E       fixture 'ledger' not found\n" + suite.PYTEST_ERROR_SUMMARY
+)
+PYTEST_COLLECTION_ERROR = suite.EARLY_FAILURES[("pytest", "import")]
+
+EARLY_FAILURE_OUTPUTS = {"collection-error": PYTEST_COLLECTION_ERROR, "setup-error": PYTEST_SETUP_ERROR}
+
+PYTEST_FAILURE_WITHOUT_ASSERTION = (
+    "E       KeyError: 'amount'\n"
+    "FAILED tests/test_parser.py::test_should_parse_a_negative_amount - KeyError: 'amount'\n"
+    "============================== 1 failed in 0.05s ===============================\n"
+)
+
+FIRST_RED_STAMP = "Mon Nov 16 11:18:55 -03 2026"
+SECOND_RED_STAMP = "Mon Nov 16 11:19:40 -03 2026"
+ERROR_EXIT_BODY = "exit: 2\n=========================== 1 error in 0.12s ===========================\n"
+FAILED_EXIT_BODY = "exit: 1\n============================== 1 failed in 0.05s ===============================\n"
+
+
+@pytest.fixture(autouse=True)
+def remove_evidence_files_after_each_test():
+    yield
+    suite.EVIDENCE.unlink(missing_ok=True)
+    shutil.rmtree(suite.RAW_LOG_DIR, ignore_errors=True)
+    shutil.rmtree(suite.RED_PIN_DIR, ignore_errors=True)
+
+
+class CapturedRed:
+    def __init__(self, stamp, body, output, log_name):
+        self.entry = suite.with_log_digest(suite.red_entry(stamp, body), output)
+        self.log = suite.write_dated_file(suite.RAW_LOG_DIR / log_name, suite.raw_log_text(self.entry, output))
+
+    def capture_records(self, tool_use_id):
+        call = f"{suite.CAPTURE_SCRIPT_CALL} --label {suite.RUN_LABEL} --log {self.log} --kind RED -- 'pytest'"
+        return suite.bash_run_records(tool_use_id, call, f"{self.entry}{suite.get_stamp_line(self.entry)}\n")
+
+
+def early_failure_red(output=PYTEST_COLLECTION_ERROR):
+    return CapturedRed(FIRST_RED_STAMP, ERROR_EXIT_BODY, output, "red-early.txt")
+
+
+def assertion_red(stamp=SECOND_RED_STAMP):
+    return CapturedRed(stamp, FAILED_EXIT_BODY, suite.ASSERTION_FAILURE_OUTPUT, "red-assertion.txt")
+
+
+def capture_records(*reds, green=True):
+    records = [*suite.RUN_RECORDS_START]
+    for index, red in enumerate(reds):
+        records += red.capture_records(f"toolu_01RedCapture{index}")
+    if green:
+        green_call = f"{suite.CAPTURE_SCRIPT_CALL} --label {suite.RUN_LABEL} --kind GREEN -- 'pytest'"
+        stamp_line = suite.get_stamp_line(suite.GREEN_ENTRY)
+        records += suite.bash_run_records("toolu_01GreenCapture", green_call, f"{suite.GREEN_ENTRY}{stamp_line}\n")
+    return records
+
+
+def write_evidence(*entries):
+    suite.EVIDENCE.write_text("".join(entries), encoding="utf-8")
+
+
+class TestRedThatFailedBeforeAnyAssertionThenARedThatFailedOnOne:
+    @pytest.mark.parametrize("early_failure", EARLY_FAILURE_OUTPUTS)
+    def test_should_let_the_green_commit_through_since_the_later_red_supersedes_the_earlier(
+        self, tmp_path, early_failure
+    ):
+        early, clean = early_failure_red(EARLY_FAILURE_OUTPUTS[early_failure]), assertion_red()
+        write_evidence(early.entry, clean.entry, suite.GREEN_ENTRY)
+
+        reason = suite.check_commit_as_written(tmp_path, capture_records(early, clean))
+
+        assert reason is None
+
+    def test_should_let_the_red_commit_through_when_its_message_names_only_the_later_red_log(self, tmp_path):
+        repo = suite.red_commit_repo(tmp_path)
+        early, clean = early_failure_red(), assertion_red()
+        write_evidence(early.entry, clean.entry)
+        command = suite.red_commit("tests/test_parser.py parser.py", f"-m 'RED output: {clean.log}'")
+
+        records = capture_records(early, clean, green=False)
+
+        reason = suite.check_commit_as_written(tmp_path, records, command=command, cwd=str(repo))
+
+        assert reason is None
+
+    def test_should_still_deny_when_the_later_red_entry_was_typed_rather_than_captured(self, tmp_path):
+        early, clean = early_failure_red(), assertion_red()
+        write_evidence(early.entry, clean.entry, suite.GREEN_ENTRY)
+
+        reason = suite.check_commit_as_written(tmp_path, capture_records(early))
+
+        assert reason is not None
+        assert f"RED entry `=== RED {SECOND_RED_STAMP} ===` matches no evidence-stamp line" in reason
+
+
+class TestRedThatFailedBeforeAnyAssertionWithNoCleanRedAfterIt:
+    def test_should_deny_when_the_later_red_also_failed_on_a_collection_error(self, tmp_path):
+        early = early_failure_red()
+        later = CapturedRed(SECOND_RED_STAMP, ERROR_EXIT_BODY, PYTEST_COLLECTION_ERROR, "red-early-again.txt")
+        write_evidence(early.entry, later.entry, suite.GREEN_ENTRY)
+
+        reason = suite.check_commit_as_written(tmp_path, capture_records(early, later))
+
+        assert reason is not None
+        assert "import or module-not-found error" in reason
+
+    def test_should_deny_when_the_later_red_failed_on_no_assertion(self, tmp_path):
+        early = early_failure_red()
+        later = CapturedRed(SECOND_RED_STAMP, FAILED_EXIT_BODY, PYTEST_FAILURE_WITHOUT_ASSERTION, "red-key-error.txt")
+        write_evidence(early.entry, later.entry, suite.GREEN_ENTRY)
+
+        reason = suite.check_commit_as_written(tmp_path, capture_records(early, later))
+
+        assert reason is not None
+        assert "import or module-not-found error" in reason
+
+    def test_should_deny_when_the_collection_error_red_comes_after_the_assertion_red(self, tmp_path):
+        clean = assertion_red(stamp=FIRST_RED_STAMP)
+        later = CapturedRed(SECOND_RED_STAMP, ERROR_EXIT_BODY, PYTEST_COLLECTION_ERROR, "red-early.txt")
+        write_evidence(clean.entry, later.entry, suite.GREEN_ENTRY)
+
+        reason = suite.check_commit_as_written(tmp_path, capture_records(clean, later))
+
+        assert reason is not None
+        assert "import or module-not-found error" in reason
