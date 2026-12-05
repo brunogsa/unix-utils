@@ -4,13 +4,13 @@ At §7, build the report from the ledger returned by `/address-verdicts`.
 
 ## Timing, files and measured results
 
-- Every verdict file path this run produced: the merged file, the rendered metrics verdict and judge file (now in `<RUN_DIR>`), the source paths §4.1 moved, and the fallback when it happened.
+- Every verdict file path this run produced: the merged file, the rendered metrics verdict and judge file (in `<RUN_DIR>`), the source paths §4.1 moved, and the fallback when it happened.
   - Also any leg that failed to produce a file, and the `compare-plan-and-tests` leg when §2 resolved no plan.
 
 - **A failed metrics leg reads `metrics: FAIL - leg failed (<reason>)`, never as clean.**
 
 - **Each line of `<RUN_DIR>/leg-failures.md` reads `<leg> run <n>: FAIL (<reason>)`, never as clean.**
-  - With no such file it reads `leg failures: none`.
+  - Without that file it reads `leg failures: none`.
 
 - **A verdict file write that failed reads `verdict file: FAIL (write failed: <reason>)`, with the findings printed to stdout and the run's exit code non-zero, never as clean.**
 
@@ -18,18 +18,15 @@ At §7, build the report from the ledger returned by `/address-verdicts`.
 
 - Metrics apply outcomes: each `[metrics]` judge finding fixed with its SHA, and each record still open, including rejected exceptions.
 
-- Name the validation inventory and receipt directory. Count executed and
-  reused checks by commit, and link every red or unavailable result.
+- Name the validation inventory and receipt directory. Count executed and reused checks by commit, and link every red or unavailable result.
 
 - Report mutation from the metrics JSON's `mutation_estimates`: each file that ran, and each `mutation: not run, estimate N min` record as a failing finding with its test time and mutant count.
 
-- Name each deferred integration suite with its final commit, outcome and
-  receipt. Report blocked publication with the missing or failing proof.
+- Name each deferred integration suite with its final commit, outcome and receipt. Report blocked publication with the missing or failing proof.
 
 - Report `Publication gate: clear` or `Publication gate: held (<reason>)`, with each failing finding or proof linked and the final local SHA when available.
 
-- Report apply time, TDD batches, units and observed RED and GREEN rounds from
-  the apply ledger. Report a missing measurement as unavailable.
+- Report apply time, TDD batches, units and observed RED and GREEN rounds from the apply ledger, a missing measurement as unavailable.
 
 - Count the judge's dismissed records and link its file. If absent, print `dismissed: not counted (no judge file)`.
 
@@ -47,9 +44,7 @@ At §7, build the report from the ledger returned by `/address-verdicts`.
 
   To act on them, mark `[AI!]` and run `/address-verdicts`, or re-run `/quality-gate --auto`.
 
-- Report `judge: not run (no eligible findings)` after a successful empty
-  preflight. Report `judge: FAIL (<reason>)` or
-  `judge: not run (merge fell back)` when that happened.
+- Report `judge: not run (no eligible findings)` after a successful empty preflight, and `judge: FAIL (<reason>)` or `judge: not run (merge fell back)` when that happened.
 
 - Report the apply ledger's `Fix verification` status and original or corrective SHAs with their evidence. If nothing landed, report `fix verification: not applicable`.
 
@@ -72,11 +67,11 @@ At §7, build the report from the ledger returned by `/address-verdicts`.
   - `WARNING: PR #<pr> merged (or closed) at <sha> without these <n> fix commits, which exist only on the local branch; offer: a follow-up PR from the base branch`.
     - It is §7's first line, used when §6.2's re-read finds the PR merged or closed.
 
-  - Why: the developer reads this report and merges, so an outcome that leaves fixes off the PR must say so loudly, never as a neutral "pending".
+  - Why: the developer merges from this report, so an outcome leaving fixes off the PR must say so loudly, never as a neutral "pending".
 
   - The developer's own `--auto` on an auto-solve run authorizes publication, so this line records what reached the PR.
 
-- The statement that unannotated findings are untouched; tagging them `[AI!]` works them via a later `/address-verdicts` run.
+- State that unannotated findings are untouched; tagging one `[AI!]` works it in a later `/address-verdicts` run.
 
 ## Scout leg
 
@@ -96,7 +91,7 @@ Report the outcome that happened, and every bucket of ids that had members. Read
   - The ids kept because the merge dropped them or they failed the id check, each with its reason.
   - The off-goal ids left in the tasklist for the human, ids only, with no finding text.
 
-- List TaskList IDs for new Scouts from triage, apply, fix review or correction. Their details live on the TaskList.
+- List TaskList IDs for new Scouts from triage, apply, fix review or correction; details live there.
 
 ## Done marker rules
 
