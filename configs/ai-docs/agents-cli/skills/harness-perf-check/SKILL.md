@@ -54,10 +54,9 @@ Density covers CLAUDE.md, every `SKILL.md`, `references/*.md`, `assets/*.md` and
 
 ### Instruction-density measurement (markers)
 
-The cross-file [Instruction] sum and CRITICAL ratio depend on the marker convention defined in `~/.claude/CLAUDE.md` → "Counting conventions". The script counts [Instruction] markers via `grep`/`awk` in milliseconds - no LLM judgment.
+The cross-file [Instruction] sum and CRITICAL ratio depend on the marker convention defined in `~/.claude/CLAUDE.md` → "Counting conventions". The script counts [Instruction] markers with `grep`/`awk`, no LLM judgment.
 
-Six specialized skills use individual budgets outside the shared 200-instruction totals.
-These are `skill-standards`, `agent-standards`, `agents-md-standards`, `glossary-standards`, `plan-authoring-standards`, and `spec-authoring-standards`.
+Six specialized skills use individual budgets outside the shared 200-instruction totals: `skill-standards`, `agent-standards`, `agents-md-standards`, `glossary-standards`, `plan-authoring-standards`, and `spec-authoring-standards`.
 
 A CLAUDE.md or *-standards skill with zero [Instruction] markers fails the check.
 
@@ -79,7 +78,7 @@ Why: skills pairing principles with inline examples (code-standards, test-standa
 
 A `SKILL.md`'s `words-budget` is capped at 4096 (5,000 re-attach tokens x 0.75 words per token, rounded up to a power of two); a higher value fails, naming the file and budget. `references/` and `assets/` overrides are uncapped.
 
-The report stays quiet about an override unless the skill exceeds its effective word budget, then annotates the line `words=N(>budget (override; default=2048))`.
+The report mentions an override only when the skill exceeds its effective word budget, annotating the line `words=N(>budget (override; default=2048))`.
 
 `references/*.md` and `assets/*.md` take the same keys in their own frontmatter: `words-budget:` against 1024, `lines-budget:` against 256. Description, name, and count budgets stay global.
 
@@ -93,7 +92,7 @@ The heading gate takes no override; the fix is always `## ` landmarks.
 
 - AI's job on a word-budget overflow is to trim, per the trim hierarchy below.
 
-- AI may **propose** an override as one of several alternatives surfaced to the user, but never apply it silently. Cite the trim alternatives alongside it so the user picks deliberately.
+- AI may **propose** an override to the user but never apply it silently, citing the trim alternatives beside it so the user picks deliberately.
 
 - Why: an override is a trade-off the user owns; applying it unilaterally hides complexity behind a config knob.
 
@@ -109,7 +108,7 @@ instructions-budget: 90
 ---
 ```
 
-The override is enforced **in addition to** the cross-skill `*-standards` total cap (200) - or **instead of** it for a skill that total exempts - allocating the 200 on purpose, e.g. test-standards over doc-standards since testing fires more often.
+The override is enforced **in addition to** the cross-skill `*-standards` total cap (200) - or **instead of** it for a skill that total exempts - allocating the 200 on purpose, e.g. more to test-standards, which fires more often.
 
 A non-`*-standards` skill without it is outside the standards subtotal and has no per-skill instruction budget - an exempt one is ungated entirely. A `*-standards` skill without it fails the run, naming the skill.
 
@@ -185,7 +184,7 @@ Both modes keep the trim order and never re-mark a directive as an `[Example]`.
 
 ### Quote both sides, never cite by line number
 
-A merge, demotion, or removal proposal spells out the full `[Instruction]`, its `[Why]`, and any `[Example]` children on both sides, plus the exact replacement text - never a bare pointer like "merge this under :202", already rejected as unreadable.
+A merge, demotion, or removal proposal spells out the full `[Instruction]`, its `[Why]`, and any `[Example]` children on both sides, plus the exact replacement text - never a bare pointer like "merge this under :202".
 
 ### Surface width, grouped least lossy first
 
@@ -199,7 +198,7 @@ Without `--auto`, main prints the menu first; the pick question comes after it, 
 
 ### Trim hierarchy (preference order)
 
-Apply in order, top to bottom. Each step is cheaper / less destructive than the next. On an instruction-count overage, steps 1-4 are the four instruction-count moves above.
+Apply top to bottom, each step less destructive than the next. On an instruction-count overage, steps 1-4 are the four instruction-count moves above.
 
 1. **Drop redundant content** - repeated rules, decorative examples, or details already recorded elsewhere.
 
@@ -228,8 +227,8 @@ Doesn't earn it (keep inline or split the skill): gate procedures, "how to use t
 
 - **Skill name over 64 chars**: rename the skill directory (what Claude Code reads as `name`), keeping the replacement descriptive in gerund form.
 
-- **Skill count over**: merge near-duplicate skills or fold rarely-used ones into a broader sibling.
+- **Skill count over**: merge near-duplicate skills or fold rare ones into a broader sibling.
 
 ## Why These Numbers
 
-See [`references/research.md`](references/research.md) for the citation backing each budget value - cite it when justifying a cut - and how to re-derive one when a source changes.
+[`references/research.md`](references/research.md) holds each budget's citation - cite it when justifying a cut - and how to re-derive one when a source changes.
