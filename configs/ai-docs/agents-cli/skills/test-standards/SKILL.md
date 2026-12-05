@@ -27,11 +27,8 @@ For a coverage-taxonomy request, return the corner-case and failure-mode checkli
 - [Instruction] Reach for a contract test to pin the API boundary between two systems - request/response shape, status codes, error format - without standing up the full stack.
   - [Why] Cheaper and faster than E2E (no full-stack setup) and catches incompatibilities before they reach E2E or production.
 
-- [Instruction] Write an E2E test to exercise a real scenario end-to-end with no mocking at all - only fake or test data.
-  - [Why] No mocking means they catch integration bugs that narrower tests miss.
-
-- [Instruction] Reserve E2E for a few critical paths - don't grow the E2E tier broadly.
-  - [Why] E2E is slow, brittle, and costly to maintain - broad coverage there costs more than the bugs it catches.
+- [Instruction] Write an E2E test only for a few critical paths, exercising a real scenario end-to-end with no mocking at all - only fake or test data.
+  - [Why] Unmocked runs catch integration bugs, but E2E is slow and brittle, so broad E2E costs more than it catches.
 
 ## Choosing the test type
 
@@ -294,7 +291,7 @@ The tell is which file the assertion reads. A path into the repo's own committed
 
 - [Instruction] Write a fake executable that receives a prompt or another long argument as a `#!/bin/sh` script, never one with a Python shebang.
 
-  - [Why] On macOS a Python-shebang stub was SIGKILLed (exit -9) when called as `stub -- <2000-byte argument>`, while a `/bin/sh` stub given the same arguments exited normally.
+  - [Why] On macOS a Python-shebang stub got SIGKILL (exit -9) on a 2000-byte argument; a `/bin/sh` stub ran fine.
 
   - [Example] The lateral-session suite's agent stub, which receives the hand-off prompt, is a `#!/bin/sh` script; its tmux stub receives only short window arguments.
 
