@@ -21,6 +21,16 @@ FIND_DELETE_BLOCK = (
     "find -delete removes whatever the expression matches, so no target list exists to check "
     "for a recoverable copy - list the matches with find, then use rm on the named paths"
 )
+REMOVAL_COMMANDS = frozenset({"rm", "unlink", "rmdir", "shred"})
+FIND_EXEC_ACTIONS = frozenset({"-exec", "-execdir", "-ok", "-okdir"})
+FIND_EXEC_REMOVAL_BLOCK = (
+    "find {action} {command} removes whatever the expression matches, so no target list exists "
+    "to check for a recoverable copy - list the matches with find, then use rm on the named paths"
+)
+XARGS_REMOVAL_BLOCK = (
+    "xargs {command} removes whatever paths its input names, so no target list exists to check "
+    "for a recoverable copy - list the paths with find, then use rm on the named paths"
+)
 BLOCK_FOOTER = (
     "Tracked files are allowed (git restore); ignored paths like node_modules are allowed.\n"
     "For a genuinely unrecoverable target, use `trash` (trash-cli), or ask the user to confirm."
@@ -38,6 +48,8 @@ Each rm target is judged by the git repo that owns it:
   untracked and not ignored, or outside any repo        blocked
   a variable, substitution or unparseable rm            blocked
   find with -delete (its targets are never listed)      blocked
+  find -exec|-execdir|-ok|-okdir rm|unlink|rmdir|shred  blocked
+  xargs rm|unlink|rmdir|shred (input names targets)     blocked
 
 stdin: the PreToolUse JSON payload; tool_input.command holds the shell command
 stderr: the blocked targets, when blocking
@@ -61,11 +73,41 @@ def get_executable_and_args(segment):
     try:
         tokens = shlex.split(segment.strip(), comments=True)
     except ValueError:
-        return UNPARSEABLE, []
+        return UNPARSEABLE, [], []
     index = executable_index(tokens)
+    wrappers = [os.path.basename(token) for token in tokens[:index]]
     if index >= len(tokens):
-        return None, []
-    return os.path.basename(tokens[index]), tokens[index + 1:]
+        return None, [], wrappers
+    return os.path.basename(tokens[index]), tokens[index + 1:], wrappers
+
+
+def get_command_name(tokens):
+    index = executable_index(tokens)
+    return os.path.basename(tokens[index]) if index < len(tokens) else None
+
+
+def get_find_blocks(args):
+    exec_commands = [
+        (action, get_command_name(args[index + 1:]))
+        for index, action in enumerate(args)
+        if action in FIND_EXEC_ACTIONS
+    ]
+    blocks = [
+        FIND_EXEC_REMOVAL_BLOCK.format(action=action, command=command)
+        for action, command in exec_commands
+        if command in REMOVAL_COMMANDS
+    ]
+    if FIND_DELETE_ACTION in args:
+        blocks.append(FIND_DELETE_BLOCK)
+    return blocks
+
+
+def get_xargs_blocks(words):
+    # xargs options such as `-I {}` or `-n 1` take a value,
+    # so any removal command word blocks, not only the first
+    # word past the options.
+    removals = [name for name in map(os.path.basename, words) if name in REMOVAL_COMMANDS]
+    return [XARGS_REMOVAL_BLOCK.format(command=removals[0])] if removals else []
 
 
 def get_positional_args(args):
@@ -153,15 +195,17 @@ def get_blocks(command, cwd, shell_parser):
     is_unparseable = False
     stripped = shell_parser.strip_heredoc_bodies(command)
     for segment in get_segments(stripped, shell_parser):
-        executable, args = get_executable_and_args(segment)
+        executable, args, wrappers = get_executable_and_args(segment)
+        if "xargs" in wrappers:
+            blocks.extend(get_xargs_blocks([executable, *args]))
         if executable == UNPARSEABLE:
             is_unparseable = True
         elif executable == "cd":
             cwd = get_cd_destination(cwd, args)
         elif executable == "rm":
             blocks.extend(get_rm_blocks(cwd, args))
-        elif executable == "find" and FIND_DELETE_ACTION in args:
-            blocks.append(FIND_DELETE_BLOCK)
+        elif executable == "find":
+            blocks.extend(get_find_blocks(args))
     if is_unparseable and RM_WORD_NOT_PART_OF_HYPHENATED_NAME.search(stripped):
         blocks.append("could not parse an rm command safely (quoting?) - refusing to allow")
     return blocks
