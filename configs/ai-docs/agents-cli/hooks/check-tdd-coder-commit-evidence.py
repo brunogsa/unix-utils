@@ -2209,16 +2209,21 @@ def get_entry_parts(body: str) -> tuple[list[str], list[str]]:
     return lines[:exit_index], lines[exit_index + 1 :]
 
 
-def get_raw_log_copy_problem(header: str, body: str, log_path: str | None) -> str | None:
+class RawLogRead(NamedTuple):
+    output: str | None
+    problem: str | None
+
+
+def read_entry_raw_log(header: str, body: str, log_path: str | None) -> RawLogRead:
     if log_path is None or not log_path.startswith(("/", "~/")):
-        return (
+        return RawLogRead(None, (
             "was captured with no absolute `--log <path>`, so no full raw output of its run is saved; rerun "
             "its capture with `--log /absolute/path.txt`"
-        )
+        ))
     try:
         log, written_at = red_proof.read_regular_file(Path(log_path).expanduser())
     except OSError as error:
-        return f"saved its raw output to {log_path}, which cannot be read ({error})"
+        return RawLogRead(None, f"saved its raw output to {log_path}, which cannot be read ({error})")
 
     head, tail = get_entry_parts(body)
     match_problem = raw_log_checks.get_log_match_problem(
@@ -2229,41 +2234,66 @@ def get_raw_log_copy_problem(header: str, body: str, log_path: str | None) -> st
         log_digest_line=stamp_lib.format_log_digest_line(log),
     )
     if match_problem is not None:
-        return match_problem
+        return RawLogRead(None, match_problem)
     finished_at = get_entry_time(header)
     if finished_at is None or written_at > finished_at.timestamp() + HEADER_CLOCK_SLACK_SECONDS:
-        return f"names the raw log {log_path}, which was written after its RED run finished, so that run did not save it"
-    output_problem = get_red_output_problem(log.decode("utf-8", errors="replace"))
+        return RawLogRead(None, (
+            f"names the raw log {log_path}, which was written after its RED run finished, so that run did not save it"
+        ))
+    return RawLogRead(log.decode("utf-8", errors="replace"), None)
+
+
+def get_raw_log_copy_problem(header: str, body: str, log_path: str | None) -> str | None:
+    raw_log = read_entry_raw_log(header, body, log_path)
+    if raw_log.output is None:
+        return raw_log.problem
+    output_problem = get_red_output_problem(raw_log.output)
     return f"names the raw log {log_path}, but {output_problem}" if output_problem is not None else None
 
 
-def shows_early_failure(log_path: str | None) -> bool:
-    if log_path is None:
-        return False
-    try:
-        log, _ = red_proof.read_regular_file(Path(log_path).expanduser())
-    except OSError:
-        return False
-    return get_early_failure(log.decode("utf-8", errors="replace")) is not None
+def shows_early_failure(header: str, body: str, log_path: str | None) -> bool:
+    output = read_entry_raw_log(header, body, log_path).output
+    return output is not None and get_early_failure(output) is not None
 
 
-def get_captured_log_paths(attempt: list[tuple[str, str, str]], records: list[dict]) -> list[str | None]:
+def get_captured_run(command: str) -> tuple[str, ...] | None:
+    words = get_capture_words(command)
+    if words is None or END_OF_OPTIONS not in words:
+        return None
+    leading_cd = command.split("&&", 1)[0].strip() if command.lstrip().startswith("cd ") else ""
+    return (leading_cd, *words[words.index(END_OF_OPTIONS) + 1 :])
+
+
+class CapturedRedEntry(NamedTuple):
+    index: int
+    header: str
+    body: str
+    log_path: str | None
+    run: tuple[str, ...] | None
+
+
+def get_captured_red_entries(attempt: list[tuple[str, str, str]], records: list[dict]) -> list[CapturedRedEntry]:
     windows = get_capture_windows(records)
-    stamps = [(kind, stamp_lib.get_entry_digest(header + body)) for kind, header, body in attempt]
-    return [get_raw_log_path(windows[stamp].command) if stamp in windows else None for stamp in stamps]
+    captured = []
+    for index, (kind, header, body) in enumerate(attempt):
+        window = windows.get((kind, stamp_lib.get_entry_digest(header + body)))
+        if kind == "RED" and window is not None:
+            run = get_captured_run(window.command)
+            captured.append(CapturedRedEntry(index, header, body, get_raw_log_path(window.command), run))
+    return captured
 
 
 def get_superseded_red_entries(attempt: list[tuple[str, str, str]], records: list[dict]) -> set[str]:
-    log_paths = get_captured_log_paths(attempt, records)
-    passing_reds = [
-        index
-        for index, ((kind, header, body), log_path) in enumerate(zip(attempt, log_paths))
-        if kind == "RED" and get_raw_log_copy_problem(header, body, log_path) is None
-    ]
-    if not passing_reds:
-        return set()
-    earlier = zip(attempt[: passing_reds[-1]], log_paths)
-    return {header + body for (kind, header, body), log_path in earlier if kind == "RED" and shows_early_failure(log_path)}
+    reds = get_captured_red_entries(attempt, records)
+    passing_reds = [red for red in reds if get_raw_log_copy_problem(red.header, red.body, red.log_path) is None]
+    superseded = set()
+    for red in reds:
+        has_later_passing_run = any(
+            passing.index > red.index and red.run is not None and passing.run == red.run for passing in passing_reds
+        )
+        if has_later_passing_run and shows_early_failure(red.header, red.body, red.log_path):
+            superseded.add(red.header + red.body)
+    return superseded
 
 
 def get_live_attempt(entries: list[tuple[str, str, str]], records: list[dict]) -> list[tuple[str, str, str]]:

@@ -1,5 +1,6 @@
 import importlib.util
 import shutil
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -49,12 +50,27 @@ def remove_evidence_files_after_each_test():
     shutil.rmtree(suite.RED_PIN_DIR, ignore_errors=True)
 
 
+@dataclass(frozen=True)
 class CapturedRed:
-    def __init__(self, stamp, body, output, log_name, *, logged_output=None, log_written_at=0, test_command="pytest"):
-        self.entry = suite.with_log_digest(suite.red_entry(stamp, body), output)
-        log_text = suite.raw_log_text(self.entry, output if logged_output is None else logged_output)
-        self.log = suite.write_dated_file(suite.RAW_LOG_DIR / log_name, log_text, log_written_at)
-        self.test_command = test_command
+    stamp: str
+    body: str
+    output: str
+    log_name: str
+    logged_output: str | None = None
+    log_written_at: float = 0
+    test_command: str = "pytest"
+
+    def __post_init__(self):
+        logged_output = self.output if self.logged_output is None else self.logged_output
+        suite.write_dated_file(self.log, suite.raw_log_text(self.entry, logged_output), self.log_written_at)
+
+    @property
+    def entry(self):
+        return suite.with_log_digest(suite.red_entry(self.stamp, self.body), self.output)
+
+    @property
+    def log(self):
+        return suite.RAW_LOG_DIR / self.log_name
 
     def capture_records(self, tool_use_id):
         call = (
