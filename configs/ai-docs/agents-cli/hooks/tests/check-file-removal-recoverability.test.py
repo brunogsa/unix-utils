@@ -216,8 +216,55 @@ class TestFindDeleteHasNoTargetListToCheckForRecoverableCopy:
     def test_allows_find_that_only_names_the_word_delete_without_the_delete_action(self, guard, command):
         assert guard(command).returncode == ALLOWED
 
-    def test_allows_find_exec_rm_as_before_since_the_guard_never_saw_its_targets(self, guard):
-        assert guard("find . -name '*.log' -exec rm {} +").returncode == ALLOWED
+
+class TestRemovalRunByFindOrXargsHasNoTargetListToCheck:
+    @pytest.mark.parametrize("command", [
+        "find . -name '*.log' -exec rm {} +",
+        "find . -name build.log -execdir rm {} \\;",
+        "find . -name '*.log' -ok rm {} \\;",
+        "find . -name '*.log' -okdir rm {} \\;",
+        "find . -name build.log -exec unlink {} \\;",
+        "find . -type d -empty -exec rmdir {} +",
+        "find . -name build.log -exec shred -u {} \\;",
+        "find . -name '*.log' -exec /bin/rm {} +",
+    ])
+    def test_blocks_find_running_a_removal_command_on_each_match_even_over_ignored_files(self, guard, command):
+        assert guard(command).returncode == BLOCKED
+
+    def test_names_find_exec_rm_and_the_rm_way_out_when_blocking(self, guard):
+        result = guard("find . -name '*.log' -exec rm {} +")
+
+        assert "find -exec rm" in result.stderr
+        assert "use rm on the named paths" in result.stderr
+
+    @pytest.mark.parametrize("command", [
+        "find . -name '*.log' | xargs rm",
+        "find . -name '*.log' -print0 | xargs -0 rm",
+        "find . -name '*.log' | xargs -I{} rm {}",
+        "find . -name '*.log' | xargs sudo rm",
+    ])
+    def test_blocks_xargs_running_a_removal_command_on_its_input(self, guard, command):
+        assert guard(command).returncode == BLOCKED
+
+    def test_names_xargs_rm_and_the_rm_way_out_when_blocking(self, guard):
+        result = guard("find . -name '*.log' | xargs rm")
+
+        assert "xargs rm" in result.stderr
+        assert "use rm on the named paths" in result.stderr
+
+    @pytest.mark.parametrize("command", [
+        "find . -name x -exec echo {} +",
+        "find . -exec grep -l foo {} +",
+    ])
+    def test_allows_find_running_a_command_that_removes_nothing(self, guard, command):
+        assert guard(command).returncode == ALLOWED
+
+    @pytest.mark.parametrize("command", [
+        "find . -name '*.log' | xargs echo",
+        "find . -name '*.log' | xargs grep foo",
+    ])
+    def test_allows_xargs_running_a_command_that_removes_nothing(self, guard, command):
+        assert guard(command).returncode == ALLOWED
 
 
 class TestInertMentionsOfRm:
