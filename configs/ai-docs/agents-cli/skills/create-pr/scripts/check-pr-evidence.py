@@ -241,7 +241,8 @@ class ScenarioScan:
             self.feed_block_line(self.open_block, line)
 
     def feed_block_line(self, scenario, line):
-        # A log tail's timestamp dates the block as well as a prose one.
+        # A log tail's timestamp dates the block as well as a
+        # prose one.
         if DATE.search(line):
             scenario.is_dated = True
         if FENCE.match(line):
@@ -291,7 +292,9 @@ class RiskSectionScan:
 
     def open_risk_block(self, line):
         self.is_found = True
-        # Its <details> line is the only non-blank line before the summary.
+
+        # Its <details> line is the only non-blank line before
+        # the summary.
         self.is_first = self.in_evidences and self.lines_in_evidences <= 1
         self.shown = text_between(line, "<summary>Risk: ", "</summary>")
         self.is_collapsed = COLLAPSED_DETAILS_LINE.fullmatch(self.previous) is not None

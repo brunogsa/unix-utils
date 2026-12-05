@@ -19,7 +19,8 @@ import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 
-# The skill loads this module by path, which does not expose sibling modules.
+# The skill loads this module by path, which does not expose
+# sibling modules.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from watch_timing import POLL_MIN_AGE

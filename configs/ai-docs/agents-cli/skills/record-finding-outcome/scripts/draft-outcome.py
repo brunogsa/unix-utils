@@ -78,7 +78,9 @@ def complete(folder, record):
     resolution = nonblank(record, "resolution")
     captured_at = datetime.fromisoformat(saved["captured_at"].replace("Z", "+00:00"))
     day = folder / f"{captured_at:%Y-%m-%d}.jsonl"
-    # A killed process may have appended to the capture day before closing the receipt.
+
+    # A killed process may have appended to the capture day
+    # before closing the receipt.
     if day.exists():
         with day.open() as entries:
             for line in entries:

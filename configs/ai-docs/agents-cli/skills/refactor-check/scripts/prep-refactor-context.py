@@ -72,9 +72,11 @@ def write_context(explicit_base, work_dir, pathspecs):
     if not succeeds(["git", "rev-parse", "--show-toplevel"]):
         raise PrepFailure(FAILURE_EXIT, "prep-refactor-context: not inside a git repository")
     base = explicit_base or find_default_base_ref()
+
     # The merge-base, not base itself: a base that advanced past
     # this branch would show its newer commits reversed.
     merge_base = read_git_output(["merge-base", base, "HEAD"])
+
     # The caller owns work_dir's lifecycle; this only creates a
     # not-yet-created path, never removes anything.
     create_directory(work_dir)

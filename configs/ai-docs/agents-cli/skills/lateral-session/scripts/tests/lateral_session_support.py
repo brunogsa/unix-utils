@@ -38,9 +38,9 @@ if arguments[:1] == ["new-window"]:
                    env={{**os.environ, **window_env}}, check=False)
 """
 
-# A /bin/sh stub, as the old Bash suite used: on this macOS host a
-# Python stub started with a multi-line argument of a few KB was
-# killed with SIGKILL before it ran, losing the record.
+# A /bin/sh stub, as the old Bash suite used: on this macOS host
+# a Python stub started with a multi-line argument of a few KB
+# was killed with SIGKILL before it ran, losing the record.
 AGENT_STUB = """#!/bin/sh
 record="$AGENT_STUB_DIR/$(basename "$0")"
 pwd -P > "$record.cwd"

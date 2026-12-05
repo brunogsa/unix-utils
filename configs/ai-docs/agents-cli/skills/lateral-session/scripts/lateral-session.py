@@ -37,8 +37,9 @@ on failure.
 VALUE_FLAGS = ("--tool", "--handoff-dest", "--tasklist", "--notes", "--scratchpad")
 HANDOFF_DESTINATION_CHILDREN = ("scratchpad", "tasklist.md")
 TOOLS = ("claude", "codex")
-# Hooks inherit the daemon's env, so a daemon-backed codex session
-# tints or titles the wrong pane.
+
+# Hooks inherit the daemon's env, so a daemon-backed codex
+# session tints or titles the wrong pane.
 TOOL_COMMANDS = {"claude": "claude", "codex": "codex --no-daemon"}
 GET_AGENT_VENDOR = Path(__file__).resolve().parents[3] / "scripts" / "get-agent-vendor.py"
 
@@ -118,9 +119,10 @@ def copy_handoff(destination, *, tasklist, notes, scratchpad):
 
 
 def launch_window(repo_dir, prompt_file, tool):
-    # `--` keeps a prompt starting with `-` from being read as a tool
-    # option, and the prompt travels by file path in the window's
-    # environment so its bytes never pass through tmux quoting.
+    # `--` keeps a prompt starting with `-`
+    # from being read as a tool option, and the prompt travels
+    # by file path in the window's environment so its bytes
+    # never pass through tmux quoting.
     command = f'{TOOL_COMMANDS[tool]} -- "$(cat "$LATERAL_PROMPT_FILE")"'
     try:
         os.execvp("tmux", ["tmux", "new-window", "-c", repo_dir, "-e", f"LATERAL_PROMPT_FILE={prompt_file}", command])

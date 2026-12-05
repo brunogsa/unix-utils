@@ -66,9 +66,9 @@ def pane_number(mode):
 def tmux_arguments(mode, command):
     """The tmux argv that opens command in the given mode."""
     if mode in SPLIT_FLAGS:
-        # Target this script's own pane, since a split with no -t
-        # lands in whichever pane the user is viewing, possibly
-        # another window.
+        # Target this script's own pane, since a split with no
+        # -t lands in whichever pane the user is viewing,
+        # possibly another window.
         own_pane = os.environ.get("TMUX_PANE", "")
         target = ["-t", own_pane] if own_pane else []
         return ["tmux", "split-window", SPLIT_FLAGS[mode], *target, "-c", callers_directory(), command]
