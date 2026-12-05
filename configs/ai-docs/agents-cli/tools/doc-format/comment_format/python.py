@@ -158,8 +158,7 @@ def _fill(words: list[str], first_prefix: str, rest_prefix: str, max_chars: int)
 
 
 def wrap_docstring(lines: list[str], over: set[int], max_chars: int) -> list[str] | None:
-    """Re-wrap the over-cap prose paragraphs of a Python
-    docstring.
+    """Re-wrap the over-cap prose of a Python docstring.
 
     `lines` are the source lines the docstring spans and
     `over` holds the 0-based indexes into `lines` that exceed
