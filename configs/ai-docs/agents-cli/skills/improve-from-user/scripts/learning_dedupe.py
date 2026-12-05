@@ -38,7 +38,8 @@ def group_by_proof_key(learnings):
 
 
 def separate_thread_feedback(ordered):
-    """Keep distinct human marks while joining a thread's escape record once."""
+    """Keep distinct human marks while joining a thread's escape
+    record once."""
     marked = [row for row in ordered if row.get("proof_key") and row.get("feedback_text")]
     if not marked:
         return [ordered]

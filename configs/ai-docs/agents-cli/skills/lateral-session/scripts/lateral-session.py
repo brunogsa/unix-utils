@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Open a new tmux window in a repo running claude or codex with a
-prompt file's contents as its first message."""
+"""Open a new tmux window in a repo running claude or codex with
+a prompt file's contents as its first message."""
 
 import os
 import shutil
@@ -132,7 +132,8 @@ def launch_window(repo_dir, prompt_file, tool):
 
 
 def prepared_launch(arguments):
-    """Every check and the hand-off copy, returning what the window needs."""
+    """Every check and the hand-off copy, returning what the
+    window needs."""
     flags, repo_dir, prompt_file = parse_arguments(arguments)
     if not os.environ.get("TMUX"):
         raise Refusal("not inside tmux")

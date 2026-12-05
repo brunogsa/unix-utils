@@ -48,7 +48,8 @@ except Exception as error:
 
 
 def read_spec_criteria(unfenced):
-    """{criterion: line number} for every live spec criterion."""
+    """{criterion: line number} for every live spec
+    criterion."""
     criteria = {}
     for number, text in unfenced:
         heading = SPEC_CRITERION.match(text)

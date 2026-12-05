@@ -201,15 +201,16 @@ def feed_all(scan, lines):
 
 
 def text_between(line, prefix_pattern, suffix_pattern):
-    """The text after the last match of prefix_pattern, cut at the first
-    match of suffix_pattern after it."""
+    """The text after the last match of prefix_pattern, cut at
+    the first match of suffix_pattern after it."""
     after_prefix = re.sub(".*" + prefix_pattern, "", line, count=1)
     return re.sub(suffix_pattern + ".*", "", after_prefix, count=1)
 
 
 def section_starts(line):
-    """None on a line that opens no `## ` section, else whether that
-    section is Evidences, matched by its `## Evid` prefix in any language."""
+    """None on a line that opens no `## ` section, else whether
+    that section is Evidences, matched by its `## Evid` prefix
+    in any language."""
     if not line.startswith("## "):
         return None
     return line.startswith("## Evid")
@@ -222,8 +223,9 @@ class Scenario:
 
 
 class ScenarioScan:
-    """One Scenario per `<a id="scenario-N"></a>` anchor, in the order the
-    anchors first appear, plus every `#scenario-N` link in the file."""
+    """One Scenario per `<a id="scenario-N"></a>` anchor, in the
+    order the anchors first appear, plus every `#scenario-N`
+    link in the file."""
 
     def __init__(self):
         self.scenarios = {}
@@ -322,8 +324,9 @@ class RiskSectionScan:
 
 
 def risk_failures(path, lines, tier):
-    """A PT-BR body built from the shared evidence section is judged by that
-    section's own checker; any other body by the collapsed Risk block."""
+    """A PT-BR body built from the shared evidence section is
+    judged by that section's own checker; any other body by the
+    collapsed Risk block."""
     if all(heading in lines for heading in SHARED_SECTION_LINES):
         result = subprocess.run(
             [sys.executable, str(EVIDENCE_SECTION_CHECKER), "--risk", tier, path],
@@ -335,8 +338,9 @@ def risk_failures(path, lines, tier):
 
 
 def fenced_runs(lines):
-    """The content of every closed, non-mermaid fenced block. A blank line
-    is dropped while the block is still empty, as the Bash checker did."""
+    """The content of every closed, non-mermaid fenced block. A
+    blank line is dropped while the block is still empty, as the
+    Bash checker did."""
     runs = []
     current = None
     is_diagram = False
@@ -356,8 +360,9 @@ def fenced_runs(lines):
 
 
 class CollapsedEvidenceScan:
-    """Text counts as collapsed only inside a <details> that has no `open`
-    and sits in no open one, under an Evidences heading."""
+    """Text counts as collapsed only inside a <details> that has
+    no `open` and sits in no open one, under an Evidences
+    heading."""
 
     def __init__(self):
         self.in_evidences = False
@@ -398,8 +403,9 @@ def evidence_copy_failures(evidence_lines, body_lines):
 
 
 class FlowOrderScan:
-    """Scenario summaries read `Scenario N - <flow>: <check>`. The coverage
-    line is any text outside a <details> and before the first anchor."""
+    """Scenario summaries read `Scenario N - <flow>: <check>`.
+    The coverage line is any text outside a <details> and before
+    the first anchor."""
 
     def __init__(self, flow_order):
         self.rank = {flow: index for index, flow in enumerate(flow_order.split(","), 1)}
@@ -471,8 +477,8 @@ class FlowOrderScan:
 
 
 def finished_badges(lines):
-    """(checker, execution SHA) per badge that finished; a legacy row
-    without a SHA keys on an empty SHA."""
+    """(checker, execution SHA) per badge that finished; a
+    legacy row without a SHA keys on an empty SHA."""
     finished = set()
     for line in lines:
         fields = [field for field in FIELD_SEPARATOR.split(line) if field]
@@ -490,7 +496,8 @@ def finished_badges(lines):
 
 
 class PastedOutputScan:
-    """Only a finished badge at the execution SHA replaces pasted output."""
+    """Only a finished badge at the execution SHA replaces
+    pasted output."""
 
     def __init__(self, finished):
         self.finished = finished
@@ -528,7 +535,8 @@ class PastedOutputScan:
 
 
 def structure_failures(options, lines):
-    """One text chunk per option check that found a broken rule."""
+    """One text chunk per option check that found a broken
+    rule."""
     chunks = []
     if options.risk:
         chunks += risk_failures(options.file, lines, options.risk)

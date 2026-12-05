@@ -73,8 +73,8 @@ def list_commits(repo, commit_range):
 
 
 def read_changes(repo, sha):
-    """Return (status, path) pairs for each file the commit changed
-    against its first parent."""
+    """Return (status, path) pairs for each file the commit
+    changed against its first parent."""
     output = git(repo, "diff-tree", "-r", "--root", "--no-commit-id", "--no-renames", "--name-status", "-z", sha)
     fields = output.decode("utf-8", errors="surrogateescape").split("\0")
     return list(zip(fields[0:-1:2], fields[1::2]))
@@ -105,8 +105,8 @@ def check_frozen_changes(commit, frozen, recorded_files):
 
 
 def match_recorded_digests(repo, commit):
-    """Return the files whose bytes match a recorded digest, and a
-    violation for each digest that matches none of them."""
+    """Return the files whose bytes match a recorded digest, and
+    a violation for each digest that matches none of them."""
     digests = DIGEST_LINE.findall(commit["message"])
     if not digests:
         return set(), []

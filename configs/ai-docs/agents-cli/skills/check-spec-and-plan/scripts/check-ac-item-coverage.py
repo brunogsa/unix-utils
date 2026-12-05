@@ -76,9 +76,9 @@ class Section:
 
 
 def read_section_lines(lines):
-    """(line number, text) pairs of the unfenced lines inside the
-    Testable Acceptance Criteria section, or None when the spec
-    has no such section."""
+    """(line number, text) pairs of the unfenced lines inside
+    the Testable Acceptance Criteria section, or None when the
+    spec has no such section."""
     in_fence, fence_char, fence_len = False, "", 0
     in_section = False
     found = False

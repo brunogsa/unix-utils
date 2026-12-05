@@ -1,4 +1,5 @@
-"""Tests for trace-tac.py (traces each spec TAC to its PR, tasks and tests)."""
+"""Tests for trace-tac.py (traces each spec TAC to its PR, tasks
+and tests)."""
 import json
 import subprocess
 import sys
@@ -116,8 +117,8 @@ def write_file(root, relative, text):
 
 def build_stacked_repo(tmp_path):
     """AC-1 is proven by the plan's annotated title, AC-2 by one
-    test citing its id and one quoting its title, AC-3 by nothing
-    a test file holds."""
+    test citing its id and one quoting its title, AC-3 by
+    nothing a test file holds."""
     spec = tmp_path / "spec_widget.md"
     spec.write_text(SPEC, encoding="utf-8")
     plan = write_plan(tmp_path, design=ANNOTATED_DESIGN, task_1_tests="- covered in Test Design", pr_breakdown=STACKED_BREAKDOWN)

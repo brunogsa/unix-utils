@@ -68,9 +68,10 @@ def scenario_block(number, flow, check_text):
 
 
 def scenarios(*blocks):
-    """Joins blocks with no newline between them: the Bash suite's command
-    substitutions stripped each block's trailing newlines, so the next
-    anchor shares a line with the previous `</details>`."""
+    """Joins blocks with no newline between them: the Bash
+    suite's command substitutions stripped each block's trailing
+    newlines, so the next anchor shares a line with the previous
+    `</details>`."""
     return "".join(scenario_block(*block) for block in blocks)
 
 

@@ -1,4 +1,5 @@
-"""Apply a captured edit to the same pending review and verify its body."""
+"""Apply a captured edit to the same pending review and verify
+its body."""
 
 import argparse
 from contextlib import contextmanager
