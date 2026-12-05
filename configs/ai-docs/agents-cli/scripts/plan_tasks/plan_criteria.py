@@ -55,7 +55,8 @@ toggle_fence = parse_fences.toggle_fence
 
 
 def read_unfenced_lines(lines):
-    """(line number, text) pairs of every line outside a fence."""
+    """(line number, text) pairs of every line outside a
+    fence."""
     in_fence, fence_char, fence_len = False, "", 0
     unfenced = []
     for number, text in enumerate(lines, start=1):

@@ -230,9 +230,9 @@ def _not_run_records(path, ranges):
 
 
 def estimate_javascript_file(tree, path, ranges, deadline, tools=StrykerTools()):
-    """One file's estimate inputs: the wall time of a Stryker dry
-    run of its related tests, and the mutants Stryker says it
-    instrumented on the changed lines.
+    """One file's estimate inputs: the wall time of a Stryker
+    dry run of its related tests, and the mutants Stryker says
+    it instrumented on the changed lines.
 
     Raises a ToolError when the dry run failed. A file with no
     related test runs no mutant, so its estimate is zero.

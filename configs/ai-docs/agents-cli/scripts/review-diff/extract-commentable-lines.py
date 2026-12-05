@@ -36,7 +36,8 @@ Examples:
 
 
 class AddedLineReader:
-    """Read a unified diff line by line, returning "path:line" for each added line of a kept file."""
+    """Read a unified diff line by line, returning "path:line"
+    for each added line of a kept file."""
 
     def __init__(self):
         self.path = None

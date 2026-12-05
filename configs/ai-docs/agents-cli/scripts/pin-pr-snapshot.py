@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Prepare and recheck the commits and diff used for a GitHub PR review."""
+"""Prepare and recheck the commits and diff used for a GitHub PR
+review."""
 
 import argparse
 import json

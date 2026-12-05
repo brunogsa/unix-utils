@@ -1,10 +1,11 @@
-"""pr_criteria.py - map a spec's acceptance criteria to the PRs of a plan.
+"""pr_criteria.py - map a spec's acceptance criteria to the PRs
+of a plan.
 
 A spec criterion is a `### AC-<n>: <title>` heading. The plan
 assigns it to a PR through the tasks a `## PR Breakdown` entry
-lists under **Tasks**: and the `**Testable Acceptance criteria**`
-field of each task's Task Details entry. A `Single PR.` plan is
-one PR, PR-1.
+lists under **Tasks**: and the `**Testable Acceptance
+criteria**` field of each task's Task Details entry. A `Single
+PR.` plan is one PR, PR-1.
 
 Usage:
   import sys

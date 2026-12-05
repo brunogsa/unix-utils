@@ -391,9 +391,9 @@ def estimate_python_file(tree, path, ranges, deadline, tools=MutmutTools()):
 
 
 def measure_python_mutation(tree, changed, deadline, tools=MutmutTools(), budget=None):
-    """Surviving mutants, not-run ranges, a summary, any asks and
-    the budget estimates for the changed Python files; `changed`
-    maps a path to its changed line ranges.
+    """Surviving mutants, not-run ranges, a summary, any asks
+    and the budget estimates for the changed Python files;
+    `changed` maps a path to its changed line ranges.
 
     - With a `budget`, only the files whose summed estimates fit
       its seconds run; each other file gets one failing record

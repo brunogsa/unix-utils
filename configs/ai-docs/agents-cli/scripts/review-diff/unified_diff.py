@@ -24,7 +24,8 @@ def get_unescaped_byte(escape):
 
 
 def get_octal_escape(control_byte):
-    """Re-escape a control byte so a path cannot start a new line in a list file."""
+    """Re-escape a control byte so a path cannot start a new
+    line in a list file."""
     return b"\\%03o" % control_byte.group()[0]
 
 
@@ -36,7 +37,8 @@ def get_unquoted_name(name):
 
 
 def get_side_path(label, prefix):
-    """Return the path a diff label names without its a/ or b/ prefix, or None for /dev/null."""
+    """Return the path a diff label names without its a/ or b/
+    prefix, or None for /dev/null."""
     name = get_unquoted_name(label)
     if name == DEV_NULL:
         return None
@@ -44,11 +46,13 @@ def get_side_path(label, prefix):
 
 
 def get_name_pair(names, separator):
-    """Split "<old><separator><new>" when an unquoted name may itself contain the separator.
+    """Split "<old><separator><new>" when an unquoted name may
+    itself contain the separator.
 
-    Git quotes a name only for control, quote, backslash or non-ASCII bytes,
-    so a quoted name ends at its closing quote, an unchanged name splits at
-    the midpoint, and any other pair splits at the last separator.
+    Git quotes a name only for control, quote, backslash or
+    non-ASCII bytes, so a quoted name ends at its closing quote,
+    an unchanged name splits at the midpoint, and any other pair
+    splits at the last separator.
     """
     quoted = QUOTED_NAME.match(names)
     if quoted and names[quoted.end():].startswith(separator):

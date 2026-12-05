@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Print task outcomes after the caller verifies the merged verdict."""
+"""Print task outcomes after the caller verifies the merged
+verdict."""
 
 import argparse
 import importlib.util
