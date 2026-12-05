@@ -16,6 +16,11 @@ ATTACHED_REDIRECTION = re.compile(r"^\d*>>?$")
 SHELL_EXPANSION = re.compile(r"[$`]")
 GLOB_CHARACTERS = re.compile(r"[*?\[]")
 RM_WORD_NOT_PART_OF_HYPHENATED_NAME = re.compile(r"(?<![\w-])rm(?![\w-])")
+FIND_DELETE_ACTION = "-delete"
+FIND_DELETE_BLOCK = (
+    "find -delete removes whatever the expression matches, so no target list exists to check "
+    "for a recoverable copy - list the matches with find, then use rm on the named paths"
+)
 BLOCK_FOOTER = (
     "Tracked files are allowed (git restore); ignored paths like node_modules are allowed.\n"
     "For a genuinely unrecoverable target, use `trash` (trash-cli), or ask the user to confirm."
@@ -32,6 +37,7 @@ Each rm target is judged by the git repo that owns it:
   tracked, or ignored (node_modules, dist, .env.local)  allowed
   untracked and not ignored, or outside any repo        blocked
   a variable, substitution or unparseable rm            blocked
+  find with -delete (its targets are never listed)      blocked
 
 stdin: the PreToolUse JSON payload; tool_input.command holds the shell command
 stderr: the blocked targets, when blocking
@@ -154,6 +160,8 @@ def get_blocks(command, cwd, shell_parser):
             cwd = get_cd_destination(cwd, args)
         elif executable == "rm":
             blocks.extend(get_rm_blocks(cwd, args))
+        elif executable == "find" and FIND_DELETE_ACTION in args:
+            blocks.append(FIND_DELETE_BLOCK)
     if is_unparseable and RM_WORD_NOT_PART_OF_HYPHENATED_NAME.search(stripped):
         blocks.append("could not parse an rm command safely (quoting?) - refusing to allow")
     return blocks
