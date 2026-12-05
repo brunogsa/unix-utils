@@ -1,10 +1,10 @@
-"""Prove check-new-en-and-em-dashes denies net-new em/en dashes and lets
-everything else through.
+"""Prove check-new-en-and-em-dashes denies net-new em/en dashes
+and lets everything else through.
 
-Each test drives the real hooks/check-new-en-and-em-dashes.py as a subprocess
-with a PreToolUse JSON payload on stdin, the way Claude Code
-does. The dash characters are written as escapes so this file
-never trips the guard itself.
+Each test drives the real hooks/check-new-en-and-em-dashes.py as
+a subprocess with a PreToolUse JSON payload on stdin, the way
+Claude Code does. The dash characters are written as escapes so
+this file never trips the guard itself.
 """
 
 import json

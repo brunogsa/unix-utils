@@ -1,11 +1,11 @@
-"""Prove check-shell-secret-paths denies a shell command that names
-a path the Claude deny list protects, and lets every other
+"""Prove check-shell-secret-paths denies a shell command that
+names a path the Claude deny list protects, and lets every other
 command through.
 
-Each test runs a copy of hooks/check-shell-secret-paths.py inside a
-scratch hooks folder that sits beside a fixture settings.json,
-the way the real hook sits beside the real one, so the deny
-list under test is the fixture's.
+Each test runs a copy of hooks/check-shell-secret-paths.py
+inside a scratch hooks folder that sits beside a fixture
+settings.json, the way the real hook sits beside the real one,
+so the deny list under test is the fixture's.
 
 The guard feeds Codex, whose PreToolUse deny shape is at
 https://developers.openai.com/codex/hooks

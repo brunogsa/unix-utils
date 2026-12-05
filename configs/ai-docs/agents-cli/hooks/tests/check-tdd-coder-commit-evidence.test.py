@@ -2340,7 +2340,8 @@ BODY_PLACEHOLDERS = {"<run-label>": RUN_LABEL, "<file>": "pytest.ini", "/absolut
 
 
 def agent_body_capture_call(kind, agent_file=AGENT_FILE):
-    """The capture call example the agent body shows for `kind`."""
+    """The capture call example the agent body shows for
+    `kind`."""
     calls = re.findall(r"`(~/\.claude/scripts/capture-tdd-evidence\.py [^`]*--kind (\w+)[^`]*)`", agent_file.read_text(encoding="utf-8"))
     call = next((call for call, call_kind in calls if call_kind == kind), None)
     assert call is not None, f"{agent_file.name} shows no {kind} capture-tdd-evidence.py call"
@@ -3762,8 +3763,8 @@ class TestRedOutputClassification:
 
 
 def red_and_green_capture_records(red_log_option, red=RED_ENTRY):
-    """A lone capture call per entry, printing its stamp; the RED
-    call carries `red_log_option`."""
+    """A lone capture call per entry, printing its stamp; the
+    RED call carries `red_log_option`."""
     red_call = f"{CAPTURE_SCRIPT_CALL} --label {RUN_LABEL}{red_log_option} --kind RED -- 'pytest'"
     green_call = f"{CAPTURE_SCRIPT_CALL} --label {RUN_LABEL} --kind GREEN -- 'pytest'"
     return [
@@ -3863,15 +3864,17 @@ def red_commit(paths, messages):
 
 
 def dated_symlink(link, target):
-    """A link to `target`, a file dated before RED_ENTRY's run."""
+    """A link to `target`, a file dated before RED_ENTRY's
+    run."""
     write_dated_file(target, "import pytest\n")
     link.symlink_to(target)
     return link
 
 
 def red_commit_repo(tmp_path, stub_written_at=0):
-    """A repo holding a test file and a stub, both written before
-    RED_ENTRY's run unless `stub_written_at` says otherwise."""
+    """A repo holding a test file and a stub, both written
+    before RED_ENTRY's run unless `stub_written_at` says
+    otherwise."""
     repo = git_repo(tmp_path)
     (repo / "tests").mkdir()
     write_dated_file(repo / "tests" / "test_parser.py", "def test_should_parse_a_negative_amount(): ...\n")
@@ -3968,8 +3971,9 @@ def recorded_log_digest(entry):
 
 
 def red_proof_message(log_path, digest):
-    """The RED commit body lines tdd-red-verifier writes: its raw
-    log path, then the sha256 its RED entry recorded for it."""
+    """The RED commit body lines tdd-red-verifier writes: its
+    raw log path, then the sha256 its RED entry recorded for
+    it."""
     return f"RED output: {log_path}\nRED sha256: {digest}"
 
 
@@ -4105,9 +4109,9 @@ STORED_FROM_MESSAGE = object()
 
 
 def store_red_pins(pins):
-    """Write the hook's pin store as the hook leaves it after letting
-    the verifier's RED commit of `pins`, (digest, log path) pairs,
-    through."""
+    """Write the hook's pin store as the hook leaves it after
+    letting the verifier's RED commit of `pins`, (digest, log
+    path) pairs, through."""
     RED_PIN_DIR.mkdir(mode=0o700, exist_ok=True)
     RED_PIN_STORE.write_text("".join(f"{digest}\t{log_path}\n" for digest, log_path in pins), encoding="utf-8")
     RED_PIN_STORE.chmod(0o600)
@@ -4179,8 +4183,8 @@ def verifier_red_entry_and_log():
 
 
 def per_layer_green_records():
-    """The per-layer tdd-coder's own run: its checklist write and
-    its lone GREEN capture call, with no RED capture."""
+    """The per-layer tdd-coder's own run: its checklist write
+    and its lone GREEN capture call, with no RED capture."""
     green_call = f"{CAPTURE_SCRIPT_CALL} --label {RUN_LABEL} --kind GREEN -- 'pytest'"
     green_run = bash_run_records("toolu_01GreenOnly", green_call, f"{GREEN_ENTRY}{get_stamp_line(GREEN_ENTRY)}\n")
     return [*RUN_RECORDS_START, *green_run]
@@ -4474,7 +4478,8 @@ STORE_FILE = RED_PIN_DIR / RED_PIN_STORE.name
 
 
 def file_edit_input(tool_name, file_path):
-    """A Claude Code tool_input for `tool_name` writing `file_path`."""
+    """A Claude Code tool_input for `tool_name` writing
+    `file_path`."""
     inputs = {
         "Write": {"file_path": file_path, "content": f"{'a' * 64}\t/tmp/forged-red.log\n"},
         "Edit": {"file_path": file_path, "old_string": "x", "new_string": "y"},
@@ -4486,7 +4491,8 @@ def file_edit_input(tool_name, file_path):
 
 def file_edit_reason(tmp_path, tool_name, file_path, cwd=None, agent_type="tdd-coder"):
     """The deny reason for a gated agent's `tool_name` call that
-    writes `file_path`, with a transcript holding no evidence."""
+    writes `file_path`, with a transcript holding no
+    evidence."""
     transcript_path = write_agent_transcript(tmp_path, default_run_records())
     call = payload(
         "",
@@ -4591,7 +4597,8 @@ class TestCodexApplyPatchIntoTheRedPinStore:
 
 def frontmatter_matchers_for(command_fragment, agent_file=AGENT_FILE):
     """Every PreToolUse matcher in the agent file's frontmatter
-    whose hook group runs a command holding `command_fragment`."""
+    whose hook group runs a command holding
+    `command_fragment`."""
     frontmatter = agent_file.read_text(encoding="utf-8").split("---\n")[1]
     groups = re.findall(r"^    - matcher: \"?([^\"\n]+)\"?\n((?:^ {6,}.*\n)+)", frontmatter, re.MULTILINE)
     return [matcher for matcher, body in groups if command_fragment in body]

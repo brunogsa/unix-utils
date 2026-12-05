@@ -1,5 +1,6 @@
-"""Tests for check-git-commands.py, the allowlist that lets a Bash
-command run a risky git subcommand only in a few fixed forms.
+"""Tests for check-git-commands.py, the allowlist that lets a
+Bash command run a risky git subcommand only in a few fixed
+forms.
 
 Each test drives the real hook as a subprocess with a PreToolUse
 JSON payload on stdin, the way Claude Code does, and reads its

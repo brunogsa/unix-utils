@@ -1,5 +1,6 @@
-"""Tests for check-file-removal-recoverability.py, the PreToolUse
-guard that blocks `rm` of a file with no recoverable copy.
+"""Tests for check-file-removal-recoverability.py, the
+PreToolUse guard that blocks `rm` of a file with no recoverable
+copy.
 
 Each test feeds the guard a fake Bash payload on stdin, the way
 Claude Code and Codex do, and reads the verdict from the exit
@@ -102,8 +103,9 @@ def guard(sandbox, home):
 
 @pytest.fixture
 def cross(tmp_path):
-    """Repo A as the session cwd, repo B and a no-repo dir beside
-    it, and symlinks tracked in repo A that lead into the others."""
+    """Repo A as the session cwd, repo B and a no-repo dir
+    beside it, and symlinks tracked in repo A that lead into the
+    others."""
     repo_a, repo_b, no_repo = tmp_path / "repo-a", tmp_path / "repo-b", tmp_path / "no-repo"
     init_repo(repo_a)
     init_repo(repo_b)

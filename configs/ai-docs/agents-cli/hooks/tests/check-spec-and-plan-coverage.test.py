@@ -29,9 +29,9 @@ RECONCILE_RULES = (
 
 @pytest.fixture
 def workspace(tmp_path):
-    """A copy of the hooks beside an empty scripts directory, the
-    checkout layout the gate resolves its checker through. HOME is
-    the workspace and holds no .claude install."""
+    """A copy of the hooks beside an empty scripts directory,
+    the checkout layout the gate resolves its checker through.
+    HOME is the workspace and holds no .claude install."""
     hooks = tmp_path / "agents-cli" / "hooks"
     hooks.mkdir(parents=True)
     (tmp_path / "agents-cli" / "scripts").mkdir()

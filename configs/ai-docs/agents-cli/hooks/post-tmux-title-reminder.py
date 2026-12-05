@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""SessionStart hook: tell the first top-level Claude of a tmux window
-to title it once, after the goal.
+"""SessionStart hook: tell the first top-level Claude of a tmux
+window to title it once, after the goal.
 
-A shell hook cannot summarize a request into a short title, so this
-hands the model a directive instead (SessionStart additionalContext).
-Pass --codex for the Codex wording of where the goal comes from.
+A shell hook cannot summarize a request into a short title, so
+this hands the model a directive instead (SessionStart
+additionalContext). Pass --codex for the Codex wording of where
+the goal comes from.
 """
 
 import os

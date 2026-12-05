@@ -1,4 +1,5 @@
-"""Blackbox tests for the check-agent-contracts-before-stop.py Stop hook.
+"""Blackbox tests for the check-agent-contracts-before-stop.py
+Stop hook.
 
 The hook gates only agent files inside the git repo holding the
 hook itself, so each test runs a copy of it from a temporary git
@@ -8,8 +9,9 @@ repo".
 
 The checker is not stubbed: each hook copy sits beside a scripts
 link to this checkout's scripts directory, the layout the hook
-resolves the checker through, and HOME holds no .claude/scripts. A
-stub that always reports a violation would assert the filters away.
+resolves the checker through, and HOME holds no .claude/scripts.
+A stub that always reports a violation would assert the filters
+away.
 
 Usage:
   ./run-tests.py configs/ai-docs/agents-cli/hooks/tests/check-agent-contracts-before-stop.test.py
