@@ -46,13 +46,15 @@ MAX_DESC_CHARS = 250
 # Each needs a reason the budget's own rationale never covered -
 # a longer description alone is never one.
 #
-#   markdown-standards-fixer - carries an ask-the-user-first guard the caller
-#     must read BEFORE dispatching. It cannot move to ## Boundaries, which
-#     loads only after that decision is made.
+#   markdown-standards-fixer - carries an ask-the-user-first
+#     guard the caller must read BEFORE dispatching. It cannot
+#     move to ## Boundaries, which loads only after that
+#     decision is made.
 #
-#   comment-format-fixer - same ask-the-user-first guard, same reason: the
-#     file may not be the caller's to hold to these standards, and that must
-#     be read before dispatch, not after.
+#   comment-format-fixer - same ask-the-user-first guard, same
+#     reason: the file may not be the caller's to hold to
+#     these standards, and that must be read before dispatch,
+#     not after.
 DESC_BUDGET_EXEMPT = frozenset({"markdown-standards-fixer", "comment-format-fixer"})
 
 SHADOWS_HEADING = "## Shadows"

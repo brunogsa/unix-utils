@@ -157,9 +157,10 @@ def get_vouched_red_logs(
 ) -> dict[str, RedVouch]:
     # Maps each RED entry's text to the log the RED commit that
     # pinned the sha256 the entry recorded names, and to when
-    # that RED run finished. That commit must hold a test file
-    # and land after the run; an entry no such commit pins is
-    # left out.
+    # that RED run finished.
+    #
+    # That commit must hold a test file and land after the run;
+    # an entry no such commit pins is left out.
     vouches = {}
     for commit in red_commits:
         if not any(is_test_path(path) for path in commit.paths):

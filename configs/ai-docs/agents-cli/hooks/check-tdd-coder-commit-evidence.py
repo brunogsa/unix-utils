@@ -34,9 +34,10 @@
 #
 # Each RED entry's capture call must save the run's full
 # output with an absolute `--log <path>`. The entry must copy
-# at least one output line and record the log's sha256. That
-# log must end with those lines, match that sha256 and be no
-# newer than the entry's header.
+# at least one output line and record the log's sha256.
+#
+# That log must end with those lines, match that sha256 and be
+# no newer than the entry's header.
 #
 # The log must show a failed assertion from a runner this hook
 # reads: pytest, jest, vitest, go test, node:test, bats, or a
@@ -44,23 +45,27 @@
 #
 # A log showing an import, syntax, compile or typecheck error,
 # or a not-implemented throw, is denied, since such a run
-# failed before any test asserted anything. Output from any
-# other runner is denied too, since no failure can be read
-# off it.
+# failed before any test asserted anything.
 #
-# Before GREEN, a RED commit of tests plus stubs passes. It
-# must be a guard chain that stages a test file, stages only
-# literal files inside its repo, holds no file changed after
-# the RED run, and names each RED log path in
-# its message, so the commit carries its proof.
+# Output from any other runner is denied too, since no failure
+# can be read off it.
+#
+# Before GREEN, a RED commit of tests plus stubs passes.
+#
+# It must be a guard chain that stages a test file, stages only
+# literal files inside its repo, holds no file changed after the
+# RED run, and names each RED log path in its message, so the
+# commit carries its proof.
 #
 # A per-layer GREEN step trusts tdd-red-verifier's RED entry
 # through the `RED sha256:` pin of a RED commit on HEAD's
 # first-parent history, but only when this hook's pin store
-# holds that pin. The hook appends it there when it lets the
-# verifier's own call through, since any agent can write the
-# line into a message. Its GREEN capture must launch after
-# both that entry's header time and that commit's date.
+# holds that pin.
+#
+# The hook appends it there when it lets the verifier's own call
+# through, since any agent can write the line into a message.
+# Its GREEN capture must launch after both that entry's header
+# time and that commit's date.
 #
 # This hook cannot read the verifier's transcript at GREEN
 # time, so it trusts a verifier-run commit as the verifier's:
@@ -68,9 +73,11 @@
 #
 # It denies a call naming the pin store's leaf name, and a
 # Write, Edit, MultiEdit, NotebookEdit or apply_patch into the
-# store. A name built at run time, a script whose text names
-# the store, or a process outside the hooked tools still
-# writes it; only an HMAC key or another OS user closes that.
+# store.
+#
+# A name built at run time, a script whose text names the store,
+# or a process outside the hooked tools still writes it; only an
+# HMAC key or another OS user closes that.
 #
 # A deny caused by a relative script after a `;`-joined cd,
 # or by a path part starting with a bare * or ?, names that

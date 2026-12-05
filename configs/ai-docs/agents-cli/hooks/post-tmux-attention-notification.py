@@ -98,8 +98,8 @@ def mark_pane(io, pane, state, viewing):
     if not viewing.is_window_viewed:
         writes.append(["set-option", "-w", "-t", pane, WINDOW_STATE_OPTION, state])
 
-    # `set-option -p window-style`, never `select-pane -P`, which activates the
-    # target pane and steals the user's focus.
+    # `set-option -p window-style`, never `select-pane -P`,
+    # which activates the target pane and steals the user's focus.
     if not viewing.is_pane_viewed:
         writes.append(["set-option", "-p", "-t", pane, "window-style", f"bg={TINT_COLORS[state]}"])
         writes.append(["set-option", "-p", "-t", pane, PANE_STATE_OPTION, state])
