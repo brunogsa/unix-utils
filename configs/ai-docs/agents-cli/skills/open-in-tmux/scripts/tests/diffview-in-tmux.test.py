@@ -1,5 +1,6 @@
-"""diffview-in-tmux.py: open neovim's Diffview against a ref in a
-vertical split, resolving the base branch when no ref is given.
+"""diffview-in-tmux.py: open neovim's Diffview against a ref in
+a vertical split, resolving the base branch when no ref is
+given.
 
 Every fixture builds throwaway git repos under tmp_path with a
 private HOME, and tmux is the recording stub.
@@ -36,7 +37,8 @@ def repo_on(env, path, branch):
 
 def clone_with_lagging_local_main(env, scratch):
     """A clone whose local main sits one commit behind the
-    origin/main it fetched, with origin/HEAD pointing at main."""
+    origin/main it fetched, with origin/HEAD pointing at
+    main."""
     origin, seed, clone = scratch / "origin.git", scratch / "seed", scratch / "clone"
     git(env, "init", "-q", "--bare", "--initial-branch=main", str(origin))
     repo_on(env, seed, "main")
@@ -54,8 +56,8 @@ def run_diffview(*arguments, env, cwd):
 
 
 def printed_command(result):
-    """The pane command open-in-tmux.py printed outside tmux, split
-    the way the pane's shell will split it."""
+    """The pane command open-in-tmux.py printed outside tmux,
+    split the way the pane's shell will split it."""
     return shlex.split(result.stdout)
 
 

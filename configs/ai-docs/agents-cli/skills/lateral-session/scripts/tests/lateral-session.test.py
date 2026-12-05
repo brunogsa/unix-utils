@@ -1,6 +1,6 @@
-"""lateral-session.py: open a tmux window running claude or codex
-with a prompt file as its first message, optionally copying a
-hand-off first.
+"""lateral-session.py: open a tmux window running claude or
+codex with a prompt file as its first message, optionally
+copying a hand-off first.
 
 tmux, claude and codex are stubs: the tmux stub runs the new
 window's command in a plain shell so the agent stub records the

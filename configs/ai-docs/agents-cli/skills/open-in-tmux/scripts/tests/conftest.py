@@ -29,7 +29,8 @@ def socket_dir(tmp_path):
 
 @pytest.fixture
 def env(tmp_path, tmux, socket_dir):
-    """The child environment outside tmux, with a private HOME."""
+    """The child environment outside tmux, with a private
+    HOME."""
     home = tmp_path / "home"
     home.mkdir()
     return child_env(home=home, stub=tmux, socket_dir=socket_dir)

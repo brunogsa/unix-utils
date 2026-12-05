@@ -28,8 +28,8 @@ def outside_tmux_env(tmp_path, fakes):
 
 @pytest.fixture
 def env(outside_tmux_env, tmp_path):
-    """outside_tmux_env plus a fake TMUX value naming a socket that
-    does not exist, as a session inside tmux sees it."""
+    """outside_tmux_env plus a fake TMUX value naming a socket
+    that does not exist, as a session inside tmux sees it."""
     return dict(outside_tmux_env, TMUX=f"{tmp_path}/no-tmux-server/default,4242,0", TMUX_PANE="%3")
 
 
@@ -49,8 +49,8 @@ def prompt_file(tmp_path):
 
 @pytest.fixture
 def handoff_sources(tmp_path):
-    """A tasklist, a notes file, and a scratchpad holding a file and
-    a nested file, under tmp_path/src."""
+    """A tasklist, a notes file, and a scratchpad holding a file
+    and a nested file, under tmp_path/src."""
     source = tmp_path / "src"
     (source / "scratchpad" / "findings").mkdir(parents=True)
     (source / "tasklist.md").write_text("1. [Task] finish the parser\n", encoding="utf-8")
@@ -62,8 +62,9 @@ def handoff_sources(tmp_path):
 
 @pytest.fixture
 def launch(env, fakes, repo_dir, prompt_file, handoff_sources):
-    """Everything a launch inside tmux needs, in one place: the child
-    environment, the fakes, the repo, the prompt, the hand-off
-    sources and the test's own directory, which holds the repo."""
+    """Everything a launch inside tmux needs, in one place: the
+    child environment, the fakes, the repo, the prompt, the
+    hand-off sources and the test's own directory, which holds
+    the repo."""
     return SimpleNamespace(env=env, fakes=fakes, repo=repo_dir, prompt=prompt_file,
                            sources=handoff_sources, root=repo_dir.parent)

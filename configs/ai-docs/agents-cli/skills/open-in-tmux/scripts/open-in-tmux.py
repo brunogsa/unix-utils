@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Run any shell command in a new tmux pane, split, or window."""
+"""Run any shell command in a new tmux pane, split, or
+window."""
 
 import os
 import re

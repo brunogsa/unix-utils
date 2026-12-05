@@ -1,4 +1,5 @@
-"""Exercise proof review's shared check runner through its command line."""
+"""Exercise proof review's shared check runner through its
+command line."""
 
 import json
 import os

@@ -1,4 +1,5 @@
-"""Parse verdict, source-comment and pending-review AI markers."""
+"""Parse verdict, source-comment and pending-review AI
+markers."""
 
 import difflib
 import json

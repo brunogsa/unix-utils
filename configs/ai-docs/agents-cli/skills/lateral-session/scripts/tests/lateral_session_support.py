@@ -61,7 +61,8 @@ def write_executable(path, text):
 
 
 class Fakes:
-    """The tmux, claude and codex stubs, plus where they record."""
+    """The tmux, claude and codex stubs, plus where they
+    record."""
 
     def __init__(self, root):
         self.bin_dir = root / "bin"
@@ -80,8 +81,8 @@ class Fakes:
         return [json.loads(line) for line in lines]
 
     def agent_start(self, name):
-        """How the claude or codex stub was started, or None when it
-        never started."""
+        """How the claude or codex stub was started, or None
+        when it never started."""
         record = self.agent_dir / name
         argv_file = record.with_name(f"{name}.argv")
         if not argv_file.exists():
@@ -97,8 +98,8 @@ class Fakes:
 
 
 def child_env(*, home, fakes, socket_dir, nested_dir):
-    """An allowlisted child environment with no TMUX and no agent
-    vendor marker; tests add what each case needs."""
+    """An allowlisted child environment with no TMUX and no
+    agent vendor marker; tests add what each case needs."""
     return {
         "PATH": os.pathsep.join([str(fakes.bin_dir), "/usr/bin", "/bin"]),
         "HOME": str(home),

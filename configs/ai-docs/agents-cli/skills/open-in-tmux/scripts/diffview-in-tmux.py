@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Open neovim's Diffview against a commit-ish in a vertical tmux
-split of this session's own pane, through open-in-tmux.py."""
+"""Open neovim's Diffview against a commit-ish in a vertical
+tmux split of this session's own pane, through
+open-in-tmux.py."""
 
 import os
 import shlex
@@ -51,12 +52,13 @@ def git_output(*arguments):
 
 
 def base_ref():
-    """origin's default branch as its remote-tracking ref, then local
-    main, then local master.
+    """origin's default branch as its remote-tracking ref, then
+    local main, then local master.
 
-    origin/main beats main because local main often lags it, so a
-    diff against it also shows upstream commits the branch never
-    made. A dangling origin/HEAD names no commit and falls through."""
+    origin/main beats main because local main often lags it, so
+    a diff against it also shows upstream commits the branch
+    never made. A dangling origin/HEAD names no commit and falls
+    through."""
     origin_head = git_output("symbolic-ref", "--short", "refs/remotes/origin/HEAD")
     if origin_head and git_succeeds("rev-parse", "--verify", "--quiet", f"{origin_head}^{{commit}}"):
         return origin_head
@@ -67,8 +69,8 @@ def base_ref():
 
 
 def diffview_command(arguments):
-    """The pane command: cd to the repo root, then Diffview against
-    the requested or base ref."""
+    """The pane command: cd to the repo root, then Diffview
+    against the requested or base ref."""
     if shutil.which("git") is None:
         raise DiffviewError("git not found.")
     if not git_succeeds("rev-parse", "--is-inside-work-tree"):

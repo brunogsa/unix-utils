@@ -1,4 +1,5 @@
-"""Capture and complete pending draft feedback in the local learning queue."""
+"""Capture and complete pending draft feedback in the local
+learning queue."""
 
 import argparse
 import hashlib
