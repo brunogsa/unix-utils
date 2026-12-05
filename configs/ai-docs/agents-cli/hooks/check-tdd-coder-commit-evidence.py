@@ -1863,21 +1863,29 @@ def get_entry_problem(evidence_path: Path, entry: tuple[str, str, str], now: dat
     return None
 
 
+def get_output_runners(output: str) -> list[RedOutputRunner]:
+    return [runner for runner in RED_OUTPUT_RUNNERS if re.search(runner.signature, output, re.MULTILINE)]
+
+
+def get_early_failure(output: str) -> tuple[str, str] | None:
+    early_failures = (
+        (category, match.group(0).strip())
+        for runner in get_output_runners(output)
+        for category, pattern in runner.disqualifiers
+        if (match := re.search(pattern, output, re.MULTILINE)) is not None
+    )
+    return next(early_failures, None)
+
+
 def get_red_output_problem(output: str) -> str | None:
     # Only an assertion that ran and failed proves the tests
     # pin behavior the code lacks.
-    runners = [runner for runner in RED_OUTPUT_RUNNERS if re.search(runner.signature, output, re.MULTILINE)]
+    runners = get_output_runners(output)
     if not runners:
         names = ", ".join(runner.name for runner in RED_OUTPUT_RUNNERS)
         return f"it shows no test runner this hook reads ({names}), so no failed assertion can be read off it"
 
-    early_failures = (
-        (category, match.group(0).strip())
-        for runner in runners
-        for category, pattern in runner.disqualifiers
-        if (match := re.search(pattern, output, re.MULTILINE)) is not None
-    )
-    early_failure = next(early_failures, None)
+    early_failure = get_early_failure(output)
     if early_failure is not None:
         category, text = early_failure
         return (
@@ -2060,11 +2068,11 @@ def get_capture_windows(records: list[dict]) -> dict[tuple[str, str], CaptureWin
     return windows
 
 
-def get_checked_entries(entries: list[tuple[str, str, str]]) -> list[tuple[str, str, str]]:
+def get_checked_entries(entries: list[tuple[str, str, str]], records: list[dict]) -> list[tuple[str, str, str]]:
     # The latest attempt's RED or NEVER-RED entries, then the
     # GREEN entry that closes it, when one does.
     green = get_closing_green(entries)
-    return [*get_latest_attempt(entries), *([green] if green is not None else [])]
+    return [*get_live_attempt(entries, records), *([green] if green is not None else [])]
 
 
 def get_stamp_problem(
@@ -2076,7 +2084,7 @@ def get_stamp_problem(
     entries = get_entries(evidence_path.read_text(encoding="utf-8", errors="replace"))
     windows_by_stamp = get_capture_windows(records)
     windows = []
-    checked_entries = get_checked_entries(entries)
+    checked_entries = get_checked_entries(entries, records)
     vouches = [vouched_logs[header + body] for _, header, body in checked_entries if header + body in vouched_logs]
     for kind, header, body in checked_entries:
         stamp = (kind, stamp_lib.get_entry_digest(header + body))
@@ -2128,7 +2136,7 @@ def get_red_captures(
     entries = get_entries(evidence_path.read_text(encoding="utf-8", errors="replace"))
     windows = get_capture_windows(records)
     captures = []
-    for kind, header, body in get_latest_attempt(entries):
+    for kind, header, body in get_live_attempt(entries, records):
         window = windows.get((kind, stamp_lib.get_entry_digest(header + body)))
         vouch = vouched_logs.get(header + body)
         log_path = get_raw_log_path(window.command) if window is not None else vouch.log_path if vouch else None
@@ -2183,7 +2191,7 @@ def record_verifier_stamped_red_pins(evidence_path: Path, records: list[dict]) -
     entries = get_entries(evidence_path.read_text(encoding="utf-8", errors="replace"))
     windows = get_capture_windows(records)
     pins = []
-    for kind, header, body in get_latest_attempt(entries):
+    for kind, header, body in get_live_attempt(entries, records):
         window = windows.get((kind, stamp_lib.get_entry_digest(header + body)))
         digest = get_recorded_log_digest(body)
         log_path = get_raw_log_path(window.command) if window is not None else None
@@ -2227,6 +2235,41 @@ def get_raw_log_copy_problem(header: str, body: str, log_path: str | None) -> st
         return f"names the raw log {log_path}, which was written after its RED run finished, so that run did not save it"
     output_problem = get_red_output_problem(log.decode("utf-8", errors="replace"))
     return f"names the raw log {log_path}, but {output_problem}" if output_problem is not None else None
+
+
+def shows_early_failure(log_path: str | None) -> bool:
+    if log_path is None:
+        return False
+    try:
+        log, _ = red_proof.read_regular_file(Path(log_path).expanduser())
+    except OSError:
+        return False
+    return get_early_failure(log.decode("utf-8", errors="replace")) is not None
+
+
+def get_captured_log_paths(attempt: list[tuple[str, str, str]], records: list[dict]) -> list[str | None]:
+    windows = get_capture_windows(records)
+    stamps = [(kind, stamp_lib.get_entry_digest(header + body)) for kind, header, body in attempt]
+    return [get_raw_log_path(windows[stamp].command) if stamp in windows else None for stamp in stamps]
+
+
+def get_superseded_red_entries(attempt: list[tuple[str, str, str]], records: list[dict]) -> set[str]:
+    log_paths = get_captured_log_paths(attempt, records)
+    passing_reds = [
+        index
+        for index, ((kind, header, body), log_path) in enumerate(zip(attempt, log_paths))
+        if kind == "RED" and get_raw_log_copy_problem(header, body, log_path) is None
+    ]
+    if not passing_reds:
+        return set()
+    earlier = zip(attempt[: passing_reds[-1]], log_paths)
+    return {header + body for (kind, header, body), log_path in earlier if kind == "RED" and shows_early_failure(log_path)}
+
+
+def get_live_attempt(entries: list[tuple[str, str, str]], records: list[dict]) -> list[tuple[str, str, str]]:
+    attempt = get_latest_attempt(entries)
+    superseded = get_superseded_red_entries(attempt, records)
+    return [entry for entry in attempt if entry[1] + entry[2] not in superseded]
 
 
 def get_raw_log_problem(
