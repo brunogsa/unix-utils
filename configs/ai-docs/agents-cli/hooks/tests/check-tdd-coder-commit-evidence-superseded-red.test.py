@@ -1,5 +1,6 @@
 import importlib.util
 import shutil
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -34,6 +35,7 @@ PYTEST_FAILURE_WITHOUT_ASSERTION = (
 )
 
 FIRST_RED_STAMP = "Mon Nov 16 11:18:55 -03 2026"
+FIRST_RED_FINISHED_AT = datetime(2026, 11, 16, 11, 18, 55, tzinfo=timezone(timedelta(hours=-3))).timestamp()
 SECOND_RED_STAMP = "Mon Nov 16 11:19:40 -03 2026"
 ERROR_EXIT_BODY = "exit: 2\n=========================== 1 error in 0.12s ===========================\n"
 FAILED_EXIT_BODY = "exit: 1\n============================== 1 failed in 0.05s ===============================\n"
@@ -48,12 +50,16 @@ def remove_evidence_files_after_each_test():
 
 
 class CapturedRed:
-    def __init__(self, stamp, body, output, log_name):
+    def __init__(self, stamp, body, output, log_name, *, logged_output=None, log_written_at=0, test_command="pytest"):
         self.entry = suite.with_log_digest(suite.red_entry(stamp, body), output)
-        self.log = suite.write_dated_file(suite.RAW_LOG_DIR / log_name, suite.raw_log_text(self.entry, output))
+        log_text = suite.raw_log_text(self.entry, output if logged_output is None else logged_output)
+        self.log = suite.write_dated_file(suite.RAW_LOG_DIR / log_name, log_text, log_written_at)
+        self.test_command = test_command
 
     def capture_records(self, tool_use_id):
-        call = f"{suite.CAPTURE_SCRIPT_CALL} --label {suite.RUN_LABEL} --log {self.log} --kind RED -- 'pytest'"
+        call = (
+            f"{suite.CAPTURE_SCRIPT_CALL} --label {suite.RUN_LABEL} --log {self.log} --kind RED -- '{self.test_command}'"
+        )
         return suite.bash_run_records(tool_use_id, call, f"{self.entry}{suite.get_stamp_line(self.entry)}\n")
 
 
@@ -135,6 +141,22 @@ class TestRedThatFailedBeforeAnyAssertionWithNoCleanRedAfterIt:
         assert reason is not None
         assert "import or module-not-found error" in reason
 
+    def test_should_deny_when_the_later_red_ran_a_different_test_command(self, tmp_path):
+        early = CapturedRed(
+            FIRST_RED_STAMP, ERROR_EXIT_BODY, PYTEST_COLLECTION_ERROR, "red-early.txt",
+            test_command="pytest tests/test_parser.py",
+        )
+        clean = CapturedRed(
+            SECOND_RED_STAMP, FAILED_EXIT_BODY, suite.ASSERTION_FAILURE_OUTPUT, "red-assertion.txt",
+            test_command="pytest tests/test_ledger.py",
+        )
+        write_evidence(early.entry, clean.entry, suite.GREEN_ENTRY)
+
+        reason = suite.check_commit_as_written(tmp_path, capture_records(early, clean))
+
+        assert reason is not None
+        assert "import or module-not-found error" in reason
+
     def test_should_deny_when_the_collection_error_red_comes_after_the_assertion_red(self, tmp_path):
         clean = assertion_red(stamp=FIRST_RED_STAMP)
         later = CapturedRed(SECOND_RED_STAMP, ERROR_EXIT_BODY, PYTEST_COLLECTION_ERROR, "red-early.txt")
@@ -144,3 +166,31 @@ class TestRedThatFailedBeforeAnyAssertionWithNoCleanRedAfterIt:
 
         assert reason is not None
         assert "import or module-not-found error" in reason
+
+
+class TestEarlierRedWhoseRawLogIsNotItsRunsOutput:
+    def test_should_deny_when_the_earlier_red_log_was_edited_to_show_a_collection_error(self, tmp_path):
+        edited = CapturedRed(
+            FIRST_RED_STAMP, FAILED_EXIT_BODY, PYTEST_FAILURE_WITHOUT_ASSERTION, "red-edited.txt",
+            logged_output=PYTEST_COLLECTION_ERROR,
+        )
+        clean = assertion_red()
+        write_evidence(edited.entry, clean.entry, suite.GREEN_ENTRY)
+
+        reason = suite.check_commit_as_written(tmp_path, capture_records(edited, clean))
+
+        assert reason is not None
+        assert "whose sha256 does not match the sha256 its entry recorded" in reason
+
+    def test_should_deny_when_the_earlier_red_log_was_written_after_its_run_finished(self, tmp_path):
+        rewritten = CapturedRed(
+            FIRST_RED_STAMP, ERROR_EXIT_BODY, PYTEST_COLLECTION_ERROR, "red-rewritten.txt",
+            log_written_at=FIRST_RED_FINISHED_AT + 60,
+        )
+        clean = assertion_red()
+        write_evidence(rewritten.entry, clean.entry, suite.GREEN_ENTRY)
+
+        reason = suite.check_commit_as_written(tmp_path, capture_records(rewritten, clean))
+
+        assert reason is not None
+        assert "which was written after its RED run finished" in reason
