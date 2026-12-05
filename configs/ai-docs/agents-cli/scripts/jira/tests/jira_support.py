@@ -24,8 +24,8 @@ NOT_FOUND_BODY = json.dumps(
 
 
 class FakeJira:
-    """Serves canned (status, body) replies per (method, path) and
-    records every request it receives."""
+    """Serves canned (status, body) replies per (method, path)
+    and records every request it receives."""
 
     def __init__(self):
         self.routes = {}
@@ -44,7 +44,8 @@ class FakeJira:
         self._server.server_close()
 
     def redirect(self, method, path, location):
-        """Answer method + path with a 302 pointing at location."""
+        """Answer method + path with a 302 pointing at
+        location."""
         self.locations[(method, path)] = location
         self.reply(method, path, 302, "")
 
@@ -65,7 +66,8 @@ class FakeJira:
         return answers.pop(0) if len(answers) > 1 else answers[0]
 
     def bodies(self, method, path):
-        """The parsed JSON bodies sent to method + path, in order."""
+        """The parsed JSON bodies sent to method + path, in
+        order."""
         return [json.loads(r["body"]) for r in self.requests if (r["method"], r["path"]) == (method, path)]
 
     def _handler_class(self):
@@ -99,8 +101,8 @@ class FakeJira:
 
 
 def jira_env(home, url):
-    """An allowlisted child environment: PATH, a private HOME and
-    fake Jira credentials, so no caller credential or proxy
+    """An allowlisted child environment: PATH, a private HOME
+    and fake Jira credentials, so no caller credential or proxy
     setting reaches the child."""
     return {
         "PATH": os.environ["PATH"],

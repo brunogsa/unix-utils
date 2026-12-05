@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Report direct dependencies on another user-maintained skill's implementation."""
+"""Report direct dependencies on another user-maintained skill's
+implementation."""
 
 import argparse
 import ast
@@ -76,7 +77,8 @@ class PublicBoundary:
 
 
 def path_filters(source, text):
-    """Recognize constants used solely to compare names, never to open a path."""
+    """Recognize constants used solely to compare names, never
+    to open a path."""
     if source.suffix != ".py":
         return set()
     nodes = list(ast.walk(ast.parse(text, filename=str(source))))

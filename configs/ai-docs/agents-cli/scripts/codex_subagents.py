@@ -458,7 +458,8 @@ def cached_rollout_usage(path, *, device, inode, start_ordinal):
 
 
 def read_rollout_usage(path, *, start_ordinal):
-    """Return the known USD estimate, whether it is partial, and whether usage was recorded."""
+    """Return the known USD estimate, whether it is partial, and
+    whether usage was recorded."""
     if start_ordinal is None:
         return UNKNOWN_COST
     try:

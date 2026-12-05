@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""check-green-revert.py - prove a GREEN commit is what makes its
-tests pass, and that without it they fail on an assertion.
+"""check-green-revert.py - prove a GREEN commit is what makes
+its tests pass, and that without it they fail on an assertion.
 
 A RED log shows the tests failed once. It cannot show the GREEN
 commit is the change that fixed them. This script runs the test
@@ -142,8 +142,8 @@ def get_history_problem(*, repo: Path, red: str, green: str) -> str | None:
 def get_checkout_runs(*, repo: Path, green: str, command: str, timeout_seconds: float) -> tuple[int, int, str]:
     """Return (green_exit, reverted_exit, reverted_output).
 
-    Raises RuntimeError when the checkout or the revert fails, or
-    a test run times out.
+    Raises RuntimeError when the checkout or the revert fails,
+    or a test run times out.
     """
     scratch = Path(tempfile.mkdtemp(prefix="check-green-revert-"))
     checkout = scratch / "checkout"

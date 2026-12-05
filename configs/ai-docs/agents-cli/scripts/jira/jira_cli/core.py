@@ -87,8 +87,9 @@ def _basic_auth():
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    """Refuse every redirect, as curl without -L does: urllib would
-    resend the Authorization header to the redirect target."""
+    """Refuse every redirect, as curl without -L does: urllib
+    would resend the Authorization header to the redirect
+    target."""
 
     def redirect_request(self, *_args, **_kwargs):
         return None
@@ -98,8 +99,8 @@ _OPENER = urllib.request.build_opener(_NoRedirect)
 
 
 def issue_path(issue_key, suffix=""):
-    """The issue's REST path with the key percent-encoded, so a key
-    cannot add path segments or query parameters."""
+    """The issue's REST path with the key percent-encoded, so a
+    key cannot add path segments or query parameters."""
     return f"/rest/api/3/issue/{urllib.parse.quote(issue_key, safe='')}{suffix}"
 
 

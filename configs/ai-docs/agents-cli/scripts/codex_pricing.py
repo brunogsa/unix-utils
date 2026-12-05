@@ -40,7 +40,8 @@ ULTRAFAST_LIST_RATE_MODELS = frozenset({"gpt-6-astra", "gpt-6.1-sol"})
 
 
 def pricing_day(epoch):
-    """Pacific calendar date for the Ultrafast promotional cutoff."""
+    """Pacific calendar date for the Ultrafast promotional
+    cutoff."""
     return datetime.fromtimestamp(epoch, ZoneInfo("America/Los_Angeles")).date().isoformat()
 
 
@@ -71,7 +72,8 @@ def standard_cost_components(rates, input_tokens, cached_tokens, output_tokens):
 
 
 def standard_token_cost(model, input_tokens, cached_tokens, output_tokens):
-    """Short-context fallback estimate for totals without response boundaries."""
+    """Short-context fallback estimate for totals without
+    response boundaries."""
     rates = STANDARD_RATES.get(model_key(model))
     if rates is None or input_tokens < cached_tokens:
         return None
@@ -80,7 +82,8 @@ def standard_token_cost(model, input_tokens, cached_tokens, output_tokens):
 
 
 def response_cost(*, model, tier, tokens, day, cache_ttl):
-    """API-rate estimate in USD, or None when pricing inputs are missing or inconsistent."""
+    """API-rate estimate in USD, or None when pricing inputs are
+    missing or inconsistent."""
     key = model_key(model)
     rates = STANDARD_RATES.get(key)
     multiplier = tier_multiplier(key, tier, day)

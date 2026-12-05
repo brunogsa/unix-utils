@@ -108,7 +108,8 @@ def declared_title(path, source_line):
 
 
 def list_added_tests(diff):
-    """Skip declarations that the patch also removed in the same file."""
+    """Skip declarations that the patch also removed in the same
+    file."""
     added = []
     removed = set()
     path = None

@@ -106,7 +106,8 @@ def check_rendering(markdown_file, out_dir):
 
 
 def render_with_mmdc(markdown_file, out_dir, log):
-    """True when mmdc exits 0; its stdout and stderr land in log."""
+    """True when mmdc exits 0; its stdout and stderr land in
+    log."""
     with log.open("wb") as log_stream:
         try:
             completed = subprocess.run(
