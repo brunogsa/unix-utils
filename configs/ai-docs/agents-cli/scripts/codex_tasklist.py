@@ -10,7 +10,9 @@ COMPLETED_MARK = "✓"
 IN_PROGRESS_MARK = "◼"
 BLOCKED_MARK = "🔒"
 HEADING_MARKS = (COMPLETED_MARK, IN_PROGRESS_MARK, BLOCKED_MARK)
-# The HUD draws heavier glyphs than the file headings so a one-row preview reads at a glance.
+
+# The HUD draws heavier glyphs than the file headings so a
+# one-row preview reads at a glance.
 HUD_COMPLETED_MARK = "✔"
 HUD_PENDING_MARK = "◻"
 
@@ -46,7 +48,9 @@ TASKLIST_ENTRY = re.compile(
     + ENTRY_FIELDS,
     re.MULTILINE,
 )
-# Any numbered heading whatever its mark, so validate can name what the strict entry pattern skips.
+
+# Any numbered heading whatever its mark, so validate can name
+# what the strict entry pattern skips.
 NUMBERED_HEADING = re.compile(
     r"^### (?:(?P<mark>\S+) )?(?P<number>[0-9]+)\. (?P<rest>[^\r\n]*)" + ENTRY_FIELDS,
     re.MULTILINE,
@@ -56,7 +60,9 @@ HEADING_LABELS = re.compile(r"(?P<labels>[0-9]+\. (?:\[[^\]\r\n]*\])+) ?(?P<titl
 SECTION_START = re.compile(r"^### ", re.MULTILINE)
 MISPLACED_STATUS = re.compile(r"^\*\*Status\*\*:", re.MULTILINE)
 MISPLACED_BLOCKED_BY = re.compile(r"^\*\*Blocked by\*\*:", re.MULTILINE)
-# Dropping the highest task must not free its id, so the file records the highest id it ever held.
+
+# Dropping the highest task must not free its id, so the file
+# records the highest id it ever held.
 LAST_ID_COMMENT = re.compile(r"^<!-- tasklist last-id: (?P<task_id>[0-9]+) -->\n*", re.MULTILINE)
 LABEL_WORD = re.compile(r"[A-Za-z][A-Za-z-]*")
 HEADING_WIDTH = 80

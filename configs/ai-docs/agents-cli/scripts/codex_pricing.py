@@ -7,7 +7,8 @@ LONG_CONTEXT_INPUT_TOKENS = 272_000
 ULTRAFAST_PROMOTION_END = "2027-03-01"
 RELEASE_DATE_SUFFIX = re.compile(r"-(?:\d{8}|\d{4}-\d{2}-\d{2})$")
 
-# USD per million short-context tokens (input, cache read, output, 30m write, 12h write).
+# USD per million short-context tokens (input, cache read,
+# output, 30m write, 12h write).
 # https://developers.openai.com/api/docs/pricing
 # https://developers.openai.com/api/docs/guides/fast-mode#how-is-fast-mode-billed
 STANDARD_RATES = {

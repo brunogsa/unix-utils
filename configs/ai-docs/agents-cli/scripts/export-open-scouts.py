@@ -8,8 +8,11 @@
 #   export-open-scouts.py --tasks-root <dir> <session_id> \
 #     <out_path>
 #
-# Claude reads <tasks-root>/<session_id>/*.json (default ~/.claude/tasks).
-# --vendor codex reads <tasks-root>/<session_id>/scratchpad/tasklist.md
+# Claude reads <tasks-root>/<session_id>/*.json (default
+# ~/.claude/tasks).
+#
+# --vendor codex reads
+# <tasks-root>/<session_id>/scratchpad/tasklist.md
 #   (default /tmp/agent-cli/codex). Export pending Scout entries.
 #
 # An in_progress scout is left out: a subagent or lateral
@@ -23,7 +26,8 @@
 #   with the task's description below. An empty list prints 0
 #   without writing a file.
 #
-# exit: 0 success, 1 unreadable or malformed input or failed output,
+# exit: 0 success, 1 unreadable or malformed input or failed
+# output,
 #   2 bad arguments, 3 missing tasklist with explicit --vendor
 import argparse
 import json

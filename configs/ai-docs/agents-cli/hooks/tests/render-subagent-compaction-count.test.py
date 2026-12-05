@@ -79,7 +79,8 @@ def _run_hook(title_stub, payload, home_dir):
 
     def run_stub_in_place_of_title_script(command, **kwargs):
         # Only the script path is swapped; the hook's own
-        # interpreter, flag and run options pass through untouched.
+        # interpreter, flag and run options pass through
+        # untouched.
         hook_commands.append(list(command))
         return real_run([command[0], str(title_stub), *command[2:]], **kwargs)
 

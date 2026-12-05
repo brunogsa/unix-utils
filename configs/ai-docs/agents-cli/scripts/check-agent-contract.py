@@ -38,12 +38,13 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-# Nothing truncates an agent description, so every char is both always-on
-# context in every session and live routing input.
+# Nothing truncates an agent description, so every char is both
+# always-on context in every session and live routing input.
 MAX_DESC_CHARS = 250
 
-# Names exempt from MAX_DESC_CHARS. Each needs a reason the budget's own
-# rationale never covered - a longer description alone is never one.
+# Names exempt from MAX_DESC_CHARS.
+# Each needs a reason the budget's own rationale never covered -
+# a longer description alone is never one.
 #
 #   markdown-standards-fixer - carries an ask-the-user-first guard the caller
 #     must read BEFORE dispatching. It cannot move to ## Boundaries, which
@@ -205,11 +206,16 @@ def get_non_shadow_reasons(agent, base, headings):
     reasons = []
     if "model" not in agent.values:
         reasons.append("frontmatter model: key is missing")
-    # Paired with model: on purpose. check-subagent-dispatch-policy.py gates model only, so an
-    # undeclared effort silently inherits the tier of whatever session dispatched the agent.
+
+    # Paired with model: on purpose.
+    # check-subagent-dispatch-policy.py gates model only, so an
+    # undeclared effort silently inherits the tier of whatever
+    # session dispatched the agent.
     if "effort" not in agent.values:
         reasons.append("frontmatter effort: key is missing")
-    # A shadow file skips this: its description must mirror the built-in it shadows.
+
+    # A shadow file skips this: its description must mirror the
+    # built-in it shadows.
     description_chars = get_description_chars(agent)
     if base not in DESC_BUDGET_EXEMPT and description_chars > MAX_DESC_CHARS:
         reasons.append(f"frontmatter description is {description_chars} chars, over the {MAX_DESC_CHARS}-char budget")

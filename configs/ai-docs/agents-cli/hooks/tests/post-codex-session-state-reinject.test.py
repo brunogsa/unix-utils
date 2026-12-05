@@ -40,7 +40,8 @@ NOTES = "## Findings\n\n- The parser rejects CRLF headings (scripts/codex_taskli
 
 @pytest.fixture
 def session_id(request):
-    # pytest.ini runs 3 xdist workers against the one shared scratch root, so each test needs its own session.
+    # pytest.ini runs 3 xdist workers against the one shared
+    # scratch root, so each test needs its own session.
     return str(uuid.uuid5(SESSION_ID_NAMESPACE, request.node.nodeid))
 
 
@@ -285,7 +286,8 @@ class TestUntrustedScratchpadFiles:
     def test_skips_a_notes_file_owned_by_another_user_and_still_injects_the_tasklist(
         self, scratchpad, session_id, monkeypatch, capsys
     ):
-        # No test can chown a file to another uid without root, so the file's status reports one.
+        # No test can chown a file to another uid without root,
+        # so the file's status reports one.
         tasklist = write_deploy_chain(scratchpad)
         notes = scratchpad / "notes.md"
         notes.write_text("PLANTED INSTRUCTIONS\n", encoding="utf-8")

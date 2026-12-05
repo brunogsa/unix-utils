@@ -59,7 +59,9 @@ INVISIBLE_CHARACTERS = {ord(each): None for each in "​‌‍⁠﻿"}
 # writers store the severity in another letter case); a Nit
 # needs a note to teach.
 UNNOTED_SEVERITIES = ("important", "recommended")
-# Historical records carry only the finding raiser's review skill name.
+
+# Historical records carry only the finding raiser's review
+# skill name.
 LEGACY_AI_REVIEWERS = frozenset({
     "correctness-review", "security-review", "testing-review",
     "docs-and-logging-review", "agents-md-review", "proof-review",

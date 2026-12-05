@@ -307,7 +307,8 @@ class TurnCost:
     legacy: PriceTotal = field(default_factory=PriceTotal)
 
     def total(self):
-        # Rollouts can contain both response records and their legacy token count events.
+        # Rollouts can contain both response records and their
+        # legacy token count events.
         return self.responses if self.responses.has_usage else self.legacy
 
 
@@ -391,7 +392,9 @@ class RolloutUsage:
     def save_thread_settings(self, payload):
         self.thread_settings = recorded_pricing_fields(payload["thread_settings"])
         current = self.contexts.get(self.current_turn)
-        # Codex may write initial thread settings after the first turn context.
+
+        # Codex may write initial thread settings after the
+        # first turn context.
         if current is not None and self.current_turn not in self.costs:
             current.settings = self.thread_settings
 

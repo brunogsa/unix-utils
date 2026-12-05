@@ -73,6 +73,7 @@ def main(args):
     if not (os.path.isfile(first) and os.access(first, os.R_OK)):
         print(f"error: file not found or unreadable: {first}", file=sys.stderr)
         return USAGE_EXIT
+
     # Checked before the file's content, so a body with no
     # diagram still fails on a machine that could not check one.
     if shutil.which("mmdc") is None:
