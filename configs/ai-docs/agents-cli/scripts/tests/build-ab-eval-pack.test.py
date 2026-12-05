@@ -1,11 +1,12 @@
-"""Tests for scripts/build-ab-eval-pack.py, which packs two implement
-runs of one spec - one top-down, one bottom-up - into blind X/Y
-folders for a fresh-context judge, plus a private key.json.
+"""Tests for scripts/build-ab-eval-pack.py, which packs two
+implement runs of one spec - one top-down, one bottom-up - into
+blind X/Y folders for a fresh-context judge, plus a private
+key.json.
 
-Each test builds a small git repo under tmp_path with a base commit
-and one branch per mode, then runs the script in a subprocess whose
-environment is an explicit allowlist, so the caller's git config and
-credentials never reach it.
+Each test builds a small git repo under tmp_path with a base
+commit and one branch per mode, then runs the script in a
+subprocess whose environment is an explicit allowlist, so the
+caller's git config and credentials never reach it.
 
 Usage:
   ./run-tests.py <this file>

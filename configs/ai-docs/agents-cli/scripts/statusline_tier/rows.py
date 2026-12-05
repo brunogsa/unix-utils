@@ -1,7 +1,7 @@
-"""Post-processing of ccstatusline's rendered rows: keep only the
-second row this account's tier can populate, round percents, trim
-edge padding, and show "5h n/a" where an Ultra account has no
-five-hour bucket."""
+"""Post-processing of ccstatusline's rendered rows: keep only
+the second row this account's tier can populate, round percents,
+trim edge padding, and show "5h n/a" where an Ultra account has
+no five-hour bucket."""
 
 import re
 
@@ -26,8 +26,8 @@ TRAILING_PADDING = re.compile(NBSP + rb"(?=(?:" + SGR + rb")*\n?\Z)")
 
 
 def dropped_row(tier):
-    """The row number this tier never populates: Enterprise has no
-    pacing row, every other known tier has no spend row."""
+    """The row number this tier never populates: Enterprise has
+    no pacing row, every other known tier has no spend row."""
     tier = tier.lower()
     if tier == "enterprise":
         return PACING_ROW_LINE_NUMBER
@@ -35,8 +35,9 @@ def dropped_row(tier):
 
 
 def is_five_hour_limit_absent(payload):
-    """Whether the statusline JSON carries a weekly rate limit but
-    no five-hour one, the Ultra shape ccstatusline renders as 0%."""
+    """Whether the statusline JSON carries a weekly rate limit
+    but no five-hour one, the Ultra shape ccstatusline renders
+    as 0%."""
     if not payload:
         return False
     try:

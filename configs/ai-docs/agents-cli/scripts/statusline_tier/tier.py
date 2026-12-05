@@ -1,10 +1,10 @@
-"""The account's subscription tier, cached and invalidated against
-the credential store's own timestamp.
+"""The account's subscription tier, cached and invalidated
+against the credential store's own timestamp.
 
-A credentials file (the Linux case) is read directly and its mtime
-is the invalidation signal. Without one (the macOS case) the login
-Keychain supplies both: the "mdat" attribute, read without a
-password prompt, and the secret itself through `-w`.
+A credentials file (the Linux case) is read directly and its
+mtime is the invalidation signal. Without one (the macOS case)
+the login Keychain supplies both: the "mdat" attribute, read
+without a password prompt, and the secret itself through `-w`.
 
 SECURITY: the `-w` read returns a live secret. It stays in this
 process's memory, piped from `security`; only the derived tier
@@ -26,9 +26,10 @@ CACHE_FIELD_SEPARATOR = re.compile(r"[ \t]+")
 
 
 def keychain_timestamp_epoch(raw):
-    """A Keychain YYYYMMDDHHMMSSZ (UTC) timestamp as epoch seconds,
-    or None when a field is out of range. A day past the month's end
-    rolls into the next month, as macOS `date -j` does."""
+    """A Keychain YYYYMMDDHHMMSSZ (UTC) timestamp as epoch
+    seconds, or None when a field is out of range. A day past
+    the month's end rolls into the next month, as macOS `date
+    -j` does."""
     year, month, day = int(raw[0:4]), int(raw[4:6]), int(raw[6:8])
     hour, minute, second = int(raw[8:10]), int(raw[10:12]), int(raw[12:14])
     is_in_range = 1 <= month <= 12 and 1 <= day <= 31 and hour <= 23 and minute <= 59 and second <= 60
@@ -42,8 +43,8 @@ def _keychain_command(*flags):
 
 
 def keychain_modified_epoch(env):
-    """The Keychain entry's "mdat" attribute, read without `-w` so it
-    never prompts for a password."""
+    """The Keychain entry's "mdat" attribute, read without `-w`
+    so it never prompts for a password."""
     timeout = proc.timeout_secs(env, KEYCHAIN_TIMEOUT_VARIABLE)
     status, attributes = proc.run_with_timeout(_keychain_command(), timeout, env, merge_stderr=True)
     if status != 0:
@@ -97,8 +98,8 @@ def credential_store_epoch(env):
 
 
 def read_tier_cache(cache_path):
-    """The cache's (epoch text, tier) from its first line, split as
-    the shell's `read -r epoch tier` does, or None."""
+    """The cache's (epoch text, tier) from its first line, split
+    as the shell's `read -r epoch tier` does, or None."""
     try:
         with open(cache_path, "rb") as handle:
             first_line = handle.readline().split(b"\n")[0].decode("utf-8", "surrogateescape")
@@ -110,8 +111,9 @@ def read_tier_cache(cache_path):
 
 
 def write_tier_cache(cache_path, epoch, tier):
-    """Replace the cache atomically; a failed write leaves it as it
-    was and is not an error, since the next render retries."""
+    """Replace the cache atomically; a failed write leaves it as
+    it was and is not an error, since the next render
+    retries."""
     directory, name = os.path.split(cache_path)
     try:
         descriptor, temporary = tempfile.mkstemp(prefix=name + ".", dir=directory or ".")
@@ -139,9 +141,9 @@ def _is_fresh(cached, store_epoch):
 
 
 def resolve_tier(env):
-    """The cached tier while the credential store has not changed
-    since it was cached, else a fresh read that refreshes the cache;
-    None when the tier is unavailable."""
+    """The cached tier while the credential store has not
+    changed since it was cached, else a fresh read that
+    refreshes the cache; None when the tier is unavailable."""
     store_epoch = credential_store_epoch(env)
     if store_epoch is None:
         return None

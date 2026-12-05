@@ -14,11 +14,13 @@ MODEL_RATES_TIMEOUT_VARIABLE = "STATUSLINE_MODEL_RATES_TIMEOUT_SECS"
 
 
 class RatesUnavailable(Exception):
-    """No Claude Code binary, or its catalog could not be read."""
+    """No Claude Code binary, or its catalog could not be
+    read."""
 
 
 def _cached_rates(cache_path, cache_key):
-    """(True, rates) on a cache hit for this key, else (False, None)."""
+    """(True, rates) on a cache hit for this key, else (False,
+    None)."""
     try:
         with open(cache_path, "rb") as handle:
             cached = parse_json_text(handle.read().decode("utf-8", "replace"))
@@ -44,8 +46,8 @@ def _extracted_rates(binary, env, scripts_dir, deadline):
 
 
 def _write_cache(cache_path, cache_key, rates):
-    """Replace the cache atomically; a failed write only costs the
-    next render another catalog scan."""
+    """Replace the cache atomically; a failed write only costs
+    the next render another catalog scan."""
     directory, name = os.path.split(cache_path)
     try:
         os.makedirs(directory or ".", exist_ok=True)
@@ -65,8 +67,8 @@ def _write_cache(cache_path, cache_key, rates):
 
 
 def read_model_rates(env, scripts_dir, deadline):
-    """The rates object keyed by model id, from the cache when the
-    binary is unchanged, else freshly extracted within the
+    """The rates object keyed by model id, from the cache when
+    the binary is unchanged, else freshly extracted within the
     deadline; RatesUnavailable when neither works."""
     binary = paths.claude_binary(env)
     if binary is None:

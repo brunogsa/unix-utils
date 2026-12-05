@@ -1,5 +1,6 @@
-"""The org's monthly extra-usage cap, read from ccstatusline's own
-usage cache, so the statusline makes no API call of its own."""
+"""The org's monthly extra-usage cap, read from ccstatusline's
+own usage cache, so the statusline makes no API call of its
+own."""
 
 import math
 import os
@@ -23,8 +24,8 @@ def _limit_cents(cache_path):
 
 
 def monthly_spend_limit(env):
-    """"$1000\n" for a whole-dollar cap, "$1234.56\n" otherwise, or ""
-    when extra usage is off or the cache is missing."""
+    """"$1000\n" for a whole-dollar cap, "$1234.56\n" otherwise,
+    or "" when extra usage is off or the cache is missing."""
     cache_path = paths.usage_cache(env)
     if not os.path.isfile(cache_path):
         return ""

@@ -1,7 +1,7 @@
 """The jq and awk value semantics the segments rely on: jq's
-null-tolerant field access and `//` alternative, its numeric-only
-arithmetic, `jq -r` raw rendering, and awk's string-to-number
-conversion."""
+null-tolerant field access and `//` alternative, its
+numeric-only arithmetic, `jq -r` raw rendering, and awk's
+string-to-number conversion."""
 
 import json
 import re
@@ -11,12 +11,13 @@ AWK_NUMBER_PREFIX = re.compile(r"[ \t\n\r\f\v]*([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][
 
 
 class JqError(Exception):
-    """A jq program would have stopped with a runtime error here."""
+    """A jq program would have stopped with a runtime error
+    here."""
 
 
 def index(value, key):
-    """jq `.key`: null passes through, an object looks the key up,
-    anything else is an error."""
+    """jq `.key`: null passes through, an object looks the key
+    up, anything else is an error."""
     if value is None:
         return None
     if isinstance(value, dict):
@@ -25,7 +26,8 @@ def index(value, key):
 
 
 def alt(value, default):
-    """jq `value // default`: the default replaces null and false."""
+    """jq `value // default`: the default replaces null and
+    false."""
     return default if value is None or value is False else value
 
 
@@ -43,7 +45,8 @@ def require_number(value):
 
 
 def add(left, right):
-    """jq `+` on numbers, where a null operand yields the other."""
+    """jq `+` on numbers, where a null operand yields the
+    other."""
     if left is None:
         return right
     if right is None:
@@ -83,9 +86,10 @@ def render_raw(value):
 
 
 def raw_field(document_text, *keys):
-    """`jq -r '.a.b // empty'` captured by `$(...)`: the raw value
-    with trailing newlines stripped, or None when the text is not
-    JSON, a key cannot be indexed, or the value is null or false."""
+    """`jq -r '.a.b // empty'` captured by `$(...)`: the raw
+    value with trailing newlines stripped, or None when the text
+    is not JSON, a key cannot be indexed, or the value is null
+    or false."""
     try:
         value = parse_json_text(document_text)
         for key in keys:
@@ -98,7 +102,7 @@ def raw_field(document_text, *keys):
 
 
 def awk_number(text):
-    """awk's numeric value of a string: its leading decimal number,
-    or 0 when it has none."""
+    """awk's numeric value of a string: its leading decimal
+    number, or 0 when it has none."""
     match = AWK_NUMBER_PREFIX.match(text)
     return 0.0 if match is None else float(match.group(1))

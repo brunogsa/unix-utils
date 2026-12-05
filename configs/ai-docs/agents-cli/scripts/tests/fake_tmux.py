@@ -1,15 +1,16 @@
 """A stateful stand-in for the tmux client, shared by the suites
 that test the tmux window-title scripts and hooks.
 
-It answers the handful of commands those scripts send - display-message,
-show-options, set-option, set-window-option, rename-window, split-window
-and kill-pane - against an in-memory server with panes, windows and their
-options, and it records every argv it receives.
+It answers the handful of commands those scripts send -
+display-message, show-options, set-option, set-window-option,
+rename-window, split-window and kill-pane - against an in-memory
+server with panes, windows and their options, and it records
+every argv it receives.
 
-Run as a program, it serves one tmux call against a JSON state file
-(FAKE_TMUX_STATE) and appends the call to FAKE_TMUX_LOG, so a `tmux`
-stub placed first on PATH lets a subprocess reach it. No real tmux
-server is ever started or contacted.
+Run as a program, it serves one tmux call against a JSON state
+file (FAKE_TMUX_STATE) and appends the call to FAKE_TMUX_LOG, so
+a `tmux` stub placed first on PATH lets a subprocess reach it.
+No real tmux server is ever started or contacted.
 """
 
 import json
@@ -26,8 +27,9 @@ VALUE_FLAGS = {"t", "F", "c", "n"}
 
 
 def new_state():
-    """The state of a fresh server: one session, one window running
-    `cat`, one pane, all viewed by an attached client."""
+    """The state of a fresh server: one session, one window
+    running `cat`, one pane, all viewed by an attached
+    client."""
     return {
         "panes": {FIRST_PANE: {"window": FIRST_WINDOW, "options": {}, "active": "1"}},
         "windows": {FIRST_WINDOW: {"name": FIRST_WINDOW_NAME, "options": {}, "active": "1"}},
@@ -38,7 +40,8 @@ def new_state():
 
 
 class CommandError(Exception):
-    """A tmux command failed; tmux prints the message and exits 1."""
+    """A tmux command failed; tmux prints the message and exits
+    1."""
 
 
 def split_command_list(argv):
@@ -65,7 +68,8 @@ def split_command_list(argv):
 
 
 def parse_flags(arguments):
-    """Return (flags, positionals) for one command's arguments."""
+    """Return (flags, positionals) for one command's
+    arguments."""
     flags, index = {}, 0
     while index < len(arguments):
         argument = arguments[index]
@@ -100,7 +104,8 @@ class FakeTmux:
         self.calls = []
 
     def run(self, argv):
-        """Serve one tmux client call: (exit code, stdout, stderr)."""
+        """Serve one tmux client call: (exit code, stdout,
+        stderr)."""
         self.calls.append(list(argv))
         output = []
         for command in split_command_list(list(argv)):
@@ -139,7 +144,8 @@ class FakeTmux:
         return self.state["windows"][self.state["panes"][pane_id]["window"]]["options"]
 
     def format(self, pane_id, template):
-        """Expand the #{...} variables tmux would for this pane."""
+        """Expand the #{...} variables tmux would for this
+        pane."""
         pane = self.state["panes"][pane_id]
         window = self.state["windows"][pane["window"]]
         values = {
@@ -204,7 +210,8 @@ class FakeTmux:
         return ""
 
     def split(self, pane_id):
-        """Add a pane to the window of `pane_id`; return its id."""
+        """Add a pane to the window of `pane_id`; return its
+        id."""
         new_id = f"%{self.state['next_id']}"
         self.state["next_id"] += 1
         window = self.state["panes"][pane_id]["window"]
@@ -231,7 +238,8 @@ class FakeTmux:
         self.run(["rename-window", "-t", pane_id, "--", name])
 
     def pane_option(self, name, pane_id=FIRST_PANE):
-        """A pane option's value, or "" when it was never set."""
+        """A pane option's value, or "" when it was never
+        set."""
         return self.state["panes"][pane_id]["options"].get(name, "")
 
     def set_pane_option(self, name, value, pane_id=FIRST_PANE):
@@ -241,7 +249,8 @@ class FakeTmux:
         self.state["panes"][pane_id]["options"].pop(name, None)
 
     def window_option(self, name, pane_id=FIRST_PANE):
-        """A window option's value, or "" when it was never set."""
+        """A window option's value, or "" when it was never
+        set."""
         window = self.state["panes"][pane_id]["window"]
         return self.state["windows"][window]["options"].get(name, "")
 
@@ -259,9 +268,9 @@ class FakeTmux:
 
 
 def install_stub(bin_dir, state_path, log_path):
-    """Write a `tmux` executable into `bin_dir` that serves calls
-    from the JSON state at `state_path`; return the env entries a
-    child process needs to reach it."""
+    """Write a `tmux` executable into `bin_dir` that serves
+    calls from the JSON state at `state_path`; return the env
+    entries a child process needs to reach it."""
     bin_dir.mkdir(parents=True, exist_ok=True)
     stub = bin_dir / "tmux"
     stub.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{Path(__file__).resolve()}" "$@"\n')

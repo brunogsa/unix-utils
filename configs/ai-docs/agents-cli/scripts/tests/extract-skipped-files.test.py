@@ -19,7 +19,8 @@ def diff(*lines):
 
 
 def skipped(tmp_path, patch):
-    """Run the script on a diff file and return (binary, deleted) list bytes."""
+    """Run the script on a diff file and return (binary,
+    deleted) list bytes."""
     diff_file = tmp_path / "pr.diff"
     diff_file.write_bytes(patch)
     out_dir = tmp_path / "out"

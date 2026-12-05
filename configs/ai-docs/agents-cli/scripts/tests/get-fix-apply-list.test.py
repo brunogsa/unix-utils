@@ -741,8 +741,8 @@ FIX_SHA = "8d1e4b7a0c3f6e9b2d5a8c1f4e7b0a3d6c9f2e5b"
 
 
 def _anchored_verdict(sites_path):
-    """Merged findings whose bodies open with an **Anchor** line:
-    one with a sites file, one the judge skipped, and one
+    """Merged findings whose bodies open with an **Anchor**
+    line: one with a sites file, one the judge skipped, and one
     applied with its **Fix anchor**."""
     return (
         "## Findings\n\n"
