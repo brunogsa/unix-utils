@@ -27,8 +27,11 @@ For a coverage-taxonomy request, return the corner-case and failure-mode checkli
 - [Instruction] Reach for a contract test to pin the API boundary between two systems - request/response shape, status codes, error format - without standing up the full stack.
   - [Why] Cheaper and faster than E2E (no full-stack setup) and catches incompatibilities before they reach E2E or production.
 
-- [Instruction] Write an E2E test only for a few critical paths, exercising a real scenario end-to-end with no mocking at all - only fake or test data.
-  - [Why] Unmocked runs catch integration bugs, but E2E is slow and brittle, so broad E2E costs more than it catches.
+- [Instruction] Write an E2E test to exercise a real scenario end-to-end with no mocking at all - only fake or test data.
+  - [Why] No mocking means they catch integration bugs that narrower tests miss.
+
+- [Instruction] Reserve E2E for a few critical paths - don't grow the E2E tier broadly.
+  - [Why] E2E is slow, brittle, and costly to maintain - broad coverage there costs more than the bugs it catches.
 
 ## Choosing the test type
 
