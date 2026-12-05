@@ -13,23 +13,20 @@ Principles for any git commit. Each rule is an instruction with its nested why; 
 
 ### One logical change per commit
 
-- [Instruction] Never bundle unrelated changes - split into small, single-concern commits rather than one big one.
-  - [Why] A commit is the unit of revert and review; bundling forces reverting good changes to undo a bad one.
+- [Instruction] **Make each commit one logical change** - split unrelated changes apart, and keep a change's tests, code, docs and IaC together in it.
+  - [Why] A commit is the unit of revert and review, so bundling reverts good work and splitting hides the proof.
+  - [Example] TDD layer exception: the RED commit (tests, RED proof) lands before the GREEN commit (code, docs, IaC).
 
 - [Instruction] Ensure every commit builds on its own wherever the language has a build step.
   - [Why] A commit that doesn't build breaks `git bisect` and any rollback that lands on it.
   - [Example] A migration's move + update-refs + delete must land in one commit - split apart, the intermediate commits don't build.
 
 - [Instruction] Require the tests to pass for the whole PR at its end, through the repo-green gate - never for each commit mid-PR.
-  - [Why] Commits record the order the work was implemented in, so a reviewer can check it, and a TDD RED commit is red by design.
+  - [Why] Commits record the implementation order for the reviewer to check, and a TDD RED commit is red by design.
 
 - [Instruction] In a stacked PR series, never land an interim shape that a later PR in the series removes - move that later change down the stack instead.
   - [Why] Each PR can merge alone, so an interim shape runs in production until the later PR lands, which can take weeks.
   - [Example] Bad: PR 3 adds an optional `routing?` param that PR 6 makes required, deleting its guard. Good: PR 3 makes it required; non-using consumers skip the base class.
-
-- [Instruction] **Bundle the related tests, code, docs, and IaC for a change into that one commit.**
-  - [Why] Splitting them strands a reviewer who can't see the test that proves the code, or the doc that explains it.
-  - [Example] TDD layer exception: the RED commit (tests, RED proof) lands before the GREEN commit (code, docs, IaC).
 
 ### Refactor isolation & hunk-splitting
 
@@ -74,13 +71,10 @@ A second paragraph goes inside the same quotes." -m "Co-Authored-By: Claude Sonn
   - [Example] Don't inspect `git log` or prior commits to learn commit style - the format here is authoritative across all repos.
 
 - [Instruction] Before a commit whose staged diff adds a code comment or docstring, get an `ALLOW` from `agent(subAgent=comment-gatekeeper)`, applying each code change a `BLOCK` names.
-  - [Why] Authors rate their own comments as needed, so only a fresh context reliably holds new comments to the doc-standards keep-list.
+  - [Why] Authors overrate their own comments, so only a fresh context holds new ones to the doc-standards keep-list.
 
-- [Instruction] The index is a repo-global singleton with no owner - before any operation reads then acts on it, the committer must own its current state or abort.
-  - [Why] A repo-global index has no owner, so reading it now and acting later is racy - abort closes that gap.
-
-- [Instruction] The stager must not leave what it owns unowned - stage and commit in one uninterrupted chain, `git-hunk stage <id>` included, never as two separate tool calls.
-  - [Why] A staged-but-uncommitted file is unowned - any session's next commit can claim it - one invocation closes the gap.
+- [Instruction] Own the repo-global index or abort: stage and commit in one uninterrupted chain that stops when anything is already staged, `git-hunk stage <id>` included, never as two tool calls.
+  - [Why] The index has no owner, so a staged-but-uncommitted file is claimable by any session's next commit.
 
 - [Example]
 ```bash
