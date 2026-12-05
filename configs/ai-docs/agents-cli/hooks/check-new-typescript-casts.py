@@ -28,12 +28,11 @@ from typing import NamedTuple
 from lib.lib_modules import load_lib_module
 
 HOOKS_DIR = Path(__file__).resolve().parent
-NODE_TOOLS = HOOKS_DIR.parent / "scripts" / "quality_metrics" / "node_tools"
-DEFAULT_ESLINT = NODE_TOOLS / "node_modules" / ".bin" / "eslint"
+LOCAL_NODE_MODULES = HOOKS_DIR.parent / "scripts" / "quality_metrics" / "node_tools" / "node_modules"
 
 # The config quality_metrics/type_casts.py counts with, so the
 # guard and the metric agree on what a cast is.
-CASTS_CONFIG = NODE_TOOLS / "eslint.casts.config.mjs"
+CASTS_CONFIG_NAME = "eslint.casts.config.mjs"
 ESLINT_OVERRIDE_VARIABLE = "TYPE_CAST_GUARD_ESLINT"
 CAST_RULE = "@typescript-eslint/consistent-type-assertions"
 IGNORED_FILE_MESSAGE = "File ignored"
@@ -84,15 +83,20 @@ def is_typescript_path(file_path):
     return file_path.lower().endswith(TYPESCRIPT_SUFFIXES)
 
 
-def eslint_binary():
-    return os.environ.get(ESLINT_OVERRIDE_VARIABLE) or str(DEFAULT_ESLINT)
+def installed_node_tools():
+    return load_lib_module("installed_tool_paths").installed_path(LOCAL_NODE_MODULES).parent
+
+
+def eslint_binary(node_tools):
+    return os.environ.get(ESLINT_OVERRIDE_VARIABLE) or str(node_tools / "node_modules" / ".bin" / "eslint")
 
 
 def eslint_messages(text, path):
     """Lint text as if it were path, from the filesystem root so
     ESLint's default node_modules ignore sees the whole path."""
+    node_tools = installed_node_tools()
     command = [
-        eslint_binary(), "-c", str(CASTS_CONFIG), "--no-inline-config",
+        eslint_binary(node_tools), "-c", str(node_tools / CASTS_CONFIG_NAME), "--no-inline-config",
         "-f", "json", "--stdin", "--stdin-filename", str(path),
     ]
     try:

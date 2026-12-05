@@ -21,12 +21,13 @@ from quality_metrics.deadline import run_until
 from quality_metrics.gate_inputs import config_names
 from quality_metrics.jest_specs import specs_by_stem
 from quality_metrics.mutation_budget import TEST_TIME_SOURCE, MutationEstimate, line_estimate, split_by_budget
+from quality_metrics.node_tools_install import NODE_TOOLS_BIN
 from quality_metrics.sourcing import (
     declared_ignore_patterns, jest_env, jest_workspace_of, related_specs, specs_exercising, without_ignored_specs,
 )
 from quality_metrics.tools import ToolError
 
-STRYKER = Path(__file__).resolve().parent / "node_tools/node_modules/.bin/stryker"
+STRYKER = NODE_TOOLS_BIN / "stryker"
 
 # Two workers leave the machine headroom for the human's work.
 STRYKER_CONCURRENCY = 2

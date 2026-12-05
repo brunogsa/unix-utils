@@ -10,9 +10,9 @@ measured reading.
 import functools
 from pathlib import Path
 
+from quality_metrics.node_tools_install import NODE_TOOLS
 from quality_metrics.tools import ToolError, run_command
 
-NODE_TOOLS = Path(__file__).resolve().parent / "node_tools"
 NO_EXECUTABLE_CODE_SCRIPT = NODE_TOOLS / "print-has-no-executable-code.mjs"
 
 JS_TS_SUFFIXES = frozenset({".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"})

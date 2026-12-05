@@ -12,9 +12,9 @@ from collections import defaultdict
 from pathlib import Path
 
 from quality_metrics.functions import measurement
+from quality_metrics.node_tools_install import NODE_TOOLS_BIN
 from quality_metrics.tools import ToolError, run_bounded
 
-NODE_TOOLS_BIN = Path(__file__).resolve().parent / "node_tools/node_modules/.bin"
 PYTHON_PROJECT_FILES = ("pyrightconfig.json", "pyproject.toml")
 TS_PROJECT_FILE = "tsconfig.json"
 TS_SUFFIXES = (".ts", ".tsx", ".mts", ".cts")

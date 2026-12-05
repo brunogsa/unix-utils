@@ -14,12 +14,12 @@ import re
 from pathlib import Path
 
 from quality_metrics.functions import measurement
+from quality_metrics.node_tools_install import NODE_TOOLS, NODE_TOOLS_BIN
 from quality_metrics.tools import ToolError, run_bounded
 
 METRIC = "unused_code"
 UNUSED_CODE_LIMIT = 0
-NODE_TOOLS = Path(__file__).resolve().parent / "node_tools"
-ESLINT = NODE_TOOLS / "node_modules" / ".bin" / "eslint"
+ESLINT = NODE_TOOLS_BIN / "eslint"
 TS_ESLINT_CONFIG = NODE_TOOLS / "eslint.config.mjs"
 JS_ESLINT_CONFIG = NODE_TOOLS / "eslint.js.config.mjs"
 RUFF = "ruff@0.17.5"
