@@ -1,6 +1,6 @@
-"""tmux-window-title's command line: argument misuse, --help, the
-no-tmux guard, and the entry script run as a child process against
-a tmux stub on PATH.
+"""tmux-window-title's command line: argument misuse, --help,
+the no-tmux guard, and the entry script run as a child process
+against a tmux stub on PATH.
 
 Usage:
   ./run-tests.py <this file>

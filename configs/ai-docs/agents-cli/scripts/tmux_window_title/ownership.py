@@ -13,8 +13,8 @@ def is_owner(pane):
 
 
 def is_stale_owner(pane, owner):
-    """Whether the `owner` pane is gone or moved to another window;
-    tmux shows a gone pane's window id as empty."""
+    """Whether the `owner` pane is gone or moved to another
+    window; tmux shows a gone pane's window id as empty."""
     own_window = pane.window_id()
     owner_window = pane.window_id_of(owner)
     return owner_window == "" or owner_window != own_window
@@ -24,8 +24,8 @@ def claim(pane):
     """Take a free or stale window for this pane, and return
     whether this pane owns the window afterwards.
 
-    A recorded owner equal to this pane counts as ours, so a Claude
-    relaunched in the same pane keeps its window."""
+    A recorded owner equal to this pane counts as ours, so a
+    Claude relaunched in the same pane keeps its window."""
     owner = pane.window_option(OWNER_OPTION)
     if owner and owner != pane.pane_id and is_stale_owner(pane, owner):
         pane.unset_window_option(OWNER_OPTION)
@@ -33,7 +33,8 @@ def claim(pane):
 
 
 def session_end_reason(stdin_text):
-    """SessionEnd's {"reason": ...}, or "" for any other input."""
+    """SessionEnd's {"reason": ...}, or "" for any other
+    input."""
     try:
         payload = json.loads(stdin_text)
     except ValueError:
@@ -45,7 +46,8 @@ def session_end_reason(stdin_text):
 def release(pane, stdin_text):
     """Free the window when this pane's Claude process exits.
 
-    `clear` and `resume` keep it, as the same process continues; an
-    unknown reason keeps it too, so a live Claude never loses it."""
+    `clear` and `resume` keep it, as the same process continues;
+    an unknown reason keeps it too, so a live Claude never loses
+    it."""
     if session_end_reason(stdin_text) in PROCESS_ENDING_REASONS and is_owner(pane):
         pane.unset_window_option(OWNER_OPTION)

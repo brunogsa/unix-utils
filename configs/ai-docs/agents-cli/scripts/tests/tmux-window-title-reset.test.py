@@ -1,5 +1,6 @@
-"""tmux-window-title --reset-counter, the SessionStart reset that
-sheds the counter and the root so a new session starts clean.
+"""tmux-window-title --reset-counter, the SessionStart reset
+that sheds the counter and the root so a new session starts
+clean.
 
 Usage:
   ./run-tests.py <this file>

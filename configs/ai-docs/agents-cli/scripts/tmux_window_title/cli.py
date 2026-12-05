@@ -30,8 +30,9 @@ class Invocation:
 
 def is_headless(env):
     """Whether a `claude -p` or SDK run launched this hook; it
-    inherits the parent's TMUX_PANE and must not touch its window.
-    An unset entrypoint predates the variable, so it is interactive."""
+    inherits the parent's TMUX_PANE and must not touch its
+    window. An unset entrypoint predates the variable, so it is
+    interactive."""
     entrypoint = env.get("CLAUDE_CODE_ENTRYPOINT", "")
     return entrypoint not in ("", INTERACTIVE_ENTRYPOINT)
 
@@ -90,7 +91,8 @@ def run_mode(mode, pane, invocation):
 
 
 def main(arguments, invocation):
-    """Run tmux-window-title with `arguments`; return the exit code."""
+    """Run tmux-window-title with `arguments`; return the exit
+    code."""
     mode = arguments[0] if arguments else ""
     if mode in HELP_FLAGS:
         invocation.out.write(HELP_TEXT)

@@ -1,5 +1,5 @@
-"""The three ways the window name changes: a title Claude passes,
-a compaction bump, and the SessionStart reset."""
+"""The three ways the window name changes: a title Claude
+passes, a compaction bump, and the SessionStart reset."""
 
 from . import ownership
 from .counter import (
@@ -29,15 +29,17 @@ DOT = "."
 
 
 class TitleRejected(Exception):
-    """A title that sanitized to nothing: caller misuse, exit 1."""
+    """A title that sanitized to nothing: caller misuse, exit
+    1."""
 
 
 def freeze_root(pane, base):
     """Freeze `base` as the session's root unless one is frozen.
 
-    A base equal to the pre-Claude name is the user's shell title,
-    so it freezes nothing, unless it is dotted: Claude never writes
-    a leading dot, so a dotted name is the user's chosen label."""
+    A base equal to the pre-Claude name is the user's shell
+    title, so it freezes nothing, unless it is dotted: Claude
+    never writes a leading dot, so a dotted name is the user's
+    chosen label."""
     if pane.option(ROOT_OPTION):
         return
     if base == pane.option(PREV_NAME_OPTION) and not base.startswith(DOT):
@@ -46,8 +48,9 @@ def freeze_root(pane, base):
 
 
 def bump_source(pane):
-    """The counter body and label a bump starts from, and whether
-    the user renamed the window since the script last wrote it."""
+    """The counter body and label a bump starts from, and
+    whether the user renamed the window since the script last
+    wrote it."""
     current = pane.current_title()
     last = pane.option(LAST_OPTION)
     pane.capture_prev_name()
@@ -59,10 +62,11 @@ def bump_source(pane):
 
 
 def bump(pane, half, out):
-    """Add one compaction to `half` of the counter and re-render.
+    """Add one compaction to `half` of the counter and
+    re-render.
 
-    The first main compaction freezes the then-current label as the
-    root; after it, a hand rename becomes the new root."""
+    The first main compaction freezes the then-current label as
+    the root; after it, a hand rename becomes the new root."""
     body, base, is_hand_rename = bump_source(pane)
     if has_no_main_compaction(body):
         if half == MAIN_HALF:
@@ -80,16 +84,17 @@ def bump(pane, half, out):
 
 
 def reset_base(current):
-    """The bare label a reset keeps: the compact focus, or a dotted
-    first segment, which is the user's own root and its only record
-    on a window tmux-resurrect restored."""
+    """The bare label a reset keeps: the compact focus, or a
+    dotted first segment, which is the user's own root and its
+    only record on a window tmux-resurrect restored."""
     first_segment = without_counter(current).partition(ROOT_SEPARATOR)[0]
     return first_segment if first_segment.startswith(DOT) else compact_focus_base(current)
 
 
 def reset(pane):
-    """Drop the counter, the root and the first-title flag, so the
-    next session titles the window afresh; only the owner may."""
+    """Drop the counter, the root and the first-title flag, so
+    the next session titles the window afresh; only the owner
+    may."""
     if not ownership.claim(pane):
         return
     for name in (ROOT_OPTION, FIRST_TITLE_OPTION, PREV_NAME_OPTION, PREV_AUTO_RENAME_OPTION):
@@ -113,8 +118,8 @@ def existing_counter(pane, current, last):
 
 
 def first_title_refusal(pane, current):
-    """Why a title before the first main compaction is refused, or
-    "" when it may be set."""
+    """Why a title before the first main compaction is refused,
+    or "" when it may be set."""
     if pane.has_option(FIRST_TITLE_OPTION):
         return SPENT_REFUSAL
     if current.startswith(DOT):
@@ -123,8 +128,8 @@ def first_title_refusal(pane, current):
 
 
 def set_title(pane, raw_title):
-    """Set the title Claude passed, keeping the counter, and return
-    the refusal reason when the window stays as it is."""
+    """Set the title Claude passed, keeping the counter, and
+    return the refusal reason when the window stays as it is."""
     clean = sanitize_title(raw_title)
     if not clean:
         raise TitleRejected(raw_title)

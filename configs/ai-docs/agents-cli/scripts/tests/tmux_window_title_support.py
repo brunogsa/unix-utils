@@ -1,11 +1,11 @@
 """Runs tmux-window-title against a fake tmux window, for the
 tmux-window-title*.test.py suites in this directory.
 
-`Window.title` calls the package's entry point in-process with the
-fake as its tmux client. `run_title_script` runs the real entry
-script as a child process with a `tmux` stub first on PATH, an
-allowlisted environment and a private HOME. Neither reaches a real
-tmux server.
+`Window.title` calls the package's entry point in-process with
+the fake as its tmux client. `run_title_script` runs the real
+entry script as a child process with a `tmux` stub first on
+PATH, an allowlisted environment and a private HOME. Neither
+reaches a real tmux server.
 """
 
 import io
@@ -48,8 +48,9 @@ def tmux_env(tmux, pane, entrypoint):
 
 
 class Window:
-    """A fake tmux window whose first pane is the Claude under test,
-    already recorded as the owner of the window's title."""
+    """A fake tmux window whose first pane is the Claude under
+    test, already recorded as the owner of the window's
+    title."""
 
     def __init__(self):
         self.tmux = FakeTmux()
@@ -57,12 +58,13 @@ class Window:
         self.tmux.set_window_option(OWNER_OPTION, FIRST_PANE)
 
     def env(self, pane=FIRST_PANE, entrypoint="cli"):
-        """The variables a Claude in `pane` of this window carries."""
+        """The variables a Claude in `pane` of this window
+        carries."""
         return tmux_env(self.tmux, pane, entrypoint)
 
     def title(self, *arguments, pane=FIRST_PANE, stdin="", env=None):
-        """Run tmux-window-title with `arguments` from `pane`, or with
-        `env` when given."""
+        """Run tmux-window-title with `arguments` from `pane`,
+        or with `env` when given."""
         out, err = io.StringIO(), io.StringIO()
         invocation = cli.Invocation(
             env=self.env(pane) if env is None else env,
@@ -87,18 +89,21 @@ class Window:
         self.tmux.set_pane_option(name, value, self.pane)
 
     def set_last_title(self, name):
-        """Record `name` as the name the script itself last wrote."""
+        """Record `name` as the name the script itself last
+        wrote."""
         self.set_option(LAST_OPTION, name)
 
     def seed_rooted(self, root, last_name):
-        """The state the script leaves after a main compaction."""
+        """The state the script leaves after a main
+        compaction."""
         self.rename(last_name)
         self.set_option(PREV_NAME_OPTION, "zsh")
         self.set_option(ROOT_OPTION, root)
         self.set_last_title(last_name)
 
     def inject_counter(self, name):
-        """Show `name` and record it as the script's own last title."""
+        """Show `name` and record it as the script's own last
+        title."""
         self.rename(name)
         self.set_last_title(name)
 
@@ -106,7 +111,8 @@ class Window:
         return self.tmux.window_option(OWNER_OPTION, self.pane)
 
     def release(self):
-        """Leave the window unclaimed, as when its owner exited."""
+        """Leave the window unclaimed, as when its owner
+        exited."""
         self.tmux.unset_window_option(OWNER_OPTION, self.pane)
 
 
@@ -120,15 +126,17 @@ def titled(*steps):
 
 
 def renamed(name):
-    """A fresh owned window the user renamed to `name` by hand."""
+    """A fresh owned window the user renamed to `name` by
+    hand."""
     window = Window()
     window.rename(name)
     return window
 
 
 def run_title_script(tmp_path, window, *arguments, stdin="", env_overrides=None):
-    """Run the entry script as a child process against `window`'s
-    fake tmux, then load the state the child left behind."""
+    """Run the entry script as a child process against
+    `window`'s fake tmux, then load the state the child left
+    behind."""
     state_path, log_path = tmp_path / "tmux-state.json", tmp_path / "tmux-calls.jsonl"
     stub_env = install_stub(tmp_path / "bin", state_path, log_path)
     save(window.tmux, state_path)

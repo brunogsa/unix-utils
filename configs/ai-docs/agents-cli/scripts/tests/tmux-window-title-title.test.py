@@ -1,5 +1,6 @@
-"""tmux-window-title's default mode: Claude passing a title, with
-its sanitizing, its first-title gate and its dotted-window guard.
+"""tmux-window-title's default mode: Claude passing a title,
+with its sanitizing, its first-title gate and its dotted-window
+guard.
 
 Usage:
   ./run-tests.py <this file>
@@ -18,7 +19,8 @@ REFUSAL_NOTE_PARTS = ("expected", "Do not retry")
 
 
 def says_refused(err):
-    """Whether stderr carries the expected-refusal note, in order."""
+    """Whether stderr carries the expected-refusal note, in
+    order."""
     first, second = REFUSAL_NOTE_PARTS
     return first in err and second in err[err.index(first):]
 

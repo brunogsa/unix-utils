@@ -29,7 +29,8 @@ def render_title(base, counter, root=""):
 
     The counter always renders whole. A counter wider than the
     tail room takes room from the root too, and a label with
-    under 2 chars of room is dropped rather than shown as "/"."""
+    under 2 chars of room is dropped rather than shown as
+    "/"."""
     if not counter:
         return truncate_segment(base, MAX_LEN_PLAIN)
     suffix = f"[{counter}]"

@@ -8,8 +8,8 @@ ROOT_SEPARATOR = "/"
 
 
 def counter_body(name):
-    """The text inside a trailing "[N]" or "[N+M]", or "" when the
-    name carries no counter."""
+    """The text inside a trailing "[N]" or "[N+M]", or "" when
+    the name carries no counter."""
     match = COUNTER_PATTERN.search(name)
     return match.group(1) if match else ""
 
@@ -31,16 +31,18 @@ def subagent_count(body):
 
 def has_no_main_compaction(body):
     """Whether the main half is zero or absent, compared as text
-    so a 30-digit count injected by hand still reads correctly."""
+    so a 30-digit count injected by hand still reads
+    correctly."""
     return set(main_count(body)) == {"0"}
 
 
 def joined_counter(main, subagent):
-    """The counter body; a zero subagent half renders as nothing,
-    so "[3]" never reads "[3+0]"."""
+    """The counter body; a zero subagent half renders as
+    nothing, so "[3]" never reads "[3+0]"."""
     return f"{main}+{subagent}" if subagent > 0 else str(main)
 
 
 def compact_focus_base(name):
-    """The label after the last root separator, counter removed."""
+    """The label after the last root separator, counter
+    removed."""
     return without_counter(name).rpartition(ROOT_SEPARATOR)[2]
