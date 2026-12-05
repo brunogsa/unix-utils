@@ -1,4 +1,5 @@
-"""Blackbox CLI tests for render-codex-agents-on-edit-or-start.py.
+"""Blackbox CLI tests for
+render-codex-agents-on-edit-or-start.py.
 
 Codex reads its custom agents only from rendered TOML files,
 so this hook re-renders them: on every Codex session start, and

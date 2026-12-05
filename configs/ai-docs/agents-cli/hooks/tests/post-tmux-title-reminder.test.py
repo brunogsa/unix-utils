@@ -1,8 +1,10 @@
-"""pytest suite for post-tmux-title-reminder.py, the SessionStart hook
-that tells the first top-level Claude of a tmux window to title it.
+"""pytest suite for post-tmux-title-reminder.py, the
+SessionStart hook that tells the first top-level Claude of a
+tmux window to title it.
 
-Each case runs the hook as a child process with a fake tmux first on
-PATH (see tmux_hook_support.py); no real tmux server is reached.
+Each case runs the hook as a child process with a fake tmux
+first on PATH (see tmux_hook_support.py); no real tmux server is
+reached.
 """
 
 import json

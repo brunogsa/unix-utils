@@ -1,4 +1,5 @@
-"""Blackbox tests for the post-claude-session-notes-reinject.py hook.
+"""Blackbox tests for the post-claude-session-notes-reinject.py
+hook.
 
 Each test runs the real hook as a subprocess with a SessionStart
 JSON payload on stdin. The payload names the session scratchpad

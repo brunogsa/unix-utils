@@ -1,8 +1,9 @@
-"""Runs a hook from this directory's parent as a child process against
-a fake tmux, for the post-tmux-*.test.py suites.
+"""Runs a hook from this directory's parent as a child process
+against a fake tmux, for the post-tmux-*.test.py suites.
 
-A `tmux` stub sits first on PATH, the environment is an allowlist and
-HOME is private, so no real tmux server or user file is reached.
+A `tmux` stub sits first on PATH, the environment is an
+allowlist and HOME is private, so no real tmux server or user
+file is reached.
 """
 
 import json
@@ -31,16 +32,17 @@ class HookRun:
     tmux: FakeTmux
 
     def directive(self):
-        """The text the hook adds to the session's context, or ""
-        when it printed nothing."""
+        """The text the hook adds to the session's context, or
+        "" when it printed nothing."""
         if not self.out:
             return ""
         return json.loads(self.out)["hookSpecificOutput"]["additionalContext"]
 
 
 def in_tmux(pane=None, entrypoint="cli"):
-    """The variables a Claude started inside tmux carries; `pane`
-    None leaves TMUX_PANE unset, as the Bash suites did."""
+    """The variables a Claude started inside tmux carries;
+    `pane` None leaves TMUX_PANE unset, as the Bash suites
+    did."""
     env = {"TMUX": f"{FAKE_SOCKET},1234,0", "CLAUDE_CODE_ENTRYPOINT": entrypoint}
     if pane is not None:
         env["TMUX_PANE"] = pane
@@ -51,9 +53,9 @@ def hook_runner(hook_name):
     """A runner for hooks/<hook_name>."""
 
     def run_hook(tmp_path, *arguments, stdin="{}", tmux=None, env=None):
-        """Run the hook with `env` over the allowlisted base, where a
-        PATH in `env` replaces the stub's; `tmux` is the fake server
-        the stub serves."""
+        """Run the hook with `env` over the allowlisted base,
+        where a PATH in `env` replaces the stub's; `tmux` is the
+        fake server the stub serves."""
         tmux = tmux if tmux is not None else FakeTmux()
         state_path, log_path = tmp_path / "tmux-state.json", tmp_path / "tmux-calls.jsonl"
         log_path.unlink(missing_ok=True)
@@ -73,7 +75,7 @@ def hook_runner(hook_name):
 
 
 def window_with_two_panes():
-    """A fake window holding the first pane and a split beside it;
-    returns the server and the split's pane id."""
+    """A fake window holding the first pane and a split beside
+    it; returns the server and the split's pane id."""
     tmux = FakeTmux()
     return tmux, tmux.split(FIRST_PANE)

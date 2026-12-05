@@ -1,9 +1,10 @@
 """pytest suite for post-codex-tmux-attention-state.py.
 
-The hook is copied next to a fake post-tmux-attention-notification.py,
-the only boundary faked: the fake appends the state it was
-called with to a log file, so each case reads back what the
-real tint script would have been told.
+The hook is copied next to a fake
+post-tmux-attention-notification.py, the only boundary faked:
+the fake appends the state it was called with to a log file, so
+each case reads back what the real tint script would have been
+told.
 """
 
 import json

@@ -1,10 +1,12 @@
-"""Blackbox tests for the post-codex-session-state-reinject.py hook.
+"""Blackbox tests for the post-codex-session-state-reinject.py
+hook.
 
 Each test runs the real hook as a subprocess with a SessionStart
-JSON payload on stdin. The session scratchpad lives under the real
-Codex scratch root, keyed by a session id only this file uses, and
-each test removes it afterwards. The tasklist is written through
-run-tasklist.py, the CLI Codex sessions edit it with.
+JSON payload on stdin. The session scratchpad lives under the
+real Codex scratch root, keyed by a session id only this file
+uses, and each test removes it afterwards. The tasklist is
+written through run-tasklist.py, the CLI Codex sessions edit it
+with.
 
 Usage:
   ./run-tests.py configs/ai-docs/agents-cli/hooks/tests/\

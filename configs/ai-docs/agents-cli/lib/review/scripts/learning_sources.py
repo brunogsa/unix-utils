@@ -419,7 +419,8 @@ def list_learnings(folder, *, pr=None):
 
 
 def pending_review_feedback(folder):
-    """Recover the human's words even when the draft changes before verification."""
+    """Recover the human's words even when the draft changes
+    before verification."""
     records, unreadable = [], []
     for path in sorted((Path(folder) / "draft-feedback").glob("*.json")):
         try:

@@ -1,12 +1,13 @@
-"""pytest suite for post-tmux-attention-notification.py, the hook that
-flags a Claude tmux window and tints its pane when Claude waits or
-finishes.
+"""pytest suite for post-tmux-attention-notification.py, the
+hook that flags a Claude tmux window and tints its pane when
+Claude waits or finishes.
 
-Most cases call the hook's `main` in-process with a fake tmux server, a
-fake player lookup and a recorder for the sound it would start. The
-last group runs the entry script as a child process with a `tmux` stub
-and a recording `afplay` stub as the only commands on PATH. No real
-tmux server is reached and no sound plays.
+Most cases call the hook's `main` in-process with a fake tmux
+server, a fake player lookup and a recorder for the sound it
+would start. The last group runs the entry script as a child
+process with a `tmux` stub and a recording `afplay` stub as the
+only commands on PATH. No real tmux server is reached and no
+sound plays.
 """
 
 import importlib.util
@@ -58,8 +59,8 @@ class Outcome:
 
 
 def watched_window():
-    """A fresh server: its one window is active, its one pane is the
-    active pane, and one client is attached."""
+    """A fresh server: its one window is active, its one pane is
+    the active pane, and one client is attached."""
     return FakeTmux()
 
 
@@ -77,11 +78,13 @@ def with_clients(tmux, count):
 
 @pytest.fixture
 def notify(tmp_path):
-    """The hook's main, writing its debug log under `tmp_path`."""
+    """The hook's main, writing its debug log under
+    `tmp_path`."""
 
     def run(*arguments, tmux, stdin="", players=(MACOS_PLAYER,), env=None):
-        """Run from the pane `env` names, the first pane of `tmux` by
-        default; `players` are the sound commands found on PATH."""
+        """Run from the pane `env` names, the first pane of
+        `tmux` by default; `players` are the sound commands
+        found on PATH."""
         env = in_tmux(pane=FIRST_PANE) if env is None else env
         err, sounds = io.StringIO(), []
 

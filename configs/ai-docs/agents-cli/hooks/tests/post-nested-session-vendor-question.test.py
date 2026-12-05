@@ -1,4 +1,5 @@
-"""Blackbox tests for the post-nested-session-vendor-question.py hook.
+"""Blackbox tests for the post-nested-session-vendor-question.py
+hook.
 
 Each test runs the real hook as a subprocess with a SessionStart
 JSON payload on stdin and a child env scrubbed of agent markers,

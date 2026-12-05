@@ -1,9 +1,11 @@
-"""pytest suite for post-tmux-retitle-reminder-after-compaction.py, the
-SessionStart:compact hook that tells the Claude owning a tmux window to
-re-derive its title's tail.
+"""pytest suite for
+post-tmux-retitle-reminder-after-compaction.py, the
+SessionStart:compact hook that tells the Claude owning a tmux
+window to re-derive its title's tail.
 
-Each case runs the hook as a child process with a fake tmux first on
-PATH (see tmux_hook_support.py); no real tmux server is reached.
+Each case runs the hook as a child process with a fake tmux
+first on PATH (see tmux_hook_support.py); no real tmux server is
+reached.
 """
 
 import sys
