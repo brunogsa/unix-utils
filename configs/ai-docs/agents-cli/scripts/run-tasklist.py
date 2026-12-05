@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# run-tasklist.py - read and change a Codex session tasklist.md so
-# every entry keeps the canonical shape the HUD parser reads.
+# run-tasklist.py - read and change a Codex session tasklist.md
+# so every entry keeps the canonical shape the HUD parser reads.
 #
 # Usage:
 #   run-tasklist.py [--file PATH] add --category C [--priority P] --title T
@@ -14,8 +14,10 @@
 #
 # The file is <scratchpad>/tasklist.md of the session named by
 # CODEX_THREAD_ID, unless --file names one.
-# stdout: after a change, the open tasks; validate prints each problem
-# exit: 0 ok, 1 validate found problems, 2 usage error, unknown id,
+#
+# stdout: after a change, the open tasks; validate prints each
+# problem exit: 0 ok, 1 validate found problems, 2 usage error,
+# unknown id,
 #   or no tasklist could be resolved
 import argparse
 import fcntl

@@ -48,7 +48,9 @@ def link_jira_issues(arguments):
             'Example: link-jira-issues PROJ-100 "Blocks" PROJ-101  # 100 blocks 101',
             'Example: link-jira-issues PROJ-100 "Parent-Child" PROJ-101  # 100 is parent of 101',
         )
-    # Jira draws "A blocks B" only when A is the inwardIssue and B the outwardIssue.
+
+    # Jira draws "A blocks B" only when A is the inwardIssue and
+    # B the outwardIssue.
     body = {"type": {"name": link_type}, "inwardIssue": {"key": source_key}, "outwardIssue": {"key": target_key}}
     successful_response("POST", LINK_PATH, json.dumps(body, ensure_ascii=False))
     write_out(f"Linked {source_key} --[{link_type}]--> {target_key}\n")

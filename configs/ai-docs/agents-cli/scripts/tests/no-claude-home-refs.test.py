@@ -29,7 +29,9 @@ CHECKED_GLOBS = [
     "AGENTS.md",
     "agents/*.md",
     "skills/**/*.md",
-    # Hook text an AI reads back: a block message and a docstring.
+
+    # Hook text an AI reads back: a block message and a
+    # docstring.
     "hooks/check-spec-and-plan-coverage.py",
     "hooks/check-agent-contracts-before-stop.py",
     "hooks/tests/check-spec-and-plan-coverage.test.py",

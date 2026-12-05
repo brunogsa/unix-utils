@@ -17,7 +17,9 @@ FIVE_HOUR_VALUE = re.compile(
     rb"(" + SGR + rb"5h)((?:" + SGR + rb")*).*?((?:\x20|" + NBSP + rb")+(?:" + SGR + rb")*\xc2\xb7)",
 )
 DECIMAL_PERCENT = re.compile(rb"([0-9]+\.[0-9]+)%")
-# Byte-wise like the perl it replaces: one \xc2, then any \xa0 run.
+
+# Byte-wise like the perl it replaces: one \xc2, then any \xa0
+# run.
 LEADING_PADDING = re.compile(rb"\A((?:" + SGR + rb")*)\xc2\xa0+")
 ROW = re.compile(rb"[^\n]*\n|[^\n]+\Z")
 TRAILING_PADDING = re.compile(NBSP + rb"(?=(?:" + SGR + rb")*\n?\Z)")

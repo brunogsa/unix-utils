@@ -48,7 +48,8 @@ def _base_key(section, record):
     if section == "duplication" and record.get("other_file"):
         return f"{record['metric']} {where} ~ {_location(record['other_file'], record.get('other_line'))}"
     detail = {
-        # A dead code record names its unused symbol, not a function.
+        # A dead code record names its unused symbol, not a
+        # function.
         "violations": record.get("function") or record.get("name"),
         "duplication": None,
         "type_casts": None,

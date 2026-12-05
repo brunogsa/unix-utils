@@ -31,8 +31,9 @@ UNPLANNED_TESTS_FINDING_TITLE = "Unplanned tests added by the branch"
 
 TEST_SDD_TAG = "test-sdd"
 
-# Legacy standalone verdicts omit the route tag. The quality-gate
-# merge gives findings a route before any specialist tags.
+# Legacy standalone verdicts omit the route tag.
+# The quality-gate merge gives findings a route before any
+# specialist tags.
 LENS_TAGS = {"auto-review", "refactor", "metrics", "scout", TEST_SDD_TAG}
 
 SEVERITY_TAGS = ("Important", "Recommended", "Nit")

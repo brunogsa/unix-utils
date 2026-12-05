@@ -143,6 +143,7 @@ def test_should_apply_the_timeout_policy_to_resolved_since_base_side_run_when_th
 
 HANGING_TOOL_STUB = "#!/bin/sh\nsleep 30\n"
 SHORT_TIMEOUT_SECONDS = 0.5
+
 # Well under the stub's 30 seconds, so a pass proves the run
 # was cut short rather than waited out.
 CUT_SHORT_SECONDS = 10

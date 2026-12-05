@@ -9,7 +9,9 @@ PROGRAM = "extract-commentable-lines.py"
 USAGE = f"usage: {PROGRAM} <diff-file>   (see --help)"
 HUNK_HEADER = re.compile(rb"^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 NEW_FILE_HEADER = b"+++ "
-# Git appends a tab to a ---/+++ label whose name contains a space.
+
+# Git appends a tab to a ---/+++ label whose name contains a
+# space.
 NAME_WITH_SPACE_MARK = b"\t"
 
 
