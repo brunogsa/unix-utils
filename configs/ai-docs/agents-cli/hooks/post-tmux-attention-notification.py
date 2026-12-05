@@ -28,7 +28,9 @@ STATES = ("notification", "done")
 PANE_ATTENTION_FLAG = "--pane-attention"
 WINDOW_STATE_OPTION = "@claude_state"
 PANE_STATE_OPTION = "@claude_pane_state"
-# A muted hue keeps the theme's light text readable over a full pane.
+
+# A muted hue keeps the theme's light text readable over a full
+# pane.
 TINT_COLORS = {"notification": "#653f1c", "done": "#2a4a2e"}
 MACOS_SOUNDS = {"notification": "Tink", "done": "Purr"}
 FREEDESKTOP_SOUNDS = {"notification": "message", "done": "complete"}
@@ -95,8 +97,9 @@ def mark_pane(io, pane, state, viewing):
     writes = []
     if not viewing.is_window_viewed:
         writes.append(["set-option", "-w", "-t", pane, WINDOW_STATE_OPTION, state])
-    # `set-option -p window-style`, never `select-pane -P`, which
-    # activates the target pane and steals the user's focus.
+
+    # `set-option -p window-style`, never `select-pane -P`, which activates the
+    # target pane and steals the user's focus.
     if not viewing.is_pane_viewed:
         writes.append(["set-option", "-p", "-t", pane, "window-style", f"bg={TINT_COLORS[state]}"])
         writes.append(["set-option", "-p", "-t", pane, PANE_STATE_OPTION, state])

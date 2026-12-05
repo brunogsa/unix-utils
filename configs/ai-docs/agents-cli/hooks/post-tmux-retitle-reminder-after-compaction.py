@@ -41,6 +41,7 @@ def main():
         return 0
     if tmux_title_directive.is_subagent_event(sys.stdin.read()):
         return 0
+
     # Check only, never claim: a claim belongs to session start.
     if not tmux_title_directive.title_script_agrees(OWNER_CHECK_FLAG):
         return 0

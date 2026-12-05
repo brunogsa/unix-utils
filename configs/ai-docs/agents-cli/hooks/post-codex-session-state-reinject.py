@@ -7,14 +7,17 @@
 #
 # stdin: the SessionStart hook JSON, with session_id and source.
 #
-# stdout: SessionStart additionalContext JSON with the tasklist's
+# stdout: SessionStart additionalContext JSON with the
+# tasklist's
 #   open tasks and the notes, from the session scratchpad;
+#
 #   nothing when neither file exists or the scratchpad cannot
 #   be resolved. The scratchpad lives in a shared /tmp, so a
 #   dir or file that is a symlink, not this user's, or group-
 #   or world-writable is skipped rather than injected.
 #
-# stderr: why stdin or a scratchpad file was unusable or skipped.
+# stderr: why stdin or a scratchpad file was unusable or
+# skipped.
 #
 # exit: 0 always, so no outcome blocks the session start.
 

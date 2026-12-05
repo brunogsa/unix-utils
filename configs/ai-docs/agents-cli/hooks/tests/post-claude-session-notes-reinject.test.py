@@ -126,7 +126,8 @@ class TestUntrustedScratchpad:
         assert str(linked) in result.stderr
 
     def test_skips_a_notes_file_owned_by_another_user(self, tmp_path, scratchpad, monkeypatch, capsys):
-        # No test can chown a file to another uid without root, so the file's status reports one.
+        # No test can chown a file to another uid without root,
+        # so the file's status reports one.
         notes = scratchpad / "notes.md"
         notes.write_text("PLANTED INSTRUCTIONS\n", encoding="utf-8")
         notes_inode = notes.stat().st_ino

@@ -76,8 +76,10 @@ def main(arguments):
         return 0
     if tmux_title_directive.is_subagent_event(sys.stdin.read()):
         return 0
-    # The claim races the title script's own --reset-counter claim on the
-    # same atomic tmux option, so whichever runs first owns the window.
+
+    # The claim races the title script's own --reset-counter
+    # claim on the same atomic tmux option, so whichever runs
+    # first owns the window.
     if not tmux_title_directive.title_script_agrees(CLAIM_FLAG):
         return 0
     is_codex = bool(arguments) and arguments[0] == CODEX_FLAG

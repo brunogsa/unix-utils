@@ -67,8 +67,10 @@ GREEN_ENTRY = (
 )
 
 RAW_LOG_DIR = Path(f"/tmp/tdd-coder-raw-logs-{RUN_LABEL}")
-# The hook's store of the RED pins it let tdd-red-verifier commit,
-# moved per test run so no test reads the machine's real store.
+
+# The hook's store of the RED pins it let tdd-red-verifier
+# commit, moved per test run so no test reads the machine's real
+# store.
 RED_PIN_DIR = Path(f"/tmp/tdd-red-pins-{RUN_LABEL}")
 RED_PIN_STORE = RED_PIN_DIR / "red-pins.txt"
 ASSERTION_FAILURE_OUTPUT = (
@@ -1432,8 +1434,8 @@ class TestEnvironmentWriteBeforeAnyProgram:
         command = f"REPORT_DIR={tmp_path}; python3 -I {script}"
         assert check_commit(tmp_path, command=command, cwd=str(git_repo(tmp_path))) is None
 
-    # EXECIGNORE makes bash skip a matching python3 on PATH, and a
-    # zsh aliases=( ) array can point python3 at sh, so either
+    # EXECIGNORE makes bash skip a matching python3 on PATH, and
+    # a zsh aliases=( ) array can point python3 at sh, so either
     # one leaves the script to be read as shell.
     @pytest.mark.parametrize(
         "assignment",
@@ -2325,8 +2327,9 @@ class TestAgentFileWiring:
         assert check_commit_as_written(tmp_path, [*RUN_RECORDS_START, *red_run, *green_run]) is None
 
     def test_should_show_a_separate_raw_log_path_for_the_red_and_the_green_capture(self):
-        # One path for both lets the GREEN run overwrite the RED log
-        # the RED entry's sha256 and the RED commit point at.
+        # One path for both lets the GREEN run overwrite the RED
+        # log the RED entry's sha256 and the RED commit point
+        # at.
         red_log = shlex.split(agent_body_capture_call("RED"))
         green_log = shlex.split(agent_body_capture_call("GREEN"))
 
@@ -2434,8 +2437,9 @@ class TestEntryNoCaptureRunWrote:
 
         assert reason is not None and "finish before launching its GREEN capture" in reason
 
-    # Claude Code answers a run_in_background call with a task id
-    # at once, so the stamp line never reaches this transcript.
+    # Claude Code answers a run_in_background call with a task
+    # id at once, so the stamp line never reaches this
+    # transcript.
     def test_should_tell_the_agent_to_rerun_a_backgrounded_capture_in_the_foreground(self, tmp_path):
         red_run = capture_run_records("toolu_01RedRun", "RED", FAILING_TEST_COMMAND)
         green_call, green_result = capture_run_records("toolu_01GreenRun", "GREEN", "echo '9 passed'")
@@ -3914,9 +3918,9 @@ class TestRedCommitOfTestsAndStubs:
         assert "parser.py changed after its RED run" in reason
 
     # Each entry predates the RED run, so only the literal-file
-    # check can deny it: git add reads the word as a whole dir, as
-    # an option or as pathspec magic, and a symlink dates a file
-    # outside the repo instead of the one staged.
+    # check can deny it: git add reads the word as a whole dir,
+    # as an option or as pathspec magic, and a symlink dates a
+    # file outside the repo instead of the one staged.
     @pytest.mark.parametrize(
         ("staged_word", "make_entry"),
         [
@@ -3996,8 +4000,9 @@ class TestRedVerifierCommit:
     def test_should_record_the_sha256_and_raw_log_it_pins_in_the_owner_only_pin_store_when_it_lets_its_red_commit_through(
         self, tmp_path
     ):
-        # A later GREEN step trusts a pin only from this store, which
-        # only the hook writes, never from a commit message alone.
+        # A later GREEN step trusts a pin only from this store,
+        # which only the hook writes, never from a commit
+        # message alone.
         repo = red_commit_repo(tmp_path)
         EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
         command = red_commit("tests/test_parser.py parser.py", VERIFIER_RED_MESSAGE)
@@ -4022,8 +4027,9 @@ class TestRedVerifierCommit:
     def test_should_deny_its_red_commit_when_the_message_names_the_raw_log_but_not_the_sha256_its_entry_recorded(
         self, tmp_path
     ):
-        # A GREEN step later trusts the RED entry only through the
-        # sha256 this commit pins, so the commit must carry it.
+        # A GREEN step later trusts the RED entry only through
+        # the sha256 this commit pins, so the commit must carry
+        # it.
         repo = red_commit_repo(tmp_path)
         EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
         command = red_commit("tests/test_parser.py parser.py", RED_LOG_MESSAGE)
@@ -4071,8 +4077,9 @@ class TestRedVerifierCommit:
 
 class TestRedDigestPinOutsideTheVerifier:
     def test_should_let_a_tdd_coder_commit_through_whose_message_carries_a_red_sha256_line_after_green(self, tmp_path):
-        # A GREEN step trusts a pin only from the hook's pin store,
-        # so a pin another agent writes vouches for nothing.
+        # A GREEN step trusts a pin only from the hook's pin
+        # store, so a pin another agent writes vouches for
+        # nothing.
         repo = red_commit_repo(tmp_path, stub_written_at=time.time())
         EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
         pin_message = f"-m 'RED sha256: {recorded_log_digest(RED_ENTRY)}'"
@@ -4180,6 +4187,7 @@ def per_layer_green_records():
 
 
 EDITED_FAILURE_OUTPUT = ASSERTION_FAILURE_OUTPUT.replace("assert None ==", "assert Decimal('12.50') ==")
+
 # RED_ENTRY's run finished at 11:18:55 -03 that day.
 BEFORE_THE_RED_RUN = datetime(2026, 11, 16, 14, 0, tzinfo=timezone.utc)
 
@@ -4201,9 +4209,10 @@ class TestPerLayerGreenCommitOnTheVerifierRedCapture:
     def test_should_deny_the_green_commit_when_the_red_commit_pins_the_red_entry_but_the_hook_never_stored_that_pin(
         self, tmp_path, message_file
     ):
-        # Any agent can write a pin into a commit message, with -m
-        # or through a -F file the hook never reads, so only a pin
-        # the hook stored when it let the verifier commit vouches.
+        # Any agent can write a pin into a commit message, with
+        # -m or through a -F file the hook never reads, so only
+        # a pin the hook stored when it let the verifier commit
+        # vouches.
         red_log = verifier_red_entry_and_log()
         message = red_proof_message(red_log, recorded_log_digest(RED_ENTRY))
         repo = per_layer_repo(tmp_path, message, RedCommitOptions(stored_pins=(), message_file=message_file))
@@ -4284,8 +4293,8 @@ class TestPerLayerGreenCommitOnTheVerifierRedCapture:
         self, tmp_path
     ):
         # The log is mutable, so a rewritten log can match a
-        # rewritten entry; only the sha256 committed with the RED
-        # commit still names what the verifier saw.
+        # rewritten entry; only the sha256 committed with the
+        # RED commit still names what the verifier saw.
         red_log = verifier_red_entry_and_log()
         repo = per_layer_repo(tmp_path, red_proof_message(red_log, recorded_log_digest(RED_ENTRY)))
         forged_entry = with_log_digest(RED_ENTRY_WITHOUT_LOG_DIGEST, EDITED_FAILURE_OUTPUT)
@@ -4342,8 +4351,9 @@ class TestPerLayerGreenCommitOnTheVerifierRedCapture:
         assert "RED entry" in reason and "matches no evidence-stamp line" in reason
 
     def test_should_deny_the_green_commit_when_its_green_capture_launched_before_the_red_commit_landed(self, tmp_path):
-        # The vouched RED run finished when its RED commit landed,
-        # and this run's GREEN capture is dated RUN_START.
+        # The vouched RED run finished when its RED commit
+        # landed, and this run's GREEN capture is dated
+        # RUN_START.
         red_log = verifier_red_entry_and_log()
         message = red_proof_message(red_log, recorded_log_digest(RED_ENTRY))
         repo = per_layer_repo(tmp_path, message, RedCommitOptions(committed_at=datetime.now(timezone.utc)))

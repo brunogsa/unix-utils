@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-# render-codex-agents-on-edit-or-start.py - Re-render Codex agents.
+# render-codex-agents-on-edit-or-start.py - Re-render Codex
+# agents.
 #
 # Usage:
 #   render-codex-agents-on-edit-or-start.py [--agents-dir D]

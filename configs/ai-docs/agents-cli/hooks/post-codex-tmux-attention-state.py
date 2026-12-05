@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-# post-codex-tmux-attention-state.py - Tint the tmux window for Codex.
+# post-codex-tmux-attention-state.py - Tint the tmux window for
+# Codex.
 #
 # Usage:
 #   post-codex-tmux-attention-state.py

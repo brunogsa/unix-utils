@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# post-nested-session-vendor-question - Ask which tool runs a nested
-# session.
+# post-nested-session-vendor-question - Ask which tool runs a
+# nested session.
 #
 # Usage:
 #   post-nested-session-vendor-question.py   (SessionStart hook)
