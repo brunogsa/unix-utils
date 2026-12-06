@@ -389,12 +389,14 @@ WORKTREE_CALL_WITH_ARGUMENTS = re.compile(rf"[ \t]+(?:-C[ \t]+({PLAIN_DIRECTORY}
 WORKTREE_UNSCANNABLE_CHARACTERS = "'\"\\$`~#*?[{"
 WORKTREE_ADD_SUBCOMMAND = "add"
 WORKTREE_ADD_WORDS = ["worktree", WORKTREE_ADD_SUBCOMMAND]
+WORKTREE_LIST_SUBCOMMAND = "list"
+GIT_PROGRAM = "git"
+PARENT_DIRECTORY = ".."
 
 ALLOWED_WORKTREE_ADD_FLAGS = frozenset({"--detach", "--no-checkout", "--quiet", "-q"})
 ALLOWED_WORKTREE_ADD_BRANCH_OPTIONS = frozenset({"-b", "-B"})
 MAX_WORKTREE_ADD_OPERANDS = 2
 DEFAULT_WORKTREE_DIRECTORY = "."
-WorktreeAdd = tuple[str, str | None]
 HOOKS_PATH_KEY = "core.hookspath"
 
 # A call made only of git reads plants no hook, so its repo
@@ -845,12 +847,21 @@ def reads_in_safe_repo(text: str, end: int, cwd: str | None) -> bool:
 
 def is_no_commit_call(text: str, end: int, cwd: str | None) -> bool:
     worktree = WORKTREE_CALL_WITH_ARGUMENTS.match(text, end)
-    if worktree is not None:
-        words = get_scannable_worktree_words(worktree.group(2))
-        if words is None or words[:1] == [WORKTREE_ADD_SUBCOMMAND]:
-            repo = Path(cwd or Path.cwd()) / (worktree.group(1) or DEFAULT_WORKTREE_DIRECTORY)
-            return words is not None and adds_worktree_safely(str(repo), words[1:])
-    return NO_COMMIT_GIT_CALL.match(text, end) is not None or reads_in_safe_repo(text, end, cwd)
+    if worktree is None:
+        return NO_COMMIT_GIT_CALL.match(text, end) is not None or reads_in_safe_repo(text, end, cwd)
+    words = get_scannable_worktree_words(worktree.group(2))
+    if words is None:
+        return False
+    elif words[:1] == [WORKTREE_LIST_SUBCOMMAND]:
+        return NO_COMMIT_GIT_CALL.match(text, end) is not None or reads_in_safe_repo(text, end, cwd)
+    elif words[:1] != [WORKTREE_ADD_SUBCOMMAND] or not has_no_earlier_step_before_git(text, end):
+        return False
+    repo = Path(cwd or Path.cwd()) / (worktree.group(1) or DEFAULT_WORKTREE_DIRECTORY)
+    return adds_worktree_safely(str(repo), words[1:])
+
+
+def has_no_earlier_step_before_git(text: str, git_end_offset: int) -> bool:
+    return text[:git_end_offset].strip().lower() == GIT_PROGRAM
 
 
 def get_scannable_worktree_words(arguments: str) -> list[str] | None:
@@ -890,9 +901,18 @@ def places_tree_in_git_or_hooks_dir_or_unreadable(repo: str, target: str) -> boo
     return any(tree.is_relative_to(git_dir) for git_dir in git_dirs)
 
 
+def passes_through_link(repo: str, target: str) -> bool:
+    path = Path(repo).resolve()
+    for part in Path(target).parts:
+        path = path.parent if part == PARENT_DIRECTORY else path / part
+        if path.is_symlink():
+            return True
+    return False
+
+
 def adds_worktree_safely(repo: str, arguments: list[str]) -> bool:
     target = get_allowed_worktree_add_target_or_none(arguments)
-    if target is None or fires_program_in_repo(repo, WORKTREE_SUBCOMMAND):
+    if target is None or passes_through_link(repo, target) or fires_program_in_repo(repo, WORKTREE_SUBCOMMAND):
         return False
     return not places_tree_in_git_or_hooks_dir_or_unreadable(repo, target)
 
@@ -1039,23 +1059,6 @@ def get_git_arguments(words: list[str]) -> list[str]:
     return words[3:] if get_directory_option_value(words) is not None else words[1:]
 
 
-def get_worktree_add_directories_and_targets(steps: list[list[str]]) -> list[WorktreeAdd]:
-    adds = []
-    for step in steps:
-        rest = get_git_arguments(step)
-        if rest[:2] == WORKTREE_ADD_WORDS:
-            directory = get_directory_option_value(step) or DEFAULT_WORKTREE_DIRECTORY
-            adds.append((directory, get_allowed_worktree_add_target_or_none(rest[2:])))
-    return adds
-
-
-def places_any_add_in_git_dir_after_cd(adds: list[WorktreeAdd], base: Path) -> bool:
-    return any(
-        target is None or places_tree_in_git_or_hooks_dir_or_unreadable(str(base / directory), target)
-        for directory, target in adds
-    )
-
-
 def get_lone_read_or_worktree_add(words: list[str]) -> tuple[str, str] | None:
     directory = get_directory_option_value(words)
     rest = get_git_arguments(words)
@@ -1088,8 +1091,6 @@ def get_lone_reads(text: str, cwd: str | None) -> list[tuple[str, str]] | None:
     if not reads or len(known_reads) < len(reads):
         return None
     base = Path(moved_to or cwd or Path.cwd())
-    if places_any_add_in_git_dir_after_cd(get_worktree_add_directories_and_targets(steps), base):
-        return None
     return [(str(base / directory), subcommand) for directory, subcommand in known_reads]
 
 
