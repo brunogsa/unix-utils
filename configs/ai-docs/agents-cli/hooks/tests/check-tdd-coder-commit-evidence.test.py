@@ -913,6 +913,57 @@ class TestWorktreeAdd:
 
         possible_commit_reason(tmp_path, 'git worktree "add" --detach store/planted HEAD', cwd=str(repo))
 
+    @pytest.mark.parametrize("call_for,cwd_for", WORKTREE_ADD_CALL_FORMS)
+    def test_should_deny_a_worktree_add_whose_target_passes_through_any_link_since_it_could_be_swapped_before_git_runs(
+        self, tmp_path, call_for, cwd_for
+    ):
+        repo = git_repo(tmp_path)
+        (repo / "siblings").symlink_to(tmp_path)
+
+        possible_commit_reason(tmp_path, call_for(repo, "--detach siblings/repo-wt HEAD"), cwd=cwd_for(repo))
+
+    @pytest.mark.parametrize(
+        "earlier_step",
+        [
+            "mkdir -p shared &&",
+            "ln -s ../elsewhere shared &&",
+            "mv staged shared &&",
+            "cp -R template shared;",
+            "echo ready &&",
+            "cd . &&",
+        ],
+        ids=["mkdir", "ln", "mv", "cp", "any-other-step", "cd"],
+    )
+    def test_should_deny_a_worktree_add_after_another_step_that_could_create_its_target_path_first(
+        self, tmp_path, earlier_step
+    ):
+        repo = git_repo(tmp_path)
+
+        possible_commit_reason(tmp_path, f"{earlier_step} git worktree add --detach shared/wt HEAD", cwd=str(repo))
+
+    @pytest.mark.parametrize(
+        "subcommand",
+        [
+            "move ../repo-wt store/moved",
+            "repair",
+            "prune",
+            "lock ../repo-wt",
+            "unlock ../repo-wt",
+            "remove ../repo-wt",
+            "--no-such-option add ../repo-wt",
+        ],
+        ids=["move", "repair", "prune", "lock", "unlock", "remove", "option-before-subcommand"],
+    )
+    def test_should_deny_every_worktree_subcommand_but_add_and_list(self, tmp_path, subcommand):
+        repo = git_repo(tmp_path)
+
+        possible_commit_reason(tmp_path, f"git worktree {subcommand}", cwd=str(repo))
+
+    def test_should_let_a_worktree_list_through_since_it_only_reads(self, tmp_path):
+        repo = git_repo(tmp_path)
+
+        assert check_commit(tmp_path, command="git worktree list", cwd=str(repo)) is None
+
 
 class TestShellQuoteRemoval:
     @pytest.mark.parametrize(
