@@ -383,7 +383,10 @@ NO_COMMIT_GIT_CALL = re.compile(rf"[ \t]+(?:{'|'.join(sorted(NO_COMMIT_GIT_SUBCO
 # dir passes, unless the call holds lone reads only (below).
 PLAIN_DIRECTORY = r"[\w.+/][\w.+/-]*"
 READ_ONLY_DIR_CALL = re.compile(rf"[ \t]+-C[ \t]+({PLAIN_DIRECTORY})[ \t]+(?:status|diff|log|show)(?=[\s;&|()<>]|$)")
-DIR_CALL_PROGRAM_KEY = re.compile(r"alias\.(?:status|diff|log|show)", re.IGNORECASE)
+DIR_CALL_PROGRAM_KEY = re.compile(r"alias\.(?:status|diff|log|show|worktree)", re.IGNORECASE)
+
+WORKTREE_ADD_CALL = re.compile(rf"[ \t]+(?:-C[ \t]+({PLAIN_DIRECTORY})[ \t]+)?worktree[ \t]+add(?=[\s;&|()<>]|$)")
+WORKTREE_ADD_WORDS = ["worktree", "add"]
 
 # A call made only of git reads plants no hook, so its repo
 # needs no default hooks dir: it runs only the hooks a read
@@ -392,9 +395,18 @@ DIR_CALL_PROGRAM_KEY = re.compile(r"alias\.(?:status|diff|log|show)", re.IGNOREC
 # git 2.55 showed status and diff refresh a stale index stat,
 # writing the index and firing post-index-change; log and
 # show fired no hook.
-INDEX_WRITING_SUBCOMMANDS = frozenset({"status", "diff", "restore"})
+#
+# worktree add checks out the new tree, writes its index and
+# updates refs, per githooks(5).
 LONE_READ_SUBCOMMANDS = frozenset({"status", "diff", "log", "show"})
 INDEX_CHANGE_HOOK = "post-index-change"
+WORKTREE_SUBCOMMAND = "worktree"
+FIRED_HOOKS = {
+    "status": frozenset({INDEX_CHANGE_HOOK}),
+    "diff": frozenset({INDEX_CHANGE_HOOK}),
+    "restore": frozenset({INDEX_CHANGE_HOOK}),
+    WORKTREE_SUBCOMMAND: frozenset({"post-checkout", "reference-transaction", INDEX_CHANGE_HOOK}),
+}
 
 # --output names a file the read writes; git rejects a
 # shortened --outp, so this prefix covers every spelling.
@@ -823,6 +835,10 @@ def reads_in_safe_repo(text: str, end: int, cwd: str | None) -> bool:
 
 
 def is_no_commit_call(text: str, end: int, cwd: str | None) -> bool:
+    worktree_add = WORKTREE_ADD_CALL.match(text, end)
+    if worktree_add is not None:
+        repo = Path(cwd or Path.cwd()) / (worktree_add.group(1) or ".")
+        return not fires_program_in_repo(str(repo), WORKTREE_SUBCOMMAND)
     return NO_COMMIT_GIT_CALL.match(text, end) is not None or reads_in_safe_repo(text, end, cwd)
 
 
@@ -949,16 +965,18 @@ def fires_program_in_repo(repo: str, subcommand: str) -> bool:
     hook_names = get_active_hook_names(hooks_dir)
     if hook_names is None:
         return True
-    return subcommand in INDEX_WRITING_SUBCOMMANDS and INDEX_CHANGE_HOOK in hook_names
+    return not hook_names.isdisjoint(FIRED_HOOKS.get(subcommand, frozenset()))
 
 
-def get_lone_read(words: list[str]) -> tuple[str, str] | None:
-    # One `git [-C <plain path>] <read> <arguments>` step: its
-    # -C dir ("." for none) and its subcommand, else None.
+def get_lone_read_or_worktree_add(words: list[str]) -> tuple[str, str] | None:
     directory = get_directory_option_value(words)
     rest = words[3:] if directory is not None else words[1:]
     is_plain_directory = directory is None or re.fullmatch(PLAIN_DIRECTORY, directory) is not None
-    if words[:1] != ["git"] or not is_plain_directory or not rest or rest[0] not in LONE_READ_SUBCOMMANDS:
+    if words[:1] != ["git"] or not is_plain_directory:
+        return None
+    elif rest[:2] == WORKTREE_ADD_WORDS:
+        return directory or ".", WORKTREE_SUBCOMMAND
+    elif not rest or rest[0] not in LONE_READ_SUBCOMMANDS:
         return None
     writes_output = any(word.startswith(OUTPUT_OPTION_PREFIX) for word in rest[1:])
     return None if writes_output else (directory or ".", rest[0])
@@ -977,7 +995,7 @@ def get_lone_reads(text: str, cwd: str | None) -> list[tuple[str, str]] | None:
     if segments[0][0] == "cd" and moved_to is None:
         return None
     steps = segments[1:] if moved_to is not None else segments
-    reads = [get_lone_read(step) for step in steps]
+    reads = [get_lone_read_or_worktree_add(step) for step in steps]
     known_reads = [read for read in reads if read is not None]
     if not reads or len(known_reads) < len(reads):
         return None
