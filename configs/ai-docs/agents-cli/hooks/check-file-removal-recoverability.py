@@ -22,6 +22,9 @@ FIND_DELETE_BLOCK = (
     "for a recoverable copy - list the matches with find, then use rm on the named paths"
 )
 REMOVAL_COMMANDS = frozenset({"rm", "unlink", "rmdir", "shred"})
+SHELL_SCRIPT_REMOVAL_WORD = re.compile(rf"\b(?:{'|'.join(sorted(REMOVAL_COMMANDS))})\b")
+SHELLS = frozenset({"sh", "bash", "zsh", "dash"})
+SHELL_SCRIPT_OPTION = "-c"
 FIND_EXEC_ACTIONS = frozenset({"-exec", "-execdir", "-ok", "-okdir"})
 FIND_EXEC_REMOVAL_BLOCK = (
     "find {action} {command} removes whatever the expression matches, so no target list exists "
@@ -50,6 +53,8 @@ Each rm target is judged by the git repo that owns it:
   find with -delete (its targets are never listed)      blocked
   find -exec|-execdir|-ok|-okdir rm|unlink|rmdir|shred  blocked
   xargs rm|unlink|rmdir|shred (input names targets)     blocked
+  find -exec or xargs sh|bash|zsh|dash -c '<script>'
+    whose script names rm|unlink|rmdir|shred            blocked
 
 stdin: the PreToolUse JSON payload; tool_input.command holds the shell command
 stderr: the blocked targets, when blocking
@@ -81,21 +86,33 @@ def get_executable_and_args(segment):
     return os.path.basename(tokens[index]), tokens[index + 1:], wrappers
 
 
-def get_command_name(tokens):
-    index = executable_index(tokens)
-    return os.path.basename(tokens[index]) if index < len(tokens) else None
+def get_shell_script_removal(shell, args):
+    scripts = [script for option, script in zip(args, args[1:]) if option == SHELL_SCRIPT_OPTION]
+    removals = [match.group() for match in map(SHELL_SCRIPT_REMOVAL_WORD.search, scripts) if match]
+    return f"{shell} -c {removals[0]}" if removals else None
+
+
+def get_removal_command(words):
+    name = os.path.basename(words[0]) if words else None
+    if name in REMOVAL_COMMANDS:
+        return name
+    return get_shell_script_removal(name, words[1:]) if name in SHELLS else None
+
+
+def get_command_words(tokens):
+    return tokens[executable_index(tokens):]
 
 
 def get_find_blocks(args):
     exec_commands = [
-        (action, get_command_name(args[index + 1:]))
+        (action, get_removal_command(get_command_words(args[index + 1:])))
         for index, action in enumerate(args)
         if action in FIND_EXEC_ACTIONS
     ]
     blocks = [
         FIND_EXEC_REMOVAL_BLOCK.format(action=action, command=command)
         for action, command in exec_commands
-        if command in REMOVAL_COMMANDS
+        if command
     ]
     if FIND_DELETE_ACTION in args:
         blocks.append(FIND_DELETE_BLOCK)
@@ -106,7 +123,8 @@ def get_xargs_blocks(words):
     # xargs options such as `-I {}` or `-n 1` take a value,
     # so any removal command word blocks, not only the first
     # word past the options.
-    removals = [name for name in map(os.path.basename, words) if name in REMOVAL_COMMANDS]
+    commands = (get_removal_command(words[index:]) for index in range(len(words)))
+    removals = [command for command in commands if command]
     return [XARGS_REMOVAL_BLOCK.format(command=removals[0])] if removals else []
 
 
@@ -196,7 +214,8 @@ def get_blocks(command, cwd, shell_parser):
     stripped = shell_parser.strip_heredoc_bodies(command)
     for segment in get_segments(stripped, shell_parser):
         executable, args, wrappers = get_executable_and_args(segment)
-        if "xargs" in wrappers:
+        is_xargs_wrapper_or_executable = "xargs" in [*wrappers, executable]
+        if is_xargs_wrapper_or_executable:
             blocks.extend(get_xargs_blocks([executable, *args]))
         if executable == UNPARSEABLE:
             is_unparseable = True
