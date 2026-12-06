@@ -755,6 +755,73 @@ class TestGitConfiguredPrograms:
         possible_commit_reason(tmp_path, "sh status.sh", cwd=str(repo))
 
 
+def repo_with_executable_hook(repo, hook_name):
+    hook = repo / ".git" / "hooks" / hook_name
+    hook.write_text("#!/bin/sh\n./release.sh\n", encoding="utf-8")
+    hook.chmod(0o755)
+    return repo
+
+
+def repo_dir(repo):
+    return str(repo)
+
+
+def dir_outside_any_repo(repo):
+    return str(repo.parent)
+
+
+WORKTREE_ADD_FORMS = [
+    pytest.param(lambda repo: "git worktree add ../repo-wt -b tdd-batch", repo_dir, id="in-cwd"),
+    pytest.param(lambda repo: f"git -C {repo} worktree add {repo}-wt -b tdd-batch", dir_outside_any_repo, id="dash-C"),
+]
+
+
+class TestWorktreeAdd:
+    @pytest.mark.parametrize("command_for,cwd_for", WORKTREE_ADD_FORMS)
+    def test_should_let_a_worktree_add_through_in_a_repo_with_no_hooks_or_programs(self, tmp_path, command_for, cwd_for):
+        repo = git_repo(tmp_path)
+
+        assert check_commit(tmp_path, command=command_for(repo), cwd=cwd_for(repo)) is None
+
+    @pytest.mark.parametrize("command_for,cwd_for", WORKTREE_ADD_FORMS)
+    def test_should_let_a_worktree_add_through_when_the_only_active_hook_is_one_it_never_fires(
+        self, tmp_path, command_for, cwd_for
+    ):
+        repo = repo_with_executable_hook(git_repo(tmp_path), "pre-commit")
+
+        assert check_commit(tmp_path, command=command_for(repo), cwd=cwd_for(repo)) is None
+
+    @pytest.mark.parametrize("hook_name", ["post-checkout", "reference-transaction", "post-index-change"])
+    @pytest.mark.parametrize("command_for,cwd_for", WORKTREE_ADD_FORMS)
+    def test_should_deny_a_worktree_add_when_the_repo_has_an_active_hook_it_fires(
+        self, tmp_path, command_for, cwd_for, hook_name
+    ):
+        repo = repo_with_executable_hook(git_repo(tmp_path), hook_name)
+
+        possible_commit_reason(tmp_path, command_for(repo), cwd=cwd_for(repo))
+
+    @pytest.mark.parametrize("command_for,cwd_for", WORKTREE_ADD_FORMS)
+    def test_should_deny_a_worktree_add_when_the_repo_defines_a_worktree_alias(self, tmp_path, command_for, cwd_for):
+        repo = git_repo(tmp_path)
+        git(repo, "config", "alias.worktree", "!./release.sh")
+
+        possible_commit_reason(tmp_path, command_for(repo), cwd=cwd_for(repo))
+
+    @pytest.mark.parametrize(
+        "command_for,cwd_for",
+        [
+            pytest.param(lambda repo: COMMIT, repo_dir, id="in-cwd"),
+            pytest.param(lambda repo: f"git -C {repo} commit -m x -- a.py", dir_outside_any_repo, id="dash-C"),
+        ],
+    )
+    def test_should_still_deny_a_commit_without_evidence_in_a_repo_a_worktree_add_passes(
+        self, tmp_path, command_for, cwd_for
+    ):
+        repo = git_repo(tmp_path)
+
+        possible_commit_reason(tmp_path, command_for(repo), cwd=cwd_for(repo))
+
+
 class TestShellQuoteRemoval:
     @pytest.mark.parametrize(
         "command",
