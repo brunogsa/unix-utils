@@ -256,6 +256,91 @@ def test_should_classify_a_non_zero_run_reporting_failed_tests_as_a_red_build_no
     assert global_calls == []
 
 
+# uv 0.13.10's own stderr when it cannot reach the package
+# index, and when the index has no such package.
+UV_FETCH_FAILURE = subprocess.CompletedProcess(
+    [], 2, "",
+    "error: Request failed after 3 retries in 12.4s\n"
+    "  cause: Failed to fetch: https://pypi.org/simple/pytest-cov/\n"
+    "  cause: error sending request for url (https://pypi.org/simple/pytest-cov/)\n"
+    "  cause: client error (Connect)\n"
+    "  cause: dns error\n"
+    "  cause: error resolving DNS\n"
+    "  cause: failed to lookup address information: nodename nor servname provided, or not known\n",
+)
+UV_RESOLUTION_FAILURE = subprocess.CompletedProcess(
+    [], 1, "",
+    "error: No solution found when resolving `--with` dependencies\n"
+    "  cause: Because pytest-cov was not found in the package registry and you require pytest-cov,"
+    " we can conclude that your requirements are unsatisfiable.\n",
+)
+PYTEST_FAILED_TESTS = subprocess.CompletedProcess(
+    [], 1, "=========== 2 failed, 10 passed in 0.31s ===========\n", "",
+)
+PYTEST_PASSED = subprocess.CompletedProcess([], 0, "=========== 12 passed in 0.31s ===========\n", "")
+
+
+def stub_run_command(monkeypatch, results):
+    """Replays `results` as the `uv run ... pytest` outcomes,
+    writing the cart lcov for each passing run, and returns
+    the commands it received."""
+    commands = []
+
+    def run_command(command, cwd=None, env=None, timeout=None):
+        commands.append(command)
+        result = results.pop(0)
+        if result.returncode == 0:
+            (report_argument,) = [word for word in command if word.startswith("--cov-report=lcov:")]
+            Path(report_argument.removeprefix("--cov-report=lcov:")).write_text(
+                CART_LCOV.replace("SF:src/cart.js", "SF:cart.py")
+            )
+        return result
+
+    monkeypatch.setattr(sourcing, "run_command", run_command)
+    return commands
+
+
+def exit_class_of_pytest_cov_run(repo):
+    """How the repo pytest-cov run ended, whether it measured
+    or raised."""
+    try:
+        return sourcing.run_repo_pytest_cov(repo)["exit_class"]
+    except sourcing.RepoToolFailure as failure:
+        return failure.exit_class
+
+
+@pytest.mark.parametrize(
+    "uv_failure", [UV_FETCH_FAILURE, UV_RESOLUTION_FAILURE], ids=["index-unreachable", "pytest-cov-unresolved"]
+)
+def test_should_retry_the_repo_pytest_cov_once_from_the_uv_cache_when_uv_could_not_fetch_or_resolve_pytest_cov(
+    tmp_path, monkeypatch, uv_failure
+):
+    commands = stub_run_command(monkeypatch, [uv_failure, PYTEST_PASSED])
+
+    exit_class = exit_class_of_pytest_cov_run(tmp_path)
+
+    assert exit_class == sourcing.PASSED
+    assert [command[:3] for command in commands] == [["uv", "run", "--with"], ["uv", "run", "--offline"]]
+
+
+def test_should_not_retry_the_repo_pytest_cov_when_pytest_ran_and_tests_failed(tmp_path, monkeypatch):
+    commands = stub_run_command(monkeypatch, [PYTEST_FAILED_TESTS, PYTEST_PASSED])
+
+    exit_class = exit_class_of_pytest_cov_run(tmp_path)
+
+    assert exit_class == sourcing.FAILED_TESTS
+    assert len(commands) == 1
+
+
+def test_should_run_the_repo_pytest_cov_once_without_offline_mode_when_it_passes(tmp_path, monkeypatch):
+    commands = stub_run_command(monkeypatch, [PYTEST_PASSED])
+
+    sourcing.run_repo_pytest_cov(tmp_path)
+
+    assert len(commands) == 1
+    assert "--offline" not in commands[0]
+
+
 def test_should_read_0_percent_coverage_from_the_repo_pytest_cov_when_it_collected_no_tests(
     tmp_path, monkeypatch
 ):
