@@ -24,6 +24,8 @@ Keep each AC's Given/When/Then body to ≤128 words - roughly the 70th percentil
 
 A flat file-wide cap punishes a large spec or sits meaningless on a small one; a per-AC cap scales with the feature and still catches one bloated AC in an otherwise-compliant file.
 
+When a section is over its cap, rank its items by usefulness to the reader, most useful first, and keep the top ones - never trim by the order they were written.
+
 ## Reading order and prose
 
 Write the spec top-down, the way a human technical writer would: Executive Summary, then scope (Background, Goals), then behavior (User Stories, requirements), then the Testable Acceptance Criteria.

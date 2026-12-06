@@ -102,6 +102,9 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 - [Instruction] **Scannable means structure, not length** -- one thought per bullet, and only for thoughts that earn a bullet. Applies to code, comments, chat.
   - [Why] Structure is what makes text fast to read; treating it as permission to write more moves the cost to the reader.
 
+- [Instruction] Before capping items, words or length, rank the candidates most useful first, so the cap cuts the least useful - never arrival or writing order.
+  - [Why] Trimming in arrival order drops whatever came last, which is often the item the reader needed most.
+
 - [Instruction] **CRITICAL: Replace every vague word with the fact behind it** -- an amount gets its count, a judgment its measure, a claim its evidence and what you did not check.
   - [Why] A vague word hands the measuring back to me: I must re-open the source to learn what "several" or "cheap" meant.
 
