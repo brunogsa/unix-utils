@@ -46,6 +46,8 @@ Principles for any git commit. Each rule is an instruction with its nested why; 
 - [Instruction] **Split entangled commits by staging with `git-hunk`, never by editing code - committed content stays byte-identical to what was authored and reviewed.**
   - [Why] Editing to stage selectively risks altering the code under review and breaks the audit trail.
 
+  - [Example] Bad: delete-commit-restore per TDD unit sharing one test-file hunk - the commit holds a test file nobody ran. Good: `git-hunk stage <id> -l <lines>` in each unit's chain.
+
 - [Example]
 ```bash
 git-hunk list --json           # list hunks with ids
@@ -73,9 +75,6 @@ A second paragraph goes inside the same quotes." -m "Co-Authored-By: Claude Sonn
   - [Why] We want frequent small commits, and those only stay cheap if each one's tool overhead and context noise stay minimal.
   - [Example] Don't inspect `git log` or prior commits to learn commit style - the format here is authoritative across all repos.
 
-- [Instruction] Before a commit whose staged diff adds a code comment or docstring, get an `ALLOW` from `agent(subAgent=comment-gatekeeper)`, applying each code change a `BLOCK` names.
-  - [Why] Authors overrate their own comments, so only a fresh context holds new ones to the doc-standards keep-list.
-
 - [Instruction] The index is a repo-global singleton with no owner - before any operation reads then acts on it, the committer must own its current state or abort.
   - [Why] A repo-global index has no owner, so reading it now and acting later is racy - abort closes that gap.
 
@@ -99,9 +98,6 @@ git diff --cached --quiet && git-hunk stage a1b2c3 && git commit -q -m "fix(sync
 # -l takes exactly one hunk, so each partial hunk gets its own step:
 git diff --cached --quiet && git add configs/foo.py && git-hunk stage a1b2c3 -l 4-11 && git-hunk stage d4e5f6 -l 2,5 && git commit -q -m "fix(sync): skip schools without a CNPJ" -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 ```
-
-- [Instruction] When TDD units share one test-file hunk, stage each unit's lines with a `git-hunk stage <id> -l <lines>` step in that unit's chain.
-  - [Why] The delete-commit-restore split records commits whose test file nobody ever ran.
 
 - [Instruction] When the chain stops on files you did not stage that are still staged 4 seconds later, run `git restore --staged <those paths>`, then run the chain again.
   - [Why] Waiting can deadlock. Unstaging preserves the owner's edits for restaging.

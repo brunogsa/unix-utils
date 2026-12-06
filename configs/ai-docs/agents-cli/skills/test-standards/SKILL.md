@@ -307,6 +307,8 @@ The tell is which file the assertion reads. A path into the repo's own committed
 
   - [Example] Bad: a test that still passes when every function under test returns nothing - it encodes no expectation.
 
+  - [Example] Bad: a regression baseline written as `f(X) === f(X)`, which only proves `f` is deterministic and can never fail. Good: `f(X)` against a value written down by hand.
+
 [Example]
 ```ts
 // Bad -- reproduces filtering logic:
@@ -316,9 +318,6 @@ expect(myFunc(filtered)).toEqual(...);
 // Good -- let the system under test do the work:
 expect(myFunc(items)).toEqual(expectedFiltered);
 ```
-
-- [Instruction] Hand-code regression baselines as explicit expected values - never `f(X) === f(X)`, which only proves `f` is deterministic and can never fail.
-  - [Why] A real regression guard needs a value you wrote down that the code might get wrong.
 
 - [Instruction] Don't assert that a log was emitted - log emission is not behavior the caller observes.
   - [Why] Log assertions are brittle, tautological, and clutter the suite - the behavior test carries the same signal.
