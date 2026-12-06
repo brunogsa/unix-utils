@@ -144,6 +144,11 @@ MAX_RELATED_SPECS_PER_SOURCE = 50
 # install step. Flags are documented at
 # pytest-cov.readthedocs.io/en/latest/config.html
 PYTEST_COV_COMMAND = ["uv", "run", "--with", "pytest-cov", "--", "pytest", "--cov"]
+# uv's stderr, in uv 0.13.10's words, when it could not reach
+# the package index or found no pytest-cov there. A host with
+# no network can still run pytest-cov from uv's cache.
+UV_PYTEST_COV_UNAVAILABLE = re.compile(r"Failed to fetch: |No solution found when resolving `--with` dependencies")
+PYTEST_COV_OFFLINE_COMMAND = ["uv", "run", "--offline", "--with", "pytest-cov", "--", "pytest", "--cov"]
 
 # coverage.py settings a caller measuring itself exports. The
 # repo pytest-cov must not inherit them: it would then write to
@@ -764,6 +769,13 @@ def run_repo_jest(repo, timeout_seconds=None, base_ref=None, changed_paths=()):
     return {"exit_class": exit_class, "hits_by_file": hits_by_file, "failed_related_specs": failed_related_specs}
 
 
+def _run_pytest_cov_retrying_offline_when_uv_unavailable(repo, pytest_arguments, *, env, timeout_seconds):
+    result = run_command([*PYTEST_COV_COMMAND, *pytest_arguments], cwd=repo, env=env, timeout=timeout_seconds)
+    if result.returncode == 0 or not UV_PYTEST_COV_UNAVAILABLE.search(result.stderr):
+        return result
+    return run_command([*PYTEST_COV_OFFLINE_COMMAND, *pytest_arguments], cwd=repo, env=env, timeout=timeout_seconds)
+
+
 def run_repo_pytest_cov(repo, timeout_seconds=None, base_ref=None, changed_paths=()):
     """One coverage run of the repo's pytest: how it exited,
     and every file's line hits.
@@ -777,7 +789,8 @@ def run_repo_pytest_cov(repo, timeout_seconds=None, base_ref=None, changed_paths
     A run that collected no tests reads as no hits. Otherwise
     the hits read valid on the same exit classes as the repo
     jest's. It runs once, from the root, whatever
-    `changed_paths` names.
+    `changed_paths` names, and again offline only when uv
+    could not fetch or resolve pytest-cov.
     """
     with tempfile.TemporaryDirectory() as work_dir:
         report = Path(work_dir) / "lcov.info"
@@ -787,9 +800,9 @@ def run_repo_pytest_cov(repo, timeout_seconds=None, base_ref=None, changed_paths
         env_without_caller_coverage = {
             name: value for name, value in os.environ.items() if name not in CALLER_COVERAGE_ENV_VARS
         }
-        result = run_command(
-            [*PYTEST_COV_COMMAND, f"--cov-report=lcov:{report}", *config_flags],
-            cwd=repo, env=env_without_caller_coverage, timeout=timeout_seconds,
+        result = _run_pytest_cov_retrying_offline_when_uv_unavailable(
+            repo, [f"--cov-report=lcov:{report}", *config_flags],
+            env=env_without_caller_coverage, timeout_seconds=timeout_seconds,
         )
         if result.returncode == PYTEST_NO_TESTS_EXIT:
             return {"exit_class": NO_TESTS, "hits_by_file": {}}
