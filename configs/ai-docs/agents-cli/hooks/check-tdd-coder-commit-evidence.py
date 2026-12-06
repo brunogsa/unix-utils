@@ -385,8 +385,22 @@ PLAIN_DIRECTORY = r"[\w.+/][\w.+/-]*"
 READ_ONLY_DIR_CALL = re.compile(rf"[ \t]+-C[ \t]+({PLAIN_DIRECTORY})[ \t]+(?:status|diff|log|show)(?=[\s;&|()<>]|$)")
 DIR_CALL_PROGRAM_KEY = re.compile(r"alias\.(?:status|diff|log|show|worktree)", re.IGNORECASE)
 
-WORKTREE_ADD_CALL = re.compile(rf"[ \t]+(?:-C[ \t]+({PLAIN_DIRECTORY})[ \t]+)?worktree[ \t]+add(?=[\s;&|()<>]|$)")
-WORKTREE_ADD_WORDS = ["worktree", "add"]
+# A worktree call's arguments run to the first separator. A
+# quote, escape, expansion, glob or comment in them could
+# hide the add subcommand or the new tree's path, so any of
+# them denies the call.
+WORKTREE_CALL = re.compile(rf"[ \t]+(?:-C[ \t]+({PLAIN_DIRECTORY})[ \t]+)?worktree(?=[\s;&|()<>]|$)([^;&|()<>\n]*)")
+WORKTREE_UNSCANNABLE_CHARACTERS = "'\"\\$`~#*?[{"
+WORKTREE_ADD_SUBCOMMAND = "add"
+WORKTREE_ADD_WORDS = ["worktree", WORKTREE_ADD_SUBCOMMAND]
+
+# Only the options tdd-coder adds its worktree with pass, so
+# --lock, -f and the rest deny. The operands are the new
+# tree's path and an optional commit.
+WORKTREE_ADD_FLAGS = frozenset({"--detach", "--no-checkout", "--quiet", "-q"})
+WORKTREE_ADD_BRANCH_OPTIONS = frozenset({"-b", "-B"})
+MAX_WORKTREE_ADD_OPERANDS = 2
+HOOKS_PATH_KEY = "core.hookspath"
 
 # A call made only of git reads plants no hook, so its repo
 # needs no default hooks dir: it runs only the hooks a read
@@ -835,11 +849,59 @@ def reads_in_safe_repo(text: str, end: int, cwd: str | None) -> bool:
 
 
 def is_no_commit_call(text: str, end: int, cwd: str | None) -> bool:
-    worktree_add = WORKTREE_ADD_CALL.match(text, end)
-    if worktree_add is not None:
-        repo = Path(cwd or Path.cwd()) / (worktree_add.group(1) or ".")
-        return not fires_program_in_repo(str(repo), WORKTREE_SUBCOMMAND)
+    worktree = WORKTREE_CALL.match(text, end)
+    if worktree is not None:
+        words = get_scannable_worktree_words(worktree.group(2))
+        if words is None or words[:1] == [WORKTREE_ADD_SUBCOMMAND]:
+            repo = Path(cwd or Path.cwd()) / (worktree.group(1) or ".")
+            return words is not None and adds_worktree_safely(str(repo), words[1:])
     return NO_COMMIT_GIT_CALL.match(text, end) is not None or reads_in_safe_repo(text, end, cwd)
+
+
+def get_scannable_worktree_words(arguments: str) -> list[str] | None:
+    has_unscannable = any(character in arguments for character in WORKTREE_UNSCANNABLE_CHARACTERS)
+    return None if has_unscannable else arguments.split()
+
+
+def get_worktree_add_target(arguments: list[str]) -> str | None:
+    # The new tree's path, or None when an option is unlisted
+    # or the operands are not one plain path and an optional
+    # commit.
+    operands = []
+    words = iter(arguments)
+    for word in words:
+        if word in WORKTREE_ADD_BRANCH_OPTIONS:
+            branch = next(words, None)
+            if branch is None or branch.startswith("-"):
+                return None
+        elif word in WORKTREE_ADD_FLAGS:
+            continue
+        elif word.startswith("-"):
+            return None
+        else:
+            operands.append(word)
+    has_operands = 0 < len(operands) <= MAX_WORKTREE_ADD_OPERANDS
+    return operands[0] if has_operands and re.fullmatch(PLAIN_DIRECTORY, operands[0]) else None
+
+
+def places_tree_in_git_dir(repo: str, target: str) -> bool:
+    # A new tree in the git dir or hooks dir could check out
+    # the very hook its own checkout fires. An unreadable
+    # answer counts as one.
+    common = run_git(repo, "rev-parse", "--git-common-dir")
+    hooks = run_git(repo, "rev-parse", "--git-path", "hooks")
+    if common is None or hooks is None or common.returncode != 0 or hooks.returncode != 0:
+        return True
+    tree = (Path(repo) / target).resolve()
+    git_dirs = [(Path(repo) / answer.stdout.removesuffix("\n")).resolve() for answer in (common, hooks)]
+    return any(tree.is_relative_to(git_dir) for git_dir in git_dirs)
+
+
+def adds_worktree_safely(repo: str, arguments: list[str]) -> bool:
+    target = get_worktree_add_target(arguments)
+    if target is None or fires_program_in_repo(repo, WORKTREE_SUBCOMMAND):
+        return False
+    return not places_tree_in_git_dir(repo, target)
 
 
 def runs_other_git_subcommand(text: str, cwd: str | None) -> bool:
@@ -957,6 +1019,8 @@ def fires_program_in_repo(repo: str, subcommand: str) -> bool:
     elif names_program_key(entries) or not has_dot_git_dir(repo):
         return True
     hooks_dir = Path(repo) / hooks.stdout.removesuffix("\n")
+    if subcommand == WORKTREE_SUBCOMMAND and runs_worktree_hooks_elsewhere(repo, entries, hooks_dir):
+        return True
 
     # A missing dir outside .git may be one git finds by another
     # path than this join, as a padded or ~ value can be.
@@ -968,9 +1032,34 @@ def fires_program_in_repo(repo: str, subcommand: str) -> bool:
     return not hook_names.isdisjoint(FIRED_HOOKS.get(subcommand, frozenset()))
 
 
+def runs_worktree_hooks_elsewhere(repo: str, entries: list[tuple[str, str]], hooks_dir: Path) -> bool:
+    # git resolves a relative core.hooksPath in the new
+    # worktree, whose checkout may hold hooks this repo's
+    # screen never sees, so only the default hooks dir passes.
+    has_relative_path = any(
+        key.lower() == HOOKS_PATH_KEY and not Path(value).is_absolute() for key, value in entries
+    )
+    return has_relative_path or runs_hooks_elsewhere(repo, hooks_dir)
+
+
+def get_git_arguments(words: list[str]) -> list[str]:
+    return words[3:] if get_directory_option_value(words) is not None else words[1:]
+
+
+def get_worktree_adds(steps: list[list[str]]) -> list[tuple[str, str | None]]:
+    # Each worktree add step's -C dir ("." for none) and new
+    # tree path, None when its arguments are not allowed.
+    adds = []
+    for step in steps:
+        rest = get_git_arguments(step)
+        if rest[:2] == WORKTREE_ADD_WORDS:
+            adds.append((get_directory_option_value(step) or ".", get_worktree_add_target(rest[2:])))
+    return adds
+
+
 def get_lone_read_or_worktree_add(words: list[str]) -> tuple[str, str] | None:
     directory = get_directory_option_value(words)
-    rest = words[3:] if directory is not None else words[1:]
+    rest = get_git_arguments(words)
     is_plain_directory = directory is None or re.fullmatch(PLAIN_DIRECTORY, directory) is not None
     if words[:1] != ["git"] or not is_plain_directory:
         return None
@@ -1000,6 +1089,12 @@ def get_lone_reads(text: str, cwd: str | None) -> list[tuple[str, str]] | None:
     if not reads or len(known_reads) < len(reads):
         return None
     base = Path(moved_to or cwd or Path.cwd())
+
+    # The new tree is placed from the cd target, which the
+    # screen of each git word did not know.
+    adds = get_worktree_adds(steps)
+    if any(target is None or places_tree_in_git_dir(str(base / directory), target) for directory, target in adds):
+        return None
     return [(str(base / directory), subcommand) for directory, subcommand in known_reads]
 
 
