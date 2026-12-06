@@ -246,6 +246,31 @@ class TestRemovalRunByFindOrXargsHasNoTargetListToCheck:
     def test_blocks_xargs_running_a_removal_command_on_its_input(self, guard, command):
         assert guard(command).returncode == BLOCKED
 
+    @pytest.mark.parametrize("command", [
+        "find . -name '*.log' | /usr/bin/xargs rm",
+        "find . -name '*.log' | env xargs rm",
+        "find . -name '*.log' | sudo xargs rm",
+    ])
+    def test_blocks_xargs_reached_by_path_or_through_a_wrapper_running_a_removal_command(self, guard, command):
+        assert guard(command).returncode == BLOCKED
+
+    @pytest.mark.parametrize("command", [
+        "find . -name '*.log' -exec sh -c 'rm \"$1\"' _ {} \\;",
+        "find . -name '*.log' -execdir /bin/bash -c 'unlink \"$1\"' _ {} \\;",
+        "find . -name '*.log' | xargs sh -c 'rm -f \"$@\"' _",
+        "find . -name '*.log' | xargs zsh -c 'shred -u \"$@\"' _",
+        "find . -type d -empty | xargs /bin/dash -c 'rmdir \"$@\"' _",
+    ])
+    def test_blocks_find_or_xargs_running_a_shell_script_that_removes_files(self, guard, command):
+        assert guard(command).returncode == BLOCKED
+
+    @pytest.mark.parametrize("command", [
+        "find . -name '*.log' | xargs sh -c 'echo \"$@\"' _",
+        "find . -name '*.log' -exec bash -c 'grep -l format \"$1\"' _ {} \\;",
+    ])
+    def test_allows_find_or_xargs_running_a_shell_script_that_removes_nothing(self, guard, command):
+        assert guard(command).returncode == ALLOWED
+
     def test_names_xargs_rm_and_the_rm_way_out_when_blocking(self, guard):
         result = guard("find . -name '*.log' | xargs rm")
 
