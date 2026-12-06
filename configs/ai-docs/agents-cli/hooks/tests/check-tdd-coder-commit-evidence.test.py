@@ -775,6 +775,11 @@ WORKTREE_ADD_FORMS = [
     pytest.param(lambda repo: f"git -C {repo} worktree add {repo}-wt -b tdd-batch", dir_outside_any_repo, id="dash-C"),
 ]
 
+WORKTREE_ADD_CALL_FORMS = [
+    pytest.param(lambda repo, arguments: f"git worktree add {arguments}", repo_dir, id="in-cwd"),
+    pytest.param(lambda repo, arguments: f"git -C {repo} worktree add {arguments}", dir_outside_any_repo, id="dash-C"),
+]
+
 
 class TestWorktreeAdd:
     @pytest.mark.parametrize("command_for,cwd_for", WORKTREE_ADD_FORMS)
@@ -820,6 +825,93 @@ class TestWorktreeAdd:
         repo = git_repo(tmp_path)
 
         possible_commit_reason(tmp_path, command_for(repo), cwd=cwd_for(repo))
+
+    @pytest.mark.parametrize("hooks_path", [".githooks", ".git/hooks"], ids=["own-dir", "default-dir-spelling"])
+    @pytest.mark.parametrize("command_for,cwd_for", WORKTREE_ADD_FORMS)
+    def test_should_deny_a_worktree_add_when_the_hooks_path_is_relative_since_git_resolves_it_in_the_new_worktree(
+        self, tmp_path, command_for, cwd_for, hooks_path
+    ):
+        repo = git_repo(tmp_path)
+        (repo / ".githooks").mkdir()
+        git(repo, "config", "core.hooksPath", hooks_path)
+
+        possible_commit_reason(tmp_path, command_for(repo), cwd=cwd_for(repo))
+
+    @pytest.mark.parametrize("command_for,cwd_for", WORKTREE_ADD_FORMS)
+    def test_should_deny_a_worktree_add_when_the_hooks_path_points_outside_the_git_dir(
+        self, tmp_path, command_for, cwd_for
+    ):
+        repo = git_repo(tmp_path)
+        shared_hooks = tmp_path / "shared-hooks"
+        shared_hooks.mkdir()
+        git(repo, "config", "core.hooksPath", str(shared_hooks))
+
+        possible_commit_reason(tmp_path, command_for(repo), cwd=cwd_for(repo))
+
+    @pytest.mark.parametrize("command_for,cwd_for", WORKTREE_ADD_FORMS)
+    def test_should_let_a_worktree_add_through_when_the_hooks_path_names_the_default_dir_absolutely(
+        self, tmp_path, command_for, cwd_for
+    ):
+        repo = git_repo(tmp_path)
+        git(repo, "config", "core.hooksPath", str(repo / ".git" / "hooks"))
+
+        assert check_commit(tmp_path, command=command_for(repo), cwd=cwd_for(repo)) is None
+
+    @pytest.mark.parametrize(
+        "arguments",
+        [
+            "--detach ../repo-wt c91454ded87aa194ea22021f143b961e54b08336",
+            "-b tdd-batch ../repo-wt",
+            "-B tdd-batch ../repo-wt HEAD",
+            "--quiet --no-checkout ../repo-wt",
+            "-q --detach ../repo-wt",
+        ],
+        ids=["detach-at-sha", "new-branch", "reset-branch", "quiet-no-checkout", "short-quiet"],
+    )
+    @pytest.mark.parametrize("call_for,cwd_for", WORKTREE_ADD_CALL_FORMS)
+    def test_should_let_a_worktree_add_through_with_only_the_options_tdd_coder_uses(
+        self, tmp_path, call_for, cwd_for, arguments
+    ):
+        repo = git_repo(tmp_path)
+
+        assert check_commit(tmp_path, command=call_for(repo, arguments), cwd=cwd_for(repo)) is None
+
+    @pytest.mark.parametrize(
+        "options",
+        ["--lock", "--lock --reason held", "-f", "--force", "--track -b tdd-batch", "--orphan"],
+        ids=["lock", "lock-with-reason", "short-force", "force", "track", "orphan"],
+    )
+    @pytest.mark.parametrize("call_for,cwd_for", WORKTREE_ADD_CALL_FORMS)
+    def test_should_deny_a_worktree_add_with_an_option_tdd_coder_never_uses(
+        self, tmp_path, call_for, cwd_for, options
+    ):
+        repo = git_repo(tmp_path)
+
+        possible_commit_reason(tmp_path, call_for(repo, f"{options} ../repo-wt"), cwd=cwd_for(repo))
+
+    @pytest.mark.parametrize("linked_dir", [".git", ".git/hooks"], ids=["git-dir", "hooks-dir"])
+    @pytest.mark.parametrize("call_for,cwd_for", WORKTREE_ADD_CALL_FORMS)
+    def test_should_deny_a_worktree_add_whose_new_tree_lands_inside_the_git_dir_through_a_link(
+        self, tmp_path, call_for, cwd_for, linked_dir
+    ):
+        repo = git_repo(tmp_path)
+        (repo / "store").symlink_to(repo / linked_dir)
+
+        possible_commit_reason(tmp_path, call_for(repo, "--detach store/planted HEAD"), cwd=cwd_for(repo))
+
+    def test_should_deny_a_worktree_add_whose_new_tree_lands_inside_the_git_dir_after_a_cd_into_it(self, tmp_path):
+        repo = git_repo(tmp_path)
+        (repo / "store").symlink_to(repo / ".git")
+
+        possible_commit_reason(tmp_path, f"cd {repo}/store && git worktree add --detach planted HEAD", cwd=str(repo))
+
+    def test_should_deny_a_worktree_add_whose_quoted_subcommand_would_hide_its_new_tree_from_the_screen(
+        self, tmp_path
+    ):
+        repo = git_repo(tmp_path)
+        (repo / "store").symlink_to(repo / ".git")
+
+        possible_commit_reason(tmp_path, 'git worktree "add" --detach store/planted HEAD', cwd=str(repo))
 
 
 class TestShellQuoteRemoval:
