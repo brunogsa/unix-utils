@@ -301,7 +301,7 @@ def check_rulings(entries, required_numbers):
     return 1 if has_bad_ruling else 0
 
 
-def main():
+def parse_arguments():
     parser = argparse.ArgumentParser(
         description="Print the numbers of the verdict entries the fix "
         "step applies, or validate the judge's rulings with --check."
@@ -332,6 +332,11 @@ def main():
     arguments = parser.parse_args()
     if arguments.candidates_file and not arguments.check:
         parser.error("--candidates-file requires --check")
+    return arguments
+
+
+def main():
+    arguments = parse_arguments()
     verdict_text = read_verdict(arguments.verdict)
     if arguments.candidates and not any(
         FINDINGS_SECTION.match(line) for line in iter_lines_outside_fences(verdict_text)

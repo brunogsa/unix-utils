@@ -103,6 +103,14 @@ def base_tree(repo, sha):
     return tree
 
 
+def link_components(path, candidate, raw_target, visited):
+    target = os.fsdecode(raw_target)
+    if target.startswith("/") or candidate in visited:
+        raise ValueError(f"Invalid base instruction link: {path} → {target}")
+    visited.add(candidate)
+    return target.split("/")
+
+
 def instruction_target(path, tree, read_blob):
     remaining = deque(path.split("/"))
     directory = []
@@ -119,11 +127,8 @@ def instruction_target(path, tree, read_blob):
         candidate = "/".join([*directory, name])
         mode, kind, sha = tree.get(candidate, ("", "", ""))
         if mode == "120000":
-            target = os.fsdecode(read_blob(sha))
-            if target.startswith("/") or candidate in visited:
-                raise ValueError(f"Invalid base instruction link: {path} → {target}")
-            visited.add(candidate)
-            remaining.extendleft(reversed(target.split("/")))
+            components = link_components(path, candidate, read_blob(sha), visited)
+            remaining.extendleft(reversed(components))
         elif kind == "tree":
             directory.append(name)
         elif kind == "blob" and not remaining:

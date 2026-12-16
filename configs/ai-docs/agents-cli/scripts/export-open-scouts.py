@@ -112,6 +112,17 @@ def get_scout_section(task):
     return f"## #{task['id']} {scout_subject(task)}\n\n{description}\n"
 
 
+def write_scouts(out_path, open_scouts):
+    if not open_scouts:
+        return
+    sections = [get_scout_section(task) for task in open_scouts]
+    try:
+        out_path.write_text("\n".join(sections), encoding="utf-8")
+    except OSError as error:
+        print(f"{SCRIPT_NAME}: cannot write {out_path}: {error}", file=sys.stderr)
+        sys.exit(1)
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Export a session's open [Scout] tasks as markdown "
@@ -159,16 +170,7 @@ def main():
     except MalformedTaskError as error:
         print(f"{SCRIPT_NAME}: {error}", file=sys.stderr)
         sys.exit(1)
-    if open_scouts:
-        sections = [get_scout_section(task) for task in open_scouts]
-        try:
-            arguments.out_path.write_text("\n".join(sections), encoding="utf-8")
-        except OSError as error:
-            print(
-                f"{SCRIPT_NAME}: cannot write {arguments.out_path}: {error}",
-                file=sys.stderr,
-            )
-            sys.exit(1)
+    write_scouts(arguments.out_path, open_scouts)
     print(len(open_scouts))
 
 

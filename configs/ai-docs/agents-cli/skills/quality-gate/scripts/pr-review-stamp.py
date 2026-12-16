@@ -13,10 +13,7 @@ LEGACY_HEADING = "## Unreviewed commits"
 FENCE = re.compile(r"^\s*(\x60{3,}|~{3,})")
 
 
-def review_metadata(lines):
-    hidden = []
-    legacy = []
-    legacy_start = None
+def lines_outside_fences(lines):
     fence = ""
     for index, line in enumerate(lines):
         opening = FENCE.match(line)
@@ -27,8 +24,15 @@ def review_metadata(lines):
             elif delimiter.startswith(fence) and not line[opening.end() :].strip():
                 fence = ""
             continue
-        if fence:
-            continue
+        if not fence:
+            yield index, line
+
+
+def review_metadata(lines):
+    hidden = []
+    legacy = []
+    legacy_start = None
+    for index, line in lines_outside_fences(lines):
         if line.startswith(("# ", "## ")) and legacy_start is not None:
             legacy.append((legacy_start, index))
             legacy_start = None
