@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+import copy
+import json
+import runpy
 import subprocess
 import unittest
 from pathlib import Path
@@ -63,6 +66,30 @@ class TableBulletsTest(unittest.TestCase):
 
     def assertBecomesBullets(self, table, bullets):
         self.assertEqual(native(table, TABLE_BULLETS), native(bullets))
+
+    def test_reuses_unchanged_ast_branches_without_mutating_the_document(self):
+        markdown = (
+            "---\ntitle: Orders\n---\n\n"
+            "Untouched paragraph.\n\n"
+            + self.UAT_HEADER + "| UAT-01 | SAS | Must |\n\n: Caption\n"
+        )
+        result = subprocess.run(
+            ["pandoc", "-f", "markdown", "-t", "json"], input=markdown,
+            capture_output=True, text=True, check=True,
+        )
+        original = json.loads(result.stdout)
+        no_tables = {**original, "blocks": original["blocks"][:1]}
+        original_snapshot = copy.deepcopy(original)
+        replace_tables = runpy.run_path(str(TABLE_BULLETS))["replace_tables"]
+
+        self.assertIs(replace_tables(no_tables), no_tables)
+        filtered = replace_tables(original)
+        self.assertEqual(original, original_snapshot)
+        self.assertIs(filtered["meta"], original["meta"])
+        self.assertIs(filtered["blocks"][0], original["blocks"][0])
+        self.assertEqual(
+            [block["t"] for block in filtered["blocks"]], ["Para", "Para", "BulletList"]
+        )
 
     def test_turns_each_row_into_a_bullet_with_one_header_named_sub_bullet_per_other_column(self):
         self.assertBecomesBullets(
