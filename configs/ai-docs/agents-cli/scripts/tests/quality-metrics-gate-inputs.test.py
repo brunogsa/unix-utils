@@ -7,7 +7,6 @@ from pathlib import Path
 import pytest
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
-HOOK = SCRIPTS_DIR.parent / "hooks" / "check-lint-suppressions.py"
 sys.path.insert(0, str(SCRIPTS_DIR))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -17,11 +16,13 @@ from quality_metrics_support import (
 
 from quality_metrics import gate_inputs
 from quality_metrics.collection import CoverageRun
+from quality_metrics.python_test_selection import checkout_scripts_dir
 from quality_metrics.sourcing import lazy_tool_map_for
 from quality_metrics.tool_map import DETECTOR_RULES_PATH, load_detector_rules
 from quality_metrics.touched import Target
 
 FEEDBACK_EXIT = 2
+HOOK = checkout_scripts_dir().parent / "hooks" / "check-lint-suppressions.py"
 
 
 def report_target(repo):

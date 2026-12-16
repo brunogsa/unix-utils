@@ -22,7 +22,7 @@ from quality_metrics.tools import ToolError
 from quality_metrics.type_check import NODE_TOOLS_BIN
 
 TSC = NODE_TOOLS_BIN / "tsc"
-HARNESS_DIR = checkout_scripts_dir().parent
+CHECKOUT_SCRIPTS = checkout_scripts_dir()
 
 
 def test_finds_the_installed_node_tools_from_a_mutation_checkout(tmp_path):
@@ -31,10 +31,10 @@ def test_finds_the_installed_node_tools_from_a_mutation_checkout(tmp_path):
     node_modules = modules / "node_tools" / "node_modules"
     node_modules.mkdir(parents=True)
     for name in ("__init__.py", "node_tools_install.py", "declaration.py", "python_test_selection.py"):
-        shutil.copy2(SCRIPTS_DIR / "quality_metrics" / name, modules / name)
+        shutil.copy2(CHECKOUT_SCRIPTS / "quality_metrics" / name, modules / name)
     helper = Path("hooks/lib/installed_tool_paths.py")
     (scripts.parent / helper).parent.mkdir(parents=True)
-    shutil.copy2(HARNESS_DIR / helper, scripts.parent / helper)
+    shutil.copy2(CHECKOUT_SCRIPTS.parent / helper, scripts.parent / helper)
     copy_into_mutants(scripts, ["quality_metrics/node_tools_install.py"])
 
     result = subprocess.run(
@@ -51,12 +51,12 @@ def test_finds_the_installed_node_tools_from_a_mutation_checkout(tmp_path):
 def test_loads_the_shared_suppression_checker_from_a_mutation_checkout(tmp_path):
     scripts = tmp_path / "agents-cli" / "scripts"
     shutil.copytree(
-        SCRIPTS_DIR / "quality_metrics", scripts / "quality_metrics",
+        CHECKOUT_SCRIPTS / "quality_metrics", scripts / "quality_metrics",
         ignore=shutil.ignore_patterns("node_tools", "__pycache__"),
     )
     helper = Path("hooks/lib/suppression_patterns.py")
     (scripts.parent / helper).parent.mkdir(parents=True)
-    shutil.copy2(HARNESS_DIR / helper, scripts.parent / helper)
+    shutil.copy2(CHECKOUT_SCRIPTS.parent / helper, scripts.parent / helper)
     copy_into_mutants(scripts, ["quality_metrics/gate_inputs.py"])
 
     print_helper_path = (
