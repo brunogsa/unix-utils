@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
-"""check-plan-id-leaks.py - flag plan acceptance-criterion
-(`AC-<n>`) and plan-task (`T<n>`) IDs that a branch adds to
-committed files.
+"""check-plan-id-leaks.py - flag plan criterion ids (user
+`UTAC-<n>`, delivery `DTAC-<n>` and a legacy acceptance-criterion
+id) and plan-task (`T<n>`) IDs that a branch adds to committed
+files.
 
 A plan is never committed, so an ID copied out of it is
-undecodable in code. The token rule mirrors the plan
-annotation grammar `// AC-<n>... T<n>...` permitted inside
-plan code fences:
-  - `AC-<n>` (word-bounded) is flagged anywhere on an added
-    line, unless that line also cites a `.md` path committed
-    at HEAD - the shape a repo uses to keep a design-doc ID
-    decodable.
+undecodable in code. The criterion patterns come from
+scripts/plan_tasks/criterion_grammar.py; a token that runs on
+from a longer word is never a criterion id. The token rule
+mirrors the plan annotation grammar `// <criterion id>... T<n>...`
+permitted inside plan code fences:
+  - a criterion id (word-bounded) is flagged anywhere on an
+    added line, unless that line also cites a `.md` path
+    committed at HEAD - the shape a repo uses to keep a
+    design-doc ID decodable.
   - `T<n>` (word-bounded) is flagged only on a line that also
-    holds an `AC-<n>`, or inside a code comment (`//`, `# `,
+    holds a criterion id, or inside a code comment (`//`, `# `,
     `/*`, `*`), since a bare `T1` in code is a numbered type
     parameter, not a plan task.
 
@@ -36,16 +39,21 @@ exit: 0 no leak; 1 at least one leak; 2 usage error, not a git
 
 import argparse
 import fnmatch
+import importlib
 import os
 import re
 import subprocess
 import sys
 from pathlib import Path, PurePosixPath
 
-RESOLVE_BASE_REF = Path(__file__).resolve().parents[3] / "scripts" / "resolve-base-ref.py"
+AGENTS_CLI = Path(__file__).resolve().parents[3]
+RESOLVE_BASE_REF = AGENTS_CLI / "scripts" / "resolve-base-ref.py"
 LOCAL_BRANCH_REFS = "refs/heads/"
 
-AC_TOKEN = re.compile(r"\bAC-\d+\b")
+sys.path.insert(0, str(AGENTS_CLI / "scripts" / "plan_tasks"))
+criterion_grammar = importlib.import_module("criterion_grammar")
+
+CRITERION_TOKEN = re.compile(f"{criterion_grammar.CRITERION_ID.pattern}|{criterion_grammar.LEGACY_ID.pattern}")
 TASK_TOKEN = re.compile(r"\bT\d+\b")
 
 # `//` must follow whitespace or line start, so the `//` inside
@@ -152,20 +160,20 @@ def cites_committed_doc(text, committed_paths):
 
 
 def find_leaked_tokens(text, committed_paths):
-    ac_tokens = AC_TOKEN.findall(text)
-    has_ac = bool(ac_tokens)
-    if has_ac and cites_committed_doc(text, committed_paths):
-        ac_tokens = []
+    criterion_tokens = [match.group(0) for match in CRITERION_TOKEN.finditer(text)]
+    has_criterion = bool(criterion_tokens)
+    if has_criterion and cites_committed_doc(text, committed_paths):
+        criterion_tokens = []
 
     comment = COMMENT_START.search(text)
-    task_scope = text if has_ac else (text[comment.start():] if comment else "")
-    return ac_tokens + TASK_TOKEN.findall(task_scope)
+    task_scope = text if has_criterion else (text[comment.start():] if comment else "")
+    return criterion_tokens + TASK_TOKEN.findall(task_scope)
 
 
 def parse_args(argv):
     parser = argparse.ArgumentParser(
         prog="check-plan-id-leaks.py",
-        description="Flag plan AC-<n>/T<n> IDs a branch adds to committed files.",
+        description="Flag plan criterion and T<n> IDs a branch adds to committed files.",
     )
     parser.add_argument("--base", help="ref to diff from as <ref>...HEAD")
     parser.add_argument("--exclude", action="append", default=[], help="extra path glob to skip")

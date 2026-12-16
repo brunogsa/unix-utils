@@ -9,7 +9,6 @@ from lib.hook_vendor_adapter import read_payload_or_empty
 from lib.stop_hook_contract import is_reentered_stop, print_block
 
 TEST_DESIGN_HEADING = re.compile(r"^##[ \t\r\f\v].*test design", re.IGNORECASE | re.MULTILINE)
-ACCEPTANCE_CRITERION = re.compile(r"^### UTAC-[0-9]+", re.MULTILINE)
 DRIFT_EXIT_CODE = 1
 ALLOWED = 0
 RECONCILE_RULES = (
@@ -33,7 +32,7 @@ def read_text(path):
 
 def get_plan_and_optional_spec_names(plan):
     spec = plan.with_name(f"spec_{plan.name[len('plan_'):]}")
-    if spec.is_file() and ACCEPTANCE_CRITERION.search(read_text(spec)):
+    if spec.is_file():
         return [plan.name, spec.name]
     return [plan.name]
 
