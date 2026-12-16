@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 
@@ -15,6 +16,11 @@ from quality_metrics.atomic_write import write_text_atomically
 
 
 UNAVAILABLE = 125
+
+
+class CheckoutRevision(NamedTuple):
+    directory: Path
+    commit: str
 
 
 def fingerprint(value):
@@ -68,8 +74,9 @@ def run_checker(command, cwd, revision, environment, log):
     return result.returncode, problem
 
 
-def get_receipt(args, command, environment, *, cwd, commit, expected_repository=None):
-    cwd = cwd.resolve()
+def get_receipt(args, command, environment, *, checkout, expected_repository=None):
+    cwd = checkout.directory.resolve()
+    commit = checkout.commit
     repository = (cwd / git(cwd, "rev-parse", "--git-common-dir")).resolve()
     if expected_repository is not None and str(repository) != expected_repository:
         raise ValueError("Baseline checkout is from a different repository.")
@@ -108,8 +115,9 @@ def get_receipt(args, command, environment, *, cwd, commit, expected_repository=
 def baseline_result(args, command, environment, repository):
     try:
         path, receipt, reused = get_receipt(
-            args, command, environment, cwd=args.base_cwd,
-            commit=args.base_commit, expected_repository=repository,
+            args, command, environment,
+            checkout=CheckoutRevision(args.base_cwd, args.base_commit),
+            expected_repository=repository,
         )
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         return {"problem": str(error)}
@@ -139,7 +147,7 @@ def main():
     environment.pop("_", None)
     try:
         path, receipt, reused = get_receipt(
-            args, command, environment, cwd=args.cwd, commit=args.commit,
+            args, command, environment, checkout=CheckoutRevision(args.cwd, args.commit),
         )
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         print(str(error), file=sys.stderr)
