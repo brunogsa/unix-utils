@@ -16,6 +16,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from child_process_env import with_coverage_collector_variables
 
 SCRIPT = Path(__file__).parent.parent / "check-mermaid-renders.py"
 
@@ -60,7 +61,7 @@ def quoted_sample(opener, inner, closer, tail=""):
 def env_for(tmp_path, path_value):
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
-    return {"PATH": path_value, "LC_ALL": "C", "HOME": str(home)}
+    return with_coverage_collector_variables({"PATH": path_value, "LC_ALL": "C", "HOME": str(home)})
 
 
 @pytest.fixture

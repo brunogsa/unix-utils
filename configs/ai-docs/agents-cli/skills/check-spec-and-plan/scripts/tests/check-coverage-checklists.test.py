@@ -15,6 +15,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from child_process_env import with_coverage_collector_variables
 
 SCRIPT = Path(__file__).parent.parent / "check-coverage-checklists.py"
 
@@ -68,7 +69,7 @@ def run_checker(tmp_path, spec, taxonomy=None):
         taxonomy.write_text(TAXONOMY)
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
-    env = {"PATH": os.environ["PATH"], "LC_ALL": "C", "HOME": str(home)}
+    env = with_coverage_collector_variables({"PATH": os.environ["PATH"], "LC_ALL": "C", "HOME": str(home)})
     return subprocess.run([str(SCRIPT), str(spec), str(taxonomy)], capture_output=True, text=True, env=env)
 
 

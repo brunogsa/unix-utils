@@ -12,6 +12,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from child_process_env import with_coverage_collector_variables
 
 SCRIPT = Path(__file__).parent.parent / "check-sections.py"
 
@@ -39,7 +40,7 @@ APPENDIX_TEMPLATE_BODY = """# Plan: [Title]
 def run_checker(tmp_path, *paths):
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
-    env = {"PATH": os.environ["PATH"], "LC_ALL": "C", "HOME": str(home)}
+    env = with_coverage_collector_variables({"PATH": os.environ["PATH"], "LC_ALL": "C", "HOME": str(home)})
     return subprocess.run([str(SCRIPT), *map(str, paths)], capture_output=True, text=True, env=env)
 
 

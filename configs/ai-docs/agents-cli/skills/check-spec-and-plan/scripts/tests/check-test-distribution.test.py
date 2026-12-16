@@ -17,6 +17,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from child_process_env import with_coverage_collector_variables
 
 SCRIPT = Path(__file__).parent.parent / "check-test-distribution.py"
 REAL_PLAN_READER = SCRIPT.resolve().parents[3] / "scripts" / "read-plan-tasks"
@@ -76,7 +77,7 @@ def plan_text(name, design_body, task_body):
 def run_script(tmp_path, script, plan):
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
-    env = {"PATH": os.environ["PATH"], "LC_ALL": "C", "HOME": str(home)}
+    env = with_coverage_collector_variables({"PATH": os.environ["PATH"], "LC_ALL": "C", "HOME": str(home)})
     return subprocess.run([str(script), str(plan)], capture_output=True, text=True, env=env)
 
 
