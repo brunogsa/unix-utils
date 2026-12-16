@@ -122,9 +122,8 @@ def open_codex_window(work_dir, extra_args=(), env=None,
 
 
 @contextmanager
-def codex_session(*codex_args, work_dir=None,
-                  startup_seconds=CODEX_STARTUP_SECONDS,
-                  prefix="probe-session-", env=None, command="codex"):
+def codex_session(*codex_args, work_dir=None, prefix="probe-session-",
+                  env=None, command="codex"):
     """Yield (pane, work_dir) for a fresh window.
 
     A work_dir the caller passes stays the caller's to remove;
@@ -134,7 +133,7 @@ def codex_session(*codex_args, work_dir=None,
     work_dir = work_dir or Path(tempfile.mkdtemp(prefix=prefix))
     pane = open_codex_window(work_dir, codex_args, env, command)
     try:
-        time.sleep(startup_seconds)
+        time.sleep(CODEX_STARTUP_SECONDS)
         yield pane, work_dir
     finally:
         subprocess.run(["tmux", "kill-pane", "-t", pane], check=False)
