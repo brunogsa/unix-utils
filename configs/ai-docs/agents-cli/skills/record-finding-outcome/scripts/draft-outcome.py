@@ -27,9 +27,13 @@ def nonblank(record, field):
 
 
 def capture(folder, record):
-    fields = ("pr", "reviewed_commit", "original_finding", "feedback_text")
-    saved = {field: nonblank(record, field) for field in fields}
-    if not re.fullmatch(r"https://[^/]+/[^/]+/[^/]+/pull/[1-9][0-9]*", saved["pr"]):
+    pr = nonblank(record, "pr")
+    fields = ("reviewed_commit", "original_finding", "feedback_text")
+    saved: dict[str, str | int | None] = {
+        "pr": pr,
+        **{field: nonblank(record, field) for field in fields},
+    }
+    if not re.fullmatch(r"https://[^/]+/[^/]+/[^/]+/pull/[1-9][0-9]*", pr):
         raise ValueError("pr requires a canonical pull request URL")
     for field in ("review_id", "comment_id", "occurrence"):
         value = record.get(field, 1 if field == "occurrence" else None)
