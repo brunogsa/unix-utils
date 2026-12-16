@@ -6,7 +6,7 @@ from zipfile import ZipFile
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "collect-ci-evidence.py"
-SPEC = importlib.util.spec_from_file_location("ci_evidence", SCRIPT)
+SPEC = importlib.util.spec_from_file_location("collect-ci-evidence", SCRIPT)
 CI_EVIDENCE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(CI_EVIDENCE)
 

@@ -37,6 +37,17 @@ def test_leaves_a_hyphenated_script_with_only_subprocess_tests_uncovered(tmp_pat
     ]
 
 
+def test_selects_a_path_loaded_script_by_its_canonical_import_name():
+    test_texts = {
+        "tools/tests/collect.test.py": '''importlib.util.spec_from_file_location("collect-ci-evidence", SCRIPT)''',
+        "tools/tests/alias.test.py": '''importlib.util.spec_from_file_location("ci_evidence", "collect-ci-evidence.py")''',
+    }
+
+    assert imported_file("tools/collect-ci-evidence.py", test_texts) == ImportedFile(
+        Path("tools"), ["tools/tests/collect.test.py"],
+    )
+
+
 def test_real_mutmut_kills_a_changed_line_mutant_in_the_pinned_snapshot_script(tmp_path):
     scripts = tmp_path / "tools"
     tests = scripts / "tests"

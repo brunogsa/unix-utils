@@ -72,7 +72,7 @@ def imported_file(path, test_texts):
     The import root is the shallowest folder above `path` whose
     dotted module path down to it a test under that folder
     names as a whole word. A hyphenated script requires an
-    explicit canonical name in an in-process runpy load.
+    explicit canonical name in an in-process load.
     """
     parts = Path(path).with_suffix("").parts
     stem = parts[-1]
@@ -97,15 +97,23 @@ def _loads_script_as(text, module):
         tree = ast.parse(text)
     except SyntaxError:
         return False
-    return any(_run_path_name(node) == module for node in ast.walk(tree))
+    return any(_loaded_module_name(node) == module for node in ast.walk(tree))
 
 
-def _run_path_name(node):
+def _loaded_module_name(node):
     match node:
         case ast.Call(func=ast.Attribute(value=ast.Name(id="runpy"), attr="run_path"), keywords=keywords):
             for keyword in keywords:
                 if keyword.arg == "run_name" and isinstance(keyword.value, ast.Constant):
                     return keyword.value.value
+        case ast.Call(
+            func=ast.Attribute(
+                value=ast.Attribute(value=ast.Name(id="importlib"), attr="util"),
+                attr="spec_from_file_location",
+            ),
+            args=[ast.Constant(value=name), *_],
+        ):
+            return name
     return None
 
 
