@@ -598,10 +598,13 @@ def completed_codex_user_event(session_id, item_id, content):
 
 
 def test_should_read_completed_codex_user_messages_once_per_item(tmp_path):
-    human_text = "Keep the original payload.\nInclude the error code."
+    original_payload = "Keep the original payload."
+    error_code = "Include the error code."
+    human_text = f"{original_payload}\n{error_code}"
     content = [
-        {"type": "text", "text": human_text, "text_elements": []},
+        {"type": "text", "text": original_payload, "text_elements": []},
         {"type": "mention", "name": "review", "path": "skills/review/SKILL.md"},
+        {"type": "text", "text": error_code, "text_elements": []},
     ]
     human_event = completed_codex_user_event(CODEX_SESSION_ID, "msg-1", content)
     path = write_codex_records(tmp_path, CODEX_SESSION_ID, [
@@ -720,6 +723,13 @@ def test_should_return_every_window_key_with_an_empty_list_when_the_store_is_mis
     for key in ("queued", "outside_window", "awaiting_fix_pr", "decided",
                 "held_by_another_run", "leftovers"):
         assert window[key] == []
+
+
+def test_names_the_unknown_transcript_option_when_opening_a_learning_window(tmp_path):
+    options = {"transcritps": [tmp_path / "session.jsonl"]}
+
+    with pytest.raises(TypeError, match="unexpected keyword argument 'transcritps'"):
+        learning_window.read_window(tmp_path, **options)
 
 
 def test_should_skip_an_old_layout_rollout_last_written_before_the_window_and_still_read_the_rollouts_inside_it(
