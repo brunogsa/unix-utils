@@ -12,14 +12,14 @@ PLAN_TASKS_SCRIPTS = SCRIPT_DIR.parents[2] / "scripts" / "plan_tasks"
 
 sys.path.insert(0, str(PLAN_TASKS_SCRIPTS))
 from plan_criteria import read_task_details
-from pr_criteria import CheckFailure, read_spec_titles, read_stack, read_text, sorted_criteria
+from pr_criteria import CheckFailure, read_criterion_titles, read_stack, read_text, sorted_criteria
 
 # Loaded by path because the hyphenated name blocks an import.
 PLANNED_TESTS = runpy.run_path(str(PLAN_TASKS_SCRIPTS / "extract-planned-tests-for-task.py"))
 DESIGN_TESTS = PLANNED_TESTS["DESIGN_TESTS"]
 PlanSectionError = PLANNED_TESTS["PlanSectionError"]
 
-USAGE = "usage: trace-tac.py <spec> <plan> [--repo DIR] [--tac AC-N]"
+USAGE = "usage: trace-tac.py [<spec>] <plan> [--repo DIR] [--tac <criterion id>]"
 OPTIONS = ("--repo", "--tac")
 
 TEST_FILE = re.compile(r"\.(?:test|spec)\.[^.]+$|^test_.*\.py$|_test\.(?:py|go)$|\.bats$")
@@ -47,25 +47,29 @@ class TestTitle(TypedDict):
 def print_help():
     print("""trace-tac.py - trace each Testable Acceptance Criterion to its PR, tasks and tests
 
-A criterion is a spec `### AC-<n>: <title>` heading. The plan maps it
-to tasks through each Task Details `**Testable Acceptance criteria**`
-field, and to a PR through the `## PR Breakdown` (as check-pr-criteria.py
-reads them).
+A user criterion is a spec `### UTAC-<n>: <title>` heading; a delivery
+criterion is a plan `### DTAC-<n>: <title>` heading. Leave the spec out
+for a plan-only plan: every criterion then comes from the plan. The plan
+maps a criterion to tasks through each Task Details
+`**Testable Acceptance criteria**` field, and to a PR through the
+`## PR Breakdown` (as check-pr-criteria.py reads them). A legacy
+acceptance-criterion heading fails, naming the rename command.
 
 A test proves a criterion when a test file under --repo holds a test or
-describe title that cites the criterion id (`AC-3`, `ac_3`), quotes its
-title, or equals a title the plan lists for it: a Test Design it() row
-tagged with the id, or, when no row carries a tag, a `**Tests (planned)**`
-title of a task declaring it.
+describe title that cites the criterion id (`UTAC-3`, `utac_3`), quotes
+its title, or equals a title the plan lists for it: a Test Design it()
+row tagged with the id, or, when no row carries a tag, a
+`**Tests (planned)**` title of a task declaring it.
 
 Usage:
-  trace-tac.py <spec> <plan> [--repo DIR] [--tac AC-N]
+  trace-tac.py [<spec>] <plan> [--repo DIR] [--tac <criterion id>]
 
---repo DIR   the checkout to search for tests (default: the current dir)
---tac AC-N   trace only that criterion
+--repo DIR            the checkout to search for tests (default: the current dir)
+--tac <criterion id>  trace only that criterion, e.g. UTAC-3
 
-stdout: a JSON list, uncovered criteria first, then by id:
-        [{"ac": "AC-1", "title": "...", "pr": "PR-1", "tasks": [1],
+stdout: a JSON list, uncovered criteria first, then user criteria before
+        delivery criteria, each by number:
+        [{"ac": "UTAC-1", "title": "...", "pr": "PR-1", "tasks": [1],
           "tests": [{"file": "...", "line": 2, "name": "..."}],
           "status": "covered"}]
 stderr: the error, or the usage text on a usage error
@@ -103,15 +107,16 @@ def parse_args(args):
             raise UsageError(arg)
         else:
             positional.append(arg)
-    if len(positional) != 2:
+    if len(positional) not in (1, 2):
         raise UsageError(positional)
-    return positional[0], positional[1], options
+    *spec, plan = positional
+    return (spec[0] if spec else None), plan, options
 
 
 def trace_criteria(spec, plan, *, repo, only):
-    titles = read_spec_titles(spec)
+    titles = read_criterion_titles(plan, spec)
     if only and only not in titles:
-        raise CheckFailure(f"{only} is not defined in {spec}")
+        raise CheckFailure(f"{only} is not defined in {spec or plan}")
     _, declared = read_task_details(read_text(plan).splitlines())
     owners = {criterion: pr.label for pr in reversed(read_stack(plan)) for criterion in pr.criteria}
     planned = read_planned_titles_by_criterion(plan, declared=declared)
@@ -194,8 +199,8 @@ def read_file_tests(path, *, repo) -> list[TestTitle]:
 
 
 def proves(name, *, criterion, title, planned):
-    number = criterion.split("-")[1]
-    cites_id = re.search(rf"(?<![a-z0-9])ac[-_ ]?{number}(?![0-9])", name, re.IGNORECASE)
+    prefix, number = criterion.split("-")
+    cites_id = re.search(rf"(?<![a-z0-9]){prefix}[-_ ]?{number}(?![0-9])", name, re.IGNORECASE)
     normalized = normalize(name)
     return bool(cites_id) or normalize(title) in normalized or normalized in planned
 
