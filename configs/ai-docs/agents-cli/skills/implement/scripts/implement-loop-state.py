@@ -301,74 +301,40 @@ def verdict_fail_or_timeout(state: dict, current_task: str) -> None:
             f"{MAX_ATTEMPTS + 1}; retry")
 
 
-def main(argv: list) -> int:
-    if argv and argv[0] in ("--help", "-h"):
-        sys.stdout.write(USAGE)
-        return 0
+def report_next_eligible(state: dict, status: BudgetStatus) -> None:
+    running = in_progress_count(state)
+    if status.exhausted:
+        emit_next_eligible("none", running,
+            budget_clause(status, verb="reached") +
+            "; dispatch nothing further and let any live sibling finish")
+        return
+    eligible = eligible_tasks(state, "")
+    if not eligible:
+        emit_next_eligible("none", running,
+            "no pending task has every declared dependency satisfied "
+            "(done, or absent from this unit's own tasks[]); a "
+            "non-zero in_progress means wait for those siblings "
+            "instead of halting")
+    else:
+        emit_next_eligible(eligible[0]["id"], running,
+            "lowest-id pending task whose dependencies are all done "
+            "(or absent from this unit's own tasks[])")
 
-    mode = "verdict"
-    if argv and argv[0] in ("--budget", "--next-eligible", "--eligible-set"):
-        mode = argv[0].lstrip("-")
-        argv = argv[1:]
 
-    if len(argv) != 1:
-        sys.stderr.write(USAGE)
-        return 1
+def report_eligible_set(state: dict, status: BudgetStatus) -> None:
+    running = in_progress_count(state)
+    if status.exhausted:
+        emit_eligible_set([], running, True,
+            budget_clause(status, verb="reached") +
+            "; dispatch nothing further and let any live sibling finish")
+        return
+    eligible = eligible_tasks(state, "")
+    emit_eligible_set([task["id"] for task in eligible], running, False,
+        "every task whose declared dependencies are all done and "
+        "which is not already dispatched, lowest id first")
 
-    state_file = Path(argv[0])
-    state = load_state(state_file)
-    status = compute_budget_status(state)
 
-    if mode == "budget":
-        emit_budget(status.exhausted, status.non_pass_dispatches, status.budget_threshold,
-                    budget_clause(status, verb="vs."))
-        return 0
-
-    # --next-eligible shares compute_budget_status with
-    # --eligible-set (below) and the no-flag backstop, so its
-    # sequential caller never dispatches a task past the same
-    # cap a parallel wave respects.
-    if mode == "next-eligible":
-        running = in_progress_count(state)
-        if status.exhausted:
-            emit_next_eligible("none", running,
-                budget_clause(status, verb="reached") +
-                "; dispatch nothing further and let any live sibling finish")
-            return 0
-        eligible = eligible_tasks(state, "")
-        if not eligible:
-            emit_next_eligible("none", running,
-                "no pending task has every declared dependency satisfied "
-                "(done, or absent from this unit's own tasks[]); a "
-                "non-zero in_progress means wait for those siblings "
-                "instead of halting")
-        else:
-            emit_next_eligible(eligible[0]["id"], running,
-                "lowest-id pending task whose dependencies are all done "
-                "(or absent from this unit's own tasks[])")
-        return 0
-
-    # --eligible-set and --next-eligible (above) are the two
-    # direct dispatch deciders (parallel wave, sequential pick),
-    # so both carry the batch budget the plain verdict path
-    # checks.
-    #
-    # Without it a wave of retries, or a sequential loop through
-    # repeated stuck picks, runs past the cap that exists to
-    # stop a runaway loop.
-    if mode == "eligible-set":
-        running = in_progress_count(state)
-        if status.exhausted:
-            emit_eligible_set([], running, True,
-                budget_clause(status, verb="reached") +
-                "; dispatch nothing further and let any live sibling finish")
-            return 0
-        eligible = eligible_tasks(state, "")
-        emit_eligible_set([task["id"] for task in eligible], running, False,
-            "every task whose declared dependencies are all done and "
-            "which is not already dispatched, lowest id first")
-        return 0
-
+def verdict_latest_attempt(state: dict, status: BudgetStatus) -> None:
     # Batch-wide budget backstop, checked before any per-task
     # logic.
     # Its caller halts the run and waits for the human -- it
@@ -377,7 +343,7 @@ def main(argv: list) -> int:
         emit_verdict("halt-budget", "",
             budget_clause(status, verb="reached") +
             "; halting the run here and waiting for the human")
-        return 0
+        return
 
     # This no-flag mode only verdicts phase "tasks"
     # (retry/stuck/next-task/next-chunk/wait/gates/halted/
@@ -411,6 +377,34 @@ def main(argv: list) -> int:
         fail(f"unknown attempt result '{last_result}' for task {current_task} "
              f"(expected pass, blocked, fail, or timeout)")
 
+
+def main(argv: list) -> int:
+    if argv and argv[0] in ("--help", "-h"):
+        sys.stdout.write(USAGE)
+        return 0
+
+    mode = "verdict"
+    if argv and argv[0] in ("--budget", "--next-eligible", "--eligible-set"):
+        mode = argv[0].lstrip("-")
+        argv = argv[1:]
+
+    if len(argv) != 1:
+        sys.stderr.write(USAGE)
+        return 1
+
+    state_file = Path(argv[0])
+    state = load_state(state_file)
+    status = compute_budget_status(state)
+
+    if mode == "budget":
+        emit_budget(status.exhausted, status.non_pass_dispatches, status.budget_threshold,
+                    budget_clause(status, verb="vs."))
+    elif mode == "next-eligible":
+        report_next_eligible(state, status)
+    elif mode == "eligible-set":
+        report_eligible_set(state, status)
+    else:
+        verdict_latest_attempt(state, status)
     return 0
 
 

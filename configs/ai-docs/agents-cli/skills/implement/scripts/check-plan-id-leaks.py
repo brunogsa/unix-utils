@@ -123,35 +123,33 @@ def is_excluded(path, extra_globs):
     return any(fnmatch.fnmatch(path, glob) for glob in extra_globs)
 
 
+def read_target_path(header_line, current_path):
+    if not header_line.startswith("+++ "):
+        return current_path
+    target = header_line[len("+++ "):]
+    return target[len("b/"):] if target.startswith("b/") else None
+
+
 def get_added_lines(diff_text):
     """(path, line number, text) for every added line of a
     `--unified=0` diff, skipping deleted and binary files."""
     path = None
     line_number = 0
-    in_file_header = False
     for raw in diff_text.splitlines():
         if raw.startswith("diff --git "):
             path = None
-            in_file_header = True
-            continue
-        if in_file_header:
-            if raw.startswith("+++ "):
-                target = raw[len("+++ "):]
-                path = target[len("b/"):] if target.startswith("b/") else None
-                continue
-            hunk = HUNK_HEADER.match(raw)
-            if hunk:
-                in_file_header = False
-                line_number = int(hunk.group(1))
+            line_number = None
             continue
         hunk = HUNK_HEADER.match(raw)
         if hunk:
             line_number = int(hunk.group(1))
-        elif raw.startswith("+"):
-            if path is not None:
-                yield path, line_number, raw[1:]
-            line_number += 1
-        elif raw.startswith(" "):
+            continue
+        if line_number is None:
+            path = read_target_path(raw, path)
+            continue
+        if raw.startswith("+") and path is not None:
+            yield path, line_number, raw[1:]
+        if raw.startswith(("+", " ")):
             line_number += 1
 
 

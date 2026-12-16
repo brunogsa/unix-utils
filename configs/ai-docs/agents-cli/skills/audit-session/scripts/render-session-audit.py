@@ -342,6 +342,14 @@ def _render_highlights(cost, timeline):
         # pre-scaled to 0-100.
         tiles.append(_kpi_tile("Cache hit rate", f"{cache_hit_rate * 100:.0f}%"))
 
+    tiles.extend(_render_activity_count_tiles(cost))
+    if not tiles:
+        return ""
+    return f'<section>\n<h2>Highlights</h2>\n<div class="kpi-grid">\n{"".join(tiles)}</div>\n</section>\n'
+
+
+def _render_activity_count_tiles(cost):
+    tiles = []
     api_calls = cost.get("api_calls")
     if api_calls is not None:
         tiles.append(_kpi_tile("API calls", api_calls.get("main", 0) + api_calls.get("sub", 0)))
@@ -356,9 +364,7 @@ def _render_highlights(cost, timeline):
     if "interruptions" in kpis:
         tiles.append(_kpi_tile("Interruptions", kpis["interruptions"]))
 
-    if not tiles:
-        return ""
-    return f'<section>\n<h2>Highlights</h2>\n<div class="kpi-grid">\n{"".join(tiles)}</div>\n</section>\n'
+    return tiles
 
 
 def _render_money_main_vs_subagent(cost):
