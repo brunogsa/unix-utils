@@ -48,6 +48,18 @@ def test_selects_a_path_loaded_script_by_its_canonical_import_name():
     )
 
 
+def test_selects_the_test_that_imports_the_module_from_its_package():
+    test_texts = {
+        "tools/tests/grouped.test.py": "from metrics import (\n    other, measuring as reader,\n)\n",
+        "tools/tests/other.test.py": "from other import measuring\n",
+        "tools/tests/mentioned.test.py": "from metrics import other\nmeasuring = None\n",
+    }
+
+    assert imported_file("tools/metrics/measuring.py", test_texts) == ImportedFile(
+        Path("tools"), ["tools/tests/grouped.test.py"],
+    )
+
+
 def test_real_mutmut_kills_a_changed_line_mutant_in_the_pinned_snapshot_script(tmp_path):
     scripts = tmp_path / "tools"
     tests = scripts / "tests"

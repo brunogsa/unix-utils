@@ -17,6 +17,7 @@ import re
 import shutil
 from collections import defaultdict
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 from quality_metrics.declaration import is_test_file
@@ -126,9 +127,32 @@ def _loaded_module_name(node):
 
 def _tests_naming(module, import_root, test_texts):
     names_module = re.compile(rf"(?<![\w.-]){re.escape(module)}(?![\w-])")
+    package, _, name = module.rpartition(".")
     return sorted(
         test for test, text in test_texts.items()
-        if Path(test).is_relative_to(import_root) and names_module.search(text)
+        if Path(test).is_relative_to(import_root)
+        and (names_module.search(text) or _imports_package_member(text, package, name))
+    )
+
+
+def _imports_package_member(text, package, name):
+    return (
+        bool(package) and package in text and name in text
+        and (package, name) in _from_imports(text)
+    )
+
+
+@lru_cache(maxsize=1024)
+def _from_imports(text):
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return frozenset()
+    return frozenset(
+        (node.module, imported.name)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom) and node.level == 0
+        for imported in node.names
     )
 
 

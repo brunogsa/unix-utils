@@ -26,10 +26,9 @@ from quality_metrics_support import (
 )
 
 sys.path.insert(0, str(SCRIPTS_DIR))
-import quality_metrics.measuring as measuring
 from quality_metrics import declaration as declaring
 from quality_metrics import (
-    dependency_cruiser, duplication, size, tools, unused_code,
+    dependency_cruiser, duplication, measuring, size, tools, unused_code,
 )
 from quality_metrics.failures import TimeoutPolicy
 from quality_metrics.functions import FunctionToolError
