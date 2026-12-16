@@ -233,7 +233,8 @@ class TestBaseSidePass:
         copy_path = tmp_path / "cart.py"
         copy_path.write_text(UNUSED_IMPORT_MODULE + 'limit: int = "ten"\n')
         declaration = declaring.load_declaration(write_declaration(tmp_path))
+        setup = measuring.MeasureSetup(declaration, "batch-end", None, None)
 
-        found = measuring._measure_at_base(declaration, "batch-end", None, copy_path, "cart.py")
+        found = measuring._measure_at_base(setup, None, copy_path, "cart.py")
 
         assert found == []
