@@ -65,6 +65,40 @@ def _iso_from_epoch(epoch):
     return datetime.fromtimestamp(epoch, tz=timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+def _append_assistant_events(record, epoch, source_label, events, commits):
+    content = (record.get("message") or {}).get("content")
+    if not isinstance(content, list):
+        return
+    for item in content:
+        is_tool_use = isinstance(item, dict) and item.get("type") == "tool_use" and item.get("id")
+        if not is_tool_use:
+            continue
+        name = item.get("name")
+        events.append((epoch, "tool_use", {"id": item["id"], "name": name}))
+        if name != "Bash":
+            continue
+        command = (item.get("input") or {}).get("command", "")
+        if GIT_COMMIT_RE.search(command):
+            commits.append({
+                "source": source_label,
+                "timestamp": record.get("timestamp"),
+                "command": command,
+            })
+
+
+def _append_user_events(record, epoch, events, activity_epochs):
+    content = (record.get("message") or {}).get("content")
+    if usage_report.is_human_message(record, content):
+        events.append((epoch, "human_message", {}))
+    if not isinstance(content, list):
+        return
+    for item in content:
+        is_tool_result = isinstance(item, dict) and item.get("type") == "tool_result" and item.get("tool_use_id")
+        if is_tool_result:
+            events.append((epoch, "tool_result", {"id": item["tool_use_id"]}))
+            activity_epochs.append(epoch)
+
+
 def _extract_raw_events(path, source_label):
     """One streaming pass over `path` via iter_records() -
     never re-reads the file and never holds more than the small
@@ -107,44 +141,20 @@ def _extract_raw_events(path, source_label):
         epoch = usage_report.parse_ts(record.get("timestamp"))
         if epoch is None:
             continue
-        if first_epoch is None or epoch < first_epoch:
-            first_epoch = epoch
-        if last_epoch is None or epoch > last_epoch:
-            last_epoch = epoch
+        first_epoch = min(first_epoch, epoch) if first_epoch is not None else epoch
+        last_epoch = max(last_epoch, epoch) if last_epoch is not None else epoch
 
-        rtype = record.get("type")
-        if rtype == "assistant":
+        record_type = record.get("type")
+        subtype = record.get("subtype")
+        if record_type == "assistant":
             activity_epochs.append(epoch)
-        if rtype == "system" and record.get("subtype") == "away_summary":
+            _append_assistant_events(record, epoch, source_label, events, commits)
+        elif record_type == "user":
+            _append_user_events(record, epoch, events, activity_epochs)
+        elif (record_type, subtype) == ("system", "away_summary"):
             away_summary_epochs.append(epoch)
-        if rtype == "system" and record.get("subtype") == "turn_duration":
+        elif (record_type, subtype) == ("system", "turn_duration"):
             events.append((epoch, "turn_duration", {"duration_ms": record.get("durationMs") or 0}))
-            continue
-
-        message = record.get("message") or {}
-        content = message.get("content")
-        if rtype == "assistant" and isinstance(content, list):
-            for item in content:
-                if not (isinstance(item, dict) and item.get("type") == "tool_use" and item.get("id")):
-                    continue
-                name = item.get("name")
-                events.append((epoch, "tool_use", {"id": item["id"], "name": name}))
-                if name == "Bash":
-                    command = (item.get("input") or {}).get("command", "")
-                    if GIT_COMMIT_RE.search(command):
-                        commits.append({
-                            "source": source_label,
-                            "timestamp": record.get("timestamp"),
-                            "command": command,
-                        })
-        elif rtype == "user":
-            if usage_report.is_human_message(record, content):
-                events.append((epoch, "human_message", {}))
-            if isinstance(content, list):
-                for item in content:
-                    if isinstance(item, dict) and item.get("type") == "tool_result" and item.get("tool_use_id"):
-                        events.append((epoch, "tool_result", {"id": item["tool_use_id"]}))
-                        activity_epochs.append(epoch)
     events.sort(key=lambda event: event[0])
     activity_epochs.sort()
     away_summary_epochs.sort()
@@ -177,21 +187,24 @@ def _subtract_intervals(base, remove):
 
     Both arguments must already be merged (non-overlapping
     within themselves)."""
-    result = []
     remove = sorted(remove)
+    result = []
     for start, end in base:
-        cur_start = start
-        for r_start, r_end in remove:
-            if r_end <= cur_start or r_start >= end:
-                continue
-            if r_start > cur_start:
-                result.append((cur_start, min(r_start, end)))
-            cur_start = max(cur_start, r_end)
-            if cur_start >= end:
-                break
-        if cur_start < end:
-            result.append((cur_start, end))
+        result.extend(_subtract_interval(start, end, remove))
     return result
+
+
+def _subtract_interval(start, end, remove):
+    for remove_start, remove_end in remove:
+        if remove_end <= start or remove_start >= end:
+            continue
+        if remove_start > start:
+            yield start, remove_start
+        start = max(start, remove_end)
+        if start >= end:
+            return
+    if start < end:
+        yield start, end
 
 
 def _interval_seconds(intervals):
@@ -471,73 +484,46 @@ def _build_timeline_entries(turns, tool_spans, commits):
     return entries
 
 
-def build_timeline_payload(sid):
-    main_path, subagent_paths = resolve_session(sid)
-
-    (main_events, main_activity_epochs, main_away_summary_epochs, main_commits,
-     first_epoch, last_epoch) = _extract_raw_events(main_path, "main")
-    tool_spans = _pair_tool_spans(main_events)
-    turn_duration_events = [(epoch, payload["duration_ms"])
-                             for epoch, kind, payload in main_events if kind == "turn_duration"]
-    human_epochs = [epoch for epoch, kind, _ in main_events if kind == "human_message"]
-
-    turns = _build_turns(human_epochs, turn_duration_events, last_epoch,
-                         main_activity_epochs, main_away_summary_epochs)
-
-    # Reuse the event scan for both agent_runs and occupied
-    # intervals.
-    # A missing model in the sidecar requires a separate model
-    # lookup.
-    #
-    # Scout #32: agent_occupied must measure each subagent's own
-    # first/last event epoch, not the main transcript's dispatch
-    # tool_use/tool_result pair, which can close in milliseconds
-    # while the subagent it spawned keeps running for hours.
-    commit_items = list(main_commits)
+def _collect_subagent_runs(subagent_paths):
+    commits = []
     agent_hours_seconds = 0.0
     agent_runs = []
-    agent_run_intervals = []
+    transcript_intervals = []
     for subagent_path in subagent_paths:
         label = os.path.splitext(os.path.basename(subagent_path))[0]
-        (_sub_events, _sub_activity_epochs, _sub_away_summary_epochs, sub_commits,
-         sub_first, sub_last) = _extract_raw_events(subagent_path, label)
-        commit_items.extend(sub_commits)
-        duration = (max(0.0, sub_last - sub_first)
-                    if sub_first is not None and sub_last is not None else 0.0)
-        agent_hours_seconds += duration
+        _, _, _, sub_commits, sub_first, sub_last = _extract_raw_events(subagent_path, label)
+        commits.extend(sub_commits)
+        duration = 0.0
+        # Claude Code can record the dispatch result before the subagent finishes.
         if sub_first is not None and sub_last is not None:
-            agent_run_intervals.append((sub_first, sub_last))
+            duration = max(0.0, sub_last - sub_first)
+            transcript_intervals.append((sub_first, sub_last))
+        agent_hours_seconds += duration
         label_info = _subagent_run_label(subagent_path)
         agent_runs.append({
             "file": label, "agent_type": label_info["agent_type"], "model": label_info["model"],
             "duration_seconds": round(duration, 1),
         })
+    return commits, agent_runs, transcript_intervals, agent_hours_seconds
 
-    tool_exec_intervals = [(s, e) for s, e, kind in tool_spans if kind == "tool-exec"]
-    agent_occupied_intervals = agent_run_intervals
-    all_turn_intervals = [(turn["span_start"], turn["span_end"]) for turn in turns]
 
-    # Scout #33: a computed turn with no activity record
-    # strictly inside its span carries only the closing
-    # record - a completion marker, not a start marker - so
-    # its time is unmeasurable and must not bill main_api.
-    #
-    # A turn_duration-measured span is never split this way
-    # (its recorded duration is authoritative regardless of
-    # what the transcript shows inside it, per bd3293ec).
+def _partition_seconds(turns, activity_epochs, tool_spans, agent_intervals, transcript_bounds):
+    tool_exec_intervals = [(start, end) for start, end, kind in tool_spans if kind == "tool-exec"]
+    all_turn_intervals = []
     main_api_intervals = []
     unattributed_intervals = []
     for turn in turns:
-        span = (turn["span_start"], turn["span_end"])
-        if turn["measure"] == "computed" and not _has_interior_activity(
-                main_activity_epochs, turn["span_start"], turn["span_end"]):
-            unattributed_intervals.append(span)
+        start, end = turn["span_start"], turn["span_end"]
+        all_turn_intervals.append((start, end))
+        # A lone closing record marks completion without recording when the call began.
+        if turn["measure"] == "computed" and not _has_interior_activity(activity_epochs, start, end):
+            unattributed_intervals.append((start, end))
         else:
-            main_api_intervals.append(span)
+            main_api_intervals.append((start, end))
 
-    agent_merged = _merge_intervals(agent_occupied_intervals)
+    agent_merged = _merge_intervals(agent_intervals)
     tool_merged = _subtract_intervals(_merge_intervals(tool_exec_intervals), agent_merged)
-    exclusions = _merge_intervals(agent_occupied_intervals + tool_exec_intervals)
+    exclusions = _merge_intervals(agent_intervals + tool_exec_intervals)
     main_merged = _subtract_intervals(_merge_intervals(main_api_intervals), exclusions)
     unattributed_merged = _subtract_intervals(_merge_intervals(unattributed_intervals), exclusions)
 
@@ -546,8 +532,7 @@ def build_timeline_payload(sid):
     main_seconds = _interval_seconds(main_merged)
     unattributed_seconds = _interval_seconds(unattributed_merged)
     window_start, window_end = _window_bounds(
-        first_epoch, last_epoch,
-        all_turn_intervals, tool_exec_intervals, agent_occupied_intervals)
+        *transcript_bounds, all_turn_intervals, tool_exec_intervals, agent_intervals)
     wall_clock_seconds = (max(0.0, window_end - window_start)
                           if window_start is not None else 0.0)
     engaged_seconds = agent_seconds + tool_seconds + main_seconds + unattributed_seconds
@@ -558,9 +543,26 @@ def build_timeline_payload(sid):
         "agent_occupied": agent_seconds, "unattributed": unattributed_seconds,
         "human_idle": human_idle_seconds,
     }
+    return wall_clock_seconds, seconds_by_bucket
+
+
+def build_timeline_payload(sid):
+    main_path, subagent_paths = resolve_session(sid)
+    (main_events, main_activity_epochs, main_away_summary_epochs, main_commits,
+     first_epoch, last_epoch) = _extract_raw_events(main_path, "main")
+    tool_spans = _pair_tool_spans(main_events)
+    turn_duration_events = [(epoch, payload["duration_ms"])
+                             for epoch, kind, payload in main_events if kind == "turn_duration"]
+    human_epochs = [epoch for epoch, kind, _ in main_events if kind == "human_message"]
+    turns = _build_turns(human_epochs, turn_duration_events, last_epoch,
+                         main_activity_epochs, main_away_summary_epochs)
+
+    agent_commits, agent_runs, agent_intervals, agent_hours_seconds = _collect_subagent_runs(subagent_paths)
+    wall_clock_seconds, seconds_by_bucket = _partition_seconds(
+        turns, main_activity_epochs, tool_spans, agent_intervals, (first_epoch, last_epoch))
     percentages = _percentages_summing_to_100(seconds_by_bucket, wall_clock_seconds)
 
-    commit_items = _attach_turn_index(commit_items, turns)
+    commit_items = _attach_turn_index(main_commits + agent_commits, turns)
     commit_items.sort(key=lambda item: item["timestamp"] or "")
 
     if len(turns) <= 1:
@@ -584,7 +586,7 @@ def build_timeline_payload(sid):
             },
             "agent_hours_vs_wall_clock_occupied": {
                 "agent_hours_seconds": round(agent_hours_seconds, 1),
-                "wall_clock_occupied_seconds": round(agent_seconds, 1),
+                "wall_clock_occupied_seconds": round(seconds_by_bucket["agent_occupied"], 1),
             },
         },
         "turns": [
