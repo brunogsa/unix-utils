@@ -165,6 +165,18 @@ def test_should_raise_a_tool_error_when_eslint_ignores_the_file(tmp_path):
         unused_code.measure_unused_code(target)
 
 
+def test_names_the_source_file_and_io_failure_when_eslint_cannot_prepare_its_config(tmp_path, monkeypatch):
+    target = target_for(tmp_path, "cart.js", JS_UNUSED_VARIABLE, "js")
+
+    def deny_config_write(**kwargs):
+        raise PermissionError("temporary directory is read-only")
+
+    monkeypatch.setattr(unused_code, "eslint_flat_config", deny_config_write)
+
+    with pytest.raises(tools.ToolError, match=r"cart\.js with ESLint: temporary directory is read-only"):
+        unused_code.measure_unused_code(target)
+
+
 def test_should_count_an_unused_bash_variable_on_its_line(tmp_path):
     target = target_for(tmp_path, "deploy.sh", BASH_UNUSED_VARIABLE, "bash")
 
