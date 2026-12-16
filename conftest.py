@@ -20,6 +20,8 @@ import os
 import sys
 from pathlib import Path
 
+import pytest
+
 
 def drop_inherited_git_variables():
     """Remove every GIT_* variable from this process.
@@ -97,3 +99,12 @@ def pytest_ignore_collect(collection_path, config):
     if worktree is None:
         return None
     return True if not drop_ignored([collection_path], worktree) else None
+
+
+def with_coverage_collector_variables(private_env):
+    return {}
+
+
+@pytest.fixture
+def child_process_env():
+    return with_coverage_collector_variables
