@@ -1,1 +1,0 @@
-check-shell-file-writes.sh

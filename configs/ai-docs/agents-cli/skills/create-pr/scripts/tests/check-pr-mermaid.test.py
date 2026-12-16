@@ -19,7 +19,6 @@ import pytest
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[4] / "scripts"
 SCRIPT = SCRIPTS_DIR / "check-pr-mermaid.py"
-SHIM = SCRIPTS_DIR / "check-pr-mermaid.sh"
 
 
 def write_body(tmp_path, body):
@@ -166,13 +165,3 @@ def test_should_exit_1_when_the_file_does_not_exist(tmp_path, run):
 
 def test_should_exit_1_when_called_with_no_argument(run):
     assert run().returncode == 1
-
-
-def test_the_shell_shim_execs_the_python_entry_script(tmp_path):
-    completed = subprocess.run(
-        [str(SHIM), "--help"],
-        capture_output=True,
-        text=True,
-        env={"HOME": str(tmp_path), "PATH": os.environ["PATH"]},
-    )
-    assert (completed.returncode, completed.stdout.startswith("check-pr-mermaid.py - ")) == (0, True)

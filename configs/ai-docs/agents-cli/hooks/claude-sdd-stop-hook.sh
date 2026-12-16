@@ -1,1 +1,0 @@
-check-spec-and-plan-coverage.sh

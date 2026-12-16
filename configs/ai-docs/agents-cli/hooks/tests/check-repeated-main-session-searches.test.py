@@ -10,8 +10,6 @@ from child_process_env import with_coverage_collector_variables
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 GUARD = HOOKS_DIR / "check-repeated-main-session-searches.py"
-SHIM = HOOKS_DIR / "check-repeated-main-session-searches.sh"
-LEGACY_ALIAS = HOOKS_DIR / "claude-explore-mandate-hook.sh"
 ALLOWED = 0
 BLOCKED = 2
 SEARCH_LIMIT = 6
@@ -154,34 +152,3 @@ class TestFailingOpen:
         results = [hook(search_payload("unwritable"), tmpdir=blocked_root).returncode for _ in range(SEARCH_LIMIT + 2)]
 
         assert results == [ALLOWED] * (SEARCH_LIMIT + 2)
-
-
-class TestLegacyShellRegistrations:
-    @pytest.mark.parametrize("entry", [SHIM, LEGACY_ALIAS])
-    def test_denies_the_search_past_the_limit_through_a_legacy_name(self, hook, entry):
-        argv = ["bash", str(entry)]
-        for _ in range(SEARCH_LIMIT):
-            hook(search_payload("legacy-deny"), argv=argv)
-
-        result = hook(search_payload("legacy-deny"), argv=argv)
-
-        assert result.returncode == BLOCKED
-        assert "Explore mandate:" in result.stderr
-
-    def test_forwards_the_reset_flag_through_the_shim(self, hook):
-        fill_to_limit(hook, "legacy-reset")
-        hook(reset_payload("legacy-reset"), argv=["bash", str(SHIM)], args=["--reset"])
-
-        assert search(hook, "legacy-reset") == ALLOWED
-
-    # Claude Code blocks only on exit 2, so a guard crash
-    # (python exits 1) must still block the call.
-    def test_blocks_when_the_python_guard_crashes(self, hook, tmp_path):
-        shim = tmp_path / SHIM.name
-        shim.write_text(SHIM.read_text(encoding="utf-8"), encoding="utf-8")
-        (tmp_path / GUARD.name).write_text("raise RuntimeError('state file vanished mid-read')\n", encoding="utf-8")
-
-        result = hook(search_payload("crash"), argv=["bash", str(shim)])
-
-        assert result.returncode == BLOCKED
-        assert "state file vanished mid-read" in result.stderr

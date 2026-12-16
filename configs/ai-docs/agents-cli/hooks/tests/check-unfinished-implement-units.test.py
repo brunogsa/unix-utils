@@ -9,8 +9,6 @@ from child_process_env import with_coverage_collector_variables
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 GATE = HOOKS_DIR / "check-unfinished-implement-units.py"
-SHIM = HOOKS_DIR / "check-unfinished-implement-units.sh"
-LEGACY_ALIAS = HOOKS_DIR / "claude-implement-stop-hook.sh"
 ALLOWED = 0
 MID_FLIGHT = 0
 NOT_MID_FLIGHT = 1
@@ -275,28 +273,3 @@ class TestCheckQuery:
         assert result.stderr == (
             "check-unfinished-implement-units: unknown argument '--chek' (expected no argument, or --check)\n"
         )
-
-
-class TestLegacyShellRegistrations:
-    @pytest.mark.parametrize("entry", [SHIM, LEGACY_ALIAS], ids=["shim", "alias"])
-    def test_blocks_a_mid_flight_unit_through_a_legacy_name(self, gate, session_id, entry):
-        write_state(session_id, {"phase": "tasks"})
-
-        assert "phase 'tasks'" in reason_of(gate(stop_payload(session_id), argv=["bash", str(entry)]))
-
-    def test_keeps_the_not_mid_flight_answer_of_check_through_the_shim(self, gate, session_id):
-        result = gate(stop_payload(session_id), args=["--check"], argv=["bash", str(SHIM)])
-
-        assert result.returncode == NOT_MID_FLIGHT
-
-    # Claude Code blocks only on exit 2, so a gate crash
-    # (python exits 1) must still block the stop.
-    def test_blocks_the_stop_when_the_python_gate_crashes(self, gate, tmp_path, session_id):
-        shim = tmp_path / SHIM.name
-        shim.write_text(SHIM.read_text(encoding="utf-8"), encoding="utf-8")
-        (tmp_path / GATE.name).write_text("raise RuntimeError('state glob broke')\n", encoding="utf-8")
-
-        result = gate(stop_payload(session_id), argv=["bash", str(shim)])
-
-        assert result.returncode == BLOCKED
-        assert "state glob broke" in result.stderr

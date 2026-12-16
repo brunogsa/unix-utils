@@ -24,7 +24,6 @@ from child_process_env import with_coverage_collector_variables
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 GUARD = HOOKS_DIR / "check-reviewer-writes.py"
-SHIM = HOOKS_DIR / "check-reviewer-writes.sh"
 ALLOWED = 0
 BLOCKED = 2
 SESSION_CWD = "/work/repo"
@@ -542,32 +541,3 @@ def test_prints_its_usage_without_reading_stdin_when_asked_for_help(tmp_path, ho
 
     assert result.returncode == ALLOWED
     assert "exit: 0 to allow, 2 to block" in result.stdout
-
-
-class TestLegacyShellRegistration:
-    """Sessions started before the port still run the .sh name
-    from their loaded agent definitions, so it must reach the
-    guard."""
-
-    def test_blocks_a_repo_write_through_the_shim(self, tmp_path, home):
-        result = run_raw(bash_payload("echo x > src/a.py"), tmp_path, home, argv=["bash", str(SHIM)])
-
-        assert result.returncode == BLOCKED
-        assert result.stderr == BASH_TARGET_DENIAL.format("src/a.py")
-
-    def test_auto_approves_a_verdict_file_through_the_shim(self, tmp_path, home):
-        result = run_raw(write_payload("/work/repo/verdict_x.md"), tmp_path, home, argv=["bash", str(SHIM)])
-
-        assert allow_reason(result) == "this reviewer may persist its verdict to its verdict file (verdict_x.md)"
-
-    # Claude Code blocks only on exit 2, so a guard crash
-    # (python exits 1) must still block the call.
-    def test_blocks_keeping_the_error_when_the_python_guard_crashes(self, tmp_path, home):
-        shim = tmp_path / SHIM.name
-        shim.write_text(SHIM.read_text(encoding="utf-8"), encoding="utf-8")
-        (tmp_path / GUARD.name).write_text("raise RuntimeError('jq choked on the payload')\n", encoding="utf-8")
-
-        result = run_raw(write_payload("/work/repo/src/a.py"), tmp_path, home, argv=["bash", str(shim)])
-
-        assert result.returncode == BLOCKED
-        assert "jq choked on the payload" in result.stderr

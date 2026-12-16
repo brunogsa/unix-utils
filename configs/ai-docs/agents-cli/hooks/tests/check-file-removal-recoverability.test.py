@@ -21,8 +21,6 @@ from child_process_env import with_coverage_collector_variables
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 GUARD = HOOKS_DIR / "check-file-removal-recoverability.py"
-SHIM = HOOKS_DIR / "check-file-removal-recoverability.sh"
-LEGACY_ALIAS = HOOKS_DIR / "claude-rm-guard.sh"
 ALLOWED = 0
 BLOCKED = 2
 
@@ -413,32 +411,3 @@ def test_prints_its_usage_without_reading_stdin_when_asked_for_help(sandbox, hom
 
     assert result.returncode == ALLOWED
     assert "exit: 0 to allow, 2 to block" in result.stdout
-
-
-class TestLegacyShellRegistrations:
-    """Sessions started before the port still run the .sh names
-    from their loaded settings, so both must reach the guard."""
-
-    @pytest.mark.parametrize("entry", [SHIM, LEGACY_ALIAS])
-    def test_blocks_an_untracked_rm_through_a_legacy_name(self, sandbox, home, entry):
-        result = run_raw(bash_payload("rm untracked.md", sandbox), sandbox, home, argv=["bash", str(entry)])
-
-        assert result.returncode == BLOCKED
-        assert "untracked (non-ignored) file has no git copy" in result.stderr
-
-    def test_allows_a_tracked_rm_through_the_shim(self, sandbox, home):
-        result = run_raw(bash_payload("rm src/index.ts", sandbox), sandbox, home, argv=["bash", str(SHIM)])
-
-        assert result.returncode == ALLOWED
-
-    # Claude Code blocks only on exit 2, so a guard crash
-    # (python exits 1) must still block the call.
-    def test_blocks_keeping_the_error_when_the_python_guard_crashes(self, tmp_path, home):
-        shim = tmp_path / SHIM.name
-        shim.write_text(SHIM.read_text(encoding="utf-8"), encoding="utf-8")
-        write(tmp_path / GUARD.name, "raise RuntimeError('shlex choked on a heredoc')\n")
-
-        result = run_raw(bash_payload("rm untracked.md", tmp_path), tmp_path, home, argv=["bash", str(shim)])
-
-        assert result.returncode == BLOCKED
-        assert "shlex choked on a heredoc" in result.stderr

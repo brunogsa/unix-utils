@@ -9,8 +9,6 @@ from child_process_env import with_coverage_collector_variables
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 HOOK = HOOKS_DIR / "post-skill-reload-reminder.py"
-SHIM = HOOKS_DIR / "post-skill-reload-reminder.sh"
-LEGACY_ALIAS = HOOKS_DIR / "claude-compact-skill-reload.sh"
 
 IMPLEMENT_LOAD = '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"implement"}}]}}'
 
@@ -143,21 +141,3 @@ class TestStayingSilent:
 
         assert result.returncode == 0
         assert result.stdout == ""
-
-
-class TestLegacyShellRegistrations:
-    @pytest.mark.parametrize("entry", [SHIM, LEGACY_ALIAS])
-    def test_emits_the_reload_directive_through_a_legacy_name(self, hook, transcript, entry):
-        result = hook(compact_payload(transcript(skill_load("to-plan"))), argv=["bash", str(entry)])
-
-        assert "(from the transcript): to-plan." in emitted_directive(result)
-
-    def test_exits_non_zero_keeping_the_error_when_the_python_hook_crashes(self, hook, transcript, tmp_path):
-        shim = tmp_path / SHIM.name
-        shim.write_text(SHIM.read_text(encoding="utf-8"), encoding="utf-8")
-        (tmp_path / HOOK.name).write_text("raise RuntimeError('transcript read failed')\n", encoding="utf-8")
-
-        result = hook(compact_payload(transcript(IMPLEMENT_LOAD)), argv=["bash", str(shim)])
-
-        assert result.returncode != 0
-        assert "transcript read failed" in result.stderr

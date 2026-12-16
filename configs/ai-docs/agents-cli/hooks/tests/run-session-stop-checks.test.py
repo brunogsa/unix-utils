@@ -12,8 +12,6 @@ from child_process_env import with_coverage_collector_variables
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 ORCHESTRATOR = HOOKS_DIR / "run-session-stop-checks.py"
 IMPLEMENT_GATE = HOOKS_DIR / "check-unfinished-implement-units.py"
-SHIM = HOOKS_DIR / "run-session-stop-checks.sh"
-LEGACY_ALIAS = HOOKS_DIR / "claude-stop-orchestrator.sh"
 SETTINGS = HOOKS_DIR.parent / "settings.json"
 NON_BLOCKING_ERROR = 1
 EXIT_2_FALLBACK = re.compile(r"\|\|\s*exit\s+2\s*$")
@@ -227,29 +225,6 @@ class TestDoneNotification:
             (hooks / child).unlink()
 
         assert_silent(orchestrate(stop(session_id)))
-
-
-class TestLegacyShellRegistrations:
-    @pytest.mark.parametrize("entry_name", [SHIM.name, LEGACY_ALIAS.name], ids=["shim", "alias"])
-    def test_notifies_done_through_a_legacy_name(self, orchestrate, hooks, session_id, entry_name):
-        shutil.copy(SHIM, hooks / SHIM.name)
-        entry = hooks / entry_name
-        if entry_name != SHIM.name:
-            entry.symlink_to(SHIM.name)
-
-        assert_notified_done(orchestrate(stop(session_id), entry=entry))
-
-    # A Stop exit 2 sends Claude back to work, so a crash must
-    # exit 1: Claude Code shows the error and lets the stop end.
-    def test_fails_open_when_the_python_orchestrator_crashes(self, orchestrate, tmp_path, session_id):
-        shim = tmp_path / SHIM.name
-        shim.write_text(SHIM.read_text(encoding="utf-8"), encoding="utf-8")
-        (tmp_path / ORCHESTRATOR.name).write_text("raise RuntimeError('orchestrator broke')\n", encoding="utf-8")
-
-        run = orchestrate(stop(session_id), entry=shim)
-
-        assert run.result.returncode == NON_BLOCKING_ERROR
-        assert "orchestrator broke" in run.result.stderr
 
 
 def maps_a_crash_to_exit_2(command):

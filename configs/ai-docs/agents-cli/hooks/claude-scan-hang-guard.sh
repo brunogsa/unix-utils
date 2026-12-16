@@ -1,1 +1,0 @@
-check-shell-scan-commands.sh

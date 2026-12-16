@@ -2,7 +2,6 @@
 limit probe, and the settings.json statusLine snapshot."""
 
 import os
-import subprocess
 import sys
 import threading
 import time
@@ -13,7 +12,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from statusline_tier_support import (
-    SCRIPTS_DIR, make_home, private_env, run_cli, run_script, snapshot_statusline_command,
+    make_home, private_env, run_cli, run_script, snapshot_statusline_command,
     write_fake_security, write_shared_fakes,
 )
 from statusline_tier import paths, rows, tier
@@ -239,12 +238,3 @@ class TestSettingsSnapshot:
 
     def test_reports_failure_when_the_settings_file_is_unreadable(self, tmp_path):
         assert snapshot_statusline_command(tmp_path / "never-written.json") is None
-
-
-def test_the_shell_shim_execs_the_python_entry_script(tmp_path):
-    completed = subprocess.run(
-        [str(SCRIPTS_DIR / "statusline-tier.sh"), "--help"], capture_output=True, check=False,
-        env={"HOME": str(tmp_path), "PATH": "/usr/bin:/bin"},
-    )
-
-    assert (completed.returncode, completed.stdout.startswith(b"statusline-tier.py - ")) == (0, True)

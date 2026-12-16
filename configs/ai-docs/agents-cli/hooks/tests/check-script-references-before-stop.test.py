@@ -11,8 +11,6 @@ from child_process_env import with_coverage_collector_variables
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 GATE = HOOKS_DIR / "check-script-references-before-stop.py"
 CHECKER = HOOKS_DIR / "check-rename-references.py"
-SHIM = HOOKS_DIR / "check-script-references-before-stop.sh"
-LEGACY_ALIAS = HOOKS_DIR / "claude-rename-guard-stop-hook.sh"
 BLOCKED = 2
 
 
@@ -161,21 +159,3 @@ class TestCheckerWorkload:
 
         assert_silent(gate(args=["--repo", "/fixture/repo"], argv=[sys.executable, str(isolated)]))
         assert invocations.read_text(encoding="utf-8") == "--repo /fixture/repo\n"
-
-
-class TestLegacyShellRegistrations:
-    @pytest.mark.parametrize("entry", [SHIM, LEGACY_ALIAS], ids=["shim", "alias"])
-    def test_blocks_a_dangling_reference_through_a_legacy_name(self, gate, dangling_settings, entry):
-        assert "renamed-away.sh" in reason_of(gate(args=dangling_settings, argv=["bash", str(entry)]))
-
-    # Claude Code blocks only on exit 2, so a gate crash
-    # (python exits 1) must still block the stop.
-    def test_blocks_the_stop_when_the_python_gate_crashes(self, gate, tmp_path):
-        shim = tmp_path / SHIM.name
-        shim.write_text(SHIM.read_text(encoding="utf-8"), encoding="utf-8")
-        (tmp_path / GATE.name).write_text("raise RuntimeError('rename gate broke')\n", encoding="utf-8")
-
-        result = gate(argv=["bash", str(shim)])
-
-        assert result.returncode == BLOCKED
-        assert "rename gate broke" in result.stderr

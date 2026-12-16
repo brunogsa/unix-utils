@@ -1,1 +1,0 @@
-check-script-references-before-stop.sh

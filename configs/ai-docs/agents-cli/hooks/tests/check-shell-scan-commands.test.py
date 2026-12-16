@@ -9,8 +9,6 @@ from child_process_env import with_coverage_collector_variables
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 GUARD = HOOKS_DIR / "check-shell-scan-commands.py"
-SHIM = HOOKS_DIR / "check-shell-scan-commands.sh"
-LEGACY_ALIAS = HOOKS_DIR / "claude-scan-hang-guard.sh"
 ALLOWED = 0
 BLOCKED = 2
 
@@ -196,32 +194,3 @@ def test_prints_its_usage_without_reading_stdin_when_asked_for_help(tmp_path, ho
 
     assert result.returncode == ALLOWED
     assert "exit: 0 to allow, 2 to block" in result.stdout
-
-
-class TestLegacyShellRegistrations:
-    """Sessions started before the port still run the .sh names
-    from their loaded settings, so both must reach the guard."""
-
-    @pytest.mark.parametrize("entry", [SHIM, LEGACY_ALIAS])
-    def test_blocks_a_piped_producer_through_a_legacy_name(self, tmp_path, home, entry):
-        result = run_raw(bash_payload("strings -a app.bin | grep x"), tmp_path, home, argv=["bash", str(entry)])
-
-        assert result.returncode == BLOCKED
-        assert "strings -> grep" in result.stderr
-
-    def test_allows_an_ordinary_grep_through_the_shim(self, tmp_path, home):
-        result = run_raw(bash_payload("grep -c foo app.log"), tmp_path, home, argv=["bash", str(SHIM)])
-
-        assert result.returncode == ALLOWED
-
-    # Claude Code blocks only on exit 2, so a guard crash
-    # (python exits 1) must still block the call.
-    def test_blocks_keeping_the_error_when_the_python_guard_crashes(self, tmp_path, home):
-        shim = tmp_path / SHIM.name
-        shim.write_text(SHIM.read_text(encoding="utf-8"), encoding="utf-8")
-        (tmp_path / GUARD.name).write_text("raise RuntimeError('shlex choked on a heredoc')\n", encoding="utf-8")
-
-        result = run_raw(bash_payload("grep -c foo app.log"), tmp_path, home, argv=["bash", str(shim)])
-
-        assert result.returncode == BLOCKED
-        assert "shlex choked on a heredoc" in result.stderr

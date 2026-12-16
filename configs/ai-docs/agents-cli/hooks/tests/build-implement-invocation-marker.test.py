@@ -9,7 +9,6 @@ from child_process_env import with_coverage_collector_variables
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 HOOK = HOOKS_DIR / "build-implement-invocation-marker.py"
-SHIM = HOOKS_DIR / "build-implement-invocation-marker.sh"
 
 
 @pytest.fixture
@@ -105,21 +104,3 @@ class TestFailingOpen:
         marker_path(session_id).mkdir()
 
         assert_inert(hook(prompt_payload(session_id, "/implement 5")))
-
-
-class TestLegacyShellRegistration:
-    def test_writes_the_marker_through_the_legacy_shell_name(self, hook, session_id):
-        result = hook(prompt_payload(session_id, "/implement 5"), argv=["bash", str(SHIM)])
-
-        assert_inert(result)
-        assert marker_path(session_id).is_file()
-
-    def test_keeps_the_prompt_flowing_when_the_python_hook_crashes(self, hook, tmp_path, session_id):
-        shim = tmp_path / SHIM.name
-        shim.write_text(SHIM.read_text(encoding="utf-8"), encoding="utf-8")
-        (tmp_path / HOOK.name).write_text("raise RuntimeError('marker hook broke')\n", encoding="utf-8")
-
-        result = hook(prompt_payload(session_id, "/implement 5"), argv=["bash", str(shim)])
-
-        assert_inert(result)
-        assert "marker hook broke" in result.stderr

@@ -11,8 +11,6 @@ from child_process_env import with_coverage_collector_variables
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 GUARD = HOOKS_DIR / "check-shell-file-writes.py"
-SHIM = HOOKS_DIR / "check-shell-file-writes.sh"
-ALIAS = HOOKS_DIR / "claude-bash-write-guard.sh"
 EXTENSION_LIST_NAME = "prose_format_extensions.py"
 ALLOWED = 0
 BLOCKED = 2
@@ -562,29 +560,6 @@ def test_prints_its_usage_without_reading_stdin_when_asked_for_help(sandbox):
 
     assert result.returncode == ALLOWED
     assert "exit: 0 to allow, 2 to block" in result.stdout
-
-
-class TestLegacyShellEntryPointsReachTheGuard:
-    @pytest.mark.parametrize("entry_point", [SHIM, ALIAS])
-    def test_blocks_a_repo_write_through_the_old_entry_point(self, sandbox, entry_point):
-        result = sandbox.run("printf x > notes.md", argv=["bash", str(entry_point)])
-
-        assert result.returncode == BLOCKED
-        assert result.stderr == guarded_paths_message(sandbox.repo / "notes.md")
-
-    def test_allows_a_scratch_write_through_the_shim(self, sandbox):
-        assert sandbox.run("printf x > /tmp/notes.md", argv=["bash", str(SHIM)]).returncode == ALLOWED
-
-    def test_exits_with_the_blocking_code_keeping_the_error_when_the_python_guard_crashes(self, sandbox):
-        shim = sandbox.base / SHIM.name
-        shim.write_text(SHIM.read_text(encoding="utf-8"), encoding="utf-8")
-        (sandbox.base / GUARD.name).write_text("raise RuntimeError('the guard choked on the payload')\n",
-                                               encoding="utf-8")
-
-        result = sandbox.run("printf x > /tmp/notes.md", argv=["bash", str(shim)])
-
-        assert result.returncode == BLOCKED
-        assert "the guard choked on the payload" in result.stderr
 
 
 if __name__ == "__main__":

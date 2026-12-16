@@ -19,7 +19,6 @@ import pytest
 from child_process_env import with_coverage_collector_variables
 
 SCRIPT = Path(__file__).parent.parent / "prep-refactor-context.py"
-SHIM = Path(__file__).parent.parent / "prep-refactor-context.sh"
 OUTPUT_FILES = ("diff", "changed-files.txt", "untracked-files.txt", "commit-messages.txt")
 
 
@@ -171,11 +170,6 @@ def test_should_print_the_usage_header_and_exit_zero_on_help_flag(tmp_path, env)
     output = result.stdout + result.stderr
     assert "prep-refactor-context.py" in output
     assert "Usage" in output
-
-
-def test_the_shell_shim_execs_the_python_entry_script(tmp_path, env):
-    result = subprocess.run([str(SHIM), "--help"], cwd=tmp_path, capture_output=True, text=True, env=env)
-    assert (result.returncode, result.stdout.startswith("prep-refactor-context.py - ")) == (0, True)
 
 
 def test_should_diff_from_the_merge_base_excluding_the_base_branchs_own_newer_commits(tmp_path, diverged_repo, env):

@@ -10,8 +10,6 @@ from child_process_env import with_coverage_collector_variables
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 GATE = HOOKS_DIR / "check-spec-and-plan-coverage.py"
-SHIM = HOOKS_DIR / "check-spec-and-plan-coverage.sh"
-LEGACY_ALIAS = HOOKS_DIR / "claude-sdd-stop-hook.sh"
 BLOCKED = 2
 RECONCILE_RULES = (
     "How to reconcile (Test Design is the source of truth for test titles):\n"
@@ -36,9 +34,7 @@ def workspace(tmp_path):
     hooks = tmp_path / "agents-cli" / "hooks"
     hooks.mkdir(parents=True)
     (tmp_path / "agents-cli" / "scripts").mkdir()
-    for source in (GATE, SHIM):
-        shutil.copy2(source, hooks / source.name)
-    (hooks / LEGACY_ALIAS.name).symlink_to(SHIM.name)
+    shutil.copy2(GATE, hooks / GATE.name)
     (hooks / "lib").symlink_to(HOOKS_DIR / "lib")
     return tmp_path
 
@@ -206,26 +202,3 @@ class TestStopsThatAreAllowed:
         recording_checker(workspace)
 
         assert_silent(run_gate(workspace))
-
-
-class TestLegacyShellRegistrations:
-    @pytest.mark.parametrize("entry", [SHIM, LEGACY_ALIAS], ids=["shim", "alias"])
-    def test_blocks_on_drift_through_a_legacy_name(self, workspace, entry):
-        write_doc(workspace, "plan_sample.md", "## Test Design\n")
-        recording_checker(workspace)
-
-        argv = ["bash", str(hook_copy(workspace, entry.name))]
-
-        assert "Missing planned test" in reason_of(run_gate(workspace, argv=argv))
-
-    # Claude Code blocks only on exit 2, so a gate crash
-    # (python exits 1) must still block the stop.
-    def test_blocks_the_stop_when_the_python_gate_crashes(self, workspace):
-        shim = workspace / SHIM.name
-        shim.write_text(SHIM.read_text(encoding="utf-8"), encoding="utf-8")
-        (workspace / GATE.name).write_text("raise RuntimeError('coverage gate broke')\n", encoding="utf-8")
-
-        result = run_gate(workspace, argv=["bash", str(shim)])
-
-        assert result.returncode == BLOCKED
-        assert "coverage gate broke" in result.stderr

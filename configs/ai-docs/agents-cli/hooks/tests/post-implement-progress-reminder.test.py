@@ -9,8 +9,6 @@ from child_process_env import with_coverage_collector_variables
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 HOOK = HOOKS_DIR / "post-implement-progress-reminder.py"
-SHIM = HOOKS_DIR / "post-implement-progress-reminder.sh"
-LEGACY_ALIAS = HOOKS_DIR / "claude-implement-compact-reminder.sh"
 
 STATE_DIR = Path("/tmp")
 BATCH_BASE_SHA = "3f9a1c4d5e6b7a8c9d0e1f2a3b4c5d6e7f8a9b0c"
@@ -283,21 +281,3 @@ class TestStayingSilent:
         write_state(unit_state(DRAINED_TASKS, pr_label="pr2"), suffix="_pr2")
 
         assert "has PR 'pr2' mid-flight" in directive_of(hook(compact(session_id)))
-
-
-class TestLegacyShellRegistrations:
-    @pytest.mark.parametrize("entry", [SHIM, LEGACY_ALIAS])
-    def test_emits_the_batch_end_directive_through_a_legacy_name(self, hook, session_id, write_state, entry):
-        write_state(unit_state(DRAINED_TASKS))
-
-        assert BATCH_END_OPENER in directive_of(hook(compact(session_id), argv=["bash", str(entry)]))
-
-    def test_exits_non_zero_keeping_the_error_when_the_python_hook_crashes(self, hook, session_id, tmp_path):
-        shim = tmp_path / SHIM.name
-        shim.write_text(SHIM.read_text(encoding="utf-8"), encoding="utf-8")
-        (tmp_path / HOOK.name).write_text("raise RuntimeError('state glob failed')\n", encoding="utf-8")
-
-        result = hook(compact(session_id), argv=["bash", str(shim)])
-
-        assert result.returncode != 0
-        assert "state glob failed" in result.stderr
