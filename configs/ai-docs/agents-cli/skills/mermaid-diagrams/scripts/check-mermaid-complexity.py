@@ -3,15 +3,14 @@
 import html
 import json
 import re
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 from mermaid_blocks import mermaid_blocks
+from mermaid_structure import parse_diagrams
 
 
-PARSER = Path(__file__).resolve().with_name("read-mermaid-structure.cjs")
 FLOWCHART_DECLARATIONS = {"flowchart", "graph", "flowchart-elk", "flowchart-v2"}
 FRONTMATTER = re.compile(
     r"\A(?P<indent>[ \t]*)---[ \t]*\r?\n.*?^(?P=indent)---[ \t]*\r?\n",
@@ -28,9 +27,9 @@ NOTE_WORD_CAP = 64
 
 def print_help():
     print("""Usage: check-mermaid-complexity.py FILE [FILE ...]
-       check-mermaid --changed-blocks-json
-       check-mermaid --extract FILE...
-       check-mermaid --extract-before-edit FILE...
+       check-mermaid.py --changed-blocks-json
+       check-mermaid.py --extract FILE...
+       check-mermaid.py --extract-before-edit FILE...
 
 Read Mermaid fences from Markdown or standalone .mmd diagrams.
 The hook mode reads an array of {path, line, source} objects from stdin.
@@ -70,26 +69,6 @@ def read_blocks(arguments, *, allow_unclosed=False):
             raise ValueError(f"{path}: expected a .md or .mmd file")
         blocks.extend(mermaid_blocks(path.read_text(encoding="utf-8"), path, allow_unclosed=allow_unclosed))
     return blocks
-
-
-def parse_diagrams(diagrams):
-    mmdc = shutil.which("mmdc")
-    node = shutil.which("node")
-    if not mmdc or not node:
-        raise ValueError("checking Mermaid complexity requires node and mmdc on PATH")
-
-    result = subprocess.run(
-        [node, str(PARSER), mmdc],
-        input=json.dumps(diagrams),
-        text=True,
-        capture_output=True,
-        timeout=35,
-        check=False,
-    )
-    if result.returncode != 0:
-        details = result.stderr.strip() or f"exited {result.returncode}"
-        raise ValueError(f"cannot start the Mermaid parser: {details}")
-    return json.loads(result.stdout)
 
 
 def visible_label(text):

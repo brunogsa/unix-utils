@@ -28,7 +28,10 @@ Validate each fenced block independently - one broken block doesn't fail-fast th
 
 ### Diagram complexity
 
-Run the shared command `~/unix-utils/configs/ai-docs/agents-cli/scripts/check-mermaid <file.md-or-mmd>`. To enumerate blocks, pass `--extract` and the files. Before an edit, `--extract-before-edit` tolerates an unfinished fence. To check only changed blocks, pass their JSON array on stdin with `--changed-blocks-json`.
+Run `~/unix-utils/configs/ai-docs/agents-cli/scripts/check-mermaid.py <file.md-or-mmd>`.
+To enumerate blocks, pass `--extract` and the files.
+Before an edit, `--extract-before-edit` tolerates an unfinished fence.
+To check only changed blocks, pass their JSON array on stdin with `--changed-blocks-json`.
 
 The edit hook checks changed diagrams. Move long labels into nearby prose.
 

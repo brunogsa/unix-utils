@@ -13,7 +13,7 @@ from pathlib import Path
 
 from lib.hook_vendor_adapter import BLOCKING_EXIT_CODE, read_hook_call
 
-CHECKER = Path(__file__).resolve().parents[1] / "scripts/check-mermaid"
+CHECKER = Path(__file__).resolve().parents[1] / "scripts/check-mermaid.py"
 SUPPORTED_SUFFIXES = {".md", ".mmd"}
 SNAPSHOT_LIFETIME_SECONDS = 24 * 60 * 60
 CHECKER_TIMEOUT_SECONDS = 45

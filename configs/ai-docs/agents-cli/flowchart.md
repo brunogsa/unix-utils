@@ -1180,7 +1180,7 @@ flowchart TB
 flowchart TB
     n1[/"Claude Write or Edit and Codex apply_patch"/]
     n2{{"check-edited-mermaid-diagrams.py"}}
-    n3[/"scripts/check-mermaid"/]
+    n3[/"scripts/check-mermaid.py"/]
     n4[/"Claude document edit tools and Codex apply_patch PreToolUse"/]
     n5{{"check-new-en-and-em-dashes.py"}}
     n6[/"Claude Slack and Linear write PreToolUse"/]

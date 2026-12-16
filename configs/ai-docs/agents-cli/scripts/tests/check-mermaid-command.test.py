@@ -3,7 +3,7 @@ import subprocess
 from pathlib import Path
 
 
-COMMAND = Path(__file__).resolve().parents[1] / "check-mermaid"
+COMMAND = Path(__file__).resolve().parents[1] / "check-mermaid.py"
 
 
 def test_extract_preserves_location_and_checks_unclosed_fences(tmp_path):
