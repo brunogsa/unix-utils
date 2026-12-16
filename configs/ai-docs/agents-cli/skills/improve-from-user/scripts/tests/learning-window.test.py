@@ -36,7 +36,7 @@ def test_imports_shared_helpers_from_the_checkout_when_the_script_is_mirrored(tm
     checkout = tmp_path / "agents-cli"
     mirror = checkout / "skills/improve-from-user/scripts/mutants"
     mirror.mkdir(parents=True)
-    shared = SKILL_SCRIPTS.parents[2]
+    shared = Path(learning_store.__file__).resolve().parents[1]
     for directory in ("scripts", "lib"):
         (checkout / directory).symlink_to(shared / directory)
     for name in ("learning_window.py", "learning_dedupe.py"):
