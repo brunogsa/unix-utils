@@ -182,6 +182,17 @@ class TestICSEvents(unittest.TestCase):
 
         self.assertEqual([event["summary"] for event in events], ["Review; plan", "(no title)"])
 
+    def test_reads_a_timed_start_after_a_colon_inside_a_quoted_parameter(self):
+        imported = (
+            "UID:imported",
+            'DTSTART;X-SOURCE="calendar:imported":20260413T100000',
+            "DTEND:20260413T104500",
+        )
+
+        events = self.events_in_window(imported)
+
+        self.assertEqual([event["duration_min"] for event in events], [45])
+
     def test_excludes_a_single_appointment_named_in_its_exdate(self):
         excluded = (
             "UID:check-in", "DTSTART:20260413T100000", "DTEND:20260413T104500", "EXDATE:20260413T100000",
