@@ -1,4 +1,5 @@
 import importlib
+import json
 import sys
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from quality_metrics_support import SCRIPTS_DIR
 sys.path.insert(0, str(SCRIPTS_DIR))
 
 unused_code = importlib.import_module("quality_metrics.unused_code")
+eslint_config = importlib.import_module("quality_metrics.eslint_flat_config")
 touched = importlib.import_module("quality_metrics.touched")
 tools = importlib.import_module("quality_metrics.tools")
 
@@ -175,6 +177,41 @@ def test_names_the_source_file_and_io_failure_when_eslint_cannot_prepare_its_con
 
     with pytest.raises(tools.ToolError, match=r"cart\.js with ESLint: temporary directory is read-only"):
         unused_code.measure_unused_code(target)
+
+
+@pytest.mark.parametrize("rule, extensions, options", [
+    ("no-unused-vars", ["js", "jsx", "mjs", "cjs"], {
+        "argsIgnorePattern": "^_", "varsIgnorePattern": "^_",
+        "caughtErrorsIgnorePattern": "^_", "destructuredArrayIgnorePattern": "^_",
+    }),
+    ("@typescript-eslint/consistent-type-assertions", ["ts", "tsx", "mts", "cts"], {
+        "assertionStyle": "never",
+    }),
+])
+def test_emits_an_eslint_config_for_the_requested_rule_and_cleans_it_up(tmp_path, rule, extensions, options):
+    node_tools = tmp_path / 'node tools "quoted"'
+    node_tools.symlink_to(unused_code.NODE_TOOLS, target_is_directory=True)
+
+    with eslint_config.eslint_flat_config(rule=rule, node_tools=node_tools) as path:
+        assert path.name == "eslint.config.cjs"
+        exported_config = tools.run_tool([
+            "node", "-e",
+            "const [config] = require(process.argv[1]); console.log(JSON.stringify({"
+            "files: config.files, rules: config.rules, parserOptions: config.languageOptions.parserOptions, "
+            "hasParser: typeof config.languageOptions.parser?.parseForESLint === 'function', "
+            "plugins: Object.keys(config.plugins ?? {})}));",
+            str(path),
+        ])
+
+    assert not path.exists()
+    typescript = rule.startswith("@typescript-eslint/")
+    assert json.loads(exported_config) == {
+        "files": [f"**/*.{extension}" for extension in extensions],
+        "parserOptions": {"ecmaFeatures": {"jsx": True}},
+        "rules": {rule: ["error", options]},
+        "hasParser": typescript,
+        "plugins": ["@typescript-eslint"] if typescript else [],
+    }
 
 
 def test_should_count_an_unused_bash_variable_on_its_line(tmp_path):
