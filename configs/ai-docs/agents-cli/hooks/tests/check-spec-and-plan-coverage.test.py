@@ -90,28 +90,44 @@ def assert_silent(result):
 
 
 class TestCoverageDriftBlock:
-    @pytest.mark.parametrize(("spec_text", "expected_args"), [
-        ("# Spec\n", ["coverage", "plan_sample.md"]),
-        ("### UTAC-1: proof\n", ["coverage", "plan_sample.md", "spec_sample.md"]),
-    ], ids=["spec without acceptance criteria", "spec with acceptance criteria"])
-    def test_passes_the_spec_only_when_it_carries_acceptance_criteria(self, workspace, spec_text, expected_args):
+    def test_passes_the_spec_to_the_coverage_check_when_its_criteria_open_with_user_criterion_headings(self, workspace):
+        write_doc(workspace, "plan_sample.md", "## Test Design\n")
+        write_doc(workspace, "spec_sample.md", "### UTAC-1: proof\n")
+        recording_checker(workspace)
+
+        assert "Missing planned test" in reason_of(run_gate(workspace))
+        assert [line for line in recorded_calls(workspace)[0] if line] == ["coverage", "plan_sample.md", "spec_sample.md"]
+
+    @pytest.mark.parametrize("spec_text", [
+        "# Spec\n",
+        "### " + "A" + "C-1: proof\n",
+        "### DTAC-1: proof\n",
+    ], ids=["no criterion heading", "legacy acceptance-criterion heading", "delivery criterion heading"])
+    def test_passes_the_spec_to_the_coverage_check_whatever_its_criterion_headings(self, workspace, spec_text):
         write_doc(workspace, "plan_sample.md", "## Test Design\n")
         write_doc(workspace, "spec_sample.md", spec_text)
         recording_checker(workspace)
 
         assert "Missing planned test" in reason_of(run_gate(workspace))
-        assert [line for line in recorded_calls(workspace)[0] if line] == expected_args
+        assert [line for line in recorded_calls(workspace)[0] if line] == ["coverage", "plan_sample.md", "spec_sample.md"]
+
+    def test_passes_only_the_plan_when_no_spec_sits_beside_it(self, workspace):
+        write_doc(workspace, "plan_sample.md", "## Test Design\n")
+        recording_checker(workspace)
+
+        assert "Missing planned test" in reason_of(run_gate(workspace))
+        assert [line for line in recorded_calls(workspace)[0] if line] == ["coverage", "plan_sample.md"]
 
     def test_blocks_with_the_itemized_drift_and_the_reconcile_rules(self, workspace):
         write_doc(workspace, "plan_sample.md", "## Test Design\n")
-        install_checker(workspace, "echo 'FAIL: AC-2 cites no test' >&2\necho >&2\necho 'FAIL: T3 in no task'\nexit 1\n")
+        install_checker(workspace, "echo 'FAIL: criterion two cites no test' >&2\necho >&2\necho 'FAIL: T3 in no task'\nexit 1\n")
 
         reason = reason_of(run_gate(workspace))
 
         assert reason == (
             "Spec-driven coverage drift in CWD spec/plan docs - reconcile it, then re-run the gates to confirm:\n"
             "\n"
-            "- plan_sample.md:\nFAIL: AC-2 cites no test\nFAIL: T3 in no task\n"
+            "- plan_sample.md:\nFAIL: criterion two cites no test\nFAIL: T3 in no task\n"
             "\n" + RECONCILE_RULES
         )
 

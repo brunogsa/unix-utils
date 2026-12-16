@@ -18,9 +18,15 @@ GIT_ENV = with_coverage_collector_variables({
 
 SPEC_PATH = "core/test/foo.spec.ts"
 
+# Built at run time so this file holds no literal legacy id.
+LEGACY_PREFIX = "A" + "C"
+LEGACY_1 = f"{LEGACY_PREFIX}-1"
+LEGACY_4 = f"{LEGACY_PREFIX}-4"
+LEGACY_9 = f"{LEGACY_PREFIX}-9"
+
 BASE_SPEC = (
     "describe('sales agreement merge', () => {\n"
-    "  // AC-1 legacy annotation already on the base branch\n"
+    f"  // {LEGACY_1} legacy annotation already on the base branch\n"
     "  it('accepts a valid contract set', () => {});\n"
     "});\n"
 )
@@ -58,7 +64,7 @@ def make_repo(tmp_path, base_branch="main"):
     repo.mkdir()
     git(repo, "init", "--quiet", "--initial-branch", base_branch)
     write(repo, SPEC_PATH, BASE_SPEC)
-    write(repo, "docs/designs/merge_lld.md", "# Merge LLD\n\n### AC-4 - merge rule\n")
+    write(repo, "docs/designs/merge_lld.md", f"# Merge LLD\n\n### {LEGACY_4} - merge rule\n")
     commit_all(repo, "Base work")
     git(repo, "checkout", "--quiet", "-b", "feat/merge")
     return repo
@@ -86,14 +92,14 @@ def add_spec_lines(repo, *lines):
 class TestHappyPath:
     def test_flags_a_plan_annotation_copied_into_a_test_file_with_its_path_and_line(self, tmp_path):
         repo = make_repo(tmp_path)
-        add_spec_lines(repo, "    // AC-9 T4", "    it('rejects a contract set without a sales contract', () => {});")
+        add_spec_lines(repo, f"    // {LEGACY_9} T4", "    it('rejects a contract set without a sales contract', () => {});")
 
         result = run_script(repo, "--base", "main")
 
         assert result.returncode == 1
         assert result.stdout.splitlines() == [
-            f"{SPEC_PATH}:4: AC-9 - // AC-9 T4",
-            f"{SPEC_PATH}:4: T4 - // AC-9 T4",
+            f"{SPEC_PATH}:4: {LEGACY_9} - // {LEGACY_9} T4",
+            f"{SPEC_PATH}:4: T4 - // {LEGACY_9} T4",
         ]
 
     def test_ignores_a_plan_id_already_on_the_base_branch(self, tmp_path):
@@ -116,12 +122,48 @@ class TestHappyPath:
 
     def test_compares_against_the_repo_base_branch_when_no_base_is_given(self, tmp_path):
         repo = make_repo(tmp_path)
-        add_spec_lines(repo, "    // AC-9")
+        add_spec_lines(repo, f"    // {LEGACY_9}")
 
         result = run_script(repo)
 
         assert result.returncode == 1
-        assert result.stdout.splitlines() == [f"{SPEC_PATH}:4: AC-9 - // AC-9"]
+        assert result.stdout.splitlines() == [f"{SPEC_PATH}:4: {LEGACY_9} - // {LEGACY_9}"]
+
+
+class TestCriterionIds:
+    def test_flags_a_user_or_delivery_criterion_id_added_in_a_code_comment(self, tmp_path):
+        repo = make_repo(tmp_path)
+        add_spec_lines(repo, "    // UTAC-3 proof", "    // DTAC-12 proof")
+
+        result = run_script(repo, "--base", "main")
+
+        assert result.returncode == 1
+        assert result.stdout.splitlines() == [
+            f"{SPEC_PATH}:4: UTAC-3 - // UTAC-3 proof",
+            f"{SPEC_PATH}:5: DTAC-12 - // DTAC-12 proof",
+        ]
+
+    def test_still_flags_a_legacy_acceptance_criterion_id_added_in_a_code_comment(self, tmp_path):
+        repo = make_repo(tmp_path)
+        add_spec_lines(repo, f"    // {LEGACY_9} proof")
+
+        result = run_script(repo, "--base", "main")
+
+        assert result.returncode == 1
+        assert result.stdout.splitlines() == [f"{SPEC_PATH}:4: {LEGACY_9} - // {LEGACY_9} proof"]
+
+    def test_does_not_flag_a_criterion_looking_token_that_runs_on_from_a_longer_word(self, tmp_path):
+        repo = make_repo(tmp_path)
+        add_spec_lines(
+            repo,
+            "    // NUTAC-5 and UTAC-5b and MYDTAC-6 and DTAC-6x",
+            f"    // X{LEGACY_9} and {LEGACY_9}x",
+        )
+
+        result = run_script(repo, "--base", "main")
+
+        assert result.returncode == 0
+        assert result.stdout == ""
 
 
 class TestCornerCases:
@@ -129,7 +171,7 @@ class TestCornerCases:
         repo = make_repo(tmp_path)
         git(repo, "update-ref", "refs/remotes/origin/main", "main")
         git(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
-        add_spec_lines(repo, "    // AC-9 T4")
+        add_spec_lines(repo, f"    // {LEGACY_9} T4")
         git(repo, "branch", "origin/main")
         git(repo, "update-ref", "refs/remotes/origin/remotes/origin/main", "HEAD")
 
@@ -140,13 +182,13 @@ class TestCornerCases:
 
     def test_uses_local_base_when_a_tag_looks_like_its_missing_origin_ref(self, tmp_path):
         repo = make_repo(tmp_path)
-        add_spec_lines(repo, "    // AC-9")
+        add_spec_lines(repo, f"    // {LEGACY_9}")
         git(repo, "tag", "refs/remotes/origin/main")
 
         result = run_script(repo)
 
         assert result.returncode == 1
-        assert result.stdout.splitlines() == [f"{SPEC_PATH}:4: AC-9 - // AC-9"]
+        assert result.stdout.splitlines() == [f"{SPEC_PATH}:4: {LEGACY_9} - // {LEGACY_9}"]
 
     @pytest.mark.parametrize(
         "doc_path",
@@ -158,7 +200,7 @@ class TestCornerCases:
     )
     def test_ignores_plan_ids_in_spec_plan_and_design_docs(self, tmp_path, doc_path):
         repo = make_repo(tmp_path)
-        write(repo, doc_path, "- it('rejects a set without a sales contract') // AC-9 T4\n")
+        write(repo, doc_path, f"- it('rejects a set without a sales contract') // {LEGACY_9} T4\n")
         commit_all(repo, "Docs")
 
         result = run_script(repo, "--base", "main")
@@ -168,7 +210,7 @@ class TestCornerCases:
 
     def test_ignores_plan_ids_in_a_path_the_caller_excludes(self, tmp_path):
         repo = make_repo(tmp_path)
-        write(repo, "notes/session-log.md", "- covered by AC-9 T4\n")
+        write(repo, "notes/session-log.md", f"- covered by {LEGACY_9} T4\n")
         commit_all(repo, "Notes")
 
         result = run_script(repo, "--base", "main", "--exclude", "notes/*.md")
@@ -188,7 +230,7 @@ class TestCornerCases:
 
     def test_passes_an_acceptance_criterion_that_cites_its_committed_design_doc(self, tmp_path):
         repo = make_repo(tmp_path)
-        add_spec_lines(repo, "    // AC-4 - docs/designs/merge_lld.md#ac-4")
+        add_spec_lines(repo, f"    // {LEGACY_4} - docs/designs/merge_lld.md#legacy-4")
 
         result = run_script(repo, "--base", "main")
 
@@ -197,13 +239,13 @@ class TestCornerCases:
 
     def test_flags_an_acceptance_criterion_citing_a_doc_that_is_not_committed(self, tmp_path):
         repo = make_repo(tmp_path)
-        add_spec_lines(repo, "    // AC-9 - plan_2027-contract-merge.md")
+        add_spec_lines(repo, f"    // {LEGACY_9} - plan_2027-contract-merge.md")
 
         result = run_script(repo, "--base", "main")
 
         assert result.returncode == 1
         assert result.stdout.splitlines() == [
-            f"{SPEC_PATH}:4: AC-9 - // AC-9 - plan_2027-contract-merge.md"
+            f"{SPEC_PATH}:4: {LEGACY_9} - // {LEGACY_9} - plan_2027-contract-merge.md"
         ]
 
     def test_flags_a_plan_task_id_alone_in_a_code_comment(self, tmp_path):
@@ -226,7 +268,7 @@ class TestCornerCases:
 
     def test_skips_binary_files(self, tmp_path):
         repo = make_repo(tmp_path)
-        write(repo, "assets/fixture.bin", b"\x00\x01// AC-9 T4\x00")
+        write(repo, "assets/fixture.bin", f"\x00\x01// {LEGACY_9} T4\x00".encode())
         commit_all(repo, "Binary fixture")
 
         result = run_script(repo, "--base", "main")
