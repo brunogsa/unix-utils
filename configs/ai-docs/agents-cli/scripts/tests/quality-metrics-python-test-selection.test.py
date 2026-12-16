@@ -3,6 +3,8 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
 TESTS = Path(__file__).resolve().parent
 SCRIPTS = TESTS.parent
 sys.path.insert(0, str(SCRIPTS))
@@ -11,16 +13,35 @@ from quality_metrics.mutation_python import measure_python_mutation
 from quality_metrics.python_test_selection import ImportedFile, copy_into_mutants, imported_file
 
 
-def test_selects_the_test_loading_a_hyphenated_script_with_its_canonical_module_name():
-    test_texts = {
-        "tools/tests/canonical.test.py": '''runpy.run_path("pin-pr-snapshot.py", run_name="pin-pr-snapshot")''',
-        "tools/tests/aliased.test.py": '''runpy.run_path("pin-pr-snapshot.py", run_name="pin_pr_snapshot")''',
-        "tools/tests/subprocess.test.py": '''subprocess.run(["pin-pr-snapshot.py", "pin-pr-snapshot"])''',
-    }
+@pytest.mark.parametrize("script, accepted, rejected", [
+    pytest.param(
+        "pin-pr-snapshot.py",
+        'runpy.run_path("pin-pr-snapshot.py", run_name="pin-pr-snapshot")',
+        [
+            'runpy.run_path("pin-pr-snapshot.py", run_name="pin_pr_snapshot")',
+            'subprocess.run(["pin-pr-snapshot.py", "pin-pr-snapshot"])',
+        ],
+        id="canonical runpy name",
+    ),
+    pytest.param(
+        "collect-ci-evidence.py",
+        'importlib.util.spec_from_file_location("collect-ci-evidence", SCRIPT)',
+        ['importlib.util.spec_from_file_location("ci_evidence", "collect-ci-evidence.py")'],
+        id="canonical importlib name",
+    ),
+    pytest.param(
+        "metrics/measuring.py",
+        "from metrics import (\n    other, measuring as reader,\n)\n",
+        ["from other import measuring\n", "from metrics import other\nmeasuring = None\n"],
+        id="grouped import from the owning package",
+    ),
+])
+def test_selects_only_tests_that_load_the_module_at_its_mutation_import_root(script, accepted, rejected):
+    selected = "tools/tests/selected.test.py"
+    test_texts = {f"tools/tests/rejected_{index}.test.py": source for index, source in enumerate(rejected)}
+    test_texts[selected] = accepted
 
-    assert imported_file("tools/pin-pr-snapshot.py", test_texts) == ImportedFile(
-        Path("tools"), ["tools/tests/canonical.test.py"],
-    )
+    assert imported_file(f"tools/{script}", test_texts) == ImportedFile(Path("tools"), [selected])
 
 
 def test_leaves_a_hyphenated_script_with_only_subprocess_tests_uncovered(tmp_path):
@@ -35,29 +56,6 @@ def test_leaves_a_hyphenated_script_with_only_subprocess_tests_uncovered(tmp_pat
     assert [(item["file"], item["line"], item["status"]) for item in result["surviving_mutants"]] == [
         (path, 2, "no coverage"),
     ]
-
-
-def test_selects_a_path_loaded_script_by_its_canonical_import_name():
-    test_texts = {
-        "tools/tests/collect.test.py": '''importlib.util.spec_from_file_location("collect-ci-evidence", SCRIPT)''',
-        "tools/tests/alias.test.py": '''importlib.util.spec_from_file_location("ci_evidence", "collect-ci-evidence.py")''',
-    }
-
-    assert imported_file("tools/collect-ci-evidence.py", test_texts) == ImportedFile(
-        Path("tools"), ["tools/tests/collect.test.py"],
-    )
-
-
-def test_selects_the_test_that_imports_the_module_from_its_package():
-    test_texts = {
-        "tools/tests/grouped.test.py": "from metrics import (\n    other, measuring as reader,\n)\n",
-        "tools/tests/other.test.py": "from other import measuring\n",
-        "tools/tests/mentioned.test.py": "from metrics import other\nmeasuring = None\n",
-    }
-
-    assert imported_file("tools/metrics/measuring.py", test_texts) == ImportedFile(
-        Path("tools"), ["tools/tests/grouped.test.py"],
-    )
 
 
 def test_real_mutmut_kills_a_changed_line_mutant_in_the_pinned_snapshot_script(tmp_path):
