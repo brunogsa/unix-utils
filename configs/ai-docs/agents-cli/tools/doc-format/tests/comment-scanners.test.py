@@ -1,7 +1,5 @@
-import json
 import os
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -193,9 +191,7 @@ def test_missing_scanner_reports_the_target_and_install_command(local_node, monk
 
     monkeypatch.delenv("NODE_PATH", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
-    adapter = tmp_path / "read-typescript-comments.js"
-    shutil.copy2(typescript.ADAPTER, adapter)
-    monkeypatch.setattr(typescript, "ADAPTER", adapter)
+    monkeypatch.setattr(typescript, "SCANNER_MODULE", tmp_path / "typescript.py")
     monkeypatch.setattr(typescript, "NODE_MODULES", tmp_path / "node_modules")
     target = str(tmp_path / "fixture.ts")
     with pytest.raises(typescript.TypeScriptScannerError, match="no TypeScript with a JS scanner API") as error:
@@ -247,45 +243,19 @@ Module._resolveFilename = function (request, ...rest) {
 """
 
 
-def run_bridge(tmp_path, node_options=(), bridge_args=(), request=""):
-    from comment_format.typescript import ADAPTER
+def test_bridge_reports_the_target_when_every_typescript_lookup_throws(
+    local_node, tmp_path, monkeypatch,
+):
+    from comment_format import typescript
 
-    env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path)}
-    if "NODE_V8_COVERAGE" in os.environ:
-        env["NODE_V8_COVERAGE"] = os.environ["NODE_V8_COVERAGE"]
-    return subprocess.run(
-        ["node", *node_options, str(ADAPTER), *bridge_args],
-        input=request,
-        env=env,
-        cwd=tmp_path,
-        capture_output=True,
-        encoding="utf-8",
-        timeout=10,
-    )
-
-
-def test_bridge_exits_2_naming_the_target_when_every_typescript_lookup_throws(local_node, tmp_path):
     preload = tmp_path / "hide-typescript.js"
     preload.write_text(HIDE_TYPESCRIPT_PRELOAD)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("NODE_OPTIONS", "--require ./hide-typescript.js")
     target = str(tmp_path / "fixture.ts")
-    result = run_bridge(
-        tmp_path,
-        node_options=("--require", str(preload)),
-        request=json.dumps({"file": target, "text": "// example"}),
-    )
-    assert (result.returncode, result.stdout) == (2, "")
-    assert result.stderr == (
+    with pytest.raises(typescript.TypeScriptScannerError) as error:
+        typescript.scan_typescript_comments("// example", target)
+    assert str(error.value) == (
         f"no TypeScript with a JS scanner API found for {target} - "
-        "run install.sh, or 'npm install' in this script's own directory\n"
-    )
-
-
-def test_bridge_help_describes_its_request_reply_and_exit_codes(local_node, tmp_path):
-    result = run_bridge(tmp_path, bridge_args=("--help",))
-    assert (result.returncode, result.stderr) == (0, "")
-    assert result.stdout == (
-        "Usage: node read-typescript-comments.js < request.json\n"
-        "Input: UTF-8 JSON object with file and text strings.\n"
-        "Output: JSON comment ranges measured in UTF-16 code units.\n"
-        "Exit: 0 on success or 2 if the TypeScript scanner is unavailable.\n"
+        "run install.sh, or 'npm install' in this script's own directory"
     )

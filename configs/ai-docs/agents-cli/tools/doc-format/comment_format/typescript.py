@@ -8,9 +8,54 @@ from pathlib import Path
 from .lexing import CommentRange
 
 
-ADAPTER = Path(__file__).with_name("read-typescript-comments.js")
 NODE_MODULES = Path(__file__).resolve().parent.parent / "node_modules"
 INSTALLED_TOOL_PATHS = Path(__file__).resolve().parents[3] / "hooks" / "lib" / "installed_tool_paths.py"
+SCANNER_MODULE = Path(__file__).resolve()
+
+TYPESCRIPT_SCANNER = """
+const { readFileSync } = require('node:fs');
+const { createRequire } = require('node:module');
+const { resolve } = require('node:path');
+
+function loadScanner(from) {
+  try {
+    const candidate = createRequire(from)('typescript');
+    if (typeof candidate?.createScanner === 'function' && candidate.ScriptTarget) {
+      return candidate;
+    }
+  } catch {}
+  return null;
+}
+
+function scanComments(ts, text) {
+  const scanner = ts.createScanner(ts.ScriptTarget.Latest, false, ts.LanguageVariant.Standard, text);
+  const syntax = ts.SyntaxKind;
+  const ranges = [];
+  const templateBraces = [];
+
+  // The lexer needs an explicit rescan at the end of each template interpolation.
+  function trackToken(kind) {
+    if (kind === syntax.SingleLineCommentTrivia || kind === syntax.MultiLineCommentTrivia) {
+      ranges.push({ start: scanner.getTokenPos(), end: scanner.getTextPos() });
+    } else if (kind === syntax.TemplateHead || kind === syntax.TemplateMiddle) {
+      templateBraces.push(true);
+    } else if (kind === syntax.OpenBraceToken) {
+      templateBraces.push(false);
+    } else if (kind === syntax.CloseBraceToken && templateBraces.pop()) {
+      trackToken(scanner.reScanTemplateToken(false));
+    }
+  }
+
+  for (let kind = scanner.scan(); kind !== syntax.EndOfFileToken; kind = scanner.scan()) {
+    trackToken(kind);
+  }
+  return ranges;
+}
+
+const { file, text } = JSON.parse(readFileSync(0, 'utf8'));
+const ts = loadScanner(process.argv[1]) || loadScanner(resolve(file));
+process.stdout.write(JSON.stringify(ts ? scanComments(ts, text) : null));
+"""
 
 
 def _load_installed_tool_paths():
@@ -76,7 +121,7 @@ def _decode_ranges(text: str, response: str, file: str | Path) -> list[CommentRa
 def scan_typescript_comments(text: str, file: str | Path) -> list[CommentRange]:
     try:
         result = subprocess.run(
-            ["node", str(ADAPTER)],
+            ["node", "--input-type=commonjs", "--eval", TYPESCRIPT_SCANNER, str(SCANNER_MODULE)],
             input=json.dumps({"file": str(file), "text": text}),
             encoding="utf-8",
             capture_output=True,
@@ -88,4 +133,9 @@ def scan_typescript_comments(text: str, file: str | Path) -> list[CommentRange]:
     if result.returncode:
         detail = result.stderr.rstrip() or f"TypeScript scanner exited {result.returncode} for {file}"
         raise TypeScriptScannerError(detail)
+    if result.stdout == "null":
+        raise TypeScriptScannerError(
+            f"no TypeScript with a JS scanner API found for {file} - "
+            "run install.sh, or 'npm install' in this script's own directory"
+        )
     return _decode_ranges(text, result.stdout, file)
