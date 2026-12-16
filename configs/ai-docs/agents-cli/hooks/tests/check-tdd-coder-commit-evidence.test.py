@@ -2850,6 +2850,50 @@ class TestCaptureCallInsideAPipeOrChain:
         assert check_commit(tmp_path, command=command, cwd=str(git_repo(tmp_path))) is None
 
 
+CAPTURE_CALL_START = f"{CAPTURE_SCRIPT_CALL} --label {RUN_LABEL} --log /tmp/red-{RUN_LABEL}.txt"
+EXPORT_SCREEN = "which the export screen counts as a possible commit"
+
+
+class TestCaptureCallFreeText:
+    @pytest.mark.parametrize(
+        "free_text",
+        [
+            "--kind NEVER-RED --reason 'the parser already reads the env var'",
+            "--kind NEVER-RED --reason='the loader already skips export lines'",
+            "--kind RED --note 'runner declared in pytest.ini, checked before the commit'",
+            "--kind RED --note 'runner resolves its cache under HOME'",
+        ],
+        ids=["reason-naming-env", "attached-reason-naming-export", "note-naming-commit", "note-naming-an-exported-name"],
+    )
+    def test_should_let_a_capture_run_through_on_its_first_run_whatever_words_its_reason_or_note_text_holds(
+        self, tmp_path, free_text
+    ):
+        command = f"{CAPTURE_CALL_START} {free_text} -- 'pytest tests/test_parser.py'"
+
+        assert check_commit(tmp_path, command=command, cwd=str(git_repo(tmp_path))) is None
+
+    @pytest.mark.parametrize(
+        "test_command",
+        ["'env FOO=1 pytest tests/test_parser.py'", "'pytest --note x; git commit -m x'"],
+        ids=["command-exporting-a-variable", "command-naming-note-before-a-commit"],
+    )
+    def test_should_still_screen_the_test_command_a_capture_run_executes(self, tmp_path, test_command):
+        command = f"{CAPTURE_CALL_START} --kind RED --note 'runner declared in pytest.ini' -- {test_command}"
+
+        possible_commit_reason(tmp_path, command)
+
+    def test_should_name_the_export_screen_and_its_word_before_the_missing_evidence_file(self, tmp_path):
+        reason = possible_commit_reason(tmp_path, "echo the parser reads the env var")
+
+        assert "`env`" in reason
+        assert 0 <= reason.find(EXPORT_SCREEN) < reason.find("does not exist")
+
+    def test_should_leave_the_export_screen_out_of_a_deny_it_did_not_cause(self, tmp_path):
+        reason = possible_commit_reason(tmp_path, COMMIT)
+
+        assert EXPORT_SCREEN not in reason
+
+
 def guard_chain_commit(paths):
     return f"git diff --cached --quiet && git add {paths} && git commit {TEST_COMMIT_MESSAGE}"
 
