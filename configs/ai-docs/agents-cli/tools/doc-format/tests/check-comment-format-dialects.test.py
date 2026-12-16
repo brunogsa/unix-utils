@@ -22,30 +22,6 @@ def test_report_the_over_cap_line_of_a_block_comment(checker):
     assert "WIDTH 2:" in checker.check(file).out
 
 
-def test_read_no_comment_out_of_a_url_held_in_a_string_value(checker):
-    file = checker.put(
-        "url.jsonc",
-        lines(
-            "{",
-            '  "aggregatorEndpoint": "http://example.com/collapse/records/into/one/billed/unit"',
-            "}",
-        ),
-    )
-    assert "WIDTH" not in checker.check(file).out
-
-
-def test_exit_0_on_a_file_whose_only_long_line_is_a_string_value(checker):
-    file = checker.put(
-        "url-exit.jsonc",
-        lines(
-            "{",
-            '  "aggregatorEndpoint": "http://example.com/collapse/records/into/one/billed/unit"',
-            "}",
-        ),
-    )
-    assert checker.check(file).status == 0
-
-
 def raw_string_file(checker):
     return checker.put(
         "raw.go",
@@ -71,30 +47,6 @@ def test_report_the_over_cap_line_of_a_block_comment_in_go(checker):
         lines("package billing", "", f"/* {AGGREGATOR} */", "const BilledUnits = 1"),
     )
     assert "WIDTH 3:" in checker.check(file).out
-
-
-def test_read_no_comment_out_of_a_url_held_in_an_interpreted_string(checker):
-    file = checker.put(
-        "url.go",
-        lines(
-            "package billing",
-            "",
-            'var aggregatorEndpoint = "http://example.com/collapse/records/into/one"',
-        ),
-    )
-    assert "WIDTH" not in checker.check(file).out
-
-
-def test_exit_0_on_a_file_whose_only_long_line_is_an_interpreted_string(checker):
-    file = checker.put(
-        "url-exit.go",
-        lines(
-            "package billing",
-            "",
-            'var aggregatorEndpoint = "http://example.com/collapse/records/into/one"',
-        ),
-    )
-    assert checker.check(file).status == 0
 
 
 def test_still_report_the_comment_that_follows_a_rune_literal_holding_a_slash(checker):
@@ -252,21 +204,18 @@ def heredoc_file(checker):
     )
 
 
-def test_report_the_over_cap_line_of_a_hash_line_comment(checker):
+@pytest.mark.parametrize(
+    ("filename", "prefix"),
+    [
+        pytest.param("hash.tf", "#", id="hash"),
+        pytest.param("slash.tf", "//", id="double-slash"),
+    ],
+)
+def test_report_an_over_cap_terraform_line_comment(checker, filename, prefix):
     file = checker.put(
-        "hash.tf",
+        filename,
         lines(
-            'resource "aws_instance" "web" {', f"  # {AGGREGATOR}", "  count = 1", "}"
-        ),
-    )
-    assert "WIDTH 2:" in checker.check(file).out
-
-
-def test_report_the_over_cap_line_of_a_slash_line_comment(checker):
-    file = checker.put(
-        "slash.tf",
-        lines(
-            'resource "aws_instance" "web" {', f"  // {AGGREGATOR}", "  count = 1", "}"
+            'resource "aws_instance" "web" {', f"  {prefix} {AGGREGATOR}", "  count = 1", "}"
         ),
     )
     assert "WIDTH 2:" in checker.check(file).out
@@ -305,28 +254,58 @@ def test_resume_reporting_once_the_heredoc_terminator_is_reached(checker):
     assert "WIDTH 3" not in output
 
 
-def test_read_no_comment_out_of_an_interpolated_string(checker):
-    file = checker.put(
-        "url.tf",
-        lines(
-            "locals = {",
-            '  endpoint = "http://example.com/collapse/records/${var.name}/one#unit"',
-            "}",
+JSONC_URL_STRING = lines(
+    "{",
+    '  "aggregatorEndpoint": "http://example.com/collapse/records/into/one/billed/unit"',
+    "}",
+)
+GO_URL_STRING = lines(
+    "package billing",
+    "",
+    'var aggregatorEndpoint = "http://example.com/collapse/records/into/one"',
+)
+
+
+@pytest.mark.parametrize(
+    ("filename", "source"),
+    [
+        pytest.param("url.jsonc", JSONC_URL_STRING, id="jsonc-url"),
+        pytest.param("url.go", GO_URL_STRING, id="go-interpreted-url"),
+        pytest.param(
+            "url.tf",
+            lines(
+                "locals = {",
+                '  endpoint = "http://example.com/collapse/records/${var.name}/one#unit"',
+                "}",
+            ),
+            id="terraform-interpolation",
         ),
-    )
+        pytest.param(
+            "escape.tf",
+            lines(
+                "locals = {",
+                '  message = "a quoted \\" tail padded past the cap # not a comment"',
+                "}",
+            ),
+            id="terraform-escaped-quote",
+        ),
+    ],
+)
+def test_ignore_apparent_comments_inside_quoted_strings(checker, filename, source):
+    file = checker.put(filename, source)
     assert "WIDTH" not in checker.check(file).out
 
 
-def test_read_no_comment_out_of_a_string_holding_an_escaped_quote(checker):
-    file = checker.put(
-        "escape.tf",
-        lines(
-            "locals = {",
-            '  message = "a quoted \\" tail padded past the cap # not a comment"',
-            "}",
-        ),
-    )
-    assert "WIDTH" not in checker.check(file).out
+@pytest.mark.parametrize(
+    ("filename", "source"),
+    [
+        pytest.param("url-exit.jsonc", JSONC_URL_STRING, id="jsonc-url"),
+        pytest.param("url-exit.go", GO_URL_STRING, id="go-interpreted-url"),
+    ],
+)
+def test_exit_0_when_only_a_quoted_url_exceeds_the_width_limit(checker, filename, source):
+    file = checker.put(filename, source)
+    assert checker.check(file).status == 0
 
 
 LIMITS_URL = "https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/cloudwatch_limits_cwl.html"

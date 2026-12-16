@@ -3,6 +3,8 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from comment_checker_support import (
@@ -588,16 +590,30 @@ def test_print_nothing_when_a_re_flow_preserved_every_comment_word(checker):
     assert checker.loss_of(file).out == ""
 
 
-def test_report_a_dropped_backtick_code_span_as_one_token(checker):
-    file = checker.committed(
-        "codespan",
-        "codespan.py",
-        lines(
-            SHEBANG, "# Pass `--changed-only` to skip the untouched lines.", "VALUE = 1"
+@pytest.mark.parametrize(
+    ("stem", "before", "after", "lost_token"),
+    [
+        pytest.param(
+            "codespan",
+            "# Pass `--changed-only` to skip the untouched lines.",
+            "# Skip the untouched lines.",
+            "`--changed-only`",
+            id="backtick-code-span-as-one-token",
         ),
-        lines(SHEBANG, "# Skip the untouched lines.", "VALUE = 1"),
+        pytest.param(
+            "negation",
+            "# A blocked gate does not stop its sibling hooks.",
+            "# A blocked gate stops its sibling hooks.",
+            "not",
+            id="three-letter-negation",
+        ),
+    ],
+)
+def test_report_a_dropped_comment_token(checker, stem, before, after, lost_token):
+    file = checker.committed(
+        stem, f"{stem}.py", lines(SHEBANG, before, "VALUE = 1"), lines(SHEBANG, after, "VALUE = 1"),
     ).file
-    assert "CONTENT-LOSS `--changed-only`" in checker.loss_of(file).out
+    assert f"CONTENT-LOSS {lost_token}" in checker.loss_of(file).out
 
 
 def test_print_nothing_when_a_re_wrap_split_a_backtick_span_across_lines(checker):
@@ -938,18 +954,6 @@ def test_report_the_leading_word_of_a_comment_deleted_wholesale(checker):
 def test_report_the_closing_word_of_a_comment_deleted_wholesale(checker):
     file = deleted_loss(checker).file
     assert "CONTENT-LOSS replays" in checker.loss_of(file).out
-
-
-def test_report_a_dropped_negation_despite_it_being_three_letters(checker):
-    file = checker.committed(
-        "negation",
-        "negation.py",
-        lines(
-            SHEBANG, "# A blocked gate does not stop its sibling hooks.", "VALUE = 1"
-        ),
-        lines(SHEBANG, "# A blocked gate stops its sibling hooks.", "VALUE = 1"),
-    ).file
-    assert "CONTENT-LOSS not" in checker.loss_of(file).out
 
 
 def test_still_exit_2_on_an_unlexable_file_without_skip_unknown(checker):
