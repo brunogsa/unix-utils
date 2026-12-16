@@ -224,6 +224,31 @@ def test_typescript_template_and_astral_characters_keep_comment_boundaries(local
     assert comment_slices("fixture.ts", source) == ["// \U0001f600", "/* final */"]
 
 
+def test_scanner_uses_its_typescript_install_when_the_input_has_an_incompatible_one(
+    local_node, monkeypatch, tmp_path,
+):
+    from comment_format import typescript
+
+    installed_typescript = typescript.installed_node_modules() / "typescript"
+    if not installed_typescript.is_dir():
+        pytest.skip("Install TypeScript beside the formatter")
+
+    scanner_dir = tmp_path / "formatter"
+    scanner_modules = scanner_dir / "node_modules"
+    scanner_modules.mkdir(parents=True)
+    (scanner_modules / "typescript").symlink_to(installed_typescript, target_is_directory=True)
+    input_dir = tmp_path / "project"
+    input_typescript = input_dir / "node_modules" / "typescript"
+    input_typescript.mkdir(parents=True)
+    (input_typescript / "index.js").write_text("module.exports = {};", encoding="utf-8")
+    monkeypatch.delenv("NODE_PATH", raising=False)
+    monkeypatch.setattr(typescript, "SCANNER_MODULE", scanner_dir / "typescript.py")
+    monkeypatch.setattr(typescript, "NODE_MODULES", tmp_path / "missing_modules")
+
+    source = "const ready = true; // recorded\n"
+    assert comment_slices(input_dir / "fixture.ts", source) == ["// recorded"]
+
+
 def test_missing_scanner_reports_the_target_and_install_command(local_node, monkeypatch, tmp_path):
     from comment_format import typescript
 
