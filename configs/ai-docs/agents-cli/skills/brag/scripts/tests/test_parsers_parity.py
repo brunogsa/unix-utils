@@ -19,7 +19,7 @@ Usage:
 import json
 import sys
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 SCRIPTS = Path(__file__).parent.parent
@@ -27,7 +27,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 sys.path.insert(0, str(SCRIPTS))
 
 from parse_gcal_mcp import parse_gcal_events  # noqa: E402
-from parse_ics import parse_ics_events  # noqa: E402
+from parse_ics import expand_rrule, parse_ics_events  # noqa: E402
 
 START = datetime(2026, 4, 13)
 END = datetime(2026, 4, 18)
@@ -49,6 +49,15 @@ class TestParserParity(unittest.TestCase):
     def test_ics_parser_matches_golden(self):
         result = parse_ics_events(str(ICS_FIXTURE), START, END)
         self.assertEqual(result, self.expected)
+
+
+class TestDailyRecurrence(unittest.TestCase):
+    def test_daily_rule_stops_after_the_requested_occurrences(self):
+        first_start = START.replace(hour=9, minute=30)
+
+        starts = expand_rrule(first_start, "FREQ=DAILY;COUNT=2", START, END)
+
+        self.assertEqual(starts, [first_start, first_start + timedelta(days=1)])
 
 
 if __name__ == "__main__":
