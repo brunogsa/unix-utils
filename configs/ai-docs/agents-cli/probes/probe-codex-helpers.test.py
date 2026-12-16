@@ -58,6 +58,21 @@ def test_should_leave_another_command_untouched(monkeypatch, tmp_path):
     assert command == ["claude", "--model", "opus"]
 
 
+def test_waits_for_a_fresh_session_before_yielding_the_pane(monkeypatch, tmp_path):
+    sleeps = []
+
+    def fake_run(argv, **_):
+        stdout = f"{PANE_ID}\n" if argv[1] == "new-window" else ""
+        return subprocess.CompletedProcess(argv, 0, stdout=stdout)
+
+    monkeypatch.setattr(codex_probe_helpers.subprocess, "run", fake_run)
+    monkeypatch.setattr(codex_probe_helpers.time, "sleep", sleeps.append)
+
+    with codex_probe_helpers.codex_session(work_dir=tmp_path) as session:
+        assert session == (PANE_ID, tmp_path)
+        assert sleeps == [codex_probe_helpers.CODEX_STARTUP_SECONDS]
+
+
 WINDOW_ID = "@3"
 
 
