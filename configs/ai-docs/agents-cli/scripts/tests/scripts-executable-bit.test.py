@@ -11,6 +11,7 @@ permission-denied every caller silently routes around.
 Usage:
   ./run-tests.py <this file>
 """
+import os
 import subprocess
 import unittest
 from pathlib import Path
@@ -101,6 +102,14 @@ def _starts_with_shebang(path):
 
 
 def _git_recorded_mode(relative_path):
+    """The mode git records for the file that runs: a tracked
+    symlink (mode 120000) runs its target, so the target's
+    recorded mode is the one that must be executable."""
+    link = REPO_ROOT / relative_path
+    if link.is_symlink():
+        target = Path(os.path.normpath(link.parent / os.readlink(link)))
+        return _git_recorded_mode(str(target.relative_to(REPO_ROOT)))
+
     staged = subprocess.run(
         ["git", "-C", str(REPO_ROOT), "ls-files", "-s", "--", relative_path],
         capture_output=True,
