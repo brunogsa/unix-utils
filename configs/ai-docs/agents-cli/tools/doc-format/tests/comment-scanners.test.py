@@ -9,6 +9,20 @@ FORMATTER = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(FORMATTER))
 
 
+@pytest.fixture(scope="module")
+def python_docstrings():
+    from comment_format import python
+
+    return python
+
+
+@pytest.fixture(scope="module")
+def typescript():
+    from comment_format import typescript
+
+    return typescript
+
+
 def comment_slices(file, text):
     from comment_format.languages import try_resolve_language
 
@@ -116,9 +130,7 @@ def test_python_docstrings_are_separate_from_assigned_or_formatted_strings():
     ]
 
 
-def test_docstring_rewrap_joins_prose_lines_without_crossing_paragraphs():
-    from comment_format.python import wrap_docstring
-
+def test_docstring_rewrap_joins_prose_lines_without_crossing_paragraphs(python_docstrings):
     lines = [
         '    """Send the next batch.',
         "",
@@ -129,7 +141,7 @@ def test_docstring_rewrap_joins_prose_lines_without_crossing_paragraphs():
         '    """',
     ]
 
-    assert wrap_docstring(lines, {2}, 37) == [
+    assert python_docstrings.wrap_docstring(lines, {2}, 37) == [
         '    """Send the next batch.',
         "",
         "    Retry the delivery after a",
@@ -141,12 +153,10 @@ def test_docstring_rewrap_joins_prose_lines_without_crossing_paragraphs():
     ]
 
 
-def test_docstring_rewrap_preserves_nonbreaking_spaces_in_words():
-    from comment_format.python import wrap_docstring
-
+def test_docstring_rewrap_preserves_nonbreaking_spaces_in_words(python_docstrings):
     lines = ['    """Send the service\u00a0update with the next batch."""']
 
-    assert wrap_docstring(lines, {0}, 33) == [
+    assert python_docstrings.wrap_docstring(lines, {0}, 33) == [
         '    """Send the service\u00a0update',
         '    with the next batch."""',
     ]
@@ -215,20 +225,17 @@ def local_node(monkeypatch):
             monkeypatch.delenv(key)
 
 
-def test_typescript_template_and_astral_characters_keep_comment_boundaries(local_node):
-    from comment_format.typescript import installed_node_modules
-
-    if not (installed_node_modules() / "typescript").is_dir() and not os.environ.get("NODE_PATH"):
+def test_typescript_template_and_astral_characters_keep_comment_boundaries(local_node, typescript):
+    has_typescript = (typescript.installed_node_modules() / "typescript").is_dir()
+    if not has_typescript and not os.environ.get("NODE_PATH"):
         pytest.skip("Install TypeScript beside the formatter or supply NODE_PATH")
     source = 'const x = `\U0001f600${{nested: `value ${fn()}`}.nested} // literal`; // \U0001f600\r\n/* final */'
     assert comment_slices("fixture.ts", source) == ["// \U0001f600", "/* final */"]
 
 
 def test_scanner_uses_its_typescript_install_when_the_input_has_an_incompatible_one(
-    local_node, monkeypatch, tmp_path,
+    local_node, monkeypatch, tmp_path, typescript,
 ):
-    from comment_format import typescript
-
     installed_typescript = typescript.installed_node_modules() / "typescript"
     if not installed_typescript.is_dir():
         pytest.skip("Install TypeScript beside the formatter")
@@ -249,9 +256,7 @@ def test_scanner_uses_its_typescript_install_when_the_input_has_an_incompatible_
     assert comment_slices(input_dir / "fixture.ts", source) == ["// recorded"]
 
 
-def test_missing_scanner_reports_the_target_and_install_command(local_node, monkeypatch, tmp_path):
-    from comment_format import typescript
-
+def test_missing_scanner_reports_the_target_and_install_command(local_node, monkeypatch, tmp_path, typescript):
     monkeypatch.delenv("NODE_PATH", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setattr(typescript, "SCANNER_MODULE", tmp_path / "typescript.py")
@@ -268,30 +273,25 @@ def test_missing_scanner_reports_the_target_and_install_command(local_node, monk
     ["{}", "not json", '[{"start":1}]', '[{"start":0,"end":99}]', '[{"start":11,"end":12}]'],
     ids=["object", "not-json", "missing-end", "past-source", "mid-surrogate"],
 )
-def test_malformed_scanner_reply_is_rejected_instead_of_read_as_no_comments(response):
-    from comment_format.typescript import TypeScriptScannerError, _decode_ranges
-
-    with pytest.raises(TypeScriptScannerError, match="invalid TypeScript scanner response for f.ts"):
-        _decode_ranges('const a = "\U0001f600"; // x', response, "f.ts")
+def test_malformed_scanner_reply_is_rejected_instead_of_read_as_no_comments(response, typescript):
+    with pytest.raises(typescript.TypeScriptScannerError, match="invalid TypeScript scanner response for f.ts"):
+        typescript._decode_ranges('const a = "\U0001f600"; // x', response, "f.ts")
 
 
-def test_missing_node_reports_that_the_scanner_cannot_start(monkeypatch, tmp_path):
-    from comment_format.typescript import TypeScriptScannerError, scan_typescript_comments
-
+def test_missing_node_reports_that_the_scanner_cannot_start(monkeypatch, tmp_path, typescript):
     monkeypatch.setenv("PATH", str(tmp_path))
-    with pytest.raises(TypeScriptScannerError, match="cannot start the TypeScript scanner for f.ts: .*'node'"):
-        scan_typescript_comments("// example", "f.ts")
+    diagnostic = "cannot start the TypeScript scanner for f.ts: .*'node'"
+    with pytest.raises(typescript.TypeScriptScannerError, match=diagnostic):
+        typescript.scan_typescript_comments("// example", "f.ts")
 
 
-def test_scanner_crash_without_stderr_reports_its_exit_status(monkeypatch, tmp_path):
-    from comment_format.typescript import TypeScriptScannerError, scan_typescript_comments
-
+def test_scanner_crash_without_stderr_reports_its_exit_status(monkeypatch, tmp_path, typescript):
     fake_node = tmp_path / "node"
     fake_node.write_text("#!/bin/sh\nexit 3\n")
     fake_node.chmod(0o755)
     monkeypatch.setenv("PATH", str(tmp_path))
-    with pytest.raises(TypeScriptScannerError, match="^TypeScript scanner exited 3 for f.ts$"):
-        scan_typescript_comments("// example", "f.ts")
+    with pytest.raises(typescript.TypeScriptScannerError, match="^TypeScript scanner exited 3 for f.ts$"):
+        typescript.scan_typescript_comments("// example", "f.ts")
 
 
 HIDE_TYPESCRIPT_PRELOAD = """\
@@ -307,10 +307,8 @@ Module._resolveFilename = function (request, ...rest) {
 
 
 def test_bridge_reports_the_target_when_every_typescript_lookup_throws(
-    local_node, tmp_path, monkeypatch,
+    local_node, tmp_path, monkeypatch, typescript,
 ):
-    from comment_format import typescript
-
     preload = tmp_path / "hide-typescript.js"
     preload.write_text(HIDE_TYPESCRIPT_PRELOAD)
     monkeypatch.chdir(tmp_path)
