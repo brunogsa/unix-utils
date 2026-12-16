@@ -367,6 +367,29 @@ def judge_citation(cited, name, is_quoted, target):
     return f"forwarded:{cited}:{signpost}" if signpost else None
 
 
+def unique_citations(line):
+    seen = set()
+    for cited, name, is_quoted in cited_names(line):
+        if (cited, name) in seen:
+            continue
+        seen.add((cited, name))
+        yield cited, name, is_quoted
+
+
+def citation_violation(path, skill_root, cited, name, is_quoted):
+    target = resolve_target(cited, path, skill_root)
+    if target is None or target.samefile(path):
+        return None
+
+    try:
+        return judge_citation(cited, name, is_quoted, target)
+    except (OSError, UnicodeDecodeError) as err:
+        message = input_readability.cannot_read_message(
+            "check-rule-citations.py", target, err
+        )
+        raise CannotReadError(message) from err
+
+
 def check(path, changed_only=False):
     """Unresolved citations in one file, as sorted
     (line_no, detail) rows.
@@ -383,28 +406,13 @@ def check(path, changed_only=False):
     """
     skill_root = find_skill_root(path)
     hits = []
-    seen = set()
     changed_lines = changed_line_numbers(path) if changed_only else None
 
     for line_no, line in iter_prose_lines(path):
         if changed_lines is not None and line_no not in changed_lines:
             continue
-        for cited, name, is_quoted in cited_names(line):
-            if (line_no, cited, name) in seen:
-                continue
-            seen.add((line_no, cited, name))
-
-            target = resolve_target(cited, path, skill_root)
-            if target is None or target.samefile(path):
-                continue
-
-            try:
-                detail = judge_citation(cited, name, is_quoted, target)
-            except (OSError, UnicodeDecodeError) as err:
-                message = input_readability.cannot_read_message(
-                    "check-rule-citations.py", target, err
-                )
-                raise CannotReadError(message) from err
+        for cited, name, is_quoted in unique_citations(line):
+            detail = citation_violation(path, skill_root, cited, name, is_quoted)
             if detail:
                 hits.append((line_no, detail))
 
@@ -436,6 +444,10 @@ def main(argv):
         print(unreadable, file=sys.stderr)
         return 2
 
+    return check_files(files, changed_only)
+
+
+def check_files(files, changed_only):
     # Every input's scope is resolved before any is reported, so
     # a later file with no scope exits 2 first.
     if changed_only:
@@ -472,6 +484,10 @@ def main(argv):
             )
             return 2
 
+    return print_reports(reports)
+
+
+def print_reports(reports):
     for path, hits in reports:
         if hits:
             print(f"== {path}")

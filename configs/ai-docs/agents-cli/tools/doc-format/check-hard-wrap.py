@@ -193,20 +193,8 @@ def is_continuable_prose(line):
     return True
 
 
-def find_hits(lines):
-    """(line_number, reason) for every line continuing the line
-    above it."""
-    hits = []
+def lines_outside_frontmatter_and_fences(lines):
     fence = (False, "", 0)
-    in_indented_code = False
-
-    # The innermost open list item's content column, 0 outside
-    # any list.
-    #
-    # It is what raises the code-block bar inside an item: four
-    # spaces under a bullet is that item's continuation text,
-    # not a code block.
-    list_content_column = 0
 
     # Frontmatter only exists as a leading block, so the opening
     # --- must be line 0; a bare --- anywhere else is a
@@ -222,81 +210,69 @@ def find_hits(lines):
         if FENCE.match(line):
             fence = toggle_fence(line.lstrip(), *fence)
             continue
-        if fence[0]:
-            continue
+        if not fence[0]:
+            yield i, line
 
-        is_blank = not line.strip()
+
+def inside_indented_code(line, previous, indent, code_column, was_in_code):
+    # Only a non-blank line can dedent out of an indented code block.
+    if not line.strip():
+        return was_in_code
+    if indent < code_column:
+        return False
+    # An indent directly under prose is a lazy continuation.
+    return was_in_code or not previous.strip()
+
+
+def update_list_column(line, indent, list_content_column):
+    if not line.strip():
+        return list_content_column
+    bullet_column = bullet_content_column(line)
+    if bullet_column is not None:
+        return bullet_column
+    return min(list_content_column, indent)
+
+
+def continuation_reason(line, previous):
+    if BULLET.match(line) or not is_continuable_prose(line):
+        return None
+    if is_setext_underline(line, previous):
+        return None
+
+    # Explicit Markdown hard breaks are visible in the render.
+    if previous.endswith(("  ", "\\")):
+        return None
+    if BULLET.match(previous):
+        return "continues-bullet"
+    if is_continuable_prose(previous):
+        return "continues-prose"
+    return None
+
+
+def find_hits(lines):
+    """(line_number, reason) for every line continuing the line
+    above it."""
+    hits = []
+    in_indented_code = False
+    list_content_column = 0
+
+    for i, line in lines_outside_frontmatter_and_fences(lines):
+        previous = lines[i - 1] if i else ""
         indent = indent_columns(line)
-        code_column = list_content_column + INDENTED_CODE_INDENT
-
-        left_indented_code = False
-        if in_indented_code:
-            # A blank line never closes an indented code block -
-            # only a non-blank line dedented back out of it
-            # does.
-            if not is_blank and indent < code_column:
-                in_indented_code = False
-                left_indented_code = True
-        elif not is_blank and indent >= code_column:
-            # Markdown opens an indented code block only where a
-            # paragraph could otherwise start, which is why the
-            # blank line above is part of the test.
-            #
-            # Directly under a paragraph line the same indent is
-            # a lazy continuation of it - the hard wrap this
-            # script exists to report, wearing an indent.
-            opens_a_block = i == 0 or not lines[i - 1].strip()
-            in_indented_code = opens_a_block
-
+        was_in_code = in_indented_code
+        in_indented_code = inside_indented_code(
+            line, previous, indent, list_content_column + INDENTED_CODE_INDENT, was_in_code
+        )
         if in_indented_code:
             continue
 
-        if not is_blank:
-            bullet_column = bullet_content_column(line)
-            if bullet_column is not None:
-                list_content_column = bullet_column
-            else:
-                # A line dedented past the innermost item's
-                # content column has left that item, so the bar
-                # drops back down with it.
-                list_content_column = min(list_content_column, indent)
-
-        if i == 0:
+        list_content_column = update_list_column(line, indent, list_content_column)
+        # Dedenting from a code block opens a new block.
+        if not i or was_in_code:
             continue
-
-        # The line that dedents out of a code block opens a new
-        # block, so it continues nothing - and the code line
-        # above it is not prose to be joined onto anyway.
-        if left_indented_code:
-            continue
-
-        # A bullet OPENS a block, so it is never a continuation
-        # of the line above it.
-        #
-        # A bullet flush against preceding prose is the
-        # bullet-gap concern check-bullet-gap.py owns, not a
-        # hard wrap.
-        if BULLET.match(line):
-            continue
-
-        previous = lines[i - 1]
-        if not is_continuable_prose(line):
-            continue
-
-        if is_setext_underline(line, previous):
-            continue
-
-        # Two trailing spaces and a trailing backslash are
-        # markdown's two explicit hard breaks - authored,
-        # visible in the render, and destroyed by joining.
-        # Only an UNMARKED break is a hard wrap.
-        if previous.endswith("  ") or previous.endswith("\\"):
-            continue
-
-        if BULLET.match(previous):
-            hits.append((i + 1, "continues-bullet"))
-        elif is_continuable_prose(previous):
-            hits.append((i + 1, "continues-prose"))
+        reason = continuation_reason(line, previous)
+        if reason is not None:
+            hits.append((i + 1, reason))
 
     return hits
 
@@ -386,6 +362,10 @@ def main(argv):
         print(unreadable, file=sys.stderr)
         return 2
 
+    return check_files(files, changed_only)
+
+
+def check_files(files, changed_only):
     # Every input's scope is resolved before any is reported, so
     # a later file with no scope exits 2 first.
     if changed_only:

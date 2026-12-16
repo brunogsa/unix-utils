@@ -158,44 +158,45 @@ def classify_lines(lines):
     return kinds
 
 
+def gap_reason(current, following, gap_chars, gap_words):
+    current_indent = indent_of(current)
+    following_indent = indent_of(following)
+    if current_indent is None or following_indent is None:
+        return None
+
+    # Why: team PR templates ship flush checklists that
+    # PR bodies must copy verbatim.
+    if TASK_ITEM.match(current) and TASK_ITEM.match(following):
+        return None
+
+    if current_indent > following_indent:
+        return "sub-bullet"
+
+    # A DEEPER next bullet is this bullet's own child - same
+    # group, no gap.
+    if current_indent < following_indent:
+        return None
+
+    chars, words = measure(current)
+    if chars > gap_chars or words > gap_words:
+        return f"over-80pct:{chars}c/{words}w"
+    return None
+
+
 def find_hits(lines, max_chars, max_words):
     """Bullet-gap hits in an already-split line list - the
     shared scan both check() and fix() run, so fixing can never
     drift from checking."""
     gap_chars = max_chars * GAP_RATIO
     gap_words = max_words * GAP_RATIO
-
     hits = []
     kinds = classify_lines(lines)
-
     for i in range(len(lines) - 1):
         if kinds[i] != "text":
             continue
-
-        cur = lines[i]
-        cur_indent = indent_of(cur)
-        next_indent = indent_of(lines[i + 1])
-        if cur_indent is None or next_indent is None:
-            continue
-
-        # Why: team PR templates ship flush checklists that
-        # PR bodies must copy verbatim.
-        if TASK_ITEM.match(cur) and TASK_ITEM.match(lines[i + 1]):
-            continue
-
-        if cur_indent > next_indent:
-            hits.append((i + 1, "sub-bullet"))
-            continue
-
-        # A DEEPER next bullet is this bullet's own child - same
-        # group, no gap.
-        if cur_indent < next_indent:
-            continue
-
-        chars, words = measure(cur)
-        if chars > gap_chars or words > gap_words:
-            hits.append((i + 1, f"over-80pct:{chars}c/{words}w"))
-
+        reason = gap_reason(lines[i], lines[i + 1], gap_chars, gap_words)
+        if reason is not None:
+            hits.append((i + 1, reason))
     return hits
 
 
@@ -284,7 +285,11 @@ def fix(path, max_chars, max_words, changed_only):
     return len(in_scope_hits(remaining, path, changed_only))
 
 
-def main(argv):
+class OptionError(Exception):
+    pass
+
+
+def parse_options(argv):
     max_chars, max_words = MAX_CHARS, MAX_WORDS
     fix_mode = False
     changed_only = False
@@ -309,18 +314,24 @@ def main(argv):
             files.extend(argv[i + 1:])
             break
         elif arg.startswith("-"):
-            print(f"check-bullet-gap.py: unknown opt: {arg}", file=sys.stderr)
-            return 2
+            raise OptionError(f"check-bullet-gap.py: unknown opt: {arg}")
         else:
             files.append(arg)
             i += 1
 
     if not files:
-        print(
+        raise OptionError(
             "usage: check-bullet-gap.py [--fix] [--changed-only] "
-            "[--max-chars N] [--max-words N] <file>...",
-            file=sys.stderr,
+            "[--max-chars N] [--max-words N] <file>..."
         )
+    return max_chars, max_words, fix_mode, changed_only, files
+
+
+def main(argv):
+    try:
+        max_chars, max_words, fix_mode, changed_only, files = parse_options(argv)
+    except OptionError as err:
+        print(err, file=sys.stderr)
         return 2
 
     unreadable = input_readability.first_unreadable_input("check-bullet-gap.py", files)
@@ -338,13 +349,15 @@ def main(argv):
             print(f"check-bullet-gap.py: {err}", file=sys.stderr)
             return 2
 
+    operation = fix if fix_mode else check
+    return run_on_files(operation, files, max_chars, max_words, changed_only)
+
+
+def run_on_files(operation, files, max_chars, max_words, changed_only):
     total = 0
     for path in files:
         try:
-            if fix_mode:
-                total += fix(path, max_chars, max_words, changed_only)
-            else:
-                total += check(path, max_chars, max_words, changed_only)
+            total += operation(path, max_chars, max_words, changed_only)
         except (OSError, UnicodeDecodeError) as err:
             message = input_readability.cannot_read_message(
                 "check-bullet-gap.py", path, err

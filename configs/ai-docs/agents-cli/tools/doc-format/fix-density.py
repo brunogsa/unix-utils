@@ -122,6 +122,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 
@@ -187,16 +188,9 @@ def measure(text):
     return len(s), len(s.split())
 
 
-def caps_for_line(line, prose_chars, prose_words, bullet_chars, bullet_words):
-    """The (chars, words) cap pair `line` is measured
-    against - the bullet pair when `line` matches
-    BULLET_MARKER (the same shape check-density.py's own
-    is_bullet test uses), the prose pair otherwise.
-    Classifies on the raw line, before measure()'s strips,
-    matching check-density.py's own order."""
-    if BULLET_MARKER.match(line):
-        return bullet_chars, bullet_words
-    return prose_chars, prose_words
+class DensityCaps(NamedTuple):
+    prose: tuple[int, int]
+    bullet: tuple[int, int]
 
 
 def is_first_half_balanced(first_half):
@@ -235,32 +229,12 @@ def second_half_prefix(line):
     return line[: len(line) - len(line.lstrip(" \t"))]
 
 
-def candidate_splits(line, max_chars, max_words):
-    """Every safe (first_half, second_half) split of `line`,
-    best first.
-
-    "Safe" rejects a remainder that already starts with a
-    markdown structural token - re-marking it as a sub-bullet
-    would double its marker or nest it under the wrong parent -
-    and rejects a first half that would strand an unclosed "(",
-    "[", or an odd number of "`" code-span delimiters, breaking
-    a bracket pair or code span across the split. Among the safe
-    candidates, one where both halves land at/under the caps
-    sorts first; ties (and the no-candidate-fits-both-caps case)
-    break on how evenly the split balances the two halves, in
-    characters.
-
-    Each half is measured exactly as it will be emitted, prefix
-    included, so a candidate ranked as fitting both caps still
-    fits once written. Empty when `line` is a shape
-    second_half_prefix refuses outright.
-    """
+def safe_splits(line):
     prefix = second_half_prefix(line)
     if prefix is None:
-        return []
+        return
     marker = BULLET_MARKER.match(line)
     marker_end = marker.end() if marker else 0
-    safe = []
 
     for m in BOUNDARY.finditer(line):
         # A paragraph's halves become two paragraphs, and only a
@@ -281,20 +255,18 @@ def candidate_splits(line, max_chars, max_words):
         if not is_first_half_balanced(first):
             continue
 
-        second = prefix + remainder
-        first_chars, first_words = measure(first)
-        second_chars, second_words = measure(second)
-        both_under_cap = (
-            first_chars <= max_chars
-            and first_words <= max_words
-            and second_chars <= max_chars
-            and second_words <= max_words
-        )
-        balance = abs(first_chars - second_chars)
-        safe.append((0 if both_under_cap else 1, balance, first, second))
+        yield first, prefix + remainder
 
-    safe.sort(key=lambda candidate: candidate[:2])
-    return [(first, second) for _, _, first, second in safe]
+
+def split_score(split, max_chars, max_words):
+    first, second = split
+    first_chars, first_words = measure(first)
+    second_chars, second_words = measure(second)
+    exceeds_cap = (
+        max(first_chars, second_chars) > max_chars
+        or max(first_words, second_words) > max_words
+    )
+    return exceeds_cap, abs(first_chars - second_chars)
 
 
 def split_line(line, max_chars, max_words):
@@ -304,18 +276,20 @@ def split_line(line, max_chars, max_words):
     yields three, the blank line between the halves being what
     makes the second one a paragraph of its own instead of a
     hard wrap of the first."""
-    candidates = candidate_splits(line, max_chars, max_words)
-    if not candidates:
+    best = min(
+        safe_splits(line),
+        key=lambda split: split_score(split, max_chars, max_words),
+        default=None,
+    )
+    if best is None:
         return None
-    first, second = candidates[0]
+    first, second = best
     if BULLET_MARKER.match(line):
         return [first, second]
     return [first, "", second]
 
 
-def get_density_hits(
-    path, prose_chars, prose_words, bullet_chars, bullet_words, changed_only
-):
+def get_density_hits(path, caps, changed_only):
     """Parse check-density.py's <line>:<chars>:<words> rows
     for one file.
 
@@ -333,13 +307,13 @@ def get_density_hits(
     args = [
         str(DENSITY_SCRIPT),
         "--max-chars",
-        str(prose_chars),
+        str(caps.prose[0]),
         "--max-words",
-        str(prose_words),
+        str(caps.prose[1]),
         "--bullet-chars",
-        str(bullet_chars),
+        str(caps.bullet[0]),
         "--bullet-words",
-        str(bullet_words),
+        str(caps.bullet[1]),
     ]
     if changed_only:
         args.append("--changed-only")
@@ -358,7 +332,7 @@ def get_density_hits(
     return hits
 
 
-def split_pass(path, prose_chars, prose_words, bullet_chars, bullet_words, changed_only):
+def split_pass(path, caps, changed_only):
     """One bottom-to-top split pass over the file's current
     density hits.
 
@@ -367,16 +341,10 @@ def split_pass(path, prose_chars, prose_words, bullet_chars, bullet_words, chang
     hits below it - the same guarantee check-bullet-gap.py's
     fix() relies on - so a single pass over one
     density-check's hit list is always enough per pass.
-
-    Each hit line picks its own cap pair via caps_for_line - a
-    prose hit and a bullet hit in the same file are never
-    measured against the same caps.
     """
-    hits = get_density_hits(
-        path, prose_chars, prose_words, bullet_chars, bullet_words, changed_only
-    )
+    hits = get_density_hits(path, caps, changed_only)
     if not hits:
-        return [], False
+        return []
 
     with open(path, encoding="utf-8") as fh:
         raw = fh.read()
@@ -387,9 +355,7 @@ def split_pass(path, prose_chars, prose_words, bullet_chars, bullet_words, chang
     residue = []
     for line_no, chars, words in sorted(hits, reverse=True):
         line = lines[line_no - 1]
-        max_chars, max_words = caps_for_line(
-            line, prose_chars, prose_words, bullet_chars, bullet_words
-        )
+        max_chars, max_words = caps.bullet if BULLET_MARKER.match(line) else caps.prose
         replacement = split_line(line, max_chars, max_words)
         if replacement is None:
             residue.append((line_no, chars, words))
@@ -401,10 +367,10 @@ def split_pass(path, prose_chars, prose_words, bullet_chars, bullet_words, chang
         with open(path, "w", encoding="utf-8") as fh:
             fh.write("\n".join(lines) + ("\n" if trailing_newline else ""))
 
-    return residue, changed
+    return residue
 
 
-def converge(path, prose_chars, prose_words, bullet_chars, bullet_words, changed_only):
+def converge(path, caps, changed_only):
     """Alternate bullet-gap --fix and a split pass until a pass
     changes nothing, capped at MAX_ITERATIONS - see the module
     docstring for why a single split pass isn't always enough
@@ -429,9 +395,9 @@ def converge(path, prose_chars, prose_words, bullet_chars, bullet_words, changed
         str(BULLET_GAP_SCRIPT),
         "--fix",
         "--max-chars",
-        str(bullet_chars),
+        str(caps.bullet[0]),
         "--max-words",
-        str(bullet_words),
+        str(caps.bullet[1]),
     ]
     if changed_only:
         bullet_gap_args.append("--changed-only")
@@ -447,9 +413,7 @@ def converge(path, prose_chars, prose_words, bullet_chars, bullet_words, changed
                 f"fix-density.py: check-bullet-gap.py --fix failed for "
                 f"{path}: {bullet_gap_result.stderr.strip()}"
             )
-        residue, _ = split_pass(
-            path, prose_chars, prose_words, bullet_chars, bullet_words, changed_only
-        )
+        residue = split_pass(path, caps, changed_only)
 
         with open(path, encoding="utf-8") as fh:
             current_content = fh.read()
@@ -464,26 +428,25 @@ def converge(path, prose_chars, prose_words, bullet_chars, bullet_words, changed
     return residue
 
 
-def main(argv):
-    prose_chars, prose_words = PROSE_MAX_CHARS, PROSE_MAX_WORDS
-    bullet_chars, bullet_words = BULLET_MAX_CHARS, BULLET_MAX_WORDS
+class OptionError(Exception):
+    pass
+
+
+def parse_options(argv):
+    values = {
+        "--max-chars": PROSE_MAX_CHARS,
+        "--max-words": PROSE_MAX_WORDS,
+        "--bullet-chars": BULLET_MAX_CHARS,
+        "--bullet-words": BULLET_MAX_WORDS,
+    }
     changed_only = False
     files = []
 
     i = 0
     while i < len(argv):
         arg = argv[i]
-        if arg == "--max-chars":
-            prose_chars = int(argv[i + 1])
-            i += 2
-        elif arg == "--max-words":
-            prose_words = int(argv[i + 1])
-            i += 2
-        elif arg == "--bullet-chars":
-            bullet_chars = int(argv[i + 1])
-            i += 2
-        elif arg == "--bullet-words":
-            bullet_words = int(argv[i + 1])
+        if arg in values:
+            values[arg] = int(argv[i + 1])
             i += 2
         elif arg == "--changed-only":
             changed_only = True
@@ -492,18 +455,28 @@ def main(argv):
             files.extend(argv[i + 1 :])
             break
         elif arg.startswith("-"):
-            print(f"fix-density.py: unknown opt: {arg}", file=sys.stderr)
-            return 2
+            raise OptionError(f"fix-density.py: unknown opt: {arg}")
         else:
             files.append(arg)
             i += 1
 
     if not files:
-        print(
+        raise OptionError(
             "usage: fix-density.py [--max-chars N] [--max-words N] "
-            "[--bullet-chars N] [--bullet-words N] [--changed-only] <file>...",
-            file=sys.stderr,
+            "[--bullet-chars N] [--bullet-words N] [--changed-only] <file>..."
         )
+    caps = DensityCaps(
+        (values["--max-chars"], values["--max-words"]),
+        (values["--bullet-chars"], values["--bullet-words"]),
+    )
+    return caps, changed_only, files
+
+
+def main(argv):
+    try:
+        caps, changed_only, files = parse_options(argv)
+    except OptionError as err:
+        print(err, file=sys.stderr)
         return 2
 
     unreadable = input_readability.first_unreadable_input("fix-density.py", files)
@@ -516,19 +489,19 @@ def main(argv):
     if changed_only:
         try:
             for path in files:
-                get_density_hits(
-                    path, prose_chars, prose_words, bullet_chars, bullet_words, changed_only
-                )
+                get_density_hits(path, caps, changed_only)
         except RuntimeError as err:
             print(str(err), file=sys.stderr)
             return 2
 
+    return fix_files(files, caps, changed_only)
+
+
+def fix_files(files, caps, changed_only):
     total_residue = 0
     for path in files:
         try:
-            residue = converge(
-                path, prose_chars, prose_words, bullet_chars, bullet_words, changed_only
-            )
+            residue = converge(path, caps, changed_only)
         except (OSError, UnicodeDecodeError) as err:
             message = input_readability.cannot_read_message(
                 "fix-density.py", path, err
