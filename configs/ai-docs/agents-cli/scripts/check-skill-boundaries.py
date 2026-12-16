@@ -24,18 +24,22 @@ FIXTURE_PATH = re.compile(
     r"""(?:'[\w./-]+'|"[\w./-]+")(?:\s*/\s*(?:'[\w./-]+'|"[\w./-]+"))*""")
 
 
+def is_source_file(path):
+    if path.suffix.lower() in SOURCE_EXTENSIONS:
+        return True
+    if path.suffix or not os.access(path, os.X_OK):
+        return False
+    with path.open("rb") as stream:
+        return stream.read(2) == b"#!"
+
+
 def source_files(directory):
     for base, folders, names in os.walk(directory):
         folders[:] = sorted(name for name in folders if name not in GENERATED_DIRS)
         for name in sorted(names):
             path = Path(base) / name
-            if path.suffix.lower() not in SOURCE_EXTENSIONS:
-                if path.suffix or not os.access(path, os.X_OK):
-                    continue
-                with path.open("rb") as stream:
-                    if stream.read(2) != b"#!":
-                        continue
-            yield path
+            if is_source_file(path):
+                yield path
 
 
 def path_owner(path, names):
@@ -51,7 +55,7 @@ def path_owner(path, names):
 
 
 class PublicBoundary:
-    def __init__(self, names):
+    def __init__(self, names: set[str]):
         self.names = names
         choices = "|".join(re.escape(name) for name in sorted(names, key=len, reverse=True))
         provider = rf"(?<![\w-])(?P<skill>{choices})(?![\w-])"
@@ -108,29 +112,43 @@ def evidence_kind(relative, line, historical):
     return None
 
 
-def inspect_source(source, directory, boundary, show_data):
-    relative = source.relative_to(directory)
-    text = source.read_text()
-    lines = text.splitlines()
-    filters = path_filters(source, text)
+def classify_source_lines(relative, lines, filters):
     historical = False
     for number, line in enumerate(lines, 1):
         if not line.startswith("  "):
             historical = "at capture time" in line.lower()
         kind = ("path filter" if number in filters
                 else evidence_kind(relative, line, historical))
+        yield number, line, kind
+
+
+def classify_dependencies(relative, line, kind, boundary):
+    owner = relative.parts[0]
+    targets = boundary.dependencies(line, owner)
+    actual_line = FIXTURE_PATH.sub("", line) if "tests" in relative.parts else line
+    actual = targets if actual_line == line else boundary.dependencies(actual_line, owner)
+    for target in targets:
+        yield target, kind if target in actual else "temporary test input"
+
+
+def inspect_source(source, directory, boundary, show_data):
+    relative = source.relative_to(directory)
+    text = source.read_text()
+    lines = text.splitlines()
+    filters = path_filters(source, text)
+    for number, line, kind in classify_source_lines(relative, lines, filters):
         if kind and not show_data:
             continue
-        owner = relative.parts[0]
-        targets = boundary.dependencies(line, owner)
-        actual_line = FIXTURE_PATH.sub("", line) if "tests" in relative.parts else line
-        actual = targets if actual_line == line else boundary.dependencies(actual_line, owner)
-        for target in targets:
-            classification = kind if target in actual else "temporary test input"
+        for target, classification in classify_dependencies(relative, line, kind, boundary):
             if classification and not show_data:
                 continue
             label = classification or "private dependency"
             yield classification, f"{relative}:{number}: {label}: {target}"
+
+
+def inspect_skill(skill, directory, boundary, show_data):
+    for source in source_files(skill):
+        yield from inspect_source(source, directory, boundary, show_data)
 
 
 def main():
@@ -145,11 +163,10 @@ def main():
     boundary = PublicBoundary({skill.name for skill in skills})
     count = 0
     for skill in skills:
-        for source in source_files(skill):
-            for kind, issue in inspect_source(source, directory, boundary, args.show_data):
-                print(issue)
-                if not kind:
-                    count += 1
+        for kind, issue in inspect_skill(skill, directory, boundary, args.show_data):
+            print(issue)
+            if not kind:
+                count += 1
     print(f"{count} private dependencies across {len(skills)} skills")
     return int(count != 0)
 

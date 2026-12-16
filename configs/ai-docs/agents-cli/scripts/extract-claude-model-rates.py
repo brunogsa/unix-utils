@@ -64,25 +64,35 @@ def load_catalog_text(binary_path):
     return raw.decode("utf-8", errors="replace")
 
 
+def quoted_string_end(text, start, boundary):
+    quote = text[start]
+    index = start + 1
+    while index < boundary:
+        if text[index] == "\\":
+            index += 2
+            continue
+        if text[index] == quote:
+            return index + 1
+        index += 1
+    return None
+
+
 def find_matching_bracket(text, open_index):
     """The index of the `}`/`]` closing text[open_index],
     skipping over quoted strings (with escapes) so a bracket
     character inside a string never mismatches the count."""
     open_char = text[open_index]
     depth = 0
-    in_string = None
     i = open_index
     while i < len(text):
         char = text[i]
-        if in_string:
-            if char == "\\":
-                i += 2
-                continue
-            if char == in_string:
-                in_string = None
-        elif char in "\"'":
-            in_string = char
-        elif char in "{[":
+        if char in "\"'":
+            end = quoted_string_end(text, i, len(text))
+            if end is None:
+                break
+            i = end
+            continue
+        if char in "{[":
             depth += 1
         elif char in "}]":
             depth -= 1
@@ -110,6 +120,20 @@ def parse_flat_rate_object(body):
     return rates
 
 
+def next_field(text, start, boundary):
+    while start < boundary and not (text[start].isalpha() or text[start] == "_"):
+        start += 1
+    if start >= boundary:
+        return None
+    name_end = start + 1
+    while name_end < boundary and (text[name_end].isalnum() or text[name_end] == "_"):
+        name_end += 1
+    value_start = text.index(":", name_end, boundary) + 1
+    while text[value_start] in " \t\n":
+        value_start += 1
+    return text[start:name_end], value_start
+
+
 def parse_pricing_tiers(text):
     """`{tier_name:{...flat rate object...}, ...}` ->
     {tier_name: rates}."""
@@ -117,28 +141,14 @@ def parse_pricing_tiers(text):
         raise ExtractError("pricing_tiers value does not start with '{'")
     tiers_end = find_matching_bracket(text, 0)
     tiers = {}
-    i = 1
-    while i < tiers_end:
-        char = text[i]
-        if char in " \t\n,":
-            i += 1
-            continue
-        if not (char.isalpha() or char == "_"):
-            i += 1
-            continue
-        name_end = i
-        while name_end < tiers_end and (text[name_end].isalnum() or text[name_end] == "_"):
-            name_end += 1
-        tier_name = text[i:name_end]
-        colon = text.index(":", name_end, tiers_end)
-        value_start = colon + 1
-        while text[value_start] in " \t\n":
-            value_start += 1
+    cursor = 1
+    while (field := next_field(text, cursor, tiers_end)) is not None:
+        tier_name, value_start = field
         if text[value_start] != "{":
             raise ExtractError(f"pricing_tiers.{tier_name} value is not an object")
         value_end = find_matching_bracket(text, value_start)
         tiers[tier_name] = parse_flat_rate_object(text[value_start + 1 : value_end])
-        i = value_end + 1
+        cursor = value_end + 1
     return tiers, tiers_end
 
 
@@ -149,14 +159,9 @@ def skip_value(text, start, boundary):
     unquoted word)."""
     char = text[start]
     if char in "\"'":
-        i = start + 1
-        while i < boundary:
-            if text[i] == "\\":
-                i += 2
-                continue
-            if text[i] == char:
-                return i + 1
-            i += 1
+        end = quoted_string_end(text, start, boundary)
+        if end is not None:
+            return end
         raise ExtractError(f"unterminated string starting at offset {start}")
     if char in "{[":
         return find_matching_bracket(text, start) + 1
@@ -173,29 +178,15 @@ def parse_model_entry(text, entry_start, entry_end):
     `id:"..."` inside one of them is never read as the model's
     own id."""
     entry = {}
-    i = entry_start + 1
-    while i < entry_end:
-        char = text[i]
-        if char in " \t\n,":
-            i += 1
-            continue
-        if not (char.isalpha() or char == "_"):
-            i += 1
-            continue
-        key_end = i
-        while key_end < entry_end and (text[key_end].isalnum() or text[key_end] == "_"):
-            key_end += 1
-        key = text[i:key_end]
-        colon = text.index(":", key_end, entry_end)
-        value_start = colon + 1
-        while text[value_start] in " \t\n":
-            value_start += 1
+    cursor = entry_start + 1
+    while (field := next_field(text, cursor, entry_end)) is not None:
+        key, value_start = field
         value_end = skip_value(text, value_start, entry_end)
         if key == "id":
             entry["id"] = parse_string_literal(text[value_start:value_end])
         elif key == "pricing":
             entry["pricing_raw"] = text[value_start:value_end]
-        i = value_end
+        cursor = value_end
     return entry
 
 
