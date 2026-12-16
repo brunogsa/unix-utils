@@ -476,9 +476,7 @@ def _read_file_message(path, is_path_expanded, state, is_git_dir_moved):
     return _read_message_file(path, state, is_git_dir_moved)
 
 
-def read_commit(stage, values, state):
-    """Return the Commit a git commit stage surely records, or
-    None."""
+def _commit_options_in_stage(stage):
     if not stage.is_sure or len(stage.heredoc_keys) > 1:
         return None
     words = stage.words
@@ -489,6 +487,17 @@ def read_commit(stage, values, state):
     options = _read_commit_options(words[index + 1 :])
     if options is None:
         return None
+    return index, is_git_dir_moved, options
+
+
+def read_commit(stage, values, state):
+    """Return the Commit a git commit stage surely records, or
+    None."""
+    parsed_stage = _commit_options_in_stage(stage)
+    if parsed_stage is None:
+        return None
+    words = stage.words
+    index, is_git_dir_moved, options = parsed_stage
     values_by_kind, options_end, file_word_indexes = options
     messages, files = values_by_kind["message"], values_by_kind["file"]
     file_positions = {index + 1 + word_index for word_index in file_word_indexes}
