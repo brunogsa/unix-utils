@@ -1,8 +1,7 @@
 # parse-fences.py - CommonMark code-fence state machine.
 #
-# The Python twin of parse-fences.awk. Load it with
-# importlib.util.spec_from_file_location, since a hyphenated
-# name cannot be imported.
+# Load it with importlib.util.spec_from_file_location because
+# a hyphenated name cannot be imported.
 #
 # Usage:
 #   toggle_fence(text, in_fence, fence_char, fence_len)
@@ -14,9 +13,7 @@
 # find_unclosed_fence returns the opener line number, or None.
 #
 # scan_fence_events returns (one FenceEvent per line, the line
-# number of a fence still open at the end or None). It mirrors
-# the awk twin's per-line variables, including its
-# fence_indent=1 mode.
+# number of a fence still open at the end or None).
 #
 # A fence opens on 3+ backticks or tildes at column 0.
 #
