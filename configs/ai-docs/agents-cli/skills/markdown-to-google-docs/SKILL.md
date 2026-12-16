@@ -69,24 +69,24 @@ It prints `image refs: N; embedded media in docx: M` and exits non-zero when the
 
 #### House style (the default, no flags needed)
 
-The command above applies three bundled assets, so every doc looks the same without hand-tuning:
+The command applies the bundled reference document and two Python filters for consistent formatting.
 
 - `assets/reference.docx` - pandoc reference doc copied from a house-style Google Doc.
   - Poppins Light body, 1.12 line height, and 0.5in side and 0.75in top/bottom margins.
 
   - 6pt after a paragraph or a list, and no gap inside a list.
 
-- `assets/tablebullets.lua` - converts tables without merged cells to bullets and rejects tables with merged cells.
+- `scripts/tablebullets.py` converts tables to bullets and rejects merged cells.
   - Each row becomes a top-level bullet holding its first cell; each other column becomes a sub-bullet `<header>: <value>`, skipping empty cells.
 
   - A table caption becomes a paragraph before the list.
 
   - A Google Docs table is hard to read and edit at doc width, and its rows don't scan like a list.
 
-- `assets/listend.lua` - tags the last paragraph of each top-level list item, sub-bullets included, as "List End".
+- `scripts/listend.py` tags the last paragraph of each top-level list item as "List End", including nested bullets.
   - A gap then follows each item and none falls inside it.
 
-The filters run in that order: tablebullets, then listend.
+Table conversion runs first so the list filter can tag items created from tables.
 
 - **Override:** `--reference-doc PATH` and repeatable `--lua-filter PATH` replace the matching default rather than append to it.
   - A path that is not a file exits with `house-style file not found: ...`.

@@ -240,8 +240,8 @@ class MainPipelineTest(unittest.TestCase):
         self.assertEqual(self.pandoc_calls(), [
             ["pandoc", "-f", "markdown-implicit_figures-raw_html",
              "--reference-doc", str(ASSETS / "reference.docx"),
-             "--lua-filter", str(ASSETS / "tablebullets.lua"),
-             "--lua-filter", str(ASSETS / "listend.lua"),
+             "--filter", str(SCRIPT.parent / "tablebullets.py"),
+             "--filter", str(SCRIPT.parent / "listend.py"),
              self.out_md, "-o", self.out_docx]])
 
     def test_a_given_reference_doc_replaces_only_the_bundled_one_keeping_the_bundled_filters(self):
@@ -251,8 +251,8 @@ class MainPipelineTest(unittest.TestCase):
         self.assertEqual(self.pandoc_calls(), [
             ["pandoc", "-f", "markdown-implicit_figures-raw_html",
              "--reference-doc", str(reference_doc),
-             "--lua-filter", str(ASSETS / "tablebullets.lua"),
-             "--lua-filter", str(ASSETS / "listend.lua"),
+             "--filter", str(SCRIPT.parent / "tablebullets.py"),
+             "--filter", str(SCRIPT.parent / "listend.py"),
              self.out_md, "-o", self.out_docx]])
 
     def test_a_given_lua_filter_replaces_the_bundled_filters_keeping_the_bundled_reference_doc(self):

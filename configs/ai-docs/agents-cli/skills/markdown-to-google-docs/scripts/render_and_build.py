@@ -20,10 +20,7 @@ What this does:
      Pandoc then finds the files from any working directory.
   3. Width-constrain every image.
      Wide diagrams would otherwise overflow the page.
-  4. Run pandoc to emit a .docx with all images embedded,
-     styled by the bundled reference doc and Lua filters
-     unless a flag replaces them.
-  5. Count the media parts in the .docx against the image
+  4. Count the media parts in the .docx against the image
      refs, and exit non-zero when the two differ, since a
      missing part means the Google Doc would lose an image.
 
@@ -68,12 +65,10 @@ CODE_RE = re.compile(
     r"|(?<!`)(?P<ticks>`+)(?!`)(?:(?!\n[ \t]*\n).)+?(?<!`)(?P=ticks)(?!`)",
     re.DOTALL | re.MULTILINE)
 
-# The house style used when no --reference-doc or --lua-filter
-# is given. Paths resolve from this file, so any home works.
-ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
+SCRIPTS_DIR = Path(__file__).resolve().parent
+ASSETS_DIR = SCRIPTS_DIR.parent / "assets"
 BUNDLED_REFERENCE_DOC = ASSETS_DIR / "reference.docx"
-BUNDLED_LUA_FILTERS = [ASSETS_DIR / "tablebullets.lua",
-                       ASSETS_DIR / "listend.lua"]
+BUNDLED_FILTERS = [SCRIPTS_DIR / "tablebullets.py", SCRIPTS_DIR / "listend.py"]
 
 
 def sub_image_refs_outside_code(text, repl):
@@ -138,8 +133,8 @@ def parse_args():
                     help="docx whose styles pandoc copies "
                          "(default: bundled assets/reference.docx)")
     ap.add_argument("--lua-filter", action="append", default=None,
-                    help="pandoc Lua filter; repeat to run several, in order "
-                         "(default: bundled tablebullets.lua, then listend.lua)")
+                    help="Pandoc Lua filter replacing the bundled Python filters. "
+                         "Repeat to run several in order.")
     return ap.parse_args()
 
 
@@ -151,9 +146,11 @@ def get_house_style_pandoc_args(reference_doc, lua_filters):
 
     # A given flag replaces its bundled default, never appends.
     reference_doc = reference_doc or str(BUNDLED_REFERENCE_DOC)
-    lua_filters = lua_filters or [str(path) for path in BUNDLED_LUA_FILTERS]
+    filters = [("--lua-filter", path) for path in lua_filters or []]
+    if not filters:
+        filters = [("--filter", str(path)) for path in BUNDLED_FILTERS]
     pairs = [("--reference-doc", reference_doc)]
-    pairs += [("--lua-filter", path) for path in lua_filters]
+    pairs += filters
     missing = [path for _, path in pairs if not Path(path).is_file()]
     if missing:
         sys.exit(f"house-style file not found: {', '.join(missing)}")

@@ -58,7 +58,7 @@ Function names represent orchestrator actions. Numbered comments match nodes in 
 def publish(markdown):                                           # 1 ·
     check_dependencies()                                         # 2 ·
     while True:
-        # 3 · Step 1 · Defaults apply reference.docx, tablebullets.lua, then listend.lua.
+        # 3 · Step 1 · Defaults apply reference.docx, tablebullets.py, then listend.py.
         docx = render_and_build(markdown)
         if embedded_media(docx) == image_refs(markdown):         # 4 ·
             break

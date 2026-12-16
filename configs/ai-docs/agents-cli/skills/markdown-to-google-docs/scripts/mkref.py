@@ -10,11 +10,7 @@ Usage:
     --print-default-data-file reference.docx
   mkref.py default-ref.docx out.docx [body]
 
-The body size is in half-points (21 = 10.5pt). Build with
-  pandoc ... --reference-doc out.docx \\
-    --lua-filter tablebullets.lua --lua-filter listend.lua
-since only listend.lua tags the last paragraph of each list
-item as "List End".
+The body size is in half-points (21 = 10.5pt).
 """
 import re
 import sys

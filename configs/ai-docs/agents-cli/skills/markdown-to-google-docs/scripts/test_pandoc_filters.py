@@ -1,28 +1,17 @@
 #!/usr/bin/env python3
-# test_lua_filters.py: runs the real pandoc with each Lua filter
-# in ../assets and checks where the custom-style Divs land.
-#
-# Needs the pandoc binary; a missing one fails every test.
-#
-# Usage:
-#   python3 test_lua_filters.py
-#   pytest test_lua_filters.py
-#
-# stdout: unittest results
-# exit: 0 when every test passes, 1 otherwise
 import subprocess
 import unittest
 from pathlib import Path
 
-ASSETS = Path(__file__).resolve().parent.parent / "assets"
-LIST_END = ASSETS / "listend.lua"
-TABLE_BULLETS = ASSETS / "tablebullets.lua"
+SCRIPTS = Path(__file__).resolve().parent
+LIST_END = SCRIPTS / "listend.py"
+TABLE_BULLETS = SCRIPTS / "tablebullets.py"
 
 
-def native(markdown, lua_filter=None):
+def native(markdown, pandoc_filter=None):
     """Pandoc's native AST for markdown, through one filter
     when one is given."""
-    filter_args = ["--lua-filter", str(lua_filter)] if lua_filter else []
+    filter_args = ["--filter", str(pandoc_filter)] if pandoc_filter else []
     result = subprocess.run(
         ["pandoc", "-f", "markdown", "-t", "native", *filter_args],
         input=markdown, capture_output=True, text=True, check=True)
@@ -58,6 +47,12 @@ class ListEndTest(unittest.TestCase):
         output = native("> - a\n> - b\n", LIST_END)
 
         self.assertNotIn("List End", output)
+
+    def test_tags_the_final_item_of_a_nested_ordered_list(self):
+        output = native("1. a\n   1. sub\n   2. final\n", LIST_END)
+
+        self.assertIn('Plain [ Str "sub" ]', output)
+        self.assertRegex(output, styled_para("List End", "final"))
 
 
 class TableBulletsTest(unittest.TestCase):
@@ -102,6 +97,13 @@ class TableBulletsTest(unittest.TestCase):
             "| **UAT-01** | `SAS` | [Pedido 4512](https://example.com/pedidos/4512) |\n",
             "- **UAT-01**\n  - ERP: `SAS`\n"
             "  - Pedido: [Pedido 4512](https://example.com/pedidos/4512)\n")
+
+    def test_strips_formatting_from_a_multiword_header_label(self):
+        self.assertBecomesBullets(
+            "| UAT | **Order** `status` [details](https://example.com) |\n"
+            "|---|---|\n"
+            "| UAT-01 | Ready |\n",
+            "- UAT-01\n  - Order status details: Ready\n")
 
     def test_turns_the_caption_into_a_paragraph_before_the_list(self):
         self.assertBecomesBullets(
