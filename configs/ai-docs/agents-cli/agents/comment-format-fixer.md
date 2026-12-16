@@ -54,16 +54,16 @@ Line numbers, if the caller supplies any, are stale the moment you edit - re-run
 - Fixing the script means teaching it to REPAIR the case correctly. It NEVER means raising `--max-chars`/`--max-lines`, broadening an exemption, or making the checker stop reporting.
   - That is silencing the check: it ships the defect the rule exists to catch and drops the guard for everyone.
 
-- After any edit to the checker or its `comment_format/` modules, run both suites below and leave both green.
-  - `node --test ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/tests/check-comment-format.test.js`.
-  - Run the Python suites with the repo runner:
+- After any edit to the checker or its `comment_format/` modules, run the suites below and leave them green.
 
-    ```bash
-    ~/unix-utils/run-tests.py \
-      ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/tests/comment-cli.test.py \
-      ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/tests/comment-rules.test.py \
-      ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/tests/comment-scanners.test.py
-    ```
+  ```bash
+  ~/unix-utils/run-tests.py \
+    ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/tests/check-comment-format.test.py \
+    ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/tests/check-comment-format-dialects.test.py \
+    ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/tests/comment-cli.test.py \
+    ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/tests/comment-rules.test.py \
+    ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/tests/comment-scanners.test.py
+  ```
 
   - A fixer that regresses the checker breaks every future caller, which costs far more than the line it was fixing.
 
