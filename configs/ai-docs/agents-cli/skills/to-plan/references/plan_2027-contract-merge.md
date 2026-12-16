@@ -97,10 +97,6 @@ The Integrator returns one SALES agreement per 2027 B2C school by merging its Ve
 - On the v1 GET routes, events and orders, any violation rejects the whole agreement through one `SalesAgreementRejectedError` (422, non-retryable) with one callback classifier.
   - The v2 SKU routes are the exception (Tasks 29 and 31): an agreement-level code answers 422, while a SKU-level code drops only its SKU.
 
-  - That SKU becomes one `data.errors` entry on the v2 listing and a 400 on its v2 detail.
-
-- Work ships as small vertical PRs in the order the HOW interview fixed, so BKO can test ALFA on QA early.
-
 ```mermaid
 flowchart TD
   subgraph trust_public["trust: public internet"]
@@ -135,12 +131,9 @@ flowchart TD
 
 Trade-offs the diagram cannot show:
 
-- The v2 algorithm gets its own base and never subclasses the Protheus bases of the v1 algorithm.
-  - The GAMA SKU use case does not extend them, and base edits would leak into the v1 algorithm.
+- The v2 algorithm gets its own base and never subclasses the Protheus bases of the v1 algorithm, so base edits cannot leak into the v1 algorithm.
 
 - The new `isSupplementary` field changes every SKU hash, so one UPDATE wave follows the first sync of each agreement; accepted, no migration.
-
-- Scripts run locally against the deployed HTTP API, so they also exercise the middleware and the cache key.
 
 ---
 ## Threat Model
@@ -215,26 +208,18 @@ Technical failures while reading related contracts follow a different path: the 
 The base use case owns the whole pipeline; each brand child only fetches its contracts and maps them to `ContractInput`. Every box marked « pure » is a function in `core/src/modules/sales-agreements/shared/merge-contracts/`, one per file, with no I/O, logger or config read.
 
 - Violations accumulate inside each stop and are thrown together, so on the v1 routes, events and orders one 422 names every problem found so far.
-  - On the v2 SKU routes, an agreement-level violation still answers that one 422, while each SKU-level violation is reported under its SKU (Task 31).
 
 - The mandatory-field check runs first and short-circuits, because the later stops cannot reason about a contract with no id or a line with no SKU code.
   - It also rejects a blank or out-of-range `targetUser`, because the repeated-line merge and the B2C merge both branch on it.
 
   - The v2 SKU routes are the exception for `targetUser`, which does not short-circuit there (Task 31).
 
-  - On those routes the base drops every line of that SKU code before `mergeRepeatedSkuLines` and reports the violation under the SKU.
-
 - On B2C, every check runs before the merge, over one index of the contract set's lines by kit-level SKU code. The merge then only folds input already known to be valid.
-
-- Unpacking runs only on the SKU paths, so grades are always derived from kit-level and standalone SKUs.
 
 - The merged agreement, nothing unpacked yet, feeds two SKU branches.
   - v1 routes, product sync and orders: `validateSkuShrinkStatus`, `unpackSalesAgreementKits` and `stripShrinkStatus` under the brand unpacking flags or `forceProductUnpacking`, unchanged.
-    - This hook leaves together with the v1 unpacking when ADR 29's retirement of it lands.
 
   - v2 routes (`/v2/.../skus` and `/v2/.../skus/{sku}`): the merged SKUs become a `SkuOfferSources`, which the unchanged `buildSkuOffersV2` explodes into offers. The v2 base on `origin/main` runs no `validateSkuBonification`, so this branch skips it.
-
-  - The v2 branch reads nested kit child details whatever the ALFA and BETA flags, keeps kits and keeps `isShrinked` (Task 29).
 
   - Task 29 builds the v2 branch, and Task 31 sets how SKU-level violations and the grade clash behave on the v2 routes.
 
@@ -312,9 +297,6 @@ flowchart TD
 - `validateSkuLines` checks Remessa coverage and quantity at kit level, staff placement and Venda or Bonificado line
   conflicts. With the supplementary flag on, it also checks for misplaced supplementary items.
 
-- `mergeB2CContracts` raises `MergeInputNotB2CError` for B2B input. `translateB2BContract` uses Protheus's
-  `isSupplementary` value, defaulting to false when absent.
-
 #### Project the caller-specific output
 
 ```mermaid
@@ -331,9 +313,6 @@ flowchart TD
 ```
 
 - Agreement listing emits one entry per grade code and includes bonified counts for all four target users.
-
-- The v1 SKU branch uses `FEAT_FLAG_SKU_BONIFICATION_VALIDATION_ENABLED` for bonification and the brand-specific
-  `FEAT_FLAG_SALES_AGREEMENT_PRODUCT_UNPACKING_*_ENABLED` flag or `forceProductUnpacking` for unpacking.
 
 - `SkuOfferSources` retains `isShrinked` and `nestedChildSkusByKit`. Its `salesContractLegacyId` is the Venda ID
   and its `skuViolations` holds one entry per dropped SKU.
@@ -804,9 +783,7 @@ describe("contract merge scripts", () => {
 
 AC-1 also covers events and orders staying on today's behavior; that part rides on the tests of the v1 algorithm rename (T2) running unchanged and on the fork titles of T12 and T13 that keep the v1 algorithm while the enablement constant is false.
 
-AC-54, AC-58 and AC-59 are not provable by script unit tests alone, so each is also verified by a stage rehearsal of the replay, run by hand.
-
-The rehearsal runs on stage with the Task 20 branch deployed, because consumers stay on the v1 algorithm until Task 20 flips the enablement constant. Its commands and output go in the Task 20 PR description (the ALFA enablement).
+AC-54, AC-58 and AC-59 are not provable by script unit tests alone, so each is also verified by a stage rehearsal of the replay, run by hand with the Task 20 branch deployed, because consumers stay on the v1 algorithm until Task 20 flips the enablement constant.
 
 ```
 // Stage rehearsal, run by hand against the stage account (not CI), evidence pasted in the enablement PR description
@@ -1147,8 +1124,6 @@ Also fork the Vela GAMA B2C order flow (`create-vela-order-gama-b2c-use-case`) t
 
 Each flow picks the v1 or v2 algorithm by the enablement constant Task 8 creates. Add order-flow tests on the v2 algorithm SKU format.
 
-Tasks 9 and 11 reuse that error for the Vela BETA B2C and Vela GAMA B2C order flows.
-
 **Commits (sketch, minimum)**: `integrator` - `feat(orders): translate a rejected agreement into a non-retryable order error`
 
 ### 14. [Done] BKO API key plumbing
@@ -1301,8 +1276,6 @@ It waits for Task 22 for the reason stated in Task 23.
 
 **Brief Description**: Stop throwing the terminal unsupported-business-model error for B2C in the GAMA hub sync, consume B2C in every year, and publish a 2027 one only while GAMA runs the v1 algorithm or when a Remessa exists.
 
-Once it lands, the GAMA B2C replay runs with the Task 18 replay script.
-
 **Commits (sketch, minimum)**: `integrator` - `feat(sales-agreements): consume B2C events in the GAMA hub sync`
 
 ### 27. BKO usage plan throttle
@@ -1314,8 +1287,6 @@ Once it lands, the GAMA B2C replay runs with the Task 18 replay script.
 **Brief Description**: Add a throttle of 5 requests per second with a burst of 10 to the BKO key's usage plan so it answers 429 above the limit. No daily or monthly quota count is set, because only rate and burst were decided.
 
 The usage plan is one `for_each` over every client, so the throttle needs a per-client attribute. Add an optional `throttle` attribute (`rate_limit`, `burst_limit`) to the `api_clients` object type with `optional(...)` and set it only on the `backoffice` entry in `terraform/api-gw.tf`. Apply it through a `dynamic "throttle_settings"` block in `aws_api_gateway_usage_plan.default` that renders only when the attribute is set.
-
-The scripts call with their own API key read from an environment variable, never the BKO key, so the BKO limit does not throttle them.
 
 **Commits (sketch, minimum)**: `integrator` - `feat(terraform): add a throttle to the BKO usage plan`
 
@@ -1413,11 +1384,6 @@ Interim behaviour, until Task 31 lands: any merge violation, agreement-level or 
 | `AGREEMENT_B2C_RELATED_CONTRACT_FETCH_FAILED` | Agreement | 422, no retry | 422, after the default retry |
 | `AGREEMENT_PROTHEUS_MANDATORY_FIELD_MISSING` | Agreement | 422 | 422 |
 
-- The 4 fetch-failure codes and the mandatory-field code answer 422 on the v2 GETs, so the client can retry.
-  - The event side is unchanged: there they stay a technical-error, retried, then sent to the DLQ.
-
-- In this task, the SKU-level codes of Task 31's table also answer 422 on both v2 routes, through the same whole-agreement rejection the v1 routes use.
-
 - LLD: update `docs/designs/sales-agreements_2027-contract-merge_lld.md` in the same PR.
 
 - Evidence: on QA and Stage, show separate cache entries with and without `contractMerge2` and the 422 on both v2 routes. Paste the commands and output in the PR description.
@@ -1443,8 +1409,6 @@ The v1 routes keep the whole-agreement 422 for every code.
 | `AGREEMENT_B2C_STAFF_SKU_OUTSIDE_SHIPMENT` | SKU | `data.errors` entry | 400 |
 | `AGREEMENT_INVALID_TARGET_USER` | SKU | `data.errors` entry | 400 |
 | `AGREEMENT_SKU_LINES_CONFLICT` (a grade clash is 2 offers instead, below) | SKU | `data.errors` entry | 400 |
-
-- So on the v2 routes only, the pipeline returns SKU-level violations per SKU and drops only those SKUs. The v1 routes keep the whole-agreement 422.
 
 - A SKU that breaks a merge rule is reported with that rule's code only, never with a v2 offer-build code such as `OFFER_CONFLICT_DIVERGENT_BONUSED`.
   - The merge rules run before the offer rules.
@@ -2004,7 +1968,6 @@ None.
 
 **Testable Acceptance criteria**:
 - AC-1, AC-4, AC-5, AC-6, AC-41, AC-42, AC-43: the e2e forks correctly, and QA shows separate cache entries and a 422.
-  - The guard asserts `contractMerge2` is in `cacheKeyParameters` for every GET in `terraform/api-gw/cached-api-methods.json`, and fails without it.
 
 **Verification**: `cd core && TZ=UTC NODE_OPTIONS='--experimental-vm-modules' yarn -s jest --maxWorkers=1 test/modules/sales-agreements/shared/controller.e2e.spec.ts` (core's `yarn test` ignores `*.e2e.*`, so it finds no test here), `yarn test` in `docs/`, and the QA commands pasted in the PR.
 
@@ -2126,8 +2089,6 @@ First confirm the GAMA hub supplementary field on a real payload. Extend the lib
 - `curl` of a sales-agreement GET on `https://integrator.qa.acme.example` with the new key returns 200, and with no key returns 403.
 - The same GET with the serverless caller key still returns 200.
 
-After merge, the key value goes to the BKO team, which switches from `uat_test` to the new key in its own repository (outside this plan).
-
 **Files (logical order)**:
 - `terraform/api-gw.tf` (the `backoffice` entry in the `api_clients` list)
 
@@ -2198,8 +2159,6 @@ After merge, the key value goes to the BKO team, which switches from `uat_test` 
   - A 504 on both calls is listed as a timeout that exists without the merge.
   - The report also lists the items the Backoffice and Meu Acme B2C validate, and each remaining rejection with its named business owner.
 
-- The report also lists, per agreement, the offers diff of `/v2/schools/{docNumber}/sales-agreements/{id}/skus` with and without `contractMerge2=true`.
-
 **Verification**: unit tests on report building, then one run on stage.
 
 **Files (logical order)**:
@@ -2248,8 +2207,6 @@ Before merge, deploy this branch to stage and run the replay rehearsal with the 
 
 **Verification**: e2e plus the deploy-day steps, after the hub lists the Remessa.
 
-Only GAMA B2B agreements replay at enablement. The GAMA B2C replay waits for Task 26 and runs with the Task 18 script.
-
 **Files (logical order)**:
 - `core/src/modules/sales-agreements/shared/contract-merge-rollout.ts`
 - `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts`
@@ -2264,8 +2221,6 @@ Only GAMA B2B agreements replay at enablement. The GAMA B2C replay waits for Tas
 
 **Verification**: mapper specs, `yarn contracts:validate`, and `yarn test` in `docs/`.
 
-This task waits for Task 22: the v1 algorithm hash change must not land between the shadow test and a replay.
-
 **Files (logical order)**:
 - ALFA, BETA and GAMA SKU mappers under `core/src/modules/sales-agreements/`
 
@@ -2278,8 +2233,6 @@ This task waits for Task 22: the v1 algorithm hash change must not land between 
 - AC-29, AC-30.
 
 **Verification**: mapper specs and `yarn test` in `docs/`.
-
-This task waits for Task 22, for the reason stated in Task 23.
 
 **Files (logical order)**:
 - `docs/integrator/schemas/sales-agreements.yaml`
@@ -2296,8 +2249,6 @@ This task waits for Task 22, for the reason stated in Task 23.
 
 **Verification**: `yarn workspace integrator-core test -- get-skus-from-sales-agreement-protheus-is`.
 
-This task waits for Task 22, for the reason stated in Task 23.
-
 **Files (logical order)**:
 - `core/src/modules/sales-agreements/get-skus-from-sales-agreement-protheus-is/index.ts`
 
@@ -2310,8 +2261,6 @@ This task waits for Task 22, for the reason stated in Task 23.
 - AC-47.
 
 **Verification**: `yarn workspace integrator-core test -- sync-hub-gama-sales-agreement`.
-
-Once this task lands, the GAMA B2C replay runs with the Task 18 script. Task 22 does not depend on this task.
 
 **Files (logical order)**:
 - `core/src/modules/sales-agreements/sync-hub-gama-sales-agreement/index.ts`
@@ -2328,10 +2277,6 @@ Once this task lands, the GAMA B2C replay runs with the Task 18 script. Task 22 
 **Verification**: on QA, fire more than 10 concurrent requests with the BKO key and see 429 on the excess; the same burst with another key gets no 429. Paste commands and output in the PR description.
 - `terraform plan` shows a change only on the backoffice usage plan, and every other usage plan is unchanged.
 
-The Task 15-19 scripts call with their own API key read from an environment variable, never the BKO key, so the BKO limit does not throttle them.
-
-The mechanism is an optional `throttle` attribute (`rate_limit`, `burst_limit`) on the `api_clients` object type in `terraform/api-gw/variables.tf` (today `list(object({ name = string }))`). It is set only on the `backoffice` entry in `terraform/api-gw.tf` and rendered by a `dynamic "throttle_settings"` block in `aws_api_gateway_usage_plan.default` (`terraform/api-gw/main.tf`).
-
 Leaving out a daily or monthly quota deviates on purpose from LLD D-25 (`docs/designs/sales-agreements_2027-contract-merge_lld.md`), which says "throttle e quota", because only rate and burst were decided.
 
 **Files (logical order)**:
@@ -2346,7 +2291,6 @@ Leaving out a daily or monthly quota deviates on purpose from LLD D-25 (`docs/de
 
 **Testable Acceptance criteria**:
 - AC-70: after retirement the GETs return the v2 algorithm result for every 2027+ ALFA, BETA or GAMA agreement with no querystring, and the v1 algorithm result for 2026.
-  - 2026 agreements still return today's result.
   - `contractMerge2` is no longer in `cacheKeyParameters`.
 
   - The v2 SKU routes build their offers from the merged agreement for every 2027+ agreement with no querystring, and `contractMerge2` is gone from their `cacheKeyParameters`.
@@ -2524,9 +2468,6 @@ Leaving out a daily or monthly quota deviates on purpose from LLD D-25 (`docs/de
 - `docs/async-integrator/asyncapi.yaml`
 - `docs/test/integrator/endpoints/cache-key-parameters.spec.ts`
 - `docs/test/integrator/endpoints/definitions/sales-agreements/`
-- `docs/test/integrator/endpoints/definitions/sales-agreements/getSalesAgreementsFromSchool.ts`
-- `docs/test/integrator/endpoints/definitions/sales-agreements/getSkusFromSalesAgreement.ts`
-- `docs/test/integrator/endpoints/definitions/sales-agreements/getSkuFromSalesAgreement.ts`
 - `core/src/modules/sales-agreements/sales-agreements.module.ts`
 - `core/src/modules/sales-agreements/shared/controller.ts`
 - `core/src/modules/sales-agreements/shared/contract-merge-rollout.ts`
@@ -2562,26 +2503,11 @@ Leaving out a daily or monthly quota deviates on purpose from LLD D-25 (`docs/de
 - `scripts/sales-agreement-contract-merge/`
 - `.gitignore`
 - `core/src/modules/sales-agreements/`
-- `core/src/modules/sales-agreements/get-skus-from-sales-agreement-protheus-is/index.ts`
 - `core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts`
 - `core/src/modules/sales-agreements/shared/use-cases/protheus-alfa-merged-agreement.use-case.ts`
 - `core/src/modules/sales-agreements/shared/use-cases/protheus-beta-merged-agreement.use-case.ts`
 - `core/src/modules/sales-agreements/shared/use-cases/protheus-gama-merged-agreement.use-case.ts`
 - `core/src/modules/sales-agreements/shared/errors/merge-input-not-b2c.error.ts`
-- `core/src/modules/sales-agreements/shared/merge-contracts/types.ts`
-- `core/src/modules/sales-agreements/shared/merge-contracts/validate-mandatory-fields.ts`
-- `core/src/modules/sales-agreements/shared/merge-contracts/merge-repeated-sku-lines.ts`
-- `core/src/modules/sales-agreements/shared/merge-contracts/validate-contract-set.ts`
-- `core/src/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.ts`
-- `core/src/modules/sales-agreements/shared/merge-contracts/classify-supplementary.ts`
-- `core/src/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.ts`
-- `core/src/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.ts`
-- `core/src/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.ts`
-- `core/src/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.ts`
-- `core/src/modules/sales-agreements/shared/merge-contracts/index.ts`
-- `core/src/modules/error-callbacks/shared/error-classifiers/error-code.enum.ts`
-- `core/src/modules/error-callbacks/shared/error-classifiers/sales-agreement-rejected.classifier.ts`
-- `core/src/modules/error-callbacks/shared/error-classifiers/index.ts`
 - `core/src/modules/orders/create-vela-order-alfa-b2c-use-case/index.ts`
 - `core/src/modules/orders/create-vela-order-beta-b2c-use-case/index.ts`
 - `core/src/modules/orders/create-vela-order-gama-b2c-use-case/index.ts`
@@ -2589,10 +2515,6 @@ Leaving out a daily or monthly quota deviates on purpose from LLD D-25 (`docs/de
 - `core/test/modules/orders/create-vela-order-gama-b2c-use-case/index.spec.ts`
 - `core/test/modules/orders/create-vela-order-alfa-b2c-use-case/index.spec.ts`
 - `core/test/modules/orders/create-lojix-alfa-order/index.spec.ts`
-- `core/test/modules/sales-agreements/sync-sales-agreements-protheus-alfa-b2c/consumer.spec.ts`
-- `core/test/modules/sales-agreements/sync-sales-agreements-protheus-alfa-b2c/index.spec.ts`
-- `core/test/modules/sales-agreements/sync-sales-agreement-products-protheus-alfa-b2c/index.spec.ts`
-- `core/test/modules/sales-agreements/sync-sales-agreement-products-by-snapshot/index.spec.ts`
 - lib type for the BETA Protheus agreement (if the field is missing)
 - lib type for the GAMA hub agreement (if the field is missing)
 - `core/src/modules/orders/create-lojix-alfa-order/index.ts`
@@ -2604,36 +2526,8 @@ Leaving out a daily or monthly quota deviates on purpose from LLD D-25 (`docs/de
 - `core/src/modules/sales-agreements/get-skus-from-sales-agreement/index.ts`
 - `core/src/modules/sales-agreements/get-sku-detail-from-sales-agreement/get-sku-detail-from-sales-agreement.use-case.ts`
 - `core/src/modules/sales-agreements/sync-sales-agreements-protheus-alfa-b2c/index.ts`
-- `core/src/modules/sales-agreements/sync-sales-agreement-products-protheus-alfa-b2c/index.ts`
 - `core/src/modules/sales-agreements/sync-hub-gama-sales-agreement-products/index.ts`
 - `core/src/modules/sales-agreements/sync-hub-beta-sales-agreement-products/index.ts`
-- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts`
-- `core/test/modules/sales-agreements/shared/merge-contracts/validate-mandatory-fields.spec.ts`
-- `core/test/modules/sales-agreements/shared/merge-contracts/merge-repeated-sku-lines.spec.ts`
-- `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`
-- `core/test/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.spec.ts`
-- `core/test/modules/sales-agreements/shared/merge-contracts/classify-supplementary.spec.ts`
-- `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts`
-- `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts`
-- `core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts`
-- `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts`
-- `core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts`
-- `core/test/modules/sales-agreements/shared/use-cases/protheus-alfa-merged-agreement.use-case.spec.ts`
-- `core/test/modules/sales-agreements/shared/use-cases/protheus-beta-merged-agreement.use-case.spec.ts`
-- `core/test/modules/sales-agreements/shared/use-cases/protheus-gama-merged-agreement.use-case.spec.ts`
-- `scripts/sales-agreement-contract-merge/package.json`
-- `scripts/sales-agreement-contract-merge/cnpjs-by-brand.ts`
-- `scripts/sales-agreement-contract-merge/cnpjs-by-brand.spec.ts`
-- `scripts/sales-agreement-contract-merge/agreements-by-cnpj.ts`
-- `scripts/sales-agreement-contract-merge/agreements-by-cnpj.spec.ts`
-- `scripts/sales-agreement-contract-merge/fake-webhook-upsert.ts`
-- `scripts/sales-agreement-contract-merge/fake-webhook-upsert.spec.ts`
-- `scripts/sales-agreement-contract-merge/replay.ts`
-- `scripts/sales-agreement-contract-merge/replay.spec.ts`
-- `scripts/sales-agreement-contract-merge/shadow-test.ts`
-- `scripts/sales-agreement-contract-merge/shadow-test.spec.ts`
-- `docs/test/integrator/endpoints/definitions/sales-agreements/getSkusFromSalesAgreementV2.ts`
-- `docs/test/integrator/endpoints/definitions/sales-agreements/getSkuFromSalesAgreementV2.ts`
 - `core/src/modules/sales-agreements/shared/use-cases/base-get-skus-v2-from-sales-agreement.use-case.ts`
 - `core/src/modules/sales-agreements/get-skus-v2-from-sales-agreement-alfa/index.ts`
 - `core/src/modules/sales-agreements/get-skus-v2-from-sales-agreement-beta/index.ts`
@@ -2643,11 +2537,6 @@ Leaving out a daily or monthly quota deviates on purpose from LLD D-25 (`docs/de
 - `core/src/modules/sales-agreements/shared/types-v2.ts`
 - `core/src/modules/sales-agreements/shared/errors/sales-agreement-sku-rejected.error.ts`
 - `core/src/modules/sales-agreements/shared/errors/index.ts`
-- `core/test/modules/sales-agreements/get-skus-v2-from-sales-agreement/index.spec.ts`
-- `core/test/modules/sales-agreements/get-skus-v2-from-sales-agreement-alfa/index.spec.ts`
-- `core/test/modules/sales-agreements/get-skus-v2-from-sales-agreement-beta/index.spec.ts`
-- `core/test/modules/sales-agreements/get-skus-v2-from-sales-agreement-is/index.spec.ts`
-- `core/test/modules/sales-agreements/shared/controller-v2.e2e.spec.ts`
 - `docs/designs/sales-agreements_2027-contract-merge_lld.md`
 
 </details>
