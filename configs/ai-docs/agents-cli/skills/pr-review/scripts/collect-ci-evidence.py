@@ -25,6 +25,20 @@ def gh_api(endpoint, paginate=False):
     return result.stdout
 
 
+def records_from_page(page, *, key, errors, revision):
+    if revision and page["sha"] != revision:
+        raise ValueError("response names a different commit")
+    if not isinstance(page[key], list):
+        raise ValueError("invalid record list")
+    records = []
+    for record in page[key]:
+        if isinstance(record, dict):
+            records.append(record)
+        else:
+            errors.append(f"{key}: dropped a malformed record")
+    return records
+
+
 def pages(endpoint, key, errors, revision=None):
     try:
         responses = json.loads(gh_api(endpoint, paginate=True))
@@ -32,15 +46,7 @@ def pages(endpoint, key, errors, revision=None):
             raise ValueError("no response pages")
         records = []
         for page in responses:
-            if revision and page["sha"] != revision:
-                raise ValueError("response names a different commit")
-            if not isinstance(page[key], list):
-                raise ValueError("invalid record list")
-            for record in page[key]:
-                if isinstance(record, dict):
-                    records.append(record)
-                else:
-                    errors.append(f"{key}: dropped a malformed record")
+            records.extend(records_from_page(page, key=key, errors=errors, revision=revision))
         return records
     except (KeyError, TypeError, ValueError, OSError, subprocess.TimeoutExpired) as error:
         errors.append(f"{key}: {error}")
@@ -86,20 +92,25 @@ def coverage_members(archive):
     return members
 
 
+def read_coverage_reports(archive_path):
+    reports = []
+    with ZipFile(archive_path) as archive:
+        for member in coverage_members(archive):
+            contents = archive.read(member).decode("utf-8")
+            if not contents.strip():
+                raise ValueError("empty LCOV report")
+            reports.append((member.filename, contents))
+    return reports
+
+
 def download_coverage(root, revision, run, artifact, log_dir):
     run_id, artifact_id = run["id"], artifact["id"]
     with TemporaryDirectory() as scratch:
         archive_path = Path(scratch) / "artifact.zip"
         download_zip(f"{root}/actions/artifacts/{artifact_id}/zip", archive_path)
-        with ZipFile(archive_path) as archive:
-            reports = []
-            for index, member in enumerate(coverage_members(archive), 1):
-                contents = archive.read(member).decode("utf-8")
-                if not contents.strip():
-                    raise ValueError("empty LCOV report")
-                reports.append((member.filename, contents, index))
+        reports = read_coverage_reports(archive_path)
     result = []
-    for member, contents, index in reports:
+    for index, (member, contents) in enumerate(reports, 1):
         output = log_dir / f"{revision}-run-{run_id}-artifact-{artifact_id}-{index}.lcov"
         output.write_text(contents, encoding="utf-8")
         result.append({
@@ -108,6 +119,16 @@ def download_coverage(root, revision, run, artifact, log_dir):
             "member": member, "path": str(output.resolve()),
         })
     return result
+
+
+def validate_coverage_artifact(artifact):
+    if artifact.get("expired"):
+        raise ValueError("artifact expired")
+    size = artifact.get("size_in_bytes")
+    if type(artifact.get("id")) is not int or type(size) is not int:
+        raise ValueError("artifact identity or size missing")
+    if not 0 < size <= MAX_COVERAGE_BYTES:
+        raise ValueError("artifact size outside coverage limit")
 
 
 def collect_coverage(root, revision, workflow_rows, log_dir, unavailable):
@@ -121,17 +142,72 @@ def collect_coverage(root, revision, workflow_rows, log_dir, unavailable):
             if not isinstance(name, str) or not COVERAGE_ARTIFACT.search(name):
                 continue
             try:
-                if artifact.get("expired"):
-                    raise ValueError("artifact expired")
-                size = artifact.get("size_in_bytes")
-                if type(artifact.get("id")) is not int or type(size) is not int:
-                    raise ValueError("artifact identity or size missing")
-                if not 0 < size <= MAX_COVERAGE_BYTES:
-                    raise ValueError("artifact size outside coverage limit")
+                validate_coverage_artifact(artifact)
                 reports.extend(download_coverage(root, revision, run, artifact, log_dir))
             except (OSError, ValueError, RuntimeError, BadZipFile, subprocess.TimeoutExpired) as error:
                 unavailable.append(f"run {run_id} coverage artifact {name}: {error}")
     return reports
+
+
+def validated_checks(checks, *, revision, workflows, unavailable):
+    for check in checks:
+        if check.get("head_sha") != revision:
+            unavailable.append("check_runs: dropped a result attributed to a different commit")
+            continue
+        name = check.get("name")
+        app = (check.get("app") or {}).get("slug")
+        workflow = workflows.get((check.get("check_suite") or {}).get("id"))
+        link = check.get("details_url") or check.get("html_url") or ""
+        result = check.get("conclusion") or check.get("status")
+        if not name or not result or not check.get("id"):
+            unavailable.append("check_runs: dropped a result missing its identity or state")
+            continue
+        yield {
+            "check_id": check["id"], "name": name, "app": app, "workflow": workflow,
+            "result": result, "head_sha": revision, "url": link,
+        }
+
+
+def download_job_log(repo, *, job, log_path, unavailable):
+    try:
+        raw_log = gh_api(f"repos/{repo}/actions/jobs/{job}/logs")
+        if not raw_log.strip():
+            raise ValueError("empty log")
+        log_path.write_text(raw_log, encoding="utf-8")
+        return str(log_path.resolve())
+    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+        unavailable.append(f"job {job} log: {error}")
+        return None
+
+
+def attach_job_logs(check_records, *, repo, log_dir, unavailable):
+    check_runs = []
+    logs = {}
+    for record in check_records:
+        is_failed = record["result"] in {"failure", "timed_out", "startup_failure", "action_required"}
+        job = job_id(repo, record["url"]) if record["app"] == "github-actions" and is_failed else None
+        if job and job not in logs:
+            revision = record["head_sha"]
+            log_path = log_dir / f"{revision}-job-{job}.log"
+            logs[job] = download_job_log(repo, job=job, log_path=log_path, unavailable=unavailable)
+        if job and logs[job]:
+            record["log_path"] = logs[job]
+        check_runs.append(record)
+    return check_runs
+
+
+def collect_statuses(statuses, *, revision, unavailable):
+    status_records = []
+    for row in statuses:
+        context, state = row.get("context"), row.get("state")
+        if not context or not state:
+            unavailable.append("statuses: dropped a result missing its context or state")
+            continue
+        status_records.append({
+            "context": context, "result": state, "head_sha": revision,
+            "url": row.get("target_url"),
+        })
+    return status_records
 
 
 def collect(repo, revision, log_dir):
@@ -151,50 +227,9 @@ def collect(repo, revision, log_dir):
         if row.get("head_sha") == revision and row.get("check_suite_id") and row.get("path")
     }
     coverage_reports = collect_coverage(root, revision, workflow_rows, log_dir, unavailable)
-    check_runs = []
-    logs = {}
-    for check in checks:
-        if check.get("head_sha") != revision:
-            unavailable.append("check_runs: dropped a result attributed to a different commit")
-            continue
-        name = check.get("name")
-        app = (check.get("app") or {}).get("slug")
-        workflow = workflows.get((check.get("check_suite") or {}).get("id"))
-        link = check.get("details_url") or check.get("html_url") or ""
-        result = check.get("conclusion") or check.get("status")
-        if not name or not result or not check.get("id"):
-            unavailable.append("check_runs: dropped a result missing its identity or state")
-            continue
-        record = {
-            "check_id": check["id"], "name": name, "app": app, "workflow": workflow,
-            "result": result, "head_sha": revision, "url": link,
-        }
-        failed = result in {"failure", "timed_out", "startup_failure", "action_required"}
-        job = job_id(repo, link) if app == "github-actions" and failed else None
-        if job and job not in logs:
-            try:
-                log_path = log_dir / f"{revision}-job-{job}.log"
-                raw_log = gh_api(f"{root}/actions/jobs/{job}/logs")
-                if not raw_log.strip():
-                    raise ValueError("empty log")
-                log_path.write_text(raw_log, encoding="utf-8")
-                logs[job] = str(log_path.resolve())
-            except (OSError, ValueError, subprocess.TimeoutExpired) as error:
-                unavailable.append(f"job {job} log: {error}")
-                logs[job] = None
-        if job and logs[job]:
-            record["log_path"] = logs[job]
-        check_runs.append(record)
-    status_records = []
-    for row in statuses:
-        context, state = row.get("context"), row.get("state")
-        if not context or not state:
-            unavailable.append("statuses: dropped a result missing its context or state")
-            continue
-        status_records.append({
-            "context": context, "result": state, "head_sha": revision,
-            "url": row.get("target_url"),
-        })
+    check_records = validated_checks(checks, revision=revision, workflows=workflows, unavailable=unavailable)
+    check_runs = attach_job_logs(check_records, repo=repo, log_dir=log_dir, unavailable=unavailable)
+    status_records = collect_statuses(statuses, revision=revision, unavailable=unavailable)
     return {
         "repository": repo, "reviewed_commit": revision, "check_runs": check_runs,
         "statuses": status_records, "coverage_reports": coverage_reports, "unavailable": unavailable,
