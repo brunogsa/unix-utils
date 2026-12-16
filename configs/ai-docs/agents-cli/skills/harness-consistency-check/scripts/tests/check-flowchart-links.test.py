@@ -3,6 +3,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from child_process_env import with_coverage_collector_variables
 
 
 CHECKER = Path(__file__).resolve().parents[1] / "check-flowchart-links.py"
@@ -27,7 +28,7 @@ USAGE = (
 def private_env(tmp_path):
     home = tmp_path / "home"
     home.mkdir()
-    return {"PATH": os.environ["PATH"], "HOME": str(home), "LC_ALL": "C"}
+    return with_coverage_collector_variables({"PATH": os.environ["PATH"], "HOME": str(home), "LC_ALL": "C"})
 
 
 @pytest.fixture

@@ -9,6 +9,7 @@ import termios
 import time
 
 import pytest
+from child_process_env import with_coverage_collector_variables
 
 
 VERIFIER = Path(__file__).resolve().parents[1] / "verify-quote.py"
@@ -42,7 +43,7 @@ Exit codes:
 
 
 def locale_env(**settings):
-    return {"PATH": os.environ.get("PATH", os.defpath), **settings}
+    return with_coverage_collector_variables({"PATH": os.environ.get("PATH", os.defpath), **settings})
 
 
 def verify(*args, quote, env=None):

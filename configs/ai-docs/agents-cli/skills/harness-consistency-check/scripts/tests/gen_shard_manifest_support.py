@@ -9,6 +9,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from child_process_env import with_coverage_collector_variables
+
 SCRIPT = Path(__file__).resolve().parent.parent / "gen-shard-manifest.py"
 CLAUDE_CONFIG = Path("configs") / "ai-docs" / "agents-cli"
 SKILLS = CLAUDE_CONFIG / "skills"
@@ -53,7 +55,7 @@ def write_agent(repo, name):
 def child_env(home):
     """An explicit allowlist, so the caller's git identity and
     config never reach the script or its git calls."""
-    return {"PATH": os.environ["PATH"], "HOME": str(home), "LC_ALL": "C"}
+    return with_coverage_collector_variables({"PATH": os.environ["PATH"], "HOME": str(home), "LC_ALL": "C"})
 
 
 def ignore_in_fixture(repo, home, ignored_lines):
