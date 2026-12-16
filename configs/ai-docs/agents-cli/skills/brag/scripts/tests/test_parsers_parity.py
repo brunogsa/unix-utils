@@ -95,7 +95,8 @@ class TestGoogleCalendarEvents(unittest.TestCase):
             ("recurring", {"recurringEventId": "review-series"}, [("Review", 30), ("Demo", 45)]),
         ):
             with self.subTest(kind=kind):
-                earlier = calendar_event(earlier_start, summary="Review", created="2026-04-13T12:18:00Z", **recurrence)
+                earlier = calendar_event(earlier_start, summary="Review", created="2026-04-13T12:18:00Z")
+                earlier.update(recurrence)
 
                 events = self.events_in_window(earlier, later)
 
