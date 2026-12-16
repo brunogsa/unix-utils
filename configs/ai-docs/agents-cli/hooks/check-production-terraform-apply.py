@@ -28,9 +28,9 @@ def assigned_profile(assignments, production, source):
     return production
 
 
-def env_profile(args, production):
+def env_options_profile(args, production):
     while args:
-        value, raw = args[0]
+        value, _ = args[0]
         if value == "--":
             args.popleft()
             break
@@ -38,15 +38,18 @@ def env_profile(args, production):
             production = False
         elif value in ("-u", "--unset") and len(args) > 1:
             args.popleft()
-            if args[0][0] == PROFILE:
-                production = False
+            production = production and args[0][0] != PROFILE
         elif value and value.startswith(("--unset=", "-u")) and value != "-u":
-            if value.removeprefix("--unset=").removeprefix("-u") == PROFILE:
-                production = False
+            name = value.removeprefix("--unset=").removeprefix("-u")
+            production = production and name != PROFILE
         else:
             break
         args.popleft()
+    return production
 
+
+def env_profile(args, production):
+    production = env_options_profile(args, production)
     while args and ENV_ASSIGNMENT.match(args[0][0] or args[0][1]):
         value, _ = args.popleft()
         if value is not None and value.startswith(f"{PROFILE}="):
@@ -60,19 +63,28 @@ def blocks_apply(words, production, source):
         name, _ = args.popleft()
         executable = os.path.basename(name or "")
         if executable == "terraform":
-            while args and (args[0][0] or args[0][1]).startswith("-chdir="):
-                args.popleft()
-            return production and bool(args) and args[0][0] == "apply"
-        if executable not in {"env", "command", "exec"}:
-            return False
+            is_apply = terraform_applies(args)
+            return production and is_apply
         if executable == "env":
             production = env_profile(args, production)
-        else:
-            if executable == "command" and args and args[0][0] == "-p":
-                args.popleft()
-            if args and args[0][0] == "--":
-                args.popleft()
+            continue
+        if executable not in {"command", "exec"}:
+            return False
+        skip_launcher_options(args, executable)
     return False
+
+
+def skip_launcher_options(args, executable):
+    if executable == "command" and args and args[0][0] == "-p":
+        args.popleft()
+    if args and args[0][0] == "--":
+        args.popleft()
+
+
+def terraform_applies(args):
+    while args and (args[0][0] or args[0][1]).startswith("-chdir="):
+        args.popleft()
+    return bool(args) and args[0][0] == "apply"
 
 
 def inspect_call(call, production, source):
@@ -104,14 +116,7 @@ def inspect_sequence(statements, production, source):
 def inspect_command(command, production, source):
     kind = command.get("Type")
     if kind == "BinaryCmd":
-        blocked, left_profile = inspect_statement(command["X"], production, source)
-        if blocked:
-            return True, production
-        if command["Op"] in {"&&", "||"}:
-            blocked, right_profile = inspect_statement(command["Y"], left_profile, source)
-            return blocked, left_profile or right_profile
-        blocked, _ = inspect_statement(command["Y"], production, source)
-        return blocked, production
+        return inspect_binary(command, production, source)
     if kind in {"Block", "Subshell"}:
         blocked, profile = inspect_sequence(command.get("Stmts"), production, source)
         return blocked, profile if kind == "Block" else production
@@ -129,6 +134,17 @@ def inspect_command(command, production, source):
         if call is not command
     )
     return blocked, profile
+
+
+def inspect_binary(command, production, source):
+    blocked, left_profile = inspect_statement(command["X"], production, source)
+    if blocked:
+        return True, production
+    if command["Op"] in {"&&", "||"}:
+        blocked, right_profile = inspect_statement(command["Y"], left_profile, source)
+        return blocked, left_profile or right_profile
+    blocked, _ = inspect_statement(command["Y"], production, source)
+    return blocked, production
 
 
 def main():
