@@ -1,10 +1,13 @@
 #!/usr/bin/env -S PYTHONCOERCECLOCALE=0 python3
+import importlib
 import re
 import runpy
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+criterion_grammar = importlib.import_module("criterion_grammar")
 
 PLAN_SECTION = runpy.run_path(str(Path(__file__).resolve().parent / "plan-section.py"))
 PlanSectionError = PLAN_SECTION["PlanSectionError"]
@@ -34,7 +37,7 @@ TITLE_CALLS = (
     re.compile(r'it\.each\("(?P<title>[^"]*)"'),
     re.compile(r'it\("(?P<title>[^"]*)"'),
 )
-AC_TOKEN = re.compile(r"AC-[0-9]+")
+AC_TOKEN = criterion_grammar.CRITERION_ID
 TASK_TOKEN = re.compile(r"T[0-9]+")
 
 
@@ -188,7 +191,7 @@ describe() name, the nearest "// Happy cases", "// Corner cases" or
 stdin: unused
 stdout: one breadcrumb per title; with --pairs, title TAB breadcrumb;
   with --annotations, title TAB breadcrumb TAB AC tokens TAB T tokens,
-  read from the line's trailing "// AC-<n> T<n>" comment
+  read from the line's trailing "// UTAC-<n> T<n>" (or DTAC-<n>) comment
 exit: 0 titles printed, 1 no Test Design section or no title in it,
   2 usage error, unreadable plan, or an unclosed code fence""")
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env -S PYTHONCOERCECLOCALE=0 python3
+import importlib
 import os
 import re
 import runpy
@@ -11,12 +12,17 @@ FENCES = runpy.run_path(str(AGENTS_CLI / "scripts" / "parse-fences.py"))
 PLAN_READER = AGENTS_CLI / "scripts" / "read-plan-tasks"
 
 USAGE = "usage: check-ac-coverage.py <plan-path> <spec-path>"
-SPEC_AC_HEADING = re.compile(r"### (AC-[0-9]+):")
-AC_TOKEN = re.compile(r"AC-[0-9]+")
-PLAN_AC_HEADER = re.compile(r"- \*\*(AC-[0-9]+)\*\*")
+sys.path.insert(0, str(AGENTS_CLI / "scripts" / "plan_tasks"))
+criterion_grammar = importlib.import_module("criterion_grammar")
+
+SPEC_AC_HEADING = re.compile(r"### (UTAC-[0-9]+):")
+AC_TOKEN = re.compile(r"(?:UTAC|DTAC)-[0-9]+")
+PLAN_AC_HEADER = re.compile(r"- \*\*((?:UTAC|DTAC)-[0-9]+)\*\*")
 CITED_TEST_PREFIX = re.compile(r'[ \t\v\f\r]+- "')
 CITED_TEST_SUFFIX = re.compile(r'"[ \t\v\f\r]*$')
-PROSE_AC_MARKER = re.compile(r"[ \t\v\f\r]*// AC-[0-9]+ - prose, verified by direct-coder diff review, no test")
+PROSE_AC_MARKER = re.compile(
+    r"[ \t\v\f\r]*// (?:UTAC|DTAC)-[0-9]+ - prose, verified by direct-coder diff review, no test"
+)
 DESIGN_HEADING_PATTERN = "^Test Design[[:space:]]*$"
 DESIGN_TESTS_ERROR = "error: could not extract Test Design breadcrumbs from {plan} (see above)"
 
@@ -56,6 +62,9 @@ def check_coverage(*, plan, spec):
     if not os.access(PLAN_READER, os.X_OK):
         raise CheckError(2, f"error: sibling script not found or not executable: {PLAN_READER}")
 
+    legacy_headings = criterion_grammar.read_legacy_failures(spec, "\n".join(spec_lines))
+    if legacy_headings:
+        raise CheckError(1, "\n".join(legacy_headings))
     spec_acs = read_spec_acs(spec_lines, spec=spec)
     annotation_rows = run_plan_reader(["design-tests", "--annotations", plan], failure=DESIGN_TESTS_ERROR.format(plan=plan))
     if is_annotated(annotation_rows):
@@ -92,12 +101,12 @@ def read_spec_acs(spec_lines, *, spec):
     section = acceptance_criteria_lines(spec_lines)
     if not "\n".join(section).rstrip("\n"):
         write_stderr_lines(
-            [f"warning: no '## ...Acceptance Criteria...' heading in {spec}; scanning whole file for '### AC-N:'"]
+            [f"warning: no '## ...Acceptance Criteria...' heading in {spec}; scanning whole file for '### UTAC-N:'"]
         )
         section = spec_lines
     spec_acs = sorted({match.group(1) for match in map(SPEC_AC_HEADING.match, section) if match})
     if not spec_acs:
-        raise CheckError(1, f"error: no '### AC-N:' definitions found in spec {spec}")
+        raise CheckError(1, f"error: no '### UTAC-N:' definitions found in spec {spec}")
     return spec_acs
 
 
@@ -154,7 +163,7 @@ def listed_failures(spec_acs, *, plan_lines, plan):
     spec_only = [ac for ac in spec_acs if ac not in plan_acs]
     if spec_only:
         failures += ["FAIL (completeness): spec ACs with NO coverage header in the plan:", *bulleted(spec_only)]
-    plan_only = sorted(plan_acs - spec_set)
+    plan_only = sorted(ac for ac in plan_acs - spec_set if not ac.startswith("DTAC-"))
     if plan_only:
         failures += [
             "FAIL (completeness): plan coverage headers naming an AC absent from the spec:",
@@ -215,12 +224,15 @@ def write_stderr_lines(lines):
 def print_help():
     print("""Usage: check-ac-coverage.py <plan-path> <spec-path>
 
-Checks that a plan covers every '### AC-N:' its spec defines. A plan
-whose Test Design titles carry AC annotations must annotate each AC, or
-mark it with a '// AC-N - prose, verified by direct-coder diff review,
-no test' line. Any other plan needs one '- **AC-N**' coverage header
-per spec AC, no header for an AC the spec lacks, and every test cited
-under a header present verbatim in Test Design.
+Checks that a plan covers every '### UTAC-N:' its spec defines. A plan
+whose Test Design titles carry criterion annotations must annotate each
+user criterion, or mark it with a '// UTAC-N - prose, verified by
+direct-coder diff review, no test' line. Any other plan needs one
+'- **UTAC-N**' coverage header per spec user criterion, no header for a
+user criterion the spec lacks (a '- **DTAC-N**' header needs no spec
+entry), and every test cited under a header present verbatim in Test
+Design. A spec holding a legacy acceptance-criterion heading fails,
+naming the rename-criterion-ids.py command.
 
 stdin: unused
 stdout: an OK line naming the AC and cited-test counts

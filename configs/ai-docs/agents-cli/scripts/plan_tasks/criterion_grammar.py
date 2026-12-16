@@ -26,11 +26,14 @@ exit: not a command; imported by the spec and plan checkers
 
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
 
 LEGACY_PREFIX_SPLIT_FOR_ID_SWEEP = "A" + "C"
+RENAME_SCRIPT = Path(__file__).resolve().parents[1] / "rename-criterion-ids.py"
 
 UTAC_ID = re.compile(r"\bUTAC-(\d+)\b")
 DTAC_ID = re.compile(r"\bDTAC-(\d+)\b")
+CRITERION_ID = re.compile(r"\b(?:UTAC|DTAC)-\d+\b")
 LEGACY_ID = re.compile(rf"\b{LEGACY_PREFIX_SPLIT_FOR_ID_SWEEP}-(\d+)\b")
 
 CRITERION_HEADING = re.compile(
@@ -112,6 +115,24 @@ def read_entries(text, section=None):
         elif reader:
             reader.read_line(line)
     return entries
+
+
+def legacy_failure(path, line_number, what):
+    """The failure line for a legacy criterion `what` (an "id" or a
+    "heading") at `path:line_number`, naming the rename command."""
+    return (
+        f"{path}:{line_number}: legacy acceptance-criterion {what} - "
+        f"rename it with: {RENAME_SCRIPT} --write {path}"
+    )
+
+
+def read_legacy_failures(path, text):
+    """One failure line per legacy criterion heading in `text`."""
+    return [
+        legacy_failure(path, entry.line, "heading")
+        for entry in read_entries(text)
+        if entry.kind == "legacy"
+    ]
 
 
 def entry_shape(entry):

@@ -4,7 +4,7 @@ cited ACs are declared by the tasks that row cites, and that
 every task is paired with exactly one Task Details entry.
 
 A plan's `## Test Design` annotates each it() row with the ACs
-it proves and the tasks that write it (`// AC-17 T14`). Each
+it proves and the tasks that write it (`// UTAC-17 T14` or `// DTAC-3 T14`). Each
 task under `## Task Breakdown` gets a `### N.` heading with no
 AC field of its own; its `**Testable Acceptance criteria**`
 field lives instead in the `## Task Details` appendix, in a
@@ -31,7 +31,7 @@ Usage:
 
 stdout: one `OK: ...` line on a consistent plan, naming what
         was checked
-stderr: one `line <n>: T<k> lacks AC-<m>` per citation
+stderr: one `line <n>: T<k> lacks UTAC-<m>` (or DTAC-<m>) per citation
         mismatch, one `Task <n> has no Task Details entry` or
         `Task Details entry for Task <n> names no existing
         task` per pairing mismatch, or a diagnostic

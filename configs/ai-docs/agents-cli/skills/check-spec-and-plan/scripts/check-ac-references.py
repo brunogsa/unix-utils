@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
 """check-ac-references.py - flag every line of a spec or plan
-that cites an acceptance criterion by its `AC-<n>` ID instead
-of spelling out the behavior.
+that cites a user or delivery criterion by its `UTAC-<n>` or
+`DTAC-<n>` ID instead of spelling out the behavior. Lines at or
+below the plan's `# Appendix` line are not scanned for those IDs.
+A legacy acceptance-criterion ID fails anywhere, naming the
+rename-criterion-ids.py command that fixes the file.
 
 Anchors - the places another gate joins on the ID - are exempt:
-  - the spec's `### AC-<n>:` and `### Retired: AC-<n>` headings
-  - the plan's `- **AC-<n>**` coverage-list headers
+  - the spec's `### UTAC-<n>:`, `### DTAC-<n>:` and
+    `### Retired: UTAC-<n>` headings
+  - the plan's `- **UTAC-<n>**` coverage-list headers
   - inside a fence, a trailing
-    `// AC-<n>... T<n>... [on-demand]` annotation, or the exact
+    `// UTAC-<n>... T<n>... [on-demand]` annotation, or the exact
     line
-    `// AC-<n> - prose, verified by direct-coder diff review,
+    `// UTAC-<n> - prose, verified by direct-coder diff review,
     no test`
-  - the `AC-<n>` opening the first cell of a table row under
+  - the `UTAC-<n>` opening the first cell of a table row under
     the plan's `## Verification per TAC`, the join key
     check-tac-verification.py reads
   - the bullet lines of a `## Task Details` entry's
@@ -39,12 +43,15 @@ from pathlib import Path
 SCRIPT_DIR = Path(__file__).resolve().parent
 USAGE = "usage: check-ac-references.py <doc> [<doc>...]"
 
-AC_ID = re.compile(r"\bAC-\d+\b")
+APPENDIX_HEADING = re.compile(r"^# Appendix\b")
 SECTION_HEADING = re.compile(r"^## ")
 DETAILS_HEADING = re.compile(r"^## Task Details[ \t]*$")
 VERIFICATION_HEADING = re.compile(r"^## Verification per TAC[ \t]*$")
-VERIFICATION_ROW_ANCHOR = re.compile(r"^[ \t]*\|[ \t]*AC-\d+")
+VERIFICATION_ROW_ANCHOR = re.compile(r"^[ \t]*\|[ \t]*(?:UTAC|DTAC)-\d+")
 SUMMARY_TASK = re.compile(r"<summary>Task \d+")
+# A PR Breakdown entry's `**Covers**:` line is the PR coverage
+# list, exempt as a whole line.
+PR_COVERAGE_LIST = re.compile(r"^\*\*Covers\*\*:")
 AC_FIELD = re.compile(r"\*\*Testable Acceptance criteria\*\*")
 
 # The criteria field ends where check-ac-task-consistency.py
@@ -56,21 +63,21 @@ DETAILS_CLOSE = re.compile(r"</details>")
 # Each pattern matches only the anchor, so the rest of the line
 # is still scanned.
 LINE_ANCHORS = (
-    re.compile(r"^### AC-\d+:"),
-    re.compile(r"^### Retired: AC-\d+"),
-    re.compile(r"^[ \t]*- \*\*AC-\d+\*\*"),
+    re.compile(r"^### (?:UTAC|DTAC)-\d+:"),
+    re.compile(r"^### Retired: (?:UTAC|DTAC)-\d+"),
+    re.compile(r"^[ \t]*- \*\*(?:UTAC|DTAC)-\d+\*\*"),
 )
 
 # check-ac-coverage.py's PROSE_AC_MARKER, the one line it
 # accepts as coverage of a prose criterion.
 PROSE_MARKER = re.compile(
-    r"^[ \t]*// AC-\d+ - prose, verified by direct-coder diff review, no test[ \t]*$"
+    r"^[ \t]*// (?:UTAC|DTAC)-\d+ - prose, verified by direct-coder diff review, no test[ \t]*$"
 )
 
 # Every token is anchored by a literal (`AC-`, `T`, `[`), so the
 # repeats cannot backtrack catastrophically on a long line.
 TRAILING_ANNOTATION = re.compile(
-    r"//[ \t]*(?:AC-\d+[ \t]*)+(?:T\d+[ \t]*)*(?:\[on-demand\][ \t]*)?$"
+    r"//[ \t]*(?:(?:UTAC|DTAC)-\d+[ \t]*)+(?:T\d+[ \t]*)*(?:\[on-demand\][ \t]*)?$"
 )
 
 # The fence rule is shared repo-wide; loaded by path because the
@@ -92,6 +99,9 @@ except Exception as error:
 
 toggle_fence = parse_fences.toggle_fence
 
+sys.path.insert(0, str(SCRIPT_DIR.parents[2] / "scripts" / "plan_tasks"))
+criterion_grammar = importlib.import_module("criterion_grammar")
+
 
 def strip_anchors(text, is_fenced, is_verification_row):
     """The line with every anchor removed, leaving only the text
@@ -100,6 +110,8 @@ def strip_anchors(text, is_fenced, is_verification_row):
         if PROSE_MARKER.match(text):
             return ""
         return TRAILING_ANNOTATION.sub("", text)
+    if PR_COVERAGE_LIST.match(text):
+        return ""
     if is_verification_row:
         text = VERIFICATION_ROW_ANCHOR.sub("", text, count=1)
     for anchor in LINE_ANCHORS:
@@ -139,11 +151,14 @@ def find_citations(lines):
     in_details = False
     in_ac_field = False
     in_verification = False
+    in_appendix = False
 
     for number, text in enumerate(lines, start=1):
         in_fence, fence_char, fence_len = toggle_fence(
             text, in_fence, fence_char, fence_len
         )
+        if not in_fence and APPENDIX_HEADING.match(text):
+            in_appendix = True
 
         is_field_line = False
         if not in_fence:
@@ -152,13 +167,23 @@ def find_citations(lines):
             )
             if SECTION_HEADING.match(text):
                 in_verification = bool(VERIFICATION_HEADING.match(text))
-        if is_field_line:
+        if is_field_line or in_appendix:
             continue
 
-        if AC_ID.search(strip_anchors(text, in_fence, in_verification)):
+        if criterion_grammar.CRITERION_ID.search(strip_anchors(text, in_fence, in_verification)):
             citations.append(number)
 
     return citations
+
+
+def find_legacy_ids(lines):
+    """1-based numbers of the lines holding a legacy id anywhere,
+    fenced or below the appendix line included."""
+    return [
+        number
+        for number, text in enumerate(lines, start=1)
+        if criterion_grammar.LEGACY_ID.search(text)
+    ]
 
 
 def read_lines(path):
@@ -184,6 +209,9 @@ def main():
 
     found = False
     for path, lines in documents:
+        for number in find_legacy_ids(lines):
+            print(criterion_grammar.legacy_failure(path, number, "id"))
+            found = True
         for number in find_citations(lines):
             print(f"{path}:{number}: {lines[number - 1]}")
             found = True

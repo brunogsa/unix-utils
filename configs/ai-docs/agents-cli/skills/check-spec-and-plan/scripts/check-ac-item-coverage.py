@@ -7,7 +7,9 @@ Reads the spec template's shape under `## Testable Acceptance
 Criteria`:
   - `- **E<n>:** <item>` edge items, under `#### Corner cases`
   - `- **F<n>:** <item>` failure items, under `#### Failure modes`
-  - `**Covers:** E1, F2` under each `### AC-<n>:` title
+  - `**Covers:** E1, F2` under each `### UTAC-<n>:` title; a legacy
+    acceptance-criterion heading fails, naming the
+    rename-criterion-ids.py command
 
 Fails when:
   - the section is missing, or lists no E item or no F item
@@ -26,6 +28,7 @@ exit: 0 no finding; 1 at least one finding; 2 usage error, or
       the file missing, unreadable or not valid UTF-8
 """
 
+import importlib
 import importlib.util
 import re
 import sys
@@ -37,7 +40,6 @@ USAGE = "usage: check-ac-item-coverage.py <spec>"
 TAC_HEADING = re.compile(r"^## Testable Acceptance Criteria[ \t]*$")
 SECTION_END = re.compile(r"^#{1,2} ")
 CATEGORY_HEADING = re.compile(r"^#### (.+?)[ \t]*$")
-AC_HEADING = re.compile(r"^### (AC-\d+):")
 ITEM = re.compile(r"^[ \t]*- \*\*([EF]\d+):\*\*[ \t]*(.*)$")
 COVERS = re.compile(r"^\*\*Covers:\*\*(.*)$")
 ITEM_TOKEN = re.compile(r"\b[EF]\d+\b")
@@ -60,6 +62,9 @@ except Exception as error:
     print(f"check-ac-item-coverage.py: cannot load {PARSE_FENCES}: {error}", file=sys.stderr)
     sys.exit(2)
 
+sys.path.insert(0, str(SCRIPT_DIR.parents[2] / "scripts" / "plan_tasks"))
+criterion_grammar = importlib.import_module("criterion_grammar")
+
 
 class Criterion:
     def __init__(self, *, name, line, prefix):
@@ -73,6 +78,7 @@ class Section:
     def __init__(self):
         self.items = {}
         self.criteria = []
+        self.legacy_lines = []
 
 
 def read_section_lines(lines):
@@ -105,9 +111,12 @@ def parse_section(section_lines):
         if category:
             prefix = CATEGORY_PREFIXES.get(category.group(1).lower())
             continue
-        heading = AC_HEADING.match(text)
+        heading = criterion_grammar.CRITERION_HEADING.match(text)
+        if heading and criterion_grammar.KIND_BY_PREFIX[heading.group("prefix")] == "legacy":
+            section.legacy_lines.append(number)
+            continue
         if heading:
-            section.criteria.append(Criterion(name=heading.group(1), line=number, prefix=prefix))
+            section.criteria.append(Criterion(name=heading.group("id"), line=number, prefix=prefix))
             continue
         item = ITEM.match(text)
         if item:
@@ -163,9 +172,12 @@ def find_findings(path, lines):
         return [f"{path}: has no ## Testable Acceptance Criteria section"]
     section = parse_section(section_lines)
     located = sorted(find_uncited_items(section) + find_criterion_findings(section))
-    return [f"{path}: {gap}" for gap in find_list_gaps(section)] + [
-        f"{path}:{line}: {message}" for line, message in located
-    ]
+    legacy = [criterion_grammar.legacy_failure(path, line, "heading") for line in section.legacy_lines]
+    return (
+        legacy
+        + [f"{path}: {gap}" for gap in find_list_gaps(section)]
+        + [f"{path}:{line}: {message}" for line, message in located]
+    )
 
 
 def read_lines(path):

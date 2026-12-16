@@ -1,11 +1,12 @@
-"""pr_criteria.py - map a spec's acceptance criteria to the PRs
-of a plan.
+"""pr_criteria.py - map a spec's user criteria and a plan's
+delivery criteria to the PRs of a plan.
 
-A spec criterion is a `### AC-<n>: <title>` heading. The plan
-assigns it to a PR through the tasks a `## PR Breakdown` entry
-lists under **Tasks**: and the `**Testable Acceptance
-criteria**` field of each task's Task Details entry. A `Single
-PR.` plan is one PR, PR-1.
+A user criterion is a spec `### UTAC-<n>: <title>` heading; a
+delivery criterion is a plan `### DTAC-<n>: <title>` heading. The
+plan assigns either to a PR through the tasks a `## PR
+Breakdown` entry lists under **Tasks**: and the `**Testable
+Acceptance criteria**` field of each task's Task Details entry.
+A `Single PR.` plan is one PR, PR-1.
 
 Usage:
   import sys
@@ -23,6 +24,7 @@ import runpy
 from dataclasses import dataclass
 from pathlib import Path
 
+import criterion_grammar
 from plan_criteria import SPEC_CRITERION, read_task_details, read_unfenced_lines
 
 # Loaded by path because the hyphenated name blocks an import.
@@ -43,7 +45,8 @@ class PrSlice:
 
 
 def sorted_criteria(criteria):
-    return sorted(criteria, key=lambda criterion: int(criterion.split("-")[1]))
+    """User criteria first, then delivery criteria, each by number."""
+    return sorted(criteria, key=lambda criterion: (criterion.startswith("DTAC-"), int(criterion.split("-")[1])))
 
 
 def find_pr(stack, pr_label):
@@ -63,15 +66,42 @@ def read_text(path):
 
 
 def read_spec_titles(spec):
-    """{criterion id: title} for every `### AC-<n>: <title>`
-    heading outside a fence."""
-    lines = read_text(spec).splitlines()
+    """{criterion id: title} for every `### UTAC-<n>: <title>`
+    heading outside a fence. A legacy criterion heading fails,
+    naming the rename command."""
+    text = read_text(spec)
+    fail_on_legacy_headings(spec, text)
     titles = {}
-    for _, text in read_unfenced_lines(lines):
-        heading = SPEC_CRITERION.match(text)
+    for _, line in read_unfenced_lines(text.splitlines()):
+        heading = SPEC_CRITERION.match(line)
         if heading:
-            titles.setdefault(heading.group(1), text[heading.end() :].strip())
+            titles.setdefault(heading.group(1), line[heading.end() :].strip())
     return titles
+
+
+def read_plan_titles(plan):
+    """{criterion id: title} for every user or delivery criterion
+    heading in the plan."""
+    text = read_text(plan)
+    fail_on_legacy_headings(plan, text)
+    return {entry.id: entry.title for entry in criterion_grammar.read_entries(text)}
+
+
+def read_criterion_titles(plan, spec=None):
+    """The titles of the criteria a PR can ship: with a spec, its
+    user criteria plus the plan's delivery criteria; without one,
+    every criterion the plan defines."""
+    plan_titles = read_plan_titles(plan)
+    if spec is None:
+        return plan_titles
+    delivery_titles = {id_: title for id_, title in plan_titles.items() if id_.startswith("DTAC-")}
+    return {**delivery_titles, **read_spec_titles(spec)}
+
+
+def fail_on_legacy_headings(path, text):
+    failures = criterion_grammar.read_legacy_failures(path, text)
+    if failures:
+        raise CheckFailure("\n".join(failures))
 
 
 def read_stack(plan):

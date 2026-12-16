@@ -12,16 +12,18 @@ from pr_criteria import (
     SINGLE_PR_LABEL,
     CheckFailure,
     find_pr,
-    read_spec_titles,
+    read_criterion_titles,
     read_stack,
     read_text,
     sorted_criteria,
 )
 
-USAGE = """usage: check-pr-criteria.py list <spec> <plan> <PR-N>
-       check-pr-criteria.py validate <spec> <plan>
-       check-pr-criteria.py check-body <pr-body.md> <spec> <plan> <PR-N>"""
-ARITY = {"list": 3, "validate": 2, "check-body": 4}
+USAGE = """usage: check-pr-criteria.py list [<spec>] <plan> <PR-N>
+       check-pr-criteria.py validate [<spec>] <plan>
+       check-pr-criteria.py check-body <pr-body.md> [<spec>] <plan> <PR-N>"""
+# Each command takes the spec as its optional operand: a plan-only
+# plan, whose criteria all sit in the plan, is given no spec.
+ARITY = {"list": (2, 3), "validate": (1, 2), "check-body": (3, 4)}
 
 EVIDENCE_HEADING = re.compile(r"^## (?:Evidências|Evidences)[ \t]*$", re.MULTILINE)
 OUT_OF_SCOPE_HEADING = re.compile(r"^#{2,6} (?:Fora de escopo|Out of scope)\b.*$", re.MULTILINE | re.IGNORECASE)
@@ -32,17 +34,21 @@ NEXT_HEADING = re.compile(r"^#{1,6} ", re.MULTILINE)
 def print_help():
     print(f"""check-pr-criteria.py - tie a stacked PR to the acceptance criteria it proves
 
-A spec criterion is a `### AC-<n>: <title>` heading. The plan assigns
-it to a PR through the tasks a `## PR Breakdown` entry lists under
+A user criterion is a spec `### UTAC-<n>: <title>` heading; a delivery
+criterion is a plan `### DTAC-<n>: <title>` heading. The plan assigns
+either to a PR through the tasks a `## PR Breakdown` entry lists under
 **Tasks**: and the `**Testable Acceptance criteria**` field of each
 task's Task Details entry. A `Single PR.` plan is one PR, {SINGLE_PR_LABEL}.
+Leave the spec out for a plan-only plan: every criterion then comes
+from the plan. A legacy acceptance-criterion heading fails, naming the
+rename-criterion-ids.py command.
 
 {USAGE}
 
 list        prints the PR's criteria as JSON:
-            {{"pr": "PR-2", "criteria": [{{"id": "AC-3", "title": "..."}}]}}
-validate    every spec criterion sits in exactly one PR, and the plan
-            declares no criterion the spec lacks
+            {{"pr": "PR-2", "criteria": [{{"id": "UTAC-3", "title": "..."}}]}}
+validate    every spec and plan criterion sits in exactly one PR, and the
+            plan declares no criterion the spec lacks
 check-body  the body's `## Evidências` section quotes the title of
             every criterion of this PR, in "..." or “...”, and names no
             criterion of another PR; a multi-PR body states
@@ -63,7 +69,7 @@ def main(args):
     if args in (["-h"], ["--help"]):
         print_help()
         return 0
-    if not args or ARITY.get(args[0]) != len(args) - 1:
+    if not args or len(args) - 1 not in ARITY.get(args[0], ()):
         print(USAGE, file=sys.stderr)
         return 2
 
@@ -71,22 +77,24 @@ def main(args):
     try:
         failures = COMMANDS[command](*operands)
     except CheckFailure as failure:
-        failures = [str(failure)]
+        failures = str(failure).split("\n")
     for failure in failures:
         print(f"FAIL: {failure}")
     return 1 if failures else 0
 
 
-def list_criteria(spec, plan, pr_label):
-    titles = read_spec_titles(spec)
+def list_criteria(*operands):
+    *spec, plan, pr_label = operands
+    titles = read_criterion_titles(plan, *spec)
     pr = find_pr(read_stack(plan), pr_label)
     criteria = [{"id": c, "title": titles.get(c)} for c in sorted_criteria(pr.criteria)]
     print(json.dumps({"pr": pr.label, "criteria": criteria}, ensure_ascii=False))
     return []
 
 
-def validate_assignment(spec, plan):
-    titles = read_spec_titles(spec)
+def validate_assignment(*operands):
+    *spec, plan = operands
+    titles = read_criterion_titles(plan, *spec)
     stack = read_stack(plan)
     owners = {}
     for pr in stack:
@@ -107,9 +115,10 @@ def validate_assignment(spec, plan):
     return failures
 
 
-def check_body(body_path, spec, plan, pr_label):
+def check_body(body_path, *operands):
+    *spec, plan, pr_label = operands
     body = read_text(body_path)
-    titles = read_spec_titles(spec)
+    titles = read_criterion_titles(plan, *spec)
     stack = read_stack(plan)
     position = stack.index(find_pr(stack, pr_label))
 

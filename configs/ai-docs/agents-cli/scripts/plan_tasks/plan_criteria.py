@@ -16,14 +16,16 @@ import importlib.util
 import re
 from pathlib import Path
 
+import criterion_grammar
+
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 
 SECTION_HEADING = re.compile(r"^## ")
 DETAILS_HEADING = re.compile(r"^## Task Details[ \t]*$")
 SUMMARY_TASK = re.compile(r"<summary>Task (\d+)")
 AC_FIELD = re.compile(r"\*\*Testable Acceptance criteria\*\*")
-AC_TOKEN = re.compile(r"AC-\d+")
-SPEC_CRITERION = re.compile(r"^### (AC-\d+):")
+AC_TOKEN = criterion_grammar.CRITERION_ID
+SPEC_CRITERION = re.compile(r"^### (UTAC-\d+):")
 
 # The criteria field ends at the entry's next field marker or
 # its closing tag, never at a blank line: doc-standards'
@@ -33,12 +35,13 @@ FIELD_MARKER = re.compile(r"^\*\*[^*]+\*\*:")
 DETAILS_CLOSE = re.compile(r"</details>")
 
 # A criteria bullet declares only the IDs that open it, as one
-# ID or a comma list (`- AC-4, AC-7: ...`).
+# ID or a comma list (`- UTAC-4, DTAC-7: ...`).
 #
-# An ID later in the bullet text ("the premise of AC-37") is a
+# An ID later in the bullet text ("the premise of UTAC-37") is a
 # passing mention. Counting it would let a Test Design row cite
-# an AC the task never declares.
-AC_DECLARATION = re.compile(r"^\s*[-*]\s+(AC-\d+(?:\s*,\s*AC-\d+)*)")
+# a criterion the task never declares.
+_ID = r"(?:UTAC|DTAC)-\d+"
+AC_DECLARATION = re.compile(rf"^\s*[-*]\s+({_ID}(?:\s*,\s*{_ID})*)")
 
 # The fence rule is shared repo-wide, so a heading or
 # `<summary>Task N` line quoted as sample markup inside a fence

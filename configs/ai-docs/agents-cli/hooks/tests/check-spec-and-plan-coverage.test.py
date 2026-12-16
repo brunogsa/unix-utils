@@ -92,7 +92,7 @@ def assert_silent(result):
 class TestCoverageDriftBlock:
     @pytest.mark.parametrize(("spec_text", "expected_args"), [
         ("# Spec\n", ["coverage", "plan_sample.md"]),
-        ("### AC-1: proof\n", ["coverage", "plan_sample.md", "spec_sample.md"]),
+        ("### UTAC-1: proof\n", ["coverage", "plan_sample.md", "spec_sample.md"]),
     ], ids=["spec without acceptance criteria", "spec with acceptance criteria"])
     def test_passes_the_spec_only_when_it_carries_acceptance_criteria(self, workspace, spec_text, expected_args):
         write_doc(workspace, "plan_sample.md", "## Test Design\n")
