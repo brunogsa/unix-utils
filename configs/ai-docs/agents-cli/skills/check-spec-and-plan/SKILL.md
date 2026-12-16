@@ -7,7 +7,7 @@ description: "Check a spec, a plan, or a paired spec and plan before human revie
 
 Accept the caller's document paths and review toggles. Return diagnostics and failed checks. The caller chooses whether to edit the documents through their editors.
 
-Run the public harness command `~/unix-utils/configs/ai-docs/agents-cli/scripts/check-spec-and-plan` with one of these operations:
+Run the public harness command `~/unix-utils/configs/ai-docs/agents-cli/scripts/check-spec-and-plan.py` with one of these operations:
 
 - `validate PLAN [SPEC]` runs the deterministic gates. `validate --spec-only SPEC` checks a spec before a plan exists.
 - `coverage PLAN [SPEC]` checks test distribution and, when the caller supplies a spec, acceptance-criterion coverage.

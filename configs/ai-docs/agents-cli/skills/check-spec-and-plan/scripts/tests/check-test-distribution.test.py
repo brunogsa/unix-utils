@@ -2,9 +2,7 @@
 
 Fixtures: each case writes a plan to tmp_path from its Test
 Design and Task Breakdown bodies, and runs the checker with a
-private HOME and LC_ALL=C. The stub-tree cases copy the checker
-next to a stub read-plan-tasks whose design-tests status the
-case picks.
+private HOME and LC_ALL=C.
 
 Usage:
   pytest scripts/tests/check-test-distribution.test.py
@@ -20,7 +18,7 @@ import pytest
 from child_process_env import with_coverage_collector_variables
 
 SCRIPT = Path(__file__).parent.parent / "check-test-distribution.py"
-REAL_PLAN_READER = SCRIPT.resolve().parents[3] / "scripts" / "read-plan-tasks"
+REAL_PLAN_READER = SCRIPT.resolve().parents[3] / "scripts" / "read-plan-tasks.py"
 
 DISTRIBUTED_TITLE = "should report every designed test as distributed when the two regions agree"
 ORPHAN_TITLE = "should report the orphan title when a designed test reaches no task"
@@ -222,7 +220,7 @@ def build_stub_tree(tmp_path, design_tests_status, executable=True):
     shutil.copy2(SCRIPT, script_dir)
     status_file = tree / "design-tests-status"
     status_file.write_text(f"{design_tests_status}\n")
-    stub = tree / "scripts" / "read-plan-tasks"
+    stub = tree / "scripts" / "read-plan-tasks.py"
     stub.write_text(
         f"#!{sys.executable}\n"
         "import os, sys\n"
@@ -253,4 +251,4 @@ def test_should_exit_two_when_the_extractor_cannot_be_executed(tmp_path):
     script = build_stub_tree(tmp_path, 1, executable=False)
     result = run_script(tmp_path, script, write_plan(tmp_path, NA_TERRAFORM, NO_FIELD_TASK))
     assert result.returncode == 2
-    assert "read-plan-tasks" in result.stderr
+    assert "read-plan-tasks.py" in result.stderr

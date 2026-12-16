@@ -376,7 +376,7 @@ flowchart TB
 
 ### Claude stop checks
 
-Claude registers `run-session-stop-checks.py` on Stop, which calls the coverage hook. Codex has a Stop hook for tmux attention. For coverage in Codex, run the same stable command directly from the checkout, `scripts/check-spec-and-plan coverage <plan> [<spec>]`, using the harness scripts directory. [Claude registration](settings.json) · [Codex registration](codex/hooks.json) · [Coverage command](scripts/check-spec-and-plan)
+Claude registers `run-session-stop-checks.py` on Stop, which calls the coverage hook. Codex has a Stop hook for tmux attention. For coverage in Codex, run the same stable command directly from the checkout, `scripts/check-spec-and-plan.py coverage <plan> [<spec>]`, using the harness scripts directory. [Claude registration](settings.json) · [Codex registration](codex/hooks.json) · [Coverage command](scripts/check-spec-and-plan.py)
 
 ```mermaid
 flowchart TB

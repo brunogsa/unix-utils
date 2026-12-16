@@ -38,7 +38,7 @@ def print_help():
     print("""get-pr-tasks.py - print the task ids a PR Breakdown entry lists
 
 Usage:
-  read-plan-tasks pr-tasks <plan-file> <PR-N>
+  read-plan-tasks.py pr-tasks <plan-file> <PR-N>
   get-pr-tasks.py <plan-file> <PR-N>
 
 Prints the entry's "Tasks:" clause verbatim, as the comma-separated

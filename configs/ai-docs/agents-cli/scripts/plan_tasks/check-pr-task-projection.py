@@ -244,7 +244,7 @@ def print_help():
     print("""check-pr-task-projection.py - check the Task Breakdown's dependencies against the PR order
 
 Usage:
-  read-plan-tasks validate-projection <plan-file>
+  read-plan-tasks.py validate-projection <plan-file>
   check-pr-task-projection.py <plan-file>
 
 Reports a task claimed by no PR or by several, a PR naming an

@@ -18,29 +18,35 @@ def main():
             if len(args.documents) != 2:
                 parser.error("check-ac-coverage requires PLAN SPEC")
             return subprocess.run([scripts / "check-ac-coverage.py", *args.documents]).returncode
-        if len(args.documents) not in (1, 2):
-            parser.error("coverage requires PLAN [SPEC]")
-        for document in args.documents:
-            if not Path(document).is_file():
-                parser.error(f"file not found: {document}")
-        checks = [[scripts / "check-test-distribution.py", args.documents[0]]]
-        if len(args.documents) == 2:
-            checks.append([scripts / "check-ac-coverage.py", *args.documents])
-        status = 0
-        for check in checks:
-            try:
-                code = subprocess.run(check).returncode
-            except OSError as error:
-                print(error, file=sys.stderr)
-                code = 2
-            if code == 1:
-                status = 1
-            elif code and status == 0:
-                status = 2
-        return status
+        return run_coverage(
+            scripts=scripts, documents=args.documents, bad_usage=parser.error,
+        )
     except OSError as error:
         print(error, file=sys.stderr)
         return 2
+
+
+def run_coverage(*, scripts, documents, bad_usage):
+    if len(documents) not in (1, 2):
+        bad_usage("coverage requires PLAN [SPEC]")
+    for document in documents:
+        if not Path(document).is_file():
+            bad_usage(f"file not found: {document}")
+    checks = [[scripts / "check-test-distribution.py", documents[0]]]
+    if len(documents) == 2:
+        checks.append([scripts / "check-ac-coverage.py", *documents])
+    status = 0
+    for check in checks:
+        try:
+            code = subprocess.run(check).returncode
+        except OSError as error:
+            print(error, file=sys.stderr)
+            code = 2
+        if code == 1:
+            status = 1
+        elif code and status == 0:
+            status = 2
+    return status
 
 
 if __name__ == "__main__":

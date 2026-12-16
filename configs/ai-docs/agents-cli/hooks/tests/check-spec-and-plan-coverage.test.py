@@ -22,7 +22,7 @@ RECONCILE_RULES = (
     "to force the gates green. Residual drift is fine - one honest pass, no looping (this handoff "
     "won't re-block).\n"
     "\n"
-    "Re-run to confirm: ~/unix-utils/configs/ai-docs/agents-cli/scripts/check-spec-and-plan coverage <plan> [<spec>]."
+    "Re-run to confirm: ~/unix-utils/configs/ai-docs/agents-cli/scripts/check-spec-and-plan.py coverage <plan> [<spec>]."
 )
 
 
@@ -51,7 +51,7 @@ def write_checker(path, body, executable=True):
 
 
 def install_checker(workspace, body, executable=True):
-    return write_checker(workspace / "agents-cli" / "scripts" / "check-spec-and-plan", body, executable)
+    return write_checker(workspace / "agents-cli" / "scripts" / "check-spec-and-plan.py", body, executable)
 
 
 def recording_checker(home, diagnostics="Missing planned test", status=1):
@@ -206,7 +206,7 @@ class TestStopsThatAreAllowed:
 
     def test_runs_the_checker_beside_its_hooks_directory_rather_than_one_installed_under_home(self, workspace):
         write_doc(workspace, "plan_sample.md", "## Test Design\n")
-        write_checker(workspace / ".claude" / "scripts" / "check-spec-and-plan", "exit 0\n")
+        write_checker(workspace / ".claude" / "scripts" / "check-spec-and-plan.py", "exit 0\n")
         install_checker(workspace, "echo 'drift seen by the checkout checker' >&2\nexit 1\n")
 
         result = run_gate(workspace)

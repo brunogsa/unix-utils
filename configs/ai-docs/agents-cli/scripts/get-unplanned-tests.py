@@ -19,7 +19,7 @@ from pathlib import Path
 
 HARNESS_SCRIPTS = Path(__file__).resolve().parent
 
-PLAN_READER = HARNESS_SCRIPTS / "read-plan-tasks"
+PLAN_READER = HARNESS_SCRIPTS / "read-plan-tasks.py"
 
 GATE_UNKNOWN = "gate unknown"
 

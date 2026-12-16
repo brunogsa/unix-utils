@@ -55,7 +55,7 @@ def print_help():
     print("""check-pr-dag.py - check a plan's PR Breakdown dependency graph
 
 Usage:
-  read-plan-tasks validate-prs <plan-file>
+  read-plan-tasks.py validate-prs <plan-file>
   check-pr-dag.py <plan-file>
 
 Reports duplicate PR-N labels, a "Depends on" naming an absent PR,

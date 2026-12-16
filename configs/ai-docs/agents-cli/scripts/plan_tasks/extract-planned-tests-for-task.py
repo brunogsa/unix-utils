@@ -120,7 +120,7 @@ def print_help():
     print("""extract-planned-tests-for-task.py - list one task's planned test titles
 
 Usage:
-  read-plan-tasks planned-tests <plan-path> <task-N>
+  read-plan-tasks.py planned-tests <plan-path> <task-N>
   extract-planned-tests-for-task.py <plan-path> <task-N>
 
 When any Test Design it() row carries an AC or T annotation, prints

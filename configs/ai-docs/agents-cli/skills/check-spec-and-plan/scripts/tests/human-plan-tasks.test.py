@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 SCRIPTS = Path(__file__).resolve().parents[1]
-PLAN_READER = SCRIPTS.parents[2] / "scripts" / "read-plan-tasks"
+PLAN_READER = SCRIPTS.parents[2] / "scripts" / "read-plan-tasks.py"
 
 
 @pytest.mark.parametrize("task_kind", ["clarify", "gate"])

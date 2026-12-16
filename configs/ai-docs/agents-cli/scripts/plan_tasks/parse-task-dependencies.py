@@ -139,7 +139,7 @@ def print_help():
     print("""parse-task-dependencies.py - list each task's dependencies
 
 Usage:
-  read-plan-tasks task-dependencies <plan-file>
+  read-plan-tasks.py task-dependencies <plan-file>
   parse-task-dependencies.py <plan-file>
 
 Reads the "## Task Breakdown" section's "### N." task headings and

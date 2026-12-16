@@ -203,7 +203,7 @@ def print_help():
     print("""parse-pr-breakdown.py - list the entries of a plan's PR Breakdown
 
 Usage:
-  read-plan-tasks pr-breakdown <plan-file>
+  read-plan-tasks.py pr-breakdown <plan-file>
   parse-pr-breakdown.py <plan-file>
 
 Reads the "## PR Breakdown" section. Entries are "### PR-N" headings,

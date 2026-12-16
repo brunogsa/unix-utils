@@ -4,7 +4,7 @@ import subprocess
 
 
 SCRIPTS = Path(__file__).resolve().parents[1]
-COVERAGE = SCRIPTS / "check-spec-and-plan"
+COVERAGE = SCRIPTS / "check-spec-and-plan.py"
 FIXTURES = SCRIPTS.parent / "skills/check-spec-and-plan/scripts/tests/fixtures/clarify-task"
 
 

@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 
-DISPATCHER = Path(__file__).resolve().parents[2] / "read-plan-tasks"
+DISPATCHER = Path(__file__).resolve().parents[2] / "read-plan-tasks.py"
 READER = Path(__file__).resolve().parents[1] / "plan-section.py"
 TEST_ENVIRONMENT = {
     "PATH": os.pathsep.join((str(Path(sys.executable).parent), os.defpath)),
@@ -228,7 +228,7 @@ def test_should_explain_the_public_dispatch_command_on_help(tmp_path):
     status, stdout, stderr = read_section(tmp_path, "--help")
 
     assert (status, stderr) == (0, b"")
-    assert b"read-plan-tasks section <plan-file> <marker> <heading-pattern>" in stdout
+    assert b"read-plan-tasks.py section <plan-file> <marker> <heading-pattern>" in stdout
 
 
 def test_should_name_a_missing_plan_file_before_trying_to_match_headings(tmp_path):

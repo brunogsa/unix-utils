@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-PLAN_READER = Path(__file__).resolve().parents[3] / "scripts" / "read-plan-tasks"
+PLAN_READER = Path(__file__).resolve().parents[3] / "scripts" / "read-plan-tasks.py"
 
 USAGE = "usage: check-test-distribution.py <plan-path>"
 TASK_HEADING = re.compile(rb"^### ([0-9]+)\.", re.MULTILINE)

@@ -13,7 +13,7 @@ For a `tdd-mode: top-down` plan, also return the [top-down layers rules](referen
 
 Use the [design-docs](../design-docs/SKILL.md) living-document conventions for location, language, naming, appendix structure and lifetime.
 
-The public command `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-authoring-template plan` returns the template path for callers that need its canonical headings. Use [task-breakdown](../task-breakdown/SKILL.md) for commit-sized work, dependencies, and ordering; mirror that order in the PR breakdown.
+The public command `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-authoring-template.py plan` returns the template path for callers that need its canonical headings. Use [task-breakdown](../task-breakdown/SKILL.md) for commit-sized work, dependencies, and ordering; mirror that order in the PR breakdown.
 
 ## Plan without a spec
 

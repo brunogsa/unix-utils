@@ -34,7 +34,7 @@ def print_help():
     print("""check-tasks-dag.py - check a plan's Task Breakdown dependency graph
 
 Usage:
-  read-plan-tasks validate-tasks <plan-file>
+  read-plan-tasks.py validate-tasks <plan-file>
   check-tasks-dag.py <plan-file>
 
 Reports duplicate task labels, a dependency naming an absent task,

@@ -20,7 +20,7 @@ from child_process_env import with_coverage_collector_variables
 
 SDD_SCRIPTS = Path(__file__).parent.parent
 AGENTS_CLI = SDD_SCRIPTS.parent.parent.parent
-READ_PLAN_TASKS = AGENTS_CLI / "scripts" / "read-plan-tasks"
+READ_PLAN_TASKS = AGENTS_CLI / "scripts" / "read-plan-tasks.py"
 STOP_HOOK = AGENTS_CLI / "hooks" / "check-spec-and-plan-coverage.py"
 PLAN_FILE = AGENTS_CLI / "scripts" / "tests" / "fixtures" / "plan_widget.md"
 

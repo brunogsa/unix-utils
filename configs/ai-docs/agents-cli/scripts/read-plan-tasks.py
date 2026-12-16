@@ -20,7 +20,7 @@ OPERATION_SCRIPTS = {
 VALIDATE_GATES = ("check-tasks-dag.py", "check-pr-dag.py")
 VALIDATE_LAST_GATE = "check-pr-task-projection.py"
 USAGE = (
-    "usage: read-plan-tasks {pr-breakdown|pr-tasks|task-dependencies|planned-tests|design-tests"
+    "usage: read-plan-tasks.py {pr-breakdown|pr-tasks|task-dependencies|planned-tests|design-tests"
     "|section|validate|validate-prs|validate-tasks|validate-projection} [arguments...]"
 )
 
@@ -55,7 +55,7 @@ def run_last(script, *, arguments):
 
 
 def print_help():
-    print(f"""read-plan-tasks - read or validate a plan's tasks and PRs
+    print(f"""read-plan-tasks.py - read or validate a plan's tasks and PRs
 
 {USAGE}
 

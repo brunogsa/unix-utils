@@ -31,7 +31,7 @@ def run_script(tmp_path, *args):
 
 
 def run_reader(tmp_path, plan_path):
-    return support.run_cli(tmp_path, "../read-plan-tasks", "pr-breakdown", plan_path)
+    return support.run_cli(tmp_path, "../read-plan-tasks.py", "pr-breakdown", plan_path)
 
 
 def rows(result):

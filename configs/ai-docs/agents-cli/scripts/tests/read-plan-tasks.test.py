@@ -14,7 +14,7 @@ import pytest
 from child_process_env import with_coverage_collector_variables
 
 
-DISPATCHER = Path(__file__).resolve().parents[1] / "read-plan-tasks"
+DISPATCHER = Path(__file__).resolve().parents[1] / "read-plan-tasks.py"
 PLAN_READERS = Path(__file__).resolve().parents[1] / "plan_tasks"
 IMPLEMENT_SCRIPTS = Path(__file__).resolve().parents[2] / "skills" / "implement" / "scripts"
 PORTED_SCRIPTS = (
@@ -112,13 +112,13 @@ def write_plan(tmp_path, *sections):
 def test_should_print_usage_and_exit_two_when_no_operation_is_named(tmp_path):
     result = run_dispatcher(tmp_path)
     assert (result.returncode, result.stdout) == (2, "")
-    assert result.stderr == f"usage: read-plan-tasks {{{OPERATIONS}}} [arguments...]\n"
+    assert result.stderr == f"usage: read-plan-tasks.py {{{OPERATIONS}}} [arguments...]\n"
 
 
 def test_should_print_usage_and_exit_two_for_an_unknown_operation(tmp_path):
     result = run_dispatcher(tmp_path, "pr-dependencies", "plan_widget.md")
     assert (result.returncode, result.stdout) == (2, "")
-    assert result.stderr == f"usage: read-plan-tasks {{{OPERATIONS}}} [arguments...]\n"
+    assert result.stderr == f"usage: read-plan-tasks.py {{{OPERATIONS}}} [arguments...]\n"
 
 
 def test_should_forward_an_operations_arguments_and_output(tmp_path):
@@ -172,7 +172,7 @@ def test_should_end_validation_with_the_task_gates_own_exit_code_when_the_plan_c
 def test_should_print_its_usage_line_and_exit_zero_when_asked_for_help_with_a_flag(tmp_path, flag):
     result = run_dispatcher(tmp_path, flag)
     assert (result.returncode, result.stderr) == (0, "")
-    assert f"usage: read-plan-tasks {{{OPERATIONS}}} [arguments...]\n" in result.stdout
+    assert f"usage: read-plan-tasks.py {{{OPERATIONS}}} [arguments...]\n" in result.stdout
 
 
 @pytest.mark.parametrize("gate", ["validate-tasks", "validate-prs"])

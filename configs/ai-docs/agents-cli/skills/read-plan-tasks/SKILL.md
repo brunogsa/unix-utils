@@ -6,7 +6,7 @@ description: "Read tasks, dependencies, PR groupings, and planned tests from an 
 # Read plan tasks
 
 Pass the requested operation and original plan path to the public harness executable
-`../../scripts/read-plan-tasks` relative to this skill. Return its stdout and exit status to the caller.
+`../../scripts/read-plan-tasks.py` relative to this skill. Return its stdout and exit status to the caller.
 Keep paths as separate shell arguments so a plan name can contain spaces.
 
 | Invocation | Result |

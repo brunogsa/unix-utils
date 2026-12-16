@@ -8,7 +8,7 @@ from pathlib import Path
 
 AGENTS_CLI = Path(__file__).resolve().parents[3]
 FENCES = runpy.run_path(str(AGENTS_CLI / "scripts" / "parse-fences.py"))
-PLAN_READER = AGENTS_CLI / "scripts" / "read-plan-tasks"
+PLAN_READER = AGENTS_CLI / "scripts" / "read-plan-tasks.py"
 
 USAGE = "usage: check-open-questions.py <plan-file> [<spec-file>]"
 OPEN_QUESTIONS_PATTERN = "^Open Questions[[:space:]]*$"

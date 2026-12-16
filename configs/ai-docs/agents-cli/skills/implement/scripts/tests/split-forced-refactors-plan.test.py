@@ -26,7 +26,7 @@ isolated_git_env = support.isolated_git_env
 run_split = support.run_split
 
 SKILLS_DIR = Path(__file__).resolve().parents[3]
-PLAN_READER = SKILLS_DIR.parent / "scripts" / "read-plan-tasks"
+PLAN_READER = SKILLS_DIR.parent / "scripts" / "read-plan-tasks.py"
 
 
 def run_plan_checker(checker, plan):

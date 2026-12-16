@@ -9,8 +9,8 @@ from pathlib import Path
 
 AGENTS_CLI = Path(__file__).resolve().parents[3]
 FENCES = runpy.run_path(str(AGENTS_CLI / "scripts" / "parse-fences.py"))
-PLAN_READER = AGENTS_CLI / "scripts" / "read-plan-tasks"
-TAXONOMY_READER = AGENTS_CLI / "scripts" / "read-coverage-taxonomy"
+PLAN_READER = AGENTS_CLI / "scripts" / "read-plan-tasks.py"
+TAXONOMY_READER = AGENTS_CLI / "scripts" / "read-coverage-taxonomy.py"
 
 USAGE = "usage: check-coverage-checklists.py <spec-file> [<taxonomy-file>]"
 COVERAGE_PATTERN = "^Coverage Checklists[[:space:]]*$"

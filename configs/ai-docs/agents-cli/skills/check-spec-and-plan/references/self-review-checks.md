@@ -92,7 +92,7 @@ Every `### AC-N:` in the spec is proven by ≥1 test in the plan's AC-grouped co
 
 Never judge a missing section by eye.
 
-The runner obtains each document’s canonical template through the public `get-authoring-template` command.
+The runner obtains each document’s canonical template through the public `get-authoring-template.py` command.
 
 Heading presence only - an `N/A - <reason>` body satisfies it, a dropped heading does not, an author-added section never fails.
 

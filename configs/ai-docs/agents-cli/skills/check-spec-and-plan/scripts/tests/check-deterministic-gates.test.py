@@ -98,9 +98,9 @@ class Tree:
         self.templates = self.skills / "template-fixtures"
         for directory in (self.sdd, self.shared, self.templates):
             directory.mkdir(parents=True)
-        write_executable(self.shared / "get-authoring-template", AUTHORING_TEMPLATE_STUB)
+        write_executable(self.shared / "get-authoring-template.py", AUTHORING_TEMPLATE_STUB)
         write_executable(self.shared / "check-doc-format.py", DOC_FORMAT_STUB)
-        write_executable(self.shared / "read-plan-tasks", PLAN_READER_STUB)
+        write_executable(self.shared / "read-plan-tasks.py", PLAN_READER_STUB)
         self.runner = self.sdd / RUNNER_SRC.name
         shutil.copy2(RUNNER_SRC, self.runner)
         (self.templates / "plan-template.md").write_text("")

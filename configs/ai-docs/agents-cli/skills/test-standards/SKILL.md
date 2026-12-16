@@ -14,7 +14,7 @@ Open `references/more-examples.md` only when a case falls outside the inline exa
 
 See [Skipped and redundant tests](references/skipped-and-redundant-tests.md) when encountering a skipped test or considering deleting or combining tests.
 
-For a coverage-taxonomy request, return the corner-case and failure-mode checklists from `~/unix-utils/configs/ai-docs/agents-cli/scripts/read-coverage-taxonomy`. This read-only operation also supplies deterministic callers.
+For a coverage-taxonomy request, return the corner-case and failure-mode checklists from `~/unix-utils/configs/ai-docs/agents-cli/scripts/read-coverage-taxonomy.py`. This read-only operation also supplies deterministic callers.
 
 ## Test types
 

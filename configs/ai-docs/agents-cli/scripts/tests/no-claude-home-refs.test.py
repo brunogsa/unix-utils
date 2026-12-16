@@ -98,7 +98,7 @@ class TestNoSplitClaudeHomePaths(unittest.TestCase):
 
     def test_should_flag_a_claude_home_scripts_path_joined_by_slash_or_by_os_path_join(self):
         source = (
-            'a = Path.home() / ".claude" / "scripts" / "check-spec-and-plan"\n'
+            'a = Path.home() / ".claude" / "scripts" / "check-spec-and-plan.py"\n'
             'b = os.path.join(os.path.expanduser("~"), ".claude", "hooks", NAME)\n'
         )
 

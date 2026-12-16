@@ -148,7 +148,7 @@ Record all chosen values - §2.3 persists them to the state file.
 Run all three checkers on the resolved plan, before §2 seeds anything:
 
 ```bash
-~/unix-utils/configs/ai-docs/agents-cli/scripts/read-plan-tasks validate <plan-file>
+~/unix-utils/configs/ai-docs/agents-cli/scripts/read-plan-tasks.py validate <plan-file>
 ```
 
 The first two validate the Task Breakdown's and the PR Breakdown's graphs, each in isolation.

@@ -160,7 +160,7 @@ def print_help():
     print("""plan-section.py - extract the first matching Markdown section
 
 Usage:
-  read-plan-tasks section <plan-file> <marker> <heading-pattern>
+  read-plan-tasks.py section <plan-file> <marker> <heading-pattern>
   plan-section.py <plan-file> <marker> <heading-pattern>
 
 Pass a heading marker such as ## or ###. The POSIX extended regular

@@ -180,7 +180,7 @@ def print_help():
     print("""extract-design-tests.py - list a plan's Test Design test titles
 
 Usage:
-  read-plan-tasks design-tests [--pairs|--annotations] <plan-path>
+  read-plan-tasks.py design-tests [--pairs|--annotations] <plan-path>
   extract-design-tests.py [--pairs|--annotations] <plan-path>
 
 Reads every it("Title"), it.each(cases)("Title") and it.each("Title")
