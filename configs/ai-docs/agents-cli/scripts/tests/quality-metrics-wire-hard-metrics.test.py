@@ -227,6 +227,35 @@ class TestPyrightPrerequisite:
 
 
 class TestBaseSidePass:
+    @pytest.mark.parametrize("source_only", [False, True])
+    def test_should_only_resolve_crap_in_a_full_review_and_read_python_nesting_in_both_modes(
+        self, tmp_path, monkeypatch, source_only
+    ):
+        nested = "def dropped(value):\n" + "".join(
+            f"{'    ' * depth}if value:\n" for depth in range(1, 6)
+        ) + "                        return 1\n"
+        branches = "".join(
+            f"    if value == {option}:\n        return {option}\n" for option in range(30)
+        )
+        source = nested + "\ndef branchy(value):\n" + branches + "    return 0\n"
+        repo = make_repo(tmp_path, {"src/cart.py": source})
+        (repo / "src/cart.py").unlink()
+        commit_all(repo, "remove the legacy functions")
+        declaration = declaring.load_declaration(SCRIPTS_DIR / "quality-metrics.yaml")
+        monkeypatch.chdir(repo)
+
+        resolved = measuring.resolved_since(
+            declaration, declaring.BATCH_END_MODE, "HEAD~1...HEAD", source_only=source_only,
+        )
+
+        scores = {
+            (item["file"], item["function"], item["metric"]): item["value"]
+            for item in resolved
+        }
+        assert scores[("src/cart.py", "dropped", "nesting")] == 5
+        expected_crap = {} if source_only else {("src/cart.py", "branchy", "crap"): 31}
+        assert {key: value for key, value in scores.items() if key[2] == "crap"} == expected_crap
+
     def test_should_skip_unused_code_and_type_errors_when_measuring_a_base_side_copy(
         self, tmp_path
     ):
