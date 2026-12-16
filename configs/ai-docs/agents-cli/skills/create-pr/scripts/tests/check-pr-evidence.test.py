@@ -8,7 +8,7 @@ import pytest
 
 
 SCRIPT = Path(__file__).resolve().parent.parent / "check-pr-evidence.py"
-COMMAND = [str(Path(sys.executable).resolve()), str(SCRIPT)]
+COMMAND = [sys.executable, str(SCRIPT)]
 
 COVERAGE_LINE = "12 tests added, covering 5 acceptance criteria."
 FENCE = "\x60\x60\x60"
@@ -28,12 +28,12 @@ class Run:
 
 
 @pytest.fixture
-def check(tmp_path):
+def check(tmp_path, child_process_env):
     home = tmp_path / "home"
     home.mkdir()
 
     def run(*args, locale="en_US.UTF-8"):
-        env = {"PATH": os.environ.get("PATH", ""), "HOME": str(home), "LANG": locale, "LC_ALL": locale}
+        env = child_process_env({"PATH": os.environ.get("PATH", ""), "HOME": str(home), "LANG": locale, "LC_ALL": locale})
         result = subprocess.run([*COMMAND, *map(str, args)], capture_output=True, encoding="utf-8", env=env)
         return Run(result.returncode, result.stdout, result.stderr)
 
