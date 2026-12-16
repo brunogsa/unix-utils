@@ -302,6 +302,7 @@ def resolved_since(declaration, mode, diff_range, policy=None, *, source_only=Fa
     if not diff_range:
         return []
     base_ref, head_ref = range_ends(diff_range)
+    base_setup = MeasureSetup(declaration, mode, None, None, source_only=source_only)
 
     # The three-dot range diffs from the merge base, so the
     # base-side text is read there, not at the tip of a base
@@ -309,20 +310,20 @@ def resolved_since(declaration, mode, diff_range, policy=None, *, source_only=Fa
     return resolved_measurements(
         changes_between(base_ref, head_ref),
         merge_base(base_ref, head_ref),
-        partial(_measure_at_base, declaration, mode, policy, source_only=source_only),
+        partial(_measure_at_base, base_setup, policy),
         partial(_function_names_in, declaration, head_ref, policy),
     )
 
 
-def _measure_at_base(declaration, mode, policy, copy_path, original_path, *, source_only=False):
-    language = _language_or_none(declaration, original_path)
+def _measure_at_base(setup, policy, copy_path, original_path):
+    language = _language_or_none(setup.declaration, original_path)
     if language is None:
         return []
     return measure_target(
-        MeasureSetup(declaration, mode, None, None, source_only=source_only),
+        setup,
         Target(
             copy_path, language, WHOLE_FILE, repo_path=original_path,
-            nesting_reader=declaring.nesting_reader_for(declaration, language),
+            nesting_reader=declaring.nesting_reader_for(setup.declaration, language),
             tool_policy=policy,
         ),
     )

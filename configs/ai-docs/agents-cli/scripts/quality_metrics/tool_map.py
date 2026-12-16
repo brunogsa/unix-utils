@@ -15,6 +15,7 @@ import fcntl
 import importlib
 import json
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from quality_metrics.atomic_write import write_text_atomically
@@ -86,11 +87,11 @@ def tool_map_key(repo, base_sha):
     return f"{Path(repo).resolve()}@{base_sha}"
 
 
-def tool_map_path(session_id, map_dir=TOOL_MAP_DIR):
+def tool_map_path(session_id, map_dir: Path | str = TOOL_MAP_DIR):
     return Path(map_dir) / f"quality-metrics_{session_id}.json"
 
 
-def build_tool_map_entry(repo, base_sha, rules, session_id, map_dir=TOOL_MAP_DIR):
+def build_tool_map_entry(repo, base_sha, rules, session_id, map_dir: Path | str = TOOL_MAP_DIR):
     """Detect the repo's tools and store them under the
     repo-and-base key."""
     detected = detect_tools(repo, base_sha, rules)
@@ -135,13 +136,13 @@ def _locked_map(path):
         yield
 
 
+@dataclass(eq=False, repr=False, match_args=False)
 class LazyToolMap:
-    def __init__(self, repo, base_sha, rules, session_id, map_dir=TOOL_MAP_DIR):
-        self.repo = repo
-        self.base_sha = base_sha
-        self.rules = rules
-        self.session_id = session_id
-        self.map_dir = map_dir
+    repo: Path | str
+    base_sha: str
+    rules: list[dict]
+    session_id: str
+    map_dir: Path | str = TOOL_MAP_DIR
 
     def entry(self):
         """The stored entry, built only when the map lacks its

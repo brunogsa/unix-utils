@@ -61,21 +61,24 @@ def _imported_paths(report_hits, producer_root):
     normalized = {}
     root = PurePosixPath(producer_root)
     for name, hits in report_hits.items():
-        path = PurePosixPath(name)
-        if not hits or ".." in path.parts:
+        if not hits:
             continue
-        if path.is_absolute():
-            if not path.is_relative_to(root):
-                continue
-            path = path.relative_to(root)
-        elif not root.is_absolute():
-            path = root / path
-        if path.parts:
-            key = path.as_posix()
-            file_hits = normalized.setdefault(key, {})
-            for line, count in hits.items():
-                file_hits[line] = file_hits.get(line, 0) + count
+        path = _imported_source_path(name=name, root=root)
+        if path is None or not path.parts:
+            continue
+        file_hits = normalized.setdefault(path.as_posix(), {})
+        for line, count in hits.items():
+            file_hits[line] = file_hits.get(line, 0) + count
     return normalized
+
+
+def _imported_source_path(*, name, root):
+    path = PurePosixPath(name)
+    if ".." in path.parts:
+        return None
+    if path.is_absolute():
+        return path.relative_to(root) if path.is_relative_to(root) else None
+    return path if root.is_absolute() else root / path
 
 
 def read_fresh_lcov(lcov_file, repo_dir, run_started):
