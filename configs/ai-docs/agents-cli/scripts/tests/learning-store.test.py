@@ -22,9 +22,24 @@ from pathlib import Path
 import pytest
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
+REPO_ROOT = SCRIPTS_DIR.parents[3]
 sys.path.insert(0, str(SCRIPTS_DIR))
 learning_store = importlib.import_module("learning_store")
 RECORD_COUNT = 400
+
+
+def test_should_hold_no_record_in_any_file_git_tracks_when_learnings_are_captured_into_the_default_store():
+    relative_store = learning_store.DEFAULT_STORE_FOLDER.relative_to(REPO_ROOT)
+
+    tracked = subprocess.run(
+        ["git", "-C", str(REPO_ROOT), "ls-files", "--", str(relative_store)],
+        capture_output=True, text=True, check=True).stdout.split()
+    ignored = subprocess.run(
+        ["git", "-C", str(REPO_ROOT), "check-ignore", "-q", "--",
+         str(relative_store / "2026-12-01.jsonl")]).returncode
+
+    assert tracked == []
+    assert ignored == 0
 
 
 @pytest.fixture

@@ -24,7 +24,6 @@ import pytest
 SKILL_SCRIPTS = Path(__file__).resolve().parent.parent
 CHECKOUT_SKILL_SCRIPTS = SKILL_SCRIPTS.parent if SKILL_SCRIPTS.name == "mutants" else SKILL_SCRIPTS
 CLAUDE_DIR = CHECKOUT_SKILL_SCRIPTS.parents[2]
-REPO_ROOT = CLAUDE_DIR.parents[2]
 SHARED_SCRIPTS = CLAUDE_DIR / "scripts"
 sys.path.insert(0, str(SHARED_SCRIPTS))
 sys.path.insert(0, str(SKILL_SCRIPTS))
@@ -163,20 +162,6 @@ def test_should_fail_completeness_name_each_record_and_still_process_every_reada
                for number in (2, 3, 4, 5, 6, 8))
     assert sorted(each["proof_key"][0] for each in window["queued"]) == [
         "gh:acme/orders:1", "gh:acme/orders:7"]
-
-
-def test_should_hold_no_record_in_any_file_git_tracks_when_learnings_are_captured_into_the_default_store():
-    relative_store = learning_store.DEFAULT_STORE_FOLDER.relative_to(REPO_ROOT)
-
-    tracked = subprocess.run(
-        ["git", "-C", str(REPO_ROOT), "ls-files", "--", str(relative_store)],
-        capture_output=True, text=True, check=True).stdout.split()
-    ignored = subprocess.run(
-        ["git", "-C", str(REPO_ROOT), "check-ignore", "-q", "--",
-         str(relative_store / "2026-12-01.jsonl")]).returncode
-
-    assert tracked == []
-    assert ignored == 0
 
 
 def test_should_find_a_chat_correction_older_than_the_30_day_default_but_inside_the_window_when_cleanup_period_days_is_45(
