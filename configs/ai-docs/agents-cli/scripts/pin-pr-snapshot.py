@@ -109,6 +109,7 @@ def split_patch(patch):
 def consume_hunk(lines, match):
     old, removed, new, added = (int(value or "1") for value in match.groups())
     changes = []
+    previous = None
     for line in lines:
         kind = line[:1]
         if kind == "\\" and line == "\\ No newline at end of file":
