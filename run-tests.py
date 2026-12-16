@@ -47,6 +47,7 @@
 import fnmatch
 import glob
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -107,6 +108,25 @@ EXIT_STATUS_BY_STOP_SIGNAL = {signal.SIGINT: 130, signal.SIGTERM: 143}
 # error still fails the entry, so it never reads as a pass.
 PYTEST_COMMAND = ["pytest", "--continue-on-collection-errors"]
 PYTEST_FLAGS_SEPARATOR = "--"
+
+# pytest's closing line, e.g. `=== 1 failed, 2 passed, 1
+# skipped in 0.03s ===`, or the same without the `=` frame
+# under `-q`. Only the last match in a log is the run's own.
+PYTEST_SUMMARY_LINE = re.compile(
+    r"^=*\s*((?:\d+ \w+(?:, )?)+|no tests ran) in \d+(?:\.\d+)?s\b",
+    re.MULTILINE,
+)
+PYTEST_OUTCOME_COUNT = re.compile(r"(\d+) (passed|failed|skipped|errors?)\b")
+PYTEST_REPORTED_OUTCOMES = ("passed", "failed", "skipped", "errors")
+PYTEST_NO_SUMMARY_LINE = "pytest: no test summary found in its log"
+
+# pytest's short test summary names each failed test and
+# each test or file that errored, one per line. Ids are read
+# only after its header, because captured output earlier in
+# the log can hold another run's FAILED lines.
+PYTEST_SHORT_SUMMARY_HEADER = " short test summary info "
+PYTEST_FAILED_ID_LINE = re.compile(r"^(FAILED|ERROR) (.+?)(?: - .*)?$", re.MULTILINE)
+PYTEST_ID_LABELS = {"FAILED": "failed", "ERROR": "error"}
 
 LAUNCH_PRIORITY = {"pytest": 0, "node": 1}
 LAUNCH_PRIORITY_DEFAULT = 2
@@ -240,13 +260,16 @@ class Tally:
 
     pass_count: int = 0
     failures: list = field(default_factory=list)
+    pytest_log_files: list = field(default_factory=list)
 
-    def record(self, suite, log_file, passed):
+    def record(self, entry, passed):
         if passed:
             self.pass_count += 1
         else:
-            self.failures.append((suite, log_file))
-        print(f"{'PASS' if passed else 'FAIL'}  {suite}", flush=True)
+            self.failures.append((entry.suite, entry.log_file))
+        if entry.command[0] == PYTEST_COMMAND[0]:
+            self.pytest_log_files.append(entry.log_file)
+        print(f"{'PASS' if passed else 'FAIL'}  {entry.suite}", flush=True)
 
 
 @dataclass(frozen=True)
@@ -349,8 +372,7 @@ def run_entries(entries, tally, stop_request):
             # A line prints once its entry and every earlier one
             # have finished, so output matches a serial run.
             while next_to_report in passed_by_index:
-                entry = entries[next_to_report]
-                tally.record(entry.suite, entry.log_file, passed_by_index[next_to_report])
+                tally.record(entries[next_to_report], passed_by_index[next_to_report])
                 next_to_report += 1
 
             if running:
@@ -505,7 +527,42 @@ def replay_failures(tally):
         with open(log_file, "rb") as log:
             write_stdout_bytes(log.read())
 
+    print_pytest_test_counts(tally)
     print(f"\n{tally.pass_count} passed, {len(tally.failures)} failed", flush=True)
+
+
+def print_pytest_test_counts(tally):
+    if tally.pytest_log_files:
+        print(flush=True)
+    for log_file in tally.pytest_log_files:
+        print("\n".join(get_pytest_report_lines(log_file)), flush=True)
+
+
+def get_pytest_report_lines(log_file):
+    with open(log_file, "rb") as log:
+        text = log.read().decode(errors="replace")
+    summaries = PYTEST_SUMMARY_LINE.findall(text)
+    if not summaries:
+        return [PYTEST_NO_SUMMARY_LINE]
+    return [get_pytest_count_line(summaries[-1]), *get_pytest_failed_id_lines(text)]
+
+
+def get_pytest_count_line(summary):
+    counts = dict.fromkeys(PYTEST_REPORTED_OUTCOMES, 0)
+    for count, outcome in PYTEST_OUTCOME_COUNT.findall(summary):
+        counts["errors" if outcome.startswith("error") else outcome] = int(count)
+    count_text = ", ".join(f"{counts[outcome]} {outcome}" for outcome in PYTEST_REPORTED_OUTCOMES)
+    return f"pytest: {count_text}"
+
+
+def get_pytest_failed_id_lines(text):
+    _, has_short_summary, short_summary = text.rpartition(PYTEST_SHORT_SUMMARY_HEADER)
+    if not has_short_summary:
+        return []
+    return [
+        f"pytest {PYTEST_ID_LABELS[kind]}: {test_id}"
+        for kind, test_id in PYTEST_FAILED_ID_LINE.findall(short_summary)
+    ]
 
 
 def main():
