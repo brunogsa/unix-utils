@@ -21,15 +21,10 @@ def codex_days(*, sessions_root, bounds, top_n, skills_path):
     for rollout in rollouts.values():
         add_rollout(days, bounds, rollout, rollouts, events_by_thread)
     for day, totals in days.items():
-        start, end = bounds[day]
-        if skill_export is not None:
-            export_start, export_end, _ = skill_export
-            if export_start <= start and end <= export_end:
-                totals.skill_coverage = "complete"
-            elif export_start < end and start < export_end:
-                totals.skill_coverage = "partial"
-        if totals.skill_coverage == "unavailable" and (totals.skills or totals.skill_costs):
-            totals.skill_coverage = "partial"
+        totals.skill_coverage = skill_coverage(
+            bounds=bounds[day], skill_export=skill_export,
+            has_local_events=bool(totals.skills or totals.skill_costs),
+        )
         totals.coverage = coverage(day, floor, bool(problems))
     warnings = problems + problems_with_skills
     if projection_error:
@@ -45,17 +40,33 @@ def coverage(day, floor, has_problems):
     return "partial" if day == floor else "complete"
 
 
+def skill_coverage(*, bounds, skill_export, has_local_events):
+    if skill_export is not None:
+        start, end = bounds
+        export_start, export_end, _ = skill_export
+        if export_start <= start and end <= export_end:
+            return "complete"
+        if export_start < end and start < export_end:
+            return "partial"
+    return "partial" if has_local_events else "unavailable"
+
+
 def skill_events_by_thread(rollouts, skill_export):
     start, end, exported = skill_export or (0, 0, {})
     events = {thread: list(rows) for thread, rows in exported.items()}
     for thread, rollout in rollouts.items():
         covered = {(turn, name) for turn, name, _, _ in events.get(thread, ())}
-        for kind, loads in (("explicit", rollout.explicit_skills), ("read", rollout.skill_reads)):
-            for (turn, name), epoch in loads.items():
-                if (turn, name) not in covered and not start <= epoch < end:
-                    events.setdefault(thread, []).append((turn, name, kind, epoch))
-                    covered.add((turn, name))
+        for turn, name, kind, epoch in rollout_skill_events(rollout):
+            if (turn, name) not in covered and not start <= epoch < end:
+                events.setdefault(thread, []).append((turn, name, kind, epoch))
+                covered.add((turn, name))
     return events
+
+
+def rollout_skill_events(rollout):
+    for kind, loads in (("explicit", rollout.explicit_skills), ("read", rollout.skill_reads)):
+        for (turn, name), epoch in loads.items():
+            yield turn, name, kind, epoch
 
 
 def rollout_root(rollout, rollouts):
@@ -191,19 +202,21 @@ class CodexDay:
         if cost is None:
             self.unpriced[model_name] += tokens["total_tokens"]
         amount = cost or 0
-        session = self.session(root)
-        session["cost"] += amount
-        repo = self.by_repo[repo_class(root.cwd)]
-        repo["cost"] += amount
         self.models[model_name] += amount
         self.efforts[usage.effort or "unknown"] += 1
-        self.add_agent_usage(rollout, repo, session, amount,
-                             tokens["total_tokens"] if cost is None else 0)
+        self.add_agent_usage(
+            rollout=rollout, root=root, amount=amount,
+            unpriced_tokens=tokens["total_tokens"] if cost is None else 0,
+        )
         self.add_validation(rollout)
         for name in skills:
             self.skill_costs[name][root.thread] += amount / len(skills)
 
-    def add_agent_usage(self, rollout, repo, session, amount, unpriced_tokens):
+    def add_agent_usage(self, *, rollout, root, amount, unpriced_tokens):
+        session = self.session(root)
+        session["cost"] += amount
+        repo = self.by_repo[repo_class(root.cwd)]
+        repo["cost"] += amount
         if rollout.role is None:
             self.main_cost += amount
             repo["main_cost"] += amount
