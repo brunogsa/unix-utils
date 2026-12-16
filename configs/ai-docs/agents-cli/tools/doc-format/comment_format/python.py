@@ -157,6 +157,21 @@ def _fill(words: list[str], first_prefix: str, rest_prefix: str, max_chars: int)
     return filled
 
 
+def _paragraph_end(*, body: list[str], start: int, indent: str) -> int:
+    end = start + 1
+    while end < len(body) and _prose_content(end, body[end], indent) is not None:
+        end += 1
+    return end
+
+
+def _paragraph_words(*, body: list[str], paragraph: range, indent: str) -> list[str]:
+    words: list[str] = []
+    for index in paragraph:
+        content = body[index] if index == 0 else body[index][len(indent):]
+        words.extend(content.split(" "))
+    return words
+
+
 def wrap_docstring(lines: list[str], over: set[int], max_chars: int) -> list[str] | None:
     """Re-wrap the over-cap prose of a Python docstring.
 
@@ -185,22 +200,19 @@ def wrap_docstring(lines: list[str], over: set[int], max_chars: int) -> list[str
             result.append(lines[index])
             index += 1
             continue
-        end = index
-        while end + 1 < len(lines) and _prose_content(end + 1, body[end + 1], body_indent) is not None:
-            end += 1
-        if not any(k in over for k in range(index, end + 1)):
-            result.extend(lines[index:end + 1])
-            index = end + 1
+        end = _paragraph_end(body=body, start=index, indent=body_indent)
+        paragraph = range(index, end)
+        has_over_cap_line = any(line_index in over for line_index in paragraph)
+        if not has_over_cap_line:
+            result.extend(lines[index:end])
+            index = end
             continue
-        words: list[str] = []
-        for k in range(index, end + 1):
-            content = body[k] if k == 0 else body[k][len(body_indent):]
-            words.extend(content.split(" "))
-        if end == len(lines) - 1:
+        words = _paragraph_words(body=body, paragraph=paragraph, indent=body_indent)
+        if end == len(lines):
             words[-1] += quote
         first_prefix = opening if index == 0 else body_indent
         result.extend(_fill(words, first_prefix, body_indent, max_chars))
-        index = end + 1
+        index = end
 
     if result == lines or "\n".join(result).split() != "\n".join(lines).split():
         return None

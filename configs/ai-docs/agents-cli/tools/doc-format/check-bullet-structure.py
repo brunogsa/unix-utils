@@ -283,7 +283,7 @@ def check(path, changed_only):
     return len(hits)
 
 
-def main(argv):
+def parse_arguments(argv) -> tuple[bool, list[str]] | int:
     changed_only = False
     files = []
 
@@ -305,6 +305,15 @@ def main(argv):
     if not files:
         print(USAGE, file=sys.stderr)
         return 2
+
+    return changed_only, files
+
+
+def main(argv):
+    options = parse_arguments(argv)
+    if isinstance(options, int):
+        return options
+    changed_only, files = options
 
     unreadable = input_readability.first_unreadable_input("check-bullet-structure.py", files)
     if unreadable:
