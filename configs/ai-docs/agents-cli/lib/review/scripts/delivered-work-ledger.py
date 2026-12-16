@@ -461,6 +461,32 @@ def parse_epoch(stamp):
     return parsed.astimezone(timezone.utc).timestamp()
 
 
+def branch_epoch(line, wanted):
+    # Cheap reject before the JSON parse: most
+    # records carry no branch, and parsing all
+    # of them costs minutes over ~1 GB.
+    if '"gitBranch"' not in line:
+        return None
+    try:
+        record = json.loads(line)
+    except ValueError:
+        return None
+    if not isinstance(record, dict):
+        return None
+    branch = record.get("gitBranch")
+    if branch not in wanted or is_personal_env(record.get("cwd") or ""):
+        return None
+    epoch = parse_epoch(record.get("timestamp") or "")
+    return (branch, epoch) if epoch is not None else None
+
+
+def record_branch_epochs(lines, wanted, epochs):
+    for line in lines:
+        if (activity := branch_epoch(line, wanted)) is not None:
+            branch, epoch = activity
+            epochs[branch].append(epoch)
+
+
 def branch_activity(branches, root=TRANSCRIPTS_ROOT):
     """Record timestamps per branch name, over every
     transcript on this machine.
@@ -492,26 +518,7 @@ def branch_activity(branches, root=TRANSCRIPTS_ROOT):
         except OSError:
             continue
         with handle:
-            for line in handle:
-                # Cheap reject before the JSON parse: most
-                # records carry no branch, and parsing all
-                # of them costs minutes over ~1 GB.
-                if '"gitBranch"' not in line:
-                    continue
-                try:
-                    record = json.loads(line)
-                except ValueError:
-                    continue
-                if not isinstance(record, dict):
-                    continue
-                branch = record.get("gitBranch")
-                if branch not in wanted:
-                    continue
-                if is_personal_env(record.get("cwd") or ""):
-                    continue
-                epoch = parse_epoch(record.get("timestamp") or "")
-                if epoch is not None:
-                    epochs[branch].append(epoch)
+            record_branch_epochs(handle, wanted, epochs)
     return epochs
 
 

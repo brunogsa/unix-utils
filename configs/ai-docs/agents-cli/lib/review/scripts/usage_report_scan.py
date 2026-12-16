@@ -168,10 +168,11 @@ def prescan_responses(path):
         index.peak_output[key] = max(index.peak_output.get(key, 0), out)
         read = usage.get("cache_read_input_tokens", 0) or 0
         index.peak_cache_read[key] = max(index.peak_cache_read.get(key, 0), read)
-        if key not in index.advisor_entries:
-            found = advisor_iterations(usage)
-            if found:
-                index.advisor_entries[key] = found
+        if key in index.advisor_entries:
+            continue
+        found = advisor_iterations(usage)
+        if found:
+            index.advisor_entries[key] = found
     return index
 
 

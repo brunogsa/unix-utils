@@ -769,16 +769,10 @@ def render_report(
             lines.extend(
                 _period_lines(skill, records, caps.get(skill, {}), change_date)
             )
-    for stage in gaps.stages or []:
-        lines.append(
-            _stage_verdict_line(
-                stage,
-                records,
-                caps,
-                gaps,
-                _previous_ship_date(stage, gaps.stages),
-            )
-        )
+    lines.extend(
+        _stage_verdict_line(stage, records, caps, gaps, _previous_ship_date(stage, gaps.stages))
+        for stage in gaps.stages or []
+    )
     lines.extend(_yield_line(records, tier) for tier in YIELD_TIERS)
     lines.append(_lost_records_line(records, pointers))
     lines.append(_classifier_versions_line(records))

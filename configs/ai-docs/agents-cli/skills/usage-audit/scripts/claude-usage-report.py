@@ -731,21 +731,19 @@ def run_backfill(args, last_closed_day):
         prime_ccusage(first_day, last_day)
     codex = read_codex_days(missing, args)
     claude_files = claude_files_by_day(missing) if len(missing) > 1 else {}
-    drifted, preserved = [], []
+    snapshot_days = {"drift": [], "preserved": []}
     for day in missing:
         path, total, status = snapshot_day(day, args.top, codex=codex[day],
                                            claude_files=claude_files.get(day))
         print(f"  {day}  Claude ${total:>9,.2f}  ccusage:{status:<12} "
               f"Codex {codex[day]['coverage']}  {os.path.basename(path)}")
-        if status == "drift":
-            drifted.append(day)
-        elif status == "preserved":
-            preserved.append(day)
+        if status in snapshot_days:
+            snapshot_days[status].append(day)
 
     # Named individually rather than counted: a preserved
     # day is one this run could no longer measure, so the
     # reader needs which days now rest on an older run.
-    if preserved:
+    if preserved := snapshot_days["preserved"]:
         print(f"\nKEPT the committed snapshot on {len(preserved)} day(s): "
               f"{', '.join(preserved)}\n"
               f"  Their transcripts have been pruned, so re-measuring would "
@@ -755,7 +753,7 @@ def run_backfill(args, last_closed_day):
     # a 40-day run, and a token disagreement means the
     # aggregation itself is wrong - the one failure mode that
     # silently poisons every comparison built on these files.
-    if drifted:
+    if drifted := snapshot_days["drift"]:
         print(f"\nTOKEN DRIFT vs ccusage on {len(drifted)} day(s): {', '.join(drifted)}\n"
               f"  Counting disagrees with an independent reader. Treat these days' "
               f"figures as unverified until the cause is found.", file=sys.stderr)
