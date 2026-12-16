@@ -67,18 +67,18 @@ Every `convert` verdict below targets `py` - no script in either repo carries a 
 | `configs/ai-docs/agents-cli/hooks/claude-comment-format-stop-hook.sh` | convert | py | awk+jq; 270 lines (>128) | - |
 | `configs/ai-docs/agents-cli/hooks/post-skill-reload-reminder.sh` | convert | py | jq+sed -E+here-doc | Converted to `post-skill-reload-reminder.py` - conversion already done |
 | `configs/ai-docs/agents-cli/hooks/check-repeated-main-session-searches.sh` | convert | py | awk+jq+here-doc | Converted to `check-repeated-main-session-searches.py` - conversion already done |
-| `configs/ai-docs/agents-cli/hooks/claude-git-guard.sh` | stays-sh | py | per-call hook exemption (fires every tool call) | - |
+| `configs/ai-docs/agents-cli/hooks/claude-git-guard.sh` | stays-sh | py | per-call hook exemption (fires every tool call) | Converted to `check-git-commands.py`; the `.sh` shim is deleted |
 | `configs/ai-docs/agents-cli/hooks/post-implement-progress-reminder.sh` | convert | py | jq+here-doc; 188 lines (>128) | Converted to `post-implement-progress-reminder.py` - conversion already done |
 | `configs/ai-docs/agents-cli/hooks/check-unfinished-implement-units.sh` | convert | py | jq; 159 lines (>128) | Converted to `check-unfinished-implement-units.py` - conversion already done |
 | `configs/ai-docs/agents-cli/hooks/claude-markdown-standards-stop-hook.sh` | convert | py | awk+jq; 282 lines (>128) | - |
-| `configs/ai-docs/agents-cli/hooks/check-file-removal-recoverability.sh` | stays-sh | py | per-call hook exemption (fires every tool call) | Converted to `check-file-removal-recoverability.py` - conversion already done despite the per-call exemption, since the `.sh` already started python3 for every command naming rm; the `.sh` is a forwarding shim for older sessions |
+| `configs/ai-docs/agents-cli/hooks/check-file-removal-recoverability.sh` | stays-sh | py | per-call hook exemption (fires every tool call) | Converted to `check-file-removal-recoverability.py` - conversion already done despite the per-call exemption, since the `.sh` already started python3 for every command naming rm; the `.sh` shim is deleted |
 | `configs/ai-docs/agents-cli/hooks/check-spec-and-plan-coverage.sh` | convert | py | jq | Converted to `check-spec-and-plan-coverage.py` - conversion already done |
 | `configs/ai-docs/agents-cli/hooks/run-session-stop-checks.sh` | convert | py | jq; 197 lines (>128) | Converted to `run-session-stop-checks.py` - conversion already done |
 | `configs/ai-docs/agents-cli/hooks/post-resume-prompt-after-api-error.sh` | convert | py | jq; 193 lines (>128) | Converted to `post-resume-prompt-after-api-error.py` - conversion already done |
 | `configs/ai-docs/agents-cli/hooks/post-tmux-attention-notification.sh` | convert | py | jq; 174 lines (>128) | Converted to `post-tmux-attention-notification.py` - conversion already done |
 | `configs/ai-docs/agents-cli/hooks/post-tmux-retitle-reminder-after-compaction.sh` | convert | py | jq+here-doc | Converted to `post-tmux-retitle-reminder-after-compaction.py` - conversion already done |
 | `configs/ai-docs/agents-cli/hooks/post-tmux-title-reminder.sh` | convert | py | jq+here-doc | Converted to `post-tmux-title-reminder.py` - conversion already done |
-| `configs/ai-docs/agents-cli/hooks/check-reviewer-writes.sh` | stays-sh | py | per-call hook exemption (fires every tool call) | Converted to `check-reviewer-writes.py` - conversion already done despite the per-call exemption, since the hook fires only on a reviewer agent's own tool calls; the `.sh` is a forwarding shim for older sessions |
+| `configs/ai-docs/agents-cli/hooks/check-reviewer-writes.sh` | stays-sh | py | per-call hook exemption (fires every tool call) | Converted to `check-reviewer-writes.py` - conversion already done despite the per-call exemption, since the hook fires only on a reviewer agent's own tool calls; the `.sh` shim is deleted |
 | `configs/ai-docs/agents-cli/hooks/tests/test-check-agent-contracts-before-stop.sh` | convert | py | jq; 167 lines (>128) | Delete - subject already converted to `check-agent-contracts-before-stop.py` |
 | `configs/ai-docs/agents-cli/hooks/tests/test-claude-comment-format-stop-hook.sh` | convert | py | jq; 255 lines (>128) | Delete alongside subject's conversion |
 | `configs/ai-docs/agents-cli/hooks/tests/test-post-skill-reload-reminder.sh` | convert | py | jq | Delete - subject already converted to `post-skill-reload-reminder.py` |
@@ -94,7 +94,7 @@ Every `convert` verdict below targets `py` - no script in either repo carries a 
 | `configs/ai-docs/agents-cli/hooks/tests/test-subagent-disallowed-tools-guard.sh` | convert | py | jq+here-doc; 156 lines (>128) | Delete - subject already converted to `check-subagent-tool-permissions.py` |
 | `configs/ai-docs/agents-cli/hooks/tests/test-subagent-model-guard.sh` | convert | py | jq+here-doc | Delete - subject already converted to `check-subagent-dispatch-policy.py` |
 | `configs/ai-docs/agents-cli/scripts/resolve-base-ref.sh` | stays-sh | py | no risky construct, <=128 lines | - |
-| `configs/ai-docs/agents-cli/scripts/statusline-tier.sh` | convert | py | awk+jq+here-doc; 827 lines (>128) | Converted to `statusline-tier.py`; the .sh is a shim until 2027-01-04 |
+| `configs/ai-docs/agents-cli/scripts/statusline-tier.sh` | convert | py | awk+jq+here-doc; 827 lines (>128) | Converted to `statusline-tier.py`; the `.sh` shim is deleted |
 | `configs/ai-docs/agents-cli/scripts/tests/test-resolve-base-ref.sh` | convert | py | 157 lines (>128) | Ported to pytest as `resolve-base-ref.test.py` - port already done |
 | `configs/ai-docs/agents-cli/scripts/tests/test-statusline-tier.sh` | convert | py | awk+jq+sed -E+here-doc; 2164 lines (>128) | Ported to pytest as `statusline-tier-{cost,tier,segments}.test.py` - port already done |
 | `configs/ai-docs/agents-cli/scripts/tests/test-tmux-window-title.sh` | convert | py | 742 lines (>128) | Delete - subject already converted to `tmux-window-title.py` |

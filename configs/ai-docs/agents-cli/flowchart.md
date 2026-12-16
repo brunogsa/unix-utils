@@ -698,7 +698,7 @@ flowchart TB
 
 ### Agent-local checks
 
-The three fixer permissions use inline commands in their agent definitions. The reviewer write gate restricts outputs to verdicts, inferred layer maps, and scratch files. `hooks/check-reviewer-writes.sh` stays as a forwarding shim for older reviewer sessions until 2027-01-04. [Agent definitions](agents/)
+The three fixer permissions use inline commands in their agent definitions. The reviewer write gate restricts outputs to verdicts, inferred layer maps, and scratch files. [Agent definitions](agents/)
 
 ```mermaid
 flowchart TB
@@ -1138,13 +1138,9 @@ flowchart TB
 
 ### Shell command guards
 
-The shell Git, rm, scan-hang and file-write wrappers remain entrypoints for older Claude sessions. The checked-in registrations call the Python guards directly.
+The Claude and Codex registrations call the Python guards directly. No `.sh` entrypoint remains, so a session started before the Python port must restart to run them.
 
-The old filenames for the renamed guard entrypoints are relative symlinks for sessions with cached registrations.
-
-The two prose hooks keep no old-name entrypoint, so a session started before the Python port must restart to run them.
-
-[Shell wrapper](hooks/claude-git-guard.sh) · [Claude registrations](settings.json) · [Codex registrations](codex/hooks.json)
+[Git guard](hooks/check-git-commands.py) · [Claude registrations](settings.json) · [Codex registrations](codex/hooks.json)
 
 ```mermaid
 flowchart TB
@@ -1152,7 +1148,6 @@ flowchart TB
     n2{{"check-git-commands.py"}}
     n3{{"check-production-terraform-apply.py"}}
     n4["commit-standards"]
-    n5{{"claude-git-guard.sh"}}
     n6[/"Codex Bash PreToolUse"/]
     n7{{"check-shell-secret-paths.py"}}
     n8[/"Claude Bash PreToolUse"/]
@@ -1167,7 +1162,6 @@ flowchart TB
     n1 -->|"Enforces approved Git command forms"| n2
     n1 -->|"Gates Terraform apply commands"| n3
     n2 -->|"Enforces command and commit policy"| n4
-    n5 -->|"Forwards legacy Claude Bash registrations"| n2
     n6 -->|"Enforces the Claude secret path deny list for shell reads"| n7
     n8 -->|"Blocks forbidden removal commands"| n9
     n8 -->|"Prevents scans likely to hang"| n10
