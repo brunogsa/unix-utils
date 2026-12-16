@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from child_process_env import with_coverage_collector_variables
 
 SCRIPT = Path(__file__).parent.parent / "prep-refactor-context.py"
 SHIM = Path(__file__).parent.parent / "prep-refactor-context.sh"
@@ -26,7 +27,7 @@ OUTPUT_FILES = ("diff", "changed-files.txt", "untracked-files.txt", "commit-mess
 def env(tmp_path):
     home = tmp_path / "home"
     home.mkdir()
-    return {"PATH": os.environ["PATH"], "LC_ALL": "C", "HOME": str(home)}
+    return with_coverage_collector_variables({"PATH": os.environ["PATH"], "LC_ALL": "C", "HOME": str(home)})
 
 
 def git(repo, *args, env):
