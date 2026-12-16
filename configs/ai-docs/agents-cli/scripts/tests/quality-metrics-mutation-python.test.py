@@ -482,6 +482,29 @@ def python_estimate(tmp_path):
 
 
 class TestMutmutEstimate:
+    def test_does_not_time_pytest_for_a_comment_outside_every_function(self, tmp_path):
+        tree = unconfigured_tree(tmp_path, {"price-report.py": "# Report pricing\n" + PRICE_SOURCE})
+        fake = FakePytestRun()
+
+        estimate = estimate_python_file(
+            tree, "pkg/price-report.py", [(1, 1)], time.monotonic() + FIVE_MINUTES,
+            tools=MutmutTools(run=fake),
+        )
+
+        assert (fake.calls, estimate.test_seconds, estimate.mutants) == ([], 0, 0)
+
+    def test_times_auto_selected_tests_with_xdist_disabled(self, tmp_path):
+        tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE})
+        fake = FakePytestRun()
+
+        estimate_python_file(
+            tree, "pkg/price.py", [(2, 3)], time.monotonic() + FIVE_MINUTES,
+            tools=MutmutTools(run=fake),
+        )
+
+        [(command, cwd)] = fake.calls
+        assert (command[-4:], cwd) == (["pytest", "-n", "0", "tests/test_price.py"], tree)
+
     def test_runs_the_tests_naming_the_changed_file_once_with_pytest(self, python_estimate):
         tree, fake, _ = python_estimate(FakePytestRun())
 
@@ -515,6 +538,21 @@ def fixed_python_estimate(test_seconds, mutants):
 
 
 class TestMutmutBudget:
+    def test_fails_an_uncovered_file_without_measuring_test_time_for_it(self, tmp_path):
+        tree = unconfigured_tree(tmp_path, {"price-report.py": PRICE_SOURCE})
+        fake = FakePytestRun()
+
+        def estimate(tree, path, ranges, deadline):
+            return estimate_python_file(tree, path, ranges, deadline, tools=MutmutTools(run=fake))
+
+        result = measure_python_mutation(
+            tree, {"pkg/price-report.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES,
+            budget=MutationBudget(FIVE_MINUTES, estimate),
+        )
+
+        assert fake.calls == []
+        assert result["surviving_mutants"] == [uncovered_record("pkg/price-report.py", 2)]
+
     def test_runs_no_mutmut_when_the_estimate_exceeds_the_budget(self, tmp_path):
         tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE}, WEAK_TEST)
         mutmut_calls = FakePytestRun()
