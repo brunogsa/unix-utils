@@ -9,7 +9,7 @@ from concurrent.futures import FIRST_EXCEPTION, ThreadPoolExecutor
 from concurrent.futures import wait as futures_wait
 from typing import Callable, NamedTuple, TypeVar, overload
 
-from issue_context.fetchers import (
+from .fetchers import (
     ABORT,
     JIRA_COMMAND,
     LINEAR_COMMAND,
