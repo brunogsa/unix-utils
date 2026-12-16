@@ -16,6 +16,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from child_process_env import with_coverage_collector_variables
+
 SDD_SCRIPTS = Path(__file__).parent.parent
 AGENTS_CLI = SDD_SCRIPTS.parent.parent.parent
 READ_PLAN_TASKS = AGENTS_CLI / "scripts" / "read-plan-tasks"
@@ -125,7 +127,7 @@ def run(tmp_path, *args, cwd=None, stdin=None):
         text=True,
         cwd=cwd,
         input=stdin,
-        env={"PATH": os.environ["PATH"], "HOME": str(home)},
+        env=with_coverage_collector_variables({"PATH": os.environ["PATH"], "HOME": str(home)}),
     )
 
 

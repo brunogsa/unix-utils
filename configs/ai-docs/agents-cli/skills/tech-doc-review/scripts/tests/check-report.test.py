@@ -8,6 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import pytest
+from child_process_env import with_coverage_collector_variables
 
 
 CHECKER = Path(__file__).resolve().parents[1] / "check-report.py"
@@ -26,7 +27,7 @@ def run_checker(tmp_path_factory):
     def run(*args, locale=C_LOCALE):
         return subprocess.run(
             [CHECKER, *args],
-            env={"PATH": cli_path, **locale},
+            env=with_coverage_collector_variables({"PATH": cli_path, **locale}),
             capture_output=True,
             check=False,
             timeout=10,

@@ -12,6 +12,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from child_process_env import with_coverage_collector_variables
+
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 OPEN_IN_TMUX = SCRIPTS_DIR / "open-in-tmux.py"
 DIFFVIEW_IN_TMUX = SCRIPTS_DIR / "diffview-in-tmux.py"
@@ -54,12 +56,12 @@ def child_env(*, home, stub, socket_dir):
     """An allowlisted child environment: the stub first on PATH,
     a private HOME, and no TMUX until a test sets one."""
     git_dir = os.path.dirname(shutil.which("git") or "/usr/bin/git")
-    return {
+    return with_coverage_collector_variables({
         "PATH": os.pathsep.join([str(stub.bin_dir), git_dir, "/usr/bin", "/bin"]),
         "HOME": str(home),
         "TMUX_STUB_LOG": str(stub.log),
         "TMUX_TMPDIR": str(socket_dir),
-    }
+    })
 
 
 def inside_tmux(env, *, socket_dir, pane="%7"):

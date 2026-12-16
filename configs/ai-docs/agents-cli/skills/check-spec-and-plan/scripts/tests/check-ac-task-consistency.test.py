@@ -29,6 +29,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from child_process_env import with_coverage_collector_variables
+
 SCRIPT = Path(__file__).parent.parent / "check-ac-task-consistency.py"
 
 CONSISTENT_DESIGN = """\
@@ -133,11 +135,11 @@ def _write_plan(
 
 
 def _run(*args):
-    environment = {
+    environment = with_coverage_collector_variables({
         "PATH": os.pathsep.join((str(Path(sys.executable).parent), os.defpath)),
         "LC_ALL": "C",
         "HOME": "/nonexistent-check-ac-task-consistency-home",
-    }
+    })
     return subprocess.run(
         [sys.executable, str(SCRIPT), *args],
         capture_output=True,
