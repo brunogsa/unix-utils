@@ -78,6 +78,15 @@ class TestGoogleCalendarEvents(unittest.TestCase):
 
         self.assertEqual([event["summary"] for event in events], ["(no title)"])
 
+    def test_an_empty_event_does_not_hide_a_one_minute_event_with_the_same_title(self):
+        start = START.replace(hour=9)
+        empty = calendar_event(start, duration_minutes=0, summary="Check-in")
+        check_in = calendar_event(start, duration_minutes=1, summary="Check-in")
+
+        events = self.events_in_window(empty, check_in)
+
+        self.assertEqual([event["duration_min"] for event in events], [1])
+
     def test_the_more_recently_created_one_off_event_keeps_its_duration(self):
         earlier_start = START.replace(hour=9)
         earlier = calendar_event(earlier_start, summary="Review", created="2026-04-13T12:18:00Z")
@@ -97,18 +106,93 @@ class TestGoogleCalendarEvents(unittest.TestCase):
         self.assertEqual([(event["summary"], event["duration_min"]) for event in events], [("Review", 30), ("Demo", 45)])
 
 
-def calendar_event(start, **fields):
-    end = start + timedelta(minutes=45)
+def calendar_event(start, *, duration_minutes=45, **fields):
+    end = start + timedelta(minutes=duration_minutes)
     return {"start": {"dateTime": start.isoformat()}, "end": {"dateTime": end.isoformat()}, **fields}
 
 
-class TestDailyRecurrence(unittest.TestCase):
+class TestRecurrence(unittest.TestCase):
     def test_daily_rule_stops_after_the_requested_occurrences(self):
         first_start = START.replace(hour=9, minute=30)
 
         starts = expand_rrule(first_start, "FREQ=DAILY;COUNT=2", START, END)
 
         self.assertEqual(starts, [first_start, first_start + timedelta(days=1)])
+
+    def test_weekly_count_includes_starts_before_the_window(self):
+        monday = START.replace(hour=9)
+        wednesday = monday + timedelta(days=2)
+
+        starts = expand_rrule(monday, "FREQ=WEEKLY;BYDAY=MO,WE;COUNT=2", wednesday, END)
+
+        self.assertEqual(starts, [wednesday])
+
+    def test_weekly_recurrence_excludes_the_start_at_the_window_end(self):
+        monday = START.replace(hour=9)
+        friday = monday + timedelta(days=4)
+
+        starts = expand_rrule(monday, "FREQ=WEEKLY;BYDAY=MO,WE,FR", monday, friday)
+
+        self.assertEqual(starts, [monday, monday + timedelta(days=2)])
+
+
+class TestICSEvents(unittest.TestCase):
+    def events_in_window(self, *events):
+        lines = ["BEGIN:VCALENDAR", "VERSION:2.0"]
+        for fields in events:
+            lines.extend(("BEGIN:VEVENT", *fields, "END:VEVENT"))
+        lines.append("END:VCALENDAR")
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "person@example.com.ics"
+            path.write_text("\n".join(lines), encoding="utf-8")
+            return parse_ics_events(str(path), START, END)
+
+    def test_skips_an_all_day_entry_and_an_entry_without_a_start(self):
+        all_day = ("UID:holiday", "DTSTART;VALUE=DATE:20260413", "DTEND;VALUE=DATE:20260414")
+        start_missing = ("UID:unscheduled", "SUMMARY:No date")
+
+        self.assertEqual(self.events_in_window(all_day, start_missing), [])
+
+    def test_keeps_timed_events_with_escaped_punctuation_or_no_title(self):
+        titled = ("UID:review", "DTSTART:20260413T100000", "DTEND:20260413T104500", r"SUMMARY:Review\; plan")
+        untitled = ("UID:reminder", "DTSTART:20260413T110000", "DTEND:20260413T114500")
+
+        events = self.events_in_window(titled, untitled)
+
+        self.assertEqual([event["summary"] for event in events], ["Review; plan", "(no title)"])
+
+    def test_excludes_a_single_appointment_named_in_its_exdate(self):
+        excluded = (
+            "UID:check-in", "DTSTART:20260413T100000", "DTEND:20260413T104500", "EXDATE:20260413T100000",
+        )
+
+        self.assertEqual(self.events_in_window(excluded), [])
+
+    def test_appointment_without_an_end_has_no_duration_to_report(self):
+        no_end = ("UID:reminder", "DTSTART:20260413T100000", "SUMMARY:Reminder")
+
+        self.assertEqual(self.events_in_window(no_end), [])
+
+    def test_single_appointments_include_the_window_start_and_exclude_the_end(self):
+        first = ("UID:first", "DTSTART:20260413T000000", "DTEND:20260413T004500", "SUMMARY:Window opens")
+        last = ("UID:last", "DTSTART:20260418T000000", "DTEND:20260418T004500", "SUMMARY:Window closes")
+
+        events = self.events_in_window(first, last)
+
+        self.assertEqual([event["summary"] for event in events], ["Window opens"])
+
+    def test_only_a_one_off_appointment_uses_its_created_date_for_overlap_priority(self):
+        early = ("UID:review", "DTSTART:20260413T090000", "DTEND:20260413T094500", "CREATED:20260413T121800Z")
+        late = ("UID:demo", "DTSTART:20260413T093000", "DTEND:20260413T101500", "CREATED:20260410T130000Z")
+        cases = (
+            ("one-off", early, [45, 30]),
+            ("override", (*early, "RECURRENCE-ID:20260413T083000"), [30, 45]),
+        )
+
+        for case, appointment, expected in cases:
+            with self.subTest(case=case):
+                events = self.events_in_window(appointment, late)
+                self.assertEqual([event["duration_min"] for event in events], expected)
 
 
 if __name__ == "__main__":
