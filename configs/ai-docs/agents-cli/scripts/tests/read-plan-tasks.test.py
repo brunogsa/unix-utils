@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from child_process_env import with_coverage_collector_variables
 
 
 DISPATCHER = Path(__file__).resolve().parents[1] / "read-plan-tasks"
@@ -85,11 +86,11 @@ DANGLING_PRS = """\
 def run_dispatcher(tmp_path, *args):
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
-    environment = {
+    environment = with_coverage_collector_variables({
         "PATH": os.pathsep.join((str(Path(sys.executable).parent), os.defpath)),
         "LC_ALL": "C",
         "HOME": str(home),
-    }
+    })
     return subprocess.run(
         [str(DISPATCHER), *args],
         cwd=tmp_path,

@@ -15,13 +15,15 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from child_process_env import with_coverage_collector_variables
+
 AGENTS_CLI = Path(__file__).resolve().parents[2]
 COMMAND = AGENTS_CLI / "scripts" / "read-coverage-taxonomy"
 TAXONOMY = AGENTS_CLI / "tools" / "test-coverage" / "coverage-taxonomy.md"
 
 
 def run_command(command, *args, home):
-    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(home), "LC_ALL": "C.UTF-8"}
+    env = with_coverage_collector_variables({"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(home), "LC_ALL": "C.UTF-8"})
     return subprocess.run([str(command), *args], capture_output=True, env=env, check=False)
 
 

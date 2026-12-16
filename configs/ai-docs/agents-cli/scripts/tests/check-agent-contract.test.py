@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+from child_process_env import with_coverage_collector_variables
 
 CHECKER = Path(__file__).resolve().parents[1] / "check-agent-contract.py"
 MAX_DESC_CHARS = 250
@@ -41,7 +42,7 @@ class Result:
 
 
 def run_checker(*args):
-    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LC_ALL": "C.UTF-8"}
+    env = with_coverage_collector_variables({"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LC_ALL": "C.UTF-8"})
     completed = subprocess.run(
         [sys.executable, str(CHECKER), *map(str, args)],
         capture_output=True,

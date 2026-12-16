@@ -18,12 +18,13 @@ import sys
 from pathlib import Path
 
 import pytest
+from child_process_env import with_coverage_collector_variables
 
 SCRIPT = Path(__file__).parent.parent / "resolve-base-ref.py"
 
 # Isolated identity and no global/system config, so a fixture
 # never depends on the machine's real git settings.
-GIT_ENV = {
+GIT_ENV = with_coverage_collector_variables({
     "PATH": os.environ["PATH"],
     "GIT_CONFIG_GLOBAL": os.devnull,
     "GIT_CONFIG_NOSYSTEM": "1",
@@ -32,7 +33,7 @@ GIT_ENV = {
     "GIT_AUTHOR_EMAIL": "test@example.com",
     "GIT_COMMITTER_NAME": "Test",
     "GIT_COMMITTER_EMAIL": "test@example.com",
-}
+})
 
 
 def _git(repo, *args):
