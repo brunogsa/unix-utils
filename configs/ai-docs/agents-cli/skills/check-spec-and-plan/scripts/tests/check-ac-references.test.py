@@ -16,6 +16,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).parent.parent / "check-ac-references.py"
 
 
@@ -120,6 +122,31 @@ def test_should_pass_a_document_that_spells_out_every_behavior(tmp_path):
     doc = write_doc(tmp_path, "- Covers the no-CNPJ rule: the event goes to the DLQ.\n")
     result = run_checker(doc)
     assert (result.returncode, result.stdout) == (0, "")
+
+
+LEGACY_PREFIX = "A" + "C-"
+
+WHOLE_ID_SHAPES = {
+    "prose line": "Covered by UTAC-3 and DTAC-4 below.\n",
+    "criterion heading": "### UTAC-3: A legacy id fails loudly\n",
+    "table row": "| DTAC-4 | Tests are read from the criterion tree |\n",
+    "fenced block": "```\nthe T1 tests prove UTAC-3 and DTAC-4\n```\n",
+}
+
+
+@pytest.mark.parametrize("shape", WHOLE_ID_SHAPES)
+def test_should_not_read_a_legacy_id_inside_a_user_or_delivery_criterion_id_on_a(tmp_path, shape):
+    doc = write_doc(tmp_path, WHOLE_ID_SHAPES[shape])
+    result = run_checker(doc)
+    assert (result.returncode, result.stdout) == (0, "")
+
+
+def test_should_still_flag_a_standalone_legacy_acceptance_criterion_id_in_prose(tmp_path):
+    line = f"Covered by {LEGACY_PREFIX}7 below."
+    doc = write_doc(tmp_path, line + "\n")
+    result = run_checker(doc)
+    assert result.returncode == 1
+    assert result.stdout == f"{doc}:1: {line}\n"
 
 
 # Failure scenarios - every prose citation fails, naming its
