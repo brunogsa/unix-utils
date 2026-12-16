@@ -138,6 +138,7 @@ def test_should_apply_the_timeout_policy_to_resolved_since_base_side_run_when_th
         )
 
     assert error.value.tool == "lizard"
+    assert "ran past 0.3s on both attempts" in str(error.value)
     assert ran == ["lizard", "lizard"]
 
 

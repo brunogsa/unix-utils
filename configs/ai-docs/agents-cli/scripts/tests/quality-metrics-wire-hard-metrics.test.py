@@ -253,6 +253,7 @@ class TestBaseSidePass:
             for item in resolved
         }
         assert scores[("src/cart.py", "dropped", "nesting")] == 5
+        assert ("src/cart.py", "branchy", "nesting") not in scores
         expected_crap = {} if source_only else {("src/cart.py", "branchy", "crap"): 31}
         assert {key: value for key, value in scores.items() if key[2] == "crap"} == expected_crap
 
