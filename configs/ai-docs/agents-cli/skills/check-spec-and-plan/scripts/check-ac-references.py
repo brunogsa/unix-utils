@@ -39,7 +39,7 @@ from pathlib import Path
 SCRIPT_DIR = Path(__file__).resolve().parent
 USAGE = "usage: check-ac-references.py <doc> [<doc>...]"
 
-AC_ID = re.compile(r"AC-\d+")
+AC_ID = re.compile(r"\bAC-\d+\b")
 SECTION_HEADING = re.compile(r"^## ")
 DETAILS_HEADING = re.compile(r"^## Task Details[ \t]*$")
 VERIFICATION_HEADING = re.compile(r"^## Verification per TAC[ \t]*$")
