@@ -31,6 +31,8 @@ SkippedFinding = namedtuple(
     "path first_line last_line behavior_changing caught_at",
     defaults=(None,))
 
+ReviewThread = namedtuple("ReviewThread", "comment replies")
+
 
 def read_failed_check_runs(*, repo, since, runner):
     """The CI failures of failed workflow runs last updated at
@@ -187,7 +189,7 @@ def settle_skipped_finding(repo_root, finding, revision="HEAD",
     return Counter(writers)
 
 
-def settle_comment_finding(*, repo_root, comment, finding, replies,
+def settle_comment_finding(*, repo_root, thread, finding,
                            revision="HEAD", merged_at=None):
     """The charges a PR comment's finding settles.
 
@@ -197,9 +199,9 @@ def settle_comment_finding(*, repo_root, comment, finding, replies,
     settles nothing, even with a behavior-changing proposal.
     A bot comment is no address-skill finding, so no outcome
     gates it."""
-    if comment["author_kind"] != review_comment_catches.BOT_AUTHOR_KIND:
+    if thread.comment["author_kind"] != review_comment_catches.BOT_AUTHOR_KIND:
         reply = review_comment_catches.latest_traced_reply(
-            comment, replies)
+            thread.comment, thread.replies)
         if reply is None or not (
                 review_comment_catches.is_counting_outcome(reply)):
             return Counter()
