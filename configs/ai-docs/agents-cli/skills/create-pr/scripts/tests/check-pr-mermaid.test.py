@@ -29,15 +29,15 @@ def write_body(tmp_path, body):
 
 
 @pytest.fixture
-def run(tmp_path):
+def run(tmp_path, child_process_env):
     home = tmp_path / "home"
     home.mkdir()
-    env = {
+    env = child_process_env({
         "PATH": os.environ["PATH"],
         "LC_ALL": "C",
         "HOME": str(home),
         "PUPPETEER_CACHE_DIR": os.environ.get("PUPPETEER_CACHE_DIR", str(Path.home() / ".cache" / "puppeteer")),
-    }
+    })
 
     def run_script(*args):
         return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True, env=env)
@@ -133,13 +133,13 @@ sequenceDiagram
     assert run(write_body(tmp_path, body)).returncode == 3
 
 
-def test_should_fail_with_an_install_hint_when_mmdc_is_not_installed(tmp_path):
+def test_should_fail_with_an_install_hint_when_mmdc_is_not_installed(tmp_path, child_process_env):
     fixture = write_body(tmp_path, '```mermaid\nflowchart LR\n    a["start"] --> b["end"]\n```')
     result = subprocess.run(
         [sys.executable, str(SCRIPT), str(fixture)],
         capture_output=True,
         text=True,
-        env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)},
+        env=child_process_env({"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)}),
     )
     assert result.returncode == 4
     assert "npm install -g @mermaid-js/mermaid-cli" in result.stderr

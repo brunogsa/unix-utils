@@ -3,6 +3,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from child_process_env import with_coverage_collector_variables
 
 
 CHECKER = Path(__file__).resolve().parents[1] / "check-pr-template-headings.py"
@@ -31,7 +32,7 @@ Use esse espaço para explicar brevemente aos revisores o que eles precisam sabe
 
 
 def local_env(**locale: str) -> dict[str, str]:
-    return {"PATH": os.environ.get("PATH", os.defpath), **locale}
+    return with_coverage_collector_variables({"PATH": os.environ.get("PATH", os.defpath), **locale})
 
 
 def write_markdown(path: Path, content: str) -> Path:

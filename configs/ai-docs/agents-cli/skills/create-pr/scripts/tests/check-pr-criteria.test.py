@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from child_process_env import with_coverage_collector_variables
 
 
 SCRIPT = Path(__file__).resolve().parent.parent / "check-pr-criteria.py"
@@ -68,10 +69,10 @@ def docs(tmp_path):
 
 def run(*args):
     result = subprocess.run(
-        [str(Path(sys.executable).resolve()), str(SCRIPT), *map(str, args)],
+        [sys.executable, str(SCRIPT), *map(str, args)],
         capture_output=True,
         encoding="utf-8",
-        env={"PYTHONUTF8": "1"},
+        env=with_coverage_collector_variables({"PYTHONUTF8": "1"}),
     )
     return result.returncode, result.stdout, result.stderr
 

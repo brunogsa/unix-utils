@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from child_process_env import with_coverage_collector_variables
 
 
 SCRIPT = Path(__file__).resolve().parent.parent / "extract-mermaid-blocks.py"
@@ -11,12 +12,12 @@ USAGE = b"extract-mermaid-blocks.py <file> [<file> ...]"
 GREP_PATTERN = "^[[:blank:]]*```mermaid[[:blank:]]*$"
 GREP_EXAMPLE = f"LC_ALL=C grep -c '{GREP_PATTERN}' <file>".encode()
 UNTERMINATED = b"warning: unterminated ```mermaid block, printed up to EOF\n"
-ENVIRONMENT = {"LC_ALL": "C", "PYTHONUTF8": "0"}
+ENVIRONMENT = with_coverage_collector_variables({"LC_ALL": "C", "PYTHONUTF8": "0"})
 
 
 def _run(*args):
     result = subprocess.run(
-        [str(Path(sys.executable).resolve()), str(SCRIPT), *map(str, args)],
+        [sys.executable, str(SCRIPT), *map(str, args)],
         capture_output=True,
         env=ENVIRONMENT,
     )

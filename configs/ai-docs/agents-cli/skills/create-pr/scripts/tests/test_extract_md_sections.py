@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from child_process_env import with_coverage_collector_variables
 
 
 EXTRACTOR = Path(__file__).resolve().parents[1] / "extract-md-sections.py"
@@ -15,12 +16,12 @@ TASK_DESIGN = b"## Task Design\n\n- row one\n- row two\n"
 
 
 def extract(directory, *args, utf8_mode="1", stdio_encoding="utf-8"):
-    env = {
+    env = with_coverage_collector_variables({
         "LC_ALL": "C",
         "PYTHONCOERCECLOCALE": "0",
         "PYTHONUTF8": utf8_mode,
         "PYTHONIOENCODING": stdio_encoding,
-    }
+    })
     command = [sys.executable, str(EXTRACTOR)]
     if sys.platform == "darwin" and utf8_mode == "0":
         command = [
@@ -120,7 +121,7 @@ def test_extracts_via_the_scripts_relative_entrypoint_with_cdpath(tmp_path):
     result = subprocess.run(
         ["scripts/extract-md-sections.py", str(document), "Task Design"],
         cwd=EXTRACTOR.parent.parent,
-        env={"PATH": f"{Path(sys.executable).parent}:/usr/bin:/bin", "CDPATH": ".", "LC_ALL": "C"},
+        env=with_coverage_collector_variables({"PATH": f"{Path(sys.executable).parent}:/usr/bin:/bin", "CDPATH": ".", "LC_ALL": "C"}),
         capture_output=True,
     )
 
