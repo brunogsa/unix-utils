@@ -187,40 +187,51 @@ def main(argv):
         )
         return 1
 
-    results = []
-    errors = []
-
     if args.tree:
-        for tree_arg in args.tree:
-            root = Path(tree_arg).expanduser()
-            if not root.is_dir():
-                print(f"error: no such directory: {root}", file=sys.stderr)
-                return 1
-
-            # Isolate each file's ValueError so one malformed
-            # header doesn't discard verdicts already computed
-            # for its tree-mates.
-            for path in sorted(root.rglob("*.sh")):
-                try:
-                    results.append(classify_file(path, tree_root=root))
-                except ValueError as exc:
-                    errors.append(f"error: {path}: {exc}")
+        tree_results = _classify_trees(args.tree)
+        if tree_results is None:
+            return 1
+        results, errors = tree_results
     else:
-        target = Path(args.path).expanduser()
-        if not target.is_file():
-            print(f"error: no such file: {target}", file=sys.stderr)
+        result = _classify_path(args.path)
+        if result is None:
             return 1
-        try:
-            results = [classify_file(target)]
-        except ValueError as exc:
-            print(f"error: {exc}", file=sys.stderr)
-            return 1
+        results = [result]
+        errors = []
 
     for result in results:
         print(json.dumps(result))
     for error in errors:
         print(error, file=sys.stderr)
     return 1 if errors else 0
+
+
+def _classify_path(path_arg):
+    target = Path(path_arg).expanduser()
+    if not target.is_file():
+        print(f"error: no such file: {target}", file=sys.stderr)
+        return None
+    try:
+        return classify_file(target)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return None
+
+
+def _classify_trees(tree_args):
+    results = []
+    errors = []
+    for tree_arg in tree_args:
+        root = Path(tree_arg).expanduser()
+        if not root.is_dir():
+            print(f"error: no such directory: {root}", file=sys.stderr)
+            return None
+        for path in sorted(root.rglob("*.sh")):
+            try:
+                results.append(classify_file(path, tree_root=root))
+            except ValueError as exc:
+                errors.append(f"error: {path}: {exc}")
+    return results, errors
 
 
 if __name__ == "__main__":

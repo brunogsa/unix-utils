@@ -160,6 +160,12 @@ def is_fence_opener(line):
     return is_in_fence
 
 
+def get_index_after_comment(*, lines, index):
+    while index < len(lines) and "-->" not in lines[index]:
+        index += 1
+    return index + 1
+
+
 def is_expanded_details(line):
     """Whether a <details> opener renders open, by the shared
     counter's rule: `open` anywhere among its attributes."""
@@ -311,9 +317,7 @@ class PageMeter:
         while index < len(lines):
             line = lines[index]
             if HTML_COMMENT_OPENER.match(line):
-                while index < len(lines) and "-->" not in lines[index]:
-                    index += 1
-                index += 1
+                index = get_index_after_comment(lines=lines, index=index)
             elif self.is_non_text_line(line):
                 self.charge(self.get_non_text_line_cost(line))
                 index += 1

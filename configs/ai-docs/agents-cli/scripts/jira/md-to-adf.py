@@ -30,6 +30,13 @@ import json
 import re
 import sys
 
+HEADING_PREFIX = re.compile(r'^(#{1,6})\s+')
+HEADING = re.compile(r'^(#{1,6})\s+(.+)$')
+LIST_PREFIXES = (
+    ("bulletList", re.compile(r'^[-*]\s+')),
+    ("orderedList", re.compile(r'^\d+\.\s+')),
+)
+
 
 def parse_inline(text):
     """Convert inline markup to an ADF content array.
@@ -66,75 +73,68 @@ def md_to_adf(md):
     """Convert a markdown string to an ADF document dict."""
     lines = md.split('\n')
     content = []
-    i = 0
-    while i < len(lines):
-        line = lines[i]
-        stripped = line.strip()
-
+    index = 0
+    while index < len(lines):
+        stripped = lines[index].strip()
         if not stripped:
-            i += 1
+            index += 1
             continue
-
-        # Heading
-        m = re.match(r'^(#{1,6})\s+(.+)$', stripped)
-        if m:
-            level = len(m.group(1))
+        heading = HEADING.match(stripped)
+        if heading:
             content.append({
                 "type": "heading",
-                "attrs": {"level": min(level, 6)},
-                "content": parse_inline(m.group(2))
+                "attrs": {"level": len(heading.group(1))},
+                "content": parse_inline(heading.group(2))
             })
-            i += 1
+            index += 1
             continue
 
-        # Bullet list (- item or * item)
-        if re.match(r'^[-*]\s+', stripped):
-            items = []
-            while i < len(lines) and re.match(r'^[-*]\s+', lines[i].strip()):
-                item_text = re.sub(r'^[-*]\s+', '', lines[i].strip())
-                items.append({
-                    "type": "listItem",
-                    "content": [{"type": "paragraph",
-                                 "content": parse_inline(item_text)}]
-                })
-                i += 1
-            content.append({"type": "bulletList", "content": items})
+        list_start = _list_prefix(stripped)
+        if list_start:
+            list_type, prefix = list_start
+            items, index = _list_items(lines=lines, index=index, prefix=prefix)
+            content.append({"type": list_type, "content": items})
             continue
 
-        # Numbered list (1. item)
-        if re.match(r'^\d+\.\s+', stripped):
-            items = []
-            while i < len(lines) and re.match(r'^\d+\.\s+', lines[i].strip()):
-                item_text = re.sub(r'^\d+\.\s+', '', lines[i].strip())
-                items.append({
-                    "type": "listItem",
-                    "content": [{"type": "paragraph",
-                                 "content": parse_inline(item_text)}]
-                })
-                i += 1
-            content.append({"type": "orderedList", "content": items})
-            continue
-
-        # Paragraph: collect consecutive non-blank, non-special
-        # lines
-        para_lines = []
-        while i < len(lines):
-            ls = lines[i].strip()
-            if not ls:
-                break
-            if re.match(r'^(#{1,6})\s+', ls):
-                break
-            if re.match(r'^[-*]\s+', ls):
-                break
-            if re.match(r'^\d+\.\s+', ls):
-                break
-            para_lines.append(ls)
-            i += 1
-        if para_lines:
-            content.append({"type": "paragraph",
-                            "content": parse_inline(' '.join(para_lines))})
-
+        text, index = _paragraph_text(lines=lines, index=index)
+        if text:
+            content.append({"type": "paragraph", "content": parse_inline(text)})
     return {"type": "doc", "version": 1, "content": content}
+
+
+def _list_prefix(line):
+    for list_type, prefix in LIST_PREFIXES:
+        if prefix.match(line):
+            return list_type, prefix
+    return None
+
+
+def _list_items(*, lines, index, prefix):
+    items = []
+    while index < len(lines):
+        line = lines[index].strip()
+        marker = prefix.match(line)
+        if not marker:
+            break
+        item_text = line[marker.end():]
+        items.append({
+            "type": "listItem",
+            "content": [{"type": "paragraph", "content": parse_inline(item_text)}]
+        })
+        index += 1
+    return items, index
+
+
+def _paragraph_text(*, lines, index):
+    paragraph_lines = []
+    while index < len(lines):
+        line = lines[index].strip()
+        is_paragraph_line = line and not HEADING_PREFIX.match(line) and not _list_prefix(line)
+        if not is_paragraph_line:
+            break
+        paragraph_lines.append(line)
+        index += 1
+    return ' '.join(paragraph_lines), index
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@ import re
 import time
 from concurrent.futures import FIRST_EXCEPTION, ThreadPoolExecutor
 from concurrent.futures import wait as futures_wait
-from typing import NamedTuple
+from typing import Callable, NamedTuple, TypeVar, overload
 
 from issue_context.fetchers import (
     ABORT,
@@ -49,6 +49,8 @@ DESCRIPTION_HEADING = "### Description"
 # Every key that names a file or reaches a tracker command.
 ISSUE_KEY = re.compile(r"[A-Z][A-Z0-9]{1,9}-[0-9]{1,7}")
 
+_Decoded = TypeVar("_Decoded")
+
 
 class IntentFetchError(Exception):
     """A harness failure of the intent step: a timeout, an
@@ -76,29 +78,43 @@ def _is_not_found(stderr, key):
     return False
 
 
+@overload
+def _run_with_one_retry(command, key, timeout_seconds, decode: None = None) -> str | None: ...
+
+
+@overload
+def _run_with_one_retry(
+    command, key, timeout_seconds, decode: Callable[[str], _Decoded]
+) -> _Decoded | None: ...
+
+
 def _run_with_one_retry(command, key, timeout_seconds, decode=None):
     """Retry an unavailable or invalid response once."""
     failure = ""
     for _ in range(INTENT_ATTEMPTS):
         try:
-            stdout, did_time_out, stderr = run_fetcher_full(
-                command, timeout_seconds
+            return _fetch_attempt(
+                command=command, key=key, timeout_seconds=timeout_seconds,
+                decode=decode,
             )
-            if ABORT.is_set():
-                return None
-            if did_time_out:
-                failure = f"timed out after {timeout_seconds:g}s"
-                continue
-            if stdout is not None:
-                return stdout if decode is None else decode(stdout)
-            if _is_not_found(stderr, key):
-                return None
-            failure = stderr.strip() or "fetch failed without a diagnostic"
         except (OSError, UnicodeError, IntentFetchError) as error:
             failure = str(error)
     raise IntentFetchError(
         f"{key} {failure} ({INTENT_ATTEMPTS} attempts)"
     )
+
+
+def _fetch_attempt(*, command, key, timeout_seconds, decode):
+    stdout, did_time_out, stderr = run_fetcher_full(command, timeout_seconds)
+    if ABORT.is_set():
+        return None
+    if did_time_out:
+        raise IntentFetchError(f"timed out after {timeout_seconds:g}s")
+    if stdout is not None:
+        return stdout if decode is None else decode(stdout)
+    if _is_not_found(stderr, key):
+        return None
+    raise IntentFetchError(stderr.strip() or "fetch failed without a diagnostic")
 
 
 def _jira_command(key):
