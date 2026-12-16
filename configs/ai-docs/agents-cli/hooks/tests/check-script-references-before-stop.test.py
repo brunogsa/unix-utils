@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from child_process_env import with_coverage_collector_variables
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 GATE = HOOKS_DIR / "check-script-references-before-stop.py"
@@ -26,7 +27,7 @@ def gate(tmp_path):
             [*(argv or [sys.executable, str(GATE)]), *args],
             input=stdin, capture_output=True, text=True, timeout=60,
             cwd=str(tmp_path),
-            env={"PATH": os.environ["PATH"], "HOME": str(home), "LANG": "C.UTF-8"},
+            env=with_coverage_collector_variables({"PATH": os.environ["PATH"], "HOME": str(home), "LANG": "C.UTF-8"}),
         )
 
     return run

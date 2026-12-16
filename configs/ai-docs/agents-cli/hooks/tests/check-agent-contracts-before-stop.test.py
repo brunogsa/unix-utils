@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+from child_process_env import with_coverage_collector_variables
 
 AGENTS_CLI = Path(__file__).resolve().parents[2]
 HOOK_SOURCE = AGENTS_CLI / "hooks" / "check-agent-contracts-before-stop.py"
@@ -61,7 +62,7 @@ def install_hook(directory):
 
 
 def git_env(home):
-    return {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(home), "LC_ALL": "C.UTF-8"}
+    return with_coverage_collector_variables({"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(home), "LC_ALL": "C.UTF-8"})
 
 
 @pytest.fixture

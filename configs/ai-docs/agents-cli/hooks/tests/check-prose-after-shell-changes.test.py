@@ -22,6 +22,7 @@ from collections import namedtuple
 from pathlib import Path
 
 import pytest
+from child_process_env import with_coverage_collector_variables
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 SCRIPT = HOOKS_DIR / "check-prose-after-shell-changes.py"
@@ -75,7 +76,7 @@ class Fixture:
         return self.tmpdir / "claude-bash-prose-aftercheck" / tool_use_id
 
     def env(self, env_set=None):
-        env = {"PATH": os.environ["PATH"], "HOME": str(self.home), "TMPDIR": str(self.tmpdir), "LANG": "C.UTF-8"}
+        env = with_coverage_collector_variables({"PATH": os.environ["PATH"], "HOME": str(self.home), "TMPDIR": str(self.tmpdir), "LANG": "C.UTF-8"})
         env.update(env_set or {})
         return env
 

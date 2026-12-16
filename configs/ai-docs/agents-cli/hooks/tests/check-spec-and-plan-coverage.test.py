@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from child_process_env import with_coverage_collector_variables
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 GATE = HOOKS_DIR / "check-spec-and-plan-coverage.py"
@@ -73,7 +74,7 @@ def write_doc(workspace, name, text):
 def run_gate(workspace, stdin="{}", argv=None):
     return subprocess.run(
         argv or [sys.executable, str(hook_copy(workspace, GATE.name))], cwd=workspace, input=stdin, capture_output=True, text=True,
-        timeout=30, env={"PATH": os.environ["PATH"], "HOME": str(workspace), "LANG": "C.UTF-8"},
+        timeout=30, env=with_coverage_collector_variables({"PATH": os.environ["PATH"], "HOME": str(workspace), "LANG": "C.UTF-8"}),
     )
 
 

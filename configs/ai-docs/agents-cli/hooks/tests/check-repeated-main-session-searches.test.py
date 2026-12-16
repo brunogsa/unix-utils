@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 
 import pytest
+from child_process_env import with_coverage_collector_variables
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 GUARD = HOOKS_DIR / "check-repeated-main-session-searches.py"
@@ -37,12 +38,12 @@ def sandbox(tmp_path):
 @pytest.fixture
 def hook(sandbox):
     def run(stdin, args=(), argv=None, tmpdir=None):
-        env = {
+        env = with_coverage_collector_variables({
             "PATH": os.environ["PATH"],
             "HOME": str(sandbox["home"]),
             "LANG": "C.UTF-8",
             "TMPDIR": str(tmpdir or sandbox["tmpdir"]),
-        }
+        })
         return subprocess.run(
             [*(argv or [sys.executable, str(GUARD)]), *args],
             input=stdin,

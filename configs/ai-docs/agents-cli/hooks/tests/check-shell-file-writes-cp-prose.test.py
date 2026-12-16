@@ -22,6 +22,7 @@ from collections import namedtuple
 from pathlib import Path
 
 import pytest
+from child_process_env import with_coverage_collector_variables
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 GUARD = HOOKS_DIR / "check-shell-file-writes.py"
@@ -70,7 +71,7 @@ class Sandbox:
     def run(self, command, guard=GUARD):
         """The guard cwd'd into the repo on the given command:
         exit 0 allows, exit 2 blocks."""
-        env = {"PATH": os.environ["PATH"], "HOME": str(self.base), "LANG": "C.UTF-8"}
+        env = with_coverage_collector_variables({"PATH": os.environ["PATH"], "HOME": str(self.base), "LANG": "C.UTF-8"})
         result = subprocess.run(
             [*LAUNCHER, str(guard)],
             input=json.dumps({"tool_input": {"command": command}}),

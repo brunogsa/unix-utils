@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from child_process_env import with_coverage_collector_variables
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 GUARD = HOOKS_DIR / "check-shell-scan-commands.py"
@@ -38,7 +39,7 @@ INCIDENT_COMMANDS_FROM_STRANDED_SHELL_TREES = [
 
 
 def private_env(home):
-    return {"PATH": os.environ["PATH"], "HOME": str(home), "LANG": "C.UTF-8"}
+    return with_coverage_collector_variables({"PATH": os.environ["PATH"], "HOME": str(home), "LANG": "C.UTF-8"})
 
 
 def bash_payload(command, *, codex=False):

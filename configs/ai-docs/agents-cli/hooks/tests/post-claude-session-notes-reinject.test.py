@@ -21,6 +21,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from child_process_env import with_coverage_collector_variables
 
 HOOK = Path(__file__).resolve().parents[1] / "post-claude-session-notes-reinject.py"
 SESSION_ID = "da121c29-0b86-4370-a012-7abb1b1274fb"
@@ -37,7 +38,7 @@ def scratchpad(tmp_path):
 
 
 def hook_env(tmp_path):
-    return {"PATH": os.environ["PATH"], "HOME": str(tmp_path), "LANG": "C.UTF-8"}
+    return with_coverage_collector_variables({"PATH": os.environ["PATH"], "HOME": str(tmp_path), "LANG": "C.UTF-8"})
 
 
 def run_hook(tmp_path, payload):

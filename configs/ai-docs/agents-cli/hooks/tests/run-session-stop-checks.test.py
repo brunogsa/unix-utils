@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from child_process_env import with_coverage_collector_variables
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 ORCHESTRATOR = HOOKS_DIR / "run-session-stop-checks.py"
@@ -79,7 +80,7 @@ def orchestrate(hooks, tmp_path):
 
     def run(payload, blocking=(), entry=None):
         stdin = payload if isinstance(payload, str) else json.dumps(payload)
-        env = {"PATH": os.environ["PATH"], "HOME": str(home), "LANG": "C.UTF-8"}
+        env = with_coverage_collector_variables({"PATH": os.environ["PATH"], "HOME": str(home), "LANG": "C.UTF-8"})
         env.update({variable: "1" for variable in blocking})
         argv = ["bash", str(entry)] if entry else [sys.executable, str(hooks / ORCHESTRATOR.name)]
         result = subprocess.run(argv, input=stdin, capture_output=True, text=True, timeout=60,
