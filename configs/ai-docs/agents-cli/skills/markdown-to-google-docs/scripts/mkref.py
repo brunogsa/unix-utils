@@ -15,6 +15,7 @@ The body size is in half-points (21 = 10.5pt).
 import re
 import sys
 import zipfile
+from typing import NamedTuple, Optional
 
 # 240ths of a line: 269 = 1.12, the reference doc's 268.8.
 LINE = 269
@@ -30,15 +31,37 @@ EXTRA_STYLES = """<w:style w:type="paragraph" w:customStyle="1" w:styleId="ListE
   </w:style>
 </w:styles>"""
 
+
+class HeadingStyle(NamedTuple):
+    font: str
+    bold: bool
+    size: int
+    color: Optional[str]
+    space_before: int
+    space_after: int
+
+
 # Our markdown uses # for the doc title and ## for sections,
 # one level above the reference doc, which has a Title style
 # and Heading 1 sections. So each Heading N here takes the
 # look of the reference doc's level above it.
 HEADINGS = {
-    "Heading1": ("Poppins", True, 40, None, 0, 120),
-    "Heading2": ("Poppins", True, 32, "666666", 360, 100),
-    "Heading3": ("Poppins Light", False, 26, None, 240, 100),
-    "Heading4": ("Poppins Medium", False, 21, "434343", 180, 60),
+    "Heading1": HeadingStyle(
+        font="Poppins", bold=True, size=40, color=None,
+        space_before=0, space_after=120,
+    ),
+    "Heading2": HeadingStyle(
+        font="Poppins", bold=True, size=32, color="666666",
+        space_before=360, space_after=100,
+    ),
+    "Heading3": HeadingStyle(
+        font="Poppins Light", bold=False, size=26, color=None,
+        space_before=240, space_after=100,
+    ),
+    "Heading4": HeadingStyle(
+        font="Poppins Medium", bold=False, size=21, color="434343",
+        space_before=180, space_after=60,
+    ),
 }
 
 PAGE = ('<w:sectPr><w:pgSz w:w="12240" w:h="15840" />'
@@ -72,11 +95,12 @@ def set_spacing(xml, before, after):
     return xml
 
 
-def heading(xml, font, bold, sz, color, before, after):
-    xml = set_spacing(xml, before, after)
-    rpr = fonts(font) + ("<w:b /><w:bCs />" if bold else "")
-    rpr += f'<w:color w:val="{color}" />' if color else ""
-    rpr += f'<w:sz w:val="{sz}" /><w:szCs w:val="{sz}" />'
+def heading(xml, *, style: HeadingStyle):
+    xml = set_spacing(xml, style.space_before, style.space_after)
+    rpr = fonts(style.font) + ("<w:b /><w:bCs />" if style.bold else "")
+    rpr += f'<w:color w:val="{style.color}" />' if style.color else ""
+    size = style.size
+    rpr += f'<w:sz w:val="{size}" /><w:szCs w:val="{size}" />'
     return re.sub(r'<w:rPr>.*?</w:rPr>', f"<w:rPr>{rpr}</w:rPr>", xml,
                   count=1, flags=re.S)
 
@@ -105,9 +129,9 @@ def house_styles(styles, body):
                         lambda t: set_spacing(t, 0, AFTER))
     styles = edit_style(styles, "Hyperlink", lambda t: re.sub(
         r'<w:color [^>]*/>', '<w:color w:val="1155CC" />', t))
-    for style_id, look in HEADINGS.items():
+    for style_id, style in HEADINGS.items():
         styles = edit_style(styles, style_id,
-                            lambda t, look=look: heading(t, *look))
+                            lambda t, style=style: heading(t, style=style))
     return styles.replace("</w:styles>",
                           EXTRA_STYLES.format(after=AFTER))
 
