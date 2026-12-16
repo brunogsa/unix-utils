@@ -8,7 +8,7 @@ SCRIPTS = TESTS.parent
 sys.path.insert(0, str(SCRIPTS))
 
 from quality_metrics.mutation_python import measure_python_mutation
-from quality_metrics.python_test_selection import ImportedFile, imported_file
+from quality_metrics.python_test_selection import ImportedFile, copy_into_mutants, imported_file
 
 
 def test_selects_the_test_loading_a_hyphenated_script_with_its_canonical_module_name():
@@ -55,3 +55,16 @@ def test_real_mutmut_kills_a_changed_line_mutant_in_the_pinned_snapshot_script(t
 
     assert result["asks"] == []
     assert result["mutation_summary"] == {"killed": 1, "survived": 0, "not_run_ranges": 0}
+
+
+def test_mirrors_siblings_when_the_checkout_path_is_relative(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    source = Path("pkg/main.py")
+    source.parent.mkdir()
+    source.write_text("import helper\n")
+    helper = Path("helper.py")
+    helper.write_text("VALUE = 1\n")
+
+    copy_into_mutants(Path("."), [str(source)])
+
+    assert (Path("mutants") / helper).samefile(helper)

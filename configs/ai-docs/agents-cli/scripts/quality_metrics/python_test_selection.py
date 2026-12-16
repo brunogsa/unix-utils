@@ -126,7 +126,7 @@ def copy_into_mutants(root, paths):
     - A file mutmut finds already copied it leaves in place,
       and still mutates since the copy keeps its mtime.
     """
-    root = Path(root)
+    root = Path(root).absolute()
     mutants = root / MUTANTS_FOLDER
     copied_paths = _copied_paths(paths)
     for copied in copied_paths:
