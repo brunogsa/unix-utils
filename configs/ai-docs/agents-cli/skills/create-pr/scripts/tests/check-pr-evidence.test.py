@@ -9,8 +9,6 @@ import pytest
 
 SCRIPT = Path(__file__).resolve().parent.parent / "check-pr-evidence.py"
 COMMAND = [str(Path(sys.executable).resolve()), str(SCRIPT)]
-AGENTS_CLI = SCRIPT.parents[3]
-SHARED_EVIDENCE_EXAMPLE = AGENTS_CLI / "skills/format-pr-evidence/references/evidence-section.md"
 
 COVERAGE_LINE = "12 tests added, covering 5 acceptance criteria."
 FENCE = "\x60\x60\x60"
@@ -94,9 +92,63 @@ PASTED_RUN = (
 LINT_OUTPUT_BLOCK = f"<details>\n<summary>lint output</summary>\n\n{FENCE}text\neslint . -> 0 problems\n{FENCE}\n\n</details>"
 
 
+PTBR_EVIDENCE_SECTION = """## Evidências
+
+### Testes automatizados
+
+<details>
+<summary>Resultados por arquivo</summary>
+
+#### Preexistentes
+
+##### [checkout.spec.ts](https://github.com/owner/repo/blob/abc1234/checkout.spec.ts)
+
+Commit: `0123456789abcdef0123456789abcdef01234567`
+
+- `rejects an expired quote` (Nível 2, encontrado no código)
+
+#### Novos ou alterados
+
+- Nenhum.
+
+</details>
+
+### Evidências manuais
+
+- Nenhum.
+
+### Lacunas de verificação
+
+#### Antes do merge
+
+- Recusa pelo provedor · Nível 2 (inspeção de código) / Nível 6 (execução em QA) · Enviar a cotação vencida ao provedor em QA.
+
+### Nível de risco
+
+**Categoria de entrega** Backend e integrações · Nível 2 (inspeção de código) / Nível 6 (execução com o provedor real)
+
+**Falta para o nível exigido** Falta executar o fluxo com o provedor real.
+
+<details>
+<summary>Risco: Médio</summary>
+
+Uma resposta fora do prazo pode atrasar a finalização da compra. Reverter a versão restaura o fluxo anterior. Falta medir a resposta real.
+
+</details>
+
+### Guia de review
+
+<details>
+<summary>Arquivos recomendados</summary>
+
+- [checkout.ts:42](https://github.com/owner/repo/blob/abc1234/checkout.ts#L42) Este arquivo coordena a finalização da compra após consultar o provedor. O PR retoma a finalização quando a primeira consulta excede o prazo e a tentativa seguinte recebe uma resposta.
+
+</details>
+"""
+
+
 def ptbr_evidence_section():
-    text = SHARED_EVIDENCE_EXAMPLE.read_text(encoding="utf-8")
-    return text.split(f"{FENCE}markdown\n", 1)[1].split(FENCE, 1)[0]
+    return PTBR_EVIDENCE_SECTION
 
 
 def test_should_pass_a_scenario_whose_block_pastes_a_fenced_response_body(check, write):
