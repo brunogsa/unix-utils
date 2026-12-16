@@ -16,6 +16,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import NoReturn
 
 HARNESS_SCRIPTS = Path(__file__).resolve().parent
 
@@ -50,7 +51,7 @@ HUNK_HEADER = re.compile(r"^@@ -\S+ \+(\d+)(?:,\d+)? @@")
 CAMEL_BOUNDARY = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
 
 
-def fail(message):
+def fail(message) -> NoReturn:
     print(f"get-unplanned-tests.py: {message}", file=sys.stderr)
     sys.exit(2)
 
