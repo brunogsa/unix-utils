@@ -1,4 +1,5 @@
 import pytest
+from child_process_env import with_coverage_collector_variables
 
 PRIVATE_ENV = {"PATH": "/usr/bin:/bin", "HOME": "/tmp/fixture-home", "LANG": "en_US.UTF-8"}
 COVERAGE_COLLECTOR_VARIABLES = [
@@ -48,3 +49,12 @@ def test_should_keep_a_coverage_variable_the_private_env_sets_over_the_callers(
     private_env = {**PRIVATE_ENV, "COVERAGE_FILE": "/tmp/fixture-home/.coverage"}
 
     assert child_process_env(private_env).get("COVERAGE_FILE") == "/tmp/fixture-home/.coverage"
+
+
+def test_should_let_a_module_level_helper_pass_the_coverage_variables_without_a_fixture(caller_without_coverage):
+    caller_without_coverage.setenv("COVERAGE_PROCESS_CONFIG", "[run]\npatch = subprocess\n")
+
+    assert with_coverage_collector_variables(PRIVATE_ENV) == {
+        **PRIVATE_ENV,
+        "COVERAGE_PROCESS_CONFIG": "[run]\npatch = subprocess\n",
+    }

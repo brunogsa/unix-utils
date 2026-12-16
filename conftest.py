@@ -76,6 +76,8 @@ class DottedTestStemFinder:
 sys.meta_path.append(DottedTestStemFinder())
 
 SHARED_SCRIPTS_DIR = Path(__file__).resolve().parent / "configs/ai-docs/agents-cli/scripts"
+SHARED_TEST_SUPPORT_DIR = Path(__file__).resolve().parent / "tests/support"
+sys.path.insert(0, str(SHARED_TEST_SUPPORT_DIR))
 
 
 @functools.lru_cache(maxsize=None)
