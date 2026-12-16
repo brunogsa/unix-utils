@@ -39,6 +39,7 @@ pyrightconfig.json
 # symlink to the pipx pytest site-packages, which embeds the home path.
 configs/ai-docs/agents-cli/scripts/.pytest-site-packages
 # These hold only repo-relative extraPaths, so they resolve on both OSes.
+!configs/ai-docs/agents-cli/pyrightconfig.json
 !configs/ai-docs/agents-cli/scripts/pyrightconfig.json
 !configs/ai-docs/agents-cli/skills/brag/scripts/pyrightconfig.json
 !configs/ai-docs/agents-cli/skills/implement/scripts/pyrightconfig.json

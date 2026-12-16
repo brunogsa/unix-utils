@@ -13,6 +13,7 @@ def comment_slices(file, text):
     from comment_format.languages import try_resolve_language
 
     language = try_resolve_language(file, text)
+    assert language is not None
     return [text[start:end] for start, end in language.scan(text, file)]
 
 
@@ -108,6 +109,7 @@ def test_python_docstrings_are_separate_from_assigned_or_formatted_strings():
         '    """too late"""'
     )
     language = try_resolve_language("item.py", text)
+    assert language is not None and language.scan_width_only is not None
     ranges = language.scan_width_only(text)
     assert [text[start:end] for start, end in ranges] == [
         'r"""module \U0001f600"""', 'u"owner"', '"""method"""'
