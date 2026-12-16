@@ -53,9 +53,10 @@ import signal
 import subprocess
 import sys
 import tempfile
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path, PurePosixPath
-from typing import Callable, NamedTuple
+from types import NoneType
+from typing import NamedTuple
 
 # Shared, declared mask set - the ONLY place non-deterministic
 # values get normalized.
@@ -242,34 +243,12 @@ def mask_text(text: str, *, fixture_dir: Path | None = None) -> str:
     return text
 
 
-def _is_string_or_null(value) -> bool:
-    return value is None or isinstance(value, str)
-
-
-def _is_string(value) -> bool:
-    return isinstance(value, str)
-
-
-def _is_list(value) -> bool:
-    return isinstance(value, list)
-
-
-def _is_object(value) -> bool:
-    return isinstance(value, dict)
-
-
-def _is_integer(value) -> bool:
+def _is_json_type(value, *, types: tuple[type, ...]) -> bool:
     # A Python bool is an int, but JSON true is not an exit
     # code.
-    return isinstance(value, int) and not isinstance(value, bool)
-
-
-def _is_integer_or_null(value) -> bool:
-    return value is None or _is_integer(value)
-
-
-def _is_object_or_null(value) -> bool:
-    return value is None or isinstance(value, dict)
+    if isinstance(value, bool):
+        return bool in types
+    return isinstance(value, types)
 
 
 class FieldType(NamedTuple):
@@ -278,29 +257,29 @@ class FieldType(NamedTuple):
     entry accepts, so a bad entry is named on its own."""
 
     accepted: str
-    is_accepted: Callable
+    types: tuple[type, ...]
     entry_accepted: str | None = None
-    is_entry_accepted: Callable | None = None
+    entry_types: tuple[type, ...] = ()
 
 
 # One entry per Row field.
 # A test fails when a Row field has no entry, so a field added
 # later cannot skip the type check.
 ROW_FIELD_TYPES = {
-    "name": FieldType("a string", _is_string),
-    "argv": FieldType("an array of strings", _is_list, "a string", _is_string),
-    "stdin": FieldType("a string", _is_string),
-    "branch": FieldType("a string or null", _is_string_or_null),
-    "fixture_files": FieldType("an object whose values are strings", _is_object, "a string", _is_string),
-    "git_init": FieldType("a boolean", lambda value: isinstance(value, bool)),
-    "divergence": FieldType("a string or null", _is_string_or_null),
-    "expected_stdout": FieldType("a string or null", _is_string_or_null),
-    "expected_stderr": FieldType("a string or null", _is_string_or_null),
-    "expected_exit_code": FieldType("an integer or null", _is_integer_or_null),
-    "expected_post_state": FieldType("an object or null", _is_object_or_null),
-    "env": FieldType("an object or null", _is_object_or_null, "a string or null", _is_string_or_null),
-    "executable_files": FieldType("an array of strings", _is_list, "a string", _is_string),
-    "script_relpath": FieldType("a string or null", _is_string_or_null),
+    "name": FieldType("a string", (str,)),
+    "argv": FieldType("an array of strings", (list,), "a string", (str,)),
+    "stdin": FieldType("a string", (str,)),
+    "branch": FieldType("a string or null", (str, NoneType)),
+    "fixture_files": FieldType("an object whose values are strings", (dict,), "a string", (str,)),
+    "git_init": FieldType("a boolean", (bool,)),
+    "divergence": FieldType("a string or null", (str, NoneType)),
+    "expected_stdout": FieldType("a string or null", (str, NoneType)),
+    "expected_stderr": FieldType("a string or null", (str, NoneType)),
+    "expected_exit_code": FieldType("an integer or null", (int, NoneType)),
+    "expected_post_state": FieldType("an object or null", (dict, NoneType)),
+    "env": FieldType("an object or null", (dict, NoneType), "a string or null", (str, NoneType)),
+    "executable_files": FieldType("an array of strings", (list,), "a string", (str,)),
+    "script_relpath": FieldType("a string or null", (str, NoneType)),
 }
 
 
@@ -315,12 +294,12 @@ def _entries(value) -> list:
 def _validate_field_types(data: dict) -> None:
     for field_name, value in data.items():
         field_type = ROW_FIELD_TYPES[field_name]
-        if not field_type.is_accepted(value):
+        if not _is_json_type(value, types=field_type.types):
             raise InvalidRowError(f"{field_name} must be {field_type.accepted}, got {_json_type_name(value)}")
-        if field_type.is_entry_accepted is None or value is None:
+        if not field_type.entry_types or value is None:
             continue
         for suffix, entry in _entries(value):
-            if not field_type.is_entry_accepted(entry):
+            if not _is_json_type(entry, types=field_type.entry_types):
                 raise InvalidRowError(
                     f"{field_name}{suffix} must be {field_type.entry_accepted}, got {_json_type_name(entry)}"
                 )
@@ -777,16 +756,28 @@ def _load_table(path: Path) -> tuple:
     return rows, known_branches
 
 
-def _report_row_error(exc: RowError, *, row_label: str) -> int:
-    if exc.row is None:
-        exc.row = row_label
-    print(f"error: {exc}", file=sys.stderr)
-    return 1
-
-
-def _report_table_error(exc: "TableError") -> int:
-    print(f"error: {exc}", file=sys.stderr)
-    return 1
+def capture_golden_row(*, script, row):
+    try:
+        with tempfile.TemporaryDirectory() as fixture_dir:
+            fixture_path = Path(fixture_dir)
+            setup_fixture(fixture_path, row)
+            actual = capture_row(script, row, fixture_dir=fixture_path)
+    except RowError as exc:
+        if exc.row is None:
+            exc.row = repr(row.name)
+        raise
+    if row.has_golden():
+        result = compare_captured(asdict(row), actual)
+        if result.matches:
+            return row
+        if not row.divergence:
+            raise RowError(
+                f"row {row.name!r} diverged from its captured golden and carries no divergence reason - either fix the script "
+                "under test, or add a `divergence` reason to this row and rerun (it will be recorded in the "
+                f"emitted file as `# DIVERGENCE: <reason>`). diff: {json.dumps(result.diff)}",
+            )
+    return replace(row, expected_stdout=actual.stdout, expected_stderr=actual.stderr,
+                   expected_exit_code=actual.exit_code, expected_post_state=actual.post_state)
 
 
 def cmd_capture(args) -> int:
@@ -795,50 +786,12 @@ def cmd_capture(args) -> int:
     # otherwise be looked up inside the fixture directory
     # instead of from the caller's original working directory.
     script = Path(args.script).resolve()
-    table_path = Path(args.table)
     try:
-        rows, known_branches = _load_table(table_path)
-    except RowError as exc:
-        return _report_row_error(exc, row_label="")
-    except TableError as exc:
-        return _report_table_error(exc)
-
-    updated_rows = []
-    for row in rows:
-        with tempfile.TemporaryDirectory() as fixture_dir:
-            fixture_path = Path(fixture_dir)
-            try:
-                setup_fixture(fixture_path, row)
-                actual = capture_row(script, row, fixture_dir=fixture_path)
-            except RowError as exc:
-                return _report_row_error(exc, row_label=repr(row.name))
-
-        if row.has_golden():
-            expected = asdict(row)
-            result = compare_captured(expected, actual)
-            if not result.matches:
-                if row.divergence:
-                    row.expected_stdout = actual.stdout
-                    row.expected_stderr = actual.stderr
-                    row.expected_exit_code = actual.exit_code
-                    row.expected_post_state = actual.post_state
-                else:
-                    print(
-                        f"error: row {row.name!r} diverged from its captured golden "
-                        f"and carries no divergence reason - either fix the script "
-                        f"under test, or add a `divergence` reason to this row and "
-                        f"rerun (it will be recorded in the emitted file as "
-                        f"`# DIVERGENCE: <reason>`). diff: {json.dumps(result.diff)}",
-                        file=sys.stderr,
-                    )
-                    return 1
-        else:
-            row.expected_stdout = actual.stdout
-            row.expected_stderr = actual.stderr
-            row.expected_exit_code = actual.exit_code
-            row.expected_post_state = actual.post_state
-
-        updated_rows.append(row)
+        rows, known_branches = _load_table(Path(args.table))
+        updated_rows = [capture_golden_row(script=script, row=row) for row in rows]
+    except (RowError, TableError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
 
     branch_hits = compute_branch_hits(known_branches, updated_rows)
 
@@ -861,9 +814,9 @@ def cmd_capture(args) -> int:
 # drift.
 COMPARE_EXPECTED_FIELDS = ("expected_stdout", "expected_stderr", "expected_exit_code", "expected_post_state")
 COMPARE_ACTUAL_FIELD_TYPES = {
-    "stdout": FieldType("a string", _is_string),
-    "stderr": FieldType("a string", _is_string),
-    "exit_code": FieldType("an integer", _is_integer),
+    "stdout": FieldType("a string", (str,)),
+    "stderr": FieldType("a string", (str,)),
+    "exit_code": FieldType("an integer", (int,)),
     "post_state": ROW_FIELD_TYPES["expected_post_state"],
 }
 
@@ -875,7 +828,7 @@ def _compare_input_problem(data, field_types: dict) -> str | None:
     if not isinstance(data, dict):
         return f"the top level must be an object, got {_json_type_name(data)}"
     for field_name, field_type in field_types.items():
-        if field_name in data and not field_type.is_accepted(data[field_name]):
+        if field_name in data and not _is_json_type(data[field_name], types=field_type.types):
             return f"{field_name} must be {field_type.accepted}, got {_json_type_name(data[field_name])}"
     return None
 

@@ -115,11 +115,16 @@ def check_test_group(lines):
             if not file_seen or group_commit is None:
                 raise ValueError(f"invalid test file commit: {line}")
         elif line.startswith("- "):
-            stamp = COMMIT.search(line) or group_commit
-            if not (file_seen and TITLE.match(line) and LEVEL.search(line) and stamp):
-                raise ValueError(f"test needs a file, quoted title, level and commit: {line}")
-            if stamp.group(1) == "desconhecido":
-                raise ValueError(f"test needs an inspected or execution commit: {line}")
+            check_test_entry(line, file_seen=file_seen, group_commit=group_commit)
+
+
+def check_test_entry(line, *, file_seen, group_commit):
+    stamp = COMMIT.search(line) or group_commit
+    has_title_and_level = TITLE.match(line) and LEVEL.search(line)
+    if not stamp or not file_seen or not has_title_and_level:
+        raise ValueError(f"test needs a file, quoted title, level and commit: {line}")
+    if stamp.group(1) == "desconhecido":
+        raise ValueError(f"test needs an inspected or execution commit: {line}")
 
 
 def check_tests(lines):
@@ -149,22 +154,32 @@ def check_manual(lines):
             depth += 1
             if line != "<details>":
                 raise ValueError("manual run must be collapsed")
-            if depth == 1:
-                stamped = False
+            stamped = stamped and depth != 1
         elif line == "</details>":
             depth -= 1
             if depth == 0 and not stamped:
                 raise ValueError("manual run needs a commit and proof level")
-        elif depth == 1 and line.startswith("Commit: "):
-            if stamped:
-                raise ValueError("manual run has more than one commit stamp")
-            check_manual_stamp(line, claim=False)
-            stamped = True
-        elif depth == 0 and line.startswith("- ") and line != EMPTY:
-            check_manual_stamp(line, claim=True)
-        elif depth == 0 and not line.startswith('<a id="scenario-'):
-            if line != EMPTY:
-                raise ValueError(f"expected a stamped manual claim or captured run: {line}")
+        elif depth == 1:
+            stamped = check_manual_run_line(line, stamped=stamped)
+        elif depth == 0:
+            check_manual_claim(line)
+
+
+def check_manual_run_line(line, *, stamped):
+    if not line.startswith("Commit: "):
+        return stamped
+    if stamped:
+        raise ValueError("manual run has more than one commit stamp")
+    check_manual_stamp(line, claim=False)
+    return True
+
+
+def check_manual_claim(line):
+    if line == EMPTY or line.startswith('<a id="scenario-'):
+        return
+    if not line.startswith("- "):
+        raise ValueError(f"expected a stamped manual claim or captured run: {line}")
+    check_manual_stamp(line, claim=True)
 
 
 def evidence_sections(lines):

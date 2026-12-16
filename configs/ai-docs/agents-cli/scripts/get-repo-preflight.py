@@ -212,23 +212,7 @@ def extract_fenced_test_commands(path: Path) -> list[str]:
     A heading like "Build, Test, and Lint" also fences install,
     build and lint lines, which are not test commands."""
     commands: list[str] = []
-    is_under_test_heading = False
-    is_inside_fence = False
-
-    for line in read_text_capped(path).splitlines():
-        if FENCE_PATTERN.match(line):
-            is_inside_fence = not is_inside_fence
-            continue
-
-        if not is_inside_fence:
-            heading = HEADING_PATTERN.match(line)
-            if heading:
-                is_under_test_heading = TEST_TOKEN in heading.group(1).lower()
-            continue
-
-        if not is_under_test_heading:
-            continue
-
+    for line in fenced_test_section_lines(read_text_capped(path)):
         command = line.strip()
         if not command or command.startswith("#"):
             continue
@@ -239,8 +223,22 @@ def extract_fenced_test_commands(path: Path) -> list[str]:
             commands.append(command)
         if len(commands) >= COMMANDS_PER_FILE_CAP:
             break
-
     return commands
+
+
+def fenced_test_section_lines(text: str):
+    is_under_test_heading = False
+    is_inside_fence = False
+    for line in text.splitlines():
+        if FENCE_PATTERN.match(line):
+            is_inside_fence = not is_inside_fence
+        elif is_inside_fence:
+            if is_under_test_heading:
+                yield line
+        else:
+            heading = HEADING_PATTERN.match(line)
+            if heading:
+                is_under_test_heading = TEST_TOKEN in heading.group(1).lower()
 
 
 def get_package_manager(root: Path) -> str:
