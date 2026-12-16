@@ -4,6 +4,7 @@ kept when the deadline kills the run, and a pessimistic record
 plus an ask when mutmut cannot run at all.
 """
 
+import json
 import sys
 import time
 from configparser import ConfigParser
@@ -115,6 +116,10 @@ def mutmut_test_selection(tree):
     return [line for line in selection.split("\n") if line]
 
 
+def no_mutmut_read(*args):
+    return DeadlineResult(killed=False, returncode=0)
+
+
 def recording_tools(seen, read=mutmut_source_paths):
     """Tools whose run appends what `read` finds in the tree's
     mutmut config at that moment to `seen`."""
@@ -123,7 +128,7 @@ def recording_tools(seen, read=mutmut_source_paths):
         seen.append(read(Path(cwd)))
         return DeadlineResult(killed=False, returncode=0)
 
-    return MutmutTools(run=run, results=lambda tree: "", show=lambda tree, name: "")
+    return MutmutTools(run=run, read=no_mutmut_read)
 
 
 def show_text(name, status, line_before, line_after, context=("def f(x):",)):
@@ -210,7 +215,7 @@ def test_large_total():
             commands.append(command)
             return DeadlineResult(killed=False, returncode=0)
 
-        tools = MutmutTools(run=run, results=lambda tree: "", show=lambda tree, name: "")
+        tools = MutmutTools(run=run, read=no_mutmut_read)
         run_mutmut_batch(str(tree), "pkg/mod.py", [(2, 2)], time.monotonic() + FIVE_MINUTES, tools)
         assert commands[0][-1:] == ["pkg.mod.x_first__mutmut_*"]
 
@@ -331,7 +336,7 @@ class TestRunOnlyMutmutConfig:
             ])
             return DeadlineResult(killed=False, returncode=0)
 
-        tools = MutmutTools(run=run, results=lambda tree: "", show=lambda tree, name: "")
+        tools = MutmutTools(run=run, read=no_mutmut_read)
         measure_python_mutation(str(tree), {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES, tools)
 
         assert copied == [[True, True, True]]
@@ -399,28 +404,80 @@ class TestRunOnlyMutmutConfig:
             files_during_run.append((Path(cwd) / own_config_file).read_text())
             return DeadlineResult(killed=False, returncode=0)
 
-        tools = MutmutTools(run=run, results=lambda tree: "", show=lambda tree, name: "")
+        tools = MutmutTools(run=run, read=no_mutmut_read)
         measure_python_mutation(str(tree), {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES, tools)
 
         assert files_during_run == [[own_config_file], own_config]
 
 
 class TestDeadlineKill:
-    def test_keeps_recorded_mutants_and_lists_the_unrun_function_as_not_run(self, tmp_path):
+    def test_marks_ranges_not_run_when_mutmut_readback_reaches_the_deadline(self, tmp_path):
         tree = write_tree(tmp_path, {"mod.py": MODULE_SOURCE}, WEAK_TEST)
-        results = (
-            "    pkg.mod.x_first__mutmut_1: killed\n"
-            "    pkg.mod.x_first__mutmut_2: survived\n"
-            "    pkg.mod.x_second__mutmut_1: not checked\n"
+        deadline = time.monotonic() + FIVE_MINUTES
+        read_deadlines = []
+
+        def timed_read(command, read_deadline, cwd, env):
+            read_deadlines.append(read_deadline)
+            return DeadlineResult(killed=True)
+
+        tools = MutmutTools(
+            run=lambda command, deadline, cwd, env: DeadlineResult(killed=False, returncode=0),
+            read=timed_read,
         )
-        shows = {
-            "pkg.mod.x_first__mutmut_1": show_text("a", "killed", "return value + 1", "return value + 2"),
-            "pkg.mod.x_first__mutmut_2": show_text("b", "survived", "return value + 1", "return value - 1"),
-        }
+        batch = run_mutmut_batch(str(tree), "pkg/mod.py", [(2, 2), (5, 5)], deadline, tools)
+
+        assert batch.not_run == [(2, 2), (5, 5)]
+        assert batch.is_deadline_hit
+        assert read_deadlines == [deadline]
+
+    def test_keeps_completed_mutants_when_mutmut_readback_reaches_the_deadline(self, tmp_path):
+        tree = write_tree(tmp_path, {"mod.py": MODULE_SOURCE}, WEAK_TEST)
+        diff = show_text("pkg.mod.x_first__mutmut_1", "survived", "return value + 1", "return value - 1")
+        stdout = "\n".join([
+            json.dumps(["x_first", "survived", diff]),
+            json.dumps(["x_first", None, None]),
+            '["x_second", "killed",',
+        ])
+        tools = MutmutTools(
+            run=lambda command, deadline, cwd, env: DeadlineResult(killed=False, returncode=0),
+            read=lambda command, deadline, cwd, env: DeadlineResult(killed=True, stdout=stdout),
+        )
+        batch = run_mutmut_batch(str(tree), "pkg/mod.py", [(2, 2), (5, 5)], time.monotonic() + FIVE_MINUTES, tools)
+
+        assert batch.survivors == [record("pkg/mod.py", 2, "return value - 1")]
+        assert batch.not_run == [(5, 5)]
+        assert batch.is_deadline_hit
+
+    def test_keeps_completed_readback_if_the_reader_fails_after_mutmut_timed_out(self, tmp_path):
+        tree = write_tree(tmp_path, {"mod.py": MODULE_SOURCE}, WEAK_TEST)
+        diff = show_text("pkg.mod.x_first__mutmut_1", "survived", "return value + 1", "return value - 1")
+        stdout = "\n".join([
+            json.dumps(["x_first", "survived", diff]),
+            json.dumps(["x_first", None, None]),
+            "",
+        ])
+        readback = DeadlineResult(killed=False, returncode=1, stdout=stdout, stderr="mutant data could not be read")
         tools = MutmutTools(
             run=lambda command, deadline, cwd, env: DeadlineResult(killed=True),
-            results=lambda tree: results,
-            show=lambda tree, name: shows[name],
+            read=lambda command, deadline, cwd, env: readback,
+        )
+        batch = run_mutmut_batch(str(tree), "pkg/mod.py", [(2, 2), (5, 5)], time.monotonic() + FIVE_MINUTES, tools)
+
+        assert batch.survivors == [record("pkg/mod.py", 2, "return value - 1")]
+        assert batch.not_run == [(5, 5)]
+        assert batch.is_deadline_hit
+
+    def test_keeps_recorded_mutants_and_lists_the_unrun_function_as_not_run(self, tmp_path):
+        tree = write_tree(tmp_path, {"mod.py": MODULE_SOURCE}, WEAK_TEST)
+        rows = [
+            ["x_first", "killed", show_text("a", "killed", "return value + 1", "return value + 2")],
+            ["x_first", "survived", show_text("b", "survived", "return value + 1", "return value - 1")],
+            ["x_second", "not checked", None],
+        ]
+        readback = DeadlineResult(killed=False, returncode=0, stdout="\n".join(map(json.dumps, rows)))
+        tools = MutmutTools(
+            run=lambda command, deadline, cwd, env: DeadlineResult(killed=True),
+            read=lambda command, deadline, cwd, env: readback,
         )
         result = measure_python_mutation(
             str(tree), {"pkg/mod.py": [(2, 2), (5, 5)]}, time.monotonic() + FIVE_MINUTES, tools,
@@ -449,8 +506,7 @@ class TestMutmutCannotRun:
         tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE}, WEAK_TEST)
         tools = MutmutTools(
             run=lambda command, deadline, cwd, env: DeadlineResult(killed=False, returncode=139),
-            results=lambda tree: "",
-            show=lambda tree, name: "",
+            read=no_mutmut_read,
         )
         result = measure_python_mutation(
             str(tree), {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES, tools,
@@ -462,17 +518,15 @@ class TestMutmutCannotRun:
         [ask] = result["asks"]
         assert (ask["tool"], ask["failed_paths"]) == ("mutmut", ["pkg/price.py"])
 
-    @pytest.mark.parametrize("failing", ["results", "show"])
-    def test_gives_a_record_and_an_ask_when_reading_the_verdicts_fails(self, tmp_path, failing):
+    def test_gives_a_record_and_an_ask_when_reading_the_verdicts_fails(self, tmp_path):
         tree = write_tree(tmp_path, {"mod.py": MODULE_SOURCE}, WEAK_TEST)
 
         def fail(*args):
-            raise ToolError(f"mutmut {failing} failed: boom")
+            return DeadlineResult(killed=False, returncode=1, stderr="Could not read the mutation results")
 
         tools = MutmutTools(
             run=lambda command, deadline, cwd, env: DeadlineResult(killed=False, returncode=0),
-            results=fail if failing == "results" else lambda tree: "    pkg.mod.x_first__mutmut_1: killed\n",
-            show=fail,
+            read=fail,
         )
         changed = {"pkg/mod.py": [(2, 2)], "pkg/other.py": [(1, 1)]}
         (tree / "pkg/other.py").write_text("")
@@ -481,7 +535,7 @@ class TestMutmutCannotRun:
 
         assert [item["file"] for item in result["surviving_mutants"]] == ["pkg/mod.py"]
         [ask] = result["asks"]
-        assert "boom" in ask["reason"]
+        assert "Could not read the mutation results" in ask["reason"]
 
 
 class FakePytestRun:
@@ -588,7 +642,7 @@ class TestMutmutBudget:
     def test_runs_no_mutmut_when_the_estimate_exceeds_the_budget(self, tmp_path):
         tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE}, WEAK_TEST)
         mutmut_calls = FakePytestRun()
-        tools = MutmutTools(run=mutmut_calls, results=lambda tree: "", show=lambda tree, name: "")
+        tools = MutmutTools(run=mutmut_calls, read=no_mutmut_read)
 
         measure_python_mutation(
             str(tree), {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES, tools,
@@ -599,7 +653,7 @@ class TestMutmutBudget:
 
     def test_records_a_failing_not_run_finding_quoting_the_estimate_when_it_exceeds_the_budget(self, tmp_path):
         tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE}, WEAK_TEST)
-        tools = MutmutTools(run=FakePytestRun(), results=lambda tree: "", show=lambda tree, name: "")
+        tools = MutmutTools(run=FakePytestRun(), read=no_mutmut_read)
 
         result = measure_python_mutation(
             str(tree), {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES, tools,
@@ -617,7 +671,7 @@ class TestMutmutBudget:
         def missing_uv(tree, path, ranges, deadline):
             raise ToolError("'uv' is not installed; run install.sh")
 
-        tools = MutmutTools(run=FakePytestRun(), results=lambda tree: "", show=lambda tree, name: "")
+        tools = MutmutTools(run=FakePytestRun(), read=no_mutmut_read)
         result = measure_python_mutation(
             str(tree), {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES, tools,
             budget=MutationBudget(FIVE_MINUTES, missing_uv),

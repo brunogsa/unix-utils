@@ -6,6 +6,7 @@ killed run keeps what it recorded and lists the rest as not run.
 """
 
 import ast
+import json
 import re
 import time
 import tokenize
@@ -14,24 +15,25 @@ from collections import defaultdict
 from configparser import ConfigParser
 from configparser import Error as ConfigParserError
 from contextlib import contextmanager, nullcontext
-from dataclasses import dataclass, field
-from functools import partial
+from dataclasses import dataclass, field, replace
 from io import StringIO
 from pathlib import Path
 from typing import Callable, NamedTuple
 
-from quality_metrics.deadline import run_until
+from quality_metrics.deadline import DeadlineResult, run_until
 from quality_metrics.cannot_run import MUTATION_LIMIT, cannot_run_ask, cannot_run_record
 from quality_metrics.mutation import NOT_RUN_LABEL
 from quality_metrics.mutation_budget import TEST_TIME_SOURCE, MutationEstimate, line_estimate, split_by_budget
 from quality_metrics.python_test_selection import copy_into_mutants, imported_file, python_test_texts
-from quality_metrics.tools import ToolError, run_command
+from quality_metrics.tools import ToolError
 
 MUTMUT_VERSION = "3.8.1"
 MUTMUT_COMMAND = [
     "uv", "run", "--with", f"mutmut=={MUTMUT_VERSION}", "--with", "pytest",
     "--with", "pyyaml", "--with", "pytest-xdist", "--", "mutmut",
 ]
+MUTMUT_READBACK = Path(__file__).resolve().with_name("mutmut_readback.py")
+MAX_READBACK_SECONDS = 5
 
 CANNOT_RUN_STATUS = "mutmut could not run"
 PYTHON_COMMENT_PREFIXES = ("#",)
@@ -55,12 +57,8 @@ SURVIVED_STATUSES = {"survived": "survived", "no tests": "no coverage"}
 KILLED_STATUSES = ("killed", "timeout", "segfault", "caught by type check")
 NOT_RUN_STATUSES = ("not checked", "check was interrupted by user")
 
-RESULT_LINE = re.compile(r"^\s+(\S+): (.+?)\s*$")
 HUNK_HEADER = re.compile(r"^@@ -(\d+)")
 
-# A function's mutant is `x_name__mutmut_3`, a method's is
-# `xǁClassǁname__mutmut_3`.
-MUTANT_FUNCTION = re.compile(r"^(x(?:_|ǁ[^ǁ]+ǁ).+)__mutmut_\d+$")
 FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 
@@ -76,28 +74,13 @@ class PythonBatchResult:
     is_deadline_hit: bool = False
 
 
-def _read_results(tree):
-    result = run_command([*MUTMUT_COMMAND, "results", "--all", "True"], cwd=tree)
-    if result.returncode != 0:
-        raise ToolError(f"mutmut results failed: {result.stderr.strip()}")
-    return result.stdout
-
-
-def _show_mutant(tree, name):
-    result = run_command([*MUTMUT_COMMAND, "show", name], cwd=tree)
-    if result.returncode != 0:
-        raise ToolError(f"mutmut show {name} failed: {result.stderr.strip()}")
-    return result.stdout
-
-
 class MutmutTools(NamedTuple):
     """The outside calls a batch or an estimate makes, which
     tests replace."""
 
     run: Callable = run_until
-    results: Callable = _read_results
-    show: Callable = _show_mutant
     clock: Callable = time.monotonic
+    read: Callable = run_until
 
 
 def module_name(path):
@@ -175,21 +158,6 @@ def _clipped_ranges(span, ranges):
     ]
 
 
-def parse_results(text, module):
-    """`[(function name, mutant name, status)]` for `module`'s
-    mutants in `mutmut results --all True` output."""
-    mutants = []
-    for line in text.splitlines():
-        match = RESULT_LINE.match(line)
-        if not match or not match.group(1).startswith(f"{module}."):
-            continue
-        key = match.group(1).removeprefix(f"{module}.")
-        function = MUTANT_FUNCTION.match(key)
-        if function:
-            mutants.append((function.group(1), match.group(1), match.group(2)))
-    return mutants
-
-
 def parse_show(text):
     """`(line, replacement)` of the one changed line in
     `mutmut show` output, or None when it has no diff."""
@@ -230,26 +198,25 @@ def _mutmut_patterns(module, functions):
     return [f"{module}.{key}__mutmut_*" for key in functions]
 
 
-def _undecided_functions(functions, mutants, is_killed):
+def _undecided_functions(functions, readback, run_killed):
     """Functions whose mutants were not all decided.
 
     After a kill, a function with no listed mutant is undecided.
     """
-    listed = {function for function, _name, _status in mutants}
-    undecided = {function for function, _name, status in mutants if status in NOT_RUN_STATUSES}
-    if is_killed:
-        undecided |= set(functions) - listed
+    undecided = {function for function, status, _diff in readback.mutants if status in NOT_RUN_STATUSES}
+    if run_killed:
+        undecided |= set(functions) - {function for function, _status, _diff in readback.mutants}
+    if readback.killed:
+        undecided |= set(functions) - readback.completed
     return undecided
 
 
-def _verdicts(path, ranges, mutants, functions, show):
+def _verdicts(path, ranges, mutants, functions):
     """`(killed count, survivors)` of the decided mutants on the
     changed lines."""
     killed, survivors = 0, []
-    for function, name, status in mutants:
-        if status not in KILLED_STATUSES and status not in SURVIVED_STATUSES:
-            continue
-        shown = parse_show(show(name))
+    for function, status, diff in mutants:
+        shown = parse_show(diff) if diff else None
         if shown is None:
             continue
         relative_line, replacement = shown
@@ -264,13 +231,50 @@ def _verdicts(path, ranges, mutants, functions, show):
     return killed, survivors
 
 
-def _results_after_run(tools, tree, is_killed):
+@dataclass
+class _MutmutReadback:
+    killed: bool
+    mutants: list = field(default_factory=list)
+    completed: set = field(default_factory=set)
+
+
+def _parse_readback(outcome: DeadlineResult):
+    readback = _MutmutReadback(outcome.killed)
+    for line in outcome.stdout.splitlines(keepends=True):
+        if outcome.killed and not line.endswith("\n"):
+            break
+        function, status, diff = json.loads(line)
+        if status is None:
+            readback.completed.add(function)
+        else:
+            readback.mutants.append((function, status, diff))
+    return readback
+
+
+def _read_mutants(tree, path, functions, deadline, read):
+    if time.monotonic() >= deadline:
+        return DeadlineResult(killed=True)
+    command = [
+        *MUTMUT_COMMAND[:-1], "python", str(MUTMUT_READBACK), path,
+        json.dumps(list(functions)), json.dumps([*KILLED_STATUSES, *SURVIVED_STATUSES]),
+    ]
+    return read(command, deadline, tree, None)
+
+
+def _collect_readback(result, path, run_killed):
+    if not result.killed and result.returncode != 0:
+        if not run_killed:
+            raise ToolError(f"mutmut readback failed: {result.stderr.strip()}")
+        result = replace(result, killed=True)
     try:
-        return tools.results(tree)
-    except ToolError:
-        if is_killed:
-            return ""
-        raise
+        return _parse_readback(result)
+    except (ValueError, TypeError) as error:
+        raise ToolError(f"invalid mutmut readback for {path}: {error}") from error
+
+
+def _mutation_deadline(deadline):
+    remaining = max(0, deadline - time.monotonic())
+    return deadline - min(MAX_READBACK_SECONDS, remaining / 10)
 
 
 def run_mutmut_batch(tree, path, ranges, deadline, tools=MutmutTools()):
@@ -286,20 +290,21 @@ def run_mutmut_batch(tree, path, ranges, deadline, tools=MutmutTools()):
         return PythonBatchResult(killed=0, survivors=[])
     module = module_name(path)
     command = [*MUTMUT_COMMAND, "run", *_mutmut_patterns(module, functions)]
-    outcome = tools.run(command, deadline, tree, None)
+    outcome = tools.run(command, _mutation_deadline(deadline), tree, None)
     if not outcome.killed and outcome.returncode != 0:
         output = (outcome.stdout + outcome.stderr).strip()
-        if not output:
-            raise ToolError(f"mutmut crashed with no output on {path}")
-        raise ToolError(output)
-    mutants = [
-        mutant for mutant in parse_results(_results_after_run(tools, tree, outcome.killed), module)
-        if mutant[0] in functions
-    ]
-    killed, survivors = _verdicts(path, ranges, mutants, functions, partial(tools.show, tree))
-    undecided = _undecided_functions(functions, mutants, outcome.killed)
+        raise ToolError(output or f"mutmut crashed with no output on {path}")
+    try:
+        read_result = _read_mutants(tree, path, functions, deadline, tools.read)
+        readback = _collect_readback(read_result, path, outcome.killed)
+    except ToolError:
+        if not outcome.killed:
+            raise
+        readback = _MutmutReadback(killed=True)
+    killed, survivors = _verdicts(path, ranges, readback.mutants, functions)
+    undecided = _undecided_functions(functions, readback, outcome.killed)
     not_run = [r for name in sorted(undecided) for r in _clipped_ranges(functions[name], ranges)]
-    return PythonBatchResult(killed, survivors, not_run, outcome.killed)
+    return PythonBatchResult(killed, survivors, not_run, outcome.killed or readback.killed)
 
 
 def _pyproject_declares_mutmut(tree):

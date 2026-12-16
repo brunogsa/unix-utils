@@ -40,8 +40,8 @@ def run_until(command, deadline, cwd, env):
     try:
         stdout, stderr = process.communicate(timeout=max(0.0, deadline - time.monotonic()))
     except subprocess.TimeoutExpired:
-        _kill_group(process)
-        return DeadlineResult(killed=True)
+        stdout, stderr = _kill_group(process)
+        return DeadlineResult(killed=True, stdout=stdout, stderr=stderr)
     return DeadlineResult(killed=False, returncode=process.returncode, stdout=stdout, stderr=stderr)
 
 
@@ -50,4 +50,4 @@ def _kill_group(process):
         os.killpg(process.pid, signal.SIGKILL)
     except ProcessLookupError:
         pass
-    process.communicate()
+    return process.communicate()

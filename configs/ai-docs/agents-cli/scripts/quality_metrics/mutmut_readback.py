@@ -1,0 +1,29 @@
+import json
+import sys
+from importlib import import_module
+from pathlib import Path
+
+
+def read_mutants(path, functions):
+    data = import_module("mutmut.mutation.data").SourceFileMutationData(path=Path(path))
+    status_by_exit_code = import_module("mutmut.stats").status_by_exit_code
+    data.load()
+    by_function = {function: [] for function in functions}
+    for name, code in data.exit_code_by_key.items():
+        function = name.rsplit(".", 1)[-1].rsplit("__mutmut_", 1)[0]
+        if function in by_function:
+            by_function[function].append((name, status_by_exit_code[code]))
+    return by_function
+
+
+def main(path, functions, diff_statuses):
+    get_diff = import_module("mutmut.mutation.diff_apply").get_diff_for_mutant
+    for function, mutants in read_mutants(path, functions).items():
+        for name, status in mutants:
+            diff = get_diff(name, path=path) if status in diff_statuses else None
+            print(json.dumps([function, status, diff]), flush=True)
+        print(json.dumps([function, None, None]), flush=True)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], json.loads(sys.argv[2]), json.loads(sys.argv[3]))
