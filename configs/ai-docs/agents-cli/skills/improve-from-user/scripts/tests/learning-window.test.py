@@ -13,6 +13,7 @@ import importlib
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
@@ -29,6 +30,24 @@ learning_window = importlib.import_module("learning_window")
 
 NOW = datetime(2026, 12, 2, 9, 30, tzinfo=timezone.utc)
 PR_URL = "https://github.com/acme/orders/pull/412"
+
+
+def test_imports_shared_helpers_from_the_checkout_when_the_script_is_mirrored(tmp_path):
+    checkout = tmp_path / "agents-cli"
+    mirror = checkout / "skills/improve-from-user/scripts/mutants"
+    mirror.mkdir(parents=True)
+    shared = SKILL_SCRIPTS.parents[2]
+    for directory in ("scripts", "lib"):
+        (checkout / directory).symlink_to(shared / directory)
+    for name in ("learning_window.py", "learning_dedupe.py"):
+        shutil.copy2(SKILL_SCRIPTS / name, mirror / name)
+
+    result = subprocess.run(
+        [sys.executable, "-c", "import learning_window; print(learning_window.CLAIM_HOURS)"],
+        cwd=mirror, capture_output=True, text=True,
+    )
+
+    assert (result.returncode, result.stdout, result.stderr) == (0, "24\n", "")
 
 
 def append(folder, number, captured, **extra):

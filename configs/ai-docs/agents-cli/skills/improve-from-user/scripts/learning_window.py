@@ -20,9 +20,11 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
-sys.path.insert(
-    0, str(Path(__file__).resolve().parents[3] / "lib" / "review" / "scripts"))
+SCRIPT_DIR = Path(__file__).resolve().parent
+SKILL_SCRIPTS = SCRIPT_DIR.parent if SCRIPT_DIR.name == "mutants" else SCRIPT_DIR
+SHARED_ROOT = SKILL_SCRIPTS.parents[2]
+sys.path.insert(0, str(SHARED_ROOT / "scripts"))
+sys.path.insert(0, str(SHARED_ROOT / "lib" / "review" / "scripts"))
 
 import github_reader
 import learning_dedupe
