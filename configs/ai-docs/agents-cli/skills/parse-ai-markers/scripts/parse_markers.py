@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import re
 import sys
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 from finding_tags import VERDICT_SELECTION_MARK
@@ -18,11 +19,16 @@ HTML_QUOTE = re.compile(r"<(pre|code|blockquote)\b[^>]*>", re.IGNORECASE)
 FINDING_HEADING = re.compile(r"^#{1,6}\s+(\d+)[.\s]")
 
 
-def add_mark(result, text, number, verbatim, *, authored_by=None, allow_empty_instruction=True):
+class SourceLine(NamedTuple):
+    number: int
+    verbatim: str
+
+
+def add_mark(result, *, text, line, authored_by=None, allow_empty_instruction=True):
     match = MARK.fullmatch(text.strip())
     if not match:
         return
-    entry = {"line": number, "verbatim": verbatim}
+    entry = {"line": line.number, "verbatim": line.verbatim}
     punctuation, tail = match["punct"], match["tail"]
     kind = KINDS.get(punctuation)
     message = tail.lstrip()
@@ -35,42 +41,52 @@ def add_mark(result, text, number, verbatim, *, authored_by=None, allow_empty_in
     result["markers"].append({**entry, "kind": kind, "message": message, "severity": match["severity"]})
 
 
-def prose_lines(lines):
-    fence = ""
-    html_end = ""
-    quoted_paragraph = False
-    for i, line in enumerate(lines):
+class MarkdownProse:
+    def __init__(self):
+        self.fence = ""
+        self.html_end = ""
+        self.is_quoted_paragraph = False
+
+    def skips_delimited_line(self, line):
         delimiter = FENCE.match(line)
-        if fence:
-            if delimiter and delimiter[1].startswith(fence) and not delimiter[2].strip():
-                fence = ""
-            continue
-        if html_end:
-            if html_end in line.lower():
-                html_end = ""
-            continue
+        if self.fence:
+            if delimiter and delimiter[1].startswith(self.fence) and not delimiter[2].strip():
+                self.fence = ""
+            return True
+        if self.html_end:
+            if self.html_end in line.lower():
+                self.html_end = ""
+            return True
         if delimiter:
-            fence = delimiter[1]
-            quoted_paragraph = False
-            continue
+            self.fence = delimiter[1]
+            self.is_quoted_paragraph = False
+            return True
         quoted_element = HTML_QUOTE.search(line)
         if quoted_element or "<!--" in line:
             end = f"</{quoted_element[1].lower()}>" if quoted_element else "-->"
-            html_end = "" if end in line.lower() else end
-            continue
+            self.html_end = "" if end in line.lower() else end
+            return True
+        return False
+
+    def accepts(self, line):
+        if self.skips_delimited_line(line):
+            return False
         if line.lstrip().startswith(">"):
-            quoted_paragraph = True
-            continue
+            self.is_quoted_paragraph = True
+            return False
         if not line.strip() or re.match(r"^ {0,3}#{1,6}(?:\s|$)", line):
-            quoted_paragraph = False
-        if quoted_paragraph:
-            continue
-        if line.startswith(("    ", "\t")):
-            continue
-        yield i + 1, line
+            self.is_quoted_paragraph = False
+        return not self.is_quoted_paragraph and not line.startswith(("    ", "\t"))
 
 
-def verdict_annotations(lines, result):
+def prose_lines(lines):
+    prose = MarkdownProse()
+    for number, line in enumerate(lines, 1):
+        if prose.accepts(line):
+            yield SourceLine(number, line)
+
+
+def verdict_provenance(lines):
     provenance = {}
     in_provenance = False
     for _, line in lines:
@@ -79,29 +95,43 @@ def verdict_annotations(lines, result):
         entry = re.fullmatch(r"- (\d+): (\[AI[^\]]*\])", line)
         if in_provenance and entry:
             provenance.setdefault(entry[1], []).append(entry[2])
+    return provenance
+
+
+def add_heading_mark(result, *, heading_tail, number, generated_marks):
+    slot = re.match(r"\s*(\[AI[!?:][^\]]*\])", heading_tail)
+    if not slot:
+        return
+    candidate = slot[1]
+    if not re.fullmatch(VERDICT_SELECTION_MARK, candidate):
+        result["errors"].append({"line": number, "verbatim": candidate})
+        return
+    author = "ai_judge" if generated_marks == [candidate] else "developer"
+    add_mark(result, text=candidate[1:-1], line=SourceLine(number, candidate), authored_by=author)
+
+
+def verdict_annotations(lines, result):
+    provenance = verdict_provenance(lines)
     finding = None
     in_provenance = False
-    for number, line in lines:
-        if line.startswith(("# ", "## ")):
+    for source_line in lines:
+        number, line = source_line
+        is_section_heading = line.startswith(("# ", "## "))
+        if is_section_heading:
             in_provenance = line.strip() == "## Triage marker provenance"
         if in_provenance:
             continue
         heading = FINDING_HEADING.match(line)
         if heading:
             finding = heading[1]
-            slot = re.match(r"\s*(\[AI[!?:][^\]]*\])", line[heading.end():])
-            if slot:
-                candidate = slot[1]
-                if re.fullmatch(VERDICT_SELECTION_MARK, candidate):
-                    generated = provenance.get(finding) == [candidate]
-                    author = "ai_judge" if generated else "developer"
-                    add_mark(result, candidate[1:-1], number, candidate, authored_by=author)
-                else:
-                    result["errors"].append({"line": number, "verbatim": candidate})
-        elif line.startswith(("# ", "## ")):
+            add_heading_mark(
+                result, heading_tail=line[heading.end():], number=number,
+                generated_marks=provenance.get(finding),
+            )
+        elif is_section_heading:
             finding = None
         elif finding:
-            add_mark(result, line, number, line)
+            add_mark(result, text=line, line=source_line)
 
 
 def annotations(source, text):
@@ -112,7 +142,7 @@ def annotations(source, text):
     for number, line in enumerate(text.splitlines(), 1):
         comment = re.sub(r"^\s*(?://+|#+|/\*+|\*|<!--|--)\s*", "", line)
         comment = re.sub(r"\s*(?:\*/|-->)\s*$", "", comment)
-        add_mark(result, comment, number, line, allow_empty_instruction=False)
+        add_mark(result, text=comment, line=SourceLine(number, line), allow_empty_instruction=False)
     return result
 
 
@@ -126,9 +156,9 @@ def draft_markers(original, current):
         if tag in {"replace", "insert"}:
             added.update(range(first + 1, end + 1))
     result = {"markers": [], "errors": []}
-    for number, line in prose_lines(lines):
-        if number in added and line.strip() not in original_text:
-            add_mark(result, line, number, line)
+    for source_line in prose_lines(lines):
+        if source_line.number in added and source_line.verbatim.strip() not in original_text:
+            add_mark(result, text=source_line.verbatim, line=source_line)
     return result
 
 

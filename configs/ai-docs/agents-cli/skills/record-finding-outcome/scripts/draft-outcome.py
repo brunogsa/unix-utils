@@ -68,6 +68,17 @@ def utc_now():
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+def completed_queue_entry(day, *, identity):
+    if not day.exists():
+        return None
+    with day.open() as entries:
+        for line in entries:
+            existing = json.loads(line)
+            if existing.get("finding_id") == identity and existing.get("state") == "complete":
+                return existing
+    return None
+
+
 def complete(folder, record):
     identity = nonblank(record, "finding_id")
     if not re.fullmatch(r"draft:[a-f0-9]{64}", identity):
@@ -82,13 +93,10 @@ def complete(folder, record):
 
     # A killed process may have appended to the capture day
     # before closing the receipt.
-    if day.exists():
-        with day.open() as entries:
-            for line in entries:
-                existing = json.loads(line)
-                if existing.get("finding_id") == identity and existing.get("state") == "complete":
-                    learning_store.replace_whole_file(path, json.dumps(existing))
-                    return existing
+    existing = completed_queue_entry(day, identity=identity)
+    if existing is not None:
+        learning_store.replace_whole_file(path, json.dumps(existing))
+        return existing
     saved.update(state="complete", outcome=resolution, resolution=resolution,
                  raised_by="developer", developer_note=saved["feedback_text"],
                  written_by="address-ai-comments", completed_at=utc_now())
@@ -96,6 +104,24 @@ def complete(folder, record):
     learning_store.append_record(folder, saved, now=captured_at)
     learning_store.replace_whole_file(path, json.dumps(saved))
     return saved
+
+
+def pending_receipts(folder, *, pr):
+    if not pr:
+        raise ValueError("pending requires a PR URL")
+    paths = sorted((folder / "draft-feedback").glob("*.json"))
+    receipts = (json.loads(path.read_text()) for path in paths)
+    return [receipt for receipt in receipts if receipt["pr"] == pr and receipt["state"] == "captured"]
+
+
+def run_action(action, *, folder, pr):
+    if action == "pending":
+        return pending_receipts(folder, pr=pr)
+    operation = capture if action == "capture" else complete
+    data = json.load(sys.stdin)
+    if not isinstance(data, dict):
+        raise ValueError("expected a JSON object")
+    return operation(folder, data)
 
 
 def main():
@@ -108,17 +134,7 @@ def main():
     try:
         folder.mkdir(exist_ok=True, parents=True)
         with learning_store.locked(folder):
-            if args.action == "pending":
-                if not args.pr:
-                    raise ValueError("pending requires a PR URL")
-                receipts = (json.loads(p.read_text()) for p in sorted((folder / "draft-feedback").glob("*.json")))
-                result = [r for r in receipts if r["pr"] == args.pr and r["state"] == "captured"]
-            else:
-                operation = capture if args.action == "capture" else complete
-                data = json.load(sys.stdin)
-                if not isinstance(data, dict):
-                    raise ValueError("expected a JSON object")
-                result = operation(folder, data)
+            result = run_action(args.action, folder=folder, pr=args.pr)
         print(json.dumps(result))
     except (ValueError, OSError, learning_store.StoreError) as error:
         parser.exit(1, f"{error}\n")
