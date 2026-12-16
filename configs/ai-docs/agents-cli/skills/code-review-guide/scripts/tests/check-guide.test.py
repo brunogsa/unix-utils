@@ -328,14 +328,22 @@ def test_exits_2_when_the_guide_file_does_not_exist(tmp_path):
 
 def test_finds_the_mermaid_check_beside_itself_whatever_home_is(tmp_path):
     guide_path = tmp_path / "guide.md"
-    guide_path.write_text(CLEAN_GUIDE, encoding="utf-8")
+    guide = CLEAN_GUIDE + "\n```mermaid\nflowchart LR\n  Start --> Finish\n```\n"
+    guide_path.write_text(guide, encoding="utf-8")
     home = tmp_path / "home-without-unix-utils"
     home.mkdir()
 
-    result = run_check(guide_path, {**os.environ, "HOME": str(home)})
+    cache_dir = os.environ.get(
+        "PUPPETEER_CACHE_DIR", str(Path.home() / ".cache" / "puppeteer")
+    )
+    result = run_check(guide_path, {
+        **os.environ,
+        "HOME": str(home),
+        "PUPPETEER_CACHE_DIR": cache_dir,
+    })
 
     assert "not found" not in result.stderr
-    assert result.returncode == 0
+    assert result.returncode == 0, result.stdout
 
 
 def test_the_worked_example_guide_passes_every_check():
