@@ -1,4 +1,5 @@
 import json
+from inspect import unwrap
 from pathlib import Path
 import runpy
 
@@ -18,7 +19,8 @@ FILES = [[{"filename": "sample.txt", "status": "modified", "additions": 1, "dele
 
 @pytest.fixture
 def snapshot_inputs(monkeypatch, tmp_path):
-    module = runpy.run_path(str(SCRIPT))["prepare"].__globals__
+    prepare = runpy.run_path(str(SCRIPT), run_name="pin-pr-snapshot")["prepare"]
+    module = unwrap(prepare).__globals__
     (tmp_path / "repo").mkdir()
     pr = {
         "number": 7,

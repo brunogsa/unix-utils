@@ -11,6 +11,7 @@ folder they import it from, and the copy mutmut needs to run.
   sibling folder from its own location, finds nothing there.
 """
 
+import ast
 import os
 import re
 import shutil
@@ -70,17 +71,41 @@ def imported_file(path, test_texts):
 
     The import root is the shallowest folder above `path` whose
     dotted module path down to it a test under that folder
-    names as a whole word.
+    names as a whole word. A hyphenated script requires an
+    explicit canonical name in an in-process runpy load.
     """
     parts = Path(path).with_suffix("").parts
+    stem = parts[-1]
+    is_hyphenated = "-" in stem and stem.replace("-", "_").isidentifier()
+    if not (stem.isidentifier() or is_hyphenated):
+        return None
     for depth in range(len(parts)):
-        module_parts = parts[depth:]
-        if not all(part.isidentifier() for part in module_parts):
+        if not all(part.isidentifier() for part in parts[depth:-1]):
             continue
         import_root = Path(*parts[:depth])
-        tests = _tests_naming(".".join(module_parts), import_root, test_texts)
+        module = ".".join(parts[depth:])
+        tests = _tests_naming(module, import_root, test_texts)
+        if is_hyphenated:
+            tests = [test for test in tests if _loads_script_as(test_texts[test], module)]
         if tests:
             return ImportedFile(import_root, tests)
+    return None
+
+
+def _loads_script_as(text, module):
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return False
+    return any(_run_path_name(node) == module for node in ast.walk(tree))
+
+
+def _run_path_name(node):
+    match node:
+        case ast.Call(func=ast.Attribute(value=ast.Name(id="runpy"), attr="run_path"), keywords=keywords):
+            for keyword in keywords:
+                if keyword.arg == "run_name" and isinstance(keyword.value, ast.Constant):
+                    return keyword.value.value
     return None
 
 
