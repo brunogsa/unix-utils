@@ -8,9 +8,12 @@ from pathlib import Path
 from .lexing import CommentRange
 
 
-NODE_MODULES = Path(__file__).resolve().parent.parent / "node_modules"
-INSTALLED_TOOL_PATHS = Path(__file__).resolve().parents[3] / "hooks" / "lib" / "installed_tool_paths.py"
 SCANNER_MODULE = Path(__file__).resolve()
+FORMATTER_DIRECTORY = SCANNER_MODULE.parents[1]
+if FORMATTER_DIRECTORY.name == "mutants":
+    FORMATTER_DIRECTORY = FORMATTER_DIRECTORY.parent
+NODE_MODULES = FORMATTER_DIRECTORY / "node_modules"
+INSTALLED_TOOL_PATHS = FORMATTER_DIRECTORY.parents[1] / "hooks" / "lib" / "installed_tool_paths.py"
 
 TYPESCRIPT_SCANNER = """
 const { readFileSync } = require('node:fs');

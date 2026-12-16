@@ -116,6 +116,42 @@ def test_python_docstrings_are_separate_from_assigned_or_formatted_strings():
     ]
 
 
+def test_docstring_rewrap_joins_prose_lines_without_crossing_paragraphs():
+    from comment_format.python import wrap_docstring
+
+    lines = [
+        '    """Send the next batch.',
+        "",
+        "    Retry the delivery after a temporary outage",
+        "    and report the result.",
+        "",
+        "    - Preserve the delivery receipt.",
+        '    """',
+    ]
+
+    assert wrap_docstring(lines, {2}, 37) == [
+        '    """Send the next batch.',
+        "",
+        "    Retry the delivery after a",
+        "    temporary outage and report the",
+        "    result.",
+        "",
+        "    - Preserve the delivery receipt.",
+        '    """',
+    ]
+
+
+def test_docstring_rewrap_preserves_nonbreaking_spaces_in_words():
+    from comment_format.python import wrap_docstring
+
+    lines = ['    """Send the service\u00a0update with the next batch."""']
+
+    assert wrap_docstring(lines, {0}, 33) == [
+        '    """Send the service\u00a0update',
+        '    with the next batch."""',
+    ]
+
+
 def test_lf_offsets_keep_crlf_bom_and_unicode_width():
     from comment_format.lexing import line_index_of, line_start_offsets, utf16_length
 
