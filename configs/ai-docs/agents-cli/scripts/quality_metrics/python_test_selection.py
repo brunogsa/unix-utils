@@ -36,6 +36,13 @@ MUTMUT_COPIED_NAMES = {
 }
 
 
+def checkout_scripts_dir():
+    directory = Path(__file__).resolve().parents[1]
+    if directory.name == MUTANTS_FOLDER:
+        return directory.parent
+    return directory
+
+
 @dataclass(frozen=True)
 class ImportedFile:
     """A changed file as its tests reach it: the folder they

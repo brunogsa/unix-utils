@@ -47,6 +47,30 @@ def test_finds_the_installed_node_tools_from_a_mutation_checkout(tmp_path):
     assert result.stdout.strip() == str(node_modules.resolve() / ".bin")
 
 
+def test_loads_the_shared_suppression_checker_from_a_mutation_checkout(tmp_path):
+    scripts = tmp_path / "agents-cli" / "scripts"
+    shutil.copytree(
+        SCRIPTS_DIR / "quality_metrics", scripts / "quality_metrics",
+        ignore=shutil.ignore_patterns("node_tools", "__pycache__"),
+    )
+    helper = Path("hooks/lib/suppression_patterns.py")
+    (scripts.parent / helper).parent.mkdir(parents=True)
+    shutil.copy2(SCRIPTS_DIR.parent / helper, scripts.parent / helper)
+    copy_into_mutants(scripts, ["quality_metrics/gate_inputs.py"])
+
+    print_helper_path = (
+        "from quality_metrics.gate_inputs import SUPPRESSION_PATTERNS_PATH; "
+        "print(SUPPRESSION_PATTERNS_PATH)"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", print_helper_path],
+        cwd=scripts / MUTANTS_FOLDER, capture_output=True, text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert Path(result.stdout.strip()).samefile(scripts.parent / helper)
+
+
 def test_diff_tree_holds_head_code_base_configs_and_no_added_config(tmp_path):
     repo = make_repo(tmp_path, {
         "pyrightconfig.json": "strict-at-base\n",

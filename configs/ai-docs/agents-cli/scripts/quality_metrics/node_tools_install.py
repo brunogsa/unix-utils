@@ -1,17 +1,9 @@
 import importlib.util
-from pathlib import Path
 
-from quality_metrics.python_test_selection import MUTANTS_FOLDER
-
-
-def _scripts_dir():
-    directory = Path(__file__).resolve().parents[1]
-    if directory.name == MUTANTS_FOLDER:
-        return directory.parent
-    return directory
+from quality_metrics.python_test_selection import checkout_scripts_dir
 
 
-SCRIPTS_DIR = _scripts_dir()
+SCRIPTS_DIR = checkout_scripts_dir()
 INSTALLED_TOOL_PATHS = SCRIPTS_DIR.parent / "hooks" / "lib" / "installed_tool_paths.py"
 
 

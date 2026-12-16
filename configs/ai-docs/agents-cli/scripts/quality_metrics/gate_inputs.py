@@ -23,6 +23,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from quality_metrics.declaration import parse_yaml
+from quality_metrics.python_test_selection import checkout_scripts_dir
 from quality_metrics.tool_map import DETECTOR_RULES_PATH, load_detector_rules
 from quality_metrics.touched import (
     DELETED_FILE_HEADER,
@@ -34,9 +35,7 @@ from quality_metrics.tools import run_command, run_tool
 
 # The edit-time hook reads the same shared pattern, so a token
 # it blocks is also listed here.
-SUPPRESSION_PATTERNS_PATH = (
-    Path(__file__).resolve().parents[2] / "hooks" / "lib" / "suppression_patterns.py"
-)
+SUPPRESSION_PATTERNS_PATH = checkout_scripts_dir().parent / "hooks" / "lib" / "suppression_patterns.py"
 
 
 def _load_suppression_patterns():
