@@ -112,8 +112,8 @@ def consume_hunk(lines, match):
     previous = None
     for line in lines:
         kind = line[:1]
-        if kind == "\\" and line == "\\ No newline at end of file":
-            if changes and previous in ("+", "-"):
+        if line == "\\ No newline at end of file":
+            if previous in ("+", "-"):
                 changes[-1] += (line,)
         elif kind == " ":
             old, new = old + 1, new + 1

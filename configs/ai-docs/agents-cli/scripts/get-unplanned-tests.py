@@ -107,18 +107,22 @@ def declared_title(path, source_line):
     return match.group("title") if match else None
 
 
-def list_added_tests(diff):
-    """Skip declarations that the patch also removed in the same
-    file."""
-    added = []
-    removed = set()
-    path = None
-    new_line = None
+def file_diff_sections(diff):
+    lines = []
     for diff_line in diff.splitlines():
         if diff_line.startswith("diff --git "):
-            path = None
-            new_line = None
-            continue
+            yield lines
+            lines = []
+        else:
+            lines.append(diff_line)
+    yield lines
+
+
+def changed_diff_lines(lines):
+    path = None
+    new_line = None
+    for diff_line in lines:
+        prefix = diff_line[:1]
         if new_line is None and diff_line.startswith("+++ "):
             # git appends a TAB after a path that holds a space.
             path = (
@@ -126,24 +130,33 @@ def list_added_tests(diff):
                 if diff_line == "+++ /dev/null"
                 else diff_line[len("+++ b/"):].removesuffix("\t")
             )
-            continue
-        hunk = HUNK_HEADER.match(diff_line)
-        if hunk:
+        elif hunk := HUNK_HEADER.match(diff_line):
             new_line = int(hunk.group(1))
+        elif path is None or new_line is None:
             continue
-        if path is None or new_line is None:
-            continue
-        if diff_line.startswith("-"):
-            title = declared_title(path, diff_line[1:])
-            if title is not None:
-                removed.add((path, title))
-            continue
-        if diff_line.startswith("+"):
-            title = declared_title(path, diff_line[1:])
-            if title is not None:
-                added.append((path, new_line, title))
-        if diff_line.startswith(("+", " ")):
+        elif prefix == "+":
+            yield path, new_line, diff_line
             new_line += 1
+        elif prefix == "-":
+            yield path, new_line, diff_line
+        elif prefix == " ":
+            new_line += 1
+
+
+def list_added_tests(diff):
+    """Skip declarations that the patch also removed in the same
+    file."""
+    added = []
+    removed = set()
+    for section in file_diff_sections(diff):
+        for path, new_line, diff_line in changed_diff_lines(section):
+            title = declared_title(path, diff_line[1:])
+            if title is None:
+                continue
+            if diff_line.startswith("-"):
+                removed.add((path, title))
+            else:
+                added.append((path, new_line, title))
     return [
         (added_path, line, title)
         for added_path, line, title in added

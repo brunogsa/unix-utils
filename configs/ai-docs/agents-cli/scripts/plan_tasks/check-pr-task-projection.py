@@ -176,45 +176,35 @@ def parse_no_code_task_tags(plan_file: Path) -> dict[str, str]:
     return dict(NO_CODE_HEADING_RE.findall(task_section))
 
 
-def find_projection_problems(task_deps, pr_tasks, pr_deps, no_code_tags) -> list[str]:
-    """Return one diagnostic string per defect found, in a
-    fixed category order (unowned,
-    no-code-in-PR/duplicate/undefined, cross-level) with ids
-    sorted numerically within each category for deterministic
-    output. A [Clarify], [Gate] or [Direct] task is never
-    unowned, and a dependency on one is satisfied outside the
-    PR graph."""
-    problems: list[str] = []
-
+def collect_task_claims(pr_tasks):
     owning_prs: dict[str, list[str]] = {}
     for pid, task_ids in pr_tasks.items():
         for tid in task_ids:
             owning_prs.setdefault(tid, []).append(pid)
 
-    unowned = sorted(set(task_deps) - set(owning_prs) - set(no_code_tags), key=int)
-    for tid in unowned:
-        problems.append(
-            f"Task {tid} is defined in the Task Breakdown but claimed by no PR"
-        )
+    return owning_prs
 
+
+def resolve_task_owners(task_deps, owning_prs, no_code_tags):
+    problems: list[str] = []
     owner: dict[str, str] = {}
     for tid in sorted(owning_prs, key=int):
         prs = owning_prs[tid]
         tag = no_code_tags.get(tid)
         if tag is not None:
             reason = NO_CODE_TAG_REASONS[tag]
-            for pid in sorted(prs, key=int):
-                problems.append(
-                    f"PR-{pid} Tasks: list names Task {tid}, a [{tag}] "
-                    f"task - a {tag.lower()} task {reason}"
-                )
+            problems.extend(
+                f"PR-{pid} Tasks: list names Task {tid}, a [{tag}] "
+                f"task - a {tag.lower()} task {reason}"
+                for pid in sorted(prs, key=int)
+            )
             continue
         if tid not in task_deps:
-            for pid in sorted(prs, key=int):
-                problems.append(
-                    f"PR-{pid} Tasks: list names Task {tid}, which the "
-                    "Task Breakdown does not define"
-                )
+            problems.extend(
+                f"PR-{pid} Tasks: list names Task {tid}, which the "
+                "Task Breakdown does not define"
+                for pid in sorted(prs, key=int)
+            )
             continue
         if len(prs) > 1:
             labels = ", ".join(f"PR-{p}" for p in sorted(prs, key=int))
@@ -223,7 +213,11 @@ def find_projection_problems(task_deps, pr_tasks, pr_deps, no_code_tags) -> list
             )
             continue
         owner[tid] = prs[0]
+    return owner, problems
 
+
+def cross_pr_dependency_problems(task_deps, owner, pr_deps):
+    problems: list[str] = []
     for tid in sorted(owner, key=int):
         home_pid = owner[tid]
         allowed = get_ancestor_prs(home_pid, pr_deps) | {home_pid}
@@ -237,6 +231,30 @@ def find_projection_problems(task_deps, pr_tasks, pr_deps, no_code_tags) -> list
                 f"PR-{home_pid} nor an ancestor of it in the PR graph"
             )
 
+    return problems
+
+
+def find_projection_problems(task_deps, pr_tasks, pr_deps, no_code_tags) -> list[str]:
+    """Return one diagnostic string per defect found, in a
+    fixed category order (unowned,
+    no-code-in-PR/duplicate/undefined, cross-level) with ids
+    sorted numerically within each category for deterministic
+    output. A [Clarify], [Gate] or [Direct] task is never
+    unowned, and a dependency on one is satisfied outside the
+    PR graph."""
+    owning_prs = collect_task_claims(pr_tasks)
+    unowned = sorted(set(task_deps) - set(owning_prs) - set(no_code_tags), key=int)
+    problems = [
+        f"Task {tid} is defined in the Task Breakdown but claimed by no PR"
+        for tid in unowned
+    ]
+    owner, claim_problems = resolve_task_owners(
+        task_deps=task_deps, owning_prs=owning_prs, no_code_tags=no_code_tags
+    )
+    problems.extend(claim_problems)
+    problems.extend(
+        cross_pr_dependency_problems(task_deps=task_deps, owner=owner, pr_deps=pr_deps)
+    )
     return problems
 
 
