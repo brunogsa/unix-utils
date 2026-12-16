@@ -1,5 +1,5 @@
-"""Tests for trace-tac.py (traces each spec TAC to its PR, tasks
-and tests)."""
+"""Tests for trace-tac.py (traces each user or delivery criterion to
+its PR, tasks and tests)."""
 import json
 import subprocess
 import sys
@@ -11,20 +11,26 @@ SPEC = """# Spec: Widget export
 
 ## Acceptance criteria
 
-### AC-1: Export streams a CSV
+### UTAC-1: Export streams a CSV
 
 The operator gets a CSV file.
 
-### AC-2: Empty batch yields header-only CSV
+### UTAC-2: Empty batch yields header-only CSV
 
 An empty batch still downloads.
 
-### AC-3: Over-cap batch is rejected
+### UTAC-3: Over-cap batch is rejected
 
 A batch above the row cap gets a 413.
 """
 
+DELIVERY_TITLE = "Export keeps the batch row cap in one constant"
+
 PLAN_TEMPLATE = """# Plan: Widget export
+
+## Testable Acceptance Criteria
+
+{plan_criteria}
 
 ## Test Design
 
@@ -62,8 +68,8 @@ None.
 <summary>Task 1 - Stream the CSV writer</summary>
 
 **Testable Acceptance criteria**:
-- AC-1
-- AC-2
+- UTAC-1
+- UTAC-2
 
 </details>
 
@@ -71,15 +77,26 @@ None.
 <summary>Task 2 - Reject over-cap batches</summary>
 
 **Testable Acceptance criteria**:
-- AC-3
+- UTAC-3
+- DTAC-1
 
 </details>
 """
 
+DELIVERY_ENTRY = f"### DTAC-1: {DELIVERY_TITLE}\n"
+
+PLAN_ONLY_ENTRIES = """### UTAC-1: Export streams a CSV
+
+### UTAC-2: Empty batch yields header-only CSV
+
+### UTAC-3: Over-cap batch is rejected
+
+""" + DELIVERY_ENTRY
+
 ANNOTATED_DESIGN = """```
 describe("WidgetExportUseCase", () => {
-  it("should stream a CSV file when the operator requests an export");  // AC-1 T1
-  it("should answer 413 when the batch exceeds the row cap");  // AC-3 T2
+  it("should stream a CSV file when the operator requests an export");  // UTAC-1 T1
+  it("should answer 413 when the batch exceeds the row cap");  // UTAC-3 T2
 });
 ```"""
 
@@ -100,10 +117,15 @@ STACKED_BREAKDOWN = """### PR-1. [ ] Widget export streaming
 STREAM_TEST_TITLE = "should stream a CSV file when the operator requests an export"
 
 
-def write_plan(directory, *, design, task_1_tests, pr_breakdown):
+def write_plan(directory, *, design, task_1_tests, pr_breakdown, plan_criteria=DELIVERY_ENTRY):
     plan = directory / "plan_widget.md"
     plan.write_text(
-        PLAN_TEMPLATE.format(design=design, task_1_tests=task_1_tests, pr_breakdown=pr_breakdown),
+        PLAN_TEMPLATE.format(
+            design=design,
+            task_1_tests=task_1_tests,
+            pr_breakdown=pr_breakdown,
+            plan_criteria=plan_criteria,
+        ),
         encoding="utf-8",
     )
     return plan
@@ -116,8 +138,8 @@ def write_file(root, relative, text):
 
 
 def build_stacked_repo(tmp_path):
-    """AC-1 is proven by the plan's annotated title, AC-2 by one
-    test citing its id and one quoting its title, AC-3 by
+    """UTAC-1 is proven by the plan's annotated title, UTAC-2 by one
+    test citing its id and one quoting its title, UTAC-3 by
     nothing a test file holds."""
     spec = tmp_path / "spec_widget.md"
     spec.write_text(SPEC, encoding="utf-8")
@@ -126,12 +148,12 @@ def build_stacked_repo(tmp_path):
     write_file(repo, "tests/export.test.ts", "\n".join([
         'describe("WidgetExportUseCase", () => {',
         f'  it("{STREAM_TEST_TITLE}", () => {{}});',
-        '  it("AC-30 keeps the archive download working", () => {});',
+        '  it("UTAC-30 keeps the archive download working", () => {});',
         "});",
     ]))
     write_file(repo, "tests/empty-batch.spec.ts", "\n".join([
         "// empty batches",
-        'describe("AC-2 empty batch download", () => {',
+        'describe("UTAC-2 empty batch download", () => {',
         "});",
     ]))
     write_file(repo, "tests/test_empty.py", "\n".join([
@@ -139,7 +161,7 @@ def build_stacked_repo(tmp_path):
         "def test_empty_batch_yields_header_only_csv():",
         "    assert True",
     ]))
-    write_file(repo, "src/notes.ts", 'it("AC-3 over-cap batch is rejected", () => {});\n')
+    write_file(repo, "src/notes.ts", 'it("UTAC-3 over-cap batch is rejected", () => {});\n')
     return spec, plan, repo
 
 
@@ -147,15 +169,70 @@ def run(*args):
     return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True)
 
 
-def test_traces_every_tac_to_its_pr_tasks_and_tests_listing_uncovered_first(tmp_path):
+def test_traces_a_delivery_criterion_to_the_pr_and_tests_that_cover_it(tmp_path):
+    spec, plan, repo = build_stacked_repo(tmp_path)
+    write_file(repo, "tests/row-cap.test.ts", 'it("DTAC-1 reads the row cap from one constant", () => {});\n')
+
+    result = run(spec, plan, "--repo", repo, "--tac", "DTAC-1")
+
+    assert json.loads(result.stdout) == [{
+        "ac": "DTAC-1",
+        "title": DELIVERY_TITLE,
+        "pr": "PR-2",
+        "tasks": [2],
+        "tests": [{"file": "tests/row-cap.test.ts", "line": 1, "name": "DTAC-1 reads the row cap from one constant"}],
+        "status": "covered",
+    }]
+    assert result.returncode == 0
+
+
+def test_traces_a_delivery_criterion_under_its_title_from_the_plan(tmp_path):
+    spec, plan, repo = build_stacked_repo(tmp_path)
+    write_file(repo, "tests/row-cap.test.ts", f'it("{DELIVERY_TITLE}", () => {{}});\n')
+
+    result = run(spec, plan, "--repo", repo)
+
+    rows = {row["ac"]: row for row in json.loads(result.stdout)}
+    assert rows["DTAC-1"]["title"] == DELIVERY_TITLE
+    assert rows["DTAC-1"]["status"] == "covered"
+    assert [row["ac"] for row in json.loads(result.stdout)] == ["UTAC-3", "UTAC-1", "UTAC-2", "DTAC-1"]
+    assert result.returncode == 1
+
+
+def test_traces_a_plan_only_plans_criteria_with_no_spec_argument(tmp_path):
+    plan = write_plan(
+        tmp_path,
+        design=ANNOTATED_DESIGN,
+        task_1_tests="- covered in Test Design",
+        pr_breakdown=STACKED_BREAKDOWN,
+        plan_criteria=PLAN_ONLY_ENTRIES,
+    )
+    repo = tmp_path / "repo"
+    write_file(repo, "tests/export.test.ts", f'it("{STREAM_TEST_TITLE}", () => {{}});\n')
+
+    result = run(plan, "--repo", repo, "--tac", "UTAC-1")
+
+    assert json.loads(result.stdout) == [{
+        "ac": "UTAC-1",
+        "title": "Export streams a CSV",
+        "pr": "PR-1",
+        "tasks": [1],
+        "tests": [{"file": "tests/export.test.ts", "line": 1, "name": STREAM_TEST_TITLE}],
+        "status": "covered",
+    }]
+    assert result.returncode == 0
+
+
+def test_traces_every_user_criterion_to_its_pr_tasks_and_tests_listing_uncovered_first(tmp_path):
     spec, plan, repo = build_stacked_repo(tmp_path)
 
     result = run(spec, plan, "--repo", repo)
 
-    assert json.loads(result.stdout) == [
-        {"ac": "AC-3", "title": "Over-cap batch is rejected", "pr": "PR-2", "tasks": [2], "tests": [], "status": "uncovered"},
+    rows = json.loads(result.stdout)
+    assert [row for row in rows if row["ac"].startswith("UTAC")] == [
+        {"ac": "UTAC-3", "title": "Over-cap batch is rejected", "pr": "PR-2", "tasks": [2], "tests": [], "status": "uncovered"},
         {
-            "ac": "AC-1",
+            "ac": "UTAC-1",
             "title": "Export streams a CSV",
             "pr": "PR-1",
             "tasks": [1],
@@ -163,12 +240,12 @@ def test_traces_every_tac_to_its_pr_tasks_and_tests_listing_uncovered_first(tmp_
             "status": "covered",
         },
         {
-            "ac": "AC-2",
+            "ac": "UTAC-2",
             "title": "Empty batch yields header-only CSV",
             "pr": "PR-1",
             "tasks": [1],
             "tests": [
-                {"file": "tests/empty-batch.spec.ts", "line": 2, "name": "AC-2 empty batch download"},
+                {"file": "tests/empty-batch.spec.ts", "line": 2, "name": "UTAC-2 empty batch download"},
                 {"file": "tests/test_empty.py", "line": 2, "name": "test_empty_batch_yields_header_only_csv"},
             ],
             "status": "covered",
@@ -189,10 +266,10 @@ def test_reads_a_task_test_list_when_the_test_design_carries_no_criterion_tags(t
     repo = tmp_path / "repo"
     write_file(repo, "export.test.js", f'test("{STREAM_TEST_TITLE}", () => {{}});\n')
 
-    result = run(spec, plan, "--repo", repo, "--tac", "AC-1")
+    result = run(spec, plan, "--repo", repo, "--tac", "UTAC-1")
 
     assert json.loads(result.stdout) == [{
-        "ac": "AC-1",
+        "ac": "UTAC-1",
         "title": "Export streams a CSV",
         "pr": "PR-1",
         "tasks": [1],
@@ -205,19 +282,19 @@ def test_reads_a_task_test_list_when_the_test_design_carries_no_criterion_tags(t
 def test_exits_1_when_the_one_selected_tac_has_no_test(tmp_path):
     spec, plan, repo = build_stacked_repo(tmp_path)
 
-    result = run(spec, plan, "--repo", repo, "--tac", "AC-3")
+    result = run(spec, plan, "--repo", repo, "--tac", "UTAC-3")
 
-    assert [row["ac"] for row in json.loads(result.stdout)] == ["AC-3"]
+    assert [row["ac"] for row in json.loads(result.stdout)] == ["UTAC-3"]
     assert result.returncode == 1
 
 
 def test_exits_1_when_the_selected_tac_is_not_in_the_spec(tmp_path):
     spec, plan, repo = build_stacked_repo(tmp_path)
 
-    result = run(spec, plan, "--repo", repo, "--tac", "AC-9")
+    result = run(spec, plan, "--repo", repo, "--tac", "UTAC-9")
 
     assert result.returncode == 1
-    assert "AC-9" in result.stderr
+    assert "UTAC-9" in result.stderr
 
 
 def test_exits_1_naming_a_missing_plan(tmp_path):
@@ -233,6 +310,6 @@ def test_exits_1_naming_a_missing_plan(tmp_path):
 def test_exits_2_on_a_usage_error(tmp_path):
     spec, plan, _ = build_stacked_repo(tmp_path)
 
-    assert run(spec).returncode == 2
+    assert run().returncode == 2
     assert run(spec, plan, "--tac").returncode == 2
     assert run(spec, plan, "--unknown").returncode == 2

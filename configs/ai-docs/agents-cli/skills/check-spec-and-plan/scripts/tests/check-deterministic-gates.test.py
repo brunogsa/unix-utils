@@ -32,7 +32,6 @@ SKILL_GATES = (
     "check-files-union.py",
     "check-ac-task-consistency.py",
     "check-ac-coverage.py",
-    "check-tac-verification.py",
     "check-coverage-checklists.py",
     "check-ac-item-coverage.py",
     "check-ac-references.py",
@@ -172,14 +171,21 @@ def test_should_run_every_member_in_the_reference_order_and_pass_when_given_a_pl
             f"check-files-union.py {plan}",
             f"check-ac-task-consistency.py {plan}",
             f"check-ac-coverage.py {plan} {spec}",
-            f"check-tac-verification.py {plan} {spec}",
             f"check-coverage-checklists.py {spec}",
             f"check-ac-item-coverage.py {spec}",
             f"check-ac-references.py {plan}",
             f"check-ac-references.py {spec}",
         ]
     )
-    assert count_prefix(result.stdout, "PASS ") == 24
+    assert count_prefix(result.stdout, "PASS ") == 23
+
+
+def test_runs_no_per_criterion_verification_table_gate_when_a_spec_is_passed(tree):
+    result = tree.run(tree.plan, tree.spec)
+
+    assert result.returncode == 0
+    assert "check-tac-verification" not in result.stdout + result.stderr
+    assert "check-tac-verification" not in tree.calls()
 
 
 def test_should_skip_the_spec_taking_gates_and_report_them_as_skipped_when_given_no_spec(tree):
@@ -193,8 +199,7 @@ def test_should_skip_the_spec_taking_gates_and_report_them_as_skipped_when_given
     assert "SKIP exit=- check-coverage-checklists.py" in result.stdout
     assert "PASS exit=0 check-ac-coverage.py" not in result.stdout
     assert "PASS exit=0 check-coverage-checklists.py" not in result.stdout
-    assert "SKIP exit=- check-tac-verification.py" in result.stdout
-    assert count_prefix(result.stdout, "SKIP ") == 11
+    assert count_prefix(result.stdout, "SKIP ") == 10
 
 
 def test_should_keep_running_after_a_failing_gate_show_its_output_and_exit_non_zero(tree):
