@@ -5,14 +5,16 @@ import subprocess
 import sys
 from pathlib import Path
 
+from child_process_env import with_coverage_collector_variables
+
 SCRIPT = Path(__file__).resolve().parent.parent / "check-e2e-hash-lock.py"
 
 GIT_IDENTITY = ["-c", "user.name=Test Runner", "-c", "user.email=test@example.com"]
-GIT_ENV = {
+GIT_ENV = with_coverage_collector_variables({
     "PATH": os.environ["PATH"],
     "GIT_CONFIG_GLOBAL": os.devnull,
     "GIT_CONFIG_NOSYSTEM": "1",
-}
+})
 
 E2E_PATH = "e2e/checkout-flow.e2e.test.ts"
 E2E_FROZEN = (

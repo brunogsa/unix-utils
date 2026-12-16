@@ -3,16 +3,18 @@ import subprocess
 import sys
 from pathlib import Path
 
+from child_process_env import with_coverage_collector_variables
+
 SCRIPTS = Path(__file__).resolve().parents[1]
 PLAN = SCRIPTS.parents[2] / "scripts/tests/fixtures/plan_widget.md"
 
 
 def _isolated_environment(home):
-    return {
+    return with_coverage_collector_variables({
         "PATH": os.pathsep.join((str(Path(sys.executable).parent), os.defpath)),
         "LC_ALL": "C",
         "HOME": str(home),
-    }
+    })
 
 
 def test_should_order_tasks_from_the_task_breakdown_of_a_plan_with_an_appendix(tmp_path):

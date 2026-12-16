@@ -4,16 +4,17 @@ import sys
 from pathlib import Path
 
 import pytest
+from child_process_env import with_coverage_collector_variables
 
 SCRIPT = Path(__file__).resolve().parent.parent / "check-plan-id-leaks.py"
 
 GIT_IDENTITY = ["-c", "user.name=Test Runner", "-c", "user.email=test@example.com"]
-GIT_ENV = {
+GIT_ENV = with_coverage_collector_variables({
     "PATH": os.environ["PATH"],
     "GIT_CONFIG_GLOBAL": os.devnull,
     "GIT_CONFIG_NOSYSTEM": "1",
     "GIT_ALLOW_PROTOCOL": "file",
-}
+})
 
 SPEC_PATH = "core/test/foo.spec.ts"
 
