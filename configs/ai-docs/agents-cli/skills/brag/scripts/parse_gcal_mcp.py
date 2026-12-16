@@ -12,11 +12,10 @@ End date is exclusive.
 """
 
 import json
-import re
 import sys
 from datetime import datetime
 
-from shared import BRT, append_event, resolve_overlaps
+from shared import BRT, Occurrence, append_event, finish_events
 
 
 def to_brt(dt_str):
@@ -45,61 +44,42 @@ def parse_gcal_events(mcp_json_path, start_range, end_range):
     seen = set()
 
     for ev in data.get("events", []):
-        start_block = ev.get("start", {})
-        end_block = ev.get("end", {})
+        occurrence = timed_occurrence(event=ev, start_range=start_range, end_range=end_range)
+        if occurrence is not None:
+            append_event(events=events, seen=seen, occurrence=occurrence)
 
-        # Skip all-day events (no dateTime, only date)
-        if "dateTime" not in start_block:
-            continue
+    return finish_events(events)
 
-        dt = to_brt(start_block["dateTime"])
-        dt_end = to_brt(end_block["dateTime"])
 
-        # Filter by date range (end-exclusive)
-        if dt < start_range or dt >= end_range:
-            continue
+def timed_occurrence(*, event, start_range, end_range):
+    start_block = event.get("start", {})
+    if "dateTime" not in start_block:
+        return None
 
-        # PARTSTAT: personal events (no attendees) always
-        # included; others must be accepted
-        response = get_self_response(ev.get("attendees", []))
-        if response is not None and response != "accepted":
-            continue
+    starts_at = to_brt(start_block["dateTime"])
+    ends_at = to_brt(event.get("end", {})["dateTime"])
+    if not start_range <= starts_at < end_range:
+        return None
 
-        duration_min = int((dt_end - dt).total_seconds() / 60)
-        if duration_min <= 0:
-            continue
+    response = get_self_response(event.get("attendees", []))
+    if response is not None and response != "accepted":
+        return None
 
-        summary = ev.get("summary", "(no title)").strip()
+    duration_min = int((ends_at - starts_at).total_seconds() / 60)
+    if duration_min <= 0:
+        return None
 
-        # _created: None for recurring event occurrences - the
-        # series creation date is misleading for overlap
-        # resolution (same reasoning as parse_ics.py).
-        is_recurring = "recurringEventId" in ev
-        created_iso = None
-        if not is_recurring:
-            created_str = ev.get("created")
-            if created_str:
-                created_iso = datetime.fromisoformat(created_str.replace("Z", "+00:00")).isoformat()
+    summary = event.get("summary", "(no title)").strip()
+    return Occurrence(starts_at, summary, duration_min, occurrence_created_iso(event))
 
-        append_event(events, seen, dt, summary, duration_min, created_iso)
 
-    events.sort(key=lambda x: x["start"])
-
-    # Merge #N overflow events into the preceding event's
-    # duration
-    merged = []
-    for event in events:
-        if re.match(r"^#\d+$", event["summary"]) and merged:
-            merged[-1]["duration_min"] += event["duration_min"]
-        else:
-            merged.append(event)
-
-    resolved = resolve_overlaps(merged)
-
-    for ev in resolved:
-        ev.pop("_created", None)
-
-    return resolved
+def occurrence_created_iso(event):
+    # The series creation date is misleading for overlap
+    # resolution.
+    if "recurringEventId" in event:
+        return None
+    created = event.get("created")
+    return datetime.fromisoformat(created.replace("Z", "+00:00")).isoformat() if created else None
 
 
 def main():

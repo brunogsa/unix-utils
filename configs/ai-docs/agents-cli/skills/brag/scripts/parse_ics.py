@@ -18,10 +18,11 @@ import re
 import sys
 from datetime import datetime, timedelta, timezone
 
-from shared import BRT, append_event, resolve_overlaps
+from shared import BRT, Occurrence, append_event, finish_events
 
 # Safety limit for RRULE expansion (~10 years of weekly events)
 MAX_WEEKLY_ITERATIONS = 520
+WEEKDAYS = {"MO": 0, "TU": 1, "WE": 2, "TH": 3, "FR": 4, "SA": 5, "SU": 6}
 
 
 def unfold(block):
@@ -162,48 +163,59 @@ def expand_rrule(dtstart, rrule_str, start_range, end_range):
     until = parse_dt_with_tz("UNTIL:" + until_raw) if until_raw else None
     max_count = int(count_raw) if count_raw else None
     effective_end = min(until, end_range) if until else end_range
-
-    DAY_MAP = {"MO": 0, "TU": 1, "WE": 2, "TH": 3, "FR": 4, "SA": 5, "SU": 6}
-    target_days = [DAY_MAP[d.strip()] for d in byday_raw.split(",") if d.strip() in DAY_MAP]
-
-    occurrences = []
-    count = 0
+    target_days = [WEEKDAYS[d.strip()] for d in byday_raw.split(",") if d.strip() in WEEKDAYS]
 
     if freq == "WEEKLY":
-        if not target_days:
-            target_days = [dtstart.weekday()]
-        anchor_monday = dtstart - timedelta(days=dtstart.weekday())
-        week_idx = 0
-        while True:
-            current_monday = anchor_monday + timedelta(weeks=week_idx * interval)
-            if current_monday > effective_end + timedelta(days=6):
-                break
-            for day_num in sorted(target_days):
-                occ = current_monday + timedelta(days=day_num)
-                occ = occ.replace(hour=dtstart.hour, minute=dtstart.minute, second=dtstart.second)
-                if occ < dtstart:
-                    continue
-                if occ >= effective_end:
-                    return occurrences
-                count += 1
-                if max_count and count > max_count:
-                    return occurrences
-                if occ >= start_range:
-                    occurrences.append(occ)
-            week_idx += 1
-            if week_idx > MAX_WEEKLY_ITERATIONS:
-                break
+        starts = weekly_starts(
+            dtstart=dtstart, interval=interval, target_days=target_days, end=effective_end,
+        )
+        return select_weekly_starts(starts=starts, start_range=start_range, max_count=max_count)
+    if freq == "DAILY":
+        return daily_starts(
+            dtstart=dtstart, interval=interval, start_range=start_range,
+            end=effective_end, max_count=max_count,
+        )
+    return []
 
-    elif freq == "DAILY":
-        current = dtstart
-        while current < effective_end:
-            if max_count and count >= max_count:
-                break
-            count += 1
-            if current >= start_range:
-                occurrences.append(current)
-            current += timedelta(days=interval)
 
+def weekly_starts(*, dtstart, interval, target_days, end):
+    weekdays = sorted(target_days) or [dtstart.weekday()]
+    anchor_monday = dtstart - timedelta(days=dtstart.weekday())
+    for week_idx in range(MAX_WEEKLY_ITERATIONS + 1):
+        current_monday = anchor_monday + timedelta(weeks=week_idx * interval)
+        if current_monday > end + timedelta(days=6):
+            break
+        for day_num in weekdays:
+            starts_at = current_monday + timedelta(days=day_num)
+            starts_at = starts_at.replace(hour=dtstart.hour, minute=dtstart.minute, second=dtstart.second)
+            if starts_at < dtstart:
+                continue
+            if starts_at >= end:
+                return
+            yield starts_at
+
+
+def select_weekly_starts(*, starts, start_range, max_count):
+    occurrences = []
+    for count, starts_at in enumerate(starts, 1):
+        if max_count and count > max_count:
+            break
+        if starts_at >= start_range:
+            occurrences.append(starts_at)
+    return occurrences
+
+
+def daily_starts(*, dtstart, interval, start_range, end, max_count):
+    occurrences = []
+    count = 0
+    current = dtstart
+    while current < end:
+        if max_count and count >= max_count:
+            break
+        count += 1
+        if current >= start_range:
+            occurrences.append(current)
+        current += timedelta(days=interval)
     return occurrences
 
 
@@ -221,82 +233,56 @@ def parse_ics_events(ics_path, start_range, end_range):
         unfolded = unfold(ev)
         if not is_owner_attending(unfolded, owner_email):
             continue
+        for occurrence in event_occurrences(
+            unfolded=unfolded, recurrence_overrides=recurrence_overrides,
+            start_range=start_range, end_range=end_range,
+        ):
+            append_event(events=events, seen=seen, occurrence=occurrence)
+    return finish_events(events)
 
-        dtstart_line = get_raw_line(unfolded, "DTSTART")
-        dtend_line = get_raw_line(unfolded, "DTEND")
-        if not dtstart_line:
-            continue
 
-        # Skip all-day events (date-only DTSTART, no time
-        # component)
-        dtstart_val = dtstart_line.split(":")[-1].strip()
-        if "T" not in dtstart_val:
-            continue
+def timed_event_start(unfolded):
+    start_line = get_raw_line(unfolded, "DTSTART")
+    if not start_line or "T" not in start_line.split(":")[-1].strip():
+        return None
+    return parse_dt_with_tz(start_line)
 
-        dt = parse_dt_with_tz(dtstart_line)
-        if not dt:
-            continue
 
-        dtend = parse_dt_with_tz(dtend_line) if dtend_line else None
-        duration = int((dtend - dt).total_seconds() / 60) if dt and dtend else 0
+def event_occurrences(*, unfolded, recurrence_overrides, start_range, end_range):
+    starts_at = timed_event_start(unfolded)
+    if starts_at is None:
+        return
+    end_line = get_raw_line(unfolded, "DTEND")
+    ends_at = parse_dt_with_tz(end_line) if end_line else None
+    duration = int((ends_at - starts_at).total_seconds() / 60) if ends_at else 0
+    title = get_field(unfolded, "SUMMARY") or "(no title)"
+    summary = detect_event_prefix(unfolded) + title.replace("\\,", ",").replace("\\;", ";")
+    uid = get_field(unfolded, "UID")
+    rrule = get_field(unfolded, "RRULE")
+    is_override = get_raw_line(unfolded, "RECURRENCE-ID") is not None
+    exdates = collect_exdates(unfolded)
+    created_line = get_raw_line(unfolded, "CREATED")
+    created_at = parse_dt_with_tz(created_line) if created_line else None
+    # Recurrence overrides also inherit the series
+    # CREATED date, which is misleading for overlap
+    # resolution.
+    created_iso = created_at.isoformat() if created_at and not is_override else None
 
-        prefix = detect_event_prefix(unfolded)
-        summary = prefix + (get_field(unfolded, "SUMMARY") or "(no title)").replace("\\,", ",").replace("\\;", ";")
-        uid = get_field(unfolded, "UID")
-        rrule_str = get_field(unfolded, "RRULE")
-        has_recurrence_id = get_raw_line(unfolded, "RECURRENCE-ID") is not None
-        exdates = collect_exdates(unfolded)
+    if rrule and not is_override:
+        starts = expand_rrule(starts_at, rrule, start_range, end_range)
+        series_starts = unmodified_series_starts(
+            starts=starts, uid=uid, exdates=exdates, overrides=recurrence_overrides,
+        )
+        yield from (Occurrence(start, summary, duration, created_iso=None) for start in series_starts)
+        return
+    if start_range <= starts_at < end_range and starts_at not in exdates:
+        yield Occurrence(starts_at, summary, duration, created_iso)
 
-        created_line = get_raw_line(unfolded, "CREATED")
-        created_dt = parse_dt_with_tz(created_line) if created_line else None
-        created_iso = created_dt.isoformat() if created_dt else None
 
-        if rrule_str and not has_recurrence_id:
-            # Series definition - expand RRULE to find
-            # occurrences in range.
-            #
-            # Use None for _created: series CREATED date is
-            # misleading for overlap resolution (it's when the
-            # series was created, not when this specific
-            # occurrence was scheduled).
-            for occ_dt in expand_rrule(dt, rrule_str, start_range, end_range):
-                if occ_dt in exdates:
-                    continue
-                if (uid, occ_dt.isoformat()) in recurrence_overrides:
-                    continue
-                append_event(events, seen, occ_dt, summary, duration, created_iso=None)
-        else:
-            # One-time event or recurrence override
-            if dt < start_range or dt >= end_range:
-                continue
-            if dt in exdates:
-                continue
-
-            # Recurrence overrides also inherit the series
-            # CREATED date, which is misleading for overlap
-            # resolution.
-            # Only use CREATED for true one-time events.
-            event_created = None if has_recurrence_id else created_iso
-            append_event(events, seen, dt, summary, duration, event_created)
-
-    events.sort(key=lambda x: x["start"])
-
-    # Merge "#2" (and "#3", etc.) overflow events into the
-    # preceding event's duration
-    merged = []
-    for event in events:
-        if re.match(r"^#\d+$", event["summary"]) and merged:
-            merged[-1]["duration_min"] += event["duration_min"]
-        else:
-            merged.append(event)
-
-    resolved = resolve_overlaps(merged)
-
-    # Strip internal fields before output
-    for ev in resolved:
-        ev.pop("_created", None)
-
-    return resolved
+def unmodified_series_starts(*, starts, uid, exdates, overrides):
+    for starts_at in starts:
+        if starts_at not in exdates and (uid, starts_at.isoformat()) not in overrides:
+            yield starts_at
 
 
 def main():
