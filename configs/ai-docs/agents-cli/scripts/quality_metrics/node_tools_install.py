@@ -1,7 +1,18 @@
 import importlib.util
 from pathlib import Path
 
-INSTALLED_TOOL_PATHS = Path(__file__).resolve().parents[2] / "hooks" / "lib" / "installed_tool_paths.py"
+from quality_metrics.python_test_selection import MUTANTS_FOLDER
+
+
+def _scripts_dir():
+    directory = Path(__file__).resolve().parents[1]
+    if directory.name == MUTANTS_FOLDER:
+        return directory.parent
+    return directory
+
+
+SCRIPTS_DIR = _scripts_dir()
+INSTALLED_TOOL_PATHS = SCRIPTS_DIR.parent / "hooks" / "lib" / "installed_tool_paths.py"
 
 
 def _load_installed_tool_paths():
@@ -13,6 +24,6 @@ def _load_installed_tool_paths():
     return module
 
 
-LOCAL_NODE_MODULES = Path(__file__).resolve().parent / "node_tools" / "node_modules"
+LOCAL_NODE_MODULES = SCRIPTS_DIR / "quality_metrics" / "node_tools" / "node_modules"
 NODE_TOOLS = _load_installed_tool_paths().installed_path(LOCAL_NODE_MODULES).parent
 NODE_TOOLS_BIN = NODE_TOOLS / "node_modules" / ".bin"

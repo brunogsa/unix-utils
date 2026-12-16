@@ -3,6 +3,7 @@ the base ref's tool configs, so a branch cannot loosen its own
 gate.
 """
 
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -16,10 +17,34 @@ from quality_metrics_support import SCRIPTS_DIR, commit_all, git, head_of, make_
 sys.path.insert(0, str(SCRIPTS_DIR))
 
 from quality_metrics.checked_trees import checked_tree
+from quality_metrics.python_test_selection import MUTANTS_FOLDER, copy_into_mutants
 from quality_metrics.tools import ToolError
 from quality_metrics.type_check import NODE_TOOLS_BIN
 
 TSC = NODE_TOOLS_BIN / "tsc"
+
+
+def test_finds_the_installed_node_tools_from_a_mutation_checkout(tmp_path):
+    scripts = tmp_path / "agents-cli" / "scripts"
+    modules = scripts / "quality_metrics"
+    node_modules = modules / "node_tools" / "node_modules"
+    node_modules.mkdir(parents=True)
+    for name in ("__init__.py", "node_tools_install.py", "declaration.py", "python_test_selection.py"):
+        shutil.copy2(SCRIPTS_DIR / "quality_metrics" / name, modules / name)
+    helper = Path("hooks/lib/installed_tool_paths.py")
+    (scripts.parent / helper).parent.mkdir(parents=True)
+    shutil.copy2(SCRIPTS_DIR.parent / helper, scripts.parent / helper)
+    copy_into_mutants(scripts, ["quality_metrics/node_tools_install.py"])
+
+    result = subprocess.run(
+        [sys.executable, "-c", "from quality_metrics.node_tools_install import NODE_TOOLS_BIN; print(NODE_TOOLS_BIN)"],
+        cwd=scripts / MUTANTS_FOLDER,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == str(node_modules.resolve() / ".bin")
 
 
 def test_diff_tree_holds_head_code_base_configs_and_no_added_config(tmp_path):
