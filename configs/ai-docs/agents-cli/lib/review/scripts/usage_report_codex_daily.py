@@ -157,7 +157,7 @@ class CodexDay:
         self.by_repo = defaultdict(Counter)
         self.skills = defaultdict(Counter)
         self.skill_sessions = defaultdict(set)
-        self.skill_costs = defaultdict(Counter)
+        self.skill_costs = defaultdict(lambda: defaultdict(float))
         self.skill_halves = defaultdict(set)
         self.validation = Counter()
         self.validated_threads = set()
@@ -257,7 +257,7 @@ class CodexDay:
             for thread in sessions:
                 session = self.sessions[thread]
                 half = session["repo_class"]
-                attributed = costs[thread]
+                attributed = costs.get(thread, 0)
                 dedicated = len(session["skills"]) == 1 and attributed == session["cost"]
                 kind = "dedicated" if dedicated else "mixed"
                 groups[half][kind + "_sessions"] += 1
