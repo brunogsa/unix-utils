@@ -8,12 +8,15 @@ killed run keeps what it recorded and lists the rest as not run.
 import ast
 import re
 import time
+import tokenize
 import tomllib
 from collections import defaultdict
 from configparser import ConfigParser
 from configparser import Error as ConfigParserError
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
+from functools import partial
+from io import StringIO
 from pathlib import Path
 from typing import Callable, NamedTuple
 
@@ -57,7 +60,8 @@ HUNK_HEADER = re.compile(r"^@@ -(\d+)")
 
 # A function's mutant is `x_name__mutmut_3`, a method's is
 # `xǁClassǁname__mutmut_3`.
-MUTANT_FUNCTION = re.compile(r"^x(?:_|ǁ[^ǁ]+ǁ)(.+)__mutmut_\d+$")
+MUTANT_FUNCTION = re.compile(r"^(x(?:_|ǁ[^ǁ]+ǁ).+)__mutmut_\d+$")
+FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 
 @dataclass(frozen=True)
@@ -101,15 +105,65 @@ def module_name(path):
     return path.removesuffix(".py").replace("/", ".")
 
 
-def touched_functions(source, ranges):
-    """`{function name: (first line, last line)}` for functions
-    overlapping a changed range."""
-    touched = {}
-    for node in ast.walk(ast.parse(source)):
-        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+def _mutmut_functions(module):
+    for index, node in enumerate(module.body):
+        if isinstance(node, FUNCTION_NODES):
+            yield f"x_{node.name}", node, index != 0
+        elif isinstance(node, ast.ClassDef):
+            yield from (
+                (f"xǁ{node.name}ǁ{method.name}", method, True)
+                for method in node.body if isinstance(method, FUNCTION_NODES)
+            )
+
+
+def _dedented_indents(source):
+    indents = []
+    dedented = {}
+    for token in tokenize.generate_tokens(StringIO(source).readline):
+        if token.type == tokenize.INDENT:
+            indents.append(token.string)
+        elif token.type == tokenize.DEDENT:
+            dedented[token.start[0]] = indents.pop()
+    return dedented
+
+
+def _definition_line(node, lines):
+    if not node.decorator_list:
+        return node.lineno
+    first_expression_line = node.decorator_list[0].lineno
+    return next(
+        line for line in range(first_expression_line, 0, -1)
+        if lines[line - 1][node.col_offset:].startswith("@")
+    )
+
+
+def _mutmut_diff_start(lines, definition_line, footer_indent):
+    first_line = definition_line
+    for line in range(definition_line - 1, 0, -1):
+        text = lines[line - 1]
+        content = text.lstrip()
+        if footer_indent and text.startswith(footer_indent):
+            break
+        if not content:
             continue
-        if any(start <= node.end_lineno and node.lineno <= end for start, end in ranges):
-            touched[node.name] = (node.lineno, node.end_lineno)
+        if not content.startswith("#"):
+            break
+        first_line = line
+    return first_line
+
+
+def touched_functions(source, ranges):
+    lines = source.split("\n")
+    dedented = _dedented_indents(source)
+    touched = {}
+    for key, node, has_leading_lines in _mutmut_functions(ast.parse(source)):
+        definition_line = _definition_line(node, lines)
+        first_line = definition_line
+        if has_leading_lines:
+            first_line = _mutmut_diff_start(lines, definition_line, dedented.get(definition_line))
+        span = (first_line, node.end_lineno)
+        if _clipped_ranges(span, ranges):
+            touched[key] = span
     return touched
 
 
@@ -173,7 +227,7 @@ def _is_on_changed_line(line, ranges):
 
 
 def _mutmut_patterns(module, functions):
-    return [f"{module}.x*{name}__mutmut_*" for name in functions]
+    return [f"{module}.{key}__mutmut_*" for key in functions]
 
 
 def _undecided_functions(functions, mutants, is_killed):
@@ -188,20 +242,25 @@ def _undecided_functions(functions, mutants, is_killed):
     return undecided
 
 
-def _verdicts(path, ranges, mutants, tools, tree):
+def _verdicts(path, ranges, mutants, functions, show):
     """`(killed count, survivors)` of the decided mutants on the
     changed lines."""
     killed, survivors = 0, []
-    for _function, name, status in mutants:
+    for function, name, status in mutants:
         if status not in KILLED_STATUSES and status not in SURVIVED_STATUSES:
             continue
-        shown = parse_show(tools.show(tree, name))
-        if shown is None or not _is_on_changed_line(shown[0], ranges):
+        shown = parse_show(show(name))
+        if shown is None:
+            continue
+        relative_line, replacement = shown
+        first_line, _ = functions[function]
+        line = first_line + relative_line - 1
+        if not _is_on_changed_line(line, ranges):
             continue
         if status in KILLED_STATUSES:
             killed += 1
         else:
-            survivors.append(_survivor_record(path, shown[0], shown[1], SURVIVED_STATUSES[status]))
+            survivors.append(_survivor_record(path, line, replacement, SURVIVED_STATUSES[status]))
     return killed, survivors
 
 
@@ -237,7 +296,7 @@ def run_mutmut_batch(tree, path, ranges, deadline, tools=MutmutTools()):
         mutant for mutant in parse_results(_results_after_run(tools, tree, outcome.killed), module)
         if mutant[0] in functions
     ]
-    killed, survivors = _verdicts(path, ranges, mutants, tools, tree)
+    killed, survivors = _verdicts(path, ranges, mutants, functions, partial(tools.show, tree))
     undecided = _undecided_functions(functions, mutants, outcome.killed)
     not_run = [r for name in sorted(undecided) for r in _clipped_ranges(functions[name], ranges)]
     return PythonBatchResult(killed, survivors, not_run, outcome.killed)

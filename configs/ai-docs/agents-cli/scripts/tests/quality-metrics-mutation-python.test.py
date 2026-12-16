@@ -170,6 +170,38 @@ class TestRealMutmutRun:
     def test_counts_the_mutants_the_test_catches_as_killed(self, weak_test_batch):
         assert weak_test_batch.killed == 2
 
+    def test_reports_only_changed_line_mutants_in_a_decorated_method_with_a_shared_name(self, tmp_path):
+        source = """class Regular:
+    def discount(self, total):
+        return total + 1
+
+
+class Member:
+    # Eligibility rules for members.
+    @staticmethod
+    def discount(total):
+        if total > 100:
+            return total - 10
+        return total
+"""
+        tests = """from pkg.price import Member, Regular
+
+
+def test_large_total():
+    assert Member.discount(150) == 140
+    assert Regular().discount(1) == 2
+"""
+        tree = write_tree(tmp_path, {"price.py": source}, tests)
+
+        batch = run_mutmut_batch(str(tree), "pkg/price.py", [(10, 10)], time.monotonic() + FIVE_MINUTES)
+
+        assert (batch.killed, sorted(batch.survivors, key=lambda item: item["replacement"])) == (
+            0, [
+                record("pkg/price.py", 10, "if total > 101:"),
+                record("pkg/price.py", 10, "if total >= 100:"),
+            ],
+        )
+
     def test_runs_only_the_functions_touching_the_changed_lines(self, tmp_path):
         tree = write_tree(tmp_path, {"mod.py": MODULE_SOURCE}, WEAK_TEST)
         commands = []
@@ -180,7 +212,7 @@ class TestRealMutmutRun:
 
         tools = MutmutTools(run=run, results=lambda tree: "", show=lambda tree, name: "")
         run_mutmut_batch(str(tree), "pkg/mod.py", [(2, 2)], time.monotonic() + FIVE_MINUTES, tools)
-        assert commands[0][-1:] == ["pkg.mod.x*first__mutmut_*"]
+        assert commands[0][-1:] == ["pkg.mod.x_first__mutmut_*"]
 
     def test_measures_a_tree_that_declares_no_mutmut_config(self, tmp_path):
         tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE})
