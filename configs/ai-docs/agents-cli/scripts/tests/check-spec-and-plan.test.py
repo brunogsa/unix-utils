@@ -15,10 +15,10 @@ def test_should_check_a_plan_with_or_without_its_spec(tmp_path):
         result = subprocess.run([COVERAGE, "coverage", *documents], capture_output=True, text=True)
         assert result.returncode == 0, result.stderr
     changed = tmp_path / spec.name
-    changed.write_text(spec.read_text().replace("### AC-3:", "### AC-4:"))
+    changed.write_text(spec.read_text().replace("### UTAC-3:", "### UTAC-4:"))
     result = subprocess.run([COVERAGE, "coverage", plan, changed], capture_output=True, text=True)
     assert result.returncode == 1
-    assert "AC-4" in result.stdout + result.stderr
+    assert "UTAC-4" in result.stdout + result.stderr
 
 
 def test_should_report_both_checks_when_one_cannot_run(tmp_path):

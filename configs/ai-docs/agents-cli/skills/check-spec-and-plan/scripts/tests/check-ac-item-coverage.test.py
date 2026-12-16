@@ -16,7 +16,7 @@ from pathlib import Path
 
 SCRIPT = Path(__file__).parent.parent / "check-ac-item-coverage.py"
 
-HAPPY = "#### Happy path\n\n### AC-1: When the operator exports a batch, the system shall stream a CSV\n\n"
+HAPPY = "#### Happy path\n\n### UTAC-1: When the operator exports a batch, the system shall stream a CSV\n\n"
 
 
 def corner(items, acs):
@@ -30,7 +30,7 @@ def failure(items, acs):
 def ac(number, covers=None):
     covers_line = f"**Covers:** {covers}\n" if covers is not None else ""
     return (
-        f"### AC-{number}: When the batch hits case {number}, the system shall answer it\n"
+        f"### UTAC-{number}: When the batch hits case {number}, the system shall answer it\n"
         f"{covers_line}<details>\n<summary>Scenario</summary>\n\n- **Given** a batch\n\n</details>\n\n"
     )
 
@@ -122,6 +122,22 @@ def test_should_fail_an_item_marked_not_applicable_without_a_reason(tmp_path):
     assert "E2" in result.stdout
 
 
+def test_should_read_corner_and_failure_user_criteria_with_their_covers_lines(tmp_path):
+    spec = write_spec(
+        tmp_path,
+        spec_text(
+            corner(EDGE_ITEMS, EDGE_ACS + ac(4)),
+            failure("- **F1:** the row cap is exceeded\n", ac(3, "F1") + ac(5)),
+        ),
+    )
+    result = run_checker(spec)
+    assert result.returncode == 1
+    assert "UTAC-4 (corner case) has no **Covers:** line" in result.stdout
+    assert "UTAC-5 (failure mode) has no **Covers:** line" in result.stdout
+    assert "UTAC-2" not in result.stdout
+    assert "UTAC-3" not in result.stdout
+
+
 def test_should_fail_a_corner_case_criterion_with_no_covers_line(tmp_path):
     spec = write_spec(
         tmp_path,
@@ -132,7 +148,7 @@ def test_should_fail_a_corner_case_criterion_with_no_covers_line(tmp_path):
     )
     result = run_checker(spec)
     assert result.returncode == 1
-    assert "AC-4" in result.stdout
+    assert "UTAC-4" in result.stdout
 
 
 def test_should_fail_a_failure_mode_criterion_that_cites_only_an_edge_item(tmp_path):
@@ -145,7 +161,7 @@ def test_should_fail_a_failure_mode_criterion_that_cites_only_an_edge_item(tmp_p
     )
     result = run_checker(spec)
     assert result.returncode == 1
-    assert "AC-5" in result.stdout
+    assert "UTAC-5" in result.stdout
 
 
 def test_should_fail_a_covers_line_citing_an_item_no_list_defines(tmp_path):

@@ -902,7 +902,7 @@ The ACs below are grouped by topic, not by Happy path / Corner cases / Failure m
 
 Covers the 2026 and non-opted-in behavior that stays unchanged, the switch to the v2 algorithm when a brand is enabled, the cache key and cached rejections.
 
-### AC-1: While a request has no `contractMerge2` (before enablement), has `contractMerge2=false`, or concerns a 2026 agreement, the GET endpoints, events and orders shall behave exactly as today, except for the changes that ship regardless of opt-in
+### UTAC-1: While a request has no `contractMerge2` (before enablement), has `contractMerge2=false`, or concerns a 2026 agreement, the GET endpoints, events and orders shall behave exactly as today, except for the changes that ship regardless of opt-in
 **Covers:** E1
 <details>
 <summary>Scenario</summary>
@@ -923,7 +923,7 @@ Covers the 2026 and non-opted-in behavior that stays unchanged, the switch to th
 
 </details>
 
-### AC-2: When a brand has been enabled by deploy, a 2027 GET without the querystring shall return the v2 algorithm result and 2026 shall stay on the v1 algorithm
+### UTAC-2: When a brand has been enabled by deploy, a 2027 GET without the querystring shall return the v2 algorithm result and 2026 shall stay on the v1 algorithm
 <details>
 <summary>Scenario</summary>
 
@@ -933,7 +933,7 @@ Covers the 2026 and non-opted-in behavior that stays unchanged, the switch to th
 
 </details>
 
-### AC-3: While ALFA is enabled, BETA and GAMA shall stay on the v1 algorithm
+### UTAC-3: While ALFA is enabled, BETA and GAMA shall stay on the v1 algorithm
 <details>
 <summary>Scenario</summary>
 
@@ -943,7 +943,7 @@ Covers the 2026 and non-opted-in behavior that stays unchanged, the switch to th
 
 </details>
 
-### AC-4: Where `contractMerge2` is in the listing's cache key, a request with `contractMerge2=true` and one without it shall never share a cache entry
+### UTAC-4: Where `contractMerge2` is in the listing's cache key, a request with `contractMerge2=true` and one without it shall never share a cache entry
 <details>
 <summary>Scenario</summary>
 
@@ -953,7 +953,7 @@ Covers the 2026 and non-opted-in behavior that stays unchanged, the switch to th
 
 </details>
 
-### AC-5: When a rejected agreement was served from cache, the GET endpoint shall keep serving that rejection until the cache TTL expires
+### UTAC-5: When a rejected agreement was served from cache, the GET endpoint shall keep serving that rejection until the cache TTL expires
 **Covers:** F1
 <details>
 <summary>Scenario</summary>
@@ -968,7 +968,7 @@ Covers the 2026 and non-opted-in behavior that stays unchanged, the switch to th
 
 Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into one SALES agreement, and the registration errors in the contract set itself.
 
-### AC-6: When a 2027 B2C school with a Venda and a Remessa (and optionally a Bonificado) is listed with `contractMerge2=true`, the listing endpoint shall return 1 SALES agreement with the Venda's id, header from the Venda and grades from the merged SKUs
+### UTAC-6: When a 2027 B2C school with a Venda and a Remessa (and optionally a Bonificado) is listed with `contractMerge2=true`, the listing endpoint shall return 1 SALES agreement with the Venda's id, header from the Venda and grades from the merged SKUs
 <details>
 <summary>Scenario</summary>
 
@@ -979,7 +979,7 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 
 </details>
 
-### AC-7: Where a B2C school has no Bonificado, the listing endpoint shall compose the agreement from the Venda and the Remessa without an error
+### UTAC-7: Where a B2C school has no Bonificado, the listing endpoint shall compose the agreement from the Venda and the Remessa without an error
 **Covers:** E2
 <details>
 <summary>Scenario</summary>
@@ -990,7 +990,7 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 
 </details>
 
-### AC-8: If the only Remessa of a B2C Venda is registered B2B, then the listing shall reject the B2C agreement for the missing pair and report the B2B Remessa as its own data-quality error
+### UTAC-8: If the only Remessa of a B2C Venda is registered B2B, then the listing shall reject the B2C agreement for the missing pair and report the B2B Remessa as its own data-quality error
 <details>
 <summary>Scenario</summary>
 
@@ -1000,7 +1000,7 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 
 </details>
 
-### AC-9: If a B2B BONUS or SHIPMENT contract is queried, or a B2C BONUS or SHIPMENT is queried directly by its own legacy id, then the endpoint shall return a data-quality error
+### UTAC-9: If a B2B BONUS or SHIPMENT contract is queried, or a B2C BONUS or SHIPMENT is queried directly by its own legacy id, then the endpoint shall return a data-quality error
 <details>
 <summary>Scenario</summary>
 
@@ -1010,7 +1010,7 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 
 </details>
 
-### AC-10: If a 2027 contract has a blank (null, empty or whitespace-only) `modeloNegocio` or `tipoContrato`, then the listing shall reject the school-year B2C agreement with `AGREEMENT_BLANK_CONTRACT_CLASSIFICATION`
+### UTAC-10: If a 2027 contract has a blank (null, empty or whitespace-only) `modeloNegocio` or `tipoContrato`, then the listing shall reject the school-year B2C agreement with `AGREEMENT_BLANK_CONTRACT_CLASSIFICATION`
 **Covers:** E3
 <details>
 <summary>Scenario</summary>
@@ -1024,7 +1024,7 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 
 </details>
 
-### AC-11: If a B2C school lacks its Venda or its Remessa, then the listing shall reject the agreement with `AGREEMENT_B2C_MISSING_SALES_OR_SHIPMENT`
+### UTAC-11: If a B2C school lacks its Venda or its Remessa, then the listing shall reject the agreement with `AGREEMENT_B2C_MISSING_SALES_OR_SHIPMENT`
 **Covers:** F2
 <details>
 <summary>Scenario</summary>
@@ -1035,7 +1035,7 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 
 </details>
 
-### AC-12: If a B2C school has two contracts of one type for the same year and business model, then the listing shall reject the agreement with `AGREEMENT_B2C_DUPLICATE_CONTRACT_TYPE_SAME_YEAR`
+### UTAC-12: If a B2C school has two contracts of one type for the same year and business model, then the listing shall reject the agreement with `AGREEMENT_B2C_DUPLICATE_CONTRACT_TYPE_SAME_YEAR`
 <details>
 <summary>Scenario</summary>
 
@@ -1047,7 +1047,7 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 
 </details>
 
-### AC-13: If a contract has a missing or malformed `anoCompetencia`, then the listing shall reject the agreement with `AGREEMENT_INVALID_YEAR`
+### UTAC-13: If a contract has a missing or malformed `anoCompetencia`, then the listing shall reject the agreement with `AGREEMENT_INVALID_YEAR`
 <details>
 <summary>Scenario</summary>
 
@@ -1058,7 +1058,7 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 
 </details>
 
-### AC-14: While the GAMA hub lists no Remessa for a 2027 B2C CNPJ, the GAMA listing with `contractMerge2=true` shall reject the agreement with `AGREEMENT_B2C_MISSING_SALES_OR_SHIPMENT`, so the GAMA gate cannot pass
+### UTAC-14: While the GAMA hub lists no Remessa for a 2027 B2C CNPJ, the GAMA listing with `contractMerge2=true` shall reject the agreement with `AGREEMENT_B2C_MISSING_SALES_OR_SHIPMENT`, so the GAMA gate cannot pass
 <details>
 <summary>Scenario</summary>
 
@@ -1072,7 +1072,7 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 
 Covers how student, teacher, coordinator and other SKUs are taken from the Venda, Remessa and Bonificado, how sold and bonified quantities are kept apart, and the placement and quantity rules that reject an agreement.
 
-### AC-15: When a standard student SKU is sold in the Venda and bonified in the Bonificado, the merge shall return 1 SKU with separate sold and bonified quantities, the sold price and `isBonification=false`
+### UTAC-15: When a standard student SKU is sold in the Venda and bonified in the Bonificado, the merge shall return 1 SKU with separate sold and bonified quantities, the sold price and `isBonification=false`
 <details>
 <summary>Scenario</summary>
 
@@ -1082,7 +1082,7 @@ Covers how student, teacher, coordinator and other SKUs are taken from the Venda
 
 </details>
 
-### AC-16: When a supplementary SKU is bonified in the Venda, or a standard SKU is bonified in the Bonificado, the merge shall accept it and set `isBonification=true` when all its items are bonified
+### UTAC-16: When a supplementary SKU is bonified in the Venda, or a standard SKU is bonified in the Bonificado, the merge shall accept it and set `isBonification=true` when all its items are bonified
 <details>
 <summary>Scenario</summary>
 
@@ -1095,7 +1095,7 @@ Covers how student, teacher, coordinator and other SKUs are taken from the Venda
 
 </details>
 
-### AC-17: When a student SKU appears only in the Remessa, the merge shall leave it out of the agreement without rejecting it
+### UTAC-17: When a student SKU appears only in the Remessa, the merge shall leave it out of the agreement without rejecting it
 <details>
 <summary>Scenario</summary>
 
@@ -1105,7 +1105,7 @@ Covers how student, teacher, coordinator and other SKUs are taken from the Venda
 
 </details>
 
-### AC-18: When the Remessa holds a bonified teacher, coordinator or other SKU, the merge shall include it with its `targetUser`
+### UTAC-18: When the Remessa holds a bonified teacher, coordinator or other SKU, the merge shall include it with its `targetUser`
 <details>
 <summary>Scenario</summary>
 
@@ -1116,7 +1116,7 @@ Covers how student, teacher, coordinator and other SKUs are taken from the Venda
 
 </details>
 
-### AC-19: When a SKU is repeated in one contract with identical match fields, the merge shall sum quantities, sold with sold and bonified with bonified
+### UTAC-19: When a SKU is repeated in one contract with identical match fields, the merge shall sum quantities, sold with sold and bonified with bonified
 **Covers:** E4
 <details>
 <summary>Scenario</summary>
@@ -1127,7 +1127,7 @@ Covers how student, teacher, coordinator and other SKUs are taken from the Venda
 
 </details>
 
-### AC-20: Where the Remessa student quantity equals or exceeds the Venda quantity, the merge shall leave sold and bonified quantities unchanged
+### UTAC-20: Where the Remessa student quantity equals or exceeds the Venda quantity, the merge shall leave sold and bonified quantities unchanged
 **Covers:** E5
 <details>
 <summary>Scenario</summary>
@@ -1139,7 +1139,7 @@ Covers how student, teacher, coordinator and other SKUs are taken from the Venda
 
 </details>
 
-### AC-21: When a Bonificado line, or a Remessa teacher, coordinator or other line, has `isSellable=true`, the merge shall treat it as bonified
+### UTAC-21: When a Bonificado line, or a Remessa teacher, coordinator or other line, has `isSellable=true`, the merge shall treat it as bonified
 <details>
 <summary>Scenario</summary>
 
@@ -1149,7 +1149,7 @@ Covers how student, teacher, coordinator and other SKUs are taken from the Venda
 
 </details>
 
-### AC-22: If a Venda student SKU, sold or bonified, is absent from the Remessa on contract codes, or its Remessa quantity is below its Venda quantity, then the agreement shall be rejected
+### UTAC-22: If a Venda student SKU, sold or bonified, is absent from the Remessa on contract codes, or its Remessa quantity is below its Venda quantity, then the agreement shall be rejected
 <details>
 <summary>Scenario</summary>
 
@@ -1160,7 +1160,7 @@ Covers how student, teacher, coordinator and other SKUs are taken from the Venda
 
 </details>
 
-### AC-23: If the flag is on and a bonified student SKU is placed outside "supplementary in the Venda, standard in the Bonificado", then the agreement shall be rejected
+### UTAC-23: If the flag is on and a bonified student SKU is placed outside "supplementary in the Venda, standard in the Bonificado", then the agreement shall be rejected
 <details>
 <summary>Scenario</summary>
 
@@ -1172,7 +1172,7 @@ Covers how student, teacher, coordinator and other SKUs are taken from the Venda
 
 </details>
 
-### AC-24: If a B2C Venda or Bonificado holds a teacher, coordinator or other SKU, then the agreement shall be rejected
+### UTAC-24: If a B2C Venda or Bonificado holds a teacher, coordinator or other SKU, then the agreement shall be rejected
 <details>
 <summary>Scenario</summary>
 
@@ -1182,7 +1182,7 @@ Covers how student, teacher, coordinator and other SKUs are taken from the Venda
 
 </details>
 
-### AC-25: If a SKU's `targetUser` is outside STUDENT, TEACHER, COORDINATOR, OTHER or is blank, then the agreement shall be rejected on the v1 routes, events and orders, in B2C and B2B 2027
+### UTAC-25: If a SKU's `targetUser` is outside STUDENT, TEACHER, COORDINATOR, OTHER or is blank, then the agreement shall be rejected on the v1 routes, events and orders, in B2C and B2B 2027
 <details>
 <summary>Scenario</summary>
 
@@ -1193,7 +1193,7 @@ Covers how student, teacher, coordinator and other SKUs are taken from the Venda
 
 </details>
 
-### AC-26: If a SKU repeated in one contract differs in price, discount, targetUser, grade, discipline, volume, usage period, type or digital field, then the agreement shall be rejected, in B2C and B2B 2027
+### UTAC-26: If a SKU repeated in one contract differs in price, discount, targetUser, grade, discipline, volume, usage period, type or digital field, then the agreement shall be rejected, in B2C and B2B 2027
 <details>
 <summary>Scenario</summary>
 
@@ -1207,7 +1207,7 @@ Covers how student, teacher, coordinator and other SKUs are taken from the Venda
 
 Covers the SKU fields whose output and OpenAPI declaration apply to every contract year: `isSupplementary`, `quantity`, `returnable` and the GAMA `isBonification`.
 
-### AC-27: The SKU endpoints shall expose `isSupplementary` for ALFA, BETA and GAMA exactly as Protheus sent it, on every contract year and with or without `contractMerge2`, and output `false` when Protheus sent none, except on the v2 algorithm's B2C 2027+ path with the flag off
+### UTAC-27: The SKU endpoints shall expose `isSupplementary` for ALFA, BETA and GAMA exactly as Protheus sent it, on every contract year and with or without `contractMerge2`, and output `false` when Protheus sent none, except on the v2 algorithm's B2C 2027+ path with the flag off
 <details>
 <summary>Scenario</summary>
 
@@ -1221,7 +1221,7 @@ Covers the SKU fields whose output and OpenAPI declaration apply to every contra
 
 </details>
 
-### AC-28: The OpenAPI SKU schema shall declare `isSupplementary` as an optional boolean in the shared SKU schema, described as always sent by ALFA, BETA and GAMA and omitted by DELTA, for every contract year and with or without `contractMerge2`
+### UTAC-28: The OpenAPI SKU schema shall declare `isSupplementary` as an optional boolean in the shared SKU schema, described as always sent by ALFA, BETA and GAMA and omitted by DELTA, for every contract year and with or without `contractMerge2`
 <details>
 <summary>Scenario</summary>
 
@@ -1233,7 +1233,7 @@ Covers the SKU fields whose output and OpenAPI declaration apply to every contra
 
 </details>
 
-### AC-29: The OpenAPI SKU schema shall declare `quantity` with minimum 0 as an optional property in the shared SKU schema, described as always sent by ALFA, BETA and GAMA and omitted by DELTA, for every contract year and with or without `contractMerge2`
+### UTAC-29: The OpenAPI SKU schema shall declare `quantity` with minimum 0 as an optional property in the shared SKU schema, described as always sent by ALFA, BETA and GAMA and omitted by DELTA, for every contract year and with or without `contractMerge2`
 <details>
 <summary>Scenario</summary>
 
@@ -1248,7 +1248,7 @@ Covers the SKU fields whose output and OpenAPI declaration apply to every contra
 
 </details>
 
-### AC-30: The SKU endpoints shall not return `returnable`, and the OpenAPI SKU schema shall not declare it, for every contract year and with or without `contractMerge2`
+### UTAC-30: The SKU endpoints shall not return `returnable`, and the OpenAPI SKU schema shall not declare it, for every contract year and with or without `contractMerge2`
 <details>
 <summary>Scenario</summary>
 
@@ -1258,7 +1258,7 @@ Covers the SKU fields whose output and OpenAPI declaration apply to every contra
 
 </details>
 
-### AC-31: An GAMA SKU shall have `isBonification` true only when all of its units are bonified, otherwise false, for every contract year and with or without `contractMerge2`
+### UTAC-31: An GAMA SKU shall have `isBonification` true only when all of its units are bonified, otherwise false, for every contract year and with or without `contractMerge2`
 <details>
 <summary>Scenario</summary>
 
@@ -1273,7 +1273,7 @@ Covers the SKU fields whose output and OpenAPI declaration apply to every contra
 
 Covers how grades are derived from the SKUs: `estimatedStudentCount`, `bonused[]` and repeated grade codes.
 
-### AC-32: When a grade has only teacher, coordinator or other SKUs, the listing endpoint shall return it with `estimatedStudentCount` 0 and pass OpenAPI validation
+### UTAC-32: When a grade has only teacher, coordinator or other SKUs, the listing endpoint shall return it with `estimatedStudentCount` 0 and pass OpenAPI validation
 **Covers:** E6
 <details>
 <summary>Scenario</summary>
@@ -1284,7 +1284,7 @@ Covers how grades are derived from the SKUs: `estimatedStudentCount`, `bonused[]
 
 </details>
 
-### AC-33: When a grade of a 2027+ agreement has no bonified SKU, the listing endpoint shall return the grade with `bonused` holding STUDENT, TEACHER, COORDINATOR and OTHER at 0 and pass OpenAPI validation
+### UTAC-33: When a grade of a 2027+ agreement has no bonified SKU, the listing endpoint shall return the grade with `bonused` holding STUDENT, TEACHER, COORDINATOR and OTHER at 0 and pass OpenAPI validation
 <details>
 <summary>Scenario</summary>
 
@@ -1295,7 +1295,7 @@ Covers how grades are derived from the SKUs: `estimatedStudentCount`, `bonused[]
 
 </details>
 
-### AC-34: When a grade of a 2027+ agreement has bonified teacher SKUs but no bonified student SKU, its `bonused[]` shall hold the TEACHER count and STUDENT, COORDINATOR and OTHER at 0
+### UTAC-34: When a grade of a 2027+ agreement has bonified teacher SKUs but no bonified student SKU, its `bonused[]` shall hold the TEACHER count and STUDENT, COORDINATOR and OTHER at 0
 <details>
 <summary>Scenario</summary>
 
@@ -1305,7 +1305,7 @@ Covers how grades are derived from the SKUs: `estimatedStudentCount`, `bonused[]
 
 </details>
 
-### AC-35: When the Venda of a 2027 merged agreement lists the same grade code twice in one segment, the merged agreement shall report that grade once with the summed student count
+### UTAC-35: When the Venda of a 2027 merged agreement lists the same grade code twice in one segment, the merged agreement shall report that grade once with the summed student count
 <details>
 <summary>Scenario</summary>
 
@@ -1316,7 +1316,7 @@ Covers how grades are derived from the SKUs: `estimatedStudentCount`, `bonused[]
 
 </details>
 
-### AC-36: When a ALFA, BETA or GAMA B2B agreement is listed, its grades shall be derived from its final SKUs by the same rule as a merged B2C agreement
+### UTAC-36: When a ALFA, BETA or GAMA B2B agreement is listed, its grades shall be derived from its final SKUs by the same rule as a merged B2C agreement
 <details>
 <summary>Scenario</summary>
 
@@ -1331,7 +1331,7 @@ Covers how grades are derived from the SKUs: `estimatedStudentCount`, `bonused[]
 
 Covers B2B schools, where each Venda is its own SALES agreement with no merge.
 
-### AC-37: When a B2B school has Vendas, the listing endpoint shall return each Venda as its own SALES agreement
+### UTAC-37: When a B2B school has Vendas, the listing endpoint shall return each Venda as its own SALES agreement
 <details>
 <summary>Scenario</summary>
 
@@ -1341,7 +1341,7 @@ Covers B2B schools, where each Venda is its own SALES agreement with no merge.
 
 </details>
 
-### AC-38: Where a B2B Venda holds a sold teacher, coordinator or other SKU, the agreement shall be accepted and a warning logged
+### UTAC-38: Where a B2B Venda holds a sold teacher, coordinator or other SKU, the agreement shall be accepted and a warning logged
 <details>
 <summary>Scenario</summary>
 
@@ -1351,7 +1351,7 @@ Covers B2B schools, where each Venda is its own SALES agreement with no merge.
 
 </details>
 
-### AC-39: When a 2027 B2B Venda is 100% bonified with student and teacher items, the listing shall return it without error
+### UTAC-39: When a 2027 B2B Venda is 100% bonified with student and teacher items, the listing shall return it without error
 <details>
 <summary>Scenario</summary>
 
@@ -1365,7 +1365,7 @@ Covers B2B schools, where each Venda is its own SALES agreement with no merge.
 
 Covers what the listing and the SKU GETs return for a rejected agreement, and how a failed related-contract fetch is reported.
 
-### AC-40: When an agreement is rejected and `dataQualityErrors=true`, the listing shall omit it from `successes`, give 1 `errors` entry with the Venda's id, one `errorCode` per broken rule and a `solutionMsg` listing every SKU and rule, and count it in `totalErrors`
+### UTAC-40: When an agreement is rejected and `dataQualityErrors=true`, the listing shall omit it from `successes`, give 1 `errors` entry with the Venda's id, one `errorCode` per broken rule and a `solutionMsg` listing every SKU and rule, and count it in `totalErrors`
 <details>
 <summary>Scenario</summary>
 
@@ -1376,7 +1376,7 @@ Covers what the listing and the SKU GETs return for a rejected agreement, and ho
 
 </details>
 
-### AC-41: If `dataQualityErrors` is not sent and an agreement is rejected, then the listing shall answer 200 with the brand in `X-Failed-Brands` and its agreements missing
+### UTAC-41: If `dataQualityErrors` is not sent and an agreement is rejected, then the listing shall answer 200 with the brand in `X-Failed-Brands` and its agreements missing
 <details>
 <summary>Scenario</summary>
 
@@ -1386,7 +1386,7 @@ Covers what the listing and the SKU GETs return for a rejected agreement, and ho
 
 </details>
 
-### AC-42: If the v1 `/skus` or `/skus/{sku}` is called on a rejected agreement, then the endpoint shall return 422 listing every violation
+### UTAC-42: If the v1 `/skus` or `/skus/{sku}` is called on a rejected agreement, then the endpoint shall return 422 listing every violation
 <details>
 <summary>Scenario</summary>
 
@@ -1397,7 +1397,7 @@ Covers what the listing and the SKU GETs return for a rejected agreement, and ho
 
 </details>
 
-### AC-43: When `/skus` is called on a rejected agreement through the API Gateway, the caller shall receive 422 with the listing's `errors[]` entry plus `message`, not 500
+### UTAC-43: When `/skus` is called on a rejected agreement through the API Gateway, the caller shall receive 422 with the listing's `errors[]` entry plus `message`, not 500
 <details>
 <summary>Scenario</summary>
 
@@ -1408,7 +1408,7 @@ Covers what the listing and the SKU GETs return for a rejected agreement, and ho
 
 </details>
 
-### AC-44: If a related-contract fetch times out or fails on the listing, then the endpoint shall not retry and shall report `ERP_TIMEOUT_ERROR` or `ERP_SERVER_INTERNAL_ERROR` (or `AGREEMENT_B2C_RELATED_CONTRACT_FETCH_FAILED` for other causes) on the Venda's id
+### UTAC-44: If a related-contract fetch times out or fails on the listing, then the endpoint shall not retry and shall report `ERP_TIMEOUT_ERROR` or `ERP_SERVER_INTERNAL_ERROR` (or `AGREEMENT_B2C_RELATED_CONTRACT_FETCH_FAILED` for other causes) on the Venda's id
 **Covers:** F3
 <details>
 <summary>Scenario</summary>
@@ -1418,13 +1418,13 @@ Covers what the listing and the SKU GETs return for a rejected agreement, and ho
 - **Then** exactly 1 attempt is made and `errors` has an `ERP_TIMEOUT_ERROR` entry under the Venda's id
 - **And** a 5xx gives an `ERP_SERVER_INTERNAL_ERROR` entry under the Venda's id
 - **And** a failure that is neither a timeout nor a 5xx (for example a 404 on the Remessa's items read) gives `AGREEMENT_B2C_RELATED_CONTRACT_FETCH_FAILED`
-- **And** a Remessa read answering 404 or empty is not a fetch failure: Protheus is saying the Remessa does not exist, so AC-11 applies and the entry is `AGREEMENT_B2C_MISSING_SALES_OR_SHIPMENT`
+- **And** a Remessa read answering 404 or empty is not a fetch failure: Protheus is saying the Remessa does not exist, so UTAC-11 applies and the entry is `AGREEMENT_B2C_MISSING_SALES_OR_SHIPMENT`
 
 - **And** when the Venda's own items read fails with neither a timeout nor a 5xx, the entry is `AGREEMENT_CONTRACT_ITEMS_FETCH_FAILED`, and only that year's B2C entry (or that B2B Venda) carries it
 
 </details>
 
-### AC-45: If a Remessa fetch in `/skus` still fails after its default retries, then the endpoint shall return the status it returns today for a Protheus failure
+### UTAC-45: If a Remessa fetch in `/skus` still fails after its default retries, then the endpoint shall return the status it returns today for a Protheus failure
 <details>
 <summary>Scenario</summary>
 
@@ -1438,7 +1438,7 @@ Covers what the listing and the SKU GETs return for a rejected agreement, and ho
 
 Covers what the sync consumers publish and what the Vela and Lojix order flows do, for valid and for rejected agreements.
 
-### AC-46: When a Protheus webhook edits a 2027 ALFA Remessa to add a teacher kit after ALFA enablement, the sync consumer shall publish the Venda's Upserted carrying that SKU plus one ProductChanged ADD
+### UTAC-46: When a Protheus webhook edits a 2027 ALFA Remessa to add a teacher kit after ALFA enablement, the sync consumer shall publish the Venda's Upserted carrying that SKU plus one ProductChanged ADD
 <details>
 <summary>Scenario</summary>
 
@@ -1449,7 +1449,7 @@ Covers what the sync consumers publish and what the Vela and Lojix order flows d
 
 </details>
 
-### AC-47: When the GAMA hub sends a B2C agreement or webhook event, in any year, the GAMA hub sync shall consume it instead of discarding it as terminal, publishing a 2027 one only while GAMA runs the v1 algorithm or when a Remessa exists
+### UTAC-47: When the GAMA hub sends a B2C agreement or webhook event, in any year, the GAMA hub sync shall consume it instead of discarding it as terminal, publishing a 2027 one only while GAMA runs the v1 algorithm or when a Remessa exists
 <details>
 <summary>Scenario</summary>
 
@@ -1461,7 +1461,7 @@ Covers what the sync consumers publish and what the Vela and Lojix order flows d
 
 </details>
 
-### AC-48: When a BETA or GAMA Remessa or Bonificado webhook arrives, the sync consumer shall re-resolve to the Venda and publish for it
+### UTAC-48: When a BETA or GAMA Remessa or Bonificado webhook arrives, the sync consumer shall re-resolve to the Venda and publish for it
 <details>
 <summary>Scenario</summary>
 
@@ -1471,7 +1471,7 @@ Covers what the sync consumers publish and what the Vela and Lojix order flows d
 
 </details>
 
-### AC-49: If an agreement that was published OK is later rejected, then the sync consumer shall publish no Upserted and no ProductChanged and raise an error callback, leaving downstream state as last published
+### UTAC-49: If an agreement that was published OK is later rejected, then the sync consumer shall publish no Upserted and no ProductChanged and raise an error callback, leaving downstream state as last published
 **Covers:** F4
 <details>
 <summary>Scenario</summary>
@@ -1482,7 +1482,7 @@ Covers what the sync consumers publish and what the Vela and Lojix order flows d
 
 </details>
 
-### AC-50: If a sync consumer hits this initiative's technical error (the related-contract fetch failure), then it shall retry and send the message to the DLQ without an error callback
+### UTAC-50: If a sync consumer hits this initiative's technical error (the related-contract fetch failure), then it shall retry and send the message to the DLQ without an error callback
 <details>
 <summary>Scenario</summary>
 
@@ -1492,7 +1492,7 @@ Covers what the sync consumers publish and what the Vela and Lojix order flows d
 
 </details>
 
-### AC-51: If an Vela order reads a business-rejected agreement, then the order flow shall publish an error callback, skip the DLQ and keep the payload persisted for a future reprocess
+### UTAC-51: If an Vela order reads a business-rejected agreement, then the order flow shall publish an error callback, skip the DLQ and keep the payload persisted for a future reprocess
 <details>
 <summary>Scenario</summary>
 
@@ -1504,7 +1504,7 @@ Covers what the sync consumers publish and what the Vela and Lojix order flows d
 
 </details>
 
-### AC-52: If a rejected agreement is read by an Lojix ALFA order, then the order flow shall follow the same business-error policy
+### UTAC-52: If a rejected agreement is read by an Lojix ALFA order, then the order flow shall follow the same business-error policy
 <details>
 <summary>Scenario</summary>
 
@@ -1518,7 +1518,7 @@ Covers what the sync consumers publish and what the Vela and Lojix order flows d
 
 Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from the merged agreement, the v2 error levels, the v2 cache key and the shadow test's offers diff.
 
-### AC-72: While a v2 SKU request has no `contractMerge2` (before the brand's enablement) or has `contractMerge2=false`, the v2 listing and detail shall behave exactly as today
+### UTAC-72: While a v2 SKU request has no `contractMerge2` (before the brand's enablement) or has `contractMerge2=false`, the v2 listing and detail shall behave exactly as today
 <details>
 <summary>Scenario</summary>
 
@@ -1528,7 +1528,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-73: When a brand has been enabled by deploy, a 2027 v2 SKU request without `contractMerge2` shall return the offers built from the merged agreement
+### UTAC-73: When a brand has been enabled by deploy, a 2027 v2 SKU request without `contractMerge2` shall return the offers built from the merged agreement
 <details>
 <summary>Scenario</summary>
 
@@ -1538,7 +1538,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-74: When the v2 listing is called with `contractMerge2=true`, it shall build the offers from the merged agreement
+### UTAC-74: When the v2 listing is called with `contractMerge2=true`, it shall build the offers from the merged agreement
 <details>
 <summary>Scenario</summary>
 
@@ -1548,7 +1548,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-75: When a SKU is sold in the Venda and bonified in the Bonificado with the same SKU, grade and targetUser, the v2 listing shall return 1 offer with the sold quantity and price and the bonified amount in `bonused`
+### UTAC-75: When a SKU is sold in the Venda and bonified in the Bonificado with the same SKU, grade and targetUser, the v2 listing shall return 1 offer with the sold quantity and price and the bonified amount in `bonused`
 <details>
 <summary>Scenario</summary>
 
@@ -1559,7 +1559,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-76: When a standalone SKU is sold in the Venda with one grade and bonified in the Bonificado with another, the v2 listing shall return 2 offers
+### UTAC-76: When a standalone SKU is sold in the Venda with one grade and bonified in the Bonificado with another, the v2 listing shall return 2 offers
 <details>
 <summary>Scenario</summary>
 
@@ -1570,7 +1570,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-77: If the merged agreement breaks an agreement-level rule, then both v2 SKU routes shall answer 422
+### UTAC-77: If the merged agreement breaks an agreement-level rule, then both v2 SKU routes shall answer 422
 <details>
 <summary>Scenario</summary>
 
@@ -1581,7 +1581,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-78: If one SKU of the merged agreement breaks a SKU-level rule, then the v2 listing shall report only that SKU in `data.errors` and keep the others in `successes`
+### UTAC-78: If one SKU of the merged agreement breaks a SKU-level rule, then the v2 listing shall report only that SKU in `data.errors` and keep the others in `successes`
 <details>
 <summary>Scenario</summary>
 
@@ -1592,7 +1592,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-79: A v2 SKU request with `contractMerge2=true` and one without it shall never share a cache entry
+### UTAC-79: A v2 SKU request with `contractMerge2=true` and one without it shall never share a cache entry
 <details>
 <summary>Scenario</summary>
 
@@ -1602,7 +1602,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-80: If a v2 SKU route is called for a non-Protheus ERP, then it shall answer exactly as today, with and without `contractMerge2`
+### UTAC-80: If a v2 SKU route is called for a non-Protheus ERP, then it shall answer exactly as today, with and without `contractMerge2`
 <details>
 <summary>Scenario</summary>
 
@@ -1612,7 +1612,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-81: When the shadow test runs, its report shall list each agreement's v2 offers diff between the v2 listing with and without `contractMerge2`
+### UTAC-81: When the shadow test runs, its report shall list each agreement's v2 offers diff between the v2 listing with and without `contractMerge2`
 <details>
 <summary>Scenario</summary>
 
@@ -1622,7 +1622,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-82: When a Bonificado bonifies a SKU, the v2 listing with `contractMerge2=true` shall give that SKU's offer the Venda's legacy id
+### UTAC-82: When a Bonificado bonifies a SKU, the v2 listing with `contractMerge2=true` shall give that SKU's offer the Venda's legacy id
 <details>
 <summary>Scenario</summary>
 
@@ -1632,7 +1632,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-83: When the v2 listing is called with `contractMerge2=true`, it shall explode every kit into offers whatever the brand's unpacking flags
+### UTAC-83: When the v2 listing is called with `contractMerge2=true`, it shall explode every kit into offers whatever the brand's unpacking flags
 <details>
 <summary>Scenario</summary>
 
@@ -1642,7 +1642,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-84: When a standalone SKU is sold in the Venda with one grade and bonified in the Bonificado with another, the v1 SKU routes shall still reject the agreement
+### UTAC-84: When a standalone SKU is sold in the Venda with one grade and bonified in the Bonificado with another, the v1 SKU routes shall still reject the agreement
 <details>
 <summary>Scenario</summary>
 
@@ -1653,7 +1653,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-85: If one SKU of the merged agreement breaks a SKU-level rule, then the v2 detail of that SKU shall answer 400
+### UTAC-85: If one SKU of the merged agreement breaks a SKU-level rule, then the v2 detail of that SKU shall answer 400
 <details>
 <summary>Scenario</summary>
 
@@ -1663,7 +1663,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-86: If a SKU has a blank or out-of-range `targetUser`, then the v2 listing shall drop only that SKU
+### UTAC-86: If a SKU has a blank or out-of-range `targetUser`, then the v2 listing shall drop only that SKU
 <details>
 <summary>Scenario</summary>
 
@@ -1673,7 +1673,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-87: When the GAMA v2 listing is called with `contractMerge2=true`, it shall build every offerId on the Venda's legacy id
+### UTAC-87: When the GAMA v2 listing is called with `contractMerge2=true`, it shall build every offerId on the Venda's legacy id
 <details>
 <summary>Scenario</summary>
 
@@ -1683,7 +1683,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-88: If a SKU breaks a merge rule, then the v2 listing shall report it with the merge rule's code only, never with a code from the v2 offer build
+### UTAC-88: If a SKU breaks a merge rule, then the v2 listing shall report it with the merge rule's code only, never with a code from the v2 offer build
 <details>
 <summary>Scenario</summary>
 
@@ -1694,7 +1694,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-89: If a v2 SKU route with `contractMerge2=true` is called with a B2C Remessa or Bonificado legacy id, then it shall answer 422 with `AGREEMENT_NOT_SALES_LEGACY_ID`
+### UTAC-89: If a v2 SKU route with `contractMerge2=true` is called with a B2C Remessa or Bonificado legacy id, then it shall answer 422 with `AGREEMENT_NOT_SALES_LEGACY_ID`
 <details>
 <summary>Scenario</summary>
 
@@ -1704,7 +1704,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-90: The OpenAPI shall declare `contractMerge2` as an optional boolean query parameter on both v2 SKU paths
+### UTAC-90: The OpenAPI shall declare `contractMerge2` as an optional boolean query parameter on both v2 SKU paths
 <details>
 <summary>Scenario</summary>
 
@@ -1714,7 +1714,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-91: When a v2 SKU route answers an agreement-level rejection through the API Gateway, the caller shall receive 422 with the `SalesAgreementRejected` body, not 500
+### UTAC-91: When a v2 SKU route answers an agreement-level rejection through the API Gateway, the caller shall receive 422 with the `SalesAgreementRejected` body, not 500
 <details>
 <summary>Scenario</summary>
 
@@ -1724,7 +1724,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-92: The cache-key guard test shall fail when `contractMerge2` is missing from the `cacheKeyParameters` of either v2 SKU GET
+### UTAC-92: The cache-key guard test shall fail when `contractMerge2` is missing from the `cacheKeyParameters` of either v2 SKU GET
 <details>
 <summary>Scenario</summary>
 
@@ -1734,7 +1734,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-93: If a kit line breaks a SKU-level rule, then the v2 listing shall report one `data.errors` entry per affected SKU, so a kit with only shrinked children gets 1 entry, keyed on the kit SKU
+### UTAC-93: If a kit line breaks a SKU-level rule, then the v2 listing shall report one `data.errors` entry per affected SKU, so a kit with only shrinked children gets 1 entry, keyed on the kit SKU
 <details>
 <summary>Scenario</summary>
 
@@ -1744,7 +1744,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-94: If a kit line breaks a SKU-level rule, then the v2 detail of that kit SKU shall answer 400
+### UTAC-94: If a kit line breaks a SKU-level rule, then the v2 detail of that kit SKU shall answer 400
 <details>
 <summary>Scenario</summary>
 
@@ -1754,7 +1754,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-95: If a kit line breaks a SKU-level rule, then a non-shrinked child of that kit also present standalone shall be dropped too
+### UTAC-95: If a kit line breaks a SKU-level rule, then a non-shrinked child of that kit also present standalone shall be dropped too
 <details>
 <summary>Scenario</summary>
 
@@ -1765,7 +1765,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-96: When a 2027 B2B Venda is read on the v2 listing with `contractMerge2=true`, it shall build the offers from that Venda alone
+### UTAC-96: When a 2027 B2B Venda is read on the v2 listing with `contractMerge2=true`, it shall build the offers from that Venda alone
 <details>
 <summary>Scenario</summary>
 
@@ -1775,7 +1775,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-97: When a BETA 2027 B2C agreement is read on the v2 listing with `contractMerge2=true`, it shall build the offers from the merged agreement
+### UTAC-97: When a BETA 2027 B2C agreement is read on the v2 listing with `contractMerge2=true`, it shall build the offers from the merged agreement
 <details>
 <summary>Scenario</summary>
 
@@ -1785,7 +1785,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-98: When a 2026 agreement is read on a v2 SKU route with `contractMerge2=true`, it shall answer exactly as today
+### UTAC-98: When a 2026 agreement is read on a v2 SKU route with `contractMerge2=true`, it shall answer exactly as today
 <details>
 <summary>Scenario</summary>
 
@@ -1795,7 +1795,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-99: When another SKU of the merged agreement breaks a SKU-level rule, the v2 detail of a SKU that breaks no rule shall answer 200
+### UTAC-99: When another SKU of the merged agreement breaks a SKU-level rule, the v2 detail of a SKU that breaks no rule shall answer 200
 <details>
 <summary>Scenario</summary>
 
@@ -1805,7 +1805,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-100: If a SKU has a blank or out-of-range `targetUser`, then the v2 listing shall still report the later rules' violations on the other SKUs
+### UTAC-100: If a SKU has a blank or out-of-range `targetUser`, then the v2 listing shall still report the later rules' violations on the other SKUs
 <details>
 <summary>Scenario</summary>
 
@@ -1816,7 +1816,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-101: If a kit line breaks a SKU-level rule, then the v2 listing shall return no offer through that kit
+### UTAC-101: If a kit line breaks a SKU-level rule, then the v2 listing shall return no offer through that kit
 <details>
 <summary>Scenario</summary>
 
@@ -1826,7 +1826,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-102: When an GAMA 2027 B2C agreement is read on the v2 listing with `contractMerge2=true`, it shall build the offers from the merged agreement
+### UTAC-102: When an GAMA 2027 B2C agreement is read on the v2 listing with `contractMerge2=true`, it shall build the offers from the merged agreement
 <details>
 <summary>Scenario</summary>
 
@@ -1836,7 +1836,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-103: If a fetched 2027+ contract lacks a mandatory field, then both v2 SKU routes shall answer 422 with `AGREEMENT_PROTHEUS_MANDATORY_FIELD_MISSING`
+### UTAC-103: If a fetched 2027+ contract lacks a mandatory field, then both v2 SKU routes shall answer 422 with `AGREEMENT_PROTHEUS_MANDATORY_FIELD_MISSING`
 <details>
 <summary>Scenario</summary>
 
@@ -1847,7 +1847,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-104: If a contract fetch fails on the v2 listing, then the listing shall answer 422 without retrying the fetch
+### UTAC-104: If a contract fetch fails on the v2 listing, then the listing shall answer 422 without retrying the fetch
 <details>
 <summary>Scenario</summary>
 
@@ -1860,7 +1860,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-105: If a contract fetch keeps failing on the v2 detail, then the detail shall answer 422 after its default retry
+### UTAC-105: If a contract fetch keeps failing on the v2 detail, then the detail shall answer 422 after its default retry
 <details>
 <summary>Scenario</summary>
 
@@ -1872,7 +1872,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-106: While the `isSupplementary` flag is on, a standalone SKU sold in the Venda with one grade and bonified in the Bonificado with another shall still give 2 offers on the v2 listing
+### UTAC-106: While the `isSupplementary` flag is on, a standalone SKU sold in the Venda with one grade and bonified in the Bonificado with another shall still give 2 offers on the v2 listing
 <details>
 <summary>Scenario</summary>
 
@@ -1886,7 +1886,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-107: If a kit line breaks a SKU-level rule, then a shrinked child of that kit also present standalone shall keep its own offer
+### UTAC-107: If a kit line breaks a SKU-level rule, then a shrinked child of that kit also present standalone shall keep its own offer
 <details>
 <summary>Scenario</summary>
 
@@ -1897,7 +1897,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-108: If a kit line breaks a SKU-level rule, then each non-shrinked child of that kit shall get its own `data.errors` entry on the v2 listing and a 400 on its v2 detail
+### UTAC-108: If a kit line breaks a SKU-level rule, then each non-shrinked child of that kit shall get its own `data.errors` entry on the v2 listing and a 400 on its v2 detail
 <details>
 <summary>Scenario</summary>
 
@@ -1909,7 +1909,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
-### AC-109: While the `isSupplementary` flag is on, a grade-clash SKU whose Venda and Bonificado lines differ in `isSupplementary` shall take the Venda line's value on the v2 listing
+### UTAC-109: While the `isSupplementary` flag is on, a grade-clash SKU whose Venda and Bonificado lines differ in `isSupplementary` shall take the Venda line's value on the v2 listing
 <details>
 <summary>Scenario</summary>
 
@@ -1927,7 +1927,7 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand scripts, the replay after an enablement or rollback, and the shadow test report.
 
-### AC-53: When the fake webhook upsert script runs without the post flag, it shall print the exact webhook requests and post nothing
+### UTAC-53: When the fake webhook upsert script runs without the post flag, it shall print the exact webhook requests and post nothing
 <details>
 <summary>Scenario</summary>
 
@@ -1937,7 +1937,7 @@ Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand
 
 </details>
 
-### AC-54: When the replay runs with the post flag after an enablement, it shall post one fake webhook upsert per 2027 B2C agreement to the brand's webhook, matching the shadow test report's ADD/UPDATE counts
+### UTAC-54: When the replay runs with the post flag after an enablement, it shall post one fake webhook upsert per 2027 B2C agreement to the brand's webhook, matching the shadow test report's ADD/UPDATE counts
 <details>
 <summary>Scenario</summary>
 
@@ -1949,7 +1949,7 @@ Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand
 
 </details>
 
-### AC-55: When the shadow test runs, it shall produce a per-agreement report with the success or rejection code, the ADD/UPDATE/REMOVE counts against the stored snapshot, and each call's HTTP status and duration
+### UTAC-55: When the shadow test runs, it shall produce a per-agreement report with the success or rejection code, the ADD/UPDATE/REMOVE counts against the stored snapshot, and each call's HTTP status and duration
 <details>
 <summary>Scenario</summary>
 
@@ -1962,7 +1962,7 @@ Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand
 
 </details>
 
-### AC-56: If a CNPJ from CNPJs by brand has no 2027 B2C agreement, then agreements by CNPJ shall report it and skip it
+### UTAC-56: If a CNPJ from CNPJs by brand has no 2027 B2C agreement, then agreements by CNPJ shall report it and skip it
 <details>
 <summary>Scenario</summary>
 
@@ -1972,7 +1972,7 @@ Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand
 
 </details>
 
-### AC-57: When agreements by CNPJ runs with a given concurrency, it shall never have more GETs in flight than that concurrency
+### UTAC-57: When agreements by CNPJ runs with a given concurrency, it shall never have more GETs in flight than that concurrency
 <details>
 <summary>Scenario</summary>
 
@@ -1982,7 +1982,7 @@ Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand
 
 </details>
 
-### AC-58: Where a brand's rollback deploy is live, the replay shall post fake webhook upserts that produce REMOVE for the teacher SKUs once the cache TTL has expired
+### UTAC-58: Where a brand's rollback deploy is live, the replay shall post fake webhook upserts that produce REMOVE for the teacher SKUs once the cache TTL has expired
 <details>
 <summary>Scenario</summary>
 
@@ -1992,7 +1992,7 @@ Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand
 
 </details>
 
-### AC-59: When the replay is re-run after a crash midway, the re-run shall be safe because a re-post re-diffs against the snapshot
+### UTAC-59: When the replay is re-run after a crash midway, the re-run shall be safe because a re-post re-diffs against the snapshot
 <details>
 <summary>Scenario</summary>
 
@@ -2002,7 +2002,7 @@ Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand
 
 </details>
 
-### AC-60: Where the cache TTL has not ended after an enablement or rollback, the replay run shall be an operator-owned step that the replay does not check
+### UTAC-60: Where the cache TTL has not ended after an enablement or rollback, the replay run shall be an operator-owned step that the replay does not check
 <details>
 <summary>Scenario</summary>
 
@@ -2012,7 +2012,7 @@ Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand
 
 </details>
 
-### AC-61: If the GET for one CNPJ times out or returns 5xx, then agreements by CNPJ shall report it, continue with the rest and exit non-zero
+### UTAC-61: If the GET for one CNPJ times out or returns 5xx, then agreements by CNPJ shall report it, continue with the rest and exit non-zero
 **Covers:** F6
 <details>
 <summary>Scenario</summary>
@@ -2023,7 +2023,7 @@ Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand
 
 </details>
 
-### AC-62: If CNPJs by brand finds no Account for the brand with the post flag set, then the replay shall post nothing and exit non-zero
+### UTAC-62: If CNPJs by brand finds no Account for the brand with the post flag set, then the replay shall post nothing and exit non-zero
 <details>
 <summary>Scenario</summary>
 
@@ -2033,7 +2033,7 @@ Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand
 
 </details>
 
-### AC-63: If CNPJs by brand fails or times out on the CRM query, then the replay shall post nothing, report the error and exit non-zero
+### UTAC-63: If CNPJs by brand fails or times out on the CRM query, then the replay shall post nothing, report the error and exit non-zero
 <details>
 <summary>Scenario</summary>
 
@@ -2047,7 +2047,7 @@ Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand
 
 Covers the contract tests for the new OpenAPI wording and error shapes, and the logging of requests the v2 algorithm serves.
 
-### AC-64: The contract tests shall cover the OpenAPI `isBonification` wording, the `bonused` wording for GAMA and the new error shapes
+### UTAC-64: The contract tests shall cover the OpenAPI `isBonification` wording, the `bonused` wording for GAMA and the new error shapes
 <details>
 <summary>Scenario</summary>
 
@@ -2057,7 +2057,7 @@ Covers the contract tests for the new OpenAPI wording and error shapes, and the 
 
 </details>
 
-### AC-65: When the v2 algorithm serves a listing or v1 SKU route request, the endpoint shall log one info line after extending the log context with `transactionId`, `cnpj` and `agreementId`
+### UTAC-65: When the v2 algorithm serves a listing or v1 SKU route request, the endpoint shall log one info line after extending the log context with `transactionId`, `cnpj` and `agreementId`
 <details>
 <summary>Scenario</summary>
 
@@ -2071,7 +2071,7 @@ Covers the contract tests for the new OpenAPI wording and error shapes, and the 
 
 Covers the flag-off behavior of the v2 algorithm's B2C 2027+ merge; the flag-on behavior is in the placement and SKU field criteria above.
 
-### AC-66: While the flag is off, the v2 algorithm's B2C 2027+ merge shall infer `isSupplementary` from where the student SKU is bonused, output that value and skip the misplaced-SKU validation
+### UTAC-66: While the flag is off, the v2 algorithm's B2C 2027+ merge shall infer `isSupplementary` from where the student SKU is bonused, output that value and skip the misplaced-SKU validation
 <details>
 <summary>Scenario</summary>
 
@@ -2086,7 +2086,7 @@ Covers the flag-off behavior of the v2 algorithm's B2C 2027+ merge; the flag-on 
 
 </details>
 
-### AC-67: While the flag is off, if a student SKU is bonused in both the Venda and the Bonificado, then the agreement shall be rejected with `AGREEMENT_SKU_LINES_CONFLICT`
+### UTAC-67: While the flag is off, if a student SKU is bonused in both the Venda and the Bonificado, then the agreement shall be rejected with `AGREEMENT_SKU_LINES_CONFLICT`
 <details>
 <summary>Scenario</summary>
 
@@ -2097,7 +2097,7 @@ Covers the flag-off behavior of the v2 algorithm's B2C 2027+ merge; the flag-on 
 
 </details>
 
-### AC-68: Where BKO calls the sales-agreement GETs with its own API key, the API Gateway shall authorize the request, and the existing serverless caller key shall keep working unchanged
+### UTAC-68: Where BKO calls the sales-agreement GETs with its own API key, the API Gateway shall authorize the request, and the existing serverless caller key shall keep working unchanged
 <details>
 <summary>Scenario</summary>
 
@@ -2108,7 +2108,7 @@ Covers the flag-off behavior of the v2 algorithm's B2C 2027+ merge; the flag-on 
 
 </details>
 
-### AC-69: If BKO's API key exceeds its usage-plan rate or burst limit, then the API Gateway shall answer 429 for BKO only
+### UTAC-69: If BKO's API key exceeds its usage-plan rate or burst limit, then the API Gateway shall answer 429 for BKO only
 <details>
 <summary>Scenario</summary>
 
@@ -2119,7 +2119,7 @@ Covers the flag-off behavior of the v2 algorithm's B2C 2027+ merge; the flag-on 
 
 </details>
 
-### AC-70: After `contractMerge2` is retired, the GET endpoints shall return the v2 algorithm (merged) result for every 2027+ ALFA, BETA or GAMA agreement without the `contractMerge2` querystring
+### UTAC-70: After `contractMerge2` is retired, the GET endpoints shall return the v2 algorithm (merged) result for every 2027+ ALFA, BETA or GAMA agreement without the `contractMerge2` querystring
 <details>
 <summary>Scenario</summary>
 
@@ -2132,7 +2132,7 @@ Covers the flag-off behavior of the v2 algorithm's B2C 2027+ merge; the flag-on 
 
 </details>
 
-### AC-71: If a fetched 2027+ contract lacks a mandatory field, then the agreement shall be rejected on the v1 routes, events and orders with `AGREEMENT_PROTHEUS_MANDATORY_FIELD_MISSING` before any later rule runs
+### UTAC-71: If a fetched 2027+ contract lacks a mandatory field, then the agreement shall be rejected on the v1 routes, events and orders with `AGREEMENT_PROTHEUS_MANDATORY_FIELD_MISSING` before any later rule runs
 **Covers:** F5
 <details>
 <summary>Scenario</summary>

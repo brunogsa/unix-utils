@@ -50,7 +50,7 @@ N/A - no new external integration.
 
 #### Happy path
 
-### AC-1: When the operator requests an export, the system shall stream the file
+### UTAC-1: When the operator requests an export, the system shall stream the file
 <details>
 <summary>Scenario</summary>
 
@@ -62,7 +62,7 @@ N/A - no new external integration.
 
 #### Corner cases
 
-### AC-2: When the batch is empty, the system shall return an empty file
+### UTAC-2: When the batch is empty, the system shall return an empty file
 <details>
 <summary>Scenario</summary>
 
@@ -74,7 +74,7 @@ N/A - no new external integration.
 
 #### Failure modes
 
-### AC-3: If the batch exceeds the row cap, then the system shall reject the export
+### UTAC-3: If the batch exceeds the row cap, then the system shall reject the export
 <details>
 <summary>Scenario</summary>
 
@@ -183,7 +183,7 @@ def test_should_not_block_the_stop_hook_on_a_clean_new_shape_pair(tmp_path):
 def test_should_block_the_stop_hook_when_an_ac_loses_its_test_design_annotation(tmp_path):
     install_checker(tmp_path)
     write_spec(tmp_path)
-    drifted = PLAN_FILE.read_text().replace("// AC-3 T2", "// T2", 1)
+    drifted = PLAN_FILE.read_text().replace("// UTAC-3 T2", "// T2", 1)
     (tmp_path / "plan_widget.md").write_text(drifted)
     result = run(tmp_path, sys.executable, STOP_HOOK, cwd=tmp_path, stdin="{}")
     assert json.loads(result.stdout)["decision"] == "block"

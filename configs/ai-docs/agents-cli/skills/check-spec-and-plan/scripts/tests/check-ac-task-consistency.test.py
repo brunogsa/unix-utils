@@ -38,8 +38,8 @@ CONSISTENT_DESIGN = """\
 // planning-chain
 describe("fixture", () => {
   // Happy cases
-  it("should write one Linear issue per plan PR");            // AC-1 T1
-  it("should keep the named PR draft in existing-PR mode");   // AC-2 T1 T2
+  it("should write one Linear issue per plan PR");            // UTAC-1 T1
+  it("should keep the named PR draft in existing-PR mode");   // UTAC-2 T1 T2
 });
 ```
 """
@@ -59,8 +59,8 @@ CONSISTENT_DETAILS = """\
 <summary>Task 1 - Export the plan PRs to Linear</summary>
 
 **Testable Acceptance criteria**:
-- AC-1
-- AC-2
+- UTAC-1
+- UTAC-2
 
 </details>
 
@@ -68,7 +68,7 @@ CONSISTENT_DETAILS = """\
 <summary>Task 2 - Recompose the existing PR body</summary>
 
 **Testable Acceptance criteria**:
-- AC-2
+- UTAC-2
 
 </details>
 """
@@ -78,8 +78,8 @@ ONE_LACKING_DETAILS = """\
 <summary>Task 1 - Export the plan PRs to Linear</summary>
 
 **Testable Acceptance criteria**:
-- AC-1
-- AC-2
+- UTAC-1
+- UTAC-2
 
 </details>
 
@@ -87,7 +87,7 @@ ONE_LACKING_DETAILS = """\
 <summary>Task 2 - Recompose the existing PR body</summary>
 
 **Testable Acceptance criteria**:
-- AC-9
+- UTAC-9
 
 </details>
 """
@@ -101,7 +101,7 @@ SINGLE_TASK = """\
 SINGLE_ROW_DESIGN = """\
 ```
 describe("fixture", () => {
-  it("should write one Linear issue per plan PR");            // AC-1 T1
+  it("should write one Linear issue per plan PR");            // UTAC-1 T1
 });
 ```
 """
@@ -188,7 +188,22 @@ def test_fails_when_a_row_cites_an_ac_its_tasks_details_entry_does_not_declare(
     expected_line = _line_of(plan, "existing-PR mode")
     result = _run(str(plan))
     assert result.returncode == 1
-    assert f"line {expected_line}: T2 lacks AC-2" in result.stderr
+    assert f"line {expected_line}: T2 lacks UTAC-2" in result.stderr
+
+
+def test_fails_when_a_tasks_tests_cover_a_delivery_criterion_its_criteria_field_never_declares(
+    tmp_path,
+):
+    plan = _write_plan(
+        tmp_path,
+        design_body=CONSISTENT_DESIGN.replace("// UTAC-1 T1", "// DTAC-3 T1"),
+        task_body=CONSISTENT_TASKS,
+        details_body=CONSISTENT_DETAILS,
+    )
+    expected_line = _line_of(plan, "one Linear issue per plan PR")
+    result = _run(str(plan))
+    assert result.returncode == 1
+    assert f"line {expected_line}: T1 lacks DTAC-3" in result.stderr
 
 
 GAPPED_FIELD_DETAILS = """\
@@ -196,13 +211,13 @@ GAPPED_FIELD_DETAILS = """\
 <summary>Task 1 - Export the plan PRs to Linear</summary>
 
 **Testable Acceptance criteria**:
-- AC-1: Each plan PR becomes one Linear issue, titled after the PR and linked back to it.
+- UTAC-1: Each plan PR becomes one Linear issue, titled after the PR and linked back to it.
   - the issue keeps the PR's own labels;
   - the issue names the PR's base branch.
 
   A PR already exported is matched by its link and updated in place.
 
-- AC-2: An existing PR stays a draft.
+- UTAC-2: An existing PR stays a draft.
 
 **Files**: `scripts/export.sh`
 
@@ -212,7 +227,7 @@ GAPPED_FIELD_DETAILS = """\
 <summary>Task 2 - Recompose the existing PR body</summary>
 
 **Testable Acceptance criteria**:
-- AC-2
+- UTAC-2
 
 </details>
 """
@@ -222,9 +237,9 @@ NEXT_FIELD_DETAILS = """\
 <summary>Task 1 - Export the plan PRs to Linear</summary>
 
 **Testable Acceptance criteria**:
-- AC-1
+- UTAC-1
 **Verification**:
-- AC-2 is checked by hand on one exported issue.
+- UTAC-2 is checked by hand on one exported issue.
 
 </details>
 
@@ -232,7 +247,7 @@ NEXT_FIELD_DETAILS = """\
 <summary>Task 2 - Recompose the existing PR body</summary>
 
 **Testable Acceptance criteria**:
-- AC-2
+- UTAC-2
 
 </details>
 """
@@ -263,13 +278,13 @@ def test_ends_the_criteria_field_at_the_next_field_marker_even_without_a_blank_l
     expected_line = _line_of(plan, "existing-PR mode")
     result = _run(str(plan))
     assert result.returncode == 1
-    assert f"line {expected_line}: T1 lacks AC-2" in result.stderr
+    assert f"line {expected_line}: T1 lacks UTAC-2" in result.stderr
 
 
 PASSING_MENTION_DESIGN = """\
 ```
 describe("fixture", () => {
-  it("should write one Linear issue per plan PR");            // AC-2 T1
+  it("should write one Linear issue per plan PR");            // UTAC-2 T1
 });
 ```
 """
@@ -279,8 +294,8 @@ PASSING_MENTION_DETAILS = """\
 <summary>Task 1 - Export the plan PRs to Linear</summary>
 
 **Testable Acceptance criteria**:
-- AC-1: the export writes one issue, the premise of AC-2.
-- Reads through AC-3 and AC-4 without declaring them.
+- UTAC-1: the export writes one issue, the premise of UTAC-2.
+- Reads through UTAC-3 and UTAC-4 without declaring them.
 
 </details>
 """
@@ -290,7 +305,7 @@ LIST_DECLARATION_DETAILS = """\
 <summary>Task 1 - Export the plan PRs to Linear</summary>
 
 **Testable Acceptance criteria**:
-- AC-1, AC-2: the export writes one issue per plan PR.
+- UTAC-1, UTAC-2: the export writes one issue per plan PR.
 
 </details>
 """
@@ -308,7 +323,7 @@ def test_fails_when_a_row_cites_an_ac_the_task_only_mentions_in_passing(
     expected_line = _line_of(plan, "should write one Linear issue")
     result = _run(str(plan))
     assert result.returncode == 1
-    assert f"line {expected_line}: T1 lacks AC-2" in result.stderr
+    assert f"line {expected_line}: T1 lacks UTAC-2" in result.stderr
 
 
 def test_counts_every_id_in_a_leading_comma_list_as_declared(tmp_path):
@@ -326,9 +341,9 @@ PARAMETERIZED_DESIGN = """\
 ```
 describe("fixture", () => {
   // Happy cases
-  it.each(["draft", "ready"])("should write one Linear issue per %s plan PR"); // AC-1 T1
+  it.each(["draft", "ready"])("should write one Linear issue per %s plan PR"); // UTAC-1 T1
   it.each(["title", "body"])(
-    "should keep the named PR %s in existing-PR mode"); // AC-2 T2
+    "should keep the named PR %s in existing-PR mode"); // UTAC-2 T2
 });
 ```
 """
@@ -360,7 +375,7 @@ def test_reports_a_two_line_parameterized_row_mismatch_at_its_title_line(
     expected_line = _line_of(plan, "existing-PR mode")
     result = _run(str(plan))
     assert result.returncode == 1, result.stderr
-    assert f"line {expected_line}: T2 lacks AC-2" in result.stderr
+    assert f"line {expected_line}: T2 lacks UTAC-2" in result.stderr
 
 
 def test_does_not_flag_the_row_tasks_that_do_declare_the_cited_ac(tmp_path):
@@ -375,7 +390,7 @@ def test_does_not_flag_the_row_tasks_that_do_declare_the_cited_ac(tmp_path):
 
 
 def test_fails_when_a_row_cites_a_task_that_has_no_heading(tmp_path):
-    design = SINGLE_ROW_DESIGN.replace("// AC-1 T1", "// AC-1 T9")
+    design = SINGLE_ROW_DESIGN.replace("// UTAC-1 T1", "// UTAC-1 T9")
     plan = _write_plan(
         tmp_path,
         design_body=design,
@@ -389,7 +404,7 @@ def test_fails_when_a_row_cites_a_task_that_has_no_heading(tmp_path):
 
 
 def test_reports_a_cited_task_with_no_criteria_field_once_per_row(tmp_path):
-    design = SINGLE_ROW_DESIGN.replace("// AC-1 T1", "// AC-1 AC-2 T1")
+    design = SINGLE_ROW_DESIGN.replace("// UTAC-1 T1", "// UTAC-1 UTAC-2 T1")
     details_no_ac_field = (
         "<details>\n"
         "<summary>Task 1 - Export the plan PRs to Linear</summary>\n\n"
@@ -431,7 +446,7 @@ def test_flags_a_cited_ac_when_the_tasks_details_entry_names_no_ac_at_all(
     )
     result = _run(str(plan))
     assert result.returncode == 1
-    assert "T1 lacks AC-1" in result.stderr
+    assert "T1 lacks UTAC-1" in result.stderr
 
 
 def test_ignores_a_task_heading_outside_the_task_breakdown(tmp_path):
@@ -443,7 +458,7 @@ def test_ignores_a_task_heading_outside_the_task_breakdown(tmp_path):
         trailer=(
             "\n## Technical Decisions\n\n"
             "### 1. A same-numbered heading elsewhere\n\n"
-            "**Testable Acceptance criteria**:\n- AC-9\n"
+            "**Testable Acceptance criteria**:\n- UTAC-9\n"
         ),
     )
     result = _run(str(plan))
@@ -451,7 +466,7 @@ def test_ignores_a_task_heading_outside_the_task_breakdown(tmp_path):
 
 
 def test_passes_trivially_when_no_row_carries_an_annotation(tmp_path):
-    design = SINGLE_ROW_DESIGN.replace("            // AC-1 T1", "")
+    design = SINGLE_ROW_DESIGN.replace("            // UTAC-1 T1", "")
     plan = _write_plan(
         tmp_path,
         design_body=design,
@@ -470,8 +485,8 @@ def test_fails_when_a_task_breakdown_entry_has_no_task_details_entry(
         "<details>\n"
         "<summary>Task 1 - Export the plan PRs to Linear</summary>\n\n"
         "**Testable Acceptance criteria**:\n"
-        "- AC-1\n"
-        "- AC-2\n\n"
+        "- UTAC-1\n"
+        "- UTAC-2\n\n"
         "</details>\n"
     )
     plan = _write_plan(
@@ -675,7 +690,7 @@ def test_still_fails_on_a_task_without_a_task_details_entry_when_the_test_design
         "<details>\n"
         "<summary>Task 1 - Export the plan PRs to Linear</summary>\n\n"
         "**Testable Acceptance criteria**:\n"
-        "- AC-1\n\n"
+        "- UTAC-1\n\n"
         "</details>\n"
     )
     plan = _write_plan(
@@ -712,9 +727,9 @@ def test_reports_a_wrapped_row_mismatch_at_its_title_line_after_a_tilde_fence_wh
     design = TILDE_OPENER_EXAMPLE + "\n" + (
         "```\n"
         'describe("fixture", () => {\n'
-        '  it("should write one Linear issue per plan PR");            // AC-1 T1\n'
+        '  it("should write one Linear issue per plan PR");            // UTAC-1 T1\n'
         '  it.each(["title", "body"])(\n'
-        '    "should keep the named PR %s in existing-PR mode"); // AC-2 T2\n'
+        '    "should keep the named PR %s in existing-PR mode"); // UTAC-2 T2\n'
         "});\n"
         "```\n"
     )
@@ -727,7 +742,7 @@ def test_reports_a_wrapped_row_mismatch_at_its_title_line_after_a_tilde_fence_wh
     expected_line = _line_of(plan, "existing-PR mode")
     result = _run(str(plan))
     assert result.returncode == 1, result.stderr
-    assert f"line {expected_line}: T2 lacks AC-2" in result.stderr
+    assert f"line {expected_line}: T2 lacks UTAC-2" in result.stderr
     assert "T1 lacks" not in result.stderr
 
 

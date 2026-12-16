@@ -14,8 +14,8 @@ def row(title, suite, group, ac_tokens, task_tokens):
     return f"{title}\t{suite} > {group} > {title}\t{ac_tokens}\t{task_tokens}"
 
 
-PERSIST_ROW = row(PERSIST_TITLE, "AgreementSyncUseCase", "happy", "AC-1", "T3")
-DLQ_ROW = row(DLQ_TITLE, "AgreementSyncUseCase", "failure", "AC-4", "T5")
+PERSIST_ROW = row(PERSIST_TITLE, "AgreementSyncUseCase", "happy", "UTAC-1", "T3")
+DLQ_ROW = row(DLQ_TITLE, "AgreementSyncUseCase", "failure", "UTAC-4", "T5")
 
 
 def write_plan(tmp_path, name, design_body):
@@ -39,7 +39,7 @@ class TestAnnotations:
 ```
 describe("AgreementSyncUseCase", () => {{
   // Happy cases
-  it("{PERSIST_TITLE}");   // AC-1 T3
+  it("{PERSIST_TITLE}");   // UTAC-1 T3
 }});
 ```""", "single-annotation")
 
@@ -51,29 +51,29 @@ describe("AgreementSyncUseCase", () => {{
 ```
 describe("AgreementSyncUseCase", () => {{
   // Happy cases
-  it("{title}");   // AC-1 AC-2 T3 T4
+  it("{title}");   // UTAC-1 UTAC-2 T3 T4
 }});
 ```""", "multi-token")
 
-        assert rows(result) == row(title, "AgreementSyncUseCase", "happy", "AC-1 AC-2", "T3 T4")
+        assert rows(result) == row(title, "AgreementSyncUseCase", "happy", "UTAC-1 UTAC-2", "T3 T4")
 
     def test_should_keep_every_digit_of_a_two_digit_task_token(self, tmp_path):
         result = annotations(tmp_path, f"""\
 ```
 describe("AgreementSyncUseCase", () => {{
   // Happy cases
-  it("{PERSIST_TITLE}");   // AC-1 T12
+  it("{PERSIST_TITLE}");   // UTAC-1 T12
 }});
 ```""", "two-digit-task")
 
-        assert rows(result) == row(PERSIST_TITLE, "AgreementSyncUseCase", "happy", "AC-1", "T12")
+        assert rows(result) == row(PERSIST_TITLE, "AgreementSyncUseCase", "happy", "UTAC-1", "T12")
 
     def test_should_ignore_the_on_demand_tag_when_extracting_ac_and_task_tokens(self, tmp_path):
         result = annotations(tmp_path, f"""\
 ```
 describe("AgreementSyncUseCase", () => {{
   // Failure scenarios
-  it("{DLQ_TITLE}");     // AC-4 T5 [on-demand]
+  it("{DLQ_TITLE}");     // UTAC-4 T5 [on-demand]
 }});
 ```""", "on-demand-tag")
 
@@ -101,11 +101,11 @@ describe("check-thing", () => {
 ```
 describe("AgreementSyncUseCase", () => {{
   // Failure scenarios
-  it("{title}", {{ expectFailure: true }});   // AC-2 T4
+  it("{title}", {{ expectFailure: true }});   // UTAC-2 T4
 }});
 ```""", "two-arg-it")
 
-        assert rows(result) == row(title, "AgreementSyncUseCase", "failure", "AC-2", "T4")
+        assert rows(result) == row(title, "AgreementSyncUseCase", "failure", "UTAC-2", "T4")
 
     def test_should_print_no_designed_test_row_for_a_prose_ac_direct_coder_review_marker(self, tmp_path):
         title = "should print the retry reminder when the session resumes"
@@ -113,12 +113,12 @@ describe("AgreementSyncUseCase", () => {{
 ```
 describe("ReminderHook", () => {{
   // Happy cases
-  it("{title}");   // AC-1 T2
-  // AC-2 - prose, verified by direct-coder diff review, no test
+  it("{title}");   // UTAC-1 T2
+  // UTAC-2 - prose, verified by direct-coder diff review, no test
 }});
 ```""", "prose-marker")
 
-        assert rows(result) == row(title, "ReminderHook", "happy", "AC-1", "T2")
+        assert rows(result) == row(title, "ReminderHook", "happy", "UTAC-1", "T2")
 
 
 class TestParameterizedTests:
@@ -128,11 +128,11 @@ class TestParameterizedTests:
 ```
 describe("AgreementSyncUseCase", () => {{
   // Failure scenarios
-  it.each(["modeloNegocio", "tipoContrato"])("{title}"); // AC-10 T4
+  it.each(["modeloNegocio", "tipoContrato"])("{title}"); // UTAC-10 T4
 }});
 ```""", "it-each-single-line")
 
-        assert rows(result) == row(title, "AgreementSyncUseCase", "failure", "AC-10", "T4")
+        assert rows(result) == row(title, "AgreementSyncUseCase", "failure", "UTAC-10", "T4")
 
     def test_should_extract_a_parameterized_title_that_sits_on_the_line_after_its_cases(self, tmp_path):
         result = annotations(tmp_path, f"""\
@@ -140,11 +140,11 @@ describe("AgreementSyncUseCase", () => {{
 describe("AgreementSyncUseCase", () => {{
   // Failure scenarios
   it.each(["price", "discount", "targetUser"])(
-    "{CONFLICT_TITLE}"); // AC-26 T4
+    "{CONFLICT_TITLE}"); // UTAC-26 T4
 }});
 ```""", "it-each-two-line")
 
-        assert rows(result) == row(CONFLICT_TITLE, "AgreementSyncUseCase", "failure", "AC-26", "T4")
+        assert rows(result) == row(CONFLICT_TITLE, "AgreementSyncUseCase", "failure", "UTAC-26", "T4")
 
     def test_should_keep_extracting_a_plain_test_that_follows_a_two_line_parameterized_one(self, tmp_path):
         result = annotations(tmp_path, f"""\
@@ -152,13 +152,13 @@ describe("AgreementSyncUseCase", () => {{
 describe("AgreementSyncUseCase", () => {{
   // Failure scenarios
   it.each(["price", "discount"])(
-    "{CONFLICT_TITLE}"); // AC-26 T4
-  it("{DLQ_TITLE}");     // AC-4 T5
+    "{CONFLICT_TITLE}"); // UTAC-26 T4
+  it("{DLQ_TITLE}");     // UTAC-4 T5
 }});
 ```""", "it-after-it-each")
 
         assert rows(result) == (
-            row(CONFLICT_TITLE, "AgreementSyncUseCase", "failure", "AC-26", "T4") + "\n" + DLQ_ROW
+            row(CONFLICT_TITLE, "AgreementSyncUseCase", "failure", "UTAC-26", "T4") + "\n" + DLQ_ROW
         )
 
     def test_should_extract_a_parameterized_title_written_without_a_cases_list(self, tmp_path):
@@ -167,11 +167,11 @@ describe("AgreementSyncUseCase", () => {{
 ```
 describe("SchoolSyncConsumer", () => {{
   // Failure scenarios
-  it.each("{title}"); // AC-3 T3
+  it.each("{title}"); // UTAC-3 T3
 }});
 ```""", "it-each-no-cases")
 
-        assert rows(result) == row(title, "SchoolSyncConsumer", "failure", "AC-3", "T3")
+        assert rows(result) == row(title, "SchoolSyncConsumer", "failure", "UTAC-3", "T3")
 
 
 class TestFences:
@@ -180,10 +180,10 @@ class TestFences:
 ```
 describe("AgreementSyncUseCase", () => {{
   // Happy cases
-  it("{PERSIST_TITLE}");   // AC-1 T3
+  it("{PERSIST_TITLE}");   // UTAC-1 T3
   ## not a real heading, just sample doc text quoted in the fence
   // Failure scenarios
-  it("{DLQ_TITLE}");     // AC-4 T5
+  it("{DLQ_TITLE}");     // UTAC-4 T5
 }});
 ```""", "fenced-heading-marker")
 
@@ -194,11 +194,11 @@ describe("AgreementSyncUseCase", () => {{
 ````
 describe("AgreementSyncUseCase", () => {{
   // Happy cases
-  it("{PERSIST_TITLE}");   // AC-1 T3
+  it("{PERSIST_TITLE}");   // UTAC-1 T3
 ```mermaid
   ## not a real heading, just sample doc text quoted in the fence
   // Failure scenarios
-  it("{DLQ_TITLE}");     // AC-4 T5
+  it("{DLQ_TITLE}");     // UTAC-4 T5
 }});
 ````""", "longer-backtick-fence")
 
@@ -209,11 +209,11 @@ describe("AgreementSyncUseCase", () => {{
 ~~~~
 describe("AgreementSyncUseCase", () => {{
   // Happy cases
-  it("{PERSIST_TITLE}");   // AC-1 T3
+  it("{PERSIST_TITLE}");   // UTAC-1 T3
 ~~~
   ## not a real heading, just sample doc text quoted in the fence
   // Failure scenarios
-  it("{DLQ_TITLE}");     // AC-4 T5
+  it("{DLQ_TITLE}");     // UTAC-4 T5
 }});
 ~~~~""", "longer-tilde-fence")
 
@@ -224,11 +224,11 @@ describe("AgreementSyncUseCase", () => {{
 ```
 describe("AgreementSyncUseCase", () => {{
   // Happy cases
-  it("{PERSIST_TITLE}");   // AC-1 T3
+  it("{PERSIST_TITLE}");   // UTAC-1 T3
 ```mermaid
   ## not a real heading, just sample doc text quoted in the fence
   // Failure scenarios
-  it("{DLQ_TITLE}");     // AC-4 T5
+  it("{DLQ_TITLE}");     // UTAC-4 T5
 }});
 ```""", "info-string-line")
 

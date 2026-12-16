@@ -37,7 +37,7 @@ Use [glossary-standards](../../glossary-standards/SKILL.md) to select and order 
 
 #### Happy path
 
-### AC-1:
+### UTAC-1:
 <details>
 <summary>Scenario</summary>
 

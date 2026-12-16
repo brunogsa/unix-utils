@@ -381,14 +381,14 @@ The pure functions get one spec each, in pipeline order. Each `describe` names t
 // core/test/modules/sales-agreements/shared/merge-contracts/validate-mandatory-fields.spec.ts
 describe("validateMandatoryFields (B2C and B2B, 2027+)", () => {
   // Happy cases
-  it("should report no violation when every contract has an id and a lines list and every line has a SKU code, quantities and a price"); // AC-71 T4
+  it("should report no violation when every contract has an id and a lines list and every line has a SKU code, quantities and a price"); // UTAC-71 T4
   // Failure scenarios
   it.each(["contract id", "lines list", "line SKU code", "line sold quantity", "line bonified quantity", "line unit price"])(
-    "should report the contract and the missing field with the mandatory field code when a B2C contract misses its %s"); // AC-71 T4
-  it("should report a B2B Venda line missing its price with the mandatory field code");                               // AC-71 T4
+    "should report the contract and the missing field with the mandatory field code when a B2C contract misses its %s"); // UTAC-71 T4
+  it("should report a B2B Venda line missing its price with the mandatory field code");                               // UTAC-71 T4
   it.each(["ADMIN", "blank", "whitespace-only"])(
-    "should report a %s targetUser on a B2C and on a B2B line with the invalid targetUser code, naming the contract and the SKU"); // AC-25 T4
-  it("should report a missing field and an invalid targetUser together, each with its own code");                     // AC-25 AC-71 T4
+    "should report a %s targetUser on a B2C and on a B2B line with the invalid targetUser code, naming the contract and the SKU"); // UTAC-25 T4
+  it("should report a missing field and an invalid targetUser together, each with its own code");                     // UTAC-25 UTAC-71 T4
 });
 ```
 
@@ -396,12 +396,12 @@ describe("validateMandatoryFields (B2C and B2B, 2027+)", () => {
 // core/test/modules/sales-agreements/shared/merge-contracts/merge-repeated-sku-lines.spec.ts
 describe("mergeRepeatedSkuLines (B2C and B2B, 2027+, one contract at a time)", () => {
   // Happy cases
-  it("should sum repeated identical lines on the same contract, sold with sold and bonified with bonified");          // AC-19 T4
+  it("should sum repeated identical lines on the same contract, sold with sold and bonified with bonified");          // UTAC-19 T4
   // Corner cases
-  it("should never sum lines of one SKU that sit on different contracts");                                           // AC-19 T4
+  it("should never sum lines of one SKU that sit on different contracts");                                           // UTAC-19 T4
   // Failure scenarios
   it.each(["price", "discount", "targetUser", "grade", "discipline", "volume", "usage period", "type", "digital field"])(
-    "should report the lines conflict code naming the SKU and the field when repeated lines on the same contract differ in %s"); // AC-26 T4
+    "should report the lines conflict code naming the SKU and the field when repeated lines on the same contract differ in %s"); // UTAC-26 T4
 });
 ```
 
@@ -409,25 +409,25 @@ describe("mergeRepeatedSkuLines (B2C and B2B, 2027+, one contract at a time)", (
 // core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts
 describe("validateContractSet (2027+)", () => {
   describe("B2C and B2B", () => {
-    it.each(["modeloNegocio", "tipoContrato"])("should reject with the blank classification code when %s is null, empty or whitespace-only"); // AC-10 T4
-    it("should reject with the invalid year code when anoCompetencia is missing or malformed");                       // AC-13 T4
-    it("should reject a B2B Bonificado or a B2B Remessa as its own data-quality error");                              // AC-9 T4
-    it("should return a B2B Venda as a set of its own, with no Remessa or Bonificado");                               // AC-37 T4
+    it.each(["modeloNegocio", "tipoContrato"])("should reject with the blank classification code when %s is null, empty or whitespace-only"); // UTAC-10 T4
+    it("should reject with the invalid year code when anoCompetencia is missing or malformed");                       // UTAC-13 T4
+    it("should reject a B2B Bonificado or a B2B Remessa as its own data-quality error");                              // UTAC-9 T4
+    it("should return a B2B Venda as a set of its own, with no Remessa or Bonificado");                               // UTAC-37 T4
   });
   describe("B2C only", () => {
     // Happy cases
-    it("should return the B2C Venda, Remessa and Bonificado as one set");                                              // AC-6 T4
-    it("should return the set without a Bonificado when the school has none");                                         // AC-7 T4
+    it("should return the B2C Venda, Remessa and Bonificado as one set");                                              // UTAC-6 T4
+    it("should return the set without a Bonificado when the school has none");                                         // UTAC-7 T4
     // Failure scenarios
-    it("should never put a B2B Remessa or a B2B Bonificado in a B2C contract set");                                    // AC-8 T4
-    it("should reject the B2C agreement with the missing sales or shipment code when its only Remessa is B2B");        // AC-8 T4
-    it("should reject a B2C Remessa or Bonificado queried directly by its own id");                                    // AC-9 T4
-    it("should reject with the missing sales or shipment code when a school has a Venda and no Remessa");              // AC-11 T4
-    it("should report one error entry per orphan contract when a school has a Remessa and no Venda");                  // AC-11 T4
-    it("should reject with the duplicate contract code, saying the Venda cannot be matched to its Remessa or Bonificado, when two contracts share type, year and business model"); // AC-12 T4
-    it("should report one error entry per Venda when a school has two Vendas of one year and business model");         // AC-12 T4
-    it("should report one error entry under the Venda id when a school has two Remessas");                             // AC-12 T4
-    it("should report one error entry under the Venda id when a school has two Bonificados");                          // AC-12 T4
+    it("should never put a B2B Remessa or a B2B Bonificado in a B2C contract set");                                    // UTAC-8 T4
+    it("should reject the B2C agreement with the missing sales or shipment code when its only Remessa is B2B");        // UTAC-8 T4
+    it("should reject a B2C Remessa or Bonificado queried directly by its own id");                                    // UTAC-9 T4
+    it("should reject with the missing sales or shipment code when a school has a Venda and no Remessa");              // UTAC-11 T4
+    it("should report one error entry per orphan contract when a school has a Remessa and no Venda");                  // UTAC-11 T4
+    it("should reject with the duplicate contract code, saying the Venda cannot be matched to its Remessa or Bonificado, when two contracts share type, year and business model"); // UTAC-12 T4
+    it("should report one error entry per Venda when a school has two Vendas of one year and business model");         // UTAC-12 T4
+    it("should report one error entry under the Venda id when a school has two Remessas");                             // UTAC-12 T4
+    it("should report one error entry under the Venda id when a school has two Bonificados");                          // UTAC-12 T4
   });
 });
 ```
@@ -435,10 +435,10 @@ describe("validateContractSet (2027+)", () => {
 ```
 // core/test/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.spec.ts
 describe("indexContractSetBySku (B2C only, 2027+)", () => {
-  it("should group the Venda, Remessa and Bonificado lines of each kit-level SKU code under that code, by source contract"); // AC-6 T5
-  it("should keep a Venda's sold line and bonified line of one SKU as two lines");                                     // AC-15 T5
-  it("should give a SKU no lines for a contract that does not hold it");                                               // AC-17 T5
-  it("should index a set with no Bonificado when the school has none");                                                // AC-7 T5
+  it("should group the Venda, Remessa and Bonificado lines of each kit-level SKU code under that code, by source contract"); // UTAC-6 T5
+  it("should keep a Venda's sold line and bonified line of one SKU as two lines");                                     // UTAC-15 T5
+  it("should give a SKU no lines for a contract that does not hold it");                                               // UTAC-17 T5
+  it("should index a set with no Bonificado when the school has none");                                                // UTAC-7 T5
 });
 ```
 
@@ -446,14 +446,14 @@ describe("indexContractSetBySku (B2C only, 2027+)", () => {
 // core/test/modules/sales-agreements/shared/merge-contracts/classify-supplementary.spec.ts
 describe("classifySupplementary (B2C only, 2027+, one SKU at a time)", () => {
   describe("FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED off", () => {
-    it("should mark every line of a student SKU bonified only in the Venda as supplementary, whatever Protheus sent");  // AC-66 T5
-    it("should mark every line of a student SKU bonified only in the Bonificado as standard, whatever Protheus sent");  // AC-66 T5
-    it("should keep the value Protheus sent on every line of a student SKU bonified in neither contract");              // AC-66 T5
-    it("should mark the Venda bonified line supplementary and the Bonificado line standard when a student SKU is bonified in both"); // AC-67 T5
+    it("should mark every line of a student SKU bonified only in the Venda as supplementary, whatever Protheus sent");  // UTAC-66 T5
+    it("should mark every line of a student SKU bonified only in the Bonificado as standard, whatever Protheus sent");  // UTAC-66 T5
+    it("should keep the value Protheus sent on every line of a student SKU bonified in neither contract");              // UTAC-66 T5
+    it("should mark the Venda bonified line supplementary and the Bonificado line standard when a student SKU is bonified in both"); // UTAC-67 T5
   });
   describe("FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED on", () => {
-    it("should keep the value Protheus sent on every line, whatever the placement");                                     // AC-23 T5
-    it("should set false on a line sent without isSupplementary");                                                       // AC-23 T5
+    it("should keep the value Protheus sent on every line, whatever the placement");                                     // UTAC-23 T5
+    it("should set false on a line sent without isSupplementary");                                                       // UTAC-23 T5
   });
 });
 ```
@@ -462,23 +462,23 @@ describe("classifySupplementary (B2C only, 2027+, one SKU at a time)", () => {
 // core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts
 describe("validateSkuLines (B2C only, 2027+, over the classified SKU index)", () => {
   describe("FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED on and off", () => {
-    it("should reject a Venda student SKU, sold or bonified, whose kit-level code is absent from the Remessa");       // AC-22 T5
-    it("should reject a Venda student SKU whose Remessa quantity is below its Venda quantity, naming both quantities"); // AC-22 T5
-    it("should reject a teacher, coordinator or other SKU found in the Venda");                                        // AC-24 T5
-    it("should reject a teacher, coordinator or other SKU found in the Bonificado");                                   // AC-24 T5
+    it("should reject a Venda student SKU, sold or bonified, whose kit-level code is absent from the Remessa");       // UTAC-22 T5
+    it("should reject a Venda student SKU whose Remessa quantity is below its Venda quantity, naming both quantities"); // UTAC-22 T5
+    it("should reject a teacher, coordinator or other SKU found in the Venda");                                        // UTAC-24 T5
+    it("should reject a teacher, coordinator or other SKU found in the Bonificado");                                   // UTAC-24 T5
   });
   describe("FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED on", () => {
-    it("should accept a supplementary student SKU bonified in the Venda");                                             // AC-16 T5
-    it("should accept a standard student SKU bonified in the Bonificado");                                             // AC-16 T5
-    it("should reject with the misplaced code a supplementary student SKU bonified in the Bonificado");                // AC-23 T5
-    it("should reject with the misplaced code a standard student SKU bonified in the Venda");                          // AC-23 T5
-    it("should reject with the misplaced code a student SKU bonified in the Venda and sent without isSupplementary");  // AC-23 T5
-    it("should reject with the misplaced code, not the lines conflict code, a student SKU bonified in both the Venda and the Bonificado"); // AC-67 T5
+    it("should accept a supplementary student SKU bonified in the Venda");                                             // UTAC-16 T5
+    it("should accept a standard student SKU bonified in the Bonificado");                                             // UTAC-16 T5
+    it("should reject with the misplaced code a supplementary student SKU bonified in the Bonificado");                // UTAC-23 T5
+    it("should reject with the misplaced code a standard student SKU bonified in the Venda");                          // UTAC-23 T5
+    it("should reject with the misplaced code a student SKU bonified in the Venda and sent without isSupplementary");  // UTAC-23 T5
+    it("should reject with the misplaced code, not the lines conflict code, a student SKU bonified in both the Venda and the Bonificado"); // UTAC-67 T5
   });
   describe("FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED off", () => {
-    it("should accept a student SKU bonified in the Venda or in the Bonificado, whatever isSupplementary Protheus sent"); // AC-66 T5
-    it("should not report a lines conflict when the isSupplementary Protheus sent differs between the Venda and the Bonificado lines of one SKU"); // AC-66 T5
-    it("should reject with the lines conflict code a student SKU bonified in both the Venda and the Bonificado, naming both contracts"); // AC-67 T5
+    it("should accept a student SKU bonified in the Venda or in the Bonificado, whatever isSupplementary Protheus sent"); // UTAC-66 T5
+    it("should not report a lines conflict when the isSupplementary Protheus sent differs between the Venda and the Bonificado lines of one SKU"); // UTAC-66 T5
+    it("should reject with the lines conflict code a student SKU bonified in both the Venda and the Bonificado, naming both contracts"); // UTAC-67 T5
   });
 });
 ```
@@ -487,16 +487,16 @@ describe("validateSkuLines (B2C only, 2027+, over the classified SKU index)", ()
 // core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts
 describe("mergeB2CContracts (B2C only, 2027+, over a validated SKU index)", () => {
   // Happy cases
-  it("should return one SALES agreement with the Venda id and header from a B2C Venda, Remessa and Bonificado");      // AC-6 T6
-  it("should return the agreement from the Venda and the Remessa when there is no Bonificado");                      // AC-7 T6
-  it("should return one SKU with separate sold and bonified quantities and the sold price when a standard student SKU is sold in the Venda and bonified in the Bonificado"); // AC-15 T6
-  it("should set isBonification true on a SKU whose units are all bonified");                                         // AC-16 T6
-  it("should include the bonified teacher, coordinator and other SKUs of the Remessa with their targetUser");        // AC-18 T6
-  it("should treat a Bonificado line with isSellable true as bonified");                                              // AC-21 T6
-  it("should treat a Remessa teacher, coordinator or other line with isSellable true as bonified");                   // AC-21 T6
+  it("should return one SALES agreement with the Venda id and header from a B2C Venda, Remessa and Bonificado");      // UTAC-6 T6
+  it("should return the agreement from the Venda and the Remessa when there is no Bonificado");                      // UTAC-7 T6
+  it("should return one SKU with separate sold and bonified quantities and the sold price when a standard student SKU is sold in the Venda and bonified in the Bonificado"); // UTAC-15 T6
+  it("should set isBonification true on a SKU whose units are all bonified");                                         // UTAC-16 T6
+  it("should include the bonified teacher, coordinator and other SKUs of the Remessa with their targetUser");        // UTAC-18 T6
+  it("should treat a Bonificado line with isSellable true as bonified");                                              // UTAC-21 T6
+  it("should treat a Remessa teacher, coordinator or other line with isSellable true as bonified");                   // UTAC-21 T6
   // Corner cases
-  it("should not add to the agreement a student SKU that exists only in the Remessa, and not reject it");            // AC-17 T6
-  it("should leave sold and bonified quantities unchanged when the Remessa quantity equals or exceeds the Venda quantity"); // AC-20 T6
+  it("should not add to the agreement a student SKU that exists only in the Remessa, and not reject it");            // UTAC-17 T6
+  it("should leave sold and bonified quantities unchanged when the Remessa quantity equals or exceeds the Venda quantity"); // UTAC-20 T6
   // Failure scenarios
   it("should throw MergeInputNotB2CError when any contract it receives is B2B");                                      // T6
 });
@@ -505,10 +505,10 @@ describe("mergeB2CContracts (B2C only, 2027+, over a validated SKU index)", () =
 ```
 // core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts
 describe("translateB2BContract (B2B only, 2027+)", () => {
-  it("should return each B2B Venda as its own agreement, without merging other contracts or their SKUs into it");    // AC-37 T6
-  it("should accept a sold teacher, coordinator or other SKU and return a warning for the base to log");             // AC-38 T6
-  it("should return a 100 percent bonified Venda with student and teacher items without error");                     // AC-39 T6
-  it("should output isSupplementary as Protheus sent it, and false when it sent none, whatever FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED is"); // AC-27 T6
+  it("should return each B2B Venda as its own agreement, without merging other contracts or their SKUs into it");    // UTAC-37 T6
+  it("should accept a sold teacher, coordinator or other SKU and return a warning for the base to log");             // UTAC-38 T6
+  it("should return a 100 percent bonified Venda with student and teacher items without error");                     // UTAC-39 T6
+  it("should output isSupplementary as Protheus sent it, and false when it sent none, whatever FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED is"); // UTAC-27 T6
 });
 ```
 
@@ -516,13 +516,13 @@ describe("translateB2BContract (B2B only, 2027+)", () => {
 // core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts
 describe("deriveContractedSegmentsAndGrades (B2C and B2B, 2027+)", () => {
   // Happy cases
-  it("should derive the same grades from the same final SKUs whether they came from a merged B2C agreement or a single B2B Venda"); // AC-36 T6
-  it("should count kit-level SKUs and standalone SKUs with no kit parent, and never a kit child");                     // AC-36 T6
-  it("should report a grade code shared by several SKUs once, with their student counts summed");                      // AC-35 T6
+  it("should derive the same grades from the same final SKUs whether they came from a merged B2C agreement or a single B2B Venda"); // UTAC-36 T6
+  it("should count kit-level SKUs and standalone SKUs with no kit parent, and never a kit child");                     // UTAC-36 T6
+  it("should report a grade code shared by several SKUs once, with their student counts summed");                      // UTAC-35 T6
   // Corner cases
-  it("should give estimatedStudentCount 0 to a grade whose SKUs are only teacher, coordinator or other SKUs");         // AC-32 T6
-  it("should list STUDENT, TEACHER, COORDINATOR and OTHER at 0 in bonused when a grade has no bonified SKU");           // AC-33 T6
-  it("should list the TEACHER count and STUDENT, COORDINATOR and OTHER at 0 when a grade has bonified teacher SKUs only"); // AC-34 T6
+  it("should give estimatedStudentCount 0 to a grade whose SKUs are only teacher, coordinator or other SKUs");         // UTAC-32 T6
+  it("should list STUDENT, TEACHER, COORDINATOR and OTHER at 0 in bonused when a grade has no bonified SKU");           // UTAC-33 T6
+  it("should list the TEACHER count and STUDENT, COORDINATOR and OTHER at 0 when a grade has bonified teacher SKUs only"); // UTAC-34 T6
 });
 ```
 
@@ -531,47 +531,47 @@ describe("deriveContractedSegmentsAndGrades (B2C and B2B, 2027+)", () => {
 describe("BaseProtheusMergedAgreementUseCase", () => {
   // Happy cases
   it.each(validB2CCombinations)(
-    "should accept a B2C agreement with FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED %s, the Bonificado %s, a %s student SKU placed where that flag allows, a %s Remessa SKU and repeated lines in the %s"); // AC-6 AC-7 AC-16 AC-18 AC-19 AC-66 T7
-  it.each(validB2BCombinations)("should accept a B2B Venda holding a %s SKU, %s, with repeated lines %s");             // AC-19 AC-37 AC-39 T7
-  it("should list the merged agreement under successes when every check passes");                                     // AC-6 T7
-  it("should log one info line after extending the log context with transactionId, cnpj and agreementId");           // AC-65 T7
-  it("should read FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED through configService and pass true or false to the pure functions"); // AC-66 T7
-  it("should output the classified isSupplementary on every B2C SKU and the value Protheus sent on every B2B SKU");   // AC-27 AC-66 T7
-  it("should log every warning translateB2BContract returns");                                                         // AC-38 T7
-  it("should derive grades on the agreement listing from kit-level and standalone SKUs, without unpacking kits");      // AC-36 T7
+    "should accept a B2C agreement with FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED %s, the Bonificado %s, a %s student SKU placed where that flag allows, a %s Remessa SKU and repeated lines in the %s"); // UTAC-6 UTAC-7 UTAC-16 UTAC-18 UTAC-19 UTAC-66 T7
+  it.each(validB2BCombinations)("should accept a B2B Venda holding a %s SKU, %s, with repeated lines %s");             // UTAC-19 UTAC-37 UTAC-39 T7
+  it("should list the merged agreement under successes when every check passes");                                     // UTAC-6 T7
+  it("should log one info line after extending the log context with transactionId, cnpj and agreementId");           // UTAC-65 T7
+  it("should read FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED through configService and pass true or false to the pure functions"); // UTAC-66 T7
+  it("should output the classified isSupplementary on every B2C SKU and the value Protheus sent on every B2B SKU");   // UTAC-27 UTAC-66 T7
+  it("should log every warning translateB2BContract returns");                                                         // UTAC-38 T7
+  it("should derive grades on the agreement listing from kit-level and standalone SKUs, without unpacking kits");      // UTAC-36 T7
   it("should unpack kits on listSkus and getSku only when the brand's unpacking feature flag or forceProductUnpacking is on"); // T7
   // Failure scenarios
-  it("should reject with only the mandatory field code, running no later check, when a fetched contract misses a mandatory field"); // AC-71 T7
-  it("should reject with only the invalid targetUser code, running no later check, when a fetched line carries a blank or out-of-range targetUser"); // AC-25 T7
-  it("should report repeated-line conflicts and contract-set violations together in one rejection");                   // AC-40 T7
-  it("should report every SKU-line violation together in one rejection");                                              // AC-40 T7
-  it("should omit the rejected agreement from successes and return one errors entry with the Venda id when dataQualityErrors is true"); // AC-40 T7
-  it("should word the errors entry as 'Sales agreement {id} is invalid:' followed by every violation");               // AC-40 T7
-  it("should fail listSkus and getSku on a rejected agreement with 'Its agreement is invalid:' followed by every violation"); // AC-42 T7
-  it("should answer a SKU query by the id of a B2B Bonificado or B2B Remessa with a data-quality rejection");          // AC-9 T7
-  it("should reject a SKU query by the own id of a B2C Remessa or Bonificado");                                        // AC-9 T7
-  it("should not retry and report the ERP error code on the Venda id when a related contract read times out or returns 5xx"); // AC-44 T7
-  it("should report the related-contract failure code on the Venda id for any other fetch failure");                  // AC-44 T7
-  it("should return today's Protheus failure status when a Remessa read on a SKU path still fails after its retries"); // AC-45 T7
+  it("should reject with only the mandatory field code, running no later check, when a fetched contract misses a mandatory field"); // UTAC-71 T7
+  it("should reject with only the invalid targetUser code, running no later check, when a fetched line carries a blank or out-of-range targetUser"); // UTAC-25 T7
+  it("should report repeated-line conflicts and contract-set violations together in one rejection");                   // UTAC-40 T7
+  it("should report every SKU-line violation together in one rejection");                                              // UTAC-40 T7
+  it("should omit the rejected agreement from successes and return one errors entry with the Venda id when dataQualityErrors is true"); // UTAC-40 T7
+  it("should word the errors entry as 'Sales agreement {id} is invalid:' followed by every violation");               // UTAC-40 T7
+  it("should fail listSkus and getSku on a rejected agreement with 'Its agreement is invalid:' followed by every violation"); // UTAC-42 T7
+  it("should answer a SKU query by the id of a B2B Bonificado or B2B Remessa with a data-quality rejection");          // UTAC-9 T7
+  it("should reject a SKU query by the own id of a B2C Remessa or Bonificado");                                        // UTAC-9 T7
+  it("should not retry and report the ERP error code on the Venda id when a related contract read times out or returns 5xx"); // UTAC-44 T7
+  it("should report the related-contract failure code on the Venda id for any other fetch failure");                  // UTAC-44 T7
+  it("should return today's Protheus failure status when a Remessa read on a SKU path still fails after its retries"); // UTAC-45 T7
 });
 ```
 
 ```
 // core/test/modules/sales-agreements/shared/use-cases/protheus-alfa-merged-agreement.use-case.spec.ts (the BETA and GAMA children repeat these titles, except the nested kit child details one, which BETA alone repeats)
 describe("ProtheusAlfaMergedAgreementUseCase", () => {
-  it("should fetch the Venda and its related contracts of the same CNPJ, year and business model");                    // AC-6 T7 T9 T11
-  it("should map the brand's supplementary field and every mandatory field into ContractInput");                       // AC-27 AC-71 T7 T9 T11
+  it("should fetch the Venda and its related contracts of the same CNPJ, year and business model");                    // UTAC-6 T7 T9 T11
+  it("should map the brand's supplementary field and every mandatory field into ContractInput");                       // UTAC-27 UTAC-71 T7 T9 T11
   it("should fetch kit children only on the SKU paths");                                                               // T7 T9 T11
   it("should report the brand's own unpacking feature flag");                                                          // T7 T9 T11
-  it("should ask Protheus for nested kit child details, whatever the unpacking and KIT_CHILD_DETAILS flags, when the query forces them"); // AC-74 AC-83 T29
+  it("should ask Protheus for nested kit child details, whatever the unpacking and KIT_CHILD_DETAILS flags, when the query forces them"); // UTAC-74 UTAC-83 T29
 });
 ```
 
 ```
 // core/test/modules/sales-agreements/shared/use-cases/protheus-gama-merged-agreement.use-case.spec.ts, GAMA only
 describe("ProtheusGamaMergedAgreementUseCase", () => {
-  it("should resolve the B2C Venda, Remessa and Bonificado by CNPJ, year and business model from the hub list");       // AC-14 T11
-  it("should reject the agreement with the missing sales or shipment code when the hub lists no Remessa");             // AC-14 T11
+  it("should resolve the B2C Venda, Remessa and Bonificado by CNPJ, year and business model from the hub list");       // UTAC-14 T11
+  it("should reject the agreement with the missing sales or shipment code when the hub lists no Remessa");             // UTAC-14 T11
 });
 ```
 
@@ -579,16 +579,16 @@ describe("ProtheusGamaMergedAgreementUseCase", () => {
 // core/test/modules/sales-agreements/shared/controller.e2e.spec.ts
 describe("SalesAgreementsController contractMerge2", () => {
   // Happy cases
-  it("should return the v2 algorithm output when contractMerge2 is true for a 2027 agreement");                    // AC-6 T8
-  it("should return the v1 algorithm output for a 2027 agreement when contractMerge2 is absent and the brand is not enabled"); // AC-1 T8
+  it("should return the v2 algorithm output when contractMerge2 is true for a 2027 agreement");                    // UTAC-6 T8
+  it("should return the v1 algorithm output for a 2027 agreement when contractMerge2 is absent and the brand is not enabled"); // UTAC-1 T8
   // Corner cases
-  it.each(["false", "1", "TRUE", "empty"])("should return the v1 algorithm output when contractMerge2 is %s, or anything but the literal true"); // AC-1 T8
-  it("should always return the v1 algorithm output for a 2026 or earlier agreement, even with contractMerge2 true"); // AC-1 T8
-  it("should accept contractMerge2 on the SKU GETs and fork them like the listing");                               // AC-1 T8
+  it.each(["false", "1", "TRUE", "empty"])("should return the v1 algorithm output when contractMerge2 is %s, or anything but the literal true"); // UTAC-1 T8
+  it("should always return the v1 algorithm output for a 2026 or earlier agreement, even with contractMerge2 true"); // UTAC-1 T8
+  it("should accept contractMerge2 on the SKU GETs and fork them like the listing");                               // UTAC-1 T8
   // Failure scenarios
-  it("should return 422 listing every violation from /skus and /skus/{sku} on a rejected agreement");              // AC-42 T8
-  it("should still reject with the lines conflict code, on /skus, a standalone SKU sold in the Venda with one grade and bonified in the Bonificado with another"); // AC-84 T31
-  it("should answer 200 and report the brand in X-Failed-Brands when dataQualityErrors is not sent");               // AC-41 T8 T9 T11
+  it("should return 422 listing every violation from /skus and /skus/{sku} on a rejected agreement");              // UTAC-42 T8
+  it("should still reject with the lines conflict code, on /skus, a standalone SKU sold in the Venda with one grade and bonified in the Bonificado with another"); // UTAC-84 T31
+  it("should answer 200 and report the brand in X-Failed-Brands when dataQualityErrors is not sent");               // UTAC-41 T8 T9 T11
 });
 ```
 
@@ -596,38 +596,38 @@ describe("SalesAgreementsController contractMerge2", () => {
 // core/test/modules/sales-agreements/shared/controller-v2.e2e.spec.ts, for /v2/.../skus and /v2/.../skus/{sku}
 describe("SalesAgreementsV2Controller contractMerge2", () => {
   // Happy cases
-  it.each(["ALFA", "BETA", "GAMA"])("should build the %s offers of the listing and the detail from the merged agreement when contractMerge2 is true for a 2027 agreement"); // AC-74 AC-97 AC-102 T29
-  it("should set salesContractLegacyId to the Venda's id on every offer built from the merged agreement, never one carrying the Bonificado's id for a SKU bonified only in the Bonificado"); // AC-82 T29
-  it("should start every offerId of an GAMA 2027 B2C agreement with the Venda's legacy id, when its Bonificado bonifies a student SKU"); // AC-87 T29
-  it("should explode every kit into offers even with the brand's unpacking and KIT_CHILD_DETAILS flags off");      // AC-83 T29
-  it("should return 1 offer with the sold quantity and price and the bonified units in bonused, isBonification false, when a SKU is sold and bonified with the same grade and target user"); // AC-75 T29
-  it("should return two offers, the Venda's first, and no data.errors entry when a standalone SKU is sold in the Venda with one grade and bonified in the Bonificado with another"); // AC-76 T31
-  it("should still return two offers, each with isSupplementary false, for a SKU sold in the Venda with one grade and bonified in the Bonificado with another when the isSupplementary flag is on and both lines carry a blank isSupplementary"); // AC-106 T31
-  it("should give both offers the Venda line's isSupplementary true when the isSupplementary flag is on and that SKU's Bonificado line, with another grade, carries false"); // AC-109 T31
-  it("should build the offers of a 2027 B2B agreement from its own Venda, with that Venda's id as salesContractLegacyId, when contractMerge2 is true"); // AC-96 T29
+  it.each(["ALFA", "BETA", "GAMA"])("should build the %s offers of the listing and the detail from the merged agreement when contractMerge2 is true for a 2027 agreement"); // UTAC-74 UTAC-97 UTAC-102 T29
+  it("should set salesContractLegacyId to the Venda's id on every offer built from the merged agreement, never one carrying the Bonificado's id for a SKU bonified only in the Bonificado"); // UTAC-82 T29
+  it("should start every offerId of an GAMA 2027 B2C agreement with the Venda's legacy id, when its Bonificado bonifies a student SKU"); // UTAC-87 T29
+  it("should explode every kit into offers even with the brand's unpacking and KIT_CHILD_DETAILS flags off");      // UTAC-83 T29
+  it("should return 1 offer with the sold quantity and price and the bonified units in bonused, isBonification false, when a SKU is sold and bonified with the same grade and target user"); // UTAC-75 T29
+  it("should return two offers, the Venda's first, and no data.errors entry when a standalone SKU is sold in the Venda with one grade and bonified in the Bonificado with another"); // UTAC-76 T31
+  it("should still return two offers, each with isSupplementary false, for a SKU sold in the Venda with one grade and bonified in the Bonificado with another when the isSupplementary flag is on and both lines carry a blank isSupplementary"); // UTAC-106 T31
+  it("should give both offers the Venda line's isSupplementary true when the isSupplementary flag is on and that SKU's Bonificado line, with another grade, carries false"); // UTAC-109 T31
+  it("should build the offers of a 2027 B2B agreement from its own Venda, with that Venda's id as salesContractLegacyId, when contractMerge2 is true"); // UTAC-96 T29
   // Corner cases
-  it.each(["absent", "false", "1", "TRUE", "empty"])("should answer both v2 routes as before when contractMerge2 is %s, or anything but the literal true"); // AC-72 T29
-  it("should answer both v2 routes as before for a 2026 or earlier agreement, even with contractMerge2 true");      // AC-98 T29
-  it("should keep the standalone offer of a shrinked child of a kit that breaks a SKU-level rule");                // AC-107 T31
+  it.each(["absent", "false", "1", "TRUE", "empty"])("should answer both v2 routes as before when contractMerge2 is %s, or anything but the literal true"); // UTAC-72 T29
+  it("should answer both v2 routes as before for a 2026 or earlier agreement, even with contractMerge2 true");      // UTAC-98 T29
+  it("should keep the standalone offer of a shrinked child of a kit that breaks a SKU-level rule");                // UTAC-107 T31
   // Failure scenarios
-  it("should answer 422 listing every violation on both v2 routes when a contract-set or agreement-level code rejects the agreement"); // AC-77 T29
-  it("should answer 422 with AGREEMENT_NOT_SALES_LEGACY_ID on both v2 routes when called with a B2C Remessa or Bonificado legacy id"); // AC-89 T29
-  it("should answer 422 with AGREEMENT_PROTHEUS_MANDATORY_FIELD_MISSING, naming the contract and the missing field, on both v2 routes when a fetched contract lacks a mandatory field"); // AC-103 T29
+  it("should answer 422 listing every violation on both v2 routes when a contract-set or agreement-level code rejects the agreement"); // UTAC-77 T29
+  it("should answer 422 with AGREEMENT_NOT_SALES_LEGACY_ID on both v2 routes when called with a B2C Remessa or Bonificado legacy id"); // UTAC-89 T29
+  it("should answer 422 with AGREEMENT_PROTHEUS_MANDATORY_FIELD_MISSING, naming the contract and the missing field, on both v2 routes when a fetched contract lacks a mandatory field"); // UTAC-103 T29
   // The code lists the it.each tests below run over
   const FETCH_FAILURE_CODES = ["AGREEMENT_CONTRACT_ITEMS_FETCH_FAILED", "ERP_TIMEOUT_ERROR", "ERP_SERVER_INTERNAL_ERROR", "AGREEMENT_B2C_RELATED_CONTRACT_FETCH_FAILED"];
   const SKU_LEVEL_CODES = ["AGREEMENT_B2C_STUDENT_SKU_NOT_SHIPPED", "AGREEMENT_B2C_SHIPMENT_QUANTITY_BELOW_SALES", "AGREEMENT_B2C_STUDENT_BONUSED_SKU_MISPLACED", "AGREEMENT_B2C_STAFF_SKU_OUTSIDE_SHIPMENT", "AGREEMENT_INVALID_TARGET_USER", "AGREEMENT_SKU_LINES_CONFLICT"];
-  it.each(FETCH_FAILURE_CODES)("should answer 422 with %s on the v2 listing, fetching the failed contract once with no retry"); // AC-104 T29
-  it.each(FETCH_FAILURE_CODES)("should answer 422 with %s on the v2 detail after the detail's default retry"); // AC-105 T29
-  it.each(SKU_LEVEL_CODES)("should return a SKU rejected with %s as one data.errors entry counted in meta.totalErrors on the listing, with every other SKU's offers under data.successes"); // AC-78 AC-86 T31
-  it.each(SKU_LEVEL_CODES)("should answer 400 on the detail of a SKU rejected with %s, and 200 on the detail of another SKU W that breaks no rule"); // AC-85 AC-99 T31
-  it("should still report the later rules' violations on the other SKUs when one SKU is dropped for a blank targetUser"); // AC-100 T31
-  it("should report a SKU that breaks a merge rule with that rule's code only, never with OFFER_CONFLICT_DIVERGENT_BONUSED from the v2 offer build"); // AC-88 T31
+  it.each(FETCH_FAILURE_CODES)("should answer 422 with %s on the v2 listing, fetching the failed contract once with no retry"); // UTAC-104 T29
+  it.each(FETCH_FAILURE_CODES)("should answer 422 with %s on the v2 detail after the detail's default retry"); // UTAC-105 T29
+  it.each(SKU_LEVEL_CODES)("should return a SKU rejected with %s as one data.errors entry counted in meta.totalErrors on the listing, with every other SKU's offers under data.successes"); // UTAC-78 UTAC-86 T31
+  it.each(SKU_LEVEL_CODES)("should answer 400 on the detail of a SKU rejected with %s, and 200 on the detail of another SKU W that breaks no rule"); // UTAC-85 UTAC-99 T31
+  it("should still report the later rules' violations on the other SKUs when one SKU is dropped for a blank targetUser"); // UTAC-100 T31
+  it("should report a SKU that breaks a merge rule with that rule's code only, never with OFFER_CONFLICT_DIVERGENT_BONUSED from the v2 offer build"); // UTAC-88 T31
   it("should carry the SKU's product legacyId on each data.errors entry");                                         // T31
   it("should report a SKU whose Venda and Bonificado lines differ in grade and in discipline as one AGREEMENT_SKU_LINES_CONFLICT data.errors entry"); // T31
-  it("should return 1 data.errors entry keyed on the kit SKU when a kit with only shrinked children breaks a SKU-level rule"); // AC-93 T31
-  it("should answer 400 on the detail of a kit that breaks a SKU-level rule");                                       // AC-94 T31
-  it("should give each non-shrinked child of a kit that breaks a SKU-level rule its own data.errors entry, also when that child is sold standalone, a 400 on its detail and no offer through that kit"); // AC-95 AC-101 AC-108 T31
-  it("should answer 501 as today on both v2 routes for a non-Protheus ERP, with and without contractMerge2");      // AC-80 T29
+  it("should return 1 data.errors entry keyed on the kit SKU when a kit with only shrinked children breaks a SKU-level rule"); // UTAC-93 T31
+  it("should answer 400 on the detail of a kit that breaks a SKU-level rule");                                       // UTAC-94 T31
+  it("should give each non-shrinked child of a kit that breaks a SKU-level rule its own data.errors entry, also when that child is sold standalone, a 400 on its detail and no offer through that kit"); // UTAC-95 UTAC-101 UTAC-108 T31
+  it("should answer 501 as today on both v2 routes for a non-Protheus ERP, with and without contractMerge2");      // UTAC-80 T29
 });
 ```
 
@@ -635,38 +635,38 @@ describe("SalesAgreementsV2Controller contractMerge2", () => {
 // core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts, the v2 SKU routes (the ALFA, BETA and GAMA children repeat the loadMergedOfferSources title)
 describe("BaseProtheusMergedAgreementUseCase for the v2 SKU routes", () => {
   // Happy cases
-  it("should return a SkuOfferSources with the kit-level and standalone merged SKUs, isShrinked kept, nestedChildSkusByKit and the Venda's id as salesContractLegacyId"); // AC-74 T29
-  it("should keep both lines of a standalone SKU sold in the Venda with one grade and bonified in the Bonificado with another, without a lines conflict"); // AC-76 AC-106 T31
-  it("should skip grade and isSupplementary, and still compare discipline, when it compares the Venda and Bonificado lines of a SKU that differ in grade, for the v2 SKU routes"); // AC-106 AC-109 T31
-  it("should set the ContractQuery field that forces nested kit child details when it loads the merged offer sources"); // AC-83 T29
-  it("should read the contracts without retries when the v2 listing asks for disableRetry");                         // AC-104 T29
+  it("should return a SkuOfferSources with the kit-level and standalone merged SKUs, isShrinked kept, nestedChildSkusByKit and the Venda's id as salesContractLegacyId"); // UTAC-74 T29
+  it("should keep both lines of a standalone SKU sold in the Venda with one grade and bonified in the Bonificado with another, without a lines conflict"); // UTAC-76 UTAC-106 T31
+  it("should skip grade and isSupplementary, and still compare discipline, when it compares the Venda and Bonificado lines of a SKU that differ in grade, for the v2 SKU routes"); // UTAC-106 UTAC-109 T31
+  it("should set the ContractQuery field that forces nested kit child details when it loads the merged offer sources"); // UTAC-83 T29
+  it("should read the contracts without retries when the v2 listing asks for disableRetry");                         // UTAC-104 T29
   // Failure scenarios
   it("should reject the whole agreement on any merge violation for the v2 SKU routes, a SKU-level one or a grade clash included, until Task 31 reports SKU-level violations per SKU"); // T29
-  it("should return each SKU-level violation in skuViolations under its SKU, with that SKU's product legacyId, and drop only that SKU from the offer sources"); // AC-78 T31
-  it("should drop every line of a SKU with a blank or out-of-range targetUser before mergeRepeatedSkuLines and report it under that SKU"); // AC-86 AC-100 T31
-  it("should report a failed kit's violation under the kit and under each of its non-shrinked children, and keep a shrinked child's standalone line"); // AC-93 AC-95 AC-107 AC-108 T31
-  it("should still reject the whole agreement on a SKU-level violation for the v1 routes");                          // AC-84 T31
-  it("should still reject the whole agreement on a contract-set or agreement-level violation for the v2 SKU routes"); // AC-77 T29
+  it("should return each SKU-level violation in skuViolations under its SKU, with that SKU's product legacyId, and drop only that SKU from the offer sources"); // UTAC-78 T31
+  it("should drop every line of a SKU with a blank or out-of-range targetUser before mergeRepeatedSkuLines and report it under that SKU"); // UTAC-86 UTAC-100 T31
+  it("should report a failed kit's violation under the kit and under each of its non-shrinked children, and keep a shrinked child's standalone line"); // UTAC-93 UTAC-95 UTAC-107 UTAC-108 T31
+  it("should still reject the whole agreement on a SKU-level violation for the v1 routes");                          // UTAC-84 T31
+  it("should still reject the whole agreement on a contract-set or agreement-level violation for the v2 SKU routes"); // UTAC-77 T29
 });
 ```
 
 ```
 // core/test/modules/sales-agreements/get-skus-v2-from-sales-agreement/index.spec.ts, the v2 SKU router, where the fork sits
 describe("GetSkusV2FromSalesAgreementUseCase contractMerge2", () => {
-  it.each(["ALFA", "BETA", "GAMA"])("should ask the %s v2 use case for the merged agreement when the controller passes isContractMerge2OptedIn true"); // AC-74 T29
-  it("should ask for the merged agreement without the opt-in once the brand is enabled");                           // AC-73 T29
-  it("should not ask for the merged agreement when the opt-in is false and the brand is not enabled");             // AC-72 T29
-  it("should throw SalesAgreementSkusV2NotImplementedError (501) for a non-Protheus ERP, with and without the opt-in"); // AC-80 T29
+  it.each(["ALFA", "BETA", "GAMA"])("should ask the %s v2 use case for the merged agreement when the controller passes isContractMerge2OptedIn true"); // UTAC-74 T29
+  it("should ask for the merged agreement without the opt-in once the brand is enabled");                           // UTAC-73 T29
+  it("should not ask for the merged agreement when the opt-in is false and the brand is not enabled");             // UTAC-72 T29
+  it("should throw SalesAgreementSkusV2NotImplementedError (501) for a non-Protheus ERP, with and without the opt-in"); // UTAC-80 T29
 });
 ```
 
 ```
 // core/test/modules/sales-agreements/get-skus-v2-from-sales-agreement-alfa/index.spec.ts (the BETA and GAMA specs repeat these titles)
 describe("GetSkusV2FromSalesAgreementProtheusALFAUseCase contractMerge2", () => {
-  it("should load the offer sources from the merged agreement when the router asks for the merge");                 // AC-74 T29
-  it("should load the offer sources from today's sibling-contract fetch when the router does not ask for the merge"); // AC-72 T29
-  it("should fall back to today's sibling-contract fetch for a 2026 or earlier agreement when the router asks for the merge"); // AC-98 T29
-  it("should pass the merged skuViolations through to data.errors on the listing and to a 400 on the detail");     // AC-78 AC-85 T31
+  it("should load the offer sources from the merged agreement when the router asks for the merge");                 // UTAC-74 T29
+  it("should load the offer sources from today's sibling-contract fetch when the router does not ask for the merge"); // UTAC-72 T29
+  it("should fall back to today's sibling-contract fetch for a 2026 or earlier agreement when the router asks for the merge"); // UTAC-98 T29
+  it("should pass the merged skuViolations through to data.errors on the listing and to a 400 on the detail");     // UTAC-78 UTAC-85 T31
 });
 ```
 
@@ -674,37 +674,37 @@ describe("GetSkusV2FromSalesAgreementProtheusALFAUseCase contractMerge2", () => 
 // docs/test/integrator/endpoints/cache-key-parameters.spec.ts and the TestDefinitions under definitions/sales-agreements/
 describe("sales-agreements contract", () => {
   // Happy cases
-  it("should list contractMerge2 in the cacheKeyParameters of the three v1 GET routes");                           // AC-4 T1 T8
-  it("should include contractMerge2 in the cache key of every cached sales-agreement GET listed in cached-api-methods.json"); // AC-4 T8
-  it("should validate contractMerge2 variations on the three v1 GET endpoints");                                   // AC-4 T1
-  it("should list contractMerge2 in the cacheKeyParameters of both v2 SKU GET routes");                            // AC-79 T29
-  it("should fail naming the v2 SKU GET whose cacheKeyParameters lack contractMerge2");                            // AC-92 T29
-  it("should validate contractMerge2 variations on both v2 SKU endpoints");                                        // AC-90 T29
-  it("should declare the 422 response on the v2 listing, as the v2 detail already does");                          // AC-77 AC-91 T29
-  it("should accept estimatedStudentCount 0 for every grade");                                                     // AC-32 T1
-  it("should describe isBonification as true only when 100 percent bonified and bonused as counting every targetUser for GAMA"); // AC-64 T1
-  it("should declare isSupplementary as an optional boolean described as sent by ALFA, BETA and GAMA and omitted by DELTA"); // AC-28 T1
-  it("should declare quantity as optional with minimum 0, described as sent by ALFA, BETA and GAMA and omitted by DELTA"); // AC-29 T24
-  it("should accept an DELTA SKU that carries no isSupplementary");                                                  // AC-28 T1
-  it("should accept an DELTA SKU that carries no quantity");                                                         // AC-29 T24
+  it("should list contractMerge2 in the cacheKeyParameters of the three v1 GET routes");                           // UTAC-4 T1 T8
+  it("should include contractMerge2 in the cache key of every cached sales-agreement GET listed in cached-api-methods.json"); // UTAC-4 T8
+  it("should validate contractMerge2 variations on the three v1 GET endpoints");                                   // UTAC-4 T1
+  it("should list contractMerge2 in the cacheKeyParameters of both v2 SKU GET routes");                            // UTAC-79 T29
+  it("should fail naming the v2 SKU GET whose cacheKeyParameters lack contractMerge2");                            // UTAC-92 T29
+  it("should validate contractMerge2 variations on both v2 SKU endpoints");                                        // UTAC-90 T29
+  it("should declare the 422 response on the v2 listing, as the v2 detail already does");                          // UTAC-77 UTAC-91 T29
+  it("should accept estimatedStudentCount 0 for every grade");                                                     // UTAC-32 T1
+  it("should describe isBonification as true only when 100 percent bonified and bonused as counting every targetUser for GAMA"); // UTAC-64 T1
+  it("should declare isSupplementary as an optional boolean described as sent by ALFA, BETA and GAMA and omitted by DELTA"); // UTAC-28 T1
+  it("should declare quantity as optional with minimum 0, described as sent by ALFA, BETA and GAMA and omitted by DELTA"); // UTAC-29 T24
+  it("should accept an DELTA SKU that carries no isSupplementary");                                                  // UTAC-28 T1
+  it("should accept an DELTA SKU that carries no quantity");                                                         // UTAC-29 T24
   // Failure scenarios
-  it("should declare the 422 response on /skus with the errors entry plus message");                               // AC-43 T1
-  it("should reject a SKU response that omits bonused on a grade");                                                // AC-64 T1
-  it("should reject a SKU whose isSupplementary is present and not a boolean");                                    // AC-28 T1
-  it("should reject a SKU whose quantity is -1");                                                                  // AC-29 T24
+  it("should declare the 422 response on /skus with the errors entry plus message");                               // UTAC-43 T1
+  it("should reject a SKU response that omits bonused on a grade");                                                // UTAC-64 T1
+  it("should reject a SKU whose isSupplementary is present and not a boolean");                                    // UTAC-28 T1
+  it("should reject a SKU whose quantity is -1");                                                                  // UTAC-29 T24
 });
 ```
 
 ```
 // QA verification, run by hand against the QA account (not CI), evidence pasted in the PR description
 describe("API Gateway behavior on QA", () => {
-  it("should not share a cache entry between a request with contractMerge2=true and one without it");              // AC-4 T8
-  it("should keep serving a cached rejection until the cache TTL ends, then the merged agreement");                // AC-5 T8
-  it("should return 422 with the errors entry plus message from /skus, not 500");                                  // AC-43 T8
-  it("should not share a v2 SKU route cache entry between a request with contractMerge2=true and one without it"); // AC-79 T29
-  it("should return 422 from both v2 SKU routes on a rejected agreement, not 500");                                // AC-91 T29
-  it("should create the backoffice key, accept it on a sales-agreement GET and reject a call with no key, while the serverless caller key still works"); // AC-68 T14
-  it("should answer 429 on the excess of a burst above 10 concurrent requests with the BKO key and no 429 with another key"); // AC-69 T27
+  it("should not share a cache entry between a request with contractMerge2=true and one without it");              // UTAC-4 T8
+  it("should keep serving a cached rejection until the cache TTL ends, then the merged agreement");                // UTAC-5 T8
+  it("should return 422 with the errors entry plus message from /skus, not 500");                                  // UTAC-43 T8
+  it("should not share a v2 SKU route cache entry between a request with contractMerge2=true and one without it"); // UTAC-79 T29
+  it("should return 422 from both v2 SKU routes on a rejected agreement, not 500");                                // UTAC-91 T29
+  it("should create the backoffice key, accept it on a sales-agreement GET and reject a call with no key, while the serverless caller key still works"); // UTAC-68 T14
+  it("should answer 429 on the excess of a burst above 10 concurrent requests with the BKO key and no 429 with another key"); // UTAC-69 T27
 });
 ```
 
@@ -712,45 +712,45 @@ describe("API Gateway behavior on QA", () => {
 // core/test/modules/sales-agreements/sync-sales-agreements-protheus-alfa-b2c/consumer.spec.ts (BETA and GAMA hub consumers repeat the re-resolve, rejection and technical titles)
 describe("sync consumers", () => {
   // Happy cases
-  it("should publish the Venda Upserted carrying a teacher kit and one ProductChanged ADD when a Remessa webhook adds it"); // AC-46 T12
-  it("should re-resolve a Remessa or Bonificado webhook to the Venda and publish for it");                          // AC-48 T9 T11 T12
-  it("should consume a B2C GAMA hub event in any year instead of discarding it as terminal");                         // AC-47 T26
+  it("should publish the Venda Upserted carrying a teacher kit and one ProductChanged ADD when a Remessa webhook adds it"); // UTAC-46 T12
+  it("should re-resolve a Remessa or Bonificado webhook to the Venda and publish for it");                          // UTAC-48 T9 T11 T12
+  it("should consume a B2C GAMA hub event in any year instead of discarding it as terminal");                         // UTAC-47 T26
   // Corner cases
-  it("should keep the ALFA B2C event fork on the v1 algorithm while the enablement constant is false");              // AC-1 T12
+  it("should keep the ALFA B2C event fork on the v1 algorithm while the enablement constant is false");              // UTAC-1 T12
   // Failure scenarios
-  it("should publish no events, send an error callback and delete the message when a published agreement is later rejected"); // AC-49 T9 T11 T12
-  it("should retry then send to the DLQ with no callback when the related-contract fetch fails");                   // AC-50 T9 T11 T12
-  it("should log and swallow a failed callback publish without changing the message outcome");                      // AC-51 T12
+  it("should publish no events, send an error callback and delete the message when a published agreement is later rejected"); // UTAC-49 T9 T11 T12
+  it("should retry then send to the DLQ with no callback when the related-contract fetch fails");                   // UTAC-50 T9 T11 T12
+  it("should log and swallow a failed callback publish without changing the message outcome");                      // UTAC-51 T12
 });
 ```
 
 ```
 // core/test/modules/error-callbacks and the order-flow specs (the Vela BETA B2C and Vela GAMA B2C order specs repeat the Vela titles)
 describe("order flows and callbacks", () => {
-  it("should classify the rejection error as integrator_sales_agreement_rejected of type BUSINESS_ISSUE");           // AC-49 T3
-  it("should publish an error callback, skip the DLQ and keep the payload persisted when an Vela order reads a rejected agreement"); // AC-51 T13 T9 T11
-  it("should follow the same business-error policy when an Lojix ALFA order reads a rejected agreement");          // AC-52 T13
-  it("should keep the order fork on the v1 algorithm while the enablement constant is false");                       // AC-1 T13 T9 T11
+  it("should classify the rejection error as integrator_sales_agreement_rejected of type BUSINESS_ISSUE");           // UTAC-49 T3
+  it("should publish an error callback, skip the DLQ and keep the payload persisted when an Vela order reads a rejected agreement"); // UTAC-51 T13 T9 T11
+  it("should follow the same business-error policy when an Lojix ALFA order reads a rejected agreement");          // UTAC-52 T13
+  it("should keep the order fork on the v1 algorithm while the enablement constant is false");                       // UTAC-1 T13 T9 T11
 });
 ```
 
 ```
 // core/test/modules/sales-agreements mapper specs for ALFA, BETA and GAMA
 describe("SKU mappers", () => {
-  it("should output isSupplementary as Protheus sent it on every year, and false when none was sent");              // AC-27 T23
-  it("should carry isSupplementary on every ALFA, BETA and GAMA SKU and on no DELTA SKU");                                // AC-28 T23
-  it("should carry quantity on every ALFA, BETA and GAMA SKU and on no DELTA SKU");                                       // AC-29 T24
-  it("should not return or declare returnable on any year");                                                        // AC-30 T24
-  it("should set GAMA isBonification true only when all units are bonified, on every year");                          // AC-31 T25
+  it("should output isSupplementary as Protheus sent it on every year, and false when none was sent");              // UTAC-27 T23
+  it("should carry isSupplementary on every ALFA, BETA and GAMA SKU and on no DELTA SKU");                                // UTAC-28 T23
+  it("should carry quantity on every ALFA, BETA and GAMA SKU and on no DELTA SKU");                                       // UTAC-29 T24
+  it("should not return or declare returnable on any year");                                                        // UTAC-30 T24
+  it("should set GAMA isBonification true only when all units are bonified, on every year");                          // UTAC-31 T25
 });
 ```
 
 ```
 // enablement e2e specs, one per brand PR
 describe("brand enablement", () => {
-  it("should return the v2 algorithm for a 2027 GET without the querystring and the v1 algorithm for 2026 once the brand is enabled"); // AC-2 T20 T21 T22
-  it("should keep BETA and GAMA on the v1 algorithm while only ALFA is enabled");                                        // AC-3 T20
-  it("should return the merged offers on the v2 listing of a 2027 agreement without contractMerge2 once the brand is enabled"); // AC-73 T20 T21 T22
+  it("should return the v2 algorithm for a 2027 GET without the querystring and the v1 algorithm for 2026 once the brand is enabled"); // UTAC-2 T20 T21 T22
+  it("should keep BETA and GAMA on the v1 algorithm while only ALFA is enabled");                                        // UTAC-3 T20
+  it("should return the merged offers on the v2 listing of a 2027 agreement without contractMerge2 once the brand is enabled"); // UTAC-73 T20 T21 T22
 });
 ```
 
@@ -758,56 +758,56 @@ describe("brand enablement", () => {
 // scripts/sales-agreement-contract-merge/**/*.spec.ts
 describe("contract merge scripts", () => {
   // Happy cases
-  it("should print the exact webhook requests and post nothing when run without the post flag");                    // AC-53 T17
-  it("should post one fake webhook upsert per 2027 B2C agreement, taking ids from successes and errors, when run with the post flag"); // AC-54 T18
-  it("should write a per-agreement report with outcome, ADD, UPDATE, REMOVE counts, HTTP status and duration");       // AC-55 T19
-  it("should list every SKU whose student bonusedQuantity changes between the two reads");                           // AC-55 T19
-  it("should list the offers diff of the v2 /skus listing with and without contractMerge2 for each agreement");      // AC-81 T19
-  it("should list every supplementary SKU found in a Bonificado when FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED is on"); // AC-55 T19
-  it("should list the inferred class of each bonified student SKU when FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED is off"); // AC-55 T19
-  it("should list the GAMA CNPJ 11222333000181 duplicate-contract rejection and every 2027 ALFA contract with a blank tipoContrato and null modeloNegocio as known findings"); // AC-55 T19
+  it("should print the exact webhook requests and post nothing when run without the post flag");                    // UTAC-53 T17
+  it("should post one fake webhook upsert per 2027 B2C agreement, taking ids from successes and errors, when run with the post flag"); // UTAC-54 T18
+  it("should write a per-agreement report with outcome, ADD, UPDATE, REMOVE counts, HTTP status and duration");       // UTAC-55 T19
+  it("should list every SKU whose student bonusedQuantity changes between the two reads");                           // UTAC-55 T19
+  it("should list the offers diff of the v2 /skus listing with and without contractMerge2 for each agreement");      // UTAC-81 T19
+  it("should list every supplementary SKU found in a Bonificado when FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED is on"); // UTAC-55 T19
+  it("should list the inferred class of each bonified student SKU when FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED is off"); // UTAC-55 T19
+  it("should list the GAMA CNPJ 11222333000181 duplicate-contract rejection and every 2027 ALFA contract with a blank tipoContrato and null modeloNegocio as known findings"); // UTAC-55 T19
   // Corner cases
-  it("should mark the report not clean when a call with contractMerge2 returns 504 and the same call without it succeeds"); // AC-55 T19
-  it("should list a 504 on both calls as a timeout that exists without the merge and not mark the report not clean for it"); // AC-55 T19
-  it("should report a CNPJ without a 2027 B2C agreement and skip it");                                              // AC-56 T16
-  it("should never have more GETs in flight than the given concurrency");                                           // AC-57 T16
-  it("should post one upsert per agreement after a rollback so the consumer diff emits REMOVE for teacher SKUs");     // AC-58 T18
-  it("should re-run safely after a crash because a re-post re-diffs against the snapshot");                          // AC-59 T18
-  it("should post without checking the cache TTL");                                                                  // AC-60 T18
+  it("should mark the report not clean when a call with contractMerge2 returns 504 and the same call without it succeeds"); // UTAC-55 T19
+  it("should list a 504 on both calls as a timeout that exists without the merge and not mark the report not clean for it"); // UTAC-55 T19
+  it("should report a CNPJ without a 2027 B2C agreement and skip it");                                              // UTAC-56 T16
+  it("should never have more GETs in flight than the given concurrency");                                           // UTAC-57 T16
+  it("should post one upsert per agreement after a rollback so the consumer diff emits REMOVE for teacher SKUs");     // UTAC-58 T18
+  it("should re-run safely after a crash because a re-post re-diffs against the snapshot");                          // UTAC-59 T18
+  it("should post without checking the cache TTL");                                                                  // UTAC-60 T18
   // Failure scenarios
-  it("should report a CNPJ whose GET times out or returns 5xx, continue with the rest and exit non-zero");           // AC-61 T16
-  it("should post nothing and exit non-zero when CNPJs by brand finds no Account and the post flag is set");         // AC-62 T15 T18
-  it("should post nothing, report the error and exit non-zero when the CRM query fails or times out");               // AC-63 T15 T18
+  it("should report a CNPJ whose GET times out or returns 5xx, continue with the rest and exit non-zero");           // UTAC-61 T16
+  it("should post nothing and exit non-zero when CNPJs by brand finds no Account and the post flag is set");         // UTAC-62 T15 T18
+  it("should post nothing, report the error and exit non-zero when the CRM query fails or times out");               // UTAC-63 T15 T18
 });
 ```
 
-AC-1 also covers events and orders staying on today's behavior; that part rides on the tests of the v1 algorithm rename (T2) running unchanged and on the fork titles of T12 and T13 that keep the v1 algorithm while the enablement constant is false.
+UTAC-1 also covers events and orders staying on today's behavior; that part rides on the tests of the v1 algorithm rename (T2) running unchanged and on the fork titles of T12 and T13 that keep the v1 algorithm while the enablement constant is false.
 
-AC-54, AC-58 and AC-59 are not provable by script unit tests alone, so each is also verified by a stage rehearsal of the replay, run by hand with the Task 20 branch deployed, because consumers stay on the v1 algorithm until Task 20 flips the enablement constant.
+UTAC-54, UTAC-58 and UTAC-59 are not provable by script unit tests alone, so each is also verified by a stage rehearsal of the replay, run by hand with the Task 20 branch deployed, because consumers stay on the v1 algorithm until Task 20 flips the enablement constant.
 
 ```
 // Stage rehearsal, run by hand against the stage account (not CI), evidence pasted in the enablement PR description
 describe("replay on stage", () => {
-  it("should post one upsert per 2027 B2C agreement and yield ProductChanged counts equal to the shadow report");    // AC-54 T20
-  it("should make ProductChanged REMOVE the teacher SKUs when the replay runs after a rollback and the cache TTL ended"); // AC-58 T20
-  it("should yield no duplicate ProductChanged changes when the replay is re-run after a crash");                   // AC-59 T20
+  it("should post one upsert per 2027 B2C agreement and yield ProductChanged counts equal to the shadow report");    // UTAC-54 T20
+  it("should make ProductChanged REMOVE the teacher SKUs when the replay runs after a rollback and the cache TTL ended"); // UTAC-58 T20
+  it("should yield no duplicate ProductChanged changes when the replay is re-run after a crash");                   // UTAC-59 T20
 });
 ```
 
 ```
 // retirement e2e and cache-key guard specs, updated in the retirement PR
 describe("contractMerge2 retirement", () => {
-  it("should return the v2 algorithm result for a 2027+ ALFA, BETA or GAMA agreement without the querystring");         // AC-70 T28
-  it("should still return the v1 algorithm result for a 2026 agreement");                                           // AC-70 T28
-  it("should assert contractMerge2 is no longer in cacheKeyParameters");                                              // AC-70 T28
-  it("should build the v2 SKU routes' offers from the merged agreement for a 2027+ agreement without the querystring, with contractMerge2 gone from the v2 cacheKeyParameters"); // AC-70 T28
+  it("should return the v2 algorithm result for a 2027+ ALFA, BETA or GAMA agreement without the querystring");         // UTAC-70 T28
+  it("should still return the v1 algorithm result for a 2026 agreement");                                           // UTAC-70 T28
+  it("should assert contractMerge2 is no longer in cacheKeyParameters");                                              // UTAC-70 T28
+  it("should build the v2 SKU routes' offers from the merged agreement for a 2027+ agreement without the querystring, with contractMerge2 gone from the v2 cacheKeyParameters"); // UTAC-70 T28
 });
 ```
 
 ```
 // existing v1 algorithm specs, run unchanged
 describe("v1 algorithm use cases after the rename", () => {
-  it("should behave exactly as before the rename");                                                                  // AC-1 T2
+  it("should behave exactly as before the rename");                                                                  // UTAC-1 T2
 });
 ```
 
@@ -816,115 +816,115 @@ describe("v1 algorithm use cases after the rename", () => {
 
 | TAC | Verification level | Why | Proof artifact |
 |---|---|---|---|
-| AC-1 | 4 - Whitebox test | the existing v1 algorithm specs call the renamed use cases directly | the existing v1 algorithm specs, run unchanged |
-| AC-2 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-3 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-4 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-5 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-6 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.spec.ts` |
-| AC-7 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.spec.ts` |
-| AC-8 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts` |
-| AC-9 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
-| AC-10 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts` |
-| AC-11 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts` |
-| AC-12 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts` |
-| AC-13 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts` |
-| AC-14 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
-| AC-15 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts` |
-| AC-16 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts` |
-| AC-17 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts` |
-| AC-18 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
-| AC-19 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/merge-repeated-sku-lines.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
-| AC-20 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts` |
-| AC-21 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts` |
-| AC-22 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts` |
-| AC-23 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/classify-supplementary.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts` |
-| AC-24 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts` |
-| AC-25 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-mandatory-fields.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
-| AC-26 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/merge-repeated-sku-lines.spec.ts` |
-| AC-27 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
-| AC-28 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-29 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-30 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-31 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-32 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts`, `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-33 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
-| AC-34 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
-| AC-35 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
-| AC-36 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
-| AC-37 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts` |
-| AC-38 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
-| AC-39 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
-| AC-40 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
-| AC-41 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-42 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts`, `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-43 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-44 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
-| AC-45 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
-| AC-46 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-47 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-48 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-49 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-50 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-51 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-52 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-72 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-73 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-74 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts`, `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-75 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-76 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-77 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-78 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-79 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-80 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-81 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
-| AC-82 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-83 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts`, `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-84 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-85 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-86 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-87 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-88 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-89 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-90 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-91 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-92 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-93 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-94 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-95 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-96 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-97 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-98 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-99 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-100 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-101 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-102 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-103 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-104 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-105 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-106 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-107 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-108 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-109 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-53 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
-| AC-54 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
-| AC-55 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
-| AC-56 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
-| AC-57 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
-| AC-58 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
-| AC-59 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
-| AC-60 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
-| AC-61 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
-| AC-62 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
-| AC-63 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
-| AC-64 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-65 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
-| AC-66 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/classify-supplementary.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts` |
-| AC-67 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/classify-supplementary.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts` |
-| AC-68 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-69 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
-| AC-70 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
-| AC-71 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-mandatory-fields.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| UTAC-1 | 4 - Whitebox test | the existing v1 algorithm specs call the renamed use cases directly | the existing v1 algorithm specs, run unchanged |
+| UTAC-2 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-3 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-4 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-5 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-6 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.spec.ts` |
+| UTAC-7 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.spec.ts` |
+| UTAC-8 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts` |
+| UTAC-9 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| UTAC-10 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts` |
+| UTAC-11 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts` |
+| UTAC-12 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts` |
+| UTAC-13 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts` |
+| UTAC-14 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| UTAC-15 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts` |
+| UTAC-16 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts` |
+| UTAC-17 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts` |
+| UTAC-18 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| UTAC-19 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/merge-repeated-sku-lines.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| UTAC-20 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts` |
+| UTAC-21 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts` |
+| UTAC-22 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts` |
+| UTAC-23 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/classify-supplementary.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts` |
+| UTAC-24 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts` |
+| UTAC-25 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-mandatory-fields.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| UTAC-26 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/merge-repeated-sku-lines.spec.ts` |
+| UTAC-27 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| UTAC-28 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-29 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-30 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-31 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-32 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts`, `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-33 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| UTAC-34 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| UTAC-35 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| UTAC-36 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| UTAC-37 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts` |
+| UTAC-38 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| UTAC-39 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| UTAC-40 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| UTAC-41 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-42 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts`, `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-43 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-44 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| UTAC-45 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| UTAC-46 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-47 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-48 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-49 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-50 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-51 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-52 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-72 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-73 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-74 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts`, `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-75 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-76 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-77 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-78 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-79 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-80 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-81 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
+| UTAC-82 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-83 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts`, `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-84 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-85 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-86 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-87 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-88 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-89 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-90 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-91 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-92 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-93 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-94 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-95 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-96 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-97 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-98 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-99 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-100 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-101 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-102 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-103 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-104 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-105 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-106 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-107 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-108 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-109 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-53 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
+| UTAC-54 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
+| UTAC-55 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
+| UTAC-56 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
+| UTAC-57 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
+| UTAC-58 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
+| UTAC-59 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
+| UTAC-60 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
+| UTAC-61 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
+| UTAC-62 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
+| UTAC-63 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
+| UTAC-64 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-65 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
+| UTAC-66 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/classify-supplementary.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts` |
+| UTAC-67 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/classify-supplementary.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts` |
+| UTAC-68 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-69 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` |
+| UTAC-70 | 4 - Whitebox test | the script test runs the script against stubbed services | `scripts/sales-agreement-contract-merge/**/*.spec.ts` |
+| UTAC-71 | 4 - Whitebox test | the rule lives in code the test calls directly | `core/test/modules/sales-agreements/shared/merge-contracts/validate-mandatory-fields.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` |
 
 ---
 ## Task Breakdown
@@ -1330,7 +1330,7 @@ Interim behaviour, until Task 31 lands: any merge violation, agreement-level or 
 
   - Drop the guard's v1-only filter: `SALES_AGREEMENT_GET_CACHED_METHODS` keeps only paths starting with `v1/schools/{docNumber}/sales-agreements` today.
 
-- 422: declare the 422 and its API Gateway integration-response mapping on the v2 listing in `docs/integrator/paths/sales-agreements.yaml` (AC-91).
+- 422: declare the 422 and its API Gateway integration-response mapping on the v2 listing in `docs/integrator/paths/sales-agreements.yaml` (UTAC-91).
   - The v2 detail already maps 422, and the listing, at lines 529-542 of that file, does not.
 
   - Reword the v2 listing's description, which says it "is partial and always responds 200".
@@ -1420,7 +1420,7 @@ The v1 routes keep the whole-agreement 422 for every code.
 
   - The violation is reported under its SKU, and the later checks run on the other SKUs.
 
-  - `AGREEMENT_PROTHEUS_MANDATORY_FIELD_MISSING`, including on a line with a null `sku`, still short-circuits with a 422 on both v2 routes (AC-103).
+  - `AGREEMENT_PROTHEUS_MANDATORY_FIELD_MISSING`, including on a line with a null `sku`, still short-circuits with a 422 on both v2 routes (UTAC-103).
 
 - Violation path: `SkuOfferSources` in `shared/types-v2.ts` gains an optional `skuViolations: SalesAgreementSkuError[]`, so today's `*Ver1` loaders stay unchanged.
   - It holds one entry per dropped SKU, grouping that SKU's violations as `dataQualityErrors`.
@@ -1447,7 +1447,7 @@ The v1 routes keep the whole-agreement 422 for every code.
 
   - Discipline is still compared, so a discipline difference stays a SKU-level `AGREEMENT_SKU_LINES_CONFLICT`.
 
-  - The `isSupplementary` placement rule is checked per line (`getPlacementViolations` in `core/src/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.ts`), so with the flag on the row takes the Venda line's `isSupplementary` (AC-109).
+  - The `isSupplementary` placement rule is checked per line (`getPlacementViolations` in `core/src/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.ts`), so with the flag on the row takes the Venda line's `isSupplementary` (UTAC-109).
 
 - LLD: update `docs/designs/sales-agreements_2027-contract-merge_lld.md` in the same PR.
 
@@ -1810,11 +1810,11 @@ None.
 <summary>Task 1 - OpenAPI contract and contract tests</summary>
 
 **Testable Acceptance criteria**:
-- AC-4: `contractMerge2` is in `cacheKeyParameters` of the three v1 GET routes.
-- AC-32: `estimatedStudentCount` minimum 0 in both branches.
-- AC-43: `/skus` declares the 422 in the OpenAPI and the API Gateway response mapping.
-- AC-64: wording for `isBonification` and GAMA `bonused`, plus the new error shapes.
-- AC-28: `isSupplementary` is declared as an optional boolean in the shared SKU schema (additive), described as sent by ALFA, BETA and GAMA and omitted by DELTA.
+- UTAC-4: `contractMerge2` is in `cacheKeyParameters` of the three v1 GET routes.
+- UTAC-32: `estimatedStudentCount` minimum 0 in both branches.
+- UTAC-43: `/skus` declares the 422 in the OpenAPI and the API Gateway response mapping.
+- UTAC-64: wording for `isBonification` and GAMA `bonused`, plus the new error shapes.
+- UTAC-28: `isSupplementary` is declared as an optional boolean in the shared SKU schema (additive), described as sent by ALFA, BETA and GAMA and omitted by DELTA.
 
 **Verification**: `yarn lint:openapi && yarn bundle:json-docs && yarn test` in `docs/`, then `yarn contracts:validate`.
 
@@ -1832,7 +1832,7 @@ None.
 <summary>Task 2 - Rename today's use cases to the v1 algorithm</summary>
 
 **Testable Acceptance criteria**:
-- AC-1: every existing v1 algorithm spec passes with no assertion changed.
+- UTAC-1: every existing v1 algorithm spec passes with no assertion changed.
 
 **Verification**: `yarn workspace integrator-core test -- sales-agreements` and `yarn lint:core`.
 
@@ -1862,8 +1862,8 @@ None.
 <summary>Task 3 - Rejection error, classifier and the supplementary flag</summary>
 
 **Testable Acceptance criteria**:
-- AC-49: the error is non-retryable and the classifier maps it to `BUSINESS_ISSUE`.
-- AC-66: `FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED` exists, off in all three `.params` files and in `core/.env.local.example`.
+- UTAC-49: the error is non-retryable and the classifier maps it to `BUSINESS_ISSUE`.
+- UTAC-66: `FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED` exists, off in all three `.params` files and in `core/.env.local.example`.
 
 **Verification**: `yarn build:lib` if lib changed, then `yarn workspace integrator-core test -- error-callbacks sales-agreements/shared`.
 - `grep FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED terraform/*.params core/.env.local.example` shows `false` in each.
@@ -1882,10 +1882,10 @@ None.
 <summary>Task 4 - Pure pipeline: types, mandatory fields, repeated lines and the contract set</summary>
 
 **Testable Acceptance criteria**:
-- AC-71: a missing mandatory field is reported with its own code, naming the contract and the field.
-- AC-25: a blank or out-of-range `targetUser` is reported in the same first stop, with its own code.
-- AC-19, AC-26: repeated identical lines on one contract are summed, and a divergent match field is a lines conflict.
-- AC-6, AC-7, AC-8, AC-9, AC-10, AC-11, AC-12, AC-13, AC-37: each contract-set rule returns its own error code, and none returns a partial set.
+- UTAC-71: a missing mandatory field is reported with its own code, naming the contract and the field.
+- UTAC-25: a blank or out-of-range `targetUser` is reported in the same first stop, with its own code.
+- UTAC-19, UTAC-26: repeated identical lines on one contract are summed, and a divergent match field is a lines conflict.
+- UTAC-6, UTAC-7, UTAC-8, UTAC-9, UTAC-10, UTAC-11, UTAC-12, UTAC-13, UTAC-37: each contract-set rule returns its own error code, and none returns a partial set.
 
 **Verification**: `yarn workspace integrator-core test -- merge-contracts`.
 
@@ -1904,9 +1904,9 @@ None.
 <summary>Task 5 - Pure pipeline: B2C SKU index, supplementary class and SKU-line checks</summary>
 
 **Testable Acceptance criteria**:
-- AC-6, AC-7, AC-15, AC-17: the SKU index keeps each line's source contract, with or without a Bonificado.
-- AC-23, AC-66, AC-67: the B2C 2027+ `isSupplementary` class, with the feature flag on and off.
-- AC-16, AC-22, AC-23, AC-24, AC-66, AC-67: the SKU-line checks, with the feature flag on and off.
+- UTAC-6, UTAC-7, UTAC-15, UTAC-17: the SKU index keeps each line's source contract, with or without a Bonificado.
+- UTAC-23, UTAC-66, UTAC-67: the B2C 2027+ `isSupplementary` class, with the feature flag on and off.
+- UTAC-16, UTAC-22, UTAC-23, UTAC-24, UTAC-66, UTAC-67: the SKU-line checks, with the feature flag on and off.
 
 **Verification**: `yarn workspace integrator-core test -- merge-contracts`, with `FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED` on and off.
 
@@ -1924,9 +1924,9 @@ None.
 <summary>Task 6 - Pure pipeline: B2C merge, B2B translation and grades</summary>
 
 **Testable Acceptance criteria**:
-- AC-6, AC-7, AC-15, AC-16, AC-17, AC-18, AC-20, AC-21: the B2C merge output.
-- AC-27, AC-37, AC-38, AC-39: the B2B translation output, its `isSupplementary` and its warning.
-- AC-32, AC-33, AC-34, AC-35, AC-36: grades from kit-level and standalone SKUs, with four `bonused` entries.
+- UTAC-6, UTAC-7, UTAC-15, UTAC-16, UTAC-17, UTAC-18, UTAC-20, UTAC-21: the B2C merge output.
+- UTAC-27, UTAC-37, UTAC-38, UTAC-39: the B2B translation output, its `isSupplementary` and its warning.
+- UTAC-32, UTAC-33, UTAC-34, UTAC-35, UTAC-36: grades from kit-level and standalone SKUs, with four `bonused` entries.
 
 **Verification**: `yarn workspace integrator-core test -- merge-contracts`.
 
@@ -1946,9 +1946,9 @@ None.
 <summary>Task 7 - Base use case and the ALFA child</summary>
 
 **Testable Acceptance criteria**:
-- AC-6, AC-7, AC-16, AC-18, AC-19, AC-37, AC-39, AC-66: the happy grids over every valid B2C and B2B combination.
-- AC-9, AC-25, AC-40, AC-42, AC-44, AC-45, AC-71: rejection wording, the mandatory-field and `targetUser` short-circuit and related-contract fetch failures.
-- AC-27, AC-36, AC-38, AC-65: the ALFA mapping, grades before unpacking, the B2B warning log and the info log.
+- UTAC-6, UTAC-7, UTAC-16, UTAC-18, UTAC-19, UTAC-37, UTAC-39, UTAC-66: the happy grids over every valid B2C and B2B combination.
+- UTAC-9, UTAC-25, UTAC-40, UTAC-42, UTAC-44, UTAC-45, UTAC-71: rejection wording, the mandatory-field and `targetUser` short-circuit and related-contract fetch failures.
+- UTAC-27, UTAC-36, UTAC-38, UTAC-65: the ALFA mapping, grades before unpacking, the B2B warning log and the info log.
 
 **Verification**: `yarn build:lib`, then `yarn workspace integrator-core test -- shared/use-cases`.
 
@@ -1967,7 +1967,7 @@ None.
 <summary>Task 8 - Controller fork, SKU query params and cache guard</summary>
 
 **Testable Acceptance criteria**:
-- AC-1, AC-4, AC-5, AC-6, AC-41, AC-42, AC-43: the e2e forks correctly, and QA shows separate cache entries and a 422.
+- UTAC-1, UTAC-4, UTAC-5, UTAC-6, UTAC-41, UTAC-42, UTAC-43: the e2e forks correctly, and QA shows separate cache entries and a 422.
 
 **Verification**: `cd core && TZ=UTC NODE_OPTIONS='--experimental-vm-modules' yarn -s jest --maxWorkers=1 test/modules/sales-agreements/shared/controller.e2e.spec.ts` (core's `yarn test` ignores `*.e2e.*`, so it finds no test here), `yarn test` in `docs/`, and the QA commands pasted in the PR.
 
@@ -1984,11 +1984,11 @@ None.
 <summary>Task 9 - BETA child, fork and hub consumer</summary>
 
 **Testable Acceptance criteria**:
-- AC-1, AC-6, AC-27, AC-40, AC-41, AC-42, AC-44, AC-45, AC-48, AC-49, AC-50, AC-51, AC-65, AC-66, AC-71 for BETA, including the Vela BETA B2C order fork and its rejection translation.
+- UTAC-1, UTAC-6, UTAC-27, UTAC-40, UTAC-41, UTAC-42, UTAC-44, UTAC-45, UTAC-48, UTAC-49, UTAC-50, UTAC-51, UTAC-65, UTAC-66, UTAC-71 for BETA, including the Vela BETA B2C order fork and its rejection translation.
 
 **Verification**: `yarn workspace integrator-core test -- protheus-beta-merged-agreement sync-hub-beta-sales-agreement create-vela-order-beta-b2c`.
 
-First confirm the BETA Protheus supplementary field on a real payload. Extend the lib type when it is missing, then run `yarn build:lib` before core tests. A field absent from the source reaches the pipeline as not sent, which `classifySupplementary` already treats as `false` per AC-23.
+First confirm the BETA Protheus supplementary field on a real payload. Extend the lib type when it is missing, then run `yarn build:lib` before core tests. A field absent from the source reaches the pipeline as not sent, which `classifySupplementary` already treats as `false` per UTAC-23.
 
 **Files (logical order)**:
 - `core/src/modules/sales-agreements/shared/use-cases/protheus-beta-merged-agreement.use-case.ts`
@@ -2006,7 +2006,7 @@ First confirm the BETA Protheus supplementary field on a real payload. Extend th
 <summary>Task 10 - Confirm the GAMA hub sends sold-only quantity</summary>
 
 **Testable Acceptance criteria**:
-- AC-29: the PR description states, with the payload excerpt, whether the hub `quantity` excludes bonified units.
+- UTAC-29: the PR description states, with the payload excerpt, whether the hub `quantity` excludes bonified units.
 
 **Verification**: the recorded read-only hub response on a real GAMA SKU with sold and bonified units.
 
@@ -2019,11 +2019,11 @@ First confirm the BETA Protheus supplementary field on a real payload. Extend th
 <summary>Task 11 - GAMA child, hub listing resolver and fork</summary>
 
 **Testable Acceptance criteria**:
-- AC-1, AC-6, AC-14, AC-27, AC-40, AC-41, AC-42, AC-44, AC-45, AC-48, AC-49, AC-50, AC-51, AC-65, AC-66, AC-71 for GAMA, including the Vela GAMA B2C order fork and its rejection translation.
+- UTAC-1, UTAC-6, UTAC-14, UTAC-27, UTAC-40, UTAC-41, UTAC-42, UTAC-44, UTAC-45, UTAC-48, UTAC-49, UTAC-50, UTAC-51, UTAC-65, UTAC-66, UTAC-71 for GAMA, including the Vela GAMA B2C order fork and its rejection translation.
 
 **Verification**: `yarn workspace integrator-core test -- protheus-gama-merged-agreement sync-hub-gama-sales-agreement create-vela-order-gama-b2c`.
 
-First confirm the GAMA hub supplementary field on a real payload. Extend the lib type when it is missing, then run `yarn build:lib` before core tests. A field absent from the source reaches the pipeline as not sent, which `classifySupplementary` already treats as `false` per AC-23.
+First confirm the GAMA hub supplementary field on a real payload. Extend the lib type when it is missing, then run `yarn build:lib` before core tests. A field absent from the source reaches the pipeline as not sent, which `classifySupplementary` already treats as `false` per UTAC-23.
 
 **Files (logical order)**:
 - `core/src/modules/sales-agreements/shared/use-cases/protheus-gama-merged-agreement.use-case.ts`
@@ -2041,7 +2041,7 @@ First confirm the GAMA hub supplementary field on a real payload. Extend the lib
 <summary>Task 12 - ALFA consumer fork and ALFA B2C callbacks</summary>
 
 **Testable Acceptance criteria**:
-- AC-1, AC-46, AC-48, AC-49, AC-50, AC-51.
+- UTAC-1, UTAC-46, UTAC-48, UTAC-49, UTAC-50, UTAC-51.
 
 **Verification**: `yarn workspace integrator-core test -- sync-sales-agreements-protheus-alfa-b2c sync-sales-agreement-products-protheus-alfa-b2c sync-sales-agreement-products-by-snapshot`.
 
@@ -2061,9 +2061,9 @@ First confirm the GAMA hub supplementary field on a real payload. Extend the lib
 <summary>Task 13 - ALFA order flows translate a rejection</summary>
 
 **Testable Acceptance criteria**:
-- AC-1: the ALFA order flows read the same enablement constant as the GET fork.
-- AC-51: the Vela ALFA order flow publishes the callback, skips the DLQ and keeps the payload.
-- AC-52: the Lojix ALFA order flow follows the same policy.
+- UTAC-1: the ALFA order flows read the same enablement constant as the GET fork.
+- UTAC-51: the Vela ALFA order flow publishes the callback, skips the DLQ and keeps the payload.
+- UTAC-52: the Lojix ALFA order flow follows the same policy.
 
 **Verification**: `yarn workspace integrator-core test -- create-vela-order-alfa-b2c create-lojix-alfa-order`.
 
@@ -2082,7 +2082,7 @@ First confirm the GAMA hub supplementary field on a real payload. Extend the lib
 <summary>Task 14 - BKO API key plumbing</summary>
 
 **Testable Acceptance criteria**:
-- AC-68: BKO calls the sales-agreement GETs with its own key `integrator_api_backoffice_api_key`; terraform creates it and BKO gets its value, with no Secrets Manager entry or manual deploy prerequisite.
+- UTAC-68: BKO calls the sales-agreement GETs with its own key `integrator_api_backoffice_api_key`; terraform creates it and BKO gets its value, with no Secrets Manager entry or manual deploy prerequisite.
 
 **Verification**: `terraform plan` shows only the new key, its usage plan and its usage-plan association. The repo requires empirical QA verification for infra behavior changes, so after apply on QA run the commands below and paste each command and its output in the PR description.
 - `aws apigateway get-api-keys --name-query integrator_api_backoffice_api_key --include-values` returns the key.
@@ -2098,7 +2098,7 @@ First confirm the GAMA hub supplementary field on a real payload. Extend the lib
 <summary>Task 15 - Script: CNPJs by brand</summary>
 
 **Testable Acceptance criteria**:
-- AC-62, AC-63: an empty result or a CRM failure exits non-zero.
+- UTAC-62, UTAC-63: an empty result or a CRM failure exits non-zero.
 
 **Verification**: `yarn test` inside `scripts/sales-agreement-contract-merge/`, whose own jest setup this task adds (the batch script folder it copies has the same layout).
 
@@ -2113,7 +2113,7 @@ First confirm the GAMA hub supplementary field on a real payload. Extend the lib
 <summary>Task 16 - Script: agreements by CNPJ</summary>
 
 **Testable Acceptance criteria**:
-- AC-56, AC-57, AC-61.
+- UTAC-56, UTAC-57, UTAC-61.
 
 **Verification**: script unit tests with a fake client counting in-flight GETs.
 
@@ -2127,7 +2127,7 @@ First confirm the GAMA hub supplementary field on a real payload. Extend the lib
 <summary>Task 17 - Script: fake webhook upsert</summary>
 
 **Testable Acceptance criteria**:
-- AC-53: dry-run prints exact requests, posts nothing.
+- UTAC-53: dry-run prints exact requests, posts nothing.
 
 **Verification**: unit test of body building against the bundled OpenAPI webhook schema.
 
@@ -2141,7 +2141,7 @@ First confirm the GAMA hub supplementary field on a real payload. Extend the lib
 <summary>Task 18 - Script: replay</summary>
 
 **Testable Acceptance criteria**:
-- AC-54, AC-58, AC-59, AC-60, AC-62, AC-63.
+- UTAC-54, UTAC-58, UTAC-59, UTAC-60, UTAC-62, UTAC-63.
 
 **Verification**: unit tests with stubbed scripts.
 
@@ -2155,7 +2155,7 @@ First confirm the GAMA hub supplementary field on a real payload. Extend the lib
 <summary>Task 19 - Script: shadow test</summary>
 
 **Testable Acceptance criteria**:
-- AC-55: report carries outcome, ADD, UPDATE, REMOVE, status and duration; a 504 only with the merge marks the report not clean.
+- UTAC-55: report carries outcome, ADD, UPDATE, REMOVE, status and duration; a 504 only with the merge marks the report not clean.
   - A 504 on both calls is listed as a timeout that exists without the merge.
   - The report also lists the items the Backoffice and Meu Acme B2C validate, and each remaining rejection with its named business owner.
 
@@ -2172,12 +2172,12 @@ First confirm the GAMA hub supplementary field on a real payload. Extend the lib
 <summary>Task 20 - Enable ALFA</summary>
 
 **Testable Acceptance criteria**:
-- AC-2, AC-3.
-- AC-54, AC-58, AC-59: the stage replay rehearsal below.
+- UTAC-2, UTAC-3.
+- UTAC-54, UTAC-58, UTAC-59: the stage replay rehearsal below.
 
 **Verification**: e2e for the enabled brand, then the deploy-day steps in the LLD.
 
-Before merge, deploy this branch to stage and run the replay rehearsal with the Task 18 script: replay, roll back by flipping the constant, wait for the cache TTL, then replay again. Paste the commands and output in this PR description. This covers AC-54, AC-58 and AC-59.
+Before merge, deploy this branch to stage and run the replay rehearsal with the Task 18 script: replay, roll back by flipping the constant, wait for the cache TTL, then replay again. Paste the commands and output in this PR description. This covers UTAC-54, UTAC-58 and UTAC-59.
 
 **Files (logical order)**:
 - `core/src/modules/sales-agreements/shared/contract-merge-rollout.ts`
@@ -2189,7 +2189,7 @@ Before merge, deploy this branch to stage and run the replay rehearsal with the 
 <summary>Task 21 - Enable BETA</summary>
 
 **Testable Acceptance criteria**:
-- AC-2 for BETA.
+- UTAC-2 for BETA.
 
 **Verification**: e2e plus the deploy-day steps.
 
@@ -2203,7 +2203,7 @@ Before merge, deploy this branch to stage and run the replay rehearsal with the 
 <summary>Task 22 - Enable GAMA</summary>
 
 **Testable Acceptance criteria**:
-- AC-2 for GAMA.
+- UTAC-2 for GAMA.
 
 **Verification**: e2e plus the deploy-day steps, after the hub lists the Remessa.
 
@@ -2217,7 +2217,7 @@ Before merge, deploy this branch to stage and run the replay rehearsal with the 
 <summary>Task 23 - isSupplementary on every year</summary>
 
 **Testable Acceptance criteria**:
-- AC-27, AC-28.
+- UTAC-27, UTAC-28.
 
 **Verification**: mapper specs, `yarn contracts:validate`, and `yarn test` in `docs/`.
 
@@ -2230,7 +2230,7 @@ Before merge, deploy this branch to stage and run the replay rehearsal with the 
 <summary>Task 24 - Remove returnable and document quantity</summary>
 
 **Testable Acceptance criteria**:
-- AC-29, AC-30.
+- UTAC-29, UTAC-30.
 
 **Verification**: mapper specs and `yarn test` in `docs/`.
 
@@ -2245,7 +2245,7 @@ Before merge, deploy this branch to stage and run the replay rehearsal with the 
 <summary>Task 25 - GAMA isBonification for every year</summary>
 
 **Testable Acceptance criteria**:
-- AC-31.
+- UTAC-31.
 
 **Verification**: `yarn workspace integrator-core test -- get-skus-from-sales-agreement-protheus-is`.
 
@@ -2258,7 +2258,7 @@ Before merge, deploy this branch to stage and run the replay rehearsal with the 
 <summary>Task 26 - GAMA hub B2C consumption</summary>
 
 **Testable Acceptance criteria**:
-- AC-47.
+- UTAC-47.
 
 **Verification**: `yarn workspace integrator-core test -- sync-hub-gama-sales-agreement`.
 
@@ -2272,7 +2272,7 @@ Before merge, deploy this branch to stage and run the replay rehearsal with the 
 <summary>Task 27 - BKO usage plan throttle</summary>
 
 **Testable Acceptance criteria**:
-- AC-69: the BKO key answers 429 above its rate of 5 requests per second and burst of 10 on QA. No daily or monthly quota count is set.
+- UTAC-69: the BKO key answers 429 above its rate of 5 requests per second and burst of 10 on QA. No daily or monthly quota count is set.
 
 **Verification**: on QA, fire more than 10 concurrent requests with the BKO key and see 429 on the excess; the same burst with another key gets no 429. Paste commands and output in the PR description.
 - `terraform plan` shows a change only on the backoffice usage plan, and every other usage plan is unchanged.
@@ -2290,7 +2290,7 @@ Leaving out a daily or monthly quota deviates on purpose from LLD D-25 (`docs/de
 <summary>Task 28 - Retire contractMerge2</summary>
 
 **Testable Acceptance criteria**:
-- AC-70: after retirement the GETs return the v2 algorithm result for every 2027+ ALFA, BETA or GAMA agreement with no querystring, and the v1 algorithm result for 2026.
+- UTAC-70: after retirement the GETs return the v2 algorithm result for every 2027+ ALFA, BETA or GAMA agreement with no querystring, and the v1 algorithm result for 2026.
   - `contractMerge2` is no longer in `cacheKeyParameters`.
 
   - The v2 SKU routes build their offers from the merged agreement for every 2027+ agreement with no querystring, and `contractMerge2` is gone from their `cacheKeyParameters`.
@@ -2313,45 +2313,45 @@ Leaving out a daily or monthly quota deviates on purpose from LLD D-25 (`docs/de
 <summary>Task 29 - contractMerge2 on the v2 SKU routes (offers, every merge violation answers 422)</summary>
 
 **Testable Acceptance criteria**:
-- AC-72: without `contractMerge2`, before the brand's enablement, or with `contractMerge2=false`, both v2 routes answer as on `origin/main`.
+- UTAC-72: without `contractMerge2`, before the brand's enablement, or with `contractMerge2=false`, both v2 routes answer as on `origin/main`.
 
-- AC-73: once a brand is enabled by deploy, a 2027 v2 listing without `contractMerge2` returns the offers built from the merged agreement.
+- UTAC-73: once a brand is enabled by deploy, a 2027 v2 listing without `contractMerge2` returns the offers built from the merged agreement.
 
-- AC-74, AC-97, AC-102: with `contractMerge2=true` and a 2027+ ALFA, BETA or GAMA agreement, both v2 routes build their offers from the merged agreement.
+- UTAC-74, UTAC-97, UTAC-102: with `contractMerge2=true` and a 2027+ ALFA, BETA or GAMA agreement, both v2 routes build their offers from the merged agreement.
   - The offers come from the kit-level and standalone SKUs with `isShrinked` kept, plus each kit's nested children.
 
-  - AC-83: every kit explodes into offers whatever the brand's unpacking and `KIT_CHILD_DETAILS` flags.
+  - UTAC-83: every kit explodes into offers whatever the brand's unpacking and `KIT_CHILD_DETAILS` flags.
 
-  - AC-82, AC-87: every offer carries `salesContractLegacyId` set to the Venda's id, so every GAMA offerId starts with it too.
+  - UTAC-82, UTAC-87: every offer carries `salesContractLegacyId` set to the Venda's id, so every GAMA offerId starts with it too.
 
-- AC-75: a SKU sold and bonified with the same grade and targetUser gives 1 offer with the sold quantity and price, the bonified units in `bonused` and `isBonification` false.
+- UTAC-75: a SKU sold and bonified with the same grade and targetUser gives 1 offer with the sold quantity and price, the bonified units in `bonused` and `isBonification` false.
 
-- AC-96: a 2027 B2B agreement's offers come from its own Venda, every offerId starting with that Venda's id.
+- UTAC-96: a 2027 B2B agreement's offers come from its own Venda, every offerId starting with that Venda's id.
 
-- AC-98: a 2026 or earlier agreement answers both v2 routes as today, even with `contractMerge2=true`.
+- UTAC-98: a 2026 or earlier agreement answers both v2 routes as today, even with `contractMerge2=true`.
 
-- AC-77: a contract-set or agreement-level violation answers 422 on both v2 routes, with no offer returned.
+- UTAC-77: a contract-set or agreement-level violation answers 422 on both v2 routes, with no offer returned.
 
-- AC-89: a B2C Remessa or Bonificado legacy id answers 422 with `AGREEMENT_NOT_SALES_LEGACY_ID` on both v2 routes.
+- UTAC-89: a B2C Remessa or Bonificado legacy id answers 422 with `AGREEMENT_NOT_SALES_LEGACY_ID` on both v2 routes.
 
-- AC-103: a fetched 2027+ contract that lacks a mandatory field answers 422 with `AGREEMENT_PROTHEUS_MANDATORY_FIELD_MISSING` on both v2 routes.
+- UTAC-103: a fetched 2027+ contract that lacks a mandatory field answers 422 with `AGREEMENT_PROTHEUS_MANDATORY_FIELD_MISSING` on both v2 routes.
 
-- AC-104: a failed contract fetch on the v2 listing answers 422 with no retry of the fetch.
+- UTAC-104: a failed contract fetch on the v2 listing answers 422 with no retry of the fetch.
 
-- AC-105: a contract fetch that keeps failing on the v2 detail answers 422 after the detail's default retry.
+- UTAC-105: a contract fetch that keeps failing on the v2 detail answers 422 after the detail's default retry.
 
 - Interim, until Task 31: a SKU-level violation or a grade clash also answers 422 on both v2 routes.
 
-- AC-79, AC-92: `contractMerge2` is in the `cacheKeyParameters` of both v2 GETs, and the cache guard spec fails naming the v2 GET that lacks it.
+- UTAC-79, UTAC-92: `contractMerge2` is in the `cacheKeyParameters` of both v2 GETs, and the cache guard spec fails naming the v2 GET that lacks it.
   - A request with `contractMerge2` never shares a cache entry with one without it.
 
-- AC-90: the OpenAPI declares `contractMerge2` as an optional boolean query parameter on both v2 SKU paths.
+- UTAC-90: the OpenAPI declares `contractMerge2` as an optional boolean query parameter on both v2 SKU paths.
 
-- AC-91: through the API Gateway, an agreement-level rejection answers 422 with the `SalesAgreementRejected` body on both v2 routes, not 500.
+- UTAC-91: through the API Gateway, an agreement-level rejection answers 422 with the `SalesAgreementRejected` body on both v2 routes, not 500.
 
-- AC-80: a v2 route called for a non-Protheus ERP answers 501 as today, with and without `contractMerge2`.
+- UTAC-80: a v2 route called for a non-Protheus ERP answers 501 as today, with and without `contractMerge2`.
 
-- AC-81: the shadow test's report (Task 19) lists each agreement's v2 offers diff with and without `contractMerge2`.
+- UTAC-81: the shadow test's report (Task 19) lists each agreement's v2 offers diff with and without `contractMerge2`.
 
 **Verification**: in `docs/`, `yarn bundle:json-docs && yarn test`, then `yarn contracts:validate`.
 - `yarn workspace integrator-core test -- get-skus-v2-from-sales-agreement shared/use-cases`.
@@ -2395,34 +2395,34 @@ Leaving out a daily or monthly quota deviates on purpose from LLD D-25 (`docs/de
 <summary>Task 31 - SKU-level errors and the grade clash on the v2 SKU routes</summary>
 
 **Testable Acceptance criteria**:
-- AC-78, AC-86: a SKU-level violation, a blank or out-of-range targetUser included, drops only that SKU on the v2 listing.
+- UTAC-78, UTAC-86: a SKU-level violation, a blank or out-of-range targetUser included, drops only that SKU on the v2 listing.
   - The listing answers 200 with one `data.errors` entry for it, counted in `meta.totalErrors`, and keeps every other SKU in `data.successes`.
 
   - Each entry carries the SKU's `product.legacyId`.
 
-- AC-85, AC-99: that SKU's v2 detail answers 400, and the detail of a SKU that breaks no rule answers 200.
+- UTAC-85, UTAC-99: that SKU's v2 detail answers 400, and the detail of a SKU that breaks no rule answers 200.
 
-- AC-100: a SKU dropped for its targetUser does not stop the later rules from reporting their violations on the other SKUs.
+- UTAC-100: a SKU dropped for its targetUser does not stop the later rules from reporting their violations on the other SKUs.
 
-- AC-88: a SKU that breaks a merge rule is reported with that rule's code only, never with a v2 offer-build code.
+- UTAC-88: a SKU that breaks a merge rule is reported with that rule's code only, never with a v2 offer-build code.
 
-- AC-93, AC-94: a kit with only shrinked children that breaks a SKU-level rule gives 1 `data.errors` entry keyed on the kit SKU, and a 400 on the kit's detail.
+- UTAC-93, UTAC-94: a kit with only shrinked children that breaks a SKU-level rule gives 1 `data.errors` entry keyed on the kit SKU, and a 400 on the kit's detail.
 
-- AC-95, AC-101, AC-108: each non-shrinked child of a failed kit gets its own `data.errors` entry and a 400 on its detail.
+- UTAC-95, UTAC-101, UTAC-108: each non-shrinked child of a failed kit gets its own `data.errors` entry and a 400 on its detail.
   - No offer comes through the failed kit, and a non-shrinked child also sold standalone is dropped too.
 
-- AC-107: a shrinked child of a failed kit that is also sold standalone keeps its own offer.
+- UTAC-107: a shrinked child of a failed kit that is also sold standalone keeps its own offer.
 
-- AC-76: on the v2 routes, a standalone SKU sold in the Venda with grade X and bonified in the Bonificado with grade Y becomes 2 offers.
+- UTAC-76: on the v2 routes, a standalone SKU sold in the Venda with grade X and bonified in the Bonificado with grade Y becomes 2 offers.
   - The Venda's offer comes first, and the SKU gets no `data.errors` entry.
 
-  - AC-84: the v1 routes still reject the same agreement with `AGREEMENT_SKU_LINES_CONFLICT`.
+  - UTAC-84: the v1 routes still reject the same agreement with `AGREEMENT_SKU_LINES_CONFLICT`.
 
   - A discipline difference between those two lines stays a SKU-level `AGREEMENT_SKU_LINES_CONFLICT`.
 
-- AC-106: with the `isSupplementary` flag on, that grade-clash SKU still gives 2 offers, each with `isSupplementary` false when both lines carry a blank value.
+- UTAC-106: with the `isSupplementary` flag on, that grade-clash SKU still gives 2 offers, each with `isSupplementary` false when both lines carry a blank value.
 
-- AC-109: with the `isSupplementary` flag on, the grade-clash row takes the Venda line's `isSupplementary` when the two lines differ.
+- UTAC-109: with the `isSupplementary` flag on, the grade-clash row takes the Venda line's `isSupplementary` when the two lines differ.
 
 **Verification**: `yarn workspace integrator-core test -- get-skus-v2-from-sales-agreement merge-contracts shared/use-cases`.
 - `cd core && TZ=UTC NODE_OPTIONS='--experimental-vm-modules' yarn -s jest --maxWorkers=1 test/modules/sales-agreements/shared/controller-v2.e2e.spec.ts test/modules/sales-agreements/shared/controller.e2e.spec.ts`.

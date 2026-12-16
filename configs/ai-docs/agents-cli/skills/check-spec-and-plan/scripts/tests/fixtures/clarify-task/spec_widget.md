@@ -36,7 +36,7 @@ N/A - no new external integration.
 
 #### Happy path
 
-### AC-1: When the operator requests an export, the system shall stream the file
+### UTAC-1: When the operator requests an export, the system shall stream the file
 <details>
 <summary>Scenario</summary>
 
@@ -52,7 +52,7 @@ N/A - no new external integration.
 
 - **E1:** an empty batch
 
-### AC-2: When the batch is empty, the system shall return an empty file
+### UTAC-2: When the batch is empty, the system shall return an empty file
 **Covers:** E1
 <details>
 <summary>Scenario</summary>
@@ -69,7 +69,7 @@ N/A - no new external integration.
 
 - **F1:** a batch above the row cap
 
-### AC-3: If the batch exceeds the row cap, then the system shall reject the export
+### UTAC-3: If the batch exceeds the row cap, then the system shall reject the export
 **Covers:** F1
 <details>
 <summary>Scenario</summary>

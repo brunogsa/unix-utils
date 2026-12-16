@@ -23,7 +23,7 @@ SCRIPT = Path(__file__).resolve().parent.parent / "build-ab-eval-pack.py"
 TOP_DOWN_BRANCH = "ab/widget-export/top-down/run1"
 BOTTOM_UP_BRANCH = "ab/widget-export/bottom-up/run1"
 DEFAULT_SEED_ARGS = ("--seed", "7")
-SPEC_TEXT = "# Spec: Widget export\n\n### AC-1: When the operator requests an export, the system shall stream the file\n"
+SPEC_TEXT = "# Spec: Widget export\n\n### UTAC-1: When the operator requests an export, the system shall stream the file\n"
 
 
 @pytest.fixture

@@ -10,10 +10,10 @@ from child_process_env import with_coverage_collector_variables
 SCRIPT = Path(__file__).resolve().parent.parent / "check-pr-criteria.py"
 
 CRITERIA = {
-    "AC-1": "Operator sees the school list sorted by name",
-    "AC-2": "Search by school name narrows the list",
-    "AC-3": "Search by external id narrows the list",
-    "AC-4": "Export downloads the filtered list as CSV",
+    "UTAC-1": "Operator sees the school list sorted by name",
+    "UTAC-2": "Search by school name narrows the list",
+    "UTAC-3": "Search by external id narrows the list",
+    "UTAC-4": "Export downloads the filtered list as CSV",
 }
 
 
@@ -23,10 +23,17 @@ def build_spec(criteria=None):
     return "# Spec\n\n## Acceptance Criteria\n\n" + "\n".join(blocks)
 
 
-def build_plan(task_criteria, pr_tasks):
+def build_plan(task_criteria, pr_tasks, plan_criteria=None):
     """task_criteria maps a task number to the criteria its Task
     Details entry declares; pr_tasks maps a PR label to its task
-    list, or is the string 'Single PR.'."""
+    list, or is the string 'Single PR.'; plan_criteria maps a
+    criterion id to its title for the plan's own Testable
+    Acceptance Criteria section."""
+    criteria_section = ""
+    if plan_criteria:
+        criteria_section = "## Testable Acceptance Criteria\n\n" + "".join(
+            f"### {criterion}: {title}\n\n- **Given** a school list\n\n" for criterion, title in plan_criteria.items()
+        )
     if isinstance(pr_tasks, str):
         prs = pr_tasks + "\n"
     else:
@@ -42,7 +49,9 @@ def build_plan(task_criteria, pr_tasks):
         for task, criteria in task_criteria.items()
     )
     return (
-        "# Plan\n\n## Task Breakdown\n\n"
+        "# Plan\n\n"
+        + criteria_section
+        + "## Task Breakdown\n\n"
         + "".join(f"### {task}.\n\n**Brief Description**: slice\n\n" for task in task_criteria)
         + "## PR Breakdown\n\n"
         + prs
@@ -51,7 +60,7 @@ def build_plan(task_criteria, pr_tasks):
     )
 
 
-STACK_TASKS = {1: ["AC-1"], 2: ["AC-2"], 3: ["AC-3"], 4: ["AC-4"]}
+STACK_TASKS = {1: ["UTAC-1"], 2: ["UTAC-2"], 3: ["UTAC-3"], 4: ["UTAC-4"]}
 STACK_PRS = {"PR-1": "1", "PR-2": "2, 3", "PR-3": "4"}
 
 
@@ -81,7 +90,7 @@ def quoted(criterion):
     return f'"{CRITERIA[criterion]}"'
 
 
-def build_body(*, evidence, stack="- Posição na pilha: PR 2 de 3, base: `feat/pr-1`\n", out_of_scope=("AC-4",)):
+def build_body(*, evidence, stack="- Posição na pilha: PR 2 de 3, base: `feat/pr-1`\n", out_of_scope=("UTAC-4",)):
     body = "## Jira link\n\n" + stack + "\n## Evidências\n\n"
     body += "".join(f"- {line}\n" for line in evidence)
     if out_of_scope is not None:
@@ -89,7 +98,7 @@ def build_body(*, evidence, stack="- Posição na pilha: PR 2 de 3, base: `feat/
     return body + "\n## Appendix - optional reading\n\nnada\n"
 
 
-PR_2_EVIDENCE = (f"{quoted('AC-2')} - teste automatizado", f"{quoted('AC-3')} - teste automatizado")
+PR_2_EVIDENCE = (f"{quoted('UTAC-2')} - teste automatizado", f"{quoted('UTAC-3')} - teste automatizado")
 
 
 @pytest.fixture
@@ -112,8 +121,8 @@ class TestList:
         assert json.loads(stdout) == {
             "pr": "PR-2",
             "criteria": [
-                {"id": "AC-2", "title": CRITERIA["AC-2"]},
-                {"id": "AC-3", "title": CRITERIA["AC-3"]},
+                {"id": "UTAC-2", "title": CRITERIA["UTAC-2"]},
+                {"id": "UTAC-3", "title": CRITERIA["UTAC-3"]},
             ],
         }
 
@@ -123,7 +132,7 @@ class TestList:
         status, stdout, _ = run("list", spec, plan, "PR-1")
 
         assert status == 0
-        assert [c["id"] for c in json.loads(stdout)["criteria"]] == ["AC-1", "AC-2", "AC-3", "AC-4"]
+        assert [c["id"] for c in json.loads(stdout)["criteria"]] == ["UTAC-1", "UTAC-2", "UTAC-3", "UTAC-4"]
 
     def test_fails_naming_a_pr_the_plan_does_not_define(self, docs):
         spec, plan = docs()
@@ -132,6 +141,57 @@ class TestList:
 
         assert status == 1
         assert "PR-9" in stdout
+
+
+DELIVERY_TITLE = "Each PR reader maps the delivery ids"
+DELIVERY_PLAN_CRITERIA = {"DTAC-1": DELIVERY_TITLE}
+MIXED_TASKS = {1: ["UTAC-1"], 2: ["UTAC-2", "DTAC-1"]}
+MIXED_PRS = {"PR-1": "1", "PR-2": "2"}
+
+
+class TestListUserAndDeliveryCriteria:
+    def test_maps_each_pr_to_the_user_and_delivery_criteria_its_tasks_declare(self, docs):
+        plan = build_plan(MIXED_TASKS, MIXED_PRS, DELIVERY_PLAN_CRITERIA)
+        spec, plan_path = docs(plan=plan)
+
+        status, stdout, _ = run("list", spec, plan_path, "PR-2")
+
+        assert status == 0
+        assert [c["id"] for c in json.loads(stdout)["criteria"]] == ["UTAC-2", "DTAC-1"]
+
+    def test_takes_a_delivery_criterions_title_from_the_plan(self, docs):
+        plan = build_plan(MIXED_TASKS, MIXED_PRS, DELIVERY_PLAN_CRITERIA)
+        spec, plan_path = docs(plan=plan)
+
+        status, stdout, _ = run("list", spec, plan_path, "PR-2")
+
+        assert status == 0
+        assert json.loads(stdout)["criteria"][1] == {"id": "DTAC-1", "title": DELIVERY_TITLE}
+
+    def test_lists_a_plan_only_plans_pr_criteria_with_no_spec_argument(self, docs):
+        plan = build_plan(MIXED_TASKS, MIXED_PRS, {**CRITERIA, **DELIVERY_PLAN_CRITERIA})
+        _, plan_path = docs(plan=plan)
+
+        status, stdout, _ = run("list", plan_path, "PR-2")
+
+        assert status == 0
+        assert json.loads(stdout) == {
+            "pr": "PR-2",
+            "criteria": [
+                {"id": "UTAC-2", "title": CRITERIA["UTAC-2"]},
+                {"id": "DTAC-1", "title": DELIVERY_TITLE},
+            ],
+        }
+
+    def test_fails_naming_the_rename_script_when_the_spec_holds_a_legacy_acceptance_criterion_heading(self, docs):
+        legacy = "A" + "C"
+        spec, plan = docs(spec=build_spec({f"{legacy}-1": CRITERIA["UTAC-1"]}))
+
+        status, stdout, _ = run("list", spec, plan, "PR-1")
+
+        assert status == 1
+        assert f"FAIL: {spec}:5: legacy acceptance-criterion heading" in stdout
+        assert f"rename-criterion-ids.py --write {spec}" in stdout
 
 
 class TestValidate:
@@ -143,31 +203,31 @@ class TestValidate:
         assert (status, stdout.startswith("OK:")) == (0, True)
 
     def test_fails_naming_a_criterion_no_pr_ships(self, docs):
-        tasks = {1: ["AC-1"], 2: ["AC-2", "AC-3"]}
+        tasks = {1: ["UTAC-1"], 2: ["UTAC-2", "UTAC-3"]}
         spec, plan = docs(plan=build_plan(tasks, {"PR-1": "1", "PR-2": "2"}))
 
         status, stdout, _ = run("validate", spec, plan)
 
         assert status == 1
-        assert "FAIL: AC-4 is assigned to no PR" in stdout
+        assert "FAIL: UTAC-4 is assigned to no PR" in stdout
 
     def test_fails_naming_both_prs_when_two_prs_ship_the_same_criterion(self, docs):
-        tasks = {1: ["AC-1", "AC-2"], 2: ["AC-2", "AC-3", "AC-4"]}
+        tasks = {1: ["UTAC-1", "UTAC-2"], 2: ["UTAC-2", "UTAC-3", "UTAC-4"]}
         spec, plan = docs(plan=build_plan(tasks, {"PR-1": "1", "PR-2": "2"}))
 
         status, stdout, _ = run("validate", spec, plan)
 
         assert status == 1
-        assert "FAIL: AC-2 is assigned to more than one PR: PR-1, PR-2" in stdout
+        assert "FAIL: UTAC-2 is assigned to more than one PR: PR-1, PR-2" in stdout
 
     def test_fails_naming_a_criterion_the_plan_declares_but_the_spec_lacks(self, docs):
-        tasks = {1: ["AC-1", "AC-2"], 2: ["AC-3", "AC-4", "AC-7"]}
+        tasks = {1: ["UTAC-1", "UTAC-2"], 2: ["UTAC-3", "UTAC-4", "UTAC-7"]}
         spec, plan = docs(plan=build_plan(tasks, {"PR-1": "1", "PR-2": "2"}))
 
         status, stdout, _ = run("validate", spec, plan)
 
         assert status == 1
-        assert "FAIL: AC-7 is not defined in the spec" in stdout
+        assert "FAIL: UTAC-7 is not defined in the spec" in stdout
 
     @pytest.mark.parametrize("missing", ["spec", "plan"])
     def test_fails_when_the_spec_or_the_plan_file_is_missing(self, docs, missing):
@@ -192,21 +252,21 @@ class TestCheckBody:
 
     def test_fails_when_a_criterion_is_listed_by_its_number_only(self, docs, body):
         spec, plan = docs()
-        path = body(build_body(evidence=(f"{quoted('AC-2')} - teste", "AC-3 - teste")))
+        path = body(build_body(evidence=(f"{quoted('UTAC-2')} - teste", "UTAC-3 - teste")))
 
         status, stdout, _ = run("check-body", path, spec, plan, "PR-2")
 
         assert status == 1
-        assert "FAIL: Evidências does not quote AC-3" in stdout
+        assert "FAIL: Evidências does not quote UTAC-3" in stdout
 
     def test_fails_when_the_evidence_section_quotes_another_prs_criterion(self, docs, body):
         spec, plan = docs()
-        path = body(build_body(evidence=(*PR_2_EVIDENCE, f"{quoted('AC-1')} - teste")))
+        path = body(build_body(evidence=(*PR_2_EVIDENCE, f"{quoted('UTAC-1')} - teste")))
 
         status, stdout, _ = run("check-body", path, spec, plan, "PR-2")
 
         assert status == 1
-        assert "FAIL: Evidências lists AC-1, which belongs to PR-1" in stdout
+        assert "FAIL: Evidências lists UTAC-1, which belongs to PR-1" in stdout
 
     def test_fails_when_the_body_has_no_evidence_section(self, docs, body):
         spec, plan = docs()
@@ -251,13 +311,13 @@ class TestCheckBody:
         status, stdout, _ = run("check-body", path, spec, plan, "PR-2")
 
         assert status == 1
-        assert "FAIL: out-of-scope list does not quote AC-4 (PR-3)" in stdout
+        assert "FAIL: out-of-scope list does not quote UTAC-4 (PR-3)" in stdout
 
     def test_the_last_pr_needs_no_out_of_scope_list(self, docs, body):
         spec, plan = docs()
         path = body(
             build_body(
-                evidence=(f"{quoted('AC-4')} - teste",),
+                evidence=(f"{quoted('UTAC-4')} - teste",),
                 stack="- PR 3 of 3, base: `feat/pr-2`\n",
                 out_of_scope=None,
             )
@@ -279,7 +339,7 @@ class TestCheckBody:
 
 @pytest.mark.parametrize(
     "args",
-    [(), ("nope",), ("list", "only-spec"), ("validate", "a"), ("check-body", "a", "b", "c")],
+    [(), ("nope",), ("list", "only-plan"), ("validate",), ("check-body", "a", "b")],
 )
 def test_exits_2_with_usage_on_an_unknown_subcommand_or_wrong_argument_count(args):
     status, _, stderr = run(*args)

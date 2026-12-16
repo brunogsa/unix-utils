@@ -39,13 +39,13 @@ Unrelated trailing note, not a row.
 """
 
 COMPLETE_FAILURE_BODY = (
-    "- validation error (4xx): covered (AC-3)\n"
+    "- validation error (4xx): covered (UTAC-3)\n"
     "- downstream timeout / never-responds: N/A - irrelevant\n"
     "- duplicate delivery (at-least-once redelivery): N/A - irrelevant"
 )
 
 SPEC_NO_APPENDIX = (
-    "## Testable Acceptance Criteria\n\n### AC-1: When a request arrives, the system shall respond\n\n"
+    "## Testable Acceptance Criteria\n\n### UTAC-1: When a request arrives, the system shall respond\n\n"
     "- **When** a request arrives\n- **Then** it succeeds\n"
 )
 
@@ -55,7 +55,7 @@ QUOTED_ROW_TAIL = "\n\n- null / undefined / missing: N/A - irrelevant"
 def spec_text(boundary_body, failure_body):
     return (
         "## Testable Acceptance Criteria\n\n"
-        "### AC-1: When a request arrives, the system shall respond\n\n"
+        "### UTAC-1: When a request arrives, the system shall respond\n\n"
         "- **When** a request arrives\n- **Then** it succeeds\n\n"
         "# Appendix\n\n## Coverage Checklists\n\n"
         f"### Boundary checklist\n\n{boundary_body}\n\n"
@@ -87,7 +87,7 @@ SPEC_CASES = [
     (
         "it_should_pass_when_both_checklists_instantiate_every_taxonomy_row",
         spec_text(
-            "- empty / single / many: covered (AC-2)\n- null / undefined / missing: N/A - irrelevant",
+            "- empty / single / many: covered (UTAC-2)\n- null / undefined / missing: N/A - irrelevant",
             COMPLETE_FAILURE_BODY,
         ),
         0,
@@ -103,7 +103,7 @@ SPEC_CASES = [
     (
         "it_should_not_count_a_row_quoted_inside_a_longer_fence_after_an_inner_opener",
         spec_text(
-            "Example format:\n\n````markdown\n```markdown\n- empty / single / many: covered (AC-2)\n````"
+            "Example format:\n\n````markdown\n```markdown\n- empty / single / many: covered (UTAC-2)\n````"
             + QUOTED_ROW_TAIL,
             COMPLETE_FAILURE_BODY,
         ),
@@ -112,7 +112,7 @@ SPEC_CASES = [
     (
         "it_should_not_count_a_row_quoted_after_an_inner_bare_line_inside_a_longer_fence",
         spec_text(
-            "Example format:\n\n````markdown\n```\n- empty / single / many: covered (AC-2)\n````" + QUOTED_ROW_TAIL,
+            "Example format:\n\n````markdown\n```\n- empty / single / many: covered (UTAC-2)\n````" + QUOTED_ROW_TAIL,
             COMPLETE_FAILURE_BODY,
         ),
         1,
@@ -138,7 +138,7 @@ SPEC_CASES = [
     (
         "it_should_not_read_an_indented_row_under_a_bullet_as_a_checklist_row",
         spec_text(
-            "- empty / single / many: covered (AC-2)\n  ~~~md\n  - null / undefined / missing: covered (AC-9)\n"
+            "- empty / single / many: covered (UTAC-2)\n  ~~~md\n  - null / undefined / missing: covered (UTAC-9)\n"
             "  ~~~\n- null / undefined / missing: N/A - optional",
             COMPLETE_FAILURE_BODY,
         ),
@@ -147,7 +147,7 @@ SPEC_CASES = [
     (
         "it_should_fail_closed_when_a_fence_is_left_open_in_a_section_after_the_checklists",
         spec_text(
-            "- empty / single / many: covered (AC-2)\n- null / undefined / missing: N/A - irrelevant",
+            "- empty / single / many: covered (UTAC-2)\n- null / undefined / missing: N/A - irrelevant",
             COMPLETE_FAILURE_BODY,
         )
         + "\n## Later\n~~~\ntext\n",
@@ -165,8 +165,8 @@ def test_spec_exit_code(tmp_path, text, expected_exit):
 @pytest.mark.parametrize(
     "boundary_body",
     [
-        "- empty / single / many: covered (AC-2)",
-        "- empty / single / many: covered (AC-2)\n- null / undefined / missing: sometimes",
+        "- empty / single / many: covered (UTAC-2)",
+        "- empty / single / many: covered (UTAC-2)\n- null / undefined / missing: sometimes",
     ],
     ids=[
         "it_should_fail_when_one_taxonomy_row_is_missing_from_a_checklist",
@@ -189,7 +189,7 @@ def test_should_fail_with_a_diagnostic(tmp_path, boundary_body):
 )
 def test_should_not_count_a_row_quoted_inside_a_fence(tmp_path, fence):
     opener, closer = fence
-    boundary = f"Example format:\n\n{opener}\n- empty / single / many: covered (AC-2)\n{closer}" + QUOTED_ROW_TAIL
+    boundary = f"Example format:\n\n{opener}\n- empty / single / many: covered (UTAC-2)\n{closer}" + QUOTED_ROW_TAIL
     result = run_checker(tmp_path, write(tmp_path, "spec.md", spec_text(boundary, COMPLETE_FAILURE_BODY)))
     assert result.returncode == 1
     assert "missing: empty / single / many" in result.stderr
@@ -215,7 +215,7 @@ def test_should_exit_two_naming_a_taxonomy_section_with_no_rows(tmp_path, taxono
     spec = write(
         tmp_path,
         "spec.md",
-        spec_text("- empty / single / many: covered (AC-2)", "- validation error (4xx): covered (AC-3)"),
+        spec_text("- empty / single / many: covered (UTAC-2)", "- validation error (4xx): covered (UTAC-3)"),
     )
     result = run_checker(tmp_path, spec, taxonomy)
     assert result.returncode == 2
@@ -245,20 +245,20 @@ def test_should_not_require_a_row_the_taxonomy_only_quotes_inside_a_fence(tmp_pa
     spec = write(
         tmp_path,
         "spec.md",
-        spec_text("- empty / single / many: covered (AC-2)", "- validation error (4xx): covered (AC-3)"),
+        spec_text("- empty / single / many: covered (UTAC-2)", "- validation error (4xx): covered (UTAC-3)"),
     )
     assert run_checker(tmp_path, spec, taxonomy).returncode == 0
 
 
 def test_should_name_an_unrecognized_row_and_a_duplicated_row(tmp_path):
     boundary = (
-        "- empty / single / many: covered (AC-2)\n- empty / single / many: covered (AC-4)\n"
-        "- null / undefined / missing: N/A - irrelevant\n- invented row: covered (AC-5)"
+        "- empty / single / many: covered (UTAC-2)\n- empty / single / many: covered (UTAC-4)\n"
+        "- null / undefined / missing: N/A - irrelevant\n- invented row: covered (UTAC-5)"
     )
     result = run_checker(tmp_path, write(tmp_path, "spec.md", spec_text(boundary, COMPLETE_FAILURE_BODY)))
     assert result.returncode == 1
     assert result.stderr.rstrip("\n") == (
         "  - extra (instantiated 2 times): empty / single / many\n"
-        "  - extra (unrecognized row): invented row: covered (AC-5)\n"
+        "  - extra (unrecognized row): invented row: covered (UTAC-5)\n"
         "FAIL: boundary checklist has violations (above)."
     )

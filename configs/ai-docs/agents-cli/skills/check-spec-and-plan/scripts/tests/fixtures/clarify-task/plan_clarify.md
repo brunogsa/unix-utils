@@ -34,11 +34,11 @@ Operator clicks export -> server streams CSV.
 // widget-export
 describe("WidgetExportUseCase", () => {
   // Happy cases
-  it("should stream a CSV file when the operator requests an export");    // AC-1 T1
+  it("should stream a CSV file when the operator requests an export");    // UTAC-1 T1
   // Corner cases
-  it("should return a header-only CSV when the batch is empty");   // AC-2 T1
+  it("should return a header-only CSV when the batch is empty");   // UTAC-2 T1
   // Failure scenarios
-  it("should return a 413 when the batch exceeds the row cap");  // AC-3 T2
+  it("should return a 413 when the batch exceeds the row cap");  // UTAC-3 T2
 });
 ```
 
@@ -50,9 +50,9 @@ N/A - fixture for the projection check.
 
 | TAC | Verification level | Why | Proof artifact |
 |---|---|---|---|
-| AC-1 | 4 - Whitebox test | the use case is called directly | `npm test -- widget-export` |
-| AC-2 | 4 - Whitebox test | the use case is called directly | `npm test -- widget-export` |
-| AC-3 | 4 - Whitebox test | the use case is called directly | `npm test -- widget-export` |
+| UTAC-1 | 4 - Whitebox test | the use case is called directly | `npm test -- widget-export` |
+| UTAC-2 | 4 - Whitebox test | the use case is called directly | `npm test -- widget-export` |
+| UTAC-3 | 4 - Whitebox test | the use case is called directly | `npm test -- widget-export` |
 
 ## Task Breakdown
 
@@ -128,8 +128,8 @@ N/A - no open question; streaming covers the full range without pagination.
 <summary>Task 1 - Stream the CSV writer</summary>
 
 **Testable Acceptance criteria**:
-- AC-1
-- AC-2
+- UTAC-1
+- UTAC-2
 
 **Verification**:
 - `npm test -- widget-export`
@@ -143,7 +143,7 @@ N/A - no open question; streaming covers the full range without pagination.
 <summary>Task 2 - Add the row-cap setting</summary>
 
 **Testable Acceptance criteria**:
-- AC-3
+- UTAC-3
 
 **Verification**:
 - `npm test -- widget-export`
@@ -168,7 +168,7 @@ N/A - no open question; streaming covers the full range without pagination.
 <summary>Task 4 - Reject over-cap batches</summary>
 
 **Testable Acceptance criteria**:
-- AC-3
+- UTAC-3
 
 **Verification**:
 - `npm test -- widget-export`
