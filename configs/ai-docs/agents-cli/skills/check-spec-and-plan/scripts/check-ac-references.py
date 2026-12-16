@@ -16,8 +16,7 @@ Anchors - the places another gate joins on the ID - are exempt:
     `// UTAC-<n> - prose, verified by direct-coder diff review,
     no test`
   - the `UTAC-<n>` opening the first cell of a table row under
-    the plan's `## Verification per TAC`, the join key
-    check-tac-verification.py reads
+    the plan's `## Verification per TAC`
   - the bullet lines of a `## Task Details` entry's
     `**Testable Acceptance criteria**` field, read with the
     same rule check-ac-task-consistency.py uses to join them

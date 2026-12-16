@@ -8,8 +8,8 @@ Usage:
 
 stdin: none
 stdout: none
-exit: not a command; imported by check-ac-task-consistency.py,
-  check-tac-verification.py and pr_criteria.py
+exit: not a command; imported by check-ac-task-consistency.py and
+  pr_criteria.py
 """
 
 import importlib.util

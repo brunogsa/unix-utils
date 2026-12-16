@@ -184,8 +184,8 @@ def test_runs_no_per_criterion_verification_table_gate_when_a_spec_is_passed(tre
     result = tree.run(tree.plan, tree.spec)
 
     assert result.returncode == 0
-    assert "check-tac-verification" not in result.stdout + result.stderr
-    assert "check-tac-verification" not in tree.calls()
+    assert "verification" not in (result.stdout + result.stderr).lower()
+    assert "verification" not in tree.calls().lower()
 
 
 def test_should_skip_the_spec_taking_gates_and_report_them_as_skipped_when_given_no_spec(tree):

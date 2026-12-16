@@ -107,8 +107,6 @@ def test_should_pass_criteria_bullets_after_a_blank_line_inside_the_task_details
 
 
 def test_should_pass_the_criterion_cell_of_a_verification_per_tac_row(tmp_path):
-    # check-tac-verification.py joins each row to its spec
-    # criterion on this first cell.
     doc = write_doc(
         tmp_path,
         "## Verification per TAC\n\n| TAC | Verification level | Why | Proof artifact |\n|---|---|---|---|\n"
