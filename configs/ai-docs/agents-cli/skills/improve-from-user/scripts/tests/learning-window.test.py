@@ -22,7 +22,10 @@ from pathlib import Path
 import pytest
 
 SKILL_SCRIPTS = Path(__file__).resolve().parent.parent
-SHARED_SCRIPTS = SKILL_SCRIPTS.parents[3] / "scripts"
+CHECKOUT_SKILL_SCRIPTS = SKILL_SCRIPTS.parent if SKILL_SCRIPTS.name == "mutants" else SKILL_SCRIPTS
+CLAUDE_DIR = CHECKOUT_SKILL_SCRIPTS.parents[2]
+REPO_ROOT = CLAUDE_DIR.parents[2]
+SHARED_SCRIPTS = CLAUDE_DIR / "scripts"
 sys.path.insert(0, str(SHARED_SCRIPTS))
 sys.path.insert(0, str(SKILL_SCRIPTS))
 learning_store = importlib.import_module("learning_store")
@@ -36,9 +39,8 @@ def test_imports_shared_helpers_from_the_checkout_when_the_script_is_mirrored(tm
     checkout = tmp_path / "agents-cli"
     mirror = checkout / "skills/improve-from-user/scripts/mutants"
     mirror.mkdir(parents=True)
-    shared = Path(learning_store.__file__).resolve().parents[1]
     for directory in ("scripts", "lib"):
-        (checkout / directory).symlink_to(shared / directory)
+        (checkout / directory).symlink_to(CLAUDE_DIR / directory)
     for name in ("learning_window.py", "learning_dedupe.py"):
         shutil.copy2(SKILL_SCRIPTS / name, mirror / name)
 
@@ -163,9 +165,6 @@ def test_should_fail_completeness_name_each_record_and_still_process_every_reada
         "gh:acme/orders:1", "gh:acme/orders:7"]
 
 
-REPO_ROOT = SKILL_SCRIPTS.parents[5]
-
-
 def test_should_hold_no_record_in_any_file_git_tracks_when_learnings_are_captured_into_the_default_store():
     relative_store = learning_store.DEFAULT_STORE_FOLDER.relative_to(REPO_ROOT)
 
@@ -178,9 +177,6 @@ def test_should_hold_no_record_in_any_file_git_tracks_when_learnings_are_capture
 
     assert tracked == []
     assert ignored == 0
-
-
-CLAUDE_DIR = SKILL_SCRIPTS.parents[2]
 
 
 def test_should_find_a_chat_correction_older_than_the_30_day_default_but_inside_the_window_when_cleanup_period_days_is_45(
@@ -325,7 +321,7 @@ def append_in_new_process(folder, number, captured, learning_outcome=None):
         record["learning_outcome"] = learning_outcome
     code = (
         "import json, sys; from datetime import datetime;"
-        f"sys.path.insert(0, {str(Path(learning_store.__file__).parent)!r});"
+        f"sys.path.insert(0, {str(SHARED_SCRIPTS)!r});"
         "import learning_store;"
         "record = json.loads(sys.argv[2]);"
         "learning_store.append_record(sys.argv[1], record,"
@@ -421,7 +417,7 @@ def fail_a_capture_write(folder, number):
     record = {"finding_id": f"finding-{number}", "outcome": "APPLIED",
               "raised_by": "pr-review", "pr": PR_URL,
               "captured_at": f"{today:%Y-%m-%dT%H:%M:%SZ}"}
-    script = Path(learning_store.__file__).parent / "append-learning-record.py"
+    script = SHARED_SCRIPTS / "append-learning-record.py"
     result = subprocess.run(
         [sys.executable, str(script), "--learning-folder", str(folder)],
         input=json.dumps(record), capture_output=True, text=True)
