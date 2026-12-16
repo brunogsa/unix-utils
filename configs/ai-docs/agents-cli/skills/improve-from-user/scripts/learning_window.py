@@ -7,11 +7,15 @@ outcome. It reads the learning store and the session
 transcripts, and writes nothing.
 """
 
+from __future__ import annotations
+
 import importlib
 import json
 import math
 import os
 import sys
+import typing
+from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -247,11 +251,15 @@ def completed_user_text(path, item):
     if not isinstance(item_id, str) or not isinstance(content, list):
         raise usage_report_codex.CodexLayoutError(
             path, "completed UserMessage requires an id and content list")
-    texts = [part.get("text") for part in content
-             if isinstance(part, dict) and part.get("type") == "text"]
-    if not all(isinstance(text, str) for text in texts):
-        raise usage_report_codex.CodexLayoutError(
-            path, "completed UserMessage text must be a string")
+    texts = []
+    for part in content:
+        if not isinstance(part, dict) or part.get("type") != "text":
+            continue
+        text = part.get("text")
+        if not isinstance(text, str):
+            raise usage_report_codex.CodexLayoutError(
+                path, "completed UserMessage text must be a string")
+        texts.append(text)
     return item_id, "\n".join(texts) or None
 
 
@@ -318,8 +326,13 @@ def leftovers_by_pr(others):
             for reference, learnings in groups]
 
 
+class _TranscriptOptions(typing.TypedDict, total=False):
+    transcripts: Iterable[str | Path]
+    transcript_items: Iterable[dict[str, Any]]
+
+
 def read_window(folder, *, pr=None, weeks=None, now=None,
-                transcripts=(), transcript_items=()):
+                **transcript_options: typing.Unpack[_TranscriptOptions]):
     """{"queued": the undecided learnings inside the window,
     "outside_window": the undecided ones captured before it,
     "awaiting_fix_pr": the undecided pre-existing ones, held
@@ -356,6 +369,11 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
     the address skill alone does not decide it. "not_queued"
     holds the older records a later record of the same defect
     replaced."""
+    for argument in transcript_options:
+        if argument not in _TranscriptOptions.__annotations__:
+            raise TypeError(f"read_window() got an unexpected keyword argument {argument!r}")
+    transcripts = transcript_options.get("transcripts", ())
+    transcript_items = transcript_options.get("transcript_items", ())
     now = now or datetime.now(timezone.utc)
     if not Path(folder).is_dir():
         return {"queued": [], "outside_window": [],

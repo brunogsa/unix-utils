@@ -474,7 +474,7 @@ def main():
     sys.stdout.write(extract_text)
 
 
-def _emit_session(out, path, index, total, turns, boundaries):
+def _emit_session(out, path, index, total):
     """Write one session's verbatim turns to out.
 
     Body formatting (truncation, NEXT: line, compaction-boundary
@@ -483,6 +483,7 @@ def _emit_session(out, path, index, total, turns, boundaries):
     a multi-session sweep reads as N of these blocks back to
     back, in session order.
     """
+    turns, boundaries = parse_transcript(path)
     mtime = ""
     try:
         mtime = datetime.datetime.fromtimestamp(os.path.getmtime(path)).isoformat(timespec="seconds")
@@ -525,8 +526,7 @@ def build_extract(paths):
     out.write("# Session feedback extract (recovered from disk - survives compaction)\n\n")
     total = len(paths)
     for index, path in enumerate(paths, 1):
-        turns, boundaries = parse_transcript(path)
-        _emit_session(out, path, index, total, turns, boundaries)
+        _emit_session(out, path, index, total)
     return out.getvalue()
 
 

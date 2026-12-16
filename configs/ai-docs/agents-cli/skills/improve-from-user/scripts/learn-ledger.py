@@ -67,20 +67,24 @@ def read_handled_keys(path):
     handled_keys = set()
     try:
         with open(path, encoding="utf-8") as ledger_file:
-            for line_number, line in enumerate(ledger_file, start=1):
-                if not line.strip():
-                    continue
-                try:
-                    record = json.loads(line)
-                    handled_keys.add(record["key"])
-                except (json.JSONDecodeError, KeyError, TypeError):
-                    print(
-                        f"learn-ledger: skipping malformed ledger line {line_number} in {path}",
-                        file=sys.stderr,
-                    )
+            _add_ledger_keys(ledger_file=ledger_file, path=path, handled_keys=handled_keys)
     except FileNotFoundError:
         pass
     return handled_keys
+
+
+def _add_ledger_keys(*, ledger_file, path, handled_keys):
+    for line_number, line in enumerate(ledger_file, start=1):
+        if not line.strip():
+            continue
+        try:
+            record = json.loads(line)
+            handled_keys.add(record["key"])
+        except (json.JSONDecodeError, KeyError, TypeError):
+            print(
+                f"learn-ledger: skipping malformed ledger line {line_number} in {path}",
+                file=sys.stderr,
+            )
 
 
 def file_lacks_trailing_newline(path):

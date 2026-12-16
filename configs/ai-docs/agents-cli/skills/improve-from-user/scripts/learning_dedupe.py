@@ -64,12 +64,7 @@ def merge_learnings(learnings):
     queued = []
     not_queued = []
     for group in group_by_proof_key(learnings):
-        latest = dict(group[-1])
-        if latest.get("proof_key") and not latest.get("feedback_text"):
-            previous = next((row for row in reversed(group) if row.get("feedback_text")), None)
-            if previous:
-                for field in ("finding_id", "feedback_text", "original_finding", "answer", "note"):
-                    latest[field] = previous.get(field)
+        latest = _latest_with_feedback(group)
         older = group[:-1]
         earlier_decided = [each for each in older
                            if each.get("learning_outcome")]
@@ -82,6 +77,18 @@ def merge_learnings(learnings):
         queued.append(latest)
         not_queued.extend(older)
     return {"queued": queued, "not_queued": not_queued}
+
+
+def _latest_with_feedback(group):
+    latest = dict(group[-1])
+    if not latest.get("proof_key") or latest.get("feedback_text"):
+        return latest
+    for previous in reversed(group):
+        if previous.get("feedback_text"):
+            for field in ("finding_id", "feedback_text", "original_finding", "answer", "note"):
+                latest[field] = previous.get(field)
+            break
+    return latest
 
 
 def latest_learnings(folder):
