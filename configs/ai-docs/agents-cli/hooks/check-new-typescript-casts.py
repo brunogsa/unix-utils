@@ -29,13 +29,14 @@ from typing import NamedTuple
 from lib.lib_modules import load_lib_module
 
 HOOKS_DIR = Path(__file__).resolve().parent
-LOCAL_NODE_MODULES = HOOKS_DIR.parent / "scripts" / "quality_metrics" / "node_tools" / "node_modules"
+SCRIPTS_DIR = HOOKS_DIR.parent / "scripts"
+sys.path.insert(0, str(SCRIPTS_DIR))
 
-# The config quality_metrics/type_casts.py counts with, so the
-# guard and the metric agree on what a cast is.
-CASTS_CONFIG_NAME = "eslint.casts.config.mjs"
+from quality_metrics.eslint_flat_config import TYPESCRIPT_CAST_RULE, eslint_flat_config
+
+LOCAL_NODE_MODULES = SCRIPTS_DIR / "quality_metrics" / "node_tools" / "node_modules"
+
 ESLINT_OVERRIDE_VARIABLE = "TYPE_CAST_GUARD_ESLINT"
-CAST_RULE = "@typescript-eslint/consistent-type-assertions"
 IGNORED_FILE_MESSAGE = "File ignored"
 ESLINT_TIMEOUT_SECONDS = 20
 TYPESCRIPT_SUFFIXES = (".ts", ".tsx", ".mts", ".cts")
@@ -96,14 +97,15 @@ def eslint_messages(text, path):
     """Lint text as if it were path, from the filesystem root so
     ESLint's default node_modules ignore sees the whole path."""
     node_tools = installed_node_tools()
-    command = [
-        eslint_binary(node_tools), "-c", str(node_tools / CASTS_CONFIG_NAME), "--no-inline-config",
-        "-f", "json", "--stdin", "--stdin-filename", str(path),
-    ]
     try:
-        result = subprocess.run(
-            command, input=text, capture_output=True, text=True,
-            cwd="/", timeout=ESLINT_TIMEOUT_SECONDS)
+        with eslint_flat_config(rule=TYPESCRIPT_CAST_RULE, node_tools=node_tools) as config:
+            command = [
+                eslint_binary(node_tools), "-c", str(config), "--no-inline-config",
+                "-f", "json", "--stdin", "--stdin-filename", str(path),
+            ]
+            result = subprocess.run(
+                command, input=text, capture_output=True, text=True,
+                cwd="/", timeout=ESLINT_TIMEOUT_SECONDS)
         file_results = json.loads(result.stdout)
         return [message for file_result in file_results for message in file_result["messages"]]
     except (OSError, subprocess.TimeoutExpired, ValueError, TypeError, KeyError) as error:
@@ -115,7 +117,7 @@ def eslint_cast_lines(text, path):
     lines = []
     for message in eslint_messages(text, path):
         rule = message.get("ruleId")
-        if rule == CAST_RULE:
+        if rule == TYPESCRIPT_CAST_RULE:
             lines.append(message.get("line"))
         elif rule is None and str(message.get("message", "")).startswith(IGNORED_FILE_MESSAGE):
             raise EslintIgnoredFile(message["message"])

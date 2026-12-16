@@ -5,14 +5,18 @@ inline disable comments, so a repo cannot hide unused code.
 Go has no entry: its compiler already rejects unused code.
 
 A name starting with `_` is unused on purpose and is no finding:
-ruff and shellcheck skip it by default, the ESLint configs in
-node_tools/ by their options.
+ruff and shellcheck skip it by default, ESLint by its options.
 """
 
 import json
 import re
 from pathlib import Path
 
+from quality_metrics.eslint_flat_config import (
+    JAVASCRIPT_UNUSED_RULE,
+    TYPESCRIPT_UNUSED_RULE,
+    eslint_flat_config,
+)
 from quality_metrics.functions import measurement
 from quality_metrics.node_tools_install import NODE_TOOLS, NODE_TOOLS_BIN
 from quality_metrics.tools import ToolError, run_bounded
@@ -20,8 +24,6 @@ from quality_metrics.tools import ToolError, run_bounded
 METRIC = "unused_code"
 UNUSED_CODE_LIMIT = 0
 ESLINT = NODE_TOOLS_BIN / "eslint"
-TS_ESLINT_CONFIG = NODE_TOOLS / "eslint.config.mjs"
-JS_ESLINT_CONFIG = NODE_TOOLS / "eslint.js.config.mjs"
 RUFF = "ruff@0.17.5"
 RUFF_RULES = ("F401", "F841")
 
@@ -64,9 +66,9 @@ def _ruff_findings(path):
     ]
 
 
-def eslint_messages(config, path):
-    """The rule messages eslint gives `path` under `config`
-    alone, with the repo's own config and inline disable
+def eslint_messages(rule, path):
+    """The messages ESLint gives `path` under `rule` alone,
+    with the repo's own config and inline disable
     comments ignored.
 
     Raises ToolError when eslint is missing, crashes, skips the
@@ -78,12 +80,17 @@ def eslint_messages(config, path):
     #
     # The path goes absolute, because a relative one would
     # then resolve against / instead of the caller's cwd.
-    command = [
-        str(ESLINT), "-c", str(config), "--no-inline-config",
-        "-f", "json", str(Path(path).absolute()),
-    ]
+    try:
+        with eslint_flat_config(rule=rule, node_tools=NODE_TOOLS) as config:
+            command = [
+                str(ESLINT), "-c", str(config), "--no-inline-config",
+                "-f", "json", str(Path(path).absolute()),
+            ]
+            file_results = _json_output(command, cwd="/")
+    except OSError as error:
+        raise ToolError(f"could not lint {path} with ESLint: {error}") from error
     messages = []
-    for file_result in _json_output(command, cwd="/"):
+    for file_result in file_results:
         for message in file_result["messages"]:
             if message["ruleId"] is None:
                 raise ToolError(f"eslint could not lint the file: {message['message']}")
@@ -91,20 +98,20 @@ def eslint_messages(config, path):
     return messages
 
 
-def _eslint_findings(config, path):
+def _eslint_findings(rule, path):
     return [
         {"line": message["line"], "rule": message["ruleId"],
          "name": _name_in(message["message"])}
-        for message in eslint_messages(config, path)
+        for message in eslint_messages(rule, path)
     ]
 
 
 def _javascript_findings(path):
-    return _eslint_findings(JS_ESLINT_CONFIG, path)
+    return _eslint_findings(JAVASCRIPT_UNUSED_RULE, path)
 
 
 def _typescript_findings(path):
-    return _eslint_findings(TS_ESLINT_CONFIG, path)
+    return _eslint_findings(TYPESCRIPT_UNUSED_RULE, path)
 
 
 def _bash_findings(path):

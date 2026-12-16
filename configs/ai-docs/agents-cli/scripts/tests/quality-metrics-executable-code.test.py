@@ -62,6 +62,18 @@ class TestEverySupportedSuffix:
         assert probe(tmp_path, f"grade{suffix}", EXECUTABLE_SOURCE) is False
 
 
+@pytest.mark.parametrize(("export_statement", "has_no_code"), [
+    ("export type { A };", True),
+    ("export { type A, type B };", True),
+    ("export { type A, B };", False),
+    ("export {};", False),
+])
+def test_should_accept_a_local_export_only_when_it_exports_types(tmp_path, export_statement, has_no_code):
+    types = "interface A {}\ninterface B {}\n"
+
+    assert probe(tmp_path, "types.ts", types + export_statement) is has_no_code
+
+
 class TestUncertainFiles:
     @pytest.mark.parametrize("name", ["notes.py", "data.json", "barrel.d.txt", "Makefile"])
     def test_should_answer_no_for_a_suffix_the_probe_does_not_know(self, tmp_path, name):

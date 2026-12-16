@@ -11,12 +11,12 @@ Only a cast on a line the change touched counts: an older cast
 elsewhere in the file belongs to code the change left alone.
 """
 
+from quality_metrics.eslint_flat_config import TYPESCRIPT_CAST_RULE
 from quality_metrics.functions import measurement
-from quality_metrics.unused_code import NODE_TOOLS, eslint_messages
+from quality_metrics.unused_code import eslint_messages
 
 METRIC = "type_casts"
 TYPE_CASTS_LIMIT = 0
-CASTS_ESLINT_CONFIG = NODE_TOOLS / "eslint.casts.config.mjs"
 
 
 def measure_type_casts(target):
@@ -30,7 +30,7 @@ def measure_type_casts(target):
     Raises ToolError when eslint is missing, crashes, skips the
     file or cannot parse it.
     """
-    messages = eslint_messages(CASTS_ESLINT_CONFIG, target.path)
+    messages = eslint_messages(TYPESCRIPT_CAST_RULE, target.path)
     findings = [
         {"line": message["line"], "rule": message["ruleId"]}
         for message in messages
