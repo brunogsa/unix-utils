@@ -87,23 +87,19 @@ class TestGoogleCalendarEvents(unittest.TestCase):
 
         self.assertEqual([event["duration_min"] for event in events], [1])
 
-    def test_the_more_recently_created_one_off_event_keeps_its_duration(self):
+    def test_only_one_off_events_use_creation_time_to_resolve_overlaps(self):
         earlier_start = START.replace(hour=9)
-        earlier = calendar_event(earlier_start, summary="Review", created="2026-04-13T12:18:00Z")
         later = calendar_event(earlier_start.replace(minute=30), summary="Demo", created="2026-04-10T13:00:00Z")
+        for kind, recurrence, durations in (
+            ("one-off", {}, [("Review", 45), ("Demo", 30)]),
+            ("recurring", {"recurringEventId": "review-series"}, [("Review", 30), ("Demo", 45)]),
+        ):
+            with self.subTest(kind=kind):
+                earlier = calendar_event(earlier_start, summary="Review", created="2026-04-13T12:18:00Z", **recurrence)
 
-        events = self.events_in_window(earlier, later)
+                events = self.events_in_window(earlier, later)
 
-        self.assertEqual([(event["summary"], event["duration_min"]) for event in events], [("Review", 45), ("Demo", 30)])
-
-    def test_a_recurring_event_does_not_use_its_series_creation_time_for_overlaps(self):
-        earlier_start = START.replace(hour=9)
-        earlier = calendar_event(earlier_start, summary="Review", created="2026-04-13T12:18:00Z", recurringEventId="review-series")
-        later = calendar_event(earlier_start.replace(minute=30), summary="Demo", created="2026-04-10T13:00:00Z")
-
-        events = self.events_in_window(earlier, later)
-
-        self.assertEqual([(event["summary"], event["duration_min"]) for event in events], [("Review", 30), ("Demo", 45)])
+                self.assertEqual([(event["summary"], event["duration_min"]) for event in events], durations)
 
 
 def calendar_event(start, *, duration_minutes=45, **fields):
