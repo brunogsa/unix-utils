@@ -28,7 +28,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 sys.path.insert(0, str(SCRIPTS))
 
 from parse_gcal_mcp import parse_gcal_events  # noqa: E402
-from parse_ics import expand_rrule, parse_ics_events  # noqa: E402
+from parse_ics import MAX_WEEKLY_ITERATIONS, expand_rrule, parse_ics_events  # noqa: E402
 
 START = datetime(2026, 4, 13)
 END = datetime(2026, 4, 18)
@@ -119,13 +119,38 @@ class TestRecurrence(unittest.TestCase):
 
         self.assertEqual(starts, [first_start, first_start + timedelta(days=1)])
 
+    def test_daily_recurrence_includes_the_window_start_and_excludes_the_end(self):
+        first_start = START.replace(hour=9)
+        next_day = first_start + timedelta(days=1)
+
+        starts = expand_rrule(first_start, "FREQ=DAILY", first_start, next_day)
+
+        self.assertEqual(starts, [first_start])
+
     def test_weekly_count_includes_starts_before_the_window(self):
         monday = START.replace(hour=9)
         wednesday = monday + timedelta(days=2)
+        end = END + timedelta(weeks=1)
 
-        starts = expand_rrule(monday, "FREQ=WEEKLY;BYDAY=MO,WE;COUNT=2", wednesday, END)
+        starts = expand_rrule(monday, "FREQ=WEEKLY;BYDAY=MO,WE;COUNT=2", wednesday, end)
 
         self.assertEqual(starts, [wednesday])
+
+    def test_weekly_recurrence_skips_days_before_the_series_starts(self):
+        wednesday = START.replace(hour=9) + timedelta(days=2)
+        friday = wednesday + timedelta(days=2)
+
+        starts = expand_rrule(wednesday, "FREQ=WEEKLY;BYDAY=MO,FR", START, END)
+
+        self.assertEqual(starts, [friday])
+
+    def test_weekly_recurrence_includes_the_final_week_before_the_cap(self):
+        last_start = START + timedelta(weeks=MAX_WEEKLY_ITERATIONS)
+        end = last_start + timedelta(weeks=2)
+
+        starts = expand_rrule(START, "FREQ=WEEKLY", START, end)
+
+        self.assertEqual(starts[-1], last_start)
 
     def test_weekly_recurrence_excludes_the_start_at_the_window_end(self):
         monday = START.replace(hour=9)
