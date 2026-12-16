@@ -671,7 +671,95 @@ class TestIgnoredPathFilterCrash:
         assert result.status == 0
 
 
+def run_real_pytest(tmp_path_factory, shared_stub, python_files):
+    """Run the runner on python_files (path -> source) with the
+    real pytest, so its own summary and FAILED lines are what
+    the runner reads."""
+    real_pytest = shutil.which("pytest")
+    assert real_pytest, "real pytest is needed to collect files"
+    root = tmp_path_factory.mktemp("sandbox")
+    sandbox = build_sandbox(root, shared_stub, pytest_tool=None)
+    (sandbox / "bin" / "pytest").symlink_to(real_pytest)
+    for relative_path, source in python_files.items():
+        (sandbox / relative_path).parent.mkdir(parents=True, exist_ok=True)
+        (sandbox / relative_path).write_text(source)
+    return run_runner(sandbox, args=list(python_files))
+
+
+INVOICE_TESTS_ALL_PASSING = """import pytest
+
+
+def test_should_sum_two_invoice_lines():
+    assert 1058.33 + 41.67 == 1100.0
+
+
+def test_should_keep_an_empty_invoice_at_zero():
+    assert sum([]) == 0
+
+
+@pytest.mark.skip(reason="currency conversion is not supported yet")
+def test_should_convert_the_total_to_euros():
+    assert False
+"""
+
+INVOICE_TESTS_ONE_FAILING = """import pytest
+
+
+def test_should_sum_two_invoice_lines():
+    assert 1058.33 + 41.67 == 1100.0
+
+
+def test_should_reject_a_wrong_invoice_total():
+    assert 1058.33 + 41.67 == 1200.0
+
+
+@pytest.mark.skip(reason="currency conversion is not supported yet")
+def test_should_convert_the_total_to_euros():
+    assert False
+"""
+
+
 class TestPytestStep:
+    class TestRealPytestAllPassing:
+        @pytest.fixture(scope="class")
+        @classmethod
+        def result(cls, tmp_path_factory, shared_stub):
+            return run_real_pytest(
+                tmp_path_factory,
+                shared_stub,
+                {"tests/test_invoice.py": INVOICE_TESTS_ALL_PASSING},
+            )
+
+        def test_should_report_how_many_python_tests_passed_failed_and_were_skipped(
+            self, result
+        ):
+            assert "pytest: 2 passed, 0 failed, 1 skipped, 0 errors" in result.output
+
+        def test_should_keep_the_suite_tally_as_the_last_output_line(self, result):
+            assert result.output.splitlines()[-1] == "1 passed, 0 failed"
+
+    class TestRealPytestOneFailing:
+        @pytest.fixture(scope="class")
+        @classmethod
+        def result(cls, tmp_path_factory, shared_stub):
+            return run_real_pytest(
+                tmp_path_factory,
+                shared_stub,
+                {"tests/test_invoice.py": INVOICE_TESTS_ONE_FAILING},
+            )
+
+        def test_should_report_the_failed_python_test_in_the_counts(self, result):
+            assert "pytest: 1 passed, 1 failed, 1 skipped, 0 errors" in result.output
+
+        def test_should_name_the_failing_python_test_id(self, result):
+            assert (
+                "pytest failed: tests/test_invoice.py::test_should_reject_a_wrong_invoice_total"
+                in result.output
+            )
+
+        def test_should_keep_exit_code_one_for_a_failed_python_test(self, result):
+            assert result.status == 1
+
     class TestFailingSuite:
         @pytest.fixture(scope="class")
         @classmethod
@@ -711,30 +799,36 @@ class TestPytestStep:
         ):
             assert "pytest: command not found" in result.output
 
+        def test_should_say_no_pytest_counts_were_found_rather_than_reporting_zero_failures(
+            self, result
+        ):
+            assert "pytest: no test summary found in its log" in result.output
+
     class TestOneUncollectableFile:
         @pytest.fixture(scope="class")
         @classmethod
         def result(cls, tmp_path_factory, shared_stub):
-            real_pytest = shutil.which("pytest")
-            assert real_pytest, "real pytest is needed to collect files"
-            root = tmp_path_factory.mktemp("sandbox")
-            sandbox = build_sandbox(root, shared_stub, pytest_tool=None)
-            (sandbox / "bin" / "pytest").symlink_to(real_pytest)
-            (sandbox / "tests").mkdir()
-            (sandbox / "tests" / "test_broken.py").write_text(
-                "import module_that_does_not_exist\n"
-            )
-            (sandbox / "tests" / "test_good.py").write_text(
-                "def test_should_add_two_numbers():\n    assert 1 + 2 == 3\n"
-            )
-            return run_runner(
-                sandbox, args=["tests/test_broken.py", "tests/test_good.py"]
+            return run_real_pytest(
+                tmp_path_factory,
+                shared_stub,
+                {
+                    "tests/test_broken.py": "import module_that_does_not_exist\n",
+                    "tests/test_good.py": (
+                        "def test_should_add_two_numbers():\n    assert 1 + 2 == 3\n"
+                    ),
+                },
             )
 
         def test_should_still_run_the_passing_file_when_another_file_cannot_be_collected(
             self, result
         ):
             assert "1 passed" in result.output
+
+        def test_should_count_the_uncollectable_file_as_a_pytest_error(self, result):
+            assert "pytest: 1 passed, 0 failed, 0 skipped, 1 errors" in result.output
+
+        def test_should_name_the_uncollectable_file_as_a_pytest_error(self, result):
+            assert "pytest error: tests/test_broken.py" in result.output
 
         def test_should_report_the_pytest_step_as_fail_so_the_collection_error_never_reads_as_a_pass(
             self, result
