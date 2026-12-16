@@ -139,9 +139,7 @@ def iter_content_blocks(transcript_path):
             content = message.get("content")
             if not isinstance(content, list):
                 continue
-            for block in content:
-                if isinstance(block, dict):
-                    yield block
+            yield from (block for block in content if isinstance(block, dict))
 
 
 def parse_background_job(block):
