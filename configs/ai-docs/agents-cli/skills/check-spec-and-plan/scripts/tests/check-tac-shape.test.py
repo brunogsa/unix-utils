@@ -150,7 +150,7 @@ def test_should_fail_naming_the_criterion_when_it_has_no_title(run_gate):
     assert_fails_naming(result, "UTAC-3", "lacks its title")
 
 
-EARS_RULE_POINTER = "spec-acceptance-criteria.md"
+EARS_RULE_POINTER = "spec-standards/SKILL.md"
 NOT_EARS = 'title is not an EARS sentence (no "shall")'
 
 
