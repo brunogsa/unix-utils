@@ -39,6 +39,33 @@ class FinishedChild:
         return self.returncode
 
 
+class StoppingChild:
+    def __init__(self, responds_to_interrupt=False, responds_to_terminate=False):
+        self.can_exit = responds_to_interrupt
+        self.responds_to_terminate = responds_to_terminate
+        self.returncode = None
+        self.actions = []
+
+    def wait(self, *, timeout=None):
+        self.actions.append(("wait", timeout))
+        if not self.can_exit:
+            assert timeout is not None, "an unbounded wait would leave the runner stuck"
+            raise subprocess.TimeoutExpired("pytest", timeout)
+        self.returncode = -signal.SIGTERM
+        return self.returncode
+
+    def poll(self):
+        return self.returncode
+
+    def terminate(self):
+        self.actions.append(("terminate",))
+        self.can_exit = self.responds_to_terminate
+
+    def kill(self):
+        self.actions.append(("kill",))
+        self.can_exit = True
+
+
 @pytest.mark.parametrize(
     ("gate_status", "pytest_status", "exit_status", "result_line"),
     [
@@ -95,7 +122,44 @@ def test_main_reports_the_gate_and_suite_outcomes(
     else:
         assert calls[1:] == [["pytest", "--continue-on-collection-errors", "-x", "suites/test_invoice.py"]]
     if pytest_status:
-        assert "sandbox pytest log" in output.out
+        assert output.out == (
+            "FAIL  pytest\n\n===== pytest =====\nsandbox pytest log\n\n"
+            "pytest: no test summary found in its log\n\n0 passed, 1 failed\n"
+        )
+    elif not gate_status:
+        assert output.out == "PASS  pytest\n\npytest: no test summary found in its log\n\n1 passed, 0 failed\n"
+
+
+def test_path_rejection_reports_missing_and_non_python_suites(runner, tmp_path, capsys):
+    existing = tmp_path / "test_invoice.py"
+    wrong_type = tmp_path / "test_invoice.sh"
+    missing = tmp_path / "test_payments.py"
+    existing.touch()
+    wrong_type.touch()
+
+    assert runner.report_unusable_paths([str(existing), str(missing), str(wrong_type)])
+    assert capsys.readouterr().err.splitlines() == [
+        f"run-tests.py: {missing}: no such file",
+        f"run-tests.py: {wrong_type}: expected a Python suite file ending in .py",
+    ]
+
+
+def test_report_keeps_raw_failures_and_parses_counts_from_a_log_with_invalid_utf8(runner, capsysbinary):
+    log = (
+        b"Assertion details: \xff\n"
+        b"==== short test summary info ====\n"
+        b"FAILED tests/test_invoice.py::test_total - AssertionError\n"
+        b"==== 1 failed in 0.25s ====\n"
+    )
+
+    runner.report_pytest(False, log)
+
+    assert capsysbinary.readouterr().out == (
+        b"FAIL  pytest\n\n===== pytest =====\n"
+        + log
+        + b"\npytest: 0 passed, 1 failed, 0 skipped, 0 errors\n"
+        b"pytest failed: tests/test_invoice.py::test_total\n\n0 passed, 1 failed\n"
+    )
 
 
 def test_report_uses_final_counts_and_ids_from_the_short_summary(runner):
@@ -123,3 +187,24 @@ def test_stop_request_keeps_the_status_of_the_first_signal(runner):
     request.record(signal.SIGINT, None)
 
     assert request.get_exit_status() == 143
+
+
+@pytest.mark.parametrize(
+    ("stop_signal", "responds_to_interrupt", "responds_to_terminate", "expected_actions"),
+    [
+        (signal.SIGINT, True, False, [("wait", 2)]),
+        (signal.SIGINT, False, True, [("wait", 2), ("terminate",), ("wait", 2)]),
+        (signal.SIGTERM, False, False, [("terminate",), ("wait", 2), ("kill",), ("wait", None)]),
+    ],
+    ids=["interrupt-grace", "interrupt-escalates", "terminate-escalates"],
+)
+def test_interrupted_pytest_is_reaped_with_bounded_grace(
+    runner, stop_signal, responds_to_interrupt, responds_to_terminate, expected_actions
+):
+    child = StoppingChild(responds_to_interrupt, responds_to_terminate)
+    request = runner.StopRequest()
+    request.record(stop_signal, None)
+
+    assert runner.wait_for_pytest(child, request) is False
+    assert child.actions == expected_actions
+    assert child.poll() is not None
