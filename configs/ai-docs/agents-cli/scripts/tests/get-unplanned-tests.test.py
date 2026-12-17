@@ -1,20 +1,11 @@
-"""Blackbox CLI tests for get-unplanned-tests.py.
-
-Fixtures: each test builds a throwaway git repo under
-tmp_path with a base commit, then a branch commit that adds
-test declarations, and a plan whose criterion entries'
-Automated tests trees name the planned titles. Nothing reads
-or writes the live repo.
-
-Usage:
-  ./run-tests.py <this file>
-"""
-
+import importlib.util
 import json
 import os
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 SCRIPT = Path(__file__).parent.parent / "get-unplanned-tests.py"
 
@@ -130,6 +121,55 @@ def _listed(repo, plan, base):
     completed = _run(repo, plan, base)
     assert completed.returncode == 0, completed.stderr
     return json.loads(completed.stdout)
+
+
+@pytest.fixture
+def unplanned_tests():
+    spec = importlib.util.spec_from_file_location("get-unplanned-tests", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_reads_planned_titles_through_the_plan_reader(tmp_path, unplanned_tests):
+    assert unplanned_tests.read_planned_titles(str(_plan(tmp_path))) == {
+        "parses a quoted field",
+        "sums a column",
+        "handles a trailing newline",
+    }
+
+
+def test_lists_new_tests_across_hunks_and_skips_reworded_declarations(unplanned_tests):
+    patch = """\
+diff --git a/tests/rows.test.ts b/tests/rows.test.ts
+--- a/tests/rows.test.ts
++++ b/tests/rows.test.ts
+@@ -9,2 +9,3 @@
+-it("parses a valid row");
++it("parses a valid row", () => {});
+ // unchanged context
++it("rejects a blank row");
+@@ -25,0 +27 @@
++it("trims the header");
+diff --git a/tests/deleted.test.ts b/tests/deleted.test.ts
+--- a/tests/deleted.test.ts
++++ /dev/null
+@@ -1 +0,0 @@
+-it("scans the old format");
+diff --git a/tests/other dir/read.test.ts b/tests/other dir/read.test.ts
+--- a/tests/other dir/read.test.ts
++++ b/tests/other dir/read.test.ts\t
+@@ -1 +1,2 @@
+ // unchanged context
++it("reads a record");
+"""
+
+    assert unplanned_tests.list_added_tests(patch) == [
+        ("tests/rows.test.ts", 11, "rejects a blank row"),
+        ("tests/rows.test.ts", 27, "trims the header"),
+        ("tests/other dir/read.test.ts", 2, "reads a record"),
+    ]
 
 
 class TestUnplannedTests:
