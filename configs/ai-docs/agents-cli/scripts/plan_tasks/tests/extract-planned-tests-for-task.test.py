@@ -54,14 +54,17 @@ def write_plan(tmp_path, criteria=CRITERIA, tasks=TASKS):
 
 
 @pytest.fixture
-def planned_tests(tmp_path, monkeypatch, capsys):
+def planned_tests_cli(monkeypatch, capsys):
     script = support.SCRIPTS_DIR / "extract-planned-tests-for-task.py"
     spec = importlib.util.spec_from_file_location("extract-planned-tests-for-task", script)
-    read_planned_tests = support.load_cli(spec, monkeypatch=monkeypatch, capsys=capsys)
+    return support.load_cli(spec, monkeypatch=monkeypatch, capsys=capsys)
 
+
+@pytest.fixture
+def planned_tests(tmp_path, planned_tests_cli):
     def run(task_number, **plan_parts):
         plan = write_plan(tmp_path, **plan_parts)
-        return read_planned_tests(plan, task_number)
+        return planned_tests_cli(plan, task_number)
 
     return run
 
@@ -101,6 +104,14 @@ class TestPlannedTests:
 
     def test_should_exit_2_when_the_task_number_is_no_positive_integer(self, planned_tests):
         assert planned_tests("one").returncode == 2
+
+    @pytest.mark.parametrize("flag", ["-h", "--help"])
+    def test_should_print_usage_without_a_plan(self, planned_tests_cli, flag):
+        result = planned_tests_cli(flag)
+
+        assert result.returncode == 0
+        assert "extract-planned-tests-for-task.py <plan-path> <task-N>" in result.stdout
+        assert result.stderr == ""
 
     def test_should_exit_2_when_the_plan_file_is_missing(self, tmp_path):
         result = support.run_cli(tmp_path, "extract-planned-tests-for-task.py", tmp_path / "absent.md", "1")
