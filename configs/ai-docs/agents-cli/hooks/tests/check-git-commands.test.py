@@ -167,6 +167,35 @@ def test_blocks_a_git_mv_missing_its_source_or_destination(repo, command):
 @pytest.mark.parametrize(
     "command",
     [
+        pytest.param("git mv a.txt .git/hooks/pre-commit", id="destination plants a git hook"),
+        pytest.param("git mv a.txt .GIT/x", id="upper-case .GIT reaches .git on macOS"),
+        pytest.param("git mv a.txt sub/../.git/x", id="destination reaches .git through .."),
+        pytest.param("git mv a.txt ./.git/config", id="destination reaches .git through ./"),
+        pytest.param("git -C /some/dir mv a.txt .git/config", id="destination inside .git with -C"),
+        pytest.param("git mv .git/config a.txt", id="source inside .git"),
+    ],
+)
+def test_blocks_a_git_mv_into_or_out_of_the_git_directory_because_git_still_moves_the_file(repo, command):
+    result = run_hook(command, repo)
+    assert_blocked(result)
+    assert "invalid path" in result.stderr, result.stderr
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param("git mv .gitignore .gitignore.bak", id="name starting with .git"),
+        pytest.param("git mv a.txt .github/a.txt", id="folder starting with .git"),
+        pytest.param("git mv notes.git.md notes.md", id="name containing .git"),
+    ],
+)
+def test_allows_a_git_mv_whose_path_only_contains_dot_git_in_a_longer_name(repo, command):
+    assert_allowed(run_hook(command, repo))
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
         pytest.param(f"git mv sync.py sync_orders.py && {COMMIT}", id="rename then commit"),
         pytest.param(f"{DIFF_CHECK} && git mv sync.py sync_orders.py && {COMMIT}", id="rename as a chain staging step"),
         pytest.param("git mv sync.py sync_orders.py; git status", id="rename then a semicolon"),
