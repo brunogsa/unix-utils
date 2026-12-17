@@ -39,9 +39,14 @@ def test_only_shell_free_reads_are_classified_with_their_target_repositories(git
     assert git_reads.get_lone_reads("git diff --output=patch.txt", str(tmp_path)) is None
 
 
-@pytest.mark.parametrize("command", ["", "git", "git status # notes", "printf status", "git -C"])
+@pytest.mark.parametrize("command", ["", "git", "git status # notes", "printf status", "git -C", "git log '*.py'"])
 def test_incomplete_or_unrelated_commands_are_not_proven_git_reads(git_reads, command):
     assert git_reads.get_lone_reads(command, None) is None
+
+
+def test_directory_option_reports_its_operand_before_the_subcommand_is_known(git_reads):
+    assert git_reads.get_directory_option_value(["git", "-C", "child"]) == "child"
+    assert git_reads.get_directory_option_value(["git", "-C"]) is None
 
 
 def test_worktree_add_is_classified_against_the_requested_repository(git_reads, tmp_path):
