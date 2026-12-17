@@ -143,6 +143,82 @@ def test_blocks_committing_a_named_path_in_a_runtime_folder(inspect_git_command)
     assert f"{path} is inside a gitignored runtime folder" in error
 
 
+def test_blocks_a_commit_with_a_runtime_file_already_staged(inspect_git_command, tmp_path):
+    run(["git", "init", "-q", str(tmp_path)], check=True)
+    staged_path = "configs/ai-docs/agents-cli/skills/watch-pr/watch-state/session.json"
+    runtime_file = tmp_path / staged_path
+    runtime_file.parent.mkdir(parents=True)
+    runtime_file.write_text("{}\n", encoding="utf-8")
+    run(["git", "-C", str(tmp_path), "add", staged_path], check=True)
+    command = shlex.join(["git", "commit", "-m", COMMIT_SUBJECT, "-m", CLAUDE_TRAILER])
+
+    status, error = inspect_git_command(command)
+
+    assert status == 2
+    assert error.partition("\n")[0] == (
+        f"git guard: {staged_path} is staged inside a gitignored runtime folder"
+        " that holds work-repo data; unstage it."
+    )
+
+
+@pytest.fixture
+def clone_paths(tmp_path, monkeypatch):
+    source = tmp_path / "repository"
+    source.mkdir()
+    transport = tmp_path / "helper::repository"
+    transport.mkdir()
+    local_file = tmp_path / "not-a-repository"
+    local_file.write_text("file\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    return {
+        "source": str(source),
+        "destination": str(tmp_path / "clone"),
+        "transport": str(transport),
+        "file": str(local_file),
+        "missing": str(tmp_path / "missing"),
+    }
+
+
+@pytest.mark.parametrize(
+    ("arguments", "is_allowed"),
+    [
+        pytest.param(("https://github.com/acme/project.git",), True, id="https-without-destination"),
+        pytest.param(
+            ("--no-checkout", "--no-recurse-submodules", "https://github.com/acme/project.git", "clone"),
+            True, id="https-with-relative-destination-and-allowed-options",
+        ),
+        pytest.param(("--bare", "{source}", "{destination}"), True, id="absolute-local-bare"),
+        pytest.param(("{source}", "{destination}"), True, id="absolute-local"),
+        pytest.param((), False, id="no-source"),
+        pytest.param(
+            ("https://github.com/acme/project.git", "clone", "extra"), False, id="https-with-extra-operand",
+        ),
+        pytest.param(("--bare", "https://github.com/acme/project.git"), False, id="https-bare"),
+        pytest.param(("{source}",), False, id="local-without-destination"),
+        pytest.param(("{source}", "{destination}", "extra"), False, id="local-with-extra-operand"),
+        pytest.param(("repository", "{destination}"), False, id="relative-existing-local-source"),
+        pytest.param(("{source}", "clone"), False, id="relative-local-destination"),
+        pytest.param(("{transport}", "{destination}"), False, id="local-path-with-transport-separator"),
+        pytest.param(("{missing}", "{destination}"), False, id="missing-absolute-source"),
+        pytest.param(("{file}", "{destination}"), False, id="absolute-source-is-file"),
+    ],
+)
+def test_checks_https_and_absolute_local_clone_forms(inspect_git_command, clone_paths, arguments, is_allowed):
+    command = shlex.join(["git", "clone", *(arg.format(**clone_paths) for arg in arguments)])
+
+    status, error = inspect_git_command(command)
+
+    if is_allowed:
+        assert status == 0, error
+        assert error == ""
+    else:
+        assert status == 2
+        assert error.partition("\n")[0] == (
+            "git guard: git clone takes one HTTPS repository URL and an optional destination directory,"
+            " or an existing absolute local repository and an absolute destination directory."
+        )
+
+
 def test_blocks_committing_a_named_script_without_the_execute_bit(inspect_git_command, tmp_path):
     script = tmp_path / "update-report.py"
     script.write_text("#!/usr/bin/env python3\n", encoding="utf-8")
