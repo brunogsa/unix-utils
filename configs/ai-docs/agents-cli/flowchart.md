@@ -366,6 +366,7 @@ flowchart TB
     n7["debug-standards"]
     n8[["Explore"]]
     n9[["direct-coder"]]
+    n10[["comment-gatekeeper"]]
     n1 -->|"Claude preloads the test-first workflow"| n2
     n1 -->|"Loads before writing the first test"| n3
     n1 -->|"Loads before editing production code"| n4
@@ -376,7 +377,11 @@ flowchart TB
     n9 -->|"Loads before editing prose"| n5
     n9 -->|"Loads before changing executable code"| n4
     n9 -->|"Loads before the first commit"| n6
+    n1 -->|"Gates a staged diff that adds comments before committing"| n10
+    n9 -->|"Gates a staged diff that adds comments before committing"| n10
 ```
+
+Before a commit that adds a code comment or docstring, each coder dispatches `comment-gatekeeper`. The agent is read-only: it reads `git diff --cached` and returns `BLOCK` for any added comment outside the [doc-standards](skills/doc-standards/SKILL.md) keep-list, else `ALLOW`. `implement` dispatches nothing here. [Comment gate](skills/implement/references/comment-gate.md)
 
 ### Claude stop checks
 
