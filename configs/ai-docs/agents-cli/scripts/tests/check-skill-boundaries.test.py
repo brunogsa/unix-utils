@@ -20,8 +20,8 @@ def checker():
 
 @pytest.fixture
 def scan(checker, monkeypatch):
-    def run(tree):
-        monkeypatch.setattr(sys, "argv", [str(CHECKER), str(tree)])
+    def run(tree, *options):
+        monkeypatch.setattr(sys, "argv", [str(CHECKER), str(tree), *options])
         return checker.main()
 
     return run
@@ -84,11 +84,47 @@ def test_path_filter_becomes_a_dependency_when_used_to_open_a_file(skills, scan)
     assert scan(skills) == 1
 
 
+def test_path_filter_does_not_hide_a_later_dependency(skills, scan, capsys):
+    (skills / "beta" / "files.py").write_text(
+        "VENDOR = 'alpha/scripts/'\n"
+        "excluded = VENDOR in path\n"
+        "open('../alpha/scripts/runner.py')\n"
+    )
+
+    assert scan(skills) == 1
+    assert capsys.readouterr().out.splitlines() == [
+        "beta/files.py:3: private dependency: alpha",
+        "1 private dependencies across 2 skills",
+    ]
+
+    assert scan(skills, "--show-data") == 1
+    assert capsys.readouterr().out.splitlines() == [
+        "beta/files.py:1: path filter: alpha",
+        "beta/files.py:3: private dependency: alpha",
+        "1 private dependencies across 2 skills",
+    ]
+
+
 def test_new_command_without_filename_extension_is_scanned(skills, scan):
     command = skills / "beta" / "run"
     command.write_text("#!/bin/sh\nexec ../alpha/scripts/validate.sh\n")
     command.chmod(0o755)
     assert scan(skills) == 1
+
+
+@pytest.mark.parametrize(("filename", "mode", "header"), [
+    ("inactive", 0o644, "#!/bin/sh\n"),
+    ("payload.bin", 0o755, "#!/bin/sh\n"),
+    ("plain-text", 0o755, ""),
+], ids=["non-executable", "unknown-suffix", "missing-shebang"])
+def test_command_like_files_without_a_supported_source_format_are_ignored(
+    skills, scan, filename, mode, header,
+):
+    candidate = skills / "beta" / filename
+    candidate.write_text(header + "exec ../alpha/scripts/validate.sh\n")
+    candidate.chmod(mode)
+
+    assert scan(skills) == 0
 
 
 def test_fixture_destination_does_not_hide_real_source_dependency(skills, scan):
@@ -97,3 +133,21 @@ def test_fixture_destination_does_not_hide_real_source_dependency(skills, scan):
     (tests / "copy_inputs.py").write_text(
         'copy("../alpha/scripts/real.py", tmp_path / "alpha/scripts/fake.py")\n')
     assert scan(skills) == 1
+
+
+def test_show_data_labels_temporary_provider_without_counting_it(skills, scan, capsys):
+    temporary_provider = skills / "gamma"
+    temporary_provider.mkdir()
+    (temporary_provider / "SKILL.md").write_text("# gamma\n")
+    tests = skills / "beta" / "tests"
+    tests.mkdir()
+    (tests / "copy_inputs.py").write_text(
+        'copy("../alpha/scripts/real.py", tmp_path / "gamma/scripts/fake.py")\n'
+    )
+
+    assert scan(skills, "--show-data") == 1
+    assert capsys.readouterr().out.splitlines() == [
+        "beta/tests/copy_inputs.py:1: private dependency: alpha",
+        "beta/tests/copy_inputs.py:1: temporary test input: gamma",
+        "1 private dependencies across 3 skills",
+    ]
