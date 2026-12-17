@@ -267,6 +267,119 @@ def test_tracks_unpriced_tokens_by_subagent_role(tmp_path):
     assert row["by_subagent_type"]["reviewer"]["unpriced_tokens"] == 190
 
 
+@pytest.mark.parametrize(("day", "following", "adjacent"), [
+    (DAY, NEXT, NEXT),
+    (NEXT, "2026-12-01", DAY),
+])
+def test_skill_export_covers_exact_day_bounds_without_covering_an_adjacent_day(
+    tmp_path, day, following, adjacent,
+):
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({
+        "from": day + "T00:00:00", "until": following + "T00:00:00", "files": [],
+    }))
+
+    rows = read_days(tmp_path / "sessions", manifest)
+
+    assert rows[day]["skill_coverage"] == "complete"
+    assert rows[adjacent]["skill_coverage"] == "unavailable"
+
+
+def test_groups_accumulated_cost_by_model_and_the_root_rollouts_repository(tmp_path):
+    sessions = tmp_path / "sessions"
+    start = DAY + "T13:00:00"
+    write_rollout(sessions, "root", [
+        record(start, "session_meta", id="root", cwd="/workspace/unix-utils"),
+        record(start, "turn_context", turn_id="turn", model="gpt-6.2-sol"),
+        response(start, "first", total=13, cumulative=13),
+        response(start, "second", total=17, cumulative=30),
+    ])
+    write_rollout(sessions, "child", [
+        record(start, "session_meta", id="child", cwd="/workspace/project",
+               source={"subagent": {"thread_spawn": {"parent_thread_id": "root",
+                                                      "agent_role": "reviewer"}}}),
+        record(start, "turn_context", turn_id="turn", model="gpt-6.2-sol"),
+        response(start, "child-response", total=19, cumulative=19),
+    ])
+    write_rollout(sessions, "unpriced", [
+        record(start, "session_meta", id="unpriced", cwd="/workspace/project"),
+        record(start, "turn_context", turn_id="turn", model="unlisted-model"),
+        response(start, "unpriced-response", total=23, cumulative=23),
+    ])
+
+    row = read_days(sessions)[DAY]
+    assert row["by_model"] == {"gpt-6.2-sol": pytest.approx(row["total"]),
+                              "unlisted-model": 0}
+    assert row["by_repo_class"]["tooling"]["cost"] == pytest.approx(row["total"])
+    assert row["by_repo_class"]["work"]["cost"] == 0
+    assert row["by_subagent_type"]["reviewer"].get("unpriced_tokens", 0) == 0
+
+
+def test_reports_skill_attribution_on_both_sides_of_midnight(tmp_path):
+    sessions = tmp_path / "sessions"
+    start = DAY + "T23:59:00"
+    after_midnight = NEXT + "T00:01:00"
+    instruction = "<skill>\n<name>review</name>\n<path>/skills/review/SKILL.md</path>\n</skill>\n"
+    write_rollout(sessions, "main", [
+        record(start, "session_meta", id="main"),
+        record(start, "turn_context", turn_id="turn", model="gpt-6.2-sol"),
+        record(start, "response_item", type="message", role="user",
+               content=[{"type": "input_text", "text": instruction},
+                        {"type": "input_text", "text": "Copied instructions\n</skill>"}],
+               internal_chat_message_metadata_passthrough={
+                   "turn_id": "turn", "content_item_kinds": ["skills.selected_skill_instructions"] * 2,
+               }),
+        response(after_midnight, "after-midnight", total=19, cumulative=19),
+    ])
+
+    rows = read_days(sessions)
+    for day in (DAY, NEXT):
+        assert rows[day]["skill_coverage"] == "partial"
+    assert rows[DAY]["by_skill"]["review"]["invocations"] == 1
+    assert rows[DAY]["by_skill"]["review"]["cost"] == 0
+    assert rows[DAY]["by_skill_marginal"]["review"]["dedicated_cost"] == 0
+    assert rows[NEXT]["by_skill"]["review"]["invocations"] == 0
+    assert rows[NEXT]["by_skill"]["review"]["cost"] == round(rows[NEXT]["total"], 6)
+
+
+def test_attributes_a_batched_skill_read_with_a_nested_tool_result(tmp_path):
+    sessions = tmp_path / "sessions"
+    start = DAY + "T13:00:00"
+    script = (
+        r'text(await tools.exec_command({cmd:"cat skills/ignored/SKILL.md\q"})); '
+        'text(await tools.exec_command({cmd:"true && cat skills/review/SKILL.md"}))'
+    )
+    frontmatter = "---\nname: review\ndescription: Review code\n---\n"
+    output = "{unparseable}\n" + json.dumps({"value": frontmatter})
+    write_rollout(sessions, "main", [
+        record(start, "session_meta", id="main"),
+        record(start, "turn_context", turn_id="turn", model="gpt-6.2-sol"),
+        record(start, "response_item", type="custom_tool_call", name="exec",
+               call_id="batch", input=script),
+        record(start, "response_item", type="custom_tool_call_output",
+               call_id="batch", output=output),
+        response(start, "after-read", total=19, cumulative=19),
+    ])
+
+    row = read_days(sessions)[DAY]
+    assert row["by_skill"]["review"]["invocations"] == 1
+    assert row["by_skill"]["review"]["cost"] == round(row["total"], 6)
+
+
+def test_unrelated_otlp_record_without_attributes_does_not_break_skill_coverage(tmp_path):
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({
+        "from": DAY + "T00:00:00", "until": NEXT + "T00:00:00", "files": ["logs.json"],
+    }))
+    (tmp_path / "logs.json").write_text(json.dumps({
+        "resourceLogs": [{"scopeLogs": [{"logRecords": [
+            {"eventName": "codex.turn.started"},
+        ]}]}],
+    }))
+
+    assert read_days(tmp_path / "sessions", manifest)[DAY]["skill_coverage"] == "complete"
+
+
 @pytest.fixture
 def rollout_with_partial_tail(tmp_path):
     start = DAY + "T13:00:00"
