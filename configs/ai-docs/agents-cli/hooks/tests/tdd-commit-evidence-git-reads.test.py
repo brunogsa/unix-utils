@@ -39,6 +39,18 @@ def test_only_shell_free_reads_are_classified_with_their_target_repositories(git
     assert git_reads.get_lone_reads("git diff --output=patch.txt", str(tmp_path)) is None
 
 
+@pytest.mark.parametrize("command", ["", "git", "git status # notes", "printf status", "git -C"])
+def test_incomplete_or_unrelated_commands_are_not_proven_git_reads(git_reads, command):
+    assert git_reads.get_lone_reads(command, None) is None
+
+
+def test_worktree_add_is_classified_against_the_requested_repository(git_reads, tmp_path):
+    assert git_reads.get_lone_reads("git worktree add ../new", str(tmp_path)) == [(str(tmp_path), "worktree")]
+    assert git_reads.get_lone_reads("git -C child worktree add ../new", str(tmp_path)) == [
+        (str(tmp_path / "child"), "worktree"),
+    ]
+
+
 @pytest.mark.parametrize(
     ("status", "output", "expected"),
     [
@@ -79,3 +91,37 @@ def test_read_checks_only_executable_hooks_that_its_subcommand_can_fire(git_read
     assert git_reads.get_active_hook_names(hooks) == {"post-index-change"}
     assert git_reads.runs_only_hook_free_reads("git status", str(tmp_path)) is False
     assert git_reads.runs_only_hook_free_reads("git log", str(tmp_path)) is True
+
+
+@pytest.mark.parametrize("key", ["core.pager", "alias.log"])
+def test_read_refuses_a_repository_with_program_configuration(git_reads, monkeypatch, tmp_path, key):
+    def run(repo, *arguments):
+        assert repo == str(tmp_path)
+        output = {
+            ("config", "-z", "--get-regexp", "."): f"{key}\ncat\0",
+            ("rev-parse", "--git-path", "hooks"): ".git/hooks\n",
+            ("rev-parse", "--git-common-dir"): ".git\n",
+        }[arguments]
+        return CompletedProcess(arguments, 0, output)
+
+    monkeypatch.setattr(git_reads, "run_git", run)
+
+    assert git_reads.runs_only_hook_free_reads("git log", str(tmp_path)) is False
+
+
+def test_submodule_metadata_must_be_under_its_superprojects_git_directory(git_reads, monkeypatch, tmp_path):
+    superproject = tmp_path / "project"
+    submodule = superproject / "child"
+
+    def run(repo, *arguments):
+        output = {
+            (str(submodule), "rev-parse", "--git-common-dir"): "../.git/modules/child\n",
+            (str(submodule), "rev-parse", "--show-superproject-working-tree"): f"{superproject}\n",
+            (str(superproject), "rev-parse", "--git-common-dir"): ".git\n",
+        }[(repo, *arguments)]
+        return CompletedProcess(arguments, 0, output)
+
+    monkeypatch.setattr(git_reads, "run_git", run)
+
+    assert git_reads.has_dot_git_dir(str(submodule)) is True
+    assert git_reads.sits_in_superproject_git_dir(str(submodule), superproject / "outside") is False
