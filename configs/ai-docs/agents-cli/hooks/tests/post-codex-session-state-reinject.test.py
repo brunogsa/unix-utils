@@ -320,10 +320,11 @@ class TestUntrustedScratchpadFiles:
         assert str(scratchpad) in result.stderr
 
     def test_skips_a_notes_file_owned_by_another_user_and_still_injects_the_tasklist(
-        self, scratchpad, reinject_hook, monkeypatch, capsys, deploy_chain_tasklist
+        self, reinject_hook, monkeypatch, capsys, deploy_chain_tasklist
     ):
         # No test can chown a file to another uid without root,
         # so the file's status reports one.
+        scratchpad = deploy_chain_tasklist.parent
         notes = scratchpad / "notes.md"
         notes.write_text("PLANTED INSTRUCTIONS\n", encoding="utf-8")
         notes_inode = notes.stat().st_ino

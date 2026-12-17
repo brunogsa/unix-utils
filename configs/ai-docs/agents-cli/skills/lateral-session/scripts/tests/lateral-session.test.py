@@ -54,8 +54,8 @@ class TestLaunch:
         assert fakes.agent_start("claude")["argv"] == ["--", body.removesuffix("\n")]
 
     def test_inherits_codex_without_its_daemon_when_run_through_a_symlinked_skill_directory(
-            self, env, fakes, repo_dir, prompt_file, tmp_path):
-        linked_skill = tmp_path / "lateral-skill"
+            self, env, fakes, repo_dir, prompt_file):
+        linked_skill = repo_dir.parent / "lateral-skill"
         linked_skill.symlink_to(SKILL_DIR)
 
         result = run_lateral(str(repo_dir), str(prompt_file),
