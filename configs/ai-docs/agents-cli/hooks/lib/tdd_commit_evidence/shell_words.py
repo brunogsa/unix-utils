@@ -101,6 +101,7 @@ PARAMETER_EXPANSION_START = "${"
 # body holding one is never screened as split.
 UNCOUNTED_PAREN_CONSTRUCT = re.compile(r"\$\{|<<|(?<![\w-])case(?![\w-])")
 WORD_START_PRECEDERS = " \t" + "();<>|&\n"
+PARENTHESIS_DEPTH_CHANGE = {"(": 1, ")": -1}
 
 END_OF_OPTIONS = "--"
 CHAIN_TEXT = " && "
@@ -289,10 +290,11 @@ def scan_shell_text(
         expansion_depth = get_parameter_expansion_depth(text, index, expansion_depth)
         if expansion_depth > 0 and is_comment_start(text, index):
             return None
-        elif closes_paren and text[index] == ")" and depth == 0:
+        character = text[index]
+        if closes_paren and character == ")" and depth == 0:
             return index
-        elif closes_paren and text[index] in "()":
-            depth += 1 if text[index] == "(" else -1
+        if closes_paren:
+            depth += PARENTHESIS_DEPTH_CHANGE.get(character, 0)
         next_index = read_shell_construct(text, index, bodies, comments)
         if next_index is None:
             return None
