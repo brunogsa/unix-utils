@@ -1623,6 +1623,61 @@ class TestPerLayerGreenCommitOnTheVerifierRedCapture:
         assert "GREEN entry" in reason and "matches no evidence-stamp line" in reason
 
 
+def session_repo(tmp_path):
+    session_dir = tmp_path / "session"
+    session_dir.mkdir()
+    return git_repo(session_dir)
+
+
+def repo_without_red_commit(parent):
+    repo = red_commit_repo(parent)
+    write_dated_file(repo / "README.md", "# parser\n")
+    git(repo, "add", "README.md")
+    git(repo, *GIT_IDENTITY, "commit", "-q", "-m", "docs: add the readme")
+    return repo
+
+
+def check_green_add_from(tmp_path, staged_repo, cwd_repo):
+    command = f"git -C {staged_repo} add parser.py"
+    return check_commit_as_written(tmp_path, per_layer_green_records(), command=command, cwd=str(cwd_repo))
+
+
+class TestPerLayerGreenAddRunInAnotherRepo:
+    def test_should_vouch_a_red_entry_from_the_dash_c_repo_red_commit_when_staging_with_git_dash_c_add_from_a_cwd_in_another_repo(
+        self, tmp_path
+    ):
+        red_log = verifier_red_entry_and_log()
+        staged_repo = per_layer_repo(tmp_path, red_proof_message(red_log, recorded_log_digest(RED_ENTRY)))
+
+        reason = check_green_add_from(tmp_path, staged_repo, cwd_repo=session_repo(tmp_path))
+
+        assert reason is None, reason
+
+    def test_should_deny_the_git_dash_c_add_when_no_red_commit_in_either_repo_vouches_for_the_red_entry(self, tmp_path):
+        red_log = verifier_red_entry_and_log()
+        store_red_pins([(recorded_log_digest(RED_ENTRY), str(red_log))])
+        staged_repo = repo_without_red_commit(tmp_path)
+
+        reason = check_green_add_from(tmp_path, staged_repo, cwd_repo=session_repo(tmp_path))
+
+        assert reason is not None
+        assert "RED entry" in reason and "matches no evidence-stamp line" in reason
+
+    def test_should_deny_the_git_dash_c_add_when_only_the_cwd_repo_holds_the_red_commit_vouching_for_the_red_entry(
+        self, tmp_path
+    ):
+        red_log = verifier_red_entry_and_log()
+        session_dir = tmp_path / "session"
+        session_dir.mkdir()
+        cwd_repo = per_layer_repo(session_dir, red_proof_message(red_log, recorded_log_digest(RED_ENTRY)))
+        staged_repo = repo_without_red_commit(tmp_path)
+
+        reason = check_green_add_from(tmp_path, staged_repo, cwd_repo=cwd_repo)
+
+        assert reason is not None
+        assert "RED entry" in reason and "matches no evidence-stamp line" in reason
+
+
 class TestRedDigestPinOutsideTheVerifier:
     def test_should_let_a_tdd_green_coder_green_commit_through_whose_message_carries_a_red_sha256_line_but_leave_the_pin_store_unchanged(
         self, tmp_path
