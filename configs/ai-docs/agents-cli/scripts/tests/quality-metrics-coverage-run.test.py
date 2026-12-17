@@ -598,6 +598,28 @@ def test_should_count_lines_of_a_script_run_as_a_subprocess_by_a_test_as_covered
     assert result.hits_by_file["tool.py"][1] > 0
 
 
+def test_should_report_coverage_for_a_wrapper_and_its_replacement_process(tmp_path):
+    from quality_metrics.collection import collect_python
+
+    repo = write_repo(tmp_path, {
+        **SUBPROCESS_REPO_FILES,
+        "tool.py": (
+            "import os\n"
+            "import sys\n"
+            "if len(sys.argv) > 1:\n"
+            "    print('extra diagnostic')\n"
+            "os.execv(sys.executable, [sys.executable, 'destination.py'])\n"
+        ),
+        "destination.py": "print('tool ran')\n",
+    })
+
+    result = collect_python(repo)
+
+    assert result.hits_by_file["destination.py"][1] > 0
+    assert result.hits_by_file.get("tool.py", {}).get(5) == 1
+    assert result.hits_by_file["tool.py"][4] == 0
+
+
 def test_should_honour_the_omit_in_a_repo_pyproject_coverage_section(tmp_path):
     from quality_metrics.collection import NoFreshCoverageError, collect_python
 

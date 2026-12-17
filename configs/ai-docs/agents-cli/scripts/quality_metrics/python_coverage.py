@@ -51,7 +51,8 @@ PYTHON_LCOV_COMMAND = [*PYTHON_COVERAGE_WITH, "lcov", "-i", "-o"]
 #
 # So this config applies only to a repo with no coverage config.
 # A repo with its own keeps it and loses subprocess measurement.
-SUBPROCESS_COVERAGE_CONFIG = "[run]\nparallel = True\npatch = subprocess\n"
+PROCESS_COVERAGE_PATCHES = "subprocess" if os.name == "nt" else "subprocess, execv"
+SUBPROCESS_COVERAGE_CONFIG = f"[run]\nparallel = True\npatch = {PROCESS_COVERAGE_PATCHES}\n"
 
 # Files that only ever configure coverage, and the section
 # marker that shows a shared file configures it too.
