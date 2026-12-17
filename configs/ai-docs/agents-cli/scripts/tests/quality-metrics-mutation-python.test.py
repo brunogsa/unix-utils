@@ -8,6 +8,7 @@ import json
 import sys
 import time
 from configparser import ConfigParser
+from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -694,6 +695,24 @@ def fixed_python_estimate(test_seconds, mutants):
 
 
 class TestMutmutBudget:
+    def test_reports_exhausted_budget_when_the_pytest_baseline_times_out(self, tmp_path):
+        path = "pkg/price.py"
+        tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE}, WEAK_TEST)
+        baseline = MutmutTools(run=FakePytestRun(returncode=None, stdout=".", killed=True))
+        mutation_calls = FakePytestRun()
+
+        result = measure_python_mutation(
+            tree, {path: [(2, 3)]}, time.monotonic() + FIVE_MINUTES,
+            MutmutTools(run=mutation_calls, read=no_mutmut_read),
+            budget=MutationBudget(FIVE_MINUTES, partial(estimate_python_file, tools=baseline)),
+        )
+
+        assert mutation_calls.calls == []
+        [record] = result["surviving_mutants"]
+        assert (record["file"], record["line"], record["value"], record["limit"]) == (path, 2, 1, 0)
+        assert record["status"] == "mutation: not run, budget expired while timing the related tests"
+        assert result["asks"] == []
+
     def test_runs_the_admitted_file_when_a_later_baseline_times_out(self, tmp_path, monkeypatch):
         tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE, "tax.py": TAX_SOURCE, "total.py": TAX_SOURCE}, WEAK_TEST)
         elapsed = 0

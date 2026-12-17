@@ -23,7 +23,9 @@ from typing import Callable, NamedTuple
 from quality_metrics.deadline import DeadlineResult, run_until
 from quality_metrics.cannot_run import MUTATION_LIMIT, cannot_run_ask, cannot_run_record
 from quality_metrics.mutation import NOT_RUN_LABEL
-from quality_metrics.mutation_budget import TEST_TIME_SOURCE, MutationEstimate, line_estimate, split_by_budget
+from quality_metrics.mutation_budget import (
+    TEST_TIME_SOURCE, BaselineDeadlineExceeded, MutationEstimate, line_estimate, split_by_budget,
+)
 from quality_metrics.python_test_selection import copy_into_mutants, imported_file, python_test_texts
 from quality_metrics.tools import ToolError
 
@@ -469,7 +471,7 @@ def estimate_python_file(tree, path, ranges, deadline, tools=MutmutTools()):
     outcome = tools.run(command, deadline, folder, None)
     test_seconds = tools.clock() - started
     if outcome.killed:
-        raise ToolError(f"the tests of {path} exceeded the mutation deadline")
+        raise BaselineDeadlineExceeded(f"the tests of {path} exceeded the mutation deadline")
     if outcome.returncode != 0:
         output = (outcome.stdout + outcome.stderr).strip()
         raise ToolError(f"the tests of {path} failed before mutation: {output}")

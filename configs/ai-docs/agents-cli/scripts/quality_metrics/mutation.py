@@ -20,7 +20,9 @@ from quality_metrics.cannot_run import MUTATION_LIMIT, cannot_run_ask, cannot_ru
 from quality_metrics.deadline import run_until
 from quality_metrics.gate_inputs import config_names
 from quality_metrics.jest_specs import specs_by_stem
-from quality_metrics.mutation_budget import TEST_TIME_SOURCE, MutationEstimate, line_estimate, split_by_budget
+from quality_metrics.mutation_budget import (
+    TEST_TIME_SOURCE, BaselineDeadlineExceeded, MutationEstimate, line_estimate, split_by_budget,
+)
 from quality_metrics.node_tools_install import NODE_TOOLS_BIN
 from quality_metrics.sourcing import (
     declared_ignore_patterns, jest_env, jest_workspace_of, related_specs, specs_exercising, without_ignored_specs,
@@ -248,7 +250,7 @@ def estimate_javascript_file(tree, path, ranges, deadline, tools=StrykerTools())
         result = _write_config_and_run_stryker(tree, path, {**config, "dryRunOnly": True}, deadline, tools.run)
         test_seconds = tools.clock() - started
     if result.killed:
-        raise ToolError(f"Stryker dry run on {path} exceeded the mutation deadline")
+        raise BaselineDeadlineExceeded(f"Stryker dry run on {path} exceeded the mutation deadline")
     if result.returncode != 0:
         output = (result.stdout + result.stderr).strip()
         raise ToolError(f"Stryker dry run failed on {path}: {output}")

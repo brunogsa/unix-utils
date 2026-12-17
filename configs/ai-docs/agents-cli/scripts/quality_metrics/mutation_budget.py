@@ -25,6 +25,10 @@ ESTIMATE_FORMULA = "test time x mutant count"
 TEST_TIME_SOURCE = "wall time of one clean run of the related tests"
 
 
+class BaselineDeadlineExceeded(ToolError):
+    pass
+
+
 @dataclass(frozen=True)
 class MutationEstimate:
     """One file's estimate inputs: the related tests' wall
@@ -81,6 +85,10 @@ def split_by_budget(tree, changed, deadline, budget, cannot_run_status):
             continue
         try:
             file_estimate = estimate(tree, path, ranges, baseline_deadline)
+        except BaselineDeadlineExceeded:
+            status = "mutation: not run, budget expired while timing the related tests"
+            records.append(_budget_failure_record(path, ranges, status))
+            continue
         except ToolError as error:
             records.append(cannot_run_record(path, ranges, cannot_run_status))
             failed_paths.append(path)

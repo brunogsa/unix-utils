@@ -11,6 +11,7 @@ import re
 import subprocess
 import sys
 import time
+from functools import partial
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -656,6 +657,26 @@ def recording_batch(calls):
 
 
 class TestMutationBudget:
+    def test_reports_exhausted_budget_when_the_stryker_baseline_times_out(self, tmp_path):
+        path = "core/src/discount.ts"
+        tree = write_tree(tmp_path / "tree", {**WORKSPACE_FILES, path: ESTIMATED_SOURCE})
+        tools = StrykerTools(
+            list_tests=lambda tree, path: [str(tree / "core/test/discount.spec.ts")],
+            run=FakeStrykerDryRun("", returncode=None, killed=True),
+        )
+        calls = []
+        result = measure_javascript_mutation(
+            tree, {path: [(2, 4)]}, time.monotonic() + 300,
+            run_batch=recording_batch(calls),
+            budget=MutationBudget(300, partial(estimate_javascript_file, tools=tools)),
+        )
+
+        assert calls == []
+        [record] = result["surviving_mutants"]
+        assert (record["file"], record["line"], record["value"], record["limit"]) == (path, 2, 1, 0)
+        assert record["status"] == "mutation: not run, budget expired while timing the related tests"
+        assert result["asks"] == []
+
     def test_runs_the_stryker_batch_when_the_estimate_fits_the_budget(self):
         calls = []
 
