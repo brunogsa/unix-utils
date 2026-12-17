@@ -6,6 +6,8 @@ import os
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from gen_shard_manifest_support import (
@@ -40,37 +42,44 @@ class TestDispatchedAgents:
             f"{claude_root(repo)}/agents/tdd-green-coder.md",
         ]
 
-    def test_should_leave_out_an_agent_the_skill_never_dispatches(self, tmp_path):
+    @staticmethod
+    @pytest.mark.parametrize(
+        ("skill_body", "agent_names", "cache_body", "fragment"),
+        [
+            pytest.param(
+                "Dispatch: agent(subAgent=tdd-green-coder, title=Do it)\n",
+                ("tdd-green-coder", "unrelated-agent"),
+                None,
+                "agents/unrelated-agent.md",
+                id="never-dispatched",
+            ),
+            pytest.param(
+                "Dispatch: subAgent=refactor-helper\n",
+                ("refactor",),
+                None,
+                "agents/",
+                id="name-only-prefixes-dispatched-name",
+            ),
+            pytest.param(
+                "Demo skill body.\n",
+                ("tdd-green-coder",),
+                "agent(subAgent=tdd-green-coder, title=Do it)\n",
+                "agents/tdd-green-coder.md",
+                id="dispatched-only-in-python-bytecode-cache",
+            ),
+        ],
+    )
+    def test_should_leave_out_agents_that_are_not_dispatched(tmp_path, skill_body, agent_names, cache_body, fragment):
         repo = new_fixture(tmp_path)
-        write_skill(repo, "demo-skill", "Dispatch: agent(subAgent=tdd-green-coder, title=Do it)\n")
-        write_agent(repo, "tdd-green-coder")
-        write_agent(repo, "unrelated-agent")
+        write_skill(repo, "demo-skill", skill_body)
+        if cache_body is not None:
+            write_skill_file(repo, "demo-skill", "scripts/__pycache__/stale.txt", cache_body)
+        for agent_name in agent_names:
+            write_agent(repo, agent_name)
 
         output = run_on_fixture(tmp_path, repo).stdout
 
-        assert files_matching(output, "demo-skill", "agents/unrelated-agent.md") == []
-
-    def test_should_leave_out_an_agent_whose_name_only_prefixes_the_dispatched_name(self, tmp_path):
-        repo = new_fixture(tmp_path)
-        write_skill(repo, "demo-skill", "Dispatch: subAgent=refactor-helper\n")
-        write_agent(repo, "refactor")
-
-        output = run_on_fixture(tmp_path, repo).stdout
-
-        assert files_matching(output, "demo-skill", "agents/") == []
-
-    def test_should_leave_out_an_agent_dispatched_only_inside_a_python_bytecode_cache_dir(self, tmp_path):
-        repo = new_fixture(tmp_path)
-        write_skill(repo, "demo-skill", "Demo skill body.\n")
-        write_skill_file(
-            repo, "demo-skill", "scripts/__pycache__/stale.txt",
-            "agent(subAgent=tdd-green-coder, title=Do it)\n",
-        )
-        write_agent(repo, "tdd-green-coder")
-
-        output = run_on_fixture(tmp_path, repo).stdout
-
-        assert files_matching(output, "demo-skill", "agents/tdd-green-coder.md") == []
+        assert files_matching(output, "demo-skill", fragment) == []
 
 
 class TestCrossReferences:
