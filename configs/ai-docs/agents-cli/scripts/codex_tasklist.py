@@ -546,10 +546,6 @@ def pane_command_output(command):
     return completed.stdout.strip()
 
 
-def is_codex_pane_process(pid, tty):
-    return tty.startswith("/dev/") and codex_process_tty(pid) == tty
-
-
 def codex_process_tty(pid):
     if not pid.isascii() or not pid.isdecimal():
         return ""
