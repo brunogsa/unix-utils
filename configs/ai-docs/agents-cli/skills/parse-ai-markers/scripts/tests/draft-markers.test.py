@@ -2,7 +2,7 @@ import runpy
 from pathlib import Path
 
 
-parser = runpy.run_path(str(Path(__file__).resolve().parents[1] / "parse_markers.py"))
+parser = runpy.run_path(str(Path(__file__).resolve().parents[1] / "parse_markers.py"), run_name="parse_markers")
 parse = parser["draft_markers"]
 
 
