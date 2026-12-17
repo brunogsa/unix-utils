@@ -579,7 +579,11 @@ class TestCaptureScriptBehaviorFailure(_TempDirTestCase):
                                  "--json-out", str(recapture_out), "--out", str(emitted))
 
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("add a `divergence` reason to this row and rerun", result.stderr)
+        self.assertIn(
+            "fix the script under test, or add a `divergence` reason to this row and rerun "
+            "(it will be recorded in the emitted file as `# DIVERGENCE: <reason>`)",
+            result.stderr,
+        )
         self.assertFalse(emitted.exists())
 
         # The captured golden must NOT have been silently
@@ -1017,8 +1021,10 @@ class TestCaptureScriptBehaviorPathForm(_TempDirTestCase):
         harness = _load_harness()
         row = harness.Row(name="direct-row", fixture_files={"a/": "x"})
 
-        with self.assertRaises(harness.InvalidRowError):
-            harness.setup_fixture(self.tmp_path, row)
+        with self.assertRaises(harness.InvalidRowError) as raised:
+            harness.capture_golden_row(script=self.tmp_path / "never-run.sh", row=row)
+
+        self.assertTrue(str(raised.exception).startswith("row 'direct-row': "))
 
     def test_should_run_no_row_when_a_later_row_holds_a_malformed_fixture_key(self):
         harness = _load_harness()
