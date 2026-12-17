@@ -50,7 +50,7 @@ Run affected suites by suite file path through the repository runner. It refuses
 ./run-tests.py <suite-file-path> [<suite-file-path>...]
 ```
 
-- Find affected suites by searching for the changed script or entrypoint. The runner discovers Bash and Node suites by filename and Python suites through `pytest.ini`.
+- Find affected suites by searching for the changed script or entrypoint. Pytest discovers suites using the filename patterns in `pytest.ini`.
 
 - Reserve a full `./run-tests.py` run for the end of a batch or changes to shared test infrastructure, subject to the global limits for slow runs.
 

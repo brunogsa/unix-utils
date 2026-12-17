@@ -1,29 +1,3 @@
-# run-tests.test.py - pytest suite for the repo-root runner
-# run-tests.py.
-#
-# Usage:
-#   pytest tests/run-tests.test.py
-#
-# Each scenario builds a throwaway sandbox holding a copy of the
-# runner, so its self-anchored globs resolve inside the sandbox
-# and never touch the real test trees or recurse into the run
-# that is running this suite.
-#
-# The sandbox PATH holds only fake node and pytest tools, or
-# none at all, so no scenario ever reaches the real ones.
-#
-# The fake gate, node and pytest are one shared stub, symlinked
-# into each sandbox. macOS scans a freshly written executable on
-# its first exec (150-450 ms) and keys that scan on the inode.
-#
-# So the stub is written and exec'd once per test session and
-# every sandbox only links to it.
-#
-# Per-scenario behavior lives in a fixture file beside each
-# link, never in the stub itself: rewriting a linked stub would
-# change it for every case.
-
-import importlib.util
 import os
 import shlex
 import shutil
@@ -40,33 +14,10 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 RUNNER_NAME = "run-tests.py"
 RUNNER_ARGV_PREFIX = [sys.executable]
 
-# The runner shells out to `bash` for bash suites. Resolved
-# here so the sandbox PATH offers exactly the tools a scenario
-# wants.
-REAL_TOOL_PATHS = {
-    "bash": shutil.which("bash"),
-    "sleep": shutil.which("sleep"),
-    "git": shutil.which("git"),
-}
-DEFAULT_PATH_TOOLS = ("bash",)
-GITIGNORE_PATH_TOOLS = ("bash", "git")
-
-# The runner imports this sibling helper to skip suites that
-# sit in a gitignored folder, so a sandbox must carry it.
-GIT_IGNORED_HELPER = "configs/ai-docs/agents-cli/scripts/git_ignored.py"
-GIT_IGNORED_FILTER_CLI = "configs/ai-docs/agents-cli/scripts/filter-git-ignored.py"
-WAITING_SUITE_PATH_TOOLS = ("bash", "sleep")
-
 GATE_RELATIVE_PATH = "configs/ai-docs/agents-cli/scripts/check-machine-headroom.py"
-BODY_PROBE_SUITE = "configs/ai-docs/agents-cli/tests/test-gate-body-probe.sh"
-FAKE_BASH_SUITE = "configs/ai-docs/agents-cli/tests/test-fake-bash-suite.sh"
-SUITE_TREES = (
-    "configs/ai-docs/agents-cli/scripts",
-    "configs/ai-docs/agents-cli/tests",
-    "configs/ai-docs/agents-cli/scripts/tests",
-    "configs/ai-docs/agents-cli/hooks/tests",
-    "configs/ai-docs/agents-cli/skills/fake-skill/scripts/tests",
-)
+LEGACY_TEST_DIR = "configs/ai-docs/agents-cli/tests"
+LEGACY_BASH_SUITE = f"{LEGACY_TEST_DIR}/test-invoices.sh"
+LEGACY_NODE_SUITE = f"{LEGACY_TEST_DIR}/invoices.test.js"
 
 GO_LINE = (
     "HEADROOM=GO cpu_busy_pct=40.0 cpu_free_pct=60.0 min_cpu_free_pct=16 "
@@ -87,27 +38,17 @@ UNKNOWN_LINE = (
 )
 GATE_ARGS = "--wait 300"
 
-# The stub uses POSIX sh builtins only, because it runs under a
-# PATH that may hold no other tool.
-#
-# `expected_args` is a case pattern the fake's arguments must
-# match, so a runner that calls the tool wrongly gets a loud
-# failure where the real tool would have rejected it too.
-#
-# `drain_stdin` makes the fake read stdin to EOF before it
-# answers, the way a tool that reads stdin would hang on a
-# caller's stdin that never closes.
-#
-# `block_on_fifo` names a FIFO the fake opens read-write and
-# reads one line from, so it blocks until a signal stops it.
-# Its `.calls` line is written first and marks it started.
 FAKE_TOOL_SCRIPT = """#!/bin/sh
 exit_code=0
 output=
 expected_args=
 drain_stdin=
 block_on_fifo=
+ignore_signal=
+term_marker=
 [ -f "$0.fixture" ] && . "$0.fixture"
+[ -n "$ignore_signal" ] && trap '' "$ignore_signal"
+[ -n "$term_marker" ] && trap ': > "$term_marker"; exit 143' TERM
 printf '%s\\n' "$*" >> "$0.calls"
 if [ -n "$drain_stdin" ]; then
   while IFS= read -r line || [ -n "$line" ]; do :; done
@@ -131,6 +72,8 @@ class FakeTool:
     expected_args: str = ""
     drain_stdin: bool = False
     block_on_fifo: str = ""
+    ignore_signal: str = ""
+    term_marker: str = ""
 
 
 @dataclass(frozen=True)
@@ -141,14 +84,8 @@ class RunResult:
 
 
 GO_GATE = FakeTool(output=GO_LINE, expected_args=GATE_ARGS)
-PASSING_NODE = FakeTool(expected_args="--test *")
 PYTEST_FLAG = "--continue-on-collection-errors"
 PASSING_PYTEST = FakeTool(expected_args=f"{PYTEST_FLAG}*")
-FAILING_NODE = FakeTool(
-    exit_code=1,
-    output="AssertionError: sandbox node regression fixture",
-    expected_args="--test *",
-)
 FAILING_PYTEST = FakeTool(
     exit_code=1,
     output="AssertionError: sandbox regression fixture",
@@ -165,90 +102,27 @@ def link_fake_tool(shared_stub, link_path, behavior):
         f"expected_args={shlex.quote(behavior.expected_args)}",
         f"drain_stdin={'1' if behavior.drain_stdin else ''}",
         f"block_on_fifo={shlex.quote(behavior.block_on_fifo)}",
+        f"ignore_signal={shlex.quote(behavior.ignore_signal)}",
+        f"term_marker={shlex.quote(behavior.term_marker)}",
     ]
     Path(f"{link_path}.fixture").write_text("\n".join(fixture_lines) + "\n")
 
 
-def write_bash_suite(sandbox, relative_path, exit_code):
-    suite = sandbox / relative_path
-    suite.parent.mkdir(parents=True, exist_ok=True)
-    suite.write_text(
-        f"printf 'ran\\n' >> {shlex.quote(str(sandbox / 'body-runs.log'))}\n"
-        f"exit {exit_code}\n"
-    )
-
-
-def write_bash_suite_body(sandbox, relative_path, body):
-    suite = sandbox / relative_path
-    suite.parent.mkdir(parents=True, exist_ok=True)
-    suite.write_text(body)
-
-
-def write_node_suite(sandbox, relative_path):
-    suite = sandbox / relative_path
-    suite.parent.mkdir(parents=True, exist_ok=True)
-    suite.write_text("// the fake node never reads this file\n")
-
-
-@dataclass(frozen=True)
-class SandboxOptions:
-    """What a sandbox holds; a None gate, node or pytest is left
-    absent.
-
-    bash_suites maps a suite path to the exit code of a suite
-    that only logs that it ran; bash_suite_bodies maps a suite
-    path to its full script text.
-    """
-
-    gate: FakeTool | None = GO_GATE
-    node: FakeTool | None = PASSING_NODE
-    pytest_tool: FakeTool | None = PASSING_PYTEST
-    path_tools: tuple = DEFAULT_PATH_TOOLS
-    bash_suites: dict | None = None
-    bash_suite_bodies: dict | None = None
-    node_suites: tuple = ()
-
-
-def build_sandbox(root, shared_stub, **sandbox_options):
-    """Build a sandbox repo root from SandboxOptions fields."""
-    options = SandboxOptions(**sandbox_options)
-    gate, node = options.gate, options.node
-    pytest_tool = options.pytest_tool
-    bash_suites = options.bash_suites
-    bash_suite_bodies = options.bash_suite_bodies
-    for tree in SUITE_TREES:
-        (root / tree).mkdir(parents=True, exist_ok=True)
+def build_sandbox(root, shared_stub, *, gate=GO_GATE, pytest_tool=PASSING_PYTEST):
     shutil.copy(REPO_ROOT / RUNNER_NAME, root / RUNNER_NAME)
-    (root / GIT_IGNORED_HELPER).parent.mkdir(parents=True, exist_ok=True)
-    for helper in (GIT_IGNORED_HELPER, GIT_IGNORED_FILTER_CLI):
-        shutil.copy(REPO_ROOT / helper, root / helper)
-
     bin_dir = root / "bin"
     bin_dir.mkdir()
-    for tool in options.path_tools:
-        (bin_dir / tool).symlink_to(REAL_TOOL_PATHS[tool])
     if gate is not None:
         link_fake_tool(shared_stub, root / GATE_RELATIVE_PATH, gate)
-    if node is not None:
-        link_fake_tool(shared_stub, bin_dir / "node", node)
     if pytest_tool is not None:
         link_fake_tool(shared_stub, bin_dir / "pytest", pytest_tool)
-
-    for relative_path, exit_code in (bash_suites or {}).items():
-        write_bash_suite(root, relative_path, exit_code)
-    for relative_path, body in (bash_suite_bodies or {}).items():
-        write_bash_suite_body(root, relative_path, body)
-    for relative_path in options.node_suites:
-        write_node_suite(root, relative_path)
     return root
 
 
-def run_runner(sandbox, *, stdin=subprocess.DEVNULL, timeout=None, args=()):
-    """Run the sandboxed runner with stderr merged into
-    stdout."""
+def run_runner(sandbox, *, stdin=subprocess.DEVNULL, timeout=None, args=(), cwd=None):
     completed = subprocess.run(
         [*RUNNER_ARGV_PREFIX, str(sandbox / RUNNER_NAME), *args],
-        cwd=sandbox,
+        cwd=cwd or sandbox,
         env={**os.environ, "PATH": str(sandbox / "bin")},
         stdin=stdin,
         stdout=subprocess.PIPE,
@@ -277,8 +151,9 @@ def gate_call_count(result):
     return len(calls_log.read_text().splitlines()) if calls_log.exists() else 0
 
 
-def suite_bodies_ran(result):
-    return (result.sandbox / "body-runs.log").exists()
+def pytest_calls(result):
+    calls_log = result.sandbox / "bin" / "pytest.calls"
+    return calls_log.read_text().splitlines() if calls_log.exists() else []
 
 
 @pytest.fixture(scope="session")
@@ -304,6 +179,33 @@ def unexecable_tool(tmp_path_factory):
     return tool
 
 
+@pytest.fixture
+def legacy_suites(tmp_path_factory, shared_stub):
+    sandbox = build_sandbox(tmp_path_factory.mktemp("sandbox"), shared_stub)
+    bash = shutil.which("bash")
+    assert bash, "bash is needed as a probe for legacy execution"
+    (sandbox / "bin" / "bash").symlink_to(bash)
+    link_fake_tool(shared_stub, sandbox / "bin" / "node", FakeTool(expected_args="--test *"))
+    (sandbox / LEGACY_TEST_DIR).mkdir(parents=True)
+    (sandbox / LEGACY_BASH_SUITE).write_text("exit 0\n")
+    (sandbox / LEGACY_NODE_SUITE).touch()
+    return sandbox
+
+
+class TestPythonOnly:
+    def test_default_run_leaves_bash_and_node_suites_unrun(self, legacy_suites):
+        result = run_runner(legacy_suites)
+        assert result_lines(result) == ["PASS  pytest"]
+        assert pytest_calls(result) == [PYTEST_FLAG]
+
+    @pytest.mark.parametrize("relative_path", [LEGACY_BASH_SUITE, LEGACY_NODE_SUITE])
+    def test_named_non_python_file_is_refused(self, legacy_suites, relative_path):
+        result = run_runner(legacy_suites, args=[relative_path])
+        assert result.status == 1
+        assert relative_path in result.output
+        assert gate_call_count(result) == 0
+
+
 class TestHeadroomGate:
     class TestGoVerdict:
         @pytest.fixture(scope="class")
@@ -313,7 +215,6 @@ class TestHeadroomGate:
                 tmp_path_factory,
                 shared_stub,
                 gate=GO_GATE,
-                bash_suites={BODY_PROBE_SUITE: 0},
             )
 
         def test_should_exit_zero_when_the_suites_all_pass(self, result):
@@ -324,11 +225,11 @@ class TestHeadroomGate:
         ):
             assert gate_call_count(result) == 1
 
-        def test_should_run_the_suite_body(self, result):
-            assert suite_bodies_ran(result)
+        def test_should_run_pytest(self, result):
+            assert pytest_calls(result) == [PYTEST_FLAG]
 
         def test_should_report_the_passing_suite(self, result):
-            assert f"PASS  {BODY_PROBE_SUITE}" in result.output
+            assert "PASS  pytest" in result.output
 
     class TestNoGoVerdict:
         @pytest.fixture(scope="class")
@@ -338,7 +239,6 @@ class TestHeadroomGate:
                 tmp_path_factory,
                 shared_stub,
                 gate=FakeTool(exit_code=1, output=NO_GO_LINE, expected_args=GATE_ARGS),
-                bash_suites={BODY_PROBE_SUITE: 0},
             )
 
         def test_should_exit_2_so_callers_can_tell_not_run_apart_from_red(
@@ -353,7 +253,7 @@ class TestHeadroomGate:
             assert "HEADROOM=NO-GO" in result.output
 
         def test_should_not_execute_a_single_suite(self, result):
-            assert not suite_bodies_ran(result)
+            assert pytest_calls(result) == []
 
     class TestUnknownVerdict:
         @pytest.fixture(scope="class")
@@ -363,7 +263,6 @@ class TestHeadroomGate:
                 tmp_path_factory,
                 shared_stub,
                 gate=FakeTool(exit_code=2, output=UNKNOWN_LINE, expected_args=GATE_ARGS),
-                bash_suites={BODY_PROBE_SUITE: 0},
             )
 
         def test_should_exit_2_rather_than_guess_whether_the_machine_has_headroom(
@@ -375,7 +274,7 @@ class TestHeadroomGate:
             assert "did NOT run" in result.output
 
         def test_should_not_execute_a_single_suite(self, result):
-            assert not suite_bodies_ran(result)
+            assert pytest_calls(result) == []
 
     class TestMissingGateScript:
         @pytest.fixture(scope="class")
@@ -385,7 +284,6 @@ class TestHeadroomGate:
                 tmp_path_factory,
                 shared_stub,
                 gate=None,
-                bash_suites={BODY_PROBE_SUITE: 0},
             )
 
         def test_should_exit_2_rather_than_run_unguarded(self, result):
@@ -395,7 +293,7 @@ class TestHeadroomGate:
             assert "did NOT run" in result.output
 
         def test_should_not_execute_a_single_suite(self, result):
-            assert not suite_bodies_ran(result)
+            assert pytest_calls(result) == []
 
     class TestGateCannotBeExecuted:
         @pytest.fixture(scope="class")
@@ -406,9 +304,10 @@ class TestHeadroomGate:
                 root,
                 shared_stub,
                 gate=None,
-                bash_suites={BODY_PROBE_SUITE: 0},
             )
-            (root / GATE_RELATIVE_PATH).symlink_to(unexecable_tool)
+            gate_path = root / GATE_RELATIVE_PATH
+            gate_path.parent.mkdir(parents=True)
+            gate_path.symlink_to(unexecable_tool)
             return run_runner(root)
 
         def test_should_exit_2_rather_than_crash_or_run_unguarded(self, result):
@@ -424,7 +323,7 @@ class TestHeadroomGate:
             )
 
         def test_should_not_execute_a_single_suite(self, result):
-            assert not suite_bodies_ran(result)
+            assert pytest_calls(result) == []
 
     class TestCallerStdinNeverCloses:
         # A hang guard, not a timing assertion: a healthy run
@@ -438,7 +337,6 @@ class TestHeadroomGate:
                 tmp_path_factory.mktemp("sandbox"),
                 shared_stub,
                 gate=FakeTool(output=GO_LINE, drain_stdin=True, expected_args=GATE_ARGS),
-                bash_suites={BODY_PROBE_SUITE: 0},
             )
 
             # A pipe the test holds open, like a Claude Bash
@@ -461,214 +359,10 @@ class TestHeadroomGate:
                 os.close(read_end)
 
         def test_should_finish_the_run_even_when_the_gate_reads_stdin(self, result):
-            assert (result.status, f"PASS  {BODY_PROBE_SUITE}" in result.output) == (
+            assert (result.status, "PASS  pytest" in result.output) == (
                 0,
                 True,
             )
-
-
-class TestNodeSuites:
-    class TestDiscovery:
-        @pytest.fixture(scope="class")
-        @classmethod
-        def result(cls, tmp_path_factory, shared_stub):
-            return run_in_sandbox(
-                tmp_path_factory,
-                shared_stub,
-                node_suites=(
-                    "configs/ai-docs/agents-cli/tests/fake-top.test.js",
-                    "configs/ai-docs/agents-cli/scripts/tests/fake-scripts.test.js",
-                    "configs/ai-docs/agents-cli/hooks/tests/fake-hooks.test.js",
-                    "configs/ai-docs/agents-cli/skills/fake-skill/scripts/tests/fake-skill.test.js",
-                ),
-            )
-
-        def test_should_exit_zero_when_every_discovered_node_suite_passes(self, result):
-            assert result.status == 0
-
-        def test_should_run_a_node_suite_sitting_in_the_top_level_tests_tree(
-            self, result
-        ):
-            assert "PASS  configs/ai-docs/agents-cli/tests/fake-top.test.js" in result.output
-
-        def test_should_run_a_node_suite_sitting_in_the_scripts_tests_tree(
-            self, result
-        ):
-            assert (
-                "PASS  configs/ai-docs/agents-cli/scripts/tests/fake-scripts.test.js"
-                in result.output
-            )
-
-        def test_should_run_a_node_suite_sitting_in_the_hooks_tests_tree(self, result):
-            assert (
-                "PASS  configs/ai-docs/agents-cli/hooks/tests/fake-hooks.test.js"
-                in result.output
-            )
-
-        def test_should_run_a_node_suite_sitting_in_a_skills_scripts_tests_tree(
-            self, result
-        ):
-            assert (
-                "PASS  configs/ai-docs/agents-cli/skills/fake-skill/scripts/tests/"
-                "fake-skill.test.js"
-            ) in result.output
-
-        def test_should_count_all_four_node_suites_alongside_the_pytest_step(
-            self, result
-        ):
-            assert "5 passed, 0 failed" in result.output
-
-    class TestFailingSuite:
-        failing_suite = (
-            "configs/ai-docs/agents-cli/skills/fake-skill/scripts/tests/fake-skill.test.js"
-        )
-
-        @pytest.fixture(scope="class")
-        @classmethod
-        def result(cls, tmp_path_factory, shared_stub):
-            return run_in_sandbox(
-                tmp_path_factory,
-                shared_stub,
-                node=FAILING_NODE,
-                node_suites=(cls.failing_suite,),
-            )
-
-        def test_should_exit_non_zero_when_a_folded_in_node_suite_has_a_failing_test(
-            self, result
-        ):
-            assert result.status == 1
-
-        def test_should_name_the_failing_node_suite_by_a_path_a_human_can_re_run_by_hand(
-            self, result
-        ):
-            assert f"FAIL  {self.failing_suite}" in result.output
-
-        def test_should_replay_the_failing_node_assertion_not_just_a_bare_fail_line(
-            self, result
-        ):
-            assert "sandbox node regression fixture" in result.output
-
-    class TestNodeNotInstalled:
-        @pytest.fixture(scope="class")
-        @classmethod
-        def result(cls, tmp_path_factory, shared_stub):
-            return run_in_sandbox(
-                tmp_path_factory,
-                shared_stub,
-                node=None,
-                node_suites=("configs/ai-docs/agents-cli/hooks/tests/fake-hooks.test.js",),
-            )
-
-        def test_should_exit_non_zero_rather_than_silently_reading_as_a_pass(
-            self, result
-        ):
-            assert result.status == 1
-
-        def test_should_name_node_as_not_installed_rather_than_reporting_a_bare_fail(
-            self, result
-        ):
-            assert "node: command not found" in result.output
-
-    class TestNoNodeSuiteExists:
-        @pytest.fixture(scope="class")
-        @classmethod
-        def result(cls, tmp_path_factory, shared_stub):
-            return run_in_sandbox(tmp_path_factory, shared_stub)
-
-        def test_should_exit_zero_because_an_unmatched_glob_is_an_empty_leg(
-            self, result
-        ):
-            assert result.status == 0
-
-        def test_should_count_only_the_pytest_step_when_no_node_suite_is_discovered(
-            self, result
-        ):
-            assert "1 passed, 0 failed" in result.output
-
-    class TestEarlierBashSuiteFails:
-        @pytest.fixture(scope="class")
-        @classmethod
-        def result(cls, tmp_path_factory, shared_stub):
-            return run_in_sandbox(
-                tmp_path_factory,
-                shared_stub,
-                bash_suites={FAKE_BASH_SUITE: 1},
-                node_suites=("configs/ai-docs/agents-cli/hooks/tests/fake-hooks.test.js",),
-            )
-
-        def test_should_exit_non_zero_because_the_bash_suite_failed(self, result):
-            assert result.status == 1
-
-        def test_should_still_run_and_report_the_node_suite_rather_than_aborting(
-            self, result
-        ):
-            assert (
-                "PASS  configs/ai-docs/agents-cli/hooks/tests/fake-hooks.test.js"
-                in result.output
-            )
-
-        def test_should_count_the_failed_bash_suite_the_node_suite_and_pytest(
-            self, result
-        ):
-            assert "2 passed, 1 failed" in result.output
-
-
-class TestSuitesInGitignoredFolders:
-    SKILLS_TREE = "configs/ai-docs/agents-cli/skills"
-    KEPT_BASH_SUITE = f"{SKILLS_TREE}/fake-skill/scripts/tests/test-kept.sh"
-    KEPT_NODE_SUITE = f"{SKILLS_TREE}/fake-skill/scripts/tests/kept.test.js"
-    IGNORED_BASH_SUITE = f"{SKILLS_TREE}/ignored-skill/scripts/tests/test-ignored.sh"
-    IGNORED_NODE_SUITE = f"{SKILLS_TREE}/ignored-skill/scripts/tests/ignored.test.js"
-
-    @pytest.fixture(scope="class")
-    @classmethod
-    def result(cls, tmp_path_factory, shared_stub):
-        root = tmp_path_factory.mktemp("sandbox")
-        build_sandbox(
-            root,
-            shared_stub,
-            path_tools=GITIGNORE_PATH_TOOLS,
-            bash_suites={cls.KEPT_BASH_SUITE: 0, cls.IGNORED_BASH_SUITE: 0},
-            node_suites=(cls.KEPT_NODE_SUITE, cls.IGNORED_NODE_SUITE),
-        )
-        (root / ".gitignore").write_text(f"{cls.SKILLS_TREE}/ignored-skill/\n")
-        subprocess.run(["git", "init", "-q"], cwd=root, check=True)
-        return run_runner(root)
-
-    def test_should_run_the_suites_of_a_skill_folder_that_git_does_not_ignore(
-        self, result
-    ):
-        assert f"PASS  {self.KEPT_BASH_SUITE}" in result.output
-        assert f"PASS  {self.KEPT_NODE_SUITE}" in result.output
-
-    def test_should_never_run_a_bash_or_node_suite_inside_a_gitignored_folder_under_skills(
-        self, result
-    ):
-        assert "ignored-skill" not in result.output
-        assert (result.sandbox / "body-runs.log").read_text() == "ran\n"
-
-
-BROKEN_IGNORED_PATH_FILTER = "import sys\nsys.stderr.write('filter crashed: bad index\\n')\nsys.exit(3)\n"
-
-
-def run_with_a_crashing_ignored_path_filter(tmp_path_factory, shared_stub, suite):
-    root = tmp_path_factory.mktemp("sandbox")
-    build_sandbox(root, shared_stub, path_tools=GITIGNORE_PATH_TOOLS, bash_suites={suite: 0})
-    (root / GIT_IGNORED_FILTER_CLI).write_text(BROKEN_IGNORED_PATH_FILTER)
-    return run_runner(root)
-
-
-class TestIgnoredPathFilterCrash:
-    SUITE = "configs/ai-docs/agents-cli/skills/fake-skill/scripts/tests/test-kept.sh"
-
-    @pytest.fixture(scope="class")
-    @classmethod
-    def result(cls, tmp_path_factory, shared_stub):
-        return run_with_a_crashing_ignored_path_filter(tmp_path_factory, shared_stub, cls.SUITE)
-
-    def test_should_still_run_every_suite_when_the_ignored_path_filter_crashes(self, result):
-        assert f"PASS  {self.SUITE}" in result.output
-        assert result.status == 0
 
 
 def run_real_pytest(tmp_path_factory, shared_stub, python_files):
@@ -768,9 +462,7 @@ class TestPytestStep:
                 tmp_path_factory, shared_stub, pytest_tool=FAILING_PYTEST
             )
 
-        def test_should_exit_non_zero_when_the_folded_in_pytest_step_has_a_failing_test(
-            self, result
-        ):
+        def test_should_exit_non_zero_when_pytest_fails(self, result):
             assert result.status == 1
 
         def test_should_list_the_pytest_step_as_fail_in_the_pass_fail_summary(
@@ -836,91 +528,11 @@ class TestPytestStep:
             assert result.status == 1
             assert "FAIL  pytest" in result.output
 
-    class TestEarlierBashSuiteFails:
-        @pytest.fixture(scope="class")
-        @classmethod
-        def result(cls, tmp_path_factory, shared_stub):
-            return run_in_sandbox(
-                tmp_path_factory, shared_stub, bash_suites={FAKE_BASH_SUITE: 1}
-            )
-
-        def test_should_exit_non_zero_because_the_bash_suite_failed(self, result):
-            assert result.status == 1
-
-        def test_should_still_report_the_failing_bash_suite(self, result):
-            assert f"FAIL  {FAKE_BASH_SUITE}" in result.output
-
-        def test_should_still_run_and_report_the_pytest_step_rather_than_aborting(
-            self, result
-        ):
-            assert "PASS  pytest" in result.output
-
-        def test_should_count_both_the_failed_bash_suite_and_the_passing_pytest_step(
-            self, result
-        ):
-            assert "1 passed, 1 failed" in result.output
-
-
-OTHER_BASH_SUITE = "configs/ai-docs/agents-cli/hooks/tests/test-other-suite.sh"
-NAMED_NODE_SUITE = "configs/ai-docs/agents-cli/tests/named.test.js"
-OTHER_NODE_SUITE = "configs/ai-docs/agents-cli/tests/other.test.js"
 FIRST_PYTHON_FILE = "tests/first.test.py"
 SECOND_PYTHON_FILE = "tests/second.test.py"
 
 
-def run_with_paths(tmp_path_factory, shared_stub, paths, **sandbox_options):
-    root = tmp_path_factory.mktemp("sandbox")
-    sandbox = build_sandbox(root, shared_stub, **sandbox_options)
-    return run_runner(sandbox, args=paths)
-
-
-def tool_calls(result, tool):
-    calls_log = result.sandbox / "bin" / f"{tool}.calls"
-    return calls_log.read_text().splitlines() if calls_log.exists() else []
-
-
 class TestPathArguments:
-    class TestNamedBashSuite:
-        @pytest.fixture(scope="class")
-        @classmethod
-        def result(cls, tmp_path_factory, shared_stub):
-            return run_with_paths(
-                tmp_path_factory,
-                shared_stub,
-                [FAKE_BASH_SUITE],
-                bash_suites={FAKE_BASH_SUITE: 0, OTHER_BASH_SUITE: 0},
-                node_suites=(NAMED_NODE_SUITE,),
-            )
-
-        def test_should_report_only_the_named_bash_suite_and_exit_zero(self, result):
-            assert result.status == 0
-            assert result_lines(result) == [f"PASS  {FAKE_BASH_SUITE}"]
-
-        def test_should_leave_every_other_suite_and_the_pytest_entry_unrun(
-            self, result
-        ):
-            assert (result.sandbox / "body-runs.log").read_text() == "ran\n"
-            assert tool_calls(result, "node") == []
-            assert tool_calls(result, "pytest") == []
-
-    class TestNamedNodeSuite:
-        @pytest.fixture(scope="class")
-        @classmethod
-        def result(cls, tmp_path_factory, shared_stub):
-            return run_with_paths(
-                tmp_path_factory,
-                shared_stub,
-                [NAMED_NODE_SUITE],
-                node_suites=(NAMED_NODE_SUITE, OTHER_NODE_SUITE),
-            )
-
-        def test_should_run_the_named_file_through_node_test_and_report_it(
-            self, result
-        ):
-            assert result.status == 0
-            assert result_lines(result) == [f"PASS  {NAMED_NODE_SUITE}"]
-            assert tool_calls(result, "node") == [f"--test {NAMED_NODE_SUITE}"]
-
     class TestNamedPythonFiles:
         @pytest.fixture(scope="class")
         @classmethod
@@ -934,7 +546,9 @@ class TestPathArguments:
                 (sandbox / relative_path).parent.mkdir(exist_ok=True)
                 (sandbox / relative_path).write_text("# fake pytest never reads this\n")
             return run_runner(
-                sandbox, args=[FIRST_PYTHON_FILE, SECOND_PYTHON_FILE]
+                sandbox,
+                args=[Path(FIRST_PYTHON_FILE).name, sandbox / SECOND_PYTHON_FILE],
+                cwd=sandbox / "tests",
             )
 
         def test_should_run_both_python_files_in_one_pytest_entry(self, result):
@@ -953,7 +567,7 @@ class TestPathArguments:
 
         def test_should_pass_the_flags_after_the_double_dash_to_the_pytest_entry(self, result):
             assert result.status == 0
-            assert tool_calls(result, "pytest") == [f"{PYTEST_FLAG} -x -k slow {FIRST_PYTHON_FILE}"]
+            assert pytest_calls(result) == [f"{PYTEST_FLAG} -x -k slow {FIRST_PYTHON_FILE}"]
 
     class TestPytestFlagsOnAFullRun:
         @pytest.fixture(scope="class")
@@ -962,305 +576,38 @@ class TestPathArguments:
             root = tmp_path_factory.mktemp("sandbox")
             return run_runner(build_sandbox(root, shared_stub), args=["--", "-x"])
 
-        def test_should_pass_the_flags_to_the_full_run_s_pytest_entry(self, result):
+        def test_should_pass_the_flags_to_pytest_without_named_files(self, result):
             assert result.status == 0
-            assert tool_calls(result, "pytest") == [f"{PYTEST_FLAG} -x"]
-
-    class TestPytestFlagsWithoutAPythonSuite:
-        @pytest.fixture(scope="class")
-        @classmethod
-        def result(cls, tmp_path_factory, shared_stub):
-            return run_with_paths(
-                tmp_path_factory,
-                shared_stub,
-                [FAKE_BASH_SUITE, "--", "-x"],
-                bash_suites={FAKE_BASH_SUITE: 0},
-            )
-
-        def test_should_exit_one_and_run_nothing_rather_than_drop_the_flags(self, result):
-            assert result.status == 1
-            assert "pytest flags" in result.output
-            assert not suite_bodies_ran(result)
-            assert result_lines(result) == []
-
-    class TestNamedSuiteFails:
-        @pytest.fixture(scope="class")
-        @classmethod
-        def result(cls, tmp_path_factory, shared_stub):
-            root = tmp_path_factory.mktemp("sandbox")
-            sandbox = build_sandbox(root, shared_stub)
-            write_bash_suite_body(
-                sandbox, FAKE_BASH_SUITE, "echo 'named suite assertion broke'\nexit 1\n"
-            )
-            return run_runner(sandbox, args=[FAKE_BASH_SUITE])
-
-        def test_should_exit_one_and_replay_the_named_suite_log(self, result):
-            assert result.status == 1
-            assert f"FAIL  {FAKE_BASH_SUITE}" in result.output
-            assert "named suite assertion broke" in result.output
+            assert pytest_calls(result) == [f"{PYTEST_FLAG} -x"]
 
     class TestHeadroomGateRefuses:
-        @pytest.fixture(scope="class")
-        @classmethod
-        def result(cls, tmp_path_factory, shared_stub):
-            return run_with_paths(
-                tmp_path_factory,
-                shared_stub,
-                [FAKE_BASH_SUITE],
-                gate=FakeTool(exit_code=1, output=NO_GO_LINE, expected_args=GATE_ARGS),
-                bash_suites={FAKE_BASH_SUITE: 0},
-            )
+        def test_should_exit_two_without_running_the_named_suite(self, tmp_path_factory, shared_stub):
+            gate = FakeTool(exit_code=1, output=NO_GO_LINE, expected_args=GATE_ARGS)
+            sandbox = build_sandbox(tmp_path_factory.mktemp("sandbox"), shared_stub, gate=gate)
+            suite = sandbox / FIRST_PYTHON_FILE
+            suite.parent.mkdir()
+            suite.touch()
 
-        def test_should_exit_two_without_running_the_named_suite(self, result):
+            result = run_runner(sandbox, args=[FIRST_PYTHON_FILE])
+
             assert result.status == 2
-            assert not suite_bodies_ran(result)
+            assert pytest_calls(result) == []
 
-    class TestUnusablePath:
-        @pytest.fixture(scope="class")
-        @classmethod
-        def result(cls, tmp_path_factory, shared_stub):
-            return run_with_paths(
-                tmp_path_factory,
-                shared_stub,
-                [FAKE_BASH_SUITE, "configs/ai-docs/agents-cli/tests/missing.test.js"],
-                bash_suites={FAKE_BASH_SUITE: 0},
-            )
-
-        def test_should_exit_one_naming_a_path_that_does_not_exist(self, result):
-            assert result.status == 1
-            assert "configs/ai-docs/agents-cli/tests/missing.test.js" in result.output
-
-        def test_should_run_nothing_when_any_named_path_is_unusable(self, result):
-            assert not suite_bodies_ran(result)
-            assert result_lines(result) == []
-
-    class TestUnknownKindOfFile:
-        @pytest.fixture(scope="class")
-        @classmethod
-        def result(cls, tmp_path_factory, shared_stub):
-            root = tmp_path_factory.mktemp("sandbox")
-            sandbox = build_sandbox(root, shared_stub)
-            (sandbox / "notes.txt").write_text("not a suite\n")
-            return run_runner(sandbox, args=["notes.txt"])
-
-        def test_should_exit_one_naming_an_existing_file_that_is_no_known_suite_kind(
-            self, result
-        ):
-            assert result.status == 1
-            assert "notes.txt" in result.output
-            assert result_lines(result) == []
-
-
-WAIT_BOUND_SECONDS = 10
-
-
-class TestIgnoredPathFilterCrashReport:
-    SUITE = "configs/ai-docs/agents-cli/skills/fake-skill/scripts/tests/test-kept.sh"
-
-    @pytest.fixture(scope="class")
-    @classmethod
-    def result(cls, tmp_path_factory, shared_stub):
-        return run_with_a_crashing_ignored_path_filter(tmp_path_factory, shared_stub, cls.SUITE)
-
-    def test_should_print_the_filter_s_own_error_when_it_crashes_and_every_suite_is_kept(self, result):
-        assert "ignored-path filter failed, keeping every suite: filter crashed: bad index" in result.output
-
-
-def bash_wait_until(condition):
-    """Script lines polling a bash condition: exit 0 once it
-    holds, 1 past the bound.
-
-    The bound is a hang guard, not a timing assertion: a runner
-    that never satisfies the condition fails the suite instead
-    of hanging the test.
-    """
-    return (
-        f"deadline=$((SECONDS + {WAIT_BOUND_SECONDS}))\n"
-        "while (( SECONDS < deadline )); do\n"
-        f"  {condition} && exit 0\n"
-        "  sleep 0.05\n"
-        "done\n"
-        "exit 1\n"
-    )
-
-
-class TestParallelRun:
-    class TestSuitesRunAtOnce:
-        suites = tuple(
-            f"configs/ai-docs/agents-cli/tests/test-waits-for-all-four-{number}.sh"
-            for number in range(1, 5)
-        )
-
-        @pytest.fixture(scope="class")
-        @classmethod
-        def result(cls, tmp_path_factory, shared_stub):
-            root = tmp_path_factory.mktemp("sandbox")
-            started_dir = root / "started"
-            started_dir.mkdir()
-            quoted_dir = shlex.quote(str(started_dir))
-
-            # Each suite marks itself started, then waits until
-            # all four have, so all four pass only when they
-            # overlap.
-            all_started = (
-                f"markers=({quoted_dir}/*); "
-                f"(( ${{#markers[@]}} >= {len(cls.suites)} ))"
-            )
-            bodies = {
-                suite: f': > {quoted_dir}/"$$"\n' + bash_wait_until(all_started)
-                for suite in cls.suites
-            }
-            return run_runner(
-                build_sandbox(
-                    root,
-                    shared_stub,
-                    path_tools=WAITING_SUITE_PATH_TOOLS,
-                    bash_suite_bodies=bodies,
-                )
-            )
-
-        def test_should_pass_four_suites_that_each_wait_until_all_four_have_started(
-            self, result
-        ):
-            assert result_lines(result) == [
-                *(f"PASS  {suite}" for suite in self.suites),
-                "PASS  pytest",
-            ]
-
-    class TestLaterSuiteFinishesFirst:
-        earlier_suite = "configs/ai-docs/agents-cli/tests/test-a-waits-for-later-suite.sh"
-        later_suite = "configs/ai-docs/agents-cli/tests/test-b-finishes-first.sh"
-        node_suite = "configs/ai-docs/agents-cli/hooks/tests/fake-hooks.test.js"
-
-        @pytest.fixture(scope="class")
-        @classmethod
-        def result(cls, tmp_path_factory, shared_stub):
-            root = tmp_path_factory.mktemp("sandbox")
-            marker = shlex.quote(str(root / "later-suite-finished"))
-            return run_runner(
-                build_sandbox(
-                    root,
-                    shared_stub,
-                    path_tools=WAITING_SUITE_PATH_TOOLS,
-                    bash_suite_bodies={
-                        cls.earlier_suite: bash_wait_until(f"[ -e {marker} ]"),
-                        cls.later_suite: f": > {marker}\n",
-                    },
-                    node_suites=(cls.node_suite,),
-                )
-            )
-
-        def test_should_print_results_in_discovery_order_not_finishing_order(
-            self, result
-        ):
-            assert result_lines(result) == [
-                f"PASS  {self.earlier_suite}",
-                f"PASS  {self.later_suite}",
-                f"PASS  {self.node_suite}",
-                "PASS  pytest",
-            ]
-
-    class TestNeverMoreThanFourAtOnce:
-        # The runner is loaded in-process so the test can count
-        # how many fake suites are still running whenever
-        # another one starts.
-        #
-        # Real processes cannot prove a cap: under a raised cap
-        # a late suite may start after an earlier one finished,
-        # and the run still looks capped.
-        SUITE_COUNT = 10
-        POLLS_BEFORE_DONE = 2
-
-        # Spelled out, never read from the runner's own cap
-        # constant, or a raised cap would raise this bound too.
-        FOUR_SUITES = 4
-
-        class FakeProcess:
-            def __init__(self, live_processes, polls_before_done):
-                self.live_processes = live_processes
-                self.polls_left = polls_before_done
-                live_processes.add(self)
-
-            def poll(self):
-                if self.polls_left > 0:
-                    self.polls_left -= 1
-                    return None
-                self.live_processes.discard(self)
-                return 0
-
-            def kill(self):
-                self.live_processes.discard(self)
-
-            def wait(self):
-                pass
-
-        @pytest.fixture(scope="class")
-        @classmethod
-        def most_running_at_once(cls, monkeypatch_class):
-            # The file name is hyphenated, so a plain import
-            # cannot name it.
-            #
-            # Registered in sys.modules because the runner
-            # defines dataclasses, which look their module up
-            # there.
-            spec = importlib.util.spec_from_file_location(
-                "run_tests_under_test", REPO_ROOT / RUNNER_NAME
-            )
-            assert spec is not None and spec.loader is not None
-            runner = importlib.util.module_from_spec(spec)
-            monkeypatch_class.setitem(sys.modules, spec.name, runner)
-            spec.loader.exec_module(runner)
-
-            live_processes = set()
-            most_live = 0
-
-            def fake_launch(command, log_file):
-                nonlocal most_live
-                process = cls.FakeProcess(live_processes, cls.POLLS_BEFORE_DONE)
-                most_live = max(most_live, len(live_processes))
-                return process
-
-            monkeypatch_class.setattr(runner, "launch_into_log", fake_launch)
-            monkeypatch_class.setattr(runner.time, "sleep", lambda seconds: None)
-            entries = [
-                runner.Entry(f"suite-{number}", ["bash", f"suite-{number}"], "unused.log")
-                for number in range(cls.SUITE_COUNT)
-            ]
-            tally = runner.Tally()
-            runner.run_entries(entries, tally, runner.StopRequest())
-            assert tally.pass_count == cls.SUITE_COUNT
-            return most_live
-
-        def test_should_fill_four_slots_and_never_start_a_fifth_suite_while_four_run(
-            self, most_running_at_once
-        ):
-            assert most_running_at_once == self.FOUR_SUITES
-
-
-@pytest.fixture(scope="class")
-def monkeypatch_class():
-    with pytest.MonkeyPatch.context() as patcher:
-        yield patcher
-
-
-class TestBashNotInstalled:
-    @pytest.fixture(scope="class")
-    @classmethod
-    def result(cls, tmp_path_factory, shared_stub):
-        return run_in_sandbox(
-            tmp_path_factory,
-            shared_stub,
-            path_tools=(),
-            bash_suites={FAKE_BASH_SUITE: 0},
-        )
-
-    def test_should_fail_the_bash_suite_and_exit_non_zero_instead_of_crashing(
-        self, result
+    @pytest.mark.parametrize("unusable_path", ["tests/missing.test.py", "tests"])
+    def test_should_reject_all_inputs_when_any_path_is_not_a_file(
+        self, tmp_path_factory, shared_stub, unusable_path
     ):
-        assert (result.status, f"FAIL  {FAKE_BASH_SUITE}" in result.output) == (1, True)
+        sandbox = build_sandbox(tmp_path_factory.mktemp("sandbox"), shared_stub)
+        suite = sandbox / FIRST_PYTHON_FILE
+        suite.parent.mkdir()
+        suite.touch()
 
-    def test_should_name_bash_as_not_installed_in_the_replayed_log(self, result):
-        assert "bash: command not found" in result.output
+        result = run_runner(sandbox, args=[FIRST_PYTHON_FILE, unusable_path])
+
+        assert result.status == 1
+        assert unusable_path in result.output
+        assert pytest_calls(result) == []
+        assert gate_call_count(result) == 0
 
 
 class TestToolFoundButCannotBeExecuted:
@@ -1272,7 +619,6 @@ class TestToolFoundButCannotBeExecuted:
             root,
             shared_stub,
             pytest_tool=None,
-            bash_suites={FAKE_BASH_SUITE: 0},
         )
         (root / "bin" / "pytest").symlink_to(unexecable_tool)
         return run_runner(root)
@@ -1285,25 +631,15 @@ class TestToolFoundButCannotBeExecuted:
     def test_should_explain_the_launch_error_in_the_replayed_log(self, result):
         assert "pytest: No such file or directory" in result.output
 
-    def test_should_still_run_the_other_suites_rather_than_aborting(self, result):
-        assert f"PASS  {FAKE_BASH_SUITE}" in result.output
 
-
-# Both are hang guards, never timing assertions: a healthy stop
-# takes about two grace periods of two seconds at most.
 SIGNAL_HANG_GUARD_SECONDS = 20
 START_MARKER_BOUND_SECONDS = 10
 START_MARKER_POLL_SECONDS = 0.02
 
-# Far past STOPPED_WITHIN_SECONDS, so a runner that waits for
-# its suites to finish on their own fails that bound.
-SUITE_BLOCK_SECONDS = 60
 STOPPED_WITHIN_SECONDS = 8
 
 INTERRUPTED_STATUS = 130
 TERMINATED_STATUS = 143
-
-STOP_TESTS_DIR = "configs/ai-docs/agents-cli/tests"
 
 
 @dataclass(frozen=True)
@@ -1314,28 +650,6 @@ class SignalledRun:
     is_process_group_gone: bool
     temp_dir_entries: list
     sandbox: Path
-
-
-def blocking_suite_body(started_marker, block_fifo, traps=()):
-    """Script text that installs traps, marks itself started,
-    then blocks.
-
-    It blocks on a bash builtin read, never a child process, so
-    the only process to stop is the suite itself.
-    The traps come first, so the start marker also means they
-    are in place.
-    """
-    return "".join(
-        [
-            *(f"{trap}\n" for trap in traps),
-            f": > {shlex.quote(str(started_marker))}\n",
-            f"read -t {SUITE_BLOCK_SECONDS} <> {shlex.quote(str(block_fifo))}\n",
-        ]
-    )
-
-
-def trap_term_writing(marker):
-    return f'trap ": > {shlex.quote(str(marker))}; exit {TERMINATED_STATUS}" TERM'
 
 
 def wait_for_paths(paths):
@@ -1413,115 +727,76 @@ def send_term_to_the_runner_alone(runner_pid):
 
 
 class TestStopOnSignal:
-    class TestCtrlCWhileSuitesRun:
-        # Five blocking suites for four slots, so one blocking
-        # suite and the queued one are still waiting to launch.
-        blocking_suites = tuple(
-            f"{STOP_TESTS_DIR}/test-stop-blocking-{number}.sh" for number in range(1, 6)
-        )
-        running_suite_count = 4
-        queued_suite = f"{STOP_TESTS_DIR}/test-stop-zz-queued.sh"
-
+    class TestCtrlC:
         @pytest.fixture(scope="class")
         @classmethod
         def result(cls, tmp_path_factory, shared_stub):
             root = tmp_path_factory.mktemp("sandbox")
-            block_fifo = root / "block.fifo"
+            block_fifo = root / "pytest.fifo"
             os.mkfifo(block_fifo)
-            started = [root / f"started-{number}" for number in range(1, 6)]
-
-            # Suite 1 survives Ctrl-C, so only the runner's own
-            # SIGTERM after the grace period stops it.
-            bodies = {
-                suite: blocking_suite_body(
-                    started[number],
-                    block_fifo,
-                    traps=(
-                        ("trap '' INT", trap_term_writing(root / "term-after-ctrl-c"))
-                        if number == 0
-                        else ()
-                    ),
-                )
-                for number, suite in enumerate(cls.blocking_suites)
-            }
-            bodies[cls.queued_suite] = f": > {shlex.quote(str(root / 'queued-ran'))}\n"
-            sandbox = build_sandbox(root, shared_stub, bash_suite_bodies=bodies)
+            pytest_tool = FakeTool(
+                expected_args=PYTEST_FLAG,
+                block_on_fifo=str(block_fifo),
+                ignore_signal="INT",
+                term_marker=str(root / "pytest-received-term"),
+            )
+            sandbox = build_sandbox(root, shared_stub, pytest_tool=pytest_tool)
             return run_runner_until_signalled(
                 sandbox,
-                started_markers=started[: cls.running_suite_count],
+                started_markers=[root / "bin" / "pytest.calls"],
                 send_signal=send_ctrl_c_to_the_whole_group,
             )
 
         def test_should_exit_130(self, result):
             assert result.status == INTERRUPTED_STATUS
 
-        def test_should_send_sigterm_after_the_grace_period_to_a_suite_that_ignores_ctrl_c(
-            self, result
-        ):
-            assert (result.sandbox / "term-after-ctrl-c").exists()
+        def test_should_send_sigterm_when_pytest_ignores_ctrl_c(self, result):
+            assert (result.sandbox / "pytest-received-term").exists()
 
         def test_should_leave_no_process_of_its_group_running(self, result):
             assert result.is_process_group_gone
 
-        def test_should_never_launch_a_suite_still_queued_at_ctrl_c(self, result):
-            assert not (result.sandbox / "queued-ran").exists()
-
-        def test_should_remove_its_log_dir(self, result):
+        def test_should_remove_its_temporary_log(self, result):
             assert result.temp_dir_entries == []
 
-    class TestTermToTheRunnerAlone:
-        blocking_suites = tuple(
-            f"{STOP_TESTS_DIR}/test-term-blocking-{number}.sh" for number in range(1, 5)
-        )
+    class TestTermination:
+        @pytest.fixture(scope="class", params=[False, True], ids=["handles-term", "ignores-term"])
+        @classmethod
+        def ignores_term(cls, request):
+            return request.param
 
         @pytest.fixture(scope="class")
         @classmethod
-        def result(cls, tmp_path_factory, shared_stub):
+        def result(cls, tmp_path_factory, shared_stub, ignores_term):
             root = tmp_path_factory.mktemp("sandbox")
-            block_fifo = root / "block.fifo"
+            block_fifo = root / "pytest.fifo"
             os.mkfifo(block_fifo)
-            started = [root / f"started-{number}" for number in range(1, 5)]
-
-            # Suite 1 ignores SIGTERM, so only SIGKILL stops it;
-            # the others record the SIGTERM the runner sends.
-            bodies = {
-                suite: blocking_suite_body(
-                    started[number],
-                    block_fifo,
-                    traps=(
-                        ("trap '' TERM",)
-                        if number == 0
-                        else (trap_term_writing(root / f"term-{number + 1}"),)
-                    ),
-                )
-                for number, suite in enumerate(cls.blocking_suites)
-            }
-            sandbox = build_sandbox(root, shared_stub, bash_suite_bodies=bodies)
+            pytest_tool = FakeTool(
+                expected_args=PYTEST_FLAG,
+                block_on_fifo=str(block_fifo),
+                ignore_signal="TERM" if ignores_term else "",
+                term_marker="" if ignores_term else str(root / "pytest-received-term"),
+            )
+            sandbox = build_sandbox(root, shared_stub, pytest_tool=pytest_tool)
             return run_runner_until_signalled(
                 sandbox,
-                started_markers=started,
+                started_markers=[root / "bin" / "pytest.calls"],
                 send_signal=send_term_to_the_runner_alone,
             )
 
         def test_should_exit_143(self, result):
             assert result.status == TERMINATED_STATUS
 
-        def test_should_exit_within_a_few_seconds_while_its_suites_are_still_blocked(
-            self, result
-        ):
-            assert result.seconds_from_signal_to_exit < STOPPED_WITHIN_SECONDS
+        def test_should_forward_term_to_pytest(self, result, ignores_term):
+            assert (result.sandbox / "pytest-received-term").exists() is not ignores_term
 
-        def test_should_pass_sigterm_on_to_every_running_suite(self, result):
-            assert sorted(
-                path.name for path in result.sandbox.glob("term-*")
-            ) == ["term-2", "term-3", "term-4"]
-
-        def test_should_leave_no_suite_running_even_one_that_ignores_sigterm(
-            self, result
-        ):
+        def test_should_leave_no_pytest_process_even_if_it_ignores_term(self, result):
             assert result.is_process_group_gone
 
-        def test_should_remove_its_log_dir(self, result):
+        def test_should_finish_while_pytest_is_still_blocked(self, result):
+            assert result.seconds_from_signal_to_exit < STOPPED_WITHIN_SECONDS
+
+        def test_should_remove_its_temporary_log(self, result):
             assert result.temp_dir_entries == []
 
     class TestSignalWhileTheGateRuns:
@@ -1553,7 +828,6 @@ class TestStopOnSignal:
                 root,
                 shared_stub,
                 gate=FakeTool(output=GO_LINE, block_on_fifo=str(block_fifo), expected_args=GATE_ARGS),
-                bash_suites={BODY_PROBE_SUITE: 0},
             )
             return run_runner_until_signalled(
                 sandbox,
@@ -1571,7 +845,7 @@ class TestStopOnSignal:
             assert "did NOT run" not in result.stderr
 
         def test_should_not_run_a_single_suite(self, result):
-            assert not suite_bodies_ran(result)
+            assert pytest_calls(result) == []
 
         def test_should_leave_the_gate_stopped(self, result):
             assert result.is_process_group_gone
@@ -1579,8 +853,6 @@ class TestStopOnSignal:
     class TestSignalIgnoredBeforeTheRunnerStarted:
         # A shell without job control starts a background job
         # with Ctrl-C ignored; the runner must keep that ignore.
-        suite = f"{STOP_TESTS_DIR}/test-waits-for-release.sh"
-
         @pytest.fixture(
             scope="class",
             params=[
@@ -1595,12 +867,8 @@ class TestStopOnSignal:
             root = tmp_path_factory.mktemp("sandbox")
             block_fifo = root / "release.fifo"
             os.mkfifo(block_fifo)
-            started = root / "started"
-            sandbox = build_sandbox(
-                root,
-                shared_stub,
-                bash_suite_bodies={cls.suite: blocking_suite_body(started, block_fifo)},
-            )
+            pytest_tool = FakeTool(expected_args=PYTEST_FLAG, block_on_fifo=str(block_fifo))
+            sandbox = build_sandbox(root, shared_stub, pytest_tool=pytest_tool)
 
             # Held open by the test, so the release line lands
             # even when the suite already died to the signal.
@@ -1613,7 +881,7 @@ class TestStopOnSignal:
             try:
                 return run_runner_until_signalled(
                     sandbox,
-                    started_markers=[started],
+                    started_markers=[root / "bin" / "pytest.calls"],
                     send_signal=signal_then_release,
                     preexec_fn=lambda: signal.signal(ignored_signal, signal.SIG_IGN),
                 )
