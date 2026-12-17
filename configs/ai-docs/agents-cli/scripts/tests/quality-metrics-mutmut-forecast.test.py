@@ -1,5 +1,6 @@
 import json
 import sys
+from collections import defaultdict
 from contextlib import nullcontext
 from fnmatch import fnmatch
 from pathlib import Path
@@ -17,7 +18,7 @@ def mutmut_inventory(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
 
     def install(*, mutant_ids, tests_by_function, duration_by_test):
-        state = SimpleNamespace(tests_by_mangled_function_name={}, duration_by_test={})
+        state = SimpleNamespace(tests_by_mangled_function_name={}, duration_by_test=defaultdict(float))
         data = SimpleNamespace(exit_code_by_key={})
 
         def create_mutants(max_children):
