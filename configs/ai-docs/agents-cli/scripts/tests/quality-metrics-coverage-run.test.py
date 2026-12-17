@@ -813,6 +813,7 @@ def test_should_list_whole_failing_test_ids_up_to_the_reason_length_cap_and_coun
 
     reason = python_coverage.collect_python(repo).failure_reason
 
+    assert reason is not None
     listed_ids = reason.split(" | failing: ")[1].rsplit(" (+", 1)[0].split(", ")
     assert reason.startswith("pytest exited 1: 8 failed, 5509 passed, 2 skipped, 11 warnings in 483.81s (0:08:03)")
     assert len(reason) <= python_coverage.FAILURE_REASON_MAX_CHARS
