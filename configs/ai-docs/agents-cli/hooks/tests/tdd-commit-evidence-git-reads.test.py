@@ -298,20 +298,7 @@ def test_read_refuses_a_repository_with_program_configuration(git_reads, monkeyp
     assert git_reads.runs_only_hook_free_reads("git log", str(tmp_path)) is False
 
 
-@pytest.mark.parametrize(
-    ("config", "has_index_change_hook", "is_safe"),
-    [
-        (CompletedProcess([], 0, "user.name\nTest User\0"), False, True),
-        (CompletedProcess([], 0, "user.name\nTest User\0"), True, True),
-        (CompletedProcess([], 0, "alias.log\nshow\0"), False, False),
-        (CompletedProcess([], 0, "core.pager\ncat\0"), False, False),
-        (CompletedProcess([], 128, ""), False, False),
-    ],
-)
-def test_reads_in_another_repository_check_its_configuration(
-    git_reads, monkeypatch, tmp_path, config, has_index_change_hook, is_safe,
-):
-    repo = tmp_path / "project"
+def mock_other_repository_git(git_reads, monkeypatch, repo, config, *, has_index_change_hook=False):
     hooks = repo / ".git" / "hooks"
     hooks.mkdir(parents=True)
     if has_index_change_hook:
@@ -327,7 +314,30 @@ def test_reads_in_another_repository_check_its_configuration(
 
     monkeypatch.setattr(git_reads, "run_git", run)
 
-    assert git_reads.is_no_commit_call("git -C project log", len("git"), str(tmp_path)) is is_safe
+
+@pytest.mark.parametrize("has_index_change_hook", [False, True])
+def test_log_accepts_another_repository_with_safe_configuration(git_reads, monkeypatch, tmp_path, has_index_change_hook):
+    config = CompletedProcess([], 0, "user.name\nTest User\0")
+    mock_other_repository_git(
+        git_reads, monkeypatch, tmp_path / "project", config, has_index_change_hook=has_index_change_hook,
+    )
+
+    assert git_reads.is_no_commit_call("git -C project log", len("git"), str(tmp_path)) is True
+    assert git_reads.is_no_commit_call("git -C project add file.py", len("git"), str(tmp_path)) is False
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        CompletedProcess([], 0, "alias.log\nshow\0"),
+        CompletedProcess([], 0, "core.pager\ncat\0"),
+        CompletedProcess([], 128, ""),
+    ],
+)
+def test_log_rejects_another_repository_with_unsafe_or_unavailable_configuration(git_reads, monkeypatch, tmp_path, config):
+    mock_other_repository_git(git_reads, monkeypatch, tmp_path / "project", config)
+
+    assert git_reads.is_no_commit_call("git -C project log", len("git"), str(tmp_path)) is False
     assert git_reads.is_no_commit_call("git -C project add file.py", len("git"), str(tmp_path)) is False
 
 
