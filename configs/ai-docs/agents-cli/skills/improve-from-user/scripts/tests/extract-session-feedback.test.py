@@ -1,5 +1,4 @@
-"""Blackbox CLI tests for extract-session-feedback.py, plus one
-in-process test of its count_real_user_turns function.
+"""CLI and transcript processing tests for extract-session-feedback.py.
 
 Each CLI test writes JSONL transcripts into a tmp_path project
 directory and passes it through --project-dirs, so no test
@@ -17,7 +16,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-SCRIPT = Path(__file__).parent.parent / "extract-session-feedback.py"
+SCRIPTS = Path(__file__).resolve().parent.parent
+CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
+SCRIPT = SCRIPTS / "extract-session-feedback.py"
 
 DAY = 86400
 
@@ -33,7 +34,7 @@ BACKGROUND_TASK_NOTIFICATION = (
 
 
 def _load_script_module():
-    spec = importlib.util.spec_from_file_location("extract_session_feedback", SCRIPT)
+    spec = importlib.util.spec_from_file_location("extract-session-feedback", SCRIPT)
     if spec is None or spec.loader is None:
         raise ImportError(f"cannot build an import spec for {SCRIPT}")
     module = importlib.util.module_from_spec(spec)
@@ -73,7 +74,7 @@ def _run_script(args, session_id=None):
     if session_id:
         env["CLAUDE_CODE_SESSION_ID"] = session_id
     return subprocess.run(
-        [sys.executable, str(SCRIPT), *args],
+        [sys.executable, str(CHECKOUT_SCRIPTS / SCRIPT.name), *args],
         capture_output=True,
         text=True,
         env=env,
@@ -81,6 +82,31 @@ def _run_script(args, session_id=None):
 
 
 class TestHappyPath:
+    def test_should_keep_each_transcripts_verbatim_turns_in_session_order(self, tmp_path):
+        first = tmp_path / "first.jsonl"
+        second = tmp_path / "second.jsonl"
+        _write_transcript(first, [
+            _user_line("Retry after the first failure."),
+            _assistant_line("I'll add one retry."),
+            json.dumps({"type": "system", "subtype": "compact_boundary"}),
+            _user_line("Keep the last error in the log."),
+        ])
+        _write_transcript(second, _two_turn_lines("Keep the original timeout.", "Show the error to the caller."))
+
+        output = _load_script_module().build_extract([str(first), str(second)])
+
+        assert output.index(f"## Session 1/2: {first}") < output.index(f"## Session 2/2: {second}")
+        _, first_session, second_session = output.split("## Session ")
+        assert "2 user turns · 1 compaction boundaries" in first_session
+        assert (
+            first_session.index("USER:\nRetry after the first failure.\nNEXT: tools=[] · I'll add one retry.")
+            < first_session.index("COMPACTION BOUNDARY [line 3]")
+            < first_session.index("USER:\nKeep the last error in the log.")
+        )
+        assert "2 user turns · 0 compaction boundaries" in second_session
+        assert "USER:\nKeep the original timeout." in second_session
+        assert "USER:\nShow the error to the caller." in second_session
+
     def test_should_select_a_transcript_modified_in_the_since_window_with_two_real_user_turns(self, tmp_path):
         _write_transcript(
             tmp_path / "qualifies.jsonl",

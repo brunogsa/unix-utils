@@ -1,4 +1,4 @@
-"""Blackbox CLI tests for learn-ledger.py.
+"""CLI and ledger file tests for learn-ledger.py.
 
 Each test pipes a JSON array of feedback items into the
 `unseen` or `add` subcommand and reads stdout, stderr, the
@@ -22,7 +22,9 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-SCRIPT = Path(__file__).parent.parent / "learn-ledger.py"
+SCRIPTS = Path(__file__).resolve().parent.parent
+CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
+SCRIPT = SCRIPTS / "learn-ledger.py"
 
 ITEM_A = {"origin": "lateral-marker", "verbatim": "never mock the database in integration tests"}
 ITEM_B = {"origin": "lateral-marker", "verbatim": "prefer fakes over bare mocks"}
@@ -30,7 +32,7 @@ ITEM_B = {"origin": "lateral-marker", "verbatim": "prefer fakes over bare mocks"
 
 def _run_ledger(ledger, stdin_text, *args):
     return subprocess.run(
-        [sys.executable, str(SCRIPT), *args],
+        [sys.executable, str(CHECKOUT_SCRIPTS / SCRIPT.name), *args],
         input=stdin_text,
         capture_output=True,
         text=True,
@@ -39,6 +41,15 @@ def _run_ledger(ledger, stdin_text, *args):
         # subprocess hook, so only LEARN_LEDGER is added.
         env={**os.environ, "LEARN_LEDGER": str(ledger)},
     )
+
+
+def _load_script_module():
+    spec = importlib.util.spec_from_file_location("learn-ledger", SCRIPT)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load {SCRIPT}")
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    return script
 
 
 def _items(*items):
@@ -106,11 +117,7 @@ class TestHappyPath:
 
     def test_should_stamp_the_record_with_a_utc_timestamp_when_an_item_is_added(self, tmp_path, monkeypatch):
         ledger = tmp_path / "ledger.jsonl"
-        spec = importlib.util.spec_from_file_location("learn_ledger", SCRIPT)
-        if spec is None or spec.loader is None:
-            raise ImportError(f"cannot load {SCRIPT}")
-        script = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(script)
+        script = _load_script_module()
 
         class FrozenDatetime(datetime):
             @classmethod
@@ -264,6 +271,27 @@ class TestCornerCases:
 
 
 class TestFailureScenarios:
+    def test_should_read_valid_keys_and_warn_only_for_malformed_ledger_lines(self, tmp_path, capsys):
+        ledger = tmp_path / "ledger.jsonl"
+        first_key = "a" * 64
+        last_key = "b" * 64
+        ledger.write_text("\n".join([
+            json.dumps({"key": first_key}),
+            "  ",
+            '{"key":',
+            json.dumps({"origin": "lateral-marker"}),
+            json.dumps({"key": ["unhashable"]}),
+            json.dumps({"key": last_key}),
+        ]) + "\n", encoding="utf-8")
+
+        keys = _load_script_module().read_handled_keys(ledger)
+
+        assert keys == {first_key, last_key}
+        assert capsys.readouterr().err.splitlines() == [
+            f"learn-ledger: skipping malformed ledger line {number} in {ledger}"
+            for number in (3, 4, 5)
+        ]
+
     def test_should_still_filter_records_around_a_malformed_ledger_line(self, tmp_path):
         ledger = tmp_path / "ledger.jsonl"
         _run_ledger(ledger, _items(ITEM_A), "add", "--verdict", "applied")
