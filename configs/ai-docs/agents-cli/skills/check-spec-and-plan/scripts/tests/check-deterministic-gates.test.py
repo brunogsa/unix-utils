@@ -13,6 +13,7 @@ Usage:
   pytest scripts/tests/check-deterministic-gates.test.py
 """
 
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -20,7 +21,12 @@ from pathlib import Path
 
 import pytest
 
-RUNNER_SRC = Path(__file__).parent.parent / "check-deterministic-gates.py"
+RUNNER_SCRIPT = Path(__file__).resolve().parent.parent / "check-deterministic-gates.py"
+CLI_SCRIPT = (
+    RUNNER_SCRIPT.parent.parent / RUNNER_SCRIPT.name
+    if RUNNER_SCRIPT.parent.name == "mutants"
+    else RUNNER_SCRIPT
+)
 
 SKILL_GATES = (
     "check-mermaid-renders.py",
@@ -103,8 +109,8 @@ class Tree:
         write_executable(self.shared / "get-authoring-template.py", AUTHORING_TEMPLATE_STUB)
         write_executable(self.shared / "check-doc-format.py", DOC_FORMAT_STUB)
         write_executable(self.shared / "read-plan-tasks.py", PLAN_READER_STUB)
-        self.runner = self.sdd / RUNNER_SRC.name
-        shutil.copy2(RUNNER_SRC, self.runner)
+        self.runner = self.sdd / CLI_SCRIPT.name
+        shutil.copy2(CLI_SCRIPT, self.runner)
         (self.templates / "plan-template.md").write_text("")
         (self.templates / "spec-template.md").write_text("")
         for gate in SKILL_GATES:
@@ -150,12 +156,33 @@ def tree(tmp_path, gate_stub):
     return Tree(tmp_path, gate_stub)
 
 
+@pytest.fixture
+def run_checker(tree, monkeypatch, capfd):
+    script_spec = importlib.util.spec_from_file_location("check-deterministic-gates", RUNNER_SCRIPT)
+    assert script_spec is not None and script_spec.loader is not None
+    checker = importlib.util.module_from_spec(script_spec)
+    checker.__file__ = str(tree.runner)
+    script_spec.loader.exec_module(checker)
+    monkeypatch.setenv("LC_ALL", "C")
+    monkeypatch.setenv("HOME", str(tree.root / "home"))
+    monkeypatch.setenv("CALL_LOG", str(tree.call_log))
+    monkeypatch.setenv("TEMPLATE_FIXTURES", str(tree.templates))
+
+    def check(*args):
+        arguments = list(map(str, args))
+        status = checker.main(arguments)
+        stdout, stderr = capfd.readouterr()
+        return subprocess.CompletedProcess(arguments, status, stdout, stderr)
+
+    return check
+
+
 def count_prefix(text, prefix):
     return sum(1 for line in text.split("\n") if line.startswith(prefix))
 
 
-def test_should_run_every_member_in_the_reference_order_and_pass_when_given_a_plan_and_a_spec(tree):
-    result = tree.run(tree.plan, tree.spec)
+def test_should_run_every_member_in_the_reference_order_and_pass_when_given_a_plan_and_a_spec(tree, run_checker):
+    result = run_checker(tree.plan, tree.spec)
     assert result.returncode == 0
     plan, spec, templates = tree.plan, tree.spec, tree.templates
     assert tree.calls() == "\n".join(
@@ -198,11 +225,11 @@ def test_should_run_the_criterion_shape_gate_on_a_plan_alone_and_on_a_spec_alone
     assert [call for call in spec_calls if "check-tac-shape.py" in call] == [f"check-tac-shape.py {tree.spec}"]
 
 
-def test_runs_the_section_limits_gate_on_a_spec_and_on_a_plan(tree):
-    both_result = tree.run(tree.plan, tree.spec)
+def test_runs_the_section_limits_gate_on_a_spec_and_on_a_plan(tree, run_checker):
+    both_result = run_checker(tree.plan, tree.spec)
     both_calls = tree.calls().split("\n")
     tree.call_log.write_text("")
-    spec_result = tree.run("--spec-only", tree.spec)
+    spec_result = run_checker("--spec-only", tree.spec)
     spec_calls = tree.calls().split("\n")
 
     assert (both_result.returncode, spec_result.returncode) == (0, 0)
@@ -225,8 +252,8 @@ def test_runs_no_per_criterion_verification_table_gate_when_a_spec_is_passed(tre
     assert "verification" not in tree.calls().lower()
 
 
-def test_should_skip_the_spec_taking_gates_and_report_them_as_skipped_when_given_no_spec(tree):
-    result = tree.run(tree.plan)
+def test_should_skip_the_spec_taking_gates_and_report_them_as_skipped_when_given_no_spec(tree, run_checker):
+    result = run_checker(tree.plan)
     assert result.returncode == 0
     calls = tree.calls()
     assert "spec.md" not in calls
@@ -236,8 +263,8 @@ def test_should_skip_the_spec_taking_gates_and_report_them_as_skipped_when_given
     assert count_prefix(result.stdout, "SKIP ") == 11
 
 
-def test_runs_the_coverage_gate_on_a_plan_with_no_spec(tree):
-    result = tree.run(tree.plan)
+def test_runs_the_coverage_gate_on_a_plan_with_no_spec(tree, run_checker):
+    result = run_checker(tree.plan)
 
     assert result.returncode == 0
     assert f"check-ac-coverage.py {tree.plan}" in tree.calls().split("\n")
@@ -245,36 +272,36 @@ def test_runs_the_coverage_gate_on_a_plan_with_no_spec(tree):
     assert "SKIP exit=- check-ac-coverage.py" not in result.stdout
 
 
-def test_should_keep_running_after_a_failing_gate_show_its_output_and_exit_non_zero(tree):
+def test_should_keep_running_after_a_failing_gate_show_its_output_and_exit_non_zero(tree, run_checker):
     tree.stub(tree.skill_gate("check-sections.py"), 1, "MISSING-SECTION-MARKER")
-    result = tree.run(tree.plan, tree.spec)
+    result = run_checker(tree.plan, tree.spec)
     assert result.returncode == 1
     assert "FAIL exit=1 check-sections.py" in result.stdout
     assert "MISSING-SECTION-MARKER" in result.stdout + result.stderr
     assert f"check-coverage-checklists.py {tree.spec}" in tree.calls()
 
 
-def test_should_report_an_unrunnable_gate_as_a_failure_and_keep_running(tree):
+def test_should_report_an_unrunnable_gate_as_a_failure_and_keep_running(tree, run_checker):
     gate = tree.skill_gate("check-sections.py")
     gate.unlink()
     gate.write_text("")
-    result = tree.run(tree.plan, tree.spec)
+    result = run_checker(tree.plan, tree.spec)
     assert result.returncode == 1
     assert "FAIL exit=126 check-sections.py (plan)" in result.stdout
     assert f"check-coverage-checklists.py {tree.spec}" in tree.calls()
 
 
-def test_should_report_a_missing_gate_as_a_failure_and_keep_running(tree):
+def test_should_report_a_missing_gate_as_a_failure_and_keep_running(tree, run_checker):
     tree.skill_gate("check-sections.py").unlink()
-    result = tree.run(tree.plan, tree.spec)
+    result = run_checker(tree.plan, tree.spec)
     assert result.returncode == 1
     assert "FAIL exit=127 check-sections.py (plan)" in result.stdout
     assert f"check-coverage-checklists.py {tree.spec}" in tree.calls()
 
 
-def test_should_stay_quiet_about_a_passing_gate_output(tree):
+def test_should_stay_quiet_about_a_passing_gate_output(tree, run_checker):
     tree.stub(tree.skill_gate("check-pr-dag.py"), 0, "PASSING-CHATTER")
-    result = tree.run(tree.plan, tree.spec)
+    result = run_checker(tree.plan, tree.spec)
     assert "PASSING-CHATTER" not in result.stdout + result.stderr
 
 
@@ -285,9 +312,9 @@ def test_should_count_a_gate_usage_error_as_a_failure(tree):
     assert "FAIL exit=2 check-tasks-dag.py" in result.stdout
 
 
-def test_should_warn_without_failing_the_run_when_a_density_check_finds_a_violation(tree):
+def test_should_warn_without_failing_the_run_when_a_density_check_finds_a_violation(tree, run_checker):
     tree.stub(tree.format_gate("check-density.py"), 1, "TOO-DENSE-MARKER")
-    result = tree.run(tree.plan, tree.spec)
+    result = run_checker(tree.plan, tree.spec)
     assert result.returncode == 0
     assert "WARN exit=1 check-density.py" in result.stdout
     assert "TOO-DENSE-MARKER" in result.stdout + result.stderr
@@ -302,9 +329,9 @@ def test_should_warn_without_failing_the_run_when_a_plan_or_spec_has_a_hard_wrap
     assert "HARD-WRAP-MARKER" in result.stdout + result.stderr
 
 
-def test_should_count_a_hard_wrap_checker_usage_error_as_a_failure(tree):
+def test_should_count_a_hard_wrap_checker_usage_error_as_a_failure(tree, run_checker):
     tree.stub(tree.format_gate("check-hard-wrap.py"), 2, "UNREADABLE-MARKER")
-    result = tree.run(tree.plan, tree.spec)
+    result = run_checker(tree.plan, tree.spec)
     assert result.returncode == 1
     assert "FAIL exit=2 check-hard-wrap.py (plan)" in result.stdout
 
@@ -330,8 +357,8 @@ def test_should_print_usage_on_stdout_and_exit_0_without_running_any_gate_when_g
     assert tree.calls() == ""
 
 
-def test_should_exit_2_naming_the_option_with_usage_on_stderr_when_given_an_unknown_option(tree):
-    result = tree.run("--bogus", tree.plan)
+def test_should_exit_2_naming_the_option_with_usage_on_stderr_when_given_an_unknown_option(tree, run_checker):
+    result = run_checker("--bogus", tree.plan)
     assert result.returncode == 2
     assert "error: unknown option: --bogus" in result.stderr
     assert "usage:" in result.stderr
@@ -402,9 +429,9 @@ def test_should_exit_2_naming_the_directory_when_the_doc_standards_sibling_is_mi
     assert tree.calls() == ""
 
 
-def test_should_exit_2_naming_the_directory_when_the_assets_sibling_is_missing(tree):
+def test_should_exit_2_naming_the_directory_when_the_assets_sibling_is_missing(tree, run_checker):
     shutil.rmtree(tree.templates)
-    result = tree.run(tree.plan, tree.spec)
+    result = run_checker(tree.plan, tree.spec)
     assert result.returncode == 2
     assert "missing authoring template" in result.stderr
     assert tree.calls() == ""
