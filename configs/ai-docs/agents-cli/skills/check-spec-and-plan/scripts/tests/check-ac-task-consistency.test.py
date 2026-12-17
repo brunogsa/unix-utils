@@ -59,8 +59,8 @@ CONSISTENT_TASKS = task(1, "UTAC-1, UTAC-2") + task(2, "UTAC-2")
 
 
 def review_criterion(heading, tag):
-    """A prose criterion proven only by a review check that holds
-    a named question and an answer slot."""
+    """A prose criterion proven only by a review check that
+    holds a named question and an answer slot."""
     return (
         f"### {heading}\n{SCENARIO}\n**Automated tests**\n\n- None: prose.\n\n**Proofs**\n\n"
         f'- Review check "wording" ({tag}), on `skill.md` (step 2 of 7): only a reader can judge prose.\n'

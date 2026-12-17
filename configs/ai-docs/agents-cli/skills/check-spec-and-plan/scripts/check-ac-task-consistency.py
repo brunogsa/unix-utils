@@ -26,14 +26,15 @@ stderr: one `line <n>: T<k> lacks UTAC-<m>` (or DTAC-<m>) per
         citation mismatch, where <n> is the criterion entry's
         heading line, or a diagnostic; one `line <n>: PR-<k>
         **Covers** lists ... / omits ...` per PR whose coverage
-        list differs from the criteria its tasks' test leaves and
-        review checks cover, where <n> is that list's line;
-        one `line <n>: PR-<k> **Tests** lists ... / omits ...` per
-        PR whose tags differ from its listed tasks' test tags;
+        list differs from the criteria its tasks' test leaves
+        and review checks cover, where <n> is that list's line;
+        one `line <n>: PR-<k> **Tests** lists ... / omits ...`
+        per PR whose tags differ from its listed tasks' test
+        tags;
         one `line <n>: T<k> declares <id> that none of its tests
-        cover` per criterion a non-`[Gate]` task's criteria field
-        lists that none of its test leaves or review checks
-        cover, where <n> is the task's heading line;
+        cover` per criterion a non-`[Gate]` task's criteria
+        field lists that none of its test leaves or review
+        checks cover, where <n> is the task's heading line;
         one `line <n>: T<k> is on a criterion tree that no PR
         **Tests** line lists`, where <n> is that tree's heading
         line
@@ -190,7 +191,8 @@ def find_pr_list_mismatches(plan, lines, *, task_coverage, tag_lines):
     """Every PR whose `**Covers**:` or `**Tests**:` list differs
     from what its listed tasks' tests cover or carry, every task
     tag no PR's `**Tests**:` line lists, and the count of PRs
-    checked. A `Single PR.` plan holds no list and checks none."""
+    checked. A `Single PR.` plan holds no list and checks
+    none."""
     try:
         breakdown = pr_criteria.PR_BREAKDOWN["read_pr_breakdown"](plan)
     except pr_criteria.PR_BREAKDOWN["PlanSectionError"] as error:
@@ -247,8 +249,8 @@ def find_tests_mismatches(label, tasks, tests_by_label, task_coverage):
 
 
 def read_task_heading_lines(lines):
-    """{task number: (heading line, is a `[Gate]` task)} for each
-    `### <n>.` entry under `## Task Breakdown`."""
+    """{task number: (heading line, is a `[Gate]` task)} for
+    each `### <n>.` entry under `## Task Breakdown`."""
     headings = {}
     in_breakdown = False
     for number, text in plan_criteria.read_unfenced_lines(lines):
@@ -262,11 +264,11 @@ def read_task_heading_lines(lines):
 
 
 def find_unproven_declarations(lines, *, declared, task_coverage):
-    """Every criterion a task's criteria field lists that none of
-    its test leaves or review checks cover. A `[Gate]` task runs
-    proofs rather than owning criteria, so it is skipped. A plan
-    whose criterion trees carry no task tag at all has no task
-    side to compare, and passes."""
+    """Every criterion a task's criteria field lists that none
+    of its test leaves or review checks cover. A `[Gate]` task
+    runs proofs rather than owning criteria, so it is skipped.
+    A plan whose criterion trees carry no task tag at all has
+    no task side to compare, and passes."""
     if not task_coverage:
         return []
     mismatches = []

@@ -94,8 +94,8 @@ def main(args):
 
 
 def read_first_heading_line(text):
-    """Return the first nonblank line after a leading `---` frontmatter
-    block, when the document opens with one."""
+    """Return the first nonblank line after a leading `---`
+    frontmatter block, when the document opens with one."""
     lines = text.lstrip().split("\n")
     if lines[0].strip() == "---" and any(line.strip() == "---" for line in lines[1:]):
         closing = next(index for index, line in enumerate(lines[1:], start=1) if line.strip() == "---")
@@ -104,8 +104,9 @@ def read_first_heading_line(text):
 
 
 def read_sections(text):
-    """Return each `## ` section's lines by heading name, ending a
-    section at the next `# ` or `## ` heading outside a fence."""
+    """Return each `## ` section's lines by heading name,
+    ending a section at the next `# ` or `## ` heading outside
+    a fence."""
     sections = {}
     current = None
     is_in_fence = False
@@ -123,8 +124,9 @@ def read_sections(text):
 
 
 def measure_sections(sections, doc_kind):
-    """Return (measured lines, problems) over the limited sections the
-    document has; a missing section is left to the sections gate."""
+    """Return (measured lines, problems) over the limited
+    sections the document has; a missing section is left to
+    the sections gate."""
     if doc_kind == "Plan":
         checks = [(TECHNICAL_FACTS, check_word_limit)]
     else:
@@ -186,7 +188,8 @@ def list_long_entry_problems(name, sentence_counts):
 
 
 def list_shown_lines(lines):
-    """Drop the separator and HTML comment lines a reader does not count."""
+    """Drop the separator and HTML comment lines a reader
+    does not count."""
     return [line for line in lines if not SEPARATOR_LINE.match(line) and not HTML_COMMENT_LINE.match(line)]
 
 
@@ -202,7 +205,8 @@ def list_unfenced_lines(lines):
 
 
 def list_blocks(lines):
-    """Return the runs of nonblank lines, each a list of its raw lines."""
+    """Return the runs of nonblank lines, each a list of its
+    raw lines."""
     blocks = []
     current = []
     for line in list_unfenced_lines(lines):
@@ -221,13 +225,14 @@ def list_paragraphs(lines):
 
 
 def count_prose_blocks(lines):
-    """Count the blocks that open with neither a bullet nor an indented line."""
+    """Count the blocks that open with neither a bullet nor
+    an indented line."""
     return sum(1 for block in list_blocks(lines) if not TOP_LEVEL_BULLET.match(block[0]) and not block[0][0].isspace())
 
 
 def list_bullet_entries(lines):
-    """Return each top-level bullet's text with its continuation and
-    sub-bullet lines joined on."""
+    """Return each top-level bullet's text with its
+    continuation and sub-bullet lines joined on."""
     entries = []
     for line in list_unfenced_lines(lines):
         if TOP_LEVEL_BULLET.match(line):
@@ -238,8 +243,9 @@ def list_bullet_entries(lines):
 
 
 def count_sentences(text):
-    """A sentence ends at `.`, `?` or `!` plus any closers, before a
-    space or the end; an unended tail counts as one more."""
+    """A sentence ends at `.`, `?` or `!` plus any closers,
+    before a space or the end; an unended tail counts as one
+    more."""
     prose = ABBREVIATION.sub("x", CODE_SPAN.sub("x", text))
     ends = list(SENTENCE_END.finditer(prose))
     tail = prose[ends[-1].end():] if ends else prose

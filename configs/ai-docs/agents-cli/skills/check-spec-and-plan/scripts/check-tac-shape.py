@@ -61,8 +61,8 @@ def main(args):
 
 
 def read_first_heading_line(text):
-    """Return the first nonblank line after a leading `---` frontmatter
-    block, when the document opens with one."""
+    """Return the first nonblank line after a leading `---`
+    frontmatter block, when the document opens with one."""
     lines = text.lstrip().split("\n")
     if lines[0].strip() == "---" and any(line.strip() == "---" for line in lines[1:]):
         closing = next(index for index, line in enumerate(lines[1:], start=1) if line.strip() == "---")
