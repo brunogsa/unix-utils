@@ -1,6 +1,7 @@
 from importlib import import_module
 from pathlib import Path
 from subprocess import CompletedProcess, TimeoutExpired
+from unittest.mock import Mock
 
 import pytest
 
@@ -66,6 +67,15 @@ def test_worktree_add_is_classified_against_the_requested_repository(git_reads, 
     assert git_reads.get_lone_reads("git -C child worktree add ../new", str(tmp_path)) == [
         (str(tmp_path / "child"), "worktree"),
     ]
+
+
+def test_worktree_add_requires_a_standalone_call(git_reads, tmp_path, monkeypatch):
+    command = "printf ready && git worktree add --detach ../checkout HEAD"
+    check_worktree = Mock(return_value=True)
+    monkeypatch.setattr(git_reads, "adds_worktree_safely", check_worktree)
+
+    assert git_reads.is_no_commit_call(command, len("printf ready && git"), str(tmp_path)) is False
+    check_worktree.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -157,6 +167,13 @@ def test_any_executable_hook_marks_the_hooks_directory_active(git_reads, tmp_pat
     (tmp_path / "post-index-change").touch(mode=0o755)
 
     assert git_reads.has_active_hook(tmp_path) is True
+
+
+def test_detects_a_configured_relative_hooks_path_for_a_worktree(git_reads, tmp_path):
+    default_hooks = tmp_path / ".git" / "hooks"
+    entries = [("core.hooksPath", "project-hooks")]
+
+    assert git_reads.runs_worktree_hooks_elsewhere(str(tmp_path), entries, default_hooks) is True
 
 
 @pytest.mark.parametrize(
