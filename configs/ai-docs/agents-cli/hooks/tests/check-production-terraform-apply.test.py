@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+from collections import deque
 from pathlib import Path
 
 import pytest
@@ -33,20 +34,24 @@ def shell_env(profile):
 
 
 @pytest.fixture
-def run_guard(monkeypatch, capsys):
+def guard(monkeypatch):
     monkeypatch.syspath_prepend(str(GUARD.parent))
     spec = importlib.util.spec_from_file_location("hooks.check-production-terraform-apply", GUARD)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    return module
 
+
+@pytest.fixture
+def run_guard(guard, monkeypatch, capsys):
     def decision_for(command, profile):
         monkeypatch.setattr(sys, "stdin", io.StringIO(hook_input(command, "codex")))
         monkeypatch.delenv("AWS_PROFILE", raising=False)
         monkeypatch.delenv("BASH_ENV", raising=False)
         if profile is not None:
             monkeypatch.setenv("AWS_PROFILE", profile)
-        exit_code = module.main()
+        exit_code = guard.main()
         output = capsys.readouterr()
         assert exit_code == 0, output.err
         if output.out:
@@ -56,6 +61,13 @@ def run_guard(monkeypatch, capsys):
     return decision_for
 
 
+def test_clearing_the_environment_sets_the_profile_state_to_false(guard):
+    args = deque([("-i", "-i"), ("terraform", "terraform")])
+
+    assert guard.env_options_profile(args, True) is False
+    assert list(args) == [("terraform", "terraform")]
+
+
 @pytest.mark.parametrize(
     ("command", "profile"),
     [
@@ -63,6 +75,7 @@ def run_guard(monkeypatch, capsys):
         ("terraform apply && printf done", "arco-prod"),
         ("printf ready | terraform apply", "arco-prod"),
         ('echo "précheck" && ./terraform -chdir="$dir" "apply" saved.plan', "PRODUCTION"),
+        ('terraform "-chdir=deploy" apply', "arco-prod"),
         ("AWS_PROFILE='arco-'prod terraform apply", None),
         ('env -- AWS_PROFILE="arco-prod" exec terraform apply', None),
         ("env -i AWS_PROFILE=arco-prod terraform apply", None),
