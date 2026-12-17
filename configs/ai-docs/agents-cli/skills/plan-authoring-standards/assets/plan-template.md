@@ -11,6 +11,8 @@ tdd-mode: bottom-up|top-down
 
 Follow `design-docs` for what this section holds and how long it runs.
 
+Prod check after deploy: yes|no
+
 ---
 ## Glossary
 
@@ -19,8 +21,12 @@ Use [glossary-standards](../../glossary-standards/SKILL.md) to select and order 
 ---
 ## Technical Facts
 
+Where the code stands today, newcomer's map first, at most 256 words, ranked most useful first.
+
 ---
 ## Technical Approach & High Level Architecture
+
+What we change and why, plain words, a senior engineer explaining to a colleague.
 
 ---
 ## Threat Model
@@ -34,52 +40,46 @@ Use [glossary-standards](../../glossary-standards/SKILL.md) to select and order 
 ---
 ## General Flow
 
----
-## Test Design
-
-### Layers per slice
-
-Only for `tdd-mode: top-down`; follow the top-down layers rules `plan-authoring-standards` returns. Delete this part for bottom-up.
+What happens when it runs, step by step, no code.
 
 ---
-## Verification
+## Testable Acceptance Criteria
 
-The agreed proof list, one row per item; `evidence-standards` holds the proof catalog and scale.
+<!-- Limit: at most 64 criteria; a full-run plan copies its spec's UTACs, so the cap counts only its DTACs, and a plan-only plan counts both. -->
 
-| Item | Proof-scale step | Before or after deploy | Who | When |
-|---|---|---|---|---|
-|  |  |  |  |  |
+<!-- A UTAC copied from the spec keeps its title and scenario verbatim and gains the Automated tests tree. `evidence-standards` holds the proof catalog. -->
 
-Confirmed by user:
+Every entry holds a title, a collapsed scenario, an Automated tests tree and a Proofs tree.
 
-Prod check after deploy: yes|no
+### DTAC-1: When <trigger>, the system shall <response>
+<details>
+<summary>Scenario</summary>
 
----
-## Verification per TAC
+- **Given**
+- **When**
+- **Then**
 
-| TAC | Verification level | Why | Proof artifact |
-|---|---|---|---|
-|  |  |  |  |
+</details>
 
----
-## Task Breakdown
+**Automated tests**
 
-### 1.
+- `path/to/file.test`
+  - `it("title"); // T1`
 
-**Depends on**:
+**Proofs**
 
-**Brief Description**:
-
-**Commits (sketch, minimum)**:
+- <the proof> (step N of 7): <why this proof fits>
 
 ---
 ## PR Breakdown
 
 ### PR-1.
 
-**Tasks**:
+**Tasks**: [Task 1]
 
 **Depends on**:
+
+**Covers**:
 
 **Revert steps**:
 
@@ -88,12 +88,16 @@ Prod check after deploy: yes|no
 **Branch**:
 
 **Linear**:
+
+[Task 1]: #1-
 
 ### PR-2.
 
-**Tasks**:
+**Tasks**: [Task 2]
 
 **Depends on**:
+
+**Covers**:
 
 **Revert steps**:
 
@@ -102,6 +106,8 @@ Prod check after deploy: yes|no
 **Branch**:
 
 **Linear**:
+
+[Task 2]: #2-
 
 ---
 ## Open Questions
@@ -111,10 +117,15 @@ Prod check after deploy: yes|no
 ---
 # Appendix
 
-## Task Details
+## Task Breakdown
 
-<details>
-<summary>Task N - </summary>
+<!-- Machine-facing: one entry per task, merged with its details; each PR entry in the body links here. -->
+
+### 1.
+
+**Depends on**:
+
+**Brief Description**:
 
 **Testable Acceptance criteria**:
 
@@ -122,7 +133,7 @@ Prod check after deploy: yes|no
 
 **Files (logical order)**:
 
-</details>
+**Commits (sketch, minimum)**:
 
 ## Files to Create or Modify
 

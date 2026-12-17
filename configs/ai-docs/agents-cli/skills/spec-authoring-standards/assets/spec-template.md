@@ -3,23 +3,26 @@
 ---
 ## Executive Summary
 
+<!-- Limit: exactly 4 paragraphs, at most 4 sentences each. -->
+
 Follow `design-docs` for what this section holds and how long it runs.
-
----
-## Background and Context
-
----
-## Goals and Success Metrics / KPIs
-
----
-## How success is verified (final user's view)
-
-What the final user opens or runs to see the goals met, and the agreed proof list; `evidence-standards` holds the proof catalog.
 
 Prod check after deploy: yes|no
 
 ---
+## Background and Context
+
+<!-- Limit: at most 512 words, ranked most useful first. -->
+
+---
+## Goals and Success Metrics / KPIs
+
+<!-- Limit: at most 4 bullets, each at most 4 sentences, in SMART wording. -->
+
+---
 ## Glossary
+
+<!-- Limit: at most 8 bullets, each at most 4 sentences, with no sub-bullets. -->
 
 Use [glossary-standards](../../glossary-standards/SKILL.md) to select and order terms. Give each retained term one bullet with what it means and why readers need it. Write "None." when this spec adds no new term.
 
@@ -29,15 +32,21 @@ Use [glossary-standards](../../glossary-standards/SKILL.md) to select and order 
 ---
 ## User Stories
 
+<!-- Limit: bullets, at most 8. -->
+
 ---
 ## Non-Functional and Technical Requirements
+
+<!-- Limit: bullets, at most 8, with no sub-bullets. -->
 
 ---
 ## Testable Acceptance Criteria
 
+<!-- Limit: at most 64 UTACs. Every entry holds a title, a collapsed scenario and a Proofs tree; each Proofs leaf names its step on the 7-step proof scale and why. `evidence-standards` holds the proof catalog. -->
+
 #### Happy path
 
-### UTAC-1:
+### UTAC-1: When <trigger>, the system shall <response>
 <details>
 <summary>Scenario</summary>
 
@@ -47,13 +56,17 @@ Use [glossary-standards](../../glossary-standards/SKILL.md) to select and order 
 
 </details>
 
+**Proofs**
+
+- <the proof> (step N of 7): <why this proof fits>
+
 #### Corner cases
 
 **Edge inputs and states**
 
 - **E1:**
 
-### AC-N:
+### UTAC-2: When <edge input or state>, the system shall <response>
 **Covers:** E1
 <details>
 <summary>Scenario</summary>
@@ -64,13 +77,17 @@ Use [glossary-standards](../../glossary-standards/SKILL.md) to select and order 
 
 </details>
 
+**Proofs**
+
+- <the proof> (step N of 7): <why this proof fits>
+
 #### Failure modes
 
 **What can go wrong in the happy path**
 
 - **F1:**
 
-### AC-N:
+### UTAC-3: If <failure>, then the system shall <response>
 **Covers:** F1
 <details>
 <summary>Scenario</summary>
@@ -80,6 +97,10 @@ Use [glossary-standards](../../glossary-standards/SKILL.md) to select and order 
 - **Then**
 
 </details>
+
+**Proofs**
+
+- <the proof> (step N of 7): <why this proof fits>
 
 ---
 ## Open Questions
