@@ -1,6 +1,6 @@
 ---
 name: instruct-why-pairs
-description: "Rules for writing [Instruction]/[Why]/[Example] marker pairs. Load before editing the global AGENTS.md, an AGENTS.md or CLAUDE.md in unix-utils or its companion repos, or any *-standards skill. Never for a work repo's instruction files."
+description: "Rules for writing [Instruction]/[Why]/[Example] marker pairs. Load before editing the global AGENTS.md or any *-standards skill. Never for a repo's own AGENTS.md or CLAUDE.md."
 user-invocable: false
 ---
 
@@ -8,7 +8,7 @@ user-invocable: false
 
 These rules govern every file that uses the `[Instruction]`/`[Why]`/`[Example]`/`CRITICAL` marker system. The global AGENTS.md (`~/unix-utils/configs/ai-docs/agents-cli/AGENTS.md`) defines the four markers.
 
-The marker files are the global AGENTS.md, the AGENTS.md and CLAUDE.md files of unix-utils and its companion repos, and the `*-standards` skills. A work repo's instruction files never use markers. This file itself obeys the rules.
+The marker files are the global AGENTS.md and the `*-standards` skills. A repo's own AGENTS.md or CLAUDE.md never uses markers, unix-utils and its companion repos included. This file itself obeys the rules.
 
 Each marker sits at the margin; its [Why]/[Example] indent beneath; code fences sit at the margin (can't indent cleanly); instructions never nest under instructions.
 
