@@ -195,6 +195,19 @@ def test_should_exit_1_naming_the_rename_script_when_the_spec_holds_a_legacy_acc
     assert f"rename-criterion-ids.py --write {spec_path}" in result.stderr
 
 
+def test_names_the_legacy_heading_in_each_document_in_document_order(tmp_path, run_checker):
+    legacy = f"### {'A' + 'C'}-1: A former criterion"
+    plan_path, spec_path = write_pair(tmp_path, plan(legacy), spec(legacy))
+
+    result = run_checker(plan_path, spec_path)
+
+    assert result.returncode == 1
+    headings = [line for line in result.stderr.splitlines() if "legacy acceptance-criterion heading" in line]
+    assert [line.split(":5:", 1)[0] for line in headings] == [str(plan_path), str(spec_path)]
+    assert f"rename-criterion-ids.py --write {plan_path}" in result.stderr
+    assert f"rename-criterion-ids.py --write {spec_path}" in result.stderr
+
+
 def test_should_report_a_usage_error_when_a_named_file_is_missing(tmp_path, run_checker):
     plan_path, _ = write_pair(tmp_path, plan(ENTRY_AC1), "")
     assert run_checker(plan_path, tmp_path / "absent-spec.md").returncode == 2
@@ -216,9 +229,53 @@ def check_plan_alone(tmp_path, run_checker, plan_text):
     return run_checker(plan_path)
 
 
+def test_reports_an_empty_criteria_section_in_the_plan_without_a_spec(tmp_path, run_checker):
+    result = check_plan_alone(tmp_path, run_checker, plan("Nothing here yet."))
+
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert result.stderr == f"error: no criterion entries found in plan {tmp_path / 'plan.md'}\n"
+
+
+def test_reports_missing_spec_criteria_when_the_plan_has_no_criteria(tmp_path, run_checker):
+    plan_path, spec_path = write_pair(tmp_path, plan("Nothing here yet."), spec(SPEC_BOTH))
+
+    result = run_checker(plan_path, spec_path)
+
+    assert result.returncode == 1
+    assert result.stderr.splitlines() == [
+        "FAIL (completeness): spec user criteria whose plan entry is missing, or lists no test leaf and no review check:",
+        "  - UTAC-1",
+        "  - UTAC-2",
+    ]
+
+
+def test_reports_coverage_and_review_check_problems_in_separate_groups(tmp_path, run_checker):
+    incomplete = "- Review check (step 3 of 7): check the diagnostic.\n  - Is the missing path named?"
+    delivery = ENTRY_DTAC1_NO_TESTS
+    review = entry("DTAC-2: A reader confirms the diagnostic", proofs=incomplete)
+    plan_path, spec_path = write_pair(tmp_path, plan(delivery, review, ENTRY_AC2), spec(SPEC_AC1))
+
+    result = run_checker(plan_path, spec_path)
+
+    assert result.returncode == 1
+    assert result.stderr.splitlines() == [
+        "FAIL (completeness): spec user criteria whose plan entry is missing, or lists no test leaf and no review check:",
+        "  - UTAC-1",
+        "FAIL (completeness): plan criteria that list no test leaf and no review check:",
+        "  - DTAC-1",
+        "  - DTAC-2",
+        "FAIL (review check): incomplete review checks:",
+        "  - DTAC-2: a review check holds no answer slot",
+        "FAIL (completeness): plan criterion entries naming a user criterion absent from the spec:",
+        "  - UTAC-2",
+    ]
+
+
 def test_it_passes_a_plan_only_plan_whose_every_user_and_delivery_criterion_has_a_test_leaf(tmp_path, run_checker):
     result = check_plan_alone(tmp_path, run_checker, plan(ENTRY_AC1, ENTRY_DTAC1))
     assert result.returncode == 0, result.stderr
+    assert result.stdout == "OK: all 2 plan criteria are covered by an Automated tests tree or a review check.\n"
 
 
 def test_it_passes_a_criterion_whose_only_coverage_is_a_review_check_holding_named_questions_and_an_answer_slot(
@@ -235,6 +292,7 @@ def test_it_passes_a_plan_whose_copied_user_criterion_keeps_the_specs_title_and_
     plan_path, spec_path = write_pair(tmp_path, plan(ENTRY_AC1), spec(ENTRY_AC1))
     result = run_checker(plan_path, spec_path)
     assert result.returncode == 0, result.stderr
+    assert result.stdout == "OK: all 1 spec user criteria are covered by an Automated tests tree or a review check.\n"
 
 
 def test_it_fails_naming_a_delivery_criterion_with_no_test_leaf_and_no_review_check(tmp_path, run_checker):
@@ -278,5 +336,7 @@ def test_it_fails_naming_a_copied_user_criterion_whose_title_or_scenario_differs
     plan_path, spec_path = write_pair(tmp_path, plan(ENTRY_AC1), spec(ENTRY_AC1.replace(old, new)))
     result = run_checker(plan_path, spec_path)
     assert result.returncode == 1
-    assert "UTAC-1" in result.stderr
-    assert "differs from the spec" in result.stderr
+    assert result.stderr.splitlines() == [
+        "FAIL (verbatim): plan user criteria whose title or scenario differs from the spec's:",
+        "  - UTAC-1",
+    ]
