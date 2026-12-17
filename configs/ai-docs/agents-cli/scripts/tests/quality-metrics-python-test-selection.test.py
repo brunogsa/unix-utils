@@ -119,6 +119,28 @@ def test_mirrors_siblings_when_the_checkout_path_is_relative(tmp_path, monkeypat
     assert (Path("mutants") / helper).samefile(helper)
 
 
+def test_copied_package_preserves_links_to_shared_and_mutated_dependencies(tmp_path):
+    hooks = tmp_path / "hooks"
+    library = hooks / "lib"
+    library.mkdir(parents=True)
+    (hooks / "check.py").write_text("from lib import config\n")
+    (library / "shell.py").write_text("DIALECT = 'bash'\n")
+    shared = tmp_path / "shared_config.py"
+    shared.write_text("ENABLED = True\n")
+    original_link = library / "config.py"
+    original_link.symlink_to("../../shared_config.py")
+    (library / "shell_alias.py").symlink_to("shell.py")
+
+    copy_into_mutants(hooks, ["check.py", "lib/shell.py"])
+
+    copied_library = hooks / "mutants" / "lib"
+    assert (copied_library / "config.py").exists()
+    assert (copied_library / "config.py").samefile(shared)
+    assert (copied_library / "shell_alias.py").samefile(copied_library / "shell.py")
+    assert not (copied_library / "shell.py").samefile(library / "shell.py")
+    assert original_link.readlink() == Path("../../shared_config.py")
+
+
 def test_mutmut_kills_a_mutant_when_the_test_suite_contains_a_linked_fixture(tmp_path):
     shutil.copyfile(SCRIPTS.parents[3] / "pytest.ini", tmp_path / "pytest.ini")
     tests = tmp_path / "tests"
