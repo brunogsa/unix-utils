@@ -1,0 +1,50 @@
+import importlib.util
+import io
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+
+@pytest.fixture
+def guard():
+    path = Path(__file__).resolve().parents[1] / "check-git-commands.py"
+    spec = importlib.util.spec_from_file_location("check-git-commands", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.mark.parametrize("subcommand", ["diff", "stash show"])
+def test_inspection_blocks_options_that_write_files(guard, monkeypatch, capsys, tmp_path, subcommand):
+    payload = {
+        "tool_input": {"command": f"git {subcommand} --output=patch.txt"},
+        "cwd": str(tmp_path),
+    }
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+
+    assert guard.main() == 2
+    assert "option --output is not allowed" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("command", ["git status --short", "git stash list", "git-hunk list"])
+def test_allows_standalone_read_commands(guard, monkeypatch, capsys, tmp_path, command):
+    payload = {"tool_input": {"command": command}, "cwd": str(tmp_path)}
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+
+    assert guard.main() == 0
+    assert capsys.readouterr().err == ""
+
+
+def test_isolated_inspection_delegates_to_review_policy(guard, monkeypatch, tmp_path):
+    def review_violation(**request):
+        assert request == {"subcommand": "show", "args": ["--stat"], "git_dir": str(tmp_path)}
+        return "isolated review denied", None
+
+    monkeypatch.setattr(guard.review_policy, "get_review_git_violation", review_violation)
+    segment = [*guard.shell.ISOLATED_GIT_ENV, "git", "-C", str(tmp_path), "show", "--stat"]
+
+    with pytest.raises(guard.Blocked, match="isolated review denied"):
+        guard.check_standalone(segment=segment, base_dir=str(tmp_path), vendor="claude")
