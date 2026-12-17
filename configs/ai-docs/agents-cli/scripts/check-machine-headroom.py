@@ -354,7 +354,10 @@ def load_psutil():
     try:
         import psutil
     except ImportError as error:
-        raise MeasurementError(f"psutil is not importable: {error}") from error
+        raise MeasurementError(
+            f"psutil is not importable: {error}; run this script by its path so its"
+            " `uv run --script` shebang installs psutil, not through `python3 <path>`"
+        ) from error
     return psutil
 
 
