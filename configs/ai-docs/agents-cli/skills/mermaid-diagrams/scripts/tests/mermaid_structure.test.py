@@ -40,11 +40,11 @@ def check_diagrams(monkeypatch, capsys, diagram_parser, install_parser_process):
     spec.loader.exec_module(checker)
 
     def check(*, blocks, databases):
-        def read_database(command, *, input, text, capture_output, timeout, **options):
+        def read_database(command, *, input, **options):
             assert command == ["/bin/node", "--eval", diagram_parser.MERMAID_DATABASE_BRIDGE, "/bin/mmdc"]
             assert [diagram["source"] for diagram in json.loads(input)] == [block["source"] for block in blocks]
-            assert text and capture_output
-            assert timeout > 0
+            assert options["text"] and options["capture_output"]
+            assert options["timeout"] > 0
             return CompletedProcess(command, 0, stdout=json.dumps(databases))
 
         install_parser_process(read_database)

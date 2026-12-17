@@ -59,15 +59,15 @@ def test_worktree_add_is_classified_against_the_requested_repository(git_reads, 
         (128, "", None),
     ],
 )
-def test_git_configuration_preserves_newlines_in_values(git_reads, monkeypatch, tmp_path, status, output, expected):
+def test_git_configuration_preserves_newlines_in_values(git_reads, monkeypatch, status, output, expected):
     def run(repo, *arguments):
-        assert repo == str(tmp_path)
+        assert repo == "repo"
         assert arguments == ("config", "-z", "--get-regexp", ".")
         return CompletedProcess(arguments, status, output)
 
     monkeypatch.setattr(git_reads, "run_git", run)
 
-    assert git_reads.get_config_entries(str(tmp_path)) == expected
+    assert git_reads.get_config_entries("repo") == expected
 
 
 def test_read_checks_only_executable_hooks_that_its_subcommand_can_fire(git_reads, monkeypatch, tmp_path):

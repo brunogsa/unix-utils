@@ -29,35 +29,35 @@ def failing_chunk(signature: str) -> dict:
     return {"task": "1", "result": "fail", "signature": signature}
 
 
-def run_script(
-    tmp_path: Path, capsys, attempts: list, *,
-    gate_dispatches: int = 0, flag: str = "", status: str = "in_progress",
-) -> dict:
-    # One task, so the batch budget is 4x1 + 2 = 6 dispatches.
-    state = {
-        "phase": "tasks",
-        "tasks": [{"id": "1", "status": status, "depends_on": []}],
-        "attempts": attempts,
-        "gate_dispatches": gate_dispatches,
-    }
-    state_path = tmp_path / "state.json"
-    state_path.write_text(json.dumps(state))
-    argv = [flag, str(state_path)] if flag else [str(state_path)]
-    spec = importlib.util.spec_from_file_location("implement-loop-state", SCRIPT)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+@pytest.fixture
+def run_script(tmp_path, capsys):
+    def run(attempts: list, *, gate_dispatches: int = 0, flag: str = "", status: str = "in_progress") -> dict:
+        state = {
+            "phase": "tasks",
+            "tasks": [{"id": "1", "status": status, "depends_on": []}],
+            "attempts": attempts,
+            "gate_dispatches": gate_dispatches,
+        }
+        state_path = tmp_path / "state.json"
+        state_path.write_text(json.dumps(state))
+        argv = [flag, str(state_path)] if flag else [str(state_path)]
+        spec = importlib.util.spec_from_file_location("implement-loop-state", SCRIPT)
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
 
-    assert module.main(argv) == 0
-    output = capsys.readouterr()
-    assert output.err == ""
-    return json.loads(output.out)
+        assert module.main(argv) == 0
+        output = capsys.readouterr()
+        assert output.err == ""
+        return json.loads(output.out)
+
+    return run
 
 
-def test_reaches_the_gates_after_eight_passing_chunks_of_a_one_task_batch(tmp_path, capsys):
+def test_reaches_the_gates_after_eight_passing_chunks_of_a_one_task_batch(run_script):
     # The orchestrator flips a task to done after its last
     # chunk lands.
-    verdict = run_script(tmp_path, capsys, [passing_chunk() for _ in range(8)], status="done")
+    verdict = run_script([passing_chunk() for _ in range(8)], status="done")
 
     assert verdict == {
         "action": "gates",
@@ -67,16 +67,15 @@ def test_reaches_the_gates_after_eight_passing_chunks_of_a_one_task_batch(tmp_pa
     }
 
 
-def test_reports_the_budget_unexhausted_after_eight_passing_chunks(tmp_path, capsys):
-    budget = run_script(tmp_path, capsys, [passing_chunk() for _ in range(8)], flag="--budget")
+def test_reports_the_budget_unexhausted_after_eight_passing_chunks(run_script):
+    budget = run_script([passing_chunk() for _ in range(8)], flag="--budget")
 
     assert budget["exhausted"] is False
     assert budget["non_pass_dispatches"] == 0
 
 
-def test_still_halts_once_failed_chunks_plus_gate_fixing_dispatches_reach_the_budget(tmp_path, capsys):
+def test_still_halts_once_failed_chunks_plus_gate_fixing_dispatches_reach_the_budget(run_script):
     verdict = run_script(
-        tmp_path, capsys,
         [failing_chunk(SIG_DB), passing_chunk(), failing_chunk(SIG_LINT)],
         gate_dispatches=4,
     )
@@ -86,12 +85,12 @@ def test_still_halts_once_failed_chunks_plus_gate_fixing_dispatches_reach_the_bu
 
 
 @pytest.mark.parametrize("gate_dispatches", [5, 6])
-def test_dispatch_reports_share_the_budget_boundary(tmp_path, capsys, gate_dispatches):
+def test_dispatch_reports_share_the_budget_boundary(run_script, gate_dispatches):
     next_eligible = run_script(
-        tmp_path, capsys, [], gate_dispatches=gate_dispatches, flag="--next-eligible", status="pending",
+        [], gate_dispatches=gate_dispatches, flag="--next-eligible", status="pending",
     )
     eligible_set = run_script(
-        tmp_path, capsys, [], gate_dispatches=gate_dispatches, flag="--eligible-set", status="pending",
+        [], gate_dispatches=gate_dispatches, flag="--eligible-set", status="pending",
     )
 
     if gate_dispatches == 5:
