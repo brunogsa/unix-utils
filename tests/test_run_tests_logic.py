@@ -1,5 +1,6 @@
 import importlib.util
 import signal
+import subprocess
 import sys
 from pathlib import Path
 
@@ -17,10 +18,25 @@ def runner(monkeypatch):
     return module
 
 
-def make_tool(path, body):
+def make_executable(path):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f"#!/bin/sh\n{body}\n")
+    path.touch()
     path.chmod(0o755)
+
+
+class FinishedChild:
+    def __init__(self, returncode, stdout=b""):
+        self.returncode = returncode
+        self.stdout = stdout
+
+    def communicate(self, *, timeout):
+        return self.stdout, None
+
+    def wait(self, *, timeout=None):
+        return self.returncode
+
+    def poll(self):
+        return self.returncode
 
 
 @pytest.mark.parametrize(
@@ -37,19 +53,22 @@ def test_main_reports_the_gate_and_suite_outcomes(
     gate_status, pytest_status, exit_status, result_line,
 ):
     gate = tmp_path / "configs/ai-docs/agents-cli/scripts/check-machine-headroom.py"
-    make_tool(
-        gate,
-        f"""[ "$*" = "--wait 300" ] || exit 64
-printf '%s\\n' HEADROOM=NO-GO
-exit {gate_status}""",
-    )
     fake_pytest = tmp_path / "bin" / "pytest"
-    make_tool(
-        fake_pytest,
-        f"""printf '%s\\n' "$*" > pytest.calls
-printf '%s\\n' "sandbox pytest log"
-exit {pytest_status}""",
-    )
+    make_executable(gate)
+    make_executable(fake_pytest)
+    calls = []
+
+    def launch(command, *, stdin, stdout, stderr=None):
+        calls.append(command)
+        assert stdin == subprocess.DEVNULL
+        if command[0] == str(gate):
+            assert stdout == subprocess.PIPE
+            return FinishedChild(gate_status, b"HEADROOM=NO-GO\n")
+        assert stderr == subprocess.STDOUT
+        stdout.write(b"sandbox pytest log\n")
+        return FinishedChild(pytest_status)
+
+    monkeypatch.setattr(runner.subprocess, "Popen", launch)
     suite = tmp_path / "suites" / "test_invoice.py"
     suite.parent.mkdir()
     suite.touch()
@@ -67,14 +86,14 @@ exit {pytest_status}""",
             signal.signal(signum, handler)
 
     output = capsys.readouterr()
-    calls = tmp_path / "pytest.calls"
     assert actual_status == exit_status
     assert result_line in output.out.splitlines()
+    assert calls[0] == [str(gate), "--wait", "300"]
     if gate_status:
         assert "the suites did NOT run" in output.err
-        assert not calls.exists()
+        assert len(calls) == 1
     else:
-        assert calls.read_text() == "--continue-on-collection-errors -x suites/test_invoice.py\n"
+        assert calls[1:] == [["pytest", "--continue-on-collection-errors", "-x", "suites/test_invoice.py"]]
     if pytest_status:
         assert "sandbox pytest log" in output.out
 

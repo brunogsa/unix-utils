@@ -129,16 +129,18 @@ class TestReinjection:
     def test_puts_progress_before_open_tasks(self, scratchpad, source, reinject_hook, capsys):
         tasklist = scratchpad / "tasklist.md"
         tasklist.write_text(
-            "<!-- tasklist last-id: 1 -->\n\n"
+            "<!-- tasklist last-id: 2 -->\n\n"
             "<!-- tasklist progress -->\n"
             "## Progress\n\n"
-            "**Tasks** 0 completed · 1 in progress · 0 pending · 0 canceled\n\n"
+            "**Tasks** 1 completed · 1 in progress · 0 pending · 0 canceled\n\n"
             "**Verified** [Parser tests](pytest.log) passed\n\n"
             "**Remaining** Run the integration tests\n\n"
             "**Next** Test import retries\n"
             "<!-- /tasklist progress -->\n\n"
             "### ◼ 1. [#1][Task] Verify imports\n\n"
-            "**Status**: in_progress\n",
+            "**Status**: in_progress\n\n"
+            "### ◼ 2. [#2][Task] Set up the fixture\n\n"
+            "**Status**: completed\n",
             encoding="utf-8",
         )
 
@@ -152,12 +154,13 @@ class TestReinjection:
 
         assert (
             "## Progress\n\n"
-            "**Tasks** 0 completed · 1 in progress · 0 pending · 0 canceled\n\n"
+            "**Tasks** 1 completed · 1 in progress · 0 pending · 0 canceled\n\n"
             "**Verified** [Parser tests](pytest.log) passed\n\n"
             "**Remaining** Run the integration tests\n\n"
             "**Next** Test import retries\n\n"
             "Open tasks:\n#1 [in_progress] [Task] Verify imports\n"
         ) in context
+        assert "Set up the fixture" not in context
 
     def test_leaves_out_completed_and_canceled_tasks(self, session_id, deploy_chain_tasklist):
         run_tasklist(deploy_chain_tasklist, "cancel", "3")
@@ -342,7 +345,7 @@ class TestUntrustedScratchpadFiles:
         captured = capsys.readouterr()
         assert exit_code == 0
         context = json.loads(captured.out)["hookSpecificOutput"]["additionalContext"]
-        assert f"Tasklist: {deploy_chain_tasklist}\n" in context
+        assert f"Tasklist: {deploy_chain_tasklist}\nOpen tasks:\n" in context
         assert "PLANTED INSTRUCTIONS" not in context
         assert "notes.md" in captured.err
 

@@ -19,11 +19,15 @@ def document_checks():
     [
         ("\n# Plan: Merged offers\n\n---\n", "# Plan: Merged offers"),
         ("\n---\nstatus: draft\n---\n\n# Spec: Merged offers\n", "# Spec: Merged offers"),
+        ("---\nstatus: draft\n---\n# Spec: Merged offers\n", "# Spec: Merged offers"),
         ("---\nstatus: draft\n# Spec: Merged offers\n", "---"),
         ("---\nstatus: draft\n---\n \n", ""),
         ("\n\n", ""),
     ],
-    ids=["without-frontmatter", "closed-frontmatter", "open-frontmatter", "frontmatter-only", "blank"],
+    ids=[
+        "without-frontmatter", "blank-after-frontmatter", "heading-after-frontmatter",
+        "open-frontmatter", "frontmatter-only", "blank",
+    ],
 )
 def test_reads_the_first_heading_after_optional_frontmatter(document_checks, document, heading):
     assert document_checks.read_first_heading_line(document) == heading
