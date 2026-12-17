@@ -32,23 +32,6 @@ def test_red_log_receipt_list_reports_the_missing_path():
     assert captured_evidence.get_unnamed_log_problem("git commit -m 'RED log: /tmp/one.txt'", ["/tmp/one.txt"]) is None
 
 
-@pytest.fixture
-def capture_records(monkeypatch):
-    capture_calls = import_module("lib.tdd_commit_evidence.capture_calls")
-    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parent))
-    support = import_module("tdd_commit_evidence_test_support")
-    monkeypatch.setattr(capture_calls, "is_committed_unchanged", lambda path: True)
-    script = capture_calls.CAPTURE_SCRIPTS[0]
-
-    def records(*, entry, call_id, command, log_path=None):
-        kind = entry.split()[1]
-        log_option = f" --log {log_path}" if log_path is not None else ""
-        call = f"{script} --label parser-proof --kind {kind}{log_option} -- '{command}'"
-        return support.bash_run_records(call_id, call, support.get_stamp_line(entry))
-
-    return records
-
-
 def test_verifier_pins_the_stamped_red_but_skips_the_later_unstamped_red(tmp_path, capture_records, monkeypatch):
     captured_evidence = import_module("lib.tdd_commit_evidence.captured_evidence")
     support = import_module("tdd_commit_evidence_test_support")
@@ -122,7 +105,10 @@ def test_green_capture_waits_for_the_last_finishing_red_capture(
     problem = captured_evidence.get_stamp_problem(evidence, records, vendor="claude", vouched_logs={})
 
     if overlaps_red:
-        assert problem is not None and "GREEN capture started before its RED or NEVER-RED capture finished" in problem
+        assert problem == (
+            f"{evidence}'s GREEN capture started before its RED or NEVER-RED capture finished; "
+            "let the RED or NEVER-RED capture finish before launching its GREEN capture"
+        )
     else:
         assert problem is None
 
@@ -154,7 +140,11 @@ def test_green_capture_waits_for_the_red_commit_that_vouches_for_the_run(
     if is_accepted:
         assert problem is None
     else:
-        assert problem is not None and "GREEN capture started before its RED run finished at 2026-11-16T14:20:45+00:00" in problem
+        assert problem == (
+            f"{evidence}'s GREEN capture started before its RED run finished at 2026-11-16T14:20:45+00:00, "
+            "the later of the RED entry's header time and the RED commit date of the run tdd-red-verifier "
+            "captured; launch the GREEN capture after both"
+        )
 
 
 def test_red_entry_uses_the_last_digest_before_its_copied_output():
@@ -576,14 +566,18 @@ def test_the_shell_reader_preserves_quoted_words_across_chain_steps():
     assert shell_words.get_chain_segments("git add 'unterminated && git status") is None
 
 
-@pytest.mark.parametrize(("git_status", "log_location", "is_pinned"), [
-    pytest.param(0, "red.txt", True, id="history-found"),
-    pytest.param(1, "red.txt", True, id="git-failed"),
-    pytest.param(None, "red.txt", True, id="git-unavailable"),
-    pytest.param(0, "red.txt", False, id="missing-trusted-pin"),
-    pytest.param(0, "repo/red.txt", True, id="repo-local-log"),
+@pytest.mark.parametrize(("git_status", "log_pin", "names_repo"), [
+    pytest.param(0, ("red.txt", True), True, id="history-found"),
+    pytest.param(1, ("red.txt", True), True, id="git-failed"),
+    pytest.param(None, ("red.txt", True), True, id="git-unavailable"),
+    pytest.param(0, ("red.txt", False), True, id="missing-trusted-pin"),
+    pytest.param(0, ("repo/red.txt", True), True, id="repo-local-log"),
+    pytest.param(0, ("red.txt", True), False, id="history-found-in-current-repository"),
 ])
-def test_vouches_for_an_unstamped_red_entry_using_the_named_checkout(tmp_path, monkeypatch, git_status, log_location, is_pinned):
+def test_vouches_for_an_unstamped_red_entry_using_the_named_checkout(
+    tmp_path, monkeypatch, git_status, log_pin, names_repo,
+):
+    log_location, is_pinned = log_pin
     captured_evidence = import_module("lib.tdd_commit_evidence.captured_evidence")
     red_proof = captured_evidence.red_proof
     test_file = "tests/test_parser.py"
@@ -619,11 +613,13 @@ def test_vouches_for_an_unstamped_red_entry_using_the_named_checkout(tmp_path, m
         return CompletedProcess(["git", "-C", cwd, *args], git_status, stdout=history)
 
     monkeypatch.setattr(captured_evidence, "run_git", git_log)
-    command = f"git -C repo commit -m 'test: commit parser' -- {test_file}"
+    git = "git -C repo" if names_repo else "git"
+    cwd = tmp_path if names_repo else tmp_path / "repo"
+    command = f"{git} commit -m 'test: commit parser' -- {test_file}"
 
     can_vouch = git_status == 0 and log_location == "red.txt" and is_pinned
     expected = {entry: red_proof.RedVouch(str(log_path), committed_at)} if can_vouch else {}
-    assert captured_evidence.get_vouched_red_logs(evidence_path, [], command, str(tmp_path)) == expected
+    assert captured_evidence.get_vouched_red_logs(evidence_path, [], command, str(cwd)) == expected
 
 
 @pytest.mark.parametrize(("words", "names_git_config"), [
