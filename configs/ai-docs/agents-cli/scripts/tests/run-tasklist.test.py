@@ -1,14 +1,5 @@
-"""Blackbox CLI tests for run-tasklist.py.
-
-Each test runs the script as a subprocess against a tasklist
-file under tmp_path, passed with --file.
-
-Usage:
-  pytest configs/ai-docs/agents-cli/scripts/tests/\
-run-tasklist.test.py
-"""
-
 import fcntl
+import importlib.util
 import os
 import subprocess
 import sys
@@ -17,7 +8,10 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).parent.parent / "run-tasklist.py"
+SCRIPTS_DIR = Path(__file__).resolve().parents[1]
+CHECKOUT_SCRIPTS_DIR = SCRIPTS_DIR.parent if SCRIPTS_DIR.name == "mutants" else SCRIPTS_DIR
+SCRIPT = SCRIPTS_DIR / "run-tasklist.py"
+SUBPROCESS_SCRIPT = CHECKOUT_SCRIPTS_DIR / SCRIPT.name
 
 THREAD_ID = "019b3c52-7e1a-7d44-8f0b-2c6a91d4e5f3"
 
@@ -34,15 +28,15 @@ def _env(thread_id=None):
 def _run(tasklist, *args, thread_id=None):
     file_args = ["--file", str(tasklist)] if tasklist is not None else []
     return subprocess.run(
-        [sys.executable, str(SCRIPT), *file_args, *args],
+        [sys.executable, str(SUBPROCESS_SCRIPT), *file_args, *args],
         capture_output=True,
         text=True,
         env=_env(thread_id),
     )
 
 
-def _add(tasklist, title, *extra):
-    completed = _run(tasklist, "add", "--category", "Task", "--title", title, *extra)
+def _add(tasklist, title, *extra, run=_run):
+    completed = run(tasklist, "add", "--category", "Task", "--title", title, *extra)
     assert completed.returncode == 0, completed.stderr
     return completed
 
@@ -289,8 +283,27 @@ class TestFileResolution:
         assert "CODEX_THREAD_ID" in completed.stderr
 
 
+@pytest.fixture
+def run_tasklist_in_process(monkeypatch, capsys):
+    monkeypatch.syspath_prepend(str(SCRIPTS_DIR))
+    spec = importlib.util.spec_from_file_location("run-tasklist", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    def run(tasklist, *args):
+        argv = ["--file", str(tasklist), *args]
+        returncode = module.main(argv)
+        captured = capsys.readouterr()
+        return subprocess.CompletedProcess(argv, returncode, captured.out, captured.err)
+
+    return run
+
+
 class TestProgress:
-    def test_should_count_legacy_states_on_mutation_and_keep_the_task_body(self, tmp_path):
+    def test_should_count_legacy_states_on_mutation_and_keep_the_task_body(
+        self, tmp_path, run_tasklist_in_process,
+    ):
         tasklist = tmp_path / "tasklist.md"
         tasklist.write_text(
             "<!-- tasklist last-id: 8 -->\n\n"
@@ -303,7 +316,7 @@ class TestProgress:
             encoding="utf-8",
         )
 
-        _add(tasklist, "Organize reports")
+        _add(tasklist, "Organize reports", run=run_tasklist_in_process)
 
         saved = tasklist.read_text(encoding="utf-8")
         assert saved.startswith("<!-- tasklist last-id: 9 -->\n\n<!-- tasklist progress -->\n## Progress\n")
@@ -311,20 +324,22 @@ class TestProgress:
         assert "## Notes\n\nReview whenever the test suite passes.\n" in saved
         assert "### 4. [Task] Archive reports\n\nSee [notes](notes.md).\n" in saved
 
-    def test_should_preserve_the_checkpoint_and_refresh_counts_across_mutations(self, tmp_path):
+    def test_should_preserve_the_checkpoint_and_refresh_counts_across_mutations(
+        self, tmp_path, run_tasklist_in_process,
+    ):
         tasklist = tmp_path / "tasklist.md"
-        _add(tasklist, "Build the parser", "--completion", "Parser accepts imports")
-        _add(tasklist, "Run the tests")
+        _add(tasklist, "Build the parser", "--completion", "Parser accepts imports", run=run_tasklist_in_process)
+        _add(tasklist, "Run the tests", run=run_tasklist_in_process)
 
-        saved_checkpoint = _run(
+        saved_checkpoint = run_tasklist_in_process(
             tasklist, "progress", "--done", "Parser cases passed in [pytest](pytest.log)",
             "--remaining", "Review and publish the report", "--next", "Run the integration test",
         )
         assert saved_checkpoint.returncode == 0, saved_checkpoint.stderr
-        _add(tasklist, "Publish the first draft")
+        _add(tasklist, "Publish the first draft", run=run_tasklist_in_process)
         for command in [("start", "2"), ("done", "1"), ("edit", "2", "--title", "Verify imports"),
                         ("cancel", "3"), ("drop", "3")]:
-            result = _run(tasklist, *command)
+            result = run_tasklist_in_process(tasklist, *command)
             assert result.returncode == 0, result.stderr
 
         saved = tasklist.read_text(encoding="utf-8")
@@ -336,7 +351,7 @@ class TestProgress:
         assert "Completion: Parser accepts imports" in saved
         assert "### ◼ 2. [#2][Task] Verify imports" in saved
 
-        updated = _run(
+        updated = run_tasklist_in_process(
             tasklist, "progress", "--done", "Integration test passed",
             "--remaining", "Publish the report", "--next", "Upload the report",
         )
@@ -347,7 +362,7 @@ class TestProgress:
         assert "Parser cases passed" not in revised
 
     @pytest.mark.parametrize(
-        ("field", "value", "message"),
+        "invalid_checkpoint",
         [
             ("done", "first\nsecond", "must fit on one line"),
             ("remaining", "first\rsecond", "must fit on one line"),
@@ -355,8 +370,9 @@ class TestProgress:
         ],
     )
     def test_should_reject_invalid_checkpoint_fields_without_changing_the_tasklist(
-        self, tmp_path, field, value, message,
+        self, tmp_path, run_tasklist_in_process, invalid_checkpoint,
     ):
+        field, value, message = invalid_checkpoint
         tasklist = tmp_path / "tasklist.md"
         _add(tasklist, "Build the parser")
         before = tasklist.read_text(encoding="utf-8")
@@ -364,7 +380,7 @@ class TestProgress:
         fields[field] = value
         flags = [argument for name, text in fields.items() for argument in (f"--{name}", text)]
 
-        result = _run(tasklist, "progress", *flags)
+        result = run_tasklist_in_process(tasklist, "progress", *flags)
 
         assert result.returncode == 2
         assert message in result.stderr
@@ -392,7 +408,7 @@ class TestAtomicWrite:
         with lock_path.open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             writer = subprocess.Popen(
-                [sys.executable, str(SCRIPT), "--file", str(tasklist), "done", "1"],
+                [sys.executable, str(SUBPROCESS_SCRIPT), "--file", str(tasklist), "done", "1"],
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=_env(),
             )
             time.sleep(LOCK_WAIT_SECONDS)

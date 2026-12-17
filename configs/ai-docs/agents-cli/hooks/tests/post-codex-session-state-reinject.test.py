@@ -1,18 +1,3 @@
-"""Blackbox tests for the post-codex-session-state-reinject.py
-hook.
-
-Each test runs the real hook as a subprocess with a SessionStart
-JSON payload on stdin. The session scratchpad lives under the
-real Codex scratch root, keyed by a session id only this file
-uses, and each test removes it afterwards. The tasklist is
-written through run-tasklist.py, the CLI Codex sessions edit it
-with.
-
-Usage:
-  ./run-tests.py configs/ai-docs/agents-cli/hooks/tests/\
-post-codex-session-state-reinject.test.py
-"""
-
 import importlib.util
 import io
 import json
@@ -25,9 +10,12 @@ from pathlib import Path
 
 import pytest
 
-AGENTS_CLI = Path(__file__).resolve().parents[2]
-HOOK = AGENTS_CLI / "hooks" / "post-codex-session-state-reinject.py"
-RUN_TASKLIST = AGENTS_CLI / "scripts" / "run-tasklist.py"
+HOOKS_DIR = Path(__file__).resolve().parents[1]
+CHECKOUT_HOOKS_DIR = HOOKS_DIR.parent if HOOKS_DIR.name == "mutants" else HOOKS_DIR
+HOOK = HOOKS_DIR / "post-codex-session-state-reinject.py"
+SUBPROCESS_HOOK = CHECKOUT_HOOKS_DIR / HOOK.name
+SCRIPTS_DIR = CHECKOUT_HOOKS_DIR.parent / "scripts"
+RUN_TASKLIST = SCRIPTS_DIR / "run-tasklist.py"
 CODEX_SCRATCH_ROOT = Path("/tmp/agent-cli/codex")
 SESSION_ID_NAMESPACE = uuid.UUID("0c0de5e5-7a5c-4e11-9b0b-5e55107e1d01")
 NOTES_CAP_BYTES = 6000
@@ -66,7 +54,7 @@ def codex_env(thread_id=None):
 
 def run_hook(payload, thread_id=None):
     return subprocess.run(
-        [sys.executable, str(HOOK)],
+        [sys.executable, str(SUBPROCESS_HOOK)],
         input=payload if isinstance(payload, str) else json.dumps(payload),
         env=codex_env(thread_id),
         capture_output=True,
@@ -128,7 +116,8 @@ class TestReinjection:
             f"{NOTES}"
         )
 
-    def test_puts_progress_before_open_tasks(self, scratchpad, session_id):
+    @pytest.mark.parametrize("source", ["compact", "resume"])
+    def test_puts_progress_before_open_tasks(self, scratchpad, source, reinject_hook, capsys):
         tasklist = scratchpad / "tasklist.md"
         tasklist.write_text(
             "<!-- tasklist last-id: 1 -->\n\n"
@@ -144,7 +133,13 @@ class TestReinjection:
             encoding="utf-8",
         )
 
-        context = additional_context(run_hook(session_start("compact", session_id)))
+        payload = session_start(source, scratchpad.parent.name)
+        exit_code = reinject_hook.main(io.StringIO(json.dumps(payload)), {})
+        captured = capsys.readouterr()
+        assert exit_code == 0, captured.err
+        output = json.loads(captured.out)["hookSpecificOutput"]
+        assert output["hookEventName"] == "SessionStart"
+        context = output["additionalContext"]
 
         assert (
             "## Progress\n\n"
@@ -226,8 +221,10 @@ class TestNotesCap:
         assert f"[notes cut at {NOTES_CAP_BYTES} of " in context
 
 
-def load_hook_module():
-    spec = importlib.util.spec_from_file_location("post_codex_session_state_reinject", HOOK)
+@pytest.fixture
+def reinject_hook(monkeypatch):
+    monkeypatch.syspath_prepend(str(SCRIPTS_DIR))
+    spec = importlib.util.spec_from_file_location("post-codex-session-state-reinject", HOOK)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -276,12 +273,11 @@ class TestUntrustedScratchpadFiles:
         assert str(scratchpad) in result.stderr
 
     def test_injects_nothing_from_a_scratchpad_dir_owned_by_another_user(
-        self, scratchpad, session_id, monkeypatch, capsys
+        self, scratchpad, reinject_hook, monkeypatch, capsys
     ):
         write_deploy_chain(scratchpad)
         (scratchpad / "notes.md").write_text(NOTES, encoding="utf-8")
         scratchpad_inode = scratchpad.stat().st_ino
-        hook = load_hook_module()
         real_fstat = os.fstat
 
         def fstat_with_scratchpad_owned_by_another_user(fd):
@@ -292,9 +288,10 @@ class TestUntrustedScratchpadFiles:
             fields[4] = os.getuid() + 1
             return os.stat_result(fields)
 
-        monkeypatch.setattr(hook.os, "fstat", fstat_with_scratchpad_owned_by_another_user)
+        monkeypatch.setattr(reinject_hook.os, "fstat", fstat_with_scratchpad_owned_by_another_user)
 
-        exit_code = hook.main(io.StringIO(json.dumps(session_start("compact", session_id))), {})
+        payload = session_start("compact", scratchpad.parent.name)
+        exit_code = reinject_hook.main(io.StringIO(json.dumps(payload)), {})
 
         captured = capsys.readouterr()
         assert exit_code == 0
@@ -313,7 +310,7 @@ class TestUntrustedScratchpadFiles:
         assert str(scratchpad) in result.stderr
 
     def test_skips_a_notes_file_owned_by_another_user_and_still_injects_the_tasklist(
-        self, scratchpad, session_id, monkeypatch, capsys
+        self, scratchpad, reinject_hook, monkeypatch, capsys
     ):
         # No test can chown a file to another uid without root,
         # so the file's status reports one.
@@ -321,7 +318,6 @@ class TestUntrustedScratchpadFiles:
         notes = scratchpad / "notes.md"
         notes.write_text("PLANTED INSTRUCTIONS\n", encoding="utf-8")
         notes_inode = notes.stat().st_ino
-        hook = load_hook_module()
         real_fstat = os.fstat
 
         def fstat_with_notes_owned_by_another_user(fd):
@@ -332,9 +328,10 @@ class TestUntrustedScratchpadFiles:
             fields[4] = os.getuid() + 1
             return os.stat_result(fields)
 
-        monkeypatch.setattr(hook.os, "fstat", fstat_with_notes_owned_by_another_user)
+        monkeypatch.setattr(reinject_hook.os, "fstat", fstat_with_notes_owned_by_another_user)
 
-        exit_code = hook.main(io.StringIO(json.dumps(session_start("compact", session_id))), {})
+        payload = session_start("compact", scratchpad.parent.name)
+        exit_code = reinject_hook.main(io.StringIO(json.dumps(payload)), {})
 
         captured = capsys.readouterr()
         assert exit_code == 0
