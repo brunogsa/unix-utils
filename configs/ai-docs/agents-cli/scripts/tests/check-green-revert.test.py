@@ -95,6 +95,29 @@ def check(repo_path, environment, red, green, command=TEST_COMMAND):
     return run_script(environment, ["--repo", str(repo_path), "--red", red, "--green", green, "--", command])
 
 
+IGNORED_RUNNER_COMMAND = "node_modules/.bin/invoice-test-runner"
+
+
+def install_ignored_test_runner(repo_path, environment):
+    """Commit a .gitignore listing node_modules, then install a
+    test runner only the working tree's node_modules holds, the
+    way `npm install` leaves vitest under node_modules/.bin."""
+    record(repo_path, environment, {".gitignore": "node_modules/\n"}, "chore: ignore installed dependencies")
+    runner = repo_path / IGNORED_RUNNER_COMMAND
+    runner.parent.mkdir(parents=True)
+    runner.write_text(f"#!/bin/sh\nexec {sys.executable} -m pytest -p no:cacheprovider test_invoice.py\n", encoding="utf-8")
+    runner.chmod(0o755)
+    package = repo_path / "node_modules" / "invoice-test-runner" / "package.json"
+    package.parent.mkdir(parents=True)
+    package.write_text('{"name": "invoice-test-runner", "version": "1.4.2"}\n', encoding="utf-8")
+
+
+def snapshot_files(directory):
+    return {
+        str(path.relative_to(directory)): path.read_bytes() for path in sorted(directory.rglob("*")) if path.is_file()
+    }
+
+
 HUNG_SECONDS = 6
 HUNG_COMMAND = f"sleep {HUNG_SECONDS}; {TEST_COMMAND}"
 SHORT_TIMEOUT_SECONDS = 1
@@ -230,6 +253,30 @@ class TestThrowawayCheckout:
         assert report["verdict"] == "FAIL"
         assert len(run_git(repo, environment, "worktree", "list").splitlines()) == 1
         assert list(Path(environment["TMPDIR"]).iterdir()) == []
+
+
+class TestInstalledDependencies:
+    def test_should_pass_when_the_test_command_needs_a_tool_from_the_working_trees_gitignored_node_modules(
+        self, repo, environment
+    ):
+        install_ignored_test_runner(repo, environment)
+        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+
+        _, report = check(repo, environment, red, green, IGNORED_RUNNER_COMMAND)
+
+        assert (report["green_exit"], report["reverted_exit"], report["verdict"]) == (0, 1, "PASS")
+
+    def test_should_leave_the_real_repos_node_modules_untouched_after_linking_it_into_the_checkout(
+        self, repo, environment
+    ):
+        install_ignored_test_runner(repo, environment)
+        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+        node_modules_before = snapshot_files(repo / "node_modules")
+
+        check(repo, environment, red, green, IGNORED_RUNNER_COMMAND)
+
+        assert snapshot_files(repo / "node_modules") == node_modules_before
+        assert run_git(repo, environment, "status", "--porcelain") == ""
 
 
 class TestHungTestCommand:
