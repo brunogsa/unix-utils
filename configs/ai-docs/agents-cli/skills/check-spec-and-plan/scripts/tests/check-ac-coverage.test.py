@@ -197,5 +197,82 @@ def test_should_report_a_usage_error_when_a_named_file_is_missing(tmp_path, run_
 
 
 def test_should_report_a_usage_error_when_given_the_wrong_argument_count(tmp_path, run_checker):
-    plan_path, _ = write_pair(tmp_path, plan(ENTRY_AC1), "")
-    assert run_checker(plan_path).returncode == 2
+    plan_path, spec_path = write_pair(tmp_path, plan(ENTRY_AC1), "")
+    assert run_checker().returncode == 2
+    assert run_checker(plan_path, spec_path, spec_path).returncode == 2
+
+
+ENTRY_DTAC1 = entry("DTAC-1: The gate runs in the pipeline", tree("should run the gate"))
+ENTRY_DTAC1_NO_TESTS = entry("DTAC-1: The gate runs in the pipeline")
+
+
+def check_plan_alone(tmp_path, run_checker, plan_text):
+    plan_path = tmp_path / "plan.md"
+    plan_path.write_text(plan_text)
+    return run_checker(plan_path)
+
+
+def test_it_passes_a_plan_only_plan_whose_every_user_and_delivery_criterion_has_a_test_leaf(tmp_path, run_checker):
+    result = check_plan_alone(tmp_path, run_checker, plan(ENTRY_AC1, ENTRY_DTAC1))
+    assert result.returncode == 0, result.stderr
+
+
+def test_it_passes_a_criterion_whose_only_coverage_is_a_review_check_holding_named_questions_and_an_answer_slot(
+    tmp_path, run_checker
+):
+    review = entry("DTAC-1: The gate runs in the pipeline", proofs=REVIEW_CHECK_PROOF)
+    result = check_plan_alone(tmp_path, run_checker, plan(ENTRY_AC1, review))
+    assert result.returncode == 0, result.stderr
+
+
+def test_it_passes_a_plan_whose_copied_user_criterion_keeps_the_specs_title_and_scenario_verbatim(
+    tmp_path, run_checker
+):
+    plan_path, spec_path = write_pair(tmp_path, plan(ENTRY_AC1), spec(ENTRY_AC1))
+    result = run_checker(plan_path, spec_path)
+    assert result.returncode == 0, result.stderr
+
+
+def test_it_fails_naming_a_delivery_criterion_with_no_test_leaf_and_no_review_check(tmp_path, run_checker):
+    result = check_plan_alone(tmp_path, run_checker, plan(ENTRY_AC1, ENTRY_DTAC1_NO_TESTS))
+    assert result.returncode == 1
+    assert "DTAC-1" in result.stderr
+    assert "UTAC-1" not in result.stderr
+
+
+def test_it_fails_naming_a_review_check_that_holds_no_named_question(tmp_path, run_checker):
+    proofs = "- Review check (step 3 of 7): does the reminder text tell the operator to retry?\n  - **Answer**: pending"
+    result = check_plan_alone(
+        tmp_path, run_checker, plan(entry("DTAC-1: The gate runs in the pipeline", tree("should run"), proofs))
+    )
+    assert result.returncode == 1
+    assert "DTAC-1" in result.stderr
+    assert "no named question" in result.stderr
+
+
+def test_it_fails_naming_a_review_check_that_holds_no_answer_slot(tmp_path, run_checker):
+    proofs = "- Review check (step 3 of 7): does the reminder text tell the operator to retry?\n  - Is the retry named?"
+    result = check_plan_alone(
+        tmp_path, run_checker, plan(entry("DTAC-1: The gate runs in the pipeline", tree("should run"), proofs))
+    )
+    assert result.returncode == 1
+    assert "DTAC-1" in result.stderr
+    assert "no answer slot" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("The checker accepts a valid path", "The checker takes any path"),
+        ("the checker runs", "the checker is stopped"),
+    ],
+    ids=["title", "scenario"],
+)
+def test_it_fails_naming_a_copied_user_criterion_whose_title_or_scenario_differs_from_the_specs(
+    tmp_path, run_checker, old, new
+):
+    plan_path, spec_path = write_pair(tmp_path, plan(ENTRY_AC1), spec(ENTRY_AC1.replace(old, new)))
+    result = run_checker(plan_path, spec_path)
+    assert result.returncode == 1
+    assert "UTAC-1" in result.stderr
+    assert "differs from the spec" in result.stderr
