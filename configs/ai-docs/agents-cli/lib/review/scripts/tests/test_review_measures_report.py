@@ -8,6 +8,7 @@ Usage:
   python3 scripts/tests/test_review_measures_report.py
 """
 
+import importlib.util
 import json
 import sys
 import tempfile
@@ -16,12 +17,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).parent))
+SCRIPTS_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SCRIPTS_DIR))
 
-load_script = __import__("script_loader").load_script
-
-report = load_script("review_measures_report", "review_measures_report.py")
-keep_rule = load_script("review_stage_keep_rule", "review_stage_keep_rule.py")
+report = importlib.import_module("review_measures_report")
+keep_rule = importlib.import_module("review_stage_keep_rule")
 
 PR_ID = "pr-3f9a1c"
 MERGED_AT = "2026-03-02T15:00:00Z"
@@ -526,7 +526,13 @@ class LostRecordTest(unittest.TestCase):
 
 
 def _load_capture():
-    return load_script("capture_review_measures", "capture-review-measures.py")
+    spec = importlib.util.spec_from_file_location(
+        "capture_review_measures", SCRIPTS_DIR / "capture-review-measures.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 class StoreReaderTest(unittest.TestCase):
