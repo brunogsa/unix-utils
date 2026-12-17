@@ -69,15 +69,17 @@ def assertion_red(stamp=SECOND_RED_STAMP):
     return CapturedRed(stamp, FAILED_EXIT_BODY, suite.ASSERTION_FAILURE_OUTPUT, "red-assertion.txt")
 
 
+def green_capture_records():
+    green_call = f"{suite.CAPTURE_SCRIPT_CALL} --label {suite.RUN_LABEL} --kind GREEN -- 'pytest'"
+    stamp_line = suite.get_stamp_line(suite.GREEN_ENTRY)
+    return suite.bash_run_records("toolu_01GreenCapture", green_call, f"{suite.GREEN_ENTRY}{stamp_line}\n")
+
+
 def capture_records(*reds, green=True):
     records = [*suite.RUN_RECORDS_START]
     for index, red in enumerate(reds):
         records += red.capture_records(f"toolu_01RedCapture{index}")
-    if green:
-        green_call = f"{suite.CAPTURE_SCRIPT_CALL} --label {suite.RUN_LABEL} --kind GREEN -- 'pytest'"
-        stamp_line = suite.get_stamp_line(suite.GREEN_ENTRY)
-        records += suite.bash_run_records("toolu_01GreenCapture", green_call, f"{suite.GREEN_ENTRY}{stamp_line}\n")
-    return records
+    return records + (green_capture_records() if green else [])
 
 
 def write_evidence(*entries):
@@ -183,6 +185,27 @@ def red_commit_naming(*reds):
     return suite.red_commit("tests/test_parser.py parser.py", messages)
 
 
+NEVER_RED_ENTRY = (
+    f"=== NEVER-RED {SECOND_RED_STAMP} the parser already skips a blank row ===\n"
+    "pytest tests/test_parser.py\n"
+    "exit: 0\n"
+    "======================== 4 passed in 0.31s ========================\n"
+)
+GREEN_COMMIT_OF_PARSER = (
+    "git diff --cached --quiet && git add parser.py && git commit "
+    f"-m 'feat(parser): parse negative amounts' {suite.CO_AUTHOR_MESSAGE}"
+)
+
+
+def never_red_capture_records():
+    call = (
+        f"{suite.CAPTURE_SCRIPT_CALL} --label {suite.RUN_LABEL} --kind NEVER-RED "
+        "--reason 'the parser already skips a blank row' -- 'pytest tests/test_parser.py'"
+    )
+    stamp_line = suite.get_stamp_line(NEVER_RED_ENTRY)
+    return suite.bash_run_records("toolu_01NeverRedCapture", call, f"{NEVER_RED_ENTRY}{stamp_line}\n")
+
+
 class TestSameLabelRedRetryAfterABlockedAttempt:
     def test_should_let_the_red_commit_through_when_an_earlier_attempt_left_a_red_this_run_never_captured(
         self, tmp_path
@@ -212,6 +235,18 @@ class TestSameLabelRedRetryAfterABlockedAttempt:
 
         assert reason is not None
         assert f"RED entry `=== RED {SECOND_RED_STAMP} ===` matches no evidence-stamp line" in reason
+
+    def test_should_deny_a_non_test_green_commit_when_a_typed_red_is_followed_by_a_captured_never_red(self, tmp_path):
+        repo = suite.red_commit_repo(tmp_path)
+        typed = assertion_red(stamp=FIRST_RED_STAMP)
+        write_evidence(typed.entry, NEVER_RED_ENTRY, suite.GREEN_ENTRY)
+
+        records = [*suite.RUN_RECORDS_START, *never_red_capture_records(), *green_capture_records()]
+
+        reason = check_verifier_commit(tmp_path, records, command=GREEN_COMMIT_OF_PARSER, cwd=str(repo))
+
+        assert reason is not None
+        assert f"RED entry `=== RED {FIRST_RED_STAMP} ===` matches no evidence-stamp line" in reason
 
 
 class TestEarlierRedWhoseRawLogIsNotItsRunsOutput:
