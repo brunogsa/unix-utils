@@ -30,6 +30,7 @@ from uuid import uuid4
 import pytest
 
 SCRIPT = Path(__file__).resolve().parent.parent / "run-codex-statusline-server.py"
+CLI_SCRIPT = SCRIPT.parent.parent / SCRIPT.name if SCRIPT.parent.name == "mutants" else SCRIPT
 STATE_META_KEY = "com.openai/codex-statusline-state"
 STATUSLINE_URI = "ui://harness/statusline"
 
@@ -82,13 +83,13 @@ def build_state(**overrides):
 
 
 STATE = build_state()
-ADVISOR_POLICY = SCRIPT.with_name("advisor_policy.py")
+ADVISOR_POLICY = CLI_SCRIPT.with_name("advisor_policy.py")
 ADVISOR_STATUS = subprocess.check_output([sys.executable, str(ADVISOR_POLICY)], text=True).strip()
 LINE_ONE = f"GPT-6.2 Astra high {ADVISOR_STATUS} · Ctx 155.5k 78% · $1.37 · ⏱ 3h"
 LINE_TWO = "5h 17% ▓▓░░░│░░░░ in 2hr 10m · 7d 9% ▓░│░░░░░░░ in 5d 9hr 47m"
 
 
-def send_request(method, params, script=SCRIPT):
+def send_request(method, params, script=CLI_SCRIPT):
     request = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
     completed = subprocess.run(
         [sys.executable, str(script)],
@@ -100,7 +101,7 @@ def send_request(method, params, script=SCRIPT):
     return json.loads(completed.stdout.splitlines()[0])
 
 
-def read_statusline_tree(state, script=SCRIPT):
+def read_statusline_tree(state, script=CLI_SCRIPT):
     reply = send_request(
         "resources/read",
         {"uri": STATUSLINE_URI, "_meta": {STATE_META_KEY: state}},
@@ -330,11 +331,11 @@ def test_should_drop_the_context_and_cost_segments_instead_of_printing_n_a_when_
     ids=["enabled", "disabled", "missing"],
 )
 def test_should_render_the_advisor_status_without_an_agent_file(tmp_path, policy_enabled, status):
-    script = tmp_path / SCRIPT.name
-    shutil.copy(SCRIPT, script)
+    script = tmp_path / CLI_SCRIPT.name
+    shutil.copy(CLI_SCRIPT, script)
     for name in ("codex_subagents.py", "codex_pricing.py", "codex_scratchpad.py", "codex_tasklist.py"):
-        (tmp_path / name).symlink_to(SCRIPT.with_name(name))
-    (tmp_path / "statusline_tier").symlink_to(SCRIPT.with_name("statusline_tier"), target_is_directory=True)
+        (tmp_path / name).symlink_to(CLI_SCRIPT.with_name(name))
+    (tmp_path / "statusline_tier").symlink_to(CLI_SCRIPT.with_name("statusline_tier"), target_is_directory=True)
     if policy_enabled is not None:
         source = ADVISOR_POLICY.read_text(encoding="utf-8")
         policy_assignment = f"ADVISOR_ENABLED = {policy_enabled}"
@@ -666,7 +667,7 @@ def test_should_allow_cold_rollout_reads_longer_than_live_widget_reads(tmp_path)
 
 def send_lines(lines):
     completed = subprocess.run(
-        [sys.executable, str(SCRIPT)],
+        [sys.executable, str(CLI_SCRIPT)],
         input="".join(json.dumps(line) + "\n" for line in lines),
         capture_output=True,
         text=True,
@@ -951,7 +952,7 @@ def test_should_return_resumed_session_hud_within_800_ms_on_every_read(tmp_path)
     env = {key: value for key, value in os.environ.items() if key not in {"TMUX", "TMUX_PANE"}}
     env["HOME"] = str(tmp_path)
     with subprocess.Popen(
-        [sys.executable, str(SCRIPT)], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        [sys.executable, str(CLI_SCRIPT)], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
     ) as provider:
         try:
             result = exchange_stdio_request(

@@ -26,6 +26,7 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).parent.parent / "check-machine-headroom.py"
+CLI_SCRIPT = SCRIPT.parent.parent / SCRIPT.name if SCRIPT.parent.name == "mutants" else SCRIPT
 
 MEBIBYTE = 1024 * 1024
 
@@ -1026,8 +1027,8 @@ def read_stderr_until(process, text, timeout_seconds):
     return seen
 
 
-def test_runs_through_its_uv_shebang_and_prints_one_verdict_line(headroom):
-    done = subprocess.run([str(SCRIPT)], capture_output=True, text=True, timeout=120, env=real_script_env())
+def test_runs_through_its_uv_shebang_and_prints_one_verdict_line():
+    done = subprocess.run([str(CLI_SCRIPT)], capture_output=True, text=True, timeout=120, env=real_script_env())
     shape = re.fullmatch(
         r"HEADROOM=(GO|NO-GO) cpu_busy_pct=\d+\.\d cpu_free_pct=\d+\.\d min_cpu_free_pct=16"
         r" mem_total_mb=\d+ mem_avail_mb=\d+ mem_free_pct=\d+\.\d min_mem_avail_mb=2048"
@@ -1049,7 +1050,7 @@ def test_exits_with_the_shell_signal_code_when_a_signal_arrives_during_a_wait(si
     # A disk floor no machine meets keeps every check NO-GO.
     env = real_script_env(HEADROOM_MIN_FREE_DISK_MB="999999999999")
     process = subprocess.Popen(
-        [str(SCRIPT), "--wait"],
+        [str(CLI_SCRIPT), "--wait"],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
         env=env,
