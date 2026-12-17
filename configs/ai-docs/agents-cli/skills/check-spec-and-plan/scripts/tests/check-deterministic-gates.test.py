@@ -36,6 +36,7 @@ SKILL_GATES = (
     "check-ac-item-coverage.py",
     "check-ac-references.py",
     "check-tac-shape.py",
+    "check-section-limits.py",
 )
 FORMAT_GATES = ("check-density.py", "check-bullet-gap.py", "check-bullet-structure.py", "check-hard-wrap.py")
 
@@ -178,9 +179,11 @@ def test_should_run_every_member_in_the_reference_order_and_pass_when_given_a_pl
             f"check-ac-references.py {spec}",
             f"check-tac-shape.py {plan}",
             f"check-tac-shape.py {spec}",
+            f"check-section-limits.py {plan}",
+            f"check-section-limits.py {spec}",
         ]
     )
-    assert count_prefix(result.stdout, "PASS ") == 25
+    assert count_prefix(result.stdout, "PASS ") == 27
 
 
 def test_should_run_the_criterion_shape_gate_on_a_plan_alone_and_on_a_spec_alone(tree):
@@ -193,6 +196,25 @@ def test_should_run_the_criterion_shape_gate_on_a_plan_alone_and_on_a_spec_alone
     assert (plan_result.returncode, spec_result.returncode) == (0, 0)
     assert [call for call in plan_calls if "check-tac-shape.py" in call] == [f"check-tac-shape.py {tree.plan}"]
     assert [call for call in spec_calls if "check-tac-shape.py" in call] == [f"check-tac-shape.py {tree.spec}"]
+
+
+def test_runs_the_section_limits_gate_on_a_spec_and_on_a_plan(tree):
+    both_result = tree.run(tree.plan, tree.spec)
+    both_calls = tree.calls().split("\n")
+    tree.call_log.write_text("")
+    spec_result = tree.run("--spec-only", tree.spec)
+    spec_calls = tree.calls().split("\n")
+
+    assert (both_result.returncode, spec_result.returncode) == (0, 0)
+    assert [call for call in both_calls if "check-section-limits.py" in call] == [
+        f"check-section-limits.py {tree.plan}",
+        f"check-section-limits.py {tree.spec}",
+    ]
+    assert [call for call in spec_calls if "check-section-limits.py" in call] == [
+        f"check-section-limits.py {tree.spec}"
+    ]
+    assert "PASS exit=0 check-section-limits.py (plan)" in both_result.stdout
+    assert "SKIP exit=- check-section-limits.py (plan)" in spec_result.stdout
 
 
 def test_runs_no_per_criterion_verification_table_gate_when_a_spec_is_passed(tree):
@@ -211,7 +233,7 @@ def test_should_skip_the_spec_taking_gates_and_report_them_as_skipped_when_given
     assert "check-coverage-checklists.py" not in calls
     assert "SKIP exit=- check-coverage-checklists.py" in result.stdout
     assert "PASS exit=0 check-coverage-checklists.py" not in result.stdout
-    assert count_prefix(result.stdout, "SKIP ") == 10
+    assert count_prefix(result.stdout, "SKIP ") == 11
 
 
 def test_runs_the_coverage_gate_on_a_plan_with_no_spec(tree):
@@ -329,6 +351,7 @@ def test_should_run_exactly_the_spec_gates_and_report_the_plan_gates_as_skipped_
             f"check-ac-item-coverage.py {spec}",
             f"check-ac-references.py {spec}",
             f"check-tac-shape.py {spec}",
+            f"check-section-limits.py {spec}",
         ]
     )
     assert "plan-template.md" not in tree.calls()
