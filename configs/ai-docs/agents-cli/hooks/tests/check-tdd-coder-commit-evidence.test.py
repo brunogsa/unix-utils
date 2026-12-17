@@ -91,7 +91,7 @@ def raw_log_path(entry):
     return RAW_LOG_DIR / f"red-{hashlib.sha256(entry.encode()).hexdigest()[:16]}.txt"
 
 
-def write_dated_file(path, text, written_at=0):
+def write_dated_file(path, text, written_at=0.0):
     """Write a file, dated `written_at` (epoch seconds), and
     return its path."""
     path.parent.mkdir(exist_ok=True)
@@ -4125,7 +4125,7 @@ def dated_symlink(link, target):
     return link
 
 
-def red_commit_repo(tmp_path, stub_written_at=0):
+def red_commit_repo(tmp_path, stub_written_at=0.0):
     """A repo holding a test file and a stub, both written
     before RED_ENTRY's run unless `stub_written_at` says
     otherwise."""
