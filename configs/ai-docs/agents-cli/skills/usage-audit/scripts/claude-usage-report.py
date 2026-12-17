@@ -740,6 +740,10 @@ def run_backfill(args, last_closed_day):
         if status in snapshot_days:
             snapshot_days[status].append(day)
 
+    _print_backfill_warnings(snapshot_days)
+
+
+def _print_backfill_warnings(snapshot_days):
     # Named individually rather than counted: a preserved
     # day is one this run could no longer measure, so the
     # reader needs which days now rest on an older run.
