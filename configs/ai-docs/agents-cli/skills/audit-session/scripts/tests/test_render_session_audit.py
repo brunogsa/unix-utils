@@ -444,6 +444,11 @@ class TestSessionAuditRendererCommitsRemoved(unittest.TestCase):
 
 
 class TestSessionAuditRendererHighlights(unittest.TestCase):
+    def test_omits_highlights_when_no_tile_has_data(self):
+        html_text = rsa.render_audit_html({}, {}, _narrative_fixture())
+
+        self.assertNotIn("<h2>Highlights</h2>", html_text)
+
     def test_should_render_a_highlights_kpi_strip_with_every_tile_rendered_when_its_source_data_is_present(self):
         """Gap 7 (Highlights): a deterministic KPI card strip,
         not LLM prose. Each tile is gated on its own source key
