@@ -76,7 +76,7 @@ def read_doc_kind(text):
 
 
 def list_problems(path, text, doc_kind):
-    lines = text.splitlines()
+    lines = text.split("\n")
     entries = [entry for entry in criterion_grammar.read_entries(text) if entry.kind != "legacy"]
     problems = []
     declared_ids = set()

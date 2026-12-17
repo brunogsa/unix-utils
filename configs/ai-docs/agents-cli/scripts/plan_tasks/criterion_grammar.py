@@ -154,7 +154,7 @@ def entry_shape(entry):
 def _unfenced_lines(text, section):
     in_fence = False
     in_section = section is None
-    for line_number, line in enumerate(text.splitlines(), start=1):
+    for line_number, line in enumerate(text.split("\n"), start=1):
         if FENCE.match(line):
             in_fence = not in_fence
             continue
