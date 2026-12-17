@@ -685,6 +685,23 @@ def _handled_before_invalid_marker(record, invalid_ship_date):
     return _utc(record.first_handled_date) < _utc(invalid_ship_date)
 
 
+def _records_with_available_values(records, gaps):
+    predating = [
+        _predates_transcripts(record, gaps.oldest_transcript)
+        for record in records
+    ]
+    available_records = []
+    for record, predates in zip(records, predating):
+        if record.lost:
+            record = _without_lost_values(record)
+        elif predates:
+            record = _without_transcript_values(record)
+        if _handled_before_invalid_marker(record, gaps.invalid_ship_date):
+            record = record._replace(invalid_suggestions=None)
+        available_records.append(record)
+    return available_records, predating
+
+
 def render_report(
     records, caps, pointers=None, change_date=None, gaps=None
 ):
@@ -740,24 +757,7 @@ def render_report(
     the capture's job; this renderer reads the flag only.
     """
     gaps = gaps or Gaps()
-    predating = [
-        _predates_transcripts(record, gaps.oldest_transcript)
-        for record in records
-    ]
-    records = [
-        _without_transcript_values(record) if predates else record
-        for record, predates in zip(records, predating)
-    ]
-    records = [
-        _without_lost_values(record) if record.lost else record
-        for record in records
-    ]
-    records = [
-        record._replace(invalid_suggestions=None)
-        if _handled_before_invalid_marker(record, gaps.invalid_ship_date)
-        else record
-        for record in records
-    ]
+    records, predating = _records_with_available_values(records, gaps)
     lines = []
     for record, predates in zip(records, predating):
         lines.extend(_pr_lines(record, caps, pointers))
