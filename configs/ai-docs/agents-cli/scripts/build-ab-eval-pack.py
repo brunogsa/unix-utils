@@ -16,6 +16,11 @@ PLAN_FILE_EXCLUDE = ":(exclude,glob)**/plan_*.md"
 TEST_PATH_PATTERN = re.compile(
     r"(^|/)(tests?|__tests__|e2e)/|(^|/)test_[^/]*$|_test\.[^/]+$|\.(test|spec)\.[^/]+$"
 )
+QUESTION_HEADING_PATTERN = re.compile(r"^### Q(\d+) \((behavior|location)\)$")
+ANSWER_LINE_PREFIX_BY_KIND = {"behavior": "Answer:", "location": "Change:"}
+ANSWER_LINE_PREFIXES = tuple(ANSWER_LINE_PREFIX_BY_KIND.values())
+MIN_QUESTION_COUNT = 10
+MAX_QUESTION_COUNT = 15
 
 
 class UsageError(Exception):
@@ -34,6 +39,7 @@ Usage:
   build-ab-eval-pack.py --base <sha> --top-down <branch> --bottom-up <branch>
                         --spec <spec.md> --out <dir> --seed <int>
                         [--repo <path>] [--usage-top-down <json>] [--usage-bottom-up <json>]
+                        [--answer-key <answer-key.md>]
 
 Writes:
   <out>/judge/spec.md        the spec, for the judge
@@ -41,17 +47,35 @@ Writes:
   <out>/judge/X/tests.txt    the test files that run added or changed
   <out>/judge/Y/...          the other run
   <out>/key.json             private: label -> mode and branch, seed, cost fields
+  <out>/questions.md         with --answer-key only: the readers' copy of the key,
+                             every Answer:/Change: line removed
 
 The seed decides which mode gets label X, so a rerun with the same seed
-rebuilds the same pack. Give the judge only <out>/judge.
+rebuilds the same pack. Give the judge only <out>/judge, and the readers
+only <out>/questions.md.
 
 --usage-* take the JSON of
   skills/usage-audit/scripts/claude-usage-report.py --session <sid> --json
 for the run's main session; their cost fields go to stdout and key.json only.
 
+--answer-key takes the fixture's answer key: 10 to 15 question blocks numbered
+Q1..Qn with no gap or repeat, each a heading, the question text, then exactly
+one answer line - Answer: for a behavior question, Change: for a location one.
+
+  ### Q1 (behavior)
+  What does `merge_contracts` return when both inputs are empty?
+  Answer: an empty list.
+
+  ### Q2 (location)
+  Where would you change the retry limit?
+  Change: the constant or argument that caps retries.
+
+A malformed key writes no pack at all. Nothing from the key goes to key.json
+or <out>/judge.
+
 stdout: one cost line per mode, then the pack paths
 exit: 0 on success, 1 on bad input, a missing branch, a non-empty --out,
-      or a diff that still names its tdd mode""")
+      a diff that still names its tdd mode, or a malformed answer key""")
 
 
 def parse_args(args):
@@ -127,6 +151,64 @@ def format_cost_line(mode, cost):
     )
 
 
+def get_answer_key_blocks(key_path):
+    try:
+        key_lines = key_path.read_text().splitlines()
+    except OSError as error:
+        raise UsageError(f"cannot read answer key {key_path}: {error}")
+    blocks = []
+    for line in key_lines:
+        heading = QUESTION_HEADING_PATTERN.match(line)
+        if heading:
+            number, kind = heading.groups()
+            blocks.append({"name": f"Q{number}", "kind": kind, "heading": line, "lines": []})
+        elif blocks:
+            blocks[-1]["lines"].append(line)
+        elif line.strip():
+            raise UsageError(
+                f"answer key {key_path} must open with a '### Q1 (behavior|location)' heading; got {line!r}"
+            )
+    return blocks
+
+
+def is_answer_line(line):
+    return line.lstrip().startswith(ANSWER_LINE_PREFIXES)
+
+
+def require_well_formed_block(block, expected_name):
+    if block["name"] != expected_name:
+        raise UsageError(
+            f"answer key questions must run Q1..Qn without gaps or repeats; "
+            f"expected {expected_name}, got {block['name']}"
+        )
+    answer_lines = [line.lstrip() for line in block["lines"] if is_answer_line(line)]
+    expected_prefix = ANSWER_LINE_PREFIX_BY_KIND[block["kind"]]
+    if len(answer_lines) != 1:
+        raise UsageError(
+            f"{block['name']} must hold exactly one '{expected_prefix}' line; got {len(answer_lines)} answer lines"
+        )
+    if not answer_lines[0].startswith(expected_prefix):
+        raise UsageError(
+            f"{block['name']} is a {block['kind']} question, so its answer line must start with "
+            f"'{expected_prefix}'; got {answer_lines[0]!r}"
+        )
+
+
+def get_readers_questions_text(key_path):
+    blocks = get_answer_key_blocks(key_path)
+    if not MIN_QUESTION_COUNT <= len(blocks) <= MAX_QUESTION_COUNT:
+        raise UsageError(
+            f"answer key {key_path} must hold {MIN_QUESTION_COUNT} to {MAX_QUESTION_COUNT} "
+            f"questions; got {len(blocks)}"
+        )
+    readers_blocks = []
+    for index, block in enumerate(blocks):
+        require_well_formed_block(block, f"Q{index + 1}")
+        question_lines = [line for line in block["lines"] if line.strip() and not is_answer_line(line)]
+        readers_blocks.append("\n".join([block["heading"], *question_lines]) + "\n")
+    return "\n".join(readers_blocks)
+
+
 def get_modes_by_label(seed):
     is_top_down_first = random.Random(seed).random() < 0.5
     ordered_modes = (TOP_DOWN, BOTTOM_UP) if is_top_down_first else (BOTTOM_UP, TOP_DOWN)
@@ -154,6 +236,7 @@ def build_pack(options):
     require_empty_out_dir(options.out)
     if not options.spec.is_file():
         raise UsageError(f"spec {options.spec} is not a file")
+    questions_text = None if options.answer_key is None else get_readers_questions_text(options.answer_key)
     branches_by_mode = {TOP_DOWN: options.top_down, BOTTOM_UP: options.bottom_up}
     snapshots_by_mode = {
         mode: get_run_snapshot(options.repo, options.base, branch)
@@ -180,6 +263,9 @@ def build_pack(options):
         print(format_cost_line(mode, cost_by_mode[mode]))
     print(f"judge folder: {options.out / 'judge'}")
     print(f"private key: {options.out / 'key.json'}")
+    if questions_text is not None:
+        (options.out / "questions.md").write_text(questions_text)
+        print(f"readers' questions: {options.out / 'questions.md'}")
 
 
 def main(args):
