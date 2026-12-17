@@ -67,7 +67,6 @@ NA_ESCAPE = re.compile(r"^N/A([^a-zA-Z]|$)", re.IGNORECASE | re.MULTILINE)
 # The extractor is loaded by path because its hyphenated name
 # blocks an import.
 try:
-    sys.path.insert(0, str(PLAN_TASKS_SCRIPTS))
     from plan_criteria import (
         DETAILS_HEADING,
         SECTION_HEADING,
