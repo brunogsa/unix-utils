@@ -38,8 +38,14 @@ def guard(git_guard_shell, monkeypatch):
     shell_file = module.shell.__file__
     assert shell_file is not None
     assert Path(shell_file).resolve() == stock_hooks_dir / SHELL_MODULE_PATH
+    forms = import_module("lib.git_guard_forms")
+    forms_file = forms.__file__
+    assert forms_file is not None
+    assert Path(forms_file).resolve() == stock_hooks_dir / "lib/git_guard_forms.py"
     monkeypatch.setattr(module, "shell", git_guard_shell)
     monkeypatch.setattr(module, "parse_args", git_guard_shell.parse_args)
+    monkeypatch.setattr(module, "forms", forms)
+    monkeypatch.setattr(module, "FORM_CHECKS", {**module.FORM_CHECKS, **forms.FORM_CHECKS})
     return module
 
 
@@ -79,6 +85,29 @@ def test_allows_legacy_config_get(inspect_git_command):
     status, error = inspect_git_command("git config --get user.email")
 
     assert status == 0, error
+
+
+@pytest.mark.parametrize(
+    ("command", "rule"),
+    [
+        pytest.param(
+            "git status -- *",
+            "a guarded git command names only literal branches, paths or hunks: quote or drop the glob",
+            id="unquoted-glob",
+        ),
+        pytest.param(
+            "git add $(printf notes.txt)",
+            "a guarded git command word holds a $( ) or backtick command substitution, which the shell runs"
+            " before git starts: single-quote the value so the shell passes it literally",
+            id="command-substitution",
+        ),
+    ],
+)
+def test_non_literal_words_are_rejected_with_their_specific_rule(inspect_git_command, command, rule):
+    status, error = inspect_git_command(command)
+
+    assert status == 2
+    assert error.partition("\n")[0] == f"git guard: {rule}."
 
 
 def test_standalone_commit_checks_attribution_for_the_calling_vendor(guard, monkeypatch, tmp_path):
