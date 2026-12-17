@@ -19,7 +19,7 @@ The public command `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-authorin
 
 Write `N/A - plan-only run` on the `Spec:` line. Put each task's acceptance criteria in its appendix entry so its test requirements can still be reviewed.
 
-Use [test-driven-development](../test-driven-development/SKILL.md) by default. A task can opt out with `**Tests (planned)**: N/A - <reason>`. Keep the tasklist and plan status aligned using [plan-status-markers](../plan-status-markers/SKILL.md) and record deviations after each task. Under implement, the live tasklist tracks parent tasks and each worker keeps its own substep checklist.
+Use [test-driven-development](../test-driven-development/SKILL.md) by default. A task can opt out with `**Tests (planned)**: N/A - <reason>`. Keep the tasklist and plan status aligned using [task-status-markers](../task-status-markers/SKILL.md) and record deviations after each task. Under implement, the live tasklist tracks parent tasks and each worker keeps its own substep checklist.
 
 Load the test discipline before implementing each task. Inline execution tracks both parent tasks and their substeps in the tasklist. A plan-only review judges each task's acceptance criteria against its planned tests.
 

@@ -135,7 +135,7 @@ Rules the schema depends on:
 
 - Keep that exact heading shape - `### N. 🟡 [Recommended] <title>`, with the farol of the finding's own severity.
 
-  `/quality-gate`'s apply step stamps `[Done]` right after the number, giving `### 1. [Done]🟡 [Recommended] …`. This follows the same prefix-after-the-number convention `plan-status-markers` defines for plan headings.
+  `/quality-gate`'s apply step stamps `[Done]` right after the number, giving `### 1. [Done]🟡 [Recommended] …`. This follows the same prefix-after-the-number convention `task-status-markers` defines for plan headings.
 
 - **Both checks complete with zero findings** → write the file anyway, with `None - every planned test is present.` under `## Findings`.
 

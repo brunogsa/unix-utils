@@ -29,7 +29,7 @@ OPEN_QUESTION_MARKER_FILES = {
     "skills/check-spec-and-plan/references/self-review-checks.md",
     "skills/check-spec-and-plan/scripts/check-open-questions.py",
     "skills/check-spec-and-plan/scripts/tests/check-open-questions.test.py",
-    "skills/plan-status-markers/SKILL.md",
+    "skills/task-status-markers/SKILL.md",
 }
 OTHER_PROSE_FILES = {
     "skills/improve-from-user/scripts/extract-session-feedback.py",

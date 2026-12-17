@@ -424,7 +424,7 @@ The entry list, state-file phase, notes.md's blocked-task record, unrun remainin
 
 **Only the orchestrator edits these markers - the task subagent never touches them.**
 
-Marker vocabulary, placement, and semantics live in [`plan-status-markers`](../plan-status-markers/SKILL.md); load before any status edit.
+Marker vocabulary, placement, and semantics live in [`task-status-markers`](../task-status-markers/SKILL.md); load before any status edit.
 
 ### PR-level status markers (PR Breakdown heading, PR-label runs only)
 

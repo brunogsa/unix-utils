@@ -138,7 +138,7 @@ Follow [fix verification](references/fix-verification.md) after the initial batc
 
 Record final skips and invalid rulings as each batch returns. Save pending evidence for landed fixes until §4.1 settles them.
 
-- **In the finding's heading**, a `[Done]` prefix right after the number, before the severity and lens tags: `### 1. [Done]🔴 [Important][refactor] <title>` - the `plan-status-markers` convention.
+- **In the finding's heading**, a `[Done]` prefix right after the number, before the severity and lens tags: `### 1. [Done]🔴 [Important][refactor] <title>` - the `task-status-markers` convention.
 
 - **In the finding's body**, the outcome and evidence, blank-line separated:
   - `APPLIED (<sha>)` - the fix commit's SHA, pairs with a `[Done]` heading.
