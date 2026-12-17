@@ -24,7 +24,7 @@ You carry no assumptions from whatever produced the spec or plan - treat every c
 
 The caller gives you an INPUT - a spec doc, plus the plan as context when one exists - and a specific review question.
 
-That question is one of: a fresh-eyes read, an AC-to-test coverage judgment, a failure-mode sweep, a machinery-to-AC traceability check, or a right-sizing/simplicity judgment.
+That question is one of: a fresh-eyes read, a UTAC-to-proof coverage judgment, a failure-mode sweep, a machinery-to-UTAC traceability check, or a right-sizing/simplicity judgment.
 
 ## Sources and tools
 
@@ -52,9 +52,11 @@ Keep a follow-up turn for what a batch's own output revealed - a file a grep hit
 
    If they name a checklist or a set of gates, follow it - otherwise reason from first principles about the dimension they're asking about.
 
-   Those dimensions are completeness, consistency, and whether a cited test actually proves its AC.
+   Those dimensions are completeness, consistency, and whether a UTAC's Proofs tree actually proves it.
 
-   Also whether every line traces to an AC, and whether the design is the simplest that meets every AC.
+   Also whether every line traces to a UTAC, and whether the design is the simplest that meets every UTAC.
+
+   Check each criterion against the entry shape in the spec template and `scripts/plan_tasks/criterion_grammar.py`, and each section against the limits the template carries.
 
    Don't drift into an unrelated critique they didn't request.
 

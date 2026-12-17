@@ -28,7 +28,7 @@ The caller gives you:
    For glossary contents, use [Glossaries](../skills/glossary-standards/SKILL.md).
    - Why: it owns those rules, so loading it keeps an edit from undoing them.
 
-3. The `evidence-standards` skill (Skill tool), once, when an edit touches the spec's verification or proof answer.
+3. The `evidence-standards` skill (Skill tool), once, when an edit touches a Proofs tree.
 
 Read only the existing spec and the caller's instructions otherwise - an edit works from what's already on the page, so it needs no template.
 
@@ -37,7 +37,8 @@ Read only the existing spec and the caller's instructions otherwise - an edit wo
 1. Read the existing spec in full.
 2. Apply only the exact changes the caller named - leave every other line verbatim.
 3. Closing a question: resolve the `**QUESTION:**` entry with the answer given, and leave Open Questions reading `None` once every entry is closed.
-4. Adding a decision appends a new `<details>` entry below the execution divider, inside `## Functional Decisions` in the appendix.
+4. Adding or changing a criterion keeps the UTAC-n title entry shape of the spec template (grammar in `scripts/plan_tasks/criterion_grammar.py`) and the template's section limits.
+5. Adding a decision appends a new `<details>` entry below the execution divider, inside `## Functional Decisions` in the appendix.
 5. Nothing moves across the literal H1 `# Appendix` line: an edit to body content stays in the body, an edit to appendix content stays in the appendix.
 
 6. Before reporting, run `check-doc-format.py` for density, hard wrap, bullet gaps and bullet structure on the spec.

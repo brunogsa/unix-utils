@@ -24,14 +24,16 @@ The caller gives you:
 
 ## Sources and tools
 
-1. Invoke `spec-authoring-standards` for spec authoring with the brief. Use the returned template and authoring rules, including testable acceptance criteria, EARS titles, Given/When/Then scenarios, and coverage checklists.
+1. Invoke `spec-authoring-standards` for spec authoring with the brief. Use the returned template and authoring rules.
+
+   The template carries the UTAC-n entries, Proofs trees, the `Prod check after deploy: yes|no` line and the section limits. The criterion grammar lives in `scripts/plan_tasks/criterion_grammar.py`.
 
 4. The `design-docs` skill (Skill tool) - ownership + altitude rules that keep the spec from re-deriving durable ADR/HLD/LLD content. Load once, on a write call only.
    - It owns page targets, Appendix and Executive Summary rules, and glossary placement. Use [Glossaries](../skills/glossary-standards/SKILL.md) to select and order terms.
 
    - In the Appendix, never repeat a detail another section already carries.
 
-   - Also load `evidence-standards` once, when writing the spec's verification or proof answer, and use its catalog as the guide.
+   - Also load `evidence-standards` once, when writing the Proofs trees, and use its catalog as the guide.
 
 5. The `test-standards` skill (Skill tool), once, when the spec carries acceptance criteria that will be encoded as tests.
    - Also load `code-standards` once, only when the spec names code shapes (function/type/enum names, error handling, module boundaries).

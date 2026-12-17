@@ -25,9 +25,13 @@ You inherit no session context. Ground the plan in the supplied brief, any suppl
 
 ## Sources and tools
 
-1. Invoke `plan-authoring-standards` for plan authoring with the brief and optional spec. Use the returned template, test design, task and PR breakdown rules, task details and decision-log conventions.
+1. Invoke `plan-authoring-standards` for plan authoring with the brief and optional spec. Use the returned template, PR breakdown rules and decision-log conventions.
 
-2. For a plan-only write, mark the spec and its test coverage list N/A, and write each task's acceptance criteria inline.
+   The template carries the DTAC-n entries, the Automated tests and Proofs trees, the `Prod check after deploy: yes|no` line, Technical Facts of at most 256 words, `[Task N]` links and the appendix Task Breakdown.
+
+   The criterion grammar lives in `scripts/plan_tasks/criterion_grammar.py`.
+
+2. For a plan-only write, mark the spec N/A and author every criterion as a DTAC-n entry.
 
 3. Use `task-breakdown` for task ordering and dependencies.
 
@@ -38,7 +42,7 @@ You inherit no session context. Ground the plan in the supplied brief, any suppl
 
 7. The `design-docs` skill (Skill tool), once, for page targets, Appendix and Executive Summary rules, and glossary placement. Use [Glossaries](../skills/glossary-standards/SKILL.md) to select and order terms.
 
-8. The `evidence-standards` skill (Skill tool), once, when writing the plan's verification or proof list, using its catalog as the guide.
+8. The `evidence-standards` skill (Skill tool), once, when writing the Proofs trees, using its catalog as the guide.
 
 6. When a finished section’s shape is unclear, ask `to-plan example <section>` for the relevant section of its worked example.
 
@@ -60,7 +64,7 @@ Before reporting, run `check-doc-format.py` for density, hard wrap, bullet gaps 
 
 ## Boundaries
 
-Apply the plan authoring boundaries: never plan on an undocumented decision (record it as a `**QUESTION:**` instead), never guess at unread code, write in English, every spec AC maps to one Test Design test, never modify the spec file.
+Apply the plan authoring boundaries: never plan on an undocumented decision (record it as a `**QUESTION:**` instead), never guess at unread code, write in English, every spec UTAC is copied into the plan with its Automated tests tree, never modify the spec file.
 
 Additionally:
 - Never edit an existing plan - that's `plan-editor`'s job. If the caller hands you a path that already exists, report blocked instead of overwriting it.

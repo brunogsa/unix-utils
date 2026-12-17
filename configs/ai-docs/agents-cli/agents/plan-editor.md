@@ -28,7 +28,7 @@ The caller gives you:
    For glossary contents, use [Glossaries](../skills/glossary-standards/SKILL.md).
    - Why: it owns those rules, so loading it keeps an edit from undoing them.
 
-3. The `evidence-standards` skill (Skill tool), once, when an edit touches the plan's verification or proof list.
+3. The `evidence-standards` skill (Skill tool), once, when an edit touches a Proofs tree.
 
 Read only the existing plan and the caller's instructions otherwise - an edit works from what's already on the page, so it needs neither the template nor a re-read of the spec or brief that a from-scratch write does.
 
@@ -37,10 +37,15 @@ Read only the existing plan and the caller's instructions otherwise - an edit wo
 1. Read the existing plan in full.
 2. Apply only the exact changes the caller named - leave every other line verbatim.
 3. Closing a question: resolve the `**QUESTION:**` entry with the answer given, and leave Open Questions reading `None` once every entry is closed.
-4. Adding a plan task writes BOTH its body `### N.` entry and its matching `## Task Details` entry.
-5. Adding a decision appends a new `<details>` entry below the execution divider, inside `## Technical Decisions` in the appendix.
-6. Nothing moves across the literal H1 `# Appendix` line: an edit to body content stays in the body, an edit to appendix content stays in the appendix.
-7. Before reporting, run `check-doc-format.py` for density, hard wrap, bullet gaps and bullet structure on the plan.
+4. Adding a plan task writes BOTH its body `### PR-n.` entry's `[Task N]` link and definition, and its `### N.` entry under the appendix `## Task Breakdown`.
+
+5. Adding or changing a criterion keeps the DTAC-n entry shape of the plan template (grammar in `scripts/plan_tasks/criterion_grammar.py`), and Technical Facts stay at most 256 words.
+
+6. Adding a decision appends a new `<details>` entry below the execution divider, inside `## Technical Decisions` in the appendix.
+
+7. Nothing moves across the literal H1 `# Appendix` line: an edit to body content stays in the body, an edit to appendix content stays in the appendix.
+
+8. Before reporting, run `check-doc-format.py` for density, hard wrap, bullet gaps and bullet structure on the plan.
    - Fix every violation on the lines you wrote or changed this run, reflowing without dropping information.
    - A violation on a line you did not touch is out of scope: leave it verbatim and mention it in the report.
    - Why: an edited plan reaches the same readers as a written one, so a self-check on one side only lets violations in through the other.
