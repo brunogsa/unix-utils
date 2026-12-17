@@ -130,8 +130,11 @@ def _tests_naming(module, import_root, test_texts):
     package, _, name = module.rpartition(".")
     return sorted(
         test for test, text in test_texts.items()
-        if Path(test).is_relative_to(import_root)
-        and (names_module.search(text) or _imports_package_member(text, package, name))
+        if (
+            (module in text and names_module.search(text))
+            or _imports_package_member(text, package, name)
+        )
+        and Path(test).is_relative_to(import_root)
     )
 
 
