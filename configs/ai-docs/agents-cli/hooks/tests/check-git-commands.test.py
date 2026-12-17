@@ -318,6 +318,91 @@ def test_keeps_unsafe_clone_options_and_unrelated_config_overrides_blocked(repo,
     assert_blocked(run_hook(command, repo))
 
 
+LOCAL_CLONE_FORM = "git clone [--bare] <absolute local repo> <absolute directory>"
+
+
+@pytest.fixture
+def ab_eval(tmp_path):
+    """An A/B evaluation workspace: a fixture repository and the bare
+    origin cloned from it, both real directories on disk."""
+    fixture_repo = tmp_path / "fixture-repo"
+    origin = tmp_path / "ab-eval" / "checkout-fixture" / "origin.git"
+    subprocess.run(["git", "init", "-q", str(fixture_repo)], check=True)
+    subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True)
+    return {"fixture_repo": fixture_repo, "origin": origin, "runs": origin.parent}
+
+
+@pytest.mark.parametrize(
+    ("options", "source", "destination"),
+    [
+        ("--bare", "fixture_repo", "origin-copy.git"),
+        ("", "origin", "top-down-run1"),
+        ("--no-checkout --no-recurse-submodules", "origin", "bottom-up-run2"),
+    ],
+    ids=["bare-origin-from-fixture", "run-from-origin", "run-without-checkout"],
+)
+def test_allows_cloning_an_existing_absolute_local_repository_into_an_absolute_directory(
+    repo, ab_eval, options, source, destination
+):
+    command = f"git clone {options} {shlex.quote(str(ab_eval[source]))} {shlex.quote(str(ab_eval['runs'] / destination))}"
+
+    assert_allowed(run_hook(command, repo))
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        "{relative_source} {runs}/top-down-run1",
+        "{origin} ab-eval/top-down-run1",
+        "{origin}",
+        "file://{origin} {runs}/top-down-run1",
+        "ext::{origin} {runs}/top-down-run1",
+        "{double_colon_source} {runs}/top-down-run1",
+        "{missing_source} {runs}/top-down-run1",
+        "-c core.hooksPath=/dev/null {origin} {runs}/top-down-run1",
+        "--template=/tmp/templates {origin} {runs}/top-down-run1",
+        "--recurse-submodules {origin} {runs}/top-down-run1",
+        "--upload-pack=/tmp/evil-pack {origin} {runs}/top-down-run1",
+        "-u /tmp/evil-pack {origin} {runs}/top-down-run1",
+    ],
+    ids=[
+        "relative-source",
+        "relative-destination",
+        "no-destination",
+        "file-url",
+        "ext-transport",
+        "source-path-with-double-colon",
+        "source-that-does-not-exist",
+        "config-override",
+        "template",
+        "recurse-submodules",
+        "upload-pack",
+        "short-upload-pack",
+    ],
+)
+def test_blocks_local_clones_outside_the_absolute_existing_source_and_destination_form(repo, ab_eval, arguments):
+    relative_source = repo / "nested-fixture"
+    relative_source.mkdir()
+    double_colon_source = ab_eval["runs"] / "helper::fixture"
+    double_colon_source.mkdir()
+    command = "git clone " + arguments.format(
+        relative_source="nested-fixture",
+        origin=ab_eval["origin"],
+        runs=ab_eval["runs"],
+        double_colon_source=double_colon_source,
+        missing_source=ab_eval["runs"] / "never-created",
+    )
+
+    assert_blocked(run_hook(command, repo))
+
+
+def test_clone_denial_names_the_absolute_local_repository_form(repo, ab_eval):
+    result = run_hook(f"git clone {ab_eval['origin']} ab-eval/top-down-run1", repo)
+
+    assert_blocked(result)
+    assert LOCAL_CLONE_FORM in result.stderr, result.stderr
+
+
 def test_blocks_pinning_review_refs_in_an_ordinary_checkout(repo):
     command = f"{ISOLATED_GIT_ENV} git -C '{repo}' fetch --no-recurse-submodules origin {REVIEW_REFS}"
     assert_blocked(run_hook(command, repo))
