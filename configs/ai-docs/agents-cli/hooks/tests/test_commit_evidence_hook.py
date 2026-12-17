@@ -112,3 +112,29 @@ def test_names_the_problem_in_an_incomplete_or_failing_evidence_attempt(hook, tm
     assert result is not None
     assert str(evidence) in result
     assert problem in result
+
+
+def test_never_red_evidence_allows_a_commit_that_stages_only_tests(hook, tmp_path):
+    evidence = tmp_path / "test-evidence.txt"
+    evidence.write_text(
+        "=== NEVER-RED 2000-01-01T00:00:00Z ===\nexit: 0\n"
+        "=== GREEN 2000-01-01T00:00:01Z ===\nexit: 0\n"
+    )
+    command = "git diff --cached --quiet && git add tests/test_parser.py && git commit -m 'test: check blank rows'"
+
+    assert hook.get_evidence_problem(evidence, command, str(tmp_path)) is None
+
+
+def test_never_red_evidence_denies_a_commit_that_stages_production_code(hook, tmp_path):
+    evidence = tmp_path / "test-evidence.txt"
+    evidence.write_text(
+        "=== NEVER-RED 2000-01-01T00:00:00Z ===\nexit: 0\n"
+        "=== GREEN 2000-01-01T00:00:01Z ===\nexit: 0\n"
+    )
+    command = "git diff --cached --quiet && git add parser.py && git commit -m 'fix: handle blank rows'"
+
+    result = hook.get_evidence_problem(evidence, command, str(tmp_path))
+
+    assert result is not None
+    assert str(evidence) in result
+    assert "stages parser.py, which is no test file" in result
