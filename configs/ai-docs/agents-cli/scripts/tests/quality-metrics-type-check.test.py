@@ -15,7 +15,8 @@ from quality_metrics.tools import ToolError
 from quality_metrics.touched import Target
 from quality_metrics.type_check import type_error_records
 
-CLAUDE_DIR = SCRIPTS_DIR.parent
+CHECKOUT_SCRIPTS = SCRIPTS_DIR.parent if SCRIPTS_DIR.name == "mutants" else SCRIPTS_DIR
+CLAUDE_DIR = CHECKOUT_SCRIPTS.parent
 ERROR_FREE_PYTHON_FILES = [
     "scripts/quality_metrics/gate_inputs.py",
     "skills/implement/scripts/split-forced-refactors.py",
