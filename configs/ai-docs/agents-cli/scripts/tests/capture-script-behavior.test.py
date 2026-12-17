@@ -112,7 +112,7 @@ class TestCaptureScriptBehaviorHappy(_TempDirTestCase):
         ))
         table = _write_table(self.tmp_path / "table.json", [
             {"name": "only-row", "argv": [], "stdin": "", "branch": None,
-             "fixture_files": {}, "git_init": False},
+             "fixture_files": {"seed.txt": "seed-content"}, "git_init": False},
         ])
         json_out = self.tmp_path / "captured.json"
 
@@ -128,6 +128,9 @@ class TestCaptureScriptBehaviorHappy(_TempDirTestCase):
         self.assertEqual(row["expected_exit_code"], 7)
         expected_hash = hashlib.sha256(b"made-by-toy").hexdigest()
         self.assertEqual(row["expected_post_state"]["tree"]["output.txt"], expected_hash)
+        self.assertEqual(
+            row["expected_post_state"]["tree"]["seed.txt"], hashlib.sha256(b"seed-content").hexdigest(),
+        )
         self.assertIsNone(row["expected_post_state"]["git_status"])
 
     def test_should_emit_the_captured_table_as_a_stem_test_file_that_replays_against_the_rewrite(self):
@@ -359,12 +362,13 @@ class TestCaptureScriptBehaviorCorner(_TempDirTestCase):
 
         before = porcelain()
 
-        result = _run("capture", "--script", str(script), "--table", str(table),
-                       "--json-out", str(json_out), cwd=repo)
+        result = _run_in_process("capture", "--script", str(script), "--table", str(table),
+                                 "--json-out", str(json_out))
 
         self.assertEqual(before, porcelain())
         self.assertFalse(leak_target.exists())
-        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.returncode, 1)
+        self.assertTrue(result.stderr.startswith("error: row 'escaping-row': "), msg=result.stderr)
         self.assertIn("escape", result.stderr)
 
     def test_should_replay_a_git_init_row_unchanged_against_its_own_golden(self):
@@ -575,7 +579,7 @@ class TestCaptureScriptBehaviorFailure(_TempDirTestCase):
                                  "--json-out", str(recapture_out), "--out", str(emitted))
 
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("divergence", result.stderr)
+        self.assertIn("add a `divergence` reason to this row and rerun", result.stderr)
         self.assertFalse(emitted.exists())
 
         # The captured golden must NOT have been silently
