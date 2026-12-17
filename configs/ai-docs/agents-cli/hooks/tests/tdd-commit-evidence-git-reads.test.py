@@ -168,7 +168,36 @@ def test_worktree_target_rejects_a_symlink_in_any_path_component(git_reads, tmp_
 
     assert git_reads.passes_through_link(str(repo), "link/nested") is True
     assert git_reads.passes_through_link(str(repo), "../alias/nested") is True
+    assert git_reads.passes_through_link(str(repo), "missing/../../alias/nested") is True
     assert git_reads.passes_through_link(str(repo), "../checkout/nested") is False
+
+
+def test_worktree_does_not_inspect_git_metadata_when_the_target_is_a_symlink(git_reads, monkeypatch, tmp_path):
+    (tmp_path / "alias").symlink_to(tmp_path, target_is_directory=True)
+    read_metadata = Mock()
+    monkeypatch.setattr(git_reads, "run_git", read_metadata)
+
+    assert git_reads.adds_worktree_safely(str(tmp_path), ["alias"]) is False
+    read_metadata.assert_not_called()
+
+
+def test_worktree_rejects_a_repository_with_an_executable_reference_hook(git_reads, monkeypatch, tmp_path):
+    hooks = tmp_path / ".git" / "hooks"
+    hooks.mkdir(parents=True)
+    (hooks / "reference-transaction").touch(mode=0o755)
+    outputs = {
+        ("config", "-z", "--get-regexp", "."): "user.name\nTest User\0",
+        ("rev-parse", "--git-path", "hooks"): ".git/hooks\n",
+        ("rev-parse", "--git-common-dir"): ".git\n",
+    }
+
+    def run(repo, *arguments):
+        assert repo == str(tmp_path)
+        return CompletedProcess(arguments, 0, outputs[arguments])
+
+    monkeypatch.setattr(git_reads, "run_git", run)
+
+    assert git_reads.adds_worktree_safely(str(tmp_path), ["new-checkout"]) is False
 
 
 def test_any_executable_hook_marks_the_hooks_directory_active(git_reads, tmp_path):
