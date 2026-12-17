@@ -2,26 +2,26 @@
 
 ## Routes
 
-- **`test-sdd`** → `tdd-coder`.
+- **`test-sdd`** → `tdd-green-coder`.
   - Dispatch only `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-test-sdd-dispatch-list.py <verdict>` output, which omits the unplanned-tests finding, left unannotated.
 
   - A test-sdd finding names a planned test the repo lacks, so writing that test IS the fix.
 
   - Pass every planned title verbatim.
 
-- **`auto-review`** → `tdd-coder` for code findings.
+- **`auto-review`** → `tdd-green-coder` for code findings.
 
 - **`refactor`** → `refactor` for structural changes.
   - It applies the changes itself and confirms tests are green before and after.
 
 - **`metrics` entry** (a `[metrics]` judge finding citing its record keys), split by what the fix edits - a default classification, not a spec rule:
   - Size, nesting or complexity violations, extract-a-helper findings for duplicate code, and hotspots → `refactor`.
-  - Coverage or CRAP violations whose fix is a missing, vacuous or entangled test → `tdd-coder`.
+  - Coverage or CRAP violations whose fix is a missing, vacuous or entangled test → `tdd-green-coder`.
   - A prose or config target → `direct-coder`.
 
 - **`scout` entry** (a `[scout]` merged finding), split by what the fix edits:
-  - A behavior change → `tdd-coder`.
-  - A test-only fix (failing, flaky or skipped test) → `tdd-coder`; the failing test is the RED.
+  - A behavior change → `tdd-green-coder`.
+  - A test-only fix (failing, flaky or skipped test) → `tdd-green-coder`; the failing test is the RED.
   - A structure-only change → `refactor`.
   - A document, prose, config or comment change → `direct-coder`.
 

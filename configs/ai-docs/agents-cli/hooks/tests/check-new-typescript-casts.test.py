@@ -177,7 +177,7 @@ class DeniedCastsTestCase(TypeCastGuardTestCase):
 
         self.assert_denied(edit_payload(
             path, "  return parseOrder(raw);", "  return raw as Order;",
-            agent_id="a1b2c3d4e5f6", agent_type="tdd-coder"))
+            agent_id="a1b2c3d4e5f6", agent_type="tdd-green-coder"))
 
 
 class AllowedCodeTestCase(TypeCastGuardTestCase):

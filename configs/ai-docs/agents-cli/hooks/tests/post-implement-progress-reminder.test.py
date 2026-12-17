@@ -111,7 +111,7 @@ class TestOwningSession:
     def test_still_reminds_a_main_session_started_with_the_agent_flag(self, hook, session_id, write_state):
         write_state(unit_state(DRAINED_TASKS))
 
-        assert BATCH_END_OPENER in directive_of(hook(compact(session_id, agent_type="tdd-coder")))
+        assert BATCH_END_OPENER in directive_of(hook(compact(session_id, agent_type="tdd-green-coder")))
 
     def test_treats_an_empty_agent_id_as_the_owning_session(self, hook, session_id, write_state):
         write_state(unit_state(DRAINED_TASKS))

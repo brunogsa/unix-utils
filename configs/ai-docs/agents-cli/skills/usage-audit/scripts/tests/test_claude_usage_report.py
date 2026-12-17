@@ -1633,7 +1633,7 @@ class TestSpawnAttribution(unittest.TestCase):
         self.assertGreater(len(long_prompt), 150)
         with tempfile.TemporaryDirectory() as tmp:
             path = _write_transcript(tmp, "main.jsonl", [
-                self._spawn_record(1_700_000_000, "tdd-coder", long_prompt),
+                self._spawn_record(1_700_000_000, "tdd-green-coder", long_prompt),
             ])
             spawns = cur.collect_agent_spawns([path])
 
@@ -1650,7 +1650,7 @@ class TestSpawnAttribution(unittest.TestCase):
         spawn's record_index."""
         with tempfile.TemporaryDirectory() as tmp:
             path = _write_transcript(tmp, "main.jsonl", [
-                self._spawn_record(1_700_000_000, "tdd-coder", "do the thing", tool_use_id="toolu_xyz"),
+                self._spawn_record(1_700_000_000, "tdd-green-coder", "do the thing", tool_use_id="toolu_xyz"),
             ])
             spawns = cur.collect_agent_spawns([path])
 
@@ -1685,13 +1685,13 @@ class TestSpawnAttribution(unittest.TestCase):
         tdd_prompt = shared_opening + "then write the RED test before any fix lands."
         session_spawns = [
             ("refactor", refactor_prompt, 10, "toolu_refactor"),
-            ("tdd-coder", tdd_prompt, 11, "toolu_tdd"),
+            ("tdd-green-coder", tdd_prompt, 11, "toolu_tdd"),
         ]
 
         spawn_type, record_index = cur.match_spawn(tdd_prompt, session_spawns)
 
         self.assertEqual(
-            (spawn_type, record_index), ("tdd-coder", 11),
+            (spawn_type, record_index), ("tdd-green-coder", 11),
             msg="both spawns share the first 100+ chars, but only tdd_prompt's own "
                 "text is an exact match past that point -- the longest common "
                 "prefix must break the tie the old 100-char key collided on")
@@ -1705,7 +1705,7 @@ class TestSpawnAttribution(unittest.TestCase):
         tdd_prompt = shared_opening + "then write the RED test before any fix lands."
         session_spawns = [
             ("refactor", refactor_prompt, 10, "toolu_refactor"),
-            ("tdd-coder", tdd_prompt, 11, "toolu_tdd"),
+            ("tdd-green-coder", tdd_prompt, 11, "toolu_tdd"),
         ]
 
         first_match = cur.match_spawn(refactor_prompt, session_spawns)
@@ -1716,7 +1716,7 @@ class TestSpawnAttribution(unittest.TestCase):
             msg="the exact match (idx 0) must win over the shared-opening-only "
                 "candidate (idx 1) on the first call")
         self.assertEqual(
-            second_match, ("tdd-coder", 11),
+            second_match, ("tdd-green-coder", 11),
             msg="idx 0 is already consumed, so a second transcript reusing that "
                 "exact prompt must fall through to the remaining shared-opening "
                 "candidate rather than re-matching the consumed one or going "
@@ -1725,19 +1725,19 @@ class TestSpawnAttribution(unittest.TestCase):
     def test_match_spawn_resolves_byte_identical_candidates_to_the_earliest_unconsumed_one(self):
         retried_prompt = "Re-run the export job for the July closing batch, unchanged."
         session_spawns = [
-            ("tdd-coder", retried_prompt, 20, "toolu_first"),
-            ("tdd-coder", retried_prompt, 27, "toolu_second"),
+            ("tdd-green-coder", retried_prompt, 20, "toolu_first"),
+            ("tdd-green-coder", retried_prompt, 27, "toolu_second"),
         ]
 
         first_match = cur.match_spawn(retried_prompt, session_spawns)
         second_match = cur.match_spawn(retried_prompt, session_spawns)
 
         self.assertEqual(
-            first_match, ("tdd-coder", 20),
+            first_match, ("tdd-green-coder", 20),
             msg="two byte-identical retries: the first transcript must claim the "
                 "earliest (lowest record_index) unconsumed spawn")
         self.assertEqual(
-            second_match, ("tdd-coder", 27),
+            second_match, ("tdd-green-coder", 27),
             msg="once the earliest spawn is consumed, the second identical "
                 "transcript must fall through to the remaining one, not UNMATCHED")
 
@@ -1777,14 +1777,14 @@ class TestSpawnAttribution(unittest.TestCase):
         missing."""
         with tempfile.TemporaryDirectory() as tmp:
             subagent_path = os.path.join(tmp, "agent-def456.jsonl")
-            self._sidecar(subagent_path, agentType="tdd-coder", toolUseId="toolu_nowhere")
+            self._sidecar(subagent_path, agentType="tdd-green-coder", toolUseId="toolu_nowhere")
             session_spawns = []
 
             spawn_type, record_index = cur.attribute_subagent(
                 subagent_path, "some dispatch prompt", session_spawns)
 
         self.assertEqual(
-            (spawn_type, record_index), ("tdd-coder", None),
+            (spawn_type, record_index), ("tdd-green-coder", None),
             msg="a missing dispatch record must not conflate into UNMATCHED -- "
                 "the sidecar's real agentType is kept, only record_index is None")
 
@@ -1831,7 +1831,7 @@ class TestSpawnAttribution(unittest.TestCase):
         by)."""
         with tempfile.TemporaryDirectory() as tmp:
             subagent_path = os.path.join(tmp, "agent-orphan.jsonl")
-            session_spawns = [("tdd-coder", "Write the export job tests", 1, "toolu_export")]
+            session_spawns = [("tdd-green-coder", "Write the export job tests", 1, "toolu_export")]
 
             spawn_type, record_index = cur.attribute_subagent(
                 subagent_path, "Completely unrelated dispatch text", session_spawns)

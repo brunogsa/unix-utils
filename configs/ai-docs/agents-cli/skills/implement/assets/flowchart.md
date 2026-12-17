@@ -11,15 +11,15 @@ The [implement skill](../SKILL.md) defines the workflow. The diagrams and pseudo
 
 - **Agent dispatch** - The agent definition supplies the model for an agent-pinned run. A background agent runs while the orchestrator continues. ∥ means agents in a wave run in parallel.
 
-- **Agent report statuses** - `done` supplies commits. `blocked` names what must change. `partial` reports incomplete work, and `Needs-TDD` hands it to `tdd-coder`.
+- **Agent report statuses** - `done` supplies commits. `blocked` names what must change. `partial` reports incomplete work, and `Needs-TDD` hands it to `tdd-green-coder`.
 
 - **Batch base** - The commit at the start of a unit. The unit saves it as `BATCH_BASE_SHA` for review, tests, and reporting.
 
 - **`by-hand`** - The push route for the default branches `main` and `master`. It skips remote publishing and watches.
 
-- **Dispatch lane** - Planned tests select `tdd-coder`. A task without tests selects `direct-coder`.
+- **Dispatch lane** - Planned tests select `tdd-green-coder`. A task without tests selects `direct-coder`.
 
-- **Per-layer TDD mode** - A plan's `tdd-mode: per-layer` splits a TDD task into layers. Each layer runs `tdd-test-writer`, then `tdd-red-verifier`, then `tdd-coder` in per-layer mode.
+- **Per-layer TDD mode** - A plan's `tdd-mode: per-layer` splits a TDD task into layers. Each layer runs `tdd-test-writer`, then `tdd-red-verifier`, then `tdd-green-coder` in per-layer mode.
 
 - **Full-suite gate** - Runs repository-wide lint and tests against a preflight baseline. The local full-suite policy controls eligibility.
 
@@ -310,7 +310,7 @@ flowchart TD
   n22a["22a. Step 4.0 · Run the planned-test extractor for every eligible task and group by lane"]:::hook
   n22b["22b. Load run-tasks-in-worktrees for each nonempty lane"]:::skill
   n22c{"22c. Still at least two disjoint tasks after filtering and limiting the wave?"}
-  n22d["22d. Dispatch tdd-coder or direct-coder per worktree (agent-pinned · background · ∥)"]:::dispatch
+  n22d["22d. Dispatch tdd-green-coder or direct-coder per worktree (agent-pinned · background · ∥)"]:::dispatch
   n22e["22e. Preserve RED evidence and accept or retry each returned report"]
   n22f["22f. Merge accepted branches in task order and collect cleanup outcomes"]:::state
 
@@ -343,9 +343,9 @@ flowchart TD
   n24d1["24d1. Apply subagent-model-guard and git-guard"]:::hook
   n24d2["24d2. Stop direct-coder on 30-minute Monitor timeout"]:::hook
   n24e["24e. Step 4.1 · Prepare a TDD chunk of up to three units"]
-  n24g["24g. Per layer: tdd-test-writer, tdd-red-verifier, tdd-coder per-layer (agent-pinned · background · serial)"]:::dispatch
-  n25["25. Step 4 · Dispatch tdd-coder (agent-pinned · background · serial)"]:::dispatch
-  n25c["25c. Stop tdd-coder on 30-minute Monitor timeout"]:::hook
+  n24g["24g. Per layer: tdd-test-writer, tdd-red-verifier, tdd-green-coder per-layer (agent-pinned · background · serial)"]:::dispatch
+  n25["25. Step 4 · Dispatch tdd-green-coder (agent-pinned · background · serial)"]:::dispatch
+  n25c["25c. Stop tdd-green-coder on 30-minute Monitor timeout"]:::hook
   n25d["25d. Step 4.4 · Save masked RED evidence or note missing proof"]:::state
   n26{"26. Step 4.4 · Done, blocked, partial, or Needs-TDD?"}
   n27["27. Step 5.1 · Verify each reported commit with git cat-file"]:::hook
@@ -380,7 +380,7 @@ flowchart TD
 
 Before the first dispatch that needs metrics, load the metrics-check rules and relay the agent's tool requests.
 
-`tdd-coder` owns its checklist and records mid-task RED-GREEN substeps. In per-layer mode, layers run breadth-first and the orchestrator only dispatches and checks that each reported commit exists. `tdd-red-verifier` judges RED and makes the RED commit.
+`tdd-green-coder` owns its checklist and records mid-task RED-GREEN substeps. In per-layer mode, layers run breadth-first and the orchestrator only dispatches and checks that each reported commit exists. `tdd-red-verifier` judges RED and makes the RED commit.
 
 Run a task's TDD chunks serially on the same branch and index. Give each chunk its own run label. Give later chunks the base and a summary of landed work.
 
@@ -817,7 +817,7 @@ def run_task(task, activate=True):
                 # 24g · Breadth-first over layers; RED is judged by the verifier only.
                 report = dispatch_writer_then_red_verifier_then_coder_per_layer(task)
             else:
-                report = dispatch_tdd_coder(chunk, timeout_minutes=30)       # 25 · Step 4
+                report = dispatch_tdd_green_coder(chunk, timeout_minutes=30)       # 25 · Step 4
             if report.timed_out:
                 task_stop(report.agent)                                    # 25c ·
             else:

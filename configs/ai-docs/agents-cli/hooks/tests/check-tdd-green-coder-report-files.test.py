@@ -1,4 +1,4 @@
-"""pytest suite for check-tdd-coder-report-files.py.
+"""pytest suite for check-tdd-green-coder-report-files.py.
 
 The hook takes the report from the SubagentStop payload's
 last_assistant_message, or from the agent's own JSONL
@@ -9,7 +9,7 @@ under tmp_path in the record shapes a real subagent
 transcript holds, feeds a realistic payload, and removes the
 files afterwards. Nothing inside the hook is stubbed.
 
-The last class reads tdd-coder.md itself, so a rename of the
+The last class reads tdd-green-coder.md itself, so a rename of the
 hook file or a rewording of the agent's path templates fails
 a test here instead of silently disabling the gate.
 """
@@ -24,14 +24,14 @@ from pathlib import Path
 import pytest
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
-HOOK = HOOKS_DIR / "check-tdd-coder-report-files.py"
-AGENT_FILE = HOOKS_DIR.parent / "agents" / "tdd-coder.md"
+HOOK = HOOKS_DIR / "check-tdd-green-coder-report-files.py"
+AGENT_FILE = HOOKS_DIR.parent / "agents" / "tdd-green-coder.md"
 
 RUN_LABEL = f"pytest-report-files-{os.getpid()}"
-CHECKLIST = Path(f"/tmp/tdd-coder_substeps_{RUN_LABEL}.md")
-EVIDENCE = Path(f"/tmp/tdd-coder_evidences_{RUN_LABEL}.txt")
+CHECKLIST = Path(f"/tmp/tdd-green-coder_substeps_{RUN_LABEL}.md")
+EVIDENCE = Path(f"/tmp/tdd-green-coder_evidences_{RUN_LABEL}.txt")
 
-PATH_TEMPLATE_PATTERN = re.compile(r"/tmp/tdd-coder_(?:substeps|evidences)_<run-label>\.(?:md|txt)")
+PATH_TEMPLATE_PATTERN = re.compile(r"/tmp/tdd-green-coder_(?:substeps|evidences)_<run-label>\.(?:md|txt)")
 
 
 @pytest.fixture
@@ -46,11 +46,11 @@ def run_files():
 
 
 def report(*paths):
-    """A tdd-coder final report ending with its Evidence and
+    """A tdd-green-coder final report ending with its Evidence and
     Checklist lines."""
     lines = [
         "**Status**: done",
-        "**Commits**: 1a2b3c4d feat(hooks): block a tdd-coder stop missing its run files",
+        "**Commits**: 1a2b3c4d feat(hooks): block a tdd-green-coder stop missing its run files",
         "**Units**: 1/1 green",
     ]
     lines += [f"**File**: {path}" for path in paths]
@@ -63,7 +63,7 @@ OMITTED = object()
 def payload(
     last_assistant_message=OMITTED,
     stop_hook_active=False,
-    agent_type="tdd-coder",
+    agent_type="tdd-green-coder",
     agent_transcript_path=OMITTED,
     transcript_path=OMITTED,
 ):
@@ -219,14 +219,14 @@ class TestBlockedStops:
 
         reason = block_reason(result)
         assert "checklist" in reason
-        assert "/tmp/tdd-coder_substeps_<run-label>.md" in reason
+        assert "/tmp/tdd-green-coder_substeps_<run-label>.md" in reason
 
     def test_should_block_when_the_report_names_no_evidence_path(self, run_files):
         result = run_hook(json.dumps(payload(report(CHECKLIST))))
 
         reason = block_reason(result)
         assert "evidence" in reason
-        assert "/tmp/tdd-coder_evidences_<run-label>.txt" in reason
+        assert "/tmp/tdd-green-coder_evidences_<run-label>.txt" in reason
 
     @pytest.mark.parametrize("named_file", [CHECKLIST, EVIDENCE], ids=["checklist", "evidence"])
     def test_should_block_naming_the_file_when_a_named_run_file_does_not_exist(self, run_files, named_file):
@@ -417,7 +417,7 @@ class TestReportThatCannotBeRead:
     @pytest.mark.parametrize(
         "build_payload",
         [
-            lambda tmp_path: {"hook_event_name": "SubagentStop", "stop_hook_active": False, "agent_type": "tdd-coder"},
+            lambda tmp_path: {"hook_event_name": "SubagentStop", "stop_hook_active": False, "agent_type": "tdd-green-coder"},
             lambda tmp_path: payload(None),
             lambda tmp_path: payload(agent_transcript_path=12345),
             lambda tmp_path: payload(agent_transcript_path=str(tmp_path / "agent-never-written.jsonl")),
@@ -477,11 +477,11 @@ class TestStopsLetThroughUnchecked:
 
 
 def frontmatter_stop_command():
-    """The command wired under hooks: Stop: in tdd-coder.md's
+    """The command wired under hooks: Stop: in tdd-green-coder.md's
     frontmatter."""
     frontmatter = AGENT_FILE.read_text(encoding="utf-8").split("---\n")[1]
     match = re.search(r"^  Stop:\n(?:^ {4,}.*\n)*?^ +command: \"(.+)\"$", frontmatter, re.MULTILINE)
-    assert match, "tdd-coder.md frontmatter wires no hooks: Stop: command"
+    assert match, "tdd-green-coder.md frontmatter wires no hooks: Stop: command"
     return match.group(1)
 
 
@@ -521,7 +521,7 @@ class TestAgentFileWiring:
 
         try:
             for path in filled_paths:
-                path.write_text("filled from the tdd-coder.md template\n", encoding="utf-8")
+                path.write_text("filled from the tdd-green-coder.md template\n", encoding="utf-8")
 
             result = run_hook(json.dumps(payload(report(*filled_paths))))
         finally:

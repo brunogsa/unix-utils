@@ -23,10 +23,10 @@ Accept the scoped task and prepared inputs for dispatch, or the agent report and
 - [Instruction] Execute any TaskList item whose goal diverges from main's (e.g. `[Side]`/`[Scout]`) through a subagent, or `lateral-session` only if I ask for a new session, window or tmux - never inline.
   - [Why] Inline execution pulls the off-goal task's files into the main context, taxing the budget the actual goal needs.
 
-- [Instruction] Route a change to `tdd-coder` when you can name an input for which the pre- and post-change versions behave differently, and to `direct-coder` when you cannot.
+- [Instruction] Route a change to `tdd-green-coder` when you can name an input for which the pre- and post-change versions behave differently, and to `direct-coder` when you cannot.
   - [Why] With no such input there is no RED to write, so a TDD cycle manufactures a test that asserts the text you typed.
 
-- [Instruction] Never route a document, spec, plan, or other non-code artifact edit through TDD (`tdd-coder`) - TDD applies to code only, even when a distinguishing input can be named.
+- [Instruction] Never route a document, spec, plan, or other non-code artifact edit through TDD (`tdd-green-coder`) - TDD applies to code only, even when a distinguishing input can be named.
   - [Why] Tests over prose have a bad ROI - authoring and maintaining them costs more than the regressions they'd ever catch.
 
 - [Instruction] Run a permission-gated action (commit, push, reply) in main even when its task is delegated - hand the subagent everything else.

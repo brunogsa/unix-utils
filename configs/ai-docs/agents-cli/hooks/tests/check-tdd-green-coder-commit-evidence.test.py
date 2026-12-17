@@ -1,6 +1,6 @@
-"""pytest suite for check-tdd-coder-commit-evidence.py.
+"""pytest suite for check-tdd-green-coder-commit-evidence.py.
 
-The hook runs as tdd-coder's PreToolUse Bash hook. It denies a
+The hook runs as tdd-green-coder's PreToolUse Bash hook. It denies a
 `git commit` unless the run's evidence file already holds a
 confirmed RED entry followed by a confirmed GREEN entry.
 The run label comes from the run files the agent's own Write
@@ -13,7 +13,7 @@ with a label unique to this test run,
 feeds a realistic payload, and removes the files afterwards.
 Nothing inside the hook is stubbed.
 
-The last class reads tdd-coder.md itself, so a rename of the
+The last class reads tdd-green-coder.md itself, so a rename of the
 hook file or a rewording of the entry header fails a test here
 instead of silently disabling the gate.
 """
@@ -35,38 +35,38 @@ from pathlib import Path
 import pytest
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
-HOOK = HOOKS_DIR / "check-tdd-coder-commit-evidence.py"
-AGENT_FILE = HOOKS_DIR.parent / "agents" / "tdd-coder.md"
+HOOK = HOOKS_DIR / "check-tdd-green-coder-commit-evidence.py"
+AGENT_FILE = HOOKS_DIR.parent / "agents" / "tdd-green-coder.md"
 
 SESSION_ID = "23c8cc27-309f-45ef-8092-971beda32766"
 AGENT_ID = "a7f3c9e1b2d4e6f80"
 RUN_LABEL = f"pytest-commit-evidence-{os.getpid()}"
 OTHER_LABEL = f"pytest-commit-evidence-other-{os.getpid()}"
-CHECKLIST = f"/tmp/tdd-coder_substeps_{RUN_LABEL}.md"
-EVIDENCE = Path(f"/tmp/tdd-coder_evidences_{RUN_LABEL}.txt")
-OTHER_EVIDENCE = Path(f"/tmp/tdd-coder_evidences_{OTHER_LABEL}.txt")
+CHECKLIST = f"/tmp/tdd-green-coder_substeps_{RUN_LABEL}.md"
+EVIDENCE = Path(f"/tmp/tdd-green-coder_evidences_{RUN_LABEL}.txt")
+OTHER_EVIDENCE = Path(f"/tmp/tdd-green-coder_evidences_{OTHER_LABEL}.txt")
 
 COMMIT = (
-    "git commit -m 'feat(hooks): block a tdd-coder commit lacking evidence' "
+    "git commit -m 'feat(hooks): block a tdd-green-coder commit lacking evidence' "
     "-m 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>' "
-    "-- configs/ai-docs/agents-cli/hooks/check-tdd-coder-commit-evidence.py"
+    "-- configs/ai-docs/agents-cli/hooks/check-tdd-green-coder-commit-evidence.py"
 )
 
 # RED_ENTRY, below, adds the sha256 of its raw log to this.
 RED_ENTRY_WITHOUT_LOG_DIGEST = (
     "=== RED Mon Nov 16 11:18:55 -03 2026 ===\n"
-    "pytest configs/ai-docs/agents-cli/hooks/tests/check-tdd-coder-commit-evidence.test.py\n"
+    "pytest configs/ai-docs/agents-cli/hooks/tests/check-tdd-green-coder-commit-evidence.test.py\n"
     "exit: 1\n"
     "=================== 3 failed, 12 passed in 0.91s ===================\n"
 )
 GREEN_ENTRY = (
     "=== GREEN Mon Nov 16 11:20:49 -03 2026 ===\n"
-    "pytest configs/ai-docs/agents-cli/hooks/tests/check-tdd-coder-commit-evidence.test.py\n"
+    "pytest configs/ai-docs/agents-cli/hooks/tests/check-tdd-green-coder-commit-evidence.test.py\n"
     "exit: 0\n"
     "======================== 15 passed in 0.88s ========================\n"
 )
 
-RAW_LOG_DIR = Path(f"/tmp/tdd-coder-raw-logs-{RUN_LABEL}")
+RAW_LOG_DIR = Path(f"/tmp/tdd-green-coder-raw-logs-{RUN_LABEL}")
 
 # The hook's store of the RED pins it let tdd-red-verifier
 # commit, moved per test run so no test reads the machine's real
@@ -187,7 +187,7 @@ def write_agent_transcript(tmp_path, records, is_stamped=True):
 OMITTED = object()
 
 
-def payload(command, transcript_path, agent_type="tdd-coder", agent_id=AGENT_ID, **extra):
+def payload(command, transcript_path, agent_type="tdd-green-coder", agent_id=AGENT_ID, **extra):
     """A PreToolUse Bash payload; an agent field passed as
     OMITTED is left out, the way a main-session call carries
     none."""
@@ -334,7 +334,7 @@ class TestCommitWithNoEvidenceFile:
         reason = check_commit(tmp_path, records=[prompt_record("Units: 1. block a commit")])
 
         assert reason is not None
-        assert "/tmp/tdd-coder_evidences_<run-label>.txt" in reason
+        assert "/tmp/tdd-green-coder_evidences_<run-label>.txt" in reason
 
     def test_should_take_the_run_label_from_the_agents_tool_calls_not_from_the_prompt_prose(self, tmp_path):
         OTHER_EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
@@ -348,7 +348,7 @@ class TestCommitWithNoEvidenceFile:
     def test_should_read_the_agent_transcript_path_the_payload_names_over_the_derived_one(self, tmp_path):
         EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
         named_transcript = tmp_path / "named-agent.jsonl"
-        named_transcript.write_text(json.dumps(checklist_write_record(f"/tmp/tdd-coder_substeps_{OTHER_LABEL}.md")) + "\n")
+        named_transcript.write_text(json.dumps(checklist_write_record(f"/tmp/tdd-green-coder_substeps_{OTHER_LABEL}.md")) + "\n")
 
         reason = check_commit(tmp_path, agent_transcript_path=str(named_transcript))
 
@@ -360,7 +360,7 @@ class TestCommitWithNoEvidenceFile:
 
         reason = deny_reason(result)
         assert reason is not None
-        assert "/tmp/tdd-coder_evidences_<run-label>.txt" in reason
+        assert "/tmp/tdd-green-coder_evidences_<run-label>.txt" in reason
 
 
 class TestCommitWithEvidenceMissingAGreenAfterTheLastRed:
@@ -479,7 +479,7 @@ class TestCallsLetThrough:
         [
             "git status --short",
             "git log --oneline -5",
-            "pytest configs/ai-docs/agents-cli/hooks/tests/check-tdd-coder-commit-evidence.test.py",
+            "pytest configs/ai-docs/agents-cli/hooks/tests/check-tdd-green-coder-commit-evidence.test.py",
             f"cat >> {EVIDENCE} <<'EOF'\n{RED_ENTRY}EOF",
             "python3 - <<'EOF'\nprint('green')\nEOF",
             "echo ${x:-{a}}",
@@ -505,7 +505,7 @@ class TestCallsLetThrough:
         ],
         ids=["nested-explore", "other-agent-type", "main-session"],
     )
-    def test_should_let_a_commit_through_when_tdd_coder_is_not_the_caller(self, tmp_path, agent_fields):
+    def test_should_let_a_commit_through_when_tdd_green_coder_is_not_the_caller(self, tmp_path, agent_fields):
         assert check_commit(tmp_path, **agent_fields) is None
 
     @pytest.mark.parametrize("stdin_text", ["", "not json", "[]"], ids=["empty", "not-json", "json-array"])
@@ -589,7 +589,7 @@ class TestFailClosedCommitScreen:
 
 
 def load_hook_module():
-    spec = importlib.util.spec_from_file_location("check_tdd_coder_commit_evidence", HOOK)
+    spec = importlib.util.spec_from_file_location("check_tdd_green_coder_commit_evidence", HOOK)
     if spec is None or spec.loader is None:
         raise ImportError(f"cannot load the hook from {HOOK}")
     module = importlib.util.module_from_spec(spec)
@@ -869,7 +869,7 @@ class TestWorktreeAdd:
         ids=["detach-at-sha", "new-branch", "reset-branch", "quiet-no-checkout", "short-quiet"],
     )
     @pytest.mark.parametrize("call_for,cwd_for", WORKTREE_ADD_CALL_FORMS)
-    def test_should_let_a_worktree_add_through_with_only_the_options_tdd_coder_uses(
+    def test_should_let_a_worktree_add_through_with_only_the_options_tdd_green_coder_uses(
         self, tmp_path, call_for, cwd_for, arguments
     ):
         repo = git_repo(tmp_path)
@@ -882,7 +882,7 @@ class TestWorktreeAdd:
         ids=["lock", "lock-with-reason", "short-force", "force", "track", "orphan"],
     )
     @pytest.mark.parametrize("call_for,cwd_for", WORKTREE_ADD_CALL_FORMS)
-    def test_should_deny_a_worktree_add_with_an_option_tdd_coder_never_uses(
+    def test_should_deny_a_worktree_add_with_an_option_tdd_green_coder_never_uses(
         self, tmp_path, call_for, cwd_for, options
     ):
         repo = git_repo(tmp_path)
@@ -1380,7 +1380,7 @@ class TestConfigPlantWithNoGitWord:
         assert check_commit(tmp_path, command=command, cwd=str(repo)) is None
 
 
-# Read-only calls a tdd-coder ran on Codex rollout files before
+# Read-only calls a tdd-green-coder ran on Codex rollout files before
 # any RED existed, each once denied because every brace group
 # read as a wildcard that could spell .git (issue 156).
 ROLLOUT_DAY = ".codex/sessions/2026/11/28"
@@ -2462,13 +2462,13 @@ class TestRunLabelBinding:
         reason = check_commit(tmp_path, records=[tool_use_record("Read", {"file_path": str(OTHER_EVIDENCE)})])
 
         assert reason is not None
-        assert "/tmp/tdd-coder_evidences_<run-label>.txt" in reason
+        assert "/tmp/tdd-green-coder_evidences_<run-label>.txt" in reason
 
     def test_should_deny_naming_both_labels_when_the_runs_file_writes_name_two(self, tmp_path):
         EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
         OTHER_EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
         records = [
-            checklist_write_record(f"/tmp/tdd-coder_substeps_{OTHER_LABEL}.md"),
+            checklist_write_record(f"/tmp/tdd-green-coder_substeps_{OTHER_LABEL}.md"),
             checklist_write_record(),
         ]
 
@@ -2822,9 +2822,9 @@ class TestCaptureCallInsideAPipeOrChain:
     @pytest.mark.parametrize(
         ("command", "agent_type"),
         [
-            (f"{CAPTURE_RUN} | tail -20", "tdd-coder"),
-            (f"{CAPTURE_RUN} && echo done", "tdd-coder"),
-            (f"{CAPTURE_RUN}; echo done", "tdd-coder"),
+            (f"{CAPTURE_RUN} | tail -20", "tdd-green-coder"),
+            (f"{CAPTURE_RUN} && echo done", "tdd-green-coder"),
+            (f"{CAPTURE_RUN}; echo done", "tdd-green-coder"),
             (f"{CAPTURE_RUN} | tail -20", "tdd-red-verifier"),
         ],
         ids=["piped-into-tail", "and-chained", "semicolon-chained", "piped-by-the-red-verifier"],
@@ -3000,7 +3000,7 @@ class TestNeverRedEntry:
 def green_entry(exit_line):
     return (
         "=== GREEN Mon Nov 16 11:21:30 -03 2026 ===\n"
-        "pytest configs/ai-docs/agents-cli/hooks/tests/check-tdd-coder-commit-evidence.test.py\n"
+        "pytest configs/ai-docs/agents-cli/hooks/tests/check-tdd-green-coder-commit-evidence.test.py\n"
         f"{exit_line}"
         "=================== 1 failed, 14 passed in 0.90s ===================\n"
     )
@@ -3258,7 +3258,7 @@ def prose_repo(tmp_path):
     return repo
 
 
-# A tdd-coder run that edits only prose has no behavior to
+# A tdd-green-coder run that edits only prose has no behavior to
 # test, so its commit must not demand a RED and a GREEN.
 class TestProseOnlyCommitWithNoEvidence:
     @pytest.mark.parametrize(
@@ -3571,7 +3571,7 @@ def codex_record(record_type, record_payload):
 
 
 def codex_session_meta_record():
-    spawn = {"parent_thread_id": "01a21823-0491-7022-8dce-8fe7abbfc159", "depth": 1, "agent_role": "tdd-coder"}
+    spawn = {"parent_thread_id": "01a21823-0491-7022-8dce-8fe7abbfc159", "depth": 1, "agent_role": "tdd-green-coder"}
     return codex_record("session_meta", {"id": CODEX_THREAD_ID, "source": {"subagent": {"thread_spawn": spawn}}})
 
 
@@ -3613,7 +3613,7 @@ def codex_capture_script(kind):
 
 
 def check_codex_commit(tmp_path, records, command=COMMIT, **payload_fields):
-    """The deny reason for a Codex tdd-coder `command` whose
+    """The deny reason for a Codex tdd-green-coder `command` whose
     own rollout holds `records`."""
     rollout = tmp_path / f"rollout-2026-11-29T10-00-00-{CODEX_THREAD_ID}.jsonl"
     rollout.write_text("".join(json.dumps(record) + "\n" for record in records), encoding="utf-8")
@@ -4334,7 +4334,7 @@ class TestRedVerifierCommit:
 
 
 class TestRedDigestPinOutsideTheVerifier:
-    def test_should_let_a_tdd_coder_commit_through_whose_message_carries_a_red_sha256_line_after_green(self, tmp_path):
+    def test_should_let_a_tdd_green_coder_commit_through_whose_message_carries_a_red_sha256_line_after_green(self, tmp_path):
         # A GREEN step trusts a pin only from the hook's pin
         # store, so a pin another agent writes vouches for
         # nothing.
@@ -4437,7 +4437,7 @@ def verifier_red_entry_and_log():
 
 
 def per_layer_green_records():
-    """The per-layer tdd-coder's own run: its checklist write
+    """The per-layer tdd-green-coder's own run: its checklist write
     and its lone GREEN capture call, with no RED capture."""
     green_call = f"{CAPTURE_SCRIPT_CALL} --label {RUN_LABEL} --kind GREEN -- 'pytest'"
     green_run = bash_run_records("toolu_01GreenOnly", green_call, f"{GREEN_ENTRY}{get_stamp_line(GREEN_ENTRY)}\n")
@@ -4654,7 +4654,7 @@ class TestPerLayerGreenCommitOnTheVerifierRedCapture:
 PIN_STORE_DENY = "only this hook writes the RED pin store"
 FORGED_PIN = f"{'a' * 64}\\t/tmp/forged-red.log"
 GATED_AGENT_RECORDS = [
-    pytest.param("tdd-coder", default_run_records, id="tdd-coder"),
+    pytest.param("tdd-green-coder", default_run_records, id="tdd-green-coder"),
     pytest.param(RED_VERIFIER, red_verifier_records, id="tdd-red-verifier"),
 ]
 
@@ -4743,7 +4743,7 @@ def file_edit_input(tool_name, file_path):
     return inputs[tool_name]
 
 
-def file_edit_reason(tmp_path, tool_name, file_path, cwd=None, agent_type="tdd-coder"):
+def file_edit_reason(tmp_path, tool_name, file_path, cwd=None, agent_type="tdd-green-coder"):
     """The deny reason for a gated agent's `tool_name` call that
     writes `file_path`, with a transcript holding no
     evidence."""
@@ -4806,7 +4806,7 @@ class TestFileEditIntoTheRedPinStore:
 
 
 def codex_patch_reason(tmp_path, patch):
-    """The deny reason for a Codex tdd-coder apply_patch call
+    """The deny reason for a Codex tdd-green-coder apply_patch call
     carrying `patch`."""
     call = payload(
         patch,
@@ -4859,7 +4859,7 @@ def frontmatter_matchers_for(command_fragment, agent_file=AGENT_FILE):
 
 
 @pytest.mark.parametrize("tool_name", FILE_EDIT_TOOLS)
-def test_should_wire_the_tdd_coder_gate_on_each_file_edit_tool_in_its_frontmatter(tool_name):
+def test_should_wire_the_tdd_green_coder_gate_on_each_file_edit_tool_in_its_frontmatter(tool_name):
     matchers = frontmatter_matchers_for(HOOK.name)
 
     assert any(re.fullmatch(matcher, tool_name) for matcher in matchers)

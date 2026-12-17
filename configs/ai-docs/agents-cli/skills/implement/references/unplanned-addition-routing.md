@@ -34,6 +34,6 @@ Why the package: the human reviews the PR's additions in one pass at batch end, 
 
 ## What stays with the coder
 
-The coder agent files own how a Drift or Scout is decided mid-task (`~/.claude/agents/tdd-coder.md`, `~/.claude/agents/direct-coder.md`).
+The coder agent files own how a Drift or Scout is decided mid-task (`~/.claude/agents/tdd-green-coder.md`, `~/.claude/agents/direct-coder.md`).
 
 This file decides only what the orchestrator does with the report.

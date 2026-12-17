@@ -1,5 +1,5 @@
 """The evidence-stamp line capture-tdd-evidence.py prints
-after it appends an entry to a tdd-coder evidence file.
+after it appends an entry to a tdd-green-coder evidence file.
 
 The line carries the sha256 of the entry it wrote, so whoever
 reads the run's output can tell that entry from one typed by

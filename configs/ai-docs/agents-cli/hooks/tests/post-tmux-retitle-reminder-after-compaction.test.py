@@ -28,7 +28,7 @@ class TestTopLevelSession:
         assert run.directive().startswith("A compaction just happened.")
 
     def test_should_still_tell_a_main_session_started_with_the_agent_flag_to_re_assess_its_title(self, tmp_path):
-        run = run_hook(tmp_path, stdin='{"agent_type":"tdd-coder"}', env=in_tmux())
+        run = run_hook(tmp_path, stdin='{"agent_type":"tdd-green-coder"}', env=in_tmux())
 
         assert run.directive() != ""
 

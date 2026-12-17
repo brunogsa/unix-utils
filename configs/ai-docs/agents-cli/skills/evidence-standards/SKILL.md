@@ -64,10 +64,10 @@ Every proof item reaches one step of this 7-step scale, lowest first.
 
   - [Example] A colleague's PR can show QA evidence in the author's format. Pending checks list owner and timing in that format, with or without the `PENDING AFTER DEPLOY` marker.
 
-- [Instruction] Record the proof of a test written under `tdd-coder` as the RED evidence entry plus the GREEN commit.
-  - [Why] `tdd-coder` blocks a commit until GREEN, so no red commit exists to cite.
+- [Instruction] Record the proof of a test written under `tdd-green-coder` as the RED evidence entry plus the GREEN commit.
+  - [Why] `tdd-green-coder` blocks a commit until GREEN, so no red commit exists to cite.
 
-  - [Example] TDD done outside `tdd-coder` keeps `(commit1, red test title + failure reason)` plus `(commit2, green test title)`.
+  - [Example] TDD done outside `tdd-green-coder` keeps `(commit1, red test title + failure reason)` plus `(commit2, green test title)`.
 
 Turning a manual check into an automated test follows the manual-verification checklist rule in `test-standards`.
 
@@ -120,7 +120,7 @@ Turning a manual check into an automated test follows the manual-verification ch
 - [Instruction] Keep raw evidence data in the untracked CWD folder `evidences/` for the worktree's lifetime, never in /tmp or the scratchpad.
   - [Why] A reviewer sees only the PR body, so proof must survive until the PR merges and stay checkable after cleanup.
 
-  - [Example] It holds request cURLs, `.json` payloads, `.csv` files, videos, images, and tdd-coder's RED evidence entries.
+  - [Example] It holds request cURLs, `.json` payloads, `.csv` files, videos, images, and tdd-green-coder's RED evidence entries.
 
   - [Example] A text file at or under 100 lines and 64 KB is pasted whole into the PR; a larger one gets the rows each claim cites plus its CWD path.
 

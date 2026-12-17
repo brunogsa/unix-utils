@@ -135,7 +135,7 @@ class WritesLeftToNormalPermissionFlowTest(SubagentNotesGuardTestCase):
         # agent_id; it is still the main thread, the notes
         # file's owner.
         self.assert_left_to_normal_flow(
-            write_call(MAIN_SESSION_NOTES, agent_type="tdd-coder")
+            write_call(MAIN_SESSION_NOTES, agent_type="tdd-green-coder")
         )
 
     def test_should_leave_a_subagent_writing_a_review_wave_file_under_tmp_alone(self):

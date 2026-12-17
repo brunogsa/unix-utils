@@ -191,7 +191,7 @@ class TestFailureScenarios:
 
 
 class TestConfiguredWorkerAdvisorAccess:
-    @pytest.mark.parametrize("worker", ["direct-coder", "tdd-coder"])
+    @pytest.mark.parametrize("worker", ["direct-coder", "tdd-green-coder"])
     def test_should_allow_restricted_workers_to_consult_the_advisor(self, tmp_path, worker):
         _write_agent(tmp_path, worker, (AGENTS_DIR / f"{worker}.md").read_text())
 
@@ -202,7 +202,7 @@ class TestConfiguredWorkerAdvisorAccess:
 
         assert _decision(result) == "allow"
 
-    @pytest.mark.parametrize("worker", ["direct-coder", "tdd-coder"])
+    @pytest.mark.parametrize("worker", ["direct-coder", "tdd-green-coder"])
     def test_should_deny_unrelated_agents_for_restricted_workers(self, tmp_path, worker):
         _write_agent(tmp_path, worker, (AGENTS_DIR / f"{worker}.md").read_text())
 

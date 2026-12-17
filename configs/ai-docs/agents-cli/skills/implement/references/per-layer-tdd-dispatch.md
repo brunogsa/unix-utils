@@ -1,6 +1,6 @@
 # Per-layer TDD dispatch
 
-Read this at §4.0 only for a task whose plan entry sets `tdd-mode: per-layer`. Every other tdd-coder-lane task keeps the single `tdd-coder` dispatch of §4.1.
+Read this at §4.0 only for a task whose plan entry sets `tdd-mode: per-layer`. Every other tdd-green-coder-lane task keeps the single `tdd-green-coder` dispatch of §4.1.
 
 ## When the mode applies
 
@@ -22,7 +22,7 @@ Run the layers breadth-first: every unit of layer 1 goes through all three steps
    - Pass the same Units, Verification and `run-label`, plus the test and stub paths the writer reported.
    - It runs the tests, judges the failure, saves the raw RED log, and makes the RED commit.
 
-3. **`tdd-coder` with `mode: per-layer`** - pass the §4.1 block for this layer plus `red-commit:` and `red-log:` copied from the verifier's report.
+3. **`tdd-green-coder` with `mode: per-layer`** - pass the §4.1 block for this layer plus `red-commit:` and `red-log:` copied from the verifier's report.
    - It writes the implementation only and makes the GREEN commit.
 
 ## What the orchestrator checks

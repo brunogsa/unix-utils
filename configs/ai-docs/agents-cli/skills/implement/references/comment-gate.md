@@ -2,7 +2,7 @@
 
 Loaded when a task's commit step adds a code comment or docstring, in either lane (§4.0).
 
-Each coder, `tdd-coder` or `direct-coder`, dispatches `comment-gatekeeper` on its staged diff before every commit that adds a comment, per [commit-standards](../../commit-standards/SKILL.md).
+Each coder, `tdd-green-coder` or `direct-coder`, dispatches `comment-gatekeeper` on its staged diff before every commit that adds a comment, per [commit-standards](../../commit-standards/SKILL.md).
 
 - On `BLOCK`, the coder applies the code change the verdict names for each quoted comment (a rename, an extracted named function, a typed constant), then re-runs the gate before committing.
 

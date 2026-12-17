@@ -16,7 +16,7 @@ def load_module(name: str, path: Path) -> ModuleType:
     return module
 
 
-report_files = load_module("check_tdd_coder_report_files", HOOKS_DIR / "check-tdd-coder-report-files.py")
+report_files = load_module("check_tdd_green_coder_report_files", HOOKS_DIR / "check-tdd-green-coder-report-files.py")
 parse_shell_command = load_module("parse_shell_command", HOOKS_DIR / "lib" / "parse-shell-command.py")
 suppression_patterns = load_module("suppression_patterns", HOOKS_DIR / "lib" / "suppression_patterns.py")
 vendor_adapter = load_module("hook_vendor_adapter", HOOKS_DIR / "lib" / "hook_vendor_adapter.py")

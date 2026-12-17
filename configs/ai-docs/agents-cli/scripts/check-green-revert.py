@@ -35,7 +35,7 @@ ABSOLUTE_PATH = re.compile(PATH_START_AT_WORD_OR_AFTER_SEPARATOR + PATH_BODY)
 # The commit-evidence hook owns the runner table that decides
 # whether a failing run is an assertion failure, so a RED log
 # and this check judge output by the same rules.
-COMMIT_EVIDENCE_HOOK = Path(__file__).resolve().parent.parent / "hooks" / "check-tdd-coder-commit-evidence.py"
+COMMIT_EVIDENCE_HOOK = Path(__file__).resolve().parent.parent / "hooks" / "check-tdd-green-coder-commit-evidence.py"
 
 
 def print_help():
@@ -79,7 +79,7 @@ def parse_arguments(argv: list[str]) -> argparse.Namespace:
 
 
 def load_red_output_classifier() -> Callable[[str], str | None]:
-    spec = importlib.util.spec_from_file_location("check_tdd_coder_commit_evidence", COMMIT_EVIDENCE_HOOK)
+    spec = importlib.util.spec_from_file_location("check_tdd_green_coder_commit_evidence", COMMIT_EVIDENCE_HOOK)
     assert spec is not None and spec.loader is not None, f"cannot load {COMMIT_EVIDENCE_HOOK}"
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

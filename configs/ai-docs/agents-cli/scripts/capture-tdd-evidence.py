@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""capture-tdd-evidence.py - run a tdd-coder Verification
+"""capture-tdd-evidence.py - run a tdd-green-coder Verification
 command and append the evidence entry that run produced.
 
 A hand-typed entry can carry any timestamp and exit code. This
@@ -25,7 +25,7 @@ Input:  the command runs under `bash -c`, inheriting stdin.
 Output: the entry on stdout, then
         `evidence-stamp: <KIND> <sha256>` as the last line.
         The entry is appended to
-        /tmp/tdd-coder_evidences_<run-label>.txt.
+        /tmp/tdd-green-coder_evidences_<run-label>.txt.
 Exit:   the command's own exit code, 128 + N when signal N
         killed it, or 2 with nothing run or written on bad
         usage or on an evidence path that is a symlink, a
@@ -45,7 +45,7 @@ import sys
 import time
 from pathlib import Path
 
-EVIDENCE_PATH = "/tmp/tdd-coder_evidences_{label}.txt"
+EVIDENCE_PATH = "/tmp/tdd-green-coder_evidences_{label}.txt"
 KINDS = ("RED", "GREEN", "NEVER-RED")
 TAIL_LINES = 40
 ENTRY_HEADER = re.compile(rf"^=== ({'|'.join(KINDS)})\b")

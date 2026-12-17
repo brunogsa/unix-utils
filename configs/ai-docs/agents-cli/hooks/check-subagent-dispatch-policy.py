@@ -136,7 +136,7 @@ Examples:
 
   # allowed (declared override tier)
   echo '{"tool_name":"Agent","tool_input":'\
-  '{"subagent_type":"tdd-coder","model":"opus"}}' \
+  '{"subagent_type":"tdd-green-coder","model":"opus"}}' \
     | check-subagent-dispatch-policy.py
 
   # denied (unpinned, no model named)
@@ -164,10 +164,10 @@ Examples:
   '{"subagent_type":"fork"}}' \
     | check-subagent-dispatch-policy.py
 
-  # denied on Codex (tdd-coder's sonnet pin maps to
+  # denied on Codex (tdd-green-coder's sonnet pin maps to
   # gpt-6.2-sol, and its opus override to gpt-6.2-astra)
   echo '{"turn_id":"t1","tool_name":"spawn_agent",'\
-  '"tool_input":{"agent_type":"tdd-coder",'\
+  '"tool_input":{"agent_type":"tdd-green-coder",'\
   '"model":"gpt-6.1-terra"}}' \
     | check-subagent-dispatch-policy.py
 """

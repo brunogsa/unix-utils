@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pytest
 
-MAIN_SUITE = Path(__file__).resolve().parent / "check-tdd-coder-commit-evidence.test.py"
+MAIN_SUITE = Path(__file__).resolve().parent / "check-tdd-green-coder-commit-evidence.test.py"
 
 
 def load_main_suite():
-    spec = importlib.util.spec_from_file_location("check_tdd_coder_commit_evidence_suite", MAIN_SUITE)
+    spec = importlib.util.spec_from_file_location("check_tdd_green_coder_commit_evidence_suite", MAIN_SUITE)
     if spec is None or spec.loader is None:
         raise ImportError(f"cannot load the hook's main suite from {MAIN_SUITE}")
     module = importlib.util.module_from_spec(spec)

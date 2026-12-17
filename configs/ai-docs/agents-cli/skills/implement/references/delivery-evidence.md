@@ -10,9 +10,9 @@ Copy its linked proof files into the delivery checkout and update the copied lin
 
 ## Preserve RED on return
 
-- On every `tdd-coder` return, including retries, parallel waves, lane bounces and batch-end fixes, open the report's **Evidence** file immediately.
+- On every `tdd-green-coder` return, including retries, parallel waves, lane bounces and batch-end fixes, open the report's **Evidence** file immediately.
 
-  - Read the current attempt's confirmed `=== RED ... ===` entry in `/tmp/tdd-coder_evidences_<run-label>.txt`.
+  - Read the current attempt's confirmed `=== RED ... ===` entry in `/tmp/tdd-green-coder_evidences_<run-label>.txt`.
 
 - Capture the command, `exit:` line and failing test output using the rules below. Preserve the RED run date and cite the corresponding GREEN commit from **Commits** when it lands.
 

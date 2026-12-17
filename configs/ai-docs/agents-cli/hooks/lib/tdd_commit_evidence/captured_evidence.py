@@ -109,7 +109,7 @@ def get_unstamped_red_entries(evidence_path: Path, records: list[dict]) -> list[
 def get_vouched_red_logs(
     evidence_path: Path, records: list[dict], command: str, cwd: str | None
 ) -> dict[str, red_proof.RedVouch]:
-    # A per-layer tdd-coder's RED entry was captured by
+    # A per-layer tdd-green-coder's RED entry was captured by
     # tdd-red-verifier, whose stamp this run's transcript lacks.
     if cwd is None:
         return {}

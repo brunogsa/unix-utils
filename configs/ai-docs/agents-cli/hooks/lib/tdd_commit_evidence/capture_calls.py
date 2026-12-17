@@ -8,7 +8,7 @@ from .dependencies import HOOKS_DIR, vendor_adapter
 from .git_reads import is_committed_unchanged
 from .shell_words import END_OF_OPTIONS, SHELL_OPERATOR
 
-# The script is trusted at the install path tdd-coder.md names
+# The script is trusted at the install path tdd-green-coder.md names
 # and beside this hook, since a worktree runs its own copy.
 CAPTURE_CALL = "~/.claude/scripts/capture-tdd-evidence.py"
 CAPTURE_SCRIPTS = (HOOKS_DIR.parent / "scripts" / "capture-tdd-evidence.py", Path(CAPTURE_CALL).expanduser())

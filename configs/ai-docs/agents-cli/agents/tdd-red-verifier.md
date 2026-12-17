@@ -12,7 +12,7 @@ hooks:
     - matcher: Bash
       hooks:
         - type: command
-          command: "python3 ~/.claude/hooks/run-committed-hook.py ~/.claude/hooks/check-tdd-coder-commit-evidence.py || true"
+          command: "python3 ~/.claude/hooks/run-committed-hook.py ~/.claude/hooks/check-tdd-green-coder-commit-evidence.py || true"
 ---
 
 ## Objective
@@ -31,7 +31,7 @@ The caller embeds these fields directly in the dispatch prompt. No CWD reads are
 
 - **Verification**: the runner command for these test files and the file declaring it. **Required**.
 
-- **run-label**: the key for `/tmp/tdd-coder_evidences_<run-label>.txt`, shared with the `tdd-coder` GREEN step. **Required**.
+- **run-label**: the key for `/tmp/tdd-green-coder_evidences_<run-label>.txt`, shared with the `tdd-green-coder` GREEN step. **Required**.
 
 - A dispatch missing any required input is `blocked`, naming it.
 
@@ -55,7 +55,7 @@ You may not spawn any subagent.
    - Accept only an intent failure: an assertion mismatch on the behavior the unit's test was written to force.
 
    - Reject an import, syntax, compile or typecheck error, a not-implemented throw, a setup error, or an assertion on something other than the unit's behavior.
-     - [Why] Such a run failed before any test checked the behavior, so it proves nothing about the code `tdd-coder` writes next.
+     - [Why] Such a run failed before any test checked the behavior, so it proves nothing about the code `tdd-green-coder` writes next.
 
    - Reject any runner the hook cannot read.
      - [Example] The hook reads pytest, jest, vitest, go test, node:test, bats, and a bash suite printing `N passed, M failed`.

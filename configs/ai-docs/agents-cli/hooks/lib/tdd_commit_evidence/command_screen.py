@@ -37,7 +37,7 @@ from .shell_words import (
     is_command_end,
 )
 
-# A path such as check-tdd-coder-commit-evidence.test.py is
+# A path such as check-tdd-green-coder-commit-evidence.test.py is
 # not the word, so Verification itself is never screened out.
 COMMIT_WORD = re.compile(r"(?<![\w./-])commit(?:-tree)?(?![\w./-])", re.IGNORECASE)
 

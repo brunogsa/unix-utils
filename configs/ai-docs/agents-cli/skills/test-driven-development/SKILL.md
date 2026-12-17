@@ -70,7 +70,7 @@ Eight phrases bypass TDD while sounding like engineering judgement. Catch yourse
 
 What each one actually means and what to do instead: [`references/rationalizations.md`](references/rationalizations.md).
 
-That table sits outside this file because this skill preloads into every `tdd-coder` dispatch, at full cost, every time.
+That table sits outside this file because this skill preloads into every `tdd-green-coder` dispatch, at full cost, every time.
 
 The eight triggers are what you need in-flight; the diagnosis is what you need only once you've caught one.
 

@@ -733,7 +733,7 @@ class TestSessionAuditRendererSubagentTypes(unittest.TestCase):
         line for the rest, matching the renderer's existing
         top-N-ranked convention (D9)."""
         cost = _cost_fixture(by_subagent_type={
-            "tdd-coder": {"cost": 12.00, "runs": 4},
+            "tdd-green-coder": {"cost": 12.00, "runs": 4},
             "explore": {"cost": 8.50, "runs": 6},
             "code-review": {"cost": 5.25, "runs": 2},
             "pr-review": {"cost": 3.10, "runs": 1},
@@ -746,7 +746,7 @@ class TestSessionAuditRendererSubagentTypes(unittest.TestCase):
 
         html_text = rsa.render_audit_html(cost, timeline, narrative)
 
-        self.assertIn("tdd-coder", html_text, msg="the highest-cost subagent type must be shown")
+        self.assertIn("tdd-green-coder", html_text, msg="the highest-cost subagent type must be shown")
         self.assertIn("$12.00", html_text)
         self.assertIn("4 runs", html_text)
         self.assertIn("general-purpose", html_text, msg="the 5th-ranked subagent type must still be shown")

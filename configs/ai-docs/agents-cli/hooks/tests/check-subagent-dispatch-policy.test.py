@@ -32,12 +32,12 @@ Fixture mirroring the pinned Explore agent.
 """
 
 TDD_CODER_AGENT = """---
-name: tdd-coder
+name: tdd-green-coder
 model: sonnet
 allowedModelOverrides: opus
 effort: medium
 ---
-Fixture mirroring the pinned tdd-coder agent.
+Fixture mirroring the pinned tdd-green-coder agent.
 """
 
 GENERAL_PURPOSE_AGENT = """---
@@ -100,24 +100,24 @@ class TestHappyPath:
 
         assert _decision(result) == "allow"
 
-    def test_should_allow_the_dispatch_when_subagent_type_is_tdd_coder_and_no_model_is_given_so_its_sonnet_default_binds(self, tmp_path):
-        _write_agent(tmp_path, "tdd-coder", TDD_CODER_AGENT)
+    def test_should_allow_the_dispatch_when_subagent_type_is_tdd_green_coder_and_no_model_is_given_so_its_sonnet_default_binds(self, tmp_path):
+        _write_agent(tmp_path, "tdd-green-coder", TDD_CODER_AGENT)
 
-        result = _run_guard({"subagent_type": "tdd-coder"}, tmp_path)
+        result = _run_guard({"subagent_type": "tdd-green-coder"}, tmp_path)
 
         assert _decision(result) == "allow"
 
-    def test_should_allow_the_dispatch_when_subagent_type_is_tdd_coder_and_the_model_is_the_opus_override_its_agent_file_declares(self, tmp_path):
-        _write_agent(tmp_path, "tdd-coder", TDD_CODER_AGENT)
+    def test_should_allow_the_dispatch_when_subagent_type_is_tdd_green_coder_and_the_model_is_the_opus_override_its_agent_file_declares(self, tmp_path):
+        _write_agent(tmp_path, "tdd-green-coder", TDD_CODER_AGENT)
 
-        result = _run_guard({"subagent_type": "tdd-coder", "model": "opus"}, tmp_path)
+        result = _run_guard({"subagent_type": "tdd-green-coder", "model": "opus"}, tmp_path)
 
         assert _decision(result) == "allow"
 
     def test_should_allow_the_dispatch_when_the_declared_override_is_named_as_a_full_model_id_rather_than_its_family_alias(self, tmp_path):
-        _write_agent(tmp_path, "tdd-coder", TDD_CODER_AGENT)
+        _write_agent(tmp_path, "tdd-green-coder", TDD_CODER_AGENT)
 
-        result = _run_guard({"subagent_type": "tdd-coder", "model": "claude-opus-5"}, tmp_path)
+        result = _run_guard({"subagent_type": "tdd-green-coder", "model": "claude-opus-5"}, tmp_path)
 
         assert _decision(result) == "allow"
 
@@ -294,10 +294,10 @@ class TestFailureScenarios:
 
         assert _decision(result) == "deny"
 
-    def test_should_deny_the_dispatch_when_subagent_type_is_tdd_coder_and_the_model_is_neither_its_sonnet_pin_nor_a_declared_override(self, tmp_path):
-        _write_agent(tmp_path, "tdd-coder", TDD_CODER_AGENT)
+    def test_should_deny_the_dispatch_when_subagent_type_is_tdd_green_coder_and_the_model_is_neither_its_sonnet_pin_nor_a_declared_override(self, tmp_path):
+        _write_agent(tmp_path, "tdd-green-coder", TDD_CODER_AGENT)
 
-        result = _run_guard({"subagent_type": "tdd-coder", "model": "haiku"}, tmp_path)
+        result = _run_guard({"subagent_type": "tdd-green-coder", "model": "haiku"}, tmp_path)
 
         assert _decision(result) == "deny"
 
@@ -383,9 +383,9 @@ class TestCodexHappyPath:
         assert _decision(result) == "allow"
 
     def test_should_allow_a_codex_spawn_of_a_sonnet_pinned_agent_given_the_opus_openai_model_when_its_agent_file_declares_an_opus_override(self, tmp_path):
-        _write_agent(tmp_path, "tdd-coder", TDD_CODER_AGENT)
+        _write_agent(tmp_path, "tdd-green-coder", TDD_CODER_AGENT)
 
-        result = _run_codex_guard({"agent_type": "tdd-coder", "model": CODEX_MODEL_MAP["opus"]}, tmp_path)
+        result = _run_codex_guard({"agent_type": "tdd-green-coder", "model": CODEX_MODEL_MAP["opus"]}, tmp_path)
 
         assert _decision(result) == "allow"
 
@@ -463,16 +463,16 @@ class TestCodexFailureScenarios:
         assert _decision(result) == "deny"
 
     def test_should_deny_a_codex_spawn_of_a_pinned_agent_given_the_haiku_openai_model_which_is_neither_its_pin_nor_an_override(self, tmp_path):
-        _write_agent(tmp_path, "tdd-coder", TDD_CODER_AGENT)
+        _write_agent(tmp_path, "tdd-green-coder", TDD_CODER_AGENT)
 
-        result = _run_codex_guard({"agent_type": "tdd-coder", "model": CODEX_MODEL_MAP["haiku"]}, tmp_path)
+        result = _run_codex_guard({"agent_type": "tdd-green-coder", "model": CODEX_MODEL_MAP["haiku"]}, tmp_path)
 
         assert _decision(result) == "deny"
 
     def test_should_deny_a_codex_spawn_of_a_pinned_agent_given_an_openai_model_no_claude_tier_maps_to(self, tmp_path):
-        _write_agent(tmp_path, "tdd-coder", TDD_CODER_AGENT)
+        _write_agent(tmp_path, "tdd-green-coder", TDD_CODER_AGENT)
 
-        result = _run_codex_guard({"agent_type": "tdd-coder", "model": "gpt-6.2-luna"}, tmp_path)
+        result = _run_codex_guard({"agent_type": "tdd-green-coder", "model": "gpt-6.2-luna"}, tmp_path)
 
         assert _decision(result) == "deny"
 
@@ -581,13 +581,13 @@ class TestAdvisorAvailability:
     @pytest.mark.parametrize("tool_name", ["Agent", "spawn_agent", "collaborationspawn_agent"])
     def test_should_deny_only_advisor_dispatches_when_the_policy_is_missing(self, tmp_path, tool_name):
         script = _install_guard_copy(tmp_path / "install", with_adapter=True, with_renderer=True)
-        _write_agent(tmp_path, "tdd-coder", TDD_CODER_AGENT)
+        _write_agent(tmp_path, "tdd-green-coder", TDD_CODER_AGENT)
 
         advisor = _run_advisor_dispatch(tmp_path, script, tool_name, "worker")
         if tool_name == "Agent":
-            other = _run_guard({"subagent_type": "tdd-coder"}, tmp_path, script)
+            other = _run_guard({"subagent_type": "tdd-green-coder"}, tmp_path, script)
         else:
-            other = _run_codex_guard({"agent_type": "tdd-coder"}, tmp_path, script, tool_name=tool_name)
+            other = _run_codex_guard({"agent_type": "tdd-green-coder"}, tmp_path, script, tool_name=tool_name)
 
         assert advisor.returncode == other.returncode == 0, (advisor.stderr, other.stderr)
         assert _decision(advisor) == "deny"
@@ -597,10 +597,10 @@ class TestAdvisorAvailability:
 
 class TestUnloadableDependency:
     def test_should_deny_a_claude_dispatch_naming_the_vendor_adapter_when_it_cannot_load(self, tmp_path):
-        _write_agent(tmp_path, "tdd-coder", TDD_CODER_AGENT)
+        _write_agent(tmp_path, "tdd-green-coder", TDD_CODER_AGENT)
         script = _install_guard_copy(tmp_path / "install", with_adapter=False, with_renderer=True)
 
-        result = _run_guard({"subagent_type": "tdd-coder"}, tmp_path, script=script)
+        result = _run_guard({"subagent_type": "tdd-green-coder"}, tmp_path, script=script)
 
         assert _decision(result) == "deny"
         assert VENDOR_ADAPTER_NAME in _deny_reason(result)

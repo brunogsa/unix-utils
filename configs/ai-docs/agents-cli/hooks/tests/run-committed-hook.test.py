@@ -1,12 +1,12 @@
 """pytest suite for run-committed-hook.py.
 
-tdd-coder.md wires its hooks through this launcher because
+tdd-green-coder.md wires its hooks through this launcher because
 ~/.claude links the working tree: an uncommitted half-edit
 to a hook would otherwise run in every live session.
 
 Each case builds a real git repo under tmp_path whose hook
 loads a sibling module by its own path, the way
-check-tdd-coder-commit-evidence.py does, commits it, then
+check-tdd-green-coder-commit-evidence.py does, commits it, then
 edits the working copy. Only the git binary is swapped or
 removed, and only in the cases that need git to fail.
 """
@@ -26,7 +26,7 @@ import pytest
 HOOKS_DIR = Path(__file__).resolve().parents[1]
 LAUNCHER = HOOKS_DIR / "run-committed-hook.py"
 AGENTS_CLI = HOOKS_DIR.parents[1] if HOOKS_DIR.name == "mutants" else HOOKS_DIR.parent
-AGENT_FILE = AGENTS_CLI / "agents" / "tdd-coder.md"
+AGENT_FILE = AGENTS_CLI / "agents" / "tdd-green-coder.md"
 
 HOOK_NAME = "check-example.py"
 HELPER_NAME = "example-helper.py"
@@ -313,10 +313,10 @@ class TestNoCommittedHook:
 
 def frontmatter_command(event: str) -> str:
     """The command wired under hooks: <event>: in
-    tdd-coder.md's frontmatter."""
+    tdd-green-coder.md's frontmatter."""
     frontmatter = AGENT_FILE.read_text(encoding="utf-8").split("---\n")[1]
     match = re.search(rf"^  {event}:\n(?:^ {{4,}}.*\n)*?^ +command: \"(.+)\"$", frontmatter, re.MULTILINE)
-    assert match, f"tdd-coder.md frontmatter wires no hooks: {event}: command"
+    assert match, f"tdd-green-coder.md frontmatter wires no hooks: {event}: command"
     return match.group(1)
 
 
@@ -324,8 +324,8 @@ class TestAgentFileWiring:
     @pytest.mark.parametrize(
         ("event", "hook_name", "payload"),
         [
-            ("PreToolUse", "check-tdd-coder-commit-evidence.py", pretooluse_payload()),
-            ("Stop", "check-tdd-coder-report-files.py", {**stop_payload(), "tool_name": "none"}),
+            ("PreToolUse", "check-tdd-green-coder-commit-evidence.py", pretooluse_payload()),
+            ("Stop", "check-tdd-green-coder-report-files.py", {**stop_payload(), "tool_name": "none"}),
         ],
         ids=["commit-evidence", "report-files"],
     )

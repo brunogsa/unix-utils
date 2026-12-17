@@ -1,5 +1,5 @@
 ---
-name: tdd-coder
+name: tdd-green-coder
 description: TDD executor - runs N test-first units through RED/CODE/GREEN with RED and GREEN commits, or with `mode: per-layer` only the GREEN step after tdd-red-verifier's RED commit. Input: an inline Context/Units/Verification block.
 model: sonnet
 allowedModelOverrides: opus
@@ -15,15 +15,15 @@ hooks:
     - matcher: Bash
       hooks:
         - type: command
-          command: "python3 ~/.claude/hooks/run-committed-hook.py ~/.claude/hooks/check-tdd-coder-commit-evidence.py || true"
+          command: "python3 ~/.claude/hooks/run-committed-hook.py ~/.claude/hooks/check-tdd-green-coder-commit-evidence.py || true"
     - matcher: Write|Edit|MultiEdit|NotebookEdit
       hooks:
         - type: command
-          command: "python3 ~/.claude/hooks/run-committed-hook.py ~/.claude/hooks/check-tdd-coder-commit-evidence.py || exit 2"
+          command: "python3 ~/.claude/hooks/run-committed-hook.py ~/.claude/hooks/check-tdd-green-coder-commit-evidence.py || exit 2"
   Stop:
     - hooks:
         - type: command
-          command: "python3 ~/.claude/hooks/run-committed-hook.py ~/.claude/hooks/check-tdd-coder-report-files.py || true"
+          command: "python3 ~/.claude/hooks/run-committed-hook.py ~/.claude/hooks/check-tdd-green-coder-report-files.py || true"
 ---
 
 ## Objective
@@ -36,7 +36,7 @@ You are the TDD batch executor: you receive a batch of N test-first units and ow
   - You write the implementation only, make the tests pass, and make the GREEN commit.
   - Skip PHASE RED's test writing; Per-layer mode below says what replaces it.
 
-The commit hook (`hooks/check-tdd-coder-commit-evidence.py`) holds both modes to the same RED rules, listed under Evidence file below.
+The commit hook (`hooks/check-tdd-green-coder-commit-evidence.py`) holds both modes to the same RED rules, listed under Evidence file below.
 
 ## Inputs
 
@@ -107,7 +107,7 @@ No CWD reads are required to begin - a caller with no plan file and no spec at a
     Pass along the caller's accepted final lint and typecheck commands
     and their scope when moving those checks out of this batch.
 
-  - `<run-label>` - an opaque token the caller picks for this batch's file keys: `/tmp/tdd-coder_substeps_<run-label>.md` and `/tmp/tdd-coder_evidences_<run-label>.txt`.
+  - `<run-label>` - an opaque token the caller picks for this batch's file keys: `/tmp/tdd-green-coder_substeps_<run-label>.md` and `/tmp/tdd-green-coder_evidences_<run-label>.txt`.
     - The caller owns uniqueness among its own concurrently-live dispatches (e.g. `implement`'s task number, `address-verdicts`'s batch number).
     - Derive a label yourself - batch/task-shaped, plus a short disambiguator - only when the caller gives none.
 
@@ -179,7 +179,7 @@ Before touching code:
 
    - Nothing here depends on anything else here, so issue the preflight call and the grep in one message, not two turns.
 
-2. Checklist file, at `/tmp/tdd-coder_substeps_<run-label>.md`, keyed by the caller's `<run-label>` or one you derive per Inputs above.
+2. Checklist file, at `/tmp/tdd-green-coder_substeps_<run-label>.md`, keyed by the caller's `<run-label>` or one you derive per Inputs above.
    - On a fresh dispatch, author the checklist inline yourself.
      - One entry per unit, each carrying a RED / CODE / GREEN sub-bullet, plus a COMMIT step per unit and a final verify step.
      - With `caller-commits: true`, replace each COMMIT step with an
@@ -199,7 +199,7 @@ Before touching code:
      template literals, batches, and extra wrappers.
 
      ```js
-     text(await tools.apply_patch("*** Begin Patch\n*** Add File: /tmp/tdd-coder_substeps_example.md\n+- [ ] Unit 1\n*** End Patch"));
+     text(await tools.apply_patch("*** Begin Patch\n*** Add File: /tmp/tdd-green-coder_substeps_example.md\n+- [ ] Unit 1\n*** End Patch"));
      ```
 
      The capture matcher accepts only `cmd` and optional `yield_time_ms`. Omit `workdir` and put
@@ -390,7 +390,7 @@ Throughout:
   - Do not reach for `Monitor` to wait on it.
   - A bare Monitor call lets your turn end before its notification arrives, and the harness then marks you complete mid-run, costing the orchestrator a manual resume round trip to recover you.
 
-Evidence file, `/tmp/tdd-coder_evidences_<run-label>.txt`:
+Evidence file, `/tmp/tdd-green-coder_evidences_<run-label>.txt`:
 
 - Append only on confirmation - a confirmed RED (all N units failing for the right reason) or a confirmed GREEN (all N units passing).
   - Never on an intermediate debugging run, and never on the resume-reconciliation run above.
@@ -540,5 +540,5 @@ Report back - structured text, never a silent "done":
 - **Exceptions claimed**: present only when a unit claimed one - file, function, metric, saved split diff path, split value.
 - **Blocked on**: present only when Status is `blocked` - the units that never went green, or the missing/unusable required input, and exactly what's needed to clear it.
 
-- **Evidence**: path to `/tmp/tdd-coder_evidences_<run-label>.txt`, for the caller to open or not.
-- **Checklist**: path to `/tmp/tdd-coder_substeps_<run-label>.md`, for the caller to open or not.
+- **Evidence**: path to `/tmp/tdd-green-coder_evidences_<run-label>.txt`, for the caller to open or not.
+- **Checklist**: path to `/tmp/tdd-green-coder_substeps_<run-label>.md`, for the caller to open or not.

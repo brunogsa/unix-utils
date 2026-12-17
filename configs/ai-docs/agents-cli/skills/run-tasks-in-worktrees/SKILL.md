@@ -133,7 +133,8 @@ Leave caller-created worktrees alone. They may hold material the user still need
 - A failure or block inside a set is that item's alone. Its siblings finish and merge normally, and the caller's retry and chain-abort rules apply exactly as in a sequential run.
 
 One thing does change meaning: an agent reading `git log <base-sha>..HEAD` for prior context finds it short or empty, since a sibling's commits sit on that sibling's own branch.
-Tell the agent so up front, or it chases the gap as a defect - `~/.claude/agents/tdd-coder.md` authors that for the agent this skill's first caller dispatches.
+
+Tell the agent so up front, or it chases the gap as a defect - `~/.claude/agents/tdd-green-coder.md` authors that for the agent this skill's first caller dispatches.
 
 ## Flowchart (human-facing)
 

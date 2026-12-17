@@ -25,10 +25,10 @@ Run `check` on the item's lock before the fix and again before the commit.
 
 ## Route the fix
 
-- A fix that changes only prose goes to `direct-coder` with that file's checker command, never to `tdd-coder`.
+- A fix that changes only prose goes to `direct-coder` with that file's checker command, never to `tdd-green-coder`.
   - The commit lands only after the checker command exits 0.
 
-- A fix that changes code goes to `tdd-coder`.
+- A fix that changes code goes to `tdd-green-coder`.
 
 ## Headroom budget
 
@@ -45,7 +45,7 @@ Before every attempt, run `check-machine-headroom.py --wait`.
 
 ## One retry
 
-An attempt fails when the fix exits 1, `tdd-coder` reports "blocked", or the fix subagent stalls 16 minutes past its last output (kill it).
+An attempt fails when the fix exits 1, `tdd-green-coder` reports "blocked", or the fix subagent stalls 16 minutes past its last output (kill it).
 
 - Retry a failed first attempt once.
 

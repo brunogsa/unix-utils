@@ -82,7 +82,7 @@ slice of subagent spend in usage telemetry and had no native turn cap.
 - [Instruction] Add `allowedModelOverrides:` to an agent file only when a minority of its dispatches genuinely need a tier the pin doesn't give, listing each by family alias.
   - [Why] The dispatch hook permits every listed override, so each alias authorizes future spend.
 
-  - [Example] `tdd-coder.md` pins `model: sonnet` for ordinary task execution and declares `allowedModelOverrides: opus` for the `[Harness]`-task dispatches AGENTS.md routes to it.
+  - [Example] `tdd-green-coder.md` pins `model: sonnet` for ordinary task execution and declares `allowedModelOverrides: opus` for the `[Harness]`-task dispatches AGENTS.md routes to it.
 
 - [Instruction] Add `allowedSubagents:` to an agent file only to carve out specific subagent types it may dispatch via `Agent`, listing each by `subagent_type`, instead of removing `Agent` from `disallowedTools` outright.
   - [Why] Removing Agent lifts the block for every subagent type it could dispatch; allowedSubagents: narrows it to named types.
@@ -102,7 +102,7 @@ slice of subagent spend in usage telemetry and had no native turn cap.
 It flags an empty `allowedSubagents:` list, and flags `allowedSubagents:` declared alongside a `disallowedTools:` that still contains `Agent` -- a contradiction where the carve-out can never fire because `Agent` itself is already blocked.
 The Stop-hook coverage described above applies here too; no separate instruction to run it.
 
-`tdd-coder.md` allows `Explore` for searches and `custom-advisor` for consultations.
+`tdd-green-coder.md` allows `Explore` for searches and `custom-advisor` for consultations.
 
 ## Descriptions
 
@@ -149,7 +149,7 @@ Any other exemption is a deliberate edit to that script's `DESC_BUDGET_EXEMPT` l
 - [Instruction] Name a model on a dispatch to a pinned agent type only when that file's `allowedModelOverrides:` lists it, and only for the dispatch that needs the other tier.
   - [Why] The guard accepts only the pin plus that list - a declared tier taken by habit spends higher on routine work.
 
-  - [Example] `agent(subAgent=tdd-coder, …)` runs its sonnet pin; `agent(subAgent=tdd-coder, …, model=opus)` is legal only because that file declares `allowedModelOverrides: opus`.
+  - [Example] `agent(subAgent=tdd-green-coder, …)` runs its sonnet pin; `agent(subAgent=tdd-green-coder, …, model=opus)` is legal only because that file declares `allowedModelOverrides: opus`.
 
 - [Instruction] State in each agent's file whether that agent may spawn a worker of its own.
   - [Why] CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH caps the chain at 4 - a spawning agent consumes one of the levels others share.

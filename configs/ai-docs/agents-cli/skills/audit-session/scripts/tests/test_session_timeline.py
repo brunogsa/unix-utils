@@ -1173,7 +1173,7 @@ class TestSessionTimeline(unittest.TestCase):
             ]})
             subagent_dir = os.path.join(tmp, "-Users-x-project", sid, "subagents")
             with open(os.path.join(subagent_dir, "agent-nomodelkey.meta.json"), "w") as fh:
-                json.dump({"agentType": "tdd-coder"}, fh)
+                json.dump({"agentType": "tdd-green-coder"}, fh)
             payload = self._build(tmp, sid)
 
         run = payload["agent_runs"][0]
@@ -1181,7 +1181,7 @@ class TestSessionTimeline(unittest.TestCase):
                           msg="the sidecar loaded fine but has no model key -- "
                               "the fallback must still fire, independent of "
                               "whether the sidecar itself loaded")
-        self.assertEqual(run["agent_type"], "tdd-coder",
+        self.assertEqual(run["agent_type"], "tdd-green-coder",
                           msg="agent_type still comes from the sidecar, unaffected "
                               "by the model fallback")
 
@@ -1223,11 +1223,11 @@ class TestSessionTimeline(unittest.TestCase):
             ]})
             subagent_dir = os.path.join(tmp, "-Users-x-project", sid, "subagents")
             with open(os.path.join(subagent_dir, "agent-fullmeta.meta.json"), "w") as fh:
-                json.dump({"agentType": "tdd-coder", "model": "opus"}, fh)
+                json.dump({"agentType": "tdd-green-coder", "model": "opus"}, fh)
             payload = self._build(tmp, sid)
 
         run = payload["agent_runs"][0]
-        self.assertEqual(run["agent_type"], "tdd-coder")
+        self.assertEqual(run["agent_type"], "tdd-green-coder")
         self.assertEqual(run["model"], "opus",
                           msg="a fully-populated sidecar must be used as-is, "
                               "never re-normalized or overridden by the "

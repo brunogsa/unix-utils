@@ -87,14 +87,18 @@ Bash to run the suite commands and save their output. Read/Edit to diagnose and 
      - It never counts as fixed, however clean the current run reads.
      - Report it the same way, and never let its disappearance shrink what step 8's verdict counts as red.
 
-7. For each batch-caused failure, fix it directly rather than dispatching `tdd-coder`.
-   This looks like a TDD violation and is not.
-   For a regression, the already-failing test IS the RED step - it exists and is red before you touch any code.
-   Going straight to a GREEN-only fix from there preserves RED-GREEN discipline rather than skipping it.
-   Handing it to a fresh `tdd-coder` would re-pay the whole diagnostic context you already hold from steps 3-4.
+7. For each batch-caused failure, fix it directly rather than dispatching `tdd-green-coder`. This looks like a TDD violation and is not.
+
+   For a regression, the already-failing test IS the RED step - it exists and is red before you touch any code. Going straight to a GREEN-only fix from there preserves RED-GREEN discipline rather than skipping it.
+
+   Handing it to a fresh `tdd-green-coder` would re-pay the whole diagnostic context you already hold from steps 3-4.
+
    Follow `debug-standards`: reproduce with the failing test itself, trace to root cause, fix the minimal code, never the test.
+
    Re-run the full suite + lint after each fix and re-extract signatures - a fix nobody re-ran full-suite is a claim, not a green repo.
+
    On success, commit that one fix on its own, naming the failure it closed.
+
    If one signature is still red after 3 fix-and-rerun cycles, stop attempting it and carry it into the surviving red set instead of continuing to loop.
 
 8. Compute the verdict from what remains red after step 7:

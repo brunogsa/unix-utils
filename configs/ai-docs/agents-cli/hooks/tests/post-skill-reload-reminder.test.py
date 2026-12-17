@@ -69,7 +69,7 @@ class TestWhoIsReminded:
         assert emitted_directive(result) == ""
 
     def test_reminds_a_main_session_started_with_the_agent_flag_to_reload_its_skills(self, hook, transcript):
-        result = hook(compact_payload(transcript(IMPLEMENT_LOAD), agent_type="tdd-coder"))
+        result = hook(compact_payload(transcript(IMPLEMENT_LOAD), agent_type="tdd-green-coder"))
 
         assert "Skills loaded this session (from the transcript): implement." in emitted_directive(result)
 

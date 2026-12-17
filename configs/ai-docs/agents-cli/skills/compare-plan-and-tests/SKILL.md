@@ -110,7 +110,7 @@ Rules the schema depends on:
   - A test the plan declared is not optional, so there is no judgment call to make.
 
 - The unplanned-tests finding is one per run, listing every unplanned test, at fixed severity `[Nit]`.
-  - Its title is exactly `Unplanned tests added by the branch`, which `get-test-sdd-dispatch-list.py` matches to keep it away from `tdd-coder`.
+  - Its title is exactly `Unplanned tests added by the branch`, which `get-test-sdd-dispatch-list.py` matches to keep it away from `tdd-green-coder`.
   - The gate is the `Gate: <name>` trailer value the script returns, and `gate unknown` when it has none.
   - Zero unplanned tests → write no such finding and no learning record.
   - After validating the verdict, the caller or coordinator pipes one JSON record per listed unplanned test to `~/unix-utils/configs/ai-docs/agents-cli/scripts/append-learning-record.py` on stdin.

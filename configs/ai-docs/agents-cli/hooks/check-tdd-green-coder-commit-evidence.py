@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# check-tdd-coder-commit-evidence.py - deny a tdd-coder Bash
+# check-tdd-green-coder-commit-evidence.py - deny a tdd-green-coder Bash
 #   call that may run a git commit until its run's evidence
 #   file holds a RED entry followed by a GREEN entry.
 #
@@ -83,12 +83,12 @@
 # or by a path part starting with a bare * or ?, names that
 # screen and its rewrite before the evidence it lacks.
 #
-# Usage (tdd-coder frontmatter PreToolUse Bash hook):
-#   check-tdd-coder-commit-evidence.py
+# Usage (tdd-green-coder frontmatter PreToolUse Bash hook):
+#   check-tdd-green-coder-commit-evidence.py
 #
 # stdin: the PreToolUse hook payload, as JSON
 # reads: the agent's own JSONL transcript, for the run label,
-#   and /tmp/tdd-coder_evidences_<run-label>.txt
+#   and /tmp/tdd-green-coder_evidences_<run-label>.txt
 #
 # stdout: a PreToolUse deny decision as JSON when a possible
 #   commit lacks that evidence; nothing otherwise
@@ -124,7 +124,7 @@
 # command, so only one outside them is screened as one.
 #
 # A script committed and unchanged since is trusted, so
-# tdd-coder's own preflight scripts never count.
+# tdd-green-coder's own preflight scripts never count.
 #
 # A prose-only call needs no evidence, since prose has no
 # behavior to test. It stages only literal .md or .txt files,
@@ -199,14 +199,14 @@ is_plain_search = command_screen.is_plain_search
 
 FILE_EDIT_PATH_KEYS = {"Write": "file_path", "Edit": "file_path", "MultiEdit": "file_path", "NotebookEdit": "notebook_path"}
 
-EVIDENCE_PATH = "/tmp/tdd-coder_evidences_{label}.txt"
+EVIDENCE_PATH = "/tmp/tdd-green-coder_evidences_{label}.txt"
 RED_HEADER = "=== RED <timestamp> ==="
 NEVER_RED_HEADER = "=== NEVER-RED <timestamp> <reason> ==="
 GREEN_HEADER = "=== GREEN <timestamp> ==="
 
 # Labels are plain tokens, so a test source's f-string such as
 # {RUN_LABEL} or a * glob never reads as a run label.
-RUN_FILE_LABEL = re.compile(r"/tmp/tdd-coder_(?:substeps|evidences)_([A-Za-z0-9._-]+?)\.(?:md|txt)\b")
+RUN_FILE_LABEL = re.compile(r"/tmp/tdd-green-coder_(?:substeps|evidences)_([A-Za-z0-9._-]+?)\.(?:md|txt)\b")
 
 SAFE_AGENT_ID = re.compile(r"[A-Za-z0-9_-]+")
 
@@ -364,7 +364,7 @@ def get_evidence_problem(evidence_path: Path, command: str, cwd: str | None) -> 
 
 def print_deny(problem: str, vendor: str) -> None:
     reason = (
-        f"{problem}. tdd-coder commits only after its evidence file holds a confirmed {RED_HEADER} entry, "
+        f"{problem}. tdd-green-coder commits only after its evidence file holds a confirmed {RED_HEADER} entry, "
         f"with a non-zero `exit: <code>` line, or for a commit of test files only a {NEVER_RED_HEADER} "
         f"entry, followed by a confirmed {GREEN_HEADER} entry, appended as each run is read, "
         f"never reconstructed afterwards. {SCREEN_GUIDANCE}. {get_prose_guidance(vendor)}."
@@ -520,7 +520,7 @@ def screen_file_edit_for_pin_store_only(payload: dict) -> int:
     return 0
 
 
-def get_tdd_coder_command(payload: dict | None) -> str | None:
+def get_tdd_green_coder_command(payload: dict | None) -> str | None:
     if not is_gated_agent_call(payload):
         return None
     tool_input = payload.get("tool_input")
@@ -541,7 +541,7 @@ def main() -> int:
     payload = read_payload()
     if is_file_edit_call(payload):
         return screen_file_edit_for_pin_store_only(payload)
-    command = get_tdd_coder_command(payload)
+    command = get_tdd_green_coder_command(payload)
     if payload is None or command is None:
         return 0
 

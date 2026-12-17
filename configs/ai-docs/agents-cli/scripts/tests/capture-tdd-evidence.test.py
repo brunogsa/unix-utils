@@ -1,5 +1,5 @@
 """Tests for scripts/capture-tdd-evidence.py, the script a
-tdd-coder runs its Verification through so the evidence entry is
+tdd-green-coder runs its Verification through so the evidence entry is
 written by the run itself, never typed by hand.
 
 Each test runs the script in a subprocess with a label unique to
@@ -24,7 +24,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 SCRIPT = SCRIPTS_DIR / "capture-tdd-evidence.py"
 
 LABEL = f"pytest-capture-evidence-{os.getpid()}"
-EVIDENCE = Path(f"/tmp/tdd-coder_evidences_{LABEL}.txt")
+EVIDENCE = Path(f"/tmp/tdd-green-coder_evidences_{LABEL}.txt")
 FAILING_RUN = "echo '2 failed, 7 passed in 0.41s'; exit 3"
 PASSING_RUN = "echo '9 passed in 0.38s'"
 DATE_HEADER = re.compile(r"^=== (RED|GREEN|NEVER-RED) ([A-Z][a-z]{2} [A-Z][a-z]{2} +\d{1,2} \d{2}:\d{2}:\d{2} [+-]\d{4} \d{4})")

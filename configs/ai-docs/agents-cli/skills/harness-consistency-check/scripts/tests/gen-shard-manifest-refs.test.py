@@ -30,20 +30,20 @@ def files_matching(output, slug, fragment):
 class TestDispatchedAgents:
     def test_should_include_an_agent_the_skill_dispatches_by_name(self, tmp_path):
         repo = new_fixture(tmp_path)
-        write_skill(repo, "demo-skill", "Dispatch: agent(subAgent=tdd-coder, title=Do it)\n")
-        write_agent(repo, "tdd-coder")
+        write_skill(repo, "demo-skill", "Dispatch: agent(subAgent=tdd-green-coder, title=Do it)\n")
+        write_agent(repo, "tdd-green-coder")
         write_agent(repo, "unrelated-agent")
 
         output = run_on_fixture(tmp_path, repo).stdout
 
         assert files_matching(output, "demo-skill", "agents/") == [
-            f"{claude_root(repo)}/agents/tdd-coder.md",
+            f"{claude_root(repo)}/agents/tdd-green-coder.md",
         ]
 
     def test_should_leave_out_an_agent_the_skill_never_dispatches(self, tmp_path):
         repo = new_fixture(tmp_path)
-        write_skill(repo, "demo-skill", "Dispatch: agent(subAgent=tdd-coder, title=Do it)\n")
-        write_agent(repo, "tdd-coder")
+        write_skill(repo, "demo-skill", "Dispatch: agent(subAgent=tdd-green-coder, title=Do it)\n")
+        write_agent(repo, "tdd-green-coder")
         write_agent(repo, "unrelated-agent")
 
         output = run_on_fixture(tmp_path, repo).stdout
@@ -64,13 +64,13 @@ class TestDispatchedAgents:
         write_skill(repo, "demo-skill", "Demo skill body.\n")
         write_skill_file(
             repo, "demo-skill", "scripts/__pycache__/stale.txt",
-            "agent(subAgent=tdd-coder, title=Do it)\n",
+            "agent(subAgent=tdd-green-coder, title=Do it)\n",
         )
-        write_agent(repo, "tdd-coder")
+        write_agent(repo, "tdd-green-coder")
 
         output = run_on_fixture(tmp_path, repo).stdout
 
-        assert files_matching(output, "demo-skill", "agents/tdd-coder.md") == []
+        assert files_matching(output, "demo-skill", "agents/tdd-green-coder.md") == []
 
 
 class TestCrossReferences:

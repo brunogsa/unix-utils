@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-# check-tdd-coder-report-files.py - block a tdd-coder stop whose
+# check-tdd-green-coder-report-files.py - block a tdd-green-coder stop whose
 #   report does not name an existing, non-empty checklist and
 #   evidence file.
 #
-# Usage (tdd-coder frontmatter Stop hook, run as SubagentStop):
-#   check-tdd-coder-report-files.py
+# Usage (tdd-green-coder frontmatter Stop hook, run as SubagentStop):
+#   check-tdd-green-coder-report-files.py
 #
 # stdin: the SubagentStop hook payload, as JSON
 # reads: the JSONL transcript at agent_transcript_path, when
@@ -21,16 +21,16 @@ import sys
 from collections.abc import Iterator
 from pathlib import Path
 
-AGENT_TYPE = "tdd-coder"
+AGENT_TYPE = "tdd-green-coder"
 HANDBACK_TOOL = "SubagentHandback"
-CHECKLIST_TEMPLATE = "/tmp/tdd-coder_substeps_<run-label>.md"
-EVIDENCE_TEMPLATE = "/tmp/tdd-coder_evidences_<run-label>.txt"
+CHECKLIST_TEMPLATE = "/tmp/tdd-green-coder_substeps_<run-label>.md"
+EVIDENCE_TEMPLATE = "/tmp/tdd-green-coder_evidences_<run-label>.txt"
 
 # The label stops at whitespace, quotes, backticks, brackets and
 # slashes, so markdown around a path never joins the label.
 LABEL = r"[^\s`'\"()<>\[\]/]+?"
-CHECKLIST_PATTERN = re.compile(rf"/tmp/tdd-coder_substeps_{LABEL}\.md")
-EVIDENCE_PATTERN = re.compile(rf"/tmp/tdd-coder_evidences_{LABEL}\.txt")
+CHECKLIST_PATTERN = re.compile(rf"/tmp/tdd-green-coder_substeps_{LABEL}\.md")
+EVIDENCE_PATTERN = re.compile(rf"/tmp/tdd-green-coder_evidences_{LABEL}\.txt")
 
 
 def read_payload() -> dict | None:
@@ -148,7 +148,7 @@ def main() -> int:
     report = get_report(payload)
     if report is None:
         print_block(
-            "tdd-coder's stop hook could not read the final report: the payload carries no "
+            "tdd-green-coder's stop hook could not read the final report: the payload carries no "
             "last_assistant_message and the agent transcript holds no SubagentHandback message "
             "or assistant text, so the checklist and evidence file went unchecked. "
             f"Make sure both run files exist and are non-empty ({CHECKLIST_TEMPLATE} and "
@@ -163,10 +163,10 @@ def main() -> int:
         return 0
 
     print_block(
-        "tdd-coder must keep both run files and name them in its report: "
+        "tdd-green-coder must keep both run files and name them in its report: "
         + "; ".join(problems)
         + f". Write the missing file, then make the report end naming both paths, "
-        f"per tdd-coder.md's Evidence ({EVIDENCE_TEMPLATE}) and Checklist ({CHECKLIST_TEMPLATE}) lines."
+        f"per tdd-green-coder.md's Evidence ({EVIDENCE_TEMPLATE}) and Checklist ({CHECKLIST_TEMPLATE}) lines."
     )
     return 0
 

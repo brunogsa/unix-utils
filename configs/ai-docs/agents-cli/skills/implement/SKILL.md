@@ -289,7 +289,7 @@ Per task, as it becomes the active one - the only orchestrator work between two 
 
 **The checklist file is the subagent's, end to end.** The orchestrator supplies only the `<run-label>` key that names it.
 
-On a tdd-coder-lane task (§4.0), that key becomes the checklist path `/tmp/tdd-coder_substeps_<run-label>.md`, per §4.1 - path, contents, and re-dispatch resume live in `~/.claude/agents/tdd-coder.md`; edit that file and this section together.
+On a tdd-green-coder-lane task (§4.0), that key becomes the checklist path `/tmp/tdd-green-coder_substeps_<run-label>.md`, per §4.1 - path, contents, and re-dispatch resume live in `~/.claude/agents/tdd-green-coder.md`; edit that file and this section together.
 
 A direct-coder-lane task has none: `direct-coder.md` runs no cycle to log.
 
@@ -301,9 +301,9 @@ When a helper or drift surfaces mid-task, the subagent inserts new RED-GREEN lin
 
 ### 4.0. Pick the lane, per task
 
-Run `/read-plan-tasks planned-tests <plan-path> <task-N>` before dispatch: non-empty stdout routes to `tdd-coder` (§4.1), empty to [`direct-coder`](references/direct-coder-dispatch.md). [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) gives the rationale.
+Run `/read-plan-tasks planned-tests <plan-path> <task-N>` before dispatch: non-empty stdout routes to `tdd-green-coder` (§4.1), empty to [`direct-coder`](references/direct-coder-dispatch.md). [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) gives the rationale.
 
-A tdd-coder-lane task runs one `tdd-coder` dispatch by default. When its plan entry sets `tdd-mode: per-layer`, run [`references/per-layer-tdd-dispatch.md`](references/per-layer-tdd-dispatch.md) instead: three dispatches per layer, with RED judged by `tdd-red-verifier`, never by you.
+A tdd-green-coder-lane task runs one `tdd-green-coder` dispatch by default. When its plan entry sets `tdd-mode: per-layer`, run [`references/per-layer-tdd-dispatch.md`](references/per-layer-tdd-dispatch.md) instead: three dispatches per layer, with RED judged by `tdd-red-verifier`, never by you.
 
 When the plan's header sets `tdd-mode: top-down`, run [`references/top-down-tdd-dispatch.md`](references/top-down-tdd-dispatch.md): each TAC starts with a RED e2e test, then layers outside-in.
 
@@ -323,18 +323,18 @@ Before the first dispatch that needs it, load [`references/coder-metrics-check.m
 
 Both coders run `comment-gatekeeper` before every commit that adds a comment; [`references/comment-gate.md`](references/comment-gate.md) covers what its verdict means for acceptance.
 
-The subagent's own agent file, `tdd-coder.md` or `direct-coder.md`, owns the per-task lifecycle; the prompt pushes only the per-task data below.
+The subagent's own agent file, `tdd-green-coder.md` or `direct-coder.md`, owns the per-task lifecycle; the prompt pushes only the per-task data below.
 
-### 4.1. Context contract - tdd-coder lane
+### 4.1. Context contract - tdd-green-coder lane
 
 For a TDD dispatch, follow `references/tdd-dispatch-inputs.md`.
 ### 4.2. Mid-execution design forks - the subagent never spawns a reviewer
 
-`tdd-coder.md` owns how it resolves a fork the plan didn't pre-decide; only the outcome reaches you (§4.4) - a **soft** fork as a Deviation, a rare **hard** one as `blocked`.
+`tdd-green-coder.md` owns how it resolves a fork the plan didn't pre-decide; only the outcome reaches you (§4.4) - a **soft** fork as a Deviation, a rare **hard** one as `blocked`.
 
 ### 4.3. Routing mid-execution discoveries
 
-Anything outside the task's core work routes through three channels `tdd-coder.md` defines: **Drift** (fix in place), **abstract-in-place** (dissolve into the code), **Scout** (leave it, return it) - `direct-coder.md` shares only Drift and Scout.
+Anything outside the task's core work routes through three channels `tdd-green-coder.md` defines: **Drift** (fix in place), **abstract-in-place** (dissolve into the code), **Scout** (leave it, return it) - `direct-coder.md` shares only Drift and Scout.
 
 **Only Scouts and Deviations need you**: route each by kind per [`references/unplanned-addition-routing.md`](references/unplanned-addition-routing.md).
 
@@ -436,7 +436,7 @@ On a stacked run each task heading also carries a layer `**Branch**:` field, wri
 
 The **subagent** produces the commits: a task lands **at least 1 commit**.
 
-tdd-coder lane: RED + GREEN share one commit; a refactor lands as its own, per `commit-standards`. direct-coder lane: one commit per logical change, per `direct-coder.md`.
+tdd-green-coder lane: RED + GREEN share one commit; a refactor lands as its own, per `commit-standards`. direct-coder lane: one commit per logical change, per `direct-coder.md`.
 
 Scouts are never committed by the subagent - they route to the orchestrator per §4.3.
 

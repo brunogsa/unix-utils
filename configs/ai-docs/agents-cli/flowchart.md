@@ -266,7 +266,7 @@ flowchart TB
     implement["implement"]
     planner["read-plan-tasks"]
     runner["run-tasks-in-worktrees"]
-    worker[["tdd-coder"]]
+    worker[["tdd-green-coder"]]
     evidence[("Worker evidence report and linked proof")]
     local[("Delivery checkout copies")]
     report[("delivery-report_#lt;slug#gt;.md")]
@@ -324,7 +324,7 @@ The `refactor` agent also names a `refactor` skill. Its corresponding skill entr
 ```mermaid
 flowchart TB
     n1["implement"]
-    n2[["tdd-coder"]]
+    n2[["tdd-green-coder"]]
     n3[["direct-coder"]]
     n4[["repo-green-runner"]]
     n5["address-pr-comments"]
@@ -353,7 +353,7 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-    n1[["tdd-coder"]]
+    n1[["tdd-green-coder"]]
     n2["test-driven-development"]
     n3["test-standards"]
     n4["code-standards"]
@@ -708,11 +708,11 @@ flowchart TB
     n4[["spec-reviewer"]]
     n5[["test-reviewer"]]
     n6[["performance-check-auditor"]]
-    n7[["tdd-coder"]]
+    n7[["tdd-green-coder"]]
     n8{{"run-committed-hook.py"}}
     n9[/"Codex Bash PreToolUse"/]
-    n10{{"check-tdd-coder-commit-evidence.py"}}
-    n11{{"check-tdd-coder-report-files.py"}}
+    n10{{"check-tdd-green-coder-commit-evidence.py"}}
+    n11{{"check-tdd-green-coder-report-files.py"}}
     n12[["mermaid-fixer"]]
     n13["mmdc"]
     n14[["markdown-standards-fixer"]]
@@ -724,7 +724,7 @@ flowchart TB
     n5 -->|"Gates Write, Edit and Bash at PreToolUse"| n2
     n6 -->|"Gates Write, Edit and Bash at PreToolUse"| n2
     n7 -->|"Claude Bash PreToolUse and Stop run committed checks"| n8
-    n9 -->|"Runs the commit gate scoped to tdd-coder"| n8
+    n9 -->|"Runs the commit gate scoped to tdd-green-coder"| n8
     n8 -->|"Uses the committed gate to verify test-cycle stamps at commit"| n10
     n8 -->|"On Claude Stop, verifies evidence file placement and reporting"| n11
     n12 -->|"Claude Bash PreToolUse allows rendering"| n13
@@ -1248,7 +1248,7 @@ Nine Claude source definitions explicitly allow `custom-advisor` in `allowedSuba
 
 ```mermaid
 flowchart TB
-    n1[["tdd-coder"]]
+    n1[["tdd-green-coder"]]
     n2[["custom-advisor"]]
     n3[["direct-coder"]]
     n4[["repo-green-runner"]]

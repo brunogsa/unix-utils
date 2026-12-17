@@ -13,15 +13,15 @@ import pytest
 
 @pytest.fixture
 def hook():
-    path = Path(__file__).resolve().parents[1] / "check-tdd-coder-commit-evidence.py"
-    spec = importlib.util.spec_from_file_location("check-tdd-coder-commit-evidence", path)
+    path = Path(__file__).resolve().parents[1] / "check-tdd-green-coder-commit-evidence.py"
+    spec = importlib.util.spec_from_file_location("check-tdd-green-coder-commit-evidence", path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-@pytest.mark.parametrize("agent_type", ["tdd-coder", "tdd-red-verifier"])
+@pytest.mark.parametrize("agent_type", ["tdd-green-coder", "tdd-red-verifier"])
 def test_a_check_failure_produces_a_denial_with_the_error(hook, monkeypatch, capsys, agent_type):
     def fail(*_):
         raise OSError("evidence file unreadable")
@@ -37,7 +37,7 @@ def test_a_check_failure_produces_a_denial_with_the_error(hook, monkeypatch, cap
 
 
 def test_gated_calls_ignore_payloads_without_a_command(hook, monkeypatch, capsys):
-    payload = {"agent_type": "tdd-coder", "tool_name": "Bash", "tool_input": {"command": 7}}
+    payload = {"agent_type": "tdd-green-coder", "tool_name": "Bash", "tool_input": {"command": 7}}
     monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
 
     assert hook.main() == 0
@@ -49,7 +49,7 @@ def test_does_not_require_commit_evidence_for_reading_notes_or_running_tests(
     hook, tmp_path, monkeypatch, capsys, command,
 ):
     payload = {
-        "agent_type": "tdd-coder",
+        "agent_type": "tdd-green-coder",
         "tool_name": "Bash",
         "tool_input": {"command": command},
         "cwd": str(tmp_path),
@@ -72,7 +72,7 @@ def test_does_not_require_commit_evidence_for_a_script_that_prints_a_preview(
         command = f"cd {shlex.quote(str(directory))} && {command}"
     (directory / "preview.sh").write_text("printf 'preview ready\\n'\n", encoding="utf-8")
     payload = {
-        "agent_type": "tdd-coder",
+        "agent_type": "tdd-green-coder",
         "tool_name": "Bash",
         "tool_input": {"command": command},
         "cwd": str(tmp_path),
@@ -104,7 +104,7 @@ def test_git_status_and_prose_updates_do_not_need_evidence_in_the_call_checkout(
     subprocess.run(["git", "init", "-q", "--template=", str(tmp_path)], check=True)
     (tmp_path / "notes.md").write_text("Release notes\n", encoding="utf-8")
     payload = {
-        "agent_type": "tdd-coder",
+        "agent_type": "tdd-green-coder",
         "tool_name": "Bash",
         "tool_input": {"command": command},
         "cwd": str(tmp_path),
@@ -116,7 +116,7 @@ def test_git_status_and_prose_updates_do_not_need_evidence_in_the_call_checkout(
 
 
 def test_capture_screen_denial_explains_why_the_capture_must_run_alone(hook, monkeypatch, capsys):
-    payload = {"agent_type": "tdd-coder", "tool_name": "Bash", "tool_input": {"command": "capture"}}
+    payload = {"agent_type": "tdd-green-coder", "tool_name": "Bash", "tool_input": {"command": "capture"}}
     monkeypatch.setattr(hook.capture_calls, "runs_capture_in_pipe_or_chain", lambda _: True)
     monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
 
@@ -134,7 +134,7 @@ def test_loads_each_checkouts_own_package_and_reuses_it(hook, tmp_path, monkeypa
             package_dir = checkout / "lib" / "tdd_commit_evidence"
             package_dir.mkdir(parents=True)
             (package_dir / "__init__.py").write_text(f"CHECKOUT = {checkout_name!r}\n")
-            monkeypatch.setattr(hook, "__file__", str(checkout / "check-tdd-coder-commit-evidence.py"))
+            monkeypatch.setattr(hook, "__file__", str(checkout / "check-tdd-green-coder-commit-evidence.py"))
 
             package = hook.load_evidence_package()
             packages.append(package)
@@ -149,7 +149,7 @@ def test_loads_each_checkouts_own_package_and_reuses_it(hook, tmp_path, monkeypa
 
 
 def test_reports_the_package_path_when_python_cannot_load_it(hook, tmp_path, monkeypatch):
-    monkeypatch.setattr(hook, "__file__", str(tmp_path / "check-tdd-coder-commit-evidence.py"))
+    monkeypatch.setattr(hook, "__file__", str(tmp_path / "check-tdd-green-coder-commit-evidence.py"))
     monkeypatch.setattr(hook.importlib.util, "spec_from_file_location", lambda *_: None)
 
     with pytest.raises(ImportError, match="cannot load commit evidence checks from") as failure:
@@ -223,14 +223,14 @@ def screen_commit(hook, tmp_path, monkeypatch, capsys):
         transcript = tmp_path / "agent.jsonl"
         transcript.write_text("".join(json.dumps(record) + "\n" for record in records))
         payload = {
-            "agent_type": "tdd-coder",
+            "agent_type": "tdd-green-coder",
             "tool_name": "Bash",
             "tool_input": {"command": "git commit -m 'test: check blank rows'"},
             "cwd": str(tmp_path),
             transcript_key: str(transcript),
             **payload_fields,
         }
-        monkeypatch.setattr(hook, "EVIDENCE_PATH", str(tmp_path / "tdd-coder_evidences_{label}.txt"))
+        monkeypatch.setattr(hook, "EVIDENCE_PATH", str(tmp_path / "tdd-green-coder_evidences_{label}.txt"))
         monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
 
         assert hook.main() == 0
@@ -248,7 +248,7 @@ def checklist_write(*labels):
             "content": [
                 {
                     "type": "tool_use", "name": "Write",
-                    "input": {"file_path": f"/tmp/tdd-coder_substeps_{label}.md"},
+                    "input": {"file_path": f"/tmp/tdd-green-coder_substeps_{label}.md"},
                 }
                 for label in labels
             ],
@@ -259,11 +259,11 @@ def checklist_write(*labels):
 def test_reports_the_missing_evidence_file_for_a_claude_agent(screen_commit):
     reason = screen_commit([checklist_write("blank-rows")], "agent_transcript_path")
 
-    assert "tdd-coder_evidences_blank-rows.txt does not exist" in reason
+    assert "tdd-green-coder_evidences_blank-rows.txt does not exist" in reason
 
 
 def codex_checklist_write():
-    patch = "*** Begin Patch\n*** Add File: /tmp/tdd-coder_substeps_blank-rows.md\n+Check blank rows\n*** End Patch"
+    patch = "*** Begin Patch\n*** Add File: /tmp/tdd-green-coder_substeps_blank-rows.md\n+Check blank rows\n*** End Patch"
     return {
         "type": "response_item",
         "payload": {
@@ -276,15 +276,15 @@ def codex_checklist_write():
 def test_reports_the_missing_evidence_file_for_a_codex_agent(screen_commit):
     reason = screen_commit([codex_checklist_write()], "transcript_path", turn_id="blank-rows")
 
-    assert "tdd-coder_evidences_blank-rows.txt does not exist" in reason
+    assert "tdd-green-coder_evidences_blank-rows.txt does not exist" in reason
 
 
 def test_lists_each_label_when_one_agent_writes_two_checklists(screen_commit):
     reason = screen_commit([checklist_write("blank-rows", "headers")], "agent_transcript_path")
 
     assert "file writes name 2 run labels" in reason
-    assert "tdd-coder_evidences_blank-rows.txt" in reason
-    assert "tdd-coder_evidences_headers.txt" in reason
+    assert "tdd-green-coder_evidences_blank-rows.txt" in reason
+    assert "tdd-green-coder_evidences_headers.txt" in reason
 
 
 @pytest.mark.parametrize(
@@ -301,7 +301,7 @@ def test_ambiguous_shell_input_names_its_screen_before_the_missing_evidence(
         [checklist_write("blank-rows")], "agent_transcript_path", tool_input={"command": command},
     )
 
-    assert "tdd-coder_evidences_blank-rows.txt does not exist" in reason
+    assert "tdd-green-coder_evidences_blank-rows.txt does not exist" in reason
     assert reason.startswith(diagnostic)
 
 
@@ -320,7 +320,7 @@ def test_checks_the_age_and_capture_of_a_complete_evidence_file(
         **checklist_write("blank-rows"),
         "timestamp": "2009-12-31T23:59:59Z",
     }
-    evidence = tmp_path / "tdd-coder_evidences_blank-rows.txt"
+    evidence = tmp_path / "tdd-green-coder_evidences_blank-rows.txt"
     evidence.write_text(
         "=== RED 2009-12-31T23:59:59Z ===\nexit: 1\n"
         "=== GREEN 2010-01-01T00:00:00Z ===\nexit: 0\n",
@@ -338,7 +338,7 @@ def test_checks_the_age_and_capture_of_a_complete_evidence_file(
 def test_unstamped_never_red_evidence_is_reported_after_validating_the_staged_tests(
     tmp_path, screen_commit,
 ):
-    evidence = tmp_path / "tdd-coder_evidences_blank-rows.txt"
+    evidence = tmp_path / "tdd-green-coder_evidences_blank-rows.txt"
     evidence.write_text(
         "=== NEVER-RED 2009-12-31T23:59:59Z covers existing behavior ===\nexit: 0\n"
         "=== GREEN 2010-01-01T00:00:00Z ===\nexit: 0\n",
@@ -357,7 +357,7 @@ def test_unstamped_never_red_evidence_is_reported_after_validating_the_staged_te
 
 def test_unstamped_codex_evidence_includes_process_polling_guidance(tmp_path, screen_commit):
     record = {**codex_checklist_write(), "timestamp": "2009-12-31T23:59:59Z"}
-    evidence = tmp_path / "tdd-coder_evidences_blank-rows.txt"
+    evidence = tmp_path / "tdd-green-coder_evidences_blank-rows.txt"
     evidence.write_text("=== RED 2010-01-01T00:00:00Z ===\nexit: 1\n", encoding="utf-8")
 
     reason = screen_commit([record], "transcript_path", turn_id="blank-rows")
@@ -379,7 +379,7 @@ def red_capture(hook, tmp_path, monkeypatch):
 
     log_digest = hashlib.sha256(output.encode()).hexdigest()
     entry = f"=== RED 2010-01-01T00:00:00Z ===\nlog-sha256: {log_digest}\nexit: 1\n{output}"
-    evidence = tmp_path / "tdd-coder_evidences_blank-rows.txt"
+    evidence = tmp_path / "tdd-green-coder_evidences_blank-rows.txt"
     evidence.write_text(entry, encoding="utf-8")
     stamp_lib = hook.captured_evidence.stamp_lib
     stamp = stamp_lib.format_stamp_line("RED", stamp_lib.get_entry_digest(entry))
@@ -429,7 +429,7 @@ def test_red_verifier_records_the_digest_and_path_of_its_validated_log(
     test_file = tmp_path / "test_parser.py"
     test_file.write_text("def test_reads_integer(): ...\n", encoding="utf-8")
     os.utime(test_file, (0, 0))
-    monkeypatch.setattr(hook, "EVIDENCE_PATH", str(tmp_path / "tdd-coder_evidences_{label}.txt"))
+    monkeypatch.setattr(hook, "EVIDENCE_PATH", str(tmp_path / "tdd-green-coder_evidences_{label}.txt"))
     store_dir = tmp_path / "pins"
     monkeypatch.setenv(hook.red_proof.RED_PIN_DIR_ENV, str(store_dir))
     payload = {
