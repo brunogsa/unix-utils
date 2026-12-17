@@ -447,6 +447,7 @@ class TestSessionAuditRendererHighlights(unittest.TestCase):
         html_text = rsa.render_audit_html({}, {}, _narrative_fixture())
 
         self.assertNotIn("<h2>Highlights</h2>", html_text)
+        self.assertRegex(html_text, r"<h1>Session audit - unknown</h1>\s*<section>\s*<h2>Money</h2>")
 
     def test_should_render_a_highlights_kpi_strip_with_every_tile_rendered_when_its_source_data_is_present(self):
         """Gap 7 (Highlights): a deterministic KPI card strip,
@@ -470,6 +471,10 @@ class TestSessionAuditRendererHighlights(unittest.TestCase):
         html_text = rsa.render_audit_html(cost, timeline, narrative)
 
         self.assertIn("Highlights", html_text, msg="the Highlights section title must appear")
+        self.assertRegex(
+            html_text,
+            r'<span class="kpi-label">Total cost</span></div>\s*<div class="kpi-tile">',
+        )
         self.assertIn("$16.80", html_text, msg="Total cost tile: total verbatim as dollars")
         self.assertIn("1h 0m", html_text, msg="Wall clock tile: 3600s through the hours formatter")
         self.assertIn("$22.40", html_text,
