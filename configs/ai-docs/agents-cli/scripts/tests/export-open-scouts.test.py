@@ -196,6 +196,22 @@ class TestNothingToExport:
         assert not out_path.exists()
 
 
+def test_reports_write_failure_when_export_path_is_a_directory(tmp_path):
+    tasks_root = tmp_path / "tasks"
+    _write_task(tasks_root, "3", _scout_subject("3", "Stale retry comment"))
+    out_path = tmp_path / "open-scouts.md"
+    out_path.mkdir()
+    existing_file = out_path / "existing.md"
+    existing_file.write_text("Keep this export.\n", encoding="utf-8")
+
+    completed = _run(tasks_root, out_path)
+
+    assert completed.returncode == 1
+    assert f"cannot write {out_path}:" in completed.stderr
+    assert completed.stdout == ""
+    assert existing_file.read_text(encoding="utf-8") == "Keep this export.\n"
+
+
 class TestUnreadableTask:
     def test_should_exit_1_naming_the_malformed_task_file_and_write_no_file(
         self, tmp_path
