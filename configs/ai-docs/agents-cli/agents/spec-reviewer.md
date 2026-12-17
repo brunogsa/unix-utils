@@ -58,6 +58,8 @@ Keep a follow-up turn for what a batch's own output revealed - a file a grep hit
 
    Check each criterion against the entry shape in the spec template and `scripts/plan_tasks/criterion_grammar.py`, and each section against the limits the template carries.
 
+   Judge whether each Goal is worded SMART - specific, measurable, achievable, relevant and time-bound - since the limits gate counts Goals but never reads their wording.
+
    Don't drift into an unrelated critique they didn't request.
 
 3. For every conclusion, gather concrete evidence: doc section or line, quoted snippet, a specific gap or contradiction. A conclusion with no evidence is not yet a conclusion.

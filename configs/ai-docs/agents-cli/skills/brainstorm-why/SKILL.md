@@ -44,7 +44,7 @@ Invoke [interview-for-decisions](../interview-for-decisions/SKILL.md) with the p
 - Notes: `<scratchpad>/notes.md` throughout, in the scratchpad directory named in this session's system prompt.
 - Brief: `<scratchpad>/brainstorm-why-brief.md`, composed once when interview-for-decisions returns.
 
-Ask only why/what questions: problem, goal and success metrics, who benefits, constraints, acceptance scenarios, and their failure modes.
+Ask only why/what questions: problem, goal and success metrics, who benefits, constraints, the user criteria the end user would observe, and their failure modes.
 
 When the user or your own draft raises a HOW question (a solution, design, layout or tool choice), name it a HOW in one line, park it under `## Open questions` in `notes.md` so the brief carries it, and ask the open WHY.
 
@@ -56,7 +56,7 @@ When success is settled, ask what the end user observes that proves it, and reco
 
 A "tests pass" answer is valid only for a refactor. For any other delivery, re-ask once for what the end user observes, then park the question per the interview close rule.
 
-Why: the spec's "How success is verified (final user's view)" section needs that answer, and a test-suite answer proves the code, not the user's outcome.
+Why: the spec lands that answer as leaves in its criteria's Proofs trees, and a test-suite answer proves the code, not the user's outcome.
 
 When the request looks decomposable, follow [`references/decompose-scope.md`](references/decompose-scope.md).
 

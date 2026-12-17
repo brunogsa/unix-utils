@@ -99,9 +99,20 @@ Run the deterministic gates first with `/check-spec-and-plan validate --spec-onl
 
 A runner exit of 1 is a finding to fix. For exit 2 or a `FAIL exit=2` line, inspect the diagnostic. Route a malformed spec, including an unclosed fence, to the appropriate editor and revalidate. Report usage, missing dependencies or unavailable templates as gate failures and keep the spec ungated.
 
-Then dispatch `agent(subAgent=spec-reviewer, effort=high, title=Fresh-eyes review of spec)` in the background, pointed at the spec file alone, with two jobs:
+**A spec over its section limits, or holding more than 64 user criteria, gets one reorganize pass.** Dispatch `spec-editor` exactly once to reorganize it within the limits the template carries.
 
-- **Always - "How would this break?"**: every boundary and failure-category row instantiated or opted out, and every AC carrying a surfaced failure mode.
+Tell it to rank each list most useful first before cutting it to its cap, so the cut drops the least useful items, never the last written.
+
+When the re-run gates still fail on a limit or the criterion cap, stop the step. Propose a split by [decompose-scope.md](../brainstorm-why/references/decompose-scope.md) that puts the most useful content in the first spec, and ask the user before splitting.
+
+Why one pass, then ask: a second reorganize only trims content the user agreed on, and only the user can decide that the work should become two specs.
+
+Then dispatch `agent(subAgent=spec-reviewer, effort=high, title=Fresh-eyes review of spec)` in the background, pointed at the spec file alone, with three jobs:
+
+- **Always - "How would this break?"**: every boundary and failure-category row instantiated or opted out, and every criterion carrying a surfaced failure mode.
+
+- **Always - SMART Goals**: every Goal worded specific, measurable, achievable, relevant and time-bound, which the limits gate leaves unchecked.
+
 - **Only when `qualitative_pass` is true**, read back from `<scratchpad>/sdd_<session_id>.json`: placeholders, contradictions, ambiguity, completeness, human-reviewable. Exclude PR-size, plan-contradiction and Scope.
 
 Decide each finding yourself and dispatch `spec-editor` with the ones you accept.
