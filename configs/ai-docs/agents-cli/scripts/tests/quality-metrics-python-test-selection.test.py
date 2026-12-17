@@ -89,3 +89,25 @@ def test_mirrors_siblings_when_the_checkout_path_is_relative(tmp_path, monkeypat
     copy_into_mutants(Path("."), [str(source)])
 
     assert (Path("mutants") / helper).samefile(helper)
+
+
+def test_pytest_import_setup_can_find_the_mutated_probe(tmp_path):
+    shutil.copyfile(SCRIPTS.parents[3] / "pytest.ini", tmp_path / "pytest.ini")
+    scripts = tmp_path / "probes"
+    scripts.mkdir()
+    (scripts / "conftest.py").write_text(
+        "import sys\nfrom pathlib import Path\n"
+        "sys.path.insert(0, str(Path(__file__).resolve().parent))\n"
+    )
+    (scripts / "probe.py").write_text("def next_probe(number):\n    return number + 3\n")
+    (scripts / "test_probe.py").write_text(
+        "from probe import next_probe\n\n"
+        "def test_reports_the_next_probe():\n    assert next_probe(4) == 7\n"
+    )
+
+    result = measure_python_mutation(
+        tmp_path, {"probes/probe.py": [(2, 2)]}, time.monotonic() + 60,
+    )
+
+    assert result["asks"] == []
+    assert result["mutation_summary"]["killed"] > 0

@@ -160,8 +160,6 @@ def copy_into_mutants(root, paths):
     """Mirror the `root` folder inside `root/mutants/` before
     mutmut runs, for `paths` relative to `root`.
 
-    - The folders holding `paths` are copied, keeping links as
-      links; every other entry beside them is a link back.
     - A file mutmut finds already copied it leaves in place,
       and still mutates since the copy keeps its mtime.
     """
@@ -171,7 +169,7 @@ def copy_into_mutants(root, paths):
     for copied in copied_paths:
         _copy_entry(root / copied, mutants / copied)
     for folder, on_path_names in _on_path_names(copied_paths).items():
-        _link_other_entries(root / folder, mutants / folder, on_path_names, is_root=folder == Path())
+        _mirror_other_entries(root / folder, mutants / folder, on_path_names, is_root=folder == Path())
 
 
 def _copied_paths(paths):
@@ -195,14 +193,17 @@ def _on_path_names(copied_paths):
     return names
 
 
-def _link_other_entries(folder, mirror, on_path_names, is_root):
+def _mirror_other_entries(folder, mirror, on_path_names, is_root):
     skipped_names = on_path_names | (MUTMUT_COPIED_NAMES if is_root else set())
     for entry in folder.iterdir():
         link = mirror / entry.name
         is_mutmut_copied = is_root and entry.name.startswith("test") and entry.suffix == ".py"
         if entry.name in skipped_names or is_mutmut_copied or link.exists() or link.is_symlink():
             continue
-        link.symlink_to(entry)
+        if entry.name == "conftest.py":
+            _copy_entry(entry, link)
+        else:
+            link.symlink_to(entry)
 
 
 def _copy_entry(source, target):
