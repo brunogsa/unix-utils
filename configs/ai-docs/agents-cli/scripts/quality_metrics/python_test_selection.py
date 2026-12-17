@@ -167,12 +167,33 @@ def copy_into_mutants(root, paths):
     mutants = root / MUTANTS_FOLDER
     copied_paths = _copied_paths(paths)
     for copied in copied_paths:
+        preserve_symlinks = not _mutmut_copies_root_entry(copied.parts[0])
+        target = mutants / copied
         _copy_entry(
-            root / copied, mutants / copied,
-            preserve_symlinks=not _mutmut_copies_root_entry(copied.parts[0]),
+            root / copied, target, preserve_symlinks=preserve_symlinks,
         )
+        if preserve_symlinks:
+            _preserve_shared_links(copied=target, mutants=mutants)
     for folder, on_path_names in _on_path_names(copied_paths).items():
         _mirror_other_entries(root / folder, mutants / folder, on_path_names, is_root=folder == Path())
+
+
+def _preserve_shared_links(*, copied, mutants):
+    is_copied_directory = copied.is_dir() and not copied.is_symlink()
+    entries = copied.rglob("*") if is_copied_directory else (copied,)
+    for entry in entries:
+        if entry.is_symlink():
+            _repoint_shared_link(link=entry, mutants=mutants)
+
+
+def _repoint_shared_link(*, link, mutants):
+    destination = link.readlink()
+    copied_destination = Path(os.path.normpath(link.parent / destination))
+    if destination.is_absolute() or copied_destination.is_relative_to(mutants):
+        return
+    original = mutants.parent / link.relative_to(mutants)
+    link.unlink()
+    link.symlink_to(original.parent / destination)
 
 
 def _copied_paths(paths):
