@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).parent.parent / "check-tac-shape.py"
+CLI_SCRIPT = SCRIPT.parent.parent / SCRIPT.name if SCRIPT.parent.name == "mutants" else SCRIPT
 
 SCENARIO_LINES = {
     "Given": "- **Given** a school with two contracts",
@@ -239,14 +240,14 @@ def test_should_pass_a_full_run_plan_with_64_delivery_criteria_and_10_user_crite
 
 def test_should_exit_2_naming_the_path_when_the_document_is_missing(tmp_path):
     missing = tmp_path / "absent.md"
-    result = subprocess.run([sys.executable, str(SCRIPT), str(missing)], capture_output=True, text=True)
+    result = subprocess.run([sys.executable, str(CLI_SCRIPT), str(missing)], capture_output=True, text=True)
 
     assert result.returncode == 2
     assert str(missing) in result.stderr
 
 
 def test_should_exit_2_with_usage_when_given_no_document():
-    result = subprocess.run([sys.executable, str(SCRIPT)], capture_output=True, text=True)
+    result = subprocess.run([sys.executable, str(CLI_SCRIPT)], capture_output=True, text=True)
 
     assert result.returncode == 2
     assert "usage: check-tac-shape.py <doc>" in result.stderr

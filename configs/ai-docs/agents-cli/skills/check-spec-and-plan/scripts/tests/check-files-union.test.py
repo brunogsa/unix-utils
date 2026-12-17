@@ -7,6 +7,7 @@ Usage:
   pytest scripts/tests/check-files-union.test.py
 """
 
+import importlib.util
 import os
 import subprocess
 from pathlib import Path
@@ -14,15 +15,25 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).parent.parent / "check-files-union.py"
+CLI_SCRIPT = SCRIPT.parent.parent / SCRIPT.name if SCRIPT.parent.name == "mutants" else SCRIPT
 
 
 @pytest.fixture
-def run_checker(tmp_path, child_process_env):
+def run_checker(tmp_path, monkeypatch, capsys):
+    spec = importlib.util.spec_from_file_location("check-files-union", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    checker = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(checker)
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("LC_ALL", "C")
+
     def check(*args):
-        home = tmp_path / "home"
-        home.mkdir(exist_ok=True)
-        env = child_process_env({"PATH": os.environ["PATH"], "LC_ALL": "C", "HOME": str(home)})
-        return subprocess.run([str(SCRIPT), *map(str, args)], capture_output=True, text=True, env=env)
+        arguments = list(map(str, args))
+        status = checker.main(arguments)
+        stdout, stderr = capsys.readouterr()
+        return subprocess.CompletedProcess(arguments, status, stdout, stderr)
 
     return check
 
@@ -66,6 +77,16 @@ def test_should_exit_zero_when_every_per_task_files_entry_is_in_the_files_union(
 def test_should_exit_two_when_the_plan_file_is_missing_or_arg_count_is_wrong(tmp_path, run_checker):
     assert run_checker().returncode == 2
     assert run_checker(tmp_path / "nope.md").returncode == 2
+
+
+def test_cli_reports_usage_when_called_without_a_plan(tmp_path, child_process_env):
+    home = tmp_path / "home"
+    home.mkdir()
+    env = child_process_env({"PATH": os.environ["PATH"], "LC_ALL": "C", "HOME": str(home)})
+    result = subprocess.run([str(CLI_SCRIPT)], capture_output=True, text=True, env=env)
+
+    assert result.returncode == 2
+    assert "usage: check-files-union.py <plan-file>" in result.stderr
 
 
 def test_should_check_the_files_each_appendix_task_breakdown_entry_lists_against_the_files_union(tmp_path, run_checker):
