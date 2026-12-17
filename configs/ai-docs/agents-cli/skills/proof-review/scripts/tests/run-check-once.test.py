@@ -1,6 +1,4 @@
-"""Exercise proof review's shared check runner through its
-command line."""
-
+import importlib.util
 import json
 import os
 import subprocess
@@ -52,6 +50,23 @@ def request(checkout, *, command=None, revision=None, scope="unit", environment=
 
 def run(args, *, env=None):
     return subprocess.run(args, capture_output=True, text=True, check=False, env=env)
+
+
+@pytest.fixture
+def run_in_process(monkeypatch, capsys):
+    monkeypatch.syspath_prepend(str(RUNNER.parent))
+    spec = importlib.util.spec_from_file_location("run-check-once", RUNNER)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    def run_command(args):
+        monkeypatch.setattr(sys, "argv", args[1:])
+        code = module.main()
+        output = capsys.readouterr()
+        return subprocess.CompletedProcess(args, code, output.out, output.err)
+
+    return run_command
 
 
 def read_receipt(result):
@@ -114,7 +129,7 @@ def test_should_require_fresh_proof_after_the_reviewed_commit_changes(checkout):
     assert (checkout / "invocations").read_text() == "ran\nran\n"
 
 
-def test_should_reproduce_a_red_check_once_at_its_merge_base(checkout):
+def test_should_reproduce_a_red_check_once_at_its_merge_base(checkout, run_in_process):
     base_commit = git(checkout, "rev-parse", "HEAD")
     baseline = checkout.parent / "baseline"
     git(checkout, "worktree", "add", "--detach", str(baseline), base_commit)
@@ -126,8 +141,8 @@ def test_should_reproduce_a_red_check_once_at_its_merge_base(checkout):
         "--base-cwd", str(baseline), "--base-commit", base_commit,
     ]
 
-    first = run(args)
-    second = run(args)
+    first = run_in_process(args)
+    second = run_in_process(args)
 
     assert first.returncode == second.returncode == 7
     first_reply, reviewed_receipt = read_receipt(first)
