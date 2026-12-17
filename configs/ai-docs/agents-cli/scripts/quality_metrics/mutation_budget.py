@@ -8,6 +8,7 @@ quoting the estimate, so an over-budget file never reads as
 clean.
 """
 
+import time
 from dataclasses import dataclass, field
 from typing import Callable, NamedTuple
 
@@ -58,9 +59,9 @@ class BudgetSplit:
 
 
 def split_by_budget(tree, changed, deadline, budget, cannot_run_status):
-    """The changed files whose summed estimates fit the
-    `budget`, taken in path order, and a failing record for each
-    of the rest.
+    """The changed files whose estimates fit after baseline test
+    time, taken in path order, with a failure for each excluded
+    file.
 
     A None `budget` lets every file run. An estimate that raises
     a ToolError fails its file as a tool that cannot run.
@@ -68,25 +69,31 @@ def split_by_budget(tree, changed, deadline, budget, cannot_run_status):
     if budget is None:
         return BudgetSplit(fitting=dict(changed))
     budget_seconds, estimate = budget
+    budget_deadline = min(deadline, time.monotonic() + budget_seconds)
     fitting, records, estimates, failed_paths, last_error = {}, [], [], [], None
-    planned_seconds = 0.0
+    reserved_run_seconds = 0.0
     for path in sorted(changed):
         ranges = changed[path]
+        baseline_deadline = budget_deadline - reserved_run_seconds
+        if time.monotonic() >= baseline_deadline:
+            status = "mutation: not run, no budget left to time the related tests"
+            records.append(_budget_failure_record(path, ranges, status))
+            continue
         try:
-            file_estimate = estimate(tree, path, ranges, deadline)
+            file_estimate = estimate(tree, path, ranges, baseline_deadline)
         except ToolError as error:
             records.append(cannot_run_record(path, ranges, cannot_run_status))
             failed_paths.append(path)
             last_error = error
             continue
         estimate_seconds = file_estimate.test_seconds * file_estimate.mutants
-        fits = planned_seconds + estimate_seconds <= budget_seconds
-        if fits:
-            planned_seconds += estimate_seconds
+        can_fit = estimate_seconds <= baseline_deadline - time.monotonic()
+        if can_fit:
+            reserved_run_seconds += estimate_seconds
             fitting[path] = ranges
         else:
             records.append(_over_budget_record(path, ranges, file_estimate, estimate_seconds))
-        estimates.append(_estimate_entry(path, file_estimate, estimate_seconds, budget_seconds, fits))
+        estimates.append(_estimate_entry(path, file_estimate, estimate_seconds, budget_seconds, can_fit))
     return BudgetSplit(fitting, records, estimates, failed_paths, last_error)
 
 
@@ -95,10 +102,14 @@ def _over_budget_record(path, ranges, file_estimate, estimate_seconds):
         f"mutation: not run, estimate {estimate_seconds / SECONDS_PER_MINUTE:.1f} min "
         f"(test time {file_estimate.test_seconds:.1f} s x {file_estimate.mutants} mutants)"
     )
+    return _budget_failure_record(path, ranges, status) | {"mutant_source": file_estimate.mutant_source}
+
+
+def _budget_failure_record(path, ranges, status):
     return {
         "file": path, "line": ranges[0][0], "metric": "mutation", "value": 1,
         "limit": MUTATION_LIMIT, "scope": "file", "mutator": None, "replacement": None,
-        "status": status, "mutant_source": file_estimate.mutant_source,
+        "status": status,
     }
 
 

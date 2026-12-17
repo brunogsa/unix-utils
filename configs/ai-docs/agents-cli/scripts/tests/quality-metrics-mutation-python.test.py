@@ -9,6 +9,7 @@ import sys
 import time
 from configparser import ConfigParser
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -18,6 +19,7 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 
 import pytest
 
+from quality_metrics import mutation_budget, mutation_python
 from quality_metrics.deadline import DeadlineResult
 from quality_metrics.deferred import DEFERRED_LABEL
 from quality_metrics.mutation import NOT_RUN_LABEL
@@ -651,6 +653,56 @@ def fixed_python_estimate(test_seconds, mutants):
 
 
 class TestMutmutBudget:
+    def test_runs_the_admitted_file_when_a_later_baseline_times_out(self, tmp_path, monkeypatch):
+        tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE, "tax.py": TAX_SOURCE, "total.py": TAX_SOURCE}, WEAK_TEST)
+        elapsed = 0
+        clock = SimpleNamespace(monotonic=lambda: elapsed)
+        monkeypatch.setattr(mutation_python, "time", clock)
+        monkeypatch.setattr(mutation_budget, "time", clock, raising=False)
+        started_estimates = []
+        mutation_calls = FakePytestRun()
+
+        def estimate(tree, path, ranges, deadline):
+            nonlocal elapsed
+            started_estimates.append(path)
+            if path == "pkg/price.py":
+                elapsed = 1
+                return MutationEstimate(test_seconds=1, mutants=20, mutant_source="estimated")
+            elapsed = deadline
+            raise ToolError("baseline tests timed out")
+
+        result = measure_python_mutation(
+            tree, {"pkg/total.py": [(2, 2)], "pkg/tax.py": [(2, 2)], "pkg/price.py": [(3, 3)]},
+            40, MutmutTools(run=mutation_calls, read=no_mutmut_read),
+            budget=MutationBudget(40, estimate),
+        )
+
+        assert len(mutation_calls.calls) == 1
+        assert started_estimates == ["pkg/price.py", "pkg/tax.py"]
+        assert [item["file"] for item in result["surviving_mutants"]] == ["pkg/tax.py", "pkg/total.py"]
+
+    def test_rejects_an_estimate_when_its_baseline_uses_the_remaining_run_time(self, tmp_path, monkeypatch):
+        tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE}, WEAK_TEST)
+        elapsed = 0
+        clock = SimpleNamespace(monotonic=lambda: elapsed)
+        monkeypatch.setattr(mutation_python, "time", clock)
+        monkeypatch.setattr(mutation_budget, "time", clock, raising=False)
+        mutation_calls = FakePytestRun()
+
+        def estimate(tree, path, ranges, deadline):
+            nonlocal elapsed
+            elapsed = 25
+            return MutationEstimate(test_seconds=25, mutants=1, mutant_source="estimated")
+
+        result = measure_python_mutation(
+            tree, {"pkg/price.py": [(3, 3)]}, 40, MutmutTools(run=mutation_calls, read=no_mutmut_read),
+            budget=MutationBudget(40, estimate),
+        )
+
+        assert mutation_calls.calls == []
+        [record] = result["surviving_mutants"]
+        assert (record["file"], record["value"], record["limit"]) == ("pkg/price.py", 1, 0)
+
     def test_fails_an_uncovered_file_without_measuring_test_time_for_it(self, tmp_path):
         tree = unconfigured_tree(tmp_path, {"price-report.py": PRICE_SOURCE})
         fake = FakePytestRun()
