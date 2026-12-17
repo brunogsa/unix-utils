@@ -35,6 +35,7 @@ SKILL_GATES = (
     "check-coverage-checklists.py",
     "check-ac-item-coverage.py",
     "check-ac-references.py",
+    "check-tac-shape.py",
 )
 FORMAT_GATES = ("check-density.py", "check-bullet-gap.py", "check-bullet-structure.py", "check-hard-wrap.py")
 
@@ -175,9 +176,23 @@ def test_should_run_every_member_in_the_reference_order_and_pass_when_given_a_pl
             f"check-ac-item-coverage.py {spec}",
             f"check-ac-references.py {plan}",
             f"check-ac-references.py {spec}",
+            f"check-tac-shape.py {plan}",
+            f"check-tac-shape.py {spec}",
         ]
     )
-    assert count_prefix(result.stdout, "PASS ") == 23
+    assert count_prefix(result.stdout, "PASS ") == 25
+
+
+def test_should_run_the_criterion_shape_gate_on_a_plan_alone_and_on_a_spec_alone(tree):
+    plan_result = tree.run(tree.plan)
+    plan_calls = tree.calls().split("\n")
+    tree.call_log.write_text("")
+    spec_result = tree.run("--spec-only", tree.spec)
+    spec_calls = tree.calls().split("\n")
+
+    assert (plan_result.returncode, spec_result.returncode) == (0, 0)
+    assert [call for call in plan_calls if "check-tac-shape.py" in call] == [f"check-tac-shape.py {tree.plan}"]
+    assert [call for call in spec_calls if "check-tac-shape.py" in call] == [f"check-tac-shape.py {tree.spec}"]
 
 
 def test_runs_no_per_criterion_verification_table_gate_when_a_spec_is_passed(tree):
@@ -199,7 +214,7 @@ def test_should_skip_the_spec_taking_gates_and_report_them_as_skipped_when_given
     assert "SKIP exit=- check-coverage-checklists.py" in result.stdout
     assert "PASS exit=0 check-ac-coverage.py" not in result.stdout
     assert "PASS exit=0 check-coverage-checklists.py" not in result.stdout
-    assert count_prefix(result.stdout, "SKIP ") == 10
+    assert count_prefix(result.stdout, "SKIP ") == 11
 
 
 def test_should_keep_running_after_a_failing_gate_show_its_output_and_exit_non_zero(tree):
@@ -307,6 +322,7 @@ def test_should_run_exactly_the_spec_gates_and_report_the_plan_gates_as_skipped_
             f"check-coverage-checklists.py {spec}",
             f"check-ac-item-coverage.py {spec}",
             f"check-ac-references.py {spec}",
+            f"check-tac-shape.py {spec}",
         ]
     )
     assert "plan-template.md" not in tree.calls()
