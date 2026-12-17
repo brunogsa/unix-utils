@@ -1,8 +1,14 @@
 # Top-down vs bottom-up A/B eval
 
-This protocol decides whether `tdd-mode: top-down` ([`top-down-tdd-dispatch.md`](top-down-tdd-dispatch.md)) is retired, promoted to the default for large plans, or kept opt-in. Each spec goes through `implement` unchanged in both modes. Bottom-up is the three-step TDD chain in [`three-step-dispatch.md`](../../test-driven-development/references/three-step-dispatch.md): `tdd-test-writer`, `tdd-red-verifier`, `tdd-green-coder`, innermost layer first.
+Run each spec unchanged through `implement` in both modes.
 
-Blind judges and fresh-context readers see only the delivered code, never the mode. Fix the decision rule, the seeds and each fixture's answer key before the first run, because a rule or key written after seeing results can be bent to fit them.
+The [top-down arm](top-down-tdd-dispatch.md) uses `tdd-mode: top-down`.
+
+The bottom-up arm runs the three-step [TDD chain](../../test-driven-development/SKILL.md) from the innermost layer out.
+
+The chain runs `tdd-test-writer`, `tdd-red-verifier`, then `tdd-green-coder`.
+
+Fix the decision rule, pair seeds, and answer keys before the first run so results cannot influence them.
 
 ## Decision rule
 
@@ -13,38 +19,35 @@ Four quality measures decide the outcome:
 3. **`[Important]` findings** - the count from the full `/quality-gate`, lower wins.
 4. **Comprehension accuracy** - correct answers over questions asked, per run, against the answer key. When accuracy ties, mean reader tokens per run decide it, lower wins.
 
-Reader tool calls, cost (tokens and dollars) and wall time are recorded and shown beside them. Only dollar cost enters the decision, through the cost clauses below.
+Record reader tool calls, tokens, dollars, and wall time beside the quality measures. The cost clauses below use dollars.
 
-A cell is one fixture in one mode. A measure's value per cell is the mean over the cell's runs, and its spread is the maximum minus the minimum over those runs.
+A cell is one fixture in one mode. Use the mean of its runs for each measure and the maximum minus the minimum for its spread.
 
-Per fixture and measure, a gap smaller than the spread of either cell is a tie, never a win. A gap equal to the wider spread is a win. The reader-token tie-break uses the same rule, and equal tokens leave accuracy a tie.
+Within a fixture, the better mean wins when the gap is nonzero and meets or exceeds both cells' spreads.
 
-There are three outcomes:
+Each smaller or zero gap is a tie. Apply the same rule to the reader-token tiebreaker.
 
-- **Retire top-down** (remove the mode) when, in every fixture of the phase, bottom-up ties or wins all 4 quality measures.
-  - In the full eval, every fixture includes `contract-merge`.
-  - The retire also needs top-down's mean cost per run to be less than 25% below bottom-up's.
+- **Retire top-down** by removing the mode when bottom-up ties or wins all 4 quality measures in every fixture in the phase.
 
-- **Promote top-down** to the default for plans with 20 or more test cases only after the full eval.
-  - The full eval includes the 109-case `contract-merge` fixture.
+  - Top-down's mean cost per run must also be less than 25% below bottom-up's.
 
-  - Wins are counted per fixture, never summed across fixtures. In every fixture, top-down must win at least 2 of the 4 quality measures and lose none.
+- **Promote top-down** to the default for plans with 20 or more test cases only after the full eval, including `contract-merge`.
+
+  - Top-down must win at least 2 of the 4 quality measures and lose none in every fixture.
 
   - Its mean cost per run must be at most 25% above bottom-up's.
 
 - **Otherwise** top-down stays opt-in.
 
-The pilot can only retire top-down. Promotion needs the full eval.
-
-A pack built without a usage report has no cost data, and the unblinding script refuses it, so pass both `--usage-*` files when packing.
-
 ## Phases
 
-**Pilot.** Fixtures `widget` and `one-pr-flow`, 2 runs per mode each: 2 fixtures x 2 modes x 2 runs = 8 `/implement` runs. The pilot measures cost per run and applies the retire clause.
+**Pilot.** Run `widget` and `one-pr-flow` twice per mode for 8 `/implement` runs. Measure cost per run and apply the retire clause.
 
-**Full eval.** A separate go/no-go after the pilot, decided by the user with the pilot's measured cost per run in hand. It adds the `contract-merge` fixture and a 3rd run in every cell: 3 fixtures x 2 modes x 3 runs = 18 runs, the 8 pilot runs included.
+**Full eval.** The user decides whether to proceed after seeing the pilot's measured cost per run.
 
-One run per cell is never enough: the same plan in the same mode produces different decompositions and costs on every run, and the spread within a cell is what separates a tie from a win.
+Add `contract-merge` and run each cell 3 times for 18 total runs, including the 8 pilot runs.
+
+Run each cell at least twice to measure variation in decomposition and cost.
 
 ## Fixtures
 
@@ -89,10 +92,14 @@ The packer refuses a malformed key and then writes no pack. Never edit the key a
 
 ## Running one cell
 
-Hold these constant across both arms and record them in the eval log at `~/ab-eval/eval-log.md`:
+Before any run, choose a seed for each pair, such as 101 to 109, and save it in `~/ab-eval/eval-log.md`.
+
+Also log these settings and hold them constant across arms.
 
 - The harness commit, from `git -C ~/unix-utils rev-parse HEAD`.
+
 - The model and effort.
+
 - The implement answers: PR no, watch no, quality-gate tail no, repo-green yes.
 
 Alternate which arm runs first for each run number, so a machine or API slowdown does not hit one arm.
@@ -115,73 +122,14 @@ Then start a fresh `claude` session in that clone, run `/implement plan_<slug>.m
 
 A fresh clone isolates each run better than a worktree: no run can see another run's branches, stashes or local config.
 
-## Packing the blind pairs
-
-Pick a seed for every pair before any run, for example 101 to 109, and write them in the eval log.
-
-For each fixture and run `k`, save each arm's session cost as `td-run<k>.json` and `bu-run<k>.json`, using the `usage-audit` skill's single-session cost report in JSON. Then pack the pair:
-
-```bash
-scripts/build-ab-eval-pack.py --repo ~/ab-eval/<fixture>/origin.git --base <base-sha> \
-  --top-down ab/<fixture>/top-down/run<k> --bottom-up ab/<fixture>/bottom-up/run<k> \
-  --spec <spec> --out ~/ab-eval/packs/<fixture>-p<k> --seed <seed> \
-  --usage-top-down td-run<k>.json --usage-bottom-up bu-run<k>.json \
-  --answer-key ~/ab-eval/<fixture>/answer-key.md --review-dir ~/ab-eval/review/<fixture>-p<k>
-```
-
-The packer writes `judge/X`, `judge/Y` and `judge/spec.md`, and keeps the label-to-mode mapping and each mode's cost in `key.json`. It drops `plan_*.md` from the diffs and refuses a diff that still says `tdd-mode`.
-
-With `--answer-key`, it also writes `<pack>/questions.md`, the readers' copy of the key with every `Answer:` and `Change:` line removed.
-
-Never open `key.json` until `<pack>/scores.json` is written.
-
-### Neutral review copy
-
-Branch names and commit messages can reveal the mode, so the findings and readability measures read a neutral copy per label. The packer's `--review-dir` builds them at `~/ab-eval/review/<fixture>-p<k>/X` and `.../Y`.
-
-Each copy is a clone on branch `candidate`: the base plus one commit `candidate <label>` holding that label's `diff.patch`, with no remote and no other branch or tag. The packer refuses a review directory whose `X` or `Y` already exists.
-
-## Scoring
-
-**Spec coverage and spec loyalty.** Dispatch a fresh-context `reviewer` per pack. Give it only `<pack>/judge` and the prompt in [`top-down-ab-eval-judge.md`](top-down-ab-eval-judge.md). Save its reply as `<pack>/scores.md`.
-
-**Findings.** In a fresh session in each label's neutral copy, `~/ab-eval/review/<fixture>-p<k>/<label>`, run the full `/quality-gate` against `<base-sha>`, including its `metrics-review` leg. Structure metrics are findings on the delivered code, so they count. Keep each label's validated verdict file for the recording step below. Only `[Important]` enters the decision rule.
-
-**Comprehension.** Dispatch two fresh-context reader agents per label, each with the prompt in [`top-down-ab-eval-reader.md`](top-down-ab-eval-reader.md), that label's neutral copy and `<pack>/questions.md`. A reader never gets the spec, the plan, the rest of the pack, commit messages or the full answer key. Save each reply as `<pack>/reader-<label>-<n>.md`.
-
-Note each reader's total tokens and tool calls from its Agent completion's usage.
-
-Then dispatch one fresh-context comprehension judge per pack with the prompt in [`top-down-ab-eval-comprehension-judge.md`](top-down-ab-eval-comprehension-judge.md). It gets all four reader replies, the full answer key `~/ab-eval/<fixture>/answer-key.md` and both labels' `diff.patch`, never `key.json`. Save its reply as `<pack>/comprehension.md`.
-
-This readability measure is not calibrated against a human reader: no human reviews the code in this eval, so it measures how well a fresh agent understands it.
-
-**Cost and wall time.** The packer prints one line per mode from the usage report: total, main and subagent dollars, `kpis.session_hours`, and compactions. The same fields are stored in `key.json`.
-
-**Recording.** Record the pack's scores once every reply above is saved:
-
-```bash
-scripts/record-ab-eval-scores.py <pack> --verdict-x <X verdict> --verdict-y <Y verdict> \
-  --effort X-1=<tokens>,<tool_calls> --effort X-2=<tokens>,<tool_calls> \
-  --effort Y-1=<tokens>,<tool_calls> --effort Y-2=<tokens>,<tool_calls>
-```
-
-It reads `<pack>/scores.md`, `<pack>/comprehension.md` and the two verdicts, counting `[Important]` and `[Nit]` findings, and writes `<pack>/scores.json` without reading `key.json`. It refuses malformed input and an existing `scores.json`, writing nothing, so a pack is recorded once.
-
-## Unblinding
-
-After every pack in the phase is recorded, unblind the phase in one call:
-
-```bash
-scripts/build-ab-eval-table.py --phase pilot|full ~/ab-eval/packs/<fixture>-p<k>...
-```
-
-It prints a row per pack, a table of each cell's mean, spread and call per measure, and one `outcome:` line with the clause that decided it. Paste the full output into the eval log.
-
-It refuses a phase with a pack missing `key.json`, `scores.json` or cost data, a fixture with fewer than 2 packs, or a full phase without `contract-merge`.
+After both arms of a pair finish, [pack and score the pair](top-down-ab-eval-scoring.md).
 
 ## Not measured
 
 - Commit order and how readable the history is.
+
 - PR creation, CI and review-thread behaviour, since the eval stops at the branch.
+
 - Human review time, since no human reviews the code in this eval.
+
 - Plans under 20 test cases beyond the `widget` fixture.
