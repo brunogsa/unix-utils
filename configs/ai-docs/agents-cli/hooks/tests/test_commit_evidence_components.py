@@ -225,6 +225,7 @@ def test_vouches_for_an_unstamped_red_entry_using_the_named_checkout(tmp_path, m
     pytest.param([".{g,x}it/config"], True, id="comma-separated-choices"),
     pytest.param([".{f..h}it/config"], True, id="character-range"),
     pytest.param([".{gx}it/config"], False, id="literal-braces"),
+    pytest.param([".[{g}]it/config"], True, id="literal-braces-inside-glob"),
     pytest.param(["setopt", "BRACE_CCL", ";", ".{gx}it/config"], True, id="character-class-option"),
 ])
 def test_git_config_path_expansion_depends_on_brace_syntax(words, names_git_config):
