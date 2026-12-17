@@ -208,13 +208,19 @@ def test_should_skip_the_spec_taking_gates_and_report_them_as_skipped_when_given
     assert result.returncode == 0
     calls = tree.calls()
     assert "spec.md" not in calls
-    assert "check-ac-coverage.py" not in calls
     assert "check-coverage-checklists.py" not in calls
-    assert "SKIP exit=- check-ac-coverage.py" in result.stdout
     assert "SKIP exit=- check-coverage-checklists.py" in result.stdout
-    assert "PASS exit=0 check-ac-coverage.py" not in result.stdout
     assert "PASS exit=0 check-coverage-checklists.py" not in result.stdout
-    assert count_prefix(result.stdout, "SKIP ") == 11
+    assert count_prefix(result.stdout, "SKIP ") == 10
+
+
+def test_runs_the_coverage_gate_on_a_plan_with_no_spec(tree):
+    result = tree.run(tree.plan)
+
+    assert result.returncode == 0
+    assert f"check-ac-coverage.py {tree.plan}" in tree.calls().split("\n")
+    assert "PASS exit=0 check-ac-coverage.py" in result.stdout
+    assert "SKIP exit=- check-ac-coverage.py" not in result.stdout
 
 
 def test_should_keep_running_after_a_failing_gate_show_its_output_and_exit_non_zero(tree):
