@@ -1,24 +1,14 @@
-import importlib.util
-import shutil
+import sys
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
 
-MAIN_SUITE = Path(__file__).resolve().parent / "check-tdd-green-coder-commit-evidence.test.py"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-
-def load_main_suite():
-    spec = importlib.util.spec_from_file_location("check_tdd_green_coder_commit_evidence_suite", MAIN_SUITE)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load the hook's main suite from {MAIN_SUITE}")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-suite = load_main_suite()
+import tdd_commit_evidence_test_support as suite
+from tdd_commit_evidence_test_support import remove_evidence_files as remove_evidence_files
 
 PYTEST_SETUP_ERROR = (
     "____________ ERROR at setup of test_should_parse_a_negative_amount ____________\n"
@@ -40,14 +30,6 @@ FIRST_RED_FINISHED_AT = datetime(2026, 11, 16, 11, 18, 55, tzinfo=timezone(timed
 SECOND_RED_STAMP = "Mon Nov 16 11:19:40 -03 2026"
 ERROR_EXIT_BODY = "exit: 2\n=========================== 1 error in 0.12s ===========================\n"
 FAILED_EXIT_BODY = "exit: 1\n============================== 1 failed in 0.05s ===============================\n"
-
-
-@pytest.fixture(autouse=True)
-def remove_evidence_files_after_each_test():
-    yield
-    suite.EVIDENCE.unlink(missing_ok=True)
-    shutil.rmtree(suite.RAW_LOG_DIR, ignore_errors=True)
-    shutil.rmtree(suite.RED_PIN_DIR, ignore_errors=True)
 
 
 @dataclass(frozen=True)
