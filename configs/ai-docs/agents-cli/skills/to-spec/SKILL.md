@@ -95,7 +95,7 @@ Use the self-review operation of [check-spec-and-plan](../check-spec-and-plan/SK
 
 Before the first gate run, copy the spec file to the session scratchpad. The spec is untracked in git, so `git diff` shows nothing, and the copy is the only baseline.
 
-Run the deterministic gates first with `/check-spec-and-plan validate --spec-only <spec>`, and fix each miss through `spec-editor`. Re-run the same gates after every `spec-editor` batch in this step, and send each new miss back through `spec-editor` the same way.
+Run the deterministic gates first with `/check-spec-and-plan validate --spec-only <spec>`, and fix each miss through `spec-editor`. Re-run the same gates after every `spec-editor` batch in this step, and send each new miss back through `spec-editor` the same way, except a section-limit or criterion-cap miss, which gets the single reorganize pass below.
 
 A runner exit of 1 is a finding to fix. For exit 2 or a `FAIL exit=2` line, inspect the diagnostic. Route a malformed spec, including an unclosed fence, to the appropriate editor and revalidate. Report usage, missing dependencies or unavailable templates as gate failures and keep the spec ungated.
 
