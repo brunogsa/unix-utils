@@ -78,6 +78,34 @@ def _section_headings(out_path):
 
 
 class TestScoutsExported:
+    def test_should_write_utf8_for_an_accented_scout_when_the_default_encoding_is_ascii(
+        self, tmp_path, monkeypatch, run_export
+    ):
+        tasks_root = tmp_path / "tasks"
+        _write_task(
+            tasks_root,
+            "7",
+            _scout_subject("7", "Corrigir conciliação de pagamentos"),
+            description="Reproduzir a divergência no relatório.",
+        )
+        out_path = tmp_path / "open-scouts.md"
+        write_text = Path.write_text
+
+        def write_text_with_ascii_default(path, data, encoding=None, **options):
+            if path == out_path and encoding is None:
+                encoding = "ascii"
+            return write_text(path, data, encoding=encoding, **options)
+
+        monkeypatch.setattr(Path, "write_text", write_text_with_ascii_default)
+
+        completed = run_export(tasks_root, out_path)
+
+        assert completed.returncode == 0, completed.stderr
+        assert out_path.read_bytes() == (
+            "## #7 [Scout] Corrigir conciliação de pagamentos\n\n"
+            "Reproduzir a divergência no relatório.\n"
+        ).encode("utf-8")
+
     def test_should_export_only_pending_scouts_leaving_out_in_progress_completed_and_deleted_ones(
         self, tmp_path, run_export
     ):
