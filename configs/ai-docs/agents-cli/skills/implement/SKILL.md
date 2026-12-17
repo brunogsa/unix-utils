@@ -303,7 +303,7 @@ When a helper or drift surfaces mid-task, the subagent inserts new RED-GREEN lin
 
 Run `/read-plan-tasks planned-tests <plan-path> <task-N>` before dispatch: non-empty stdout routes to `tdd-green-coder` (§4.1), empty to [`direct-coder`](references/direct-coder-dispatch.md). [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) gives the rationale.
 
-A tdd-green-coder-lane task runs one `tdd-green-coder` dispatch by default. When its plan entry sets `tdd-mode: per-layer`, run [`references/per-layer-tdd-dispatch.md`](references/per-layer-tdd-dispatch.md) instead: three dispatches per layer, with RED judged by `tdd-red-verifier`, never by you.
+A tdd-green-coder-lane task runs one `tdd-green-coder` dispatch by default. When its plan entry sets `tdd-mode: per-layer`, run the three-step chain in the [test-driven-development skill](../test-driven-development/SKILL.md) instead: three dispatches per layer, with RED judged by `tdd-red-verifier`, never by you.
 
 When the plan's header sets `tdd-mode: top-down`, run [`references/top-down-tdd-dispatch.md`](references/top-down-tdd-dispatch.md): each TAC starts with a RED e2e test, then layers outside-in.
 

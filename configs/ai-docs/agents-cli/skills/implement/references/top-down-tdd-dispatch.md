@@ -2,7 +2,7 @@
 
 Read this at §4.0 only when the plan's header sets `tdd-mode: top-down`. A plan with `tdd-mode: bottom-up`, or with no `tdd-mode:` line, keeps the default flow of §4.1.
 
-Top-down (outside-in) TDD starts each testable acceptance criterion (TAC) from a black-box end-to-end test, then drives the code in from the entry layer. It is built on [`per-layer-tdd-dispatch.md`](per-layer-tdd-dispatch.md): every layer below runs that file's three dispatches.
+Top-down (outside-in) TDD starts each testable acceptance criterion (TAC) from a black-box end-to-end test, then drives the code in from the entry layer. It is built on the three-step chain in the [test-driven-development skill](../../test-driven-development/SKILL.md): every layer below runs that chain's three dispatches.
 
 Why a selectable mode: bottom-up stays the default until the [A/B eval](top-down-ab-eval.md) shows which mode delivers better, so the user picks top-down per plan in the to-plan interview.
 
@@ -46,6 +46,6 @@ The e2e test is the TAC's contract, so after its RED commit it is frozen.
 
 ## What the orchestrator checks
 
-Everything in [`per-layer-tdd-dispatch.md`](per-layer-tdd-dispatch.md)'s orchestrator section applies to each layer, including the `check-green-revert.py` run on each GREEN commit.
+Everything in the [test-driven-development skill](../../test-driven-development/SKILL.md)'s three-step chain, in its "What the orchestrator checks" section applies to each layer, including the `check-green-revert.py` run on each GREEN commit.
 
 The e2e RED commit has no GREEN commit of its own, so `check-green-revert.py` never runs against it. Its GREEN proof is the repo-green gate at PR end.

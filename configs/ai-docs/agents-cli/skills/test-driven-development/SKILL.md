@@ -46,6 +46,8 @@ When the baseline is already red, isolate the pre-existing failure first - see `
 
 7. **REFACTOR** in its own commit - load `commit-standards` for the message + decomposition rules; pair with `code-standards` for the cleanup itself.
 
+A caller dispatching RED-GREEN work to subagents runs the three-step chain in [`references/three-step-dispatch.md`](references/three-step-dispatch.md).
+
 ---
 
 ## Keep heavy fixtures up across red/green cycles
