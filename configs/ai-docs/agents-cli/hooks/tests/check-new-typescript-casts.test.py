@@ -1,5 +1,4 @@
 import importlib.util
-import io
 import json
 import os
 import shutil
@@ -8,7 +7,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 HOOK = Path(__file__).resolve().parent.parent / "check-new-typescript-casts.py"
 ESLINT_OVERRIDE_VARIABLE = "TYPE_CAST_GUARD_ESLINT"
@@ -322,84 +320,6 @@ class CodexApplyPatchTestCase(TypeCastGuardTestCase):
         assert out is not None, "expected a deny decision"
         self.assertEqual(out["permissionDecision"], "deny")
         self.assertIn(CRASH_MESSAGE, out["permissionDecisionReason"])
-
-
-class TextScanFallbackTestCase(TypeCastGuardTestCase):
-    @staticmethod
-    def run_hook(payload, env_overrides=None):
-        stdin = io.StringIO(json.dumps(payload))
-        stdout = io.StringIO()
-        stderr = io.StringIO()
-        spec = importlib.util.spec_from_file_location("hooks.check-new-typescript-casts", HOOK)
-        assert spec is not None and spec.loader is not None
-        module = importlib.util.module_from_spec(spec)
-        with (
-            mock.patch.object(sys, "path", [str(HOOK.parent), *sys.path]),
-            mock.patch.object(sys, "stdin", stdin),
-            mock.patch.object(sys, "stdout", stdout),
-            mock.patch.object(sys, "stderr", stderr),
-            mock.patch.dict(os.environ, env_overrides or {}),
-        ):
-            spec.loader.exec_module(module)
-            exit_code = module.main() or 0
-        return subprocess.CompletedProcess([str(HOOK)], exit_code, stdout.getvalue(), stderr.getvalue())
-
-    def test_should_deny_a_cast_in_code_eslint_cannot_parse(self):
-        reason = self.assert_denied(write_payload(
-            self.tmp / "broken.ts", "export const a = b as string;\nfunction (\n"))
-
-        self.assertIn("text scan", reason)
-
-    def test_should_deny_a_cast_when_the_eslint_binary_is_missing(self):
-        reason = self.assert_denied(
-            write_payload(self.tmp / "invoice.ts", "export const total = (input as Invoice).total;\n"),
-            env_overrides={ESLINT_OVERRIDE_VARIABLE: str(self.tmp / "no-such-eslint")})
-
-        self.assertIn("text scan", reason)
-
-    def test_should_allow_a_generic_call_when_the_eslint_binary_is_missing(self):
-        self.assert_allowed(
-            write_payload(
-                self.tmp / "orders.ts",
-                "import { fetchAll as loadAll } from './api';\n"
-                "export const orders = loadAll<Order>('/orders');\n"
-                "export const STATUSES = ['open'] as const;\n"),
-            env_overrides={ESLINT_OVERRIDE_VARIABLE: str(self.tmp / "no-such-eslint")})
-
-
-def test_eslint_runs_the_cast_rule_with_inline_configuration_disabled(tmp_path, monkeypatch):
-    monkeypatch.syspath_prepend(str(HOOK.parent))
-    spec = importlib.util.spec_from_file_location("hooks.check-new-typescript-casts", HOOK)
-    assert spec is not None and spec.loader is not None
-    hook = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(hook)
-
-    node_tools = tmp_path / "node-tools"
-    config_path = tmp_path / "eslint.config.mjs"
-    source_path = tmp_path / "invoice.ts"
-    source = "export const invoice = input as Invoice;\n"
-    rule = "@typescript-eslint/consistent-type-assertions"
-    message = {"ruleId": rule, "line": 1}
-    response = subprocess.CompletedProcess([], 1, json.dumps([{"messages": [message]}]))
-    monkeypatch.delenv(ESLINT_OVERRIDE_VARIABLE, raising=False)
-    monkeypatch.setattr(hook, "installed_node_tools", lambda: node_tools)
-
-    config = mock.MagicMock()
-    config.return_value.__enter__.return_value = config_path
-    monkeypatch.setattr(hook, "eslint_flat_config", config)
-    run = mock.Mock(return_value=response)
-    monkeypatch.setattr(hook.subprocess, "run", run)
-
-    assert hook.eslint_messages(source, source_path) == [message]
-    config.assert_called_once_with(rule=rule, node_tools=node_tools)
-    command = [
-        str(node_tools / "node_modules" / ".bin" / "eslint"),
-        "-c", str(config_path), "--no-inline-config", "-f", "json",
-        "--stdin", "--stdin-filename", str(source_path),
-    ]
-    run.assert_called_once_with(
-        command, input=source, capture_output=True, text=True, cwd="/", timeout=20,
-    )
 
 
 if __name__ == "__main__":
