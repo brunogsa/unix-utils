@@ -304,32 +304,26 @@ class TestCheckBody:
         assert status == 1
         assert "FAIL: no Evidências section" in stdout
 
-    def test_fails_when_the_stack_position_block_is_missing(self, docs, body, run):
+    @staticmethod
+    @pytest.mark.parametrize(("stack", "diagnostic"), [
+        pytest.param(
+            "", "FAIL: no stack-position block (expected 'PR 2 of 3, base: <branch>')",
+            id="missing-block",
+        ),
+        pytest.param(
+            "- PR 1 of 3, base: `main`\n", "FAIL: no stack-position block (expected 'PR 2 of 3, base: <branch>')",
+            id="wrong-stack-position",
+        ),
+        pytest.param("- PR 2 of 3\n", "FAIL: no stack-position block", id="missing-base-branch"),
+    ])
+    def test_fails_when_the_stack_position_is_invalid(docs, body, run, stack, diagnostic):
         spec, plan = docs()
-        path = body(build_body(evidence=PR_2_EVIDENCE, stack=""))
+        path = body(build_body(evidence=PR_2_EVIDENCE, stack=stack))
 
         status, stdout, _ = run("check-body", path, spec, plan, "PR-2")
 
         assert status == 1
-        assert "FAIL: no stack-position block (expected 'PR 2 of 3, base: <branch>')" in stdout
-
-    def test_fails_when_the_stack_position_names_another_place_in_the_stack(self, docs, body, run):
-        spec, plan = docs()
-        path = body(build_body(evidence=PR_2_EVIDENCE, stack="- PR 1 of 3, base: `main`\n"))
-
-        status, stdout, _ = run("check-body", path, spec, plan, "PR-2")
-
-        assert status == 1
-        assert "FAIL: no stack-position block (expected 'PR 2 of 3, base: <branch>')" in stdout
-
-    def test_fails_when_the_stack_position_names_no_base_branch(self, docs, body, run):
-        spec, plan = docs()
-        path = body(build_body(evidence=PR_2_EVIDENCE, stack="- PR 2 of 3\n"))
-
-        status, stdout, _ = run("check-body", path, spec, plan, "PR-2")
-
-        assert status == 1
-        assert "FAIL: no stack-position block" in stdout
+        assert diagnostic in stdout
 
     def test_fails_when_the_out_of_scope_list_misses_a_later_prs_criterion(self, docs, body, run):
         spec, plan = docs()
