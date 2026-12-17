@@ -391,8 +391,8 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 - [Instruction] Close a `[Harness]` task within the session that surfaced it, never in a later batch.
   - [Why] Deferred harness work never outranks feature work, so the gap keeps charging every future session.
 
-- [Instruction] Execute every `[Harness]` task that changes code through the `tdd-green-coder` agent dispatched with `model=opus`, the override its file declares above the sonnet default.
-  - [Why] A rule must fire on cases nobody has written yet: opus judgment, plus a RED proof that blocks a wrong-but-green check.
+- [Instruction] Execute every `[Harness]` task that changes code through the [TDD chain](skills/test-driven-development/SKILL.md), dispatching all three of its agents with `model=opus`.
+  - [Why] A rule must fire on cases nobody has written yet: opus judgment, plus the verifier's RED proof that blocks a wrong-but-green check.
 
 - [Instruction] Execute a `[Harness]` task that changes only prose (a skill, agent, reference or AGENTS.md `.md`) through the `direct-coder` agent dispatched with `model=opus`, passing that file's checker command.
   - [Why] Unwritten cases need opus judgment. Prose has no executable RED test.

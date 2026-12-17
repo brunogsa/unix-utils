@@ -10,7 +10,7 @@ The `refactor` agent's p90 is 44 assistant turns, so 30-50 findings can exhaust 
 
 For code findings, it refuses any behavior change by design.
 
-A correctness fix needs `tdd-green-coder`'s test-first discipline; the refusal catches a "simplification" that quietly changes semantics.
+A correctness fix needs the TDD chain's test-first discipline, with its verified RED commit; the refusal catches a "simplification" that quietly changes semantics.
 
 ## Why a prose-covering test-sdd finding is never written
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # get-test-sdd-dispatch-list.py - list planned-test findings for
-#   tdd-green-coder.
+#   the TDD chain (tdd-test-writer, tdd-red-verifier, tdd-green-coder).
 #
 # Usage:
 #   get-test-sdd-dispatch-list.py <verdict-path>
@@ -151,7 +151,7 @@ def list_dispatchable_headings(verdict_text, today):
 def main():
     parser = argparse.ArgumentParser(
         description="Print the planned-test finding headings that go to "
-        "tdd-green-coder, leaving out the unplanned-tests finding."
+        "the TDD chain, leaving out the unplanned-tests finding."
     )
     parser.add_argument(
         "verdict",

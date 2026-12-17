@@ -2,26 +2,28 @@
 
 ## Routes
 
-- **`test-sdd`** → `tdd-green-coder`.
+"The TDD chain" below is the three-step dispatch the [test-driven-development skill](../../test-driven-development/SKILL.md) owns: `tdd-test-writer`, then `tdd-red-verifier` (the RED commit), then `tdd-green-coder` (the GREEN commit).
+
+- **`test-sdd`** → the TDD chain.
   - Dispatch only `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-test-sdd-dispatch-list.py <verdict>` output, which omits the unplanned-tests finding, left unannotated.
 
   - A test-sdd finding names a planned test the repo lacks, so writing that test IS the fix.
 
   - Pass every planned title verbatim.
 
-- **`auto-review`** → `tdd-green-coder` for code findings.
+- **`auto-review`** → the TDD chain for code findings.
 
 - **`refactor`** → `refactor` for structural changes.
   - It applies the changes itself and confirms tests are green before and after.
 
 - **`metrics` entry** (a `[metrics]` judge finding citing its record keys), split by what the fix edits - a default classification, not a spec rule:
   - Size, nesting or complexity violations, extract-a-helper findings for duplicate code, and hotspots → `refactor`.
-  - Coverage or CRAP violations whose fix is a missing, vacuous or entangled test → `tdd-green-coder`.
+  - Coverage or CRAP violations whose fix is a missing, vacuous or entangled test → the TDD chain.
   - A prose or config target → `direct-coder`.
 
 - **`scout` entry** (a `[scout]` merged finding), split by what the fix edits:
-  - A behavior change → `tdd-green-coder`.
-  - A test-only fix (failing, flaky or skipped test) → `tdd-green-coder`; the failing test is the RED.
+  - A behavior change → the TDD chain.
+  - A test-only fix (failing, flaky or skipped test) → the TDD chain; the failing test is the RED.
   - A structure-only change → `refactor`.
   - A document, prose, config or comment change → `direct-coder`.
 
@@ -43,12 +45,12 @@
   fix to fail for the intended reason. Apply prerequisites first and leave
   dependents open when a prerequisite fails. Break ties by §3's lens order.
 
-- Keep `refactor` and `direct-coder` dispatches on their own routes, with one
-  commit per finding. Give refactor workers the baseline receipt inputs from
-  [`validation-receipts.md`](validation-receipts.md). For TDD, dispatch the
-  ordered units with the shared command and ask for every finding's status,
-  SHA, covering test and evidence path. A proved duplicate shares the unit's
-  SHA and proof.
+- Keep `refactor` and `direct-coder` dispatches on their own routes, with one commit per finding. Give refactor workers the baseline receipt inputs from [`validation-receipts.md`](validation-receipts.md).
+
+- For TDD, dispatch the ordered units through the chain, one layer at a time, with the shared command.
+  - Ask for every finding's status, RED and GREEN SHAs, covering test and evidence path.
+
+  - A proved duplicate shares the unit's SHAs and proof.
 
 ## Quality-gate handoff
 

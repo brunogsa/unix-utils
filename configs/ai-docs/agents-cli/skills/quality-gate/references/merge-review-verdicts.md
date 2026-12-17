@@ -69,7 +69,7 @@ A duplicate is the same defect at overlapping lines of the same file, across or 
 
 - Use [shared ownership](../../prepare-review-context/SKILL.md) to select the owner's tag and keep one four-part body. Preserve distinct evidence for the same defect.
 
-- Tag it `auto-review` when some input behaves differently after the fix, so it needs a RED test from `tdd-green-coder`.
+- Tag it `auto-review` when some input behaves differently after the fix, so it needs a RED test from the [TDD chain](../../test-driven-development/SKILL.md).
 
 - Tag it `refactor` when the fix is structure-only.
 

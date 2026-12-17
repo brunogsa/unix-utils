@@ -82,7 +82,7 @@ slice of subagent spend in usage telemetry and had no native turn cap.
 - [Instruction] Add `allowedModelOverrides:` to an agent file only when a minority of its dispatches genuinely need a tier the pin doesn't give, listing each by family alias.
   - [Why] The dispatch hook permits every listed override, so each alias authorizes future spend.
 
-  - [Example] `tdd-green-coder.md` pins `model: sonnet` for ordinary task execution and declares `allowedModelOverrides: opus` for the `[Harness]`-task dispatches AGENTS.md routes to it.
+  - [Example] `tdd-green-coder.md` pins `model: sonnet` for ordinary task execution and declares `allowedModelOverrides: opus` for the `[Harness]`-task dispatches AGENTS.md routes through the TDD chain.
 
 - [Instruction] Add `allowedSubagents:` to an agent file only to carve out specific subagent types it may dispatch via `Agent`, listing each by `subagent_type`, instead of removing `Agent` from `disallowedTools` outright.
   - [Why] Removing Agent lifts the block for every subagent type it could dispatch; allowedSubagents: narrows it to named types.
