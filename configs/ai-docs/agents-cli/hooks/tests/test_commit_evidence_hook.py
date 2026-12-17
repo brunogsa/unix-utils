@@ -3,6 +3,7 @@ import importlib.util
 import io
 import json
 import os
+import shlex
 import sys
 from pathlib import Path
 
@@ -258,25 +259,16 @@ def test_checks_the_age_and_capture_of_a_complete_evidence_file(
     assert expected_problem in reason
 
 
-@pytest.mark.parametrize(
-    ("has_raw_log", "expected_problem"),
-    [
-        pytest.param(False, "which cannot be read", id="missing-raw-output"),
-        pytest.param(True, "this call's staged paths cannot be read", id="unstaged-red-commit"),
-    ],
-)
-def test_current_red_evidence_requires_the_raw_output_and_explicit_test_paths(
-    hook, tmp_path, screen_commit, monkeypatch, has_raw_log, expected_problem,
-):
+@pytest.fixture
+def red_capture(hook, tmp_path, monkeypatch):
     raw_log = tmp_path / "red.txt"
     output = (
         "E       AssertionError: assert None == 1\n"
         "FAILED tests/test_parser.py::test_reads_integer - AssertionError\n"
         "============================== 1 failed in 0.05s ===============================\n"
     )
-    if has_raw_log:
-        raw_log.write_text(output, encoding="utf-8")
-        os.utime(raw_log, (0, 0))
+    raw_log.write_text(output, encoding="utf-8")
+    os.utime(raw_log, (0, 0))
 
     log_digest = hashlib.sha256(output.encode()).hexdigest()
     entry = f"=== RED 2010-01-01T00:00:00Z ===\nlog-sha256: {log_digest}\nexit: 1\n{output}"
@@ -284,7 +276,10 @@ def test_current_red_evidence_requires_the_raw_output_and_explicit_test_paths(
     evidence.write_text(entry, encoding="utf-8")
     stamp_lib = hook.captured_evidence.stamp_lib
     stamp = stamp_lib.format_stamp_line("RED", stamp_lib.get_entry_digest(entry))
-    capture_command = f"{hook.capture_calls.CAPTURE_CALL} --label blank-rows --kind RED --log {raw_log} -- pytest"
+    capture_command = (
+        f"{hook.capture_calls.CAPTURE_CALL} --label blank-rows --kind RED "
+        f"--log {shlex.quote(str(raw_log))} -- pytest"
+    )
     records = [
         {**checklist_write("blank-rows"), "timestamp": "2009-12-31T23:59:59Z"},
         {"type": "assistant", "message": {"content": [
@@ -295,8 +290,51 @@ def test_current_red_evidence_requires_the_raw_output_and_explicit_test_paths(
         ]}},
     ]
     monkeypatch.setattr(hook.capture_calls, "is_committed_unchanged", lambda _path: True)
+    return evidence, raw_log, log_digest, records
+
+
+@pytest.mark.parametrize(
+    ("has_raw_log", "expected_problem"),
+    [
+        pytest.param(False, "which cannot be read", id="missing-raw-output"),
+        pytest.param(True, "this call's staged paths cannot be read", id="unstaged-red-commit"),
+    ],
+)
+def test_current_red_evidence_requires_the_raw_output_and_explicit_test_paths(
+    red_capture, screen_commit, has_raw_log, expected_problem,
+):
+    evidence, raw_log, _, records = red_capture
+    if not has_raw_log:
+        raw_log.unlink()
 
     reason = screen_commit(records, "agent_transcript_path")
 
     assert str(evidence) in reason
     assert expected_problem in reason, reason
+
+
+def test_red_verifier_records_the_digest_and_path_of_its_validated_log(
+    hook, tmp_path, monkeypatch, red_capture,
+):
+    _, raw_log, digest, records = red_capture
+    transcript = tmp_path / "verifier.jsonl"
+    transcript.write_text("".join(json.dumps(record) + "\n" for record in records), encoding="utf-8")
+    test_file = tmp_path / "test_parser.py"
+    test_file.write_text("def test_reads_integer(): ...\n", encoding="utf-8")
+    os.utime(test_file, (0, 0))
+    monkeypatch.setattr(hook, "EVIDENCE_PATH", str(tmp_path / "tdd-coder_evidences_{label}.txt"))
+    store_dir = tmp_path / "pins"
+    monkeypatch.setenv(hook.red_proof.RED_PIN_DIR_ENV, str(store_dir))
+    payload = {
+        "agent_type": hook.red_proof.RED_VERIFIER_AGENT_TYPE,
+        "agent_transcript_path": str(transcript),
+    }
+    command = (
+        "git diff --cached --quiet && git add test_parser.py && git commit -m 'test: read an integer' "
+        f"-m {shlex.quote(f'RED output: {raw_log}')} -m 'RED sha256: {digest}'"
+    )
+
+    reason = hook.get_run_problem(payload, command, str(tmp_path))
+
+    assert reason is None, reason
+    assert (store_dir / "red-pins.txt").read_text(encoding="utf-8") == f"{digest}\t{raw_log}\n"
