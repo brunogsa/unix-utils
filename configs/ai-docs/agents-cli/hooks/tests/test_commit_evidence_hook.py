@@ -59,6 +59,29 @@ def test_does_not_require_commit_evidence_for_reading_notes_or_running_tests(
     assert capsys.readouterr().out == ""
 
 
+@pytest.mark.parametrize("changes_directory", [False, True], ids=["call-directory", "explicit-directory"])
+def test_does_not_require_commit_evidence_for_a_script_that_prints_a_preview(
+    hook, tmp_path, monkeypatch, capsys, changes_directory,
+):
+    directory = tmp_path
+    command = "sh ./preview.sh"
+    if changes_directory:
+        directory = tmp_path / "reports"
+        directory.mkdir()
+        command = f"cd {shlex.quote(str(directory))} && {command}"
+    (directory / "preview.sh").write_text("printf 'preview ready\\n'\n", encoding="utf-8")
+    payload = {
+        "agent_type": "tdd-coder",
+        "tool_name": "Bash",
+        "tool_input": {"command": command},
+        "cwd": str(tmp_path),
+    }
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+
+    assert hook.main() == 0
+    assert capsys.readouterr().out == ""
+
+
 def test_capture_screen_denial_explains_why_the_capture_must_run_alone(hook, monkeypatch, capsys):
     payload = {"agent_type": "tdd-coder", "tool_name": "Bash", "tool_input": {"command": "capture"}}
     monkeypatch.setattr(hook.capture_calls, "runs_capture_in_pipe_or_chain", lambda _: True)
