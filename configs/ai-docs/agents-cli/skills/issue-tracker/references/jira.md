@@ -11,11 +11,11 @@ Run `jira-validate-env` first to confirm the required environment variables are 
 | Operation | jira-cli subcommand |
 |---|---|
 | Read issue | `get-jira-issue <key> [fields]`, or `fetch-jira-review-context <url or key>` for summary, description and parent as Markdown |
-| List or search | no search subcommand is listed; use `jira-api-request` with a JQL search endpoint |
+| List or search | `query-jira "<JQL>" [maxResults] [fields]` |
 | Create issue | `create-jira-issue <project> <type> <summary> [json-fields]`, or `create-jira-issue-from-md` for a Markdown description |
 | Update fields | `update-jira-issue <key> <json-fields>`, or `update-jira-issue-from-md <key> <md-file>` for the description |
 | Status change | `get-jira-transitions <key>`, then `transition-jira-issue <key> <transition-id>` |
-| Comment | no comment subcommand is listed; use `jira-api-request` on the issue's comment endpoint |
+| Comment | convert the Markdown with `md-to-adf`, then `jira-api-request POST /rest/api/3/issue/<key>/comment '{"body": <adf>}'` ([API doc](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-comments/#api-rest-api-3-issue-issueidorkey-comment-post)) |
 | Verify | `get-jira-issue <key>` again after the write |
 
 ## Notes
