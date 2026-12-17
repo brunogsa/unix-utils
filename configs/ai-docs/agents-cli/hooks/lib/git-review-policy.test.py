@@ -35,36 +35,41 @@ def review_policy(monkeypatch):
     return get_review_git_violation
 
 
-@pytest.fixture
-def review_checkout(tmp_path):
+def _create_review_checkout(
+    path, *, hooks_paths=("/dev/null",), fsmonitors=("false",), origins=(GITHUB_REPO,), includes=(),
+):
     environment = {
-        **os.environ,
+        **{name: value for name, value in os.environ.items() if not name.startswith("GIT_")},
         "GIT_CONFIG_NOSYSTEM": "1",
         "GIT_CONFIG_GLOBAL": os.devnull,
     }
+    subprocess.run(["git", "init", "-q", "--template=", str(path)], env=environment, check=True)
+    settings = (
+        ("core.hooksPath", hooks_paths),
+        ("core.fsmonitor", fsmonitors),
+        ("remote.origin.url", origins),
+        *((key, (str(path / "review.gitconfig"),)) for key in includes),
+    )
+    for key, values in settings:
+        for value in values:
+            subprocess.run(
+                ["git", "-C", str(path), "config", "--local", "--add", key, value],
+                env=environment, check=True,
+            )
+    return str(path)
 
-    def create(*, hooks_paths=("/dev/null",), fsmonitors=("false",), origins=(GITHUB_REPO,), includes=()):
-        subprocess.run(["git", "init", "-q", "--template=", str(tmp_path)], env=environment, check=True)
-        settings = (
-            ("core.hooksPath", hooks_paths),
-            ("core.fsmonitor", fsmonitors),
-            ("remote.origin.url", origins),
-            *((key, (str(tmp_path / "review.gitconfig"),)) for key in includes),
-        )
-        for key, values in settings:
-            for value in values:
-                subprocess.run(
-                    ["git", "-C", str(tmp_path), "config", "--local", "--add", key, value],
-                    env=environment, check=True,
-                )
-        return str(tmp_path)
+
+@pytest.fixture
+def review_checkout(tmp_path):
+    def create(**settings):
+        return _create_review_checkout(tmp_path, **settings)
 
     return create
 
 
-@pytest.fixture
-def review_directory(review_checkout):
-    return review_checkout()
+@pytest.fixture(scope="module")
+def review_directory(tmp_path_factory):
+    return _create_review_checkout(tmp_path_factory.mktemp("review-checkout"))
 
 
 @pytest.mark.parametrize("credentials", [[], ["-c", "credential.helper=!gh auth git-credential"]])
