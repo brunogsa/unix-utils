@@ -60,7 +60,7 @@ def main(args):
         return 1
 
     output = "".join(f"{row.title}\t{row.file}\t{row.acs[0]}\t{row.task_tokens[0]}\n" for row in rows)
-    sys.stdout.buffer.write(output.encode("latin-1", errors="replace"))
+    sys.stdout.buffer.write(output.encode("latin-1"))
     return 0
 
 
