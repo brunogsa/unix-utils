@@ -73,6 +73,27 @@ def test_waits_for_a_fresh_session_before_yielding_the_pane(monkeypatch, tmp_pat
         assert sleeps == [codex_probe_helpers.CODEX_STARTUP_SECONDS]
 
 
+def test_uses_the_default_codex_command_and_removes_the_temporary_workspace(monkeypatch, tmp_path):
+    commands = []
+
+    def fake_run(argv, **_):
+        commands.append(argv)
+        return subprocess.CompletedProcess(argv, 0, stdout=f"{PANE_ID}\n")
+
+    monkeypatch.setattr(codex_probe_helpers.subprocess, "run", fake_run)
+    monkeypatch.setattr(codex_probe_helpers.time, "sleep", lambda _: None)
+    monkeypatch.setattr(codex_probe_helpers.tempfile, "tempdir", str(tmp_path))
+
+    with codex_probe_helpers.codex_session() as (pane, work_dir):
+        assert pane == PANE_ID
+        assert work_dir.is_dir()
+        assert work_dir.name.startswith("probe-session-")
+        assert commands[0][-2:] == ["codex", "--no-daemon"]
+
+    assert not work_dir.exists()
+    assert commands[-1] == ["tmux", "kill-pane", "-t", PANE_ID]
+
+
 WINDOW_ID = "@3"
 
 
