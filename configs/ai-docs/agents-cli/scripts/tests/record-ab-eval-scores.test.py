@@ -368,12 +368,12 @@ class TestScoreRecording:
         pack = write_pack(tmp_path)
         verdict = write_verdict(tmp_path, "verdict.md", (
             "## Tooling\n"
-            "### 1. [Nit] Missing timing receipt\n"
+            "### 1. 🟢 [Nit] Missing timing receipt\n"
             "## Findings\n"
-            "### 2. [Important] Partial shipment may duplicate allocation\n"
-            "### [Nit] Editorial note\n"
+            "### 2. 🔴 [Important] Partial shipment may duplicate allocation\n"
+            "### 🟢 [Nit] Editorial note\n"
             "## Dropped\n"
-            "### 3. [Important] Already verified by the receipt\n"
+            "### 3. 🔴 [Important] Already verified by the receipt\n"
         ))
         empty_verdict = write_verdict(tmp_path, "empty-verdict.md", VERDICT_WITH_NO_FINDINGS)
 
@@ -387,7 +387,7 @@ class TestScoreRecording:
 
     def test_refuses_a_verdict_without_a_findings_section(self, tmp_path, capsys, record_main):
         pack = write_pack(tmp_path)
-        verdict = write_verdict(tmp_path, "verdict.md", "## Tooling\n### 1. [Nit] Missing timing receipt\n")
+        verdict = write_verdict(tmp_path, "verdict.md", "## Tooling\n### 1. 🟢 [Nit] Missing timing receipt\n")
         empty_verdict = write_verdict(tmp_path, "empty-verdict.md", VERDICT_WITH_NO_FINDINGS)
 
         assert record_main(record_arguments(pack, empty_verdict, verdict)) == 1
