@@ -49,20 +49,21 @@ The formal checks run in sequence:
 |---|---|---|---|
 | Every diagram renders | `check-mermaid-renders.py` | a diagram `mmdc` cannot parse | Always on |
 | Every template section is written | `check-sections.py` | a dropped `## ` heading in either doc | Always on |
-| Every AC has a test | `check-ac-coverage.py`, then `plan-reviewer` | AC↔Test Design coverage | Always on |
-| Every AC has a verification row | `check-tac-verification.py` | a spec `### AC-<n>:` with no row in the plan's `## Verification per TAC` table, or that section missing | Always on |
-| Every cited AC is its task's | `check-ac-task-consistency.py` | a Test Design row citing an AC its own task never declares | Always on |
-| Every test has a task | `check-test-distribution.py` | Test Design↔per-task assignment | Always on |
+| Every criterion entry is well formed | `check-tac-shape.py` | a `### UTAC-<n>:` or `### DTAC-<n>:` entry missing its title, collapsed Given/When/Then or Proofs tree, a Proofs leaf with no why or a step outside 1-7, a reused number, or more than 64 criteria | Always on |
+| Every section stays within its limits | `check-section-limits.py` | a spec section over its paragraph, sentence, word or bullet limit, or a plan Technical Facts over 256 words | Always on |
+| Every criterion has a test | `check-ac-coverage.py`, then `plan-reviewer` | a plan criterion entry with no Automated tests leaf and no review check in its Proofs tree, or a spec UTAC the plan does not copy verbatim | Always on |
+| Every cited criterion is its task's | `check-ac-task-consistency.py` | a test leaf whose `// T<n>` task never declares its criterion, or a PR coverage list that differs from its tasks' test leaves | Always on |
+| Every test has a task | `check-test-distribution.py` | an Automated tests leaf whose `// T<n>` tag names no Task Breakdown task | Always on |
 | How would this break? | `check-coverage-checklists.py`, then `spec-reviewer` for specs or `plan-reviewer` for plans | checklist completeness + inversion sweep, merged | Always on |
-| Every edge and failure item is covered | `check-ac-item-coverage.py` | an `**E<n>:**`/`**F<n>:**` item no AC's `**Covers:**` line cites and not marked `N/A - <reason>`, or a corner or failure AC citing no item | Always on |
+| Every edge and failure item is covered | `check-ac-item-coverage.py` | an `**E<n>:**`/`**F<n>:**` item no UTAC's `**Covers:**` line cites and not marked `N/A - <reason>`, or a corner or failure UTAC citing no item | Always on |
 | PR dependencies form a DAG | `/read-plan-tasks validate-prs` | cyclic, dangling, or duplicate PR-N label in the PR Breakdown | Always on |
 | Task dependencies form a DAG | `/read-plan-tasks validate-tasks` | cyclic, dangling, or duplicate task id in the Task Breakdown | Always on |
 | Task graph fits the PR order | `/read-plan-tasks validate-projection` | a code task in no PR or 2+ PRs, a `[Gate]`/`[Clarify]` task under a PR's `**Tasks**:`, an undefined task id in a PR, or a dependency on a non-ancestor PR's task | Always on |
 | Every task file is in the files union | `check-files-union.py` | a task `Files (logical order)` path missing from the plan's `## Files to Create or Modify` union | Always on |
-| Every line traces to an AC | `plan-reviewer` | machinery↔AC traceability | Toggle |
+| Every line traces to a criterion | `plan-reviewer` | machinery↔criterion traceability | Toggle |
 | Right-sized plan | `plan-reviewer` | scope vs. request, simplest design | Toggle |
 
-No toggle removes an always-on check or the Test Design authoring requirement, including the two judged ones - "How would this break?" and the semantic half of "Every AC has a test".
+No toggle removes an always-on check or the Automated tests tree authoring requirement, including the two judged ones - "How would this break?" and the semantic half of "Every criterion has a test".
 
 A no-toggle run keeps both: it drops the qualitative pass and the two toggled checks, and runs those two over whatever the plan alone carries.
 

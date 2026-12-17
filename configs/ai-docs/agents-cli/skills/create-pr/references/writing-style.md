@@ -45,7 +45,7 @@
 - **CRITICAL: ZERO references to untracked session docs** -- never name the spec file, plan file, gitignored `.md`, internal task/AC numbers, commit SHAs in prose, or internal dependency files.
   - Verify with `git ls-files <name>` first; substitute the value of an untracked one or delete it - a tracked repo file stays.
 
-  - Outranks "copy reused content verbatim": strip every `AC-N`/`PR-N`/`D-N`/`R-N`/`OQ-N` token from pasted spec/plan text, appendix included - replace each with the behavior it names, or drop it.
+  - Outranks "copy reused content verbatim": strip every `UTAC-N`/`DTAC-N`/`PR-N`/`D-N`/`R-N`/`OQ-N` token from pasted spec/plan text, appendix included - replace each with the behavior it names, or drop it.
 
   - The strip removes lookup numbers, never the criteria themselves: Evidências and the out-of-scope list quote each criterion by its title, and the stack-position bullet reads `PR <i> of <n>, base: <branch>`.
     - Why: a bare number means nothing to a reader.

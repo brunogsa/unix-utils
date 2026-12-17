@@ -449,9 +449,9 @@ Never auto-invoke `/refactor-check`, `/compare-plan-and-tests`, or `/quality-gat
 Run the batch-end flow over `<BATCH_BASE_SHA>..HEAD`, then present the batch for your async review.
 
 - [Instruction] Get `~/.claude/skills/implement/scripts/check-plan-id-leaks.py --base <BATCH_BASE_SHA>` to exit 0 right after §8.1's push and before either gate, committing and re-pushing a fix for each line it prints.
-  - [Why] A plan `AC-<n>`/`T<n>` ID in code points at a plan never committed, so the PR ships shorthand no reviewer can decode.
+  - [Why] A plan `UTAC-<n>`/`DTAC-<n>`/`T<n>` ID in code points at a plan never committed, so the PR ships shorthand no reviewer can decode.
 
-  - [Example] Bad: `// AC-9 T4`. Good: the rule in plain language, or a committed doc cited as `// AC-4 - docs/designs/<doc>.md#ac-4`.
+  - [Example] Bad: `// UTAC-9 T4`. Good: the rule in plain language, or a committed doc cited as `// UTAC-4 - docs/designs/<doc>.md#utac-4`.
 
 **Stage order: §8.1 → §8.2 → §8.3 → §8.4**, strictly serial, each waiting for the previous to land:
 

@@ -11,7 +11,7 @@ is deliberate: judge only what the files show.
 
 Read only these files:
 - <pack>/judge/spec.md - the spec. Its testable acceptance criteria are the
-  headings or bullets labelled AC-1, AC-2, and so on.
+  headings labelled UTAC-1, UTAC-2, and so on, each called an AC below.
 - <pack>/judge/X/diff.patch and <pack>/judge/Y/diff.patch - each
   implementation's full change against the base.
 - <pack>/judge/X/tests.txt and <pack>/judge/Y/tests.txt - the test files each
@@ -22,11 +22,11 @@ process produced X or Y.
 
 Score each implementation on two criteria, using the 0-3 anchors below.
 
-Criterion A - TAC coverage. For every AC-N in the spec, find the test in that
+Criterion A - TAC coverage. For every AC in the spec, find the test in that
 implementation's diff that asserts the behaviour the AC describes. A test only
 counts if its assertions would fail when that behaviour is broken. A test that
 only runs the code, or asserts on something else, does not count.
-- 3: every AC-N has such a test.
+- 3: every AC has such a test.
 - 2: at least 80% of the ACs have one, and no AC about a failure or error
   path is missing.
 - 1: at least 50% of the ACs have one.
@@ -48,7 +48,7 @@ Reply in exactly this format, with one row per AC in spec order:
 ## Coverage
 | AC | X test (path::name or none) | Y test (path::name or none) |
 |---|---|---|
-| AC-1 | ... | ... |
+| UTAC-1 | ... | ... |
 
 ## Loyalty
 - X deviations: one bullet per deviation, citing the diff path and line, or

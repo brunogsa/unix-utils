@@ -13,7 +13,7 @@ Rate the branch's risk tier once with the `rate-change-risk` skill, over the who
 
 - Before dispatch, add a prod check for High or for Medium with `Prod check after deploy: yes`.
 
-  - Enter the concrete prod read-back in the plan's `## Verification` as step 7, after deploy, AI, once deploy succeeds.
+  - Enter the concrete prod read-back as an after-deploy leaf "(step 7 of 7)" in its criterion's `**Proofs**` tree, naming AI as who checks and "once deploy succeeds" as when.
 
   - Reuse equivalent rows and keep the agreed pre-merge proof.
 

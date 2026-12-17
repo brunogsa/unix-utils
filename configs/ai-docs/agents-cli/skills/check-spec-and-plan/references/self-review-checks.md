@@ -22,9 +22,9 @@ A run may write the plan alone (SKILL.md) - never report the absent spec as a fi
 
 Routing: `spec-reviewer` over a spec, `plan-reviewer` over a plan, and a check over both goes to the judge of the doc it blocks.
 
-Why never `spec-reviewer` over a plan: a plan raises questions a spec never does - test design, task decomposition, AC tracing.
+Why never `spec-reviewer` over a plan: a plan raises questions a spec never does - test design, task decomposition, criterion tracing.
 
-- Members: the qualitative pass, the semantic half of "every AC has a test", "how would this break?", and the two toggled checks.
+- Members: the qualitative pass, the semantic half of "every criterion has a test", "how would this break?", and the two toggled checks.
 - Toggled checks: read `references/self-review-toggle-checks.md` only when that toggle is on.
 - Dispatch each at `effort=high`, matching its pin - `xhigh` and `max` buy latency, not accuracy.
 
@@ -52,7 +52,7 @@ Dispatch the routed judge (`title=Qualitative review of spec and plan`) over bot
 
 - **Blast radius**: for every field, table or contract the change adds, drops, or moves, does the doc list every reader and writer?
   - Find them by grep in the repo, never from the doc's own claim.
-  - Why: a reader the doc misses keeps reading a field that is gone, and no AC or test ever points at it.
+  - Why: a reader the doc misses keeps reading a field that is gone, and no criterion or test ever points at it.
 
 - **Human-Reviewable**: judge the body above `# Appendix`, against the 1-6 page guideline - could a novice succeed with just this plan and repo?
 
@@ -73,18 +73,17 @@ Both measure rather than judge - never inline.
 
 Why: an unrenderable diagram is broken outright; reflowing prose is a judgment call that has split bullets.
 
-## Every AC has a test
+## Every criterion has a test
 
-Every `### AC-N:` in the spec is proven by ≥1 test in the plan's AC-grouped coverage list (mechanics: `plan-tasks-and-appendix.md`, Test Design).
+Every UTAC and DTAC entry in the plan's `## Testable Acceptance Criteria` is proven by ≥1 leaf of its `**Automated tests**` tree, or by a review check in its `**Proofs**` tree (mechanics: `plan-tasks-and-appendix.md`).
 
-- No spec - skip the mechanical half; the semantic half reads each task's `## Task Details` acceptance criteria and planned-test fields.
+- Mechanical half - `scripts/check-ac-coverage.py <plan> [<spec>]` checks that every entry has a test leaf or a review check; exit 1 blocks.
+  - With a spec, it also checks every spec UTAC is copied into the plan verbatim.
 
-- Mechanical half - `scripts/check-ac-coverage.py <plan> <spec>` checks coverage completeness and citation honesty; exit 1 blocks.
+- Semantic half - runs after the mechanical half passes, never in parallel.
+  - Dispatch `agent(subAgent=plan-reviewer, title=Judge criterion-to-test coverage)` to judge whether each test leaf *proves* its criterion.
 
-- Semantic half - runs after any mechanical half passes, never in parallel.
-  - Dispatch `agent(subAgent=plan-reviewer, title=Judge AC-to-test coverage)` to judge whether each cited test *proves* its AC.
-
-- Output: orphan ACs + bogus citations (empty = pass); block approval if non-empty.
+- Output: uncovered criteria + test leaves that do not prove their criterion (empty = pass); block approval if non-empty.
 
 ## Every template section is written
 
@@ -98,11 +97,11 @@ Heading presence only - an `N/A - <reason>` body satisfies it, a dropped heading
 
 ## Every test has a task
 
-`scripts/check-test-distribution.py <plan>` asserts set-equality between the Test Design breadcrumbs and tasks' planned-test lists.
+`scripts/check-test-distribution.py <plan>` asserts every leaf of the criteria's Automated tests trees carries a `// T<n>` tag naming a `### <n>.` task of the appendix Task Breakdown.
 
-Output: `A \ B` (designed, no task) + `B \ A` (invented test); empty = pass, block otherwise.
+Output: each leaf whose tag names no task; empty = pass, block otherwise.
 
-Both checks share `/read-plan-tasks design-tests`; breadcrumbs are copied verbatim from its output, never hand-typed.
+It reads the leaves through `/read-plan-tasks design-tests`, never by hand.
 
 ## How would this break?
 
@@ -110,9 +109,9 @@ Dispatch the routed judge (`title=Judge failure-mode coverage`) on the docs - ne
 
 With a spec, `scripts/check-coverage-checklists.py <spec>` settles whether the spec appendix's `## Coverage Checklists` are instantiated; exit 1 blocks.
 
-Then ask, for every AC, "how would this break in production?" - flag any with no surfaced failure mode. Fail-closed; no toggle removes it.
+Then ask, for every criterion, "how would this break in production?" - flag any with no surfaced failure mode. Fail-closed; no toggle removes it.
 
-With no spec, skip that script; each task's `## Task Details` acceptance criteria is the AC set.
+With no spec, skip that script; the plan's own UTAC and DTAC entries are the criterion set.
 
 ## PR and Task dependency DAGs
 

@@ -42,7 +42,7 @@ A pushed branch with no PR is normal: pushing doesn't depend on a PR being wante
     The prompt does NOT re-enumerate this item, since a copy here would drift and outrank the original.
     - Drop a section only when it is genuinely N/A for this batch, never silently.
 
-    - Plan-only run (§1.1 resolved no spec) → the acceptance criteria the template puts in the appendix come verbatim from each covered task's `## Task Details` entry, same formatting.
+    - Plan-only run (§1.1 resolved no spec) → the appendix's acceptance criteria come verbatim from the plan's UTAC and DTAC entries the covered tasks name.
 
       The plan always carries them, never N/A for want of a spec.
 

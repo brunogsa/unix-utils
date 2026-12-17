@@ -78,7 +78,7 @@ Turning a manual check into an automated test follows the manual-verification ch
 
   - [Example] The human's proof decision in brainstorm-how or to-plan records a prod-check intent, yes or no, for every delivery.
 
-  - [Example] Low is never asked for step 7; a Low step-6 stage check that runs only after merge reads `PENDING AFTER DEPLOY` with an after-deploy `## Verification` row.
+  - [Example] Low is never asked for step 7; a Low step-6 stage check that runs only after merge reads `PENDING AFTER DEPLOY` with an after-deploy leaf in its criterion's `**Proofs**` tree.
 
   - [Example] A Low item with no after-merge proof falls back to the next-best pre-merge proof and stays `NOT PROVEN`.
 
@@ -103,7 +103,7 @@ Turning a manual check into an automated test follows the manual-verification ch
 - [Instruction] On a High delivery, or a Medium one with prod-check intent yes, run a verification just after the deploy.
   - [Why] Step 7 is the only proof of prod behavior, and the decision it feeds cannot wait for a later report.
 
-  - [Example] An "after deploy" row in the plan's `## Verification` appears once under `Após o deploy` in the PR evidence.
+  - [Example] An after-deploy "(step 7 of 7)" leaf in a plan criterion's `**Proofs**` tree appears once under `Após o deploy` in the PR evidence.
 
   - [Example] Each row reads: item | required step, or `-` for a stepless action | before or after deploy | who checks | when.
 

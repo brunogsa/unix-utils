@@ -10,7 +10,7 @@ The resolved ID prefixes the PR title as `[<ID>] <Title>` (`pr-finalizer`) and f
 
 - Grep the spec/plan for keys and URLs (`atlassian.net/browse/KEY-N`, `linear.app/.../issue/KEY-N`); never read them in full, since step 2's agent does.
 
-- Never tickets: the `<parent>` arg, and `AC-N`/`PR-N`/`UTF-8`-style tokens, which fill every spec and plan.
+- Never tickets: the `<parent>` arg, and `UTAC-N`/`DTAC-N`/`PR-N`/`UTF-8`-style tokens, which fill every spec and plan.
 
 ## Resolution
 

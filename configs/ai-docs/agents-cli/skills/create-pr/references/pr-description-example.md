@@ -4,7 +4,7 @@
 # make the example unrealistic. Raised from the 1024w/256l bundled defaults to the next
 # power of two that fits, so ordinary growth doesn't re-trip the gate.
 # What remains oversized is the appendix: acceptance criteria, the full decision catalog,
-# and test design - which the altitude rule summarizes in the body but does not shrink.
+# and automated tests - which the altitude rule summarizes in the body but does not shrink.
 words-budget: 8192
 lines-budget: 1024
 ---
@@ -581,11 +581,11 @@ Chronological log. Editable during refinement; after approval and an execution s
 </details>
 
 <details>
-<summary><strong>Test design</strong></summary>
+<summary><strong>Automated tests</strong></summary>
 
-### Test Design
+### Automated tests
 
-Titles designed before implementation; the bodies come in each RED-GREEN cycle. Behavioral titles (no `AC-N`), mirroring the criterion they prove.
+Titles designed before implementation; the bodies come in each RED-GREEN cycle. Behavioral titles with no criterion id, mirroring the criterion they prove.
 
 **Integration / use-case tests (outer layer)** - the observable contract of the translator, in `core/test/modules/sales-agreements/sync-sales-agreement-pic-sge/`:
 

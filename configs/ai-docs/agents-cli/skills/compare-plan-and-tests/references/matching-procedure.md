@@ -12,16 +12,14 @@ For each id `<N>`, first check that task's plan entry for a `**DECISION:** Skip 
 
 Call [read-plan-tasks](../../read-plan-tasks/SKILL.md) with operation `planned-tests PLAN N`.
 
-The script auto-detects the plan's Test Design form: today's plans annotate `it()` titles with a trailing `// AC-N T<task-N>` comment, and the script filters to the titles carrying this task's token.
-
-A legacy plan whose Test Design has no annotated `it()` at all falls back to that task's own `**Tests (planned)**:` bullet list, still accepted for older plans.
+The script reads the `**Automated tests**` tree of every criterion entry, where each test leaf ends with its task tag such as `// T4`, and prints the titles tagged with this task.
 
 Handle its exit codes exactly this way - never fall back to inline AI judgment on a parse failure:
 
 - **Exit 2** (usage / parse error) → record the failure in the report and mark the whole run inconclusive.
-- **Exit 1** (plan malformed - missing `### N.` heading, or, on a legacy plan, missing `**Tests (planned)**:` bullet) → same treatment; the plan must be fixed before a re-run means anything.
+- **Exit 1** (plan malformed - missing `### N.` heading, or a test leaf with no task tag) → same treatment; the plan must be fixed before a re-run means anything.
 
-- **Exit 0, empty stdout** → no annotated `it()` carries this task's token, or, on a legacy plan, the task declared `**Tests (planned)**: N/A`.
+- **Exit 0, empty stdout** → no test leaf carries this task's tag, as for a task proven by a review check.
   - Report it in the N/A list; it is not a finding.
 
 - **Exit 0, non-empty stdout** → titles captured; continue to the grep pass.

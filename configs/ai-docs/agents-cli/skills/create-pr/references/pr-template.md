@@ -138,14 +138,14 @@ Keep the spec's BDD content (Given/When/Then/And) verbatim EXCEPT for the number
 
 That strip outranks the verbatim rule here: it is doc-standards' ban on citing a doc by a number that renumbers on the next edit.
 
-A criterion's own `AC-N:` heading prefix just disappears - the one part of the strip specific to this template's heading shape.
+A criterion's own `UTAC-<n>:` or `DTAC-<n>:` heading prefix just disappears - the one part of the strip specific to this template's heading shape.
 
 Keep the spec's own criterion grouping as headings, shifted by the heading-level contract above so each criterion nests one level under its group:
 
 ```
 #### <group from spec - e.g. Happy path / Corner cases / Failure modes>
 
-##### <AC title from spec, "AC-N:" prefix removed>
+##### <criterion title from spec or plan, "UTAC-<n>:" or "DTAC-<n>:" prefix removed>
 - **Given** ...
 - **When** ...
 - **Then** ...

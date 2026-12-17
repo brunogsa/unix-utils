@@ -89,7 +89,7 @@ For the writer subagent: the rules the template and the example do not show.
 
 ## Camada 2: acceptance-criteria coverage
 
-- Quote each testable criterion verbatim from a spec `### AC-N` body among the intent sources.
+- Quote each testable criterion verbatim from a spec `### UTAC-<n>` or plan `### DTAC-<n>` entry among the intent sources.
   - Never cite it by bare number, which the reader cannot open.
 
 - Map a test to a criterion only when its body exercises the criterion's input and asserts its outcome; a matching title is not enough.

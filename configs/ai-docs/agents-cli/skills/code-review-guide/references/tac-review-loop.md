@@ -18,7 +18,7 @@ The JSON order is the review order. Uncovered TACs come first, then the rest by 
 
 For the current TAC, show these four parts in this order.
 
-- The TAC text: its `### AC-N` heading and body, quoted from the spec.
+- The TAC text: its `### UTAC-<n>` or `### DTAC-<n>` heading and scenario, quoted from the spec or plan.
 
 - Its trace row: PR, tasks, status, and each test as `file:line` plus its name.
 
@@ -36,4 +36,4 @@ End the turn with a question that asks for the reviewer's verdict on this TAC: a
 
 - On stop, end the loop. Report the verdicts so far, and list the TACs not yet shown as unreviewed.
 
-- After a fix, re-trace only that TAC with `--tac AC-N` before you show it again.
+- After a fix, re-trace only that TAC with `--tac <criterion id>`, such as `--tac UTAC-3`, before you show it again.

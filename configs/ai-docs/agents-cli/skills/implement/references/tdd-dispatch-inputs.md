@@ -3,10 +3,10 @@
 
 Push a `Context`/`Units`/`Verification`/`Optional` block verbatim, using `tdd-coder.md`'s Inputs field names; the subagent pulls nothing from CWD.
 
-Read Units (ACs), Verification, and Files from the task's `## Task Details` entry; fall back to `### N.` only on an old-shape plan, never silently on a new-shape one.
+Read Units, Verification, and Files from the task's `### N.` entry under the appendix `## Task Breakdown`, and its planned-test titles from the criterion entries' Automated tests leaves tagged `// T<N>`.
 
 - **Context**: the task's heading and brief description, plan's own words.
-- **Units**: the task's ACs and planned-test titles, one unit per forcing case, in the plan slice's order.
+- **Units**: the task's acceptance criteria and planned-test titles, one unit per forcing case, in the plan slice's order.
   - Cap one dispatch at **3 units**; a bigger task splits into ≤3-unit dispatches, each its own `<run-label>`. `tdd-coder.md` forbids self-splitting; enforce it here.
   - Even a single-unit dispatch has auto-compacted before, so keep the pushed prompt small.
   - Chunks of one task run **sequentially**, never in parallel - same branch, same git index. Cross-task parallelism stays with `run-tasks-in-worktrees` (§5.4).

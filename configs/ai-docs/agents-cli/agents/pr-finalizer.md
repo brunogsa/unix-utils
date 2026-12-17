@@ -63,7 +63,7 @@ The repo's template is the base structure, never the thing being replaced.
 
    Re-check here even though `pr-writer` already gated the `.ideal.md`: the template merge can alter a diagram block.
 
-   Body-size exit 3 means over GitHub's 65536-char cap: drop the appendix's lowest-value sections (Test Design first, then Non-Functional Requirements), then re-run.
+   Body-size exit 3 means over GitHub's 65536-char cap: drop the appendix's lowest-value sections (the Automated tests trees first, then Non-Functional Requirements), then re-run.
 
    Still exit 3 with both already dropped → stop and return a blocking caveat naming the character count, rather than cutting deeper.
    Everything left is body content the reviewer reads, so the caller decides what a body that large costs - you never silently delete it.
@@ -72,13 +72,13 @@ The repo's template is the base structure, never the thing being replaced.
 
 5. Never run the page-fit check on the final body - source 2's "Measure the ideal description, never the final body" rule carries the reason.
 
-6. Compose the PR title and return it in your report - imperative, no trailing period, and no `AC-N`/`PR-N` token or untracked filename, same as the body.
+6. Compose the PR title and return it in your report - imperative, no trailing period, and no `UTAC-N`/`DTAC-N`/`PR-N` token or untracked filename, same as the body.
    Derive it from the `## Context` section the ideal description already carries, never from the branch name, which encodes the plan slice rather than the change.
    Use one short phrase that states the delivered behavior. Cut every word that does not help identify it. Keep mechanisms and rationale in the body. Do not add an emoji, Conventional Commit prefix or trailing explanation.
 
    The title is `[<ID>] <Title>` when the caller gave you a ticket ID, plain `<Title>` when it gave you "none".
 
-   The resolved ticket prefix is the one sanctioned exception to the "no `AC-N`/`PR-N` token" rule above, since it resolves to a real Jira/Linear issue rather than a local lookup number.
+   The resolved ticket prefix is the one sanctioned exception to the "no `UTAC-N`/`DTAC-N`/`PR-N` token" rule above, since it resolves to a real Jira/Linear issue rather than a local lookup number.
 
    Capitalize the first word of the `<Title>` part, except a leading code token (`gh`, `npm`, a backticked identifier), which keeps its own case.
 
