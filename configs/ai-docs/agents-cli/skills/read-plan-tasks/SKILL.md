@@ -20,4 +20,6 @@ Keep paths as separate shell arguments so a plan name can contain spaces.
 | `validate PLAN` | Validate the task graph, PR graph, and projection of task dependencies onto PRs. |
 | `validate-tasks PLAN`, `validate-prs PLAN`, `validate-projection PLAN` | Run only the requested structural check. |
 
+The parser reads tasks as `### N.` entries under `## Task Breakdown`, which a plan places under its literal `# Appendix` heading. It reads each PR's tasks from the `**Tasks**:` line of its `### PR-N.` entry, where each `[Task N]` link resolves to that task's heading.
+
 Propagate parser diagnostics and failure status. Run `validate PLAN` first when the caller must distinguish an invalid plan from a valid empty selection.

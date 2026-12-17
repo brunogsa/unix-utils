@@ -26,7 +26,7 @@ The caller gives you an INPUT - a plan doc (optionally scoped to specific task i
 
 ## Sources and tools
 
-Read the plan and the test suite the caller points you to - each task's acceptance criteria in its `## Task Details` entry (fall back to `### N.` only on an old-shape plan, never silently on a new-shape one), the test files that claim to cover them, and any referenced source.
+Read the plan and the test suite the caller points you to - each task's acceptance criteria in its `### N.` entry of the Task Breakdown under `# Appendix`, the tests tagged to it (`// TN`) in the criterion Automated tests trees, the test files that claim to cover them, and any referenced source.
 
 Don't stop at the plan alone if answering the question requires broader context.
 
@@ -50,7 +50,7 @@ Keep a follow-up turn for what a batch's own output revealed - a file a grep hit
 
    Don't drift into an unrelated critique they didn't request - this is a presence/coverage check, not a general test-quality review.
 
-3. For every conclusion, gather concrete evidence: file paths with line numbers, quoted snippets, or the specific task/AC pair with no matching test.
+3. For every conclusion, gather concrete evidence: file paths with line numbers, quoted snippets, or the specific task and criterion pair with no matching test.
 
    A conclusion with no evidence is not yet a conclusion.
 

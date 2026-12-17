@@ -66,7 +66,7 @@ Why ask here: the toggles gate the document, not the interview, so the interview
 
 Use `evidence-standards` to select the proof rows to cite.
 
-Reuse the final-user verification, the proof list and the prod-check intent from the spec's Proofs trees and `Prod check after deploy` line or from `<scratchpad>/brainstorm-how-brief.md`, and ask only for what neither records, once.
+Build the proof list from the Proofs tree of every criterion, each UTAC and each DTAC. Reuse the final-user verification, those proofs and the prod-check intent from the spec's Proofs trees and `Prod check after deploy` line or from `<scratchpad>/brainstorm-how-brief.md`, and ask only for what neither records, once.
 
 With no recorded proof list, propose items yourself, each citing the closest catalog row by its delivery-type name, and ask the user to confirm them in one ask-me call, recommended answer first. Include final-user verification and `Prod check after deploy: yes|no` in that call only for the choices still missing.
 

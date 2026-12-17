@@ -55,23 +55,27 @@ Invoke [interview-for-decisions](../interview-for-decisions/SKILL.md) with the s
 
 Ask only how questions: architecture, approach and alternatives, risks and their mitigations, and failure modes. Ground every question in the user's own conventions, read from their `AGENTS.md`, skills and code, and never import outside ones.
 
+The WHAT this skill asks for is the delivery criteria: what the system must do for the approach to count as delivered, each written as a plan DTAC (`### DTAC-n`). In a plan-only run with no spec, also ask for the user criteria (UTACs), since no `brainstorm-why` asked for them.
+
+Why the split: `brainstorm-why` owns the user criteria, so asking for them again after a spec reopens a settled decision.
+
 Why the brief matters: `to-plan` hands it to `plan-writer`, so it is a real downstream input and never a byproduct.
 
 ### 2. Settle the agreed proof list
 
 Use `evidence-standards` to select the applicable proof rows.
 
-Take each of these from the spec's `## How success is verified (final user's view)` when it records it, and ask only for the ones it lacks, once:
+Build the proof list from the Proofs tree of every criterion: each spec UTAC and each DTAC agreed in step 1. Take each of these from the spec when it records it, and ask only for the ones it lacks, once:
 
-- **The final-user verification:** what the end user observes that proves the delivery succeeded.
+- **The final-user verification:** what the end user observes that proves the delivery succeeded, read from the UTAC Proofs trees.
 
-- **The proof list:** with none in the spec, propose items citing the closest catalog rows by name, and ask the user to confirm them.
+- **The proof list:** for each criterion whose Proofs tree is empty, propose items citing the closest catalog rows by name, and ask the user to confirm them.
 
-- **The prod-check intent:** `Prod check after deploy: yes|no`, asked on every tier.
+- **The prod-check intent:** `Prod check after deploy: yes|no`, read from the spec's Executive Summary line when present, else asked on every tier.
 
-Ask these in one ask-me call, recommended answer first.
+Ask these in one ask-me call, recommended answer first. Ask the prod-check question only in this call, never again in the run.
 
-Add the confirmed list and the prod-check intent to `<scratchpad>/brainstorm-how-brief.md`, so `to-plan` carries them into the plan's `## Verification`.
+Add the confirmed proofs, each named with its criterion, and the prod-check answer to `<scratchpad>/brainstorm-how-brief.md`. `to-plan` carries each proof into its criterion's Proofs tree and the answer into the plan's Executive Summary line `Prod check after deploy: yes|no`.
 
 Why once: a question the spec already answers, or one asked again by `to-plan`, makes the user repeat a decision they already gave.
 

@@ -16,7 +16,7 @@ Omit `**Tests (planned)**:` except when recording an N/A reason for tests covere
 
 A task whose deliverable is prose or markdown (a prompt file, a markdown template, a doc) gets `**Tests (planned)**: N/A - prose deliverable, no test`, never a planned test.
 
-- Why: the [dispatch rules](../../dispatch-and-verify-agents/SKILL.md) exclude prose from TDD, so the AC-to-test gate would demand a test the workflow cannot write.
+- Why: the [dispatch rules](../../dispatch-and-verify-agents/SKILL.md) exclude prose from TDD, so the criterion-to-test gate would demand a test the workflow cannot write.
 
 - A script the same task ships is still tested; only the prose part gets the N/A line.
 

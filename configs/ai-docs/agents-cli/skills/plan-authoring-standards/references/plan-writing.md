@@ -30,13 +30,13 @@ You may receive a planning-conventions file (ADR/HLD/LLD or other naming constra
 
 1. Read the spec file in full, even the parts you wrote, plus any planning-conventions file named - recall won't flag where memory and spec diverged.
 
-2. Read `assets/plan-template.md` and `check-spec-and-plan` - your output must pass the AC-coverage, test-distribution, and DAG checks.
+2. Read `assets/plan-template.md` and `check-spec-and-plan` - your output must pass the criterion shape and cap, criterion-to-test coverage, PR and task coverage list, section limits, test-distribution, and DAG checks.
 
    Load `task-breakdown` over the spec's work per `references/plan-tasks-and-appendix.md`'s Task Breakdown section.
 
 3. Read the existing code the spec references - never plan against code you haven't looked at.
 
-4. List what the spec doesn't carry: an AC you can't resolve to a concrete approach, an unaddressed non-functional/technical requirement, or a design fork the spec leaves open.
+4. List what the spec doesn't carry: a criterion you can't resolve to a concrete approach, an unaddressed non-functional/technical requirement, or a design fork the spec leaves open.
 
    Include one the interview settled but never recorded.
 
@@ -80,13 +80,21 @@ Every section keeps its heading even when it doesn't apply - write `N/A - <reaso
 
 ## Reading order and prose
 
-Write the plan the way a human technical writer would: facts first, then the solution built from them.
+Write the plan the way a human technical writer would: one story, facts first, then the solution built from them.
 
-- **Technical Facts** comes before Technical Approach and states facts only, never a design choice.
+- **Technical Facts** says where the code stands today, opening with a newcomer's map of the pieces involved. It states facts only, never a design choice.
   - List what already exists, the constraints, and the contracts the change must honor.
   - Give each fact its `file:line` or doc URL as evidence.
 
-- **Technical Approach** and every later section assemble those facts into the working solution, citing a fact instead of restating it.
+- **Technical Approach & High Level Architecture** says what we change and why, with the diagram of the pieces.
+
+- **General Flow** says what happens, step by step, when someone runs it.
+
+- Each of these parts hands off to the next and cites a fact instead of restating it.
+
+- Use plain words, and no jargon the Glossary does not define.
+
+- Leave exhaustive detail to the appendix tasks.
 
 - Keep every paragraph to 5 lines or fewer. Write a list of three or more items as bullets, and same-shape items as a table.
 
@@ -124,9 +132,6 @@ Tick every box this change touches. Each ticked box carries its mitigation on th
 The five boxes map to the security vocabulary from `security-review`: untrusted input → injection, XSS/output-encoding gaps, unsafe deserialization. Permissions → authn/authz. Personal data → the data-handling side of secret/credential exposure. A secret/credential → secret and credential exposure. Code/shell/SQL built from input → SSRF/RCE, unsafe eval or dynamic execution.
 
 Reuse this vocabulary rather than inventing a second one - a second taxonomy would drift from the one review applies.
-
-The old `asset ← threat ⇒ mitigation → AC-N` line format is dropped - the per-box mitigation above replaces it.
-
 ## Reliability checklist
 
 When the change touches a retry, migration, queue, timeout, idempotency or persisted-schema area, use `correctness-review` to select the applicable reliability checks for the plan. Cite each matched check.

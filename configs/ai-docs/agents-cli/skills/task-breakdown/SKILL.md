@@ -77,6 +77,8 @@ ALWAYS use this exact template, one `###` entry per task, numbered in execution 
 - What "done" looks like for this task, checkable without the session that wrote it.
 ```
 
+A plan copies these entries into its Task Breakdown, which sits under the literal `# Appendix` heading. Each plan PR entry in the body lists its tasks as `[Task N]` links that resolve to these task headings.
+
 Nothing more per task. What a task unlocks, what can run in parallel, and why it sits where it does are all derivable from the numbering and the `Depends on:` links.
 
 Extra fields only bloat the artifact.
