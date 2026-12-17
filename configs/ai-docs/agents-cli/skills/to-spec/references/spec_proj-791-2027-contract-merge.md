@@ -29,13 +29,23 @@ Design doc (LLD, PT-BR): `docs/designs/sales-agreements_2027-contract-merge_lld.
 
 ## Executive Summary
 
-From school year 2027, Protheus registers a B2C school as 2 or 3 contracts: a Venda (SALES), a Remessa (SHIPMENT, what ships to the school) and an optional Bonificado (BONUS, the courtesy contract). Today the Integrator merges only the Venda and the Bonificado, keeps the first line of each SKU and never reads the Remessa items. The Backoffice (BKO) Early Shipment feature needs all three contracts to build its remessa orders.
+From school year 2027, Protheus registers a B2C school as 2 or 3 contracts: a Venda (SALES), a Remessa (SHIPMENT, what ships to the school) and an optional Bonificado (BONUS, the courtesy contract). Today the Integrator merges only the Venda and the Bonificado, keeps the first line of each SKU and never reads the Remessa items.
 
-The Integrator must return one merged SALES agreement per B2C school and year for ALFA, BETA and GAMA, carrying the Venda's id and classifying each SKU by `isBonification` and `targetUser`. Invalid registrations must be rejected loudly, with an error the business can act on, and never turned into wrong quantities. This removes the pain behind about 16,000 manual remessa orders in 2026, and supply problems are about 30% of ALFA and BETA support tickets.
+The Backoffice (BKO) Early Shipment feature needs all three contracts to build its remessa orders.
 
-Behavior stays unchanged for school years 2026 and earlier, for B2B before 2027 and for any caller that does not opt in, except three changes that ship regardless of opt-in: the error policy, the ALFA B2C SKU flow aligned to BETA and GAMA, and GAMA hub consumption of B2C events. A request opts in with `contractMerge2=true`. Each brand is enabled in its own deploy, ALFA first, then BETA, then GAMA.
+The Integrator must return one merged SALES agreement per B2C school and year for ALFA, BETA and GAMA, carrying the Venda's id and classifying each SKU by `isBonification` and `targetUser`. Invalid registrations must be rejected loudly, with an error the business can act on, and never turned into wrong quantities.
 
-Success is a shadow test over all 2027 agreements of every CRM Account whose ContractedBrands has ALFA, BETA or GAMA, validated by the BKO team and the Meu Acme B2C (Vela) team. A brand is enabled only when its shadow report is clean, every remaining rejection is confirmed as a real registration error with a named owner, and BKO has validated the result on stage. The delivery to stage is on 2026-10-07, and if it slips, operations keeps creating remessa orders manually per school.
+This removes the pain behind about 16,000 manual remessa orders in 2026, and supply problems are about 30% of ALFA and BETA support tickets.
+
+Behavior stays unchanged for school years 2026 and earlier, for B2B before 2027 and for any caller that does not opt in, except three changes that ship regardless of opt-in: the error policy, the ALFA B2C SKU flow aligned to BETA and GAMA, and GAMA hub consumption of B2C events.
+
+A request opts in with `contractMerge2=true`. Each brand is enabled in its own deploy, ALFA first, then BETA, then GAMA.
+
+Success is a shadow test over all 2027 agreements of every CRM Account whose ContractedBrands has ALFA, BETA or GAMA, validated by the BKO team and the Meu Acme B2C (Vela) team.
+
+A brand is enabled only when its shadow report is clean, every remaining rejection is confirmed as a real registration error with a named owner, and BKO has validated the result on stage.
+
+The delivery to stage is on 2026-10-07, and if it slips, operations keeps creating remessa orders manually per school.
 
 Prod check after deploy: no
 
@@ -940,7 +950,7 @@ Covers the 2026 and non-opted-in behavior that stays unchanged, the switch to th
 **Proofs**
 
 - The existing v1 algorithm specs, run unchanged (step 4 of 7): the existing v1 algorithm specs call the renamed use cases directly.
-- The fork tests that keep the v1 algorithm while the enablement constant is false (step 4 of 7): events and orders staying on today's behavior ride on the renamed v1 algorithm specs running unchanged and on these fork tests.
+- The fork tests verify that events and orders stay on v1 while the enablement constant is false (step 4 of 7). The renamed v1 specs still run unchanged.
 
 ### UTAC-2: When a brand has been enabled by deploy, a 2027 GET without the querystring shall return the v2 algorithm result and 2026 shall stay on the v1 algorithm
 <details>
@@ -1059,7 +1069,7 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 
 **Proofs**
 
-- `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+- `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the tests call the rule directly.
 
 ### UTAC-10: If a 2027 contract has a blank (null, empty or whitespace-only) `modeloNegocio` or `tipoContrato`, then the listing shall reject the school-year B2C agreement with `AGREEMENT_BLANK_CONTRACT_CLASSIFICATION`
 **Covers:** E3
@@ -1201,7 +1211,7 @@ Covers how student, teacher, coordinator and other SKUs are taken from the Venda
 
 **Proofs**
 
-- `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+- `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the tests call the rule directly.
 
 ### UTAC-19: When a SKU is repeated in one contract with identical match fields, the merge shall sum quantities, sold with sold and bonified with bonified
 **Covers:** E4
@@ -1216,7 +1226,7 @@ Covers how student, teacher, coordinator and other SKUs are taken from the Venda
 
 **Proofs**
 
-- `core/test/modules/sales-agreements/shared/merge-contracts/merge-repeated-sku-lines.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+- `core/test/modules/sales-agreements/shared/merge-contracts/merge-repeated-sku-lines.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the tests call the rule directly.
 
 ### UTAC-20: Where the Remessa student quantity equals or exceeds the Venda quantity, the merge shall leave sold and bonified quantities unchanged
 **Covers:** E5
@@ -1306,7 +1316,7 @@ Covers how student, teacher, coordinator and other SKUs are taken from the Venda
 
 **Proofs**
 
-- `core/test/modules/sales-agreements/shared/merge-contracts/validate-mandatory-fields.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+- `core/test/modules/sales-agreements/shared/merge-contracts/validate-mandatory-fields.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the tests call the rule directly.
 
 ### UTAC-26: If a SKU repeated in one contract differs in price, discount, targetUser, grade, discipline, volume, usage period, type or digital field, then the agreement shall be rejected, in B2C and B2B 2027
 <details>
@@ -1342,7 +1352,7 @@ Covers the SKU fields whose output and OpenAPI declaration apply to every contra
 
 **Proofs**
 
-- `core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+- `core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the tests call the rule directly.
 
 ### UTAC-28: The OpenAPI SKU schema shall declare `isSupplementary` as an optional boolean in the shared SKU schema, described as always sent by ALFA, BETA and GAMA and omitted by DELTA, for every contract year and with or without `contractMerge2`
 <details>
@@ -1516,7 +1526,7 @@ Covers B2B schools, where each Venda is its own SALES agreement with no merge.
 
 **Proofs**
 
-- `core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+- `core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the tests call the rule directly.
 
 ### UTAC-39: When a 2027 B2B Venda is 100% bonified with student and teacher items, the listing shall return it without error
 <details>
@@ -1530,7 +1540,7 @@ Covers B2B schools, where each Venda is its own SALES agreement with no merge.
 
 **Proofs**
 
-- `core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+- `core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the tests call the rule directly.
 
 #### Rejection in the API responses
 
@@ -1605,7 +1615,7 @@ Covers what the listing and the SKU GETs return for a rejected agreement, and ho
 - **Then** exactly 1 attempt is made and `errors` has an `ERP_TIMEOUT_ERROR` entry under the Venda's id
 - **And** a 5xx gives an `ERP_SERVER_INTERNAL_ERROR` entry under the Venda's id
 - **And** a failure that is neither a timeout nor a 5xx (for example a 404 on the Remessa's items read) gives `AGREEMENT_B2C_RELATED_CONTRACT_FETCH_FAILED`
-- **And** a Remessa read answering 404 or empty is not a fetch failure: Protheus is saying the Remessa does not exist, so the rejection of a Venda without a Remessa applies and the entry is `AGREEMENT_B2C_MISSING_SALES_OR_SHIPMENT`
+- **And** a 404 or empty Remessa read means Protheus has no Remessa. Reject the Venda with `AGREEMENT_B2C_MISSING_SALES_OR_SHIPMENT` instead of returning a fetch error.
 
 - **And** when the Venda's own items read fails with neither a timeout nor a 5xx, the entry is `AGREEMENT_CONTRACT_ITEMS_FETCH_FAILED`, and only that year's B2C entry (or that B2B Venda) carries it
 
@@ -2331,7 +2341,7 @@ Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand
 **Proofs**
 
 - `scripts/sales-agreement-contract-merge/**/*.spec.ts` (step 4 of 7): the script test runs the script against stubbed services.
-- A stage rehearsal of the replay, run by hand with the ALFA enablement branch deployed (step 6 of 7): script unit tests alone cannot prove it, because consumers stay on the v1 algorithm until the ALFA enablement constant flips.
+- Rehearse the replay manually on stage with ALFA's enablement branch deployed (step 6 of 7). Script unit tests alone cannot prove it. Consumers use v1 until ALFA's constant flips.
 
 ### UTAC-55: When the shadow test runs, it shall produce a per-agreement report with the success or rejection code, the ADD/UPDATE/REMOVE counts against the stored snapshot, and each call's HTTP status and duration
 <details>
@@ -2391,7 +2401,7 @@ Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand
 **Proofs**
 
 - `scripts/sales-agreement-contract-merge/**/*.spec.ts` (step 4 of 7): the script test runs the script against stubbed services.
-- A stage rehearsal of the replay, run by hand with the ALFA enablement branch deployed (step 6 of 7): script unit tests alone cannot prove it, because consumers stay on the v1 algorithm until the ALFA enablement constant flips.
+- Rehearse the replay manually on stage with ALFA's enablement branch deployed (step 6 of 7). Script unit tests alone cannot prove it. Consumers use v1 until ALFA's constant flips.
 
 ### UTAC-59: When the replay is re-run after a crash midway, the re-run shall be safe because a re-post re-diffs against the snapshot
 <details>
@@ -2406,7 +2416,7 @@ Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand
 **Proofs**
 
 - `scripts/sales-agreement-contract-merge/**/*.spec.ts` (step 4 of 7): the script test runs the script against stubbed services.
-- A stage rehearsal of the replay, run by hand with the ALFA enablement branch deployed (step 6 of 7): script unit tests alone cannot prove it, because consumers stay on the v1 algorithm until the ALFA enablement constant flips.
+- Rehearse the replay manually on stage with ALFA's enablement branch deployed (step 6 of 7). Script unit tests alone cannot prove it. Consumers use v1 until ALFA's constant flips.
 
 ### UTAC-60: Where the cache TTL has not ended after an enablement or rollback, the replay run shall be an operator-owned step that the replay does not check
 <details>
@@ -2599,7 +2609,7 @@ Covers the flag-off behavior of the v2 algorithm's B2C 2027+ merge; the flag-on 
 
 **Proofs**
 
-- `core/test/modules/sales-agreements/shared/merge-contracts/validate-mandatory-fields.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+- `core/test/modules/sales-agreements/shared/merge-contracts/validate-mandatory-fields.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the tests call the rule directly.
 
 ---
 ## Open Questions
