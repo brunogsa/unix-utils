@@ -855,7 +855,7 @@ def write_resumed_session_history(sessions_root, thread_id):
             stream.write(json.dumps(record) + "\n")
     write_child_rollout(
         sessions_root, str(uuid4()), "task_started",
-        parent_id=thread_id, first_record_epoch=start_epoch + 60, day_dir=day_dir,
+        parent_id=thread_id, first_record_epoch=int(start_epoch + 60), day_dir=day_dir,
         spawn_fields={"agent_role": "reviewer"},
         usage_records=child_usage_records(
             "gpt-6.2-sol", input_tokens=90_000, cached_tokens=31_000, output_tokens=850,
