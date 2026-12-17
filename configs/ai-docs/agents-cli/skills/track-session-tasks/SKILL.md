@@ -22,10 +22,18 @@ Accept the approved plan or task entries, the running CLI, and the requested sta
 - [Instruction] Seed the live tasklist from every approved plan before executing it, one entry per plan task, including a single task or a plan approved in chat.
   - [Why] The tasklist preserves the approved scope and progress across turns; a combined entry hides landed outcomes.
 
-- [Instruction] Track work as a task only if it produces one or more small, isolated commits of its own; track smaller work as a sub-step under its parent.
-  - [Why] A commit boundary keeps each task reviewable on its own.
+- [Instruction] Use [task-breakdown](../task-breakdown/SKILL.md) when work lacks task boundaries or an open task grows to cover multiple outcomes.
+  - [Why] A catchall entry hides which outcomes have landed and which dependencies still hold up the goal.
 
-  - [Example] Adding a command and migrating an independent caller get separate tasks. Edits and checks for each go under its task as sub-steps.
+  - [Example] Split “Pass all metrics” into capturing the baseline, passing coverage, static checks, mutation testing, and verifying the final report.
+
+  - [Example] The baseline task closes when its report is saved, even if it records failures. The final pinned run waits for the three check tasks.
+
+- [Instruction] Give each task one standalone outcome that can be verified on its own.
+  - [Why] Independent evidence lets readers see an outcome land while other work continues.
+
+  - [Example] Adding a command and migrating an independent caller get separate tasks with their own commits.
+  - [Example] Fixes, checks, and retries that lead to the same outcome belong within the same task.
 
 - [Instruction] Give each task a completion condition in its plan or task description.
   - [Why] A named check lets the agent close the task as soon as its own outcome is met.
@@ -40,10 +48,13 @@ Accept the approved plan or task entries, the running CLI, and the requested sta
 
 The checkpoint shows verified outcomes with evidence links, remaining work, and the current or next action. Use measured counts and their known totals. Effort estimates need a separate measure.
 
+- [Instruction] Show the state of each milestone in the progress checkpoint when a goal spans multiple milestones.
+  - [Why] A reader can see which outcomes are verified and tell active work apart from blocked or paused work.
+
 - [Instruction] **CRITICAL: Refresh the tasklist checkpoint** after a verified milestone, a material change to a blocker or next action, or a status request.
   - [Why] A task can stay open through several milestones, so its status alone hides how much work remains.
 
-  - [Example] Eight of 12 suites passed (link to run log). Four suites remain. Next, rerun the two that timed out.
+  - [Example] Baseline recorded (report link). Coverage paused after 10 of 12 suites passed (log link). Static and mutation queued. Final check waiting.
 
 ## Task categories and execution
 
