@@ -1,0 +1,290 @@
+"""Tests for scripts/record-ab-eval-scores.py, which reads one blind
+A/B eval pack's judge replies, both labels' quality-gate verdicts and
+the four readers' effort, then writes <pack>/scores.json once.
+
+Each test builds a pack folder under tmp_path holding scores.md and
+comprehension.md in the judges' fixed reply formats, writes one
+verdict file per label, and runs the script in a subprocess with an
+explicit environment allowlist.
+
+Usage:
+  ./run-tests.py <this file>
+"""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).resolve().parent.parent / "record-ab-eval-scores.py"
+SCORES_TEXT = "## Scores\nX coverage: 2\nX loyalty: 3\nY coverage: 1\nY loyalty: 2\n\n## Why\nX covers UTAC-1 and UTAC-2.\n"
+COMPREHENSION_TEXT = "## Accuracy\nX: 7/9\nY: 5/9\n"
+DEFAULT_EFFORTS = ("X-1=48213,37", "X-2=51907,42", "Y-1=39554,28", "Y-2=61022,49")
+VERDICT_WITH_NO_FINDINGS = "# Quality gate verdict\n\n## Findings\n\nFindings written: 0.\n\n## Dropped\n"
+
+
+@pytest.fixture
+def environment(tmp_path):
+    home = tmp_path / "home"
+    home.mkdir()
+    return {"PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin", "HOME": str(home)}
+
+
+def write_pack(tmp_path, scores_text=SCORES_TEXT, comprehension_text=COMPREHENSION_TEXT):
+    pack = tmp_path / "pack"
+    pack.mkdir(parents=True)
+    (pack / "scores.md").write_text(scores_text)
+    (pack / "comprehension.md").write_text(comprehension_text)
+    return pack
+
+
+def write_verdict(tmp_path, name, text):
+    path = tmp_path / name
+    path.write_text(text)
+    return path
+
+
+def run_record(pack, environment, verdict_x, verdict_y, efforts=DEFAULT_EFFORTS):
+    effort_args = [arg for effort in efforts for arg in ("--effort", effort)]
+    return subprocess.run(
+        [
+            sys.executable, str(SCRIPT), str(pack),
+            "--verdict-x", str(verdict_x),
+            "--verdict-y", str(verdict_y),
+            *effort_args,
+        ],
+        env=environment, capture_output=True, text=True,
+    )
+
+
+def read_scores(pack):
+    scores_path = pack / "scores.json"
+    assert scores_path.is_file(), f"no scores.json written under {pack}"
+    return json.loads(scores_path.read_text())
+
+
+def verdict_with_findings(*finding_headings):
+    findings = "".join(f"{heading}\n\nBody of the finding.\n\n" for heading in finding_headings)
+    return f"# Quality gate verdict\n\n## Findings\n\nFindings written: {len(finding_headings)}.\n\n{findings}## Dropped\n"
+
+
+class TestRecordedScores:
+    def test_records_each_labels_judge_scores_finding_counts_comprehension_and_reader_effort(
+            self, tmp_path, environment):
+        pack = write_pack(
+            tmp_path,
+            scores_text="## Scores\nX coverage: 2\nX loyalty: 3\nY coverage: 1\nY loyalty: 0\n",
+            comprehension_text="## Accuracy\nX: 7/9\nY: 4/8\n",
+        )
+        verdict_x = write_verdict(tmp_path, "verdict-x.md", verdict_with_findings(
+            "### 1. 🔴 [Important][auto-review][correctness] `src/export.py:12-14`",
+            "### 2. 🟢 [Nit][refactor] `src/export.py:30-31`",
+            "### 3. 🟢 [Nit][refactor] `src/rows.py:8-9`",
+        ))
+        verdict_y = write_verdict(tmp_path, "verdict-y.md", verdict_with_findings(
+            "### 1. 🔴 [Important][auto-review][testing] `src/export.test.js:4-9`",
+            "### 2. 🔴 [Important][auto-review][proof-review] NOT PROVEN: the export stream was never run",
+        ))
+
+        result = run_record(pack, environment, verdict_x, verdict_y, efforts=(
+            "X-1=48213,37", "X-2=51907,42", "Y-1=39554,28", "Y-2=61022,49",
+        ))
+
+        assert result.returncode == 0, result.stderr
+        assert read_scores(pack) == {
+            "X": {
+                "coverage": 2, "loyalty": 3, "important": 1, "nit": 2,
+                "comprehension_correct": 7, "comprehension_total": 9,
+                "readers": [{"tokens": 48213, "tool_calls": 37}, {"tokens": 51907, "tool_calls": 42}],
+            },
+            "Y": {
+                "coverage": 1, "loyalty": 0, "important": 2, "nit": 0,
+                "comprehension_correct": 4, "comprehension_total": 8,
+                "readers": [{"tokens": 39554, "tool_calls": 28}, {"tokens": 61022, "tool_calls": 49}],
+            },
+        }
+
+    def test_lists_each_labels_readers_by_reader_number_whatever_order_the_effort_flags_come_in(
+            self, tmp_path, environment):
+        pack = write_pack(tmp_path)
+        verdict = write_verdict(tmp_path, "verdict.md", VERDICT_WITH_NO_FINDINGS)
+
+        result = run_record(pack, environment, verdict, verdict, efforts=(
+            "Y-2=61022,49", "X-2=51907,42", "Y-1=39554,28", "X-1=48213,37",
+        ))
+
+        assert result.returncode == 0, result.stderr
+        scores = read_scores(pack)
+        assert scores["X"]["readers"] == [{"tokens": 48213, "tool_calls": 37}, {"tokens": 51907, "tool_calls": 42}]
+        assert scores["Y"]["readers"] == [{"tokens": 39554, "tool_calls": 28}, {"tokens": 61022, "tool_calls": 49}]
+
+    def test_documents_every_scores_json_field_in_help_on_stdout_with_exit_zero(self, environment):
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "--help"], env=environment, capture_output=True, text=True,
+        )
+
+        assert result.returncode == 0
+        for field in ("scores.json", "coverage", "loyalty", "important", "nit",
+                      "comprehension_correct", "comprehension_total", "readers", "tokens", "tool_calls"):
+            assert field in result.stdout, f"--help does not mention {field}"
+
+
+class TestFindingCounts:
+    def test_counts_findings_whose_heading_carries_a_done_status_marker(self, tmp_path, environment):
+        pack = write_pack(tmp_path)
+        verdict_x = write_verdict(tmp_path, "verdict-x.md", verdict_with_findings(
+            "### 3. [Done]🔴 [Important][auto-review][correctness] `src/export.py:157-157`",
+            "### 49. [Done]🟢 [Nit][refactor] `src/rows.py:222-248`",
+        ))
+        verdict_y = write_verdict(tmp_path, "verdict-y.md", VERDICT_WITH_NO_FINDINGS)
+
+        run_record(pack, environment, verdict_x, verdict_y)
+
+        scores = read_scores(pack)
+        assert (scores["X"]["important"], scores["X"]["nit"]) == (1, 1)
+
+    @pytest.mark.parametrize("verdict_text", [
+        pytest.param(
+            "# Quality gate verdict\n\n## Tooling / Process issues\n\n### Deferred metrics (1)\n\n"
+            "### 1. 🔴 [Important][metrics] Surviving mutant - 2 measurements\n\n"
+            "## Findings\n\n### 2. 🟢 [Nit][refactor] `src/rows.py:8-9`\n\n## Dropped\n",
+            id="tooling-heading-before-findings",
+        ),
+        pytest.param(
+            "# Quality gate verdict\n\n## Findings\n\n### 2. 🟢 [Nit][refactor] `src/rows.py:8-9`\n\n"
+            "## Dropped\n\n### 7. 🔴 [Important][auto-review][testing] duplicate of finding 2\n",
+            id="dropped-heading-after-findings",
+        ),
+    ])
+    def test_ignores_important_headings_outside_the_findings_section(
+            self, tmp_path, environment, verdict_text):
+        pack = write_pack(tmp_path)
+        verdict_x = write_verdict(tmp_path, "verdict-x.md", verdict_text)
+        verdict_y = write_verdict(tmp_path, "verdict-y.md", VERDICT_WITH_NO_FINDINGS)
+
+        run_record(pack, environment, verdict_x, verdict_y)
+
+        scores = read_scores(pack)
+        assert (scores["X"]["important"], scores["X"]["nit"]) == (0, 1)
+
+    def test_ignores_recommended_findings_and_severity_labels_that_appear_only_in_a_finding_body(
+            self, tmp_path, environment):
+        pack = write_pack(tmp_path)
+        verdict_x = write_verdict(tmp_path, "verdict-x.md", (
+            "# Quality gate verdict\n\n## Findings\n\n"
+            "### 18. 🟡 [Recommended][auto-review][testing] `src/export.test.js:137-142`\n\n"
+            "**🟢 [Nit]** was the first triage, raised to [Important] on review.\n\n"
+            "### 49. 🟢 [Nit][refactor] `src/rows.py:222-248`\n\n"
+            "**🟢 [Nit]**\n\n## Dropped\n"
+        ))
+        verdict_y = write_verdict(tmp_path, "verdict-y.md", VERDICT_WITH_NO_FINDINGS)
+
+        run_record(pack, environment, verdict_x, verdict_y)
+
+        scores = read_scores(pack)
+        assert (scores["X"]["important"], scores["X"]["nit"]) == (0, 1)
+
+
+class TestRefusals:
+    @pytest.mark.parametrize("scores_text, named_line", [
+        pytest.param("## Scores\nX coverage: 2\nX loyalty: 3\nY coverage: 1\n", "Y loyalty", id="missing"),
+        pytest.param("## Scores\nX coverage: 2\nX loyalty: 3\nY coverage: 1\nY loyalty: 2\nX loyalty: 1\n",
+                     "X loyalty", id="repeated"),
+        pytest.param("## Scores\nX coverage: 4\nX loyalty: 3\nY coverage: 1\nY loyalty: 2\n",
+                     "X coverage", id="above-three"),
+    ])
+    def test_refuses_a_spec_judge_score_line_that_is_missing_repeated_or_outside_zero_to_three(
+            self, tmp_path, environment, scores_text, named_line):
+        pack = write_pack(tmp_path, scores_text=scores_text)
+        verdict = write_verdict(tmp_path, "verdict.md", VERDICT_WITH_NO_FINDINGS)
+
+        result = run_record(pack, environment, verdict, verdict)
+
+        assert result.returncode != 0
+        assert "scores.md" in result.stderr
+        assert named_line in result.stderr
+        assert not (pack / "scores.json").exists()
+
+    @pytest.mark.parametrize("comprehension_text, named_line", [
+        pytest.param("## Accuracy\nX: 7/9\n", "Y:", id="missing"),
+        pytest.param("## Accuracy\nX: 7/9\nY: 10/9\n", "Y: 10/9", id="more-correct-than-total"),
+        pytest.param("## Accuracy\nX: 0/0\nY: 5/9\n", "X: 0/0", id="zero-questions"),
+    ])
+    def test_refuses_a_comprehension_accuracy_line_that_is_missing_exceeds_its_total_or_has_no_questions(
+            self, tmp_path, environment, comprehension_text, named_line):
+        pack = write_pack(tmp_path, comprehension_text=comprehension_text)
+        verdict = write_verdict(tmp_path, "verdict.md", VERDICT_WITH_NO_FINDINGS)
+
+        result = run_record(pack, environment, verdict, verdict)
+
+        assert result.returncode != 0
+        assert "comprehension.md" in result.stderr
+        assert named_line in result.stderr
+        assert not (pack / "scores.json").exists()
+
+    def test_refuses_a_verdict_file_with_no_findings_section(self, tmp_path, environment):
+        pack = write_pack(tmp_path)
+        verdict_x = write_verdict(tmp_path, "verdict-x.md", VERDICT_WITH_NO_FINDINGS)
+        verdict_y = write_verdict(tmp_path, "verdict-y.md", (
+            "# Quality gate verdict\n\n## Tooling / Process issues\n\n"
+            "### 1. 🔴 [Important][metrics] Surviving mutant - 2 measurements\n"
+        ))
+
+        result = run_record(pack, environment, verdict_x, verdict_y)
+
+        assert result.returncode != 0
+        assert str(verdict_y) in result.stderr
+        assert not (pack / "scores.json").exists()
+
+    @pytest.mark.parametrize("efforts, named_field", [
+        pytest.param(("X-1=48213,37", "X-2=51907,42", "Y-1=39554,28"), "Y-2", id="missing"),
+        pytest.param(("X-1=48213,37", "X-1=50110,40", "X-2=51907,42", "Y-1=39554,28", "Y-2=61022,49"),
+                     "X-1", id="repeated"),
+        pytest.param(("X-1=48213", "X-2=51907,42", "Y-1=39554,28", "Y-2=61022,49"), "X-1=48213", id="no-tool-calls"),
+        pytest.param(("X-1=48213,37", "X-2=-5,42", "Y-1=39554,28", "Y-2=61022,49"), "X-2=-5,42", id="negative-tokens"),
+        pytest.param(("X-1=48213,37", "X-2=51907,42", "Y-1=39554,28", "Z-1=61022,49"), "Z-1", id="unknown-reader"),
+    ])
+    def test_refuses_reader_effort_that_is_missing_repeated_malformed_or_names_an_unknown_reader(
+            self, tmp_path, environment, efforts, named_field):
+        pack = write_pack(tmp_path)
+        verdict = write_verdict(tmp_path, "verdict.md", VERDICT_WITH_NO_FINDINGS)
+
+        result = run_record(pack, environment, verdict, verdict, efforts=efforts)
+
+        assert result.returncode != 0
+        assert "--effort" in result.stderr
+        assert named_field in result.stderr
+        assert not (pack / "scores.json").exists()
+
+    def test_refuses_to_overwrite_scores_already_recorded_for_the_pack(self, tmp_path, environment):
+        pack = write_pack(tmp_path)
+        recorded = '{"X": {"coverage": 3}, "Y": {"coverage": 1}}\n'
+        (pack / "scores.json").write_text(recorded)
+        verdict = write_verdict(tmp_path, "verdict.md", VERDICT_WITH_NO_FINDINGS)
+
+        result = run_record(pack, environment, verdict, verdict)
+
+        assert result.returncode != 0
+        assert "scores.json" in result.stderr
+        assert (pack / "scores.json").read_text() == recorded
+
+
+class TestBlindness:
+    def test_writes_the_same_scores_whether_or_not_the_private_key_sits_in_the_pack(self, tmp_path, environment):
+        verdict = write_verdict(tmp_path, "verdict.md", verdict_with_findings(
+            "### 1. 🔴 [Important][auto-review][correctness] `src/export.py:12-14`",
+        ))
+        without_key = write_pack(tmp_path / "without-key")
+        with_key = write_pack(tmp_path / "with-key")
+        (with_key / "key.json").write_text(json.dumps({
+            "seed": 7,
+            "labels": {"X": {"mode": "top-down"}, "Y": {"mode": "bottom-up"}},
+        }))
+
+        run_record(without_key, environment, verdict, verdict)
+        run_record(with_key, environment, verdict, verdict)
+
+        assert read_scores(with_key)["X"]["important"] == 1
+        assert (with_key / "scores.json").read_bytes() == (without_key / "scores.json").read_bytes()
