@@ -49,7 +49,7 @@ from pathlib import Path
 from typing import NoReturn
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-PLAN_READER = SCRIPT_DIR.parents[2] / "scripts" / "read-plan-tasks"
+PLAN_READER = SCRIPT_DIR.parents[2] / "scripts" / "read-plan-tasks.py"
 PLAN_TASKS_SCRIPTS = SCRIPT_DIR.parents[2] / "scripts" / "plan_tasks"
 
 DESIGN_HEADING = re.compile(r"^## Test Design[ \t]*$")
