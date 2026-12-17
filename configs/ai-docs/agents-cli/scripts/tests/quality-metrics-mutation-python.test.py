@@ -8,6 +8,7 @@ import json
 import sys
 import time
 from configparser import ConfigParser
+from difflib import unified_diff
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
@@ -165,6 +166,36 @@ def uncovered_record(path, line):
         "scope": "file", "mutator": "mutmut", "replacement": None,
         "status": "no coverage",
     }
+
+
+def test_reports_surviving_line_deletions_only_on_changed_source_lines(tmp_path, monkeypatch):
+    path = "pkg/mod.py"
+    function_source = (
+        "def adjust(value):\n"
+        "    value += 4\n"
+        "    value *= 2\n"
+        "    return floor(value)\n"
+    )
+    tree = write_tree(tmp_path, {"mod.py": "from math import floor\n\n\n" + function_source}, WEAK_TEST)
+    rows = []
+    for deleted_statement in ("    value += 4\n", "    value *= 2\n"):
+        diff = "".join(unified_diff(
+            function_source.splitlines(keepends=True),
+            function_source.replace(deleted_statement, "").splitlines(keepends=True),
+            fromfile=path,
+            tofile=path,
+        ))
+        rows.append(json.dumps(["x_adjust", "survived", diff]))
+    readback = DeadlineResult(killed=False, returncode=0, stdout="\n".join(rows))
+    tools = MutmutTools(
+        run=lambda *args: DeadlineResult(killed=False, returncode=0),
+        read=lambda *args: readback,
+    )
+    monkeypatch.setattr(mutation_python, "time", SimpleNamespace(monotonic=lambda: 0))
+
+    batch = run_mutmut_batch(str(tree), path, [(6, 6)], FIVE_MINUTES, tools)
+
+    assert batch.survivors == [record(path, 6, "")]
 
 
 class TestRealMutmutRun:
