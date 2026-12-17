@@ -6,7 +6,6 @@ from subprocess import CompletedProcess
 
 import pytest
 
-
 @pytest.fixture(autouse=True)
 def hooks_import_path(monkeypatch):
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1]))
@@ -31,6 +30,103 @@ def test_red_log_receipt_list_reports_the_missing_path():
 
     assert problem is not None and "(/tmp/two.txt)" in problem
     assert captured_evidence.get_unnamed_log_problem("git commit -m 'RED log: /tmp/one.txt'", ["/tmp/one.txt"]) is None
+
+
+@pytest.fixture
+def capture_records(monkeypatch):
+    capture_calls = import_module("lib.tdd_commit_evidence.capture_calls")
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parent))
+    support = import_module("tdd_commit_evidence_test_support")
+    monkeypatch.setattr(capture_calls, "is_committed_unchanged", lambda path: True)
+    script = capture_calls.CAPTURE_SCRIPTS[0]
+
+    def records(*, entry, call_id, command):
+        kind = entry.split()[1]
+        call = f"{script} --label parser-proof --kind {kind} -- '{command}'"
+        return support.bash_run_records(call_id, call, support.get_stamp_line(entry))
+
+    return records
+
+
+@pytest.mark.parametrize("overlaps_red", [True, False], ids=["while-red-running", "after-red-finished"])
+def test_green_capture_waits_for_the_last_finishing_red_capture(tmp_path, capture_records, overlaps_red):
+    captured_evidence = import_module("lib.tdd_commit_evidence.captured_evidence")
+    support = import_module("tdd_commit_evidence_test_support")
+    first_launch, first_finish = capture_records(
+        entry=support.RED_ENTRY, call_id="red-parser", command="pytest tests/test_parser.py"
+    )
+    later_red = support.RED_ENTRY.replace("11:18:55", "11:19:35")
+    later_launch, later_finish = capture_records(
+        entry=later_red, call_id="red-serializer", command="pytest tests/test_serializer.py"
+    )
+    green_launch, green_finish = capture_records(
+        entry=support.GREEN_ENTRY, call_id="green", command="pytest tests/"
+    )
+    evidence = tmp_path / "evidence.md"
+    evidence.write_text(support.RED_ENTRY + later_red + support.GREEN_ENTRY, encoding="utf-8")
+    remaining_records = (
+        [green_launch, later_finish, green_finish]
+        if overlaps_red else [later_finish, green_launch, green_finish]
+    )
+    records = [first_launch, first_finish, later_launch, *remaining_records]
+
+    problem = captured_evidence.get_stamp_problem(evidence, records, vendor="claude", vouched_logs={})
+
+    if overlaps_red:
+        assert problem is not None and "GREEN capture started before its RED or NEVER-RED capture finished" in problem
+    else:
+        assert problem is None
+
+
+@pytest.mark.parametrize(("launched_at", "is_accepted"), [
+    pytest.param("2026-11-16T14:20:45Z", False, id="at-red-commit-time"),
+    pytest.param("2026-11-16T14:20:46Z", True, id="after-red-commit-time"),
+])
+def test_green_capture_waits_for_the_red_commit_that_vouches_for_the_run(
+    tmp_path, capture_records, launched_at, is_accepted,
+):
+    captured_evidence = import_module("lib.tdd_commit_evidence.captured_evidence")
+    support = import_module("tdd_commit_evidence_test_support")
+    green_launch, green_finish = capture_records(
+        entry=support.GREEN_ENTRY, call_id="green", command="pytest tests/test_parser.py"
+    )
+    green_launch["timestamp"] = launched_at
+    red_finished_at = datetime(2026, 11, 16, 14, 20, 45, tzinfo=timezone.utc)
+    vouched_logs = {
+        support.RED_ENTRY: captured_evidence.red_proof.RedVouch(str(tmp_path / "parser-red.log"), red_finished_at),
+    }
+    evidence = tmp_path / "evidence.md"
+    evidence.write_text(support.RED_ENTRY + support.GREEN_ENTRY, encoding="utf-8")
+
+    problem = captured_evidence.get_stamp_problem(
+        evidence, [green_launch, green_finish], vendor="claude", vouched_logs=vouched_logs,
+    )
+
+    if is_accepted:
+        assert problem is None
+    else:
+        assert problem is not None and "GREEN capture started before its RED run finished at 2026-11-16T14:20:45+00:00" in problem
+
+
+def test_red_entry_uses_the_last_digest_before_its_copied_output():
+    captured_evidence = import_module("lib.tdd_commit_evidence.captured_evidence")
+    expected_digest = "b" * 64
+    entry = (
+        "pytest tests/test_parser.py\n"
+        f"log-sha256: {'a' * 64}\n"
+        f"log-sha256: {expected_digest}\n"
+        "exit: 1\n"
+        f"log-sha256: {'c' * 64}\n"
+    )
+
+    assert captured_evidence.get_recorded_log_digest(entry) == expected_digest
+
+
+def test_red_entry_without_a_digest_before_its_output_has_no_recorded_digest():
+    captured_evidence = import_module("lib.tdd_commit_evidence.captured_evidence")
+    entry = f"pytest tests/test_parser.py\nexit: 1\nlog-sha256: {'c' * 64}\n"
+
+    assert captured_evidence.get_recorded_log_digest(entry) is None
 
 
 def test_search_arguments_are_data_only_for_a_single_plain_search():
