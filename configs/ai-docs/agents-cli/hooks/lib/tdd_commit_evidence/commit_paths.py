@@ -49,14 +49,18 @@ def get_chain_without_directory(segments: list[list[str]]) -> tuple[list[list[st
 
 def get_committed_paths(command: str) -> tuple[str | None, list[str]] | None:
     # The git guard's chain starts on an empty index, so its git
-    # add steps name every path the commit holds.
+    # add steps name every path the commit holds. Its standalone
+    # `git commit -m ... -- <paths>` commits only those paths.
     #
-    # Returns the chain's -C dir (None when it names none) and
+    # Returns the call's -C dir (None when it names none) and
     # those paths, or None for any other shape, whose staged
     # paths the text cannot show.
     text = quoted_message_text.get_command_with_masked_messages(command)
     segments = get_chain_segments(text) if "#" not in text and "\\" not in text else None
     chain = get_chain_without_directory(segments) if segments is not None else None
+    if chain is not None and len(chain[0]) == 1:
+        named_paths = get_named_commit_paths(chain[0][0])
+        return (chain[1], named_paths) if named_paths else None
     if chain is None or len(chain[0]) < 3:
         return None
     (check, *steps, commit), directory = chain
@@ -66,6 +70,15 @@ def get_committed_paths(command: str) -> tuple[str | None, list[str]] | None:
     if any(step[:2] != ["git", "add"] for step in steps):
         return None
     return directory, [path for step in steps for path in get_add_paths(step[2:])]
+
+
+def get_named_commit_paths(segment: list[str]) -> list[str]:
+    if segment[:2] != ["git", "commit"] or END_OF_OPTIONS not in segment:
+        return []
+    separator = segment.index(END_OF_OPTIONS)
+    if not is_message_only_commit(segment[2:separator]):
+        return []
+    return get_add_paths(segment[separator:])
 
 
 def is_literal_file_path(path: str, cwd: str) -> bool:
