@@ -221,6 +221,53 @@ def test_script_operand_detection_uses_command_positions():
     assert script_operands.get_scripts(["printf", "%s", "./verify.sh"]) == []
 
 
+@pytest.mark.parametrize(("interpreter", "word", "is_inline"), [
+    pytest.param("python", "-Im", True, id="python-module"),
+    pytest.param("bash", "-xc", True, id="shell-inline-cluster"),
+    pytest.param("node", "--eval=2+2", True, id="long-inline-option"),
+    pytest.param("ruby", "--encoding=UTF-8", False, id="long-encoding-option"),
+    pytest.param("python", "module.py", False, id="positional-filename"),
+    pytest.param("python", "-I", False, id="short-non-inline-option"),
+    pytest.param("busybox", "-c", False, id="busybox-has-no-inline-option"),
+])
+def test_inline_code_option_depends_on_the_interpreter_and_option_form(interpreter, word, is_inline):
+    script_operands = import_module("lib.tdd_commit_evidence.script_operands")
+
+    assert script_operands.is_inline_code_option(word, interpreter) is is_inline
+
+
+@pytest.mark.parametrize(("words", "expected_scripts"), [
+    pytest.param(["python3", "-X", "dev", "./verify.py"], [("./verify.py", True)], id="option-takes-value"),
+    pytest.param(
+        ["/opt/tools/python3", "./verify.py"],
+        [("/opt/tools/python3", False), ("./verify.py", False)],
+        id="path-qualified-interpreter-could-be-a-wrapper",
+    ),
+    pytest.param(
+        ["printf", "ready", "&&", "python3", "./verify.py"],
+        [("./verify.py", False)],
+        id="previous-command-could-change-interpreter-lookup",
+    ),
+    pytest.param(["python3", "-m", "tools.verify", "./verify.py"], [], id="module-takes-file-as-argument"),
+    pytest.param(["bash", "source"], [("source", False)], id="sourcing-word-as-filename"),
+    pytest.param(["bash", "-", "<", "./verify.sh"], [("./verify.sh", False)], id="script-from-input-file"),
+    pytest.param(["busybox", "sh", "./verify.sh"], [("./verify.sh", False)], id="nested-interpreter"),
+])
+def test_command_screen_receives_script_paths_with_their_interpreter_kind(words, expected_scripts):
+    script_operands = import_module("lib.tdd_commit_evidence.script_operands")
+    scripts = script_operands.get_scripts(words)
+    identified_scripts = [(script, isinstance(script, script_operands.NonShellScript)) for script in scripts]
+
+    assert identified_scripts == expected_scripts
+
+
+def test_piped_script_input_is_recorded_even_before_another_command():
+    script_operands = import_module("lib.tdd_commit_evidence.script_operands")
+    words = ["cat", "./verify.sh", "|", "bash", "-", "&&", "printf", "done"]
+
+    assert script_operands.get_scripts(words) == [script_operands.SCRIPT_FROM_STDIN]
+
+
 def test_the_shell_reader_preserves_quoted_words_across_chain_steps():
     shell_words = import_module("lib.tdd_commit_evidence.shell_words")
 
