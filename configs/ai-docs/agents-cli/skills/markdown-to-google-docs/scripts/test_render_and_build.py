@@ -30,7 +30,9 @@ if _spec is None or _spec.loader is None:
 _module = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_module)
 rewrite_image_refs = _module.rewrite_image_refs
-ASSETS = SCRIPT.parent.parent / "assets"
+SCRIPTS = SCRIPT.parent
+CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
+ASSETS = CHECKOUT_SCRIPTS.parent / "assets"
 
 WIDTH_ATTR = "{width=6in}"
 DIAGRAM_PNG = "/tmp/md2gdoc/doc/rendered/mermaid_01.png"
@@ -117,8 +119,10 @@ class BuildDocxTest(unittest.TestCase):
         src = self.dir / "doc.md"
         src.write_text(markdown, encoding="utf-8")
         out_dir = self.dir / "out"
-        run = subprocess.run([sys.executable, str(SCRIPT), str(src), "--out-dir", str(out_dir)],
-                             capture_output=True, text=True)
+        run = subprocess.run(
+            [sys.executable, str(CHECKOUT_SCRIPTS / SCRIPT.name), str(src), "--out-dir", str(out_dir)],
+            capture_output=True, text=True,
+        )
         self.assertEqual(run.returncode, 0, run.stderr)
         self.stderr = run.stderr
         return zipfile.ZipFile(out_dir / "doc.docx")
@@ -226,6 +230,7 @@ class MainPipelineTest(unittest.TestCase):
         argv = ["render_and_build.py", str(self.src), "--out-dir", str(self.out_dir), *extra_args]
         stdout = io.StringIO()
         with mock.patch.object(sys, "argv", argv), \
+                mock.patch.object(_module, "BUNDLED_REFERENCE_DOC", ASSETS / "reference.docx"), \
                 mock.patch.object(_module.subprocess, "run", side_effect=fake_run), \
                 contextlib.redirect_stdout(stdout), \
                 contextlib.redirect_stderr(io.StringIO()):
