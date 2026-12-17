@@ -62,7 +62,7 @@ Line numbers, if the caller supplies any, are stale the moment you edit - re-run
     ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/tests/check-comment-format-dialects.test.py \
     ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/tests/comment-cli.test.py \
     ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/tests/comment-rules.test.py \
-    ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/tests/comment-scanners.test.py
+    ~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format/comment-scanners.test.py
   ```
 
   - A fixer that regresses the checker breaks every future caller, which costs far more than the line it was fixing.
