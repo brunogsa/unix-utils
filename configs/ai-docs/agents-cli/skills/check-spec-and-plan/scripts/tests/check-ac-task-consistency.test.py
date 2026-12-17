@@ -273,10 +273,16 @@ def test_passes_when_no_test_leaf_carries_a_task_tag(tmp_path, _run):
 
 
 def test_exits_two_when_the_plan_has_no_criterion_entry(tmp_path, _run):
-    result = _run(str(_write_plan(tmp_path, criteria="Nothing here.\n")))
+    plan = _write_plan(
+        tmp_path,
+        criteria="Nothing here.\n",
+        trailer=f"## Appendix example\n\n{CONSISTENT_CRITERIA}",
+    )
+
+    result = _run(str(plan))
 
     assert result.returncode == 2
-    assert "Testable Acceptance Criteria" in result.stderr
+    assert result.stderr == f"error: no criterion entry in the 'Testable Acceptance Criteria' section of {plan}\n"
 
 
 def test_exits_two_naming_a_missing_criteria_section(tmp_path, _run):
@@ -296,10 +302,39 @@ def test_exits_two_when_the_plan_has_no_task_breakdown_section(tmp_path, _run):
 
 
 def test_exits_two_when_a_backtick_fence_is_left_open_at_eof(tmp_path, _run):
-    result = _run(str(_write_plan(tmp_path, trailer="```\nunclosed\n")))
+    plan = _write_plan(tmp_path, trailer="```\nunclosed\n")
+
+    result = _run(str(plan))
 
     assert result.returncode == 2
-    assert "unclosed code fence" in result.stderr
+    fence_line = _line_of(plan, "```")
+    assert result.stderr == f"error: unclosed code fence opened at line {fence_line} in {plan}\n"
+
+
+def test_reports_a_fence_the_test_leaf_reader_cannot_close(tmp_path, _run):
+    plan = _write_plan(tmp_path, trailer="```\nfenced example\n```\u00a0\n")
+
+    result = _run(str(plan))
+
+    assert result.returncode == 2
+    fence_line = _line_of(plan, "```")
+    assert result.stderr == (
+        f"error: cannot read the test leaves of {plan}: "
+        f"error: unclosed code fence opened at line {fence_line} in {plan}\n"
+    )
+
+
+def test_reports_when_awk_is_unavailable_to_read_the_pr_breakdown(tmp_path, _run, monkeypatch):
+    plan = _write_plan(tmp_path, pr_breakdown=TWO_PR_BREAKDOWN)
+    monkeypatch.setenv("PATH", str(tmp_path))
+
+    result = _run(str(plan))
+
+    assert result.returncode == 2
+    assert result.stderr.startswith(
+        f"error: cannot read the PR Breakdown of {plan}: "
+        f"error: cannot run awk to match plan headings in {plan}: "
+    )
 
 
 def test_exits_two_when_the_named_plan_is_missing(tmp_path, _run):
@@ -334,6 +369,31 @@ def test_passes_a_single_pr_plan_which_holds_no_pr_coverage_list_and_no_pr_tests
 
     assert result.returncode == 0, result.stderr
     assert "0 PR coverage lists" in result.stdout
+
+
+def test_ignores_a_tagged_review_check_in_an_appendix_example(tmp_path, _run):
+    example = review_criterion("DTAC-9: Example review", "T9")
+    breakdown = pr_entry(1, [1, 2], "UTAC-1, UTAC-2", "T1, T2")
+    plan = _write_plan(tmp_path, pr_breakdown=breakdown, trailer=f"## Appendix example\n\n{example}")
+
+    result = _run(str(plan))
+
+    assert result.returncode == 0, result.stderr
+    assert "1 PR coverage lists" in result.stdout
+
+
+def test_reports_missing_pr_coverage_and_test_lists_at_the_pr_heading(tmp_path, _run):
+    breakdown = "### PR-1. Add the gate\n\n**Tasks**: [Task 1], [Task 2]\n"
+    plan = _write_plan(tmp_path, pr_breakdown=breakdown)
+
+    result = _run(str(plan))
+
+    assert result.returncode == 1
+    heading_line = _line_of(plan, "### PR-1.")
+    assert result.stderr.splitlines()[:2] == [
+        f"line {heading_line}: PR-1 **Covers** omits UTAC-1, UTAC-2 that they cover",
+        f"line {heading_line}: PR-1 **Tests** omits T1, T2 that they carry",
+    ]
 
 
 def test_fails_naming_the_pr_whose_coverage_list_differs_from_the_criteria_its_tasks_test_leaves_cover(

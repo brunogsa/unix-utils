@@ -129,6 +129,12 @@ CASES = [
         UNCOVERED_AC2,
     ),
     (
+        "it_should_require_a_plan_entry_inside_the_testable_acceptance_criteria_section",
+        plan(ENTRY_AC1) + f"\n## Appendix\n\n{ENTRY_AC2}",
+        spec(SPEC_BOTH),
+        UNCOVERED_AC2,
+    ),
+    (
         "it_should_report_a_diagnostic_when_the_spec_defines_no_ac_headings_at_all",
         plan(ENTRY_AC1),
         spec("None yet."),
