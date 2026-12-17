@@ -32,6 +32,12 @@ COMPILE_ERROR = "compile or typecheck error"
 NOT_IMPLEMENTED_THROW = "not-implemented throw"
 NOT_IMPLEMENTED_LINE = r"^\s*(?:[\w.]*(?:Error|Exception): )?not implemented\b"
 PYTEST_ERROR_LINE = r"^(?:E\s+|(?:ERROR|FAILED) \S+ - )"
+PYTEST_BORDERED_SUMMARY_LINE = r"^=+ .*\b(?:failed|passed|errors?)\b.* in [\d.]+s\b.*=+$"
+
+# `pytest -q` prints its final summary with no `===` border.
+# Requiring the ` in <secs>s` timing keeps a bash suite's bare
+# `2 failed, 7 passed` tally from reading as pytest.
+PYTEST_QUIET_SUMMARY_LINE = r"^(?=.*\b(?:failed|passed|errors?)\b)\d+ [a-z]+(?:, \d+ [a-z]+)* in [\d.]+s(?: \([\d:.]+\))?$"
 
 # A shell names the script and line before its own error, which
 # keeps a test's quoted expectation text from matching.
@@ -40,7 +46,7 @@ SHELL_ERROR_LINE = r"^\s*\S+: line \d+: "
 RED_OUTPUT_RUNNERS = (
     RedOutputRunner(
         name="pytest",
-        signature=r"^=+ .*\b(?:failed|passed|errors?)\b.* in [\d.]+s\b.*=+$",
+        signature=f"{PYTEST_BORDERED_SUMMARY_LINE}|{PYTEST_QUIET_SUMMARY_LINE}",
         intent=r"^E\s+(?:AssertionError\b|assert\s)|^FAILED \S+ - (?:AssertionError\b|assert\s)",
         disqualifiers=(
             (IMPORT_ERROR, PYTEST_ERROR_LINE + r"(?:ModuleNotFoundError|ImportError)\b"),
