@@ -97,14 +97,9 @@ A gap in evidence, or an ambiguity those steps' rules don't cover, becomes an un
 
   - Give it the pinned base and head, the resolved proof sources and the risk-tier file. The writer uses the shared render-only workflow.
 
-  - It loads this skill and `doc-standards` itself, runs the extractors, and runs all four gates before returning - none of that belongs in the dispatch prompt.
+  - It loads its own sources and runs the extractors and gates; none of that belongs in the dispatch prompt.
 
-**All four gates belong to the agent - never re-run them here, and never hand-fix its prose.**
-
-- It loops `check-pr-page-fit.py`, `check-pr-evidence.py` and `check-pr-mermaid.py` until all pass, so a main-session re-run only re-measures a measured file.
-
-- **The agent fixes density itself** -- never send the file back for it.
-  - File no `[Scout]` for the unsplittable lines it reports.
+**All four gates belong to the agent** -- never re-run them here, never hand-fix its prose, and file no `[Scout]` for the unsplittable density lines it reports.
 
 **CRITICAL: It writes the IDEAL description in this skill's own format, ignoring any repo template** -- the repo's template is step 3's problem, not its.
 - The format has to stay stable, because `check-pr-page-fit.py` can only hold a section to its budget when it recognizes that section.
@@ -143,26 +138,18 @@ What to write, how to evidence it, and how to format it: [`references/writing-st
 
 **Dispatch the merge either way** -- `agent(subAgent=pr-finalizer, title=Compose repo PR description)` in the background, waiting for it - step 4 pushes its output.
 
-- **A different agent from step 2's, deliberately** -- this step re-derives nothing, so it runs a tier below the author that produced its input.
-  - It starts with a fresh context that holds only the ideal body and the template, so it cannot re-author from the digest.
-
-  - A failed criteria check in step 4 re-runs only this agent, never the author.
+- **A different agent from step 2's, deliberately** -- it starts fresh with only the ideal body and the template, and a failed step 4 check re-runs only it.
 
 - Give it three paths - the `pr_<slug>_pr<N>.ideal.md` from step 2, the repo's template, and the output `./pr_<slug>_pr<N>.final.md` - plus the ticket ID and the resolved risk tier.
 
 - No template found → say so instead of naming one; the agent copies the ideal description verbatim into the final body.
 
-- **Never copy the file here instead** -- the body-size and mermaid gates run only inside the agent.
-  - A `cp` in the main session would push a `.final.md` no gate ever measured, on the path most repos take.
-
-- It re-reads the merge rules itself, and owns the density, body-size, evidence and mermaid gates end to end - same as step 2, they are never re-run.
+- **Never copy the file here instead** -- the agent owns the final body's gates, so a `cp` would push a `.final.md` no gate measured.
 
 - **It also returns the PR title**, `[<ID>] `-prefixed when a ticket resolved.
   - Carry that line to step 4's `--title`; the body file is the only other thing this step hands forward.
 
 **The merge contract - keep the template as the base, fill it from the ideal description, and where content with no slot goes - is [`references/template-merge.md`](references/template-merge.md)'s.**
-
-- Main never merges a template, so those rules stay out of this file's always-on load.
 
 **Never page-fit the final body** -- the rule and its reason are [`references/pr-page-budget.md`](references/pr-page-budget.md)'s.
 
@@ -173,9 +160,6 @@ What to write, how to evidence it, and how to format it: [`references/writing-st
 - **Check the artifact, not the gates** -- `pr_<slug>_pr<N>.final.md` must exist and be non-empty, and the finalizer must report successful completion of its required gates, before anything is pushed.
 
   - Missing or empty means step 3's agent never finished; re-dispatch it, never compose a replacement body here.
-
-  - Its density, body-size and mermaid gates already ran inside that agent; a failure still announces itself.
-    - An over-budget body shows in the rendered PR; an over-cap one makes `gh pr create` fail loudly at the API.
 
 - **With a spec and a plan, run `scripts/check-pr-criteria.py check-body pr_<slug>_pr<N>.final.md <spec> <plan> <PR-N>` before pushing** -- exit 1 names each miss; re-dispatch step 3's agent with them.
   - It fails when Evidências misses or misquotes this PR's criteria, lists another PR's, or the stack-position or out-of-scope part is missing.
@@ -189,7 +173,7 @@ What to write, how to evidence it, and how to format it: [`references/writing-st
 
   - The push fires CI and publishes the branch, so pushing earlier would leave a remote branch behind whenever a compose or gate failed.
 
-  - A caller that already pushed, such as `implement`'s batch end, owns the push, so this step only creates the PR.
+  - A caller that already pushed, such as `implement`'s batch end, owns the push.
 
 - **Create the PR as a draft with no chat-side review gate** -- `gh pr create --draft --title "<title>" --body-file pr_<slug>_pr<N>.final.md --base <base-branch>`.
 

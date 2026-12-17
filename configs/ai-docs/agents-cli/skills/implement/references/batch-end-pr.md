@@ -39,7 +39,7 @@ A pushed branch with no PR is normal: pushing doesn't depend on a PR being wante
   - Check `.github/PULL_REQUEST_TEMPLATE.md` / `.github/pull_request_template.md` first; if present it's the base structure - keep every section/checkbox, fill with rich content, never replace it.
   - The body's section list and order are `create-pr`'s, owned by [create-pr](../../create-pr/SKILL.md).
 
-    The prompt does NOT re-enumerate this item, since a copy here would drift and outrank the original.
+    Never re-enumerate it here; a copy would drift and outrank the original.
     - Drop a section only when it is genuinely N/A for this batch, never silently.
 
     - Plan-only run (§1.1 resolved no spec) → the appendix's acceptance criteria come verbatim from the plan's UTAC and DTAC entries the covered tasks name.
@@ -47,12 +47,12 @@ A pushed branch with no PR is normal: pushing doesn't depend on a PR being wante
       The plan always carries them, never N/A for want of a spec.
 
   - `WARNING:`-prefixed items for any manual deploy prerequisite (new secrets, new Parameter-Store values) or other operationally-risky item needing human coordination.
-  - Zero references to untracked session docs, per the writing-style rule [create-pr](../../create-pr/SKILL.md) owns, with its artifact list and `git ls-files` check.
+  - Zero references to untracked session docs, per the writing-style rule in [create-pr](../../create-pr/SKILL.md).
   - **State that the branch is already pushed, so [create-pr](../../create-pr/SKILL.md) skips its push and only creates the draft PR.** Never auto-merge.
 
-    The create command is `gh pr create --draft --title "<title>" --body-file <file> --base <base-branch>`.
+    Command: `gh pr create --draft --title "<title>" --body-file <file> --base <base-branch>`.
 
-    - Left unsaid, the agent pushes by default, per the push rule [create-pr](../../create-pr/SKILL.md) owns.
+    - Left unsaid, the agent pushes by default.
 
     - **`<base-branch>` is the literal parent PR branch for a dependent PR.**
 
@@ -77,7 +77,7 @@ A pushed branch with no PR is normal: pushing doesn't depend on a PR being wante
 
       Fall back to the REST-API body-update path below, targeting that PR number, so a rerun updates its own open PR instead of erroring.
 
-      State in the dispatch prompt that the body update is approved, so [create-pr](../../create-pr/SKILL.md) skips its user confirmation; the subagent cannot ask.
+      State in the dispatch prompt that the body update is approved, so [create-pr](../../create-pr/SKILL.md) skips its confirmation.
     - **Updating an existing PR's body: use the REST API, never `gh pr edit --body-file`** - the command and its mandatory read-back live in the `gh-cli-usage` skill.
       - Name the skill in the dispatch prompt; never paste the command.
 
