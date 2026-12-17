@@ -1,13 +1,3 @@
-# capture-script-behavior.test.py - Blackbox CLI tests for
-# capture-script-behavior.py: most tests drive the CLI through
-# a subprocess, because that is how the tool runs in production.
-#
-# The tests that must fake a subprocess failure load the tool
-# in-process instead, since a fake cannot reach a child process.
-#
-# Each test runs inside a fresh tempfile.TemporaryDirectory()
-# per test so no run touches the real repo tree.
-
 import contextlib
 import hashlib
 import importlib.util
@@ -24,8 +14,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-SCRIPT = Path(__file__).parent.parent / "capture-script-behavior.py"
-REPO_ROOT = Path(__file__).resolve().parents[5]
+SCRIPTS = Path(__file__).resolve().parents[1]
+CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
+SCRIPT = CHECKOUT_SCRIPTS / "capture-script-behavior.py"
+REPO_ROOT = CHECKOUT_SCRIPTS.parents[3]
 
 
 class _TempDirTestCase(unittest.TestCase):
@@ -71,13 +63,19 @@ def _write_table(path: Path, rows: list[dict], known_branches: list[str] | None 
 
 
 def _load_harness():
-    """Load the tool in-process, for a test that must reach past
-    its command line."""
-    spec = importlib.util.spec_from_file_location("capture_script_behavior", SCRIPT)
+    spec = importlib.util.spec_from_file_location("capture-script-behavior", SCRIPTS / SCRIPT.name)
     assert spec is not None and spec.loader is not None
     harness = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(harness)
     return harness
+
+
+def _run_in_process(*args: str) -> subprocess.CompletedProcess[str]:
+    harness = _load_harness()
+    stdout, stderr = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+        returncode = harness.main(list(args))
+    return subprocess.CompletedProcess(args, returncode, stdout.getvalue(), stderr.getvalue())
 
 
 def _capture_rejecting_data(tmp_path: Path, data):
@@ -87,8 +85,10 @@ def _capture_rejecting_data(tmp_path: Path, data):
     table.write_text(json.dumps(data))
     json_out = tmp_path / "captured.json"
     emitted = tmp_path / "toy.test.py"
-    result = _run("capture", "--script", str(tmp_path / "never-run.sh"),
-                   "--table", str(table), "--json-out", str(json_out), "--out", str(emitted))
+    result = _run_in_process(
+        "capture", "--script", str(tmp_path / "never-run.sh"),
+        "--table", str(table), "--json-out", str(json_out), "--out", str(emitted),
+    )
     assert result.returncode == 1, result.stderr
     assert "Traceback" not in result.stderr
     assert not json_out.exists()
@@ -116,8 +116,8 @@ class TestCaptureScriptBehaviorHappy(_TempDirTestCase):
         ])
         json_out = self.tmp_path / "captured.json"
 
-        result = _run("capture", "--script", str(script), "--table", str(table),
-                       "--json-out", str(json_out))
+        result = _run_in_process("capture", "--script", str(script), "--table", str(table),
+                                 "--json-out", str(json_out))
 
         self.assertEqual(result.returncode, 0, msg=result.stderr)
         captured = json.loads(json_out.read_text())
@@ -559,8 +559,8 @@ class TestCaptureScriptBehaviorFailure(_TempDirTestCase):
         ))
         recapture_out = self.tmp_path / "recaptured.json"
 
-        result = _run("capture", "--script", str(rewrite), "--table", str(captured),
-                       "--json-out", str(recapture_out))
+        result = _run_in_process("capture", "--script", str(rewrite), "--table", str(captured),
+                                 "--json-out", str(recapture_out))
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("post_state", result.stderr)
@@ -583,8 +583,8 @@ class TestCaptureScriptBehaviorFailure(_TempDirTestCase):
         recapture_out = self.tmp_path / "recaptured.json"
         emitted = self.tmp_path / "recaptured.test.py"
 
-        result = _run("capture", "--script", str(rewrite), "--table", str(captured),
-                       "--json-out", str(recapture_out), "--out", str(emitted))
+        result = _run_in_process("capture", "--script", str(rewrite), "--table", str(captured),
+                                 "--json-out", str(recapture_out), "--out", str(emitted))
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("divergence", result.stderr)
@@ -619,8 +619,8 @@ class TestCaptureScriptBehaviorFailure(_TempDirTestCase):
         recapture_out = self.tmp_path / "recaptured.json"
         emitted = self.tmp_path / "recaptured.test.py"
 
-        result = _run("capture", "--script", str(rewrite), "--table", str(captured),
-                       "--json-out", str(recapture_out), "--out", str(emitted))
+        result = _run_in_process("capture", "--script", str(rewrite), "--table", str(captured),
+                                 "--json-out", str(recapture_out), "--out", str(emitted))
 
         self.assertEqual(result.returncode, 0, msg=result.stderr)
         updated = json.loads(recapture_out.read_text())["rows"][0]
@@ -1121,17 +1121,12 @@ class TestCaptureScriptBehaviorCompareInput(_TempDirTestCase):
         """Run `compare` in-process on two JSON files holding
         the given values, returning (exit code, stdout,
         stderr)."""
-        harness = _load_harness()
         expected_path = self.tmp_path / "expected.json"
         actual_path = self.tmp_path / "actual.json"
         expected_path.write_text(json.dumps(expected))
         actual_path.write_text(json.dumps(actual))
-        stdout, stderr = io.StringIO(), io.StringIO()
-
-        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
-            exit_code = harness.main(["compare", "--expected", str(expected_path), "--actual", str(actual_path)])
-
-        return exit_code, stdout.getvalue(), stderr.getvalue()
+        result = _run_in_process("compare", "--expected", str(expected_path), "--actual", str(actual_path))
+        return result.returncode, result.stdout, result.stderr
 
     def test_should_report_a_compare_file_that_is_not_an_object_as_one_error_line_naming_the_flag_and_its_path(self):
         cases = (
