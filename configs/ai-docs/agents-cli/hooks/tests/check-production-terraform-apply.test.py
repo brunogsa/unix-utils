@@ -1,3 +1,5 @@
+import importlib.util
+import io
 import json
 import os
 import subprocess
@@ -31,19 +33,28 @@ def shell_env(profile):
     return env
 
 
-def run_guard(command, profile):
-    result = subprocess.run(
-        [sys.executable, str(GUARD)],
-        input=hook_input(command, "codex"),
-        env=shell_env(profile),
-        capture_output=True,
-        text=True,
-        timeout=10,
-    )
-    assert result.returncode == 0, result.stderr
-    if result.stdout:
-        return json.loads(result.stdout)["hookSpecificOutput"]["permissionDecision"]
-    return None
+@pytest.fixture
+def run_guard(monkeypatch, capsys):
+    monkeypatch.syspath_prepend(str(GUARD.parent))
+    spec = importlib.util.spec_from_file_location("hooks.check-production-terraform-apply", GUARD)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    def decision_for(command, profile):
+        monkeypatch.setattr(sys, "stdin", io.StringIO(hook_input(command, "codex")))
+        monkeypatch.delenv("AWS_PROFILE", raising=False)
+        monkeypatch.delenv("BASH_ENV", raising=False)
+        if profile is not None:
+            monkeypatch.setenv("AWS_PROFILE", profile)
+        exit_code = module.main()
+        output = capsys.readouterr()
+        assert exit_code == 0, output.err
+        if output.out:
+            return json.loads(output.out)["hookSpecificOutput"]["permissionDecision"]
+        return None
+
+    return decision_for
 
 
 @pytest.mark.parametrize(
@@ -64,7 +75,7 @@ def run_guard(command, profile):
         ("terraform apply", "non-prod"),
     ],
 )
-def test_denies_apply_when_the_profile_contains_prod(command, profile):
+def test_denies_apply_when_the_profile_contains_prod(run_guard, command, profile):
     assert run_guard(command, profile) == "deny"
 
 
@@ -88,7 +99,7 @@ def test_denies_apply_when_the_profile_contains_prod(command, profile):
         ("printf '%s\\n' 'AWS_PROFILE=arco-prod terraform apply'", "arco-prod"),
     ],
 )
-def test_allows_calls_outside_the_profile_rule(command, profile):
+def test_allows_calls_outside_the_profile_rule(run_guard, command, profile):
     assert run_guard(command, profile) is None
 
 
@@ -101,7 +112,7 @@ def test_registered_hook_blocks_production_before_terraform_runs(tmp_path, clien
         (claude_config / "hooks").symlink_to(HARNESS / "hooks")
     else:
         config_path = HARNESS / "codex" / "hooks.json"
-        (tmp_path / "unix-utils").symlink_to(HARNESS.parents[2])
+        (tmp_path / "unix-utils").symlink_to(config_path.resolve().parents[4])
 
     terraform = tmp_path / "terraform"
     terraform.write_text("#!/bin/sh\nprintf '%s\\n' \"$AWS_PROFILE\"\n", encoding="utf-8")
