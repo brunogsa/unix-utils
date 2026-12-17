@@ -17,7 +17,7 @@ The caller supplies the run directory, reviewed revision and diff, intent source
 
 ## The binding rule
 
-Apply the [scout routing rules](../../route-session-discoveries/SKILL.md).
+Apply the [scout routing rules](../../task-standards/SKILL.md).
 
 - **In-goal** (serves this branch's goal): a `[scout]` finding if the issue still reproduces. Quality-gate may settle the task after verifying its merged verdict.
   - The LLM judge may rule on it and apply it, even on auto-solve.

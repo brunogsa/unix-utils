@@ -1,6 +1,6 @@
 ---
 name: tasklist
-description: "Create and update live session tasks from approved plans, approved work, or classified discoveries. Returns task IDs and state."
+description: "Create and update live session tasks from approved plans, approved work, or discoveries classified by task-standards. Returns task IDs and state."
 user-invocable: false
 ---
 
@@ -29,14 +29,8 @@ Accept the approved plan or task entries, the running CLI, and the requested sta
 
   - [Example] The baseline task closes when its report is saved, even if it records failures. The final pinned run waits for the three check tasks.
 
-- [Instruction] Give each task one standalone outcome that can be verified on its own.
-  - [Why] Independent evidence lets readers see an outcome land while other work continues.
-
-  - [Example] Adding a command and migrating an independent caller get separate tasks with their own commits.
-  - [Example] Fixes, checks, and retries that lead to the same outcome belong within the same task.
-
-- [Instruction] Give each task a completion condition in its plan or task description.
-  - [Why] A named check lets the agent close the task as soon as its own outcome is met.
+- [Instruction] Load [task-standards](../task-standards/SKILL.md) before creating, splitting, or classifying a task.
+  - [Why] It owns task shape, ordering, categories, priority marks, and discovery routing for every surface that records tasks.
 
 - [Instruction] Mark a task `in_progress` when its work starts.
   - [Why] The task view then reflects what the agent is actively working on.
@@ -56,13 +50,7 @@ The checkpoint shows verified outcomes with evidence links, remaining work, and 
 
   - [Example] Baseline recorded (report link). Coverage paused after 10 of 12 suites passed (log link). Static and mutation queued. Final check waiting.
 
-## Task categories and execution
-
-- [Instruction] Give every task exactly one category from this list: `Task` (default), `Feature`, `Spike`, `Debt`, `Refactor`, `Scout`, `Harness`, `Side`, `Reminder`.
-  - [Why] One shared list keeps the categories other skills filter on identical in both tools.
-
-- [Instruction] Give a `Scout`, `Harness` or `Side` task a priority mark after its category: `Important`, `Recommended` or `Nit`.
-  - [Why] The priority decides which discoveries outrank planned work.
+## Notes and execution
 
 - [Instruction] Keep narrative findings, evidence, and decision rationale in the session scratchpad through [scratchpad](../scratchpad/SKILL.md).
   - [Why] Narrative in the tasklist taxes every turn; the scratchpad reads on demand (https://code.claude.com/docs/en/memory).

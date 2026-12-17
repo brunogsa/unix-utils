@@ -7,66 +7,24 @@ description: "Break a body of work into a prioritized, dependency-aware task bre
 
 Break a body of work into ordered, dependency-aware tasks, and emit the result as one standalone `.md` artifact.
 
-This skill is pure: it takes the work to break down - from the conversation, a document, or whatever the caller supplies - applies the rules below, and writes the artifact.
-It knows nothing about who consumes that artifact or what surface it feeds; the caller decides.
+This skill takes the work to break down from the conversation, a document, or whatever the caller supplies, and writes the artifact. The caller decides what consumes it: a tasklist, a plan, or an issue tracker.
 
-Why an artifact instead of in-context advice: a file survives compaction, hands to any consumer unchanged, and keeps this skill reusable from any flow without coupling to any.
+A file survives compaction and passes to any consumer unchanged, which keeps this skill reusable from any flow.
 
-A breakdown is not bookkeeping - it is the main lever on three outcomes at once:
+## Cutting and ordering the tasks
 
-- **Quality** - a small, self-contained task runs in a small, fresh context, dodging the context rot that degrades long single-context runs.
-- **Speed** - a wide dependency graph lets independent tasks run in parallel; a chain forces everything to wait.
-- **Cost** - settling the parts that are cheap to write but expensive to be wrong (contracts, risky assumptions) first is what prevents rework, the most expensive waste.
-
-## Ordering - what runs first
-
-Sequence tasks in this priority order, not in the order the feature narrates itself:
-
-1. **Unblockers first** - the task whose completion unlocks the most other tasks runs earliest.
-   Rank by how many tasks each one unblocks, directly and transitively.
-   Why: every day an unblocker waits, everything behind it waits too - its delay is multiplied by its dependents.
-
-2. **Extract thin contract tasks deliberately** - carve out a small task that pins the shared contract, even when no narrated feature step asks for it.
-   Examples: an OpenAPI definition, an interface/type file, a DB schema or migration, an event payload shape, a stub endpoint returning fixtures.
-   Why: a contract is cheap to write and expensive to be wrong; agreeing on it first lets N workers build against it in parallel instead of reworking each other.
-
-3. **Riskiest next, proven by a proof of concept** - give the riskiest assumption its own early spike task that proves or kills it before dependent work stacks on top.
-   Signals of risk: an unproven integration, an unfamiliar library, a performance bet, a design the team argued about.
-   Why: rework cost grows with everything built on the assumption - fail while the pivot is cheap, not after five tasks embed it.
-
-4. **Everything else in dependency order** - feature slices, polish, and docs follow, each behind whatever it builds on.
-
-## Shape the graph wide, not deep
-
-- **Minimize the critical path** - prefer many tasks depending on one thin unblocker over a chain where each task waits for the previous.
-
-- **Keep independent tasks on disjoint files/modules** - two tasks editing the same file are sequential in disguise; re-cut the boundary so parallel workers never collide.
-
-- **A task must stand alone** - executable by a fresh-context agent from its brief, acceptance criteria, and file list, without the session that produced the breakdown.
-  Why: the breakdown only buys its quality and speed wins if a task really can run in a fresh small context; a task needing tribal context drags the whole history back in.
-
-## Sub-steps - splitting a feature slice
-
-A feature slice too big for one commit splits into **sub-steps** (a.k.a. subtasks): the commit-sized moves a human would land one by one to keep feeling progress.
-
-- **Each sub-step is one commit inside its parent task**, in natural build order - e.g. data model/migration; domain logic; component; client/adapter; consumer wire-up; E2E tests.
-
-- **Past ~4 sub-steps, split the task** - a slice that long is two tasks in disguise, and each task must stay independently dispatchable.
-
-## Placement categories
-
-Use the canonical category list in the [tasklist skill](../tasklist/SKILL.md).
+Load [task-standards](../task-standards/SKILL.md) and apply its task shape, ordering, and category rules. List the tasks in the order its rules give, so position 1 runs first.
 
 ## Output artifact
 
 Write the breakdown to `<scratchpad>/task-breakdown_<slug>.md` in your own scratchpad directory - derive a short kebab-case `<slug>` from the work - unless the caller names an output path. Report the resolved path back.
 
-ALWAYS use this exact template, one `###` entry per task, numbered in execution order (position 1 runs first):
+ALWAYS use this exact template, one `###` entry per task, numbered in execution order:
 
 ```markdown
 # Task Breakdown: <title>
 
-### 1. [Task title] (optional: sub-step; sub-step; sub-step)
+### 1. [Category] Task title (optional: sub-step; sub-step; sub-step)
 
 **Depends on**:
 - none | Task <N>
@@ -77,8 +35,12 @@ ALWAYS use this exact template, one `###` entry per task, numbered in execution 
 - What "done" looks like for this task, checkable without the session that wrote it.
 ```
 
-A plan copies these entries into its Task Breakdown, which sits under the literal `# Appendix` heading. Each plan PR entry in the body lists its tasks as `[Task N]` links that resolve to these task headings.
+Each entry carries what every consumer needs:
 
-Nothing more per task. What a task unlocks, what can run in parallel, and why it sits where it does are all derivable from the numbering and the `Depends on:` links.
+- the tasklist takes the category and title as its subject;
+- an issue tracker takes the title, description, and acceptance criteria as an issue;
+- a plan copies the entry into its Task Breakdown under the literal `# Appendix` heading, and each plan PR entry lists its tasks as `[Task N]` links to these headings.
 
-Extra fields only bloat the artifact.
+Status markers, when a consumer adds them, follow [task-status-markers](../task-status-markers/SKILL.md).
+
+Add no other fields. What a task unlocks, what can run in parallel, and why it sits where it does all follow from the numbering and the `Depends on` links.

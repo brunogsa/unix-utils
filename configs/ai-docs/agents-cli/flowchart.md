@@ -491,7 +491,7 @@ flowchart TB
     n7["measure-code-changes"]
     n8["scout-review"]
     n9["check-doc-format"]
-    n10["route-session-discoveries"]
+    n10["task-standards"]
     n11["parse-ai-markers"]
     n12["address-verdicts"]
     n13["gh-cli-usage"]
@@ -828,7 +828,7 @@ flowchart TB
     n12["task-status-markers"]
     n13["validate-review-verdict"]
     n14["tasklist"]
-    n15["route-session-discoveries"]
+    n15["task-standards"]
     n16["watch-pr"]
     n1 -->|"Read notes, questions and instructions"| n2
     n1 -->|"Read or edit only the pending review"| n3
@@ -1336,7 +1336,7 @@ flowchart TB
     n3["import-tasklist"]
     n4["tasklist"]
     n5["open-in-tmux"]
-    n6["route-session-discoveries"]
+    n6["task-standards"]
     n7["lateral-session"]
     n8["usage-audit"]
     n9["capture-review-results"]

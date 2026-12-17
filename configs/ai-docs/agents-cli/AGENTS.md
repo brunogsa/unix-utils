@@ -137,7 +137,7 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 - [Instruction] **Use web search, preferring trusted/official sources** -- triggers: complex themes, walls, consecutive failures, confirmation requests.
   - [Why] Training-data drift makes stale answers feel current, and only current primary sources detect it.
 
-- [Instruction] When you notice a pre-existing issue, test gap or incorrect text, follow the Scout classification and routing rules. Use `route-session-discoveries` for Scout classification.
+- [Instruction] When you notice a pre-existing issue, test gap or incorrect text, follow the Scout classification and routing rules. Use `task-standards` for Scout classification.
 
 ### PR stacks
 
