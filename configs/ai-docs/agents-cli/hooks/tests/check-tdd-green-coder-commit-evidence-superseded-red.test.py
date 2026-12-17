@@ -176,6 +176,44 @@ class TestRedThatFailedBeforeAnyAssertionWithNoCleanRedAfterIt:
         assert "import or module-not-found error" in reason
 
 
+def red_commit_naming(*reds):
+    messages = " ".join(
+        f"-m 'RED output: {red.log}' -m 'RED sha256: {suite.recorded_log_digest(red.entry)}'" for red in reds
+    )
+    return suite.red_commit("tests/test_parser.py parser.py", messages)
+
+
+class TestSameLabelRedRetryAfterABlockedAttempt:
+    def test_should_let_the_red_commit_through_when_an_earlier_attempt_left_a_red_this_run_never_captured(
+        self, tmp_path
+    ):
+        repo = suite.red_commit_repo(tmp_path)
+        abandoned = CapturedRed(FIRST_RED_STAMP, FAILED_EXIT_BODY, suite.ASSERTION_FAILURE_OUTPUT, "red-abandoned.txt")
+        retry = assertion_red()
+        write_evidence(abandoned.entry, retry.entry)
+
+        records = capture_records(retry, green=False)
+
+        reason = check_verifier_commit(tmp_path, records, command=red_commit_naming(retry), cwd=str(repo))
+
+        assert reason is None
+
+    def test_should_deny_the_red_commit_when_the_latest_red_was_not_captured_in_this_run(self, tmp_path):
+        repo = suite.red_commit_repo(tmp_path)
+        captured = CapturedRed(FIRST_RED_STAMP, FAILED_EXIT_BODY, suite.ASSERTION_FAILURE_OUTPUT, "red-captured.txt")
+        typed = assertion_red()
+        write_evidence(captured.entry, typed.entry)
+
+        records = capture_records(captured, green=False)
+
+        reason = check_verifier_commit(
+            tmp_path, records, command=red_commit_naming(captured, typed), cwd=str(repo)
+        )
+
+        assert reason is not None
+        assert f"RED entry `=== RED {SECOND_RED_STAMP} ===` matches no evidence-stamp line" in reason
+
+
 class TestEarlierRedWhoseRawLogIsNotItsRunsOutput:
     def test_should_deny_when_the_earlier_red_log_was_edited_to_show_a_collection_error(self, tmp_path):
         edited = CapturedRed(
