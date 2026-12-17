@@ -292,7 +292,7 @@ class TestRefusals:
         assert "--top-down" in result.stdout
 
 
-QUESTION_BANK = [
+ANSWER_KEY_ITEMS = [
     ("behavior", "What does `export_widgets` return when given no rows?", "Answer: an empty stream with only the CSV header."),
     ("location", "Where would you change the exported file name?", "Change: the filename argument the stream writer receives."),
     ("behavior", "What happens when a row has a missing price?", "Answer: the row is skipped and counted in the skipped total."),
@@ -321,7 +321,7 @@ def format_question_block(number, kind, question, answer_lines):
 def build_answer_key_text(question_count):
     blocks = [
         format_question_block(index + 1, kind, question, [answer_line])
-        for index, (kind, question, answer_line) in enumerate(QUESTION_BANK[:question_count])
+        for index, (kind, question, answer_line) in enumerate(ANSWER_KEY_ITEMS[:question_count])
     ]
     return "\n".join(blocks)
 
@@ -333,7 +333,7 @@ def write_answer_key(path, text):
 
 def build_key_with_q3_answer_lines(answer_lines):
     blocks = []
-    for index, (kind, question, answer_line) in enumerate(QUESTION_BANK[:10]):
+    for index, (kind, question, answer_line) in enumerate(ANSWER_KEY_ITEMS[:10]):
         number = index + 1
         block_answer_lines = answer_lines if number == 3 else [answer_line]
         blocks.append(format_question_block(number, kind, question, block_answer_lines))
@@ -343,12 +343,12 @@ def build_key_with_q3_answer_lines(answer_lines):
 def build_key_with_numbers(numbers):
     blocks = [
         format_question_block(number, kind, question, [answer_line])
-        for number, (kind, question, answer_line) in zip(numbers, QUESTION_BANK)
+        for number, (kind, question, answer_line) in zip(numbers, ANSWER_KEY_ITEMS)
     ]
     return "\n".join(blocks)
 
 
-Q3_ANSWER_LINE = QUESTION_BANK[2][2]
+Q3_ANSWER_LINE = ANSWER_KEY_ITEMS[2][2]
 MALFORMED_KEYS = {
     "a question with no answer line": (build_key_with_q3_answer_lines([]), "Q3"),
     "a behavior question answered with a Change line": (
@@ -377,7 +377,7 @@ class TestReadersQuestionsFile:
         assert questions_path.is_file(), f"no questions.md written under {out_dir}"
         questions_text = questions_path.read_text()
         positions = []
-        for index, (kind, question, answer_line) in enumerate(QUESTION_BANK[:10]):
+        for index, (kind, question, answer_line) in enumerate(ANSWER_KEY_ITEMS[:10]):
             heading = f"### Q{index + 1} ({kind})"
             assert heading in questions_text
             assert question in questions_text
@@ -425,7 +425,7 @@ class TestReadersQuestionsFile:
         assert (out_dir / "questions.md").is_file(), "the key was never read, so this check would pass vacuously"
         key_text = (out_dir / "key.json").read_text()
         judge_text = "".join(path.read_text() for path in (out_dir / "judge").rglob("*") if path.is_file())
-        for _, question, answer_line in QUESTION_BANK[:10]:
+        for _, question, answer_line in ANSWER_KEY_ITEMS[:10]:
             assert answer_line not in key_text
             assert answer_line not in judge_text
             assert question not in judge_text

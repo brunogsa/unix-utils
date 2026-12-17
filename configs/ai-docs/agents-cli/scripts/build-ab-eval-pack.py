@@ -19,11 +19,11 @@ PLAN_FILE_EXCLUDE = ":(exclude,glob)**/plan_*.md"
 TEST_PATH_PATTERN = re.compile(
     r"(^|/)(tests?|__tests__|e2e)/|(^|/)test_[^/]*$|_test\.[^/]+$|\.(test|spec)\.[^/]+$"
 )
-QUESTION_HEADING_PATTERN = re.compile(r"^### Q(\d+) \((behavior|location)\)$")
+KEY_HEADING_PATTERN = re.compile(r"^### Q(\d+) \((behavior|location)\)$")
 ANSWER_LINE_PREFIX_BY_KIND = {"behavior": "Answer:", "location": "Change:"}
 ANSWER_LINE_PREFIXES = tuple(ANSWER_LINE_PREFIX_BY_KIND.values())
-MIN_QUESTION_COUNT = 10
-MAX_QUESTION_COUNT = 15
+MIN_KEY_ITEMS = 10
+MAX_KEY_ITEMS = 15
 
 
 class UsageError(Exception):
@@ -173,7 +173,7 @@ def get_answer_key_blocks(key_path):
         raise UsageError(f"cannot read answer key {key_path}: {error}")
     blocks = []
     for line in key_lines:
-        heading = QUESTION_HEADING_PATTERN.match(line)
+        heading = KEY_HEADING_PATTERN.match(line)
         if heading:
             number, kind = heading.groups()
             blocks.append({"name": f"Q{number}", "kind": kind, "heading": line, "lines": []})
@@ -211,9 +211,9 @@ def require_well_formed_block(block, expected_name):
 
 def get_readers_questions_text(key_path):
     blocks = get_answer_key_blocks(key_path)
-    if not MIN_QUESTION_COUNT <= len(blocks) <= MAX_QUESTION_COUNT:
+    if not MIN_KEY_ITEMS <= len(blocks) <= MAX_KEY_ITEMS:
         raise UsageError(
-            f"answer key {key_path} must hold {MIN_QUESTION_COUNT} to {MAX_QUESTION_COUNT} "
+            f"answer key {key_path} must hold {MIN_KEY_ITEMS} to {MAX_KEY_ITEMS} "
             f"questions; got {len(blocks)}"
         )
     readers_blocks = []
