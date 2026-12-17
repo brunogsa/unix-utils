@@ -6,6 +6,7 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import subprocess
 import sys
 from pathlib import Path
 
@@ -45,6 +46,15 @@ def _shared_part_gaps(name, text):
         for part in SHARED_PARTS
         if part not in grammar.entry_shape(entry)
     ]
+
+
+@pytest.mark.parametrize("kind", ["plan", "spec"])
+def test_should_print_the_canonical_authoring_template_path_for_the_requested_kind(kind):
+    script = AGENTS_CLI / "scripts" / "get-authoring-template.py"
+    result = subprocess.run([str(script), kind], capture_output=True, text=True)
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == [str(TEMPLATES[f"{kind}-template.md"])]
 
 
 def test_should_parse_both_templates_criterion_entries_with_the_shared_grammar_module_and_find_the_same_title_scenario_and_proofs_parts():
