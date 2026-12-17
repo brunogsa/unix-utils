@@ -7,10 +7,9 @@
 - **Algorithm wiring**. The OpenAPI contract, merge pipeline, and controller, consumer or order integrations needed
   to serve the new agreement result.
 
-- **Enablement and follow-ups** cover rollout by brand, Backoffice access limits, contract cleanup, and retirement of the `contractMerge2` opt-in.
+- **Enablement and follow-ups** cover rollout by brand and the SKU output changes that land after the last brand.
 
-- **Rollout preparation**. Replay resends agreement upserts. Shadow testing compares original and merged outputs.
-  The v2 stock-keeping unit (SKU) routes expose merged offers and per-SKU errors.
+- **Rollout preparation**. Shadow testing compares original and merged outputs, and the fake webhook upsert resends agreement upserts.
 
 - **Task and pull request dependencies** point from prerequisites to the tasks or pull requests that need them. Overview edges group shared prerequisites.
 
@@ -25,14 +24,14 @@ any prerequisite from another group.
 ```mermaid
 flowchart TD
   foundation["Define and wire the merge algorithm"]
-  proof["Prepare rollout scripts and v2 SKU behavior"]
+  proof["Prepare rollout scripts"]
   rollout["Enable ALFA, BETA and GAMA"]
-  cleanup["Complete client and contract follow-ups"]
-  foundation -->|"Requires T7, T8, T9, T11"| proof
+  cleanup["Complete SKU output follow-ups"]
+  foundation -->|"Requires T8"| proof
   foundation -->|"Requires T8, T9, T11, T12, T13"| rollout
-  proof -->|"Requires T18, T19, T31"| rollout
+  proof -->|"Requires T19"| rollout
   foundation -->|"Requires T11"| cleanup
-  rollout -->|"Requires T20, T22"| cleanup
+  rollout -->|"Requires T22"| cleanup
 ```
 
 ### Define and wire the merge algorithm
@@ -51,7 +50,6 @@ flowchart TD
   T8 --> T9
   T13 --> T9
   T6 --> T11
-  T10 --> T11
   T8 --> T11
   T13 --> T11
   T7 --> T12
@@ -62,24 +60,14 @@ flowchart TD
   T8 --> T13
 ```
 
-### Prepare rollout scripts and v2 SKU behavior
+### Prepare rollout scripts
 
 ```mermaid
 flowchart TD
   T8 --> T16
   T16 --> T17
-  T15 --> T18
-  T16 --> T18
-  T17 --> T18
-  T15 --> T19
   T16 --> T19
   T8 --> T19
-  T7 --> T29
-  T8 --> T29
-  T9 --> T29
-  T11 --> T29
-  T29 --> T31
-  T31 --> T19
 ```
 
 ### Enable ALFA, BETA and GAMA
@@ -89,29 +77,21 @@ flowchart TD
   T8 --> T20
   T12 --> T20
   T13 --> T20
-  T18 --> T20
   T19 --> T20
   T9 --> T21
   T20 --> T21
   T11 --> T22
   T21 --> T22
-  T31 --> T20
 ```
 
-### Complete client and contract follow-ups
+### Complete SKU output follow-ups
 
 ```mermaid
 flowchart TD
   T11 --> T23
   T22 --> T23
-  T11 --> T24
-  T22 --> T24
   T11 --> T25
   T22 --> T25
-  T11 --> T26
-  T14 --> T27
-  T20 --> T27
-  T22 --> T28
 ```
 
 ## Pull request dependencies
@@ -125,21 +105,20 @@ any prerequisite from another group.
 ```mermaid
 flowchart TD
   foundation["Ship API and algorithm wiring"]
-  proof["Ship rollout scripts and v2 SKU behavior"]
+  proof["Ship rollout scripts"]
   rollout["Ship ALFA, BETA and GAMA enablement"]
-  cleanup["Ship client and contract follow-ups"]
-  foundation -->|"Requires PR5, PR6, PR8, PR9"| proof
+  cleanup["Ship SKU output follow-ups"]
+  foundation -->|"Requires PR6"| proof
   foundation -->|"Requires PR6, PR7, PR8, PR9, PR10"| rollout
-  proof -->|"Requires PR14, PR15, PR26"| rollout
-  foundation -->|"Requires PR1, PR9"| cleanup
-  rollout -->|"Requires PR16, PR18"| cleanup
+  proof -->|"Requires PR15"| rollout
+  foundation -->|"Requires PR9"| cleanup
+  rollout -->|"Requires PR18"| cleanup
 ```
 
 ### Ship API and algorithm wiring
 
 ```mermaid
 flowchart TD
-  PR1 --> PR2
   PR2 --> PR3
   PR3 --> PR4
   PR4 --> PR5
@@ -150,24 +129,14 @@ flowchart TD
   PR9 --> PR10
 ```
 
-### Ship rollout scripts and v2 SKU behavior
+### Ship rollout scripts
 
 ```mermaid
 flowchart TD
   PR6 --> PR12
   PR12 --> PR13
-  PR11 --> PR14
-  PR12 --> PR14
-  PR13 --> PR14
-  PR11 --> PR15
   PR12 --> PR15
   PR6 --> PR15
-  PR5 --> PR25
-  PR6 --> PR25
-  PR8 --> PR25
-  PR9 --> PR25
-  PR25 --> PR26
-  PR26 --> PR15
 ```
 
 ### Ship ALFA, BETA and GAMA enablement
@@ -177,27 +146,19 @@ flowchart TD
   PR6 --> PR16
   PR7 --> PR16
   PR10 --> PR16
-  PR14 --> PR16
   PR15 --> PR16
   PR8 --> PR17
   PR16 --> PR17
   PR9 --> PR18
   PR17 --> PR18
-  PR26 --> PR16
 ```
 
-### Ship client and contract follow-ups
+### Ship SKU output follow-ups
 
 ```mermaid
 flowchart TD
   PR9 --> PR19
   PR18 --> PR19
-  PR9 --> PR20
-  PR18 --> PR20
   PR9 --> PR21
   PR18 --> PR21
-  PR9 --> PR22
-  PR1 --> PR23
-  PR16 --> PR23
-  PR18 --> PR24
 ```
