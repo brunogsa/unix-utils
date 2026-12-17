@@ -334,6 +334,26 @@ def test_checks_the_age_and_capture_of_a_complete_evidence_file(
     assert expected_problem in reason
 
 
+def test_unstamped_never_red_evidence_is_reported_after_validating_the_staged_tests(
+    tmp_path, screen_commit,
+):
+    evidence = tmp_path / "tdd-coder_evidences_blank-rows.txt"
+    evidence.write_text(
+        "=== NEVER-RED 2009-12-31T23:59:59Z covers existing behavior ===\nexit: 0\n"
+        "=== GREEN 2010-01-01T00:00:00Z ===\nexit: 0\n",
+        encoding="utf-8",
+    )
+    test_file = tmp_path / "test_parser.py"
+    test_file.write_text("def test_reads_integer(): ...\n", encoding="utf-8")
+    command = "git diff --cached --quiet && git add test_parser.py && git commit -m 'test: read an integer'"
+    record = {**checklist_write("blank-rows"), "timestamp": "2009-12-31T23:59:59Z"}
+
+    reason = screen_commit([record], "agent_transcript_path", tool_input={"command": command})
+
+    assert str(evidence) in reason
+    assert "matches no evidence-stamp line" in reason
+
+
 @pytest.fixture
 def red_capture(hook, tmp_path, monkeypatch):
     raw_log = tmp_path / "red.txt"
