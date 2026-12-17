@@ -79,11 +79,16 @@ class TestSharedCalendarEvents(unittest.TestCase):
         for occurrence in (
             Occurrence(morning, "Planning", 60, created),
             Occurrence(morning.replace(minute=15), "Review", 15, created),
-            Occurrence(morning.replace(minute=50), "Demo", 30, created),
+            Occurrence(morning.replace(minute=40), "Demo", 30, created),
         ):
             append_event(events=events, seen=seen, occurrence=occurrence)
 
-        self.assertEqual([event["duration_min"] for event in finish_events(events)], [45, 15, 30])
+        self.assertEqual([event["duration_min"] for event in finish_events(events)], [40, 15, 30])
+
+    def test_finishes_an_event_without_creation_metadata(self):
+        event = {"start": "2026-04-13 09:00", "day": "Monday", "summary": "Planning", "duration_min": 30}
+
+        self.assertEqual(finish_events([event]), [event])
 
     def test_finishes_events_in_order_and_combines_numbered_fragments(self):
         morning = START.replace(hour=9)
