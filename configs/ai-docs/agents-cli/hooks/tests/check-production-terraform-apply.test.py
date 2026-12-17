@@ -61,8 +61,9 @@ def run_guard(guard, monkeypatch, capsys):
     return decision_for
 
 
-def test_clearing_the_environment_sets_the_profile_state_to_false(guard):
-    args = deque([("-i", "-i"), ("terraform", "terraform")])
+@pytest.mark.parametrize("options", [("-i",), ("-u", "AWS_PROFILE")])
+def test_removing_the_profile_sets_its_state_to_false(guard, options):
+    args = deque((word, word) for word in (*options, "terraform"))
 
     assert guard.env_options_profile(args, True) is False
     assert list(args) == [("terraform", "terraform")]
