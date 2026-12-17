@@ -904,8 +904,7 @@ None
 
 - stale cache (serving pre-change data after the change lands): covered (cached rejection after a Protheus fix; rollback waits for TTL)
 
-- resource exhaustion (disk / memory / connection pool / queue backpressure): covered
-  (agreements by CNPJ caps its GETs in flight at a configurable concurrency, and the fake webhook upsert throttles its posts)
+- resource exhaustion (disk / memory / connection pool / queue backpressure): covered (agreements by CNPJ caps its GETs in flight at a set concurrency; the fake webhook upsert throttles posts)
 
 - duplicate delivery (at-least-once redelivery): N/A - snapshot-diff
 
