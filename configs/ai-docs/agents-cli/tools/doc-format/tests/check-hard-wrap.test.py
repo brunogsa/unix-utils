@@ -12,29 +12,33 @@ line of its pair. A count-only assertion would pass an
 implementation that is off by one in exactly that way.
 """
 
+import importlib.util
+import io
 import subprocess
 import sys
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parent.parent / "check-hard-wrap.py"
+LOADED_SCRIPT = Path(__file__).resolve().parent.parent / "check-hard-wrap.py"
+SCRIPT = (
+    LOADED_SCRIPT.parent.parent / LOADED_SCRIPT.name
+    if LOADED_SCRIPT.parent.name == "mutants"
+    else LOADED_SCRIPT
+)
 
 
 def run(tmp_path, content, name="doc.md"):
-    """Write one fixture and run the checker over it as a
-    subprocess.
-
-    Running the real CLI rather than importing find_hits() is
-    deliberate: the exit code and the output rows are the
-    contract the Stop hook and the markdown-standards-fixer
-    agent consume, and only a subprocess exercises it.
-    """
     path = tmp_path / name
     path.write_text(content, encoding="utf-8")
-    return subprocess.run(
-        [sys.executable, str(SCRIPT), str(path)],
-        capture_output=True,
-        text=True,
-    )
+    spec = importlib.util.spec_from_file_location("check-hard-wrap", LOADED_SCRIPT)
+    assert spec is not None and spec.loader is not None
+    checker = importlib.util.module_from_spec(spec)
+    checker.__file__ = str(SCRIPT)
+    spec.loader.exec_module(checker)
+    args = [str(path)]
+    with redirect_stdout(io.StringIO()) as stdout, redirect_stderr(io.StringIO()) as stderr:
+        status = checker.main(args)
+    return subprocess.CompletedProcess(args, status, stdout.getvalue(), stderr.getvalue())
 
 
 def hits(result):

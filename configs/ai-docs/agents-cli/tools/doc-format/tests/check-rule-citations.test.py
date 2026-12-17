@@ -1,8 +1,7 @@
 """Blackbox CLI tests for check-rule-citations.py.
 
-Each test writes a fixture skill (and sometimes a throwaway git
-repo) under pytest's tmp_path, runs the checker as a subprocess,
-and reads its exit code, stdout rows and stderr line.
+Each test builds a fixture under pytest's tmp_path and reads
+the checker's exit code, stdout rows and stderr line.
 
 No test reads the real ~/.claude or this repo's own skills.
 
@@ -10,12 +9,20 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib.util
+import io
 import os
 import subprocess
 import sys
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parent.parent / "check-rule-citations.py"
+LOADED_SCRIPT = Path(__file__).resolve().parent.parent / "check-rule-citations.py"
+SCRIPT = (
+    LOADED_SCRIPT.parent.parent / LOADED_SCRIPT.name
+    if LOADED_SCRIPT.parent.name == "mutants"
+    else LOADED_SCRIPT
+)
 
 WRITING_STYLE_BULLETS = "# Writing style\n\n- **Bullets** -- one thought per bullet.\n"
 SEPARATE_PLANNED_CITATION = 'Group changes per the "Separate planned from incidental" rule in writing-style.md.\n'
@@ -39,6 +46,18 @@ def _write(path, content):
 
 
 def _run(*args):
+    spec = importlib.util.spec_from_file_location("check-rule-citations", LOADED_SCRIPT)
+    assert spec is not None and spec.loader is not None
+    checker = importlib.util.module_from_spec(spec)
+    checker.__file__ = str(SCRIPT)
+    spec.loader.exec_module(checker)
+    arguments = [str(arg) for arg in args]
+    with redirect_stdout(io.StringIO()) as stdout, redirect_stderr(io.StringIO()) as stderr:
+        status = checker.main(arguments)
+    return subprocess.CompletedProcess(arguments, status, stdout.getvalue(), stderr.getvalue())
+
+
+def _cli(*args):
     return subprocess.run(
         [sys.executable, str(SCRIPT), *(str(arg) for arg in args)],
         capture_output=True,
@@ -332,7 +351,7 @@ class TestFailureScenarios:
         assert "1:unknown-topic:CLAUDE.md:fresh-context rule" in _rows(result)
 
     def test_should_exit_2_when_given_no_files(self):
-        result = _run()
+        result = _cli()
 
         assert result.returncode == 2
 
@@ -344,7 +363,7 @@ class TestChangedOnly:
         _write(skill / "references" / "writing-style.md", WRITING_STYLE_BULLETS)
         citing = _write(skill / "references" / "pr-template.md", SEPARATE_PLANNED_CITATION)
 
-        result = _run("--changed-only", citing)
+        result = _cli("--changed-only", citing)
 
         assert result.returncode == 1
 
@@ -354,7 +373,7 @@ class TestChangedOnly:
         _write(skill / "references" / "writing-style.md", WRITING_STYLE_BULLETS)
         citing = _write(skill / "references" / "pr-template.md", SEPARATE_PLANNED_CITATION)
 
-        result = _run("--changed-only", citing)
+        result = _cli("--changed-only", citing)
 
         assert SEPARATE_PLANNED_ROW in _rows(result)
 
@@ -365,7 +384,7 @@ class TestChangedOnly:
         citing = _write(skill / "references" / "pr-template.md", SEPARATE_PLANNED_CITATION)
         _commit_all(config_root)
 
-        result = _run("--changed-only", citing)
+        result = _cli("--changed-only", citing)
 
         assert result.returncode == 0
 
@@ -376,7 +395,7 @@ class TestChangedOnly:
         citing = _write(skill / "references" / "pr-template.md", SEPARATE_PLANNED_CITATION)
         _commit_all(config_root)
 
-        result = _run("--changed-only", citing)
+        result = _cli("--changed-only", citing)
 
         assert result.stdout == ""
 
@@ -389,7 +408,7 @@ class TestChangedOnly:
         with citing.open("a", encoding="utf-8") as handle:
             handle.write('Keep the changelog flat, per the "Another missing" rule in writing-style.md.\n')
 
-        result = _run("--changed-only", citing)
+        result = _cli("--changed-only", citing)
 
         assert result.returncode == 1
 
@@ -402,7 +421,7 @@ class TestChangedOnly:
         with citing.open("a", encoding="utf-8") as handle:
             handle.write('Keep the changelog flat, per the "Another missing" rule in writing-style.md.\n')
 
-        result = _run("--changed-only", citing)
+        result = _cli("--changed-only", citing)
 
         assert '2:unresolved-rule:writing-style.md:"Another missing"' in _rows(result)
 
@@ -415,7 +434,7 @@ class TestChangedOnly:
         with citing.open("a", encoding="utf-8") as handle:
             handle.write('Keep the changelog flat, per the "Another missing" rule in writing-style.md.\n')
 
-        result = _run("--changed-only", citing)
+        result = _cli("--changed-only", citing)
 
         assert SEPARATE_PLANNED_ROW not in _rows(result)
 
@@ -427,7 +446,7 @@ class TestChangedOnly:
         _commit_all(config_root)
         untracked = _write(skill / "references" / "pr-template-untracked.md", "Cite sources per writing-style.md's provenance rule.\n")
 
-        result = _run("--changed-only", tracked, untracked)
+        result = _cli("--changed-only", tracked, untracked)
 
         assert result.returncode == 1
 
@@ -439,7 +458,7 @@ class TestChangedOnly:
         _commit_all(config_root)
         untracked = _write(skill / "references" / "pr-template-untracked.md", "Cite sources per writing-style.md's provenance rule.\n")
 
-        result = _run("--changed-only", tracked, untracked)
+        result = _cli("--changed-only", tracked, untracked)
 
         assert "1:unknown-topic:writing-style.md:provenance rule" in _rows(result)
 
@@ -451,7 +470,7 @@ class TestChangedOnly:
         _commit_all(config_root)
         untracked = _write(skill / "references" / "pr-template-untracked.md", "Cite sources per writing-style.md's provenance rule.\n")
 
-        result = _run("--changed-only", tracked, untracked)
+        result = _cli("--changed-only", tracked, untracked)
 
         assert SEPARATE_PLANNED_ROW not in _rows(result)
 
@@ -461,7 +480,7 @@ class TestUnreadableInput:
         path = tmp_path / "latin1.md"
         path.write_bytes(b"- caf\xe9 item\n- next\n")
 
-        result = _run(path)
+        result = _cli(path)
 
         assert result.returncode == 2
 
@@ -469,7 +488,7 @@ class TestUnreadableInput:
         path = tmp_path / "latin1.md"
         path.write_bytes(b"- caf\xe9 item\n- next\n")
 
-        result = _run(path)
+        result = _cli(path)
 
         assert result.stdout == ""
 
@@ -477,7 +496,7 @@ class TestUnreadableInput:
         path = tmp_path / "latin1.md"
         path.write_bytes(b"- caf\xe9 item\n- next\n")
 
-        result = _run(path)
+        result = _cli(path)
 
         assert result.stderr.rstrip("\n") == f"check-rule-citations.py: cannot read {path}: not valid UTF-8"
 
@@ -486,24 +505,24 @@ class TestUnreadableInput:
         original = b"- caf\xe9 item\n- next\n"
         path.write_bytes(original)
 
-        _run(path)
+        _cli(path)
 
         assert path.read_bytes() == original
 
     def test_should_exit_2_when_the_input_path_does_not_exist(self, tmp_path):
-        result = _run(tmp_path / "missing.md")
+        result = _cli(tmp_path / "missing.md")
 
         assert result.returncode == 2
 
     def test_should_print_nothing_on_stdout_when_the_input_path_does_not_exist(self, tmp_path):
-        result = _run(tmp_path / "missing.md")
+        result = _cli(tmp_path / "missing.md")
 
         assert result.stdout == ""
 
     def test_should_start_the_stderr_line_with_the_checker_name_and_the_missing_path_when_the_input_path_does_not_exist(self, tmp_path):
         path = tmp_path / "missing.md"
 
-        result = _run(path)
+        result = _cli(path)
 
         assert result.stderr.startswith(f"check-rule-citations.py: cannot read {path}: ")
 
@@ -531,7 +550,7 @@ class TestUnreadableCitedFile:
         earlier, later, target = _write_citing_pair(tmp_path, "cited-latin1")
         target.write_bytes(b"# Writing style\n\n- **Bullets** caf\xe9 rule\n")
 
-        result = _run(earlier, later)
+        result = _cli(earlier, later)
 
         assert result.returncode == 2
 
@@ -539,7 +558,7 @@ class TestUnreadableCitedFile:
         earlier, later, target = _write_citing_pair(tmp_path, "cited-latin1")
         target.write_bytes(b"# Writing style\n\n- **Bullets** caf\xe9 rule\n")
 
-        result = _run(earlier, later)
+        result = _cli(earlier, later)
 
         assert result.stdout == ""
 
@@ -547,7 +566,7 @@ class TestUnreadableCitedFile:
         earlier, later, target = _write_citing_pair(tmp_path, "cited-latin1")
         target.write_bytes(b"# Writing style\n\n- **Bullets** caf\xe9 rule\n")
 
-        result = _run(earlier, later)
+        result = _cli(earlier, later)
 
         assert result.stderr.rstrip("\n") == f"check-rule-citations.py: cannot read {target}: not valid UTF-8"
 
@@ -557,7 +576,7 @@ class TestUnreadableCitedFile:
         target.chmod(0o000)
 
         try:
-            result = _run(earlier, later)
+            result = _cli(earlier, later)
         finally:
             target.chmod(0o600)
 
@@ -569,7 +588,7 @@ class TestUnreadableCitedFile:
         target.chmod(0o000)
 
         try:
-            result = _run(earlier, later)
+            result = _cli(earlier, later)
         finally:
             target.chmod(0o600)
 
@@ -581,7 +600,7 @@ class TestUnreadableCitedFile:
         target.chmod(0o000)
 
         try:
-            result = _run(earlier, later)
+            result = _cli(earlier, later)
         finally:
             target.chmod(0o600)
 

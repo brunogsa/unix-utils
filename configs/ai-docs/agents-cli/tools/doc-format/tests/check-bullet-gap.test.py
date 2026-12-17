@@ -8,11 +8,19 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib.util
+import io
 import subprocess
 import sys
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parent.parent / "check-bullet-gap.py"
+LOADED_SCRIPT = Path(__file__).resolve().parent.parent / "check-bullet-gap.py"
+SCRIPT = (
+    LOADED_SCRIPT.parent.parent / LOADED_SCRIPT.name
+    if LOADED_SCRIPT.parent.name == "mutants"
+    else LOADED_SCRIPT
+)
 
 SUB_BULLET_VIOLATION = (
     "- Parent bullet with a nested child right below it.\n"
@@ -28,16 +36,17 @@ SUB_BULLET_FIXED = (
 
 
 def run(tmp_path, content):
-    """Write one fixture and run the checker over it as a
-    subprocess, the way the prose-format PostToolUse hook
-    calls it."""
     path = tmp_path / "doc.md"
     path.write_text(content, encoding="utf-8")
-    return subprocess.run(
-        [sys.executable, str(SCRIPT), str(path)],
-        capture_output=True,
-        text=True,
-    )
+    spec = importlib.util.spec_from_file_location("check-bullet-gap", LOADED_SCRIPT)
+    assert spec is not None and spec.loader is not None
+    checker = importlib.util.module_from_spec(spec)
+    checker.__file__ = str(SCRIPT)
+    spec.loader.exec_module(checker)
+    args = [str(path)]
+    with redirect_stdout(io.StringIO()) as stdout, redirect_stderr(io.StringIO()) as stderr:
+        status = checker.main(args)
+    return subprocess.CompletedProcess(args, status, stdout.getvalue(), stderr.getvalue())
 
 
 def hits(result):
