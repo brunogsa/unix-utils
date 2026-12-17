@@ -64,13 +64,9 @@ STATUSLINE_URI = "ui://harness/statusline"
 MAX_TREE_BYTES = 64 * 1024
 MAX_TEXT_BYTES = 16 * 1024
 
-# Codex drops a read reply after 1 s and blanks the whole footer
-# (tui/src/chatwidget/statusline_reader.rs, rust-v0.172.0).
-#
-# The 0.3 s left covers the post-deadline reply work, about
-# 1 ms, plus the stdio round trip, so a slow widget shows only
-# its own warning.
 WIDGET_DEADLINE_SECONDS = 0.7
+ROLLOUT_WIDGET_DEADLINE_SECONDS = 3.0
+ROLLOUT_WIDGETS = {"subscription plan", "cost", "subagent cost", "agents"}
 
 CODEX_SYSTEM_CONFIG_PATH = Path("/etc/codex/config.toml")
 
@@ -675,29 +671,29 @@ def layout_line(line, spans_by_label):
 
 
 def build_widget_tree(state, deadline_seconds=WIDGET_DEADLINE_SECONDS):
-    """Run every widget in its own thread, sharing one deadline.
-
-    A widget still running at the deadline shows a warning; its
-    daemon thread is left behind so the reply is not held up.
-    """
     results = {}
 
     def run_widget(label):
         results[label] = read_widget_within_caps(label, state)
 
-    threads = [
-        threading.Thread(target=run_widget, args=(label,), daemon=True)
-        for label in WIDGET_LABELS
-    ]
-    for thread in threads:
-        thread.start()
-    deadline = time.monotonic() + deadline_seconds
-    for thread in threads:
-        thread.join(max(0, deadline - time.monotonic()))
-    spans_by_label = {
-        label: results[label] if label in results else warning_spans(label)
+    def collect_widgets(labels, deadline):
+        for label in labels:
+            threads[label].join(max(0, deadline - time.monotonic()))
+        return {
+            label: results[label] if label in results else warning_spans(label)
+            for label in labels
+        }
+
+    threads = {
+        label: threading.Thread(target=run_widget, args=(label,), daemon=True)
         for label in WIDGET_LABELS
     }
+    started = time.monotonic()
+    for thread in threads.values():
+        thread.start()
+    live_widgets = [label for label in WIDGET_LABELS if label not in ROLLOUT_WIDGETS]
+    spans_by_label = collect_widgets(live_widgets, started + deadline_seconds)
+    spans_by_label.update(collect_widgets(ROLLOUT_WIDGETS, started + ROLLOUT_WIDGET_DEADLINE_SECONDS))
     metrics, usage_and_agents, tasklist = [layout_line(line, spans_by_label) for line in WIDGET_LAYOUT]
     if tasklist and not usage_and_agents:
         usage_and_agents = [plain_span("")]

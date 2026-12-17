@@ -245,6 +245,39 @@ def test_should_count_an_appended_response_after_its_rollout_record_is_complete(
     )
 
 
+def test_should_reuse_unchanged_costs_after_more_than_128_rollouts_are_read(
+    subagents, sessions_root, monkeypatch,
+):
+    tokens = {"input_tokens": 51_099, "cached_input_tokens": 37_128, "output_tokens": 341}
+    context = cost_context("gpt-6.2-sol", turn_id="turn")
+    usage = recorded_usage("turn", "response", tokens=tokens)
+    rollouts = [
+        write_rollout(sessions_root, child_thread_id(number), [context, usage])
+        for number in range(129)
+    ]
+    for rollout in rollouts:
+        subagents.read_rollout_usage(rollout, start_ordinal=0)
+
+    parsed = []
+    read_appended_records = subagents.RolloutUsage.read_appended_records
+
+    def record_parse(usage, stream, *, start_ordinal):
+        parsed.append(Path(stream.name))
+        read_appended_records(usage, stream, start_ordinal=start_ordinal)
+
+    monkeypatch.setattr(subagents.RolloutUsage, "read_appended_records", record_parse)
+    updated = rollouts[-1]
+    with updated.open("a") as stream:
+        stream.write(json.dumps(recorded_usage("turn", "later-response", tokens=tokens)) + "\n")
+
+    costs = [subagents.read_rollout_usage(path, start_ordinal=0) for path in rollouts]
+
+    assert costs == [(pytest.approx(0.0350648), False, True)] * 128 + [
+        (pytest.approx(0.0701296), False, True),
+    ]
+    assert parsed == [updated]
+
+
 def test_should_flag_an_unknown_response_price_and_preserve_the_known_cost(
     subagents, sessions_root,
 ):

@@ -60,10 +60,12 @@ class RolloutMetadata:
     history_start_ordinal: int | float | None
 
 
+def rollout_revision(file):
+    return (file.st_dev, file.st_ino, file.st_size, file.st_mtime_ns, file.st_ctime_ns)
+
+
 def read_rollout_metadata(rollout_path):
-    file = rollout_path.stat()
-    revision = (file.st_dev, file.st_ino, file.st_size, file.st_mtime_ns, file.st_ctime_ns)
-    return cached_rollout_metadata(rollout_path, revision)
+    return cached_rollout_metadata(rollout_path, rollout_revision(rollout_path.stat()))
 
 
 @lru_cache(maxsize=1024)
@@ -457,17 +459,22 @@ def cached_rollout_usage(_cache_key):
     return CachedRolloutUsage()
 
 
+@lru_cache(maxsize=1024)
+def cached_rollout_cost(path, _revision, start_ordinal):
+    with path.open("rb") as stream:
+        file = os.fstat(stream.fileno())
+        cache_key = (path, file.st_dev, file.st_ino, start_ordinal)
+        cached = cached_rollout_usage(cache_key)
+        return cached.read_cost(stream, start_ordinal=start_ordinal)
+
+
 def read_rollout_usage(path, *, start_ordinal):
     """Return the known USD estimate, whether it is partial, and
     whether usage was recorded."""
     if start_ordinal is None:
         return UNKNOWN_COST
     try:
-        with path.open("rb") as stream:
-            file = os.fstat(stream.fileno())
-            cache_key = (path, file.st_dev, file.st_ino, start_ordinal)
-            cached = cached_rollout_usage(cache_key)
-            return cached.read_cost(stream, start_ordinal=start_ordinal)
+        return cached_rollout_cost(path, rollout_revision(path.stat()), start_ordinal)
     except OSError:
         return UNKNOWN_COST
 

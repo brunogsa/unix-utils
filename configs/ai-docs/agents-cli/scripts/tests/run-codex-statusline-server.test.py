@@ -628,6 +628,41 @@ def test_should_answer_inside_codex_one_second_read_deadline_with_a_warning_for_
     assert elapsed < CODEX_READ_DEADLINE_SECONDS
 
 
+def test_should_allow_cold_rollout_reads_longer_than_live_widget_reads(tmp_path):
+    server = load_server_with_fixed_clock(tmp_path)
+    release = threading.Event()
+
+    def slow_cost(state):
+        release.wait(timeout=0.9)
+        return [("~$12.34", "green")]
+
+    def stalled_limit(state):
+        release.wait(timeout=10)
+        return [("late limit", None)]
+
+    server.WIDGET_READERS["cost"] = slow_cost
+    server.WIDGET_READERS["long limit"] = stalled_limit
+    request = {
+        "jsonrpc": "2.0",
+        "id": 9,
+        "method": "resources/read",
+        "params": {"uri": STATUSLINE_URI, "_meta": {STATE_META_KEY: STATE}},
+    }
+    out = io.StringIO()
+    started = time.monotonic()
+    try:
+        server.serve([json.dumps(request) + "\n"], out)
+    finally:
+        release.set()
+
+    reply = json.loads(out.getvalue())
+    tree = json.loads(reply["result"]["contents"][0]["text"])
+    text = flatten_text(tree)
+    assert "~$12.34" in text
+    assert "⚠ long limit" in text
+    assert time.monotonic() - started < 5
+
+
 def send_lines(lines):
     completed = subprocess.run(
         [sys.executable, str(SCRIPT)],
