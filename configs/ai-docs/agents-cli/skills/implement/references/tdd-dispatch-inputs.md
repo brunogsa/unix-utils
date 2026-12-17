@@ -13,7 +13,7 @@ Read Units, Verification, and Files from the task's `### N.` entry under the app
   - Even a single-unit dispatch has auto-compacted before, so keep the pushed prompt small.
   - Chunks of one task run **sequentially**, never in parallel - same branch, same git index. Cross-task parallelism stays with `run-tasks-in-worktrees` (§5.4).
   - Give a later chunk's **Context** a one-line summary of earlier chunks' landing, plus `base:`, so it can `git log` the *why*.
-  - A test and the change it covers are **one unit, never two**: `tdd-green-coder` commits one per unit; splitting them violates commit-standards.
+  - A test and the change it covers are **one unit, never two**. The test lands in the RED commit, the change in the GREEN commit.
 
 - **Verification**: the task's **task-scoped verification commands only**, when the plan names any.
   - Strip any repo-wide/full-suite command (e.g. `test:agentic`, `yarn lint`) before pushing - a subagent verifies only its own change.
