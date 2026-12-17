@@ -1,12 +1,20 @@
 ---
 name: agents-md-standards
-description: "Author and maintain repository instructions in AGENTS.md or CLAUDE.md, including how agents discover them. For a report-only review, use agents-md-review."
+description: "Load before creating or editing any AGENTS.md or CLAUDE.md, in any repo, including the global one and how agents discover them. For a report-only review, use agents-md-review."
 instructions-budget: 16
 ---
 
 # Repository instruction files
 
 This is the authoring rubric for [agents-md-review](../agents-md-review/SKILL.md).
+
+## Instruction format
+
+- [Instruction] Load [instruct-why-pairs](../instruct-why-pairs/SKILL.md) before editing the global AGENTS.md or an AGENTS.md or CLAUDE.md in unix-utils or its companion repos.
+  - [Why] Those files count rules by marker, so a rule written without one escapes the count and its budget.
+
+- [Instruction] Write a work repo's AGENTS.md or CLAUDE.md in that repo's own format, without `[Instruction]`/`[Why]` markers.
+  - [Why] The marker convention is the user's personal one, and the work repo's team never adopted it.
 
 ## What belongs in the file
 

@@ -1,6 +1,6 @@
 ---
 name: skill-standards
-description: "Creating, editing, packaging, or evaluating a skill, or writing a SKILL.md description. Also load before editing CLAUDE.md or any *-standards skill (marker-authoring rules)."
+description: "Creating, editing, packaging, or evaluating a skill, or writing a SKILL.md description, including a *-standards skill. For AGENTS.md or CLAUDE.md, use agents-md-standards instead."
 user-invocable: false
 words-budget: 2048
 instructions-budget: 64
@@ -82,8 +82,8 @@ See [`references/eval-workflow.md`](references/eval-workflow.md) for the full ru
 - [Instruction] Load `personal-environment` before editing any skill file.
   - [Why] `~/.claude/skills/` symlinks into `~/unix-utils/`; without its rules the commit fails from the wrong dir.
 
-- [Instruction] Read [`references/marker-authoring.md`](references/marker-authoring.md) before editing a file that uses the marker convention - the global AGENTS.md and every `*-standards` skill, but not an ordinary skill.
-  - [Why] Those files carry `[Instruction]`/`[Why]`/`[Example]`/`CRITICAL` markers ordinary prose lacks.
+- [Instruction] Load [instruct-why-pairs](../instruct-why-pairs/SKILL.md) before editing a `*-standards` skill, but not an ordinary skill.
+  - [Why] Those skills carry `[Instruction]`/`[Why]`/`[Example]`/`CRITICAL` markers ordinary prose lacks.
 
 ## Descriptions
 

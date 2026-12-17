@@ -1079,7 +1079,10 @@ flowchart TB
     n12["commit-standards"]
     n13["doc-standards"]
     n14["agents-md-standards"]
+    n15["instruct-why-pairs"]
     n1 -->|"Use the shared description-writing rules"| n2
+    n2 -->|"Write marker pairs in a *-standards skill"| n15
+    n14 -->|"Write marker pairs in a personal instruction file"| n15
     n1 -->|"Use the shared dispatch contract"| n3
     n2 -->|"Hand dispatch jobs to the shared workflow"| n3
     n2 -->|"Apply the shared budget override contract"| n4
