@@ -150,7 +150,7 @@ Each field is its own line; parsers read the first found per PR. Free prose afte
 
 `**Tasks**:` shortcut links to the shipped tasks, such as `[Task 1]` and `[Task 2]`, so a reader can reach the appendix entries directly. `**Depends on**:` `none` or the PR numbers (`PR-1, PR-2`).
 
-List the criteria delivered in the `**Covers**:` field from the template.
+List the criteria delivered in the `**Covers**:` field from the template, and the `T<k>` test tags of the PR's listed tasks in the `**Tests**:` field beside it.
 
 `**Gates**:` the no-code `[Gate]` task numbers and the pre-merge or pre-deploy checks this PR waits on (`3`), else `none`.
 

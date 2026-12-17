@@ -81,6 +81,8 @@ Every entry holds a title, a collapsed scenario, an Automated tests tree and a P
 
 **Covers**:
 
+**Tests**:
+
 **Revert steps**:
 
 **Flag or smaller first step**:
@@ -98,6 +100,8 @@ Every entry holds a title, a collapsed scenario, an Automated tests tree and a P
 **Depends on**:
 
 **Covers**:
+
+**Tests**:
 
 **Revert steps**:
 
