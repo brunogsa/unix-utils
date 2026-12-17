@@ -229,7 +229,7 @@ Create the run's durable state **immediately after §2.2's reminders land**, nev
   - `/tmp/implement_<session_id>.json` on a plain `<task-ids>` run.
   - `/tmp/implement_<session_id>_pr<n>.json` per PR on a PR-label run (`_pr1`, `_pr2`, …) - one per label, **all created now**, never lazily.
 
-- **`<scratchpad>/notes.md`**, per the [record-session-notes](../record-session-notes/SKILL.md). Holds blocked-task notes (§5.5).
+- **`<scratchpad>/notes.md`**, per the [scratchpad](../scratchpad/SKILL.md). Holds blocked-task notes (§5.5).
 
 Each state file's shape and field meanings live in [`references/state-file.md`](references/state-file.md), loaded here.
 

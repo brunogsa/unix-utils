@@ -1339,7 +1339,7 @@ flowchart TB
     n8["usage-audit"]
     n9["capture-review-results"]
     n10["audit-session"]
-    n11["record-session-notes"]
+    n11["scratchpad"]
     n12["personal-cli-discovery"]
     n1 -->|"Persist unfinished tasks before restarting"| n2
     n1 -->|"Restore retained tasks in the new session"| n3
@@ -1462,14 +1462,14 @@ flowchart TB
 
 ### Live state and handoff files have different owners
 
-`notes.md` is the running scratchpad record. It groups terse entries under Findings, Decisions, Rejected, Open questions, and Artifacts. A separate `<skill>-brief.md` gives the receiving workflow the interview seed, decisions, alternatives, and evidence. The session reads notes again after compaction and moves actionable findings into the live tasklist. [Notes contract](skills/record-session-notes/SKILL.md) · [Interview handoff](skills/interview-for-decisions/SKILL.md)
+`notes.md` is the running scratchpad record. It groups terse entries under Findings, Decisions, Rejected, Open questions, and Artifacts. A separate `<skill>-brief.md` gives the receiving workflow the interview seed, decisions, alternatives, and evidence. The session reads notes again after compaction and moves actionable findings into the live tasklist. [Notes contract](skills/scratchpad/SKILL.md) · [Interview handoff](skills/interview-for-decisions/SKILL.md)
 
 A checkout's `tasklist.md` is an offload file. The offloader exports unfinished entries to that path by default. The sweeper removes duplicates and renumbers the entries. Import explicitly reads the chosen path and moves tasks back to the live list. [Offload](skills/offload-tasklist/SKILL.md) · [Import](skills/import-tasklist/SKILL.md)
 
 ```mermaid
 flowchart TB
     human(("Human"))
-    notes["record-session-notes"]
+    notes["scratchpad"]
     tasks["tasklist"]
     interview["interview-for-decisions"]
     listener["to-plan"]

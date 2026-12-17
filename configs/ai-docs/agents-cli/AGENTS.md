@@ -324,7 +324,7 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 
 - [Instruction] Update check-subagent-dispatch-policy.py’s docstring before revising the corresponding pin rule.
 
-- [Instruction] When recording findings, resuming after compaction, or handing off context, follow the scratchpad rules. Use `record-session-notes` for scratchpad notes.
+- [Instruction] When recording findings, resuming after compaction, or handing off context, follow the scratchpad rules. Use the `scratchpad` skill for scratchpad notes.
 
 ### Slow commands
 

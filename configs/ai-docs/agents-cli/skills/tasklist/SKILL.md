@@ -64,7 +64,7 @@ The checkpoint shows verified outcomes with evidence links, remaining work, and 
 - [Instruction] Give a `Scout`, `Harness` or `Side` task a priority mark after its category: `Important`, `Recommended` or `Nit`.
   - [Why] The priority decides which discoveries outrank planned work.
 
-- [Instruction] Keep narrative findings, evidence, and decision rationale in the session scratchpad through [record-session-notes](../record-session-notes/SKILL.md).
+- [Instruction] Keep narrative findings, evidence, and decision rationale in the session scratchpad through [scratchpad](../scratchpad/SKILL.md).
   - [Why] Narrative in the tasklist taxes every turn; the scratchpad reads on demand (https://code.claude.com/docs/en/memory).
 
 - [Instruction] Cross-reference the two surfaces by task id and file path - never duplicate the same content on both.
