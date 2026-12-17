@@ -86,9 +86,11 @@ def run_apply_list(monkeypatch, capsys):
         monkeypatch.setattr(sys, "argv", command)
         with pytest.raises(SystemExit) as exit_info:
             module.main()
+        returncode = exit_info.value.code
+        assert isinstance(returncode, int)
         captured = capsys.readouterr()
         return subprocess.CompletedProcess(
-            command, exit_info.value.code, captured.out, captured.err
+            command, returncode, captured.out, captured.err
         )
 
     return run

@@ -59,6 +59,7 @@ def run_export(monkeypatch, capsys):
         try:
             module.main()
         except SystemExit as error:
+            assert isinstance(error.code, int)
             returncode = error.code
         else:
             returncode = 0

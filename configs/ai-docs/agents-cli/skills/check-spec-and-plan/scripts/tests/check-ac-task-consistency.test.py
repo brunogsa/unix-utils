@@ -85,7 +85,7 @@ TWO_PR_BREAKDOWN = pr_entry(1, [1], "UTAC-1, UTAC-2", "T1") + pr_entry(2, [2], "
 def _write_plan(
     tmp_path,
     *,
-    criteria=CONSISTENT_CRITERIA,
+    criteria: str | None = CONSISTENT_CRITERIA,
     tasks: str | None = CONSISTENT_TASKS,
     trailer="",
     pr_breakdown: str | None = None,
