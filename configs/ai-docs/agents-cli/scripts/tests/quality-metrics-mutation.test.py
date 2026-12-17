@@ -753,7 +753,7 @@ class FakeStrykerDryRun:
     """Stands in for `run_until` running Stryker's dry run:
     keeps the config it was given and prints `stdout`."""
 
-    def __init__(self, stdout, returncode=0, *, killed=False):
+    def __init__(self, stdout, returncode: int | None = 0, *, killed=False):
         self.config = None
         self.result = DeadlineResult(killed=killed, returncode=returncode, stdout=stdout)
 
@@ -767,7 +767,7 @@ def estimate_in_workspace(tmp_path):
     """Estimates core/src/discount.ts lines 2-4 with a fake
     Stryker printing `stdout`, under a clock reading 10.0 s
     then 13.5 s; returns the fake and the estimate."""
-    def run(stdout, returncode=0, *, killed=False):
+    def run(stdout, returncode: int | None = 0, *, killed=False):
         tree = write_tree(tmp_path / "tree", {**WORKSPACE_FILES, "core/src/discount.ts": ESTIMATED_SOURCE})
         fake = FakeStrykerDryRun(stdout, returncode, killed=killed)
         readings = iter([10.0, 13.5])

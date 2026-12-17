@@ -23,6 +23,7 @@ def _load_script():
     can trace it. Loaded by path because the hyphenated name
     blocks a plain import."""
     spec = importlib.util.spec_from_file_location("count_doc_length", SCRIPT)
+    assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

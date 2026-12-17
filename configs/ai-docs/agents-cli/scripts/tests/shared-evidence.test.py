@@ -165,6 +165,7 @@ class GitHub:
             self.posts += 1
             if self.fail_post:
                 raise OSError("post failed")
+            assert isinstance(input, str)
             body = json.loads(input)["body"]
             self.saved = {"id": 3, "user": {"id": 4}, "body": body, "html_url": "comment-url"}
             if self.move_after_post:

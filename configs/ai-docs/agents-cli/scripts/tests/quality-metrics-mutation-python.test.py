@@ -564,7 +564,7 @@ class FakePytestRun:
     """Stands in for `run_until` running the related tests:
     records each call and ends with `returncode`."""
 
-    def __init__(self, returncode=0, stdout="2 passed in 0.31s\n", *, killed=False):
+    def __init__(self, returncode: int | None = 0, stdout="2 passed in 0.31s\n", *, killed=False):
         self.calls = []
         self.result = DeadlineResult(killed=killed, returncode=returncode, stdout=stdout)
 
