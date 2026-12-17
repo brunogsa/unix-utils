@@ -27,7 +27,12 @@ stderr: one `line <n>: T<k> lacks UTAC-<m>` (or DTAC-<m>) per
         heading line, or a diagnostic; one `line <n>: PR-<k>
         **Covers** lists ... / omits ...` per PR whose coverage
         list differs from the criteria its tasks' test leaves and
-        review checks cover, where <n> is that list's line
+        review checks cover, where <n> is that list's line;
+        one `line <n>: PR-<k> **Tests** lists ... / omits ...` per
+        PR whose tags differ from its listed tasks' test tags;
+        one `line <n>: T<k> is on a criterion tree that no PR
+        **Tests** line lists`, where <n> is that tree's heading
+        line
 exit: 0 consistent; 1 at least one mismatch; 2 usage error, or
       a section that is absent or holds no criterion entry
 """
@@ -48,6 +53,8 @@ TASKS_HEADING = re.compile(r"^## Task Breakdown[ \t]*$")
 PR_BREAKDOWN_HEADING = re.compile(r"^## PR Breakdown[ \t]*$")
 PR_ENTRY_HEADING = re.compile(r"^### (PR-\d+)\.")
 PR_COVERS_LINE = re.compile(r"^\*\*Covers\*\*:(.*)$")
+PR_TESTS_LINE = re.compile(r"^\*\*Tests\*\*:(.*)$")
+TASK_TAG = re.compile(r"T\d+")
 TASK_LINK = re.compile(r"\[Task (\d+)\]")
 REVIEW_CHECK_TAG = re.compile(r"\((T\d+)\)")
 
@@ -126,18 +133,36 @@ def read_task_coverage(rows, entries):
         for task_token in row.task_tokens:
             coverage.setdefault(int(task_token[1:]), set()).update(row.acs)
     for entry in entries:
-        for proof in entry.proofs:
-            if not proof.review_check:
-                continue
-            for tag in REVIEW_CHECK_TAG.findall(proof.text):
-                coverage.setdefault(int(tag[1:]), set()).add(entry.id)
+        for task in read_review_check_tasks(entry):
+            coverage.setdefault(task, set()).add(entry.id)
     return coverage
 
 
-def read_pr_coverage_lines(lines):
-    """{PR label: (line number, criterion ids)} for each PR entry's
-    `**Covers**:` line. An entry with no such line maps to its
-    heading line and no ids."""
+def read_review_check_tasks(entry):
+    """The task numbers the entry's review checks are tagged
+    with."""
+    review_texts = [proof.text for proof in entry.proofs if proof.review_check]
+    return [int(tag[1:]) for text in review_texts for tag in REVIEW_CHECK_TAG.findall(text)]
+
+
+def read_tag_lines(rows, entries):
+    """{task number: heading line of the first criterion tree
+    that tags it}."""
+    tag_lines = {}
+    for row in rows:
+        for task_token in row.task_tokens:
+            tag_lines.setdefault(int(task_token[1:]), row.line_number)
+    for entry in entries:
+        for task in read_review_check_tasks(entry):
+            tag_lines.setdefault(task, entry.line)
+    return tag_lines
+
+
+def read_pr_field_lines(lines, *, field_line, token_pattern):
+    """{PR label: (line number, tokens)} for each PR entry's
+    field line, with the tokens `token_pattern` finds on it. An
+    entry with no such line maps to its heading line and no
+    tokens."""
     coverage = {}
     label = None
     in_breakdown = False
@@ -150,39 +175,70 @@ def read_pr_coverage_lines(lines):
         if in_breakdown and heading:
             label = heading.group(1)
             coverage[label] = (number, set())
-        covers = PR_COVERS_LINE.match(text)
-        if in_breakdown and label and covers:
-            coverage[label] = (number, set(criterion_grammar.CRITERION_ID.findall(covers.group(1))))
+        field = field_line.match(text)
+        if in_breakdown and label and field:
+            coverage[label] = (number, set(token_pattern.findall(field.group(1))))
     return coverage
 
 
-def find_pr_list_mismatches(plan, lines, *, task_coverage):
-    """Every PR whose `**Covers**:` list differs from the criteria
-    its listed tasks' tests cover, plus the count of PRs checked.
-    A `Single PR.` plan holds no list and checks none."""
+def find_pr_list_mismatches(plan, lines, *, task_coverage, tag_lines):
+    """Every PR whose `**Covers**:` or `**Tests**:` list differs
+    from what its listed tasks' tests cover or carry, every task
+    tag no PR's `**Tests**:` line lists, and the count of PRs
+    checked. A `Single PR.` plan holds no list and checks none."""
     try:
         breakdown = pr_criteria.PR_BREAKDOWN["read_pr_breakdown"](plan)
     except pr_criteria.PR_BREAKDOWN["PlanSectionError"] as error:
         exit_with_usage_error(f"cannot read the PR Breakdown of {plan}: {error.message}")
-    if breakdown.is_trivial:
+    if breakdown.is_trivial or not breakdown.entries:
         return [], 0
 
-    listed_by_label = read_pr_coverage_lines(lines)
+    covers_by_label = read_pr_field_lines(
+        lines, field_line=PR_COVERS_LINE, token_pattern=criterion_grammar.CRITERION_ID
+    )
+    tests_by_label = read_pr_field_lines(lines, field_line=PR_TESTS_LINE, token_pattern=TASK_TAG)
     mismatches = []
     for pr in breakdown.entries:
         tasks = [int(number) for number in TASK_LINK.findall(pr.tasks)]
-        expected = set().union(*(task_coverage.get(task, set()) for task in tasks))
-        line, listed = listed_by_label.get(pr.label, (0, set()))
-        extra = pr_criteria.sorted_criteria(listed - expected)
-        missing = pr_criteria.sorted_criteria(expected - listed)
-        parts = []
-        if extra:
-            parts.append(f"lists {', '.join(extra)} that its tasks' tests do not cover")
-        if missing:
-            parts.append(f"omits {', '.join(missing)} that they cover")
-        if parts:
-            mismatches.append(f"line {line}: {pr.label} **Covers** {'; '.join(parts)}")
+        mismatches += find_covers_mismatches(pr.label, tasks, covers_by_label, task_coverage)
+        mismatches += find_tests_mismatches(pr.label, tasks, tests_by_label, task_coverage)
+
+    listed_tags = set().union(*(tags for _, tags in tests_by_label.values()))
+    for task in sorted(task_coverage):
+        if f"T{task}" not in listed_tags:
+            mismatches.append(
+                f"line {tag_lines[task]}: T{task} is on a criterion tree that no PR **Tests** line lists"
+            )
     return mismatches, len(breakdown.entries)
+
+
+def find_covers_mismatches(label, tasks, covers_by_label, task_coverage):
+    """The mismatch of one PR's `**Covers**:` list, if any."""
+    expected = set().union(*(task_coverage.get(task, set()) for task in tasks))
+    line, listed = covers_by_label.get(label, (0, set()))
+    extra = pr_criteria.sorted_criteria(listed - expected)
+    missing = pr_criteria.sorted_criteria(expected - listed)
+    parts = []
+    if extra:
+        parts.append(f"lists {', '.join(extra)} that its tasks' tests do not cover")
+    if missing:
+        parts.append(f"omits {', '.join(missing)} that they cover")
+    return [f"line {line}: {label} **Covers** {'; '.join(parts)}"] if parts else []
+
+
+def find_tests_mismatches(label, tasks, tests_by_label, task_coverage):
+    """The mismatch of one PR's `**Tests**:` line, if any: it
+    must equal the tags of its listed tasks that have tests."""
+    expected = {f"T{task}" for task in tasks if task in task_coverage}
+    line, listed = tests_by_label.get(label, (0, set()))
+    extra = sorted(listed - expected, key=lambda tag: int(tag[1:]))
+    missing = sorted(expected - listed, key=lambda tag: int(tag[1:]))
+    parts = []
+    if extra:
+        parts.append(f"lists {', '.join(extra)} that its tasks' tests do not carry")
+    if missing:
+        parts.append(f"omits {', '.join(missing)} that they carry")
+    return [f"line {line}: {label} **Tests** {'; '.join(parts)}"] if parts else []
 
 
 def main():
@@ -218,8 +274,13 @@ def main():
     rows = read_annotation_rows(plan)
     headings, declared = plan_criteria.read_task_details(lines)
     mismatches, checked = find_citation_mismatches(rows, headings, declared)
-    task_coverage = read_task_coverage(rows, criterion_grammar.read_entries(text, CRITERIA_SECTION))
-    pr_mismatches, pr_checked = find_pr_list_mismatches(plan, lines, task_coverage=task_coverage)
+    entries = criterion_grammar.read_entries(text, CRITERIA_SECTION)
+    pr_mismatches, pr_checked = find_pr_list_mismatches(
+        plan,
+        lines,
+        task_coverage=read_task_coverage(rows, entries),
+        tag_lines=read_tag_lines(rows, entries),
+    )
     mismatches += pr_mismatches
 
     if mismatches:
