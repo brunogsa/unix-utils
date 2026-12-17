@@ -343,6 +343,34 @@ def test_fails_naming_the_pr_whose_coverage_list_differs_from_the_criteria_its_t
     ]
 
 
+def test_lists_multiple_unexpected_and_missing_pr_criteria_in_numeric_order(tmp_path, _run):
+    criteria = criterion("UTAC-3: Retry delivery", ("retries delivery", "T1"))
+    criteria += criterion("UTAC-10: Finish delivery", ("finishes delivery", "T1"))
+    tasks = task(1, "UTAC-3, UTAC-10")
+    breakdown = pr_entry(1, [1], "UTAC-12, UTAC-2", "T1")
+    plan = _write_plan(tmp_path, criteria=criteria, tasks=tasks, pr_breakdown=breakdown)
+
+    result = _run(str(plan))
+
+    assert result.returncode == 1
+    covers_line = _line_of(plan, "**Covers**: UTAC-12, UTAC-2")
+    assert result.stderr.splitlines() == [
+        f"line {covers_line}: PR-1 **Covers** lists UTAC-2, UTAC-12 that its tasks' tests do not cover; "
+        "omits UTAC-3, UTAC-10 that they cover",
+    ]
+
+
+def test_passes_when_one_of_a_prs_tasks_has_no_claim_to_testable_criteria(tmp_path, _run):
+    tasks = CONSISTENT_TASKS + task(3, title="Record the release date")
+    breakdown = pr_entry(1, [1, 2, 3], "UTAC-1, UTAC-2", "T1, T2")
+    plan = _write_plan(tmp_path, tasks=tasks, pr_breakdown=breakdown)
+
+    result = _run(str(plan))
+
+    assert result.returncode == 0, result.stderr
+    assert "1 PR coverage lists" in result.stdout
+
+
 UNLISTED_TAG_CRITERIA = CONSISTENT_CRITERIA + criterion("UTAC-3: Unowned slice", ("covers a slice no PR owns", "T3"))
 UNLISTED_TAG_TASKS = CONSISTENT_TASKS + task(3, "UTAC-3")
 
@@ -421,3 +449,18 @@ def test_fails_naming_the_task_whose_criteria_field_lists_a_criterion_none_of_it
     assert "T1 declares" not in result.stderr
     assert "T3 declares" not in result.stderr
     assert "DTAC-9" not in result.stderr
+
+
+def test_reports_unproven_declarations_from_each_task(tmp_path, _run):
+    tasks = task(1, "UTAC-1, UTAC-2, UTAC-5") + task(2, "UTAC-2, UTAC-1")
+    plan = _write_plan(tmp_path, tasks=tasks)
+
+    result = _run(str(plan))
+
+    assert result.returncode == 1
+    first_line = _line_of(plan, "### 1. Slice")
+    second_line = _line_of(plan, "### 2. Slice")
+    assert result.stderr.splitlines() == [
+        f"line {first_line}: T1 declares UTAC-5 that none of its tests cover",
+        f"line {second_line}: T2 declares UTAC-1 that none of its tests cover",
+    ]

@@ -219,6 +219,24 @@ def test_should_report_a_usage_error_when_given_the_wrong_argument_count(tmp_pat
     assert run_checker(plan_path, spec_path, spec_path).returncode == 2
 
 
+@pytest.mark.parametrize("option", ["-h", "--help"])
+def test_help_shows_how_to_check_a_plan_with_or_without_a_spec(run_checker, option):
+    result = run_checker(option)
+
+    assert result.returncode == 0
+    assert result.stderr == ""
+    assert result.stdout.startswith("Usage: check-ac-coverage.py <plan-path> [<spec-path>]\n")
+
+
+def test_names_the_spec_file_when_it_declares_no_user_criterion(tmp_path, run_checker):
+    plan_path, spec_path = write_pair(tmp_path, plan(ENTRY_AC1), spec("None yet."))
+
+    result = run_checker(plan_path, spec_path)
+
+    assert result.returncode == 1
+    assert result.stderr == f"error: no '### UTAC-N:' definitions found in spec {spec_path}\n"
+
+
 ENTRY_DTAC1 = entry("DTAC-1: The gate runs in the pipeline", tree("should run the gate"))
 ENTRY_DTAC1_NO_TESTS = entry("DTAC-1: The gate runs in the pipeline")
 
