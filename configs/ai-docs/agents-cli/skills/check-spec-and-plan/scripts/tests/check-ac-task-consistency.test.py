@@ -1,4 +1,4 @@
-"""Blackbox CLI tests for check-ac-task-consistency.py.
+"""CLI contract tests for check-ac-task-consistency.py.
 
 Fixtures: none on disk except what each test writes to
 tmp_path - every plan is a minimal Testable Acceptance
@@ -17,6 +17,7 @@ Usage:
   pytest scripts/tests/check-ac-task-consistency.test.py
 """
 
+import importlib.util
 import os
 import subprocess
 import sys
@@ -25,7 +26,8 @@ from pathlib import Path
 import pytest
 
 
-SCRIPT = Path(__file__).parent.parent / "check-ac-task-consistency.py"
+SCRIPT = Path(__file__).resolve().parent.parent / "check-ac-task-consistency.py"
+CLI_SCRIPT = SCRIPT.parent.parent / SCRIPT.name if SCRIPT.parent.name == "mutants" else SCRIPT
 
 SCENARIO = """\
 <details>
@@ -105,7 +107,33 @@ def _write_plan(
 
 
 @pytest.fixture
-def _run(child_process_env):
+def _run(monkeypatch, capsys):
+    spec = importlib.util.spec_from_file_location("check-ac-task-consistency", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    checker = importlib.util.module_from_spec(spec)
+    checker.__file__ = str(CLI_SCRIPT)
+    with monkeypatch.context() as context:
+        context.setattr(sys, "path", sys.path.copy())
+        spec.loader.exec_module(checker)
+
+    def check(*args):
+        argv = [str(SCRIPT), *args]
+        monkeypatch.setattr(sys, "argv", argv)
+        try:
+            checker.main()
+        except SystemExit as exit_error:
+            assert isinstance(exit_error.code, int)
+            status = exit_error.code
+        else:
+            status = 0
+        captured = capsys.readouterr()
+        return subprocess.CompletedProcess(argv, status, captured.out, captured.err)
+
+    return check
+
+
+@pytest.fixture
+def _run_cli(child_process_env):
     def check(*args):
         environment = child_process_env({
             "PATH": os.pathsep.join((str(Path(sys.executable).parent), os.defpath)),
@@ -113,7 +141,7 @@ def _run(child_process_env):
             "HOME": "/nonexistent-check-ac-task-consistency-home",
         })
         return subprocess.run(
-            [sys.executable, str(SCRIPT), *args],
+            [sys.executable, str(CLI_SCRIPT), *args],
             capture_output=True,
             text=True,
             stdin=subprocess.DEVNULL,
@@ -132,8 +160,8 @@ def _line_of(plan_path, needle):
     return next(i for i, text in enumerate(lines, 1) if needle in text)
 
 
-def test_reads_each_tasks_criteria_field_from_its_task_breakdown_entry_in_the_appendix(tmp_path, _run):
-    result = _run(str(_write_plan(tmp_path)))
+def test_reads_each_tasks_criteria_field_from_its_task_breakdown_entry_in_the_appendix(tmp_path, _run_cli):
+    result = _run_cli(str(_write_plan(tmp_path)))
 
     assert result.returncode == 0, result.stderr
     assert result.stdout.startswith("OK:")
