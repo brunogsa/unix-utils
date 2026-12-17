@@ -4,7 +4,7 @@ The per-delivery-type rows for `proof-standards`. The catalog is a guide, not a 
 
 The "Required step" column is the step on the 7-step proof scale in `SKILL.md` that each row's proof requires before merge. Step 7 depends on the risk tier, not the row.
 
-A proof shortfall never blocks delivery. Delivery records use `NOT PROVEN` for a shortfall and `PENDING AFTER DEPLOY` for a check that runs after merge. [PR evidence](../../format-pr-evidence/SKILL.md) uses the reached and required levels.
+A proof shortfall never blocks delivery. Delivery records use `NOT PROVEN` for a shortfall and `PENDING AFTER DEPLOY` for a check that runs after merge. [PR evidence](../../pr-proof-section/SKILL.md) uses the reached and required levels.
 
 ## Rows
 

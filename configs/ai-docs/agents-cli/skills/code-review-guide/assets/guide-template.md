@@ -92,7 +92,7 @@ Remove HTML comments. Keep headings and PT-BR sentences verbatim, in order. Fill
 
 - {READ_FROM} ([{FILE}:{LINE}]({BLOB}/{PATH}#L{LINE})).
 
-<!-- READ LIST: format-pr-evidence's read list: tests, then code under the tier cap. READ_NOTE: unread remainder, or no changed file matched the concern. -->
+<!-- READ LIST: pr-proof-section's read list: tests, then code under the tier cap. READ_NOTE: unread remainder, or no changed file matched the concern. -->
 
 **Leitura recomendada.** {READ_NOTE}
 

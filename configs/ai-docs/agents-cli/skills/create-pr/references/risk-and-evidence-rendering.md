@@ -1,6 +1,6 @@
 # Risk section and evidence rendering
 
-Read before rendering `## Evidências`. Use the [format-pr-evidence](../../format-pr-evidence/SKILL.md) for the shared section.
+Read before rendering `## Evidências`. Use the [pr-proof-section](../../pr-proof-section/SKILL.md) for the shared section.
 
 Resolve risk with `rate-change-risk` at the intended PR head. Pass the base,
 head, risk file, resolved delivery report and manual artifacts to the
@@ -12,7 +12,7 @@ CI results. The renderer uses the exact head and preserves older run SHAs.
 - Read the resolved delivery report before drafting. From the PR worktree run
   `/implement validate-delivery-report <report>`.
 
-  - Use [format-pr-evidence](../../format-pr-evidence/SKILL.md) to translate legacy proof findings into achieved and required levels. Report a checker failure as an evidence source issue with its diagnostic.
+  - Use [pr-proof-section](../../pr-proof-section/SKILL.md) to translate legacy proof findings into achieved and required levels. Report a checker failure as an evidence source issue with its diagnostic.
 
   - With no report, record the missing report under coverage gaps and keep any independently verified proof.
 

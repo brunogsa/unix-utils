@@ -12,12 +12,12 @@
 
   - [Example] `NOT PROVEN: Protheus readback - reached step 4, needs step 6 - no Protheus sandbox reachable`.
 
-  - [Example] The delivery report carries the legacy line in the scenario fence. [PR evidence](../../format-pr-evidence/SKILL.md) shows the reached and required levels.
+  - [Example] The delivery report carries the legacy line in the scenario fence. [PR evidence](../../pr-proof-section/SKILL.md) shows the reached and required levels.
 
 - [Instruction] In delivery records, label a check that only runs after merge `PENDING AFTER DEPLOY: <item> - step <N> - <who checks, when>`.
   - [Why] A check not yet runnable is not a failed proof, so it raises no finding.
 
-  - [Example] [PR evidence](../../format-pr-evidence/SKILL.md) shows the required level, the owner, and when the check runs.
+  - [Example] [PR evidence](../../pr-proof-section/SKILL.md) shows the required level, the owner, and when the check runs.
 
   - [Example] An after-deploy action with no proof step, such as a terraform apply, reads `PENDING AFTER DEPLOY: <action> - <who, when>`.
 

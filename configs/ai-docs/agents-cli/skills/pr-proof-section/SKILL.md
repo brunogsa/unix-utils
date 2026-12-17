@@ -1,5 +1,5 @@
 ---
-name: format-pr-evidence
+name: pr-proof-section
 description: "Render or validate the PT-BR Evidências section of a PR body or review guide. Rendering writes the requested Markdown fragment locally. Validation reports errors."
 ---
 

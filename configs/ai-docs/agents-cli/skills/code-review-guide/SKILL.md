@@ -5,7 +5,7 @@ description: "Verify and post a PT-BR PR reading guide as a GitHub discussion co
 
 # Code Review Guide
 
-Produce the same [Evidências section](../format-pr-evidence/SKILL.md) for an authored PR description and a review comment. The evidence standard owns proof levels. The rate-change-risk skill owns the tier. This skill prepares, verifies and publishes the review comment.
+Produce the same [Evidências section](../pr-proof-section/SKILL.md) for an authored PR description and a review comment. The evidence standard owns proof levels. The rate-change-risk skill owns the tier. This skill prepares, verifies and publishes the review comment.
 
 ## Modes
 
@@ -55,7 +55,7 @@ For an authored body reuse the proof sources supplied by [create-pr](../create-p
 
 ## Write and verify
 
-Pass the prepared context and pinned diff to [format-pr-evidence](../format-pr-evidence/SKILL.md) and insert its verified fragment.
+Pass the prepared context and pinned diff to [pr-proof-section](../pr-proof-section/SKILL.md) and insert its verified fragment.
 
 Wrap comments in `<details>` with `<summary>Snapshot do PR: <code>FULL_SHA</code></summary>` on the next line.
 
@@ -65,7 +65,7 @@ Separate paragraphs, optional diagrams and the intent link with blank lines.
 
 After the context, fill [the guide template](assets/guide-template.md) under [the guide-writing rules](references/guide-writing-rules.md), then run `scripts/stamp-reading-time.py <path>` to fill its reading times. Its acceptance-criteria coverage block comes before the flows, because the reviewer judges the tests first and scans the code after. Append the shared section and close the wrapper after a blank line.
 
-Validate the assembled body through `format-pr-evidence`. For a wrapped comment supply the snapshot SHA and run `scripts/check-guide.py <path>` for links, size and Mermaid. Use commit permalinks. Before delivering, check test titles, proof, risk and the recommended files against the pinned source and published results.
+Validate the assembled body through `pr-proof-section`. For a wrapped comment supply the snapshot SHA and run `scripts/check-guide.py <path>` for links, size and Mermaid. Use commit permalinks. Before delivering, check test titles, proof, risk and the recommended files against the pinned source and published results.
 
 Apply the [GitHub Markdown submission checks](../gh-cli-usage/SKILL.md) to the exact draft before handoff or publication.
 

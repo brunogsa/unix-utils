@@ -14,7 +14,7 @@ HEAD = "1" * 40
 OLD = "2" * 40
 BASE = "4" * 40
 LIVE_BASE = "5" * 40
-EXAMPLE = (SKILLS / "format-pr-evidence/references/evidence-section.md").read_text(encoding="utf-8")
+EXAMPLE = (SKILLS / "pr-proof-section/references/evidence-section.md").read_text(encoding="utf-8")
 EVIDENCE = EXAMPLE.split("\x60\x60\x60markdown\n", 1)[1].split("\x60\x60\x60", 1)[0]
 SCALE = "Nível 2 (inspeção de código) / Nível 6 (execução com o provedor real)"
 LEGACY_SCALE = "Nível 2 de 6 · Inspeção de código rumo à execução em ambiente real."

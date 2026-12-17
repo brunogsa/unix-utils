@@ -26,7 +26,7 @@ Refresh the PR description only when all three hold: the developer started this 
 
 - Obtain the [risk rating](../../rate-change-risk/SKILL.md) for the final pinned comparison.
 
-- Pass the base, `<FINAL_HEAD>`, rating, intent, changed hunks, current body, agreed proof and published CI to [format-pr-evidence](../../format-pr-evidence/SKILL.md). Use its verified fragment and preserve each execution SHA and proof gap.
+- Pass the base, `<FINAL_HEAD>`, rating, intent, changed hunks, current body, agreed proof and published CI to [pr-proof-section](../../pr-proof-section/SKILL.md). Use its verified fragment and preserve each execution SHA and proof gap.
 
 - Use `python3 scripts/pr-review-stamp.py render <body-file> --reviewed <REVIEWED>`
   to replace the legacy section with the hidden completion marker.
@@ -37,7 +37,7 @@ Refresh the PR description only when all three hold: the developer started this 
 
 - Apply the [GitHub Markdown submission checks](../../gh-cli-usage/SKILL.md) to the exact refreshed body against the saved live description before the push.
 
-- The evidence rewrite replaces pasted checker output with a finished badge for the same execution SHA, per `format-pr-evidence`.
+- The evidence rewrite replaces pasted checker output with a finished badge for the same execution SHA, per `pr-proof-section`.
   - Write the badges file for same-SHA replacements and run `check-pr-evidence.py --ci-badges <that file>` on the rewritten body, as that file says.
 
 - Re-read the description's stamp right before writing. When it differs from `<REVIEWED>` and `git merge-base --is-ancestor <REVIEWED> <stamp>` succeeds, a newer run stamped a later commit: leave the description untouched.

@@ -60,7 +60,7 @@ For the writer subagent: the rules the template and the example do not show.
 - **Entrypoints.** Name the real entry points: controller route, consumer, cron, CLI.
   - If the PR adds none, say so and name the class and methods to start from.
 
-- **Leitura recomendada.** Tests first, then code, as the [format-pr-evidence](../../format-pr-evidence/SKILL.md) read list orders and caps them.
+- **Leitura recomendada.** Tests first, then code, as the [pr-proof-section](../../pr-proof-section/SKILL.md) read list orders and caps them.
   - Why: the author reviews tests first, then scans code against them.
 
 ## Camada 2: tests

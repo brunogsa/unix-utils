@@ -16,7 +16,7 @@ Three entry points: a change the user asks for after the push, step 4 finding th
   to keep the existing completed-review SHA and migrate the legacy section.
   If the new draft has no stamp, read the live body's stamp and pass it as `--reviewed` to render. The push cannot advance that SHA.
 
-- Check the shared section with `format-pr-evidence` in validation mode after the refresh.
+- Check the shared section with `pr-proof-section` in validation mode after the refresh.
 
 - **Drop a checker's pasted output from `## Evidences` once CI's badge for it finished** -- the rule is in [`risk-and-evidence-rendering.md`](risk-and-evidence-rendering.md).
   - Write the badges file with verified execution SHAs and run `check-pr-evidence.py --ci-badges <that file>` on the refreshed body.

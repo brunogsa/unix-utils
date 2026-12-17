@@ -13,7 +13,7 @@ description: "Create or update a GitHub PR and its description. Auto-detects spe
 
 Read [`references/pr-page-budget.md`](references/pr-page-budget.md) before drafting or reviewing a PR body. It owns the one-page budget and cut order.
 
-Load `proof-standards` before resolving proof sources. Use `format-pr-evidence` for the shared section. Apply [the evidence rendering rules](references/risk-and-evidence-rendering.md#verification-evidence) in every draft, including draft-only agent runs.
+Load `proof-standards` before resolving proof sources. Use `pr-proof-section` for the shared section. Apply [the evidence rendering rules](references/risk-and-evidence-rendering.md#verification-evidence) in every draft, including draft-only agent runs.
 
 ## Process
 

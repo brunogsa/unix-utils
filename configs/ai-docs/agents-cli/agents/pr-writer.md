@@ -72,7 +72,7 @@ The format has to stay stable, because the page-fit script can only hold a secti
    Paste each extracted section verbatim inside its collapsed block, then apply the numbered-token strip that the "ZERO references to untracked session docs" rule in `writing-style.md` mandates for pasted spec/plan text.
    You load that file as source 3 every dispatch, so it already reaches you with the token list and the replace-or-drop choice.
 
-4. Use `format-pr-evidence` with the base, head, risk file and proof sources for `## Evidências`. Author the other sections from the changes digest.
+4. Use `pr-proof-section` with the base, head, risk file and proof sources for `## Evidências`. Author the other sections from the changes digest.
    If the digest is insufficient for one section, read that file's targeted diff (`git diff <base> -- <path>`); never fall back to reading the full diff.
 
 5. Write the file, then run every gate - see **Fixing what a gate flags** for which ones you loop on and which one you only report:

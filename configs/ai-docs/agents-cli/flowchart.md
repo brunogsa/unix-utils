@@ -461,7 +461,7 @@ flowchart TB
     n5["quality-gate"]
     n6["pending-pr-review"]
     n7["proof-review"]
-    n8["format-pr-evidence"]
+    n8["pr-proof-section"]
     n9["glossary-standards"]
     n10["create-pr"]
     n1 -->|"Fetch the PR, parent and ticket intent"| n2
@@ -913,12 +913,12 @@ flowchart TB
 
 ### One evidence fragment feeds both GitHub publishers
 
-`format-pr-evidence` accepts the pinned diff, risk, proof, and output path. It writes the PT-BR `Evidências` Markdown fragment and reports validation results. The caller chooses the local fragment path and owns its cleanup. The published PR description or review guide owns the remote copy. [Evidence renderer](skills/format-pr-evidence/SKILL.md) · [PR body](skills/create-pr/SKILL.md) · [Review guide](skills/code-review-guide/SKILL.md)
+`pr-proof-section` accepts the pinned diff, risk, proof, and output path. It writes the PT-BR `Evidências` Markdown fragment and reports validation results. The caller chooses the local fragment path and owns its cleanup. The published PR description or review guide owns the remote copy. [Evidence renderer](skills/pr-proof-section/SKILL.md) · [PR body](skills/create-pr/SKILL.md) · [Review guide](skills/code-review-guide/SKILL.md)
 
 ```mermaid
 flowchart TB
     proof[("evidence_#lt;slug#gt;.md")]
-    formatter["format-pr-evidence"]
+    formatter["pr-proof-section"]
     fragment[("Evidências Markdown fragment")]
     create["create-pr"]
     guide["code-review-guide"]
@@ -942,7 +942,7 @@ flowchart TB
 ```mermaid
 flowchart TB
     n1["create-pr"]
-    n2["format-pr-evidence"]
+    n2["pr-proof-section"]
     n3["gh-cli-usage"]
     n4["rate-change-risk"]
     n5["read-plan-tasks"]
@@ -996,7 +996,7 @@ flowchart TB
     n5[["pr-writer"]]
     n6[["pr-finalizer"]]
     n7["doc-standards"]
-    n8["format-pr-evidence"]
+    n8["pr-proof-section"]
     n9["rate-change-risk"]
     n10[["mermaid-fixer"]]
     n1 -->|"Dispatches opted-in batch PR composition"| n2
