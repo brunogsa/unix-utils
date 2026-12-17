@@ -17,6 +17,7 @@ Usage:
 import importlib.util
 import json
 import os
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -461,6 +462,100 @@ def test_allows_the_sanctioned_shapes(repo, command):
 )
 def test_blocks_any_other_shape(repo, command):
     assert_blocked(run_hook(command, repo))
+
+
+# Commit of named paths only: git commit -- <paths> commits just
+# those paths and leaves the rest of the index alone, so a commit
+# never sweeps in files another session sharing the tree staged.
+
+UNSAFE_COMMIT_PATH_RULE = "is not a named path inside the repository"
+EMPTY_COMMIT_PATHS_RULE = "git commit -- needs at least one named path"
+COMMIT_POSITIONAL_RULE = "git commit takes no pathspecs"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param(f'git commit -q -m "{SUBJECT}" {TRAILER} -- notes.txt', id="one path, quiet"),
+        pytest.param(f'git commit -m "{SUBJECT}" {TRAILER} -- notes.txt docs/guide.md', id="two paths"),
+        pytest.param(
+            f'git commit -m "{SUBJECT}" -m "Keep the reviewer notes beside the guard." {TRAILER} -- notes.txt',
+            id="one path, subject and body",
+        ),
+    ],
+)
+def test_allows_a_standalone_commit_of_only_the_named_paths(repo, command):
+    assert_allowed(run_hook(command, repo))
+
+
+def test_allows_a_commit_of_named_paths_in_another_repository_named_with_C(repo, tmp_path_factory):
+    elsewhere = tmp_path_factory.mktemp("elsewhere")
+    command = f'git -C {repo} commit -m "{SUBJECT}" {TRAILER} -- notes.txt'
+
+    assert_allowed(run_hook(command, elsewhere))
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        pytest.param(":/", id="magic pathspec for the repository root"),
+        pytest.param(":(glob)*.py", id="magic pathspec with a glob"),
+        pytest.param("*.py", id="star glob"),
+        pytest.param("notes?.txt", id="question-mark glob"),
+        pytest.param("notes[12].txt", id="bracket glob"),
+        pytest.param(".", id="the current directory"),
+        pytest.param("../outside.txt", id="a path outside the repository"),
+    ],
+)
+def test_blocks_and_names_a_commit_path_that_is_a_pattern_the_whole_tree_or_outside_the_repository(repo, path):
+    command = f'git commit -m "{SUBJECT}" {TRAILER} -- {shlex.quote(path)}'
+
+    result = run_hook(command, repo)
+
+    assert_blocked(result)
+    assert f"{path} {UNSAFE_COMMIT_PATH_RULE}" in result.stderr
+
+
+def test_blocks_a_commit_naming_the_repository_root_by_its_absolute_path(repo):
+    command = f'git commit -m "{SUBJECT}" {TRAILER} -- {repo}'
+
+    result = run_hook(command, repo)
+
+    assert_blocked(result)
+    assert f"{repo} {UNSAFE_COMMIT_PATH_RULE}" in result.stderr
+
+
+def test_blocks_a_commit_whose_second_named_path_is_outside_the_repository_even_when_the_first_is_safe(repo):
+    command = f'git commit -m "{SUBJECT}" {TRAILER} -- notes.txt ../outside.txt'
+
+    result = run_hook(command, repo)
+
+    assert_blocked(result)
+    assert f"../outside.txt {UNSAFE_COMMIT_PATH_RULE}" in result.stderr
+
+
+def test_blocks_a_commit_ending_in_a_bare_separator_because_it_would_commit_the_whole_index(repo):
+    result = run_hook(f'git commit -m "{SUBJECT}" {TRAILER} --', repo)
+
+    assert_blocked(result)
+    assert EMPTY_COMMIT_PATHS_RULE in result.stderr
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param(f'git commit -m "{SUBJECT}" {TRAILER} notes.txt', id="path with no separator"),
+        pytest.param(
+            f'git commit -m "{SUBJECT}" {TRAILER} notes.txt -- docs/guide.md',
+            id="path before the separator, another after it",
+        ),
+    ],
+)
+def test_blocks_a_commit_that_names_a_path_before_the_separator(repo, command):
+    result = run_hook(command, repo)
+
+    assert_blocked(result)
+    assert COMMIT_POSITIONAL_RULE in result.stderr
 
 
 @pytest.mark.parametrize(
