@@ -29,6 +29,11 @@ from .evidence_entries import (
 )
 from .git_reads import run_git
 
+
+def _read_evidence_entries(evidence_path: Path) -> list[tuple[str, str, str]]:
+    return get_entries(evidence_path.read_text(encoding="utf-8", errors="replace"))
+
+
 def get_checked_entries(
     entries: list[tuple[str, str, str]], records: list[dict], vouched_entries: Collection[str]
 ) -> list[tuple[str, str, str]]:
@@ -44,7 +49,7 @@ def get_stamp_problem(
     # A typed entry can carry any time and exit code, so only an
     # entry the capture script printed a stamp for counts, or a
     # RED entry a RED commit pinned the sha256 of.
-    entries = get_entries(evidence_path.read_text(encoding="utf-8", errors="replace"))
+    entries = _read_evidence_entries(evidence_path)
     windows_by_stamp = get_capture_windows(records)
     windows = []
     checked_entries = get_checked_entries(entries, records, vouched_logs)
@@ -84,7 +89,7 @@ def get_red_captures(
 ) -> list[tuple[str, str, str | None]]:
     # (header, body, raw log path) for each RED entry of the
     # latest attempt.
-    entries = get_entries(evidence_path.read_text(encoding="utf-8", errors="replace"))
+    entries = _read_evidence_entries(evidence_path)
     windows = get_capture_windows(records)
     captures = []
     for kind, header, body in get_live_attempt(entries, records, vouched_logs):
@@ -102,7 +107,7 @@ def get_recorded_log_digest(body: str) -> str | None:
 
 
 def get_unstamped_red_entries(evidence_path: Path, records: list[dict]) -> list[red_proof.RedEntry]:
-    entries = get_entries(evidence_path.read_text(encoding="utf-8", errors="replace"))
+    entries = _read_evidence_entries(evidence_path)
     windows = get_capture_windows(records)
     red_entries = []
     for kind, header, body in get_latest_attempt(entries):
@@ -140,7 +145,7 @@ def get_vouched_red_logs(
 
 
 def record_verifier_stamped_red_pins(evidence_path: Path, records: list[dict]) -> None:
-    entries = get_entries(evidence_path.read_text(encoding="utf-8", errors="replace"))
+    entries = _read_evidence_entries(evidence_path)
     windows = get_capture_windows(records)
     pins = []
     for kind, header, body in get_live_attempt(entries, records):
@@ -250,7 +255,7 @@ def get_red_commit_problem(
 ) -> str | None:
     # Before GREEN, only a commit of the tests and stubs the RED
     # run proved may land, and it must point at that run's log.
-    entries = get_entries(evidence_path.read_text(encoding="utf-8", errors="replace"))
+    entries = _read_evidence_entries(evidence_path)
     if get_closing_green(entries) is not None:
         return None
     red_finished_at = max(stamp for header, _, _ in captures if (stamp := get_entry_time(header)) is not None)
