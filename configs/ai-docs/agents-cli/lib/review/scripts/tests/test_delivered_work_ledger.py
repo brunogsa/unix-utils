@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Tests for delivered-work-ledger.py - the repo walk, the
 shipped-commit filter, and the committed-ledger reader.
 
@@ -25,24 +24,16 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-SCRIPTS = Path(__file__).parent.parent
+SCRIPT = Path(__file__).resolve().parents[1] / "delivered-work-ledger.py"
 
 OWNER = "brunogsa"
 TEAMMATE = "debora.rissatto"
 
 
-def _load_module(filename, module_name):
-    """Import a dash-named script (not a valid module name) by
-    file path."""
-    spec = importlib.util.spec_from_file_location(module_name, SCRIPTS / filename)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load {filename} from {SCRIPTS}")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-ledger = _load_module("delivered-work-ledger.py", "delivered_work_ledger")
+SPEC = importlib.util.spec_from_file_location("delivered-work-ledger", SCRIPT)
+assert SPEC is not None and SPEC.loader is not None
+ledger = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(ledger)
 
 
 def _make_repo_marker(root, *parts):

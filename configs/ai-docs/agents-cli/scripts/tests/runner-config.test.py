@@ -36,7 +36,7 @@ PRE_EXISTING_SUITES = [
     "configs/ai-docs/agents-cli/skills/usage-audit/scripts/tests/test_build_usage_viewer.py",
     "configs/ai-docs/agents-cli/skills/usage-audit/scripts/tests/test_claude_usage_report.py",
     "configs/ai-docs/agents-cli/skills/usage-audit/scripts/tests/test_config_change_ledger.py",
-    "configs/ai-docs/agents-cli/skills/usage-audit/scripts/tests/test_delivered_work_ledger.py",
+    "configs/ai-docs/agents-cli/lib/review/scripts/tests/test_delivered_work_ledger.py",
 ]
 
 FIXTURE_PY_BODY = "def test_fixture_passes():\n    assert 1 + 1 == 2\n"
