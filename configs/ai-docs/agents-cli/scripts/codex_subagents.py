@@ -453,7 +453,7 @@ class CachedRolloutUsage:
 
 
 @lru_cache(maxsize=128)
-def cached_rollout_usage(path, *, device, inode, start_ordinal):
+def cached_rollout_usage(_cache_key):
     return CachedRolloutUsage()
 
 
@@ -465,9 +465,8 @@ def read_rollout_usage(path, *, start_ordinal):
     try:
         with path.open("rb") as stream:
             file = os.fstat(stream.fileno())
-            cached = cached_rollout_usage(
-                path, device=file.st_dev, inode=file.st_ino, start_ordinal=start_ordinal,
-            )
+            cache_key = (path, file.st_dev, file.st_ino, start_ordinal)
+            cached = cached_rollout_usage(cache_key)
             return cached.read_cost(stream, start_ordinal=start_ordinal)
     except OSError:
         return UNKNOWN_COST
