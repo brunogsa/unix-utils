@@ -177,8 +177,8 @@ def test_should_write_no_marker_when_hooks_are_off():
     codex features list shows "hooks stable true".
 
     Codex v0.172.0 shows no hooks-blocked warning when hooks are
-    off, so this probe checks only the marker (the spec's AC-35
-    is recorded as a gap).
+    off, so this probe checks only the marker (the missing
+    warning is recorded as a gap).
     """
     require_codex()
     require_tmux()

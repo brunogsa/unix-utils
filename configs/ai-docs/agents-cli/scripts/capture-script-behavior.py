@@ -633,7 +633,7 @@ def render_test_file(script: Path, rows: list, branch_hits: dict, out_path: Path
     branch_hits_json = repr(json.dumps(branch_hits, indent=4))
 
     # "# DIVERGENCE: <reason>" (colon immediately after the
-    # word) is the exact, grep-able marker AC-23 defines - a
+    # word) is the exact, grep-able marker - a
     # future `grep '# DIVERGENCE:'` must find every intentional
     # behavior change.
     #

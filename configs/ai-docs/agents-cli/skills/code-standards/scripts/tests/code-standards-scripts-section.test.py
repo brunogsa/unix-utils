@@ -43,7 +43,7 @@ def _find_unix_philosophy_instruction_lines(text):
     mentions the Unix philosophy.
 
     Takes raw text rather than reading SKILL_MD itself, so the
-    same AC-32 counting rule can run against the whole file and
+    same counting rule can run against the whole file and
     against an inline fixture - the fixture is what proves the
     rule actually counts file-wide, not just within one section.
     """

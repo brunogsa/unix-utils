@@ -251,8 +251,7 @@ class TestCheckRenameReferencesCorner:
             cpu = user + system
             samples.append((cpu, run_result))
 
-        # The budget (AC-30, named in the checker script)
-        # bounds the scan's cost, so it is measured as the
+        # The budget named in the checker script bounds the scan's cost, so it is measured as the
         # child's CPU time (user+sys), which stays the same
         # however busy the machine is.
         #
