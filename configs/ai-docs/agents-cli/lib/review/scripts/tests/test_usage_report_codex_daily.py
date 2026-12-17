@@ -471,6 +471,21 @@ def test_uses_explicit_ordinals_to_exclude_inherited_usage(tmp_path):
     assert [usage.tokens["total_tokens"] for usage in read_rollout(path).usage] == [170]
 
 
+def test_retains_compaction_timestamps_and_usage_before_a_turn_starts(tmp_path):
+    start = DAY + "T13:00:00"
+    compacted = DAY + "T13:14:37"
+    path = write_rollout(tmp_path, "history", [
+        record(start, "session_meta", id="main", subagent_history_start_ordinal=None),
+        record(start, "token_usage_record", response_id="first", usage=token_values(13)) | {"ordinal": 1},
+        record(compacted, "compacted"),
+    ])
+
+    rollout = read_rollout(path)
+
+    assert [(usage.turn, usage.tokens["total_tokens"]) for usage in rollout.usage] == [(None, 130)]
+    assert rollout.compactions == [datetime.fromisoformat(compacted).timestamp()]
+
+
 def test_deduplicates_replayed_legacy_usage_with_the_same_cumulative_counters(tmp_path):
     start = DAY + "T13:00:00"
     replayed = record(start, "event_msg", type="token_count", info={
@@ -560,6 +575,32 @@ def test_retains_usage_from_a_rollout_modified_at_the_cutoff(tmp_path):
     assert not problems
     assert first_day == DAY
     assert [usage.tokens["total_tokens"] for usage in rollouts["main"].usage] == [130]
+
+
+def test_scan_preserves_archive_start_and_continues_after_a_corrupt_rollout(tmp_path):
+    sessions = tmp_path / "sessions"
+    start = DAY + "T13:00:00"
+    archive_day = "2026-11-27"
+    cutoff = int(datetime.fromisoformat(start).timestamp())
+    broken = write_rollout(sessions, "a-invalid", [record(start, "session_meta", id="broken"), {}])
+    current = write_rollout(sessions, "z-current", [
+        record(start, "session_meta", id="main"),
+        response(start, "first", total=13, cumulative=13),
+    ])
+    archive = write_rollout(tmp_path / "archived_sessions", "old", [
+        record(archive_day + "T17:00:00", "session_meta", id="archive"),
+    ])
+    os.utime(broken, (cutoff, cutoff))
+    os.utime(current, (cutoff, cutoff))
+    os.utime(archive, (cutoff - 1, cutoff - 1))
+
+    found, first_day, problems, projection_error = scan_rollouts(sessions, cutoff)
+
+    assert set(found) == {"main"}
+    assert [usage.tokens["total_tokens"] for usage in found["main"].usage] == [130]
+    assert first_day == archive_day
+    assert problems == [f"unknown Codex rollout layout in {broken}: line is not a {{timestamp, type, payload}} object"]
+    assert projection_error is None
 
 
 def test_closed_day_command_records_codex_only_and_preserves_it_after_pruning(tmp_path, monkeypatch):
