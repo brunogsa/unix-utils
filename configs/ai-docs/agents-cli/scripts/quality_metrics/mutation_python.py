@@ -181,7 +181,7 @@ def parse_show(text):
     """`(line, replacement)` of the one changed line in
     `mutmut show` output, or None when it has no diff."""
     old_line = None
-    replacement = None
+    replacement = ""
     changed_line = None
     for text_line in text.splitlines():
         header = HUNK_HEADER.match(text_line)
@@ -196,7 +196,7 @@ def parse_show(text):
             changed_line = old_line
         else:
             old_line += 1
-    if replacement is None or changed_line is None:
+    if changed_line is None:
         return None
     return changed_line, replacement
 
