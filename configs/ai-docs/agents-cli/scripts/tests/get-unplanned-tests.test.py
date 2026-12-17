@@ -107,6 +107,7 @@ def _init_repo(tmp_path, base_files=None):
 def _run(repo, plan, base, *args):
     return subprocess.run(
         [sys.executable, str(SCRIPT), str(plan), "--base", base, *args],
+        check=False,
         capture_output=True,
         text=True,
         cwd=repo,
@@ -140,6 +141,17 @@ def test_reads_planned_titles_through_the_plan_reader(tmp_path, unplanned_tests)
         "sums a column",
         "handles a trailing newline",
     }
+
+
+def test_help_explains_where_planned_test_titles_come_from(unplanned_tests, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", [str(SCRIPT), "--help"])
+
+    with pytest.raises(SystemExit) as exit_info:
+        unplanned_tests.main()
+
+    assert exit_info.value.code == 0
+    help_output = " ".join(capsys.readouterr().out.split())
+    assert "List tests the branch adds that match no planned title in the plan's criterion Automated tests trees." in help_output
 
 
 def test_lists_new_tests_across_hunks_and_skips_reworded_declarations(unplanned_tests):
