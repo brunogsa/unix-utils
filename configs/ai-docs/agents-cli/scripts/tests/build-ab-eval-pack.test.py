@@ -447,16 +447,24 @@ class TestReadersQuestionsFile:
         assert "--answer-key" in result.stdout
 
 
+@pytest.fixture
+def run_pack_with_answer_key(repo, environment, spec_path):
+    def build_pack(out_dir, answer_key):
+        return run_pack(repo, environment, out_dir, spec_path, extra_args=(
+            *DEFAULT_SEED_ARGS, "--answer-key", str(answer_key),
+        ))
+
+    return build_pack
+
+
 class TestAnswerKeyRefusals:
     @pytest.mark.parametrize(("key_text", "offending_question"), MALFORMED_KEYS.values(), ids=MALFORMED_KEYS.keys())
     def test_refuses_a_malformed_key_naming_the_offending_question_and_writes_no_questions_file(
-            self, repo, environment, tmp_path, spec_path, key_text, offending_question):
+            self, tmp_path, run_pack_with_answer_key, key_text, offending_question):
         answer_key = write_answer_key(tmp_path / "answer-key.md", key_text)
         out_dir = tmp_path / "pack"
 
-        result = run_pack(repo, environment, out_dir, spec_path, extra_args=(
-            *DEFAULT_SEED_ARGS, "--answer-key", str(answer_key),
-        ))
+        result = run_pack_with_answer_key(out_dir, answer_key)
 
         assert result.returncode == 1
         assert offending_question in result.stderr
@@ -464,13 +472,11 @@ class TestAnswerKeyRefusals:
 
     @pytest.mark.parametrize("question_count", [9, 16], ids=["nine questions", "sixteen questions"])
     def test_refuses_a_key_outside_the_ten_to_fifteen_question_range(
-            self, repo, environment, tmp_path, spec_path, question_count):
+            self, tmp_path, run_pack_with_answer_key, question_count):
         answer_key = write_answer_key(tmp_path / "answer-key.md", build_answer_key_text(question_count))
         out_dir = tmp_path / "pack"
 
-        result = run_pack(repo, environment, out_dir, spec_path, extra_args=(
-            *DEFAULT_SEED_ARGS, "--answer-key", str(answer_key),
-        ))
+        result = run_pack_with_answer_key(out_dir, answer_key)
 
         assert result.returncode == 1
         assert not (out_dir / "questions.md").exists()

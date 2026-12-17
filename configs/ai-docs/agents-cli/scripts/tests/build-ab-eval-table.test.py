@@ -36,10 +36,11 @@ def environment(tmp_path):
     return {"PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin", "HOME": str(home)}
 
 
-def mode_run(coverage, loyalty, important, correct=7, total=9, tokens=(50000, 50000),
-             cost=12.0, nit=0, tool_calls=(30, 30)):
+def mode_run(review_scores, comprehension=(7, 9), tokens=(50000, 50000), cost=12.0, tool_calls=(30, 30)):
+    correct, total = comprehension
     return {
-        "coverage": coverage, "loyalty": loyalty, "important": important, "nit": nit,
+        "coverage": review_scores["coverage"], "loyalty": review_scores["loyalty"],
+        "important": review_scores["important"], "nit": review_scores.get("nit", 0),
         "comprehension_correct": correct, "comprehension_total": total,
         "tokens": tokens, "tool_calls": tool_calls, "cost": cost,
     }
@@ -161,15 +162,19 @@ def to_number(cell):
     return float(cell.removeprefix("$"))
 
 
-EVEN_RUN = mode_run(coverage=2, loyalty=2, important=1)
+EVEN_RUN = mode_run({"coverage": 2, "loyalty": 2, "important": 1})
 
 
 class TestPackRows:
     def test_prints_each_labels_scores_and_cost_under_the_mode_the_key_maps_it_to(self, tmp_path, environment):
-        top_down_run = mode_run(coverage=3, loyalty=1, important=2, nit=4, correct=7, total=9,
-                                tokens=(48213, 51907), tool_calls=(37, 42), cost=14.2)
-        bottom_up_run = mode_run(coverage=1, loyalty=3, important=0, nit=1, correct=5, total=8,
-                                 tokens=(39554, 61022), tool_calls=(28, 49), cost=9.85)
+        top_down_run = mode_run(
+            {"coverage": 3, "loyalty": 1, "important": 2, "nit": 4},
+            comprehension=(7, 9), tokens=(48213, 51907), tool_calls=(37, 42), cost=14.2,
+        )
+        bottom_up_run = mode_run(
+            {"coverage": 1, "loyalty": 3, "important": 0, "nit": 1},
+            comprehension=(5, 8), tokens=(39554, 61022), tool_calls=(28, 49), cost=9.85,
+        )
         packs = [write_pack(tmp_path, "widget-p1", top_down_run, bottom_up_run,
                             modes_by_label={"X": BOTTOM_UP, "Y": TOP_DOWN})]
         packs.append(write_pack(tmp_path, "widget-p2", EVEN_RUN, EVEN_RUN))
@@ -211,10 +216,10 @@ class TestCellCalls:
     def test_prints_each_cells_mean_and_spread_per_quality_measure(self, tmp_path, environment):
         packs = write_packs(tmp_path, {
             "widget": [
-                (mode_run(coverage=3, loyalty=2, important=0, correct=7, total=9),
-                 mode_run(coverage=2, loyalty=2, important=4, correct=6, total=9)),
-                (mode_run(coverage=1, loyalty=2, important=1, correct=5, total=9),
-                 mode_run(coverage=2, loyalty=2, important=1, correct=6, total=9)),
+                (mode_run({"coverage": 3, "loyalty": 2, "important": 0}, comprehension=(7, 9)),
+                 mode_run({"coverage": 2, "loyalty": 2, "important": 4}, comprehension=(6, 9))),
+                (mode_run({"coverage": 1, "loyalty": 2, "important": 1}, comprehension=(5, 9)),
+                 mode_run({"coverage": 2, "loyalty": 2, "important": 1}, comprehension=(6, 9))),
             ],
             "one-pr-flow": repeat_runs(EVEN_RUN, EVEN_RUN, PILOT_RUNS),
         })
@@ -238,8 +243,8 @@ class TestCellCalls:
     @pytest.mark.parametrize("measure", ["coverage", "loyalty"])
     def test_calls_the_higher_mean_the_winner_when_the_gap_equals_the_wider_cell_spread(
             self, tmp_path, environment, measure):
-        top_down_runs = [mode_run(**{"coverage": 2, "loyalty": 2, measure: value}, important=1) for value in (3, 2)]
-        bottom_up_runs = [mode_run(**{"coverage": 2, "loyalty": 2, measure: value}, important=1) for value in (1, 2)]
+        top_down_runs = [mode_run({"coverage": 2, "loyalty": 2, measure: value, "important": 1}) for value in (3, 2)]
+        bottom_up_runs = [mode_run({"coverage": 2, "loyalty": 2, measure: value, "important": 1}) for value in (1, 2)]
         packs = write_packs(tmp_path, {
             "widget": list(zip(top_down_runs, bottom_up_runs)),
             "one-pr-flow": repeat_runs(EVEN_RUN, EVEN_RUN, PILOT_RUNS),
@@ -253,8 +258,10 @@ class TestCellCalls:
     def test_calls_a_tie_when_the_gap_is_smaller_than_the_spread_of_only_one_cell(self, tmp_path, environment):
         packs = write_packs(tmp_path, {
             "widget": [
-                (mode_run(coverage=3, loyalty=2, important=1), mode_run(coverage=1, loyalty=2, important=1)),
-                (mode_run(coverage=1, loyalty=2, important=1), mode_run(coverage=1, loyalty=2, important=1)),
+                (mode_run({"coverage": 3, "loyalty": 2, "important": 1}),
+                 mode_run({"coverage": 1, "loyalty": 2, "important": 1})),
+                (mode_run({"coverage": 1, "loyalty": 2, "important": 1}),
+                 mode_run({"coverage": 1, "loyalty": 2, "important": 1})),
             ],
             "one-pr-flow": repeat_runs(EVEN_RUN, EVEN_RUN, PILOT_RUNS),
         })
@@ -267,8 +274,10 @@ class TestCellCalls:
     def test_calls_the_mode_with_fewer_important_findings_the_winner(self, tmp_path, environment):
         packs = write_packs(tmp_path, {
             "widget": [
-                (mode_run(coverage=2, loyalty=2, important=3), mode_run(coverage=2, loyalty=2, important=0)),
-                (mode_run(coverage=2, loyalty=2, important=2), mode_run(coverage=2, loyalty=2, important=0)),
+                (mode_run({"coverage": 2, "loyalty": 2, "important": 3}),
+                 mode_run({"coverage": 2, "loyalty": 2, "important": 0})),
+                (mode_run({"coverage": 2, "loyalty": 2, "important": 2}),
+                 mode_run({"coverage": 2, "loyalty": 2, "important": 0})),
             ],
             "one-pr-flow": repeat_runs(EVEN_RUN, EVEN_RUN, PILOT_RUNS),
         })
@@ -280,8 +289,12 @@ class TestCellCalls:
 
     def test_calls_the_mode_whose_readers_answered_more_questions_correctly_the_accuracy_winner(
             self, tmp_path, environment):
-        top_down_run = mode_run(coverage=2, loyalty=2, important=1, correct=8, total=9, tokens=(70000, 70000))
-        bottom_up_run = mode_run(coverage=2, loyalty=2, important=1, correct=5, total=9, tokens=(40000, 40000))
+        top_down_run = mode_run(
+            {"coverage": 2, "loyalty": 2, "important": 1}, comprehension=(8, 9), tokens=(70000, 70000),
+        )
+        bottom_up_run = mode_run(
+            {"coverage": 2, "loyalty": 2, "important": 1}, comprehension=(5, 9), tokens=(40000, 40000),
+        )
         packs = write_packs(tmp_path, {
             "widget": repeat_runs(top_down_run, bottom_up_run, PILOT_RUNS),
             "one-pr-flow": repeat_runs(EVEN_RUN, EVEN_RUN, PILOT_RUNS),
@@ -294,8 +307,12 @@ class TestCellCalls:
 
     def test_calls_the_mode_whose_readers_spent_fewer_tokens_the_accuracy_winner_when_accuracy_ties(
             self, tmp_path, environment):
-        top_down_run = mode_run(coverage=2, loyalty=2, important=1, correct=7, total=9, tokens=(60000, 62000))
-        bottom_up_run = mode_run(coverage=2, loyalty=2, important=1, correct=7, total=9, tokens=(41000, 39000))
+        top_down_run = mode_run(
+            {"coverage": 2, "loyalty": 2, "important": 1}, comprehension=(7, 9), tokens=(60000, 62000),
+        )
+        bottom_up_run = mode_run(
+            {"coverage": 2, "loyalty": 2, "important": 1}, comprehension=(7, 9), tokens=(41000, 39000),
+        )
         packs = write_packs(tmp_path, {
             "widget": repeat_runs(top_down_run, bottom_up_run, PILOT_RUNS),
             "one-pr-flow": repeat_runs(EVEN_RUN, EVEN_RUN, PILOT_RUNS),
@@ -307,10 +324,10 @@ class TestCellCalls:
         assert find_cell_row(result.stdout, "widget", "accuracy")["call"] == BOTTOM_UP
 
 
-BOTTOM_UP_BETTER = mode_run(coverage=3, loyalty=3, important=0, correct=8, total=9)
-TOP_DOWN_WORSE = mode_run(coverage=2, loyalty=3, important=2, correct=8, total=9)
-TOP_DOWN_BETTER = mode_run(coverage=3, loyalty=3, important=1, correct=7, total=9)
-BOTTOM_UP_WORSE = mode_run(coverage=1, loyalty=1, important=1, correct=7, total=9)
+BOTTOM_UP_BETTER = mode_run({"coverage": 3, "loyalty": 3, "important": 0}, comprehension=(8, 9))
+TOP_DOWN_WORSE = mode_run({"coverage": 2, "loyalty": 3, "important": 2}, comprehension=(8, 9))
+TOP_DOWN_BETTER = mode_run({"coverage": 3, "loyalty": 3, "important": 1}, comprehension=(7, 9))
+BOTTOM_UP_WORSE = mode_run({"coverage": 1, "loyalty": 1, "important": 1}, comprehension=(7, 9))
 
 
 def with_cost(run, cost):
@@ -363,8 +380,8 @@ class TestPilotOutcome:
 
     def test_never_promotes_top_down_in_the_pilot_even_when_it_wins_every_measure_for_less(
             self, tmp_path, environment):
-        top_down_run = with_cost(mode_run(coverage=3, loyalty=3, important=0, correct=9, total=9), 8.0)
-        bottom_up_run = with_cost(mode_run(coverage=0, loyalty=0, important=5, correct=2, total=9), 12.0)
+        top_down_run = with_cost(mode_run({"coverage": 3, "loyalty": 3, "important": 0}, comprehension=(9, 9)), 8.0)
+        bottom_up_run = with_cost(mode_run({"coverage": 0, "loyalty": 0, "important": 5}, comprehension=(2, 9)), 12.0)
         packs = write_packs(tmp_path, {
             fixture: repeat_runs(top_down_run, bottom_up_run, PILOT_RUNS) for fixture in PILOT_FIXTURES
         })
