@@ -408,13 +408,13 @@ def red_capture(hook, tmp_path, monkeypatch):
     ],
 )
 def test_current_red_evidence_requires_the_raw_output_and_explicit_test_paths(
-    red_capture, screen_commit, has_raw_log, expected_problem,
+    hook, red_capture, screen_commit, has_raw_log, expected_problem,
 ):
     evidence, raw_log, _, records = red_capture
     if not has_raw_log:
         raw_log.unlink()
 
-    reason = screen_commit(records, "agent_transcript_path")
+    reason = screen_commit(records, "agent_transcript_path", agent_type=hook.red_proof.RED_VERIFIER_AGENT_TYPE)
 
     assert str(evidence) in reason
     assert expected_problem in reason, reason

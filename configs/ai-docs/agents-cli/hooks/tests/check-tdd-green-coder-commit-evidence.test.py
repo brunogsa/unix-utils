@@ -37,6 +37,8 @@ import pytest
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 HOOK = HOOKS_DIR / "check-tdd-green-coder-commit-evidence.py"
 AGENT_FILE = HOOKS_DIR.parent / "agents" / "tdd-green-coder.md"
+RED_VERIFIER_FILE = HOOKS_DIR.parent / "agents" / "tdd-red-verifier.md"
+RED_VERIFIER = "tdd-red-verifier"
 
 SESSION_ID = "23c8cc27-309f-45ef-8092-971beda32766"
 AGENT_ID = "a7f3c9e1b2d4e6f80"
@@ -364,14 +366,16 @@ class TestCommitWithNoEvidenceFile:
 
 
 class TestCommitWithEvidenceMissingAGreenAfterTheLastRed:
+    # Only tdd-red-verifier captures RED, so the cases whose
+    # evidence ends on a RED entry run as the verifier.
     @pytest.mark.parametrize(
-        "evidence_text",
+        ("evidence_text", "agent_type"),
         [
-            RED_ENTRY,
-            GREEN_ENTRY,
-            RED_ENTRY + GREEN_ENTRY + RED_ENTRY,
-            "",
-            "RED: 3 failed\nGREEN: 15 passed\n",
+            (RED_ENTRY, RED_VERIFIER),
+            (GREEN_ENTRY, "tdd-green-coder"),
+            (RED_ENTRY + GREEN_ENTRY + RED_ENTRY, RED_VERIFIER),
+            ("", "tdd-green-coder"),
+            ("RED: 3 failed\nGREEN: 15 passed\n", "tdd-green-coder"),
         ],
         ids=[
             "red-only",
@@ -381,10 +385,10 @@ class TestCommitWithEvidenceMissingAGreenAfterTheLastRed:
             "entries-without-the-header-line",
         ],
     )
-    def test_should_deny_saying_a_green_entry_must_follow_the_latest_red(self, tmp_path, evidence_text):
+    def test_should_deny_saying_a_green_entry_must_follow_the_latest_red(self, tmp_path, evidence_text, agent_type):
         EVIDENCE.write_text(evidence_text, encoding="utf-8")
 
-        reason = check_commit(tmp_path)
+        reason = check_commit(tmp_path, agent_type=agent_type)
 
         assert reason is not None
         assert str(EVIDENCE) in reason
@@ -425,7 +429,7 @@ class TestRedEntryThatProvesNoFailure:
         body = "ruff check .\nexit: 0\npytest tests/test_parser.py\nexit: 1\n3 failed\n"
         EVIDENCE.write_text(with_log_digest(red_entry(PAST_STAMP, body)) + GREEN_ENTRY, encoding="utf-8")
 
-        assert check_commit(tmp_path) is None
+        assert check_commit(tmp_path, agent_type=RED_VERIFIER) is None
 
     @pytest.mark.parametrize(
         "header_stamp",
@@ -472,7 +476,7 @@ class TestCallsLetThrough:
     ):
         EVIDENCE.write_text(evidence_text, encoding="utf-8")
 
-        assert check_commit(tmp_path) is None
+        assert check_commit(tmp_path, agent_type=RED_VERIFIER) is None
 
     @pytest.mark.parametrize(
         "command",
@@ -2530,11 +2534,17 @@ class TestAgentFileWiring:
         assert reason is not None
         assert str(EVIDENCE) in reason
 
-    def test_should_accept_the_entries_the_capture_calls_the_agent_body_shows_write(self, tmp_path):
-        red_run = body_capture_run_records("toolu_01BodyRed", "RED", FAILING_TEST_COMMAND)
+    def test_should_accept_the_red_entry_the_verifier_body_shows_and_the_green_entry_the_agent_body_shows_write(
+        self, tmp_path
+    ):
+        # Only tdd-red-verifier captures RED, so its body holds
+        # the RED call; this agent's body holds the GREEN call.
+        red_run = body_capture_run_records("toolu_01BodyRed", "RED", FAILING_TEST_COMMAND, agent_file=RED_VERIFIER_FILE)
         green_run = body_capture_run_records("toolu_01BodyGreen", "GREEN", "echo 9 passed")
 
-        assert check_commit_as_written(tmp_path, [*RUN_RECORDS_START, *red_run, *green_run]) is None
+        reason = check_commit_as_written(tmp_path, [*RUN_RECORDS_START, *red_run, *green_run], agent_type=RED_VERIFIER)
+
+        assert reason is None
 
     def test_should_show_a_separate_raw_log_path_for_the_red_and_the_green_capture(self):
         # One path for both lets the GREEN run overwrite the RED
@@ -2598,7 +2608,7 @@ class TestEntryTheCaptureScriptWrote:
         green_run = capture_run_records("toolu_01GreenRun", "GREEN", "echo '9 passed'")
         records = [prompt_record("Units: 1. block a commit"), checklist_write_record(), *red_run, *green_run]
 
-        assert check_commit_as_written(tmp_path, records) is None
+        assert check_commit_as_written(tmp_path, records, agent_type=RED_VERIFIER) is None
 
 
 RUN_RECORDS_START = default_run_records()
@@ -2636,7 +2646,7 @@ class TestEntryNoCaptureRunWrote:
         green_run = capture_run_records("toolu_01GreenRun", "GREEN", "echo '9 passed'")
         EVIDENCE.write_text(EVIDENCE.read_text(encoding="utf-8").replace("9 passed", "11 passed"), encoding="utf-8")
 
-        reason = check_commit_as_written(tmp_path, [*RUN_RECORDS_START, *red_run, *green_run])
+        reason = check_commit_as_written(tmp_path, [*RUN_RECORDS_START, *red_run, *green_run], agent_type=RED_VERIFIER)
 
         assert reason is not None and "GREEN entry" in reason and "matches no evidence-stamp line" in reason
 
@@ -2644,7 +2654,7 @@ class TestEntryNoCaptureRunWrote:
         red_run = capture_run_records("toolu_01RedRun", "RED", FAILING_TEST_COMMAND)
         green_run = capture_run_records("toolu_01GreenRun", "GREEN", "echo '9 passed'")
 
-        reason = check_commit_as_written(tmp_path, [*RUN_RECORDS_START, *green_run, *red_run])
+        reason = check_commit_as_written(tmp_path, [*RUN_RECORDS_START, *green_run, *red_run], agent_type=RED_VERIFIER)
 
         assert reason is not None and "finish before launching its GREEN capture" in reason
 
@@ -2657,7 +2667,9 @@ class TestEntryNoCaptureRunWrote:
         green_call["message"]["content"][0]["input"]["run_in_background"] = True
         green_result["message"]["content"][0]["content"] = "Command running in background with ID: bk3f9a2"
 
-        reason = check_commit_as_written(tmp_path, [*RUN_RECORDS_START, *red_run, green_call, green_result])
+        records = [*RUN_RECORDS_START, *red_run, green_call, green_result]
+
+        reason = check_commit_as_written(tmp_path, records, agent_type=RED_VERIFIER)
 
         assert reason is not None and "GREEN entry" in reason
         assert "run_in_background" in reason and "foreground" in reason
@@ -2758,7 +2770,7 @@ class TestCaptureCallTheHookCannotTrust:
         EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
         lone_calls = forged_red_and_green_calls("toolu_01Lone", "")
 
-        assert check_commit_as_written(tmp_path, [*RUN_RECORDS_START, *lone_calls]) is None
+        assert check_commit_as_written(tmp_path, [*RUN_RECORDS_START, *lone_calls], agent_type=RED_VERIFIER) is None
 
     @pytest.mark.parametrize(
         "chained_text",
@@ -2921,8 +2933,9 @@ class TestNeverRedEntry:
     )
     def test_should_let_a_commit_through_when_it_stages_only_test_files(self, tmp_path, paths):
         EVIDENCE.write_text(NEVER_RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        repo = never_red_repo(tmp_path)
 
-        assert check_commit(tmp_path, command=guard_chain_commit(paths), cwd=str(never_red_repo(tmp_path))) is None
+        assert check_commit(tmp_path, command=guard_chain_commit(paths), cwd=str(repo), agent_type=RED_VERIFIER) is None
 
     def test_should_let_a_guard_chain_through_when_each_of_its_git_add_steps_names_only_test_files(self, tmp_path):
         EVIDENCE.write_text(NEVER_RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
@@ -2931,7 +2944,7 @@ class TestNeverRedEntry:
             f"&& git commit {TEST_COMMIT_MESSAGE}"
         )
 
-        assert check_commit(tmp_path, command=command, cwd=str(never_red_repo(tmp_path))) is None
+        assert check_commit(tmp_path, command=command, cwd=str(never_red_repo(tmp_path)), agent_type=RED_VERIFIER) is None
 
     @pytest.mark.parametrize(
         ("paths", "named_path"),
@@ -2985,8 +2998,9 @@ class TestNeverRedEntry:
 
     def test_should_let_a_production_file_through_when_the_same_attempt_also_holds_a_red_entry(self, tmp_path):
         EVIDENCE.write_text(RED_ENTRY + NEVER_RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        repo = never_red_repo(tmp_path)
 
-        assert check_commit(tmp_path, command=guard_chain_commit("parser.py"), cwd=str(never_red_repo(tmp_path))) is None
+        assert check_commit(tmp_path, command=guard_chain_commit("parser.py"), cwd=str(repo), agent_type=RED_VERIFIER) is None
 
     def test_should_deny_a_production_file_when_only_a_prior_attempt_holds_a_red_entry(self, tmp_path):
         EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY + NEVER_RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
@@ -3029,7 +3043,7 @@ class TestGreenEntryOfAFailingRun:
     def test_should_let_a_commit_through_when_a_passing_green_run_follows_a_failing_one(self, tmp_path):
         EVIDENCE.write_text(RED_ENTRY + green_entry("exit: 1\n") + GREEN_ENTRY, encoding="utf-8")
 
-        assert check_commit(tmp_path) is None
+        assert check_commit(tmp_path, agent_type=RED_VERIFIER) is None
 
 
 CO_AUTHOR = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
@@ -3072,16 +3086,17 @@ class TestCommitMessageTheShellReadsLiterally:
         self, tmp_path, body_option
     ):
         EVIDENCE.write_text(NEVER_RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        command = body_message_commit(body_option)
 
-        assert check_commit(tmp_path, command=body_message_commit(body_option), cwd=str(never_red_repo(tmp_path))) is None
+        assert check_commit(tmp_path, command=command, cwd=str(never_red_repo(tmp_path)), agent_type=RED_VERIFIER) is None
 
     def test_should_let_a_red_commit_through_when_its_message_holds_a_code_span(self, tmp_path):
         repo = red_commit_repo(tmp_path)
         EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
-        messages = f"-m 'Pins the `exit: <code>` line (#103).' -m 'RED output: {raw_log_path(RED_ENTRY)}'"
+        messages = f"-m 'Pins the `exit: <code>` line (#103).' {VERIFIER_RED_MESSAGE}"
         command = red_commit("tests/test_parser.py parser.py", messages)
 
-        assert check_commit(tmp_path, command=command, cwd=str(repo)) is None
+        assert check_commit(tmp_path, command=command, cwd=str(repo), agent_type=RED_VERIFIER) is None
 
     @pytest.mark.parametrize(
         "body_option",
@@ -3128,7 +3143,7 @@ class TestNeverRedEntryForAChainRunInAnotherDir:
         repo = str(never_red_repo(tmp_path))
         command = directory_chain_commit((repo, repo, repo), "tests/test_parser.py src/sum.test.js")
 
-        assert check_commit(tmp_path, command=command, cwd=str(tmp_path)) is None
+        assert check_commit(tmp_path, command=command, cwd=str(tmp_path), agent_type=RED_VERIFIER) is None
 
     def test_should_deny_naming_the_production_file_a_dash_c_chain_stages(self, tmp_path):
         EVIDENCE.write_text(NEVER_RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
@@ -3191,13 +3206,14 @@ class TestUnstageUnderNeverRedEntry:
         repo = never_red_repo(tmp_path)
         command = f"git -C {repo} restore {option} tests/test_parser.py src/sum.test.js"
 
-        assert check_commit(tmp_path, command=command, cwd=str(tmp_path)) is None
+        assert check_commit(tmp_path, command=command, cwd=str(tmp_path), agent_type=RED_VERIFIER) is None
 
     def test_should_let_an_unstage_through_in_a_husky_repo(self, tmp_path):
         EVIDENCE.write_text(NEVER_RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
         repo = husky_repo(tmp_path)
+        command = "git restore --staged tests/x.test.py"
 
-        assert check_commit(tmp_path, command="git restore --staged tests/x.test.py", cwd=str(repo)) is None
+        assert check_commit(tmp_path, command=command, cwd=str(repo), agent_type=RED_VERIFIER) is None
 
     @pytest.mark.parametrize(
         "arguments",
@@ -3645,6 +3661,11 @@ def codex_completed_poll(kind, entry, session_id, *, script=None):
 
 
 class TestCodexRollout:
+    # Each rollout holds a RED capture, which only
+    # tdd-red-verifier runs, so a commit runs as the verifier
+    # unless the capture script was edited: the verifier's run
+    # label comes from its trusted capture calls alone.
+
     def test_should_let_a_codex_commit_through_on_stamps_its_lone_capture_calls_printed(self, tmp_path, monkeypatch):
         home_capture_install(tmp_path, monkeypatch)
         EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
@@ -3655,7 +3676,7 @@ class TestCodexRollout:
             *codex_lone_capture_records("GREEN", GREEN_ENTRY),
         ]
 
-        assert check_codex_commit(tmp_path, records) is None
+        assert check_codex_commit(tmp_path, records, agent_type=RED_VERIFIER) is None
 
     def test_should_accept_stamps_from_the_empty_polls_that_finish_each_capture(self, tmp_path, monkeypatch):
         home_capture_install(tmp_path, monkeypatch)
@@ -3671,7 +3692,7 @@ class TestCodexRollout:
             *codex_completed_poll("GREEN", GREEN_ENTRY, 80063),
         ]
 
-        assert check_codex_commit(tmp_path, records) is None
+        assert check_codex_commit(tmp_path, records, agent_type=RED_VERIFIER) is None
 
     @pytest.mark.parametrize("first_completion", ["RED", "GREEN"])
     def test_should_deny_overlapping_captures_regardless_of_which_finishes_first(
@@ -3692,7 +3713,7 @@ class TestCodexRollout:
             *next(iter(completions.values())),
         ]
 
-        reason = check_codex_commit(tmp_path, records)
+        reason = check_codex_commit(tmp_path, records, agent_type=RED_VERIFIER)
 
         assert reason is not None and "finish before launching its GREEN capture" in reason
 
@@ -3707,7 +3728,7 @@ class TestCodexRollout:
             *codex_completed_poll("GREEN", GREEN_ENTRY, 47383, script=codex_process_poll(47383, wait_ms=60000)),
         ]
 
-        reason = check_codex_commit(tmp_path, records)
+        reason = check_codex_commit(tmp_path, records, agent_type=RED_VERIFIER)
 
         assert reason is not None and 'chars:"",yield_time_ms:1000' in reason
 
@@ -3767,7 +3788,7 @@ class TestCodexRollout:
             *extra_records(),
         ]
 
-        reason = check_codex_commit(tmp_path, records)
+        reason = check_codex_commit(tmp_path, records, agent_type=RED_VERIFIER)
 
         assert reason is not None and "GREEN entry" in reason and "matches no evidence-stamp line" in reason
 
@@ -3810,7 +3831,7 @@ class TestCodexRollout:
             *green_records(),
         ]
 
-        reason = check_codex_commit(tmp_path, records)
+        reason = check_codex_commit(tmp_path, records, agent_type=RED_VERIFIER)
 
         assert reason is not None and "GREEN entry" in reason and "matches no evidence-stamp line" in reason
 
@@ -4028,6 +4049,13 @@ def red_and_green_capture_records(red_log_option, red=RED_ENTRY):
     ]
 
 
+def check_red_verifier_commit(tmp_path, records):
+    """The deny reason for a tdd-red-verifier commit whose own
+    transcript holds `records`, since only the verifier captures
+    RED."""
+    return check_commit_as_written(tmp_path, records, agent_type=RED_VERIFIER)
+
+
 class TestRedEntryRawOutput:
     @pytest.mark.parametrize(
         "red_log_option",
@@ -4037,7 +4065,7 @@ class TestRedEntryRawOutput:
     def test_should_deny_a_red_entry_whose_capture_saved_no_raw_log_by_absolute_path(self, tmp_path, red_log_option):
         EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
 
-        reason = check_commit_as_written(tmp_path, red_and_green_capture_records(red_log_option))
+        reason = check_red_verifier_commit(tmp_path, red_and_green_capture_records(red_log_option))
 
         assert reason is not None
         assert "no absolute `--log <path>`" in reason
@@ -4046,7 +4074,7 @@ class TestRedEntryRawOutput:
         EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
         missing_log = RAW_LOG_DIR / "never-written.txt"
 
-        reason = check_commit_as_written(tmp_path, red_and_green_capture_records(f" --log {missing_log}"))
+        reason = check_red_verifier_commit(tmp_path, red_and_green_capture_records(f" --log {missing_log}"))
 
         assert reason is not None
         assert f"{missing_log}, which cannot be read" in reason
@@ -4055,7 +4083,7 @@ class TestRedEntryRawOutput:
         EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
         summary = write_dated_file(RAW_LOG_DIR / "summary.txt", "The parser tests failed: 3 of 15, all on assertions.\n")
 
-        reason = check_commit_as_written(tmp_path, red_and_green_capture_records(f" --log {summary}"))
+        reason = check_red_verifier_commit(tmp_path, red_and_green_capture_records(f" --log {summary}"))
 
         assert reason is not None
         assert "does not end with the output lines its entry recorded" in reason
@@ -4064,7 +4092,7 @@ class TestRedEntryRawOutput:
         EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
         log = write_dated_file(RAW_LOG_DIR / "late.txt", raw_log_text(RED_ENTRY), written_at=time.time())
 
-        reason = check_commit_as_written(tmp_path, red_and_green_capture_records(f" --log {log}"))
+        reason = check_red_verifier_commit(tmp_path, red_and_green_capture_records(f" --log {log}"))
 
         assert reason is not None
         assert "was written after its RED run finished" in reason
@@ -4075,7 +4103,7 @@ class TestRedEntryRawOutput:
         EVIDENCE.write_text(red + GREEN_ENTRY, encoding="utf-8")
         log = write_dated_file(RAW_LOG_DIR / "import.txt", raw_log_text(red, import_failure))
 
-        reason = check_commit_as_written(tmp_path, red_and_green_capture_records(f" --log {log}", red=red))
+        reason = check_red_verifier_commit(tmp_path, red_and_green_capture_records(f" --log {log}", red=red))
 
         assert reason is not None
         assert "import or module-not-found error" in reason
@@ -4084,7 +4112,7 @@ class TestRedEntryRawOutput:
         red = RED_ENTRY_WITHOUT_LOG_DIGEST
         EVIDENCE.write_text(red + GREEN_ENTRY, encoding="utf-8")
 
-        reason = check_commit_as_written(tmp_path, red_and_green_capture_records(raw_log_option(red), red=red))
+        reason = check_red_verifier_commit(tmp_path, red_and_green_capture_records(raw_log_option(red), red=red))
 
         assert reason is not None
         assert "records no `log-sha256:` digest of its raw log" in reason
@@ -4094,7 +4122,7 @@ class TestRedEntryRawOutput:
         edited_output = ASSERTION_FAILURE_OUTPUT.replace("assert None ==", "assert Decimal('12.50') ==")
         log = write_dated_file(RAW_LOG_DIR / "edited.txt", raw_log_text(RED_ENTRY, edited_output))
 
-        reason = check_commit_as_written(tmp_path, red_and_green_capture_records(f" --log {log}"))
+        reason = check_red_verifier_commit(tmp_path, red_and_green_capture_records(f" --log {log}"))
 
         assert reason is not None
         assert "does not match the sha256 its entry recorded" in reason
@@ -4103,7 +4131,7 @@ class TestRedEntryRawOutput:
         red = with_log_digest(red_entry(PAST_STAMP, "exit: 1\n"))
         EVIDENCE.write_text(red + GREEN_ENTRY, encoding="utf-8")
 
-        reason = check_commit_as_written(tmp_path, red_and_green_capture_records(raw_log_option(red), red=red))
+        reason = check_red_verifier_commit(tmp_path, red_and_green_capture_records(raw_log_option(red), red=red))
 
         assert reason is not None
         assert "records no output line under its `exit:` line" in reason
@@ -4137,29 +4165,15 @@ def red_commit_repo(tmp_path, stub_written_at=0.0):
 
 
 class TestRedCommitOfTestsAndStubs:
-    def test_should_let_a_red_commit_of_tests_and_stubs_through_when_its_message_names_the_raw_log(self, tmp_path):
-        repo = red_commit_repo(tmp_path)
-        EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
-        command = red_commit("tests/test_parser.py parser.py", f"-m 'RED output: {raw_log_path(RED_ENTRY)}'")
-
-        assert check_commit(tmp_path, command=command, cwd=str(repo)) is None
-
-    def test_should_deny_a_red_commit_whose_message_names_no_raw_log(self, tmp_path):
-        repo = red_commit_repo(tmp_path)
-        EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
-        command = red_commit("tests/test_parser.py parser.py", "-m 'RED output: see the evidence file'")
-
-        reason = check_commit(tmp_path, command=command, cwd=str(repo))
-
-        assert reason is not None
-        assert f"names no raw log of its RED run ({raw_log_path(RED_ENTRY)})" in reason
+    # Only tdd-red-verifier captures RED and makes the RED
+    # commit, so each commit here runs as the verifier.
 
     def test_should_deny_a_red_commit_that_stages_no_test_file(self, tmp_path):
         repo = red_commit_repo(tmp_path)
         EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
         command = red_commit("parser.py", f"-m 'RED output: {raw_log_path(RED_ENTRY)}'")
 
-        reason = check_commit(tmp_path, command=command, cwd=str(repo))
+        reason = check_commit(tmp_path, command=command, cwd=str(repo), agent_type=RED_VERIFIER)
 
         assert reason is not None
         assert "stages no test file" in reason
@@ -4169,7 +4183,7 @@ class TestRedCommitOfTestsAndStubs:
         EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
         command = red_commit("tests/test_parser.py parser.py", f"-m 'RED output: {raw_log_path(RED_ENTRY)}'")
 
-        reason = check_commit(tmp_path, command=command, cwd=str(repo))
+        reason = check_commit(tmp_path, command=command, cwd=str(repo), agent_type=RED_VERIFIER)
 
         assert reason is not None
         assert "parser.py changed after its RED run" in reason
@@ -4197,22 +4211,13 @@ class TestRedCommitOfTestsAndStubs:
         EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
         command = red_commit(f"tests/test_parser.py '{staged_word}'", f"-m 'RED output: {raw_log_path(RED_ENTRY)}'")
 
-        reason = check_commit(tmp_path, command=command, cwd=str(repo))
+        reason = check_commit(tmp_path, command=command, cwd=str(repo), agent_type=RED_VERIFIER)
 
         assert reason is not None
         assert f"{staged_word} is no literal file inside" in reason
 
-    def test_should_let_a_green_commit_of_only_the_implementation_through_after_red_and_green(self, tmp_path):
-        repo = red_commit_repo(tmp_path, stub_written_at=time.time())
-        EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
-        command = GREEN_COMMIT
-
-        assert check_commit(tmp_path, command=command, cwd=str(repo)) is None
-
 
 GREEN_COMMIT = f"git diff --cached --quiet && git add parser.py && git commit -m 'feat(parser): parse negative amounts' {CO_AUTHOR_MESSAGE}"
-RED_VERIFIER_FILE = HOOKS_DIR.parent / "agents" / "tdd-red-verifier.md"
-RED_VERIFIER = "tdd-red-verifier"
 RED_LOG_MESSAGE = f"-m 'RED output: {raw_log_path(RED_ENTRY)}'"
 ENTRY_LOG_DIGEST = re.compile(r"^log-sha256: ([0-9a-f]{64})$", re.MULTILINE)
 
@@ -4331,22 +4336,6 @@ class TestRedVerifierCommit:
         )
 
         assert deny_reason(result) is not None
-
-
-class TestRedDigestPinOutsideTheVerifier:
-    def test_should_let_a_tdd_green_coder_commit_through_whose_message_carries_a_red_sha256_line_after_green(self, tmp_path):
-        # A GREEN step trusts a pin only from the hook's pin
-        # store, so a pin another agent writes vouches for
-        # nothing.
-        repo = red_commit_repo(tmp_path, stub_written_at=time.time())
-        EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
-        pin_message = f"-m 'RED sha256: {recorded_log_digest(RED_ENTRY)}'"
-        command = GREEN_COMMIT.replace(CO_AUTHOR_MESSAGE, f"{pin_message} {CO_AUTHOR_MESSAGE}")
-
-        reason = check_commit(tmp_path, command=command, cwd=str(repo))
-
-        assert reason is None
-        assert not RED_PIN_STORE.exists()
 
 
 GIT_IDENTITY =("-c", "user.name=Ana Ribeiro", "-c", "user.email=ana.ribeiro@example.com")
@@ -4649,6 +4638,87 @@ class TestPerLayerGreenCommitOnTheVerifierRedCapture:
 
         assert reason is not None
         assert "GREEN entry" in reason and "matches no evidence-stamp line" in reason
+
+
+class TestRedDigestPinOutsideTheVerifier:
+    def test_should_let_a_tdd_green_coder_green_commit_through_whose_message_carries_a_red_sha256_line_but_leave_the_pin_store_unchanged(
+        self, tmp_path
+    ):
+        # A GREEN step trusts a pin only from the hook's pin
+        # store, so a pin another agent writes vouches for
+        # nothing.
+        red_log = verifier_red_entry_and_log()
+        digest = recorded_log_digest(RED_ENTRY)
+        repo = per_layer_repo(tmp_path, red_proof_message(red_log, digest))
+        pin_message = f"-m 'RED sha256: {digest}'"
+        command = GREEN_COMMIT.replace(CO_AUTHOR_MESSAGE, f"{pin_message} {CO_AUTHOR_MESSAGE}")
+
+        reason = check_commit_as_written(tmp_path, per_layer_green_records(), command=command, cwd=str(repo))
+
+        assert reason is None
+        assert RED_PIN_STORE.read_text(encoding="utf-8") == f"{digest}\t{red_log}\n"
+
+
+OWN_RED_CAPTURE_DENY = (RED_VERIFIER, "RED commit")
+
+
+class TestTddGreenCoderOwnRedOrNeverRedCapture:
+    # Only tdd-red-verifier captures RED or NEVER-RED, and the
+    # GREEN step builds on its RED commit, so a tdd-green-coder
+    # run holding a RED or NEVER-RED capture of its own has
+    # skipped the verifier.
+
+    def test_should_deny_its_commit_after_green_when_its_own_run_captured_the_red_entry(self, tmp_path):
+        EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+
+        reason = check_commit(tmp_path)
+
+        assert reason is not None
+        assert all(word in reason for word in OWN_RED_CAPTURE_DENY), reason
+
+    def test_should_deny_its_commit_of_test_files_after_green_when_its_own_run_captured_a_never_red_entry(
+        self, tmp_path
+    ):
+        EVIDENCE.write_text(NEVER_RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        repo = never_red_repo(tmp_path)
+
+        reason = check_commit(tmp_path, command=guard_chain_commit("tests/test_parser.py"), cwd=str(repo))
+
+        assert reason is not None
+        assert all(word in reason for word in OWN_RED_CAPTURE_DENY), reason
+
+    def test_should_deny_its_own_red_commit_of_tests_and_stubs_whose_message_names_the_raw_log(self, tmp_path):
+        repo = red_commit_repo(tmp_path)
+        EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
+        command = red_commit("tests/test_parser.py parser.py", RED_LOG_MESSAGE)
+
+        reason = check_commit(tmp_path, command=command, cwd=str(repo))
+
+        assert reason is not None
+        assert all(word in reason for word in OWN_RED_CAPTURE_DENY), reason
+
+
+class TestTddGreenCoderCommitBeforeItsGreenCapture:
+    @pytest.mark.parametrize(
+        "red_message",
+        [RED_LOG_MESSAGE, VERIFIER_RED_MESSAGE],
+        ids=["naming-the-raw-log", "naming-the-raw-log-and-its-sha256"],
+    )
+    def test_should_deny_a_commit_of_test_files_while_the_evidence_ends_on_the_verifier_vouched_red_entry(
+        self, tmp_path, red_message
+    ):
+        # The verifier already made the RED commit, so a commit
+        # before this run's GREEN capture can only be a second
+        # RED commit, which is the verifier's alone.
+        EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
+        red_log = write_dated_file(raw_log_path(RED_ENTRY), raw_log_text(RED_ENTRY))
+        repo = per_layer_repo(tmp_path, red_proof_message(red_log, recorded_log_digest(RED_ENTRY)))
+        command = red_commit("tests/test_parser.py", red_message)
+
+        reason = check_commit_as_written(tmp_path, RUN_RECORDS_START, command=command, cwd=str(repo))
+
+        assert reason is not None
+        assert "GREEN entry after its latest RED" in reason, reason
 
 
 PIN_STORE_DENY = "only this hook writes the RED pin store"

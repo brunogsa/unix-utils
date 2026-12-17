@@ -102,6 +102,13 @@ def write_evidence(*entries):
     suite.EVIDENCE.write_text("".join(entries), encoding="utf-8")
 
 
+def check_verifier_commit(tmp_path, records, **payload_fields):
+    """The deny reason for a tdd-red-verifier commit, since only
+    the verifier captures RED; tdd-green-coder only captures
+    GREEN on the verifier's RED commit."""
+    return suite.check_commit_as_written(tmp_path, records, agent_type=suite.RED_VERIFIER, **payload_fields)
+
+
 class TestRedThatFailedBeforeAnyAssertionThenARedThatFailedOnOne:
     @pytest.mark.parametrize("early_failure", EARLY_FAILURE_OUTPUTS)
     def test_should_let_the_green_commit_through_since_the_later_red_supersedes_the_earlier(
@@ -110,7 +117,7 @@ class TestRedThatFailedBeforeAnyAssertionThenARedThatFailedOnOne:
         early, clean = early_failure_red(EARLY_FAILURE_OUTPUTS[early_failure]), assertion_red()
         write_evidence(early.entry, clean.entry, suite.GREEN_ENTRY)
 
-        reason = suite.check_commit_as_written(tmp_path, capture_records(early, clean))
+        reason = check_verifier_commit(tmp_path,capture_records(early, clean))
 
         assert reason is None
 
@@ -118,11 +125,14 @@ class TestRedThatFailedBeforeAnyAssertionThenARedThatFailedOnOne:
         repo = suite.red_commit_repo(tmp_path)
         early, clean = early_failure_red(), assertion_red()
         write_evidence(early.entry, clean.entry)
-        command = suite.red_commit("tests/test_parser.py parser.py", f"-m 'RED output: {clean.log}'")
+        command = suite.red_commit(
+            "tests/test_parser.py parser.py",
+            f"-m 'RED output: {clean.log}' -m 'RED sha256: {suite.recorded_log_digest(clean.entry)}'",
+        )
 
         records = capture_records(early, clean, green=False)
 
-        reason = suite.check_commit_as_written(tmp_path, records, command=command, cwd=str(repo))
+        reason = check_verifier_commit(tmp_path,records, command=command, cwd=str(repo))
 
         assert reason is None
 
@@ -130,7 +140,7 @@ class TestRedThatFailedBeforeAnyAssertionThenARedThatFailedOnOne:
         early, clean = early_failure_red(), assertion_red()
         write_evidence(early.entry, clean.entry, suite.GREEN_ENTRY)
 
-        reason = suite.check_commit_as_written(tmp_path, capture_records(early))
+        reason = check_verifier_commit(tmp_path,capture_records(early))
 
         assert reason is not None
         assert f"RED entry `=== RED {SECOND_RED_STAMP} ===` matches no evidence-stamp line" in reason
@@ -142,7 +152,7 @@ class TestRedThatFailedBeforeAnyAssertionWithNoCleanRedAfterIt:
         later = CapturedRed(SECOND_RED_STAMP, ERROR_EXIT_BODY, PYTEST_COLLECTION_ERROR, "red-early-again.txt")
         write_evidence(early.entry, later.entry, suite.GREEN_ENTRY)
 
-        reason = suite.check_commit_as_written(tmp_path, capture_records(early, later))
+        reason = check_verifier_commit(tmp_path,capture_records(early, later))
 
         assert reason is not None
         assert "import or module-not-found error" in reason
@@ -152,7 +162,7 @@ class TestRedThatFailedBeforeAnyAssertionWithNoCleanRedAfterIt:
         later = CapturedRed(SECOND_RED_STAMP, FAILED_EXIT_BODY, PYTEST_FAILURE_WITHOUT_ASSERTION, "red-key-error.txt")
         write_evidence(early.entry, later.entry, suite.GREEN_ENTRY)
 
-        reason = suite.check_commit_as_written(tmp_path, capture_records(early, later))
+        reason = check_verifier_commit(tmp_path,capture_records(early, later))
 
         assert reason is not None
         assert "import or module-not-found error" in reason
@@ -168,7 +178,7 @@ class TestRedThatFailedBeforeAnyAssertionWithNoCleanRedAfterIt:
         )
         write_evidence(early.entry, clean.entry, suite.GREEN_ENTRY)
 
-        reason = suite.check_commit_as_written(tmp_path, capture_records(early, clean))
+        reason = check_verifier_commit(tmp_path,capture_records(early, clean))
 
         assert reason is not None
         assert "import or module-not-found error" in reason
@@ -178,7 +188,7 @@ class TestRedThatFailedBeforeAnyAssertionWithNoCleanRedAfterIt:
         later = CapturedRed(SECOND_RED_STAMP, ERROR_EXIT_BODY, PYTEST_COLLECTION_ERROR, "red-early.txt")
         write_evidence(clean.entry, later.entry, suite.GREEN_ENTRY)
 
-        reason = suite.check_commit_as_written(tmp_path, capture_records(clean, later))
+        reason = check_verifier_commit(tmp_path,capture_records(clean, later))
 
         assert reason is not None
         assert "import or module-not-found error" in reason
@@ -193,7 +203,7 @@ class TestEarlierRedWhoseRawLogIsNotItsRunsOutput:
         clean = assertion_red()
         write_evidence(edited.entry, clean.entry, suite.GREEN_ENTRY)
 
-        reason = suite.check_commit_as_written(tmp_path, capture_records(edited, clean))
+        reason = check_verifier_commit(tmp_path,capture_records(edited, clean))
 
         assert reason is not None
         assert "whose sha256 does not match the sha256 its entry recorded" in reason
@@ -206,7 +216,7 @@ class TestEarlierRedWhoseRawLogIsNotItsRunsOutput:
         clean = assertion_red()
         write_evidence(rewritten.entry, clean.entry, suite.GREEN_ENTRY)
 
-        reason = suite.check_commit_as_written(tmp_path, capture_records(rewritten, clean))
+        reason = check_verifier_commit(tmp_path,capture_records(rewritten, clean))
 
         assert reason is not None
         assert "which was written after its RED run finished" in reason
