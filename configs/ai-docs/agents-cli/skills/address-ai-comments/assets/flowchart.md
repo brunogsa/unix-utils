@@ -166,7 +166,6 @@ flowchart TD
   n22b -->|"No"| n22c["22c. Collect usable findings and note any missing tail"]
   n22c --> n23["23. Step 6 · Report tasks, file locations, holds, failures, and any tail findings"]
   n22 -->|"No"| n23
-  n23 --> n24(["24. Step 7 · Print the done marker with commit scope if known"])
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px

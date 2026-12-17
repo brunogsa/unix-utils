@@ -89,9 +89,6 @@ findings, and the remaining open threads. In auto mode include the completion
 result. Include opt-in gate, tail, merge and
 watch results when applicable.
 
-End with `<!-- claude-done: address-pr-comments[ scope=<base>..<head>] -->` alone
-on its own line. Include `scope=<base>..<head>` when the applied range is known.
-
 ## Flowchart
 
 [Workflow diagram](assets/flowchart.md) is for the human reader. Update it

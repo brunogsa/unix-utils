@@ -193,18 +193,6 @@ In marked mode, also report one line per tree branch and stopped subtree, per [`
 
 Include measured apply timing and verification counts per the receipt reference. Invoked by a skill, hand back the same evidence with the finding list and final validation result or handoff.
 
-## 7. Done marker
-
-After every other step, including §6's report, print this as the last line of your main-session output, alone on its own line:
-
-`<!-- claude-done: address-verdicts[ scope=<base>..<head>] -->`
-
-- Add `scope=<base>..<head>` when the commit range this run applied is known.
-
-- The line shows in the terminal as one visible line, so print nothing after it: anything after it is outside the run.
-
-- Print it only when this skill owns the run (the developer invoked it directly); when another skill invoked it in-session, print no marker and hand back to that skill.
-
 ## Flowchart (human-facing)
 
 [`assets/flowchart.md`](assets/flowchart.md) diagrams this skill's flow for the human. Don't load it - non-authoritative, the steps above win; regenerate it whenever the flow changes.

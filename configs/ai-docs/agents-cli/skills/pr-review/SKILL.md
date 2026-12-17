@@ -83,12 +83,4 @@ returns before review preparation, gate execution or publication.
 
 - A previously verified review with no new or pending findings needs no GitHub write.
 
-## Done marker
-
-Print this alone as the final line after verified publication or a verified no-op with an existing review ID:
-
-`<!-- claude-done: pr-review[ scope=<base>..<head>] review=<id> -->`
-
-Include the scope when known. Use the review's numeric ID. This marker ends the measured run even when the review is submitted later.
-
 [Flowchart](assets/flowchart.md) shows the skill calls and publication checks.

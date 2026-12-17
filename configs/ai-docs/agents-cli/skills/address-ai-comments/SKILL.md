@@ -118,14 +118,6 @@ See "When a subagent might still help" below for the one case worth revisiting.
    - Report once, after all clusters are resolved - never an incremental report per cluster.
    - When step 5 ran, append the three review verdict paths, top findings, and the applicable apply offer to this report.
 
-7. **Print the done marker.** After every other step, print this as the last line of your main-session output, alone on its own line:
-
-   `<!-- claude-done: address-ai-comments[ scope=<base>..<head>] -->`
-
-   - Add `scope=<base>..<head>` when the commit range this run applied is known.
-
-   - The line shows in the terminal as one visible line, so print nothing after it: anything after it is outside the run.
-
 ## When a subagent might still help
 
 Not ruled out permanently - just not the default while this runs inline.

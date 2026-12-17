@@ -72,7 +72,7 @@ Report the verdict paths, findings by severity, tooling and setup outcomes, meas
 
 Raw metric records stay as unnumbered evidence. Only judged findings enter the apply list. Number tooling problems first and metrics findings after them.
 
-Standalone runs finish with `<!-- claude-done: metrics-review[ scope=<base>..<head>] -->`, adding the scope when known. A quality-gate leg returns its files to the caller.
+A quality-gate leg returns its files to the caller.
 
 ## Flowchart (human-facing)
 

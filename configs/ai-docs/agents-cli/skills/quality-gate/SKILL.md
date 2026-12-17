@@ -133,14 +133,6 @@ Point the user to `scripts/quality-gate-clock.py history` for cross-run timings.
 
 Then read [`references/final-report.md`](references/final-report.md) and report every item it lists: the verdict file paths, metrics results, findings by outcome, judge and fix-review status, the scout leg, and what `/address-verdicts` skipped or failed.
 
-## 8. Done marker
-
-After every other step, including applying fixes and §7's report, print this as the last line of your main-session output, alone on its own line:
-
-`<!-- claude-done: quality-gate[ scope=<base>..<head>] -->`
-
-Its scope, the print-nothing-after rule and the skill-name rule: [`references/final-report.md`](references/final-report.md) "Done marker rules".
-
 ## Flowchart (human-facing)
 
 [`assets/flowchart.md`](assets/flowchart.md) diagrams this skill's flow for the human. Don't load it: the steps above win; regenerate it when the flow changes.

@@ -306,7 +306,6 @@ flowchart TD
   n32e -->|"Yes"| n32f["32f. Refresh description and read it back"]:::state
   n32c --> n33
   n32f --> n33
-  n33 --> n34["34. Step 8 · Print done marker"]
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px

@@ -92,13 +92,3 @@ Report the outcome that happened, and every bucket of ids that had members. Read
   - The off-goal ids left in the tasklist for the human, ids only, with no finding text.
 
 - List TaskList IDs for new Scouts from triage, apply, fix review or correction; details live there.
-
-## Done marker rules
-
-Read this in §8, with the marker's own line from `SKILL.md`.
-
-- Add `scope=<base>..<head>` when the reviewed commit range is known; otherwise leave it out.
-
-- The line shows in the terminal as one visible line, so print nothing after it: anything after it is outside the run.
-
-- It names this skill, never a leg's: a run ends only at the marker of the skill that owns it.

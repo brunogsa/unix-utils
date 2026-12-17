@@ -47,6 +47,4 @@ standalone fix review during this handoff.
   HEAD. Apply the §5 verdict annotations once to settled results, using the final
   corrective SHA if one landed. Keep unresolved IDs marked.
 
-- Return the final per-finding record inputs with PR source and mark provenance.
-  The caller appends the learning record once with its PR thread proof key.
-  Skip the standalone done marker in every handoff mode.
+- Return the final per-finding record inputs with PR source and mark provenance. The caller appends the learning record once with its PR thread proof key.

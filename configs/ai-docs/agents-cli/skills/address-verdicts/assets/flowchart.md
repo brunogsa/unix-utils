@@ -368,7 +368,6 @@ flowchart TD
   n62 --> n63{"63. Invoked by another skill?"}
   n63 -->|"Yes"| n63a(["63a. Return ledger and validation evidence to caller"])
   n63 -->|"No"| n64["64. Print the final report"]
-  n64 --> n65(["65. Step 7 · Print the done marker last"])
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
