@@ -179,20 +179,20 @@ def get_superseded_red_entries(attempt: list[tuple[str, str, str]], records: lis
     return superseded
 
 
-def get_abandoned_entries(
+def get_abandoned_red_entries(
     attempt: list[tuple[str, str, str]], records: list[dict], vouched_entries: Collection[str]
 ) -> set[str]:
     windows = get_capture_windows(records)
-    texts = [header + body for _, header, body in attempt]
-    is_stamped = [(kind, stamp_lib.get_entry_digest(text)) in windows for (kind, _, _), text in zip(attempt, texts)]
-    stamped_positions = [position for position, stamped in enumerate(is_stamped) if stamped]
+    red_texts = [header + body for kind, header, body in attempt if kind == "RED"]
+    stamped_flags = [("RED", stamp_lib.get_entry_digest(text)) in windows for text in red_texts]
+    stamped_positions = [position for position, is_stamped in enumerate(stamped_flags) if is_stamped]
     if not stamped_positions:
         return set()
     earlier_positions = range(stamped_positions[-1])
     return {
-        texts[position]
+        red_texts[position]
         for position in earlier_positions
-        if not is_stamped[position] and texts[position] not in vouched_entries
+        if not stamped_flags[position] and red_texts[position] not in vouched_entries
     }
 
 
@@ -200,7 +200,7 @@ def get_live_attempt(
     entries: list[tuple[str, str, str]], records: list[dict], vouched_entries: Collection[str] = ()
 ) -> list[tuple[str, str, str]]:
     attempt = get_latest_attempt(entries)
-    dropped = get_superseded_red_entries(attempt, records) | get_abandoned_entries(attempt, records, vouched_entries)
+    dropped = get_superseded_red_entries(attempt, records) | get_abandoned_red_entries(attempt, records, vouched_entries)
     return [entry for entry in attempt if entry[1] + entry[2] not in dropped]
 
 
