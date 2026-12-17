@@ -38,24 +38,21 @@ from types import SimpleNamespace
 from unittest import mock
 
 SCRIPTS = Path(__file__).parent.parent
+REVIEW_SCRIPTS = (SCRIPTS / "review_measures_report.py").resolve().parent
 
 
-def _load_module(filename, module_name):
-    """Import a dash-named script (not a valid module name)
-    by file path."""
-    spec = importlib.util.spec_from_file_location(module_name, SCRIPTS / filename)
-
-    # spec_from_file_location returns None for a path no
-    # importer claims, and a spec built without a loader; both
-    # mean the script under test is gone.
+def _load_report():
+    report_path = SCRIPTS / "claude-usage-report.py"
+    spec = importlib.util.spec_from_file_location("claude-usage-report", report_path)
     if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load {filename} from {SCRIPTS}")
+        raise ImportError(f"cannot load {report_path}")
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    with mock.patch.object(sys, "path", [str(REVIEW_SCRIPTS), *sys.path]):
+        spec.loader.exec_module(module)
     return module
 
 
-cur = _load_module("claude-usage-report.py", "claude_usage_report")
+cur = _load_report()
 
 
 def _iso(epoch):
@@ -2057,6 +2054,7 @@ class TestReviewMeasuresMode(unittest.TestCase):
             argv = ["claude-usage-report.py", "--review-measures"]
             with mock.patch.object(cur, "load_capture_module", return_value=capture), \
                  mock.patch.object(sys, "argv", argv), \
+                 mock.patch.object(sys, "path", [str(REVIEW_SCRIPTS), *sys.path]), \
                  contextlib.redirect_stdout(output):
                 with self.assertRaises(SystemExit) as ctx:
                     cur.main()
