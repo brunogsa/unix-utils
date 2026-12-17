@@ -17,8 +17,11 @@ EVIDENCE = EXAMPLE.split("\x60\x60\x60markdown\n", 1)[1].split("\x60\x60\x60", 1
 SCALE = "Nível 2 (inspeção de código) / Nível 6 (execução com o provedor real)"
 LEGACY_SCALE = "Nível 2 de 6 · Inspeção de código rumo à execução em ambiente real."
 GAP_REASON = "**Falta para o nível exigido** Falta executar o fluxo com o provedor real."
-CHECK = runpy.run_path(str(SKILLS.parent / "scripts/check-evidence-section.py"))["check_evidence"]
-COMMENT_CONTENT = runpy.run_path(str(SKILLS.parent / "scripts/check-evidence-section.py"))["comment_content"]
+EVIDENCE_CHECKER = runpy.run_path(
+    str(SKILLS.parent / "scripts/check-evidence-section.py"), run_name="check-evidence-section",
+)
+CHECK = EVIDENCE_CHECKER["check_evidence"]
+COMMENT_CONTENT = EVIDENCE_CHECKER["comment_content"]
 STAMP = runpy.run_path(str(SKILLS / "quality-gate/scripts/pr-review-stamp.py"))
 PUBLISH = runpy.run_path(str(GUIDE / "scripts/publish-review-guide.py"))["publish"]
 
