@@ -11,6 +11,8 @@ edits the working copy. Only the git binary is swapped or
 removed, and only in the cases that need git to fail.
 """
 
+import importlib.util
+import io
 import json
 import os
 import re
@@ -21,9 +23,10 @@ from pathlib import Path
 
 import pytest
 
-HOOKS_DIR = Path(__file__).resolve().parent.parent
+HOOKS_DIR = Path(__file__).resolve().parents[1]
 LAUNCHER = HOOKS_DIR / "run-committed-hook.py"
-AGENT_FILE = HOOKS_DIR.parent / "agents" / "tdd-coder.md"
+AGENTS_CLI = HOOKS_DIR.parents[1] if HOOKS_DIR.name == "mutants" else HOOKS_DIR.parent
+AGENT_FILE = AGENTS_CLI / "agents" / "tdd-coder.md"
 
 HOOK_NAME = "check-example.py"
 HELPER_NAME = "example-helper.py"
@@ -121,6 +124,25 @@ def run_launcher(hook: Path, payload: dict, env: dict | None = None) -> subproce
     )
 
 
+@pytest.fixture
+def run_launcher_main(monkeypatch, capsys):
+    spec = importlib.util.spec_from_file_location("run-committed-hook", LAUNCHER)
+    assert spec is not None and spec.loader is not None
+    launcher = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(launcher)
+
+    def run(hook: Path, payload: dict, env: dict = GIT_ENV):
+        with monkeypatch.context() as cli:
+            cli.setattr(sys, "argv", [str(LAUNCHER), str(hook)])
+            cli.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+            cli.setattr(sys, "path", sys.path.copy())
+            cli.setattr(launcher, "GIT_ENV", env)
+            exit_code = launcher.main()
+        return exit_code, capsys.readouterr()
+
+    return run
+
+
 def get_hook_output(result: subprocess.CompletedProcess) -> dict:
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)
@@ -135,21 +157,27 @@ class TestUncommittedEditRunsCommittedHook:
 
         assert output == {"version": "committed", "tool": "Bash"}
 
-    def test_should_load_the_committed_sibling_when_only_the_sibling_has_an_uncommitted_edit(self, tmp_path):
+    def test_should_load_the_committed_sibling_when_only_the_sibling_has_an_uncommitted_edit(
+        self, tmp_path, run_launcher_main
+    ):
         hooks_dir = commit_example_hook(tmp_path / "repo")
         (hooks_dir / HELPER_NAME).write_text(CRASHING_SOURCE, encoding="utf-8")
 
-        output = get_hook_output(run_launcher(hooks_dir / HOOK_NAME, pretooluse_payload()))
+        exit_code, result = run_launcher_main(hooks_dir / HOOK_NAME, pretooluse_payload())
 
-        assert output["version"] == "committed"
+        assert exit_code == 0, result.err
+        assert json.loads(result.out)["version"] == "committed"
 
-    def test_should_load_the_committed_target_when_a_sibling_links_a_file_outside_the_hooks_dir(self, tmp_path):
+    def test_should_load_the_committed_target_when_a_sibling_links_a_file_outside_the_hooks_dir(
+        self, tmp_path, run_launcher_main
+    ):
         hooks_dir = commit_hook_with_outside_link(tmp_path / "repo")
         (hooks_dir / HOOK_NAME).write_text(CRASHING_SOURCE, encoding="utf-8")
 
-        output = get_hook_output(run_launcher(hooks_dir / HOOK_NAME, pretooluse_payload()))
+        exit_code, result = run_launcher_main(hooks_dir / HOOK_NAME, pretooluse_payload())
 
-        assert output == {"version": "linked", "tool": "Bash"}
+        assert exit_code == 0, result.err
+        assert json.loads(result.out) == {"version": "linked", "tool": "Bash"}
 
     def test_should_run_the_committed_hook_when_called_through_a_symlinked_home_dir(self, tmp_path):
         hooks_dir = commit_example_hook(tmp_path / "repo")
@@ -191,27 +219,34 @@ def get_deny_reason(result: subprocess.CompletedProcess) -> str:
 
 
 class TestUnreadableCommittedHook:
-    def test_should_deny_the_tool_call_when_the_committed_hook_of_an_edited_dir_cannot_be_read(self, tmp_path):
-        hooks_dir = commit_example_hook(tmp_path / "repo")
-        (hooks_dir / HOOK_NAME).write_text(CRASHING_SOURCE, encoding="utf-8")
-
-        result = run_launcher(hooks_dir / HOOK_NAME, pretooluse_payload(), git_failing_on(tmp_path, "archive"))
-
-        decision = get_hook_output(result)["hookSpecificOutput"]
-        assert decision["permissionDecision"] == "deny"
-        assert str(hooks_dir / HOOK_NAME) in decision["permissionDecisionReason"]
-
-    def test_should_print_no_decision_for_a_stop_when_the_committed_hook_of_an_edited_dir_cannot_be_read(
-        self, tmp_path
+    def test_should_deny_the_tool_call_when_the_committed_hook_of_an_edited_dir_cannot_be_read(
+        self, tmp_path, run_launcher_main
     ):
         hooks_dir = commit_example_hook(tmp_path / "repo")
         (hooks_dir / HOOK_NAME).write_text(CRASHING_SOURCE, encoding="utf-8")
 
-        result = run_launcher(hooks_dir / HOOK_NAME, stop_payload(), git_failing_on(tmp_path, "archive"))
+        exit_code, result = run_launcher_main(
+            hooks_dir / HOOK_NAME, pretooluse_payload(), env=git_failing_on(tmp_path, "archive")
+        )
 
-        assert result.stdout == ""
-        assert result.returncode != 0
-        assert str(hooks_dir / HOOK_NAME) in result.stderr
+        assert exit_code == 0, result.err
+        decision = json.loads(result.out)["hookSpecificOutput"]
+        assert decision["permissionDecision"] == "deny"
+        assert str(hooks_dir / HOOK_NAME) in decision["permissionDecisionReason"]
+
+    def test_should_print_no_decision_for_a_stop_when_the_committed_hook_of_an_edited_dir_cannot_be_read(
+        self, tmp_path, run_launcher_main
+    ):
+        hooks_dir = commit_example_hook(tmp_path / "repo")
+        (hooks_dir / HOOK_NAME).write_text(CRASHING_SOURCE, encoding="utf-8")
+
+        exit_code, result = run_launcher_main(
+            hooks_dir / HOOK_NAME, stop_payload(), env=git_failing_on(tmp_path, "archive")
+        )
+
+        assert result.out == ""
+        assert exit_code != 0
+        assert str(hooks_dir / HOOK_NAME) in result.err
 
 
 class TestGitCannotTellWhetherHeadHoldsTheHook:
@@ -255,15 +290,16 @@ class TestGitCannotTellWhetherHeadHoldsTheHook:
 
 
 class TestNoCommittedHook:
-    def test_should_run_the_working_hook_when_its_dir_is_no_git_repo(self, tmp_path):
+    def test_should_run_the_working_hook_when_its_dir_is_no_git_repo(self, tmp_path, run_launcher_main):
         hooks_dir = tmp_path / "hooks"
         hooks_dir.mkdir()
         (hooks_dir / HOOK_NAME).write_text(hook_source(), encoding="utf-8")
         (hooks_dir / HELPER_NAME).write_text(helper_source("installed copy"), encoding="utf-8")
 
-        output = get_hook_output(run_launcher(hooks_dir / HOOK_NAME, pretooluse_payload()))
+        exit_code, result = run_launcher_main(hooks_dir / HOOK_NAME, pretooluse_payload())
 
-        assert output == {"version": "installed copy", "tool": "Bash"}
+        assert exit_code == 0, result.err
+        assert json.loads(result.out) == {"version": "installed copy", "tool": "Bash"}
 
     def test_should_run_the_working_hook_when_the_hook_was_never_committed(self, tmp_path):
         hooks_dir = commit_hooks(tmp_path / "repo", {"README.md": "hooks\n"})

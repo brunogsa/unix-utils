@@ -21,6 +21,8 @@ They share one literal, "Output is being written to:
 <path>.", and that shared literal is what the hook keys on.
 """
 
+import importlib.util
+import io
 import json
 import os
 import subprocess
@@ -29,7 +31,8 @@ from pathlib import Path
 
 import pytest
 
-HOOK = Path(__file__).resolve().parent.parent / "check-uncollected-background-output.py"
+HOOKS_DIR = Path(__file__).resolve().parents[1]
+HOOK = HOOKS_DIR / "check-uncollected-background-output.py"
 
 # The hook is wired into settings.json as
 # `python3 ~/.claude/hooks/<name>.py`, and ~/.claude/hooks is a
@@ -40,7 +43,8 @@ HOOK = Path(__file__).resolve().parent.parent / "check-uncollected-background-ou
 # production.
 SYMLINK_HOOK = Path.home() / ".claude" / "hooks" / "check-uncollected-background-output.py"
 
-SETTINGS = Path(__file__).resolve().parent.parent.parent / "settings.json"
+AGENTS_CLI = HOOKS_DIR.parents[1] if HOOKS_DIR.name == "mutants" else HOOKS_DIR.parent
+SETTINGS = AGENTS_CLI / "settings.json"
 
 # The realistic values every fixture shares, taken from a
 # captured subagent transcript, so a path asserted in one case
@@ -168,23 +172,38 @@ def run_hook(hook_payload, hook=HOOK):
     )
 
 
-def decision_of(result):
+@pytest.fixture
+def run_hook_main(monkeypatch, capsys):
+    spec = importlib.util.spec_from_file_location("check-uncollected-background-output", HOOK)
+    assert spec is not None and spec.loader is not None
+    hook = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(hook)
+
+    def run(hook_payload):
+        monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(hook_payload)))
+        hook.main()
+        return capsys.readouterr()
+
+    return run
+
+
+def decision_of(stdout):
     """The .decision field of the hook's stdout, or "" when it
     printed nothing at all (its silent-allow shape)."""
-    if not result.stdout.strip():
+    if not stdout.strip():
         return ""
-    return json.loads(result.stdout)["decision"]
+    return json.loads(stdout)["decision"]
 
 
-def reason_of(result):
-    if not result.stdout.strip():
+def reason_of(stdout):
+    if not stdout.strip():
         return ""
-    return json.loads(result.stdout)["reason"]
+    return json.loads(stdout)["reason"]
 
 
 class TestBlocksAnUncollectedBackgroundJob:
     def test_should_block_the_stop_when_the_agent_backgrounded_a_command_itself_and_never_read_its_output(
-        self, tmp_path
+        self, tmp_path, run_hook_main
     ):
         transcript = write_transcript(
             tmp_path,
@@ -197,13 +216,13 @@ class TestBlocksAnUncollectedBackgroundJob:
             ],
         )
 
-        result = run_hook(payload(transcript))
+        result = run_hook_main(payload(transcript))
 
-        assert decision_of(result) == "block", result.stdout + result.stderr
-        assert SUITE_JOB_OUTPUT in reason_of(result)
+        assert decision_of(result.out) == "block", result.out + result.err
+        assert SUITE_JOB_OUTPUT in reason_of(result.out)
 
     def test_should_block_the_stop_when_the_harness_auto_backgrounded_a_foreground_command_on_timeout(
-        self, tmp_path
+        self, tmp_path, run_hook_main
     ):
         transcript = write_transcript(
             tmp_path,
@@ -219,12 +238,12 @@ class TestBlocksAnUncollectedBackgroundJob:
             ],
         )
 
-        result = run_hook(payload(transcript))
+        result = run_hook_main(payload(transcript))
 
-        assert decision_of(result) == "block", result.stdout + result.stderr
+        assert decision_of(result.out) == "block", result.out + result.err
 
     def test_should_block_when_the_only_read_of_the_output_path_happened_before_the_job_was_backgrounded(
-        self, tmp_path
+        self, tmp_path, run_hook_main
     ):
         transcript = write_transcript(
             tmp_path,
@@ -238,12 +257,12 @@ class TestBlocksAnUncollectedBackgroundJob:
             ],
         )
 
-        result = run_hook(payload(transcript))
+        result = run_hook_main(payload(transcript))
 
-        assert decision_of(result) == "block", result.stdout + result.stderr
+        assert decision_of(result.out) == "block", result.out + result.err
 
     def test_should_name_only_the_uncollected_job_when_a_sibling_background_job_was_collected(
-        self, tmp_path
+        self, tmp_path, run_hook_main
     ):
         transcript = write_transcript(
             tmp_path,
@@ -261,15 +280,15 @@ class TestBlocksAnUncollectedBackgroundJob:
             ],
         )
 
-        result = run_hook(payload(transcript))
-        reason = reason_of(result)
+        result = run_hook_main(payload(transcript))
+        reason = reason_of(result.out)
 
-        assert decision_of(result) == "block", result.stdout + result.stderr
+        assert decision_of(result.out) == "block", result.out + result.err
         assert PYTEST_JOB_OUTPUT in reason
         assert SUITE_JOB_OUTPUT not in reason
 
     def test_should_still_block_when_a_truncated_final_line_follows_the_backgrounded_job(
-        self, tmp_path
+        self, tmp_path, run_hook_main
     ):
         """A transcript still being written ends mid-line. That
         must not blind the guard to the complete lines before
@@ -287,9 +306,9 @@ class TestBlocksAnUncollectedBackgroundJob:
         with transcript.open("a", encoding="utf-8") as handle:
             handle.write('{"type": "assistant", "message": {"role": "assistant", "content": [{"typ')
 
-        result = run_hook(payload(transcript))
+        result = run_hook_main(payload(transcript))
 
-        assert decision_of(result) == "block", result.stdout + result.stderr
+        assert decision_of(result.out) == "block", result.out + result.err
 
     def test_should_block_the_same_way_when_invoked_through_the_home_hooks_symlink(
         self, tmp_path
@@ -307,12 +326,12 @@ class TestBlocksAnUncollectedBackgroundJob:
 
         result = run_hook(payload(transcript), hook=SYMLINK_HOOK)
 
-        assert decision_of(result) == "block", result.stdout + result.stderr
+        assert decision_of(result.stdout) == "block", result.stdout + result.stderr
 
 
 class TestBlockReasonNamesTheFix:
     @pytest.fixture
-    def reason(self, tmp_path):
+    def reason(self, tmp_path, run_hook_main):
         transcript = write_transcript(
             tmp_path,
             "block-reason",
@@ -323,7 +342,8 @@ class TestBlockReasonNamesTheFix:
                 ),
             ],
         )
-        return reason_of(run_hook(payload(transcript)))
+        result = run_hook_main(payload(transcript))
+        return reason_of(result.out)
 
     def test_should_tell_the_agent_the_output_is_a_plain_file_it_can_read_right_now(self, reason):
         assert "plain file" in reason
@@ -400,7 +420,7 @@ class TestIgnoresTextThatMerelyQuotesTheAnnouncement:
         assert result.returncode == 0
 
     def test_should_still_block_a_real_job_announced_among_quoted_ones(
-        self, tmp_path
+        self, tmp_path, run_hook_main
     ):
         """The discriminator must not be "any transcript that
         mentions the literal is exempt" -- a real job
@@ -423,11 +443,11 @@ class TestIgnoresTextThatMerelyQuotesTheAnnouncement:
             ],
         )
 
-        result = run_hook(payload(transcript))
+        result = run_hook_main(payload(transcript))
 
-        assert decision_of(result) == "block"
-        assert SUITE_JOB_OUTPUT in reason_of(result)
-        assert "<path>" not in reason_of(result)
+        assert decision_of(result.out) == "block"
+        assert SUITE_JOB_OUTPUT in reason_of(result.out)
+        assert "<path>" not in reason_of(result.out)
 
 
 class TestAllowsACollectedOrAbsentBackgroundJob:
