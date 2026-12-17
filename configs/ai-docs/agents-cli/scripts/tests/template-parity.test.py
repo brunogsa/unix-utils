@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-AGENTS_CLI = Path(__file__).resolve().parents[4]
+AGENTS_CLI = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(AGENTS_CLI / "scripts" / "plan_tasks"))
 
 import criterion_grammar as grammar
