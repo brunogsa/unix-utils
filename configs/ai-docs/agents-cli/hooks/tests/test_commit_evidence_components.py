@@ -80,6 +80,54 @@ def test_prose_paths_come_from_a_standalone_add_or_a_guarded_commit(commands, ex
     assert commit_paths.get_prose_call_paths(segments) == expected_paths
 
 
+UNSTAGE_PARSER_TEST = "git restore --staged tests/test_parser.py"
+
+
+@pytest.mark.parametrize(("command", "expected"), [
+    pytest.param(UNSTAGE_PARSER_TEST, (None, ["tests/test_parser.py"]), id="long-option"),
+    pytest.param(
+        "git -C repo restore -S -- 'tests/test parser.py' src/parser.py",
+        ("repo", ["tests/test parser.py", "src/parser.py"]),
+        id="short-option-in-named-repository",
+    ),
+    pytest.param("git restore --staged", (None, []), id="omitted-paths"),
+    pytest.param("git restore", None, id="omitted-option"),
+    pytest.param("git restore --worktree tests/test_parser.py", None, id="worktree-option"),
+    pytest.param("git add --staged tests/test_parser.py", None, id="other-subcommand"),
+    pytest.param(f"{UNSTAGE_PARSER_TEST} && git status", None, id="chained-command"),
+    pytest.param(f"{UNSTAGE_PARSER_TEST} # note", None, id="comment"),
+    pytest.param("git restore --staged 'unfinished", None, id="unclosed-quote"),
+])
+def test_unstage_parser_returns_repository_and_paths_for_a_single_index_restore(command, expected):
+    commit_paths = import_module("lib.tdd_commit_evidence.commit_paths")
+
+    assert commit_paths.get_unstaged_paths(command) == expected
+
+
+@pytest.mark.parametrize(("command", "may_skip_evidence"), [
+    pytest.param(UNSTAGE_PARSER_TEST, True, id="current-repository-without-hook"),
+    pytest.param("git -C repo restore -S src/parser.py", True, id="named-repository-without-hook"),
+    pytest.param("git -C hooked restore -S src/parser.py", False, id="named-repository-with-hook"),
+    pytest.param("git -C repo restore -S src/parser.py tests", False, id="file-and-directory"),
+    pytest.param("git restore --staged", False, id="no-paths"),
+    pytest.param("git restore --worktree tests/test_parser.py", False, id="worktree-option"),
+])
+def test_unstage_skips_red_evidence_for_literal_files_in_a_repository_without_restore_hooks(
+    tmp_path, monkeypatch, command, may_skip_evidence,
+):
+    commit_paths = import_module("lib.tdd_commit_evidence.commit_paths")
+    (tmp_path / "repo" / "tests").mkdir(parents=True)
+    (tmp_path / "hooked").mkdir()
+    hook_free_repositories = {str(tmp_path), str(tmp_path / "repo")}
+
+    def fires_program_in_repo(repo, subcommand):
+        return repo not in hook_free_repositories or subcommand != "restore"
+
+    monkeypatch.setattr(commit_paths, "fires_program_in_repo", fires_program_in_repo)
+
+    assert commit_paths.is_lone_unstage(command, str(tmp_path)) is may_skip_evidence
+
+
 def test_dependency_loader_reports_an_unloadable_artifact(tmp_path):
     dependencies = import_module("lib.tdd_commit_evidence.dependencies")
 
