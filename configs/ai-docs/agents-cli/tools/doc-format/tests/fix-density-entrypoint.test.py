@@ -31,6 +31,14 @@ def test_applies_distinct_caps_to_prose_and_bullets(density_fixer, tmp_path):
     assert document.read_text(encoding="utf-8") == f"{line}\n\n- {first}\n  - {second}\n"
 
 
+def test_applies_bullet_word_and_character_limits_to_gap_repairs(density_fixer, tmp_path):
+    document = tmp_path / "notes.md"
+    document.write_text("- Send the update.\n- Ask for a copy.\n- Done.\n", encoding="utf-8")
+
+    assert density_fixer.main(["--bullet-chars", "40", "--bullet-words", "6", str(document)]) == 0
+    assert document.read_text(encoding="utf-8") == "- Send the update.\n- Ask for a copy.\n\n- Done.\n"
+
+
 def test_splits_only_new_lines_and_keeps_a_preexisting_violation(density_fixer, fixer, monkeypatch):
     checkout = fixer.new_repo("doc-density")
     original = "Old wording still exceeds the limit\n"
