@@ -25,7 +25,8 @@ from pathlib import Path
 
 import pytest
 
-HARNESS_DIR = Path(__file__).resolve().parent.parent
+PROBES_DIR = Path(__file__).resolve().parent
+HARNESS_DIR = PROBES_DIR.parent.parent if PROBES_DIR.name == "mutants" else PROBES_DIR.parent
 SCRIPTS_DIR = HARNESS_DIR / "scripts"
 RUN_TMUX_PROMPT = SCRIPTS_DIR / "run-tmux-prompt.py"
 
@@ -121,9 +122,8 @@ def open_codex_window(work_dir, extra_args=(), env=None,
     return result.stdout.strip()
 
 
-@contextmanager
-def codex_session(*codex_args, work_dir=None, prefix="probe-session-",
-                  env=None, command="codex"):
+def _codex_session(*codex_args, work_dir=None, prefix="probe-session-",
+                   env=None, command="codex"):
     """Yield (pane, work_dir) for a fresh window.
 
     A work_dir the caller passes stays the caller's to remove;
@@ -139,6 +139,9 @@ def codex_session(*codex_args, work_dir=None, prefix="probe-session-",
         subprocess.run(["tmux", "kill-pane", "-t", pane], check=False)
         if owned:
             shutil.rmtree(work_dir, ignore_errors=True)
+
+
+codex_session = contextmanager(_codex_session)
 
 
 def git(work_dir, *args):
