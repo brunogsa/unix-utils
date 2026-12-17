@@ -652,6 +652,22 @@ def test_is_unknown_when_psutil_cannot_be_imported(headroom, monkeypatch):
     assert session.out[0].startswith('HEADROOM=UNKNOWN reason="psutil is not importable')
 
 
+def test_should_name_running_the_script_by_its_path_when_psutil_is_not_importable(headroom, monkeypatch):
+    # `python3 <path>` bypasses the uv shebang that installs
+    # psutil; an agent read the bare import error as "cannot
+    # run here" and skipped the headroom check.
+    session = Session(headroom)
+    monkeypatch.setitem(sys.modules, "psutil", None)
+    status = session.run([], system_machine(headroom, session))
+    assert (status, len(session.out)) == (2, 1)
+    shape = re.fullmatch(r'HEADROOM=UNKNOWN reason="(psutil is not importable[^"]*)"', session.out[0])
+    assert shape is not None, session.out[0]
+    reason = shape.group(1)
+    assert "by its path" in reason, reason
+    assert "uv run --script" in reason, reason
+    assert "python3" in reason, reason
+
+
 def test_is_unknown_naming_the_platform_when_it_is_neither_linux_nor_macos(headroom):
     session = Session(headroom)
     status = session.run([], system_machine(headroom, session, platform="freebsd14"))
