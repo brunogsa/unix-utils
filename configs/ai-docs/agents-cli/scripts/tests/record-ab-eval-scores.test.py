@@ -312,7 +312,7 @@ class TestScoreRecording:
         assert captured.err == ""
         scores = read_scores(pack)
         assert scores["X"]["comprehension_correct"] == scores["X"]["comprehension_total"] == 9
-        assert scores["X"]["readers"][0] == {"tokens": 0, "tool_calls": 0}
+        assert scores["X"]["readers"] == [{"tokens": 0, "tool_calls": 0}, {"tokens": 51907, "tool_calls": 42}]
         assert scores["Y"]["comprehension_correct"] == 0
         assert scores["Y"]["comprehension_total"] == 8
 
@@ -344,16 +344,69 @@ class TestScoreRecording:
         assert f"{missing}: cannot read:" in captured.err
         assert not (pack / "scores.json").exists()
 
-    def test_reports_a_missing_required_verdict_option(self, tmp_path, capsys, record_main):
-        pack = write_pack(tmp_path)
+    @pytest.mark.parametrize("supplied, missing", [
+        pytest.param("--verdict-x", "--verdict-y", id="missing-y"),
+        pytest.param("--verdict-y", "--verdict-x", id="missing-x"),
+    ])
+    def test_reports_a_missing_required_verdict_option(self, tmp_path, capsys, record_main, supplied, missing):
+        pack = tmp_path / "pack"
         verdict = write_verdict(tmp_path, "verdict.md", VERDICT_WITH_NO_FINDINGS)
 
-        assert record_main([str(pack), "--verdict-x", str(verdict)]) == 1
+        assert record_main([str(pack), supplied, str(verdict)]) == 1
 
         captured = capsys.readouterr()
         assert captured.out == ""
-        assert "--verdict-y" in captured.err
+        assert f"the following arguments are required: {missing}" in captured.err
         assert "See --help." in captured.err
+        assert not (pack / "scores.json").exists()
+
+    def test_standalone_help_explains_the_blind_recording_contract(self, capsys, record_main):
+        assert record_main(["--help"]) == 0
+
+        captured = capsys.readouterr()
+        assert captured.err == ""
+        assert "Record one blind A/B eval pack's scores" in captured.out
+        assert "Never reads <pack>/key.json" in captured.out
+        assert "--effort X-1=<tokens>,<tool_calls>" in captured.out
+
+    def test_refuses_help_mixed_with_recording_arguments(self, tmp_path, capsys, record_main):
+        pack = write_pack(tmp_path)
+        verdict = write_verdict(tmp_path, "verdict.md", VERDICT_WITH_NO_FINDINGS)
+
+        assert record_main([*record_arguments(pack, verdict, verdict), "--help"]) == 1
+
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "unrecognized arguments: --help" in captured.err
+        assert not (pack / "scores.json").exists()
+
+    @pytest.mark.parametrize("efforts, diagnostic", [
+        pytest.param((), "--effort missing for reader X-1, X-2, Y-1, Y-2", id="no-effort"),
+        pytest.param(
+            (*DEFAULT_EFFORTS, "Y-2=51000,30"),
+            "--effort Y-2 must be given once; it is repeated",
+            id="duplicate-reader",
+        ),
+        pytest.param(
+            ("X-1=48213,37=41", *DEFAULT_EFFORTS[1:]),
+            "--effort 'X-1=48213,37=41' must read <reader>=<tokens>,<tool_calls> with non-negative integers",
+            id="extra-equals-sign",
+        ),
+        pytest.param(
+            ("Z-1=48213,37", *DEFAULT_EFFORTS[1:]),
+            "--effort 'Z-1=48213,37': reader 'Z-1' must be one of X-1, X-2, Y-1, Y-2",
+            id="unknown-reader",
+        ),
+    ])
+    def test_refuses_invalid_reader_effort_with_a_diagnostic(self, tmp_path, capsys, record_main, efforts, diagnostic):
+        pack = write_pack(tmp_path)
+        verdict = write_verdict(tmp_path, "verdict.md", VERDICT_WITH_NO_FINDINGS)
+
+        assert record_main(record_arguments(pack, verdict, verdict, efforts)) == 1
+
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert captured.err.strip() == diagnostic
         assert not (pack / "scores.json").exists()
 
     def test_refuses_to_write_scores_through_a_dangling_link(self, tmp_path, capsys, record_main):
