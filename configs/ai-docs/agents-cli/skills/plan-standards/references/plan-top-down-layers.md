@@ -1,6 +1,6 @@
 # Top-down TDD mode in a plan
 
-Read this when the plan's header line reads `tdd-mode: top-down`. A `tdd-mode: bottom-up` plan, the default, skips it and deletes the template's `Layers per slice` part. A bottom-up plan still groups each TDD task's units by layer, innermost first, per `plan-tasks-and-appendix.md`.
+Read this when the plan's header line reads `tdd-mode: top-down`. A `tdd-mode: bottom-up` plan, the default, skips it and has no `Layers per slice` part. A bottom-up plan still groups each TDD task's units by layer, innermost first, per `plan-tasks-and-appendix.md`.
 
 The user picks the mode in the to-plan interview. Bottom-up stays the default until an A/B eval decides between the two modes.
 
@@ -10,6 +10,9 @@ The user picks the mode in the to-plan interview. Bottom-up stays the default un
   - Why: implement reads this one line to pick its dispatch flow, so any other spelling falls back to bottom-up.
 
 ## Layers per slice
+
+- Write the plan's `## Layers per slice` section right after its `## General Flow` section, only in a top-down plan; the template has no such section.
+  - Why: implement's top-down dispatch reads the slices from this one section, so a plan without it leaves implement nothing to run.
 
 The plan-writer infers the layers of each slice from the code the slice touches; the user does not list them.
 
