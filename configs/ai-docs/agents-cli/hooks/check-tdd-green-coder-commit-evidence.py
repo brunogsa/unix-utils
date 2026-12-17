@@ -50,7 +50,8 @@
 # Output from any other runner is denied too, since no failure
 # can be read off it.
 #
-# Before GREEN, a RED commit of tests plus stubs passes.
+# Why only tdd-red-verifier makes the RED commit:
+# skills/test-driven-development/references/three-step-dispatch.md
 #
 # It must be a guard chain that stages a test file, stages only
 # literal files inside its repo, holds no file changed after the
@@ -477,7 +478,26 @@ def get_run_problem(payload: dict, command: str, cwd: str | None) -> str | None:
     )
     if problem is None and payload.get("agent_type") == red_proof.RED_VERIFIER_AGENT_TYPE:
         captured_evidence.record_verifier_stamped_red_pins(evidence_path, records)
+    if problem is None and payload.get("agent_type") == report_files.AGENT_TYPE:
+        return get_green_step_problem(evidence_path, records)
     return problem
+
+
+def get_green_step_problem(evidence_path: Path, records: list[dict]) -> str | None:
+    own_proof_kinds = {kind for kind, _digest in capture_calls.get_capture_windows(records)}
+    if own_proof_kinds & set(evidence_entries.PROOF_KINDS):
+        return (
+            f"this run captured its own RED or NEVER-RED entry in {evidence_path}, but RED belongs to "
+            f"{red_proof.RED_VERIFIER_AGENT_TYPE}: the GREEN step runs only after the verifier's RED commit "
+            "and captures GREEN alone"
+        )
+    text = evidence_path.read_text(encoding="utf-8", errors="replace")
+    if evidence_entries.get_closing_green(evidence_entries.get_entries(text)) is None:
+        return (
+            f"{evidence_path} holds no GREEN entry after its latest RED entry, and only "
+            f"{red_proof.RED_VERIFIER_AGENT_TYPE} makes the RED commit; capture GREEN before committing"
+        )
+    return None
 
 
 def is_gated_agent_call(payload: dict | None) -> TypeGuard[dict]:
