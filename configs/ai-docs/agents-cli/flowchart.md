@@ -1079,7 +1079,6 @@ flowchart TB
     n12["commit-standards"]
     n13["doc-standards"]
     n14["agents-md-standards"]
-    n15["personal-format"]
     n1 -->|"Use the shared description-writing rules"| n2
     n1 -->|"Use the shared dispatch contract"| n3
     n2 -->|"Hand dispatch jobs to the shared workflow"| n3
@@ -1373,7 +1372,6 @@ flowchart TB
     n1["offload-tasklist"]
     n2[["tasklist-sweeper"]]
     n3["import-tasklist"]
-    n4["personal-format"]
     n5[["comment-format-fixer"]]
     n6[["markdown-standards-fixer"]]
     n7["doc-standards"]
@@ -1383,8 +1381,6 @@ flowchart TB
     n11["check-spec-and-plan"]
     n1 -->|"Dispatches to deduplicate and renumber saved work"| n2
     n3 -->|"Dispatches to remove imported entries"| n2
-    n4 -->|"Dispatches approved source comment fixes"| n5
-    n4 -->|"Dispatches approved Markdown fixes"| n6
     n5 -->|"Reads rules for retained comments"| n7
     n6 -->|"Reads safe prose rewrite rules"| n7
     n7 -->|"Dispatches to verify and retarget rule citations"| n6
