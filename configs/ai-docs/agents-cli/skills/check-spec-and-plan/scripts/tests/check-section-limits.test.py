@@ -1,20 +1,16 @@
-"""Blackbox CLI tests for check-section-limits.py.
-
-Fixtures: none on disk. Each test writes a spec or plan to
-tmp_path from the builders below.
-
-Usage:
-  ./run-tests.py configs/ai-docs/agents-cli/skills/\
-check-spec-and-plan/scripts/tests/check-section-limits.test.py
-"""
-
+import importlib.util
 import subprocess
 import sys
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).parent.parent / "check-section-limits.py"
+SCRIPTS = Path(__file__).resolve().parents[1]
+CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
+SCRIPT = SCRIPTS / "check-section-limits.py"
+CLI_SCRIPT = CHECKOUT_SCRIPTS / SCRIPT.name
 
 FOUR_PARAGRAPHS = [
     "The sync merges two contracts into one offer.",
@@ -53,15 +49,27 @@ def bullets(count):
 
 def run_gate(tmp_path, body):
     doc = tmp_path / "doc.md"
-    doc.write_text(body)
-    return subprocess.run([sys.executable, str(SCRIPT), str(doc)], capture_output=True, text=True)
+    doc.write_text(body, encoding="utf-8")
+    spec = importlib.util.spec_from_file_location("check-section-limits", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    checker = importlib.util.module_from_spec(spec)
+    checker.__file__ = str(CLI_SCRIPT)
+    spec.loader.exec_module(checker)
+    arguments = [str(doc)]
+    with redirect_stdout(StringIO()) as stdout, redirect_stderr(StringIO()) as stderr:
+        status = checker.main(arguments)
+    return subprocess.CompletedProcess(arguments, status, stdout.getvalue(), stderr.getvalue())
 
 
 # Happy cases
 
 
 def test_should_pass_a_spec_within_every_section_limit_and_print_each_sections_measured_counts(tmp_path):
-    result = run_gate(tmp_path, spec_doc("Background and Context", "One two three four five."))
+    doc = tmp_path / "doc.md"
+    doc.write_text(spec_doc("Background and Context", "One two three four five."), encoding="utf-8")
+    result = subprocess.run(
+        [sys.executable, str(CLI_SCRIPT), str(doc)], capture_output=True, text=True
+    )
 
     assert result.returncode == 0
     assert "Executive Summary: 4 paragraphs" in result.stdout
@@ -214,7 +222,7 @@ def test_should_fail_a_plan_whose_technical_facts_section_holds_257_words_printi
 
 def test_should_exit_2_on_a_missing_document(tmp_path):
     result = subprocess.run(
-        [sys.executable, str(SCRIPT), str(tmp_path / "absent.md")], capture_output=True, text=True
+        [sys.executable, str(CLI_SCRIPT), str(tmp_path / "absent.md")], capture_output=True, text=True
     )
 
     assert result.returncode == 2
