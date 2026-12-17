@@ -1,3 +1,5 @@
+import importlib.util
+import io
 import json
 import os
 import shutil
@@ -78,6 +80,24 @@ def run_gate(child_process_env):
     return run
 
 
+@pytest.fixture
+def run_gate_in_process(workspace, monkeypatch, capsys):
+    monkeypatch.syspath_prepend(str(HOOKS_DIR))
+    monkeypatch.chdir(workspace)
+    spec = importlib.util.spec_from_file_location("check-spec-and-plan-coverage", GATE)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    monkeypatch.setattr(module, "__file__", str(hook_copy(workspace, GATE.name)))
+
+    def run():
+        code = module.main([], stdin=io.BytesIO(b"{}"))
+        output = capsys.readouterr()
+        return subprocess.CompletedProcess([], code, output.out, output.err)
+
+    return run
+
+
 def reason_of(result):
     decision = json.loads(result.stdout)
     assert decision["decision"] == "block"
@@ -135,12 +155,12 @@ class TestCoverageDriftBlock:
             "\n" + RECONCILE_RULES
         )
 
-    def test_itemizes_each_drifting_plan_in_name_order_and_skips_a_clean_one(self, workspace, run_gate):
+    def test_itemizes_each_drifting_plan_in_name_order_and_skips_a_clean_one(self, workspace, run_gate_in_process):
         for slug in ("zeta", "alpha", "mid"):
             write_doc(workspace, f"plan_{slug}.md", "## Test Design\n")
         install_checker(workspace, '[ "$2" = plan_mid.md ] && exit 0\necho "drift in $2" >&2\nexit 1\n')
 
-        reason = reason_of(run_gate(workspace))
+        reason = reason_of(run_gate_in_process())
 
         assert "- plan_alpha.md:\ndrift in plan_alpha.md\n- plan_zeta.md:\ndrift in plan_zeta.md\n\nHow" in reason
         assert "plan_mid.md" not in reason
@@ -151,11 +171,11 @@ class TestCoverageDriftBlock:
 
         assert "Missing planned test" in reason_of(run_gate(workspace))
 
-    def test_checks_a_plan_that_opens_its_criteria_under_a_testable_acceptance_criteria_heading(self, workspace, run_gate):
+    def test_checks_a_plan_that_opens_its_criteria_under_a_testable_acceptance_criteria_heading(self, workspace, run_gate_in_process):
         write_doc(workspace, "plan_sample.md", "# Plan\n\n## Testable Acceptance Criteria\n")
         recording_checker(workspace)
 
-        assert "Missing planned test" in reason_of(run_gate(workspace))
+        assert "Missing planned test" in reason_of(run_gate_in_process())
 
     def test_still_blocks_naming_the_plan_when_the_checker_reports_drift_without_diagnostics(self, workspace, run_gate):
         write_doc(workspace, "plan_sample.md", "## Test Design\n")
@@ -181,11 +201,11 @@ class TestStopsThatAreAllowed:
                                            "##\nNotes on the test design follow later.\n"],
                              ids=["test design only as an h3", "no test design heading",
                                   "bare h2 marker line above a test design mention"])
-    def test_skips_an_informal_plan_without_an_h2_test_design_heading(self, workspace, run_gate, plan_text):
+    def test_skips_an_informal_plan_without_an_h2_test_design_heading(self, workspace, run_gate_in_process, plan_text):
         write_doc(workspace, "plan_sample.md", plan_text)
         recording_checker(workspace)
 
-        assert_silent(run_gate(workspace))
+        assert_silent(run_gate_in_process())
         assert not (workspace / "arguments").exists()
 
     @pytest.mark.parametrize("status", [0, 2], ids=["clean coverage", "checker cannot run"])
