@@ -139,6 +139,43 @@ def test_rejects_explicit_git_invocations_outside_the_listed_forms(repo, vendor_
     assert_blocked(run_hook(command, repo, vendor_payload))
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param("git mv sync.py sync_orders.py", id="rename one file"),
+        pytest.param("git -C /some/dir mv sync.py archive/", id="move into a folder with -C"),
+        pytest.param("git mv sync.py orders.py archive/", id="move several files into a folder"),
+        pytest.param("git mv -- -draft.md notes.md", id="source after -- that starts with a dash"),
+    ],
+)
+def test_allows_renaming_or_moving_tracked_files_with_git_mv(repo, command):
+    assert_allowed(run_hook(command, repo))
+
+
+@pytest.mark.parametrize("option", ["-f", "--force", "-fv"])
+def test_blocks_a_forced_git_mv_because_it_can_overwrite_an_existing_destination(repo, option):
+    result = run_hook(f"git mv {option} sync.py sync_orders.py", repo)
+    assert_blocked(result)
+    assert "overwrite" in result.stderr, result.stderr
+
+
+@pytest.mark.parametrize("command", ["git mv", "git mv sync.py", "git mv -- sync.py"])
+def test_blocks_a_git_mv_missing_its_source_or_destination(repo, command):
+    assert_blocked(run_hook(command, repo))
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param(f"git mv sync.py sync_orders.py && {COMMIT}", id="rename then commit"),
+        pytest.param(f"{DIFF_CHECK} && git mv sync.py sync_orders.py && {COMMIT}", id="rename as a chain staging step"),
+        pytest.param("git mv sync.py sync_orders.py; git status", id="rename then a semicolon"),
+    ],
+)
+def test_blocks_git_mv_chained_with_another_command(repo, command):
+    assert_blocked(run_hook(command, repo))
+
+
 def test_allows_a_feature_push_with_a_full_oid_lease_for_the_same_destination(repo):
     oid = "ab0917cd" * 5
     refs = "refs/heads/feature-x:refs/heads/feature-x"
