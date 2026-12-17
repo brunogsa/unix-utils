@@ -162,6 +162,28 @@ def test_it_should_fail_when_the_only_model_is_inside_a_nested_array(tmp_path):
     assert result.stderr.strip() != ""
 
 
+def test_prices_a_model_with_an_escaped_quote_and_whitespace_in_its_tier(tmp_path):
+    catalog_path = write_catalog(
+        tmp_path,
+        rb'{tier_a: {input:3,output:15}},models:[{id:"model-\"quote",pricing:"tier_a"}]',
+    )
+
+    result = run_extractor(catalog_path)
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout)['model-"quote']["input"] == pytest.approx(3e-6)
+
+
+def test_reports_an_unterminated_catalog_when_a_quoted_value_never_closes(tmp_path):
+    catalog_path = write_catalog(tmp_path, b'{tier_a:{input:3,label:"incomplete}}')
+
+    result = run_extractor(catalog_path)
+
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert "unterminated '{' starting at offset 0" in result.stderr
+
+
 def resolve_installed_claude_binary():
     """The realpath of the installed `claude` binary this dev
     machine runs, or None when no such binary can be found -
