@@ -247,7 +247,9 @@ def estimate_javascript_file(tree, path, ranges, deadline, tools=StrykerTools())
         started = tools.clock()
         result = _write_config_and_run_stryker(tree, path, {**config, "dryRunOnly": True}, deadline, tools.run)
         test_seconds = tools.clock() - started
-    if not result.killed and result.returncode != 0:
+    if result.killed:
+        raise ToolError(f"Stryker dry run on {path} exceeded the mutation deadline")
+    if result.returncode != 0:
         output = (result.stdout + result.stderr).strip()
         raise ToolError(f"Stryker dry run failed on {path}: {output}")
     counted = STRYKER_INSTRUMENTED_LINE.search(result.stdout + result.stderr)

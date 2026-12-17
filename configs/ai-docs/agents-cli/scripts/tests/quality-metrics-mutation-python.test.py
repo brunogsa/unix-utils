@@ -564,12 +564,13 @@ class FakePytestRun:
     """Stands in for `run_until` running the related tests:
     records each call and ends with `returncode`."""
 
-    def __init__(self, returncode=0, stdout="2 passed in 0.31s\n"):
-        self.calls, self.returncode, self.stdout = [], returncode, stdout
+    def __init__(self, returncode=0, stdout="2 passed in 0.31s\n", *, killed=False):
+        self.calls = []
+        self.result = DeadlineResult(killed=killed, returncode=returncode, stdout=stdout)
 
     def __call__(self, command, deadline, cwd, env):
         self.calls.append((command, Path(cwd)))
-        return DeadlineResult(killed=False, returncode=self.returncode, stdout=self.stdout)
+        return self.result
 
 
 @pytest.fixture
@@ -636,6 +637,10 @@ class TestMutmutEstimate:
     def test_raises_a_tool_error_quoting_pytest_when_the_related_tests_fail(self, python_estimate):
         with pytest.raises(ToolError, match="1 failed"):
             python_estimate(FakePytestRun(returncode=1, stdout="E   assert 150 == 140\n1 failed in 0.20s\n"))
+
+    def test_rejects_the_baseline_when_the_related_tests_hit_the_deadline(self, python_estimate):
+        with pytest.raises(ToolError, match=r"pkg/price\.py.*deadline"):
+            python_estimate(FakePytestRun(returncode=None, stdout=".", killed=True))
 
 
 def fixed_python_estimate(test_seconds, mutants):

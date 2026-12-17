@@ -22,7 +22,7 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 import pytest
 
 from quality_metrics.cannot_run import cannot_run_ask
-from quality_metrics.deadline import run_until
+from quality_metrics.deadline import DeadlineResult, run_until
 from quality_metrics.deferred import DEFERRED_LABEL
 from quality_metrics.mutation import (
     STRYKER,
@@ -753,12 +753,13 @@ class FakeStrykerDryRun:
     """Stands in for `run_until` running Stryker's dry run:
     keeps the config it was given and prints `stdout`."""
 
-    def __init__(self, stdout, returncode=0):
-        self.stdout, self.returncode, self.config = stdout, returncode, None
+    def __init__(self, stdout, returncode=0, *, killed=False):
+        self.config = None
+        self.result = DeadlineResult(killed=killed, returncode=returncode, stdout=stdout)
 
     def __call__(self, command, deadline, cwd, env):
         self.config = json.loads(Path(command[2]).read_text())
-        return type("R", (), {"killed": False, "returncode": self.returncode, "stdout": self.stdout, "stderr": ""})()
+        return self.result
 
 
 @pytest.fixture
@@ -766,9 +767,9 @@ def estimate_in_workspace(tmp_path):
     """Estimates core/src/discount.ts lines 2-4 with a fake
     Stryker printing `stdout`, under a clock reading 10.0 s
     then 13.5 s; returns the fake and the estimate."""
-    def run(stdout, returncode=0):
+    def run(stdout, returncode=0, *, killed=False):
         tree = write_tree(tmp_path / "tree", {**WORKSPACE_FILES, "core/src/discount.ts": ESTIMATED_SOURCE})
-        fake = FakeStrykerDryRun(stdout, returncode)
+        fake = FakeStrykerDryRun(stdout, returncode, killed=killed)
         readings = iter([10.0, 13.5])
         tools = StrykerTools(
             list_tests=lambda tree, path: [str(tree / "core/test/discount.spec.ts")], run=fake,
@@ -810,3 +811,9 @@ class TestStrykerEstimate:
     def test_raises_a_tool_error_quoting_stryker_when_the_dry_run_fails(self, estimate_in_workspace):
         with pytest.raises(ToolError, match="Initial test run failed"):
             estimate_in_workspace("12:00:05 (4242) ERROR DryRunExecutor Initial test run failed.\n", returncode=1)
+
+    def test_rejects_the_baseline_when_the_dry_run_hits_the_deadline(self, estimate_in_workspace):
+        partial_output = "12:00:02 (4242) INFO Instrumenter Instrumented 1 source file(s) with 14 mutant(s)\n"
+
+        with pytest.raises(ToolError, match=r"core/src/discount\.ts.*deadline"):
+            estimate_in_workspace(partial_output, returncode=None, killed=True)

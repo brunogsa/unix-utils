@@ -446,7 +446,9 @@ def estimate_python_file(tree, path, ranges, deadline, tools=MutmutTools()):
     started = tools.clock()
     outcome = tools.run(command, deadline, folder, None)
     test_seconds = tools.clock() - started
-    if not outcome.killed and outcome.returncode != 0:
+    if outcome.killed:
+        raise ToolError(f"the tests of {path} exceeded the mutation deadline")
+    if outcome.returncode != 0:
         output = (outcome.stdout + outcome.stderr).strip()
         raise ToolError(f"the tests of {path} failed before mutation: {output}")
     mutants, mutant_source = line_estimate(
