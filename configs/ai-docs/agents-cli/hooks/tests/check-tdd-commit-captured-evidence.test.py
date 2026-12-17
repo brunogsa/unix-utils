@@ -918,6 +918,20 @@ class TestProseOnlyCommitRunInAnotherDir:
 
 ASSERTION_FAILURES = {
     "pytest": ASSERTION_FAILURE_OUTPUT,
+    "pytest -q": (
+        "F....................                                                    [100%]\n"
+        "=================================== FAILURES ===================================\n"
+        "____________________________________ test_y ____________________________________\n"
+        "\n"
+        "    def test_y():\n"
+        ">       assert 1 == 2\n"
+        "E       assert 1 == 2\n"
+        "\n"
+        "tests/test_x.py:2: AssertionError\n"
+        "=========================== short test summary info ============================\n"
+        "FAILED tests/test_x.py::test_y - assert 1 == 2\n"
+        "1 failed, 20 passed in 7.66s\n"
+    ),
     "jest": (
         " FAIL  src/parser.test.ts\n  ● parseAmount › parses a negative amount\n\n"
         "    expect(received).toBe(expected) // Object.is equality\n\n"

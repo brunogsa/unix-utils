@@ -438,6 +438,16 @@ EARLY_FAILURES = {
         PYTEST_COLLECTION_ERROR + "ImportError while importing test module '/repo/tests/test_parser.py'.\n"
         "E   ModuleNotFoundError: No module named 'parser'\n" + PYTEST_ERROR_SUMMARY
     ),
+    ("pytest -q", "import"): (
+        "\n==================================== ERRORS ====================================\n"
+        "_______________________ ERROR collecting tests/test_x.py _______________________\n"
+        "ImportError while importing test module '/repo/tests/test_x.py'.\n"
+        "E   ModuleNotFoundError: No module named 'x'\n"
+        "=========================== short test summary info ============================\n"
+        "ERROR tests/test_x.py\n"
+        "!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n"
+        "1 error in 0.12s\n"
+    ),
     ("pytest", "syntax"): (
         PYTEST_COLLECTION_ERROR + 'E     File "/repo/parser.py", line 3\n'
         "E       def parse_amount(text)\nE   SyntaxError: expected ':'\n" + PYTEST_ERROR_SUMMARY
