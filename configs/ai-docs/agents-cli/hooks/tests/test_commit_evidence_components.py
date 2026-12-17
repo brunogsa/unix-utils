@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from importlib import import_module
 from pathlib import Path
 from shlex import split
+from subprocess import CompletedProcess
 
 import pytest
 
@@ -179,3 +180,54 @@ def test_the_shell_reader_preserves_quoted_words_across_chain_steps():
         ["git", "add", "two words.py"], ["git", "status"],
     ]
     assert shell_words.get_chain_segments("git add 'unterminated && git status") is None
+
+
+def test_vouches_for_an_unstamped_red_entry_using_the_named_checkout(tmp_path, monkeypatch):
+    captured_evidence = import_module("lib.tdd_commit_evidence.captured_evidence")
+    red_proof = captured_evidence.red_proof
+    test_file = "tests/test_parser.py"
+    test_path = tmp_path / "repo" / test_file
+    test_path.parent.mkdir(parents=True)
+    test_path.touch()
+    digest = "1" * 64
+    entry = (
+        "=== RED 2026-11-16T11:18:55Z ===\n"
+        f"pytest {test_file}\nlog-sha256: {digest}\nexit: 1\n"
+    )
+    evidence_path = tmp_path / "evidence.md"
+    evidence_path.write_text(entry, encoding="utf-8")
+    log_path = tmp_path / "red.txt"
+    pin_dir = tmp_path / "pins"
+    pin_dir.mkdir(mode=0o700)
+    pin_file = pin_dir / "red-pins.txt"
+    pin_file.write_text(f"{digest}\t{log_path}\n", encoding="utf-8")
+    pin_file.chmod(0o600)
+    monkeypatch.setenv("AGENT_CLI_TDD_RED_PIN_DIR", str(pin_dir))
+    monkeypatch.setattr(red_proof, "RAW_LOG_ROOT", tmp_path)
+    committed_at = datetime(2026, 11, 16, 11, 19, tzinfo=timezone.utc)
+    history = (
+        f"\x1e{int(committed_at.timestamp())}\ntest: pin parser proof\n\n"
+        f"RED output: {log_path}\nRED sha256: {digest}\n\x00\n\n{test_file}\n"
+    )
+
+    def git_log(cwd, *args):
+        return CompletedProcess(["git", "-C", cwd, *args], 0, stdout=history)
+
+    monkeypatch.setattr(captured_evidence, "run_git", git_log)
+    command = f"git -C repo commit -m 'test: commit parser' -- {test_file}"
+
+    assert captured_evidence.get_vouched_red_logs(evidence_path, [], command, str(tmp_path)) == {
+        entry: red_proof.RedVouch(str(log_path), committed_at),
+    }
+
+
+@pytest.mark.parametrize(("words", "names_git_config"), [
+    pytest.param([".{g,x}it/config"], True, id="comma-separated-choices"),
+    pytest.param([".{f..h}it/config"], True, id="character-range"),
+    pytest.param([".{gx}it/config"], False, id="literal-braces"),
+    pytest.param(["setopt", "BRACE_CCL", ";", ".{gx}it/config"], True, id="character-class-option"),
+])
+def test_git_config_path_expansion_depends_on_brace_syntax(words, names_git_config):
+    command_screen = import_module("lib.tdd_commit_evidence.command_screen")
+
+    assert command_screen.names_config_path(words) is names_git_config
