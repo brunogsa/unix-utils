@@ -261,6 +261,24 @@ class TestClassifyConversionCorner(_TempDirTestCase):
 
 
 class TestClassifyConversionFailure(_TempDirTestCase):
+    def test_names_the_missing_script_without_printing_a_classification(self):
+        path = self._tmp() / "missing.sh"
+
+        result = _run(path)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(result.stderr.strip(), f"error: no such file: {path}")
+
+    def test_names_the_missing_tree_without_printing_a_classification(self):
+        path = self._tmp() / "missing"
+
+        result = _run("--tree", path)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, "")
+        self.assertEqual(result.stderr.strip(), f"error: no such directory: {path}")
+
     def test_should_exit_non_zero_when_a_scripts_requires_npm_header_names_no_npm_package_or_carries_an_empty_stdlib_gap(self):
         tmp_path = self._tmp()
         no_package = _write_script(tmp_path, "no-package.sh", [
