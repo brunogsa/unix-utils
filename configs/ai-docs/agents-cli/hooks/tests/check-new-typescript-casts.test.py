@@ -367,5 +367,40 @@ class TextScanFallbackTestCase(TypeCastGuardTestCase):
             env_overrides={ESLINT_OVERRIDE_VARIABLE: str(self.tmp / "no-such-eslint")})
 
 
+def test_eslint_runs_the_cast_rule_with_inline_configuration_disabled(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(HOOK.parent))
+    spec = importlib.util.spec_from_file_location("hooks.check-new-typescript-casts", HOOK)
+    assert spec is not None and spec.loader is not None
+    hook = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(hook)
+
+    node_tools = tmp_path / "node-tools"
+    config_path = tmp_path / "eslint.config.mjs"
+    source_path = tmp_path / "invoice.ts"
+    source = "export const invoice = input as Invoice;\n"
+    rule = "@typescript-eslint/consistent-type-assertions"
+    message = {"ruleId": rule, "line": 1}
+    response = subprocess.CompletedProcess([], 1, json.dumps([{"messages": [message]}]))
+    monkeypatch.delenv(ESLINT_OVERRIDE_VARIABLE, raising=False)
+    monkeypatch.setattr(hook, "installed_node_tools", lambda: node_tools)
+
+    config = mock.MagicMock()
+    config.return_value.__enter__.return_value = config_path
+    monkeypatch.setattr(hook, "eslint_flat_config", config)
+    run = mock.Mock(return_value=response)
+    monkeypatch.setattr(hook.subprocess, "run", run)
+
+    assert hook.eslint_messages(source, source_path) == [message]
+    config.assert_called_once_with(rule=rule, node_tools=node_tools)
+    command = [
+        str(node_tools / "node_modules" / ".bin" / "eslint"),
+        "-c", str(config_path), "--no-inline-config", "-f", "json",
+        "--stdin", "--stdin-filename", str(source_path),
+    ]
+    run.assert_called_once_with(
+        command, input=source, capture_output=True, text=True, cwd="/", timeout=20,
+    )
+
+
 if __name__ == "__main__":
     unittest.main()
