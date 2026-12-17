@@ -1,3 +1,4 @@
+from collections.abc import Collection
 from datetime import timedelta
 from pathlib import Path
 from typing import NamedTuple
@@ -23,11 +24,13 @@ from .evidence_entries import (
 )
 from .git_reads import run_git
 
-def get_checked_entries(entries: list[tuple[str, str, str]], records: list[dict]) -> list[tuple[str, str, str]]:
+def get_checked_entries(
+    entries: list[tuple[str, str, str]], records: list[dict], vouched_entries: Collection[str]
+) -> list[tuple[str, str, str]]:
     # The latest attempt's RED or NEVER-RED entries, then the
     # GREEN entry that closes it, when one does.
     green = get_closing_green(entries)
-    return [*get_live_attempt(entries, records), *([green] if green is not None else [])]
+    return [*get_live_attempt(entries, records, vouched_entries), *([green] if green is not None else [])]
 
 
 def get_stamp_problem(
@@ -39,7 +42,7 @@ def get_stamp_problem(
     entries = get_entries(evidence_path.read_text(encoding="utf-8", errors="replace"))
     windows_by_stamp = get_capture_windows(records)
     windows = []
-    checked_entries = get_checked_entries(entries, records)
+    checked_entries = get_checked_entries(entries, records, vouched_logs)
     vouches = [vouched_logs[header + body] for _, header, body in checked_entries if header + body in vouched_logs]
     for kind, header, body in checked_entries:
         stamp = (kind, stamp_lib.get_entry_digest(header + body))
@@ -79,7 +82,7 @@ def get_red_captures(
     entries = get_entries(evidence_path.read_text(encoding="utf-8", errors="replace"))
     windows = get_capture_windows(records)
     captures = []
-    for kind, header, body in get_live_attempt(entries, records):
+    for kind, header, body in get_live_attempt(entries, records, vouched_logs):
         window = windows.get((kind, stamp_lib.get_entry_digest(header + body)))
         vouch = vouched_logs.get(header + body)
         log_path = get_raw_log_path(window.command) if window is not None else vouch.log_path if vouch else None
@@ -176,10 +179,29 @@ def get_superseded_red_entries(attempt: list[tuple[str, str, str]], records: lis
     return superseded
 
 
-def get_live_attempt(entries: list[tuple[str, str, str]], records: list[dict]) -> list[tuple[str, str, str]]:
+def get_abandoned_entries(
+    attempt: list[tuple[str, str, str]], records: list[dict], vouched_entries: Collection[str]
+) -> set[str]:
+    windows = get_capture_windows(records)
+    texts = [header + body for _, header, body in attempt]
+    is_stamped = [(kind, stamp_lib.get_entry_digest(text)) in windows for (kind, _, _), text in zip(attempt, texts)]
+    stamped_positions = [position for position, stamped in enumerate(is_stamped) if stamped]
+    if not stamped_positions:
+        return set()
+    earlier_positions = range(stamped_positions[-1])
+    return {
+        texts[position]
+        for position in earlier_positions
+        if not is_stamped[position] and texts[position] not in vouched_entries
+    }
+
+
+def get_live_attempt(
+    entries: list[tuple[str, str, str]], records: list[dict], vouched_entries: Collection[str] = ()
+) -> list[tuple[str, str, str]]:
     attempt = get_latest_attempt(entries)
-    superseded = get_superseded_red_entries(attempt, records)
-    return [entry for entry in attempt if entry[1] + entry[2] not in superseded]
+    dropped = get_superseded_red_entries(attempt, records) | get_abandoned_entries(attempt, records, vouched_entries)
+    return [entry for entry in attempt if entry[1] + entry[2] not in dropped]
 
 
 def get_raw_log_problem(
