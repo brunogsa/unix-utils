@@ -7,7 +7,9 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).parent.parent / "get-unplanned-tests.py"
+SCRIPTS = Path(__file__).resolve().parents[1]
+CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
+SCRIPT = CHECKOUT_SCRIPTS / "get-unplanned-tests.py"
 
 GIT_IDENTITY_ENV = {
     "GIT_AUTHOR_NAME": "Fixture Author",
@@ -125,7 +127,7 @@ def _listed(repo, plan, base):
 
 @pytest.fixture
 def unplanned_tests():
-    spec = importlib.util.spec_from_file_location("get-unplanned-tests", SCRIPT)
+    spec = importlib.util.spec_from_file_location("get-unplanned-tests", SCRIPTS / SCRIPT.name)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
