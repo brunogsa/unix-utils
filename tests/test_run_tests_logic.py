@@ -1,3 +1,4 @@
+import errno
 import importlib.util
 import io
 import signal
@@ -66,6 +67,27 @@ class StoppingChild:
     def kill(self):
         self.actions.append(("kill",))
         self.can_exit = True
+
+
+class InterruptingGate(StoppingChild):
+    def __init__(self, request):
+        super().__init__(responds_to_interrupt=True)
+        self.request = request
+
+    def communicate(self, *, timeout):
+        self.request.record(signal.SIGINT, None)
+        raise subprocess.TimeoutExpired("headroom", timeout)
+
+
+class InterruptingPytest(StoppingChild):
+    def __init__(self, request):
+        super().__init__(responds_to_terminate=True)
+        self.request = request
+
+    def wait(self, *, timeout=None):
+        if not self.can_exit:
+            self.request.record(signal.SIGTERM, None)
+        return super().wait(timeout=timeout)
 
 
 class RunnerOutcome(NamedTuple):
@@ -236,4 +258,80 @@ def test_interrupted_pytest_is_reaped_with_bounded_grace(
 
     assert runner.wait_for_pytest(child, request) is False
     assert child.actions == expected_actions
+    assert child.poll() is not None
+
+
+def test_stop_request_leaves_inherited_ignored_signals_alone(runner):
+    request = runner.StopRequest()
+    previous_interrupt = signal.signal(signal.SIGINT, signal.SIG_IGN)
+    previous_terminate = signal.signal(signal.SIGTERM, signal.SIG_DFL)
+    try:
+        request.install()
+        assert signal.getsignal(signal.SIGINT) == signal.SIG_IGN
+        assert signal.getsignal(signal.SIGTERM) == request.record
+    finally:
+        signal.signal(signal.SIGINT, previous_interrupt)
+        signal.signal(signal.SIGTERM, previous_terminate)
+
+
+def test_interrupt_during_gate_wait_reaps_the_gate_after_grace(runner, tmp_path, monkeypatch):
+    gate = tmp_path / "headroom"
+    make_executable(gate)
+    request = runner.StopRequest()
+    child = InterruptingGate(request)
+    monkeypatch.setattr(runner.subprocess, "Popen", lambda *args, **kwargs: child)
+
+    assert runner.run_headroom_gate(str(gate), request) == (-signal.SIGTERM, b"")
+    assert request.get_exit_status() == 130
+    assert child.actions == [("wait", 2)]
+    assert child.poll() is not None
+
+
+@pytest.mark.parametrize("diagnostic", [b"\nHEADROOM=NO-GO  ", b"HEADROOM=NO-GO reason X"])
+def test_gate_refusal_preserves_the_diagnostic_bytes(runner, capsysbinary, diagnostic):
+    status = runner.refuse_to_run("headroom", diagnostic + b"\n\n")
+
+    assert status == 2
+    output = capsysbinary.readouterr()
+    assert output.out == diagnostic + b"\n"
+    assert b"the suites did NOT run" in output.err
+
+
+@pytest.mark.parametrize("executable_exists", [False, True], ids=["missing", "launch-error"])
+def test_failed_pytest_launch_records_its_reason(runner, monkeypatch, executable_exists):
+    monkeypatch.setattr(runner.shutil, "which", lambda command: command if executable_exists else None)
+
+    def deny_launch(*args, **kwargs):
+        raise PermissionError(errno.EACCES, "Permission denied")
+
+    monkeypatch.setattr(runner.subprocess, "Popen", deny_launch)
+    log = io.BytesIO()
+
+    assert runner.launch_pytest(["pytest"], log) is None
+    reason = b"Permission denied" if executable_exists else b"command not found"
+    assert log.getvalue() == b"pytest: " + reason + b"\n"
+
+
+def test_pytest_does_not_launch_after_a_stop_request(runner, monkeypatch):
+    request = runner.StopRequest()
+    request.record(signal.SIGINT, None)
+    monkeypatch.setattr(runner.shutil, "which", lambda command: pytest.fail("pytest must not launch after a stop"))
+
+    assert runner.run_pytest(["pytest"], request) == (False, b"")
+
+
+def test_stop_during_pytest_wait_reaps_child_and_discards_partial_log(runner, monkeypatch):
+    request = runner.StopRequest()
+    child = InterruptingPytest(request)
+    monkeypatch.setattr(runner.shutil, "which", lambda command: command)
+
+    def launch(command, *, stdin, stdout, stderr):
+        stdout.write(b"partial pytest output")
+        return child
+
+    monkeypatch.setattr(runner.subprocess, "Popen", launch)
+
+    assert runner.run_pytest(["pytest"], request) == (False, b"")
+    assert request.get_exit_status() == 143
+    assert child.actions == [("wait", 0.05), ("terminate",), ("wait", 2)]
     assert child.poll() is not None
