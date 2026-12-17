@@ -5,6 +5,7 @@ from contextlib import nullcontext
 from fnmatch import fnmatch
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 
@@ -59,11 +60,37 @@ def mutmut_inventory(monkeypatch, tmp_path):
         )
         monkeypatch.setitem(sys.modules, "mutmut", SimpleNamespace(__main__=vendor, __path__=[]))
         monkeypatch.setitem(sys.modules, "mutmut.__main__", vendor)
-        monkeypatch.setitem(
-            sys.modules, "mutmut.mutation.diff_apply", SimpleNamespace(get_diff_for_mutant=get_diff_for_mutant),
-        )
+        diff_api = SimpleNamespace(get_diff_for_mutant=get_diff_for_mutant)
+        monkeypatch.setitem(sys.modules, "mutmut.mutation.diff_apply", diff_api)
+        return diff_api
 
     return install
+
+
+def install_index(monkeypatch, diff_api, sources, error=None):
+    path = Path("mutants/shop/checkout.py.spans")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.touch()
+    read = Mock(side_effect=error or (lambda names: [sources[name] for name in names]))
+    load = Mock(return_value=SimpleNamespace(read_function_sources=read))
+    monkeypatch.setitem(
+        sys.modules, "mutmut.mutation.data", SimpleNamespace(MutantLineSpans=SimpleNamespace(load=load)),
+    )
+
+    def generated_names(mutant):
+        name = mutant.rsplit(".", 1)[-1]
+        return name.partition("__mutmut_")[0] + "__mutmut_orig", name
+
+    def parse_function(source, *, name, is_method):
+        if source is None:
+            return None
+        return SimpleNamespace(with_changes=lambda **changes: source.replace(name, changes["name"], 1))
+
+    diff_api.generated_function_names = generated_names
+    diff_api.orig_function_and_class_names_from_key = lambda mutant: ("total", None)
+    diff_api.parse_generated_function = Mock(side_effect=parse_function)
+    diff_api.cst = SimpleNamespace(Name=str, Module=lambda functions: SimpleNamespace(code=functions[0]))
+    return load, read
 
 
 def test_forecasts_selected_variants_using_only_the_tests_mutmut_assigns_to_them(
@@ -125,3 +152,50 @@ def test_refuses_a_forecast_when_an_assigned_test_has_no_measured_duration(mutmu
     output = capsys.readouterr()
     assert output.out == ""
     assert "tests/test_checkout.py::test_totals" in output.err
+
+
+def test_reads_indexed_functions_once_and_preserves_the_exact_diffs(mutmut_inventory, monkeypatch, capsys):
+    first = "shop.checkout.x_total__mutmut_1"
+    second = "shop.checkout.x_total__mutmut_2"
+    diff_api = mutmut_inventory(mutant_ids=[second, first], tests_by_function={}, duration_by_test={})
+    load, read = install_index(monkeypatch, diff_api, {
+        "x_total__mutmut_orig": "def x_total__mutmut_orig(value):\n    return value + 1\n",
+        "x_total__mutmut_1": "def x_total__mutmut_1(value):\n    return value - 1\n",
+        "x_total__mutmut_2": "def x_total__mutmut_2(value):\n    return value + 2\n",
+    })
+
+    assert main(["shop.checkout.x_total__mutmut_*"]) == 0
+    assert json.loads(capsys.readouterr().out) == [
+        {"mutant": first, "test_seconds": None, "path": "shop/checkout.py", "diff": "\n".join([
+            "--- shop/checkout.py", "+++ shop/checkout.py", "@@ -1,2 +1,2 @@",
+            " def total(value):", "-    return value + 1", "+    return value - 1",
+        ])},
+        {"mutant": second, "test_seconds": None, "path": "shop/checkout.py", "diff": "\n".join([
+            "--- shop/checkout.py", "+++ shop/checkout.py", "@@ -1,2 +1,2 @@",
+            " def total(value):", "-    return value + 1", "+    return value + 2",
+        ])},
+    ]
+    load.assert_called_once_with(Path("shop/checkout.py"))
+    read.assert_called_once_with(["x_total__mutmut_orig", "x_total__mutmut_1", "x_total__mutmut_2"])
+    assert diff_api.parse_generated_function.call_count == 3
+
+
+@pytest.mark.parametrize("index_error, available", [
+    (KeyError("missing"), True), (ValueError("overlap"), True), (None, True), (None, False),
+], ids=["missing-function", "overlapping-spans", "unparseable-function", "unknown-index-version"])
+def test_uses_vendor_diff_when_indexed_functions_cannot_be_read(
+    mutmut_inventory, monkeypatch, capsys, index_error, available,
+):
+    mutant = "shop.checkout.x_total__mutmut_1"
+    diff = "--- shop/checkout.py\n+++ shop/checkout.py\n@@ -1 +1 @@\n-return value\n+return None"
+    diff_api = mutmut_inventory(mutant_ids=[mutant], tests_by_function={}, duration_by_test={}, diffs={mutant: diff})
+    load, _ = install_index(
+        monkeypatch, diff_api, {"x_total__mutmut_orig": None, "x_total__mutmut_1": None}, index_error,
+    )
+    if not available:
+        load.return_value = None
+
+    assert main(["shop.checkout.x_total__mutmut_*"]) == 0
+    assert json.loads(capsys.readouterr().out) == [
+        {"mutant": mutant, "test_seconds": None, "path": "shop/checkout.py", "diff": diff},
+    ]

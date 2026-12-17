@@ -1,6 +1,8 @@
 import json
 import sys
+from collections import defaultdict
 from contextlib import redirect_stdout
+from difflib import unified_diff
 from importlib import import_module
 from pathlib import Path
 
@@ -24,8 +26,61 @@ def collect_selected_mutants(vendor, patterns):
     return sorted(mutants, key=lambda row: row[1])
 
 
+def read_indexed_sources(diff_api, path, mutants):
+    if not (Path("mutants") / (str(path) + ".spans")).is_file():
+        return {}
+    spans = import_module("mutmut.mutation.data").MutantLineSpans.load(path)
+    if spans is None:
+        return {}
+    names = list(dict.fromkeys(name for mutant in mutants for name in diff_api.generated_function_names(mutant)))
+    try:
+        return dict(zip(names, spans.read_function_sources(names), strict=True))
+    except (KeyError, ValueError):
+        return {}
+
+
+def normalized_function_code(diff_api, name, source, original, is_method):
+    function = diff_api.parse_generated_function(source, name=name, is_method=is_method)
+    if function is None:
+        return None
+    function = function.with_changes(name=diff_api.cst.Name(original))
+    return diff_api.cst.Module([function]).code.strip()
+
+
+def indexed_diff(diff_api, path, mutant, sources, normalized):
+    if not sources:
+        return diff_api.get_diff_for_mutant(mutant, path=path)
+    original, class_name = diff_api.orig_function_and_class_names_from_key(mutant)
+    names = diff_api.generated_function_names(mutant)
+    for name in names:
+        if name not in normalized:
+            normalized[name] = normalized_function_code(diff_api, name, sources[name], original, class_name is not None)
+    original_code, mutant_code = (normalized[name] for name in names)
+    if original_code is None or mutant_code is None:
+        return diff_api.get_diff_for_mutant(mutant, path=path)
+    return "\n".join(unified_diff(
+        original_code.split("\n"), mutant_code.split("\n"), fromfile=str(path), tofile=str(path), lineterm="",
+    ))
+
+
+def batch_diff_reader(diff_api, mutants):
+    mutants_by_path = defaultdict(list)
+    for data, mutant, _ in mutants:
+        mutants_by_path[data.path].append(mutant)
+    sources_by_path = {}
+    normalized_by_path = defaultdict(dict)
+
+    def get_diff(mutant, *, path):
+        if path not in sources_by_path:
+            sources_by_path[path] = read_indexed_sources(diff_api, path, mutants_by_path[path])
+        return indexed_diff(diff_api, path, mutant, sources_by_path[path], normalized_by_path[path])
+
+    return get_diff
+
+
 def measured_work(vendor, mutants):
-    get_diff = import_module("mutmut.mutation.diff_apply").get_diff_for_mutant
+    diff_api = import_module("mutmut.mutation.diff_apply")
+    get_diff = batch_diff_reader(diff_api, mutants)
     stats = vendor.state()
     durations = stats.duration_by_test
     rows = []
