@@ -24,7 +24,7 @@ Check reachable empty or boundary inputs, invalid runtime values, timeouts and r
 
 Test type constraints by tracing where values are constructed, mutated, and consumed. Flag optional or mutable fields, overly broad values, and invalid combinations when they violate a concrete invariant. Name the construction or call path that makes the invalid state reachable.
 
-Assign a missing behavioral test to testing-review, a pure structural improvement to refactor-check, and a broken trust boundary or disclosure to security-review. Failure propagation belongs here. A message that obscures a correctly surfaced failure belongs to docs-and-logging-review.
+Assign a missing behavioral test to testing-review, a pure structural improvement to refactor-check, and a broken trust boundary or disclosure to security-review. Failure propagation belongs here. A message that obscures a correctly surfaced failure belongs to docs-review.
 
 For a shared bug pattern, report the count and first actionable sites. When the input contract permits supporting artifacts, record the full list as `path:line` rows under the run directory and use `**Sites file**: <path>` in the verdict. Use shared proof for runtime claims.
 

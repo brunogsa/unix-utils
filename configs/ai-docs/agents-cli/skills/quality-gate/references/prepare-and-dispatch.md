@@ -36,7 +36,7 @@ When the comparison has code to review, start the applicable workers in parallel
 | [correctness-review](../../correctness-review/SKILL.md) | N | Code review |
 | [testing-review](../../testing-review/SKILL.md) | N | Code review |
 | [security-review](../../security-review/SKILL.md) | N | Code review |
-| [docs-and-logging-review](../../docs-and-logging-review/SKILL.md) | N | Code review |
+| [docs-review](../../docs-review/SKILL.md) | N | Code review |
 | [refactor-check](../../refactor-check/SKILL.md) | N | Code review |
 | [proof-review](../../proof-review/SKILL.md) | N | Code review |
 | [metrics-review](../../metrics-review/SKILL.md) | 1 | Code review |

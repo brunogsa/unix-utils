@@ -153,8 +153,7 @@ landing **inside the diff**.
 
 Those become findings at IMPORTANT/RECOMMENDED severity, per the shared leg contract.
 
-**DO** flag user-facing typos, misleading names, and checker-backed
-formatting defects in comments kept by [docs-comments-logging](../../docs-and-logging-review/SKILL.md).
+**DO** flag user-facing typos, misleading names, and checker-backed formatting defects in comments kept by [docs-review](../../docs-review/SKILL.md).
 
 Why: a linter catches formatting - surface it there, not in a comment. Reviewer attention is the scarce resource; spend it on what tools can't catch.
 

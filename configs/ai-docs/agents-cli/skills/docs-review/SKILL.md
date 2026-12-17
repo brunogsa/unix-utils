@@ -1,6 +1,6 @@
 ---
-name: docs-and-logging-review
-description: "Review changed documentation, comments, and logs for accuracy and diagnostic value. Use for /docs-and-logging-review, review these docs or logs, and quality-gate dispatch."
+name: docs-review
+description: "Review changed documentation, comments, and logs for accuracy and diagnostic value. Use for /docs-review, review these docs or logs, and quality-gate dispatch."
 ---
 
 # Documentation and logging review
@@ -29,6 +29,6 @@ Security-review owns sensitive data exposure. Correctness-review owns failure pr
 
 ## 3. Write the verdict
 
-Use [write-review-verdict](../write-review-verdict/SKILL.md) to write one Markdown verdict at the supplied path, including when no findings survive. Use `[docs-and-logging]` as the source tag. Return the verdict path and finding count or report the failure.
+Use [write-review-verdict](../write-review-verdict/SKILL.md) to write one Markdown verdict at the supplied path, including when no findings survive. Use `[docs]` as the source tag. Return the verdict path and finding count or report the failure.
 
 The [flowchart](assets/flowchart.md) is for human review. Skip loading it during a run.

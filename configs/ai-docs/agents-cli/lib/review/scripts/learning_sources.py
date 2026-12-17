@@ -61,10 +61,11 @@ INVISIBLE_CHARACTERS = {ord(each): None for each in "​‌‍⁠﻿"}
 UNNOTED_SEVERITIES = ("important", "recommended")
 
 # Historical records carry only the finding raiser's review
-# skill name.
+# skill name, including names since renamed
+# (docs-and-logging-review is now docs-review).
 LEGACY_AI_REVIEWERS = frozenset({
     "correctness-review", "security-review", "testing-review",
-    "docs-and-logging-review", "agents-md-review", "proof-review",
+    "docs-review", "docs-and-logging-review", "agents-md-review", "proof-review",
     "refactor-check", "sdd-test-review", "compare-plan-and-tests", "scout-review",
 })
 

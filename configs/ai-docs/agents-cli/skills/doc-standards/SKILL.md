@@ -85,7 +85,7 @@ const q = useQuery({}, { enabled: view === 'landing' });
 - [Instruction] Never use `─` (U+2500), `━`, `═`, `│`, or any other Unicode box-drawing character in code comments - use plain ASCII (`=`, `-`, `|`).
   - [Why] Humans don't type these by hand, so they read as AI-written and break in terminals, diffs, and grep.
 
-The [docs-and-logging-review](../docs-and-logging-review/SKILL.md)
+The [docs-review](../docs-review/SKILL.md)
 owns the batch-end check. [Comment formatting](references/comment-formatting.md)
 has the fix shapes, language coverage, and Python docstring caveat.
 

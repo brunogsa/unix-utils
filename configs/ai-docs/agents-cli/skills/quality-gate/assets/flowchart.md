@@ -161,7 +161,7 @@ flowchart TD
 
 [Review preparation](../../prepare-review-context/SKILL.md) and [proof](../../proof-review/SKILL.md) define the shared inputs.
 
-[Correctness](../../correctness-review/SKILL.md), [testing](../../testing-review/SKILL.md), [security](../../security-review/SKILL.md), and [docs and logging](../../docs-and-logging-review/SKILL.md) each own a separate rubric.
+[Correctness](../../correctness-review/SKILL.md), [testing](../../testing-review/SKILL.md), [security](../../security-review/SKILL.md), and [docs](../../docs-review/SKILL.md) each own a separate rubric.
 
 [Refactor](../../refactor-check/SKILL.md), [metrics](../../metrics-review/SKILL.md), [instructions](../../agents-md-review/SKILL.md), [planned tests](../../compare-plan-and-tests/SKILL.md), and [Scouts](../../scout-review/SKILL.md) use the same preparation.
 
@@ -177,7 +177,7 @@ flowchart TD
   n13m -->|"GO · parallel"| n13g[["13g. /security-review"]]:::skill
   n13m -->|"GO · pending Scouts"| n13h[["13h. /scout-review · judge"]]:::skill
   n13m -->|"GO · parallel"| n13i[["13i. /metrics-review · judge"]]:::skill
-  n13m -->|"GO · parallel"| n13j[["13j. /docs-and-logging-review"]]:::skill
+  n13m -->|"GO · parallel"| n13j[["13j. /docs-review"]]:::skill
   n13m -->|"GO · parallel"| n13k[["13k. /agents-md-review"]]:::skill
   n13b & n13c & n13d & n13e & n13f & n13g --> n13l["13l. Collect results"]
   n13h & n13i & n13j & n13k & n13n --> n13l
@@ -457,7 +457,7 @@ def dispatch_review_legs(inputs):
         if inputs.scouts and inputs.scouts.count:
             runs.dispatch("scout-review")                           # 13h ·
         runs.dispatch("metrics-review")                             # 13i ·
-        runs.dispatch("docs-and-logging-review")                    # 13j ·
+        runs.dispatch("docs-review")                    # 13j ·
         runs.dispatch("agents-md-review")                           # 13k ·
     return runs
 

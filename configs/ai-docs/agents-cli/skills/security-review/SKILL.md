@@ -21,7 +21,7 @@ Check where credentials, tokens, personal data, and raw inputs can be stored, lo
 
 Use static inspection and the supplied proof. Keep findings at the level needed to fix the control. Do not generate or run exploit payloads, probe targets, or reproduce an intrusion. Mask sensitive values even in scratch artifacts.
 
-Take ownership of disclosure through logs and errors. Send missing diagnostic context that does not disclose sensitive data to docs-and-logging-review.
+Take ownership of disclosure through logs and errors. Send missing diagnostic context that does not disclose sensitive data to docs-review.
 
 ## 3. Write the verdict
 

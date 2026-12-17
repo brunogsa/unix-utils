@@ -517,7 +517,7 @@ flowchart TB
     n2["correctness-review"]
     n3["testing-review"]
     n4["security-review"]
-    n5["docs-and-logging-review"]
+    n5["docs-review"]
     n6["refactor-check"]
     n7["metrics-review"]
     n8["agents-md-review"]
@@ -552,7 +552,7 @@ flowchart TB
     n4["security-review"]
     n5["testing-review"]
     n6["test-standards"]
-    n7["docs-and-logging-review"]
+    n7["docs-review"]
     n8["doc-standards"]
     n9["compare-plan-and-tests"]
     n10["read-plan-tasks"]
@@ -587,7 +587,7 @@ flowchart TB
 flowchart TB
     n1["correctness-review"]
     n2["validate-review-verdict"]
-    n3["docs-and-logging-review"]
+    n3["docs-review"]
     n4["security-review"]
     n5["testing-review"]
     n6["agents-md-review"]
@@ -635,7 +635,7 @@ flowchart TB
     n2["proof-review"]
     n3["pr-review"]
     n4["write-review-verdict"]
-    n5["docs-and-logging-review"]
+    n5["docs-review"]
     n6["quality-gate"]
     n7["measure-code-changes"]
     n8["metrics-review"]
@@ -691,7 +691,7 @@ flowchart TB
     n2[["reviewer"]]
     n3["testing-review"]
     n4["security-review"]
-    n5["docs-and-logging-review"]
+    n5["docs-review"]
     n6["proof-review"]
     n1 -->|"Dispatches to judge runtime behavior against intent"| n2
     n3 -->|"Dispatches to judge test coverage and assertions"| n2
@@ -972,7 +972,7 @@ flowchart TB
     n4["doc-standards"]
     n5["mermaid-diagrams"]
     n6["glossary-standards"]
-    n7["docs-and-logging-review"]
+    n7["docs-review"]
     n8["design-docs"]
     n1 -->|"Publish Markdown when the chosen format is Google Docs"| n2
     n1 -->|"Check the density of converted HTML"| n3
