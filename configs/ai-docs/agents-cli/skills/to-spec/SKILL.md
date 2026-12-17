@@ -47,7 +47,7 @@ If the brief and invocation omit what the end user observes to prove success, in
 
 A "tests pass" answer is valid only for a refactor. For any other delivery, re-ask once, then pass the question to `spec-writer` as an open question.
 
-Pass the answer to `spec-writer` as the content of the spec's "How success is verified (final user's view)" section.
+Pass the answer to `spec-writer` to land as leaves in the Proofs trees of the criteria it covers, since the spec has no separate verification section.
 
 Parked HOW items in the brief need no step here: `spec-writer` routes each to `### Deferred to brainstorm-how` as a `**HOW:**` entry.
 

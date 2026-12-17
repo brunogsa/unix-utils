@@ -65,13 +65,13 @@ Why ask here: the toggles gate the document, not the interview, so the interview
 
 Use `evidence-standards` to select the proof rows to cite.
 
-Reuse the final-user verification, the proof list and the prod-check intent from the spec's `## How success is verified (final user's view)` or from `<scratchpad>/brainstorm-how-brief.md`, and ask only for what neither records, once.
+Reuse the final-user verification, the proof list and the prod-check intent from the spec's Proofs trees and `Prod check after deploy` line or from `<scratchpad>/brainstorm-how-brief.md`, and ask only for what neither records, once.
 
 With no recorded proof list, propose items yourself, each citing the closest catalog row by its delivery-type name, and ask the user to confirm them in one ask-me call, recommended answer first. Include final-user verification and `Prod check after deploy: yes|no` in that call only for the choices still missing.
 
-Pass the confirmed result to `plan-writer` in step 4, to record in the plan's `## Verification`.
+Pass the confirmed result to `plan-writer` in step 4, to land each agreed proof as a leaf in its criterion's Proofs tree and the prod-check answer in the Executive Summary's `Prod check after deploy: yes|no` line.
 
-Then interview the user on how each Testable Acceptance Criterion (TAC, a `### AC-N` entry in the spec) will be verified. Skip this when no spec exists.
+Then interview the user on how each Testable Acceptance Criterion (TAC, a `### UTAC-n` entry in the spec) will be verified. Skip this when no spec exists.
 
 - Ask with the ask-me tool, one bundled round per up to 4 TACs.
 
@@ -79,7 +79,7 @@ Then interview the user on how each Testable Acceptance Criterion (TAC, a `### A
 
 - Always offer `not verified`, which asks the user for the reason.
 
-- The user decides what will and will not be done. Pass every answer, including each `not verified` reason, to `plan-writer` for the plan's `## Verification per TAC` table.
+- The user decides what will and will not be done. Pass every answer, including each `not verified` reason, to `plan-writer` as Proofs-tree leaves.
 
 In the same ask-me call as the first TAC round, ask the TDD mode, recommending `bottom-up` until the A/B eval decides:
 
