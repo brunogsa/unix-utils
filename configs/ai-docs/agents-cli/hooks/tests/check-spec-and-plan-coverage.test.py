@@ -73,7 +73,7 @@ def run_gate(child_process_env):
     def run(workspace, stdin="{}", argv=None):
         return subprocess.run(
             argv or [sys.executable, str(hook_copy(workspace, GATE.name))],
-            cwd=workspace, input=stdin, capture_output=True, text=True, timeout=30,
+            check=False, cwd=workspace, input=stdin, capture_output=True, text=True, timeout=30,
             env=child_process_env({"PATH": os.environ["PATH"], "HOME": str(workspace), "LANG": "C.UTF-8"}),
         )
 
@@ -158,12 +158,16 @@ class TestCoverageDriftBlock:
     def test_itemizes_each_drifting_plan_in_name_order_and_skips_a_clean_one(self, workspace, run_gate_in_process):
         for slug in ("zeta", "alpha", "mid"):
             write_doc(workspace, f"plan_{slug}.md", "## Test Design\n")
-        install_checker(workspace, '[ "$2" = plan_mid.md ] && exit 0\necho "drift in $2" >&2\nexit 1\n')
+        checker = install_checker(workspace, (
+            'printf "%s\\n" "$0" > checker-path\n'
+            '[ "$2" = plan_mid.md ] && exit 0\necho "drift in $2" >&2\nexit 1\n'
+        ))
 
         reason = reason_of(run_gate_in_process())
 
         assert "- plan_alpha.md:\ndrift in plan_alpha.md\n- plan_zeta.md:\ndrift in plan_zeta.md\n\nHow" in reason
         assert "plan_mid.md" not in reason
+        assert (workspace / "checker-path").read_text(encoding="utf-8") == f"{checker.resolve()}\n"
 
     def test_matches_the_test_design_heading_in_any_case_and_inside_a_longer_title(self, workspace, run_gate):
         write_doc(workspace, "plan_sample.md", "# Plan\n\n## 4. TEST DESIGN and coverage\n")
