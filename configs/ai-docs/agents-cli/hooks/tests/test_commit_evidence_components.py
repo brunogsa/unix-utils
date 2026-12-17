@@ -292,6 +292,56 @@ def test_piped_script_input_is_recorded_even_before_another_command():
     assert script_operands.get_scripts(words) == [script_operands.SCRIPT_FROM_STDIN]
 
 
+@pytest.mark.parametrize("words", [
+    pytest.param(["find", ".", "-exec", "./tools/check=local", "{}", ";"], id="find-current-directory"),
+    pytest.param(["rg", "--pre=./tools/check=local", "invoice"], id="rg-attached-argument"),
+    pytest.param(["rg", "--pre", "2", ">", "/dev/null", "./tools/check=local", "invoice"], id="rg-redirect"),
+    pytest.param(["xargs", "--max-args=2", "--", "./tools/check=local"], id="xargs-attached-argument"),
+    pytest.param(["xargs", "--max-a", "2", "--verbose", "./tools/check=local"], id="xargs-long-abbreviation"),
+    pytest.param(["xargs", "-tn", "2", ">", "summary.txt", "./tools/check=local"], id="xargs-cluster-and-redirect"),
+])
+def test_wrapper_reports_the_program_path_for_screening(words):
+    script_operands = import_module("lib.tdd_commit_evidence.script_operands")
+
+    assert script_operands.get_scripts(words) == ["./tools/check=local"]
+
+
+def test_find_execdir_reports_an_absolute_program_path():
+    script_operands = import_module("lib.tdd_commit_evidence.script_operands")
+    words = ["find", ".", "-execdir", "/opt/tools/check", "{}", ";"]
+
+    assert script_operands.get_scripts(words) == ["/opt/tools/check"]
+
+
+@pytest.mark.parametrize("words", [
+    pytest.param(["find", ".", "-execdir", "./tools/check", "{}", ";"], id="find-relative-to-matched-directory"),
+    pytest.param(["find", ".", "-exec"], id="find-missing-program"),
+    pytest.param(["rg", "--pre", ";", "echo", "done"], id="rg-missing-program-before-next-command"),
+    pytest.param(["xargs", "--max-", "./tools/check"], id="xargs-option-with-conflicting-widths"),
+])
+def test_wrapper_reports_a_program_it_cannot_resolve(words):
+    script_operands = import_module("lib.tdd_commit_evidence.script_operands")
+
+    assert script_operands.get_scripts(words) == [script_operands.UNRESOLVED_PROGRAM]
+
+
+@pytest.mark.parametrize(("arguments", "replace_strings", "command_offset"), [
+    pytest.param(["--rep=ITEM=", "echo", "ITEM="], ["ITEM="], 1, id="attached-long-abbreviation"),
+    pytest.param(["--replace", "echo", "{}"], ["{}"], 1, id="default-long-replacement"),
+    pytest.param(["--verbose", "--", "echo"], [], 2, id="ordinary-long-options"),
+    pytest.param(["-tI", "ITEM", "echo", "ITEM"], ["ITEM"], 2, id="cluster-with-separate-replacement"),
+    pytest.param(["-JITEM", "echo", "ITEM"], ["ITEM"], 1, id="attached-bsd-replacement"),
+    pytest.param(["-iITEM", "echo", "ITEM"], ["ITEM"], 1, id="attached-gnu-replacement"),
+    pytest.param(["-i", "echo", "{}"], ["{}"], 1, id="default-short-replacement"),
+    pytest.param(["-EITEM", "echo", "ITEM"], [], 1, id="eof-marker-is-not-a-replacement"),
+    pytest.param(["-I"], [], 2, id="incomplete-short-replacement"),
+])
+def test_xargs_splits_replace_options_from_the_child_command(arguments, replace_strings, command_offset):
+    script_operands = import_module("lib.tdd_commit_evidence.script_operands")
+
+    assert script_operands.split_xargs_options(arguments) == (replace_strings, command_offset)
+
+
 def test_the_shell_reader_preserves_quoted_words_across_chain_steps():
     shell_words = import_module("lib.tdd_commit_evidence.shell_words")
 

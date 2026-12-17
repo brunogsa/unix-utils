@@ -1,3 +1,4 @@
+import importlib.util
 import os
 import shlex
 import shutil
@@ -157,6 +158,86 @@ def gate_call_count(result):
 def pytest_calls(result):
     calls_log = result.sandbox / "bin" / "pytest.calls"
     return calls_log.read_text().splitlines() if calls_log.exists() else []
+
+
+@pytest.fixture
+def runner_module(monkeypatch):
+    spec = importlib.util.spec_from_file_location("run-tests", REPO_ROOT / RUNNER_NAME)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, spec.name, module)
+    spec.loader.exec_module(module)
+    return module
+
+
+class TestRunnerLogic:
+    @pytest.mark.parametrize(
+        ("gate", "pytest_tool", "expected_status", "expected_result_lines"),
+        [
+            (GO_GATE, PASSING_PYTEST, 0, ["PASS  pytest"]),
+            (GO_GATE, FAILING_PYTEST, 1, ["FAIL  pytest"]),
+            (FakeTool(exit_code=1, output=NO_GO_LINE, expected_args=GATE_ARGS), PASSING_PYTEST, 2, []),
+        ],
+        ids=["suite-passes", "suite-fails", "gate-refuses"],
+    )
+    def test_main_reports_the_gate_and_suite_outcomes(
+        self, runner_module, monkeypatch, capsys, tmp_path, shared_stub,
+        gate, pytest_tool, expected_status, expected_result_lines,
+    ):
+        sandbox = build_sandbox(tmp_path, shared_stub, gate=gate, pytest_tool=pytest_tool)
+        suite = sandbox / FIRST_PYTHON_FILE
+        suite.parent.mkdir()
+        suite.touch()
+        entrypoint = str(sandbox / RUNNER_NAME)
+        monkeypatch.setattr(runner_module, "__file__", entrypoint)
+        monkeypatch.setattr(sys, "argv", [entrypoint, suite.name, "--", "-x"])
+        monkeypatch.setenv("PATH", str(sandbox / "bin"))
+        monkeypatch.chdir(suite.parent)
+        handlers = {signum: signal.getsignal(signum) for signum in (signal.SIGINT, signal.SIGTERM)}
+
+        try:
+            status = runner_module.main()
+        finally:
+            for signum, handler in handlers.items():
+                signal.signal(signum, handler)
+
+        output = capsys.readouterr()
+        result = RunResult(status, output.out, sandbox)
+        assert status == expected_status
+        assert result_lines(result) == expected_result_lines
+        if gate.exit_code:
+            assert "HEADROOM=NO-GO" in result.output
+            assert "the suites did NOT run" in output.err
+            assert pytest_calls(result) == []
+        else:
+            assert pytest_calls(result) == [f"{PYTEST_FLAG} -x {FIRST_PYTHON_FILE}"]
+        if pytest_tool.exit_code:
+            assert pytest_tool.output in result.output
+
+    def test_report_uses_final_counts_and_ids_from_the_short_summary(self, runner_module):
+        output = (
+            "FAILED nested_test.py::test_previous_run\n"
+            "9 failed in 1.00s\n"
+            "==== short test summary info ====\n"
+            "FAILED tests/test_invoice.py::test_total - AssertionError\n"
+            "ERROR tests/test_missing.py - ImportError\n"
+            "==== 1 failed, 2 passed, 1 skipped, 1 error in 0.25s ====\n"
+        )
+
+        assert runner_module.get_pytest_report_lines(output) == [
+            "pytest: 2 passed, 1 failed, 1 skipped, 1 errors",
+            "pytest failed: tests/test_invoice.py::test_total",
+            "pytest error: tests/test_missing.py",
+        ]
+
+    def test_stop_request_keeps_the_status_of_the_first_signal(self, runner_module):
+        request = runner_module.StopRequest()
+        assert request.get_exit_status() is None
+
+        request.record(signal.SIGTERM, None)
+        request.record(signal.SIGINT, None)
+
+        assert request.get_exit_status() == TERMINATED_STATUS
 
 
 @pytest.fixture(scope="session")

@@ -13,6 +13,7 @@ Usage:
 
 import json
 import os
+import runpy
 import subprocess
 import sys
 from pathlib import Path
@@ -51,16 +52,15 @@ def write_verdict(tmp_path, name, text):
 
 
 def run_record(pack, environment, verdict_x, verdict_y, efforts=DEFAULT_EFFORTS):
-    effort_args = [arg for effort in efforts for arg in ("--effort", effort)]
     return subprocess.run(
-        [
-            sys.executable, str(SCRIPT), str(pack),
-            "--verdict-x", str(verdict_x),
-            "--verdict-y", str(verdict_y),
-            *effort_args,
-        ],
+        [sys.executable, str(SCRIPT), *record_arguments(pack, verdict_x, verdict_y, efforts)],
         env=environment, capture_output=True, text=True,
     )
+
+
+def record_arguments(pack, verdict_x, verdict_y, efforts=DEFAULT_EFFORTS):
+    effort_args = [arg for effort in efforts for arg in ("--effort", effort)]
+    return [str(pack), "--verdict-x", str(verdict_x), "--verdict-y", str(verdict_y), *effort_args]
 
 
 def read_scores(pack):
@@ -292,3 +292,81 @@ class TestBlindness:
 
         assert read_scores(with_key)["X"]["important"] == 1
         assert (with_key / "scores.json").read_bytes() == (without_key / "scores.json").read_bytes()
+
+
+@pytest.fixture
+def record_main():
+    return runpy.run_path(str(SCRIPT), run_name="record-ab-eval-scores")["main"]
+
+
+class TestScoreRecording:
+    def test_preserves_perfect_comprehension_with_zero_reader_effort(self, tmp_path, capsys, record_main):
+        pack = write_pack(tmp_path, comprehension_text="## Accuracy\nX: 9/9\nY: 0/8\n")
+        verdict = write_verdict(tmp_path, "verdict.md", VERDICT_WITH_NO_FINDINGS)
+        efforts = ("X-1=0,0", "X-2=51907,42", "Y-1=39554,28", "Y-2=61022,49")
+
+        assert record_main(record_arguments(pack, verdict, verdict, efforts)) == 0
+
+        captured = capsys.readouterr()
+        assert captured.out == f"{pack / 'scores.json'}\n"
+        assert captured.err == ""
+        scores = read_scores(pack)
+        assert scores["X"]["comprehension_correct"] == scores["X"]["comprehension_total"] == 9
+        assert scores["X"]["readers"][0] == {"tokens": 0, "tool_calls": 0}
+        assert scores["Y"]["comprehension_correct"] == 0
+        assert scores["Y"]["comprehension_total"] == 8
+
+    @pytest.mark.parametrize("accuracy, diagnostic", [
+        pytest.param("X: 9/9\nY: five of eight\n", "must read '<correct>/<total>'", id="malformed"),
+        pytest.param("X: 9/9\nY: 5/8\nY: 4/8\n", "must appear once", id="repeated"),
+    ])
+    def test_rejects_an_unusable_comprehension_reply(self, tmp_path, capsys, record_main, accuracy, diagnostic):
+        pack = write_pack(tmp_path, comprehension_text=accuracy)
+        verdict = write_verdict(tmp_path, "verdict.md", VERDICT_WITH_NO_FINDINGS)
+
+        assert record_main(record_arguments(pack, verdict, verdict)) == 1
+
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert str(pack / "comprehension.md") in captured.err
+        assert diagnostic in captured.err
+        assert not (pack / "scores.json").exists()
+
+    def test_reports_a_missing_verdict_path(self, tmp_path, capsys, record_main):
+        pack = write_pack(tmp_path)
+        verdict = write_verdict(tmp_path, "verdict.md", VERDICT_WITH_NO_FINDINGS)
+        missing = tmp_path / "missing-verdict.md"
+
+        assert record_main(record_arguments(pack, verdict, missing)) == 1
+
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert f"{missing}: cannot read:" in captured.err
+        assert not (pack / "scores.json").exists()
+
+    def test_reports_a_missing_required_verdict_option(self, tmp_path, capsys, record_main):
+        pack = write_pack(tmp_path)
+        verdict = write_verdict(tmp_path, "verdict.md", VERDICT_WITH_NO_FINDINGS)
+
+        assert record_main([str(pack), "--verdict-x", str(verdict)]) == 1
+
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "--verdict-y" in captured.err
+        assert "See --help." in captured.err
+        assert not (pack / "scores.json").exists()
+
+    def test_refuses_to_write_scores_through_a_dangling_link(self, tmp_path, capsys, record_main):
+        pack = write_pack(tmp_path)
+        verdict = write_verdict(tmp_path, "verdict.md", VERDICT_WITH_NO_FINDINGS)
+        destination = tmp_path / "outside-pack.json"
+        output = pack / "scores.json"
+        output.symlink_to(destination)
+
+        assert record_main(record_arguments(pack, verdict, verdict)) == 1
+
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert f"{output}: cannot write:" in captured.err
+        assert output.readlink() == destination
+        assert not destination.exists()
