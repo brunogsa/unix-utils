@@ -103,6 +103,22 @@ def test_should_not_end_a_sentence_at_e_g_i_e_a_decimal_such_as_1_5_or_a_file_na
     assert "sentences per paragraph 2, 1, 1, 1" in result.stdout
 
 
+def test_should_not_count_the_prod_check_after_deploy_line_as_an_executive_summary_paragraph_or_sentence(tmp_path):
+    prod_check = "Prod check after deploy: yes. Verify the merged offer in production. Check the sync log. Watch the alert."
+    result = run_gate(tmp_path, spec_doc(executive=(*FOUR_PARAGRAPHS, prod_check)))
+
+    assert result.returncode == 0
+    assert "Executive Summary: 4 paragraphs, sentences per paragraph 1, 1, 1, 1" in result.stdout
+
+
+def test_should_still_fail_5_real_paragraphs_when_the_prod_check_after_deploy_line_follows(tmp_path):
+    paragraphs = tuple(f"Paragraph {number} names one offer." for number in range(1, 6))
+    result = run_gate(tmp_path, spec_doc(executive=(*paragraphs, "Prod check after deploy: no")))
+
+    assert result.returncode == 1
+    assert "Executive Summary: 5 paragraphs, must be exactly 4" in result.stdout
+
+
 def test_should_skip_a_section_the_document_does_not_have_leaving_the_missing_heading_to_the_sections_gate(tmp_path):
     body = "# Spec: Merged offers\n\n" + section("Executive Summary", *FOUR_PARAGRAPHS)
     result = run_gate(tmp_path, body)
