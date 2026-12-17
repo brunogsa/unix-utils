@@ -275,16 +275,16 @@ def test_unavailable_superproject_metadata_cannot_prove_the_git_directory(git_re
         (CompletedProcess([], 0, "abc\n"), None, False),
     ],
 )
-def test_unchanged_scripts_require_two_successful_matching_digests(git_reads, monkeypatch, tmp_path, committed, current, expected):
+def test_unchanged_scripts_require_two_successful_matching_digests(git_reads, monkeypatch, committed, current, expected):
     responses = {
         ("rev-parse", "--verify", "--quiet", "HEAD:./verify.py"): committed,
         ("hash-object", "--no-filters", "--", "verify.py"): current,
     }
 
     def run(repo, *arguments):
-        assert repo == str(tmp_path)
+        assert repo == "checkout"
         return responses[arguments]
 
     monkeypatch.setattr(git_reads, "run_git", run)
 
-    assert git_reads.is_committed_unchanged(tmp_path / "verify.py") is expected
+    assert git_reads.is_committed_unchanged(Path("checkout/verify.py")) is expected
