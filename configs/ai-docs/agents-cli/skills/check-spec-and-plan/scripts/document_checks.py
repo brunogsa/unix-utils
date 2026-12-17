@@ -1,4 +1,28 @@
+import re
 import sys
+from pathlib import Path
+
+DOC_KIND = re.compile(r"^# (Plan|Spec)\b")
+
+
+def run_document_check(args, *, usage, print_help, check):
+    if args == ["--help"]:
+        print_help()
+        return 0
+    if len(args) != 1:
+        print(usage, file=sys.stderr)
+        return 2
+    path = args[0]
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        print(f"error: cannot read {path}: {error}", file=sys.stderr)
+        return 2
+    kind = DOC_KIND.match(read_first_heading_line(text))
+    if kind is None:
+        print(f"error: {path} opens with neither '# Plan' nor '# Spec'", file=sys.stderr)
+        return 2
+    return check(path, text, kind.group(1))
 
 
 def read_first_heading_line(text):

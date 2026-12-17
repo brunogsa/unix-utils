@@ -2,10 +2,11 @@
 import importlib.util
 import re
 import sys
+from functools import partial
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from document_checks import read_first_heading_line
+from document_checks import run_document_check
 
 SHARED_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 DOC_LENGTH_COUNTER = SHARED_SCRIPTS / "count-doc-length.py"
@@ -35,7 +36,6 @@ HTML_COMMENT_LINE = re.compile(r"^[ \t]*<!--.*-->[ \t]*$")
 SEPARATOR_LINE = re.compile(r"^---[ \t]*$")
 TOP_LEVEL_BULLET = re.compile(r"^- ")
 SUB_BULLET = re.compile(r"^[ \t]+[-*] ")
-DOC_KIND = re.compile(r"^# (Plan|Spec)\b")
 CODE_SPAN = re.compile(r"`[^`]*`")
 ABBREVIATION = re.compile(r"\b(?:e\.g|i\.e)\.")
 PROD_CHECK_LINE = re.compile(r"^Prod check after deploy:")
@@ -73,24 +73,8 @@ exit: 0 within every limit; 1 at least one limit broken; 2 usage error,
       or the document is missing, unreadable or neither a plan nor a spec""")
 
 
-def main(args):
-    if args == ["--help"]:
-        print_help()
-        return 0
-    if len(args) != 1:
-        print(USAGE, file=sys.stderr)
-        return 2
-    path = args[0]
-    try:
-        text = Path(path).read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as error:
-        print(f"error: cannot read {path}: {error}", file=sys.stderr)
-        return 2
-    doc_kind = DOC_KIND.match(read_first_heading_line(text))
-    if doc_kind is None:
-        print(f"error: {path} opens with neither '# Plan' nor '# Spec'", file=sys.stderr)
-        return 2
-    measured, problems = measure_sections(read_sections(text), doc_kind.group(1))
+def check_document_sections(path, text, kind):
+    measured, problems = measure_sections(read_sections(text), kind)
     for line in measured:
         print(line)
     for problem in problems:
@@ -251,6 +235,9 @@ def count_words(lines):
     counter = load_doc_length_counter()
     word_counts, _flags = counter.rendered_line_words("\n".join(list_shown_lines(lines)))
     return sum(word_counts)
+
+
+main = partial(run_document_check, usage=USAGE, print_help=print_help, check=check_document_sections)
 
 
 if __name__ == "__main__":

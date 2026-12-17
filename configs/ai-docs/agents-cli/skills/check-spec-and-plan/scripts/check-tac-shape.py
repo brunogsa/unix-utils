@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 import re
 import sys
+from functools import partial
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import criterion_grammar
-from document_checks import read_first_heading_line
+from document_checks import run_document_check
 
 USAGE = "usage: check-tac-shape.py <doc>"
 
 FIRST_STEP, LAST_STEP = 1, 7
 AFTER_DEPLOY_STEP = 7
 ANY_HEADING = re.compile(r"^#{1,3} ")
-DOC_KIND = re.compile(r"^# (Plan|Spec)\b")
 PLAN_ONLY_HEADER = re.compile(r"^Spec:[ \t]*N/A\b", re.MULTILINE)
 CRITERION_CAP = 64
 SCENARIO_WORDS = ("given", "when", "then")
@@ -41,32 +41,11 @@ exit: 0 every entry well formed; 1 at least one problem; 2 usage error,
       or the document is missing, unreadable or neither a plan nor a spec""")
 
 
-def main(args):
-    if args == ["--help"]:
-        print_help()
-        return 0
-    if len(args) != 1:
-        print(USAGE, file=sys.stderr)
-        return 2
-    path = args[0]
-    try:
-        text = Path(path).read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as error:
-        print(f"error: cannot read {path}: {error}", file=sys.stderr)
-        return 2
-    kind = read_doc_kind(text)
-    if kind is None:
-        print(f"error: {path} opens with neither '# Plan' nor '# Spec'", file=sys.stderr)
-        return 2
-    problems = list_problems(path, text, kind)
+def check_document_criteria(path, text, kind):
+    problems = list_problems(path, text, kind.lower())
     for problem in problems:
         print(problem)
     return 1 if problems else 0
-
-
-def read_doc_kind(text):
-    match = DOC_KIND.match(read_first_heading_line(text))
-    return match.group(1).lower() if match else None
 
 
 def list_problems(path, text, doc_kind):
@@ -145,6 +124,9 @@ def list_after_deploy_problems(leaf):
     if not leaf.why:
         problems.append(f"after-deploy leaf names no who and when: {leaf.text}")
     return problems
+
+
+main = partial(run_document_check, usage=USAGE, print_help=print_help, check=check_document_criteria)
 
 
 if __name__ == "__main__":
