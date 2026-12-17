@@ -1,5 +1,8 @@
+import importlib.util
 import sys
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -12,6 +15,17 @@ def write_plan(tmp_path, name, body):
 
 def run_script(tmp_path, plan_path):
     return support.run_cli(tmp_path, "check-tasks-dag.py", plan_path)
+
+
+@pytest.fixture
+def check_tasks_dag(monkeypatch):
+    spec = importlib.util.spec_from_file_location("check-tasks-dag", support.SCRIPTS_DIR / "check-tasks-dag.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    module.__file__ = str(support.CHECKOUT_SCRIPTS / "check-tasks-dag.py")
+    monkeypatch.setitem(sys.modules, spec.name, module)
+    spec.loader.exec_module(module)
+    return module.main
 
 
 class TestValidGraphs:
@@ -50,7 +64,9 @@ class TestValidGraphs:
 
         assert run_script(tmp_path, plan).returncode == 0
 
-    def test_should_accept_a_bare_depends_on_followed_by_a_lone_none_bullet_as_no_dependencies(self, tmp_path):
+    def test_should_accept_a_bare_depends_on_followed_by_a_lone_none_bullet_as_no_dependencies(
+        self, tmp_path, check_tasks_dag
+    ):
         plan = write_plan(tmp_path, "none-bullet", """\
 ### 1. New first task
 
@@ -62,7 +78,7 @@ class TestValidGraphs:
 **Depends on**:
 - Task 1""")
 
-        assert run_script(tmp_path, plan).returncode == 0
+        assert check_tasks_dag([str(plan)]) == 0
 
     def test_should_pass_when_a_task_depends_on_an_early_task_of_a_very_long_task_breakdown(self, tmp_path):
         head = (
@@ -113,7 +129,9 @@ class TestMalformedDependsOn:
         assert result.returncode == 1
         assert "Task 2" in result.stderr
 
-    def test_should_reject_a_task_that_names_its_dependencies_inline_instead_of_as_task_bullets(self, tmp_path):
+    def test_should_reject_a_task_that_names_its_dependencies_inline_instead_of_as_task_bullets(
+        self, tmp_path, check_tasks_dag, capsys
+    ):
         plan = write_plan(tmp_path, "inline-deps", """\
 ### 1. New first task
 
@@ -123,11 +141,10 @@ class TestMalformedDependsOn:
 
 **Depends on**: Task 1""")
 
-        result = run_script(tmp_path, plan)
-
-        assert result.returncode == 1
-        assert "Task 2" in result.stderr
-        assert "- Task N" in result.stderr
+        assert check_tasks_dag([str(plan)]) == 1
+        stderr = capsys.readouterr().err
+        assert "Task 2" in stderr
+        assert "- Task N" in stderr
 
     def test_should_reject_a_task_whose_depends_on_opens_with_a_bare_colon_and_lists_no_task_bullet(self, tmp_path):
         plan = write_plan(tmp_path, "bare-colon", """\
@@ -164,7 +181,9 @@ class TestMalformedDependsOn:
 
 
 class TestBrokenGraphs:
-    def test_should_detect_a_two_task_cycle_when_task_1_and_task_2_depend_on_each_other(self, tmp_path):
+    def test_should_detect_a_two_task_cycle_when_task_1_and_task_2_depend_on_each_other(
+        self, tmp_path, check_tasks_dag, capsys
+    ):
         plan = write_plan(tmp_path, "cycle", """\
 ### 1. New first task
 
@@ -176,10 +195,8 @@ class TestBrokenGraphs:
 **Depends on**:
 - Task 1""")
 
-        result = run_script(tmp_path, plan)
-
-        assert result.returncode == 1
-        assert result.stderr != ""
+        assert check_tasks_dag([str(plan)]) == 1
+        assert capsys.readouterr().err != ""
 
     def test_should_detect_a_dangling_reference_to_a_task_absent_from_the_task_breakdown(self, tmp_path):
         plan = write_plan(tmp_path, "dangling", """\

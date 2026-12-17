@@ -1,5 +1,8 @@
+import importlib.util
 import sys
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -36,6 +39,19 @@ def run_reader(tmp_path, plan_path):
 
 def rows(result):
     return result.stdout.rstrip("\n")
+
+
+@pytest.fixture
+def parse_pr_breakdown(monkeypatch):
+    spec = importlib.util.spec_from_file_location(
+        "parse-pr-breakdown", support.SCRIPTS_DIR / "parse-pr-breakdown.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    module.__file__ = str(support.CHECKOUT_SCRIPTS / "parse-pr-breakdown.py")
+    monkeypatch.setitem(sys.modules, spec.name, module)
+    spec.loader.exec_module(module)
+    return module.main
 
 
 class TestNumberedList:
@@ -116,7 +132,9 @@ Tasks: 3, 4, 10. Depends on: PR-2.""")
 
 
 class TestHeadingPerPr:
-    def test_should_emit_one_tsv_line_per_pr_with_every_field_on_its_own_line(self, tmp_path):
+    def test_should_emit_one_tsv_line_per_pr_with_every_field_on_its_own_line(
+        self, tmp_path, parse_pr_breakdown, capsysbinary
+    ):
         plan = write_plan(tmp_path, "happy-heading-grammar", """\
 ### PR-1. Naming and validators
 
@@ -132,18 +150,21 @@ class TestHeadingPerPr:
 
 **Branch**: `feat-core/pr2`""")
 
-        result = run_script(tmp_path, plan)
+        assert parse_pr_breakdown([str(plan)]) == 0
+        assert capsysbinary.readouterr().out.rstrip(b"\n") == b"PR-1\t1, 2, 3\t\t\nPR-2\t4\tPR-1\tfeat-core/pr2"
 
-        assert result.returncode == 0
-        assert rows(result) == "PR-1\t1, 2, 3\t\t\nPR-2\t4\tPR-1\tfeat-core/pr2"
-
-    def test_should_print_task_numbers_for_an_entry_that_lists_shortcut_links(self, tmp_path):
+    def test_should_print_task_numbers_for_an_entry_that_lists_shortcut_links(
+        self, tmp_path, parse_pr_breakdown, capsysbinary
+    ):
         plan = write_plan(tmp_path, "happy-shortcut-links", """\
 ### PR-1. Naming and validators
 
 **Tasks**: [Task 1], [Task 2]
 
 **Depends on**: none""")
+
+        assert parse_pr_breakdown([str(plan)]) == 0
+        assert capsysbinary.readouterr().out.rstrip(b"\n") == b"PR-1\t1, 2\t\t"
 
         result = run_reader(tmp_path, plan)
 
@@ -296,13 +317,13 @@ Written like:
 
         assert rows(result) == "PR-1\t1\t\t\nPR-2\t2\tPR-1\t"
 
-    def test_should_keep_reading_a_numbered_pr_list_when_a_fenced_example_shows_a_pr_heading(self, tmp_path):
+    def test_should_keep_reading_a_numbered_pr_list_when_a_fenced_example_shows_a_pr_heading(
+        self, tmp_path, parse_pr_breakdown, capsysbinary
+    ):
         plan = write_plan(tmp_path, "legacy-fenced-heading", LEGACY_LIST_WITH_FENCED_HEADING)
 
-        result = run_script(tmp_path, plan)
-
-        assert result.returncode == 0
-        assert rows(result) == "PR-1\t1, 2\t\t\nPR-2\t3\tPR-1\tfeat-core/pr2"
+        assert parse_pr_breakdown([str(plan)]) == 0
+        assert capsysbinary.readouterr().out.rstrip(b"\n") == b"PR-1\t1, 2\t\t\nPR-2\t3\tPR-1\tfeat-core/pr2"
 
     def test_should_give_the_same_numbered_pr_rows_through_the_plan_reader_when_a_fenced_example_shows_a_pr_heading(self, tmp_path):
         plan = write_plan(tmp_path, "legacy-fenced-heading-reader", LEGACY_LIST_WITH_FENCED_HEADING)

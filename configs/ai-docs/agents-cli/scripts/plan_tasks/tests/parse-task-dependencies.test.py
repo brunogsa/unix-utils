@@ -1,5 +1,8 @@
+import importlib.util
 import sys
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -20,8 +23,23 @@ def run_script(tmp_path, *args):
     return support.run_cli(tmp_path, "parse-task-dependencies.py", *args)
 
 
+@pytest.fixture
+def parse_task_dependencies(monkeypatch):
+    spec = importlib.util.spec_from_file_location(
+        "parse-task-dependencies", support.SCRIPTS_DIR / "parse-task-dependencies.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    module.__file__ = str(support.CHECKOUT_SCRIPTS / "parse-task-dependencies.py")
+    monkeypatch.setitem(sys.modules, spec.name, module)
+    spec.loader.exec_module(module)
+    return module.main
+
+
 class TestAppendixTaskBreakdown:
-    def test_should_read_task_entries_from_a_task_breakdown_under_the_appendix_heading(self, tmp_path):
+    def test_should_read_task_entries_from_a_task_breakdown_under_the_appendix_heading(
+        self, tmp_path, parse_task_dependencies, capsysbinary
+    ):
         path = tmp_path / "appendix.md"
         path.write_text(
             "## PR Breakdown\n\n### PR-1. Slice\n\n**Tasks**: [Task 1], [Task 2]\n\n"
@@ -31,10 +49,11 @@ class TestAppendixTaskBreakdown:
             encoding="utf-8",
         )
 
-        result = run_script(tmp_path, path)
+        status = parse_task_dependencies([str(path)])
+        captured = capsysbinary.readouterr()
 
-        assert result.returncode == 0, result.stderr
-        assert result.stdout.rstrip("\n") == "Task 1\t\nTask 2\tTask 1"
+        assert status == 0, captured.err
+        assert captured.out.rstrip(b"\n") == b"Task 1\t\nTask 2\tTask 1"
 
 
 class TestEdges:
@@ -120,7 +139,9 @@ class TestMalformedDependsOn:
 
         assert run_script(tmp_path, plan).returncode == 1
 
-    def test_should_name_every_task_with_an_inline_reference_or_a_bare_field_with_no_bullet(self, tmp_path):
+    def test_should_name_every_task_with_an_inline_reference_or_a_bare_field_with_no_bullet(
+        self, tmp_path, parse_task_dependencies, capsysbinary
+    ):
         plan = write_plan(tmp_path, "malformed", """\
 ### 1. First task
 
@@ -136,10 +157,8 @@ class TestMalformedDependsOn:
 
 Prose that is not a bullet.""")
 
-        result = run_script(tmp_path, plan)
-
-        assert result.returncode == 1
-        assert result.stderr.rstrip("\n") == (
+        assert parse_task_dependencies([str(plan)]) == 1
+        assert capsysbinary.readouterr().err.decode().rstrip("\n") == (
             f"error: unparsable **Depends on** field in: Task 2, Task 3\n{CANONICAL_GRAMMAR}"
         )
 

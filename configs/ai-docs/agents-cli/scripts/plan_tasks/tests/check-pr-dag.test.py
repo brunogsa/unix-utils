@@ -1,5 +1,8 @@
+import importlib.util
 import sys
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -17,6 +20,17 @@ def write_plan(tmp_path, name, body):
 
 def run_script(tmp_path, plan_path):
     return support.run_cli(tmp_path, "check-pr-dag.py", plan_path)
+
+
+@pytest.fixture
+def check_pr_dag(monkeypatch):
+    spec = importlib.util.spec_from_file_location("check-pr-dag", support.SCRIPTS_DIR / "check-pr-dag.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    module.__file__ = str(support.CHECKOUT_SCRIPTS / "check-pr-dag.py")
+    monkeypatch.setitem(sys.modules, spec.name, module)
+    spec.loader.exec_module(module)
+    return module.main
 
 
 class TestValidGraphs:
@@ -37,7 +51,9 @@ class TestValidGraphs:
 
         assert run_script(tmp_path, plan).returncode == 0
 
-    def test_should_pass_when_a_plan_writing_one_heading_per_pr_has_every_dependency_resolve(self, tmp_path):
+    def test_should_pass_when_a_plan_writing_one_heading_per_pr_has_every_dependency_resolve(
+        self, tmp_path, check_pr_dag
+    ):
         plan = write_plan(tmp_path, "happy-heading-grammar", """\
 ### PR-1. Naming and validators
 
@@ -49,7 +65,7 @@ class TestValidGraphs:
 
 Sequenced behind the validators so the riskiest conversion lands on a checked base.""")
 
-        assert run_script(tmp_path, plan).returncode == 0
+        assert check_pr_dag([str(plan)]) == 0
 
     def test_should_pass_when_a_heading_per_pr_plan_runs_very_long_after_its_first_pr_heading(self, tmp_path):
         plan = write_plan(
@@ -102,14 +118,16 @@ class TestEscapes:
 
         assert run_script(tmp_path, plan).returncode == 0
 
-    def test_should_still_validate_pr_entries_that_follow_an_n_a_written_in_place_of_the_diagram(self, tmp_path):
+    def test_should_still_validate_pr_entries_that_follow_an_n_a_written_in_place_of_the_diagram(
+        self, tmp_path, check_pr_dag
+    ):
         plan = write_plan(tmp_path, "n-a-then-cycle", """\
 N/A - no PR dependencies
 
 1. **PR-1** - First. Tasks: 1. Depends on: PR-2.
 2. **PR-2** - Second. Tasks: 2. Depends on: PR-1.""")
 
-        assert run_script(tmp_path, plan).returncode == 1
+        assert check_pr_dag([str(plan)]) == 1
 
     def test_should_fail_when_the_section_has_prose_but_no_pr_entries_and_no_escape(self, tmp_path):
         plan = tmp_path / "malformed.md"
@@ -132,7 +150,7 @@ class TestBrokenGraphs:
         assert result.returncode == 1
         assert result.stderr != ""
 
-    def test_should_detect_a_cycle_between_two_prs_written_as_headings(self, tmp_path):
+    def test_should_detect_a_cycle_between_two_prs_written_as_headings(self, tmp_path, check_pr_dag):
         plan = write_plan(tmp_path, "cycle-heading-grammar", """\
 ### PR-1. First
 
@@ -142,7 +160,7 @@ class TestBrokenGraphs:
 
 **Depends on**: PR-1""")
 
-        assert run_script(tmp_path, plan).returncode == 1
+        assert check_pr_dag([str(plan)]) == 1
 
     def test_should_detect_a_dangling_reference_to_a_pr_label_absent_from_the_pr_breakdown(self, tmp_path):
         plan = write_plan(tmp_path, "dangling", """\
