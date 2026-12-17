@@ -26,35 +26,46 @@ A batch above the row cap gets a 413.
 
 DELIVERY_TITLE = "Export keeps the batch row cap in one constant"
 
-PLAN_TEMPLATE = """# Plan: Widget export
+STREAM_TEST_TITLE = "should stream a CSV file when the operator requests an export"
+CAP_TEST_TITLE = "should answer 413 when the batch exceeds the row cap"
+EMPTY_TEST_TITLE = "should download a header-only CSV for an empty batch"
+DELIVERY_TEST_TITLE = "should read the row cap from one constant"
+
+PLAN_TEMPLATE = f"""# Plan: Widget export
 
 ## Testable Acceptance Criteria
 
-{plan_criteria}
+### UTAC-1: Export streams a CSV
 
-## Test Design
+**Automated tests**
 
-{design}
+- `tests/export.test.ts`
+  - `it("{STREAM_TEST_TITLE}"); // T1`
 
-## Task Breakdown
+### UTAC-2: Empty batch yields header-only CSV
 
-### 1. Stream the CSV writer
+**Automated tests**
 
-**Depends on**: none
+- `tests/empty.test.ts`
+  - `it("{EMPTY_TEST_TITLE}"); // T1`
 
-**Tests (planned)**:
-{task_1_tests}
+### UTAC-3: Over-cap batch is rejected
 
-### 2. Reject over-cap batches
+**Automated tests**
 
-**Depends on**: Task 1
+- `tests/cap.test.ts`
+  - `it("{CAP_TEST_TITLE}"); // T2`
 
-**Tests (planned)**:
-- "should answer 413 when the batch exceeds the row cap"
+### DTAC-1: {DELIVERY_TITLE}
+
+**Automated tests**
+
+- `tests/row-cap.test.ts`
+  - `it("{DELIVERY_TEST_TITLE}"); // T2`
 
 ## PR Breakdown
 
-{pr_breakdown}
+PR_BREAKDOWN
 
 ## Open Questions
 
@@ -62,72 +73,41 @@ None.
 
 # Appendix
 
-## Task Details
+## Task Breakdown
 
-<details>
-<summary>Task 1 - Stream the CSV writer</summary>
+### 1. Stream the CSV writer
 
-**Testable Acceptance criteria**:
-- UTAC-1
-- UTAC-2
-
-</details>
-
-<details>
-<summary>Task 2 - Reject over-cap batches</summary>
+**Depends on**: none
 
 **Testable Acceptance criteria**:
-- UTAC-3
-- DTAC-1
+- Covers UTAC-1 and UTAC-2 through the 2 tests tagged T1.
 
-</details>
+### 2. Reject over-cap batches
+
+**Depends on**: Task 1
+
+**Testable Acceptance criteria**:
+- Covers UTAC-3 and DTAC-1 through the 2 tests tagged T2.
 """
-
-DELIVERY_ENTRY = f"### DTAC-1: {DELIVERY_TITLE}\n"
-
-PLAN_ONLY_ENTRIES = """### UTAC-1: Export streams a CSV
-
-### UTAC-2: Empty batch yields header-only CSV
-
-### UTAC-3: Over-cap batch is rejected
-
-""" + DELIVERY_ENTRY
-
-ANNOTATED_DESIGN = """```
-describe("WidgetExportUseCase", () => {
-  it("should stream a CSV file when the operator requests an export");  // UTAC-1 T1
-  it("should answer 413 when the batch exceeds the row cap");  // UTAC-3 T2
-});
-```"""
 
 STACKED_BREAKDOWN = """### PR-1. [ ] Widget export streaming
 
-**Tasks**: 1
+**Tasks**: [Task 1]
 
 **Branch**: `feat/widget-export-stream`
 
 ### PR-2. [ ] Widget export row cap
 
-**Tasks**: 2
+**Tasks**: [Task 2]
 
 **Depends on**: PR-1
 
 **Branch**: `feat/widget-export-cap`"""
 
-STREAM_TEST_TITLE = "should stream a CSV file when the operator requests an export"
 
-
-def write_plan(directory, *, design, task_1_tests, pr_breakdown, plan_criteria=DELIVERY_ENTRY):
+def write_plan(directory, *, pr_breakdown):
     plan = directory / "plan_widget.md"
-    plan.write_text(
-        PLAN_TEMPLATE.format(
-            design=design,
-            task_1_tests=task_1_tests,
-            pr_breakdown=pr_breakdown,
-            plan_criteria=plan_criteria,
-        ),
-        encoding="utf-8",
-    )
+    plan.write_text(PLAN_TEMPLATE.replace("PR_BREAKDOWN", pr_breakdown), encoding="utf-8")
     return plan
 
 
@@ -138,12 +118,12 @@ def write_file(root, relative, text):
 
 
 def build_stacked_repo(tmp_path):
-    """UTAC-1 is proven by the plan's annotated title, UTAC-2 by one
+    """UTAC-1 is proven by the plan's planned title, UTAC-2 by one
     test citing its id and one quoting its title, UTAC-3 by
     nothing a test file holds."""
     spec = tmp_path / "spec_widget.md"
     spec.write_text(SPEC, encoding="utf-8")
-    plan = write_plan(tmp_path, design=ANNOTATED_DESIGN, task_1_tests="- covered in Test Design", pr_breakdown=STACKED_BREAKDOWN)
+    plan = write_plan(tmp_path, pr_breakdown=STACKED_BREAKDOWN)
     repo = tmp_path / "repo"
     write_file(repo, "tests/export.test.ts", "\n".join([
         'describe("WidgetExportUseCase", () => {',
@@ -200,13 +180,7 @@ def test_traces_a_delivery_criterion_under_its_title_from_the_plan(tmp_path):
 
 
 def test_traces_a_plan_only_plans_criteria_with_no_spec_argument(tmp_path):
-    plan = write_plan(
-        tmp_path,
-        design=ANNOTATED_DESIGN,
-        task_1_tests="- covered in Test Design",
-        pr_breakdown=STACKED_BREAKDOWN,
-        plan_criteria=PLAN_ONLY_ENTRIES,
-    )
+    plan = write_plan(tmp_path, pr_breakdown=STACKED_BREAKDOWN)
     repo = tmp_path / "repo"
     write_file(repo, "tests/export.test.ts", f'it("{STREAM_TEST_TITLE}", () => {{}});\n')
 
@@ -254,19 +228,12 @@ def test_traces_every_user_criterion_to_its_pr_tasks_and_tests_listing_uncovered
     assert result.returncode == 1
 
 
-def test_reads_a_task_test_list_when_the_test_design_carries_no_criterion_tags(tmp_path):
-    spec = tmp_path / "spec_widget.md"
-    spec.write_text(SPEC, encoding="utf-8")
-    plan = write_plan(
-        tmp_path,
-        design="N/A - the tests are listed per task.",
-        task_1_tests=f'- "{STREAM_TEST_TITLE}"',
-        pr_breakdown="Single PR.",
-    )
+def test_a_single_pr_plan_maps_every_criterion_to_pr_1(tmp_path):
+    plan = write_plan(tmp_path, pr_breakdown="Single PR.")
     repo = tmp_path / "repo"
     write_file(repo, "export.test.js", f'test("{STREAM_TEST_TITLE}", () => {{}});\n')
 
-    result = run(spec, plan, "--repo", repo, "--tac", "UTAC-1")
+    result = run(plan, "--repo", repo, "--tac", "UTAC-1")
 
     assert json.loads(result.stdout) == [{
         "ac": "UTAC-1",
@@ -277,6 +244,17 @@ def test_reads_a_task_test_list_when_the_test_design_carries_no_criterion_tags(t
         "status": "covered",
     }]
     assert result.returncode == 0
+
+
+def test_a_leaf_planned_under_one_criterion_does_not_prove_another(tmp_path):
+    plan = write_plan(tmp_path, pr_breakdown=STACKED_BREAKDOWN)
+    repo = tmp_path / "repo"
+    write_file(repo, "export.test.js", f'test("{CAP_TEST_TITLE}", () => {{}});\n')
+
+    result = run(plan, "--repo", repo)
+
+    statuses = {row["ac"]: row["status"] for row in json.loads(result.stdout)}
+    assert statuses == {"UTAC-1": "uncovered", "UTAC-2": "uncovered", "UTAC-3": "covered", "DTAC-1": "uncovered"}
 
 
 def test_exits_1_when_the_one_selected_tac_has_no_test(tmp_path):
@@ -305,6 +283,17 @@ def test_exits_1_naming_a_missing_plan(tmp_path):
 
     assert result.returncode == 1
     assert str(missing_plan) in result.stderr
+
+
+def test_exits_1_naming_the_automated_tests_trees_when_the_plan_has_an_unclosed_fence(tmp_path):
+    plan = write_plan(tmp_path, pr_breakdown=STACKED_BREAKDOWN)
+    plan.write_text(plan.read_text(encoding="utf-8") + "\n```\nunclosed\n", encoding="utf-8")
+
+    result = run(plan, "--repo", tmp_path)
+
+    assert result.returncode == 1
+    assert "Automated tests trees" in result.stderr
+    assert "Test Design" not in result.stderr
 
 
 def test_exits_2_on_a_usage_error(tmp_path):
