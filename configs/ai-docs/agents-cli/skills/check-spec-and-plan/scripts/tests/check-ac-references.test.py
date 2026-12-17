@@ -146,10 +146,10 @@ ANCHOR_SHAPES = {
     "criterion heading": "### UTAC-3: Spec criteria are read\n\n### DTAC-4: Delivery criteria are read\n",
     "PR coverage list": "- **UTAC-3** Each criterion syncs\n- **DTAC-4** Each PR maps its criteria\n",
     "task criteria field": (
-        "## Task Details\n\n<details>\n<summary>Task 3 - lookups</summary>\n\n"
+        "## Task Breakdown\n\n### 3. Lookups\n\n"
         "**Testable Acceptance criteria**:\n"
-        "- UTAC-3, DTAC-4: lookups see allowlisted accounts only.\n\n"
-        "**Verification**: `yarn test`\n</details>\n"
+        "- Covers UTAC-3 and DTAC-4 through the 2 tests tagged T3.\n\n"
+        "**Verification**: `yarn test`\n"
     ),
 }
 

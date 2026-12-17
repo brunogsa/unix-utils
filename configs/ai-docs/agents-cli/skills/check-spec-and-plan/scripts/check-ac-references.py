@@ -15,11 +15,9 @@ Anchors - the places another gate joins on the ID - are exempt:
     line
     `// UTAC-<n> - prose, verified by direct-coder diff review,
     no test`
-  - the `UTAC-<n>` opening the first cell of a table row under
-    the plan's `## Verification per TAC`
-  - the bullet lines of a `## Task Details` entry's
-    `**Testable Acceptance criteria**` field, read with the
-    same rule check-ac-task-consistency.py uses to join them
+  - the bullet lines of a `## Task Breakdown` entry's
+    `**Testable Acceptance criteria**` field, which
+    plan_criteria.py joins on
 
 Only the anchor itself is exempt: an ID elsewhere on the same
 line, such as one inside an it() title before its annotation,
@@ -44,20 +42,17 @@ USAGE = "usage: check-ac-references.py <doc> [<doc>...]"
 
 APPENDIX_HEADING = re.compile(r"^# Appendix\b")
 SECTION_HEADING = re.compile(r"^## ")
-DETAILS_HEADING = re.compile(r"^## Task Details[ \t]*$")
-VERIFICATION_HEADING = re.compile(r"^## Verification per TAC[ \t]*$")
-VERIFICATION_ROW_ANCHOR = re.compile(r"^[ \t]*\|[ \t]*(?:UTAC|DTAC)-\d+")
-SUMMARY_TASK = re.compile(r"<summary>Task \d+")
+BREAKDOWN_HEADING = re.compile(r"^## Task Breakdown[ \t]*$")
+BREAKDOWN_ENTRY_HEADING = re.compile(r"^### ")
 # A PR Breakdown entry's `**Covers**:` line is the PR coverage
 # list, exempt as a whole line.
 PR_COVERAGE_LIST = re.compile(r"^\*\*Covers\*\*:")
 AC_FIELD = re.compile(r"\*\*Testable Acceptance criteria\*\*")
 
-# The criteria field ends where check-ac-task-consistency.py
-# ends it: at the entry's next field marker or its closing tag,
-# never at a blank line between long criteria bullets.
+# The criteria field ends at the entry's next field marker or
+# its next `### ` entry heading, never at a blank line between
+# long criteria bullets.
 FIELD_MARKER = re.compile(r"^\*\*[^*]+\*\*:")
-DETAILS_CLOSE = re.compile(r"</details>")
 
 # Each pattern matches only the anchor, so the rest of the line
 # is still scanned.
@@ -102,7 +97,7 @@ sys.path.insert(0, str(SCRIPT_DIR.parents[2] / "scripts" / "plan_tasks"))
 criterion_grammar = importlib.import_module("criterion_grammar")
 
 
-def strip_anchors(text, is_fenced, is_verification_row):
+def strip_anchors(text, is_fenced):
     """The line with every anchor removed, leaving only the text
     an ID citation would be prose in."""
     if is_fenced:
@@ -111,31 +106,29 @@ def strip_anchors(text, is_fenced, is_verification_row):
         return TRAILING_ANNOTATION.sub("", text)
     if PR_COVERAGE_LIST.match(text):
         return ""
-    if is_verification_row:
-        text = VERIFICATION_ROW_ANCHOR.sub("", text, count=1)
     for anchor in LINE_ANCHORS:
         text = anchor.sub("", text, count=1)
     return text
 
 
-def read_field_state(text, in_details, in_ac_field):
-    """The `(in_details, in_ac_field, is_field_line)` state
+def read_field_state(text, in_breakdown, in_ac_field):
+    """The `(in_breakdown, in_ac_field, is_field_line)` state
     after one unfenced line, where `is_field_line` marks a line
     inside the criteria field, exempt as a whole."""
     if SECTION_HEADING.match(text):
-        return bool(DETAILS_HEADING.match(text)), False, False
-    if not in_details:
+        return bool(BREAKDOWN_HEADING.match(text)), False, False
+    if not in_breakdown:
         return False, False, False
-    if SUMMARY_TASK.search(text):
+    if BREAKDOWN_ENTRY_HEADING.match(text):
         return True, False, False
 
     # The field's tokens sit on the lines below its marker; the
-    # sibling gate never reads the marker line, so an ID there
-    # is still prose.
+    # marker line itself is never read, so an ID there is still
+    # prose.
     if AC_FIELD.search(text):
         return True, True, False
 
-    if FIELD_MARKER.match(text) or DETAILS_CLOSE.search(text):
+    if FIELD_MARKER.match(text):
         return True, False, False
     return True, in_ac_field, in_ac_field
 
@@ -147,9 +140,8 @@ def find_citations(lines):
     in_fence = False
     fence_char = ""
     fence_len = 0
-    in_details = False
+    in_breakdown = False
     in_ac_field = False
-    in_verification = False
     in_appendix = False
 
     for number, text in enumerate(lines, start=1):
@@ -161,15 +153,13 @@ def find_citations(lines):
 
         is_field_line = False
         if not in_fence:
-            in_details, in_ac_field, is_field_line = read_field_state(
-                text, in_details, in_ac_field
+            in_breakdown, in_ac_field, is_field_line = read_field_state(
+                text, in_breakdown, in_ac_field
             )
-            if SECTION_HEADING.match(text):
-                in_verification = bool(VERIFICATION_HEADING.match(text))
         if is_field_line or in_appendix:
             continue
 
-        if criterion_grammar.CRITERION_ID.search(strip_anchors(text, in_fence, in_verification)):
+        if criterion_grammar.CRITERION_ID.search(strip_anchors(text, in_fence)):
             citations.append(number)
 
     return citations
