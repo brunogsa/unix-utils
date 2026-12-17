@@ -10,14 +10,45 @@ from pathlib import Path
 
 import pytest
 
+HOOK_PATH = Path(__file__).resolve().parents[1] / "check-tdd-green-coder-commit-evidence.py"
 
-@pytest.fixture
-def hook():
-    path = Path(__file__).resolve().parents[1] / "check-tdd-green-coder-commit-evidence.py"
-    spec = importlib.util.spec_from_file_location("check-tdd-green-coder-commit-evidence", path)
+
+def load_hook():
+    spec = importlib.util.spec_from_file_location("check-tdd-green-coder-commit-evidence", HOOK_PATH)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture
+def stock_hook():
+    return load_hook()
+
+
+@pytest.fixture
+def hook(monkeypatch):
+    hooks_dir = HOOK_PATH.parent
+    stock_hooks_dir = HOOK_PATH.resolve().parent
+    assert hooks_dir in (stock_hooks_dir, stock_hooks_dir / "mutants")
+    monkeypatch.syspath_prepend(str(hooks_dir))
+    from lib import tdd_commit_evidence
+    from lib.tdd_commit_evidence import (
+        capture_calls, captured_evidence, command_screen, commit_paths, evidence_entries, git_reads,
+        script_operands, shell_words,
+    )
+
+    package_file = Path("lib/tdd_commit_evidence/__init__.py")
+    assert Path(tdd_commit_evidence.__file__).samefile(hooks_dir / package_file)
+    package_key = "_tdd_commit_evidence_" + hashlib.sha256(os.fsencode(stock_hooks_dir / package_file)).hexdigest()
+    monkeypatch.setitem(sys.modules, package_key, tdd_commit_evidence)
+    module = load_hook()
+
+    assert module.evidence_checks is tdd_commit_evidence
+    components = (capture_calls, captured_evidence, command_screen, commit_paths, evidence_entries, git_reads, shell_words)
+    for component in components:
+        assert getattr(module, component.__name__.rsplit(".", 1)[-1]) is component
+    assert module.command_screen.split_xargs_options is script_operands.split_xargs_options
     return module
 
 
@@ -44,7 +75,9 @@ def test_gated_calls_ignore_payloads_without_a_command(hook, monkeypatch, capsys
     assert capsys.readouterr().out == ""
 
 
-@pytest.mark.parametrize("command", ["rg 'git commit' notes.md", "pytest tests/test_parser.py"])
+@pytest.mark.parametrize("command", [
+    "rg 'git commit' notes.md", "pytest tests/test_parser.py", "ls -a | xargs -n1 head foo/config",
+])
 def test_does_not_require_commit_evidence_for_reading_notes_or_running_tests(
     hook, tmp_path, monkeypatch, capsys, command,
 ):
@@ -126,7 +159,7 @@ def test_capture_screen_denial_explains_why_the_capture_must_run_alone(hook, mon
     assert output["permissionDecisionReason"] == hook.capture_calls.CAPTURE_IN_PIPE_OR_CHAIN_PROBLEM
 
 
-def test_loads_each_checkouts_own_package_and_reuses_it(hook, tmp_path, monkeypatch):
+def test_loads_each_checkouts_own_package_and_reuses_it(stock_hook, tmp_path, monkeypatch):
     packages = []
     try:
         for checkout_name in ("committed", "working"):
@@ -134,13 +167,13 @@ def test_loads_each_checkouts_own_package_and_reuses_it(hook, tmp_path, monkeypa
             package_dir = checkout / "lib" / "tdd_commit_evidence"
             package_dir.mkdir(parents=True)
             (package_dir / "__init__.py").write_text(f"CHECKOUT = {checkout_name!r}\n")
-            monkeypatch.setattr(hook, "__file__", str(checkout / "check-tdd-green-coder-commit-evidence.py"))
+            monkeypatch.setattr(stock_hook, "__file__", str(checkout / "check-tdd-green-coder-commit-evidence.py"))
 
-            package = hook.load_evidence_package()
+            package = stock_hook.load_evidence_package()
             packages.append(package)
 
             assert getattr(package, "CHECKOUT") == checkout_name
-            assert hook.load_evidence_package() is package
+            assert stock_hook.load_evidence_package() is package
 
         assert packages[0] is not packages[1]
     finally:
@@ -148,12 +181,12 @@ def test_loads_each_checkouts_own_package_and_reuses_it(hook, tmp_path, monkeypa
             sys.modules.pop(package.__name__, None)
 
 
-def test_reports_the_package_path_when_python_cannot_load_it(hook, tmp_path, monkeypatch):
-    monkeypatch.setattr(hook, "__file__", str(tmp_path / "check-tdd-green-coder-commit-evidence.py"))
-    monkeypatch.setattr(hook.importlib.util, "spec_from_file_location", lambda *_: None)
+def test_reports_the_package_path_when_python_cannot_load_it(stock_hook, tmp_path, monkeypatch):
+    monkeypatch.setattr(stock_hook, "__file__", str(tmp_path / "check-tdd-green-coder-commit-evidence.py"))
+    monkeypatch.setattr(stock_hook.importlib.util, "spec_from_file_location", lambda *_: None)
 
     with pytest.raises(ImportError, match="cannot load commit evidence checks from") as failure:
-        hook.load_evidence_package()
+        stock_hook.load_evidence_package()
 
     assert str(tmp_path / "lib" / "tdd_commit_evidence" / "__init__.py") in str(failure.value)
 
