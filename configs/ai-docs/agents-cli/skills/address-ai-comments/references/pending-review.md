@@ -7,7 +7,7 @@
    Match the PR, reviewed commit and review ID. Use the staged body for each exact finding ID or unambiguous summary boundary. Keep the review's commit as the provenance when the PR branch moves.
 
 2. Recover outstanding captures through
-   [record-finding-outcome](../../record-finding-outcome/SKILL.md).
+   [record-learning](../../record-learning/SKILL.md).
    Compare the saved source and target requests with the current draft.
    Complete a record when both intended results are verified. Resume
    the first unverified operation in the saved order if its preimage
@@ -28,7 +28,7 @@
 
 ## Resolve and verify on GitHub
 
-4. Use the read-only `resolve` operation of [record-finding-outcome](../../record-finding-outcome/SKILL.md). Answer questions against the pinned evidence. Put supported answers and dispositions in the draft in submit-ready PT-BR.
+4. Use the read-only `resolve` operation of [record-learning](../../record-learning/SKILL.md). Answer questions against the pinned evidence. Put supported answers and dispositions in the draft in submit-ready PT-BR.
 
    For each `AI?`, keep the question wording with its marker removed and add a standalone answer under visible **Pergunta** and **Resposta** labels in the source body. Edit a source reply in place in its original thread, even when the answer also warrants revising its parent finding. Put an embedded question's Q&A in the finding or summary that contained it.
 
@@ -42,15 +42,14 @@
 
    For an explicit parent deletion, process the source reply first to guard against a cascade. Hold a deletion that could remove unrelated replies or a question's Q&A. Keep other dispositions in the reply when the parent is outside the pending review or the mark has no staged finding.
 
-6. Before the first remote write, capture each mark's exact text, comment
-   ID (omit for summary), matching original finding or verified thread
-   context, reviewed commit, PR, review ID and occurrence among identical
-   marks. Save the exact source and target preimages, intended bodies,
-   operation order, answer and evidence through record-finding-outcome.
-   Stop a write if any required capture fails. Capture held feedback
-   and verify the mark remains before completing it as held. If that
-   mark remains on a later run, reassess it and capture a changed plan
-   before editing.
+6. Before the first remote write, capture these facts for each mark through record-learning:
+
+   - its exact text and comment ID (omit the ID for a summary mark);
+   - the matching original finding or verified thread context;
+   - the reviewed commit, PR, review ID, and occurrence among identical marks;
+   - the exact source and target preimages, intended bodies, operation order, answer, and evidence.
+
+   Stop a write if any required capture fails. Capture held feedback and verify the mark remains before completing it as held. If that mark remains on a later run, reassess it and capture a changed plan before editing.
 
 7. Send the prepared operations through pending-pr-review. Complete each outcome after readback verifies the response and the removal of only the processed mark.
 

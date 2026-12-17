@@ -62,6 +62,6 @@ The merged report carries the `[test-sdd]` routing tag and preserves the literal
 
 A merged finding has one route (`[auto-review]`, `[refactor]`, `[test-sdd]`, `[metrics]`, or `[scout]`). A merged code finding keeps its source's **Anchor** line as the body's first line.
 
-Keep applicable source tags, `[Intent]`, `**Record**` and Scout task IDs on the finding. Keep existing outcomes, pending verification with the landed SHA, and later human marks distinct from the original finding body. Read selection marks through [parse-ai-markers](../../parse-ai-markers/SKILL.md) and resolve decisions through [record-finding-outcome](../../record-finding-outcome/SKILL.md).
+Keep applicable source tags, `[Intent]`, `**Record**` and Scout task IDs on the finding. Keep existing outcomes, pending verification with the landed SHA, and later human marks distinct from the original finding body. Read selection marks through [parse-ai-markers](../../parse-ai-markers/SKILL.md) and resolve decisions through [record-learning](../../record-learning/SKILL.md).
 
 An older standalone heading or legacy severity retains its identifier, content and source rating. [Address verdicts](../../address-verdicts/SKILL.md) owns legacy selection and reopening when the human requests application.

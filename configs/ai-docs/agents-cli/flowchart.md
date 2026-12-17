@@ -522,7 +522,7 @@ flowchart TB
     n7["metrics-review"]
     n8["agents-md-review"]
     n9["compare-plan-and-tests"]
-    n10["record-finding-outcome"]
+    n10["record-learning"]
     n11["code-standards"]
     n12["test-standards"]
     n13["review-fix-diff"]
@@ -752,7 +752,7 @@ flowchart TB
 
 The persistent local learning store keeps `draft-feedback/<digest>.json` before the GitHub write. Completed records go to dated `YYYY-MM-DD.jsonl` files under `skills/improve-from-user/learning-store/`. The record includes the PR, review and comment identity, reviewed commit, original finding, exact human words, and intended result.
 
-Completion is a separate, verified outcome and allows the learning reader to retrieve the resolution. A retry reconciles the stored preimage and intended result with the live draft. [Outcome contract](skills/record-finding-outcome/SKILL.md)
+Completion is a separate, verified outcome and allows the learning reader to retrieve the resolution. A retry reconciles the stored preimage and intended result with the live draft. [Outcome contract](skills/record-learning/SKILL.md)
 
 ```mermaid
 flowchart TB
@@ -760,7 +760,7 @@ flowchart TB
     draft[("Pending GitHub finding")]
     addr["address-ai-comments"]
     parse["parse-ai-markers"]
-    capture["record-finding-outcome"]
+    capture["record-learning"]
     receipt[("Persistent learning store")]
     edit["pending-pr-review"]
     gh[/"GitHub"/]
@@ -793,7 +793,7 @@ flowchart TB
     apply["address-verdicts"]
     judge[["reviewer"]]
     batch["review-fix-diff"]
-    outcomes["record-finding-outcome"]
+    outcomes["record-learning"]
     git[/"Git checkout"/]
     human -->|"1. Adds selection with an AI marker"| verdict
     threads -->|"2. Writes posted history outside local selection syntax"| verdict
@@ -817,7 +817,7 @@ flowchart TB
     n1["address-ai-comments"]
     n2["parse-ai-markers"]
     n3["pending-pr-review"]
-    n4["record-finding-outcome"]
+    n4["record-learning"]
     n5["review-fix-diff"]
     n6["address-pr-comments"]
     n7["select-review-threads"]
@@ -890,10 +890,9 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-    n1["record-finding-outcome"]
+    n1["record-learning"]
     n2["parse-ai-markers"]
     n3["improve-from-user"]
-    n4["capture-review-results"]
     n5["address-verdicts"]
     n6["proof-review"]
     n7["write-review-verdict"]
@@ -901,7 +900,7 @@ flowchart TB
     n9["test-standards"]
     n10["check-spec-and-plan"]
     n1 -->|"Interpret the developer mark consistently"| n2
-    n3 -->|"Refresh evidence before reading the batch learning window"| n4
+    n3 -->|"Sync completed reviews before reading the batch learning window"| n1
     n5 -->|"Collect validation receipts against the applied fix"| n6
     n3 -->|"Send reviewer-missed defects to the verdict authoring rules"| n7
     n3 -->|"Route approved code patterns to coding standards"| n8
@@ -1022,20 +1021,18 @@ flowchart TB
 
 ### Human approval turns stored feedback into harness changes
 
-Session feedback and review outcomes feed `improve-from-user`. Review capture can refresh the available evidence first. The workflow proposes changes to the rules that own the behavior and applies changes the human approves. [Learning workflow](skills/improve-from-user/SKILL.md) · [Review capture](skills/capture-review-results/SKILL.md)
+Session feedback and review outcomes feed `improve-from-user`. Review capture can refresh the available evidence first. The workflow proposes changes to the rules that own the behavior and applies changes the human approves. [Learning workflow](skills/improve-from-user/SKILL.md) · [Learning recorder](skills/record-learning/SKILL.md)
 
 ```mermaid
 flowchart TB
     human(("Human"))
     transcript[("Session transcript")]
-    record["record-finding-outcome"]
+    record["record-learning"]
     store[("Persistent learning store")]
-    sync["capture-review-results"]
     learn["improve-from-user"]
     changes[("Harness rules and skill Markdown")]
     human -->|"Supplies corrections and workflow feedback"| transcript
-    record -->|"Writes review feedback and finding outcomes"| store
-    sync -->|"Refreshes review capture evidence"| store
+    record -->|"Writes finding outcomes and syncs completed reviews"| store
     learn -->|"Reads captured human feedback and verified outcomes"| store
     learn -->|"Reads feedback from the selected session"| transcript
     human -->|"Reviews proposals and approves specific changes"| learn
@@ -1339,7 +1336,7 @@ flowchart TB
     n6["task-standards"]
     n7["lateral-session"]
     n8["usage-audit"]
-    n9["capture-review-results"]
+    n9["record-learning"]
     n10["audit-session"]
     n11["scratchpad"]
     n12["personal-cli-discovery"]
@@ -1398,7 +1395,7 @@ flowchart TB
 flowchart TB
     n1[/"Claude SessionStart outside compact"/]
     n2{{"check-review-capture-freshness.py"}}
-    n3["capture-review-results"]
+    n3["record-learning"]
     n4{{"post-nested-session-vendor-question.py"}}
     n5[/"Codex SessionStart"/]
     n6{{"check-codex-session-policy.py"}}

@@ -29,7 +29,7 @@ Finish that workflow and return. Paths select the local workflow below.
 - `AI!` - an action. Do it yourself; no back-and-forth needed unless the action itself turns out ambiguous once you read it.
 - `AI?` - a question. Answer it in the verdict file's finding, never by writing the answer back into the code file.
 
-Invoke [parse-ai-markers](../parse-ai-markers/SKILL.md) on the human annotations. Each mark becomes a finding. Follow the local [marker lifecycle](references/marker-lifecycle.md) for commits and strips and use [record-finding-outcome](../record-finding-outcome/SKILL.md) for durable records.
+Invoke [parse-ai-markers](../parse-ai-markers/SKILL.md) on the human annotations. Each mark becomes a finding. Follow the local [marker lifecycle](references/marker-lifecycle.md) for commits and strips and use [record-learning](../record-learning/SKILL.md) for durable records.
 
 `TODO`/`XXX` comments are a different, unrelated convention - don't sweep them into this flow, even when they sit next to an `AI?`/`AI!` marker.
 

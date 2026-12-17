@@ -95,7 +95,7 @@ See [`references/eval-workflow.md`](references/eval-workflow.md) for the full ru
 - [Instruction] Check a proposed name alongside the existing names nearest in meaning.
   - [Why] Two names can each read clearly alone and still send a caller to the wrong skill.
 
-  - [Example] `measure-code-changes` measures a diff. `capture-review-results` records completed reviews.
+  - [Example] `measure-code-changes` measures a diff. `record-learning` records what humans decided about review findings.
 
 - [Instruction] State default writes in the skill description.
   - [Why] The caller decides whether to invoke the skill before loading its body.

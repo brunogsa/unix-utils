@@ -63,15 +63,10 @@ gap holds publication. No second batch judgment runs after the corrections.
 
 ## Final outcomes and publishable state
 
-Use `mode: finalize` on the same verdict with the proved fix IDs, final
-applicable SHAs and proof. Save answer-only outcomes and learning records
-with [record-finding-outcome](../../record-finding-outcome/SKILL.md).
-For each human mark include the verbatim annotation, original finding and full
-answer when present. Include the canonical PR URL. For machine triage, retain
-AI authorship even when its generated mark triggers a reply on a human thread.
-The main session appends each settled finding's record once with its
-original thread provenance and outcome. Use the opening comment's database
-ID for the learning record's `proof_key`; omit the key when there is no
-database ID. Never finalize a finding held for missing proof.
+Use `mode: finalize` on the same verdict with the proved fix IDs, final applicable SHAs and proof. Save answer-only outcomes and learning records with [record-learning](../../record-learning/SKILL.md).
+
+For each human mark include the verbatim annotation, original finding and full answer when present. Include the canonical PR URL. For machine triage, retain AI authorship even when its generated mark triggers a reply on a human thread.
+
+The main session appends each settled finding's record once with its original thread provenance and outcome. Use the opening comment's database ID for the learning record's `proof_key`; omit the key when there is no database ID. Never finalize a finding held for missing proof.
 Persist the final branch, HEAD, draft fingerprint, provenance and source
 snapshot for the push and replies.

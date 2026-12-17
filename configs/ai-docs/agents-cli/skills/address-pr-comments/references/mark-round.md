@@ -35,8 +35,6 @@ Read marks only from the fresh verdict, outside the quoted GitHub history.
 Keep unmarked findings visible with no action or reply. Warn about invalid
 marks according to the shared grammar.
 
-Settle marked questions from the thread and cited code before edits. For a
-manual `AI:` or `AI?:` decision that needs independent judgment, use a fresh
-read-only `reviewer` with the same verdict and context, then record its
-answer. Resolve answer-only, declined and deferred findings through the read-only `resolve` operation of [record-finding-outcome](../../record-finding-outcome/SKILL.md). Pass through the developer's exact requested treatment
-when they specify how to answer or decline.
+Settle marked questions from the thread and cited code before edits. For a manual `AI:` or `AI?:` decision that needs independent judgment, use a fresh read-only `reviewer` with the same verdict and context, then record its answer.
+
+Resolve answer-only, declined and deferred findings through the read-only `resolve` operation of [record-learning](../../record-learning/SKILL.md). Pass through the developer's exact requested treatment when they specify how to answer or decline.

@@ -153,9 +153,9 @@ Record final skips and invalid rulings as each batch returns. Save pending evide
   - `SKIPPED (<reason>)` - why not applied; final - no later run selects it until the human deletes the line.
   - `INVALID (<why>)` - the agent judged the finding wrong, with its evidence directly below; held out of every later run exactly like `SKIPPED`, so no later run writes a second one.
 
-Parse verdict marks with [parse-ai-markers](../parse-ai-markers/SKILL.md). Use the read-only `resolve` operation of [record-finding-outcome](../record-finding-outcome/SKILL.md) to determine the outcome and decider, then finalize under the [verdict selection rules](references/mark-grammar.md).
+Parse verdict marks with [parse-ai-markers](../parse-ai-markers/SKILL.md). Use the read-only `resolve` operation of [record-learning](../record-learning/SKILL.md) to determine the outcome and decider, then finalize under the [verdict selection rules](references/mark-grammar.md).
 
-Submit the final finding to [the outcome recorder](../record-finding-outcome/SKILL.md); a failed append: [`references/outcome-reopening-and-failures.md`](references/outcome-reopening-and-failures.md).
+Submit the final finding to [the outcome recorder](../record-learning/SKILL.md); a failed append: [`references/outcome-reopening-and-failures.md`](references/outcome-reopening-and-failures.md).
 
 **A selection mark occupies the same slot `[Done]` takes.**
 
@@ -187,7 +187,7 @@ One line per finding - never a bare id, count, or SHA alone: `<lens>#N (<file>:<
   - A judge that errors, stalls or rules unreadably is listed here as a judge failure, with no record and the mark kept.
   - Rule: `references/outcome-reopening-and-failures.md`, Runs that produce no outcome.
 
-Report the fix verification status and any corrective commits. Pass unselected findings and the selection mode to [record-finding-outcome](../record-finding-outcome/SKILL.md), and include TaskList IDs for new scouts.
+Report the fix verification status and any corrective commits. Pass unselected findings and the selection mode to [record-learning](../record-learning/SKILL.md), and include TaskList IDs for new scouts.
 
 In marked mode, also report one line per tree branch and stopped subtree, per [`references/stack-mode.md`](references/stack-mode.md).
 

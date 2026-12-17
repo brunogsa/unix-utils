@@ -18,7 +18,7 @@ Create one tasklist parent per cluster and one sub-step per marked
 finding, with finding ID, mark, disposition, thread ID, source IDs and final
 commit or reply status. Persist the full Rule and Sites in run state.
 Record unmarked findings using the
-[shared rules for unselected findings](../../record-finding-outcome/SKILL.md).
+[shared rules for unselected findings](../../record-learning/SKILL.md).
 
 ## Address-verdicts handoff
 

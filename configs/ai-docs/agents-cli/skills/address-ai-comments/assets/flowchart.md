@@ -25,7 +25,7 @@ The numbered pseudo-code comments match the diagram node IDs.
 
 - **Judge** assesses ambiguous findings.
 
-- **Learning record** - The outcome saved by record-finding-outcome. Its receipt permits stripping the marker.
+- **Learning record** - The outcome saved by record-learning. Its receipt permits stripping the marker.
 
 - **Outcome labels** are `APPLIED` for a committed fix, `SKIPPED` for a declined request, and `INVALID` for an invalid marker.
 
