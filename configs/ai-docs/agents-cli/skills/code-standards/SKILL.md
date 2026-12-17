@@ -65,7 +65,7 @@ Open `references/more-examples.md` when a rule's intent is unclear without a wor
 - [Instruction] **CRITICAL: Name functions and variables by what the caller gets, in words a reader new to the change already knows, not how it works.**
   - [Why] Implementation changes with refactors but the contract shouldn't - a mechanism-named function lies after a rewrite.
 
-- [Instruction] **CRITICAL: Reject a vague, overloaded verb (`resolve`, `handle`, `process`, `manage`) in a name - name the specific operation performed instead.**
+- [Instruction] Reject a vague, overloaded verb (`resolve`, `handle`, `process`, `manage`) in a name - name the specific operation performed instead.
   - [Why] A vague verb could mean any of several operations, forcing the reader to open the body to learn which one happens.
 
 - [Instruction] Rename when a name implies the wrong concept, even when it computes the right value.
@@ -315,7 +315,7 @@ if __name__ == "__main__":
 
 ### Scripts: composition
 
-- [Instruction] **CRITICAL: Follow the Unix philosophy - make each script do one thing well and compose via stdin/stdout pipes.**
+- [Instruction] Follow the Unix philosophy - make each script do one thing well and compose via stdin/stdout pipes.
   - [Why] A small, pipeable tool composes into pipelines; a monolithic script becomes a private API nobody reuses.
 
 - [Instruction] Accept behavior as parameters rather than hardcoding it.

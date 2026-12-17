@@ -11,10 +11,10 @@ This is the authoring rubric for [agents-md-review](../agents-md-review/SKILL.md
 ## Instruction format
 
 - [Instruction] Load [instruct-why-pairs](../instruct-why-pairs/SKILL.md) before editing the global AGENTS.md.
-  - [Why] The global file's rules are counted by marker against its instruction budget, so a rule written without one escapes the count.
+  - [Why] A rule without a marker escapes the global instruction budget.
 
 - [Instruction] Write every repo's AGENTS.md or CLAUDE.md in plain prose without `[Instruction]`/`[Why]` markers, unix-utils and its companion repos included.
-  - [Why] Markers exist to count rules against a budget, and no budget measures a repo file, so there they add noise and a format the repo's team never adopted.
+  - [Why] Repo files have no marker budget, so markers add noise and can conflict with the team's format.
 
 ## What belongs in the file
 
