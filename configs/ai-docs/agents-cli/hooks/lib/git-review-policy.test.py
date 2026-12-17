@@ -1,6 +1,7 @@
 import os
 import subprocess
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -107,6 +108,31 @@ def test_rejects_review_git_commands_when_git_cannot_start(review_policy, monkey
     assert review_policy(subcommand="log", args=["--oneline"], git_dir=str(tmp_path)) == REVIEW_DIRECTORY_REQUIRED
 
 
+def test_reads_review_configuration_without_inherited_global_or_system_config(review_policy, monkeypatch, tmp_path):
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "user.gitconfig"))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "0")
+    local_config = f"core.hookspath\n/dev/null\0core.fsmonitor\nfalse\0remote.origin.url\n{GITHUB_REPO}\0"
+    git_command = ["git", "-C", str(tmp_path), "config", "--local", "--no-includes", "--null", "--list"]
+    read_config = Mock(return_value=subprocess.CompletedProcess(git_command, 0, stdout=local_config))
+    monkeypatch.setattr(subprocess, "run", read_config)
+
+    assert review_policy(subcommand="status", args=[], git_dir=str(tmp_path)) is None
+
+    assert read_config.call_args.args[0] == git_command
+    environment = read_config.call_args.kwargs["env"]
+    assert environment["GIT_CONFIG_GLOBAL"] == os.devnull
+    assert environment["GIT_CONFIG_NOSYSTEM"] == "1"
+
+
+def test_rejects_review_commands_when_reading_local_git_config_exceeds_two_seconds(review_policy, monkeypatch, tmp_path):
+    read_config = Mock(side_effect=subprocess.TimeoutExpired(["git", "config"], 2))
+    monkeypatch.setattr(subprocess, "run", read_config)
+
+    assert review_policy(subcommand="status", args=[], git_dir=str(tmp_path)) == REVIEW_DIRECTORY_REQUIRED
+
+    assert 0 < read_config.call_args.kwargs["timeout"] <= 2
+
+
 @pytest.mark.parametrize("directory", [None, "review"])
 def test_requires_an_absolute_repository_directory_for_inspection(review_policy, directory):
     assert review_policy(subcommand="status", args=[], git_dir=directory) == REVIEW_DIRECTORY_REQUIRED
@@ -127,6 +153,12 @@ def test_rejects_inspecting_a_directory_git_does_not_recognize_as_a_repository(r
 ])
 def test_requires_local_configuration_that_isolates_the_review_checkout(review_policy, review_checkout, settings):
     directory = review_checkout(**settings)
+
+    assert review_policy(subcommand="status", args=[], git_dir=directory) == REVIEW_DIRECTORY_REQUIRED
+
+
+def test_rejects_a_second_origin_url_even_when_its_value_spans_lines(review_policy, review_checkout):
+    directory = review_checkout(origins=(GITHUB_REPO, f"{GITHUB_REPO}\narchive"))
 
     assert review_policy(subcommand="status", args=[], git_dir=directory) == REVIEW_DIRECTORY_REQUIRED
 
