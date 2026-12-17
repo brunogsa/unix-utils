@@ -79,6 +79,8 @@ FORMS = {
     "worktree": ["git worktree add [-b <branch>] [--detach] <path> [<commit>]",
                  "git worktree list [--porcelain]  |  remove <path>  |  unlock <path>  |  prune [-n|--dry-run] [-v]"],
     "clone": ["git clone [--no-checkout] [--no-recurse-submodules] <https-url> [<directory>]",
+              "git clone [--bare] <absolute local repo> <absolute directory>"
+              "   (--no-checkout and --no-recurse-submodules also work)",
               "for PR review, use the isolated GitHub clone form in the pr-review skill"],
     "init": ["git init [-q|--quiet] [-b <branch>|--initial-branch=<branch>] [<absolute directory>]"],
     "config": ["git config get|list [--local|--global|--system] [--show-origin|--show-scope] [<key>]",
@@ -316,11 +318,21 @@ def check_rebase(args, _base_dir):
     return "git rebase takes one upstream, or --onto <new-base> <old-base> [<branch>]"
 
 
+def is_existing_absolute_local_repository(source):
+    """A `::` would let git read the path as a transport helper (`ext::`)."""
+    return os.path.isabs(source) and "::" not in source and os.path.isdir(source)
+
+
 def check_clone(args, _base_dir):
-    _, positionals, _ = parse_args(args, {"--no-checkout", "--no-recurse-submodules"})
-    if len(positionals) in (1, 2) and HTTPS_CLONE_URL.fullmatch(positionals[0]):
+    options, positionals, _ = parse_args(args, {"--bare", "--no-checkout", "--no-recurse-submodules"})
+    is_https_clone = ("--bare" not in options and len(positionals) in (1, 2)
+                      and HTTPS_CLONE_URL.fullmatch(positionals[0]))
+    is_local_clone = (len(positionals) == 2 and is_existing_absolute_local_repository(positionals[0])
+                      and os.path.isabs(positionals[1]))
+    if is_https_clone or is_local_clone:
         return None
-    return "git clone takes one HTTPS repository URL and an optional destination directory"
+    return ("git clone takes one HTTPS repository URL and an optional destination directory,"
+            " or an existing absolute local repository and an absolute destination directory")
 
 
 def check_review_git(segment):
