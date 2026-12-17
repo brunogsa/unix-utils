@@ -77,40 +77,41 @@ def test_should_pass_the_prose_coverage_marker_line_in_test_design(tmp_path):
     assert (result.returncode, result.stdout) == (0, "")
 
 
-def test_should_pass_the_task_details_criteria_field_another_gate_joins_on(tmp_path):
-    # check-ac-task-consistency.py reads every AC token on
-    # this field's lines as the task's declared criteria, so
-    # the IDs are a join key.
+def test_should_pass_the_task_breakdown_criteria_field_another_gate_joins_on(tmp_path):
+    # plan_criteria.read_task_details reads the ids a Covers
+    # bullet names on this field's lines as the task's declared
+    # criteria, so the IDs are a join key.
     doc = write_doc(
         tmp_path,
-        "## Task Details\n\n<details>\n<summary>Task 3 - lookups</summary>\n\n"
+        "## Task Breakdown\n\n### 3. Lookups\n\n"
         "**Testable Acceptance criteria**:\n"
-        "- UTAC-4, UTAC-7: lookups see allowlisted accounts only.\n\n"
-        "**Verification**: `yarn test`\n</details>\n",
+        "- Covers UTAC-4 and UTAC-7 through the 2 tests tagged T3.\n\n"
+        "**Verification**: `yarn test`\n",
     )
     result = run_checker(doc)
     assert (result.returncode, result.stdout) == (0, "")
 
 
-def test_should_pass_criteria_bullets_after_a_blank_line_inside_the_task_details_criteria_field(tmp_path):
+def test_should_pass_criteria_bullets_after_a_blank_line_inside_the_task_breakdown_criteria_field(tmp_path):
     doc = write_doc(
         tmp_path,
-        "## Task Details\n\n<details>\n<summary>Task 3 - lookups</summary>\n\n"
+        "## Task Breakdown\n\n### 3. Lookups\n\n"
         "**Testable Acceptance criteria**:\n"
-        "- UTAC-4: lookups see allowlisted accounts only, matched by the account's own document number.\n\n"
-        "- UTAC-7: a lookup for a blocked account returns nothing.\n"
-        "- UTAC-8: a lookup logs its account count.\n\n"
-        "**Verification**: `yarn test`\n</details>\n",
+        "- Covers UTAC-4 through the 1 test tagged T3, matched by the account's own document number.\n\n"
+        "- Covers UTAC-7 through the 1 test tagged T4.\n"
+        "- Covers UTAC-8 through the 1 test tagged T5.\n\n"
+        "**Verification**: `yarn test`\n",
     )
     result = run_checker(doc)
     assert (result.returncode, result.stdout) == (0, "")
 
 
-def test_should_pass_the_criterion_cell_of_a_verification_per_tac_row(tmp_path):
+def test_should_pass_the_criteria_field_of_the_last_task_breakdown_entry_before_the_next_task(tmp_path):
     doc = write_doc(
         tmp_path,
-        "## Verification per TAC\n\n| TAC | Verification level | Why | Proof artifact |\n|---|---|---|---|\n"
-        "| UTAC-3 | 4 - Whitebox test | pure merge code | `test/merge.spec.ts` |\n",
+        "## Task Breakdown\n\n### 3. Lookups\n\n"
+        "**Testable Acceptance criteria**:\n- Covers UTAC-4 through the 1 test tagged T3.\n\n"
+        "### 4. Logging\n\n**Testable Acceptance criteria**:\n- Covers UTAC-8 through the 1 test tagged T4.\n",
     )
     result = run_checker(doc)
     assert (result.returncode, result.stdout) == (0, "")
@@ -244,11 +245,11 @@ def test_should_flag_a_second_criterion_cited_after_an_anchor_on_the_same_line(t
     assert result.stdout == f"{doc}:1: {line}\n"
 
 
-def test_should_flag_a_criterion_cited_after_the_task_details_criteria_field_ends(tmp_path):
+def test_should_flag_a_criterion_cited_after_the_task_breakdown_criteria_field_ends(tmp_path):
     doc = write_doc(
         tmp_path,
-        "## Task Details\n\n<summary>Task 3 - lookups</summary>\n\n"
-        "**Testable Acceptance criteria**:\n- UTAC-4: lookups see allowlisted accounts only.\n\n"
+        "## Task Breakdown\n\n### 3. Lookups\n\n"
+        "**Testable Acceptance criteria**:\n- Covers UTAC-4 through the 1 test tagged T3.\n\n"
         "**Verification**: the test proving UTAC-4\n",
     )
     result = run_checker(doc)
@@ -256,15 +257,26 @@ def test_should_flag_a_criterion_cited_after_the_task_details_criteria_field_end
     assert result.stdout == f"{doc}:8: **Verification**: the test proving UTAC-4\n"
 
 
-def test_should_flag_a_criterion_cited_in_a_later_cell_of_a_verification_per_tac_row(tmp_path):
-    line = "| UTAC-3 | 4 - Whitebox test | same proof as UTAC-2 | `test/merge.spec.ts` |"
+def test_should_flag_a_criterion_cited_in_a_task_details_criteria_field_the_plan_shape_no_longer_has(tmp_path):
+    line = "- UTAC-4, UTAC-7: lookups see allowlisted accounts only."
+    doc = write_doc(
+        tmp_path,
+        f"## Task Details\n\n<details>\n<summary>Task 3 - lookups</summary>\n\n**Testable Acceptance criteria**:\n{line}\n</details>\n",
+    )
+    result = run_checker(doc)
+    assert result.returncode == 1
+    assert result.stdout == f"{doc}:7: {line}\n"
+
+
+def test_should_flag_a_table_row_led_by_a_criterion_under_a_verification_per_tac_heading_the_plan_shape_no_longer_has(tmp_path):
+    line = "| UTAC-3 | 4 - Whitebox test | pure merge code | `test/merge.spec.ts` |"
     doc = write_doc(tmp_path, f"## Verification per TAC\n\n{line}\n")
     result = run_checker(doc)
     assert result.returncode == 1
     assert result.stdout == f"{doc}:3: {line}\n"
 
 
-def test_should_flag_a_table_row_led_by_a_criterion_outside_the_verification_per_tac_section(tmp_path):
+def test_should_flag_a_table_row_led_by_a_criterion_outside_every_plan_section(tmp_path):
     line = "| UTAC-3 | merge rule |"
     doc = write_doc(tmp_path, f"## Technical Approach\n\n{line}\n")
     result = run_checker(doc)
