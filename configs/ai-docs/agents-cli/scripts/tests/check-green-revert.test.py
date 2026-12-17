@@ -11,16 +11,21 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib.util
 import json
 import os
 import subprocess
 import sys
 import time
+import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parent.parent / "check-green-revert.py"
+SCRIPTS = Path(__file__).resolve().parents[1]
+CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
+SCRIPT = CHECKOUT_SCRIPTS / "check-green-revert.py"
 TEST_COMMAND = f"{sys.executable} -m pytest -p no:cacheprovider test_invoice.py"
 
 STUB_SOURCE = "def get_invoice_total(line_amounts):\n    return 0\n"
@@ -93,6 +98,50 @@ def run_script(environment, arguments):
 
 def check(repo_path, environment, red, green, command=TEST_COMMAND):
     return run_script(environment, ["--repo", str(repo_path), "--red", red, "--green", green, "--", command])
+
+
+@pytest.fixture
+def green_revert(monkeypatch):
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    spec = importlib.util.spec_from_file_location("check-green-revert", SCRIPTS / SCRIPT.name)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    module.__file__ = str(SCRIPT)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_main_proves_green_and_prunes_the_temporary_worktree(green_revert, repo, environment, capsys):
+    red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+    arguments = ["--repo", str(repo), "--red", red, "--green", green, "--", TEST_COMMAND]
+
+    with patch.dict(os.environ, environment, clear=True), patch.object(tempfile, "tempdir", environment["TMPDIR"]):
+        status = green_revert.main(arguments)
+
+    output = capsys.readouterr()
+    assert status == 0
+    assert output.err == ""
+    assert json.loads(output.out) == {
+        "red_commit": red, "green_commit": green, "reverted_exit": 1,
+        "reverted_is_intent_failure": True, "green_exit": 0, "verdict": "PASS",
+    }
+    assert len(run_git(repo, environment, "worktree", "list").splitlines()) == 1
+    assert list(Path(environment["TMPDIR"]).iterdir()) == []
+
+
+def test_main_prints_help_without_requiring_a_repo(green_revert, capsys):
+    assert green_revert.main(["--help"]) == 0
+    output = capsys.readouterr()
+    assert "Usage:" in output.out
+    assert "--timeout" in output.out
+    assert output.err == ""
+
+
+def test_main_rejects_missing_arguments(green_revert, capsys):
+    assert green_revert.main([]) == 2
+    output = capsys.readouterr()
+    assert output.out == ""
+    assert "required" in output.err
 
 
 IGNORED_RUNNER_COMMAND = "node_modules/.bin/invoice-test-runner"

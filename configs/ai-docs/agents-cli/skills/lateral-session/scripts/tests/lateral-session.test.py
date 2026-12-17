@@ -6,12 +6,71 @@ window's command in a plain shell so the agent stub records the
 arguments it would have received.
 """
 
+import importlib.util
+import os
 import subprocess
+from pathlib import Path
+from unittest.mock import patch
 
 import pytest
-from lateral_session_support import LATERAL_SESSION, REFUSAL_PREFIX, SKILL_DIR, refusal_lines, run_lateral
+from lateral_session_support import REFUSAL_PREFIX, refusal_lines, run_lateral as run_lateral_process
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
+SKILL_DIR = CHECKOUT_SCRIPTS.parent
+LATERAL_SESSION = CHECKOUT_SCRIPTS / "lateral-session.py"
 
 LAUNCH_COMMAND = '{tool} -- "$(cat "$LATERAL_PROMPT_FILE")"'
+
+
+def run_lateral(*arguments, env, script=LATERAL_SESSION, timeout=30):
+    return run_lateral_process(*arguments, env=env, script=script, timeout=timeout)
+
+
+@pytest.fixture
+def lateral_session():
+    spec = importlib.util.spec_from_file_location("lateral-session", SCRIPTS / LATERAL_SESSION.name)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    module.__file__ = str(LATERAL_SESSION)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.mark.parametrize("tool_command", [("claude", "claude"), ("codex", "codex --no-daemon")])
+def test_main_execs_tmux_in_the_requested_repo(lateral_session, env, repo_dir, prompt_file, tool_command):
+    tool, command = tool_command
+    arguments = ["--tool", tool, str(repo_dir), str(prompt_file)]
+    with patch.dict(os.environ, env, clear=True), patch("os.execvp", side_effect=SystemExit(0)) as launch:
+        with pytest.raises(SystemExit) as exit_status:
+            lateral_session.main(arguments)
+
+    assert exit_status.value.code == 0
+    launch.assert_called_once_with("tmux", [
+        "tmux", "new-window", "-c", str(repo_dir), "-e", f"LATERAL_PROMPT_FILE={prompt_file}",
+        LAUNCH_COMMAND.format(tool=command),
+    ])
+
+
+def test_main_detects_codex_and_reports_missing_tmux(lateral_session, env, repo_dir, prompt_file, capsys):
+    with patch.dict(os.environ, dict(env, CODEX_THREAD_ID="codex-parent"), clear=True):
+        with patch("os.execvp", side_effect=FileNotFoundError) as launch:
+            status = lateral_session.main([str(repo_dir), str(prompt_file)])
+
+    assert status == 127
+    launch.assert_called_once_with("tmux", [
+        "tmux", "new-window", "-c", str(repo_dir), "-e", f"LATERAL_PROMPT_FILE={prompt_file}",
+        LAUNCH_COMMAND.format(tool="codex --no-daemon"),
+    ])
+    assert capsys.readouterr().err == "lateral-session: tmux not found\n"
+
+
+def test_main_refuses_outside_tmux_without_executing_a_window(lateral_session, outside_tmux_env, capsys):
+    with patch.dict(os.environ, outside_tmux_env, clear=True), patch("os.execvp") as launch:
+        assert lateral_session.main([]) == 2
+
+    launch.assert_not_called()
+    assert capsys.readouterr().err == f"{REFUSAL_PREFIX} - not inside tmux\n"
 
 
 def assert_refused(result, fakes):

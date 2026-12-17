@@ -7,6 +7,7 @@ Usage:
   pytest scripts/tests/check-open-questions.test.py
 """
 
+import importlib.util
 import os
 import subprocess
 from pathlib import Path
@@ -14,7 +15,9 @@ from pathlib import Path
 import pytest
 from child_process_env import with_coverage_collector_variables
 
-SCRIPT = Path(__file__).parent.parent / "check-open-questions.py"
+SCRIPTS = Path(__file__).resolve().parents[1]
+CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
+SCRIPT = CHECKOUT_SCRIPTS / "check-open-questions.py"
 
 
 def run_checker(tmp_path, *args):
@@ -34,6 +37,50 @@ def write_raw(tmp_path, text):
     path = tmp_path / "doc.md"
     path.write_text(text)
     return path
+
+
+@pytest.fixture
+def open_questions(monkeypatch):
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    spec = importlib.util.spec_from_file_location("check-open-questions", SCRIPTS / SCRIPT.name)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    module.__file__ = str(SCRIPT)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_main_reports_only_unsettled_questions_in_the_plan_and_spec(open_questions, tmp_path, capsys):
+    plan = write_section(tmp_path, "plan", "None\n\n  ```md\n  **QUESTION:** example only\n  ```")
+    question = "- **QUESTION:** what is the retry budget?"
+    spec = write_section(tmp_path, "spec", question)
+
+    assert open_questions.main([str(plan), str(spec)]) == 1
+
+    output = capsys.readouterr()
+    assert output.out == ""
+    assert output.err == f"unsettled Open Questions in {spec}:\n{question}\n"
+
+
+def test_main_names_the_line_of_an_unclosed_indented_fence(open_questions, tmp_path, capsys):
+    document = write_raw(tmp_path, "# Plan\n\n## Open Questions\n\n  ```\nunclosed\n")
+
+    assert open_questions.main([str(document)]) == 2
+
+    assert capsys.readouterr().err == f"error: unclosed code fence opened at line 5 in {document}\n"
+
+
+def test_main_prints_help_without_a_document(open_questions, capsys):
+    assert open_questions.main(["--help"]) == 0
+    output = capsys.readouterr()
+    assert output.out.startswith("Usage: check-open-questions.py")
+    assert output.err == ""
+
+
+def test_main_reports_missing_documents(open_questions, tmp_path, capsys):
+    missing = tmp_path / "missing.md"
+    assert open_questions.main([str(missing)]) == 2
+    assert capsys.readouterr().err == f"error: file not found: {missing}\n"
 
 
 SECTION_CASES = [

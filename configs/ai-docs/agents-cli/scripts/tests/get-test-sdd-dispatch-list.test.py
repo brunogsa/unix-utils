@@ -14,11 +14,16 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib.util
 import subprocess
 import sys
 from pathlib import Path
 
-SCRIPT = Path(__file__).parent.parent / "get-test-sdd-dispatch-list.py"
+import pytest
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
+SCRIPT = CHECKOUT_SCRIPTS / "get-test-sdd-dispatch-list.py"
 
 # The last day the script still reads a heading with no farol.
 LEGACY_LAST_DAY = "2026-12-25"
@@ -73,6 +78,55 @@ def _run(verdict, today=None):
     if today is not None:
         command += ["--today", today]
     return subprocess.run(command, capture_output=True, text=True)
+
+
+@pytest.fixture
+def dispatch_list(monkeypatch):
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    spec = importlib.util.spec_from_file_location("get-test-sdd-dispatch-list", SCRIPTS / SCRIPT.name)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_main_prints_dispatchable_headings_and_reports_expired_headings(dispatch_list, monkeypatch, tmp_path, capsys):
+    verdict = tmp_path / "verdict_quality-gate_example.md"
+    eligible = "### 1. 🔴 [Important][test-sdd] Cover quoted fields"
+    expired = "### 2. [Important] Cover invalid delimiters"
+    verdict.write_text(
+        "\n".join([
+            "## Findings", eligible, expired,
+            "### 3. 🔴 [Important][auto-review] Preserve quoted fields",
+            "### 4. 🟢 [Nit][test-sdd] Unplanned tests added by the branch",
+            "### 5. [Done]🔴 [Important][test-sdd] Cover duplicate fields",
+            "APPLIED (0123456789ab)",
+            "```md", "### 6. 🔴 [Important][test-sdd] Example only", "```",
+        ]),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(sys, "argv", [str(SCRIPT), str(verdict), "--today", DAY_AFTER_LEGACY_LAST_DAY])
+
+    dispatch_list.main()
+
+    output = capsys.readouterr()
+    assert output.out == eligible + "\n"
+    assert output.err == (
+        f"get-test-sdd-dispatch-list.py: unparsed heading, no farol (read ended {LEGACY_LAST_DAY}): {expired}\n"
+    )
+
+
+def test_main_reports_an_unreadable_verdict(dispatch_list, monkeypatch, tmp_path, capsys):
+    missing = tmp_path / "missing.md"
+    monkeypatch.setattr(sys, "argv", [str(SCRIPT), str(missing)])
+
+    with pytest.raises(SystemExit) as error:
+        dispatch_list.main()
+
+    output = capsys.readouterr()
+    assert error.value.code == 1
+    assert output.out == ""
+    assert f"cannot read {missing}" in output.err
 
 
 def _assert_nothing_dispatched(verdict, findings):
