@@ -1,11 +1,26 @@
-from pathlib import Path
+import importlib.util
 import shutil
 import subprocess
+import sys
+from pathlib import Path
+
+import pytest
 
 
 SCRIPTS = Path(__file__).resolve().parents[1]
-COVERAGE = SCRIPTS / "check-spec-and-plan.py"
-FIXTURES = SCRIPTS.parent / "skills/check-spec-and-plan/scripts/tests/fixtures/clarify-task"
+CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
+COVERAGE = CHECKOUT_SCRIPTS / "check-spec-and-plan.py"
+FIXTURES = CHECKOUT_SCRIPTS.parent / "skills/check-spec-and-plan/scripts/tests/fixtures/clarify-task"
+
+
+@pytest.fixture
+def planning_cli():
+    source = SCRIPTS / COVERAGE.name
+    spec = importlib.util.spec_from_file_location("check-spec-and-plan", source)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def test_should_check_a_plan_with_or_without_its_spec(tmp_path):
@@ -50,3 +65,36 @@ def test_should_report_both_checks_when_one_cannot_run(tmp_path):
     assert result.returncode == 1
     assert "check-test-distribution.py" in result.stderr
     assert "check-ac-coverage.py" in result.stderr
+
+
+def test_should_report_the_required_plan_argument_when_coverage_has_no_documents(planning_cli, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", [COVERAGE.name, "coverage"])
+
+    with pytest.raises(SystemExit) as exited:
+        planning_cli.main()
+
+    assert exited.value.code == 2
+    assert "coverage requires PLAN [SPEC]" in capsys.readouterr().err
+
+
+def test_should_report_the_missing_document_path_when_checking_coverage(planning_cli, tmp_path, monkeypatch, capsys):
+    plan = tmp_path / "plan_missing.md"
+    monkeypatch.setattr(sys, "argv", [COVERAGE.name, "coverage", str(plan)])
+
+    with pytest.raises(SystemExit) as exited:
+        planning_cli.main()
+
+    assert exited.value.code == 2
+    assert f"file not found: {plan}" in capsys.readouterr().err
+
+
+def test_should_return_status_two_when_the_validation_checker_cannot_start(planning_cli, tmp_path, monkeypatch, capsys):
+    cli = tmp_path / "scripts" / COVERAGE.name
+    checker = tmp_path / "skills/check-spec-and-plan/scripts/check-deterministic-gates.py"
+    plan = tmp_path / "plan_widget.md"
+    plan.write_text("# Widget plan\n")
+    monkeypatch.setattr(planning_cli, "__file__", str(cli))
+    monkeypatch.setattr(sys, "argv", [COVERAGE.name, "validate", str(plan)])
+
+    assert planning_cli.main() == 2
+    assert str(checker) in capsys.readouterr().err
