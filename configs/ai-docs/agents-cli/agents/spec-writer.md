@@ -26,7 +26,7 @@ The caller gives you:
 
 1. Invoke `spec-authoring-standards` for spec authoring with the brief. Use the returned template and authoring rules.
 
-   The template carries the UTAC-n entries, Proofs trees, the `Prod check after deploy: yes|no` line and the section limits. The criterion grammar lives in `scripts/plan_tasks/criterion_grammar.py`.
+   The template carries the UTAC-n entries, Proofs trees, the `Prod check after deploy: yes|no` line and the section limits. The criterion grammar lives in `~/unix-utils/configs/ai-docs/agents-cli/scripts/plan_tasks/criterion_grammar.py`.
 
 4. The `design-docs` skill (Skill tool) - ownership + altitude rules that keep the spec from re-deriving durable ADR/HLD/LLD content. Load once, on a write call only.
    - It owns page targets, Appendix and Executive Summary rules, and glossary placement. Use [Glossaries](../skills/glossary-standards/SKILL.md) to select and order terms.

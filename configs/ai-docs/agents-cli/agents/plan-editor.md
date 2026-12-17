@@ -39,7 +39,7 @@ Read only the existing plan and the caller's instructions otherwise - an edit wo
 3. Closing a question: resolve the `**QUESTION:**` entry with the answer given, and leave Open Questions reading `None` once every entry is closed.
 4. Adding a plan task writes BOTH its body `### PR-n.` entry's `[Task N]` link and definition, and its `### N.` entry under the appendix `## Task Breakdown`.
 
-5. Adding or changing a criterion keeps the DTAC-n entry shape of the plan template (grammar in `scripts/plan_tasks/criterion_grammar.py`), and Technical Facts stay at most 256 words.
+5. Adding or changing a criterion keeps the DTAC-n entry shape of the plan template (grammar in `~/unix-utils/configs/ai-docs/agents-cli/scripts/plan_tasks/criterion_grammar.py`), and Technical Facts stay at most 256 words.
 
 6. Adding a decision appends a new `<details>` entry below the execution divider, inside `## Technical Decisions` in the appendix.
 

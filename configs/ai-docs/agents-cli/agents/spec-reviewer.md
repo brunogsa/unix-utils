@@ -56,7 +56,7 @@ Keep a follow-up turn for what a batch's own output revealed - a file a grep hit
 
    Also whether every line traces to a UTAC, and whether the design is the simplest that meets every UTAC.
 
-   Check each criterion against the entry shape in the spec template and `scripts/plan_tasks/criterion_grammar.py`, and each section against the limits the template carries.
+   Check each criterion against the entry shape in the spec template and `~/unix-utils/configs/ai-docs/agents-cli/scripts/plan_tasks/criterion_grammar.py`, and each section against the limits the template carries.
 
    Judge whether each Goal is worded SMART - specific, measurable, achievable, relevant and time-bound - since the limits gate counts Goals but never reads their wording.
 

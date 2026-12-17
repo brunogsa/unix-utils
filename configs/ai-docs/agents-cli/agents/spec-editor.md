@@ -37,7 +37,7 @@ Read only the existing spec and the caller's instructions otherwise - an edit wo
 1. Read the existing spec in full.
 2. Apply only the exact changes the caller named - leave every other line verbatim.
 3. Closing a question: resolve the `**QUESTION:**` entry with the answer given, and leave Open Questions reading `None` once every entry is closed.
-4. Adding or changing a criterion keeps the UTAC-n title entry shape of the spec template (grammar in `scripts/plan_tasks/criterion_grammar.py`) and the template's section limits.
+4. Adding or changing a criterion keeps the UTAC-n title entry shape of the spec template (grammar in `~/unix-utils/configs/ai-docs/agents-cli/scripts/plan_tasks/criterion_grammar.py`) and the template's section limits.
    - A reorganize to fit the limits ranks each list most useful first before cutting it to its cap, so the cut drops the least useful items, never the last written.
 
 5. Adding a decision appends a new `<details>` entry below the execution divider, inside `## Functional Decisions` in the appendix.

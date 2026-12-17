@@ -60,7 +60,7 @@ Keep a follow-up turn for what a batch's own output revealed - a file a grep hit
 
    Also whether every line traces to a criterion, and whether the design is the simplest that meets every criterion.
 
-   Check each criterion against the entry shape in the plan template and `scripts/plan_tasks/criterion_grammar.py`, and Technical Facts against its 256-word limit.
+   Check each criterion against the entry shape in the plan template and `~/unix-utils/configs/ai-docs/agents-cli/scripts/plan_tasks/criterion_grammar.py`, and Technical Facts against its 256-word limit.
 
    Don't drift into an unrelated critique they didn't request.
 

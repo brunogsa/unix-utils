@@ -29,7 +29,7 @@ You inherit no session context. Ground the plan in the supplied brief, any suppl
 
    The template carries the DTAC-n entries, the Automated tests and Proofs trees, the `Prod check after deploy: yes|no` line, Technical Facts of at most 256 words, `[Task N]` links and the appendix Task Breakdown.
 
-   The criterion grammar lives in `scripts/plan_tasks/criterion_grammar.py`.
+   The criterion grammar lives in `~/unix-utils/configs/ai-docs/agents-cli/scripts/plan_tasks/criterion_grammar.py`.
 
 2. For a plan-only write, mark the spec N/A and author every criterion as a DTAC-n entry.
 
