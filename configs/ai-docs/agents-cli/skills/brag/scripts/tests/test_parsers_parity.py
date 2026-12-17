@@ -58,6 +58,33 @@ class TestParserParity(unittest.TestCase):
 
 
 class TestSharedCalendarEvents(unittest.TestCase):
+    def test_out_of_office_entries_do_not_trim_meetings(self):
+        morning = START.replace(hour=9)
+        events = []
+        seen = set()
+        for occurrence in (
+            Occurrence(morning, "[OO] Breakfast", 30, None),
+            Occurrence(morning.replace(minute=15), "Planning", 30, None),
+            Occurrence(morning.replace(minute=30), "[OO] Break", 30, None),
+        ):
+            append_event(events=events, seen=seen, occurrence=occurrence)
+
+        self.assertEqual([event["duration_min"] for event in finish_events(events)], [30, 30, 30])
+
+    def test_equal_creation_times_favor_later_meetings(self):
+        morning = START.replace(hour=9)
+        created = "2026-04-10T13:00:00Z"
+        events = []
+        seen = set()
+        for occurrence in (
+            Occurrence(morning, "Planning", 60, created),
+            Occurrence(morning.replace(minute=15), "Review", 15, created),
+            Occurrence(morning.replace(minute=50), "Demo", 30, created),
+        ):
+            append_event(events=events, seen=seen, occurrence=occurrence)
+
+        self.assertEqual([event["duration_min"] for event in finish_events(events)], [45, 15, 30])
+
     def test_finishes_events_in_order_and_combines_numbered_fragments(self):
         morning = START.replace(hour=9)
         fragment = morning + timedelta(minutes=20)
