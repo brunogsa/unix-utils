@@ -33,17 +33,17 @@ Numbered pseudo-code comments match the diagram node IDs.
 ```mermaid
 flowchart TD
   write["Ground the spec and write it"]:::start
-  questions["Settle written questions"]
+  questions["Run first gates, then settle written questions"]
   checks["Run deterministic checks"]
   review["Review and close"]
   stopped(["Explain why the spec workflow stopped"])
 
   write -->|"Spec written"| questions
   write -->|"Brief missing, writer failed, or spec missing"| stopped
-  questions -->|"Questions settled, deferred, or absent"| checks
-  checks -->|"Fix gate findings and rerun"| checks
+  questions -->|"One editor call with answers and gate misses"| checks
+  checks -->|"Second gate-fix call and rerun"| checks
   checks -->|"Gates pass, start or resume review"| review
-  checks -->|"Gate unavailable"| stopped
+  checks -->|"Gate unavailable, or misses left after 2 gate-fix calls"| stopped
   review -->|"After each accepted edit batch"| checks
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
@@ -86,9 +86,10 @@ Both an empty list and a settled list proceed to [Run deterministic checks](#run
 
 ```mermaid
 flowchart TD
-  n9{"9. Open questions outside Deferred to brainstorm-how?"}
+  n8b["8b. Copy the spec to scratchpad and run the first gate run"]:::hook
+  n8b --> n9{"9. Open questions outside Deferred to brainstorm-how?"}
   n9 -->|"Yes"| n9a["9a. Step 4 · Use interview-for-decisions to settle written questions"]:::gate
-  n9a --> n9b["9b. Apply answers through spec-editor and retain explicitly deferred entries (agent-pinned · foreground · serial)"]:::dispatch
+  n9a --> n9b["9b. One spec-editor call with answers and gate misses (agent-pinned · foreground · serial)"]:::dispatch
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
@@ -104,11 +105,13 @@ Continue to [Review and close](#review-and-close) when the gates pass.
 
 ```mermaid
 flowchart TD
-  n10["10. Step 5 · Read self-review rules and copy the spec to scratchpad"]:::state
+  n10["10. Step 5 · Read self-review rules and the review-loop rules"]:::state
   n10 --> n11["11. Use check-spec-and-plan to validate the spec"]:::hook
   n11 --> n12{"12. Runner exit code?"}
-  n12 -->|"1"| n12a["12a. Fix findings through spec-editor (agent-pinned · foreground · serial)"]:::dispatch
+  n12 -->|"1"| n12f{"12f. Two gate-fix calls already made?"}
+  n12f -->|"No"| n12a["12a. Fix every miss in one spec-editor call (agent-pinned · foreground · serial)"]:::dispatch
   n12a --> n11
+  n12f -->|"Yes"| n12g(["12g. Report the remaining misses to the user and stop"])
   n12 -->|"1, section limit or criterion cap"| n12c{"12c. Limits already reorganized once?"}
   n12c -->|"No"| n12d["12d. Reorganize once through spec-editor, ranking each list before the cut (agent-pinned · foreground · serial)"]:::dispatch
   n12d --> n11
@@ -130,10 +133,10 @@ Return to [Run deterministic checks](#run-deterministic-checks) after each edit 
 ```mermaid
 flowchart TD
   n13["13. Dispatch spec-reviewer once (agent-pinned · background · serial), with qualitative checks if selected"]:::dispatch
-  n13 --> n14["14. Judge findings, apply accepted edits via spec-editor (agent-pinned · foreground · serial), and rerun gates"]:::dispatch
-  n14 --> n15["15. Diff against scratchpad and dispatch spec-reviewer on changes (agent-pinned · background · serial)"]:::dispatch
-  n15 --> n16["16. Apply accepted diff-review edits through spec-editor (agent-pinned · foreground · serial) and rerun gates"]:::dispatch
-  n16 --> n17["17. Report all rulings, disabled checks, and the final edit batch's review status"]
+  n13 --> n14["14. One spec-editor call with accepted findings and gate misses (agent-pinned · foreground · serial)"]:::dispatch
+  n14 --> n15["15. Diff against scratchpad and dispatch spec-reviewer on the diff only (agent-pinned · background · serial)"]:::dispatch
+  n15 --> n16["16. Last spec-editor call with accepted diff findings and gate misses (agent-pinned · foreground · serial)"]:::dispatch
+  n16 --> n17["17. Report all rulings, disabled checks, remaining gate misses, and the final edit call's review status"]
   n17 --> n18(["18. Step 6 · Give the spec path and offer brainstorm-how"])
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
@@ -177,38 +180,44 @@ def to_spec():
         return report_write_failure(result)                # 8a ·
 
     spec = result.path
+    # 8b · Save the baseline and run the first gates before the interview.
+    baseline = copy_to_scratchpad(spec)
+    misses = run_deterministic_gates(spec, spec_only=True).findings
     questions = read_questions_excluding_deferred_how(spec)
     if questions:                                          # 9 ·
         # 9a · Step 4 · Give recommended answers first, up to four per call.
         # For an external answer, recommend an open entry with the question
         # link, the premise, and what a contrary answer would reopen.
         answers = ask_in_batches(questions, max_per_call=4)
-        # 9b · Pass sources and reasoning to the editor. Settle each answer
-        # in the spec and keep only questions the user explicitly defers.
-        apply_answers_through_spec_editor(spec, answers)
+        # 9b · One editor call carries the answers and the first gate misses.
+        # Keep only questions the user explicitly defers.
+        apply_in_one_spec_editor_call(spec, answers, misses)
+        gate_fix_calls = 1
+    else:
+        gate_fix_calls = 0
 
-    # 10 · Step 5 · Read self-review rules and save a scratchpad baseline.
-    baseline = read_rules_and_copy_to_scratchpad(spec)
-    check_gates(spec)
+    # 10 · Step 5 · Read self-review rules and the review-loop rules.
+    read_self_review_and_review_loop_rules()
+    check_gates(spec, gate_fix_calls)
 
     # 13 · Run judged checks regardless of the qualitative toggle.
     findings = dispatch_spec_reviewer(spec, qualitative)
-    # 14 · Judge each finding and send only accepted edits to spec-editor.
-    apply_accepted_findings_and_recheck(findings)
+    # 14 · One editor call carries every accepted finding and gate miss.
+    apply_accepted_and_misses_in_one_call(findings)
 
     # 15 · Review the changed lines once, with enough context to read them.
     edits = unified_diff(baseline, spec)
     post_apply_findings = dispatch_spec_reviewer_on_diff(spec, edits)
 
-    # 16 · This final editor batch gets gates without another review.
-    apply_accepted_findings_and_recheck(post_apply_findings)
+    # 16 · This final editor call gets gates without another review.
+    apply_accepted_and_misses_in_one_call(post_apply_findings)
     # 17 · Give every applied or skipped ruling, its reason, disabled checks,
-    # and the status of the final batch, which receives no follow-up review.
+    # remaining gate misses, and the final call's missing follow-up review.
     report_findings(findings, post_apply_findings)
     return offer_brainstorm_how(spec)  # 18 · Step 6
 
 
-def check_gates(document):
+def check_gates(document, gate_fix_calls):
     reorganized = False
     while True:
         # 11 · Reuse these gates after every editor batch.
@@ -221,8 +230,11 @@ def check_gates(document):
                     return propose_split_and_ask_user()  # 12e ·
                 reorganize_once_through_spec_editor()  # 12d ·
                 reorganized = True
+            case 1 if gate_fix_calls >= 2:                # 12f ·
+                return report_remaining_misses_and_stop(result)  # 12g ·
             case 1:
-                apply_gate_fixes_through_spec_editor(result.findings)  # 12a ·
+                apply_all_misses_in_one_spec_editor_call(result.findings)  # 12a ·
+                gate_fix_calls += 1
             case 2:
                 halt_with_unavailable_gate(result)  # 12b ·
 ```

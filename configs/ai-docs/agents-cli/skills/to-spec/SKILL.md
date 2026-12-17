@@ -87,15 +87,23 @@ Check the file on disk, never the agent's "done" message alone.
 
 Give the spec’s open entries to [interview-for-decisions](../interview-for-decisions/SKILL.md) in document-question mode. Exclude every entry under `### Deferred to brainstorm-how` because those design choices belong to the next interview.
 
-For an external dependency, recommend keeping the linked question open with the premise the spec proceeds on. Send the returned decisions, rationale and cited sources to `spec-editor` before self-review.
+For an external dependency, recommend keeping the linked question open with the premise the spec proceeds on.
+
+Before this interview, make the first gate run of step 5, baseline copy included. Then send the returned decisions, rationale and cited sources to `spec-editor` in one call together with those gate misses.
+
+Why one call: a separate editor run for the answers re-reads the whole spec for work the gate-fix call could carry.
 
 ### 5. Self-review the spec once, with fresh eyes
 
-Use the self-review operation of [check-spec-and-plan](../check-spec-and-plan/SKILL.md) for the gates below.
+Use the self-review operation of [check-spec-and-plan](../check-spec-and-plan/SKILL.md) for the gates below. Every round here follows the Review loops rules in [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md).
 
 Before the first gate run, copy the spec file to the session scratchpad. The spec is untracked in git, so `git diff` shows nothing, and the copy is the only baseline.
 
-Run the deterministic gates first with `/check-spec-and-plan validate --spec-only <spec>`, and fix each miss through `spec-editor`. Re-run the same gates after every `spec-editor` batch in this step, and send each new miss back through `spec-editor` the same way, except a section-limit or criterion-cap miss, which gets the single reorganize pass below.
+Run the deterministic gates with `/check-spec-and-plan validate --spec-only <spec>`. The first run happens before the step-4 interview, and its misses ride in the interview's `spec-editor` call. Re-run the same gates after every `spec-editor` call in this step.
+
+Every `spec-editor` call carries all the work of its round in one dispatch: the accepted findings plus every current gate miss, never one call per finding or per miss.
+
+Run at most 2 gate-fix calls, counting the interview call as the first. When gates still miss after the second, report the remaining misses to the user and stop the step. A section-limit or criterion-cap miss is the exception and gets the single reorganize pass below.
 
 A runner exit of 1 is a finding to fix. For exit 2 or a `FAIL exit=2` line, inspect the diagnostic. Route a malformed spec, including an unclosed fence, to the appropriate editor and revalidate. Report usage, missing dependencies or unavailable templates as gate failures and keep the spec ungated.
 
@@ -103,8 +111,7 @@ A runner exit of 1 is a finding to fix. For exit 2 or a `FAIL exit=2` line, insp
 
 Tell it to rank each list most useful first before cutting it to its cap, so the cut drops the least useful items, never the last written.
 
-When the re-run gates still fail on a limit or the criterion cap, stop the step. Propose independently shippable specs and explain their dependencies.
-Recommend shipping the highest-value scope first while respecting those dependencies, and ask the user before splitting.
+When the re-run gates still fail on a limit or the criterion cap, stop the step. Propose independently shippable specs and explain their dependencies. Recommend shipping the highest-value scope first while respecting those dependencies, and ask the user before splitting.
 
 Why one pass, then ask: a second reorganize only trims content the user agreed on, and only the user can decide that the work should become two specs.
 
@@ -118,11 +125,11 @@ Then dispatch `agent(subAgent=spec-reviewer, effort=high, title=Fresh-eyes revie
 
 - **Only when `qualitative_pass` is true**, read back from `<scratchpad>/sdd_<session_id>.json`: placeholders, contradictions, ambiguity, completeness, human-reviewable. Exclude PR-size, plan-contradiction and Scope.
 
-Decide each finding yourself and dispatch `spec-editor` with the ones you accept.
+Decide each finding yourself and dispatch `spec-editor` once with every finding you accept plus the current gate misses.
 
 After the last `spec-editor` batch and its gate re-run, run `diff -u <copy> <spec>` and dispatch `agent(subAgent=spec-reviewer, effort=high, title=Fresh-eyes review of spec edits)` in the background, pointed at that diff and the spec path. It judges only the changed lines, plus enough context to read them.
 
-Decide each of that review's findings yourself, the same way, and dispatch one last `spec-editor` batch with the ones you accept. No review follows that batch, so there is no loop.
+Decide each of that review's findings yourself, the same way, and dispatch one last `spec-editor` call with every one you accept plus the current gate misses. Report any gate miss left after it to the user. No review follows that batch, so there is no loop.
 
 Why apply them now: a confirmed defect left for a later step reaches the human unfixed, and asking the user what to do with the findings hands back a judgment this session already holds.
 

@@ -35,17 +35,17 @@ Numbered pseudo-code comments match the diagram node IDs.
 ```mermaid
 flowchart TD
   write["Ground the plan and write it"]:::start
-  questions["Settle written questions"]
+  questions["Run first gates, then settle written questions"]
   checks["Run deterministic checks"]
   review["Review and close"]
   stopped(["Report why the plan review stopped"])
 
   write -->|"Plan written"| questions
   write -->|"Writer failed or plan missing"| stopped
-  questions -->|"Questions settled, deferred, or absent"| checks
-  checks -->|"Fix gate findings and rerun"| checks
+  questions -->|"One editor call with answers and gate misses"| checks
+  checks -->|"Second gate-fix call and rerun"| checks
   checks -->|"Gates pass, start or resume review"| review
-  checks -->|"Gate unavailable"| stopped
+  checks -->|"Gate unavailable, or misses left after 2 gate-fix calls"| stopped
   review -->|"After each accepted edit batch"| checks
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
@@ -85,9 +85,10 @@ Both an empty list and a settled list proceed to [Run deterministic checks](#run
 
 ```mermaid
 flowchart TD
-  n10{"10. Plan has Open Questions entries?"}
+  n9b["9b. Copy the plan to scratchpad and run the first gate run"]:::hook
+  n9b --> n10{"10. Plan has Open Questions entries?"}
   n10 -->|"Yes"| n10a["10a. Step 4 · Use interview-for-decisions to settle written questions"]:::gate
-  n10a --> n10b["10b. Apply answers through plan-editor and retain explicitly deferred entries (agent-pinned · foreground · serial)"]:::dispatch
+  n10a --> n10b["10b. One plan-editor call with answers and gate misses (agent-pinned · foreground · serial)"]:::dispatch
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
@@ -103,11 +104,13 @@ Continue to [Review and close](#review-and-close) when the gates pass.
 
 ```mermaid
 flowchart TD
-  n11["11. Step 5 · Read self-review rules and copy the plan to scratchpad"]:::state
+  n11["11. Step 5 · Read self-review rules and the review-loop rules"]:::state
   n11 --> n12["12. Use check-spec-and-plan to validate the plan and optional spec"]:::hook
   n12 --> n13{"13. Runner exit code?"}
-  n13 -->|"1"| n13a["13a. Fix findings through plan-editor (agent-pinned · foreground · serial)"]:::dispatch
+  n13 -->|"1"| n13c{"13c. Two gate-fix calls already made?"}
+  n13c -->|"No"| n13a["13a. Fix every miss in one plan-editor call (agent-pinned · foreground · serial)"]:::dispatch
   n13a --> n12
+  n13c -->|"Yes"| n13d(["13d. Report the remaining misses to the user and stop"])
   n13 -->|"2 or FAIL exit=2"| n13b(["13b. Report the unavailable gate and stop without a passing verdict"])
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
@@ -125,10 +128,10 @@ Return to [Run deterministic checks](#run-deterministic-checks) after each edit 
 ```mermaid
 flowchart TD
   n14["14. Dispatch plan-reviewer once (agent-pinned · background · serial), with qualitative checks if selected"]:::dispatch
-  n14 --> n15["15. Judge findings, apply accepted edits via plan-editor (agent-pinned · foreground · serial), and rerun gates"]:::dispatch
-  n15 --> n16["16. Diff against scratchpad and dispatch plan-reviewer on changes (agent-pinned · background · serial)"]:::dispatch
-  n16 --> n17["17. Apply accepted diff-review edits through plan-editor (agent-pinned · foreground · serial) and rerun gates"]:::dispatch
-  n17 --> n18["18. Report all rulings, disabled checks, and the final edit batch's review status"]
+  n14 --> n15["15. One plan-editor call with accepted findings and gate misses (agent-pinned · foreground · serial)"]:::dispatch
+  n15 --> n16["16. Diff against scratchpad and dispatch plan-reviewer on the diff only (agent-pinned · background · serial)"]:::dispatch
+  n16 --> n17["17. Last plan-editor call with accepted diff findings and gate misses (agent-pinned · foreground · serial)"]:::dispatch
+  n17 --> n18["18. Report all rulings, disabled checks, remaining gate misses, and the final edit call's review status"]
   n18 --> n19(["19. Step 6 · Give the plan path and offer sdd-to-linear or something else"])
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
@@ -173,45 +176,54 @@ def to_plan():
     if not machine_sections_are_collapsed(plan):          # 9 ·
         fix_layout_through_plan_editor(plan)             # 9a ·
 
+    # 9b · Save the baseline and run the first gates before the interview.
+    baseline = copy_to_scratchpad(plan)
+    misses = run_deterministic_gates(plan, spec_if_available).findings
     questions = read_open_questions(plan)
     if questions:                                        # 10 ·
         # 10a · Step 4 · Give recommended answers first, up to four per call.
         # Recommend a Clarify task and interim premise for outside answers.
         answers = ask_in_batches(questions, max_per_call=4)
-        # 10b · Carry the sources and reasoning into the editor dispatch.
+        # 10b · One editor call carries the answers and the first gate misses.
         # Put decisions in the plan and keep only questions the user defers.
-        apply_answers_through_plan_editor(plan, answers)
+        apply_in_one_plan_editor_call(plan, answers, misses)
+        gate_fix_calls = 1
+    else:
+        gate_fix_calls = 0
 
-    # 11 · Step 5 · Read self-review rules and save a scratchpad baseline.
-    baseline = read_rules_and_copy_to_scratchpad(plan)
-    check_gates(plan)
+    # 11 · Step 5 · Read self-review rules and the review-loop rules.
+    read_self_review_and_review_loop_rules()
+    check_gates(plan, gate_fix_calls)
 
     # 14 · Run judged checks regardless of the qualitative toggle.
     findings = dispatch_plan_reviewer(plan, spec, qualitative)
-    # 15 · Judge each finding and send only accepted edits to plan-editor.
-    apply_accepted_findings_and_recheck(findings)
+    # 15 · One editor call carries every accepted finding and gate miss.
+    apply_accepted_and_misses_in_one_call(findings)
 
     # 16 · Review the changed lines once, with enough context to read them.
     edits = unified_diff(baseline, plan)
     post_apply_findings = dispatch_plan_reviewer_on_diff(plan, edits)
 
-    # 17 · This final editor batch gets gates without another review.
-    apply_accepted_findings_and_recheck(post_apply_findings)
+    # 17 · This final editor call gets gates without another review.
+    apply_accepted_and_misses_in_one_call(post_apply_findings)
     # 18 · Give every applied or skipped ruling, its reason, disabled checks,
-    # and the status of the final batch, which receives no follow-up review.
+    # remaining gate misses, and the final call's missing follow-up review.
     report_findings(findings, post_apply_findings)
     return offer_sdd_to_linear_or_something_else(plan)  # 19 · Step 6
 
 
-def check_gates(document):
+def check_gates(document, gate_fix_calls):
     while True:
         # 12 · Reuse these gates after every editor batch.
         result = run_deterministic_gates(document, spec_if_available)
         match result.effective_exit_code:  # 13 · Treat FAIL exit=2 as exit 2.
             case 0:
                 return
+            case 1 if gate_fix_calls >= 2:                # 13c ·
+                return report_remaining_misses_and_stop(result)  # 13d ·
             case 1:
-                apply_gate_fixes_through_plan_editor(result.findings)  # 13a ·
+                apply_all_misses_in_one_plan_editor_call(result.findings)  # 13a ·
+                gate_fix_calls += 1
             case 2:
                 halt_with_unavailable_gate(result)  # 13b ·
 ```
