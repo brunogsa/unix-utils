@@ -266,7 +266,7 @@ flowchart TB
     implement["implement"]
     planner["read-plan-tasks"]
     runner["run-tasks-in-worktrees"]
-    worker[["tdd-green-coder"]]
+    worker[["TDD chain or direct-coder, per task lane"]]
     evidence[("Worker evidence report and linked proof")]
     local[("Delivery checkout copies")]
     report[("delivery-report_#lt;slug#gt;.md")]
@@ -334,16 +334,20 @@ flowchart TB
     n9["quality-gate"]
     n10["debug-standards"]
     n11["commit-standards"]
-    n1 -->|"Dispatches tasks with behavioral tests"| n2
+    n12[["tdd-test-writer"]]
+    n13[["tdd-red-verifier"]]
+    n1 -->|"Starts the TDD chain for tasks with planned tests"| n12
     n1 -->|"Dispatches prose and nonbehavioral changes"| n3
     n1 -->|"Dispatches baseline and end-of-batch suite checks"| n4
     n5 -->|"Dispatches optional suite verification"| n4
-    n6 -->|"Routes testable tasklist changes"| n2
+    n6 -->|"Routes testable tasklist changes to the TDD chain"| n12
     n6 -->|"Routes documentation and nonbehavioral changes"| n3
-    n7 -->|"Dispatches behavior fixes for selected findings"| n2
+    n7 -->|"Starts the TDD chain for selected behavior fixes"| n12
     n7 -->|"Dispatches selected prose fixes"| n3
     n7 -->|"Dispatches behavior-preserving fixes"| n8
-    n9 -->|"Dispatches planned-test and executable harness fixes"| n2
+    n9 -->|"Starts the TDD chain for planned-test and executable harness fixes"| n12
+    n12 -->|"Caller then dispatches the RED proof and RED commit"| n13
+    n13 -->|"Caller then dispatches the GREEN step after the RED commit"| n2
     n9 -->|"Dispatches prose-only harness fixes"| n3
     n4 -->|"Loads failure diagnosis before fixing suite regressions"| n10
     n8 -->|"Loads rules for committing verified refactors"| n11
@@ -708,11 +712,6 @@ flowchart TB
     n4[["spec-reviewer"]]
     n5[["test-reviewer"]]
     n6[["performance-check-auditor"]]
-    n7[["tdd-green-coder"]]
-    n8{{"run-committed-hook.py"}}
-    n9[/"Codex Bash PreToolUse"/]
-    n10{{"check-tdd-green-coder-commit-evidence.py"}}
-    n11{{"check-tdd-green-coder-report-files.py"}}
     n12[["mermaid-fixer"]]
     n13["mmdc"]
     n14[["markdown-standards-fixer"]]
@@ -723,13 +722,26 @@ flowchart TB
     n4 -->|"Gates Write, Edit and Bash at PreToolUse"| n2
     n5 -->|"Gates Write, Edit and Bash at PreToolUse"| n2
     n6 -->|"Gates Write, Edit and Bash at PreToolUse"| n2
-    n7 -->|"Claude Bash PreToolUse and Stop run committed checks"| n8
-    n9 -->|"Runs the commit gate scoped to tdd-green-coder"| n8
-    n8 -->|"Uses the committed gate to verify test-cycle stamps at commit"| n10
-    n8 -->|"On Claude Stop, verifies evidence file placement and reporting"| n11
     n12 -->|"Claude Bash PreToolUse allows rendering"| n13
     n14 -->|"Claude Bash PreToolUse allows the Markdown format checkers"| n15
     n16 -->|"Claude Bash PreToolUse allows the comment checker"| n15
+```
+
+The TDD chain's commit gate runs for both agents that commit: `tdd-red-verifier` makes the RED commit and `tdd-green-coder` the GREEN commit. `tdd-test-writer` commits nothing and declares no hooks.
+
+```mermaid
+flowchart TB
+    n7[["tdd-green-coder"]]
+    n8{{"run-committed-hook.py"}}
+    n17[["tdd-red-verifier"]]
+    n9[/"Codex Bash PreToolUse"/]
+    n10{{"check-tdd-green-coder-commit-evidence.py"}}
+    n11{{"check-tdd-green-coder-report-files.py"}}
+    n7 -->|"Claude Bash PreToolUse and Stop run committed checks"| n8
+    n17 -->|"Claude Bash PreToolUse runs the committed commit gate"| n8
+    n9 -->|"Runs the commit gate scoped to tdd-green-coder"| n8
+    n8 -->|"Uses the committed gate to verify test-cycle stamps at commit"| n10
+    n8 -->|"On Claude Stop, verifies evidence file placement and reporting"| n11
 ```
 
 ## Address feedback
@@ -1244,7 +1256,7 @@ flowchart TB
 
 ### Read-only advice
 
-Nine Claude source definitions explicitly allow `custom-advisor` in `allowedSubagents`. In both clients the shared policy requires the advisor switch to be on and a user request, an unresolved blocker, or a decision with costly consequences. [Shared instructions](CLAUDE.md) · [Dispatch guard](hooks/check-subagent-dispatch-policy.py)
+Ten Claude source definitions explicitly allow `custom-advisor` in `allowedSubagents`. In both clients the shared policy requires the advisor switch to be on and a user request, an unresolved blocker, or a decision with costly consequences. [Shared instructions](CLAUDE.md) · [Dispatch guard](hooks/check-subagent-dispatch-policy.py)
 
 ```mermaid
 flowchart TB
@@ -1258,6 +1270,7 @@ flowchart TB
     n8[["markdown-standards-fixer"]]
     n9[["mermaid-fixer"]]
     n10[["tasklist-sweeper"]]
+    n11[["tdd-test-writer"]]
     n1 -->|"Can request a second opinion under the shared advisor policy"| n2
     n3 -->|"Can request a second opinion under the shared advisor policy"| n2
     n4 -->|"Can request a second opinion under the shared advisor policy"| n2
@@ -1267,6 +1280,7 @@ flowchart TB
     n8 -->|"Can request a second opinion under the shared advisor policy"| n2
     n9 -->|"Can request a second opinion under the shared advisor policy"| n2
     n10 -->|"Can request a second opinion under the shared advisor policy"| n2
+    n11 -->|"Can request a second opinion under the shared advisor policy"| n2
 ```
 
 ### Codex grants consultation in rendered worker instructions
