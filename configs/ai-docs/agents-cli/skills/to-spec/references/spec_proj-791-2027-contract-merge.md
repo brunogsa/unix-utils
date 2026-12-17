@@ -13,9 +13,10 @@ Design doc (LLD, PT-BR): `docs/designs/sales-agreements_2027-contract-merge_lld.
 
 ## Contents
 
+- [Executive Summary](#executive-summary)
 - [Glossary](#glossary)
 - [Evidence and working notes (not exhaustive)](#evidence-and-working-notes-not-exhaustive)
-- [Background / Context](#background--context)
+- [Background and Context](#background-and-context)
 - [Goals and Success Metrics / KPIs](#goals-and-success-metrics--kpis)
 - [Context Diagram](#context-diagram)
 - [User Stories](#user-stories)
@@ -26,6 +27,19 @@ Design doc (LLD, PT-BR): `docs/designs/sales-agreements_2027-contract-merge_lld.
 - [Functional Decisions](#functional-decisions)
 - [Working Files](#working-files)
 
+## Executive Summary
+
+From school year 2027, Protheus registers a B2C school as 2 or 3 contracts: a Venda (SALES), a Remessa (SHIPMENT, what ships to the school) and an optional Bonificado (BONUS, the courtesy contract). Today the Integrator merges only the Venda and the Bonificado, keeps the first line of each SKU and never reads the Remessa items. The Backoffice (BKO) Early Shipment feature needs all three contracts to build its remessa orders.
+
+The Integrator must return one merged SALES agreement per B2C school and year for ALFA, BETA and GAMA, carrying the Venda's id and classifying each SKU by `isBonification` and `targetUser`. Invalid registrations must be rejected loudly, with an error the business can act on, and never turned into wrong quantities. This removes the pain behind about 16,000 manual remessa orders in 2026, and supply problems are about 30% of ALFA and BETA support tickets.
+
+Behavior stays unchanged for school years 2026 and earlier, for B2B before 2027 and for any caller that does not opt in, except three changes that ship regardless of opt-in: the error policy, the ALFA B2C SKU flow aligned to BETA and GAMA, and GAMA hub consumption of B2C events. A request opts in with `contractMerge2=true`. Each brand is enabled in its own deploy, ALFA first, then BETA, then GAMA.
+
+Success is a shadow test over all 2027 agreements of every CRM Account whose ContractedBrands has ALFA, BETA or GAMA, validated by the BKO team and the Meu Acme B2C (Vela) team. A brand is enabled only when its shadow report is clean, every remaining rejection is confirmed as a real registration error with a named owner, and BKO has validated the result on stage. The delivery to stage is on 2026-10-07, and if it slips, operations keeps creating remessa orders manually per school.
+
+Prod check after deploy: no
+
+---
 ## Glossary
 
 - **Algorithm selection** uses the original algorithm for older contracts and requests outside the rollout. From contract year 2027, the merge runs when a request supplies `contractMerge2=true` or the brand is enabled.
@@ -76,7 +90,7 @@ The research behind this spec lives untracked in the working directory, in `proj
 - `proj-791-evidence/raw-bodies-contact-data/` holds unredacted school contact data; keep it out of any upload or commit.
 
 ---
-## Background / Context
+## Background and Context
 
 From school year 2027, Protheus registers a B2C school as 2 or 3 contracts: Venda (SALES), Remessa (SHIPMENT, what ships to the school) and an optional Bonificado (BONUS, the courtesy contract).
 
@@ -923,6 +937,11 @@ Covers the 2026 and non-opted-in behavior that stays unchanged, the switch to th
 
 </details>
 
+**Proofs**
+
+- The existing v1 algorithm specs, run unchanged (step 4 of 7): the existing v1 algorithm specs call the renamed use cases directly.
+- The fork tests that keep the v1 algorithm while the enablement constant is false (step 4 of 7): events and orders staying on today's behavior ride on the renamed v1 algorithm specs running unchanged and on these fork tests.
+
 ### UTAC-2: When a brand has been enabled by deploy, a 2027 GET without the querystring shall return the v2 algorithm result and 2026 shall stay on the v1 algorithm
 <details>
 <summary>Scenario</summary>
@@ -932,6 +951,10 @@ Covers the 2026 and non-opted-in behavior that stays unchanged, the switch to th
 - **Then** the 2027 response equals the v2 algorithm output and the 2026 response equals the v1 algorithm output
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-3: While ALFA is enabled, BETA and GAMA shall stay on the v1 algorithm
 <details>
@@ -943,6 +966,10 @@ Covers the 2026 and non-opted-in behavior that stays unchanged, the switch to th
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-4: Where `contractMerge2` is in the listing's cache key, a request with `contractMerge2=true` and one without it shall never share a cache entry
 <details>
 <summary>Scenario</summary>
@@ -952,6 +979,10 @@ Covers the 2026 and non-opted-in behavior that stays unchanged, the switch to th
 - **Then** each request is cached under its own entry and neither serves the other's response
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-5: When a rejected agreement was served from cache, the GET endpoint shall keep serving that rejection until the cache TTL expires
 **Covers:** F1
@@ -963,6 +994,10 @@ Covers the 2026 and non-opted-in behavior that stays unchanged, the switch to th
 - **Then** the rejection is still returned; after the TTL the merged agreement is returned
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 #### Which contracts form the B2C agreement
 
@@ -979,6 +1014,10 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-7: Where a B2C school has no Bonificado, the listing endpoint shall compose the agreement from the Venda and the Remessa without an error
 **Covers:** E2
 <details>
@@ -990,6 +1029,10 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-8: If the only Remessa of a B2C Venda is registered B2B, then the listing shall reject the B2C agreement for the missing pair and report the B2B Remessa as its own data-quality error
 <details>
 <summary>Scenario</summary>
@@ -1000,6 +1043,10 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-9: If a B2B BONUS or SHIPMENT contract is queried, or a B2C BONUS or SHIPMENT is queried directly by its own legacy id, then the endpoint shall return a data-quality error
 <details>
 <summary>Scenario</summary>
@@ -1009,6 +1056,10 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 - **Then** the B2B contract returns 422 with a data-quality message, and the B2C one is rejected as a data-quality error; 2.0 consumers query by the Venda's id
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-10: If a 2027 contract has a blank (null, empty or whitespace-only) `modeloNegocio` or `tipoContrato`, then the listing shall reject the school-year B2C agreement with `AGREEMENT_BLANK_CONTRACT_CLASSIFICATION`
 **Covers:** E3
@@ -1024,6 +1075,10 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-11: If a B2C school lacks its Venda or its Remessa, then the listing shall reject the agreement with `AGREEMENT_B2C_MISSING_SALES_OR_SHIPMENT`
 **Covers:** F2
 <details>
@@ -1034,6 +1089,10 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 - **Then** the no-Venda case has 1 entry per orphan contract; the no-Remessa case has 1 entry under the Venda's id
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-12: If a B2C school has two contracts of one type for the same year and business model, then the listing shall reject the agreement with `AGREEMENT_B2C_DUPLICATE_CONTRACT_TYPE_SAME_YEAR`
 <details>
@@ -1047,6 +1106,10 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-13: If a contract has a missing or malformed `anoCompetencia`, then the listing shall reject the agreement with `AGREEMENT_INVALID_YEAR`
 <details>
 <summary>Scenario</summary>
@@ -1058,6 +1121,10 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-14: While the GAMA hub lists no Remessa for a 2027 B2C CNPJ, the GAMA listing with `contractMerge2=true` shall reject the agreement with `AGREEMENT_B2C_MISSING_SALES_OR_SHIPMENT`, so the GAMA gate cannot pass
 <details>
 <summary>Scenario</summary>
@@ -1067,6 +1134,10 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 - **Then** `errors` has the `AGREEMENT_B2C_MISSING_SALES_OR_SHIPMENT` entry; once the hub lists the Remessa, GAMA links by CNPJ, year and business model and merges as ALFA and BETA do
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 #### Which contract each SKU comes from, and quantities
 
@@ -1082,6 +1153,10 @@ Covers how student, teacher, coordinator and other SKUs are taken from the Venda
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-16: When a supplementary SKU is bonified in the Venda, or a standard SKU is bonified in the Bonificado, the merge shall accept it and set `isBonification=true` when all its items are bonified
 <details>
 <summary>Scenario</summary>
@@ -1095,6 +1170,10 @@ Covers how student, teacher, coordinator and other SKUs are taken from the Venda
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-17: When a student SKU appears only in the Remessa, the merge shall leave it out of the agreement without rejecting it
 <details>
 <summary>Scenario</summary>
@@ -1104,6 +1183,10 @@ Covers how student, teacher, coordinator and other SKUs are taken from the Venda
 - **Then** the SKU is not in the response and the agreement is not rejected
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-18: When the Remessa holds a bonified teacher, coordinator or other SKU, the merge shall include it with its `targetUser`
 <details>
@@ -1116,6 +1199,10 @@ Covers how student, teacher, coordinator and other SKUs are taken from the Venda
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-19: When a SKU is repeated in one contract with identical match fields, the merge shall sum quantities, sold with sold and bonified with bonified
 **Covers:** E4
 <details>
@@ -1126,6 +1213,10 @@ Covers how student, teacher, coordinator and other SKUs are taken from the Venda
 - **Then** Y has sold 8 and bonified 2, never summed into each other
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/merge-repeated-sku-lines.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-20: Where the Remessa student quantity equals or exceeds the Venda quantity, the merge shall leave sold and bonified quantities unchanged
 **Covers:** E5
@@ -1139,6 +1230,10 @@ Covers how student, teacher, coordinator and other SKUs are taken from the Venda
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-21: When a Bonificado line, or a Remessa teacher, coordinator or other line, has `isSellable=true`, the merge shall treat it as bonified
 <details>
 <summary>Scenario</summary>
@@ -1148,6 +1243,10 @@ Covers how student, teacher, coordinator and other SKUs are taken from the Venda
 - **Then** the first counts in that SKU's bonified quantity; the second is returned with sold quantity 0 and `bonused` equal to its Remessa quantity; neither rejects the agreement
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-22: If a Venda student SKU, sold or bonified, is absent from the Remessa on contract codes, or its Remessa quantity is below its Venda quantity, then the agreement shall be rejected
 <details>
@@ -1159,6 +1258,10 @@ Covers how student, teacher, coordinator and other SKUs are taken from the Venda
 - **Then** each agreement is rejected and the message names the SKU and the rule, with both quantities for SKU Y
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-23: If the flag is on and a bonified student SKU is placed outside "supplementary in the Venda, standard in the Bonificado", then the agreement shall be rejected
 <details>
@@ -1172,6 +1275,10 @@ Covers how student, teacher, coordinator and other SKUs are taken from the Venda
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/classify-supplementary.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-24: If a B2C Venda or Bonificado holds a teacher, coordinator or other SKU, then the agreement shall be rejected
 <details>
 <summary>Scenario</summary>
@@ -1181,6 +1288,10 @@ Covers how student, teacher, coordinator and other SKUs are taken from the Venda
 - **Then** each agreement is rejected, one error entry naming the SKU and rule
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-25: If a SKU's `targetUser` is outside STUDENT, TEACHER, COORDINATOR, OTHER or is blank, then the agreement shall be rejected on the v1 routes, events and orders, in B2C and B2B 2027
 <details>
@@ -1193,6 +1304,10 @@ Covers how student, teacher, coordinator and other SKUs are taken from the Venda
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/validate-mandatory-fields.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-26: If a SKU repeated in one contract differs in price, discount, targetUser, grade, discipline, volume, usage period, type or digital field, then the agreement shall be rejected, in B2C and B2B 2027
 <details>
 <summary>Scenario</summary>
@@ -1202,6 +1317,10 @@ Covers how student, teacher, coordinator and other SKUs are taken from the Venda
 - **Then** the agreement is rejected naming Y and the conflicting field
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/merge-repeated-sku-lines.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 #### SKU fields
 
@@ -1221,6 +1340,10 @@ Covers the SKU fields whose output and OpenAPI declaration apply to every contra
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-28: The OpenAPI SKU schema shall declare `isSupplementary` as an optional boolean in the shared SKU schema, described as always sent by ALFA, BETA and GAMA and omitted by DELTA, for every contract year and with or without `contractMerge2`
 <details>
 <summary>Scenario</summary>
@@ -1232,6 +1355,10 @@ Covers the SKU fields whose output and OpenAPI declaration apply to every contra
 - **And** an DELTA SKU without `isSupplementary` passes validation, and a SKU with a non-boolean value fails
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-29: The OpenAPI SKU schema shall declare `quantity` with minimum 0 as an optional property in the shared SKU schema, described as always sent by ALFA, BETA and GAMA and omitted by DELTA, for every contract year and with or without `contractMerge2`
 <details>
@@ -1248,6 +1375,10 @@ Covers the SKU fields whose output and OpenAPI declaration apply to every contra
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-30: The SKU endpoints shall not return `returnable`, and the OpenAPI SKU schema shall not declare it, for every contract year and with or without `contractMerge2`
 <details>
 <summary>Scenario</summary>
@@ -1257,6 +1388,10 @@ Covers the SKU fields whose output and OpenAPI declaration apply to every contra
 - **Then** no SKU carries `returnable`, and the OpenAPI SKU schema has no `returnable` property
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-31: An GAMA SKU shall have `isBonification` true only when all of its units are bonified, otherwise false, for every contract year and with or without `contractMerge2`
 <details>
@@ -1268,6 +1403,10 @@ Covers the SKU fields whose output and OpenAPI declaration apply to every contra
 - **And** an GAMA SKU with bonified units only has `isBonification=true`, whatever `isSellable` the Hub sends
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 #### Grades
 
@@ -1284,6 +1423,10 @@ Covers how grades are derived from the SKUs: `estimatedStudentCount`, `bonused[]
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts`, `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-33: When a grade of a 2027+ agreement has no bonified SKU, the listing endpoint shall return the grade with `bonused` holding STUDENT, TEACHER, COORDINATOR and OTHER at 0 and pass OpenAPI validation
 <details>
 <summary>Scenario</summary>
@@ -1295,6 +1438,10 @@ Covers how grades are derived from the SKUs: `estimatedStudentCount`, `bonused[]
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-34: When a grade of a 2027+ agreement has bonified teacher SKUs but no bonified student SKU, its `bonused[]` shall hold the TEACHER count and STUDENT, COORDINATOR and OTHER at 0
 <details>
 <summary>Scenario</summary>
@@ -1304,6 +1451,10 @@ Covers how grades are derived from the SKUs: `estimatedStudentCount`, `bonused[]
 - **Then** the grade's `bonused[]` holds the TEACHER count and STUDENT 0, COORDINATOR 0 and OTHER 0
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-35: When the Venda of a 2027 merged agreement lists the same grade code twice in one segment, the merged agreement shall report that grade once with the summed student count
 <details>
@@ -1316,6 +1467,10 @@ Covers how grades are derived from the SKUs: `estimatedStudentCount`, `bonused[]
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-36: When a ALFA, BETA or GAMA B2B agreement is listed, its grades shall be derived from its final SKUs by the same rule as a merged B2C agreement
 <details>
 <summary>Scenario</summary>
@@ -1326,6 +1481,10 @@ Covers how grades are derived from the SKUs: `estimatedStudentCount`, `bonused[]
 - **And** the four `bonused[]` entries and the one-entry-per-grade-code rule apply as on a merged B2C agreement
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 #### B2B
 
@@ -1341,6 +1500,10 @@ Covers B2B schools, where each Venda is its own SALES agreement with no merge.
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-38: Where a B2B Venda holds a sold teacher, coordinator or other SKU, the agreement shall be accepted and a warning logged
 <details>
 <summary>Scenario</summary>
@@ -1351,6 +1514,10 @@ Covers B2B schools, where each Venda is its own SALES agreement with no merge.
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-39: When a 2027 B2B Venda is 100% bonified with student and teacher items, the listing shall return it without error
 <details>
 <summary>Scenario</summary>
@@ -1360,6 +1527,10 @@ Covers B2B schools, where each Venda is its own SALES agreement with no merge.
 - **Then** it is returned in `successes` as its own SALES and `errors` is empty
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 #### Rejection in the API responses
 
@@ -1376,6 +1547,10 @@ Covers what the listing and the SKU GETs return for a rejected agreement, and ho
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-41: If `dataQualityErrors` is not sent and an agreement is rejected, then the listing shall answer 200 with the brand in `X-Failed-Brands` and its agreements missing
 <details>
 <summary>Scenario</summary>
@@ -1385,6 +1560,10 @@ Covers what the listing and the SKU GETs return for a rejected agreement, and ho
 - **Then** status 200, header `X-Failed-Brands` includes ALFA, no ALFA agreements returned
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-42: If the v1 `/skus` or `/skus/{sku}` is called on a rejected agreement, then the endpoint shall return 422 listing every violation
 <details>
@@ -1397,6 +1576,10 @@ Covers what the listing and the SKU GETs return for a rejected agreement, and ho
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts`, `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-43: When `/skus` is called on a rejected agreement through the API Gateway, the caller shall receive 422 with the listing's `errors[]` entry plus `message`, not 500
 <details>
 <summary>Scenario</summary>
@@ -1408,6 +1591,10 @@ Covers what the listing and the SKU GETs return for a rejected agreement, and ho
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-44: If a related-contract fetch times out or fails on the listing, then the endpoint shall not retry and shall report `ERP_TIMEOUT_ERROR` or `ERP_SERVER_INTERNAL_ERROR` (or `AGREEMENT_B2C_RELATED_CONTRACT_FETCH_FAILED` for other causes) on the Venda's id
 **Covers:** F3
 <details>
@@ -1418,11 +1605,15 @@ Covers what the listing and the SKU GETs return for a rejected agreement, and ho
 - **Then** exactly 1 attempt is made and `errors` has an `ERP_TIMEOUT_ERROR` entry under the Venda's id
 - **And** a 5xx gives an `ERP_SERVER_INTERNAL_ERROR` entry under the Venda's id
 - **And** a failure that is neither a timeout nor a 5xx (for example a 404 on the Remessa's items read) gives `AGREEMENT_B2C_RELATED_CONTRACT_FETCH_FAILED`
-- **And** a Remessa read answering 404 or empty is not a fetch failure: Protheus is saying the Remessa does not exist, so UTAC-11 applies and the entry is `AGREEMENT_B2C_MISSING_SALES_OR_SHIPMENT`
+- **And** a Remessa read answering 404 or empty is not a fetch failure: Protheus is saying the Remessa does not exist, so the rejection of a Venda without a Remessa applies and the entry is `AGREEMENT_B2C_MISSING_SALES_OR_SHIPMENT`
 
 - **And** when the Venda's own items read fails with neither a timeout nor a 5xx, the entry is `AGREEMENT_CONTRACT_ITEMS_FETCH_FAILED`, and only that year's B2C entry (or that B2B Venda) carries it
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-45: If a Remessa fetch in `/skus` still fails after its default retries, then the endpoint shall return the status it returns today for a Protheus failure
 <details>
@@ -1433,6 +1624,10 @@ Covers what the listing and the SKU GETs return for a rejected agreement, and ho
 - **Then** the default retries run and the status equals today's Protheus-failure status
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 #### Events, syncs and orders
 
@@ -1449,6 +1644,10 @@ Covers what the sync consumers publish and what the Vela and Lojix order flows d
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-47: When the GAMA hub sends a B2C agreement or webhook event, in any year, the GAMA hub sync shall consume it instead of discarding it as terminal, publishing a 2027 one only while GAMA runs the v1 algorithm or when a Remessa exists
 <details>
 <summary>Scenario</summary>
@@ -1461,6 +1660,10 @@ Covers what the sync consumers publish and what the Vela and Lojix order flows d
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-48: When a BETA or GAMA Remessa or Bonificado webhook arrives, the sync consumer shall re-resolve to the Venda and publish for it
 <details>
 <summary>Scenario</summary>
@@ -1470,6 +1673,10 @@ Covers what the sync consumers publish and what the Vela and Lojix order flows d
 - **Then** it re-resolves to the Venda and publishes for the Venda's id, as the ALFA webhook does
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-49: If an agreement that was published OK is later rejected, then the sync consumer shall publish no Upserted and no ProductChanged and raise an error callback, leaving downstream state as last published
 **Covers:** F4
@@ -1482,6 +1689,10 @@ Covers what the sync consumers publish and what the Vela and Lojix order flows d
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-50: If a sync consumer hits this initiative's technical error (the related-contract fetch failure), then it shall retry and send the message to the DLQ without an error callback
 <details>
 <summary>Scenario</summary>
@@ -1491,6 +1702,10 @@ Covers what the sync consumers publish and what the Vela and Lojix order flows d
 - **Then** it is retried, ends in the DLQ, and no error callback is published
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-51: If an Vela order reads a business-rejected agreement, then the order flow shall publish an error callback, skip the DLQ and keep the payload persisted for a future reprocess
 <details>
@@ -1504,6 +1719,10 @@ Covers what the sync consumers publish and what the Vela and Lojix order flows d
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-52: If a rejected agreement is read by an Lojix ALFA order, then the order flow shall follow the same business-error policy
 <details>
 <summary>Scenario</summary>
@@ -1513,6 +1732,10 @@ Covers what the sync consumers publish and what the Vela and Lojix order flows d
 - **Then** an error callback is published, the message is deleted and not in the DLQ
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 #### v2 SKU routes
 
@@ -1528,6 +1751,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-73: When a brand has been enabled by deploy, a 2027 v2 SKU request without `contractMerge2` shall return the offers built from the merged agreement
 <details>
 <summary>Scenario</summary>
@@ -1538,6 +1765,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-74: When the v2 listing is called with `contractMerge2=true`, it shall build the offers from the merged agreement
 <details>
 <summary>Scenario</summary>
@@ -1547,6 +1778,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 - **Then** the offers come from the merged kit-level and standalone SKUs, with `isShrinked` kept, plus the nested children of each kit
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts`, `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-75: When a SKU is sold in the Venda and bonified in the Bonificado with the same SKU, grade and targetUser, the v2 listing shall return 1 offer with the sold quantity and price and the bonified amount in `bonused`
 <details>
@@ -1559,6 +1794,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-76: When a standalone SKU is sold in the Venda with one grade and bonified in the Bonificado with another, the v2 listing shall return 2 offers
 <details>
 <summary>Scenario</summary>
@@ -1569,6 +1808,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 - **Then** S has 2 offers, `<Venda legacyId>:X:STUDENT:<S's product legacyId>` and `<Venda legacyId>:Y:STUDENT:<S's product legacyId>`, and no `data.errors` entry
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-77: If the merged agreement breaks an agreement-level rule, then both v2 SKU routes shall answer 422
 <details>
@@ -1581,6 +1824,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-78: If one SKU of the merged agreement breaks a SKU-level rule, then the v2 listing shall report only that SKU in `data.errors` and keep the others in `successes`
 <details>
 <summary>Scenario</summary>
@@ -1592,6 +1839,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-79: A v2 SKU request with `contractMerge2=true` and one without it shall never share a cache entry
 <details>
 <summary>Scenario</summary>
@@ -1601,6 +1852,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 - **Then** each request is cached under its own entry and neither serves the other's response
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-80: If a v2 SKU route is called for a non-Protheus ERP, then it shall answer exactly as today, with and without `contractMerge2`
 <details>
@@ -1612,6 +1867,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-81: When the shadow test runs, its report shall list each agreement's v2 offers diff between the v2 listing with and without `contractMerge2`
 <details>
 <summary>Scenario</summary>
@@ -1621,6 +1880,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 - **Then** the report shows, per agreement, the offers added, removed and changed by `contractMerge2=true` on the v2 listing
 
 </details>
+
+**Proofs**
+
+- `scripts/sales-agreement-contract-merge/**/*.spec.ts` (step 4 of 7): the script test runs the script against stubbed services.
 
 ### UTAC-82: When a Bonificado bonifies a SKU, the v2 listing with `contractMerge2=true` shall give that SKU's offer the Venda's legacy id
 <details>
@@ -1632,6 +1895,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-83: When the v2 listing is called with `contractMerge2=true`, it shall explode every kit into offers whatever the brand's unpacking flags
 <details>
 <summary>Scenario</summary>
@@ -1641,6 +1908,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 - **Then** K's children are returned as offers
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts`, `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-84: When a standalone SKU is sold in the Venda with one grade and bonified in the Bonificado with another, the v1 SKU routes shall still reject the agreement
 <details>
@@ -1653,6 +1924,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-85: If one SKU of the merged agreement breaks a SKU-level rule, then the v2 detail of that SKU shall answer 400
 <details>
 <summary>Scenario</summary>
@@ -1662,6 +1937,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 - **Then** it answers 400
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-86: If a SKU has a blank or out-of-range `targetUser`, then the v2 listing shall drop only that SKU
 <details>
@@ -1673,6 +1952,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-87: When the GAMA v2 listing is called with `contractMerge2=true`, it shall build every offerId on the Venda's legacy id
 <details>
 <summary>Scenario</summary>
@@ -1682,6 +1965,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 - **Then** every offerId starts with `V:`
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-88: If a SKU breaks a merge rule, then the v2 listing shall report it with the merge rule's code only, never with a code from the v2 offer build
 <details>
@@ -1694,6 +1981,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-89: If a v2 SKU route with `contractMerge2=true` is called with a B2C Remessa or Bonificado legacy id, then it shall answer 422 with `AGREEMENT_NOT_SALES_LEGACY_ID`
 <details>
 <summary>Scenario</summary>
@@ -1703,6 +1994,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 - **Then** both answer 422 with `AGREEMENT_NOT_SALES_LEGACY_ID`
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-90: The OpenAPI shall declare `contractMerge2` as an optional boolean query parameter on both v2 SKU paths
 <details>
@@ -1714,6 +2009,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-91: When a v2 SKU route answers an agreement-level rejection through the API Gateway, the caller shall receive 422 with the `SalesAgreementRejected` body, not 500
 <details>
 <summary>Scenario</summary>
@@ -1723,6 +2022,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 - **Then** both callers receive 422 with `{message, id, brandSlug, dataQualityErrors}` carrying `AGREEMENT_B2C_MISSING_SALES_OR_SHIPMENT`
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-92: The cache-key guard test shall fail when `contractMerge2` is missing from the `cacheKeyParameters` of either v2 SKU GET
 <details>
@@ -1734,6 +2037,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-93: If a kit line breaks a SKU-level rule, then the v2 listing shall report one `data.errors` entry per affected SKU, so a kit with only shrinked children gets 1 entry, keyed on the kit SKU
 <details>
 <summary>Scenario</summary>
@@ -1744,6 +2051,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-94: If a kit line breaks a SKU-level rule, then the v2 detail of that kit SKU shall answer 400
 <details>
 <summary>Scenario</summary>
@@ -1753,6 +2064,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 - **Then** it answers 400
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-95: If a kit line breaks a SKU-level rule, then a non-shrinked child of that kit also present standalone shall be dropped too
 <details>
@@ -1765,6 +2080,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-96: When a 2027 B2B Venda is read on the v2 listing with `contractMerge2=true`, it shall build the offers from that Venda alone
 <details>
 <summary>Scenario</summary>
@@ -1774,6 +2093,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 - **Then** every offer comes from V's SKUs and every offerId starts with `V:`
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-97: When a BETA 2027 B2C agreement is read on the v2 listing with `contractMerge2=true`, it shall build the offers from the merged agreement
 <details>
@@ -1785,6 +2108,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-98: When a 2026 agreement is read on a v2 SKU route with `contractMerge2=true`, it shall answer exactly as today
 <details>
 <summary>Scenario</summary>
@@ -1795,6 +2122,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-99: When another SKU of the merged agreement breaks a SKU-level rule, the v2 detail of a SKU that breaks no rule shall answer 200
 <details>
 <summary>Scenario</summary>
@@ -1804,6 +2135,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 - **Then** it answers 200
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-100: If a SKU has a blank or out-of-range `targetUser`, then the v2 listing shall still report the later rules' violations on the other SKUs
 <details>
@@ -1816,6 +2151,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-101: If a kit line breaks a SKU-level rule, then the v2 listing shall return no offer through that kit
 <details>
 <summary>Scenario</summary>
@@ -1825,6 +2164,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 - **Then** no offer of C1 or C2 comes from K
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-102: When an GAMA 2027 B2C agreement is read on the v2 listing with `contractMerge2=true`, it shall build the offers from the merged agreement
 <details>
@@ -1836,6 +2179,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-103: If a fetched 2027+ contract lacks a mandatory field, then both v2 SKU routes shall answer 422 with `AGREEMENT_PROTHEUS_MANDATORY_FIELD_MISSING`
 <details>
 <summary>Scenario</summary>
@@ -1846,6 +2193,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 - **And** no offer and no later rule's code is returned
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-104: If a contract fetch fails on the v2 listing, then the listing shall answer 422 without retrying the fetch
 <details>
@@ -1860,6 +2211,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-105: If a contract fetch keeps failing on the v2 detail, then the detail shall answer 422 after its default retry
 <details>
 <summary>Scenario</summary>
@@ -1871,6 +2226,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 - **And** a 2027 B2B Venda whose own-items fetch keeps failing for another cause answers 422 with `AGREEMENT_CONTRACT_ITEMS_FETCH_FAILED` after the same retry
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-106: While the `isSupplementary` flag is on, a standalone SKU sold in the Venda with one grade and bonified in the Bonificado with another shall still give 2 offers on the v2 listing
 <details>
@@ -1886,6 +2245,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-107: If a kit line breaks a SKU-level rule, then a shrinked child of that kit also present standalone shall keep its own offer
 <details>
 <summary>Scenario</summary>
@@ -1896,6 +2259,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 - **Then** C2's standalone offer is in `data.successes`
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-108: If a kit line breaks a SKU-level rule, then each non-shrinked child of that kit shall get its own `data.errors` entry on the v2 listing and a 400 on its v2 detail
 <details>
@@ -1908,6 +2275,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 - **And** the v2 detail of C1 and the v2 detail of C2 each answer 400
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-109: While the `isSupplementary` flag is on, a grade-clash SKU whose Venda and Bonificado lines differ in `isSupplementary` shall take the Venda line's value on the v2 listing
 <details>
@@ -1923,6 +2294,10 @@ Covers `contractMerge2` on the v2 SKU listing and detail, the offers built from 
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 #### Scripts, replay and shadow test
 
 Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand scripts, the replay after an enablement or rollback, and the shadow test report.
@@ -1937,6 +2312,10 @@ Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand
 
 </details>
 
+**Proofs**
+
+- `scripts/sales-agreement-contract-merge/**/*.spec.ts` (step 4 of 7): the script test runs the script against stubbed services.
+
 ### UTAC-54: When the replay runs with the post flag after an enablement, it shall post one fake webhook upsert per 2027 B2C agreement to the brand's webhook, matching the shadow test report's ADD/UPDATE counts
 <details>
 <summary>Scenario</summary>
@@ -1948,6 +2327,11 @@ Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand
 - **And** the rejected agreement is posted too and yields one business error callback
 
 </details>
+
+**Proofs**
+
+- `scripts/sales-agreement-contract-merge/**/*.spec.ts` (step 4 of 7): the script test runs the script against stubbed services.
+- A stage rehearsal of the replay, run by hand with the ALFA enablement branch deployed (step 6 of 7): script unit tests alone cannot prove it, because consumers stay on the v1 algorithm until the ALFA enablement constant flips.
 
 ### UTAC-55: When the shadow test runs, it shall produce a per-agreement report with the success or rejection code, the ADD/UPDATE/REMOVE counts against the stored snapshot, and each call's HTTP status and duration
 <details>
@@ -1962,6 +2346,10 @@ Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand
 
 </details>
 
+**Proofs**
+
+- `scripts/sales-agreement-contract-merge/**/*.spec.ts` (step 4 of 7): the script test runs the script against stubbed services.
+
 ### UTAC-56: If a CNPJ from CNPJs by brand has no 2027 B2C agreement, then agreements by CNPJ shall report it and skip it
 <details>
 <summary>Scenario</summary>
@@ -1971,6 +2359,10 @@ Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand
 - **Then** that CNPJ is reported as skipped and the other CNPJs are processed
 
 </details>
+
+**Proofs**
+
+- `scripts/sales-agreement-contract-merge/**/*.spec.ts` (step 4 of 7): the script test runs the script against stubbed services.
 
 ### UTAC-57: When agreements by CNPJ runs with a given concurrency, it shall never have more GETs in flight than that concurrency
 <details>
@@ -1982,6 +2374,10 @@ Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand
 
 </details>
 
+**Proofs**
+
+- `scripts/sales-agreement-contract-merge/**/*.spec.ts` (step 4 of 7): the script test runs the script against stubbed services.
+
 ### UTAC-58: Where a brand's rollback deploy is live, the replay shall post fake webhook upserts that produce REMOVE for the teacher SKUs once the cache TTL has expired
 <details>
 <summary>Scenario</summary>
@@ -1991,6 +2387,11 @@ Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand
 - **Then** the events published make `ProductChanged` REMOVE the teacher and coordinator SKUs
 
 </details>
+
+**Proofs**
+
+- `scripts/sales-agreement-contract-merge/**/*.spec.ts` (step 4 of 7): the script test runs the script against stubbed services.
+- A stage rehearsal of the replay, run by hand with the ALFA enablement branch deployed (step 6 of 7): script unit tests alone cannot prove it, because consumers stay on the v1 algorithm until the ALFA enablement constant flips.
 
 ### UTAC-59: When the replay is re-run after a crash midway, the re-run shall be safe because a re-post re-diffs against the snapshot
 <details>
@@ -2002,6 +2403,11 @@ Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand
 
 </details>
 
+**Proofs**
+
+- `scripts/sales-agreement-contract-merge/**/*.spec.ts` (step 4 of 7): the script test runs the script against stubbed services.
+- A stage rehearsal of the replay, run by hand with the ALFA enablement branch deployed (step 6 of 7): script unit tests alone cannot prove it, because consumers stay on the v1 algorithm until the ALFA enablement constant flips.
+
 ### UTAC-60: Where the cache TTL has not ended after an enablement or rollback, the replay run shall be an operator-owned step that the replay does not check
 <details>
 <summary>Scenario</summary>
@@ -2011,6 +2417,10 @@ Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand
 - **Then** the replay does not check the TTL, and the runbook tells the operator to wait the TTL first
 
 </details>
+
+**Proofs**
+
+- `scripts/sales-agreement-contract-merge/**/*.spec.ts` (step 4 of 7): the script test runs the script against stubbed services.
 
 ### UTAC-61: If the GET for one CNPJ times out or returns 5xx, then agreements by CNPJ shall report it, continue with the rest and exit non-zero
 **Covers:** F6
@@ -2023,6 +2433,10 @@ Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand
 
 </details>
 
+**Proofs**
+
+- `scripts/sales-agreement-contract-merge/**/*.spec.ts` (step 4 of 7): the script test runs the script against stubbed services.
+
 ### UTAC-62: If CNPJs by brand finds no Account for the brand with the post flag set, then the replay shall post nothing and exit non-zero
 <details>
 <summary>Scenario</summary>
@@ -2033,6 +2447,10 @@ Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand
 
 </details>
 
+**Proofs**
+
+- `scripts/sales-agreement-contract-merge/**/*.spec.ts` (step 4 of 7): the script test runs the script against stubbed services.
+
 ### UTAC-63: If CNPJs by brand fails or times out on the CRM query, then the replay shall post nothing, report the error and exit non-zero
 <details>
 <summary>Scenario</summary>
@@ -2042,6 +2460,10 @@ Covers the fake webhook upsert script, the agreements-by-CNPJ and CNPJs-by-brand
 - **Then** no webhook request is posted, the error is reported, and the exit code is non-zero
 
 </details>
+
+**Proofs**
+
+- `scripts/sales-agreement-contract-merge/**/*.spec.ts` (step 4 of 7): the script test runs the script against stubbed services.
 
 #### OpenAPI contract and observability
 
@@ -2057,6 +2479,10 @@ Covers the contract tests for the new OpenAPI wording and error shapes, and the 
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-65: When the v2 algorithm serves a listing or v1 SKU route request, the endpoint shall log one info line after extending the log context with `transactionId`, `cnpj` and `agreementId`
 <details>
 <summary>Scenario</summary>
@@ -2066,6 +2492,10 @@ Covers the contract tests for the new OpenAPI wording and error shapes, and the 
 - **Then** the log context holds `transactionId`, `cnpj` and `agreementId`, and exactly one info line is logged for the request
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 #### The `isSupplementary` flag
 
@@ -2086,6 +2516,10 @@ Covers the flag-off behavior of the v2 algorithm's B2C 2027+ merge; the flag-on 
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/classify-supplementary.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-67: While the flag is off, if a student SKU is bonused in both the Venda and the Bonificado, then the agreement shall be rejected with `AGREEMENT_SKU_LINES_CONFLICT`
 <details>
 <summary>Scenario</summary>
@@ -2096,6 +2530,10 @@ Covers the flag-off behavior of the v2 algorithm's B2C 2027+ merge; the flag-on 
 - **And** with the flag on, the same agreement is rejected with `AGREEMENT_B2C_STUDENT_BONUSED_SKU_MISPLACED` instead
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/classify-supplementary.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-68: Where BKO calls the sales-agreement GETs with its own API key, the API Gateway shall authorize the request, and the existing serverless caller key shall keep working unchanged
 <details>
@@ -2108,6 +2546,10 @@ Covers the flag-off behavior of the v2 algorithm's B2C 2027+ merge; the flag-on 
 
 </details>
 
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
 ### UTAC-69: If BKO's API key exceeds its usage-plan rate or burst limit, then the API Gateway shall answer 429 for BKO only
 <details>
 <summary>Scenario</summary>
@@ -2118,6 +2560,10 @@ Covers the flag-off behavior of the v2 algorithm's B2C 2027+ merge; the flag-on 
 - **And** other callers, on their own keys, are unaffected
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ### UTAC-70: After `contractMerge2` is retired, the GET endpoints shall return the v2 algorithm (merged) result for every 2027+ ALFA, BETA or GAMA agreement without the `contractMerge2` querystring
 <details>
@@ -2131,6 +2577,10 @@ Covers the flag-off behavior of the v2 algorithm's B2C 2027+ merge; the flag-on 
 - **And** the retirement happens 2 weeks after the last brand's enablement with no rollback
 
 </details>
+
+**Proofs**
+
+- `scripts/sales-agreement-contract-merge/**/*.spec.ts` (step 4 of 7): the script test runs the script against stubbed services.
 
 ### UTAC-71: If a fetched 2027+ contract lacks a mandatory field, then the agreement shall be rejected on the v1 routes, events and orders with `AGREEMENT_PROTHEUS_MANDATORY_FIELD_MISSING` before any later rule runs
 **Covers:** F5
@@ -2146,6 +2596,10 @@ Covers the flag-off behavior of the v2 algorithm's B2C 2027+ merge; the flag-on 
 - **And** the v1 SKU GETs answer 422 with the same entry
 
 </details>
+
+**Proofs**
+
+- `core/test/modules/sales-agreements/shared/merge-contracts/validate-mandatory-fields.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
 ---
 ## Open Questions
