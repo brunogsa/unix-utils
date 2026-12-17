@@ -5,7 +5,8 @@ description: "Turn already-held context into plan_[slug].md by dispatching plan-
 
 # To Plan
 
-For `example <section>`, return the requested section from the [finished plan example](references/plan_2027-contract-merge.md). This lookup writes nothing and completes before the authoring workflow.
+For `example <section>`, return the requested section from the [finished plan example](references/plan_2027-contract-merge.md).
+For Testable Acceptance Criteria, include the entries in the linked topic files. This lookup writes nothing and completes before the authoring workflow.
 
 Write `plan_<slug>.md` from context that already exists, self-review it, and offer `sdd-to-linear`.
 
