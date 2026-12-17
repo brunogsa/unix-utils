@@ -58,9 +58,10 @@ run_name, folder = sys.argv[1], sys.argv[2]
 pointers = "".join(json.dumps({{"run": run_name, "line": n}}) + "\\n" for n in range({count}))
 counts = json.dumps({{"run": run_name, "escapes": {count}}}) + "\\n"
 for _ in range(20):
-    learning_store.replace_locked(
-        pointers_path=folder + "/pointers.jsonl", pointers_text=pointers,
-        counts_path=folder + "/counts.json", counts_text=counts)
+    with learning_store.locked(folder):
+        learning_store.replace_files(
+            pointers_path=folder + "/pointers.jsonl", pointers_text=pointers,
+            counts_path=folder + "/counts.json", counts_text=counts)
 """
 
 CRASHING_REPLACE_RUN = """
@@ -69,9 +70,10 @@ sys.path.insert(0, {scripts_dir!r})
 import learning_store
 learning_store.os.replace = lambda *args: os._exit(9)
 folder = sys.argv[1]
-learning_store.replace_locked(
-    pointers_path=folder + "/pointers.jsonl", pointers_text="new pointer\\n",
-    counts_path=folder + "/counts.json", counts_text='{{"escapes": 0}}\\n')
+with learning_store.locked(folder):
+    learning_store.replace_files(
+        pointers_path=folder + "/pointers.jsonl", pointers_text="new pointer\\n",
+        counts_path=folder + "/counts.json", counts_text='{{"escapes": 0}}\\n')
 """
 
 

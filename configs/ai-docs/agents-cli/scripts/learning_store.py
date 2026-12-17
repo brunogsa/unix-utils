@@ -458,15 +458,3 @@ def replace_files(*, pointers_path, pointers_text, counts_path, counts_text):
     caller holds the store lock."""
     replace_whole_file(pointers_path, pointers_text)
     replace_whole_file(counts_path, counts_text)
-
-
-def replace_locked(*, pointers_path, pointers_text, counts_path, counts_text):
-    """Replace the pointers file, then the counts file, under
-    the store lock, waiting for it when another run holds it."""
-    with locked(Path(pointers_path).parent):
-        replace_files(
-            pointers_path=pointers_path,
-            pointers_text=pointers_text,
-            counts_path=counts_path,
-            counts_text=counts_text,
-        )
