@@ -54,6 +54,30 @@ COMMIT_DOCS = "git commit -m 'Update guides'"
 GIT_STATUS = "git status"
 
 
+@pytest.mark.parametrize(("commands", "expected"), [
+    pytest.param(
+        (CHECK_EMPTY_INDEX, STAGE_README, "git add -- 'release notes.md'", COMMIT_DOCS),
+        (None, ["README.md", "release notes.md"]),
+        id="multiple-adds-after-empty-index-check",
+    ),
+    pytest.param(("git diff --quiet", STAGE_README, COMMIT_DOCS), None, id="checks-working-tree"),
+    pytest.param(
+        (CHECK_EMPTY_INDEX, STAGE_README, "git tag -m 'Update guides' docs-v2"),
+        None,
+        id="ends-with-tag-instead-of-commit",
+    ),
+    pytest.param(
+        (CHECK_EMPTY_INDEX, STAGE_README, "git restore --staged README.md", COMMIT_DOCS),
+        None,
+        id="changes-index-between-add-and-commit",
+    ),
+])
+def test_committed_paths_require_an_empty_index_check_and_only_add_steps_before_commit(commands, expected):
+    commit_paths = import_module("lib.tdd_commit_evidence.commit_paths")
+
+    assert commit_paths.get_committed_paths(" && ".join(commands)) == expected
+
+
 @pytest.mark.parametrize(("commands", "expected_paths"), [
     pytest.param((CHECK_EMPTY_INDEX, STAGE_README, COMMIT_DOCS), ["README.md"], id="guarded-commit"),
     pytest.param(("git diff --quiet", STAGE_README, COMMIT_DOCS), None, id="checks-working-tree"),
