@@ -65,6 +65,7 @@ def parse_args(args):
     parser.add_argument("--seed", required=True, type=int)
     parser.add_argument("--usage-top-down", dest="usage_top_down", type=Path)
     parser.add_argument("--usage-bottom-up", dest="usage_bottom_up", type=Path)
+    parser.add_argument("--answer-key", dest="answer_key", type=Path)
     return parser.parse_args(args)
 
 

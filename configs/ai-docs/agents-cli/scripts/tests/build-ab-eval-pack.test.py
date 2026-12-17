@@ -290,3 +290,187 @@ class TestRefusals:
 
         assert result.returncode == 0
         assert "--top-down" in result.stdout
+
+
+QUESTION_BANK = [
+    ("behavior", "What does `export_widgets` return when given no rows?", "Answer: an empty stream with only the CSV header."),
+    ("location", "Where would you change the exported file name?", "Change: the filename argument the stream writer receives."),
+    ("behavior", "What happens when a row has a missing price?", "Answer: the row is skipped and counted in the skipped total."),
+    ("location", "Where would you add a new export column?", "Change: the column list the header builder reads."),
+    ("behavior", "What does the export do with duplicate widget ids?", "Answer: it keeps the first row for each id."),
+    ("location", "Where would you change the row batch size?", "Change: the constant that caps rows per flush."),
+    ("behavior", "In what order are rows written?", "Answer: ascending by widget creation date."),
+    ("location", "Where would you change the date format in the file?", "Change: the formatter passed to the row serializer."),
+    ("behavior", "What status does the endpoint return for an unknown tenant?", "Answer: 404 with the tenant id in the body."),
+    ("location", "Where would you change who may request an export?", "Change: the permission check in the export route guard."),
+    ("behavior", "What does the export write for a price of 1058.33?", "Answer: the string 1058.33 with two decimals."),
+    ("location", "Where would you change the retry limit for the storage upload?", "Change: the retry count argument of the upload client."),
+    ("behavior", "What happens when the storage upload keeps failing?", "Answer: the export is marked failed and the operator is notified."),
+    ("location", "Where would you change the notification channel?", "Change: the channel name in the notifier settings."),
+    ("behavior", "What does the export do with widgets archived last month?", "Answer: it leaves them out of the file."),
+    ("location", "Where would you include archived widgets again?", "Change: the archived filter in the row query."),
+]
+ANSWER_LINE_PREFIX_BY_KIND = {"behavior": "Answer:", "location": "Change:"}
+
+
+def format_question_block(number, kind, question, answer_lines):
+    lines = [f"### Q{number} ({kind})", question, *answer_lines]
+    return "\n".join(lines) + "\n"
+
+
+def build_answer_key_text(question_count):
+    blocks = [
+        format_question_block(index + 1, kind, question, [answer_line])
+        for index, (kind, question, answer_line) in enumerate(QUESTION_BANK[:question_count])
+    ]
+    return "\n".join(blocks)
+
+
+def write_answer_key(path, text):
+    path.write_text(text)
+    return path
+
+
+def build_key_with_q3_answer_lines(answer_lines):
+    blocks = []
+    for index, (kind, question, answer_line) in enumerate(QUESTION_BANK[:10]):
+        number = index + 1
+        block_answer_lines = answer_lines if number == 3 else [answer_line]
+        blocks.append(format_question_block(number, kind, question, block_answer_lines))
+    return "\n".join(blocks)
+
+
+def build_key_with_numbers(numbers):
+    blocks = [
+        format_question_block(number, kind, question, [answer_line])
+        for number, (kind, question, answer_line) in zip(numbers, QUESTION_BANK)
+    ]
+    return "\n".join(blocks)
+
+
+Q3_ANSWER_LINE = QUESTION_BANK[2][2]
+MALFORMED_KEYS = {
+    "a question with no answer line": (build_key_with_q3_answer_lines([]), "Q3"),
+    "a behavior question answered with a Change line": (
+        build_key_with_q3_answer_lines(["Change: the row filter in the export query."]), "Q3",
+    ),
+    "a question with two answer lines": (
+        build_key_with_q3_answer_lines([Q3_ANSWER_LINE, "Answer: the row is written with a zero price."]), "Q3",
+    ),
+    "numbering that skips Q3": (build_key_with_numbers([1, 2, 4, 5, 6, 7, 8, 9, 10, 11]), "Q4"),
+    "numbering that repeats Q2": (build_key_with_numbers([1, 2, 2, 3, 4, 5, 6, 7, 8, 9]), "Q2"),
+}
+
+
+class TestReadersQuestionsFile:
+    def test_writes_every_heading_and_question_in_key_order_without_any_answer_line(
+            self, repo, environment, tmp_path, spec_path):
+        answer_key = write_answer_key(tmp_path / "answer-key.md", build_answer_key_text(10))
+        out_dir = tmp_path / "pack"
+
+        result = run_pack(repo, environment, out_dir, spec_path, extra_args=(
+            *DEFAULT_SEED_ARGS, "--answer-key", str(answer_key),
+        ))
+
+        assert result.returncode == 0, result.stderr
+        questions_path = out_dir / "questions.md"
+        assert questions_path.is_file(), f"no questions.md written under {out_dir}"
+        questions_text = questions_path.read_text()
+        positions = []
+        for index, (kind, question, answer_line) in enumerate(QUESTION_BANK[:10]):
+            heading = f"### Q{index + 1} ({kind})"
+            assert heading in questions_text
+            assert question in questions_text
+            assert answer_line not in questions_text
+            positions.append(questions_text.index(heading))
+        assert positions == sorted(positions)
+        assert "Answer:" not in questions_text
+        assert "Change:" not in questions_text
+
+    def test_accepts_a_key_with_fifteen_questions_the_top_of_the_protocols_range(
+            self, repo, environment, tmp_path, spec_path):
+        answer_key = write_answer_key(tmp_path / "answer-key.md", build_answer_key_text(15))
+        out_dir = tmp_path / "pack"
+
+        result = run_pack(repo, environment, out_dir, spec_path, extra_args=(
+            *DEFAULT_SEED_ARGS, "--answer-key", str(answer_key),
+        ))
+
+        assert result.returncode == 0, result.stderr
+        questions_path = out_dir / "questions.md"
+        assert questions_path.is_file(), f"no questions.md written under {out_dir}"
+        assert "### Q15 (behavior)" in questions_path.read_text()
+
+    def test_writes_the_questions_file_beside_the_judge_folder_never_inside_it(
+            self, repo, environment, tmp_path, spec_path):
+        answer_key = write_answer_key(tmp_path / "answer-key.md", build_answer_key_text(10))
+        out_dir = tmp_path / "pack"
+
+        run_pack(repo, environment, out_dir, spec_path, extra_args=(
+            *DEFAULT_SEED_ARGS, "--answer-key", str(answer_key),
+        ))
+
+        assert (out_dir / "questions.md").is_file()
+        assert list((out_dir / "judge").rglob("questions.md")) == []
+
+    def test_keeps_every_answer_out_of_the_private_key_and_the_judge_folder(
+            self, repo, environment, tmp_path, spec_path):
+        answer_key = write_answer_key(tmp_path / "answer-key.md", build_answer_key_text(10))
+        out_dir = tmp_path / "pack"
+
+        run_pack(repo, environment, out_dir, spec_path, extra_args=(
+            *DEFAULT_SEED_ARGS, "--answer-key", str(answer_key),
+        ))
+
+        assert (out_dir / "questions.md").is_file(), "the key was never read, so this check would pass vacuously"
+        key_text = (out_dir / "key.json").read_text()
+        judge_text = "".join(path.read_text() for path in (out_dir / "judge").rglob("*") if path.is_file())
+        for _, question, answer_line in QUESTION_BANK[:10]:
+            assert answer_line not in key_text
+            assert answer_line not in judge_text
+            assert question not in judge_text
+
+    def test_writes_no_questions_file_when_no_answer_key_is_given(
+            self, repo, environment, tmp_path, spec_path):
+        out_dir = tmp_path / "pack"
+
+        result = run_pack(repo, environment, out_dir, spec_path)
+
+        assert result.returncode == 0, result.stderr
+        assert sorted(path.name for path in out_dir.iterdir()) == ["judge", "key.json"]
+
+    def test_lists_the_answer_key_option_in_help(self, environment):
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "--help"], env=environment, capture_output=True, text=True,
+        )
+
+        assert "--answer-key" in result.stdout
+
+
+class TestAnswerKeyRefusals:
+    @pytest.mark.parametrize(("key_text", "offending_question"), MALFORMED_KEYS.values(), ids=MALFORMED_KEYS.keys())
+    def test_refuses_a_malformed_key_naming_the_offending_question_and_writes_no_questions_file(
+            self, repo, environment, tmp_path, spec_path, key_text, offending_question):
+        answer_key = write_answer_key(tmp_path / "answer-key.md", key_text)
+        out_dir = tmp_path / "pack"
+
+        result = run_pack(repo, environment, out_dir, spec_path, extra_args=(
+            *DEFAULT_SEED_ARGS, "--answer-key", str(answer_key),
+        ))
+
+        assert result.returncode == 1
+        assert offending_question in result.stderr
+        assert not (out_dir / "questions.md").exists()
+
+    @pytest.mark.parametrize("question_count", [9, 16], ids=["nine questions", "sixteen questions"])
+    def test_refuses_a_key_outside_the_ten_to_fifteen_question_range(
+            self, repo, environment, tmp_path, spec_path, question_count):
+        answer_key = write_answer_key(tmp_path / "answer-key.md", build_answer_key_text(question_count))
+        out_dir = tmp_path / "pack"
+
+        result = run_pack(repo, environment, out_dir, spec_path, extra_args=(
+            *DEFAULT_SEED_ARGS, "--answer-key", str(answer_key),
+        ))
+
+        assert result.returncode == 1
+        assert not (out_dir / "questions.md").exists()
