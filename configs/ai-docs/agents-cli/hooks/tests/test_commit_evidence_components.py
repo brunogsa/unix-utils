@@ -40,6 +40,56 @@ def test_search_arguments_are_data_only_for_a_single_plain_search():
     assert command_screen.is_plain_search("printf 'git commit' && rg 'git commit' notes.md") is False
 
 
+@pytest.mark.parametrize(("content", "expected"), [
+    pytest.param("echo café\n".encode(), "echo café\n", id="utf8-script"),
+    pytest.param(b"echo caf\xff\n", "echo caf\ufffd\n", id="invalid-utf8-byte"),
+    pytest.param(b"fixture\x00data", "", id="binary-file"),
+])
+def test_script_reader_distinguishes_text_from_binary_content(tmp_path, content, expected):
+    command_screen = import_module("lib.tdd_commit_evidence.command_screen")
+    script = tmp_path / "verify"
+    script.write_bytes(content)
+
+    assert command_screen.read_script_text(script) == expected
+
+
+@pytest.mark.parametrize(("content", "requires_screening"), [
+    pytest.param("echo ready\n", False, id="readable-shell-script"),
+    pytest.param("echo 'commit review complete'\n", True, id="commit-word-in-readable-content"),
+    pytest.param("echo 'incomplete\n", True, id="unreadable-shell-syntax"),
+])
+def test_script_screen_reads_relative_files_in_the_command_directory(tmp_path, content, requires_screening):
+    command_screen = import_module("lib.tdd_commit_evidence.command_screen")
+    script = tmp_path / "verify.sh"
+    script.write_text(content, encoding="utf-8")
+
+    assert command_screen.names_commit_in_script("./verify.sh", str(tmp_path), False, None) is requires_screening
+
+
+@pytest.mark.parametrize("is_directory", [False, True], ids=["missing", "directory"])
+def test_script_screen_rejects_paths_without_readable_file_content(tmp_path, is_directory):
+    command_screen = import_module("lib.tdd_commit_evidence.command_screen")
+    script = tmp_path / "verify.sh"
+    if is_directory:
+        script.mkdir()
+
+    assert command_screen.names_commit_in_script("./verify.sh", str(tmp_path), False, None) is True
+
+
+@pytest.mark.parametrize(("command", "is_unplaced"), [
+    pytest.param("./verify.sh", False, id="initial-directory"),
+    pytest.param("cd /tmp/reports && ./verify.sh", False, id="known-directory"),
+    pytest.param("cd /tmp/reports && echo ready; ./verify.sh", True, id="after-conditional-directory-change"),
+    pytest.param("cd reports; ./verify.sh", True, id="directory-change-may-fail"),
+    pytest.param("cd reports; /opt/tools/verify.sh", False, id="absolute-path"),
+    pytest.param("cd reports && echo 'incomplete", False, id="no-script-identified-from-invalid-syntax"),
+])
+def test_script_placement_requires_a_known_directory_for_relative_paths(command, is_unplaced):
+    command_screen = import_module("lib.tdd_commit_evidence.command_screen")
+
+    assert command_screen.runs_unplaced_script(command) is is_unplaced
+
+
 def test_staged_paths_require_the_entire_guard_chain_in_the_same_repository():
     commit_paths = import_module("lib.tdd_commit_evidence.commit_paths")
     good = "git -C repo diff --cached --quiet && git -C repo add test_report.py && git -C repo commit -m 'Check report'"
