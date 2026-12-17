@@ -539,6 +539,8 @@ def _test_imports(tree, changed):
 
 
 def _measure_runs(tree, runs, deadline, tools, budget):
+    if budget is not None and budget.estimate is None:
+        budget = None
     if budget is not None:
         deadline = min(deadline, time.monotonic() + budget.seconds)
     survivors, not_run, estimates, killed = [], [], [], 0

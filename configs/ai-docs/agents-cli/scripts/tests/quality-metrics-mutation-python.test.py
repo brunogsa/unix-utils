@@ -775,6 +775,94 @@ def fixed_python_estimate(test_seconds, mutants):
     return estimate
 
 
+@pytest.fixture
+def native_mutation_budget(tmp_path, monkeypatch):
+    root = tmp_path / "checkout"
+    (root / "tests").mkdir(parents=True)
+    (root / "price.py").write_text(PRICE_SOURCE)
+    (root / "tests/test_price.py").write_text(PATH_LOADED_WEAK_TEST)
+    clock = SimpleNamespace(monotonic=lambda: 100)
+    monkeypatch.setattr(mutation_python, "time", clock)
+    monkeypatch.setattr(mutation_budget, "time", clock)
+    calls = []
+
+    def measure(seconds, forecast):
+        def run(command, deadline, cwd, env):
+            args = command[command.index("--") + 1:]
+            folder = Path(cwd)
+            calls.append((args, deadline, folder, mutmut_source_paths(folder), mutmut_test_selection(folder)))
+            if args[:2] == ["python", "-P"] and Path(args[2]).name == "mutmut_forecast.py":
+                return forecast
+            return DeadlineResult(killed=False, returncode=0)
+
+        return measure_python_mutation(
+            tmp_path, {"checkout/price.py": [(3, 3)]}, 100 + seconds,
+            MutmutTools(run=run, clock=clock.monotonic, read=no_mutmut_read),
+            budget=MutationBudget(seconds, None),
+        )
+
+    return root, measure, calls
+
+
+class TestNativeMutmutBudget:
+    @pytest.mark.parametrize(("seconds", "admitted"), [(6, True), (3, False)], ids=["fits", "exceeds-budget"])
+    def test_admits_python_mutants_by_their_assigned_test_time(self, native_mutation_budget, seconds, admitted):
+        root, measure, calls = native_mutation_budget
+        forecast = [
+            {"mutant": "price.x_discount__mutmut_1", "test_seconds": 4.0},
+            {"mutant": "price.x_discount__mutmut_2", "test_seconds": None},
+        ]
+
+        result = measure(seconds, DeadlineResult(killed=False, returncode=0, stdout=json.dumps(forecast)))
+
+        assert len(result["mutation_estimates"]) == 1, "the native forecast should yield a file estimate"
+        [estimate] = result["mutation_estimates"]
+        assert (estimate["file"], estimate["mutants"], estimate["estimate_seconds"], estimate["ran"]) == (
+            "checkout/price.py", 2, 4.0, admitted,
+        )
+        assert len(calls) == 1 + admitted
+        forecast_args, _, folder, sources, tests = calls[0]
+        assert forecast_args[:2] == ["python", "-P"]
+        assert Path(forecast_args[2]).name == "mutmut_forecast.py"
+        assert json.loads(forecast_args[-1]) == ["price.x_discount__mutmut_*"]
+        assert (folder, sources, tests) == (root, ["price.py"], ["tests/test_price.py"])
+        assert result["asks"] == []
+        if admitted:
+            run_args, _, run_folder, run_sources, run_tests = calls[1]
+            assert run_args == ["mutmut", "run", "price.x_discount__mutmut_*"]
+            assert (run_folder, run_sources, run_tests) == (root, sources, tests)
+        else:
+            assert len(result["surviving_mutants"]) == 1
+            [record] = result["surviving_mutants"]
+            assert (record["file"], record["line"], record["value"], record["limit"]) == (
+                "checkout/price.py", 3, 1, 0,
+            )
+        assert all(deadline <= 100 + seconds for _, deadline, *_ in calls)
+
+    @pytest.mark.parametrize("forecast", [
+        DeadlineResult(killed=False, returncode=1, stderr="mutmut could not collect test timings"),
+        DeadlineResult(killed=False, returncode=0, stdout='[{"mutant":"price.x_discount__mutmut_1"}]'),
+    ], ids=["preflight-exit", "missing-test-time"])
+    def test_fails_the_python_file_when_test_time_cannot_be_forecast(self, native_mutation_budget, forecast):
+        _, measure, calls = native_mutation_budget
+
+        result = measure(6, forecast)
+
+        assert len(calls) == 1, "a failed forecast should be the only subprocess call"
+        [(args, _, _, _, _)] = calls
+        assert args[:2] == ["python", "-P"]
+        assert Path(args[2]).name == "mutmut_forecast.py"
+        assert result["mutation_estimates"] == []
+        assert len(result["surviving_mutants"]) == 1
+        [record] = result["surviving_mutants"]
+        assert (record["file"], record["status"], record["pessimistic"]) == (
+            "checkout/price.py", "mutmut could not run", True,
+        )
+        assert len(result["asks"]) == 1
+        [ask] = result["asks"]
+        assert (ask["tool"], ask["failed_paths"]) == ("mutmut", ["checkout/price.py"])
+
+
 class TestMutmutBudget:
     def test_reuses_unused_mutation_run_time_when_admitting_the_next_import_root(self, tmp_path, monkeypatch):
         changed = {}
