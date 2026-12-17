@@ -1,4 +1,5 @@
 import json
+from importlib import import_module
 from pathlib import Path
 
 
@@ -22,7 +23,7 @@ def response_block(*, output_tokens, cache_read_tokens, iterations):
 
 def test_response_keeps_first_advisor_usage_as_token_peaks_grow(tmp_path, monkeypatch):
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1]))
-    import usage_report_scan
+    usage_report_scan = import_module("usage_report_scan")
 
     main_iteration = {"type": "message"}
     first_advisor = {
