@@ -558,6 +558,50 @@ def test_blocks_a_commit_that_names_a_path_before_the_separator(repo, command):
     assert COMMIT_POSITIONAL_RULE in result.stderr
 
 
+# git commit -- <paths> stages those paths' working-tree content
+# the way git add does, so it gets the add step's checks.
+
+GITIGNORED_STAGE_RULE = "is inside a gitignored runtime folder that holds work-repo data; never stage it"
+NON_EXECUTABLE_SCRIPT_RULE = "starts with a #! shebang but lacks the execute bit"
+CHAIN_COMMIT_PATHS_RULE = "the chain stages with git add, so its commit names no paths"
+
+
+def test_blocks_a_standalone_commit_naming_a_path_inside_a_gitignored_runtime_folder(repo):
+    day_file = "configs/ai-docs/agents-cli/skills/improve-from-user/learning-store/2026-11-23.jsonl"
+    write_file(repo / day_file, '{"lesson": "prefer named paths"}\n', DATA_FILE_MODE)
+
+    result = run_hook(f'git commit -m "{SUBJECT}" {TRAILER} -- {day_file}', repo)
+
+    assert_blocked(result)
+    assert f"{day_file} {GITIGNORED_STAGE_RULE}" in result.stderr
+
+
+def test_blocks_a_standalone_commit_naming_a_shebang_script_that_lacks_the_execute_bit(repo):
+    write_file(repo / "scripts/get-sync-report.py", SHEBANG_SCRIPT, DATA_FILE_MODE)
+
+    result = run_hook(f'git commit -m "{SUBJECT}" {TRAILER} -- scripts/get-sync-report.py', repo)
+
+    assert_blocked(result)
+    assert f"scripts/get-sync-report.py {NON_EXECUTABLE_SCRIPT_RULE}" in result.stderr
+
+
+def test_allows_a_standalone_commit_naming_a_shebang_script_that_has_the_execute_bit(repo):
+    write_file(repo / "scripts/get-sync-report.py", SHEBANG_SCRIPT, EXECUTABLE_MODE)
+
+    result = run_hook(f'git commit -m "{SUBJECT}" {TRAILER} -- scripts/get-sync-report.py', repo)
+
+    assert_allowed(result)
+
+
+def test_blocks_named_paths_on_the_commit_of_the_add_chain_because_the_chain_already_picks_the_files(repo):
+    command = f'{DIFF_CHECK} && git add notes.txt && git commit -m "{SUBJECT}" {TRAILER} -- notes.txt'
+
+    result = run_hook(command, repo)
+
+    assert_blocked(result)
+    assert CHAIN_COMMIT_PATHS_RULE in result.stderr
+
+
 @pytest.mark.parametrize(
     "steps",
     [
