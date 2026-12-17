@@ -12,6 +12,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).parent.parent / "check-section-limits.py"
 
 FOUR_PARAGRAPHS = [
@@ -27,18 +29,33 @@ def section(name, *blocks):
     return f"---\n## {name}\n\n" + "\n\n".join(blocks) + "\n\n"
 
 
-def spec_doc(*, executive=tuple(FOUR_PARAGRAPHS), background="A short background.", extra=()):
+def spec_doc(
+    *,
+    executive=tuple(FOUR_PARAGRAPHS),
+    background="A short background.",
+    goals=(BULLET, BULLET),
+    glossary=(BULLET, BULLET),
+    stories=(BULLET, BULLET),
+    requirements=(BULLET, BULLET),
+):
     parts = [
         "# Spec: Merged offers\n\n",
         section("Executive Summary", *executive),
         section("Background and Context", background),
-        section("Goals and Success Metrics / KPIs", BULLET, BULLET),
-        section("Glossary", BULLET, BULLET),
-        section("User Stories", BULLET, BULLET),
-        section("Non-Functional and Technical Requirements", BULLET, BULLET),
-        *extra,
+        section("Goals and Success Metrics / KPIs", *goals),
+        section("Glossary", *glossary),
+        section("User Stories", *stories),
+        section("Non-Functional and Technical Requirements", *requirements),
     ]
     return "".join(parts)
+
+
+def sentences(count):
+    return " ".join(f"Sentence {number} names one offer." for number in range(1, count + 1))
+
+
+def bullets(count):
+    return tuple(f"- Bullet {number} names one offer." for number in range(1, count + 1))
 
 
 def run_gate(tmp_path, body):
@@ -70,3 +87,78 @@ def test_should_count_a_sentence_end_only_at_a_period_question_mark_or_exclamati
 
     assert result.returncode == 0
     assert "Executive Summary: 4 paragraphs, sentences per paragraph 4, 1, 1, 1" in result.stdout
+
+
+def test_should_count_a_sentence_that_ends_inside_closing_bold_or_parentheses(tmp_path):
+    paragraph = "One offer is listed. (It merges both contracts.) It is **final.** Nothing else changes."
+    result = run_gate(tmp_path, spec_doc(executive=(paragraph, *FOUR_PARAGRAPHS[1:])))
+
+    assert "sentences per paragraph 4, 1, 1, 1" in result.stdout
+
+
+def test_should_not_end_a_sentence_at_e_g_i_e_a_decimal_such_as_1_5_or_a_file_name_such_as_plan_md(tmp_path):
+    paragraph = "List one offer, e.g. the Venda. Use version 1.5 of plan.md, i.e. the new one."
+    result = run_gate(tmp_path, spec_doc(executive=(paragraph, *FOUR_PARAGRAPHS[1:])))
+
+    assert "sentences per paragraph 2, 1, 1, 1" in result.stdout
+
+
+def test_should_skip_a_section_the_document_does_not_have_leaving_the_missing_heading_to_the_sections_gate(tmp_path):
+    body = "# Spec: Merged offers\n\n" + section("Executive Summary", *FOUR_PARAGRAPHS)
+    result = run_gate(tmp_path, body)
+
+    assert (result.returncode, "Background and Context" in result.stdout) == (0, False)
+
+
+# Failure cases
+
+
+@pytest.mark.parametrize("paragraph_count", [3, 5])
+def test_should_fail_an_executive_summary_that_does_not_hold_exactly_4_paragraphs_printing_the_count(
+    tmp_path, paragraph_count
+):
+    paragraphs = tuple(f"Paragraph {number} names one offer." for number in range(1, paragraph_count + 1))
+    result = run_gate(tmp_path, spec_doc(executive=paragraphs))
+
+    assert result.returncode == 1
+    assert f"Executive Summary: {paragraph_count} paragraphs, must be exactly 4" in result.stdout
+
+
+@pytest.mark.parametrize(
+    "section_name, doc",
+    [
+        ("Executive Summary", spec_doc(executive=(sentences(5), *FOUR_PARAGRAPHS[1:]))),
+        ("Goals and Success Metrics / KPIs", spec_doc(goals=(f"- {sentences(5)}",))),
+        ("Glossary", spec_doc(glossary=(f"- {sentences(5)}",))),
+    ],
+)
+def test_should_fail_a_paragraph_or_bullet_holding_5_sentences_printing_the_count(tmp_path, section_name, doc):
+    result = run_gate(tmp_path, doc)
+
+    assert result.returncode == 1
+    assert f"{section_name}: 5 sentences in one entry, at most 4 allowed" in result.stdout
+
+
+def test_should_fail_a_background_and_context_section_of_513_words_printing_the_count(tmp_path):
+    result = run_gate(tmp_path, spec_doc(background=" ".join(["offer"] * 513)))
+
+    assert result.returncode == 1
+    assert "Background and Context: 513 words, at most 512 allowed" in result.stdout
+
+
+@pytest.mark.parametrize(
+    "section_name, argument, count, limit",
+    [
+        ("Goals and Success Metrics / KPIs", "goals", 5, 4),
+        ("Glossary", "glossary", 9, 8),
+        ("User Stories", "stories", 9, 8),
+        ("Non-Functional and Technical Requirements", "requirements", 9, 8),
+    ],
+)
+def test_should_fail_a_section_with_more_bullets_than_its_limit_printing_the_count(
+    tmp_path, section_name, argument, count, limit
+):
+    result = run_gate(tmp_path, spec_doc(**{argument: bullets(count)}))
+
+    assert result.returncode == 1
+    assert f"{section_name}: {count} bullets, at most {limit} allowed" in result.stdout
