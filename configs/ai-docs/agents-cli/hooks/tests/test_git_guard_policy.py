@@ -106,7 +106,7 @@ def test_blocks_invalid_named_commit_paths(inspect_git_command, paths, reason):
     status, error = inspect_git_command(command)
 
     assert status == 2
-    assert reason in error
+    assert error.partition("\n")[0] == f"git guard: {reason}."
 
 
 def test_blocks_committing_a_named_path_in_a_runtime_folder(inspect_git_command):
@@ -137,7 +137,7 @@ def test_blocks_named_commit_paths_when_the_chain_already_stages_files(inspect_g
     status, error = inspect_git_command(f"git diff --cached --quiet && git add guide.md && {commit}")
 
     assert status == 2
-    assert "the chain stages with git add, so its commit names no paths" in error
+    assert error.partition("\n")[0] == "git guard: the chain stages with git add, so its commit names no paths."
 
 
 @pytest.mark.parametrize(
@@ -160,14 +160,26 @@ def test_blocks_moves_that_can_overwrite_an_existing_destination(inspect_git_com
     status, error = inspect_git_command(f"git mv {force_option} notes.txt draft.txt")
 
     assert status == 2
-    assert "git mv -f can overwrite an existing destination" in error
+    assert error.partition("\n")[0] == (
+        "git guard: git mv -f can overwrite an existing destination and lose the untracked file there;"
+        " move the destination aside first, then run git mv without -f."
+    )
+
+
+def test_blocks_moves_with_an_unsupported_long_option(inspect_git_command):
+    status, error = inspect_git_command("git mv --no-force notes.txt draft.txt")
+
+    assert status == 2
+    assert error.partition("\n")[0] == "git guard: option --no-force is not allowed for git mv."
 
 
 def test_blocks_a_move_without_a_destination(inspect_git_command):
     status, error = inspect_git_command("git mv -- notes.txt")
 
     assert status == 2
-    assert "git mv takes a source and a destination" in error
+    assert error.partition("\n")[0] == (
+        "git guard: git mv takes a source and a destination, or several sources and a destination folder."
+    )
 
 
 def test_blocks_moving_repository_metadata(inspect_git_command):
