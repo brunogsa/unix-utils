@@ -1,6 +1,6 @@
 ---
 name: issue-tracker
-description: Read or write issues in a named tracker (Linear, Jira or GitHub Issues plus Projects v2) through one operation contract. Use for "open an issue", "create a ticket", "comment on the issue", "move to In Progress", "add to the project board", or a pasted Linear, Jira or GitHub issue URL. Writes: creates and updates issues, comments and project items in the named tracker.
+description: Read, create, update, or comment on issues in a named tracker (Linear, Jira, or GitHub Issues). Use for issue or ticket requests, pasted issue URLs, or GitHub Projects v2 requests such as adding an issue to a project board.
 ---
 
 # Issue tracker

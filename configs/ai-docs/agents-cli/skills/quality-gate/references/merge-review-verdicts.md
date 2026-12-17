@@ -9,7 +9,7 @@ Use the exact source paths main supplies per [Merge the legs' files](merge-and-v
 - You merge reports only - never re-review the diff, and never add a finding of your own.
   - Reason: the legs already did the review, so a finding that appears only here has no evidence behind it.
 
-- Read every source file in full, never a leg's return summary.
+- Read every source file in full. Skip leg summaries.
 
 - Write only `<RUN_DIR>/merged-findings.md`, never the merged path in CWD: main assembles the final verdict from it.
 
