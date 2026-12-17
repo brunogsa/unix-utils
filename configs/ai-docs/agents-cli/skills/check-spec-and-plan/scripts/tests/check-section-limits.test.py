@@ -162,3 +162,43 @@ def test_should_fail_a_section_with_more_bullets_than_its_limit_printing_the_cou
 
     assert result.returncode == 1
     assert f"{section_name}: {count} bullets, at most {limit} allowed" in result.stdout
+
+
+@pytest.mark.parametrize(
+    "section_name, argument",
+    [("Glossary", "glossary"), ("Non-Functional and Technical Requirements", "requirements")],
+)
+def test_should_fail_a_bullet_that_carries_a_sub_bullet(tmp_path, section_name, argument):
+    nested = "- Term one names an offer.\n  - Nested detail about the offer."
+    result = run_gate(tmp_path, spec_doc(**{argument: (nested, BULLET)}))
+
+    assert result.returncode == 1
+    assert f"{section_name}: sub-bullets are not allowed, found 1" in result.stdout
+
+
+@pytest.mark.parametrize(
+    "section_name, argument",
+    [("User Stories", "stories"), ("Non-Functional and Technical Requirements", "requirements")],
+)
+def test_should_fail_a_section_written_as_a_prose_paragraph_instead_of_bullets(tmp_path, section_name, argument):
+    result = run_gate(tmp_path, spec_doc(**{argument: (BULLET, "Schools see one merged offer, listed once.")}))
+
+    assert result.returncode == 1
+    assert f"{section_name}: 1 prose paragraphs, must be bullets" in result.stdout
+
+
+def test_should_fail_a_plan_whose_technical_facts_section_holds_257_words_printing_the_count(tmp_path):
+    plan = "# Plan: Merged offers\n\n" + section("Technical Facts", " ".join(["fact"] * 257))
+    result = run_gate(tmp_path, plan)
+
+    assert result.returncode == 1
+    assert "Technical Facts: 257 words, at most 256 allowed" in result.stdout
+
+
+def test_should_exit_2_on_a_missing_document(tmp_path):
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), str(tmp_path / "absent.md")], capture_output=True, text=True
+    )
+
+    assert result.returncode == 2
+    assert "absent.md" in result.stderr
