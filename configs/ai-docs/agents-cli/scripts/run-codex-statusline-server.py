@@ -25,7 +25,11 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 import codex_subagents
 from codex_pricing import standard_token_cost
 from codex_scratchpad import CODEX_SCRATCH_ROOT, reuse_legacy_scratchpad, scratchpad_path
-from statusline_tier.codex_usage import read_usage_window_text
+from statusline_tier.codex_usage import (
+    FIVE_HOUR_WINDOW_MINUTES as FIVE_HOUR_WINDOW_MINUTES,
+    format_window_length as format_window_length,
+    read_usage_window_text,
+)
 from codex_tasklist import (
     PANE_OWNER_OPTION,
     PANE_TASKLIST_OPTION,
