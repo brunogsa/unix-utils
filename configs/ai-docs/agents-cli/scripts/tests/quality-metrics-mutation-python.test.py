@@ -290,15 +290,22 @@ OWN_PYPROJECT_CONFIG = '[tool.mutmut]\nsource_paths = ["pkg/"]\n'
 
 
 class TestRunOnlyMutmutConfig:
-    def test_points_mutmut_at_every_changed_file_while_it_runs(self, tmp_path):
+    def test_runs_all_admitted_files_in_the_import_root_with_one_command(self, tmp_path):
         tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE, "tax.py": TAX_SOURCE})
         (tree / "tests/test_tax.py").write_text(TAX_TEST)
         seen = []
         changed = {"pkg/price.py": [(2, 3)], "pkg/tax.py": [(2, 2)]}
 
-        measure_python_mutation(str(tree), changed, time.monotonic() + FIVE_MINUTES, recording_tools(seen))
+        def run(command, deadline, cwd, env):
+            seen.append((mutmut_source_paths(cwd), command[-2:]))
+            return DeadlineResult(killed=False, returncode=0)
 
-        assert seen == [["pkg/price.py", "pkg/tax.py"], ["pkg/price.py", "pkg/tax.py"]]
+        tools = MutmutTools(run=run, read=no_mutmut_read)
+        measure_python_mutation(str(tree), changed, time.monotonic() + FIVE_MINUTES, tools)
+
+        assert seen == [
+            (["pkg/price.py", "pkg/tax.py"], ["pkg.price.x_discount__mutmut_*", "pkg.tax.x_tax__mutmut_*"]),
+        ]
 
     def test_runs_only_the_test_files_that_name_the_changed_file(self, tmp_path):
         tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE})
@@ -436,6 +443,28 @@ class TestRunOnlyMutmutConfig:
 
 
 class TestDeadlineKill:
+    def test_preserves_a_later_files_verdict_when_the_group_times_out(self, tmp_path):
+        tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE, "tax.py": TAX_SOURCE})
+        (tree / "tests/test_tax.py").write_text(TAX_TEST)
+        diff = show_text("pkg.tax.x_tax__mutmut_1", "survived", "return total * 2", "return total * 3")
+
+        def read(command, deadline, cwd, env):
+            if command[-3] == "pkg/tax.py":
+                stdout = json.dumps(["x_tax", "survived", diff])
+                return DeadlineResult(killed=False, returncode=0, stdout=stdout)
+            return DeadlineResult(killed=False, returncode=0)
+
+        tools = MutmutTools(
+            run=lambda *args: DeadlineResult(killed=True),
+            read=read,
+        )
+        changed = {"pkg/price.py": [(2, 3)], "pkg/tax.py": [(2, 2)]}
+        result = measure_python_mutation(str(tree), changed, time.monotonic() + FIVE_MINUTES, tools)
+
+        assert result["surviving_mutants"] == [record("pkg/tax.py", 2, "return total * 3")]
+        assert result["mutants_not_run"] == [{"file": "pkg/price.py", "lines": "2-3", "label": NOT_RUN_LABEL}]
+        assert result["asks"] == []
+
     def test_marks_ranges_not_run_when_mutmut_readback_reaches_the_deadline(self, tmp_path):
         tree = write_tree(tmp_path, {"mod.py": MODULE_SOURCE}, WEAK_TEST)
         deadline = time.monotonic() + FIVE_MINUTES
@@ -513,6 +542,27 @@ class TestDeadlineKill:
 
 
 class TestMutmutCannotRun:
+    def test_retries_failed_batch_individually_to_attribute_the_failure(self, tmp_path):
+        tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE, "tax.py": TAX_SOURCE})
+        (tree / "tests/test_tax.py").write_text(TAX_TEST)
+        seen = []
+        price_pattern, tax_pattern = "pkg.price.x_discount__mutmut_*", "pkg.tax.x_tax__mutmut_*"
+
+        def run(command, deadline, cwd, env):
+            patterns = command[len(mutation_python.MUTMUT_COMMAND) + 1:]
+            seen.append(patterns)
+            if price_pattern in patterns:
+                return DeadlineResult(killed=False, returncode=1, stderr="price runner failed")
+            return DeadlineResult(killed=False, returncode=0)
+
+        tools = MutmutTools(run=run, read=no_mutmut_read)
+        changed = {"pkg/price.py": [(2, 3)], "pkg/tax.py": [(2, 2)]}
+        result = measure_python_mutation(str(tree), changed, time.monotonic() + FIVE_MINUTES, tools)
+
+        assert seen == [[price_pattern, tax_pattern], [price_pattern], [tax_pattern]]
+        assert [item["file"] for item in result["surviving_mutants"]] == ["pkg/price.py"]
+        assert result["asks"][0]["failed_paths"] == ["pkg/price.py"]
+
     def test_gives_a_flagged_pessimistic_record_per_changed_file_and_one_ask(self, tmp_path):
         tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE, "tax.py": TAX_SOURCE}, BROKEN_TEST)
         changed = {"pkg/price.py": [(2, 3)], "pkg/tax.py": [(2, 2)]}

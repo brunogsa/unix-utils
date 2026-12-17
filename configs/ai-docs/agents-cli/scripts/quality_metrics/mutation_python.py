@@ -1,9 +1,4 @@
-"""The soft mutation metric for Python changed lines.
-
-mutmut runs one file at a time under the same deadline as the
-JS/TS half. Each mutant's verdict is saved as it finishes, so a
-killed run keeps what it recorded and lists the rest as not run.
-"""
+"""The soft mutation metric for Python changed lines."""
 
 import ast
 import json
@@ -301,6 +296,21 @@ def _mutation_deadline(deadline):
     return deadline - min(MAX_READBACK_SECONDS, remaining / 10)
 
 
+class _MutmutTarget(NamedTuple):
+    path: str
+    ranges: list
+    functions: dict
+
+
+def _run_mutmut(tree, patterns, deadline, tools, label):
+    command = [*MUTMUT_COMMAND, "run", *patterns]
+    outcome = tools.run(command, _mutation_deadline(deadline), tree, None)
+    if not outcome.killed and outcome.returncode != 0:
+        output = (outcome.stdout + outcome.stderr).strip()
+        raise ToolError(output or f"mutmut crashed with no output on {label}")
+    return outcome
+
+
 def run_mutmut_batch(tree, path, ranges, deadline, tools=MutmutTools()):
     """Mutate the functions touching one file's changed ranges.
 
@@ -312,23 +322,24 @@ def run_mutmut_batch(tree, path, ranges, deadline, tools=MutmutTools()):
     functions = touched_functions((Path(tree) / path).read_text(), ranges)
     if not functions:
         return PythonBatchResult(killed=0, survivors=[])
-    module = module_name(path)
-    command = [*MUTMUT_COMMAND, "run", *_mutmut_patterns(module, functions)]
-    outcome = tools.run(command, _mutation_deadline(deadline), tree, None)
-    if not outcome.killed and outcome.returncode != 0:
-        output = (outcome.stdout + outcome.stderr).strip()
-        raise ToolError(output or f"mutmut crashed with no output on {path}")
+    patterns = _mutmut_patterns(module_name(path), functions)
+    outcome = _run_mutmut(tree, patterns, deadline, tools, path)
+    return _read_batch(tree, _MutmutTarget(path, ranges, functions), deadline, tools, outcome.killed)
+
+
+def _read_batch(tree, target, deadline, tools, run_killed):
+    path, ranges, functions = target
     try:
         read_result = _read_mutants(tree, path, functions, deadline, tools.read)
-        readback = _collect_readback(read_result, path, outcome.killed)
+        readback = _collect_readback(read_result, path, run_killed)
     except ToolError:
-        if not outcome.killed:
+        if not run_killed:
             raise
         readback = _MutmutReadback(killed=True)
     killed, survivors = _verdicts(path, ranges, readback.mutants, functions)
-    undecided = _undecided_functions(functions, readback, outcome.killed)
+    undecided = _undecided_functions(functions, readback, run_killed)
     not_run = [r for name in sorted(undecided) for r in _clipped_ranges(functions[name], ranges)]
-    return PythonBatchResult(killed, survivors, not_run, outcome.killed or readback.killed)
+    return PythonBatchResult(killed, survivors, not_run, run_killed or readback.killed)
 
 
 def _pyproject_declares_mutmut(tree):
@@ -552,31 +563,68 @@ def _measure_runs(tree, runs, deadline, tools, budget):
 
 
 def _measure_files(tree, run, deadline, tools):
-    """`(survivors, not run, killed, failed paths, last error)`
-    over the run's paths in order, stopping at the deadline."""
-    changed = run.changed
-    paths = sorted(changed)
-    survivors, not_run, killed = [], [], 0
-    failed_paths, last_error = [], None
-    for position, path in enumerate(paths):
-        if time.monotonic() >= deadline:
-            not_run.extend(_not_run_after(paths[position:], changed))
-            break
-        local_path = _local_path(tree, run.folder, path)
-        try:
-            batch = run_mutmut_batch(run.folder, local_path, changed[path], deadline, tools)
-        except ToolError as error:
-            survivors.append(cannot_run_record(path, changed[path], CANNOT_RUN_STATUS))
+    paths = sorted(run.changed)
+    batches = _shared_file_batches(tree, run, paths, deadline, tools)
+    if batches is None:
+        batches = _individual_file_batches(tree, run, paths, deadline, tools)
+    survivors, not_run, failed_paths = [], [], []
+    killed, last_error = 0, None
+    for path, batch in batches:
+        if isinstance(batch, ToolError):
+            survivors.append(cannot_run_record(path, run.changed[path], CANNOT_RUN_STATUS))
             failed_paths.append(path)
-            last_error = error
+            last_error = batch
             continue
         killed += batch.killed
         survivors.extend({**survivor, "file": path} for survivor in batch.survivors)
         not_run.extend(_not_run_records(path, batch.not_run))
-        if batch.is_deadline_hit:
-            not_run.extend(_not_run_after(paths[position + 1:], changed))
-            break
     return survivors, not_run, killed, failed_paths, last_error
+
+
+def _shared_file_batches(tree, run, paths, deadline, tools):
+    can_share_setup = run.tests_by_path is not None and len(paths) >= 2
+    if not can_share_setup or time.monotonic() >= deadline:
+        return None
+    targets, patterns = {}, []
+    for path in paths:
+        local_path = _local_path(tree, run.folder, path)
+        ranges = run.changed[path]
+        functions = touched_functions((run.folder / local_path).read_text(), ranges)
+        if functions:
+            targets[path] = _MutmutTarget(local_path, ranges, functions)
+            patterns.extend(_mutmut_patterns(module_name(local_path), functions))
+    if len(targets) < 2 or time.monotonic() >= deadline:
+        return None
+    try:
+        outcome = _run_mutmut(run.folder, patterns, deadline, tools, run.folder)
+    except ToolError:
+        return None
+    return _read_shared_batches(run.folder, targets, deadline, tools, outcome.killed)
+
+
+def _read_shared_batches(folder, targets, deadline, tools, run_killed):
+    for path, target in targets.items():
+        try:
+            yield path, _read_batch(folder, target, deadline, tools, run_killed)
+        except ToolError as error:
+            yield path, error
+
+
+def _individual_file_batches(tree, run, paths, deadline, tools):
+    deadline_hit = False
+    for path in paths:
+        ranges = run.changed[path]
+        if deadline_hit or time.monotonic() >= deadline:
+            yield path, PythonBatchResult(killed=0, survivors=[], not_run=ranges)
+            continue
+        local_path = _local_path(tree, run.folder, path)
+        try:
+            batch = run_mutmut_batch(run.folder, local_path, ranges, deadline, tools)
+        except ToolError as error:
+            yield path, error
+            continue
+        deadline_hit = batch.is_deadline_hit
+        yield path, batch
 
 
 def _uncovered_records(tree, paths, changed):
@@ -592,7 +640,3 @@ def _needs_uncovered_record(source_path, ranges):
         return bool(touched_functions(source_path.read_text(), ranges))
     except (OSError, SyntaxError, UnicodeError, tokenize.TokenError):
         return True
-
-
-def _not_run_after(paths, changed):
-    return [record for path in paths for record in _not_run_records(path, changed[path])]
