@@ -90,6 +90,7 @@ def test_git_log_is_recognized_after_an_earlier_shell_step(git_reads, tmp_path):
         ("git worktree list", True),
         ("git worktree list --porcelain", True),
         ("git -C project worktree list", False),
+        ('git worktree list "project"', False),
         ("git worktree add --detach ../checkout HEAD", True),
         ("git -C project worktree add -b feature ../checkout", True),
         ("git worktree add --quiet -q --no-checkout ../checkout", True),
@@ -97,6 +98,7 @@ def test_git_log_is_recognized_after_an_earlier_shell_step(git_reads, tmp_path):
         ("git worktree add -b", False),
         ("git worktree add -B --detach ../checkout", False),
         ("git worktree add --unknown ../checkout", False),
+        ("git worktree add ../checkout --unknown", False),
         ("git worktree add ../checkout branch extra", False),
         ('git worktree add "../checkout"', False),
         ("git worktree prune", False),
@@ -200,6 +202,15 @@ def test_relative_hooks_configuration_remains_significant_for_worktrees(
     assert git_reads.runs_worktree_hooks_elsewhere(str(tmp_path), entries, default_hooks) is expected
 
 
+@pytest.mark.parametrize("answer", [None, CompletedProcess([], 128, "")])
+def test_cannot_confirm_the_default_hooks_directory_without_git_metadata(
+    git_reads, monkeypatch, tmp_path, answer,
+):
+    monkeypatch.setattr(git_reads, "run_git", Mock(return_value=answer))
+
+    assert git_reads.runs_hooks_elsewhere(str(tmp_path), tmp_path / ".git" / "hooks") is True
+
+
 @pytest.mark.parametrize(
     ("status", "output", "expected"),
     [
@@ -259,17 +270,23 @@ def test_read_refuses_a_repository_with_program_configuration(git_reads, monkeyp
 
 
 @pytest.mark.parametrize(
-    ("config", "is_safe"),
+    ("config", "has_index_change_hook", "is_safe"),
     [
-        (CompletedProcess([], 0, "user.name\nTest User\0"), True),
-        (CompletedProcess([], 0, "alias.log\nshow\0"), False),
-        (CompletedProcess([], 0, "core.pager\ncat\0"), False),
-        (CompletedProcess([], 128, ""), False),
+        (CompletedProcess([], 0, "user.name\nTest User\0"), False, True),
+        (CompletedProcess([], 0, "user.name\nTest User\0"), True, True),
+        (CompletedProcess([], 0, "alias.log\nshow\0"), False, False),
+        (CompletedProcess([], 0, "core.pager\ncat\0"), False, False),
+        (CompletedProcess([], 128, ""), False, False),
     ],
 )
-def test_reads_in_another_repository_check_its_configuration(git_reads, monkeypatch, tmp_path, config, is_safe):
+def test_reads_in_another_repository_check_its_configuration(
+    git_reads, monkeypatch, tmp_path, config, has_index_change_hook, is_safe,
+):
     repo = tmp_path / "project"
-    (repo / ".git" / "hooks").mkdir(parents=True)
+    hooks = repo / ".git" / "hooks"
+    hooks.mkdir(parents=True)
+    if has_index_change_hook:
+        (hooks / "post-index-change").touch(mode=0o755)
 
     def run(directory, *arguments):
         assert directory == str(repo)
