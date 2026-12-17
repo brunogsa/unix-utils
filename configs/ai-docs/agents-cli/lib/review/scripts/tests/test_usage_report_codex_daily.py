@@ -155,10 +155,12 @@ def test_recovers_explicit_skill_loads_from_tagged_rollout_items(tmp_path):
     start = DAY + "T13:00:00"
     content = [{"type": "input_text", "text":
                 "<skill>\n<name>usage-audit</name>\n<path>/skills/usage-audit/SKILL.md</path>\n</skill>"}]
-    tagged = record(start, "response_item", type="message", role="user", content=content,
+    ordinary_prompt = {"type": "input_text", "text": "Summarize today's usage."}
+    tagged = record(DAY + "T13:00:01", "response_item", type="message", role="user",
+                    content=[ordinary_prompt, *content],
                     internal_chat_message_metadata_passthrough={
                         "turn_id": "turn",
-                        "content_item_kinds": ["skills.selected_skill_instructions"]})
+                        "content_item_kinds": ["text", "skills.selected_skill_instructions"]})
     untagged = record(start, "response_item", type="message", role="user", content=content)
     assert list(explicit_skill_loads(tagged["payload"])) == [("turn", "usage-audit")]
     assert list(explicit_skill_loads(untagged["payload"])) == []
@@ -167,14 +169,37 @@ def test_recovers_explicit_skill_loads_from_tagged_rollout_items(tmp_path):
         record("2026-11-28T22:00:00", "session_meta", id="main"),
         record(start, "turn_context", turn_id="turn", model="gpt-6.2-sol"),
         untagged,
-        tagged, tagged,
         response(start, "first", total=19, cumulative=19),
-        response(start, "second", total=23, cumulative=42),
+        tagged, tagged,
+        response(DAY + "T13:00:02", "second", total=23, cumulative=42),
     ])
     row = read_days(sessions)[DAY]
     assert row["skill_coverage"] == "partial"
     assert row["by_skill"]["usage-audit"]["invocations"] == 1
     assert row["by_skill_marginal"]["usage-audit"]["dedicated_cost"] == row["total"]
+
+
+def test_counts_an_explicit_skill_load_on_a_turn_without_usage(tmp_path):
+    sessions = tmp_path / "sessions"
+    start = DAY + "T13:00:00"
+    content = [{"type": "input_text", "text":
+                "<skill>\n<name>review</name>\n<path>/skills/review/SKILL.md</path>\n</skill>"}]
+    write_rollout(sessions, "main", [
+        record(start, "session_meta", id="main"),
+        record(start, "turn_context", turn_id="turn", model="gpt-6.2-sol"),
+        response(start, "priced", total=19, cumulative=19),
+        record(start, "response_item", type="message", role="user", content=content,
+               internal_chat_message_metadata_passthrough={
+                   "turn_id": "no-usage", "content_item_kinds": ["skills.selected_skill_instructions"],
+               }),
+    ])
+
+    row = read_days(sessions)[DAY]
+
+    assert row["total"] > 0
+    assert row["by_skill"]["review"]["invocations"] == 1
+    assert row["by_skill"]["review"]["cost"] == 0
+    assert row["by_skill_marginal"]["review"]["mixed_cost_estimate"] == 0
 
 
 def test_does_not_attribute_mistyped_or_incomplete_skill_instructions(tmp_path):
