@@ -262,9 +262,9 @@ def test_reports_the_missing_evidence_file_for_a_claude_agent(screen_commit):
     assert "tdd-coder_evidences_blank-rows.txt does not exist" in reason
 
 
-def test_reports_the_missing_evidence_file_for_a_codex_agent(screen_commit):
+def codex_checklist_write():
     patch = "*** Begin Patch\n*** Add File: /tmp/tdd-coder_substeps_blank-rows.md\n+Check blank rows\n*** End Patch"
-    record = {
+    return {
         "type": "response_item",
         "payload": {
             "type": "custom_tool_call", "name": "exec", "call_id": "create-checklist",
@@ -272,7 +272,9 @@ def test_reports_the_missing_evidence_file_for_a_codex_agent(screen_commit):
         },
     }
 
-    reason = screen_commit([record], "transcript_path", turn_id="blank-rows")
+
+def test_reports_the_missing_evidence_file_for_a_codex_agent(screen_commit):
+    reason = screen_commit([codex_checklist_write()], "transcript_path", turn_id="blank-rows")
 
     assert "tdd-coder_evidences_blank-rows.txt does not exist" in reason
 
@@ -288,7 +290,7 @@ def test_lists_each_label_when_one_agent_writes_two_checklists(screen_commit):
 @pytest.mark.parametrize(
     ("command", "diagnostic"),
     [
-        pytest.param("printf '%s' *", "a path part starting with a bare * or ?", id="bare-glob"),
+        pytest.param("printf '%s' *", "in this call, a path part starting with a bare * or ?", id="bare-glob"),
         pytest.param("export PREVIEW_MODE=short", "this call names `export`", id="environment-export"),
     ],
 )
@@ -300,8 +302,7 @@ def test_ambiguous_shell_input_names_its_screen_before_the_missing_evidence(
     )
 
     assert "tdd-coder_evidences_blank-rows.txt does not exist" in reason
-    assert diagnostic in reason
-    assert reason.index(diagnostic) < reason.index("tdd-coder_evidences_blank-rows.txt")
+    assert reason.startswith(diagnostic)
 
 
 @pytest.mark.parametrize(
@@ -352,6 +353,17 @@ def test_unstamped_never_red_evidence_is_reported_after_validating_the_staged_te
 
     assert str(evidence) in reason
     assert "matches no evidence-stamp line" in reason
+
+
+def test_unstamped_codex_evidence_includes_process_polling_guidance(tmp_path, screen_commit):
+    record = {**codex_checklist_write(), "timestamp": "2009-12-31T23:59:59Z"}
+    evidence = tmp_path / "tdd-coder_evidences_blank-rows.txt"
+    evidence.write_text("=== RED 2010-01-01T00:00:00Z ===\nexit: 1\n", encoding="utf-8")
+
+    reason = screen_commit([record], "transcript_path", turn_id="blank-rows")
+
+    assert "matches no evidence-stamp line" in reason
+    assert "If Codex yields an outer cell ID" in reason
 
 
 @pytest.fixture
