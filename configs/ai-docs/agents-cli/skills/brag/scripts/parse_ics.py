@@ -187,7 +187,6 @@ def weekly_starts(*, dtstart, interval, target_days, end):
             break
         for day_num in weekdays:
             starts_at = current_monday + timedelta(days=day_num)
-            starts_at = starts_at.replace(hour=dtstart.hour, minute=dtstart.minute, second=dtstart.second)
             if starts_at < dtstart:
                 continue
             if starts_at >= end:
