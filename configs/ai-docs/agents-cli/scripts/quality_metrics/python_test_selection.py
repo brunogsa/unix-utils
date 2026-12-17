@@ -167,7 +167,10 @@ def copy_into_mutants(root, paths):
     mutants = root / MUTANTS_FOLDER
     copied_paths = _copied_paths(paths)
     for copied in copied_paths:
-        _copy_entry(root / copied, mutants / copied)
+        _copy_entry(
+            root / copied, mutants / copied,
+            preserve_symlinks=not _mutmut_copies_root_entry(copied.parts[0]),
+        )
     for folder, on_path_names in _on_path_names(copied_paths).items():
         _mirror_other_entries(root / folder, mutants / folder, on_path_names, is_root=folder == Path())
 
@@ -179,6 +182,8 @@ def _copied_paths(paths):
     folders = [Path(path).parent.parts for path in paths]
     shared = os.path.commonprefix(folders)
     if shared:
+        if _mutmut_copies_root_entry(shared[0]):
+            return [Path(shared[0])]
         return [Path(*shared)]
     return sorted({Path(Path(path).parts[0]) for path in paths})
 
@@ -194,11 +199,11 @@ def _on_path_names(copied_paths):
 
 
 def _mirror_other_entries(folder, mirror, on_path_names, is_root):
-    skipped_names = on_path_names | (MUTMUT_COPIED_NAMES if is_root else set())
     for entry in folder.iterdir():
         link = mirror / entry.name
-        is_mutmut_copied = is_root and entry.name.startswith("test") and entry.suffix == ".py"
-        if entry.name in skipped_names or is_mutmut_copied or link.exists() or link.is_symlink():
+        if entry.name in on_path_names or (is_root and _mutmut_copies_root_entry(entry.name)):
+            continue
+        if link.exists() or link.is_symlink():
             continue
         if entry.name == "conftest.py":
             _copy_entry(entry, link)
@@ -206,9 +211,13 @@ def _mirror_other_entries(folder, mirror, on_path_names, is_root):
             link.symlink_to(entry)
 
 
-def _copy_entry(source, target):
+def _mutmut_copies_root_entry(name):
+    return name in MUTMUT_COPIED_NAMES or (name.startswith("test") and name.endswith(".py"))
+
+
+def _copy_entry(source, target, *, preserve_symlinks=True):
     target.parent.mkdir(parents=True, exist_ok=True)
-    if source.is_dir() and not source.is_symlink():
-        shutil.copytree(source, target, symlinks=True, dirs_exist_ok=True)
+    if source.is_dir() and (not preserve_symlinks or not source.is_symlink()):
+        shutil.copytree(source, target, symlinks=preserve_symlinks, dirs_exist_ok=True)
     else:
-        shutil.copy2(source, target, follow_symlinks=False)
+        shutil.copy2(source, target, follow_symlinks=not preserve_symlinks)

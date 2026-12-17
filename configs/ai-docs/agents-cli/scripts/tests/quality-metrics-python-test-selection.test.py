@@ -91,6 +91,32 @@ def test_mirrors_siblings_when_the_checkout_path_is_relative(tmp_path, monkeypat
     assert (Path("mutants") / helper).samefile(helper)
 
 
+def test_mutmut_kills_a_mutant_when_the_test_suite_contains_a_linked_fixture(tmp_path):
+    shutil.copyfile(SCRIPTS.parents[3] / "pytest.ini", tmp_path / "pytest.ini")
+    tests = tmp_path / "tests"
+    tests.mkdir()
+    (tmp_path / "probe.py").write_text("def next_probe(number):\n    return number + 3\n")
+    companion = tmp_path / "companion.py"
+    companion.write_text("SAMPLE = 4\n")
+    linked_fixture = tests / "companion.py"
+    linked_fixture.symlink_to("../companion.py")
+    (tests / "test_probe.py").write_text(
+        "from pathlib import Path\n"
+        "import runpy\n"
+        "from probe import next_probe\n"
+        "\ndef test_reports_the_next_probe():\n"
+        "    sample = runpy.run_path(str(Path(__file__).with_name('companion.py')))['SAMPLE']\n"
+        "    assert next_probe(sample) == 7\n"
+    )
+
+    result = measure_python_mutation(tmp_path, {"probe.py": [(2, 2)]}, time.monotonic() + 30)
+
+    assert result["asks"] == []
+    assert result["mutation_summary"]["killed"] > 0
+    assert linked_fixture.readlink() == Path("../companion.py")
+    assert companion.read_text() == "SAMPLE = 4\n"
+
+
 def test_pytest_import_setup_can_find_the_mutated_probe(tmp_path):
     shutil.copyfile(SCRIPTS.parents[3] / "pytest.ini", tmp_path / "pytest.ini")
     scripts = tmp_path / "probes"
