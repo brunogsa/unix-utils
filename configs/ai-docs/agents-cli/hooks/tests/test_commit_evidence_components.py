@@ -566,18 +566,20 @@ def test_the_shell_reader_preserves_quoted_words_across_chain_steps():
     assert shell_words.get_chain_segments("git add 'unterminated && git status") is None
 
 
-@pytest.mark.parametrize(("git_status", "log_pin", "names_repo"), [
-    pytest.param(0, ("red.txt", True), True, id="history-found"),
-    pytest.param(1, ("red.txt", True), True, id="git-failed"),
-    pytest.param(None, ("red.txt", True), True, id="git-unavailable"),
-    pytest.param(0, ("red.txt", False), True, id="missing-trusted-pin"),
-    pytest.param(0, ("repo/red.txt", True), True, id="repo-local-log"),
-    pytest.param(0, ("red.txt", True), False, id="history-found-in-current-repository"),
+@pytest.mark.parametrize(("git_status", "log_pin", "commit_call"), [
+    pytest.param(0, ("red.txt", True), (True, True), id="history-found"),
+    pytest.param(1, ("red.txt", True), (True, True), id="git-failed"),
+    pytest.param(None, ("red.txt", True), (True, True), id="git-unavailable"),
+    pytest.param(0, ("red.txt", False), (True, True), id="missing-trusted-pin"),
+    pytest.param(0, ("repo/red.txt", True), (True, True), id="repo-local-log"),
+    pytest.param(0, ("red.txt", True), (False, True), id="history-found-in-current-repository"),
+    pytest.param(0, ("red.txt", True), (True, False), id="named-checkout-without-explicit-paths"),
 ])
 def test_vouches_for_an_unstamped_red_entry_using_the_named_checkout(
-    tmp_path, monkeypatch, git_status, log_pin, names_repo,
+    tmp_path, monkeypatch, git_status, log_pin, commit_call,
 ):
     log_location, is_pinned = log_pin
+    names_repo, names_paths = commit_call
     captured_evidence = import_module("lib.tdd_commit_evidence.captured_evidence")
     red_proof = captured_evidence.red_proof
     test_file = "tests/test_parser.py"
@@ -615,7 +617,8 @@ def test_vouches_for_an_unstamped_red_entry_using_the_named_checkout(
     monkeypatch.setattr(captured_evidence, "run_git", git_log)
     git = "git -C repo" if names_repo else "git"
     cwd = tmp_path if names_repo else tmp_path / "repo"
-    command = f"{git} commit -m 'test: commit parser' -- {test_file}"
+    pathspec = f" -- {test_file}" if names_paths else ""
+    command = f"{git} commit -m 'test: commit parser'{pathspec}"
 
     can_vouch = git_status == 0 and log_location == "red.txt" and is_pinned
     expected = {entry: red_proof.RedVouch(str(log_path), committed_at)} if can_vouch else {}

@@ -11,7 +11,6 @@ from .capture_calls import (
     get_raw_log_path,
 )
 from .commit_paths import (
-    get_committed_paths,
     get_directory_named_by_every_step,
     get_red_commit_paths_problem,
     is_test_path,
@@ -126,8 +125,7 @@ def get_vouched_red_logs(
     # tdd-red-verifier, whose stamp this run's transcript lacks.
     if cwd is None:
         return {}
-    committed = get_committed_paths(command)
-    directory = committed[0] if committed is not None else get_directory_named_by_every_step(command)
+    directory = get_directory_named_by_every_step(command)
     repo = str(Path(cwd, directory or "."))
     history = run_git(
         repo, "log", "--first-parent", "--name-only", red_proof.RED_COMMIT_FORMAT, red_proof.RED_DIGEST_LINE_GREP, "HEAD"
