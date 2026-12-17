@@ -68,8 +68,8 @@ def _get_review_fetch_violation(args):
 def check_inspection_options(args):
     for arg in args:
         if arg == "--":
-            break
-        option = arg.split("=", 1)[0]
+            return None
+        option, _, _ = arg.partition("=")
         if option.startswith("--") and any(disallowed.startswith(option) for disallowed in WRITING_OPTIONS):
             return f"option {option} is not allowed"
     return None
