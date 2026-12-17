@@ -12,7 +12,7 @@ Fresh eyes still audit this plan - `to-plan`'s self-review sends it to a `plan-r
 
 Never copy guidance text from this reference or the template into the written doc - the doc holds content only.
 
-Also read `references/plan-tasks-and-appendix.md` for the Test Design, Task Breakdown, PR Breakdown, and Decision logs sections - split out to keep each file under its word budget.
+Read `references/plan-tasks-and-appendix.md` when writing criterion tests, Task Breakdown, PR Breakdown, or decision logs.
 
 ## Inputs
 
@@ -48,7 +48,7 @@ You may receive a planning-conventions file (ADR/HLD/LLD or other naming constra
 
 ## Body/appendix contract
 
-The human body is everything above the literal `# Appendix` heading. Appendix `## ` headings come heading-first, with a `<details>` collapsible inside them - never a `<details>` wrapping an entire `## ` heading, so a script grepping `## ` still finds every section, with its exact text and level.
+The human body is everything above the literal `# Appendix` heading. Keep each appendix `## ` heading outside any `<details>` block so scripts can find the section by its exact text and level. Task Breakdown uses the template's task headings directly under its section heading.
 
 ## Size guideline
 
@@ -56,7 +56,7 @@ For the human body (everything above `# Appendix`), use [design-docs](../../desi
 
 Load `evidence-standards` when writing the plan's verification or proof list, and use its catalog as the guide.
 
-Keep each task's entry to ≤256 words total, counting the body's Task Breakdown entry (title, Depends on, Brief Description, Commits sketch) together with the matching Appendix Task Details entry (AC, Verification, Files) - the two spans of one task, not two separate budgets. Together they replace the old single 240-406-word median entry, which held a per-task `Tests (planned)` field now folded into Test Design.
+Keep each appendix task entry to at most 256 words across all its fields. A compact entry gives the executing agent one place to find the work, proof and files.
 
 ## Spec line
 
@@ -78,8 +78,6 @@ Every section keeps its heading even when it doesn't apply - write `N/A - <reaso
 
 - PR Breakdown DAG: for a multi-PR plan where every PR is independent, write `N/A - no PR dependencies`.
 
-- Test Design: for a pure refactor, config edit, or similar no-behavior-change work, mark "N/A" with a short reason.
-
 ## Reading order and prose
 
 Write the plan the way a human technical writer would: facts first, then the solution built from them.
@@ -94,17 +92,11 @@ Write the plan the way a human technical writer would: facts first, then the sol
 
 Why: a reader who meets the facts first can check each design step against them, instead of reverse-engineering why the solution looks the way it does.
 
-## Verification per TAC
+## Criterion proofs and production checks
 
-Give every Testable Acceptance Criterion (TAC, a `### AC-N` entry in the spec) one row, in the user's decision from the `to-plan` interview.
+Use the template's criterion trees for tests and proof, and its Executive Summary line for the post-deploy decision. Omit the standalone Test Design, Verification and Verification per TAC sections.
 
-- **Verification level** is a step of the `evidence-standards` proof scale, written as its number and name, such as `4 - Whitebox test`.
-
-- A TAC the user chose not to verify keeps its row, with `not verified` as the level and the user's reason under Why.
-
-- **Proof artifact** names what a reviewer opens: a test path, an `evidence_<slug>.md` section, a log query.
-
-Why: one row per TAC lets a reader see which criteria carry weak or no proof before the work starts.
+Name the proof artifact a reviewer opens, such as a test path, evidence section or log query. Carry over the proof decision from the `to-plan` interview so reviewers can spot weak or missing proof before work begins.
 
 ## Glossary
 
@@ -147,7 +139,7 @@ When the change touches a retry, migration, queue, timeout, idempotency or persi
 
 - Write the plan in English regardless of the spec's language, per `SKILL.md`.
 
-- Every spec AC must map to a Test Design test or, for prose-only criteria, its standalone direct-review marker - an unmapped AC is the same gap as missing spec content.
+- Carry every spec criterion into the plan. Associate executable tests with the criterion they prove and record direct review in the proof tree for prose-only criteria.
 
 - Never modify the spec file - a spec-shaped gap goes in Open Questions; the caller fixes the spec.
 

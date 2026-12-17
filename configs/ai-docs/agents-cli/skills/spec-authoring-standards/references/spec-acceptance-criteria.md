@@ -46,6 +46,10 @@ Why: the reader spots an omission by comparing the short list against the ACs, w
 
 Each AC entry's EARS title (see below) stays visible in the body - it's what a scan-only read needs. The Given/When/Then scenario goes collapsed underneath it, inside a `<details><summary>Scenario</summary>` block, so the body stays scannable while the concrete example values remain one click away.
 
+Use the proof tree shown in the spec template in place of a separate “How success is verified” section.
+Each leaf states why the selected proof can verify the outcome so readers can judge it before opening the artifact.
+The [shared criterion parser](../../../scripts/plan_tasks/criterion_grammar.py) owns the syntax used by the format and coverage checks.
+
 ## EARS titles
 
 Write each AC's title as one EARS (Easy Approach to Requirements Syntax, <https://alistairmavin.com/ears/>) sentence summarizing the entire Given/When/Then body - not just naming the scenario.
@@ -66,8 +70,8 @@ Combine when both apply: `While <precondition>, when <trigger>, the <system> sha
 
 `<system>` is the concrete unit under test - the sync job, the `POST /agreements` handler, the retry wrapper - never a bare "the system".
 
-- Bad: `AC-3: Expired token` - names a scenario, states no outcome, and hides whether this is the happy path or a failure.
-- Good: `AC-3: If the stored token is expired, then the sync job shall refresh it once before retrying` - trigger, actor, and outcome, and `If` marks it as unwanted behaviour.
+- Bad: `UTAC-3: Expired token` - names a scenario, states no outcome, and hides whether this is the happy path or a failure.
+- Good: `UTAC-3: If the stored token is expired, then the sync job shall refresh it once before retrying` - trigger, actor, and outcome, and `If` marks it as unwanted behaviour.
 
 ## Coverage checklists
 

@@ -17,7 +17,7 @@ The public command `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-authorin
 
 ## Plan without a spec
 
-Write `N/A - plan-only run` on the `Spec:` line. Put each task's acceptance criteria in its own Task Details entry so its test requirements can still be reviewed.
+Write `N/A - plan-only run` on the `Spec:` line. Put each task's acceptance criteria in its appendix entry so its test requirements can still be reviewed.
 
 Use [test-driven-development](../test-driven-development/SKILL.md) by default. A task can opt out with `**Tests (planned)**: N/A - <reason>`. Keep the tasklist and plan status aligned using [plan-status-markers](../plan-status-markers/SKILL.md) and record deviations after each task. Under implement, the live tasklist tracks parent tasks and each worker keeps its own substep checklist.
 
@@ -25,27 +25,3 @@ Load the test discipline before implementing each task. Inline execution tracks 
 
 - [Instruction] Assign every planned test to a concrete task.
   - [Why] The implementation worker receives exactly the test obligations it owns.
-
-- [Instruction] Write every criterion entry in the shared shape of the plan template, under a `### UTAC-n` or `### DTAC-n` title heading with its scenario in a collapsed `<details>` block.
-  - [Why] A UTAC copied from the spec keeps its title and scenario verbatim, so spec and plan entries stay comparable.
-
-- [Instruction] Add an `**Automated tests**` tree to each entry: the file, then `it("title"); // T<n>` leaves.
-  - [Why] Only the plan carries this tree, so a test obligation traces to its criterion.
-
-- [Instruction] End each entry with a `**Proofs**` tree whose leaves read "(step N of 7)" plus a one-line why.
-  - [Why] The step and why let a reviewer judge the proof without opening it.
-
-- [Instruction] Take the criterion id and entry patterns from `scripts/plan_tasks/criterion_grammar.py`, never restate them in prose.
-  - [Why] The grammar module is the single source, so a copy here would drift from the gate.
-
-- [Instruction] Leave Test Design, Verification and Verification per TAC out of the plan, and put the prod-check answer in the Executive Summary line `Prod check after deploy: yes|no`.
-  - [Why] The criterion trees and that line now hold what those sections held.
-
-- [Instruction] Write Task Breakdown merged with Task Details under `# Appendix`.
-  - [Why] One entry per task replaces two sections that described the same task.
-
-- [Instruction] List each PR's tasks as `[Task N]` shortcut links, and give it a `**Covers**:` line.
-  - [Why] Readers of the body reach a task in one click.
-
-- [Instruction] Keep Technical Facts to at most 256 words.
-  - [Why] The cap keeps it a newcomer's map.

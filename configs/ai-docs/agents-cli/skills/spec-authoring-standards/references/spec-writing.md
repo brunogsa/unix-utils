@@ -6,6 +6,8 @@ Never copy guidance text from this or the template into the written doc - the do
 
 Read `references/spec-acceptance-criteria.md` alongside this file for the Testable Acceptance Criteria section - split out to keep each file under its word budget.
 
+Keep section limits in the template at the sections they govern so the source of each limit stays alongside its content.
+
 ## Body/appendix contract
 
 The human body is everything above the literal `# Appendix` heading. It ends there, and every section below is AI-only.

@@ -1,22 +1,18 @@
-# Plan Task Details and decision logs
+# Plan task details and decision logs
 
-Read alongside `plan-tasks-and-appendix.md` when writing the Task Details or Decision logs sections.
+Read alongside `plan-tasks-and-appendix.md` when writing task entries or decision logs.
 
-## Task Details section
+## Task fields
 
-Lives in the Appendix, one `<details>` entry per task, in the template's shape. Never a `### N.` heading inside Task Details - the task's identity lives in the body's Task Breakdown entry; Task Details is keyed by its `Task N - ` summary line only.
+Use the template's `### N.` heading for each task under the appendix's Task Breakdown section.
 
 Field placement:
 
-- **Testable Acceptance criteria** (what "done" looks like for this task) and **Verification** (the command or test that proves it works) live only in Task Details, never in the body entry.
+- **Testable Acceptance criteria** states what "done" looks like for this task. **Verification** names the command or test that proves it works.
 
-- **Files (logical order)** lives only in Task Details - it grounds the subagent's starting set, skipping re-discovery; keep it accurate, though the subagent may touch more.
+- **Files (logical order)** gives the subagent a starting set so it can skip re-discovery. Keep it accurate, even though execution may touch other files.
 
-- Title, **Depends on**, **Brief Description**, and **Commits (sketch, minimum)** live only in the body's Task Breakdown entry.
-
-Adding a task writes both entries - a task with only one is incomplete.
-
-Omit `**Tests (planned)**:` except when recording an N/A reason for tests covered elsewhere, prose-only work, a Clarify task, or a Gate task. Put the reason in that task’s body entry.
+Omit `**Tests (planned)**:` except when recording an N/A reason for tests covered elsewhere, prose-only work, a Clarify task, or a Gate task. Put the reason in that task's entry.
 
 A task whose deliverable is prose or markdown (a prompt file, a markdown template, a doc) gets `**Tests (planned)**: N/A - prose deliverable, no test`, never a planned test.
 
@@ -24,7 +20,7 @@ A task whose deliverable is prose or markdown (a prompt file, a markdown templat
 
 - A script the same task ships is still tested; only the prose part gets the N/A line.
 
-A plan-only run (no spec) carries each task's acceptance criteria inline in Task Details, since there's no spec AC to point back to.
+A plan-only run carries each task's acceptance criteria inline in its task entry because there is no spec to cite.
 
 `Commits (sketch, minimum)` is a floor - nontrivial drift fixes, scout findings, refactor sub-steps, review follow-ups become extra commits, each tagged `[Drift]`/`[Scout]`/`[Refactor]`.
 

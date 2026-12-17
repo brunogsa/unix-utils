@@ -4,11 +4,11 @@
 # added without deleting another. Doubled from that default.
 words-budget: 2048
 ---
-# Plan test design and appendix sections
+# Plan criterion tests and appendix sections
 
-Read alongside `plan-writing.md` when writing the Test Design, Task Breakdown, PR Breakdown, or Decision logs sections.
+Read alongside `plan-writing.md` when writing criterion tests, Task Breakdown, PR Breakdown, or decision logs.
 
-## Test Design
+## Criterion tests
 
 Test titles designed before implementation - bodies come during each RED-GREEN cycle. Review before coding starts.
 
@@ -20,33 +20,13 @@ Titles follow `test-standards`' title rules - domain language, no class, constan
 - **Corner cases** - boundary/edge inputs handled deliberately (off-by-one, empty, single-vs-many, precision residue, optional field present/absent).
 - **Failure scenarios** - every way it fails: guard rejections, downstream errors, partial success, retry-vs-DLQ classification.
 
-Annotate every `it()` with a trailing `// AC-<n>… T<n>… [on-demand]` comment: the ACs it proves, the tasks that write it, and `[on-demand]` when pulled mid-cycle. This section is the single source - the annotation replaces the AC-coverage list, so no test title is ever written twice.
+Put each test under its criterion's automated-test tree, using the plan template's file and task tags. The enclosing criterion and task tag tell reviewers what behavior the test proves and who owns it.
 
-- Cover a prose AC (hook or reminder wording) with no `it()`, only a standalone Test Design line: `// AC-<n> - prose, verified by direct-coder diff review, no test`.
-  - Prose goes to `direct-coder`, never TDD, since tests over prose cost more than they catch; `check-ac-coverage.py` accepts only this exact line.
+The [shared criterion parser](../../../scripts/plan_tasks/criterion_grammar.py) owns the syntax used by the format and coverage checks.
 
-Group each `describe()` block by scenario class, one comment per class:
+For prose criteria, record direct-coder diff review as proof. Test any executable behavior the same task delivers.
 
-```
-// <file>
-describe("[ComponentOrUseCase]", () => {
-  // Happy cases
-  it("should [behavior] when [nominal condition]");    // AC-1 T3
-  // Corner cases
-  it("should [behavior] when [boundary condition]");   // AC-1 AC-2 T3
-  // Failure scenarios
-  it("should [fail/throw] when [failure condition]");  // AC-4 T5 [on-demand]
-});
-```
-
-**Unit tests for pre-known pure helpers** - only helpers we know will exist regardless of design or implementation choices (e.g., obvious normalizers, parsers, validators). Skip this subsection if none:
-
-```
-// <file>
-describe("[obviousPureHelper]", () => {
-  it("should [behavior] when [input]");                // AC-3 T2
-});
-```
+Plan unit tests for pure helpers only when they are already known, such as a normalizer, parser or validator the design needs.
 
 Tests for helpers pulled on demand during RED-GREEN are designed at the moment the caller first needs them (test-first at the point of pull) - designing them eagerly would force premature signatures.
 
@@ -58,21 +38,23 @@ Populate from it: order becomes the numbering (execution order), links become ea
 
 Lead with a task-dependency DAG (mermaid, `mmdc`-validated) when a task names a real dependency; else `N/A - no task dependencies`.
 
+Use one entry per task in the appendix, including its details. A single entry keeps dependencies, proof and files together for execution.
+
 Each task produces at least one base commit (tests, code, IaC/docs together; RED/GREEN lives inside it). At execution, trivial drift belongs in the base commit; other drift, refactor, Scout and review follow-ups get their own commits; a substantial addition becomes a new peer task. Refactors stay isolated tasks.
 
 **Clarify task**: a question only an external party (another team, a vendor) can answer becomes `### N. [Clarify] <question to settle>`. It shares the no-base-commit exception with `[Gate]` tasks.
 
-- Its body entry holds `**Depends on**:`, a `**Brief Description**:` naming who answers, `**Tests (planned)**: N/A - clarify task, no code`, and no commit sketch.
+- Its entry holds `**Depends on**:`, a `**Brief Description**:` naming who answers, `**Tests (planned)**: N/A - clarify task, no code`, and no commit sketch.
 
-- Its body entry lists each question with the link to where it was asked, the premise the plan proceeds on, and what a contrary answer reopens (tasks and reads named).
+- Its entry lists each question with the link to where it was asked, the premise the plan proceeds on, and what a contrary answer reopens (tasks and reads named).
 
-- Its body entry also holds the backtick-wrapped `**Linear**:` field `sdd-to-linear` writes, like a PR's.
+- Its entry also holds the backtick-wrapped `**Linear**:` field `sdd-to-linear` writes, like a PR's.
 
 - List it under no PR's `**Tasks**:` - `/read-plan-tasks validate-projection` rejects that, since the task has no commit.
 
 - Each dependent lists it as a `- Task N` bullet under `**Depends on**:`; that dependency is satisfied outside the PR graph.
 
-- Its Task Details entry holds only the acceptance criterion "the answer is recorded in the plan's Technical Decisions log" and the Verification "the Linear issue is closed with the answer".
+- Its acceptance criterion is "the answer is recorded in the plan's Technical Decisions log". Its Verification is "the Linear issue is closed with the answer".
 
 - The block is enforced in Linear, not locally: `implement` treats a dependency outside the current PR as satisfied and never checks it.
 
@@ -90,9 +72,7 @@ Sub-step breadcrumb: optional, semicolon-separated parenthetical after the title
 
 Commit sketch line: `` `<repo>` - `type(scope): subject` `` - repo path, Conventional Commits subject. Add a second line only when the task naturally produces two commits (e.g. "introduce helper" + "replace callers"), else omit.
 
-## Task Details section
-
-Field placement, the `**Tests (planned)**` opt-outs and the `Commits (sketch, minimum)` floor live in [`plan-task-details-and-decisions.md`](plan-task-details-and-decisions.md); read it before writing any Task Details entry.
+Field placement, the `**Tests (planned)**` opt-outs and the `Commits (sketch, minimum)` floor live in [`plan-task-details-and-decisions.md`](plan-task-details-and-decisions.md).
 
 ## PR Breakdown section
 
@@ -168,7 +148,9 @@ Only `sdd-to-linear` writes `**Linear**:`, at export time, its issue URL wrapped
 
 Each field is its own line; parsers read the first found per PR. Free prose after is for the reviewer.
 
-`**Tasks**:` the task numbers shipped (`1, 2`). `**Depends on**:` `none` or the PR numbers (`PR-1, PR-2`).
+`**Tasks**:` shortcut links to the shipped tasks, such as `[Task 1]` and `[Task 2]`, so a reader can reach the appendix entries directly. `**Depends on**:` `none` or the PR numbers (`PR-1, PR-2`).
+
+List the criteria delivered in the `**Covers**:` field from the template.
 
 `**Gates**:` the no-code `[Gate]` task numbers and the pre-merge or pre-deploy checks this PR waits on (`3`), else `none`.
 
