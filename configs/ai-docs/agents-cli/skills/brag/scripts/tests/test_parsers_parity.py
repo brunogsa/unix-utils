@@ -27,12 +27,13 @@ SCRIPTS = Path(__file__).parent.parent
 FIXTURES = Path(__file__).parent / "fixtures"
 sys.path.insert(0, str(SCRIPTS))
 
-from parse_gcal_mcp import parse_gcal_events  # noqa: E402
-from parse_ics import (  # noqa: E402
+from parse_gcal_mcp import parse_gcal_events
+from parse_ics import (
     MAX_WEEKLY_ITERATIONS,
     expand_rrule,
     parse_ics_events,
 )
+from shared import Occurrence, append_event, finish_events
 
 START = datetime(2026, 4, 13)
 END = datetime(2026, 4, 18)
@@ -54,6 +55,27 @@ class TestParserParity(unittest.TestCase):
     def test_ics_parser_matches_golden(self):
         result = parse_ics_events(str(ICS_FIXTURE), START, END)
         self.assertEqual(result, self.expected)
+
+
+class TestSharedCalendarEvents(unittest.TestCase):
+    def test_finishes_events_in_order_and_combines_numbered_fragments(self):
+        morning = START.replace(hour=9)
+        fragment = morning + timedelta(minutes=20)
+        afternoon = morning.replace(hour=14)
+        events = []
+        seen = set()
+        for occurrence in (
+            Occurrence(afternoon, "[OO] Break", 30, None),
+            Occurrence(fragment, "#2", 15, None),
+            Occurrence(morning, "Planning", 20, "2026-04-10T13:00:00Z"),
+            Occurrence(morning, "Planning", 99, None),
+        ):
+            append_event(events=events, seen=seen, occurrence=occurrence)
+
+        self.assertEqual(finish_events(events), [
+            {"start": "2026-04-13 09:00", "day": "Monday", "summary": "Planning", "duration_min": 35},
+            {"start": "2026-04-13 14:00", "day": "Monday", "summary": "[OO] Break", "duration_min": 30},
+        ])
 
 
 class TestGoogleCalendarEvents(unittest.TestCase):
