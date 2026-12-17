@@ -8,7 +8,6 @@ from pathlib import Path
 
 import pytest
 
-
 HARNESS = Path(__file__).resolve().parents[2]
 GUARD = HARNESS / "hooks" / "check-production-terraform-apply.py"
 
@@ -69,6 +68,8 @@ def run_guard(monkeypatch, capsys):
         ("env -i AWS_PROFILE=arco-prod terraform apply", None),
         ("env -uAWS_REGION terraform apply", "arco-prod"),
         ("export AWS_PROFILE=arco-prod && command -- terraform apply", None),
+        ("command -p terraform apply", "arco-prod"),
+        ("false || export AWS_PROFILE=arco-prod; terraform apply", None),
         ("AWS_PROFILE=arco-prod\nterraform plan; terraform apply", "arco-stage"),
         ("(export AWS_PROFILE=arco-prod; terraform apply)", None),
         ("AWS_PROFILE=arco-stage terraform plan; terraform apply", "arco-prod"),
@@ -92,6 +93,10 @@ def test_denies_apply_when_the_profile_contains_prod(run_guard, command, profile
         ("export AWS_PROFILE=arco-stage && terraform apply", "arco-prod"),
         ("unset AWS_PROFILE; terraform apply", "arco-prod"),
         ("env -u AWS_PROFILE terraform apply", "arco-prod"),
+        ('env -u "AWS_PROFILE" terraform apply', "arco-prod"),
+        ("env -uAWS_PROFILE terraform apply", "arco-prod"),
+        ("env --unset=AWS_PROFILE terraform apply", "arco-prod"),
+        ("env --unset=AWS_REGION terraform apply", "arco-qa"),
         ("(export AWS_PROFILE=arco-prod); terraform apply", "arco-qa"),
         ("terraform plan -out=apply", "arco-prod"),
         ("command -v terraform apply", "arco-prod"),
@@ -133,6 +138,7 @@ def test_registered_hook_blocks_production_before_terraform_runs(tmp_path, clien
         for hook_command in commands:
             result = subprocess.run(
                 ["/bin/bash", "-c", hook_command],
+                check=False,
                 input=hook_input(command, client),
                 capture_output=True,
                 text=True,
