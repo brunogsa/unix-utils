@@ -15,9 +15,7 @@ from plan_criteria import read_task_details
 from pr_criteria import CheckFailure, read_criterion_titles, read_stack, read_text, sorted_criteria
 
 # Loaded by path because the hyphenated name blocks an import.
-PLANNED_TESTS = runpy.run_path(str(PLAN_TASKS_SCRIPTS / "extract-planned-tests-for-task.py"))
-DESIGN_TESTS = PLANNED_TESTS["DESIGN_TESTS"]
-PlanSectionError = PLANNED_TESTS["PlanSectionError"]
+DESIGN_TESTS = runpy.run_path(str(PLAN_TASKS_SCRIPTS / "extract-design-tests.py"))
 
 USAGE = "usage: trace-tac.py [<spec>] <plan> [--repo DIR] [--tac <criterion id>]"
 OPTIONS = ("--repo", "--tac")
@@ -50,16 +48,15 @@ def print_help():
 A user criterion is a spec `### UTAC-<n>: <title>` heading; a delivery
 criterion is a plan `### DTAC-<n>: <title>` heading. Leave the spec out
 for a plan-only plan: every criterion then comes from the plan. The plan
-maps a criterion to tasks through each Task Details
-`**Testable Acceptance criteria**` field, and to a PR through the
-`## PR Breakdown` (as check-pr-criteria.py reads them). A legacy
-acceptance-criterion heading fails, naming the rename command.
+maps a criterion to tasks through the `**Testable Acceptance criteria**`
+field of each task entry in the appendix `## Task Breakdown`, and to a PR
+through the `## PR Breakdown` (as check-pr-criteria.py reads them). A
+legacy acceptance-criterion heading fails, naming the rename command.
 
 A test proves a criterion when a test file under --repo holds a test or
 describe title that cites the criterion id (`UTAC-3`, `utac_3`), quotes
-its title, or equals a title the plan lists for it: a Test Design it()
-row tagged with the id, or, when no row carries a tag, a
-`**Tests (planned)**` title of a task declaring it.
+its title, or equals a test title in the criterion's own `**Automated
+tests**` tree in the plan.
 
 Usage:
   trace-tac.py [<spec>] <plan> [--repo DIR] [--tac <criterion id>]
@@ -117,9 +114,9 @@ def trace_criteria(spec, plan, *, repo, only):
     titles = read_criterion_titles(plan, spec)
     if only and only not in titles:
         raise CheckFailure(f"{only} is not defined in {spec or plan}")
+    planned = read_planned_titles_by_criterion(plan)
     _, declared = read_task_details(read_text(plan).splitlines())
     owners = {criterion: pr.label for pr in reversed(read_stack(plan)) for criterion in pr.criteria}
-    planned = read_planned_titles_by_criterion(plan, declared=declared)
     repo_tests = read_repo_test_titles(repo)
 
     rows = []
@@ -140,38 +137,16 @@ def trace_criteria(spec, plan, *, repo, only):
     return sorted(rows, key=lambda row: row["status"] == "covered")
 
 
-def read_planned_titles_by_criterion(plan, *, declared):
+def read_planned_titles_by_criterion(plan):
     try:
         rows = DESIGN_TESTS["read_design_rows"](str(plan))
     except DESIGN_TESTS["PlanSectionError"] as error:
-        raise CheckFailure(f"cannot read the Test Design of {plan}: {error.message}") from None
-    if any(row.acs or row.task_tokens for row in rows):
-        return titles_from_design_rows(rows)
-    return titles_from_task_lists(plan, declared=declared)
-
-
-def titles_from_design_rows(rows):
+        raise CheckFailure(f"cannot read the Automated tests trees of {plan}: {error.message}") from None
     planned = {}
     for row in rows:
         for criterion in row.acs:
             planned.setdefault(criterion, set()).add(normalize(row.title))
     return planned
-
-
-def titles_from_task_lists(plan, *, declared):
-    planned = {}
-    for task, criteria in declared.items():
-        task_titles = {normalize(title) for title in read_task_test_list(plan, task=task)}
-        for criterion in criteria:
-            planned.setdefault(criterion, set()).update(task_titles)
-    return planned
-
-
-def read_task_test_list(plan, *, task):
-    try:
-        return PLANNED_TESTS["read_planned_tests"](str(plan), task_number=str(task))
-    except PlanSectionError:
-        return []
 
 
 def read_repo_test_titles(repo) -> list[TestTitle]:
