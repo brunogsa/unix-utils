@@ -52,6 +52,17 @@ def test_dependency_loader_reports_an_unloadable_artifact(tmp_path):
         dependencies.load_module("fixture", tmp_path / "missing.txt")
 
 
+def test_dependency_loader_executes_the_file_under_the_requested_name(tmp_path):
+    dependencies = import_module("lib.tdd_commit_evidence.dependencies")
+    path = tmp_path / "example-dependency.py"
+    path.write_text("LOADED_AS = __name__\n", encoding="utf-8")
+
+    module = dependencies.load_module("example_dependency", path)
+
+    assert module.__name__ == "example_dependency"
+    assert vars(module)["LOADED_AS"] == "example_dependency"
+
+
 def test_the_latest_attempt_excludes_proof_from_the_closed_attempt():
     evidence_entries = import_module("lib.tdd_commit_evidence.evidence_entries")
     previous_red = ("RED", "first red", "body")
