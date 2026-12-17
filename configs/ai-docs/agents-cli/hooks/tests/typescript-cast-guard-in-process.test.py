@@ -37,13 +37,17 @@ def write_typescript(hook, monkeypatch, capsys):
     return write
 
 
-def test_should_deny_a_cast_in_code_eslint_cannot_parse(write_typescript, tmp_path):
+def test_a_fatal_eslint_diagnostic_falls_back_to_the_text_scan(hook, write_typescript, tmp_path, monkeypatch):
+    messages = [{"ruleId": None, "fatal": True, "message": "Parsing error"}]
+    monkeypatch.setattr(hook, "eslint_messages", mock.Mock(return_value=messages))
+
     decision = write_typescript(tmp_path / "broken.ts", "export const a = b as string;\nfunction (\n")
 
     assert decision is not None
     assert decision["hookEventName"] == "PreToolUse"
     assert decision["permissionDecision"] == "deny"
     assert "text scan" in decision["permissionDecisionReason"]
+    assert "ESLint could not parse the code (Parsing error)" in decision["permissionDecisionReason"]
 
 
 def test_should_deny_a_cast_when_the_eslint_binary_is_missing(write_typescript, tmp_path, monkeypatch):

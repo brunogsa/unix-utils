@@ -112,6 +112,13 @@ class TypeCastGuardTestCase(unittest.TestCase):
 
 
 class DeniedCastsTestCase(TypeCastGuardTestCase):
+    def test_should_deny_a_cast_in_code_eslint_cannot_parse(self):
+        reason = self.assert_denied(
+            write_payload(self.tmp / "broken.ts", "export const a = b as string;\nfunction (\n")
+        )
+
+        self.assertIn("text scan", reason)
+
     @unittest.skipUnless(
         HAS_ESLINT, "the line number needs the pinned ESLint from `npm ci` in quality_metrics/node_tools"
     )
