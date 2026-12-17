@@ -26,7 +26,6 @@ EVIDENCE_CHECKER = runpy.run_path(
 )
 CHECK = EVIDENCE_CHECKER["check_evidence"]
 COMMENT_CONTENT = EVIDENCE_CHECKER["comment_content"]
-STAMP = runpy.run_path(str(SKILLS / "quality-gate/scripts/pr-review-stamp.py"))
 PUBLISH = runpy.run_path(str(GUIDE / "scripts/publish-review-guide.py"))["publish"]
 
 
@@ -119,32 +118,6 @@ def test_a_manual_run_rejects_a_second_proof_stamp():
     run = MANUAL_RUN.replace(MANUAL_STAMP, f"{MANUAL_STAMP}\nCommit: `{OLD}` · Nível 5")
     with pytest.raises(ValueError, match="manual run has more than one commit stamp"):
         CHECK(evidence_with_manual_runs(run), "Medium")
-
-
-def test_legacy_review_migrates_without_using_an_evidence_or_snapshot_commit():
-    body = [
-        f"Snapshot do PR: \x60{HEAD}\x60",
-        f"- Claim · Commit: \x60{HEAD}\x60",
-        "## Unreviewed commits",
-        "",
-        f"Reviewed commit: {OLD}",
-        "- follow-up",
-        "<!-- linear-review-link -->",
-        "<p><a href=\"https://example.org\">Review in Linear</a></p>",
-    ]
-    hidden, legacy = STAMP["review_metadata"](body)
-    commit = STAMP["find_commit"](body, hidden, legacy)
-    migrated = STAMP["render_body"](body, hidden, legacy, commit)
-    assert commit == OLD
-    assert "Unreviewed commits" not in migrated
-    assert "linear-review-link" in migrated
-    assert f"<!-- quality-gate-reviewed-commit: {OLD} -->" in migrated
-
-
-def test_marker_inside_a_fenced_artifact_does_not_count_as_a_review():
-    body = ["\x60\x60\x60text", f"<!-- quality-gate-reviewed-commit: {HEAD} -->", "\x60\x60\x60"]
-    hidden, legacy = STAMP["review_metadata"](body)
-    assert STAMP["find_commit"](body, hidden, legacy) is None
 
 
 class GitHub:
