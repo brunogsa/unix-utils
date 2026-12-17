@@ -38,3 +38,43 @@ def test_gated_calls_ignore_payloads_without_a_command(hook, monkeypatch, capsys
 
     assert hook.main() == 0
     assert capsys.readouterr().out == ""
+
+
+def test_loads_each_checkouts_own_package_and_reuses_it(hook, tmp_path, monkeypatch):
+    packages = []
+    try:
+        for checkout_name in ("committed", "working"):
+            checkout = tmp_path / checkout_name
+            package_dir = checkout / "lib" / "tdd_commit_evidence"
+            package_dir.mkdir(parents=True)
+            (package_dir / "__init__.py").write_text(f"CHECKOUT = {checkout_name!r}\n")
+            monkeypatch.setattr(hook, "__file__", str(checkout / "check-tdd-coder-commit-evidence.py"))
+
+            package = hook.load_evidence_package()
+            packages.append(package)
+
+            assert getattr(package, "CHECKOUT") == checkout_name
+            assert hook.load_evidence_package() is package
+
+        assert packages[0] is not packages[1]
+    finally:
+        for package in packages:
+            sys.modules.pop(package.__name__, None)
+
+
+def test_reports_the_package_path_when_python_cannot_load_it(hook, tmp_path, monkeypatch):
+    monkeypatch.setattr(hook, "__file__", str(tmp_path / "check-tdd-coder-commit-evidence.py"))
+    monkeypatch.setattr(hook.importlib.util, "spec_from_file_location", lambda *_: None)
+
+    with pytest.raises(ImportError, match=r"cannot load commit evidence checks from .*/tdd_commit_evidence/__init__\.py"):
+        hook.load_evidence_package()
+
+
+@pytest.mark.parametrize(
+    ("tool", "field"),
+    [("Write", "file_path"), ("Edit", "file_path"), ("NotebookEdit", "notebook_path")],
+)
+def test_reads_the_path_from_the_edit_tools_own_field(hook, tool, field):
+    payload = {"tool_name": tool, "tool_input": {field: "report.txt"}}
+
+    assert hook.get_edited_paths(payload) == ["report.txt"]
