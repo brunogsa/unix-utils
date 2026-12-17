@@ -40,6 +40,17 @@ def test_gated_calls_ignore_payloads_without_a_command(hook, monkeypatch, capsys
     assert capsys.readouterr().out == ""
 
 
+def test_capture_screen_denial_explains_why_the_capture_must_run_alone(hook, monkeypatch, capsys):
+    payload = {"agent_type": "tdd-coder", "tool_name": "Bash", "tool_input": {"command": "capture"}}
+    monkeypatch.setattr(hook.capture_calls, "runs_capture_in_pipe_or_chain", lambda _: True)
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+
+    assert hook.main() == 0
+    output = json.loads(capsys.readouterr().out)["hookSpecificOutput"]
+    assert output["permissionDecision"] == "deny"
+    assert output["permissionDecisionReason"] == hook.capture_calls.CAPTURE_IN_PIPE_OR_CHAIN_PROBLEM
+
+
 def test_loads_each_checkouts_own_package_and_reuses_it(hook, tmp_path, monkeypatch):
     packages = []
     try:
