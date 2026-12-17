@@ -54,11 +54,11 @@ Accept the scoped task and prepared inputs for dispatch, or the agent report and
 ## Review loops
 
 - [Instruction] In any review loop, point the second and later rounds at the diff since the previous round, plus enough context to read it - never the whole artifact again.
-  - [Why] A full re-review finds new nits in untouched text every round, so the loop never converges and each round re-pays the full read.
+  - [Why] A full re-review finds new nits in untouched text, so the loop never ends and each round re-pays the full read.
   - [Example] Over 22 days, spec-editor ran 282 times ($960) and spec-reviewer 142 times ($939); one session alone ran 146 editor and 105 reviewer dispatches.
 
 - [Instruction] Send every finding you accept from one review round to the fixer in a single dispatch, never split across several.
-  - [Why] Each extra fixer dispatch re-reads the whole artifact for a fraction of the work, and the split runs were most of those 282 editor dispatches.
+  - [Why] Each extra fixer dispatch re-reads the whole artifact for a fraction of the work, as the 282 editor runs above show.
 
 - [Instruction] Give every review loop a round cap, and at the cap report what is left to the user instead of starting another round.
-  - [Why] A prose loop without a stated cap kept running past to-spec's "2 reviews, no loop" line, and only the user can decide that leftovers are worth more rounds.
+  - [Why] Loops ran past to-spec's "2 reviews, no loop" line, and only the user can decide leftovers are worth more rounds.
