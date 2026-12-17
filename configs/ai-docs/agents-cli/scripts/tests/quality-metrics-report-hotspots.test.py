@@ -16,7 +16,6 @@ from quality_metrics_report_support import (
     dependencies,
     deferred_records,
     file_record,
-    hotspots,
     measured,
     mermaid_block,
     nodes_by_file,
@@ -28,6 +27,7 @@ from quality_metrics_support import (
     verdict_record_bullets as record_bullets,
     verdict_section as section,
 )
+from quality_metrics.hotspots import hotspot_view
 
 
 HOTSPOT_RUN = measured(
@@ -43,7 +43,7 @@ HOTSPOT_RUN = measured(
 
 class TestHotspotView:
     def test_should_show_every_touched_file_in_the_hotspot_view_colored_by_its_worst_metrics_ratio_to_its_limit(self):
-        view = hotspots.hotspot_view(HOTSPOT_RUN["measurements"])
+        view = hotspot_view(HOTSPOT_RUN["measurements"])
 
         colors = nodes_by_file(view)
         assert colors["src/red.py"] == "red"
@@ -122,7 +122,7 @@ class TestCoverageDirection:
             crap_record("src/mixed.py", "branchy", 12.8),
         )
 
-        view = hotspots.hotspot_view(run["measurements"])
+        view = hotspot_view(run["measurements"])
 
         [(_, label, color)] = NODE_LINE.findall(view)
         assert color == "amber"
@@ -188,7 +188,7 @@ class TestDependencyDirection:
             file_record("src/core.py", metric, 0, dependencies.LIMIT_COUNT),
         )
 
-        colors = nodes_by_file(hotspots.hotspot_view(run["measurements"]))
+        colors = nodes_by_file(hotspot_view(run["measurements"]))
 
         assert colors == {"src/ui.py": "red", "src/core.py": "green"}
 
@@ -206,7 +206,7 @@ class TestHotspotCoverageLabel:
     def test_should_label_a_file_with_coverage_of_89_996_percent_as_coverage_89_99_percent(self):
         run = measured(coverage.coverage_record(target("src/untested.py"), 89.996))
 
-        view = hotspots.hotspot_view(run["measurements"])
+        view = hotspot_view(run["measurements"])
 
         [(_, label, _)] = NODE_LINE.findall(view)
         assert "coverage 89.99%" in label
@@ -225,7 +225,7 @@ class TestHotspotChurn:
     def test_should_print_the_90_day_change_count_after_the_worst_metric_in_the_label_of_a_file(self):
         run = measured(with_churn(crap_record("src/busy.py", "branchy", 12.8), 2))
 
-        view = hotspots.hotspot_view(run["measurements"])
+        view = hotspot_view(run["measurements"])
 
         [label] = labels_in_order(view)
         assert label.endswith("crap 80% · 2 commits/90d")
@@ -238,7 +238,7 @@ class TestHotspotChurn:
             with_churn(crap_record("src/z_busy_but_fine.py", "tidy", 8), 10),
         )
 
-        view = hotspots.hotspot_view(run["measurements"])
+        view = hotspot_view(run["measurements"])
 
         paths = [label.split("<br/>")[0] for label in labels_in_order(view)]
         assert paths == ["src/z_busy_but_fine.py", "src/a_rare_but_bad.py"]
@@ -251,7 +251,7 @@ class TestHotspotChurn:
             with_churn(crap_record("src/untouched_lately.py", "tidy", 3), 0),
         )
 
-        view = hotspots.hotspot_view(run["measurements"])
+        view = hotspot_view(run["measurements"])
 
         [first, last] = labels_in_order(view)
         assert first.startswith("src/untouched_lately.py")

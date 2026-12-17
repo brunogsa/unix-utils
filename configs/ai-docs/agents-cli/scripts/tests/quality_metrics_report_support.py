@@ -21,7 +21,6 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 crap = importlib.import_module("quality_metrics.crap")
 size = importlib.import_module("quality_metrics.size")
 report = importlib.import_module("quality_metrics.report")
-hotspots = importlib.import_module("quality_metrics.hotspots")
 is_over_limit = importlib.import_module("quality_metrics.functions").is_over_limit
 coverage = importlib.import_module("quality_metrics.coverage")
 deferred_records = importlib.import_module("quality_metrics.deferred")
