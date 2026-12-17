@@ -73,6 +73,7 @@ A toggled-off check or pass is omitted; self-review's output states what was ski
 
 - **Formal-check recovery loop** - on a blocking failure, fix the issue, then re-run only the check that failed.
   - Never re-run the whole block from the top; the others already passed over text the fix didn't touch.
+  - Send every failure of one run to the editor in one dispatch, and stop at the caller's round cap with the remaining failures reported, per the Review loops rules in [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md).
 
 - **Resolving spec/plan drift** - when the plan and the spec disagree, surface each conflict for the user before editing either doc.
   - Load [`references/resolving-drift.md`](references/resolving-drift.md) the moment a conflict first surfaces - any check, qualitative or formal; there is no fixed slot.

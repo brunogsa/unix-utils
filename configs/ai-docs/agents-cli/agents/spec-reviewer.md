@@ -26,6 +26,8 @@ The caller gives you an INPUT - a spec doc, plus the plan as context when one ex
 
 That question is one of: a fresh-eyes read, a UTAC-to-proof coverage judgment, a failure-mode sweep, a machinery-to-UTAC traceability check, or a right-sizing/simplicity judgment.
 
+When the caller hands you a diff, judge only its changed lines, reading the rest of the spec only as context for them. Why: a later review round that re-judges untouched text finds new nits every round, so the loop never ends.
+
 ## Sources and tools
 
 Read the spec and/or plan the caller points you to - the referenced code, prior versions, the request that motivated them, and any checklist named.

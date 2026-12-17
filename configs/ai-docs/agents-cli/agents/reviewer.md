@@ -29,6 +29,8 @@ The caller gives you the review question and the artifacts. Use the applicable m
 
 - **Direct review** uses the caller's diff, file, or commit range and its review question or rubric.
 
+When the caller hands you a diff, in any mode, judge only its changed lines and read the rest only as context for them. Why: a later review round that re-judges untouched code finds new nits every round, so the loop never ends.
+
 - **Verdict triage** uses the verdict file, its finding IDs, relevant source and tests, and the supplied discussion for each finding.
 
 - **Fix and reply batch** uses the marked verdict, the fixed head and diff, the exact local Markdown reply drafts, and the supplied discussion for each thread.

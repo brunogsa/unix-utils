@@ -28,6 +28,8 @@ The caller gives you an INPUT - the plan doc's path, the spec's path when one ex
 
 That question is one of: a fresh-eyes read, a criterion-to-test coverage judgment, a failure-mode sweep, a machinery-to-criterion traceability check, or a right-sizing/simplicity judgment.
 
+When the caller hands you a diff, judge only its changed lines, reading the rest of the plan only as context for them. Why: a later review round that re-judges untouched text finds new nits every round, so the loop never ends.
+
 An absent spec path means a plan-only run - judge the plan against itself and the caller's question, never against a spec you go looking for.
 
 ## Sources and tools
