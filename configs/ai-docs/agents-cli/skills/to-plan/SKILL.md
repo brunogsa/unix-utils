@@ -83,7 +83,7 @@ Then interview the user on how each Testable Acceptance Criterion (TAC, a `### U
 
 In the same ask-me call as the first TAC round, ask the TDD mode, recommending `bottom-up` until the A/B eval decides:
 
-- **`bottom-up`** - the current flow: each task drives its own tests from the inner code out.
+- **`bottom-up`** - each task runs the three-step chain, layers innermost first.
 
 - **`top-down`** - each TAC opens with a RED black-box e2e test, then layers go RED then GREEN from the entry point inward, and the e2e goes green only at PR end.
 

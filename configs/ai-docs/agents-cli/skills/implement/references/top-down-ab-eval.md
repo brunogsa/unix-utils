@@ -26,7 +26,7 @@ Use 3 specs of different shapes. Find each spec file by name with `find ~/unix-u
 
 Each fixture gets two plans, one per mode:
 
-1. Write the bottom-up plan with `/to-plan`, or reuse `plan_widget.md` and `plan_2027-contract-merge.md`.
+1. Write the bottom-up plan (the three-step chain, innermost layer first) with `/to-plan`, or reuse `plan_widget.md` and `plan_2027-contract-merge.md`.
 2. Copy it, set `tdd-mode: top-down`, and add the `Layers per slice` part the way `/to-plan` writes it for a top-down plan.
 3. Run `diff` on the two plans. Only the mode line and the `Layers per slice` part may differ.
 

@@ -1,6 +1,6 @@
 # Top-down TDD mode in a plan
 
-Read this when the plan's header line reads `tdd-mode: top-down`. A `tdd-mode: bottom-up` plan, the default, skips it and deletes the template's `Layers per slice` part.
+Read this when the plan's header line reads `tdd-mode: top-down`. A `tdd-mode: bottom-up` plan, the default, skips it and deletes the template's `Layers per slice` part. A bottom-up plan still groups each TDD task's units by layer, innermost first, per `plan-tasks-and-appendix.md`.
 
 The user picks the mode in the to-plan interview. Bottom-up stays the default until an A/B eval decides between the two modes.
 

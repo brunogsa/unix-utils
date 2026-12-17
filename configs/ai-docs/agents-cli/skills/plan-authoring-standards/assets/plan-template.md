@@ -137,6 +137,8 @@ Every entry holds a title, a collapsed scenario, an Automated tests tree and a P
 
 **Files (logical order)**:
 
+**Layers (innermost first, optional)**:
+
 **Commits (sketch, minimum)**:
 
 ## Files to Create or Modify

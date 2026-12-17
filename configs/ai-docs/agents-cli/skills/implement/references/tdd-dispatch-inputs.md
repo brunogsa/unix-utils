@@ -3,6 +3,8 @@
 
 Push a `Context`/`Units`/`Verification`/`Optional` block verbatim, using `tdd-green-coder.md`'s Inputs field names; the subagent pulls nothing from CWD.
 
+Build one block per layer, scoped to that layer's units, from the plan's per-task layer grouping (innermost layer first; a task with no grouping is one layer). Push that block to each of the chain's three steps - `tdd-test-writer`, `tdd-red-verifier`, then `tdd-green-coder` - with the same `<run-label>` suffixed `-layer<i>`.
+
 Read Units, Verification, and Files from the task's `### N.` entry under the appendix `## Task Breakdown`, and its planned-test titles from the criterion entries' Automated tests leaves tagged `// T<N>`.
 
 - **Context**: the task's heading and brief description, plan's own words.

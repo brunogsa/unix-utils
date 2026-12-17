@@ -42,6 +42,8 @@ Lead with a task-dependency DAG (mermaid, `mmdc`-validated) when a task names a 
 
 Use one entry per task in the appendix, including its details. A single entry keeps dependencies, proof and files together for execution.
 
+Group each TDD task's units by layer, innermost first, in the entry's optional `**Layers (innermost first)**:` field, one line per layer naming its units. `implement` runs each layer through the three-step TDD chain, so a task with no grouping runs as one layer.
+
 Each task produces at least one base commit (tests, code, IaC/docs together; RED/GREEN lives inside it). At execution, trivial drift belongs in the base commit; other drift, refactor, Scout and review follow-ups get their own commits; a substantial addition becomes a new peer task. Refactors stay isolated tasks.
 
 **Clarify task**: a question only an external party (another team, a vendor) can answer becomes `### N. [Clarify] <question to settle>`. It shares the no-base-commit exception with `[Gate]` tasks.

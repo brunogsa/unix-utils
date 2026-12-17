@@ -1,6 +1,6 @@
 # Top-down TDD dispatch
 
-Read this at §4.0 only when the plan's header sets `tdd-mode: top-down`. A plan with `tdd-mode: bottom-up`, or with no `tdd-mode:` line, keeps the default flow of §4.1.
+Read this at §4.0 only when the plan's header sets `tdd-mode: top-down`. A plan with `tdd-mode: bottom-up`, or with no `tdd-mode:` line, keeps the default flow of §4.1: the three-step chain, innermost layer first.
 
 Top-down (outside-in) TDD starts each testable acceptance criterion (TAC) from a black-box end-to-end test, then drives the code in from the entry layer. It is built on the three-step chain in the [test-driven-development skill](../../test-driven-development/SKILL.md): every layer below runs that chain's three dispatches.
 
@@ -15,7 +15,7 @@ The plan's `Layers per slice` part lists, per TAC, the e2e test and the layers f
    - `tdd-test-writer` writes it, with external services mocked and AWS services served by localstack.
    - `tdd-red-verifier` confirms it fails for the intended reason and makes the RED commit.
 
-2. **The entry layer.** Its inner ports are faked, so it goes RED then GREEN through the three per-layer dispatches without any inner layer existing.
+2. **The entry layer.** Its inner ports are faked, so it goes RED then GREEN through the three-step chain's dispatches without any inner layer existing.
 
 3. **The next layers, breadth-first.** Each collaborator the layer above stubbed or faked becomes its own task with its own RED test, run through the same three dispatches.
    - Every task of one layer finishes before the next layer starts.
@@ -46,6 +46,6 @@ The e2e test is the TAC's contract, so after its RED commit it is frozen.
 
 ## What the orchestrator checks
 
-Everything in the [test-driven-development skill](../../test-driven-development/SKILL.md)'s three-step chain, in its "What the orchestrator checks" section applies to each layer, including the `check-green-revert.py` run on each GREEN commit.
+Each layer follows the "What the orchestrator checks" section of the [test-driven-development skill](../../test-driven-development/SKILL.md)'s three-step chain, including the `check-green-revert.py` run on each GREEN commit.
 
 The e2e RED commit has no GREEN commit of its own, so `check-green-revert.py` never runs against it. Its GREEN proof is the repo-green gate at PR end.

@@ -19,7 +19,7 @@ The [implement skill](../SKILL.md) defines the workflow. The diagrams and pseudo
 
 - **Dispatch lane** - Planned tests select `tdd-green-coder`. A task without tests selects `direct-coder`.
 
-- **Per-layer TDD mode** - A plan's `tdd-mode: per-layer` splits a TDD task into layers. Each layer runs `tdd-test-writer`, then `tdd-red-verifier`, then `tdd-green-coder` in per-layer mode.
+- **Three-step TDD chain** - Each layer, innermost first, runs `tdd-test-writer`, `tdd-red-verifier`, then `tdd-green-coder`.
 
 - **Full-suite gate** - Runs repository-wide lint and tests against a preflight baseline. The local full-suite policy controls eligibility.
 
@@ -343,9 +343,8 @@ flowchart TD
   n24d1["24d1. Apply subagent-model-guard and git-guard"]:::hook
   n24d2["24d2. Stop direct-coder on 30-minute Monitor timeout"]:::hook
   n24e["24e. Step 4.1 · Prepare a TDD chunk of up to three units"]
-  n24g["24g. Per layer: tdd-test-writer, tdd-red-verifier, tdd-green-coder per-layer (agent-pinned · background · serial)"]:::dispatch
-  n25["25. Step 4 · Dispatch tdd-green-coder (agent-pinned · background · serial)"]:::dispatch
-  n25c["25c. Stop tdd-green-coder on 30-minute Monitor timeout"]:::hook
+  n24g["24g. Step 4 · Per layer, innermost first: tdd-test-writer, tdd-red-verifier, tdd-green-coder (agent-pinned · background · serial)"]:::dispatch
+  n25c["25c. Stop the running chain subagent on 30-minute Monitor timeout"]:::hook
   n25d["25d. Step 4.4 · Save masked RED evidence or note missing proof"]:::state
   n26{"26. Step 4.4 · Done, blocked, partial, or Needs-TDD?"}
   n27["27. Step 5.1 · Verify each reported commit with git cat-file"]:::hook
@@ -359,12 +358,10 @@ flowchart TD
   n24d -->|"30-minute timeout"| n24d2
   n24d -->|"Report"| n26
   n24b -->|"Planned tests"| n24e
-  n24e -->|"Default"| n25
-  n24e -->|"Plan sets tdd-mode: per-layer"| n24g
-  n24g -->|"Each report"| n26
-  n25 -.->|"Guards"| n24d1
-  n25 -->|"30-minute timeout"| n25c
-  n25 -->|"Report"| n25d
+  n24e --> n24g
+  n24g -.->|"Guards"| n24d1
+  n24g -->|"30-minute timeout"| n25c
+  n24g -->|"Report"| n25d
   n25d --> n26
   n26 -->|"Needs-TDD on same task"| n24e
   n26 -->|"Done"| n27
@@ -380,7 +377,7 @@ flowchart TD
 
 Before the first dispatch that needs metrics, load the metrics-check rules and relay the agent's tool requests.
 
-`tdd-green-coder` owns its checklist and records mid-task RED-GREEN substeps. In per-layer mode, layers run breadth-first and the orchestrator only dispatches and checks that each reported commit exists. `tdd-red-verifier` judges RED and makes the RED commit.
+Every TDD task runs the three-step chain: layers run innermost first and breadth-first, and the orchestrator only dispatches and checks that each reported commit exists. `tdd-red-verifier` judges RED and makes the RED commit, and `tdd-green-coder` writes only the GREEN code.
 
 Run a task's TDD chunks serially on the same branch and index. Give each chunk its own run label. Give later chunks the base and a summary of landed work.
 
@@ -811,13 +808,9 @@ def run_task(task, activate=True):
                 task_stop(report.agent)                                    # 24d2 ·
         if lane.tdd or report.status == "Needs-TDD":
             # 24d1 · The model and Git guards apply.
-            # 25 · The subagent owns checklist updates and mid-task substeps.
             chunk = make_tdd_chunk(task, max_units=3)                      # 24e · Step 4.1
-            if task.tdd_mode == "per-layer":
-                # 24g · Breadth-first over layers; RED is judged by the verifier only.
-                report = dispatch_writer_then_red_verifier_then_coder_per_layer(task)
-            else:
-                report = dispatch_tdd_green_coder(chunk, timeout_minutes=30)       # 25 · Step 4
+            # 24g · Innermost layer first, breadth-first; RED is judged by the verifier only.
+            report = dispatch_writer_then_red_verifier_then_coder_per_layer(chunk, timeout_minutes=30)  # Step 4
             if report.timed_out:
                 task_stop(report.agent)                                    # 25c ·
             else:
