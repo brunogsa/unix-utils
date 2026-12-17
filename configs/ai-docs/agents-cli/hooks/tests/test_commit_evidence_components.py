@@ -40,16 +40,62 @@ def capture_records(monkeypatch):
     monkeypatch.setattr(capture_calls, "is_committed_unchanged", lambda path: True)
     script = capture_calls.CAPTURE_SCRIPTS[0]
 
-    def records(*, entry, call_id, command):
+    def records(*, entry, call_id, command, log_path=None):
         kind = entry.split()[1]
-        call = f"{script} --label parser-proof --kind {kind} -- '{command}'"
+        log_option = f" --log {log_path}" if log_path is not None else ""
+        call = f"{script} --label parser-proof --kind {kind}{log_option} -- '{command}'"
         return support.bash_run_records(call_id, call, support.get_stamp_line(entry))
 
     return records
 
 
-@pytest.mark.parametrize("overlaps_red", [True, False], ids=["while-red-running", "after-red-finished"])
-def test_green_capture_waits_for_the_last_finishing_red_capture(tmp_path, capture_records, overlaps_red):
+def test_verifier_pins_the_stamped_red_but_skips_the_later_unstamped_red(tmp_path, capture_records, monkeypatch):
+    captured_evidence = import_module("lib.tdd_commit_evidence.captured_evidence")
+    support = import_module("tdd_commit_evidence_test_support")
+    log_path = tmp_path / "parser-red.txt"
+    records = capture_records(entry=support.RED_ENTRY, call_id="parser", command="pytest tests/test_parser.py", log_path=log_path)
+    evidence = tmp_path / "evidence.md"
+    typed_red = support.RED_ENTRY.replace("11:18:55", "11:19:35")
+    evidence.write_text(support.RED_ENTRY + typed_red, encoding="utf-8")
+    monkeypatch.setenv("AGENT_CLI_TDD_RED_PIN_DIR", str(tmp_path / "pins"))
+
+    captured_evidence.record_verifier_stamped_red_pins(evidence, records)
+
+    expected = (support.recorded_log_digest(support.RED_ENTRY), str(log_path))
+    assert captured_evidence.red_proof.read_trusted_red_pins_or_empty() == {expected}
+
+
+@pytest.mark.parametrize("same_run", [True, False], ids=["same-command", "different-command"])
+def test_a_red_with_an_import_failure_is_replaced_only_by_an_assertion_failure_of_the_same_run(
+    tmp_path, capture_records, same_run,
+):
+    captured_evidence = import_module("lib.tdd_commit_evidence.captured_evidence")
+    support = import_module("tdd_commit_evidence_test_support")
+    early_output = support.EARLY_FAILURES["pytest", "import"]
+    early_red = support.with_log_digest(support.RED_ENTRY_WITHOUT_LOG_DIGEST, early_output)
+    assertion_red = support.with_log_digest(support.RED_ENTRY_WITHOUT_LOG_DIGEST.replace("11:18:55", "11:19:35"))
+    early_log = support.write_dated_file(tmp_path / "early.txt", support.raw_log_text(early_red, early_output))
+    assertion_log = support.write_dated_file(tmp_path / "assertion.txt", support.raw_log_text(assertion_red))
+    first_command = "pytest tests/test_parser.py"
+    second_command = first_command if same_run else "pytest tests/test_serializer.py"
+    records = [
+        *capture_records(entry=early_red, call_id="early", command=first_command, log_path=early_log),
+        *capture_records(entry=assertion_red, call_id="assertion", command=second_command, log_path=assertion_log),
+    ]
+    entries = captured_evidence.get_entries(early_red + assertion_red)
+
+    assert captured_evidence.get_superseded_red_entries(entries, records) == ({early_red} if same_run else set())
+
+
+@pytest.mark.parametrize(("overlaps_red", "has_first_red", "malformed_prelude"), [
+    pytest.param(True, True, False, id="while-last-red-running"),
+    pytest.param(False, True, False, id="after-last-red-finished"),
+    pytest.param(True, False, False, id="while-single-red-running"),
+    pytest.param(True, True, True, id="with-malformed-utf8-prelude"),
+])
+def test_green_capture_waits_for_the_last_finishing_red_capture(
+    tmp_path, capture_records, overlaps_red, has_first_red, malformed_prelude,
+):
     captured_evidence = import_module("lib.tdd_commit_evidence.captured_evidence")
     support = import_module("tdd_commit_evidence_test_support")
     first_launch, first_finish = capture_records(
@@ -63,12 +109,15 @@ def test_green_capture_waits_for_the_last_finishing_red_capture(tmp_path, captur
         entry=support.GREEN_ENTRY, call_id="green", command="pytest tests/"
     )
     evidence = tmp_path / "evidence.md"
-    evidence.write_text(support.RED_ENTRY + later_red + support.GREEN_ENTRY, encoding="utf-8")
+    first_red_text = support.RED_ENTRY if has_first_red else ""
+    prelude = b"\xff\n" if malformed_prelude else b""
+    evidence.write_bytes(prelude + (first_red_text + later_red + support.GREEN_ENTRY).encode("utf-8"))
     remaining_records = (
         [green_launch, later_finish, green_finish]
         if overlaps_red else [later_finish, green_launch, green_finish]
     )
-    records = [first_launch, first_finish, later_launch, *remaining_records]
+    first_records = [first_launch, first_finish] if has_first_red else []
+    records = [*first_records, later_launch, *remaining_records]
 
     problem = captured_evidence.get_stamp_problem(evidence, records, vendor="claude", vouched_logs={})
 
@@ -527,7 +576,14 @@ def test_the_shell_reader_preserves_quoted_words_across_chain_steps():
     assert shell_words.get_chain_segments("git add 'unterminated && git status") is None
 
 
-def test_vouches_for_an_unstamped_red_entry_using_the_named_checkout(tmp_path, monkeypatch):
+@pytest.mark.parametrize(("git_status", "log_location", "is_pinned"), [
+    pytest.param(0, "red.txt", True, id="history-found"),
+    pytest.param(1, "red.txt", True, id="git-failed"),
+    pytest.param(None, "red.txt", True, id="git-unavailable"),
+    pytest.param(0, "red.txt", False, id="missing-trusted-pin"),
+    pytest.param(0, "repo/red.txt", True, id="repo-local-log"),
+])
+def test_vouches_for_an_unstamped_red_entry_using_the_named_checkout(tmp_path, monkeypatch, git_status, log_location, is_pinned):
     captured_evidence = import_module("lib.tdd_commit_evidence.captured_evidence")
     red_proof = captured_evidence.red_proof
     test_file = "tests/test_parser.py"
@@ -541,11 +597,11 @@ def test_vouches_for_an_unstamped_red_entry_using_the_named_checkout(tmp_path, m
     )
     evidence_path = tmp_path / "evidence.md"
     evidence_path.write_text(entry, encoding="utf-8")
-    log_path = tmp_path / "red.txt"
+    log_path = tmp_path / log_location
     pin_dir = tmp_path / "pins"
     pin_dir.mkdir(mode=0o700)
     pin_file = pin_dir / "red-pins.txt"
-    pin_file.write_text(f"{digest}\t{log_path}\n", encoding="utf-8")
+    pin_file.write_text(f"{digest}\t{log_path}\n" if is_pinned else "", encoding="utf-8")
     pin_file.chmod(0o600)
     monkeypatch.setenv("AGENT_CLI_TDD_RED_PIN_DIR", str(pin_dir))
     monkeypatch.setattr(red_proof, "RAW_LOG_ROOT", tmp_path)
@@ -556,14 +612,18 @@ def test_vouches_for_an_unstamped_red_entry_using_the_named_checkout(tmp_path, m
     )
 
     def git_log(cwd, *args):
-        return CompletedProcess(["git", "-C", cwd, *args], 0, stdout=history)
+        assert cwd == str(tmp_path / "repo")
+        assert args == ("log", "--first-parent", "--name-only", red_proof.RED_COMMIT_FORMAT, red_proof.RED_DIGEST_LINE_GREP, "HEAD")
+        if git_status is None:
+            return None
+        return CompletedProcess(["git", "-C", cwd, *args], git_status, stdout=history)
 
     monkeypatch.setattr(captured_evidence, "run_git", git_log)
     command = f"git -C repo commit -m 'test: commit parser' -- {test_file}"
 
-    assert captured_evidence.get_vouched_red_logs(evidence_path, [], command, str(tmp_path)) == {
-        entry: red_proof.RedVouch(str(log_path), committed_at),
-    }
+    can_vouch = git_status == 0 and log_location == "red.txt" and is_pinned
+    expected = {entry: red_proof.RedVouch(str(log_path), committed_at)} if can_vouch else {}
+    assert captured_evidence.get_vouched_red_logs(evidence_path, [], command, str(tmp_path)) == expected
 
 
 @pytest.mark.parametrize(("words", "names_git_config"), [
