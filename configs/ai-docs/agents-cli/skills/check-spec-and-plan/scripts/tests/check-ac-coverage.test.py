@@ -137,8 +137,8 @@ CASES = [
     (
         "it_should_warn_and_scan_the_whole_file_when_a_spec_with_a_code_fence_has_no_acceptance_criteria_heading",
         plan(ENTRY_AC1),
-        "# Spec\n\n```sh\necho sample\n```\n\n### UTAC-1: The checker accepts a valid path\n",
-        (None, "no '## ...Acceptance Criteria...' heading"),
+        f"# Spec\n\n```sh\necho sample\n```\n\n{SPEC_AC1}",
+        (0, "no '## ...Acceptance Criteria...' heading"),
     ),
     (
         "it_should_ignore_an_ac_heading_sitting_outside_the_specs_acceptance_criteria_section",
