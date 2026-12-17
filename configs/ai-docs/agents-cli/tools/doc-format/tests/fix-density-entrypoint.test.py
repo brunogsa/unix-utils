@@ -31,10 +31,62 @@ def test_applies_distinct_caps_to_prose_and_bullets(density_fixer, tmp_path):
     assert document.read_text(encoding="utf-8") == f"{line}\n\n- {first}\n  - {second}\n"
 
 
+def test_splits_only_new_lines_and_keeps_a_preexisting_violation(density_fixer, fixer, monkeypatch):
+    checkout = fixer.new_repo("doc-density")
+    original = "Old wording still exceeds the limit\n"
+    document = fixer.write("notes.md", original, directory=checkout)
+    fixer.commit_all(checkout)
+    document.write_text(f"{original}\nFresh short line. Another new line.\n", encoding="utf-8")
+    monkeypatch.chdir(checkout)
+
+    assert density_fixer.main(["--changed-only", "--max-chars", "25", document.name]) == 0
+    assert document.read_text(encoding="utf-8") == f"{original}\nFresh short line.\n\nAnother new line.\n"
+
+
+def test_keeps_both_halves_within_the_caps_even_when_the_split_is_less_balanced(density_fixer):
+    line = "Consider reinitialization. Retry once. Verify the encoding."
+
+    assert density_fixer.split_line(line, 38, 4) == [
+        "Consider reinitialization. Retry once.", "", "Verify the encoding.",
+    ]
+    assert density_fixer.split_line(line, 38, 5) == [
+        "Consider reinitialization.", "", "Retry once. Verify the encoding.",
+    ]
+
+
+def test_chooses_the_most_balanced_split_when_both_options_fit(density_fixer):
+    line = "Alpha sentence ends. Beta is brief. Gamma follows with detail."
+
+    assert density_fixer.split_line(line, 45, 10) == [
+        "Alpha sentence ends. Beta is brief.", "", "Gamma follows with detail.",
+    ]
+
+
+def test_does_not_split_at_the_period_in_an_ordered_list_marker(density_fixer):
+    assert density_fixer.split_line("1. An ordered step without a sentence boundary", 20, 20) is None
+
+
+def test_checks_changed_line_scope_before_attempting_repairs(density_fixer, tmp_path, monkeypatch, capsys):
+    path = tmp_path / "notes.md"
+    original = "Notes with no Git history.\n"
+    path.write_text(original, encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+
+    assert density_fixer.main(["--changed-only", path.name]) == 2
+    output = capsys.readouterr()
+    assert output.out == ""
+    assert "check-density.py" in output.err
+    assert path.read_text(encoding="utf-8") == original
+
+
 @pytest.mark.parametrize(
     ("arguments", "message"),
     [
-        ([], "usage: fix-density.py "),
+        (
+            [],
+            "usage: fix-density.py [--max-chars N] [--max-words N] [--bullet-chars N] "
+            "[--bullet-words N] [--changed-only] <file>...",
+        ),
         (["--unknown"], "fix-density.py: unknown opt: --unknown"),
     ],
 )
@@ -42,4 +94,4 @@ def test_reports_invalid_invocations_on_stderr(density_fixer, arguments, message
     assert density_fixer.main(arguments) == 2
     output = capsys.readouterr()
     assert output.out == ""
-    assert output.err.startswith(message)
+    assert output.err == f"{message}\n"
