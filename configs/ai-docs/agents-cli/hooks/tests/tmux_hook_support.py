@@ -12,11 +12,10 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from fake_tmux import FIRST_PANE, FakeTmux, install_stub, load, read_log, save
+
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = HOOKS_DIR.parent / "scripts"
-sys.path.insert(0, str(HOOKS_DIR.parent))
-
-from scripts.tests.fake_tmux import FIRST_PANE, FakeTmux, install_stub, load, read_log, save
 
 SYSTEM_PATH = "/usr/bin:/bin"
 FAKE_SOCKET = "/private/fake-tmux/default"
