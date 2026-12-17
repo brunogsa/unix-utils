@@ -99,15 +99,19 @@ def _mutmut_functions(module):
             )
 
 
-def _dedented_indents(source):
+def _source_line_layout(source):
     indents = []
     dedented = {}
+    triple_quoted_spans = set()
     for token in tokenize.generate_tokens(StringIO(source).readline):
         if token.type == tokenize.INDENT:
             indents.append(token.string)
         elif token.type == tokenize.DEDENT:
             dedented[token.start[0]] = indents.pop()
-    return dedented
+        elif token.type == tokenize.STRING and token.end[0] > token.start[0] + 1:
+            if token.string.lstrip("rRuU").startswith(('"""', "'''")):
+                triple_quoted_spans.add((token.start[0], token.end[0]))
+    return dedented, triple_quoted_spans
 
 
 def _definition_line(node, lines):
@@ -137,7 +141,7 @@ def _mutmut_diff_start(lines, definition_line, footer_indent):
 
 def touched_functions(source, ranges):
     lines = source.split("\n")
-    dedented = _dedented_indents(source)
+    dedented, triple_quoted_spans = _source_line_layout(source)
     touched = {}
     for key, node, has_leading_lines in _mutmut_functions(ast.parse(source)):
         definition_line = _definition_line(node, lines)
@@ -145,9 +149,20 @@ def touched_functions(source, ranges):
         if has_leading_lines:
             first_line = _mutmut_diff_start(lines, definition_line, dedented.get(definition_line))
         span = (first_line, node.end_lineno)
-        if _clipped_ranges(span, ranges):
+        overlap = _clipped_ranges(span, ranges)
+        if _has_overlap_outside_docstring_interior(node, overlap, triple_quoted_spans):
             touched[key] = span
     return touched
+
+
+def _has_overlap_outside_docstring_interior(node, overlap, triple_quoted_spans):
+    if not overlap:
+        return False
+    docstring = node.body[0]
+    opening_line, closing_line = docstring.lineno, docstring.end_lineno
+    if (opening_line, closing_line) not in triple_quoted_spans or ast.get_docstring(node, clean=False) is None:
+        return True
+    return any(start <= opening_line or end >= closing_line for start, end in overlap)
 
 
 def _clipped_ranges(span, ranges):

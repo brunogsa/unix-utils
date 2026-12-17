@@ -593,6 +593,28 @@ def python_estimate(tmp_path):
 
 
 class TestMutmutEstimate:
+    def test_skips_mutmut_and_pytest_for_docstring_interior_but_keeps_adjacent_code(self, tmp_path):
+        source = '\n'.join([
+            'def discount(total):', '    r"""Describe pricing.',
+            '    Explain the price cutoff.', '    """', '    return total - 10', '',
+        ])
+        tree = unconfigured_tree(tmp_path, {"price.py": source})
+        price = "pkg/price.py"
+        deadline = time.monotonic() + FIVE_MINUTES
+        seen = []
+        fake = FakePytestRun()
+
+        assert mutation_python.touched_functions(source, [(3, 5)]) == {"x_discount": (1, 5)}
+        measure_python_mutation(str(tree), {price: [(3, 5)]}, deadline, recording_tools(seen))
+        assert seen == [[price]]
+        seen.clear()
+
+        estimate = estimate_python_file(tree, price, [(3, 3)], deadline, tools=MutmutTools(run=fake))
+        result = measure_python_mutation(str(tree), {price: [(3, 3)]}, deadline, recording_tools(seen))
+
+        assert (fake.calls, estimate.test_seconds, estimate.mutants, seen) == ([], 0, 0, [])
+        assert (result["surviving_mutants"], result["asks"]) == ([], [])
+
     def test_does_not_time_pytest_for_a_comment_outside_every_function(self, tmp_path):
         tree = unconfigured_tree(tmp_path, {"price-report.py": "# Report pricing\n" + PRICE_SOURCE})
         fake = FakePytestRun()
