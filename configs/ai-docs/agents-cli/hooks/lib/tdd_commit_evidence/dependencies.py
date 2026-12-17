@@ -25,7 +25,7 @@ stamp_lib = load_module("tdd_evidence_stamp", HOOKS_DIR / "lib" / "tdd_evidence_
 staged_file_checks = load_module("staged_file_checks", HOOKS_DIR / "lib" / "staged_file_checks.py")
 raw_log_checks = load_module("raw_log_checks", HOOKS_DIR / "lib" / "raw_log_checks.py")
 if TYPE_CHECKING:
-    from lib import per_layer_red_proof as red_proof
+    from .. import per_layer_red_proof as red_proof
 else:
     red_proof = load_module("per_layer_red_proof", HOOKS_DIR / "lib" / "per_layer_red_proof.py")
 quoted_message_text = load_module("quoted_message_text", HOOKS_DIR / "lib" / "quoted_message_text.py")

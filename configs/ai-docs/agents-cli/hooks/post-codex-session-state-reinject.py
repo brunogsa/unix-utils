@@ -25,13 +25,19 @@ import json
 import os
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from codex_scratchpad import reuse_legacy_scratchpad, scratchpad_path
-from codex_tasklist import task_rows
 from lib.lib_modules import load_lib_module
+
+if TYPE_CHECKING:
+    from ..scripts.codex_scratchpad import reuse_legacy_scratchpad, scratchpad_path
+    from ..scripts.codex_tasklist import task_rows
+else:
+    from codex_scratchpad import reuse_legacy_scratchpad, scratchpad_path
+    from codex_tasklist import task_rows
 
 trusted_scratchpad = load_lib_module("trusted_scratchpad")
 

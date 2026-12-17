@@ -27,7 +27,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
-from child_process_env import with_coverage_collector_variables
 
 AGENTS_CLI = Path(__file__).resolve().parents[2]
 HOOK_SOURCE = AGENTS_CLI / "hooks" / "check-agent-contracts-before-stop.py"
@@ -41,6 +40,7 @@ class Fixture:
     repo: Path
     hook: Path
     home: Path
+    env: dict[str, str]
 
 
 @dataclass
@@ -62,19 +62,16 @@ def install_hook(directory):
     return directory / "hooks" / HOOK_SOURCE.name
 
 
-def git_env(home):
-    return with_coverage_collector_variables({"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(home), "LC_ALL": "C.UTF-8"})
-
-
 @pytest.fixture
-def fixture(tmp_path):
+def fixture(tmp_path, child_process_env):
     root = tmp_path.resolve()
     home = root / "home"
     (home / ".claude").mkdir(parents=True)
     repo = root / "unix-utils"
     hook = install_hook(repo)
-    subprocess.run(["git", "init", "-q", str(repo)], env=git_env(home), check=True)
-    return Fixture(root, repo, hook, home)
+    env = child_process_env({"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(home), "LC_ALL": "C.UTF-8"})
+    subprocess.run(["git", "init", "-q", str(repo)], env=env, check=True)
+    return Fixture(root, repo, hook, home, env)
 
 
 def write_agent(directory, name, is_valid):
@@ -98,7 +95,7 @@ def stop_event(transcript, is_active=False):
 
 
 def run_hook(fixture, stdin, hook=None, extra_env=None):
-    env = {**git_env(fixture.home), **(extra_env or {})}
+    env = {**fixture.env, **(extra_env or {})}
     completed = subprocess.run(
         [sys.executable, str(hook or fixture.hook)],
         input=stdin,
