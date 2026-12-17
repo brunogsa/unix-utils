@@ -5,7 +5,8 @@ tmp_path from the builders below, so no run can be steered by a
 planning document its author is still editing.
 
 Usage:
-  ./run-tests.py configs/ai-docs/agents-cli/skills/check-spec-and-plan/scripts/tests/check-tac-shape.test.py
+  ./run-tests.py configs/ai-docs/agents-cli/skills/\
+check-spec-and-plan/scripts/tests/check-tac-shape.test.py
 """
 
 import subprocess
@@ -33,7 +34,8 @@ def criterion(
     is_collapsed=True,
     proofs=(TEST_LEAF,),
 ):
-    """Render one criterion entry, leaving out the part named by `missing`."""
+    """Render one criterion entry, leaving out the part named
+    by `missing`."""
     lines = [f"### {criterion_id}: {title}"]
     if is_collapsed:
         lines += ["<details>", "<summary>Scenario</summary>", ""]
