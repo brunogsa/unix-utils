@@ -1,9 +1,12 @@
 import importlib.util
 import io
 import json
+import shlex
 import sys
 from importlib import import_module
 from pathlib import Path
+from subprocess import CompletedProcess
+from unittest.mock import Mock, call
 
 import pytest
 
@@ -37,6 +40,22 @@ def test_allows_standalone_read_commands(guard, monkeypatch, capsys, tmp_path, c
 
     assert guard.main() == 0
     assert capsys.readouterr().err == ""
+
+
+def test_standalone_commit_checks_attribution_for_the_calling_vendor(guard, monkeypatch, tmp_path):
+    command = shlex.join([
+        "git", "commit", "-m", "test: Verify Git attribution",
+        "-m", "Co-Authored-By: Codex <noreply@openai.com>",
+    ])
+    validate = Mock(side_effect=[CompletedProcess([], 0, "attributed\n"), CompletedProcess([], 0, "")])
+    monkeypatch.setattr(guard, "run_lib", validate)
+
+    guard.check(command, str(tmp_path), "codex")
+
+    assert validate.call_args_list == [
+        call(["--attributed", command], str(tmp_path), "codex"),
+        call([command], str(tmp_path), "codex"),
+    ]
 
 
 def test_isolated_inspection_delegates_to_review_policy(guard, monkeypatch, tmp_path):
