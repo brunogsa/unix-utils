@@ -1,10 +1,11 @@
-"""Verify durable draft receipts across separate CLI
-invocations."""
-
+import importlib.util
+import io
 import json
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "draft-outcome.py"
 PR = "https://github.com/example/project/pull/12"
@@ -18,6 +19,23 @@ def invoke(folder, action, data=None, *args):
                              "--learning-folder", folder], input=json.dumps(data),
                             text=True, capture_output=True, check=True)
     return json.loads(result.stdout)
+
+
+@pytest.fixture
+def draft_command(tmp_path, monkeypatch, capsys):
+    monkeypatch.syspath_prepend(str(SCRIPT.parent))
+    spec = importlib.util.spec_from_file_location("draft-outcome", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    def run(action, data=None, *args):
+        monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(data)))
+        monkeypatch.setattr(sys, "argv", [str(SCRIPT), action, *args, "--learning-folder", str(tmp_path)])
+        module.main()
+        return json.loads(capsys.readouterr().out)
+
+    return run
 
 
 def test_repeated_capture_and_completion_keep_one_verified_answer(tmp_path):
@@ -71,11 +89,13 @@ def test_retry_after_held_feedback_keeps_history_and_exact_edits(tmp_path):
     assert entries == [held, verified]
 
 
-def test_recovery_after_queue_append_finishes_receipt_without_a_duplicate(tmp_path):
-    captured = invoke(tmp_path, "capture", MARK)
-    verified = invoke(tmp_path, "complete", captured)
+def test_recovery_after_queue_append_finishes_receipt_without_a_duplicate(tmp_path, draft_command):
+    captured = draft_command("capture", MARK)
+    assert draft_command("pending", None, PR) == [captured]
+    verified = draft_command("complete", captured)
     receipt_path = next((tmp_path / "draft-feedback").glob("*.json"))
     receipt_path.write_text(json.dumps(captured))
-    assert invoke(tmp_path, "complete", captured) == verified
+    assert draft_command("complete", captured) == verified
+    assert draft_command("pending", None, PR) == []
     assert json.loads(receipt_path.read_text()) == verified
     assert len(next(tmp_path.glob("*.jsonl")).read_text().splitlines()) == 1
