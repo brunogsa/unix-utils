@@ -406,25 +406,27 @@ def _collapsed_block_under(section):
     )
 
 
-@pytest.mark.parametrize("section", ["Open Questions", "Verification"])
-def test_should_count_a_collapsed_block_under_open_questions_or_verification_in_full(
-    tmp_path, section
-):
-    result = _run(tmp_path, _collapsed_block_under(section))
+def test_should_count_a_collapsed_block_under_open_questions_in_full(tmp_path):
+    result = _run(tmp_path, _collapsed_block_under("Open Questions"))
 
-    words_of_heading = len(f"## {section}".split())
+    words_of_heading = len("## Open Questions".split())
     assert _stat(result, "words") == str(words_of_heading + 2 + 5)
     assert _stat(result, "lines") == "3"
 
 
-@pytest.mark.parametrize("section", ["Open Questions", "Verification"])
-def test_should_flag_a_collapsed_block_under_open_questions_or_verification(
-    tmp_path, section
-):
-    result = _run(tmp_path, _collapsed_block_under(section))
+def test_should_flag_a_collapsed_block_under_open_questions(tmp_path):
+    result = _run(tmp_path, _collapsed_block_under("Open Questions"))
 
     assert result.returncode == 2
-    assert f"FLAG line 3: collapsed block under {section}" in result.stdout
+    assert "FLAG line 3: collapsed block under Open Questions" in result.stdout
+
+
+def test_should_hide_a_collapsed_block_under_a_heading_named_verification(tmp_path):
+    result = _run(tmp_path, _collapsed_block_under("Verification"))
+
+    assert result.returncode == 0
+    assert "collapsed block under Verification" not in result.stdout
+    assert _stat(result, "words") == str(len("## Verification".split()))
 
 
 def test_should_count_an_unclosed_collapsed_block_in_full(tmp_path):
