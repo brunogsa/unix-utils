@@ -1,11 +1,127 @@
 #!/usr/bin/env python3
+import re
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import criterion_grammar
 
 USAGE = "usage: check-tac-shape.py <doc>"
 
+FIRST_STEP, LAST_STEP = 1, 7
+AFTER_DEPLOY_STEP = 7
+ANY_HEADING = re.compile(r"^#{1,3} ")
+DOC_KIND = re.compile(r"^# (Plan|Spec)\b")
+SCENARIO_WORDS = ("given", "when", "then")
+
+
+def print_help():
+    print("""check-tac-shape.py - check the shape of every criterion entry in a spec or plan
+
+Usage:
+  check-tac-shape.py <doc>
+
+Each UTAC or DTAC entry needs a title, a collapsed Given, When and Then,
+and a Proofs tree whose every leaf names a step from 1 to 7 and a why.
+An after-deploy leaf sits at step 7 and names who checks and when.
+A spec declares no DTAC, and no criterion number is declared twice.
+
+stdout: one `<doc>:<line>: <criterion id>: <problem>` per problem
+stderr: a diagnostic on a usage error or an unreadable document
+exit: 0 every entry well formed; 1 at least one problem; 2 usage error,
+      or the document is missing, unreadable or neither a plan nor a spec""")
+
 
 def main(args):
-    return 0
+    if args == ["--help"]:
+        print_help()
+        return 0
+    if len(args) != 1:
+        print(USAGE, file=sys.stderr)
+        return 2
+    path = args[0]
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        print(f"error: cannot read {path}: {error}", file=sys.stderr)
+        return 2
+    kind = read_doc_kind(text)
+    if kind is None:
+        print(f"error: {path} opens with neither '# Plan' nor '# Spec'", file=sys.stderr)
+        return 2
+    problems = list_problems(path, text, kind)
+    for problem in problems:
+        print(problem)
+    return 1 if problems else 0
+
+
+def read_doc_kind(text):
+    first_line = text.lstrip().split("\n", 1)[0]
+    match = DOC_KIND.match(first_line)
+    return match.group(1).lower() if match else None
+
+
+def list_problems(path, text, doc_kind):
+    lines = text.splitlines()
+    problems = []
+    declared_ids = set()
+    for entry in criterion_grammar.read_entries(text):
+        if entry.kind == "legacy":
+            continue
+        found = list_entry_problems(entry, entry_block(lines, entry), doc_kind)
+        if entry.id in declared_ids:
+            found.append("declared twice")
+        declared_ids.add(entry.id)
+        problems += [f"{path}:{entry.line}: {entry.id}: {problem}" for problem in found]
+    return problems
+
+
+def entry_block(lines, entry):
+    """Return the entry's own lines, up to the next heading."""
+    block = []
+    for line in lines[entry.line:]:
+        if ANY_HEADING.match(line):
+            break
+        block.append(line)
+    return block
+
+
+def list_entry_problems(entry, block, doc_kind):
+    problems = []
+    if doc_kind == "spec" and entry.kind == "delivery":
+        problems.append("a spec declares no delivery criterion")
+    if not entry.title:
+        problems.append("lacks its title")
+    if not any(line.strip() == "<details>" for line in block):
+        problems.append("scenario is not collapsed in a details block")
+    problems += [f"lacks its {word.capitalize()}" for word in SCENARIO_WORDS if not getattr(entry.scenario, word)]
+    if not entry.proofs:
+        problems.append("lacks its Proofs tree")
+    for leaf in entry.proofs:
+        problems += list_leaf_problems(leaf)
+    return problems
+
+
+def list_leaf_problems(leaf):
+    problems = []
+    if leaf.step is None:
+        problems.append(f"Proofs leaf names no step on the {FIRST_STEP} to {LAST_STEP} proof scale: {leaf.text}")
+    elif not FIRST_STEP <= leaf.step <= LAST_STEP:
+        problems.append(f"Proofs leaf step {leaf.step} is outside {FIRST_STEP} to {LAST_STEP}: {leaf.text}")
+    if leaf.after_deploy:
+        problems += list_after_deploy_problems(leaf)
+    elif not leaf.why:
+        problems.append(f"Proofs leaf gives no why: {leaf.text}")
+    return problems
+
+
+def list_after_deploy_problems(leaf):
+    problems = []
+    if leaf.step != AFTER_DEPLOY_STEP:
+        problems.append(f"after-deploy leaf sits at step {AFTER_DEPLOY_STEP}, not step {leaf.step}: {leaf.text}")
+    if not leaf.why:
+        problems.append(f"after-deploy leaf names no who and when: {leaf.text}")
+    return problems
 
 
 if __name__ == "__main__":
