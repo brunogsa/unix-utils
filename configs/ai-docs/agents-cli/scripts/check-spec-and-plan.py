@@ -32,9 +32,10 @@ def run_coverage(*, scripts, documents, bad_usage):
     for document in documents:
         if not Path(document).is_file():
             bad_usage(f"file not found: {document}")
-    checks = [[scripts / "check-test-distribution.py", documents[0]]]
-    if len(documents) == 2:
-        checks.append([scripts / "check-ac-coverage.py", *documents])
+    checks = [
+        [scripts / "check-test-distribution.py", documents[0]],
+        [scripts / "check-ac-coverage.py", *documents],
+    ]
     status = 0
     for check in checks:
         try:
