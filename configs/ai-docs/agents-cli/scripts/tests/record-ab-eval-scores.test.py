@@ -301,7 +301,7 @@ def record_main():
 
 class TestScoreRecording:
     def test_preserves_perfect_comprehension_with_zero_reader_effort(self, tmp_path, capsys, record_main):
-        pack = write_pack(tmp_path, comprehension_text="## Accuracy\nX: 9/9\nY: 0/8\n")
+        pack = write_pack(tmp_path, comprehension_text="## Accuracy\nX: 1/1\nY: 0/8\n")
         verdict = write_verdict(tmp_path, "verdict.md", VERDICT_WITH_NO_FINDINGS)
         efforts = ("X-1=0,0", "X-2=51907,42", "Y-1=39554,28", "Y-2=61022,49")
 
@@ -311,14 +311,17 @@ class TestScoreRecording:
         assert captured.out == f"{pack / 'scores.json'}\n"
         assert captured.err == ""
         scores = read_scores(pack)
-        assert scores["X"]["comprehension_correct"] == scores["X"]["comprehension_total"] == 9
+        assert scores["X"]["comprehension_correct"] == scores["X"]["comprehension_total"] == 1
         assert scores["X"]["readers"] == [{"tokens": 0, "tool_calls": 0}, {"tokens": 51907, "tool_calls": 42}]
         assert scores["Y"]["comprehension_correct"] == 0
         assert scores["Y"]["comprehension_total"] == 8
 
     @pytest.mark.parametrize("accuracy, diagnostic", [
-        pytest.param("X: 9/9\nY: five of eight\n", "must read '<correct>/<total>'", id="malformed"),
+        pytest.param("X: 9/9\nY: five of eight\n", "'Y: five of eight' must read", id="malformed"),
         pytest.param("X: 9/9\nY: 5/8\nY: 4/8\n", "must appear once", id="repeated"),
+        pytest.param("X: 9/9\n", "missing line 'Y: <correct>/<total>'", id="missing"),
+        pytest.param("X: 9/9\nY: 9/8\n", "'Y: 9/8' must have a total above 0", id="more-correct-than-total"),
+        pytest.param("X: 9/9\nY: 0/0\n", "'Y: 0/0' must have a total above 0", id="zero-total"),
     ])
     def test_rejects_an_unusable_comprehension_reply(self, tmp_path, capsys, record_main, accuracy, diagnostic):
         pack = write_pack(tmp_path, comprehension_text=accuracy)
@@ -330,6 +333,67 @@ class TestScoreRecording:
         assert captured.out == ""
         assert str(pack / "comprehension.md") in captured.err
         assert diagnostic in captured.err
+        assert not (pack / "scores.json").exists()
+
+    @pytest.mark.parametrize("scores_text, diagnostic", [
+        pytest.param(
+            SCORES_TEXT.replace("Y loyalty: 2\n", ""),
+            "missing line 'Y loyalty: <0-3>'",
+            id="missing-loyalty",
+        ),
+        pytest.param(
+            f"{SCORES_TEXT}\nX coverage: 1\n",
+            "'X coverage' must appear once",
+            id="duplicate-coverage",
+        ),
+        pytest.param(
+            SCORES_TEXT.replace("X loyalty: 3", "X loyalty: 4"),
+            "'X loyalty' must be 0-3; got 'X loyalty: 4'",
+            id="out-of-range-loyalty",
+        ),
+    ])
+    def test_refuses_an_incomplete_or_invalid_judge_score(self, tmp_path, capsys, record_main, scores_text, diagnostic):
+        pack = write_pack(tmp_path, scores_text=scores_text)
+        verdict = write_verdict(tmp_path, "verdict.md", VERDICT_WITH_NO_FINDINGS)
+
+        assert record_main(record_arguments(pack, verdict, verdict)) == 1
+
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert f"{pack / 'scores.md'}: {diagnostic}" in captured.err
+        assert not (pack / "scores.json").exists()
+
+    def test_records_only_numbered_findings_between_verdict_sections(self, tmp_path, record_main):
+        pack = write_pack(tmp_path)
+        verdict = write_verdict(tmp_path, "verdict.md", (
+            "## Tooling\n"
+            "### 1. [Nit] Missing timing receipt\n"
+            "## Findings\n"
+            "### 2. [Important] Partial shipment may duplicate allocation\n"
+            "### [Nit] Editorial note\n"
+            "## Dropped\n"
+            "### 3. [Important] Already verified by the receipt\n"
+        ))
+        empty_verdict = write_verdict(tmp_path, "empty-verdict.md", VERDICT_WITH_NO_FINDINGS)
+
+        assert record_main(record_arguments(pack, verdict, empty_verdict)) == 0
+
+        scores = read_scores(pack)
+        assert (scores["X"]["coverage"], scores["X"]["loyalty"]) == (2, 3)
+        assert (scores["Y"]["coverage"], scores["Y"]["loyalty"]) == (1, 2)
+        assert (scores["X"]["important"], scores["X"]["nit"]) == (1, 0)
+        assert (scores["Y"]["important"], scores["Y"]["nit"]) == (0, 0)
+
+    def test_refuses_a_verdict_without_a_findings_section(self, tmp_path, capsys, record_main):
+        pack = write_pack(tmp_path)
+        verdict = write_verdict(tmp_path, "verdict.md", "## Tooling\n### 1. [Nit] Missing timing receipt\n")
+        empty_verdict = write_verdict(tmp_path, "empty-verdict.md", VERDICT_WITH_NO_FINDINGS)
+
+        assert record_main(record_arguments(pack, empty_verdict, verdict)) == 1
+
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert f"{verdict}: no '## Findings' section" in captured.err
         assert not (pack / "scores.json").exists()
 
     def test_reports_a_missing_verdict_path(self, tmp_path, capsys, record_main):
@@ -423,3 +487,17 @@ class TestScoreRecording:
         assert f"{output}: cannot write:" in captured.err
         assert output.readlink() == destination
         assert not destination.exists()
+
+    def test_refuses_to_replace_an_existing_blind_score_record(self, tmp_path, capsys, record_main):
+        pack = write_pack(tmp_path)
+        output = pack / "scores.json"
+        recorded = '{"X": {"coverage": 3}, "Y": {"coverage": 1}}\n'
+        output.write_text(recorded)
+        verdict = write_verdict(tmp_path, "verdict.md", VERDICT_WITH_NO_FINDINGS)
+
+        assert record_main(record_arguments(pack, verdict, verdict)) == 1
+
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert f"{output} already exists; scores are recorded once" in captured.err
+        assert output.read_text() == recorded
