@@ -517,6 +517,20 @@ class TestCaptureScriptBehaviorCorner(_TempDirTestCase):
 
 
 class TestCaptureScriptBehaviorFailure(_TempDirTestCase):
+    def _capture_golden_then_prepare_rewrite(self, original, rewrite):
+        script = self.tmp_path / "toy.sh"
+        script.write_text(original)
+        table = _write_table(self.tmp_path / "table.json", [
+            {"name": "only-row", "argv": [str(script)]},
+        ])
+        captured = self.tmp_path / "captured.json"
+        result = _run_in_process(
+            "capture", "--script", "/bin/sh", "--table", str(table), "--json-out", str(captured),
+        )
+        self.assertEqual(result.returncode, 0, msg=result.stderr)
+        script.write_text(rewrite)
+        return captured
+
     def test_should_fail_comparison_when_an_unmasked_value_legitimately_differs_between_captures(self):
         expected = self.tmp_path / "expected.json"
         actual = self.tmp_path / "actual.json"
@@ -540,50 +554,24 @@ class TestCaptureScriptBehaviorFailure(_TempDirTestCase):
         self.assertIn("stdout", payload["diff"])
 
     def test_should_fail_a_row_whose_streams_and_exit_code_match_but_whose_fixture_post_state_diverges(self):
-        original = _write_executable(self.tmp_path / "original.sh", (
-            "#!/bin/sh\necho ok\nprintf v1 > state.txt\nexit 0\n"
-        ))
-        table = _write_table(self.tmp_path / "table.json", [
-            {"name": "only-row", "argv": [], "stdin": "", "branch": None,
-             "fixture_files": {}, "git_init": False},
-        ])
-        captured = self.tmp_path / "captured.json"
-        first = _run("capture", "--script", str(original), "--table", str(table), "--json-out", str(captured))
-        self.assertEqual(first.returncode, 0, msg=first.stderr)
-
-        # Same stdout/stderr/exit code, but writes different
-        # fixture content - the old 3-tuple comparison this
-        # harness replaces would have missed this entirely.
-        rewrite = _write_executable(self.tmp_path / "rewrite.sh", (
-            "#!/bin/sh\necho ok\nprintf v2 > state.txt\nexit 0\n"
-        ))
+        captured = self._capture_golden_then_prepare_rewrite(
+            "echo ok\nprintf v1 > state.txt\nexit 0\n",
+            "echo ok\nprintf v2 > state.txt\nexit 0\n",
+        )
         recapture_out = self.tmp_path / "recaptured.json"
 
-        result = _run_in_process("capture", "--script", str(rewrite), "--table", str(captured),
+        result = _run_in_process("capture", "--script", "/bin/sh", "--table", str(captured),
                                  "--json-out", str(recapture_out))
 
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("post_state", result.stderr)
 
     def test_should_reject_a_diverging_row_that_carries_no_divergence_comment_naming_the_change(self):
-        original = _write_executable(self.tmp_path / "original.sh", (
-            "#!/bin/sh\necho ok\nexit 0\n"
-        ))
-        table = _write_table(self.tmp_path / "table.json", [
-            {"name": "only-row", "argv": [], "stdin": "", "branch": None,
-             "fixture_files": {}, "git_init": False},
-        ])
-        captured = self.tmp_path / "captured.json"
-        first = _run("capture", "--script", str(original), "--table", str(table), "--json-out", str(captured))
-        self.assertEqual(first.returncode, 0, msg=first.stderr)
-
-        rewrite = _write_executable(self.tmp_path / "rewrite.sh", (
-            "#!/bin/sh\necho changed\nexit 0\n"
-        ))
+        captured = self._capture_golden_then_prepare_rewrite("echo ok\nexit 0\n", "echo changed\nexit 0\n")
         recapture_out = self.tmp_path / "recaptured.json"
         emitted = self.tmp_path / "recaptured.test.py"
 
-        result = _run_in_process("capture", "--script", str(rewrite), "--table", str(captured),
+        result = _run_in_process("capture", "--script", "/bin/sh", "--table", str(captured),
                                  "--json-out", str(recapture_out), "--out", str(emitted))
 
         self.assertNotEqual(result.returncode, 0)
@@ -596,30 +584,16 @@ class TestCaptureScriptBehaviorFailure(_TempDirTestCase):
         self.assertEqual(unchanged["expected_stdout"], "ok\n")
 
     def test_should_accept_a_diverging_row_that_carries_a_divergence_comment_naming_the_change(self):
-        original = _write_executable(self.tmp_path / "original.sh", (
-            "#!/bin/sh\necho ok\nexit 0\n"
-        ))
-        table = _write_table(self.tmp_path / "table.json", [
-            {"name": "only-row", "argv": [], "stdin": "", "branch": None,
-             "fixture_files": {}, "git_init": False},
-        ])
-        captured = self.tmp_path / "captured.json"
-        first = _run("capture", "--script", str(original), "--table", str(table), "--json-out", str(captured))
-        self.assertEqual(first.returncode, 0, msg=first.stderr)
+        captured = self._capture_golden_then_prepare_rewrite("echo ok\nexit 0\n", "echo changed\nexit 0\n")
 
-        # A human amends the checked-in table with the accepted
-        # reason.
         payload = json.loads(captured.read_text())
         payload["rows"][0]["divergence"] = "greeting message rewritten for clarity"
         captured.write_text(json.dumps(payload))
 
-        rewrite = _write_executable(self.tmp_path / "rewrite.sh", (
-            "#!/bin/sh\necho changed\nexit 0\n"
-        ))
         recapture_out = self.tmp_path / "recaptured.json"
         emitted = self.tmp_path / "recaptured.test.py"
 
-        result = _run_in_process("capture", "--script", str(rewrite), "--table", str(captured),
+        result = _run_in_process("capture", "--script", "/bin/sh", "--table", str(captured),
                                  "--json-out", str(recapture_out), "--out", str(emitted))
 
         self.assertEqual(result.returncode, 0, msg=result.stderr)
