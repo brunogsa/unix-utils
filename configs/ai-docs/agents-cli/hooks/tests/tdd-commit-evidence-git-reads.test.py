@@ -39,6 +39,18 @@ def test_only_shell_free_reads_are_classified_with_their_target_repositories(git
     assert git_reads.get_lone_reads("git diff --output=patch.txt", str(tmp_path)) is None
 
 
+@pytest.mark.parametrize(
+    ("command", "uses_current_directory"),
+    [
+        ("git -C project log", False),
+        ("git -C project log && git status", True),
+        ("git status && git -C project log", True),
+    ],
+)
+def test_identifies_when_a_step_runs_git_in_the_current_directory(git_reads, command, uses_current_directory):
+    assert git_reads.runs_git_in_cwd(command) is uses_current_directory
+
+
 @pytest.mark.parametrize("command", ["", "git", "git status # notes", "printf status", "git -C", "git log '*.py'"])
 def test_incomplete_or_unrelated_commands_are_not_proven_git_reads(git_reads, command):
     assert git_reads.get_lone_reads(command, None) is None
@@ -132,9 +144,19 @@ def test_worktree_target_rejects_a_symlink_in_any_path_component(git_reads, tmp_
     repo.mkdir()
     (tmp_path / "checkout").mkdir()
     (repo / "link").symlink_to(tmp_path / "checkout", target_is_directory=True)
+    (tmp_path / "alias").symlink_to(tmp_path / "checkout", target_is_directory=True)
 
     assert git_reads.passes_through_link(str(repo), "link/nested") is True
+    assert git_reads.passes_through_link(str(repo), "../alias/nested") is True
     assert git_reads.passes_through_link(str(repo), "../checkout/nested") is False
+
+
+def test_any_executable_hook_marks_the_hooks_directory_active(git_reads, tmp_path):
+    assert git_reads.has_active_hook(tmp_path) is False
+
+    (tmp_path / "post-index-change").touch(mode=0o755)
+
+    assert git_reads.has_active_hook(tmp_path) is True
 
 
 @pytest.mark.parametrize(
@@ -220,6 +242,21 @@ def test_reads_in_another_repository_check_its_configuration(git_reads, monkeypa
 
     assert git_reads.is_no_commit_call("git -C project log", len("git"), str(tmp_path)) is is_safe
     assert git_reads.is_no_commit_call("git -C project add file.py", len("git"), str(tmp_path)) is False
+
+
+def test_read_check_refuses_when_git_cannot_identify_the_repository(git_reads, monkeypatch, tmp_path):
+    responses = {
+        ("config", "-z", "--get-regexp", "."): CompletedProcess([], 0, "user.name\nTest User\0"),
+        ("rev-parse", "--git-common-dir"): CompletedProcess([], 128, ""),
+    }
+
+    def run(directory, *arguments):
+        assert directory == str(tmp_path / "project")
+        return responses[arguments]
+
+    monkeypatch.setattr(git_reads, "run_git", run)
+
+    assert git_reads.is_no_commit_call("git -C project log", len("git"), str(tmp_path)) is False
 
 
 def test_submodule_metadata_must_be_under_its_superprojects_git_directory(git_reads, monkeypatch, tmp_path):
