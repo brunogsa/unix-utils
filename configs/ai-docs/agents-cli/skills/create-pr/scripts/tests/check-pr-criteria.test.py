@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import subprocess
 import sys
@@ -7,6 +8,13 @@ import pytest
 
 
 SCRIPT = Path(__file__).resolve().parent.parent / "check-pr-criteria.py"
+CLI_SCRIPT = SCRIPT.parent.parent / SCRIPT.name if SCRIPT.parent.name == "mutants" else SCRIPT
+SCRIPT_SPEC = importlib.util.spec_from_file_location("check-pr-criteria", SCRIPT)
+if SCRIPT_SPEC is None or SCRIPT_SPEC.loader is None:
+    raise ImportError(f"cannot load {SCRIPT}")
+CHECK_PR_CRITERIA = importlib.util.module_from_spec(SCRIPT_SPEC)
+CHECK_PR_CRITERIA.__file__ = str(CLI_SCRIPT)
+SCRIPT_SPEC.loader.exec_module(CHECK_PR_CRITERIA)
 
 CRITERIA = {
     "UTAC-1": "Operator sees the school list sorted by name",
@@ -76,15 +84,11 @@ def docs(tmp_path):
 
 
 @pytest.fixture
-def run(child_process_env):
+def run(capsys):
     def check(*args):
-        result = subprocess.run(
-            [sys.executable, str(SCRIPT), *map(str, args)],
-            capture_output=True,
-            encoding="utf-8",
-            env=child_process_env({"PYTHONUTF8": "1"}),
-        )
-        return result.returncode, result.stdout, result.stderr
+        status = CHECK_PR_CRITERIA.main(list(map(str, args)))
+        stdout, stderr = capsys.readouterr()
+        return status, stdout, stderr
 
     return check
 
@@ -351,10 +355,22 @@ class TestCheckBody:
 
 @pytest.mark.parametrize(
     "args",
-    [(), ("nope",), ("list", "only-plan"), ("validate",), ("check-body", "a", "b")],
+    [("nope",), ("list", "only-plan"), ("validate",), ("check-body", "a", "b")],
 )
 def test_exits_2_with_usage_on_an_unknown_subcommand_or_wrong_argument_count(args, run):
     status, _, stderr = run(*args)
 
     assert status == 2
     assert "usage: check-pr-criteria.py" in stderr
+
+
+def test_cli_exits_2_with_usage_when_no_subcommand_is_given(child_process_env):
+    result = subprocess.run(
+        [sys.executable, str(CLI_SCRIPT)],
+        capture_output=True,
+        encoding="utf-8",
+        env=child_process_env({"PYTHONUTF8": "1"}),
+    )
+
+    assert result.returncode == 2
+    assert "usage: check-pr-criteria.py" in result.stderr

@@ -1,11 +1,22 @@
 """Tests for trace-tac.py (traces each user or delivery criterion to
 its PR, tasks and tests)."""
+import importlib.util
 import json
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
 
 SCRIPT = Path(__file__).resolve().parent.parent / "trace-tac.py"
+CLI_SCRIPT = SCRIPT.parent.parent / SCRIPT.name if SCRIPT.parent.name == "mutants" else SCRIPT
+SCRIPT_SPEC = importlib.util.spec_from_file_location("trace-tac", SCRIPT)
+if SCRIPT_SPEC is None or SCRIPT_SPEC.loader is None:
+    raise ImportError(f"cannot load {SCRIPT}")
+TRACE_TAC = importlib.util.module_from_spec(SCRIPT_SPEC)
+TRACE_TAC.__file__ = str(CLI_SCRIPT)
+SCRIPT_SPEC.loader.exec_module(TRACE_TAC)
 
 SPEC = """# Spec: Widget export
 
@@ -145,11 +156,17 @@ def build_stacked_repo(tmp_path):
     return spec, plan, repo
 
 
-def run(*args):
-    return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True)
+@pytest.fixture
+def run(capsys):
+    def trace(*args):
+        status = TRACE_TAC.main(list(map(str, args)))
+        stdout, stderr = capsys.readouterr()
+        return SimpleNamespace(returncode=status, stdout=stdout, stderr=stderr)
+
+    return trace
 
 
-def test_traces_a_delivery_criterion_to_the_pr_and_tests_that_cover_it(tmp_path):
+def test_traces_a_delivery_criterion_to_the_pr_and_tests_that_cover_it(tmp_path, run):
     spec, plan, repo = build_stacked_repo(tmp_path)
     write_file(repo, "tests/row-cap.test.ts", 'it("DTAC-1 reads the row cap from one constant", () => {});\n')
 
@@ -166,7 +183,7 @@ def test_traces_a_delivery_criterion_to_the_pr_and_tests_that_cover_it(tmp_path)
     assert result.returncode == 0
 
 
-def test_traces_a_delivery_criterion_under_its_title_from_the_plan(tmp_path):
+def test_traces_a_delivery_criterion_under_its_title_from_the_plan(tmp_path, run):
     spec, plan, repo = build_stacked_repo(tmp_path)
     write_file(repo, "tests/row-cap.test.ts", f'it("{DELIVERY_TITLE}", () => {{}});\n')
 
@@ -179,7 +196,7 @@ def test_traces_a_delivery_criterion_under_its_title_from_the_plan(tmp_path):
     assert result.returncode == 1
 
 
-def test_traces_a_plan_only_plans_criteria_with_no_spec_argument(tmp_path):
+def test_traces_a_plan_only_plans_criteria_with_no_spec_argument(tmp_path, run):
     plan = write_plan(tmp_path, pr_breakdown=STACKED_BREAKDOWN)
     repo = tmp_path / "repo"
     write_file(repo, "tests/export.test.ts", f'it("{STREAM_TEST_TITLE}", () => {{}});\n')
@@ -197,7 +214,7 @@ def test_traces_a_plan_only_plans_criteria_with_no_spec_argument(tmp_path):
     assert result.returncode == 0
 
 
-def test_traces_every_user_criterion_to_its_pr_tasks_and_tests_listing_uncovered_first(tmp_path):
+def test_traces_every_user_criterion_to_its_pr_tasks_and_tests_listing_uncovered_first(tmp_path, run):
     spec, plan, repo = build_stacked_repo(tmp_path)
 
     result = run(spec, plan, "--repo", repo)
@@ -228,7 +245,7 @@ def test_traces_every_user_criterion_to_its_pr_tasks_and_tests_listing_uncovered
     assert result.returncode == 1
 
 
-def test_a_single_pr_plan_maps_every_criterion_to_pr_1(tmp_path):
+def test_a_single_pr_plan_maps_every_criterion_to_pr_1(tmp_path, run):
     plan = write_plan(tmp_path, pr_breakdown="Single PR.")
     repo = tmp_path / "repo"
     write_file(repo, "export.test.js", f'test("{STREAM_TEST_TITLE}", () => {{}});\n')
@@ -246,7 +263,7 @@ def test_a_single_pr_plan_maps_every_criterion_to_pr_1(tmp_path):
     assert result.returncode == 0
 
 
-def test_a_leaf_planned_under_one_criterion_does_not_prove_another(tmp_path):
+def test_a_leaf_planned_under_one_criterion_does_not_prove_another(tmp_path, run):
     plan = write_plan(tmp_path, pr_breakdown=STACKED_BREAKDOWN)
     repo = tmp_path / "repo"
     write_file(repo, "export.test.js", f'test("{CAP_TEST_TITLE}", () => {{}});\n')
@@ -257,7 +274,7 @@ def test_a_leaf_planned_under_one_criterion_does_not_prove_another(tmp_path):
     assert statuses == {"UTAC-1": "uncovered", "UTAC-2": "uncovered", "UTAC-3": "covered", "DTAC-1": "uncovered"}
 
 
-def test_exits_1_when_the_one_selected_tac_has_no_test(tmp_path):
+def test_exits_1_when_the_one_selected_tac_has_no_test(tmp_path, run):
     spec, plan, repo = build_stacked_repo(tmp_path)
 
     result = run(spec, plan, "--repo", repo, "--tac", "UTAC-3")
@@ -266,7 +283,7 @@ def test_exits_1_when_the_one_selected_tac_has_no_test(tmp_path):
     assert result.returncode == 1
 
 
-def test_exits_1_when_the_selected_tac_is_not_in_the_spec(tmp_path):
+def test_exits_1_when_the_selected_tac_is_not_in_the_spec(tmp_path, run):
     spec, plan, repo = build_stacked_repo(tmp_path)
 
     result = run(spec, plan, "--repo", repo, "--tac", "UTAC-9")
@@ -275,7 +292,7 @@ def test_exits_1_when_the_selected_tac_is_not_in_the_spec(tmp_path):
     assert "UTAC-9" in result.stderr
 
 
-def test_exits_1_naming_a_missing_plan(tmp_path):
+def test_exits_1_naming_a_missing_plan(tmp_path, run):
     spec, _, repo = build_stacked_repo(tmp_path)
     missing_plan = tmp_path / "plan_missing.md"
 
@@ -285,7 +302,7 @@ def test_exits_1_naming_a_missing_plan(tmp_path):
     assert str(missing_plan) in result.stderr
 
 
-def test_exits_1_naming_the_automated_tests_trees_when_the_plan_has_an_unclosed_fence(tmp_path):
+def test_exits_1_naming_the_automated_tests_trees_when_the_plan_has_an_unclosed_fence(tmp_path, run):
     plan = write_plan(tmp_path, pr_breakdown=STACKED_BREAKDOWN)
     plan.write_text(plan.read_text(encoding="utf-8") + "\n```\nunclosed\n", encoding="utf-8")
 
@@ -296,9 +313,20 @@ def test_exits_1_naming_the_automated_tests_trees_when_the_plan_has_an_unclosed_
     assert "Test Design" not in result.stderr
 
 
-def test_exits_2_on_a_usage_error(tmp_path):
+def test_exits_2_on_a_usage_error(tmp_path, run):
     spec, plan, _ = build_stacked_repo(tmp_path)
 
-    assert run().returncode == 2
     assert run(spec, plan, "--tac").returncode == 2
     assert run(spec, plan, "--unknown").returncode == 2
+
+
+def test_cli_exits_2_with_usage_when_no_plan_is_given(child_process_env):
+    result = subprocess.run(
+        [sys.executable, str(CLI_SCRIPT)],
+        capture_output=True,
+        encoding="utf-8",
+        env=child_process_env({"PYTHONUTF8": "1"}),
+    )
+
+    assert result.returncode == 2
+    assert "usage: trace-tac.py" in result.stderr
