@@ -9,6 +9,9 @@ probes/conftest.py.
 import json
 import os
 import re
+import subprocess
+import sys
+from unittest.mock import Mock, call
 
 import probe_codex_phase2 as phase2
 import probe_codex_session_hooks as hooks
@@ -38,6 +41,38 @@ def test_should_name_both_halves_of_the_handoff_marker_in_the_prompt():
 
     assert word in prompt
     assert nonce in prompt
+
+
+def test_should_launch_and_wait_in_the_new_handoff_window(tmp_path, monkeypatch):
+    prompt, marker = "Print the handoff marker.", "HANDOFF_1234abcd"
+    monkeypatch.setattr(phase2, "handoff_prompt", lambda: (prompt, marker))
+    run = Mock(side_effect=[
+        subprocess.CompletedProcess([], 0, stdout="@1\n"),
+        subprocess.CompletedProcess([], 0, stdout="", stderr=""),
+        subprocess.CompletedProcess([], 0, stdout="@1\n@2\n"),
+        subprocess.CompletedProcess([], 0, stdout="claude\n"),
+        subprocess.CompletedProcess([], 0),
+    ])
+    wait = Mock(return_value=marker)
+    monkeypatch.setattr(phase2.subprocess, "run", run)
+    monkeypatch.setattr(phase2, "wait_for_pane_text", wait)
+
+    phase2.run_handoff_to("claude", tmp_path)
+
+    prompt_file = tmp_path / "prompt.md"
+    assert prompt_file.read_text() == prompt
+    assert run.call_args_list == [
+        call(["tmux", "list-windows", "-a", "-F", "#{window_id}"],
+             capture_output=True, text=True),
+        call([sys.executable, str(phase2.LATERAL_SESSION), "--tool", "claude",
+              str(tmp_path), str(prompt_file)], capture_output=True, text=True, timeout=60),
+        call(["tmux", "list-windows", "-a", "-F", "#{window_id}"],
+             capture_output=True, text=True),
+        call(["tmux", "display-message", "-p", "-t", "@2", "#{pane_start_command}"],
+             capture_output=True, text=True),
+        call(["tmux", "kill-window", "-t", "@2"], check=False),
+    ]
+    wait.assert_called_once_with("@2", marker, phase2.EXEC_TIMEOUT_SECONDS)
 
 
 # Session-hook probes.
