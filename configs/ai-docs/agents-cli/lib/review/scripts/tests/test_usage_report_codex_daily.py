@@ -397,10 +397,12 @@ def rollout_with_partial_tail(tmp_path):
 
 
 def test_rejects_an_incomplete_rollout_tail_by_default(rollout_with_partial_tail):
-    with pytest.raises(CodexLayoutError, match="last rollout record is incomplete") as error:
+    with pytest.raises(CodexLayoutError) as error:
         read_rollout(rollout_with_partial_tail)
 
-    assert str(rollout_with_partial_tail) in str(error.value)
+    assert str(error.value) == (
+        f"unknown Codex rollout layout in {rollout_with_partial_tail}: last rollout record is incomplete"
+    )
 
 
 def test_live_rollout_preserves_complete_usage_before_an_incomplete_tail(rollout_with_partial_tail):
@@ -577,7 +579,7 @@ def test_retains_usage_from_a_rollout_modified_at_the_cutoff(tmp_path):
     assert [usage.tokens["total_tokens"] for usage in rollouts["main"].usage] == [130]
 
 
-def test_scan_preserves_archive_start_and_continues_after_a_corrupt_rollout(tmp_path):
+def test_scan_preserves_archive_start_and_continues_after_a_corrupt_rollout(tmp_path, monkeypatch):
     sessions = tmp_path / "sessions"
     start = DAY + "T13:00:00"
     archive_day = "2026-11-27"
@@ -593,6 +595,8 @@ def test_scan_preserves_archive_start_and_continues_after_a_corrupt_rollout(tmp_
     os.utime(broken, (cutoff, cutoff))
     os.utime(current, (cutoff, cutoff))
     os.utime(archive, (cutoff - 1, cutoff - 1))
+    paths_by_root = {sessions: [broken, current], archive.parent: [archive]}
+    monkeypatch.setattr(rollouts, "iter_rollout_paths", paths_by_root.__getitem__)
 
     found, first_day, problems, projection_error = scan_rollouts(sessions, cutoff)
 
