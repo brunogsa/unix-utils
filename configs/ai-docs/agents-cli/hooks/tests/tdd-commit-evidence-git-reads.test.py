@@ -125,3 +125,53 @@ def test_submodule_metadata_must_be_under_its_superprojects_git_directory(git_re
 
     assert git_reads.has_dot_git_dir(str(submodule)) is True
     assert git_reads.sits_in_superproject_git_dir(str(submodule), superproject / "outside") is False
+
+
+@pytest.mark.parametrize("failure", ["no response", "failed response", "empty path", "missing common dir"])
+def test_unavailable_superproject_metadata_cannot_prove_the_git_directory(git_reads, monkeypatch, tmp_path, failure):
+    superproject = tmp_path / "project"
+    submodule = superproject / "child"
+    responses = {
+        "no response": None,
+        "failed response": CompletedProcess([], 128, f"{superproject}\n"),
+        "empty path": CompletedProcess([], 0, "\n"),
+        "missing common dir": CompletedProcess([], 0, f"{superproject}\n"),
+    }
+
+    def run(repo, *arguments):
+        if arguments == ("rev-parse", "--show-superproject-working-tree"):
+            assert repo == str(submodule)
+            return responses[failure]
+        assert arguments == ("rev-parse", "--git-common-dir")
+        assert repo == str(superproject)
+        return None
+
+    monkeypatch.setattr(git_reads, "run_git", run)
+
+    assert git_reads.sits_in_superproject_git_dir(str(submodule), superproject / ".git" / "modules" / "child") is False
+
+
+@pytest.mark.parametrize(
+    ("committed", "current", "expected"),
+    [
+        (CompletedProcess([], 0, "abc\n"), CompletedProcess([], 0, "abc\n"), True),
+        (CompletedProcess([], 0, "abc\n"), CompletedProcess([], 0, "def\n"), False),
+        (CompletedProcess([], 1, "abc\n"), CompletedProcess([], 0, "abc\n"), False),
+        (CompletedProcess([], 0, "abc\n"), CompletedProcess([], 1, "abc\n"), False),
+        (None, CompletedProcess([], 0, "abc\n"), False),
+        (CompletedProcess([], 0, "abc\n"), None, False),
+    ],
+)
+def test_unchanged_scripts_require_two_successful_matching_digests(git_reads, monkeypatch, tmp_path, committed, current, expected):
+    responses = {
+        ("rev-parse", "--verify", "--quiet", "HEAD:./verify.py"): committed,
+        ("hash-object", "--no-filters", "--", "verify.py"): current,
+    }
+
+    def run(repo, *arguments):
+        assert repo == str(tmp_path)
+        return responses[arguments]
+
+    monkeypatch.setattr(git_reads, "run_git", run)
+
+    assert git_reads.is_committed_unchanged(tmp_path / "verify.py") is expected
