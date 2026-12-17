@@ -1160,14 +1160,21 @@ def test_should_keep_the_same_tasklist_after_the_workspace_changes(tmp_path, leg
         assert canonical.is_symlink() and canonical.samefile(original)
 
 
+@pytest.fixture
+def codex_config_dir(monkeypatch):
+    monkeypatch.syspath_prepend(str(SCRIPT.parent))
+    from quality_metrics.python_test_selection import checkout_scripts_dir
+
+    return checkout_scripts_dir().parent / "codex"
+
+
 @pytest.mark.parametrize("legacy", [False, True], ids=["new session", "resumed legacy session"])
-def test_should_prepare_the_session_scratchpad_before_the_first_turn(tmp_path, monkeypatch, legacy):
-    hooks_config = SCRIPT.parent.parent / "codex" / "hooks.json"
+def test_should_prepare_the_session_scratchpad_before_the_first_turn(tmp_path, legacy, codex_config_dir):
+    hooks_config = codex_config_dir / "hooks.json"
     startup_hooks = json.loads(hooks_config.read_text())["hooks"]["SessionStart"]
     commands = [hook["command"] for group in startup_hooks for hook in group["hooks"]]
     assert any(command.endswith("/scripts/codex_scratchpad.py --session-start") for command in commands)
 
-    monkeypatch.syspath_prepend(str(SCRIPT.parent))
     scratchpad = importlib.import_module("codex_scratchpad")
     root = tmp_path / "codex"
     original = root / "-original-workspace" / THREAD_ID / "scratchpad"
@@ -1186,8 +1193,8 @@ def test_should_prepare_the_session_scratchpad_before_the_first_turn(tmp_path, m
         assert (canonical / "notes.md").read_text(encoding="utf-8") == "## Findings\n"
 
 
-def test_should_forward_the_tmux_location_to_the_statusline_provider():
-    source_config = SCRIPT.parent.parent / "codex" / "config.toml"
+def test_should_forward_the_tmux_location_to_the_statusline_provider(codex_config_dir):
+    source_config = codex_config_dir / "config.toml"
     config = tomllib.loads(source_config.read_text(encoding="utf-8"))
 
     assert config["mcp_servers"]["harness-statusline"]["env_vars"] == ["TMUX", "TMUX_PANE"]
