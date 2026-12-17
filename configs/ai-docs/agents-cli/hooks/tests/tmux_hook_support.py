@@ -14,9 +14,9 @@ from pathlib import Path
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = HOOKS_DIR.parent / "scripts"
-sys.path.insert(0, str(SCRIPTS_DIR / "tests"))
+sys.path.insert(0, str(HOOKS_DIR.parent))
 
-from fake_tmux import FIRST_PANE, FakeTmux, install_stub, load, read_log, save
+from scripts.tests.fake_tmux import FIRST_PANE, FakeTmux, install_stub, load, read_log, save
 
 SYSTEM_PATH = "/usr/bin:/bin"
 FAKE_SOCKET = "/private/fake-tmux/default"
@@ -39,7 +39,7 @@ class HookRun:
         return json.loads(self.out)["hookSpecificOutput"]["additionalContext"]
 
 
-def in_tmux(pane=None, entrypoint="cli"):
+def in_tmux(pane=None, entrypoint: str | None = "cli"):
     """The variables a Claude started inside tmux carries;
     `pane` None leaves TMUX_PANE unset, as the Bash suites
     did."""
