@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import subprocess
 import sys
@@ -5,7 +6,13 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).parents[1] / "prepare-review-context.py"
+SCRIPTS = Path(__file__).resolve().parents[1]
+CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
+SCRIPT = SCRIPTS / "prepare-review-context.py"
+SPEC = importlib.util.spec_from_file_location("prepare-review-context", SCRIPT)
+assert SPEC is not None and SPEC.loader is not None
+prepare_review_context = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(prepare_review_context)
 
 
 def git(repo, *arguments):
@@ -35,17 +42,22 @@ def repository(tmp_path):
     return repo
 
 
-def run(repo, out_dir, base, start, reviewed, *flags):
-    return subprocess.run(
-        [sys.executable, str(SCRIPT), "--repo", str(repo), "--base-sha", base,
-         "--start-sha", start, "--reviewed-sha", reviewed, "--out-dir", str(out_dir), *flags],
-        text=True,
-        capture_output=True,
-        check=False,
-    )
+def review_arguments(repo, out_dir, base, start, reviewed, *flags):
+    return [str(SCRIPT), "--repo", str(repo), "--base-sha", base, "--start-sha", start,
+            "--reviewed-sha", reviewed, "--out-dir", str(out_dir), *flags]
 
 
-def test_should_pin_rereview_changes_and_preserve_both_instruction_scopes_when_a_file_moves(repository, tmp_path):
+@pytest.fixture
+def run_review(monkeypatch, capsys):
+    def run(*arguments):
+        monkeypatch.setattr(sys, "argv", review_arguments(*arguments))
+        exit_code = prepare_review_context.main()
+        return exit_code, capsys.readouterr().err
+
+    return run
+
+
+def test_should_pin_rereview_changes_and_preserve_both_instruction_scopes_when_a_file_moves(repository, tmp_path, run_review):
     repo = repository
     write(repo, "AGENTS.md", "Root instructions\n")
     (repo / "CLAUDE.md").symlink_to("AGENTS.md")
@@ -61,9 +73,9 @@ def test_should_pin_rereview_changes_and_preserve_both_instruction_scopes_when_a
     reviewed = commit(repo, "Rename within branch")
     out = tmp_path / "context"
 
-    result = run(repo, out, base, start, reviewed)
+    exit_code, stderr = run_review(repo, out, base, start, reviewed)
 
-    assert result.returncode == 0, result.stderr
+    assert exit_code == 0, stderr
     assert "R100\tfrom/file.txt\tto/file.txt" in (out / "changed-paths.txt").read_text()
     assert "rename from from/file.txt" in (out / "diff.patch").read_text()
     messages = (out / "commit-messages.txt").read_text()
@@ -83,7 +95,7 @@ def test_should_pin_rereview_changes_and_preserve_both_instruction_scopes_when_a
     assert context["working_tree"] is False
 
 
-def test_should_leave_an_explicit_empty_rule_inventory_and_ignore_configured_diff_programs(repository, tmp_path):
+def test_should_leave_an_explicit_empty_rule_inventory_and_ignore_configured_diff_programs(repository, tmp_path, run_review):
     repo = repository
     write(repo, ".gitattributes", "*.txt diff=review-hook\n")
     write(repo, "body.txt", "old value\n")
@@ -95,14 +107,14 @@ def test_should_leave_an_explicit_empty_rule_inventory_and_ignore_configured_dif
     git(repo, "config", "core.fsmonitor", "/no/such/fsmonitor")
     out = tmp_path / "context"
 
-    result = run(repo, out, base, base, reviewed)
+    exit_code, stderr = run_review(repo, out, base, base, reviewed)
 
-    assert result.returncode == 0, result.stderr
+    assert exit_code == 0, stderr
     assert "+new value" in (out / "diff.patch").read_text()
     assert "No applicable base instructions" in (out / "base-rules.md").read_text()
 
 
-def test_should_fail_before_publishing_readiness_when_an_applicable_base_link_is_unavailable(repository, tmp_path):
+def test_should_fail_before_publishing_readiness_when_an_applicable_base_link_is_unavailable(repository, tmp_path, run_review):
     repo = repository
     (repo / "AGENTS.md").symlink_to("missing/AGENTS.md")
     write(repo, "file.txt", "before\n")
@@ -111,10 +123,10 @@ def test_should_fail_before_publishing_readiness_when_an_applicable_base_link_is
     reviewed = commit(repo, "Review change")
     out = tmp_path / "context"
 
-    result = run(repo, out, base, base, reviewed)
+    exit_code, stderr = run_review(repo, out, base, base, reviewed)
 
-    assert result.returncode == 1
-    assert "AGENTS.md" in result.stderr
+    assert exit_code == 1
+    assert "AGENTS.md" in stderr
     assert not (out / "context.json").exists()
 
 
@@ -122,7 +134,7 @@ def test_should_fail_before_publishing_readiness_when_an_applicable_base_link_is
     pytest.param("/other-project/AGENTS.md", id="absolute"),
     pytest.param("AGENTS.md", id="cyclic"),
 ])
-def test_rejects_invalid_base_instruction_links_before_publishing_readiness(repository, tmp_path, target):
+def test_rejects_invalid_base_instruction_links_before_publishing_readiness(repository, tmp_path, target, run_review):
     repo = repository
     (repo / "AGENTS.md").symlink_to(target)
     write(repo, "file.txt", "before\n")
@@ -131,14 +143,14 @@ def test_rejects_invalid_base_instruction_links_before_publishing_readiness(repo
     reviewed = commit(repo, "Review change")
     out = tmp_path / "context"
 
-    result = run(repo, out, base, base, reviewed)
+    exit_code, stderr = run_review(repo, out, base, base, reviewed)
 
-    assert result.returncode == 1
-    assert f"Invalid base instruction link: AGENTS.md → {target}" in result.stderr
+    assert exit_code == 1
+    assert f"Invalid base instruction link: AGENTS.md → {target}" in stderr
     assert not (out / "context.json").exists()
 
 
-def test_should_fail_when_the_requested_reviewed_commit_no_longer_matches_head(repository, tmp_path):
+def test_should_fail_when_the_requested_reviewed_commit_no_longer_matches_head(repository, tmp_path, run_review):
     repo = repository
     write(repo, "file.txt", "before\n")
     base = commit(repo, "Base snapshot")
@@ -146,14 +158,14 @@ def test_should_fail_when_the_requested_reviewed_commit_no_longer_matches_head(r
     commit(repo, "Advance HEAD")
     out = tmp_path / "context"
 
-    result = run(repo, out, base, base, base)
+    exit_code, stderr = run_review(repo, out, base, base, base)
 
-    assert result.returncode == 1
-    assert "HEAD" in result.stderr
+    assert exit_code == 1
+    assert "HEAD" in stderr
     assert not (out / "context.json").exists()
 
 
-def test_should_include_tracked_working_changes_and_label_untracked_files_outside_scope(repository, tmp_path):
+def test_should_include_tracked_working_changes_and_label_untracked_files_outside_scope(repository, tmp_path, run_review):
     repo = repository
     write(repo, "file.txt", "committed\n")
     reviewed = commit(repo, "Base snapshot")
@@ -161,9 +173,9 @@ def test_should_include_tracked_working_changes_and_label_untracked_files_outsid
     write(repo, "untracked.txt", "untracked edit\n")
     out = tmp_path / "context"
 
-    result = run(repo, out, reviewed, reviewed, reviewed, "--working-tree")
+    exit_code, stderr = run_review(repo, out, reviewed, reviewed, reviewed, "--working-tree")
 
-    assert result.returncode == 0, result.stderr
+    assert exit_code == 0, stderr
     patch = (out / "diff.patch").read_text()
     assert "+tracked edit" in patch
     assert "untracked.txt" not in patch
@@ -172,7 +184,7 @@ def test_should_include_tracked_working_changes_and_label_untracked_files_outsid
     assert context["scope"] == "committed range and tracked working-tree changes"
 
 
-def test_should_exclude_imported_base_commits_during_rereview(repository, tmp_path):
+def test_should_exclude_imported_base_commits_during_rereview(repository, tmp_path, run_review):
     repo = repository
     write(repo, "base.txt", "before\n")
     base = commit(repo, "Base snapshot")
@@ -188,9 +200,9 @@ def test_should_exclude_imported_base_commits_during_rereview(repository, tmp_pa
     reviewed = git(repo, "rev-parse", "HEAD")
     out = tmp_path / "no-new-work"
 
-    result = run(repo, out, base, start, reviewed, "--exclude-through", base_tip)
+    exit_code, stderr = run_review(repo, out, base, start, reviewed, "--exclude-through", base_tip)
 
-    assert result.returncode == 0, result.stderr
+    assert exit_code == 0, stderr
     assert not json.loads((out / "context.json").read_text())["has_changes"]
     assert not (out / "changed-paths.txt").read_text()
     assert "Imported change" not in (out / "commit-messages.txt").read_text()
@@ -199,9 +211,9 @@ def test_should_exclude_imported_base_commits_during_rereview(repository, tmp_pa
     reviewed = commit(repo, "New work")
     out = tmp_path / "new-work"
 
-    result = run(repo, out, base, start, reviewed, "--exclude-through", base_tip)
+    exit_code, stderr = run_review(repo, out, base, start, reviewed, "--exclude-through", base_tip)
 
-    assert result.returncode == 0, result.stderr
+    assert exit_code == 0, stderr
     assert json.loads((out / "context.json").read_text())["has_changes"]
     patch = (out / "diff.patch").read_text()
     assert "+new value" in patch
@@ -209,7 +221,7 @@ def test_should_exclude_imported_base_commits_during_rereview(repository, tmp_pa
     assert (out / "changed-paths.txt").read_text() == "M\treviewed.txt\n"
 
 
-def test_should_keep_conflict_resolution_hunks_during_rereview(repository, tmp_path):
+def test_should_keep_conflict_resolution_hunks_during_rereview(repository, tmp_path, run_review):
     repo = repository
     write(repo, "shared.txt", "original\n")
     base = commit(repo, "Base snapshot")
@@ -227,15 +239,15 @@ def test_should_keep_conflict_resolution_hunks_during_rereview(repository, tmp_p
     reviewed = commit(repo, "Resolve conflict")
     out = tmp_path / "context"
 
-    result = run(repo, out, base, start, reviewed, "--exclude-through", base_tip)
+    exit_code, stderr = run_review(repo, out, base, start, reviewed, "--exclude-through", base_tip)
 
-    assert result.returncode == 0, result.stderr
+    assert exit_code == 0, stderr
     assert json.loads((out / "context.json").read_text())["has_changes"]
     assert "++resolved edit" in (out / "diff.patch").read_text()
     assert (out / "changed-paths.txt").read_text() == "MM\tshared.txt\n"
 
 
-def test_should_reuse_the_supplied_full_pr_patch_and_read_change_metadata_from_the_pinned_range(repository, tmp_path):
+def test_should_reuse_the_supplied_full_pr_patch_and_read_change_metadata_from_the_pinned_range(repository, tmp_path, run_review):
     repo = repository
     write(repo, "file.txt", "before\n")
     base = commit(repo, "Base snapshot")
@@ -246,9 +258,21 @@ def test_should_reuse_the_supplied_full_pr_patch_and_read_change_metadata_from_t
     supplied.write_bytes(patch)
     out = tmp_path / "context"
 
-    result = run(repo, out, base, base, reviewed, "--diff-file", str(supplied))
+    exit_code, stderr = run_review(repo, out, base, base, reviewed, "--diff-file", str(supplied))
 
-    assert result.returncode == 0, result.stderr
+    assert exit_code == 0, stderr
     assert (out / "diff.patch").read_bytes() == patch
     assert (out / "changed-paths.txt").read_text() == "M\tfile.txt\n"
     assert json.loads((out / "context.json").read_text())["supplied_diff"]
+
+
+def test_cli_describes_the_pinned_review_arguments():
+    result = subprocess.run(
+        [sys.executable, str(CHECKOUT_SCRIPTS / SCRIPT.name), "--help"],
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "--reviewed-sha" in result.stdout
+    assert "--out-dir" in result.stdout
