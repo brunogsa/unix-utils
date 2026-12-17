@@ -14,18 +14,24 @@ hook file or a rewording of the agent's path templates fails
 a test here instead of silently disabling the gate.
 """
 
+import importlib.util
 import json
 import os
 import re
 import subprocess
 import sys
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 HOOK = HOOKS_DIR / "check-tdd-green-coder-report-files.py"
-AGENT_FILE = HOOKS_DIR.parent / "agents" / "tdd-green-coder.md"
+CHECKOUT_HOOKS_DIR = HOOKS_DIR.parent if HOOKS_DIR.name == "mutants" else HOOKS_DIR
+CLI_HOOK = CHECKOUT_HOOKS_DIR / HOOK.name
+AGENT_FILE = CHECKOUT_HOOKS_DIR.parent / "agents" / "tdd-green-coder.md"
 
 RUN_LABEL = f"pytest-report-files-{os.getpid()}"
 CHECKLIST = Path(f"/tmp/tdd-green-coder_substeps_{RUN_LABEL}.md")
@@ -186,10 +192,22 @@ def assert_could_not_read_block(result):
 
 
 def run_hook(stdin_text):
-    """Run the hook through the interpreter, never a direct
-    exec, so macOS XProtect never scans it on first run."""
+    spec = importlib.util.spec_from_file_location("check-tdd-green-coder-report-files", HOOK)
+    assert spec is not None and spec.loader is not None
+    hook = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(hook)
+    with (
+        patch.object(sys, "stdin", StringIO(stdin_text)),
+        redirect_stdout(StringIO()) as stdout,
+        redirect_stderr(StringIO()) as stderr,
+    ):
+        status = hook.main()
+    return subprocess.CompletedProcess([str(HOOK)], status, stdout.getvalue(), stderr.getvalue())
+
+
+def run_hook_cli(stdin_text):
     return subprocess.run(
-        [sys.executable, str(HOOK)],
+        [sys.executable, str(CLI_HOOK)],
         input=stdin_text,
         capture_output=True,
         text=True,
@@ -211,6 +229,11 @@ class TestReportNamingBothRunFiles:
 
         assert result.stdout == ""
         assert result.returncode == 0
+
+    def test_should_let_the_stop_through_via_the_cli_when_both_run_files_exist(self, run_files):
+        result = run_hook_cli(json.dumps(payload(report(EVIDENCE, CHECKLIST))))
+
+        assert_let_through(result)
 
 
 class TestBlockedStops:
@@ -501,7 +524,7 @@ def run_stop_command(home, stdin_text):
 class TestAgentFileWiring:
     def test_should_block_through_the_frontmatter_command_when_home_links_this_repo_hooks(self, tmp_path):
         (tmp_path / ".claude").mkdir()
-        (tmp_path / ".claude" / "hooks").symlink_to(HOOKS_DIR)
+        (tmp_path / ".claude" / "hooks").symlink_to(CHECKOUT_HOOKS_DIR)
 
         result = run_stop_command(tmp_path, json.dumps(payload(report())))
 
