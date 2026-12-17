@@ -32,6 +32,7 @@ def snapshot_inputs(monkeypatch, tmp_path):
     }
     (tmp_path / "pr.json").write_text(json.dumps(pr))
     inputs = {
+        "local_patch": PATCH,
         "remote_pr": pr,
         "remote_patch": GITHUB_PATCH,
         "remote_files": FILES,
@@ -59,7 +60,7 @@ def snapshot_inputs(monkeypatch, tmp_path):
         if "--name-status" in args:
             return "M\0sample.txt\0"
         assert args[0] == "diff"
-        return PATCH
+        return inputs["local_patch"]
 
     monkeypatch.setitem(module, "github", github)
     monkeypatch.setitem(module, "git", git)
@@ -79,6 +80,16 @@ def test_accepts_matching_changed_lines_when_target_advances_without_changing_me
     assert (directory / "skipped-deleted.txt").read_text() == ""
     assert (directory / "skipped-binary.txt").read_text() == ""
     assert json.loads((directory / "snapshot.json").read_text()) == snapshot
+
+
+def test_accepts_matching_changed_lines_with_an_unterminated_final_context_line(snapshot_inputs):
+    module, directory, inputs = snapshot_inputs
+    inputs["local_patch"] += "\\ No newline at end of file\n"
+
+    snapshot = module["prepare"](REPOSITORY, 7, directory)
+
+    assert Path(snapshot["diff"]).read_text() == inputs["local_patch"]
+    assert (directory / "commentable-lines.txt").read_text() == "sample.txt:4\n"
 
 
 @pytest.mark.parametrize(
