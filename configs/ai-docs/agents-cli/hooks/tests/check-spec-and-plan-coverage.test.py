@@ -90,8 +90,8 @@ def run_gate_in_process(workspace, monkeypatch, capsys):
     spec.loader.exec_module(module)
     monkeypatch.setattr(module, "__file__", str(hook_copy(workspace, GATE.name)))
 
-    def run():
-        code = module.main([], stdin=io.BytesIO(b"{}"))
+    def run(stdin="{}"):
+        code = module.main([], stdin=io.BytesIO(stdin.encode()))
         output = capsys.readouterr()
         return subprocess.CompletedProcess([], code, output.out, output.err)
 
@@ -114,12 +114,12 @@ def assert_silent(result):
 
 
 class TestCoverageDriftBlock:
-    def test_passes_the_spec_to_the_coverage_check_when_its_criteria_open_with_user_criterion_headings(self, workspace, run_gate):
+    def test_passes_the_spec_to_the_coverage_check_when_its_criteria_open_with_user_criterion_headings(self, workspace, run_gate_in_process):
         write_doc(workspace, "plan_sample.md", "## Test Design\n")
         write_doc(workspace, "spec_sample.md", "### UTAC-1: proof\n")
         recording_checker(workspace)
 
-        assert "Missing planned test" in reason_of(run_gate(workspace))
+        assert "Missing planned test" in reason_of(run_gate_in_process())
         assert [line for line in recorded_calls(workspace)[0] if line] == ["coverage", "plan_sample.md", "spec_sample.md"]
 
     @pytest.mark.parametrize("spec_text", [
@@ -127,26 +127,26 @@ class TestCoverageDriftBlock:
         "### " + "A" + "C-1: proof\n",
         "### DTAC-1: proof\n",
     ], ids=["no criterion heading", "legacy acceptance-criterion heading", "delivery criterion heading"])
-    def test_passes_the_spec_to_the_coverage_check_whatever_its_criterion_headings(self, workspace, run_gate, spec_text):
+    def test_passes_the_spec_to_the_coverage_check_whatever_its_criterion_headings(self, workspace, run_gate_in_process, spec_text):
         write_doc(workspace, "plan_sample.md", "## Test Design\n")
         write_doc(workspace, "spec_sample.md", spec_text)
         recording_checker(workspace)
 
-        assert "Missing planned test" in reason_of(run_gate(workspace))
+        assert "Missing planned test" in reason_of(run_gate_in_process())
         assert [line for line in recorded_calls(workspace)[0] if line] == ["coverage", "plan_sample.md", "spec_sample.md"]
 
-    def test_passes_only_the_plan_when_no_spec_sits_beside_it(self, workspace, run_gate):
+    def test_passes_only_the_plan_when_no_spec_sits_beside_it(self, workspace, run_gate_in_process):
         write_doc(workspace, "plan_sample.md", "## Test Design\n")
         recording_checker(workspace)
 
-        assert "Missing planned test" in reason_of(run_gate(workspace))
+        assert "Missing planned test" in reason_of(run_gate_in_process())
         assert [line for line in recorded_calls(workspace)[0] if line] == ["coverage", "plan_sample.md"]
 
-    def test_blocks_with_the_itemized_drift_and_the_reconcile_rules(self, workspace, run_gate):
+    def test_blocks_with_the_itemized_drift_and_the_reconcile_rules(self, workspace, run_gate_in_process):
         write_doc(workspace, "plan_sample.md", "## Test Design\n")
         install_checker(workspace, "echo 'FAIL: criterion two cites no test' >&2\necho >&2\necho 'FAIL: T3 in no task'\nexit 1\n")
 
-        reason = reason_of(run_gate(workspace))
+        reason = reason_of(run_gate_in_process())
 
         assert reason == (
             "Spec-driven coverage drift in CWD spec/plan docs - reconcile it, then re-run the gates to confirm:\n"
@@ -169,11 +169,11 @@ class TestCoverageDriftBlock:
         assert "plan_mid.md" not in reason
         assert (workspace / "checker-path").read_text(encoding="utf-8") == f"{checker.resolve()}\n"
 
-    def test_matches_the_test_design_heading_in_any_case_and_inside_a_longer_title(self, workspace, run_gate):
+    def test_matches_the_test_design_heading_in_any_case_and_inside_a_longer_title(self, workspace, run_gate_in_process):
         write_doc(workspace, "plan_sample.md", "# Plan\n\n## 4. TEST DESIGN and coverage\n")
         recording_checker(workspace)
 
-        assert "Missing planned test" in reason_of(run_gate(workspace))
+        assert "Missing planned test" in reason_of(run_gate_in_process())
 
     def test_checks_a_plan_that_opens_its_criteria_under_a_testable_acceptance_criteria_heading(self, workspace, run_gate_in_process):
         write_doc(workspace, "plan_sample.md", "# Plan\n\n## Testable Acceptance Criteria\n")
@@ -181,11 +181,11 @@ class TestCoverageDriftBlock:
 
         assert "Missing planned test" in reason_of(run_gate_in_process())
 
-    def test_still_blocks_naming_the_plan_when_the_checker_reports_drift_without_diagnostics(self, workspace, run_gate):
+    def test_still_blocks_naming_the_plan_when_the_checker_reports_drift_without_diagnostics(self, workspace, run_gate_in_process):
         write_doc(workspace, "plan_sample.md", "## Test Design\n")
         install_checker(workspace, "exit 1\n")
 
-        reason = reason_of(run_gate(workspace))
+        reason = reason_of(run_gate_in_process())
 
         assert "confirm:\n\n- plan_sample.md:\n\nHow to reconcile" in reason
 
@@ -213,30 +213,30 @@ class TestStopsThatAreAllowed:
         assert not (workspace / "arguments").exists()
 
     @pytest.mark.parametrize("status", [0, 2], ids=["clean coverage", "checker cannot run"])
-    def test_allows_the_stop_unless_the_checker_reports_drift(self, workspace, run_gate, status):
+    def test_allows_the_stop_unless_the_checker_reports_drift(self, workspace, run_gate_in_process, status):
         write_doc(workspace, "plan_sample.md", "## Test Design\n")
         recording_checker(workspace, "coverage checker unavailable", status)
 
-        assert_silent(run_gate(workspace))
+        assert_silent(run_gate_in_process())
 
-    def test_stays_silent_when_the_directory_holds_no_plan(self, workspace, run_gate):
+    def test_stays_silent_when_the_directory_holds_no_plan(self, workspace, run_gate_in_process):
         recording_checker(workspace)
 
-        assert_silent(run_gate(workspace))
+        assert_silent(run_gate_in_process())
 
-    def test_stays_silent_on_a_stop_its_own_block_caused(self, workspace, run_gate):
+    def test_stays_silent_on_a_stop_its_own_block_caused(self, workspace, run_gate_in_process):
         write_doc(workspace, "plan_sample.md", "## Test Design\n")
         recording_checker(workspace)
 
-        assert_silent(run_gate(workspace, stdin=json.dumps({"stop_hook_active": True})))
+        assert_silent(run_gate_in_process(stdin=json.dumps({"stop_hook_active": True})))
 
     @pytest.mark.parametrize("installed", [False, True], ids=["checker missing", "checker not executable"])
-    def test_fails_open_when_the_checker_cannot_be_executed(self, workspace, run_gate, installed):
+    def test_fails_open_when_the_checker_cannot_be_executed(self, workspace, run_gate_in_process, installed):
         write_doc(workspace, "plan_sample.md", "## Test Design\n")
         if installed:
             install_checker(workspace, "echo drift >&2\nexit 1\n", executable=False)
 
-        assert_silent(run_gate(workspace))
+        assert_silent(run_gate_in_process())
 
     def test_runs_the_checker_beside_its_hooks_directory_rather_than_one_installed_under_home(self, workspace, run_gate):
         write_doc(workspace, "plan_sample.md", "## Test Design\n")
@@ -247,8 +247,8 @@ class TestStopsThatAreAllowed:
 
         assert "drift seen by the checkout checker" in result.stdout, result.stderr
 
-    def test_ignores_a_directory_named_like_a_plan(self, workspace, run_gate):
+    def test_ignores_a_directory_named_like_a_plan(self, workspace, run_gate_in_process):
         (workspace / "plan_folder.md").mkdir()
         recording_checker(workspace)
 
-        assert_silent(run_gate(workspace))
+        assert_silent(run_gate_in_process())
