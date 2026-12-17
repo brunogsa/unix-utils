@@ -55,7 +55,7 @@ def spec(body):
 
 
 @pytest.fixture
-def run_checker(monkeypatch, capsys):
+def run_checker(monkeypatch, checker_runner):
     script_spec = importlib.util.spec_from_file_location("check-ac-coverage", SCRIPT)
     assert script_spec is not None and script_spec.loader is not None
     checker = importlib.util.module_from_spec(script_spec)
@@ -64,13 +64,7 @@ def run_checker(monkeypatch, capsys):
         context.setattr(sys, "path", sys.path.copy())
         script_spec.loader.exec_module(checker)
 
-    def check(*args):
-        arguments = list(map(str, args))
-        status = checker.main(arguments)
-        stdout, stderr = capsys.readouterr()
-        return subprocess.CompletedProcess(arguments, status, stdout, stderr)
-
-    return check
+    return checker_runner(checker.main)
 
 
 def write_pair(tmp_path, plan_text, spec_text):
@@ -326,24 +320,22 @@ def test_it_fails_naming_a_delivery_criterion_with_no_test_leaf_and_no_review_ch
     assert "UTAC-1" not in result.stderr
 
 
-def test_it_fails_naming_a_review_check_that_holds_no_named_question(tmp_path, run_checker):
-    proofs = "- Review check (step 3 of 7): does the reminder text tell the operator to retry?\n  - **Answer**: pending"
+@pytest.mark.parametrize(
+    ("proof_leaf", "diagnostic"),
+    [
+        ("**Answer**: pending", "no named question"),
+        ("Is the retry named?", "no answer slot"),
+    ],
+    ids=["no-named-question", "no-answer-slot"],
+)
+def test_it_fails_naming_an_incomplete_review_check(tmp_path, run_checker, proof_leaf, diagnostic):
+    proofs = f"- Review check (step 3 of 7): does the reminder text tell the operator to retry?\n  - {proof_leaf}"
     result = check_plan_alone(
         tmp_path, run_checker, plan(entry("DTAC-1: The gate runs in the pipeline", tree("should run"), proofs))
     )
     assert result.returncode == 1
     assert "DTAC-1" in result.stderr
-    assert "no named question" in result.stderr
-
-
-def test_it_fails_naming_a_review_check_that_holds_no_answer_slot(tmp_path, run_checker):
-    proofs = "- Review check (step 3 of 7): does the reminder text tell the operator to retry?\n  - Is the retry named?"
-    result = check_plan_alone(
-        tmp_path, run_checker, plan(entry("DTAC-1: The gate runs in the pipeline", tree("should run"), proofs))
-    )
-    assert result.returncode == 1
-    assert "DTAC-1" in result.stderr
-    assert "no answer slot" in result.stderr
+    assert diagnostic in result.stderr
 
 
 @pytest.mark.parametrize(

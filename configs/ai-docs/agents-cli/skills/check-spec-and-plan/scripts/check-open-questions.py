@@ -6,6 +6,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from document_checks import CheckError, write_stderr_lines
+
 AGENTS_CLI = Path(__file__).resolve().parents[3]
 FENCES = runpy.run_path(str(AGENTS_CLI / "scripts" / "parse-fences.py"))
 PLAN_READER = AGENTS_CLI / "scripts" / "read-plan-tasks.py"
@@ -14,16 +17,6 @@ USAGE = "usage: check-open-questions.py <plan-file> [<spec-file>]"
 OPEN_QUESTIONS_PATTERN = "^Open Questions[[:space:]]*$"
 OPEN_QUESTIONS_HEADING = re.compile(r"## Open Questions[ \t]*")
 QUESTION_MARKER = "**QUESTION:**"
-
-
-class CheckError(Exception):
-    """A document the check cannot read; message is None when
-    the failing tool already wrote its own diagnostic."""
-
-    def __init__(self, status, message):
-        super().__init__(message)
-        self.status = status
-        self.message = message
 
 
 def main(args):
@@ -106,10 +99,6 @@ def find_heading_line(lines):
         if not event.in_fence and OPEN_QUESTIONS_HEADING.fullmatch(line):
             return number
     return 0
-
-
-def write_stderr_lines(lines):
-    sys.stderr.buffer.write("".join(line + "\n" for line in lines).encode("latin-1"))
 
 
 def print_help():

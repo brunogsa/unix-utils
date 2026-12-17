@@ -5,6 +5,16 @@ from pathlib import Path
 DOC_KIND = re.compile(r"^# (Plan|Spec)\b")
 
 
+class CheckError(Exception):
+    """A check that cannot finish; message is None when the
+    failing tool already wrote its own diagnostic."""
+
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
 def run_document_check(args, *, usage, print_help, check):
     if args == ["--help"]:
         print_help()

@@ -19,7 +19,7 @@ CLI_SCRIPT = SCRIPT.parent.parent / SCRIPT.name if SCRIPT.parent.name == "mutant
 
 
 @pytest.fixture
-def run_checker(tmp_path, monkeypatch, capsys):
+def run_checker(tmp_path, monkeypatch, checker_runner):
     spec = importlib.util.spec_from_file_location("check-files-union", SCRIPT)
     assert spec is not None and spec.loader is not None
     checker = importlib.util.module_from_spec(spec)
@@ -29,13 +29,7 @@ def run_checker(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("LC_ALL", "C")
 
-    def check(*args):
-        arguments = list(map(str, args))
-        status = checker.main(arguments)
-        stdout, stderr = capsys.readouterr()
-        return subprocess.CompletedProcess(arguments, status, stdout, stderr)
-
-    return check
+    return checker_runner(checker.main)
 
 
 def write_plan(tmp_path, details, union):

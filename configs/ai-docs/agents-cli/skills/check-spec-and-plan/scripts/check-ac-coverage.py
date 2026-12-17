@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from document_checks import bulleted, write_stderr_lines
+from document_checks import CheckError, bulleted, write_stderr_lines
 
 AGENTS_CLI = Path(__file__).resolve().parents[3]
 FENCES = runpy.run_path(str(AGENTS_CLI / "scripts" / "parse-fences.py"))
@@ -16,16 +16,6 @@ sys.path.insert(0, str(AGENTS_CLI / "scripts" / "plan_tasks"))
 criterion_grammar = importlib.import_module("criterion_grammar")
 
 PLAN_SECTION = "Testable Acceptance Criteria"
-
-
-class CheckError(Exception):
-    """A check that cannot finish; message is None when the
-    failing tool already wrote its own diagnostic."""
-
-    def __init__(self, status, message):
-        super().__init__(message)
-        self.status = status
-        self.message = message
 
 
 def main(args):
