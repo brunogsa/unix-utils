@@ -293,6 +293,25 @@ def test_should_flag_a_criterion_cited_after_the_task_breakdown_criteria_field_e
     assert result.stdout == f"{doc}:8: **Verification**: the test proving UTAC-4\n"
 
 
+@pytest.mark.parametrize(
+    ("prefix", "line"),
+    [
+        ("**Testable Acceptance criteria**:\n", "The lookup verifies UTAC-3."),
+        ("## Task Breakdown\n\n", "The lookup verifies UTAC-3."),
+        ("", "## Lookups that verify UTAC-3"),
+    ],
+    ids=["before-first-section", "before-criteria-field", "in-section-heading"],
+)
+def test_reports_citations_before_a_task_criteria_field(tmp_path, run_checker, prefix, line):
+    doc = write_doc(tmp_path, f"{prefix}{line}\n")
+    line_number = len(prefix.splitlines()) + 1
+
+    result = run_checker(doc)
+
+    assert result.returncode == 1
+    assert result.stdout == f"{doc}:{line_number}: {line}\n"
+
+
 def test_should_flag_a_criterion_cited_in_a_task_details_criteria_field_the_plan_shape_no_longer_has(
     tmp_path,
     run_checker,
