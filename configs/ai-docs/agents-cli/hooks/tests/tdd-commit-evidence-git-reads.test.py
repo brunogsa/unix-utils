@@ -78,6 +78,12 @@ def test_worktree_add_requires_a_standalone_call(git_reads, tmp_path, monkeypatc
     check_worktree.assert_not_called()
 
 
+def test_git_log_is_recognized_after_an_earlier_shell_step(git_reads, tmp_path):
+    command = "printf ready && git log"
+
+    assert git_reads.is_no_commit_call(command, len("printf ready && git"), str(tmp_path)) is True
+
+
 @pytest.mark.parametrize(
     ("command", "is_safe"),
     [
@@ -169,11 +175,27 @@ def test_any_executable_hook_marks_the_hooks_directory_active(git_reads, tmp_pat
     assert git_reads.has_active_hook(tmp_path) is True
 
 
-def test_detects_a_configured_relative_hooks_path_for_a_worktree(git_reads, tmp_path):
+@pytest.mark.parametrize(
+    ("hooks_path", "expected"),
+    [
+        pytest.param("project-hooks", True, id="relative-configured-path"),
+        pytest.param(None, False, id="default-path"),
+    ],
+)
+def test_relative_hooks_configuration_remains_significant_for_worktrees(
+    git_reads, monkeypatch, tmp_path, hooks_path, expected,
+):
     default_hooks = tmp_path / ".git" / "hooks"
-    entries = [("core.hooksPath", "project-hooks")]
+    entries = [] if hooks_path is None else [("core.hooksPath", hooks_path)]
 
-    assert git_reads.runs_worktree_hooks_elsewhere(str(tmp_path), entries, default_hooks) is True
+    def run(repo, *arguments):
+        assert repo == str(tmp_path)
+        assert arguments == ("rev-parse", "--git-common-dir")
+        return CompletedProcess(arguments, 0, ".git\n")
+
+    monkeypatch.setattr(git_reads, "run_git", run)
+
+    assert git_reads.runs_worktree_hooks_elsewhere(str(tmp_path), entries, default_hooks) is expected
 
 
 @pytest.mark.parametrize(
