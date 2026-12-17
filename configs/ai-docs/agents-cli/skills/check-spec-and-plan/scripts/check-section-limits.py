@@ -35,7 +35,8 @@ SUB_BULLET = re.compile(r"^[ \t]+[-*] ")
 DOC_KIND = re.compile(r"^# (Plan|Spec)\b")
 CODE_SPAN = re.compile(r"`[^`]*`")
 ABBREVIATION = re.compile(r"\b(?:e\.g|i\.e)\.")
-SENTENCE_END = re.compile(r"[.?!][)\"'*_`]*(?=\s|$)")
+PROD_CHECK_LINE = re.compile(r"^Prod check after deploy:")
+SENTENCE_END =re.compile(r"[.?!][)\"'*_`]*(?=\s|$)")
 
 
 def load_doc_length_counter():
@@ -52,7 +53,7 @@ Usage:
   check-section-limits.py <doc>
 
 A spec keeps: Executive Summary at exactly 4 paragraphs of at most 4
-sentences; Background and Context at most 512 words; Goals at most 4
+sentences, not counting a line that starts `Prod check after deploy:`; Background and Context at most 512 words; Goals at most 4
 bullets, Glossary at most 8, User Stories at most 8 and Non-Functional
 and Technical Requirements at most 8; every Goals and Glossary bullet at
 most 4 sentences; no sub-bullets under Glossary or requirements bullets;
@@ -130,7 +131,8 @@ def measure_sections(sections, doc_kind):
 
 
 def check_executive_summary(name, lines):
-    paragraphs = list_paragraphs(lines)
+    summary_lines = [line for line in lines if not PROD_CHECK_LINE.match(line)]
+    paragraphs = list_paragraphs(summary_lines)
     sentence_counts = [count_sentences(paragraph) for paragraph in paragraphs]
     measured = f"{name}: {len(paragraphs)} paragraphs, sentences per paragraph {', '.join(map(str, sentence_counts))}"
     problems = []
