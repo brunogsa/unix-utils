@@ -5,7 +5,6 @@ import sys
 from pathlib import Path
 
 import pytest
-from child_process_env import with_coverage_collector_variables
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 HOOK = HOOKS_DIR / "post-implement-progress-reminder.py"
@@ -48,12 +47,12 @@ def write_state(session_id):
 
 
 @pytest.fixture
-def hook(tmp_path):
+def hook(tmp_path, child_process_env):
     home = tmp_path / "home"
     home.mkdir()
 
     def run(stdin, argv=None):
-        env = with_coverage_collector_variables({"PATH": os.environ["PATH"], "HOME": str(home), "LANG": "C.UTF-8"})
+        env = child_process_env({"PATH": os.environ["PATH"], "HOME": str(home), "LANG": "C.UTF-8"})
         return subprocess.run(
             argv or [sys.executable, str(HOOK)],
             input=stdin if isinstance(stdin, str) else json.dumps(stdin),

@@ -5,7 +5,6 @@ import sys
 from pathlib import Path
 
 import pytest
-from child_process_env import with_coverage_collector_variables
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 HOOK = HOOKS_DIR / "post-skill-reload-reminder.py"
@@ -25,9 +24,9 @@ def sandbox(tmp_path):
 
 
 @pytest.fixture
-def hook(sandbox):
+def hook(sandbox, child_process_env):
     def run(stdin, argv=None):
-        env = with_coverage_collector_variables({"PATH": os.environ["PATH"], "HOME": str(sandbox / "home"), "LANG": "C.UTF-8"})
+        env = child_process_env({"PATH": os.environ["PATH"], "HOME": str(sandbox / "home"), "LANG": "C.UTF-8"})
         return subprocess.run(
             argv or [sys.executable, str(HOOK)],
             input=stdin,
