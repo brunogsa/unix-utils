@@ -125,9 +125,11 @@ def test_should_not_read_an_id_that_runs_on_from_a_longer_word_as_a_criterion():
 
     assert grammar.read_entries(text) == []
     assert grammar.UTAC_ID.search("see XUTAC-4 and UTAC-5x") is None
-    assert grammar.DTAC_ID.search("see DTAC-6, DTAC-7").group(0) == "DTAC-6"
+    dtac = grammar.DTAC_ID.search("see DTAC-6, DTAC-7")
+    assert dtac is not None and dtac.group(0) == "DTAC-6"
     assert grammar.LEGACY_ID.search(f"x{LEGACY_PREFIX}-8 and {LEGACY_PREFIX}-9a") is None
-    assert grammar.LEGACY_ID.search(f"cites {LEGACY_PREFIX}-10.").group(0) == f"{LEGACY_PREFIX}-10"
+    legacy = grammar.LEGACY_ID.search(f"cites {LEGACY_PREFIX}-10.")
+    assert legacy is not None and legacy.group(0) == f"{LEGACY_PREFIX}-10"
 
 
 def test_should_skip_a_criterion_heading_inside_a_code_fence():

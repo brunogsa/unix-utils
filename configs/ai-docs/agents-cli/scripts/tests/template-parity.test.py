@@ -12,9 +12,9 @@ from pathlib import Path
 import pytest
 
 AGENTS_CLI = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(AGENTS_CLI / "scripts" / "plan_tasks"))
+sys.path.insert(0, str(AGENTS_CLI / "scripts"))
 
-import criterion_grammar as grammar
+from plan_tasks import criterion_grammar as grammar
 
 CRITERIA_SECTION = "Testable Acceptance Criteria"
 SHARED_PARTS = ("title", "scenario", "proofs")

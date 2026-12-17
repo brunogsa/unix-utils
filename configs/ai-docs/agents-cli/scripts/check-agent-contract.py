@@ -47,7 +47,9 @@ Examples:
 import re
 import sys
 from dataclasses import dataclass, field
+from io import TextIOWrapper
 from pathlib import Path
+from typing import cast
 
 # Nothing truncates an agent description, so every char is both
 # always-on context in every session and live routing input.
@@ -281,5 +283,5 @@ def main(args):
 
 
 if __name__ == "__main__":
-    sys.stdout.reconfigure(errors="surrogateescape")
+    cast(TextIOWrapper, sys.stdout).reconfigure(errors="surrogateescape")
     sys.exit(main(sys.argv[1:]))

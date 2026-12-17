@@ -36,10 +36,14 @@ import json
 import re
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 
-from quality_metrics.atomic_write import write_text_atomically
+if TYPE_CHECKING:
+    from ....scripts.quality_metrics.atomic_write import write_text_atomically
+else:
+    from quality_metrics.atomic_write import write_text_atomically
 
 
 def _trim(concern):

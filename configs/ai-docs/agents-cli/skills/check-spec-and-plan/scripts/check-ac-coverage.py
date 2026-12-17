@@ -63,7 +63,7 @@ def check_coverage(*, plan, spec):
     if failures:
         write_stderr_lines(failures)
         return 1
-    if spec:
+    if spec_entries is not None:
         print(
             f"OK: all {len(spec_entries)} spec user criteria are covered by an Automated tests tree"
             " or a review check."
