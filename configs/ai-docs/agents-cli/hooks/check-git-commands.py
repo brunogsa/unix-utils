@@ -447,9 +447,18 @@ def check_mv(args, _base_dir):
         return ("git mv -f can overwrite an existing destination and lose the untracked file there;"
                 " move the destination aside first, then run git mv without -f")
     _, positionals, paths = parse_args(args, {"-n", "--dry-run", "-v", "--verbose", "--"})
-    if len(positionals) + len(paths or []) < 2:
+    mv_paths = positionals + (paths or [])
+    if len(mv_paths) < 2:
         return "git mv takes a source and a destination, or several sources and a destination folder"
+    git_dir_path = next((path for path in mv_paths if is_inside_git_dir(path)), None)
+    if git_dir_path:
+        return f"git mv path {git_dir_path} is inside .git, where git reports an invalid path yet still moves the file"
     return None
+
+
+def is_inside_git_dir(path):
+    """True when a normalized path has a .git component in any case, since macOS ignores case."""
+    return any(part.lower() == ".git" for part in Path(os.path.normpath(path)).parts)
 
 
 FORM_CHECKS = {

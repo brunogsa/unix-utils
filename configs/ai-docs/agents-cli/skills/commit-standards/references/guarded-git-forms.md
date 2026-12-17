@@ -72,6 +72,7 @@ git stash push -m "save changes" -- configs/foo.txt
 git stash pop
 
 # mv: rename or move tracked paths; -f/--force is blocked because it can overwrite an untracked destination
+# a source or destination inside .git is blocked: git reports an invalid path but still moves the file there
 git mv configs/old.py configs/new.py
 git mv configs/a.py configs/b.py configs/archive/
 
