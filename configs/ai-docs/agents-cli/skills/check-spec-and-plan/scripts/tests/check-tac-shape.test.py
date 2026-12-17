@@ -170,6 +170,46 @@ def test_should_fail_a_criterion_number_declared_twice(tmp_path):
     assert_fails_naming(result, "UTAC-1", "declared twice")
 
 
+# The 64-criterion cap
+
+
+def user_criteria(count, first=1):
+    return [criterion(f"UTAC-{number}") for number in range(first, first + count)]
+
+
+def delivery_criteria(count, first=1):
+    return [criterion(f"DTAC-{number}") for number in range(first, first + count)]
+
+
+COPIED_FROM_SPEC = "spec_merged-offers.md"
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        lambda: spec_doc(*user_criteria(65)),
+        lambda: plan_doc(*delivery_criteria(65), *user_criteria(10), spec_line=COPIED_FROM_SPEC),
+        lambda: plan_doc(*user_criteria(40), *delivery_criteria(25)),
+    ],
+    ids=[
+        "a spec with 65 user criteria",
+        "a full-run plan with 65 delivery criteria",
+        "a plan-only plan with 40 user and 25 delivery criteria",
+    ],
+)
+def test_should_fail_a_document_over_the_cap_and_print_the_count_it_measured_65(tmp_path, build):
+    result = run_gate(tmp_path, build())
+
+    assert_fails_naming(result, "65 criteria", "cap is 64")
+
+
+def test_should_pass_a_full_run_plan_with_64_delivery_criteria_and_10_user_criteria_copied_from_its_spec(tmp_path):
+    body = plan_doc(*delivery_criteria(64), *user_criteria(10), spec_line=COPIED_FROM_SPEC)
+    result = run_gate(tmp_path, body)
+
+    assert (result.returncode, result.stdout) == (0, "")
+
+
 # Usage failures
 
 
