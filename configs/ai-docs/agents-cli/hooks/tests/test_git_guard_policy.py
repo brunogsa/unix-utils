@@ -76,6 +76,8 @@ def test_isolated_inspection_delegates_to_review_policy(guard, monkeypatch, tmp_
         ("git status && git log --oneline", [["git", "status"], ["git", "log", "--oneline"]]),
         ('git log --grep "two words"', [["git", "log", "--grep", "two words"]]),
         ('git log --grep "$SEARCH_TERM"', [["git", "log", "--grep", None]]),
+        ("git log -- *.py", [["git", "log", "--", None]]),
+        ('git log -- "*.py"', [["git", "log", "--", "*.py"]]),
         ("git status && printf done", None),
         ("git status | git diff", None),
         ("git status; git diff", None),
