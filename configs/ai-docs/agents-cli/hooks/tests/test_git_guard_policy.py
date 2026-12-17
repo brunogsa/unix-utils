@@ -5,10 +5,14 @@ import shlex
 import sys
 from importlib import import_module
 from pathlib import Path
-from subprocess import CompletedProcess
+from subprocess import CompletedProcess, run
 from unittest.mock import Mock, call
 
 import pytest
+
+
+COMMIT_SUBJECT = "docs: Update the project notes"
+CLAUDE_TRAILER = "Co-Authored-By: Claude <noreply@anthropic.com>"
 
 
 @pytest.fixture
@@ -19,6 +23,17 @@ def guard():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+@pytest.fixture
+def inspect_git_command(guard, monkeypatch, capsys, tmp_path):
+    def inspect(command):
+        payload = {"cwd": str(tmp_path), "tool_input": {"command": command}}
+        monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+        status = guard.main()
+        return status, capsys.readouterr().err
+
+    return inspect
 
 
 @pytest.mark.parametrize("subcommand", ["diff", "stash show"])
@@ -56,6 +71,112 @@ def test_standalone_commit_checks_attribution_for_the_calling_vendor(guard, monk
         call(["--attributed", command], str(tmp_path), "codex"),
         call([command], str(tmp_path), "codex"),
     ]
+
+
+@pytest.fixture
+def commit_message_file(tmp_path):
+    run(["git", "init", "-q", str(tmp_path)], check=True)
+    message_file = tmp_path / "commit-message.txt"
+    message_file.write_text(f"{COMMIT_SUBJECT}\n\n{CLAUDE_TRAILER}\n", encoding="utf-8")
+    return message_file.name
+
+
+@pytest.mark.parametrize("message_option", ["-F", "--file"])
+def test_allows_committing_named_paths_with_a_message_file(inspect_git_command, commit_message_file, message_option):
+    command = shlex.join(["git", "commit", "-q", message_option, commit_message_file, "--", "draft notes.txt", "guide.md"])
+
+    status, error = inspect_git_command(command)
+
+    assert status == 0, error
+
+
+@pytest.mark.parametrize(
+    ("paths", "reason"),
+    [
+        pytest.param((), "git commit -- needs at least one named path", id="no-path-after-separator"),
+        pytest.param(
+            ("guide.md", "../notes.txt"), "../notes.txt is not a named path inside the repository",
+            id="second-path-outside-repository",
+        ),
+    ],
+)
+def test_blocks_invalid_named_commit_paths(inspect_git_command, paths, reason):
+    command = shlex.join(["git", "commit", "-m", COMMIT_SUBJECT, "-m", CLAUDE_TRAILER, "--", *paths])
+
+    status, error = inspect_git_command(command)
+
+    assert status == 2
+    assert reason in error
+
+
+def test_blocks_committing_a_named_path_in_a_runtime_folder(inspect_git_command):
+    path = "configs/ai-docs/agents-cli/skills/watch-pr/watch-state/session.json"
+    command = shlex.join(["git", "commit", "-m", COMMIT_SUBJECT, "-m", CLAUDE_TRAILER, "--", path])
+
+    status, error = inspect_git_command(command)
+
+    assert status == 2
+    assert f"{path} is inside a gitignored runtime folder" in error
+
+
+def test_blocks_committing_a_named_script_without_the_execute_bit(inspect_git_command, tmp_path):
+    script = tmp_path / "update-report.py"
+    script.write_text("#!/usr/bin/env python3\n", encoding="utf-8")
+    script.chmod(0o644)
+    command = shlex.join(["git", "commit", "-m", COMMIT_SUBJECT, "-m", CLAUDE_TRAILER, "--", script.name])
+
+    status, error = inspect_git_command(command)
+
+    assert status == 2
+    assert f"{script.name} starts with a #! shebang but lacks the execute bit" in error
+
+
+def test_blocks_named_commit_paths_when_the_chain_already_stages_files(inspect_git_command):
+    commit = shlex.join(["git", "commit", "-m", COMMIT_SUBJECT, "-m", CLAUDE_TRAILER, "--", "draft notes.txt"])
+
+    status, error = inspect_git_command(f"git diff --cached --quiet && git add guide.md && {commit}")
+
+    assert status == 2
+    assert "the chain stages with git add, so its commit names no paths" in error
+
+
+@pytest.mark.parametrize(
+    "move_arguments",
+    [
+        pytest.param((".gitignore", "gitignore.backup"), id="ordinary-file-whose-name-starts-with-dot-git"),
+        pytest.param(("-n", "-v", "notes.txt", "draft.txt", "archive/"), id="multiple-sources-with-short-options"),
+        pytest.param(("--dry-run", "--verbose", "notes.txt", "draft.txt"), id="long-options"),
+        pytest.param(("notes.txt", "--", "-final.txt"), id="dash-leading-name-after-separator"),
+    ],
+)
+def test_allows_moves_with_ordinary_paths(inspect_git_command, move_arguments):
+    status, error = inspect_git_command(shlex.join(["git", "mv", *move_arguments]))
+
+    assert status == 0, error
+
+
+@pytest.mark.parametrize("force_option", ["--force", "-fv"])
+def test_blocks_moves_that_can_overwrite_an_existing_destination(inspect_git_command, force_option):
+    status, error = inspect_git_command(f"git mv {force_option} notes.txt draft.txt")
+
+    assert status == 2
+    assert "git mv -f can overwrite an existing destination" in error
+
+
+def test_blocks_a_move_without_a_destination(inspect_git_command):
+    status, error = inspect_git_command("git mv -- notes.txt")
+
+    assert status == 2
+    assert "git mv takes a source and a destination" in error
+
+
+def test_blocks_moving_repository_metadata(inspect_git_command):
+    source = "archive/../.GIT/description"
+
+    status, error = inspect_git_command(f"git mv {source} notes.txt")
+
+    assert status == 2
+    assert f"git mv path {source} is inside .git" in error
 
 
 def test_isolated_inspection_delegates_to_review_policy(guard, monkeypatch, tmp_path):
