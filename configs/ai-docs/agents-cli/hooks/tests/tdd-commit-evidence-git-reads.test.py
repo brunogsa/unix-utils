@@ -57,6 +57,42 @@ def test_worktree_add_is_classified_against_the_requested_repository(git_reads, 
 
 
 @pytest.mark.parametrize(
+    ("command", "is_safe"),
+    [
+        ("git worktree list", True),
+        ("git worktree add --detach ../checkout HEAD", True),
+        ("git -C project worktree add -b feature ../checkout", True),
+        ("git worktree add --quiet -q --no-checkout ../checkout", True),
+        ("git worktree add", False),
+        ("git worktree add -b", False),
+        ("git worktree add -B --detach ../checkout", False),
+        ("git worktree add --unknown ../checkout", False),
+        ("git worktree add ../checkout branch extra", False),
+        ('git worktree add "../checkout"', False),
+        ("git worktree prune", False),
+    ],
+)
+def test_classifies_worktree_calls_in_a_repository_with_default_hooks(git_reads, monkeypatch, tmp_path, command, is_safe):
+    repo = tmp_path / "project"
+    (repo / ".git" / "hooks").mkdir(parents=True)
+    run_against_parent = command.startswith("git -C ")
+    cwd = tmp_path if run_against_parent else repo
+    outputs = {
+        ("config", "-z", "--get-regexp", "."): "user.name\nTest User\0",
+        ("rev-parse", "--git-path", "hooks"): ".git/hooks\n",
+        ("rev-parse", "--git-common-dir"): ".git\n",
+    }
+
+    def run(directory, *arguments):
+        assert directory == str(repo)
+        return CompletedProcess(arguments, 0, outputs[arguments])
+
+    monkeypatch.setattr(git_reads, "run_git", run)
+
+    assert git_reads.is_no_commit_call(command, len("git"), str(cwd)) is is_safe
+
+
+@pytest.mark.parametrize(
     ("status", "output", "expected"),
     [
         (0, "user.name\nTest User\0custom.note\nfirst\nsecond\0", [("user.name", "Test User"), ("custom.note", "first\nsecond")]),
