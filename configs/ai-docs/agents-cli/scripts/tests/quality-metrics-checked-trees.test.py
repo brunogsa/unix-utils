@@ -19,10 +19,33 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 from quality_metrics.checked_trees import checked_tree
 from quality_metrics.python_test_selection import MUTANTS_FOLDER, checkout_scripts_dir, copy_into_mutants
 from quality_metrics.tools import ToolError
+from quality_metrics.touched import GitError, file_text_at
 from quality_metrics.type_check import NODE_TOOLS_BIN
 
 TSC = NODE_TOOLS_BIN / "tsc"
 CHECKOUT_SCRIPTS = checkout_scripts_dir()
+
+
+def test_reads_the_committed_source_at_the_target_of_a_relative_link(tmp_path, monkeypatch):
+    source = "def total():\n    return 42\n"
+    repo = make_repo(tmp_path, {"src/value.py": source, "tools/readme": ""})
+    alias = repo / "tools/value.py"
+    alias.symlink_to("../src/value.py")
+    commit_all(repo, "link shared Python source")
+    (repo / "src/value.py").write_text("uncommitted\n")
+    monkeypatch.chdir(repo)
+
+    assert file_text_at("HEAD", "tools/value.py") == source
+
+
+def test_refuses_a_committed_link_with_a_target_outside_the_checkout(tmp_path, monkeypatch):
+    repo = make_repo(tmp_path, {"known.py": "print(42)\n"})
+    (repo / "external.py").symlink_to("../external.py")
+    commit_all(repo, "link outside the source tree")
+    monkeypatch.chdir(repo)
+
+    with pytest.raises(GitError, match="external.py"):
+        file_text_at("HEAD", "external.py")
 
 
 def test_finds_the_installed_node_tools_from_a_mutation_checkout(tmp_path):

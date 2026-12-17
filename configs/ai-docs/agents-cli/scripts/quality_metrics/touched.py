@@ -158,7 +158,14 @@ def merge_base(base_ref, head_ref):
 def file_text_at(ref, path):
     """The text of `path` (relative to the working directory)
     as of `ref`."""
-    return _git("show", f"{ref}:./{path}")
+    result = _git(
+        "cat-file", "--batch=%(objecttype)", "--follow-symlinks", "-z",
+        input_text=f"{ref}:./{path}\0",
+    )
+    object_type, _, source = result.partition("\n")
+    if object_type != "blob":
+        raise GitError(f"{ref}:{path} does not resolve to a file in the committed tree")
+    return source.removesuffix("\n")
 
 
 def commit_count_since(path, since):
@@ -196,11 +203,11 @@ def _hunk_lines(hunk):
     return set(range(first_line, first_line + added_count))
 
 
-def _git(*arguments, cwd=None):
+def _git(*arguments, cwd=None, input_text=None):
     # A binary or Latin-1 file must not crash the run, so bytes
     # that are not UTF-8 decode to a replacement character.
     result = subprocess.run(
-        ["git", *arguments], capture_output=True, text=True,
+        ["git", *arguments], input=input_text, capture_output=True, text=True,
         encoding="utf-8", errors="replace", cwd=cwd,
     )
     if result.returncode != 0:
