@@ -56,10 +56,25 @@ def get_staging_step_rule(*, staged, is_git_add, cwd, chain_dir):
     return rule
 
 
+def is_gitignored_runtime_path(path):
+    return any(folder + "/" in f"{path}/" for folder in GITIGNORED_FOLDERS)
+
+
+def get_staged_gitignored_path(base_dir):
+    staged = subprocess.run(["git", "-C", base_dir, "diff", "--cached", "--name-only", "-z"],
+                            capture_output=True, text=True)
+    if staged.returncode != 0:
+        return None
+    for path in filter(None, staged.stdout.split("\0")):
+        if is_gitignored_runtime_path(f"/{path}"):
+            return path
+    return None
+
+
 def get_gitignored_operand_rule(staged, base_dir):
     for operand in staged:
-        full_path = os.path.normpath(os.path.join(base_dir, operand)) + "/"
-        if any(folder + "/" in full_path for folder in GITIGNORED_FOLDERS):
+        full_path = os.path.normpath(os.path.join(base_dir, operand))
+        if is_gitignored_runtime_path(full_path):
             return (f"{operand} is inside a gitignored runtime folder"
                     " that holds work-repo data; never stage it")
     return None

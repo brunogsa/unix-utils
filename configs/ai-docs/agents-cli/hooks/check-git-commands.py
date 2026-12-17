@@ -113,20 +113,6 @@ def skip_globals(tokens, start):
     return tokens[start:index], index
 
 
-def get_staged_gitignored_path(base_dir):
-    """The first staged path inside a gitignored runtime
-    folder, or None. A failed git call (no repo here) leaves
-    nothing staged to read, and git commit fails there too."""
-    staged = subprocess.run(["git", "-C", base_dir, "diff", "--cached", "--name-only", "-z"],
-                            capture_output=True, text=True)
-    if staged.returncode != 0:
-        return None
-    for path in filter(None, staged.stdout.split("\0")):
-        if any(folder + "/" in f"/{path}/" for folder in chain_checks.GITIGNORED_FOLDERS):
-            return path
-    return None
-
-
 def get_commit_paths_rule(paths, base_dir):
     if paths is None:
         return None
@@ -151,7 +137,7 @@ def check_commit(args, base_dir):
         return paths_rule
     if has_message == has_file:
         return "git commit needs -m messages or one -F file, not both or neither"
-    gitignored_path = get_staged_gitignored_path(base_dir)
+    gitignored_path = chain_checks.get_staged_gitignored_path(base_dir)
     if gitignored_path:
         return (f"{gitignored_path} is staged inside a gitignored runtime folder"
                 " that holds work-repo data; unstage it")
