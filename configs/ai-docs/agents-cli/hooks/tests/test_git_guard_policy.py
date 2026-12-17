@@ -11,17 +11,31 @@ from unittest.mock import Mock, call
 import pytest
 
 
+HOOKS_DIR = Path(__file__).resolve().parents[1]
+SHELL_MODULE_PATH = Path("lib", "git_guard_shell.py")
 COMMIT_SUBJECT = "docs: Update the project notes"
 CLAUDE_TRAILER = "Co-Authored-By: Claude <noreply@anthropic.com>"
 
 
 @pytest.fixture
-def guard():
-    path = Path(__file__).resolve().parents[1] / "check-git-commands.py"
+def git_guard_shell(monkeypatch):
+    monkeypatch.syspath_prepend(str(HOOKS_DIR))
+    shell = import_module("lib.git_guard_shell")
+    assert Path(shell.__file__).resolve() == HOOKS_DIR / SHELL_MODULE_PATH
+    return shell
+
+
+@pytest.fixture
+def guard(git_guard_shell, monkeypatch):
+    path = HOOKS_DIR / "check-git-commands.py"
     spec = importlib.util.spec_from_file_location("check-git-commands", path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    stock_hooks_dir = path.resolve().parent
+    assert Path(module.shell.__file__).resolve() == stock_hooks_dir / SHELL_MODULE_PATH
+    monkeypatch.setattr(module, "shell", git_guard_shell)
+    monkeypatch.setattr(module, "parse_args", git_guard_shell.parse_args)
     return module
 
 
@@ -217,10 +231,8 @@ def test_isolated_inspection_delegates_to_review_policy(guard, monkeypatch, tmp_
         ("LANG=C git status", None),
     ],
 )
-def test_git_chain_requires_only_literal_git_steps(monkeypatch, command, expected):
-    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1]))
-    shell = import_module("lib.git_guard_shell")
-    statements = shell.get_statements(command)
+def test_git_chain_requires_only_literal_git_steps(git_guard_shell, command, expected):
+    statements = git_guard_shell.get_statements(command)
 
     assert statements is not None
-    assert shell.chain_words(statements, command.encode()) == expected
+    assert git_guard_shell.chain_words(statements, command.encode()) == expected
