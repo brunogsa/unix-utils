@@ -1,13 +1,4 @@
-"""Blackbox CLI tests for check-test-distribution.py.
-
-Fixtures: each case writes a plan to tmp_path from its criterion
-entries' Automated tests trees and its Task Breakdown body, and
-runs the checker with a private HOME and LC_ALL=C.
-
-Usage:
-  pytest scripts/tests/check-test-distribution.test.py
-"""
-
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -16,8 +7,9 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).parent.parent / "check-test-distribution.py"
-REAL_PLAN_READER = SCRIPT.resolve().parents[3] / "scripts" / "read-plan-tasks.py"
+SCRIPT = Path(__file__).resolve().parent.parent / "check-test-distribution.py"
+CLI_SCRIPT = SCRIPT.parent.parent / SCRIPT.name if SCRIPT.parent.name == "mutants" else SCRIPT
+REAL_PLAN_READER = CLI_SCRIPT.parents[3] / "scripts" / "read-plan-tasks.py"
 
 DISTRIBUTED_TITLE = "should report every test leaf as distributed when its tag names a defined task"
 SECOND_TITLE = "should report the diff when a second task reports differences"
@@ -49,6 +41,23 @@ def criteria(*leaves):
 
 
 @pytest.fixture
+def run_checker(capsys):
+    script_spec = importlib.util.spec_from_file_location("check-test-distribution", SCRIPT)
+    assert script_spec is not None and script_spec.loader is not None
+    checker = importlib.util.module_from_spec(script_spec)
+    checker.__file__ = str(CLI_SCRIPT)
+    script_spec.loader.exec_module(checker)
+
+    def run(plan):
+        arguments = [str(plan)]
+        status = checker.main(arguments)
+        stdout, stderr = capsys.readouterr()
+        return subprocess.CompletedProcess(arguments, status, stdout, stderr)
+
+    return run
+
+
+@pytest.fixture
 def run_script(tmp_path, child_process_env):
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
@@ -72,16 +81,16 @@ def write_plan(tmp_path, criteria_body, task_body=TWO_TASKS):
 def test_should_pass_when_every_test_leaf_carries_a_tag_naming_a_defined_task(tmp_path, run_script):
     plan = write_plan(tmp_path, criteria(leaf(DISTRIBUTED_TITLE, "T1"), leaf(SECOND_TITLE, "T2")))
 
-    result = run_script(SCRIPT, plan)
+    result = run_script(CLI_SCRIPT, plan)
 
     assert result.returncode == 0, result.stderr
     assert "2 test leaves" in result.stdout
 
 
-def test_should_fail_naming_a_test_leaf_whose_task_tag_names_no_task_the_task_breakdown_defines(tmp_path, run_script):
+def test_should_fail_naming_a_test_leaf_whose_task_tag_names_no_task_the_task_breakdown_defines(tmp_path, run_checker):
     plan = write_plan(tmp_path, criteria(leaf(DISTRIBUTED_TITLE, "T1"), leaf(SECOND_TITLE, "T9")))
 
-    result = run_script(SCRIPT, plan)
+    result = run_checker(plan)
 
     assert result.returncode == 1
     assert "T9" in result.stderr
@@ -89,33 +98,33 @@ def test_should_fail_naming_a_test_leaf_whose_task_tag_names_no_task_the_task_br
     assert DISTRIBUTED_TITLE not in result.stderr
 
 
-def test_should_fail_naming_a_test_leaf_that_carries_no_task_tag(tmp_path, run_script):
+def test_should_fail_naming_a_test_leaf_that_carries_no_task_tag(tmp_path, run_checker):
     plan = write_plan(tmp_path, criteria(leaf(DISTRIBUTED_TITLE, "T1"), leaf(SECOND_TITLE, "")))
 
-    result = run_script(SCRIPT, plan)
+    result = run_checker(plan)
 
     assert result.returncode == 1
     assert SECOND_TITLE in result.stderr
 
 
-def test_should_pass_a_tag_naming_an_early_task_of_a_very_long_task_breakdown(tmp_path, run_script):
+def test_should_pass_a_tag_naming_an_early_task_of_a_very_long_task_breakdown(tmp_path, run_checker):
     long_breakdown = "\n\n".join(f"### {i}. Ship rollout slice {i}" for i in range(1, 50001))
     plan = write_plan(tmp_path, criteria(leaf(DISTRIBUTED_TITLE, "T1")), long_breakdown)
 
-    assert run_script(SCRIPT, plan).returncode == 0
+    assert run_checker(plan).returncode == 0
 
 
-def test_should_fail_when_the_plan_has_no_task_headings(tmp_path, run_script):
+def test_should_fail_when_the_plan_has_no_task_headings(tmp_path, run_checker):
     plan = write_plan(tmp_path, criteria(leaf(DISTRIBUTED_TITLE, "T1")), "No tasks yet.")
 
-    result = run_script(SCRIPT, plan)
+    result = run_checker(plan)
 
     assert result.returncode == 1
     assert "task headings" in result.stderr
 
 
-def test_should_exit_two_when_the_plan_file_is_missing(tmp_path, run_script):
-    assert run_script(SCRIPT, tmp_path / "absent.md").returncode == 2
+def test_should_exit_two_when_the_plan_file_is_missing(tmp_path, run_checker):
+    assert run_checker(tmp_path / "absent.md").returncode == 2
 
 
 def build_stub_tree(tmp_path, design_tests_status, executable=True):
@@ -123,7 +132,7 @@ def build_stub_tree(tmp_path, design_tests_status, executable=True):
     script_dir = tree / "skills" / "check-spec-and-plan" / "scripts"
     script_dir.mkdir(parents=True)
     (tree / "scripts").mkdir()
-    shutil.copy2(SCRIPT, script_dir)
+    shutil.copy2(CLI_SCRIPT, script_dir)
     status_file = tree / "design-tests-status"
     status_file.write_text(f"{design_tests_status}\n")
     stub = tree / "scripts" / "read-plan-tasks.py"
@@ -136,7 +145,7 @@ def build_stub_tree(tmp_path, design_tests_status, executable=True):
         f"os.execv({str(REAL_PLAN_READER)!r}, [{str(REAL_PLAN_READER)!r}, *sys.argv[1:]])\n"
     )
     stub.chmod(0o755 if executable else 0o644)
-    return script_dir / SCRIPT.name
+    return script_dir / CLI_SCRIPT.name
 
 
 def test_should_keep_the_extractors_status_and_diagnostic_when_it_fails(tmp_path, run_script):
