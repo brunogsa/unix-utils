@@ -1,3 +1,4 @@
+import hashlib
 import importlib.util
 import io
 import json
@@ -255,3 +256,47 @@ def test_checks_the_age_and_capture_of_a_complete_evidence_file(
 
     assert str(evidence) in reason
     assert expected_problem in reason
+
+
+@pytest.mark.parametrize(
+    ("has_raw_log", "expected_problem"),
+    [
+        pytest.param(False, "which cannot be read", id="missing-raw-output"),
+        pytest.param(True, "this call's staged paths cannot be read", id="unstaged-red-commit"),
+    ],
+)
+def test_current_red_evidence_requires_the_raw_output_and_explicit_test_paths(
+    hook, tmp_path, screen_commit, monkeypatch, has_raw_log, expected_problem,
+):
+    raw_log = tmp_path / "red.txt"
+    output = (
+        "E       AssertionError: assert None == 1\n"
+        "FAILED tests/test_parser.py::test_reads_integer - AssertionError\n"
+        "============================== 1 failed in 0.05s ===============================\n"
+    )
+    if has_raw_log:
+        raw_log.write_text(output, encoding="utf-8")
+        os.utime(raw_log, (0, 0))
+
+    log_digest = hashlib.sha256(output.encode()).hexdigest()
+    entry = f"=== RED 2010-01-01T00:00:00Z ===\nlog-sha256: {log_digest}\nexit: 1\n{output}"
+    evidence = tmp_path / "tdd-coder_evidences_blank-rows.txt"
+    evidence.write_text(entry, encoding="utf-8")
+    stamp_lib = hook.captured_evidence.stamp_lib
+    stamp = stamp_lib.format_stamp_line("RED", stamp_lib.get_entry_digest(entry))
+    capture_command = f"{hook.capture_calls.CAPTURE_CALL} --label blank-rows --kind RED --log {raw_log} -- pytest"
+    records = [
+        {**checklist_write("blank-rows"), "timestamp": "2009-12-31T23:59:59Z"},
+        {"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "name": "Bash", "id": "red-capture", "input": {"command": capture_command}},
+        ]}},
+        {"type": "user", "message": {"content": [
+            {"type": "tool_result", "tool_use_id": "red-capture", "content": stamp},
+        ]}},
+    ]
+    monkeypatch.setattr(hook.capture_calls, "is_committed_unchanged", lambda _path: True)
+
+    reason = screen_commit(records, "agent_transcript_path")
+
+    assert str(evidence) in reason
+    assert expected_problem in reason, reason
