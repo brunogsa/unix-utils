@@ -27,8 +27,7 @@ Common working forms include the following.
 # commit: -m flags, Co-Authored-By as the last -m, subject at most 64 characters
 git commit -q -m "fix(sync): skip schools without a CNPJ" -m "Why the change exists." -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 
-# commit from a message file: write it first with the Write tool, since the guard reads it and refuses a missing file; the attribution is its last paragraph
-git commit -q -F /path/to/msg.txt
+# -F <file> is still accepted, but prefer -m: a message file is an extra file to write and clean up, while -m keeps the message in the command the reviewer reads
 
 # commit of named paths only: commits your own files while another session sharing the tree has files staged,
 # since paths after -- commit alone and leave the rest of the index staged; each path must name part of the tree,

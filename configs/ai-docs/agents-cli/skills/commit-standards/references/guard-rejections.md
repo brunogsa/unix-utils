@@ -5,8 +5,8 @@ Each row's reason is the guard's own: it keeps lost work, a peer's staged files 
 
 | Blocked form | Run instead |
 | --- | --- |
-| A commit message built with a shell substitution | Separate `-m` flags, with real line breaks inside one `-m` for a multi-line body |
-| `git commit -F - <<'EOF' ...` | `-m` flags, or `-F <file>` written with the Write tool |
+| A commit message built with a shell substitution | Separate `-m` flags, with real line breaks inside one `-m` for a multi-line body; single-quote a `-m` holding a literal `$` or backtick, since double quotes let the shell substitute it |
+| `git commit -F - <<'EOF' ...` | `-m` flags |
 | `cd /repo && git commit ...`, `W=/repo; git -C $W ...` | `git -C /repo commit ...` with the literal path |
 | `git add f && git commit ...` | The chain, starting with `git diff --cached --quiet` |
 | Broad `git add` (`-A`, `.`, root), chained or not | Named paths |
