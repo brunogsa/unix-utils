@@ -50,8 +50,8 @@ REVIEW_CHECK_PROOF = (
     "  - **Answer**: pending"
 )
 
-SPEC_AC1 = "### UTAC-1: The checker accepts a valid path"
-SPEC_BOTH = SPEC_AC1 + "\n\n### UTAC-2: The checker rejects a missing path"
+SPEC_AC1 = ENTRY_AC1
+SPEC_BOTH = ENTRY_AC1 + "\n" + ENTRY_AC2
 
 
 def plan(*entries):
@@ -145,7 +145,7 @@ CASES = [
     (
         "it_should_keep_reading_spec_acs_after_a_fenced_line_that_starts_with_a_heading_marker",
         plan(ENTRY_AC1, ENTRY_AC2),
-        spec(SPEC_AC1 + f"\n\n```\n{FENCED_HEADING}\n```\n\n### UTAC-2: The checker rejects a missing path"),
+        spec(SPEC_AC1 + f"\n```\n{FENCED_HEADING}\n```\n\n{ENTRY_AC2}"),
         (0, None),
     ),
     (
@@ -153,7 +153,7 @@ CASES = [
         plan(ENTRY_AC1, ENTRY_AC2),
         spec(
             SPEC_AC1
-            + f"\n\n````markdown\n```markdown\n{FENCED_HEADING}\n````\n\n### UTAC-2: The checker rejects a missing path"
+            + f"\n````markdown\n```markdown\n{FENCED_HEADING}\n````\n\n{ENTRY_AC2}"
         ),
         (0, None),
     ),
