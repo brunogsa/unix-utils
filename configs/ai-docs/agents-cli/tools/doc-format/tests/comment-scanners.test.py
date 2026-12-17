@@ -5,8 +5,7 @@ from pathlib import Path
 
 import pytest
 
-FORMATTER = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(FORMATTER))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 
 @pytest.fixture(scope="module")
