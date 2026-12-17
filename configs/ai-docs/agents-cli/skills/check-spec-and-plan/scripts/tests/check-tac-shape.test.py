@@ -1,0 +1,188 @@
+"""Blackbox CLI tests for check-tac-shape.py.
+
+Fixtures: none on disk. Each test writes a spec or plan to
+tmp_path from the builders below, so no run can be steered by a
+planning document its author is still editing.
+
+Usage:
+  ./run-tests.py configs/ai-docs/agents-cli/skills/check-spec-and-plan/scripts/tests/check-tac-shape.test.py
+"""
+
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+SCRIPT = Path(__file__).parent.parent / "check-tac-shape.py"
+
+SCENARIO_LINES = {
+    "Given": "- **Given** a school with two contracts",
+    "When": "- **When** the sync runs",
+    "Then": "- **Then** one merged offer is listed",
+}
+TEST_LEAF = "- Sync run over two contracts (step 4 of 7): the real merge runs end to end."
+DEFAULT_TITLE = "When two contracts overlap, the system shall list one merged offer"
+
+
+def criterion(
+    criterion_id,
+    *,
+    title=DEFAULT_TITLE,
+    missing=None,
+    is_collapsed=True,
+    proofs=(TEST_LEAF,),
+):
+    """Render one criterion entry, leaving out the part named by `missing`."""
+    lines = [f"### {criterion_id}: {title}"]
+    if is_collapsed:
+        lines += ["<details>", "<summary>Scenario</summary>", ""]
+    lines += [text for word, text in SCENARIO_LINES.items() if word != missing]
+    if is_collapsed:
+        lines += ["", "</details>"]
+    if missing != "Proofs tree":
+        lines += ["", "**Proofs**", ""]
+        for leaf in proofs:
+            lines += [leaf, ""]
+    return "\n".join(lines) + "\n"
+
+
+def spec_doc(*entries):
+    return "# Spec: Merged offers\n\n---\n## Testable Acceptance Criteria\n\n" + "\n".join(entries)
+
+
+def plan_doc(*entries, spec_line="N/A - plan-only run"):
+    return f"# Plan: Merged offers\n\nSpec: {spec_line}\n\n---\n## Acceptance Criteria\n\n" + "\n".join(entries)
+
+
+def run_gate(tmp_path, body):
+    doc = tmp_path / "doc.md"
+    doc.write_text(body)
+    return subprocess.run([sys.executable, str(SCRIPT), str(doc)], capture_output=True, text=True)
+
+
+def assert_fails_naming(result, *fragments):
+    assert result.returncode == 1
+    for fragment in fragments:
+        assert fragment in result.stdout
+
+
+# Happy cases
+
+
+def test_should_pass_a_spec_whose_every_user_criterion_entry_has_a_title_a_collapsed_scenario_and_a_proofs_tree(tmp_path):
+    result = run_gate(tmp_path, spec_doc(criterion("UTAC-1"), criterion("UTAC-2")))
+
+    assert (result.returncode, result.stdout) == (0, "")
+
+
+def test_should_pass_a_plan_only_plan_holding_user_and_delivery_criteria(tmp_path):
+    result = run_gate(tmp_path, plan_doc(criterion("UTAC-1"), criterion("DTAC-1")))
+
+    assert (result.returncode, result.stdout) == (0, "")
+
+
+def test_should_pass_a_proofs_leaf_that_names_a_review_check_in_place_of_a_test_file(tmp_path):
+    review_leaf = (
+        '- Review check "reader wording" (T11), on `skills/to-spec/SKILL.md` (step 2 of 7): only a reader can judge prose.\n'
+        "  - Does the step ask the user before splitting?\n"
+        "\n"
+        "  - **Answer** (at most 2 small paragraphs, quoting at least one snippet): pending."
+    )
+    result = run_gate(tmp_path, plan_doc(criterion("DTAC-1", proofs=(review_leaf,))))
+
+    assert (result.returncode, result.stdout) == (0, "")
+
+
+def test_should_pass_an_after_deploy_proofs_leaf_at_step_7_naming_who_checks_and_when(tmp_path):
+    leaf = "- Prod smoke on the live gate (step 7 of 7) after deploy: the owner runs validate on the first merged plan."
+    result = run_gate(tmp_path, spec_doc(criterion("UTAC-1", proofs=(TEST_LEAF, leaf))))
+
+    assert (result.returncode, result.stdout) == (0, "")
+
+
+# Failure cases - each names the criterion and what is wrong
+
+
+@pytest.mark.parametrize("part", ["Given", "When", "Then", "Proofs tree"])
+def test_should_fail_naming_the_criterion_when_it_lacks_its_part(tmp_path, part):
+    result = run_gate(tmp_path, spec_doc(criterion("UTAC-1"), criterion("UTAC-2", missing=part)))
+
+    assert_fails_naming(result, "UTAC-2", f"lacks its {part}")
+    assert "UTAC-1" not in result.stdout
+
+
+def test_should_fail_naming_the_criterion_when_it_has_no_title(tmp_path):
+    result = run_gate(tmp_path, spec_doc(criterion("UTAC-3", title="")))
+
+    assert_fails_naming(result, "UTAC-3", "lacks its title")
+
+
+def test_should_fail_naming_the_criterion_when_its_scenario_is_not_collapsed(tmp_path):
+    result = run_gate(tmp_path, spec_doc(criterion("UTAC-4", is_collapsed=False)))
+
+    assert_fails_naming(result, "UTAC-4", "scenario is not collapsed")
+
+
+@pytest.mark.parametrize("step", [0, 8])
+def test_should_fail_a_proofs_leaf_whose_proof_scale_step_is_outside_1_to_7(tmp_path, step):
+    leaf = f"- Sync run over two contracts (step {step} of 7): the real merge runs."
+    result = run_gate(tmp_path, spec_doc(criterion("UTAC-5", proofs=(leaf,))))
+
+    assert_fails_naming(result, "UTAC-5", f"step {step}", "outside 1 to 7")
+
+
+def test_should_fail_a_proofs_leaf_that_names_no_proof_scale_step(tmp_path):
+    result = run_gate(tmp_path, spec_doc(criterion("UTAC-6", proofs=("- None: the outcome is skill prose.",))))
+
+    assert_fails_naming(result, "UTAC-6", "names no step")
+
+
+def test_should_fail_a_proofs_leaf_that_gives_no_why(tmp_path):
+    result = run_gate(tmp_path, spec_doc(criterion("UTAC-7", proofs=("- Sync run over two contracts (step 4 of 7)",))))
+
+    assert_fails_naming(result, "UTAC-7", "gives no why")
+
+
+@pytest.mark.parametrize(
+    "leaf",
+    [
+        "- Prod smoke on the live gate (step 4 of 7) after deploy: the owner runs validate on the first merged plan.",
+        "- Prod smoke on the live gate (step 7 of 7) after deploy",
+    ],
+    ids=["not at step 7", "names no who and when"],
+)
+def test_should_fail_an_after_deploy_proofs_leaf_not_at_step_7_or_naming_no_who_and_when(tmp_path, leaf):
+    result = run_gate(tmp_path, spec_doc(criterion("UTAC-8", proofs=(leaf,))))
+
+    assert_fails_naming(result, "UTAC-8", "after-deploy")
+
+
+def test_should_fail_a_spec_that_declares_a_delivery_criterion(tmp_path):
+    result = run_gate(tmp_path, spec_doc(criterion("UTAC-1"), criterion("DTAC-1")))
+
+    assert_fails_naming(result, "DTAC-1", "a spec declares no delivery criterion")
+
+
+def test_should_fail_a_criterion_number_declared_twice(tmp_path):
+    result = run_gate(tmp_path, spec_doc(criterion("UTAC-1"), criterion("UTAC-2"), criterion("UTAC-1")))
+
+    assert_fails_naming(result, "UTAC-1", "declared twice")
+
+
+# Usage failures
+
+
+def test_should_exit_2_naming_the_path_when_the_document_is_missing(tmp_path):
+    missing = tmp_path / "absent.md"
+    result = subprocess.run([sys.executable, str(SCRIPT), str(missing)], capture_output=True, text=True)
+
+    assert result.returncode == 2
+    assert str(missing) in result.stderr
+
+
+def test_should_exit_2_with_usage_when_given_no_document():
+    result = subprocess.run([sys.executable, str(SCRIPT)], capture_output=True, text=True)
+
+    assert result.returncode == 2
+    assert "usage: check-tac-shape.py <doc>" in result.stderr
