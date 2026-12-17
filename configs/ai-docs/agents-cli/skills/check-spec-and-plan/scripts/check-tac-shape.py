@@ -105,7 +105,8 @@ def count_toward_cap(entries, doc_kind, *, is_plan_only):
 def entry_block(lines, entry):
     """Return the entry's own lines, up to the next heading."""
     block = []
-    for line in lines[entry.line:]:
+    for index in range(entry.line, len(lines)):
+        line = lines[index]
         if ANY_HEADING.match(line):
             break
         block.append(line)
