@@ -81,7 +81,7 @@ def main(args):
     except (OSError, UnicodeDecodeError) as error:
         print(f"error: cannot read {path}: {error}", file=sys.stderr)
         return 2
-    doc_kind = DOC_KIND.match(text.lstrip().split("\n", 1)[0])
+    doc_kind = DOC_KIND.match(read_first_heading_line(text))
     if doc_kind is None:
         print(f"error: {path} opens with neither '# Plan' nor '# Spec'", file=sys.stderr)
         return 2
@@ -91,6 +91,16 @@ def main(args):
     for problem in problems:
         print(f"{path}: {problem}")
     return 1 if problems else 0
+
+
+def read_first_heading_line(text):
+    """Return the first nonblank line after a leading `---` frontmatter
+    block, when the document opens with one."""
+    lines = text.lstrip().split("\n")
+    if lines[0].strip() == "---" and any(line.strip() == "---" for line in lines[1:]):
+        closing = next(index for index, line in enumerate(lines[1:], start=1) if line.strip() == "---")
+        lines = lines[closing + 1:]
+    return next((line for line in lines if line.strip()), "")
 
 
 def read_sections(text):
