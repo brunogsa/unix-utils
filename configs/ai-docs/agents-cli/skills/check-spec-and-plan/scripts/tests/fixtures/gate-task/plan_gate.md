@@ -93,6 +93,10 @@ Operator clicks export -> server streams CSV.
 
 **Tasks**: [Task 1], [Task 2]
 
+**Covers**: UTAC-1, UTAC-2
+
+**Tests**: T1
+
 **Depends on**: none
 
 **Branch**: `feat/widget-export-stream`
@@ -100,6 +104,10 @@ Operator clicks export -> server streams CSV.
 ### PR-2. [ ] Widget export row cap
 
 **Tasks**: [Task 4]
+
+**Covers**: UTAC-3
+
+**Tests**: T4
 
 **Depends on**: PR-1
 
@@ -145,7 +153,7 @@ N/A - no open question; streaming covers the full range without pagination.
 **Brief Description**: Add the configurable row-cap setting the export reads.
 
 **Testable Acceptance criteria**:
-- Covers UTAC-3 through the Task 4 cap test.
+- The over-cap response task verifies the setting through its cap test.
 
 **Verification**: `npm test -- widget-export`
 
