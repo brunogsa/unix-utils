@@ -93,6 +93,17 @@ def run(capsys):
     return check
 
 
+@pytest.mark.parametrize("flag", ["-h", "--help"])
+def test_help_describes_the_three_commands_without_input_files(run, flag):
+    status, stdout, stderr = run(flag)
+
+    assert status == 0
+    assert "list        prints the PR's criteria as JSON" in stdout
+    assert "validate    every spec and plan criterion sits in exactly one PR" in stdout
+    assert "check-body  the body's `## Evidências` section" in stdout
+    assert stderr == ""
+
+
 def quoted(criterion):
     return f'"{CRITERIA[criterion]}"'
 
