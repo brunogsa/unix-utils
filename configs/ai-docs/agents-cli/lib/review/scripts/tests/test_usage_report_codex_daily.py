@@ -7,8 +7,9 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
-sys.path.insert(0, str(SCRIPTS.parents[2] / "lib" / "review" / "scripts"))
 from usage_report_codex_daily import codex_days
+from usage_report_codex_rollouts import projection_messages
+from usage_report_codex_skills import explicit_skill_loads
 
 DAY = "2026-11-29"
 NEXT = "2026-11-30"
@@ -94,10 +95,15 @@ def test_marks_unknown_models_unpriced_and_recovers_human_counts_from_local_proj
         response(start, "first", total=17, cumulative=17),
         response(start, "second", total=31, cumulative=50),
     ])
+    start_epoch = datetime.fromisoformat(start).timestamp()
     with sqlite3.connect(tmp_path / "thread_history_1.sqlite") as db:
         db.execute("CREATE TABLE thread_items (thread_id, created_at_ms, item_type)")
-        db.execute("INSERT INTO thread_items VALUES (?, ?, 'userMessage')",
-                   ("main", int(datetime.fromisoformat(start).timestamp() * 1000)))
+        db.executemany("INSERT INTO thread_items VALUES (?, ?, ?)", [
+            ("main", int(start_epoch * 1000), "userMessage"),
+            ("main", int(start_epoch * 1000) + 1000, "agentMessage"),
+        ])
+    assert projection_messages(sessions) == ({"main": [start_epoch]}, None)
+
     row = read_days(sessions)[DAY]
     assert row["unpriced_tokens"] == {"unlisted-model": 480}
     assert row["pricing_complete"] is False
@@ -144,10 +150,14 @@ def test_recovers_explicit_skill_loads_from_tagged_rollout_items(tmp_path):
                     internal_chat_message_metadata_passthrough={
                         "turn_id": "turn",
                         "content_item_kinds": ["skills.selected_skill_instructions"]})
+    untagged = record(start, "response_item", type="message", role="user", content=content)
+    assert list(explicit_skill_loads(tagged["payload"])) == [("turn", "usage-audit")]
+    assert list(explicit_skill_loads(untagged["payload"])) == []
+
     write_rollout(sessions, "main", [
         record("2026-11-28T22:00:00", "session_meta", id="main"),
         record(start, "turn_context", turn_id="turn", model="gpt-6.2-sol"),
-        record(start, "response_item", type="message", role="user", content=content),
+        untagged,
         tagged, tagged,
         response(start, "first", total=19, cumulative=19),
         response(start, "second", total=23, cumulative=42),
@@ -263,7 +273,11 @@ def test_closed_day_command_records_codex_only_and_preserves_it_after_pruning(tm
         response(start, "first", total=19, cumulative=19),
         response(start, "second", total=23, cumulative=42),
     ])
-    entry = runpy.run_path(str(SCRIPTS / "claude-usage-report.py"))["main"]
+    checkout_scripts = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
+    usage_scripts = checkout_scripts.parents[2] / "skills" / "usage-audit" / "scripts"
+    with monkeypatch.context() as cli_imports:
+        cli_imports.setattr(sys, "path", sys.path.copy())
+        entry = runpy.run_path(str(usage_scripts / "claude-usage-report.py"))["main"]
     globals_ = entry.__globals__
     output = tmp_path / "snapshots"
     monkeypatch.setitem(globals_, "TRANSCRIPTS_ROOT", str(tmp_path / "no-claude"))
