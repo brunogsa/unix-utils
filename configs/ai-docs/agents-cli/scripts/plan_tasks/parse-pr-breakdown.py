@@ -24,6 +24,7 @@ PR_HEADING = re.compile(r"###[ \t\v\f\r].*PR-[0-9]+")
 ENTRY_HEADING = re.compile(r"###[ \t]")
 BOLD_PR_SPAN = re.compile(r"\*\*[^*]*PR-[0-9]+[^*]*\*\*")
 BRANCH_CLAUSE = re.compile(r"\*?\*?Branch\*?\*?:[ \t]*`([^`]*)`")
+SHORTCUT_LINK = re.compile(r"\[Task (\d+)\]")
 
 
 @dataclass(frozen=True)
@@ -61,9 +62,16 @@ def main(args):
             PLAN_SECTION["write_error"](error.message)
         return error.status
 
-    rows = [f"{e.label}\t{e.tasks}\t{e.deps}\t{e.branch}\n" for e in entries]
+    rows = [f"{e.label}\t{read_task_list(e.tasks)}\t{e.deps}\t{e.branch}\n" for e in entries]
     sys.stdout.buffer.write("".join(rows).encode("latin-1"))
     return 0
+
+
+def read_task_list(tasks):
+    """The Tasks clause as written, or its task numbers joined by
+    ", " when it lists `[Task <n>]` shortcut links."""
+    links = SHORTCUT_LINK.findall(tasks)
+    return ", ".join(links) if links else tasks
 
 
 def read_pr_entries(plan_file):
@@ -208,7 +216,8 @@ Usage:
 
 Reads the "## PR Breakdown" section. Entries are "### PR-N" headings,
 or, in plans written before that grammar, list lines with a bold PR-N
-label. Fenced sample markup is ignored.
+label. Fenced sample markup is ignored. A Tasks clause written as
+[Task <n>] shortcut links prints as their task numbers.
 
 stdin: unused
 stdout: one line per entry, as <label> TAB <tasks> TAB <deps> TAB <branch>
