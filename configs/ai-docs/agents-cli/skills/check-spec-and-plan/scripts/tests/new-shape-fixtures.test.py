@@ -16,7 +16,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from child_process_env import with_coverage_collector_variables
+import pytest
 
 SDD_SCRIPTS = Path(__file__).parent.parent
 AGENTS_CLI = SDD_SCRIPTS.parent.parent.parent
@@ -118,49 +118,51 @@ def write_spec(directory):
     return spec
 
 
-def run(tmp_path, *args, cwd=None, stdin=None):
+@pytest.fixture
+def run(tmp_path, child_process_env):
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
-    return subprocess.run(
-        [str(arg) for arg in args],
-        capture_output=True,
-        text=True,
-        cwd=cwd,
-        input=stdin,
-        env=with_coverage_collector_variables({"PATH": os.environ["PATH"], "HOME": str(home)}),
-    )
+    env = child_process_env({"PATH": os.environ["PATH"], "HOME": str(home)})
+
+    def run_command(*args, cwd=None, stdin=None):
+        return subprocess.run(
+            [str(arg) for arg in args], capture_output=True, text=True,
+            cwd=cwd, input=stdin, env=env,
+        )
+
+    return run_command
 
 
-def test_should_pass_open_questions_on_both_new_shape_docs(tmp_path):
+def test_should_pass_open_questions_on_both_new_shape_docs(tmp_path, run):
     spec = write_spec(tmp_path)
-    result = run(tmp_path, SDD_SCRIPTS / "check-open-questions.py", PLAN_FILE, spec)
+    result = run(SDD_SCRIPTS / "check-open-questions.py", PLAN_FILE, spec)
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_should_pass_ac_coverage_on_the_new_shape_pair(tmp_path):
+def test_should_pass_ac_coverage_on_the_new_shape_pair(tmp_path, run):
     spec = write_spec(tmp_path)
-    result = run(tmp_path, SDD_SCRIPTS / "check-ac-coverage.py", PLAN_FILE, spec)
+    result = run(SDD_SCRIPTS / "check-ac-coverage.py", PLAN_FILE, spec)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "all 3 spec ACs are annotated" in result.stdout + result.stderr
 
 
-def test_should_pass_tasks_dag_on_the_new_shape_plan(tmp_path):
-    result = run(tmp_path, READ_PLAN_TASKS, "validate-tasks", PLAN_FILE)
+def test_should_pass_tasks_dag_on_the_new_shape_plan(run):
+    result = run(READ_PLAN_TASKS, "validate-tasks", PLAN_FILE)
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_should_pass_pr_dag_on_the_new_shape_plan(tmp_path):
-    result = run(tmp_path, READ_PLAN_TASKS, "validate-prs", PLAN_FILE)
+def test_should_pass_pr_dag_on_the_new_shape_plan(run):
+    result = run(READ_PLAN_TASKS, "validate-prs", PLAN_FILE)
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_should_pass_test_distribution_on_the_new_shape_plan(tmp_path):
-    result = run(tmp_path, SDD_SCRIPTS / "check-test-distribution.py", PLAN_FILE)
+def test_should_pass_test_distribution_on_the_new_shape_plan(run):
+    result = run(SDD_SCRIPTS / "check-test-distribution.py", PLAN_FILE)
     assert result.returncode == 0, result.stdout + result.stderr
 
 
-def test_should_parse_the_new_shape_pr_breakdown_row(tmp_path):
-    result = run(tmp_path, READ_PLAN_TASKS, "pr-breakdown", PLAN_FILE)
+def test_should_parse_the_new_shape_pr_breakdown_row(run):
+    result = run(READ_PLAN_TASKS, "pr-breakdown", PLAN_FILE)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "PR-1\t1, 2" in result.stdout + result.stderr
 
@@ -171,19 +173,19 @@ def install_checker(tmp_path):
     (claude_dir / "scripts").symlink_to(AGENTS_CLI / "scripts")
 
 
-def test_should_not_block_the_stop_hook_on_a_clean_new_shape_pair(tmp_path):
+def test_should_not_block_the_stop_hook_on_a_clean_new_shape_pair(tmp_path, run):
     install_checker(tmp_path)
     write_spec(tmp_path)
     (tmp_path / "plan_widget.md").write_text(PLAN_FILE.read_text())
-    result = run(tmp_path, sys.executable, STOP_HOOK, cwd=tmp_path, stdin="{}")
+    result = run(sys.executable, STOP_HOOK, cwd=tmp_path, stdin="{}")
     assert result.returncode == 0, result.stderr
     assert result.stdout + result.stderr == ""
 
 
-def test_should_block_the_stop_hook_when_an_ac_loses_its_test_design_annotation(tmp_path):
+def test_should_block_the_stop_hook_when_an_ac_loses_its_test_design_annotation(tmp_path, run):
     install_checker(tmp_path)
     write_spec(tmp_path)
     drifted = PLAN_FILE.read_text().replace("// UTAC-3 T2", "// T2", 1)
     (tmp_path / "plan_widget.md").write_text(drifted)
-    result = run(tmp_path, sys.executable, STOP_HOOK, cwd=tmp_path, stdin="{}")
+    result = run(sys.executable, STOP_HOOK, cwd=tmp_path, stdin="{}")
     assert json.loads(result.stdout)["decision"] == "block"

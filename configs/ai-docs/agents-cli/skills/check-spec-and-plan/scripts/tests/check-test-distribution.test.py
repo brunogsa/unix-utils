@@ -15,7 +15,6 @@ import sys
 from pathlib import Path
 
 import pytest
-from child_process_env import with_coverage_collector_variables
 
 SCRIPT = Path(__file__).parent.parent / "check-test-distribution.py"
 REAL_PLAN_READER = SCRIPT.resolve().parents[3] / "scripts" / "read-plan-tasks.py"
@@ -72,11 +71,16 @@ def plan_text(name, design_body, task_body):
     return f"# Plan: {name}\n\n## Test Design\n\n{design_body}\n\n## Task Breakdown\n\n{task_body}\n"
 
 
-def run_script(tmp_path, script, plan):
+@pytest.fixture
+def run_script(tmp_path, child_process_env):
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
-    env = with_coverage_collector_variables({"PATH": os.environ["PATH"], "LC_ALL": "C", "HOME": str(home)})
-    return subprocess.run([str(script), str(plan)], capture_output=True, text=True, env=env)
+    env = child_process_env({"PATH": os.environ["PATH"], "LC_ALL": "C", "HOME": str(home)})
+
+    def run(script, plan):
+        return subprocess.run([str(script), str(plan)], capture_output=True, text=True, env=env)
+
+    return run
 
 
 def write_plan(tmp_path, design_body, task_body):
@@ -185,29 +189,29 @@ CASES = [
 @pytest.mark.parametrize(
     ("design_body", "task_body", "expected_exit", "needle"), [c[1:] for c in CASES], ids=[c[0] for c in CASES]
 )
-def test_check_test_distribution(tmp_path, design_body, task_body, expected_exit, needle):
-    result = run_script(tmp_path, SCRIPT, write_plan(tmp_path, design_body, task_body))
+def test_check_test_distribution(tmp_path, run_script, design_body, task_body, expected_exit, needle):
+    result = run_script(SCRIPT, write_plan(tmp_path, design_body, task_body))
     assert result.returncode == expected_exit, result.stderr
     if needle is not None:
         assert needle in result.stderr
 
 
-def test_should_fail_when_the_plan_has_no_test_design_section_at_all(tmp_path):
+def test_should_fail_when_the_plan_has_no_test_design_section_at_all(tmp_path, run_script):
     plan = tmp_path / "no-design-section.md"
     plan.write_text(
         "# Plan: no design section\n\n## Task Breakdown\n\n### 1. Ship the thing\n\n"
         "**Tests (planned)**: N/A - documentation-only edit.\n"
     )
-    assert run_script(tmp_path, SCRIPT, plan).returncode == 1
+    assert run_script(SCRIPT, plan).returncode == 1
 
 
-def test_should_fail_when_a_task_lists_a_test_absent_from_the_test_design_section(tmp_path):
+def test_should_fail_when_a_task_lists_a_test_absent_from_the_test_design_section(tmp_path, run_script):
     tasks = (
         f'### 1. Wire the gate\n\n**Tests (planned)**:\n- "checkTestDistribution > happy > {DISTRIBUTED_TITLE}"\n\n'
         "### 2. Report the diffs\n\n**Tests (planned)**:\n"
         '- "checkTestDistribution > failure > should shout loudly when a title was never designed"'
     )
-    result = run_script(tmp_path, SCRIPT, write_plan(tmp_path, MATCHING_DESIGN, tasks))
+    result = run_script(SCRIPT, write_plan(tmp_path, MATCHING_DESIGN, tasks))
     assert result.returncode == 1
     assert result.stderr != ""
 
@@ -233,22 +237,22 @@ def build_stub_tree(tmp_path, design_tests_status, executable=True):
     return script_dir / SCRIPT.name
 
 
-def test_should_keep_the_extractors_status_and_diagnostic_when_its_failure_is_not_a_missing_section(tmp_path):
+def test_should_keep_the_extractors_status_and_diagnostic_when_its_failure_is_not_a_missing_section(tmp_path, run_script):
     script = build_stub_tree(tmp_path, 2)
-    result = run_script(tmp_path, script, write_plan(tmp_path, NA_TERRAFORM, NO_FIELD_TASK))
+    result = run_script(script, write_plan(tmp_path, NA_TERRAFORM, NO_FIELD_TASK))
     assert result.returncode == 2
     assert "STUB-EXTRACTOR-DIAGNOSTIC" in result.stderr
 
 
-def test_should_read_the_n_a_escape_when_the_extractor_reports_no_test_titles(tmp_path):
+def test_should_read_the_n_a_escape_when_the_extractor_reports_no_test_titles(tmp_path, run_script):
     script = build_stub_tree(tmp_path, 1)
-    result = run_script(tmp_path, script, write_plan(tmp_path, NA_TERRAFORM, NO_FIELD_TASK))
+    result = run_script(script, write_plan(tmp_path, NA_TERRAFORM, NO_FIELD_TASK))
     assert result.returncode == 0
     assert result.stderr == ""
 
 
-def test_should_exit_two_when_the_extractor_cannot_be_executed(tmp_path):
+def test_should_exit_two_when_the_extractor_cannot_be_executed(tmp_path, run_script):
     script = build_stub_tree(tmp_path, 1, executable=False)
-    result = run_script(tmp_path, script, write_plan(tmp_path, NA_TERRAFORM, NO_FIELD_TASK))
+    result = run_script(script, write_plan(tmp_path, NA_TERRAFORM, NO_FIELD_TASK))
     assert result.returncode == 2
     assert "read-plan-tasks.py" in result.stderr

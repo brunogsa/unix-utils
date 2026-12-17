@@ -11,7 +11,6 @@ import sys
 from pathlib import Path
 
 import pytest
-from child_process_env import with_coverage_collector_variables
 
 
 DISPATCHER = Path(__file__).resolve().parents[1] / "read-plan-tasks.py"
@@ -83,24 +82,23 @@ DANGLING_PRS = """\
 """
 
 
-def run_dispatcher(tmp_path, *args):
+@pytest.fixture
+def run_dispatcher(tmp_path, child_process_env):
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
-    environment = with_coverage_collector_variables({
+    environment = child_process_env({
         "PATH": os.pathsep.join((str(Path(sys.executable).parent), os.defpath)),
         "LC_ALL": "C",
         "HOME": str(home),
     })
-    return subprocess.run(
-        [str(DISPATCHER), *args],
-        cwd=tmp_path,
-        env=environment,
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=60,
-    )
+    def run(*args):
+        return subprocess.run(
+            [str(DISPATCHER), *args], cwd=tmp_path, env=environment,
+            stdin=subprocess.DEVNULL, capture_output=True, text=True,
+            check=False, timeout=60,
+        )
+
+    return run
 
 
 def write_plan(tmp_path, *sections):
@@ -109,27 +107,27 @@ def write_plan(tmp_path, *sections):
     return plan
 
 
-def test_should_print_usage_and_exit_two_when_no_operation_is_named(tmp_path):
-    result = run_dispatcher(tmp_path)
+def test_should_print_usage_and_exit_two_when_no_operation_is_named(run_dispatcher):
+    result = run_dispatcher()
     assert (result.returncode, result.stdout) == (2, "")
     assert result.stderr == f"usage: read-plan-tasks.py {{{OPERATIONS}}} [arguments...]\n"
 
 
-def test_should_print_usage_and_exit_two_for_an_unknown_operation(tmp_path):
-    result = run_dispatcher(tmp_path, "pr-dependencies", "plan_widget.md")
+def test_should_print_usage_and_exit_two_for_an_unknown_operation(run_dispatcher):
+    result = run_dispatcher("pr-dependencies", "plan_widget.md")
     assert (result.returncode, result.stdout) == (2, "")
     assert result.stderr == f"usage: read-plan-tasks.py {{{OPERATIONS}}} [arguments...]\n"
 
 
-def test_should_forward_an_operations_arguments_and_output(tmp_path):
+def test_should_forward_an_operations_arguments_and_output(tmp_path, run_dispatcher):
     plan = write_plan(tmp_path, VALID_TASKS, VALID_PRS)
-    result = run_dispatcher(tmp_path, "pr-tasks", str(plan), "PR-1")
+    result = run_dispatcher("pr-tasks", str(plan), "PR-1")
     assert (result.returncode, result.stdout, result.stderr) == (0, "1, 2\n", "")
 
 
-def test_should_validate_the_task_graph_then_the_pr_graph_then_their_projection(tmp_path):
+def test_should_validate_the_task_graph_then_the_pr_graph_then_their_projection(tmp_path, run_dispatcher):
     plan = write_plan(tmp_path, VALID_TASKS, VALID_PRS)
-    result = run_dispatcher(tmp_path, "validate", str(plan))
+    result = run_dispatcher("validate", str(plan))
     assert (result.returncode, result.stderr) == (0, "")
     assert [line.split(",")[0] for line in result.stdout.splitlines()] == [
         "OK: 2 task label(s)",
@@ -138,19 +136,19 @@ def test_should_validate_the_task_graph_then_the_pr_graph_then_their_projection(
     ]
 
 
-def test_should_stop_validating_at_a_task_graph_cycle_before_reading_the_pr_graph(tmp_path):
+def test_should_stop_validating_at_a_task_graph_cycle_before_reading_the_pr_graph(tmp_path, run_dispatcher):
     plan = write_plan(tmp_path, CYCLIC_TASKS, CYCLIC_PRS)
-    result = run_dispatcher(tmp_path, "validate", str(plan))
+    result = run_dispatcher("validate", str(plan))
     assert (result.returncode, result.stdout) == (1, "")
     assert "cyclic task dependency" in result.stderr
     assert "PR" not in result.stderr
 
 
 def test_should_stop_validating_at_a_dangling_pr_reference_before_checking_the_projection(
-    tmp_path,
+    tmp_path, run_dispatcher,
 ):
     plan = write_plan(tmp_path, VALID_TASKS, DANGLING_PRS)
-    result = run_dispatcher(tmp_path, "validate", str(plan))
+    result = run_dispatcher("validate", str(plan))
     assert result.returncode == 1
     assert result.stdout.startswith("OK: 2 task label(s)")
     assert "OK: 1 PR label(s)" not in result.stdout
@@ -159,27 +157,27 @@ def test_should_stop_validating_at_a_dangling_pr_reference_before_checking_the_p
 
 
 def test_should_end_validation_with_the_task_gates_own_exit_code_when_the_plan_cannot_be_read(
-    tmp_path,
+    tmp_path, run_dispatcher,
 ):
     plan = write_plan(tmp_path, VALID_TASKS, VALID_PRS, "~~~\nnever closed\n")
     opener_line = plan.read_text(encoding="utf-8").splitlines().index("~~~") + 1
-    result = run_dispatcher(tmp_path, "validate", str(plan))
+    result = run_dispatcher("validate", str(plan))
     assert (result.returncode, result.stdout) == (2, "")
     assert result.stderr == f"error: unclosed code fence opened at line {opener_line} in {plan}\n"
 
 
 @pytest.mark.parametrize("flag", ["--help", "-h"])
-def test_should_print_its_usage_line_and_exit_zero_when_asked_for_help_with_a_flag(tmp_path, flag):
-    result = run_dispatcher(tmp_path, flag)
+def test_should_print_its_usage_line_and_exit_zero_when_asked_for_help_with_a_flag(run_dispatcher, flag):
+    result = run_dispatcher(flag)
     assert (result.returncode, result.stderr) == (0, "")
     assert f"usage: read-plan-tasks.py {{{OPERATIONS}}} [arguments...]\n" in result.stdout
 
 
 @pytest.mark.parametrize("gate", ["validate-tasks", "validate-prs"])
 def test_should_not_describe_a_graph_gate_as_checking_only_cycles_since_it_also_rejects_duplicates_and_dangling_references(
-    tmp_path, gate
+    run_dispatcher, gate
 ):
-    result = run_dispatcher(tmp_path, "--help")
+    result = run_dispatcher("--help")
     gate_line = next(line for line in result.stdout.splitlines() if line.startswith(f"  {gate} "))
     assert "cycles" not in gate_line
 
