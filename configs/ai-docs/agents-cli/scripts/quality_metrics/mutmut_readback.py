@@ -16,14 +16,17 @@ def read_mutants(path, functions):
     return by_function
 
 
-def main(path, functions, diff_statuses):
+def main(path, functions, diff_statuses, include_ids=False):
     get_diff = import_module("mutmut.mutation.diff_apply").get_diff_for_mutant
     for function, mutants in read_mutants(path, functions).items():
         for name, status in mutants:
             diff = get_diff(name, path=path) if status in diff_statuses else None
-            print(json.dumps([function, status, diff]), flush=True)
+            row = [function, status, diff]
+            if include_ids:
+                row.append(name)
+            print(json.dumps(row), flush=True)
         print(json.dumps([function, None, None]), flush=True)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], json.loads(sys.argv[2]), json.loads(sys.argv[3]))
+    main(sys.argv[1], json.loads(sys.argv[2]), json.loads(sys.argv[3]), sys.argv[4:] == ["ids"])

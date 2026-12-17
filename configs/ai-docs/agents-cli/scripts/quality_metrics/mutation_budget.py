@@ -23,6 +23,7 @@ ASSUMED_MUTANTS_PER_LINE = 3
 
 ESTIMATE_FORMULA = "test time x mutant count"
 TEST_TIME_SOURCE = "wall time of one clean run of the related tests"
+NO_TIME_TO_ESTIMATE = "mutation: not run, no budget left to time the related tests"
 
 
 class BaselineDeadlineExceeded(ToolError):
@@ -64,6 +65,12 @@ class BudgetSplit:
     last_error: Exception | None = None
 
 
+def expired_budget_split(changed):
+    return BudgetSplit(fitting={}, records=[
+        _budget_failure_record(path, changed[path], NO_TIME_TO_ESTIMATE) for path in sorted(changed)
+    ])
+
+
 def split_by_budget(tree, changed, deadline, budget, cannot_run_status):
     """The changed files whose estimates fit after baseline test
     time, taken in path order, with a failure for each excluded
@@ -82,8 +89,7 @@ def split_by_budget(tree, changed, deadline, budget, cannot_run_status):
         ranges = changed[path]
         baseline_deadline = budget_deadline - reserved_run_seconds
         if time.monotonic() >= baseline_deadline:
-            status = "mutation: not run, no budget left to time the related tests"
-            records.append(_budget_failure_record(path, ranges, status))
+            records.append(_budget_failure_record(path, ranges, NO_TIME_TO_ESTIMATE))
             continue
         try:
             if estimate is None:

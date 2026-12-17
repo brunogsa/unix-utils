@@ -1,6 +1,7 @@
 import json
 import math
 from collections import defaultdict
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from quality_metrics.mutation_budget import BaselineDeadlineExceeded, MutationEstimate
@@ -42,7 +43,7 @@ def native_estimator(folder, patterns, errors, deadline, tools):
             raise forecast_error
         return _native_file_estimate(path, work.get(path))
 
-    return estimate
+    return estimate, {path: set(durations) for path, durations in work.items()}
 
 
 def _read_native_work(folder, patterns, deadline, tools):
@@ -73,7 +74,7 @@ def _parse_native_work(stdout, patterns):
         for path, selectors in patterns.items()
         for selector in selectors
     }
-    work, seen = defaultdict(list), set()
+    work, seen = defaultdict(dict), set()
     for row in rows:
         mutant, seconds = _native_work_row(row)
         function, _, variant = mutant.rpartition(MUTMUT_VARIANT_SEPARATOR)
@@ -82,7 +83,7 @@ def _parse_native_work(stdout, patterns):
         if mutant in seen:
             raise ValueError(f"duplicate Mutmut variant {mutant}")
         seen.add(mutant)
-        work[path_by_function[function]].append(seconds)
+        work[path_by_function[function]][mutant] = seconds
     return work
 
 
@@ -101,8 +102,60 @@ def _native_file_estimate(path, durations):
     if not durations:
         raise ToolError(f"Mutmut forecast returned no matching variants for {path}")
     try:
-        total_seconds = math.fsum(seconds for seconds in durations if seconds is not None)
+        total_seconds = math.fsum(seconds for seconds in durations.values() if seconds is not None)
     except OverflowError as error:
         raise ToolError(f"assigned Mutmut test time overflow for {path}") from error
     count = len(durations)
     return MutationEstimate(total_seconds / count, count, NATIVE_MUTANT_SOURCE, NATIVE_TEST_TIME_SOURCE)
+
+
+@dataclass
+class MutmutReadback:
+    killed: bool
+    mutants: list = field(default_factory=list)
+    completed: set = field(default_factory=set)
+    incomplete_functions: set = field(default_factory=set)
+
+
+def collect_readback(result, path, run_killed, expected_ids, decided_statuses):
+    if not result.killed and result.returncode != 0 and not run_killed:
+        raise ToolError(f"mutmut readback failed: {result.stderr.strip()}")
+    result_killed = result.killed or result.returncode != 0
+    try:
+        return _parse_readback(result.stdout, result_killed, expected_ids, decided_statuses)
+    except (ValueError, TypeError) as error:
+        raise ToolError(f"invalid mutmut readback for {path}: {error}") from error
+
+
+def _parse_readback(stdout, killed, expected_ids, decided_statuses):
+    readback = MutmutReadback(killed)
+    pending, seen = set(expected_ids or ()), set()
+    for line in stdout.splitlines(keepends=True):
+        if killed and not line.endswith("\n"):
+            break
+        row = json.loads(line)
+        function, status, diff, *_ids = row
+        if status is None:
+            readback.completed.add(function)
+        elif expected_ids is None:
+            readback.mutants.append((function, status, diff))
+        else:
+            _reconcile_native_row(readback, row, pending, seen, decided_statuses)
+    readback.incomplete_functions.update(_variant_function(mutant) for mutant in pending)
+    return readback
+
+
+def _variant_function(mutant):
+    return mutant.rpartition(MUTMUT_VARIANT_SEPARATOR)[0].rsplit(".", 1)[-1]
+
+
+def _reconcile_native_row(readback, row, pending, seen, decided_statuses):
+    function, status, diff, *ids = row
+    mutant = ids[0] if len(ids) == 1 and isinstance(ids[0], str) else None
+    if mutant not in pending or mutant in seen or function != _variant_function(mutant):
+        readback.incomplete_functions.add(function)
+        return
+    seen.add(mutant)
+    if status in decided_statuses:
+        pending.remove(mutant)
+        readback.mutants.append((function, status, diff))
