@@ -337,9 +337,10 @@ def test_fails_naming_the_pr_whose_coverage_list_differs_from_the_criteria_its_t
 
     assert result.returncode == 1
     covers_line = _line_of(plan, "**Covers**: UTAC-2, UTAC-1")
-    assert f"line {covers_line}: PR-2 **Covers** lists UTAC-1 that its tasks' tests do not cover" in result.stderr
-    assert "omits DTAC-3 that they cover" in result.stderr
-    assert "PR-1" not in result.stderr
+    assert result.stderr.splitlines() == [
+        f"line {covers_line}: PR-2 **Covers** lists UTAC-1 that its tasks' tests do not cover; "
+        "omits DTAC-3 that they cover",
+    ]
 
 
 UNLISTED_TAG_CRITERIA = CONSISTENT_CRITERIA + criterion("UTAC-3: Unowned slice", ("covers a slice no PR owns", "T3"))
@@ -371,6 +372,39 @@ def test_fails_naming_the_pr_whose_tests_line_differs_from_the_tags_its_listed_t
     tests_line = _line_of(plan, "**Tests**: T1, T2")
     assert f"line {tests_line}: PR-1 **Tests** lists T2 that its tasks' tests do not carry" in result.stderr
     assert "PR-2" not in result.stderr
+
+
+def test_lists_multiple_unexpected_and_missing_pr_tags_in_numeric_order(tmp_path, _run):
+    criteria = CONSISTENT_CRITERIA + criterion("UTAC-3: Validate delivery", ("validates delivery", "T10"))
+    tasks = CONSISTENT_TASKS + task(10, "UTAC-3")
+    breakdown = pr_entry(1, [1, 2, 10], "UTAC-1, UTAC-2, UTAC-3", "T11, T1, T3")
+    plan = _write_plan(tmp_path, criteria=criteria, tasks=tasks, pr_breakdown=breakdown)
+
+    result = _run(str(plan))
+
+    assert result.returncode == 1
+    tests_line = _line_of(plan, "**Tests**: T11, T1, T3")
+    assert result.stderr.splitlines()[0] == (
+        f"line {tests_line}: PR-1 **Tests** lists T3, T11 that its tasks' tests do not carry; "
+        "omits T2, T10 that they carry"
+    )
+
+
+def test_uses_the_review_checks_criterion_line_when_no_pr_lists_its_task(tmp_path, _run):
+    breakdown = pr_entry(1, [1], "UTAC-1, UTAC-2", "T1") + pr_entry(2, [], "None", "None")
+    review = review_criterion("DTAC-3: Delivery check", "T3")
+    plan = _write_plan(
+        tmp_path,
+        criteria=CONSISTENT_CRITERIA + review,
+        tasks=CONSISTENT_TASKS + task(3, "DTAC-3"),
+        pr_breakdown=breakdown,
+    )
+
+    result = _run(str(plan))
+
+    assert result.returncode == 1
+    review_line = _line_of(plan, "### DTAC-3:")
+    assert f"line {review_line}: T3 is on a criterion tree that no PR **Tests** line lists" in result.stderr
 
 
 def test_fails_naming_the_task_whose_criteria_field_lists_a_criterion_none_of_its_test_leaves_cover(tmp_path, _run):
