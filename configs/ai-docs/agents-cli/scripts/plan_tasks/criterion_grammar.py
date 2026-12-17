@@ -46,7 +46,7 @@ KIND_BY_PREFIX = {"UTAC": "user", "DTAC": "delivery", LEGACY_PREFIX_SPLIT_FOR_ID
 ENTRY_PARTS = ("title", "scenario", "automated_tests", "proofs")
 
 SECTION_HEADING = re.compile(r"^## (?P<name>.*?)[ \t]*$")
-ANY_HEADING = re.compile(r"^#{1,3} ")
+ANY_HEADING = re.compile(r"^#{1,6} ")
 FENCE = re.compile(r"^[ \t]*(```|~~~)")
 TESTS_MARKER = "**Automated tests**"
 PROOFS_MARKER = "**Proofs**"
