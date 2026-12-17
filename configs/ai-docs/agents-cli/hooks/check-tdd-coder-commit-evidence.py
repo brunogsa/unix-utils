@@ -159,7 +159,7 @@ from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
 from types import ModuleType
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple, TypeGuard
 
 HOOKS_DIR = Path(__file__).resolve().parent
 
@@ -182,7 +182,10 @@ plain_search = load_module("plain_search", HOOKS_DIR / "lib" / "plain_search.py"
 stamp_lib = load_module("tdd_evidence_stamp", HOOKS_DIR / "lib" / "tdd_evidence_stamp.py")
 staged_file_checks = load_module("staged_file_checks", HOOKS_DIR / "lib" / "staged_file_checks.py")
 raw_log_checks = load_module("raw_log_checks", HOOKS_DIR / "lib" / "raw_log_checks.py")
-red_proof = load_module("per_layer_red_proof", HOOKS_DIR / "lib" / "per_layer_red_proof.py")
+if TYPE_CHECKING:
+    from lib import per_layer_red_proof as red_proof
+else:
+    red_proof = load_module("per_layer_red_proof", HOOKS_DIR / "lib" / "per_layer_red_proof.py")
 quoted_message_text = load_module("quoted_message_text", HOOKS_DIR / "lib" / "quoted_message_text.py")
 
 FILE_EDIT_PATH_KEYS = {"Write": "file_path", "Edit": "file_path", "MultiEdit": "file_path", "NotebookEdit": "notebook_path"}
@@ -2406,7 +2409,7 @@ def get_captured_run(command: str) -> tuple[str, ...] | None:
 
 
 class CapturedRedEntry(NamedTuple):
-    index: int
+    position: int
     header: str
     body: str
     log_path: str | None
@@ -2416,11 +2419,11 @@ class CapturedRedEntry(NamedTuple):
 def get_captured_red_entries(attempt: list[tuple[str, str, str]], records: list[dict]) -> list[CapturedRedEntry]:
     windows = get_capture_windows(records)
     captured = []
-    for index, (kind, header, body) in enumerate(attempt):
+    for position, (kind, header, body) in enumerate(attempt):
         window = windows.get((kind, stamp_lib.get_entry_digest(header + body)))
         if kind == "RED" and window is not None:
             run = get_captured_run(window.command)
-            captured.append(CapturedRedEntry(index, header, body, get_raw_log_path(window.command), run))
+            captured.append(CapturedRedEntry(position, header, body, get_raw_log_path(window.command), run))
     return captured
 
 
@@ -2430,7 +2433,7 @@ def get_superseded_red_entries(attempt: list[tuple[str, str, str]], records: lis
     superseded = set()
     for red in reds:
         has_later_passing_run = any(
-            passing.index > red.index and red.run is not None and passing.run == red.run for passing in passing_reds
+            passing.position > red.position and red.run is not None and passing.run == red.run for passing in passing_reds
         )
         if has_later_passing_run and shows_early_failure(red.header, red.body, red.log_path):
             superseded.add(red.header + red.body)
@@ -2832,14 +2835,14 @@ def get_run_problem(payload: dict, command: str, cwd: str | None) -> str | None:
     return problem
 
 
-def is_gated_agent_call(payload: dict | None) -> bool:
+def is_gated_agent_call(payload: dict | None) -> TypeGuard[dict]:
     # A nested Explore's call can reach these agents' hooks, and
     # main never carries either agent_type.
     gated_agent_types = {report_files.AGENT_TYPE, red_proof.RED_VERIFIER_AGENT_TYPE}
     return payload is not None and payload.get("agent_type") in gated_agent_types
 
 
-def is_file_edit_call(payload: dict | None) -> bool:
+def is_file_edit_call(payload: dict | None) -> TypeGuard[dict]:
     tool_name = payload.get("tool_name") if payload is not None else None
     return is_gated_agent_call(payload) and (
         tool_name in FILE_EDIT_PATH_KEYS or tool_name == vendor_adapter.APPLY_PATCH_TOOL
@@ -2854,7 +2857,8 @@ def get_edited_paths(payload: dict) -> list[str]:
     if payload.get("tool_name") == vendor_adapter.APPLY_PATCH_TOOL:
         calls = vendor_adapter.parse_apply_patch(tool_input["command"])
         return [call_input["file_path"] for _, call_input in calls]
-    return [tool_input[FILE_EDIT_PATH_KEYS[payload.get("tool_name")]]]
+    path_key = FILE_EDIT_PATH_KEYS[payload["tool_name"]]
+    return [tool_input[path_key]]
 
 
 def writes_red_pin_store_or_is_unreadable(payload: dict) -> bool:
