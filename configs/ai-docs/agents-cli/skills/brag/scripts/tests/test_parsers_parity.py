@@ -161,6 +161,22 @@ class TestRecurrence(unittest.TestCase):
 
         self.assertEqual(starts, [monday, monday + timedelta(days=2)])
 
+    def test_weekly_recurrence_keeps_appointments_before_the_next_week_overflows(self):
+        first_monday = datetime(9999, 12, 20, 10)
+        last_monday = datetime(9999, 12, 27, 10)
+
+        starts = expand_rrule(first_monday, "FREQ=WEEKLY", first_monday, datetime.max)
+
+        self.assertEqual(starts, [first_monday, last_monday])
+
+    def test_weekly_recurrence_keeps_appointments_in_the_partial_final_week(self):
+        monday = datetime(9999, 12, 27, 10)
+        friday = datetime(9999, 12, 31, 10)
+
+        starts = expand_rrule(monday, "FREQ=WEEKLY;BYDAY=MO,FR,SU", monday, datetime.max)
+
+        self.assertEqual(starts, [monday, friday])
+
 
 class TestICSEvents(unittest.TestCase):
     def events_in_window(self, *events):

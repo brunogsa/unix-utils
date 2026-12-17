@@ -182,11 +182,12 @@ def weekly_starts(*, dtstart, interval, target_days, end):
     weekdays = sorted(target_days) or [dtstart.weekday()]
     anchor_monday = dtstart - timedelta(days=dtstart.weekday())
     for week_idx in range(MAX_WEEKLY_ITERATIONS + 1):
-        current_monday = anchor_monday + timedelta(weeks=week_idx * interval)
-        if current_monday > end + timedelta(days=6):
-            break
+        weeks_since_anchor = week_idx * interval
         for day_num in weekdays:
-            starts_at = current_monday + timedelta(days=day_num)
+            try:
+                starts_at = anchor_monday + timedelta(weeks=weeks_since_anchor, days=day_num)
+            except OverflowError:
+                return
             if starts_at < dtstart:
                 continue
             if starts_at >= end:
