@@ -41,6 +41,8 @@ SENTENCE_END =re.compile(r"[.?!][)\"'*_`]*(?=\s|$)")
 
 def load_doc_length_counter():
     spec = importlib.util.spec_from_file_location("count_doc_length", DOC_LENGTH_COUNTER)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load {DOC_LENGTH_COUNTER}")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

@@ -29,25 +29,18 @@ def section(name, *blocks):
     return f"---\n## {name}\n\n" + "\n\n".join(blocks) + "\n\n"
 
 
-def spec_doc(
-    *,
-    executive=tuple(FOUR_PARAGRAPHS),
-    background="A short background.",
-    goals=(BULLET, BULLET),
-    glossary=(BULLET, BULLET),
-    stories=(BULLET, BULLET),
-    requirements=(BULLET, BULLET),
-):
-    parts = [
-        "# Spec: Merged offers\n\n",
-        section("Executive Summary", *executive),
-        section("Background and Context", background),
-        section("Goals and Success Metrics / KPIs", *goals),
-        section("Glossary", *glossary),
-        section("User Stories", *stories),
-        section("Non-Functional and Technical Requirements", *requirements),
-    ]
-    return "".join(parts)
+def spec_doc(section_name: str | None = None, *blocks: str):
+    sections = {
+        "Executive Summary": tuple(FOUR_PARAGRAPHS),
+        "Background and Context": ("A short background.",),
+        "Goals and Success Metrics / KPIs": (BULLET, BULLET),
+        "Glossary": (BULLET, BULLET),
+        "User Stories": (BULLET, BULLET),
+        "Non-Functional and Technical Requirements": (BULLET, BULLET),
+    }
+    if section_name is not None:
+        sections[section_name] = blocks
+    return "# Spec: Merged offers\n\n" + "".join(section(name, *content) for name, content in sections.items())
 
 
 def sentences(count):
@@ -68,7 +61,7 @@ def run_gate(tmp_path, body):
 
 
 def test_should_pass_a_spec_within_every_section_limit_and_print_each_sections_measured_counts(tmp_path):
-    result = run_gate(tmp_path, spec_doc(background="One two three four five."))
+    result = run_gate(tmp_path, spec_doc("Background and Context", "One two three four five."))
 
     assert result.returncode == 0
     assert "Executive Summary: 4 paragraphs" in result.stdout
@@ -83,7 +76,7 @@ def test_should_count_a_sentence_end_only_at_a_period_question_mark_or_exclamati
     tmp_path,
 ):
     paragraph = "Does it merge? Yes! It lists one offer. Run `merge. now. please.` to see it\n\n```\nLine one. Line two. Line three.\n```"
-    result = run_gate(tmp_path, spec_doc(executive=(paragraph, *FOUR_PARAGRAPHS[1:])))
+    result = run_gate(tmp_path, spec_doc("Executive Summary", paragraph, *FOUR_PARAGRAPHS[1:]))
 
     assert result.returncode == 0
     assert "Executive Summary: 4 paragraphs, sentences per paragraph 4, 1, 1, 1" in result.stdout
@@ -91,21 +84,21 @@ def test_should_count_a_sentence_end_only_at_a_period_question_mark_or_exclamati
 
 def test_should_count_a_sentence_that_ends_inside_closing_bold_or_parentheses(tmp_path):
     paragraph = "One offer is listed. (It merges both contracts.) It is **final.** Nothing else changes."
-    result = run_gate(tmp_path, spec_doc(executive=(paragraph, *FOUR_PARAGRAPHS[1:])))
+    result = run_gate(tmp_path, spec_doc("Executive Summary", paragraph, *FOUR_PARAGRAPHS[1:]))
 
     assert "sentences per paragraph 4, 1, 1, 1" in result.stdout
 
 
 def test_should_not_end_a_sentence_at_e_g_i_e_a_decimal_such_as_1_5_or_a_file_name_such_as_plan_md(tmp_path):
     paragraph = "List one offer, e.g. the Venda. Use version 1.5 of plan.md, i.e. the new one."
-    result = run_gate(tmp_path, spec_doc(executive=(paragraph, *FOUR_PARAGRAPHS[1:])))
+    result = run_gate(tmp_path, spec_doc("Executive Summary", paragraph, *FOUR_PARAGRAPHS[1:]))
 
     assert "sentences per paragraph 2, 1, 1, 1" in result.stdout
 
 
 def test_should_not_count_the_prod_check_after_deploy_line_as_an_executive_summary_paragraph_or_sentence(tmp_path):
     prod_check = "Prod check after deploy: yes. Verify the merged offer in production. Check the sync log. Watch the alert."
-    result = run_gate(tmp_path, spec_doc(executive=(*FOUR_PARAGRAPHS, prod_check)))
+    result = run_gate(tmp_path, spec_doc("Executive Summary", *FOUR_PARAGRAPHS, prod_check))
 
     assert result.returncode == 0
     assert "Executive Summary: 4 paragraphs, sentences per paragraph 1, 1, 1, 1" in result.stdout
@@ -113,7 +106,7 @@ def test_should_not_count_the_prod_check_after_deploy_line_as_an_executive_summa
 
 def test_should_still_fail_5_real_paragraphs_when_the_prod_check_after_deploy_line_follows(tmp_path):
     paragraphs = tuple(f"Paragraph {number} names one offer." for number in range(1, 6))
-    result = run_gate(tmp_path, spec_doc(executive=(*paragraphs, "Prod check after deploy: no")))
+    result = run_gate(tmp_path, spec_doc("Executive Summary", *paragraphs, "Prod check after deploy: no"))
 
     assert result.returncode == 1
     assert "Executive Summary: 5 paragraphs, must be exactly 4" in result.stdout
@@ -142,7 +135,7 @@ def test_should_fail_an_executive_summary_that_does_not_hold_exactly_4_paragraph
     tmp_path, paragraph_count
 ):
     paragraphs = tuple(f"Paragraph {number} names one offer." for number in range(1, paragraph_count + 1))
-    result = run_gate(tmp_path, spec_doc(executive=paragraphs))
+    result = run_gate(tmp_path, spec_doc("Executive Summary", *paragraphs))
 
     assert result.returncode == 1
     assert f"Executive Summary: {paragraph_count} paragraphs, must be exactly 4" in result.stdout
@@ -151,9 +144,9 @@ def test_should_fail_an_executive_summary_that_does_not_hold_exactly_4_paragraph
 @pytest.mark.parametrize(
     "section_name, doc",
     [
-        ("Executive Summary", spec_doc(executive=(sentences(5), *FOUR_PARAGRAPHS[1:]))),
-        ("Goals and Success Metrics / KPIs", spec_doc(goals=(f"- {sentences(5)}",))),
-        ("Glossary", spec_doc(glossary=(f"- {sentences(5)}",))),
+        ("Executive Summary", spec_doc("Executive Summary", sentences(5), *FOUR_PARAGRAPHS[1:])),
+        ("Goals and Success Metrics / KPIs", spec_doc("Goals and Success Metrics / KPIs", f"- {sentences(5)}")),
+        ("Glossary", spec_doc("Glossary", f"- {sentences(5)}")),
     ],
 )
 def test_should_fail_a_paragraph_or_bullet_holding_5_sentences_printing_the_count(tmp_path, section_name, doc):
@@ -164,48 +157,48 @@ def test_should_fail_a_paragraph_or_bullet_holding_5_sentences_printing_the_coun
 
 
 def test_should_fail_a_background_and_context_section_of_513_words_printing_the_count(tmp_path):
-    result = run_gate(tmp_path, spec_doc(background=" ".join(["offer"] * 513)))
+    result = run_gate(tmp_path, spec_doc("Background and Context", " ".join(["offer"] * 513)))
 
     assert result.returncode == 1
     assert "Background and Context: 513 words, at most 512 allowed" in result.stdout
 
 
 @pytest.mark.parametrize(
-    "section_name, argument, count, limit",
+    "section_name, count, limit",
     [
-        ("Goals and Success Metrics / KPIs", "goals", 5, 4),
-        ("Glossary", "glossary", 9, 8),
-        ("User Stories", "stories", 9, 8),
-        ("Non-Functional and Technical Requirements", "requirements", 9, 8),
+        ("Goals and Success Metrics / KPIs", 5, 4),
+        ("Glossary", 9, 8),
+        ("User Stories", 9, 8),
+        ("Non-Functional and Technical Requirements", 9, 8),
     ],
 )
 def test_should_fail_a_section_with_more_bullets_than_its_limit_printing_the_count(
-    tmp_path, section_name, argument, count, limit
+    tmp_path, section_name, count, limit
 ):
-    result = run_gate(tmp_path, spec_doc(**{argument: bullets(count)}))
+    result = run_gate(tmp_path, spec_doc(section_name, *bullets(count)))
 
     assert result.returncode == 1
     assert f"{section_name}: {count} bullets, at most {limit} allowed" in result.stdout
 
 
 @pytest.mark.parametrize(
-    "section_name, argument",
-    [("Glossary", "glossary"), ("Non-Functional and Technical Requirements", "requirements")],
+    "section_name",
+    ["Glossary", "Non-Functional and Technical Requirements"],
 )
-def test_should_fail_a_bullet_that_carries_a_sub_bullet(tmp_path, section_name, argument):
+def test_should_fail_a_bullet_that_carries_a_sub_bullet(tmp_path, section_name):
     nested = "- Term one names an offer.\n  - Nested detail about the offer."
-    result = run_gate(tmp_path, spec_doc(**{argument: (nested, BULLET)}))
+    result = run_gate(tmp_path, spec_doc(section_name, nested, BULLET))
 
     assert result.returncode == 1
     assert f"{section_name}: sub-bullets are not allowed, found 1" in result.stdout
 
 
 @pytest.mark.parametrize(
-    "section_name, argument",
-    [("User Stories", "stories"), ("Non-Functional and Technical Requirements", "requirements")],
+    "section_name",
+    ["User Stories", "Non-Functional and Technical Requirements"],
 )
-def test_should_fail_a_section_written_as_a_prose_paragraph_instead_of_bullets(tmp_path, section_name, argument):
-    result = run_gate(tmp_path, spec_doc(**{argument: (BULLET, "Schools see one merged offer, listed once.")}))
+def test_should_fail_a_section_written_as_a_prose_paragraph_instead_of_bullets(tmp_path, section_name):
+    result = run_gate(tmp_path, spec_doc(section_name, BULLET, "Schools see one merged offer, listed once."))
 
     assert result.returncode == 1
     assert f"{section_name}: 1 prose paragraphs, must be bullets" in result.stdout
