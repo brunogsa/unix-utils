@@ -329,11 +329,13 @@ def get_lone_reads(text: str, cwd: str | None) -> list[tuple[str, str]] | None:
     has_unreadable_text = any(character in text for character in LONE_READ_UNREADABLE_CHARACTERS)
     if has_unreadable_text or words is None or segments is None or not segments[0]:
         return None
-    moved_to = get_literal_cd_target(text, words) if segments[0][0] == "cd" else None
-    if segments[0][0] == "cd" and moved_to is None:
-        return None
-    steps = segments[1:] if moved_to is not None else segments
-    reads = [get_lone_read_or_worktree_add(step) for step in steps]
+    moved_to = None
+    if segments[0][0] == "cd":
+        moved_to = get_literal_cd_target(text, words)
+        if moved_to is None:
+            return None
+        segments = segments[1:]
+    reads = [get_lone_read_or_worktree_add(step) for step in segments]
     known_reads = [read for read in reads if read is not None]
     if not reads or len(known_reads) < len(reads):
         return None
