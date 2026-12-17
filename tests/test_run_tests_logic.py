@@ -1,4 +1,5 @@
 import importlib.util
+import io
 import signal
 import subprocess
 import sys
@@ -162,20 +163,41 @@ def test_report_keeps_raw_failures_and_parses_counts_from_a_log_with_invalid_utf
     )
 
 
-def test_report_uses_final_counts_and_ids_from_the_short_summary(runner):
-    output = (
-        "FAILED nested_test.py::test_previous_run\n"
-        "9 failed in 1.00s\n"
-        "==== short test summary info ====\n"
-        "FAILED tests/test_invoice.py::test_total - AssertionError\n"
-        "ERROR tests/test_missing.py - ImportError\n"
-        "==== 1 failed, 2 passed, 1 skipped, 1 error in 0.25s ====\n"
+def test_failed_report_publishes_final_counts_and_ids_to_redirected_stdout(runner, monkeypatch):
+    log = (
+        b"FAILED nested_test.py::test_previous_run\n"
+        b"9 failed in 1.00s\n"
+        b"==== short test summary info ====\n"
+        b"FAILED tests/test_invoice.py::test_total - AssertionError\n"
+        b"ERROR tests/test_missing.py - ImportError\n"
+        b"==== 1 failed, 2 passed, 1 skipped, 1 error in 0.25s ====\n"
     )
 
-    assert runner.get_pytest_report_lines(output) == [
-        "pytest: 2 passed, 1 failed, 1 skipped, 1 errors",
-        "pytest failed: tests/test_invoice.py::test_total",
-        "pytest error: tests/test_missing.py",
+    with io.BytesIO() as destination, io.TextIOWrapper(destination, encoding="utf-8") as stdout:
+        with monkeypatch.context() as patch:
+            patch.setattr(sys, "stdout", stdout)
+            runner.report_pytest(False, log)
+        published = destination.getvalue()
+
+    assert published == (
+        b"FAIL  pytest\n\n===== pytest =====\n"
+        + log
+        + b"\npytest: 2 passed, 1 failed, 1 skipped, 1 errors\n"
+        b"pytest failed: tests/test_invoice.py::test_total\n"
+        b"pytest error: tests/test_missing.py\n"
+        b"\n0 passed, 1 failed\n"
+    )
+
+
+def test_passed_report_shows_skips_without_printing_the_raw_log(runner, capsys):
+    runner.report_pytest(True, b"collected 5 items\n==== 4 passed, 1 skipped in 0.21s ====\n")
+
+    assert capsys.readouterr().out.splitlines() == [
+        "PASS  pytest",
+        "",
+        "pytest: 4 passed, 0 failed, 1 skipped, 0 errors",
+        "",
+        "1 passed, 0 failed",
     ]
 
 
