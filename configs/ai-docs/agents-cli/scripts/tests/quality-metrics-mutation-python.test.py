@@ -868,8 +868,10 @@ class TestNativeMutmutBudget:
             )
         assert all(deadline <= 100 + seconds for _, deadline, *_ in calls)
 
-    @pytest.mark.parametrize("returned_variants", [(), (1,), (1, 3)], ids=["none", "partial", "substituted"])
-    def test_marks_changed_lines_incomplete_when_a_forecast_mutant_has_no_result(
+    @pytest.mark.parametrize(
+        "returned_variants", [(), (1,), (1, 3), (1, 2, 3)], ids=["none", "partial", "substituted", "extra"],
+    )
+    def test_marks_changed_lines_incomplete_when_the_results_disagree_with_the_forecast(
         self, native_mutation_budget, discount_forecast, returned_variants,
     ):
         _, measure, _ = native_mutation_budget
