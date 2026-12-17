@@ -74,7 +74,7 @@ Keep §1.2's worktree for the human. `run-tasks-in-worktrees` owns its own workt
 
 ### 1.1. Locate the plan (and spec)
 
-If the requested plan was approved in chat, use [track-session-tasks](../track-session-tasks/SKILL.md) to record its approved tasks and [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) to dispatch them in dependency order. Carry forward the approved scope and verification, then report the results.
+If the requested plan was approved in chat, use [tasklist](../tasklist/SKILL.md) to record its approved tasks and [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) to dispatch them in dependency order. Carry forward the approved scope and verification, then report the results.
 
 Otherwise, glob in CWD (top-level only):
 
@@ -179,7 +179,7 @@ Commands, ordering, and result handling live in [`references/full-suite-baseline
 
 ## 2. Seed the whole tasklist upfront, in execution order
 
-Before dispatching anything, use [track-session-tasks](../track-session-tasks/SKILL.md) to seed the live tasklist in execution order, even for a one-task plan.
+Before dispatching anything, use [tasklist](../tasklist/SKILL.md) to seed the live tasklist in execution order, even for a one-task plan.
 
 Within each batch: **tasks first, then that batch's batch-end reminders**, since reminders fire after the last task lands.
 

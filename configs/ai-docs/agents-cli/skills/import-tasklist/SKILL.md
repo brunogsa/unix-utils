@@ -52,13 +52,13 @@ The steps name three tool-neutral operations on the session tasklist: **create a
 
    - `description`: the text after the `**Description**` label up to the entry's end, with the one-blank-line separator stripped off. The result is byte-identical to what `offload-tasklist` wrote.
 
-4. Create a task with the extracted `description`. Its initial subject reuses the entry's local id for [tasklist numbering](../track-session-tasks/SKILL.md) as ` <local-id>. [<category>] <title>`.
+4. Create a task with the extracted `description`. Its initial subject reuses the entry's local id for [tasklist numbering](../tasklist/SKILL.md) as ` <local-id>. [<category>] <title>`.
 
    - The `[<category>] <title>` portion is the header line's remainder after its leading `### <local-id>. `.
 
 5. Once the create returns its new id, update the subject to fold it in: ` <local-id>. [#<returned-id>][<category>] <title>`.
 
-   - The entry's local id fills the ` <id>. ` slot in the [tasklist convention](../track-session-tasks/SKILL.md).
+   - The entry's local id fills the ` <id>. ` slot in the [tasklist convention](../tasklist/SKILL.md).
 
    - When the entry's `status` is `in_progress`, the same update also sets `status: in_progress`.
 

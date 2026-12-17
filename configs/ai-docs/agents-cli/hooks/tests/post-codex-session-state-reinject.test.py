@@ -24,7 +24,7 @@ EDIT_LINE = (
     "Edit it only through: python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/run-tasklist.py"
     " <add|start|done|cancel|drop|block|edit|progress|list|validate>"
 )
-SKILL_LINE = "Load the track-session-tasks skill if you need the tasklist rules."
+SKILL_LINE = "Load the tasklist skill if you need the tasklist rules."
 NOTES = "## Findings\n\n- The parser rejects CRLF headings (scripts/codex_tasklist.py:43).\n"
 
 

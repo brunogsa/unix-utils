@@ -1,6 +1,6 @@
 # Import under Codex
 
-Read when running under Codex. The session tasklist is the scratchpad `tasklist.md` that `~/unix-utils/configs/ai-docs/agents-cli/scripts/run-tasklist.py` manages, following [track-session-tasks](../../track-session-tasks/SKILL.md). The backlog file is a different file, and `run-tasklist.py` never touches it.
+Read when running under Codex. The session tasklist is the scratchpad `tasklist.md` that `~/unix-utils/configs/ai-docs/agents-cli/scripts/run-tasklist.py` manages, following [tasklist](../../tasklist/SKILL.md). The backlog file is a different file, and `run-tasklist.py` never touches it.
 
 - **Create a task**: `run-tasklist.py add --category <category> --title <title> --completion <description>`. It prints `added #<id>`.
 

@@ -68,7 +68,7 @@ Skills send values directly or supply an exact path. The diagrams show the reade
 
 A spec lives in the checkout as `spec_<slug>.md`. A plan lives there as `plan_<slug>.md`. Specifications carry acceptance criteria and plans carry numbered task headings and test designs. Both can carry open questions and an appendix. The human reviews these working documents in place. An approved plan can also exist only in chat. [Spec authoring](skills/spec-standards/SKILL.md) · [Plan authoring](skills/plan-standards/SKILL.md)
 
-The Codex live tasklist is `tasklist.md` under the current session scratchpad, normally `/tmp/agent-cli/codex/<session-id>/scratchpad`. Entries have IDs, categories, status, and dependencies. Claude uses its live task tools. The worktree does not own the live tasklist. Reboot carries pending work into the next session. [Task tracking](skills/track-session-tasks/SKILL.md) · [Reboot](skills/reboot-session/SKILL.md)
+The Codex live tasklist is `tasklist.md` under the current session scratchpad, normally `/tmp/agent-cli/codex/<session-id>/scratchpad`. Entries have IDs, categories, status, and dependencies. Claude uses its live task tools. The worktree does not own the live tasklist. Reboot carries pending work into the next session. [Task tracking](skills/tasklist/SKILL.md) · [Reboot](skills/reboot-session/SKILL.md)
 
 ```mermaid
 flowchart TB
@@ -80,7 +80,7 @@ flowchart TB
     spec[("spec_#lt;slug#gt;.md")]
     plan[("plan_#lt;slug#gt;.md")]
     implement["implement"]
-    tracker["track-session-tasks"]
+    tracker["tasklist"]
     tasks[("Live tasklist")]
     human -->|"1. Supplies objective and resolves spec questions"| toSpec
     toSpec -->|"2. Dispatches the approved brief"| specWriter
@@ -289,7 +289,7 @@ flowchart TB
 ```mermaid
 flowchart TB
     n1["implement"]
-    n2["track-session-tasks"]
+    n2["tasklist"]
     n3["read-plan-tasks"]
     n4["proof-standards"]
     n5["watch-pr"]
@@ -561,7 +561,7 @@ flowchart TB
     n13["write-review-verdict"]
     n14["agents-md-standards"]
     n15["dispatch-and-verify-agents"]
-    n16["track-session-tasks"]
+    n16["tasklist"]
     n1 -->|"Review the same pinned diff and evidence"| n2
     n1 -->|"Apply the relevant code rules to logic findings"| n3
     n4 -->|"Apply code rules for changed trust boundaries"| n3
@@ -827,7 +827,7 @@ flowchart TB
     n11["commit-standards"]
     n12["plan-status-markers"]
     n13["validate-review-verdict"]
-    n14["track-session-tasks"]
+    n14["tasklist"]
     n15["route-session-discoveries"]
     n16["watch-pr"]
     n1 -->|"Read notes, questions and instructions"| n2
@@ -1332,7 +1332,7 @@ flowchart TB
     n1["reboot-session"]
     n2["offload-tasklist"]
     n3["import-tasklist"]
-    n4["track-session-tasks"]
+    n4["tasklist"]
     n5["open-in-tmux"]
     n6["route-session-discoveries"]
     n7["lateral-session"]
@@ -1406,7 +1406,7 @@ flowchart TB
     n7{{"render-codex-agents-on-edit-or-start.py"}}
     n8[/"Codex SessionStart outside compact"/]
     n9{{"codex_scratchpad.py"}}
-    n10["track-session-tasks"]
+    n10["tasklist"]
     n11[/"Claude and Codex SessionStart compact"/]
     n12{{"post-implement-progress-reminder.py"}}
     n13["implement"]
@@ -1470,7 +1470,7 @@ A checkout's `tasklist.md` is an offload file. The offloader exports unfinished 
 flowchart TB
     human(("Human"))
     notes["record-session-notes"]
-    tasks["track-session-tasks"]
+    tasks["tasklist"]
     interview["interview-for-decisions"]
     listener["to-plan"]
     scratch[("Scratchpad notes.md")]

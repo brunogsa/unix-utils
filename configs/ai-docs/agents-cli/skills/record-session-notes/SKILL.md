@@ -6,7 +6,7 @@ user-invocable: false
 
 # Record session notes
 
-Accept the session identity and requested operation. Resolve the scratchpad for a location request. For a note or brief, also accept its content and write it to the appropriate file. Return the resolved or written path. Send actionable notes to [track-session-tasks](../track-session-tasks/SKILL.md).
+Accept the session identity and requested operation. Resolve the scratchpad for a location request. For a note or brief, also accept its content and write it to the appropriate file. Return the resolved or written path. Send actionable notes to [tasklist](../tasklist/SKILL.md).
 
 ## Note-taking discipline
 

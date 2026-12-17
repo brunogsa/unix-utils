@@ -55,7 +55,7 @@ A feature slice too big for one commit splits into **sub-steps** (a.k.a. subtask
 
 ## Placement categories
 
-Use the canonical category list in the [track-session-tasks skill](../track-session-tasks/SKILL.md).
+Use the canonical category list in the [tasklist skill](../tasklist/SKILL.md).
 
 ## Output artifact
 

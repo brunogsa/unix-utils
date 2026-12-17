@@ -1,10 +1,10 @@
 ---
-name: track-session-tasks
+name: tasklist
 description: "Create and update live session tasks from approved plans, approved work, or classified discoveries. Returns task IDs and state."
 user-invocable: false
 ---
 
-# Track session tasks
+# Tasklist
 
 Accept the approved plan or task entries, the running CLI, and the requested state changes. Return task identifiers and resulting state.
 

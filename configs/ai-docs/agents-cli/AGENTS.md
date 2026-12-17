@@ -255,7 +255,7 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 
     | Term | Claude Code | Codex |
     |---|---|---|
-    | tasklist | the Task tools | `run-tasklist.py`, per the `track-session-tasks` skill's Codex reference |
+    | tasklist | the Task tools | `run-tasklist.py`, per the `tasklist` skill's Codex reference |
     | ask me / interview me | `AskUserQuestion` | `request_user_input_async` when available, else `request_user_input` in Plan mode. With neither available, use numbered chat options, applicable multi-picks, and final `?` for tmux. |
     | load a skill | the `Skill` tool | `$name`, or read the `SKILL.md` |
     | subagent | `Agent` | `spawn_agent` |
@@ -320,7 +320,7 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 - [Instruction] **CRITICAL: Change file contents with Edit or Write, never through Bash** (sed, awk, perl, heredoc), whatever the harness prompt allows - except an editor-style replace-all of the same text.
   - [Why] A Bash edit can silently change the wrong line or nothing, with no diff prompt, mismatch error or hook to catch it.
 
-- [Instruction] For two or more things to do, or a tasklist request, follow the tasklist rules before recording or dispatching work. Use `track-session-tasks` for tasklists.
+- [Instruction] For two or more things to do, or a tasklist request, follow the tasklist rules before recording or dispatching work. Use the `tasklist` skill for tasklists.
 
 - [Instruction] Update check-subagent-dispatch-policy.py’s docstring before revising the corresponding pin rule.
 

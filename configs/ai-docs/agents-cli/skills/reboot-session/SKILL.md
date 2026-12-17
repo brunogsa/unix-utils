@@ -37,7 +37,7 @@ It takes no `--auto` flag: it asks the user nothing, and a step that cannot proc
 
 2. **Write down what lives only in your head.**
 
-   - Track pending actions under the [tasklist rules](../track-session-tasks/SKILL.md). When an action has no eligible task or parent sub-step, record its state and next action in notes.md.
+   - Track pending actions under the [tasklist rules](../tasklist/SKILL.md). When an action has no eligible task or parent sub-step, record its state and next action in notes.md.
 
      - Example: record how to restore a local service’s settings in its eligible task or handoff notes.
 
