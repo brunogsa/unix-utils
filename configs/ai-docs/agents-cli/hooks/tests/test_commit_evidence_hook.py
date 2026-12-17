@@ -253,6 +253,25 @@ def test_lists_each_label_when_one_agent_writes_two_checklists(screen_commit):
 
 
 @pytest.mark.parametrize(
+    ("command", "diagnostic"),
+    [
+        pytest.param("printf '%s' *", "a path part starting with a bare * or ?", id="bare-glob"),
+        pytest.param("export PREVIEW_MODE=short", "this call names `export`", id="environment-export"),
+    ],
+)
+def test_ambiguous_shell_input_names_its_screen_before_the_missing_evidence(
+    screen_commit, command, diagnostic,
+):
+    reason = screen_commit(
+        [checklist_write("blank-rows")], "agent_transcript_path", tool_input={"command": command},
+    )
+
+    assert "tdd-coder_evidences_blank-rows.txt does not exist" in reason
+    assert diagnostic in reason
+    assert reason.index(diagnostic) < reason.index("tdd-coder_evidences_blank-rows.txt")
+
+
+@pytest.mark.parametrize(
     ("previous_run", "expected_problem"),
     [
         (True, "was last written before this run started"),
