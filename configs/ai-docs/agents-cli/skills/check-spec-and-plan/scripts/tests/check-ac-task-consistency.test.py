@@ -343,3 +343,19 @@ def test_fails_naming_the_pr_whose_tests_line_differs_from_the_tags_its_listed_t
     tests_line = _line_of(plan, "**Tests**: T1, T2")
     assert f"line {tests_line}: PR-1 **Tests** lists T2 that its tasks' tests do not carry" in result.stderr
     assert "PR-2" not in result.stderr
+
+
+def test_fails_naming_the_task_whose_criteria_field_lists_a_criterion_none_of_its_test_leaves_cover(tmp_path, _run):
+    prose_bullet = "- Mentions DTAC-9 only as prose, so it is no declared criterion.\n\n"
+    gate_task = task(3, "UTAC-1").replace("### 3. Slice", "### 3. [Gate] Run the proofs")
+    tasks = task(1, "UTAC-1, UTAC-2") + task(2, "UTAC-2, UTAC-1").rstrip("\n") + "\n" + prose_bullet + gate_task
+    plan = _write_plan(tmp_path, tasks=tasks)
+
+    result = _run(str(plan))
+
+    assert result.returncode == 1
+    task_line = _line_of(plan, "### 2. Slice")
+    assert f"line {task_line}: T2 declares UTAC-1 that none of its tests cover" in result.stderr
+    assert "T1 declares" not in result.stderr
+    assert "T3 declares" not in result.stderr
+    assert "DTAC-9" not in result.stderr
