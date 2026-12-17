@@ -1,8 +1,7 @@
 ---
 name: tdd-red-verifier
 description: TDD chain step 2 - fresh-context, no code writes; runs a layer's uncommitted tests, judges an intent failure, saves the raw RED log, makes the RED commit. Input: test and stub paths, units, Verification, run-label.
-model: sonnet
-allowedModelOverrides: opus
+model: opus
 effort: medium
 maxTurns: 64
 tools: Bash, Read, Grep, Glob
