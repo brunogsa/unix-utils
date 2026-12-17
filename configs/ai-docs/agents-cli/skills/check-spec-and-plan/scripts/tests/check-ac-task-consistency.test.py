@@ -22,7 +22,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from child_process_env import with_coverage_collector_variables
+import pytest
+
 
 SCRIPT = Path(__file__).parent.parent / "check-ac-task-consistency.py"
 
@@ -57,7 +58,7 @@ CONSISTENT_CRITERIA = (
 CONSISTENT_TASKS = task(1, "UTAC-1, UTAC-2") + task(2, "UTAC-2")
 
 
-def _write_plan(tmp_path, *, criteria=CONSISTENT_CRITERIA, tasks=CONSISTENT_TASKS, trailer=""):
+def _write_plan(tmp_path, *, criteria=CONSISTENT_CRITERIA, tasks: str | None = CONSISTENT_TASKS, trailer=""):
     """A body of None omits that whole section, which is how the
     missing-section cases are built."""
     text = "# plan_fixture\n\n"
@@ -72,20 +73,24 @@ def _write_plan(tmp_path, *, criteria=CONSISTENT_CRITERIA, tasks=CONSISTENT_TASK
     return path
 
 
-def _run(*args):
-    environment = with_coverage_collector_variables({
-        "PATH": os.pathsep.join((str(Path(sys.executable).parent), os.defpath)),
-        "LC_ALL": "C",
-        "HOME": "/nonexistent-check-ac-task-consistency-home",
-    })
-    return subprocess.run(
-        [sys.executable, str(SCRIPT), *args],
-        capture_output=True,
-        text=True,
-        stdin=subprocess.DEVNULL,
-        env=environment,
-        timeout=60,
-    )
+@pytest.fixture
+def _run(child_process_env):
+    def check(*args):
+        environment = child_process_env({
+            "PATH": os.pathsep.join((str(Path(sys.executable).parent), os.defpath)),
+            "LC_ALL": "C",
+            "HOME": "/nonexistent-check-ac-task-consistency-home",
+        })
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), *args],
+            capture_output=True,
+            text=True,
+            stdin=subprocess.DEVNULL,
+            env=environment,
+            timeout=60,
+        )
+
+    return check
 
 
 def _line_of(plan_path, needle):
@@ -96,7 +101,7 @@ def _line_of(plan_path, needle):
     return next(i for i, text in enumerate(lines, 1) if needle in text)
 
 
-def test_reads_each_tasks_criteria_field_from_its_task_breakdown_entry_in_the_appendix(tmp_path):
+def test_reads_each_tasks_criteria_field_from_its_task_breakdown_entry_in_the_appendix(tmp_path, _run):
     result = _run(str(_write_plan(tmp_path)))
 
     assert result.returncode == 0, result.stderr
@@ -104,7 +109,7 @@ def test_reads_each_tasks_criteria_field_from_its_task_breakdown_entry_in_the_ap
     assert "3 task-criterion citations" in result.stdout
 
 
-def test_fails_when_a_test_leaf_names_a_task_whose_entry_does_not_declare_its_criterion(tmp_path):
+def test_fails_when_a_test_leaf_names_a_task_whose_entry_does_not_declare_its_criterion(tmp_path, _run):
     plan = _write_plan(tmp_path, tasks=task(1, "UTAC-1") + task(2, "UTAC-2"))
 
     result = _run(str(plan))
@@ -114,7 +119,7 @@ def test_fails_when_a_test_leaf_names_a_task_whose_entry_does_not_declare_its_cr
     assert "lacks UTAC-1" not in result.stderr
 
 
-def test_fails_when_a_test_leaf_cites_a_criterion_the_task_only_mentions_in_passing(tmp_path):
+def test_fails_when_a_test_leaf_cites_a_criterion_the_task_only_mentions_in_passing(tmp_path, _run):
     tasks = (
         "### 1. Slice\n\n**Testable Acceptance criteria**:\n"
         "- Covers UTAC-1 through the tests tagged T1, the premise of UTAC-2.\n\n"
@@ -127,7 +132,7 @@ def test_fails_when_a_test_leaf_cites_a_criterion_the_task_only_mentions_in_pass
     assert "T1 lacks UTAC-2" in result.stderr
 
 
-def test_counts_every_id_in_a_leading_comma_list_as_declared(tmp_path):
+def test_counts_every_id_in_a_leading_comma_list_as_declared(tmp_path, _run):
     tasks = task(1, "UTAC-1, UTAC-2, DTAC-3") + task(2, "UTAC-2")
     criteria = CONSISTENT_CRITERIA + criterion("DTAC-3: Delivery check", ("checks delivery", "T1"))
 
@@ -136,7 +141,7 @@ def test_counts_every_id_in_a_leading_comma_list_as_declared(tmp_path):
     assert result.returncode == 0, result.stderr
 
 
-def test_reads_criteria_bullets_after_a_blank_line_inside_the_criteria_field(tmp_path):
+def test_reads_criteria_bullets_after_a_blank_line_inside_the_criteria_field(tmp_path, _run):
     tasks = (
         "### 1. Slice\n\n**Testable Acceptance criteria**:\n\n"
         "- Covers UTAC-1 through the tests tagged T1.\n\n"
@@ -149,7 +154,7 @@ def test_reads_criteria_bullets_after_a_blank_line_inside_the_criteria_field(tmp
     assert result.returncode == 0, result.stderr
 
 
-def test_ends_the_criteria_field_at_the_next_field_marker(tmp_path):
+def test_ends_the_criteria_field_at_the_next_field_marker(tmp_path, _run):
     tasks = (
         "### 1. Slice\n\n**Testable Acceptance criteria**:\n"
         "- Covers UTAC-1 through the tests tagged T1.\n"
@@ -163,7 +168,7 @@ def test_ends_the_criteria_field_at_the_next_field_marker(tmp_path):
     assert "T1 lacks UTAC-2" in result.stderr
 
 
-def test_fails_when_a_test_leaf_names_a_task_the_task_breakdown_does_not_define(tmp_path):
+def test_fails_when_a_test_leaf_names_a_task_the_task_breakdown_does_not_define(tmp_path, _run):
     criteria = criterion("UTAC-1: One issue per PR", ("writes one issue per plan PR", "T7"))
 
     result = _run(str(_write_plan(tmp_path, criteria=criteria, tasks=task(1, "UTAC-1"))))
@@ -172,7 +177,7 @@ def test_fails_when_a_test_leaf_names_a_task_the_task_breakdown_does_not_define(
     assert "T7 has no task heading" in result.stderr
 
 
-def test_reports_a_cited_task_with_no_criteria_field(tmp_path):
+def test_reports_a_cited_task_with_no_criteria_field(tmp_path, _run):
     tasks = "### 1. Slice\n\n**Depends on**: none\n\n" + task(2, "UTAC-2")
 
     result = _run(str(_write_plan(tmp_path, tasks=tasks)))
@@ -181,7 +186,7 @@ def test_reports_a_cited_task_with_no_criteria_field(tmp_path):
     assert "T1 has no **Testable Acceptance criteria** field" in result.stderr
 
 
-def test_ignores_a_task_heading_outside_the_task_breakdown(tmp_path):
+def test_ignores_a_task_heading_outside_the_task_breakdown(tmp_path, _run):
     trailer = "## Technical Decisions\n\n### 3. A decision numbered like a task\n"
 
     result = _run(str(_write_plan(tmp_path, trailer=trailer)))
@@ -189,7 +194,7 @@ def test_ignores_a_task_heading_outside_the_task_breakdown(tmp_path):
     assert result.returncode == 0, result.stderr
 
 
-def test_ignores_a_task_heading_inside_a_fenced_block_in_the_task_breakdown(tmp_path):
+def test_ignores_a_task_heading_inside_a_fenced_block_in_the_task_breakdown(tmp_path, _run):
     tasks = CONSISTENT_TASKS + "```\n### 9. Sample markup\n```\n"
     criteria = CONSISTENT_CRITERIA + criterion("UTAC-3: Sample", ("cites the sample", "T9"))
 
@@ -199,7 +204,7 @@ def test_ignores_a_task_heading_inside_a_fenced_block_in_the_task_breakdown(tmp_
     assert "T9 has no task heading" in result.stderr
 
 
-def test_passes_when_no_test_leaf_carries_a_task_tag(tmp_path):
+def test_passes_when_no_test_leaf_carries_a_task_tag(tmp_path, _run):
     criteria = '### UTAC-1: One\n' + SCENARIO + '\n**Automated tests**\n\n- `a.test.py`\n  - `it("writes");`\n\n' + PROOFS
 
     result = _run(str(_write_plan(tmp_path, criteria=criteria)))
@@ -208,35 +213,35 @@ def test_passes_when_no_test_leaf_carries_a_task_tag(tmp_path):
     assert "0 task-criterion citations" in result.stdout
 
 
-def test_exits_two_when_the_plan_has_no_criterion_entry(tmp_path):
+def test_exits_two_when_the_plan_has_no_criterion_entry(tmp_path, _run):
     result = _run(str(_write_plan(tmp_path, criteria="Nothing here.\n")))
 
     assert result.returncode == 2
     assert "Testable Acceptance Criteria" in result.stderr
 
 
-def test_exits_two_when_the_plan_has_no_task_breakdown_section(tmp_path):
+def test_exits_two_when_the_plan_has_no_task_breakdown_section(tmp_path, _run):
     result = _run(str(_write_plan(tmp_path, tasks=None)))
 
     assert result.returncode == 2
     assert "Task Breakdown" in result.stderr
 
 
-def test_exits_two_when_a_backtick_fence_is_left_open_at_eof(tmp_path):
+def test_exits_two_when_a_backtick_fence_is_left_open_at_eof(tmp_path, _run):
     result = _run(str(_write_plan(tmp_path, trailer="```\nunclosed\n")))
 
     assert result.returncode == 2
     assert "unclosed code fence" in result.stderr
 
 
-def test_exits_two_when_the_named_plan_is_missing(tmp_path):
+def test_exits_two_when_the_named_plan_is_missing(tmp_path, _run):
     result = _run(str(tmp_path / "absent.md"))
 
     assert result.returncode == 2
     assert "plan file not found" in result.stderr
 
 
-def test_exits_two_when_called_with_no_argument():
+def test_exits_two_when_called_with_no_argument(_run):
     result = _run()
 
     assert result.returncode == 2

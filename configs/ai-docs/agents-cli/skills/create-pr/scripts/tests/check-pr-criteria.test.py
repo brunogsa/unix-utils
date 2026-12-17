@@ -4,7 +4,6 @@ import sys
 from pathlib import Path
 
 import pytest
-from child_process_env import with_coverage_collector_variables
 
 
 SCRIPT = Path(__file__).resolve().parent.parent / "check-pr-criteria.py"
@@ -76,14 +75,18 @@ def docs(tmp_path):
     return write
 
 
-def run(*args):
-    result = subprocess.run(
-        [sys.executable, str(SCRIPT), *map(str, args)],
-        capture_output=True,
-        encoding="utf-8",
-        env=with_coverage_collector_variables({"PYTHONUTF8": "1"}),
-    )
-    return result.returncode, result.stdout, result.stderr
+@pytest.fixture
+def run(child_process_env):
+    def check(*args):
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), *map(str, args)],
+            capture_output=True,
+            encoding="utf-8",
+            env=child_process_env({"PYTHONUTF8": "1"}),
+        )
+        return result.returncode, result.stdout, result.stderr
+
+    return check
 
 
 def quoted(criterion):
@@ -112,7 +115,7 @@ def body(tmp_path):
 
 
 class TestList:
-    def test_prints_the_criteria_the_prs_tasks_declare_with_their_spec_titles(self, docs):
+    def test_prints_the_criteria_the_prs_tasks_declare_with_their_spec_titles(self, docs, run):
         spec, plan = docs()
 
         status, stdout, _ = run("list", spec, plan, "PR-2")
@@ -126,7 +129,7 @@ class TestList:
             ],
         }
 
-    def test_a_single_pr_plan_assigns_every_spec_criterion_to_pr_1(self, docs):
+    def test_a_single_pr_plan_assigns_every_spec_criterion_to_pr_1(self, docs, run):
         spec, plan = docs(plan=build_plan(STACK_TASKS, "Single PR."))
 
         status, stdout, _ = run("list", spec, plan, "PR-1")
@@ -134,7 +137,7 @@ class TestList:
         assert status == 0
         assert [c["id"] for c in json.loads(stdout)["criteria"]] == ["UTAC-1", "UTAC-2", "UTAC-3", "UTAC-4"]
 
-    def test_fails_naming_a_pr_the_plan_does_not_define(self, docs):
+    def test_fails_naming_a_pr_the_plan_does_not_define(self, docs, run):
         spec, plan = docs()
 
         status, stdout, _ = run("list", spec, plan, "PR-9")
@@ -150,7 +153,7 @@ MIXED_PRS = {"PR-1": "1", "PR-2": "2"}
 
 
 class TestListUserAndDeliveryCriteria:
-    def test_maps_each_pr_to_criteria_read_from_the_appendix_task_breakdown_entries(self, docs):
+    def test_maps_each_pr_to_criteria_read_from_the_appendix_task_breakdown_entries(self, docs, run):
         spec, plan = docs()
 
         status, stdout, _ = run("list", spec, plan, "PR-3")
@@ -159,7 +162,7 @@ class TestListUserAndDeliveryCriteria:
         assert [c["id"] for c in json.loads(stdout)["criteria"]] == ["UTAC-4"]
 
 
-    def test_maps_each_pr_to_the_user_and_delivery_criteria_its_tasks_declare(self, docs):
+    def test_maps_each_pr_to_the_user_and_delivery_criteria_its_tasks_declare(self, docs, run):
         plan = build_plan(MIXED_TASKS, MIXED_PRS, DELIVERY_PLAN_CRITERIA)
         spec, plan_path = docs(plan=plan)
 
@@ -168,7 +171,7 @@ class TestListUserAndDeliveryCriteria:
         assert status == 0
         assert [c["id"] for c in json.loads(stdout)["criteria"]] == ["UTAC-2", "DTAC-1"]
 
-    def test_takes_a_delivery_criterions_title_from_the_plan(self, docs):
+    def test_takes_a_delivery_criterions_title_from_the_plan(self, docs, run):
         plan = build_plan(MIXED_TASKS, MIXED_PRS, DELIVERY_PLAN_CRITERIA)
         spec, plan_path = docs(plan=plan)
 
@@ -177,7 +180,7 @@ class TestListUserAndDeliveryCriteria:
         assert status == 0
         assert json.loads(stdout)["criteria"][1] == {"id": "DTAC-1", "title": DELIVERY_TITLE}
 
-    def test_lists_a_plan_only_plans_pr_criteria_with_no_spec_argument(self, docs):
+    def test_lists_a_plan_only_plans_pr_criteria_with_no_spec_argument(self, docs, run):
         plan = build_plan(MIXED_TASKS, MIXED_PRS, {**CRITERIA, **DELIVERY_PLAN_CRITERIA})
         _, plan_path = docs(plan=plan)
 
@@ -192,7 +195,7 @@ class TestListUserAndDeliveryCriteria:
             ],
         }
 
-    def test_fails_naming_the_rename_script_when_the_spec_holds_a_legacy_acceptance_criterion_heading(self, docs):
+    def test_fails_naming_the_rename_script_when_the_spec_holds_a_legacy_acceptance_criterion_heading(self, docs, run):
         legacy = "A" + "C"
         spec, plan = docs(spec=build_spec({f"{legacy}-1": CRITERIA["UTAC-1"]}))
 
@@ -204,14 +207,14 @@ class TestListUserAndDeliveryCriteria:
 
 
 class TestValidate:
-    def test_passes_when_every_criterion_sits_in_exactly_one_pr(self, docs):
+    def test_passes_when_every_criterion_sits_in_exactly_one_pr(self, docs, run):
         spec, plan = docs()
 
         status, stdout, _ = run("validate", spec, plan)
 
         assert (status, stdout.startswith("OK:")) == (0, True)
 
-    def test_fails_naming_a_criterion_no_pr_ships(self, docs):
+    def test_fails_naming_a_criterion_no_pr_ships(self, docs, run):
         tasks = {1: ["UTAC-1"], 2: ["UTAC-2", "UTAC-3"]}
         spec, plan = docs(plan=build_plan(tasks, {"PR-1": "1", "PR-2": "2"}))
 
@@ -220,7 +223,7 @@ class TestValidate:
         assert status == 1
         assert "FAIL: UTAC-4 is assigned to no PR" in stdout
 
-    def test_fails_naming_both_prs_when_two_prs_ship_the_same_criterion(self, docs):
+    def test_fails_naming_both_prs_when_two_prs_ship_the_same_criterion(self, docs, run):
         tasks = {1: ["UTAC-1", "UTAC-2"], 2: ["UTAC-2", "UTAC-3", "UTAC-4"]}
         spec, plan = docs(plan=build_plan(tasks, {"PR-1": "1", "PR-2": "2"}))
 
@@ -229,7 +232,7 @@ class TestValidate:
         assert status == 1
         assert "FAIL: UTAC-2 is assigned to more than one PR: PR-1, PR-2" in stdout
 
-    def test_fails_naming_a_criterion_the_plan_declares_but_the_spec_lacks(self, docs):
+    def test_fails_naming_a_criterion_the_plan_declares_but_the_spec_lacks(self, docs, run):
         tasks = {1: ["UTAC-1", "UTAC-2"], 2: ["UTAC-3", "UTAC-4", "UTAC-7"]}
         spec, plan = docs(plan=build_plan(tasks, {"PR-1": "1", "PR-2": "2"}))
 
@@ -239,7 +242,7 @@ class TestValidate:
         assert "FAIL: UTAC-7 is not defined in the spec" in stdout
 
     @pytest.mark.parametrize("missing", ["spec", "plan"])
-    def test_fails_when_the_spec_or_the_plan_file_is_missing(self, docs, missing):
+    def test_fails_when_the_spec_or_the_plan_file_is_missing(self, docs, missing, run):
         spec, plan = docs()
         gone = spec if missing == "spec" else plan
         gone.unlink()
@@ -251,7 +254,7 @@ class TestValidate:
 
 
 class TestCheckBody:
-    def test_passes_a_body_listing_exactly_this_prs_criteria_its_stack_position_and_later_criteria(self, docs, body):
+    def test_passes_a_body_listing_exactly_this_prs_criteria_its_stack_position_and_later_criteria(self, docs, body, run):
         spec, plan = docs()
         path = body(build_body(evidence=PR_2_EVIDENCE))
 
@@ -259,7 +262,7 @@ class TestCheckBody:
 
         assert (status, stdout.startswith("OK:")) == (0, True)
 
-    def test_fails_when_a_criterion_is_listed_by_its_number_only(self, docs, body):
+    def test_fails_when_a_criterion_is_listed_by_its_number_only(self, docs, body, run):
         spec, plan = docs()
         path = body(build_body(evidence=(f"{quoted('UTAC-2')} - teste", "UTAC-3 - teste")))
 
@@ -268,7 +271,7 @@ class TestCheckBody:
         assert status == 1
         assert "FAIL: Evidências does not quote UTAC-3" in stdout
 
-    def test_fails_when_the_evidence_section_quotes_another_prs_criterion(self, docs, body):
+    def test_fails_when_the_evidence_section_quotes_another_prs_criterion(self, docs, body, run):
         spec, plan = docs()
         path = body(build_body(evidence=(*PR_2_EVIDENCE, f"{quoted('UTAC-1')} - teste")))
 
@@ -277,7 +280,7 @@ class TestCheckBody:
         assert status == 1
         assert "FAIL: Evidências lists UTAC-1, which belongs to PR-1" in stdout
 
-    def test_fails_when_the_body_has_no_evidence_section(self, docs, body):
+    def test_fails_when_the_body_has_no_evidence_section(self, docs, body, run):
         spec, plan = docs()
         path = body(build_body(evidence=PR_2_EVIDENCE).replace("## Evidências", "## Testes"))
 
@@ -286,7 +289,7 @@ class TestCheckBody:
         assert status == 1
         assert "FAIL: no Evidências section" in stdout
 
-    def test_fails_when_the_stack_position_block_is_missing(self, docs, body):
+    def test_fails_when_the_stack_position_block_is_missing(self, docs, body, run):
         spec, plan = docs()
         path = body(build_body(evidence=PR_2_EVIDENCE, stack=""))
 
@@ -295,7 +298,7 @@ class TestCheckBody:
         assert status == 1
         assert "FAIL: no stack-position block (expected 'PR 2 of 3, base: <branch>')" in stdout
 
-    def test_fails_when_the_stack_position_names_another_place_in_the_stack(self, docs, body):
+    def test_fails_when_the_stack_position_names_another_place_in_the_stack(self, docs, body, run):
         spec, plan = docs()
         path = body(build_body(evidence=PR_2_EVIDENCE, stack="- PR 1 of 3, base: `main`\n"))
 
@@ -304,7 +307,7 @@ class TestCheckBody:
         assert status == 1
         assert "FAIL: no stack-position block (expected 'PR 2 of 3, base: <branch>')" in stdout
 
-    def test_fails_when_the_stack_position_names_no_base_branch(self, docs, body):
+    def test_fails_when_the_stack_position_names_no_base_branch(self, docs, body, run):
         spec, plan = docs()
         path = body(build_body(evidence=PR_2_EVIDENCE, stack="- PR 2 of 3\n"))
 
@@ -313,7 +316,7 @@ class TestCheckBody:
         assert status == 1
         assert "FAIL: no stack-position block" in stdout
 
-    def test_fails_when_the_out_of_scope_list_misses_a_later_prs_criterion(self, docs, body):
+    def test_fails_when_the_out_of_scope_list_misses_a_later_prs_criterion(self, docs, body, run):
         spec, plan = docs()
         path = body(build_body(evidence=PR_2_EVIDENCE, out_of_scope=()))
 
@@ -322,7 +325,7 @@ class TestCheckBody:
         assert status == 1
         assert "FAIL: out-of-scope list does not quote UTAC-4 (PR-3)" in stdout
 
-    def test_the_last_pr_needs_no_out_of_scope_list(self, docs, body):
+    def test_the_last_pr_needs_no_out_of_scope_list(self, docs, body, run):
         spec, plan = docs()
         path = body(
             build_body(
@@ -336,7 +339,7 @@ class TestCheckBody:
 
         assert (status, stdout.startswith("OK:")) == (0, True)
 
-    def test_a_single_pr_body_needs_no_stack_position_block(self, docs, body):
+    def test_a_single_pr_body_needs_no_stack_position_block(self, docs, body, run):
         spec, plan = docs(plan=build_plan(STACK_TASKS, "Single PR."))
         evidence = tuple(f"{quoted(c)} - teste" for c in CRITERIA)
         path = body(build_body(evidence=evidence, stack="", out_of_scope=None))
@@ -350,7 +353,7 @@ class TestCheckBody:
     "args",
     [(), ("nope",), ("list", "only-plan"), ("validate",), ("check-body", "a", "b")],
 )
-def test_exits_2_with_usage_on_an_unknown_subcommand_or_wrong_argument_count(args):
+def test_exits_2_with_usage_on_an_unknown_subcommand_or_wrong_argument_count(args, run):
     status, _, stderr = run(*args)
 
     assert status == 2

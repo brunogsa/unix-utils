@@ -157,7 +157,9 @@ def read_evidence_outside_out_of_scope(body):
     inside it, or None when the body has no Evidências
     section."""
     evidence = read_section(body, heading=EVIDENCE_HEADING, end=NEXT_SECTION)
-    out_of_scope = evidence and read_section(evidence, heading=OUT_OF_SCOPE_HEADING, end=NEXT_HEADING)
+    if not evidence:
+        return evidence
+    out_of_scope = read_section(evidence, heading=OUT_OF_SCOPE_HEADING, end=NEXT_HEADING)
     return evidence.replace(out_of_scope, "") if out_of_scope else evidence
 
 

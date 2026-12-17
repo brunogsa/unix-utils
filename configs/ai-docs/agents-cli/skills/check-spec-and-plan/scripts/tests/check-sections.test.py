@@ -12,7 +12,6 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from child_process_env import with_coverage_collector_variables
 
 SCRIPT = Path(__file__).parent.parent / "check-sections.py"
 
@@ -48,11 +47,15 @@ NEW_SHAPE_TEMPLATE_BODY = """# Plan: [Title]
 ## Task Breakdown"""
 
 
-def run_checker(tmp_path, *paths):
-    home = tmp_path / "home"
-    home.mkdir(exist_ok=True)
-    env = with_coverage_collector_variables({"PATH": os.environ["PATH"], "LC_ALL": "C", "HOME": str(home)})
-    return subprocess.run([str(SCRIPT), *map(str, paths)], capture_output=True, text=True, env=env)
+@pytest.fixture
+def run_checker(tmp_path, child_process_env):
+    def check(*paths):
+        home = tmp_path / "home"
+        home.mkdir(exist_ok=True)
+        env = child_process_env({"PATH": os.environ["PATH"], "LC_ALL": "C", "HOME": str(home)})
+        return subprocess.run([str(SCRIPT), *map(str, paths)], capture_output=True, text=True, env=env)
+
+    return check
 
 
 def write_fixture(tmp_path, name, body):
@@ -225,28 +228,29 @@ CASES = [
 
 
 @pytest.mark.parametrize(
-    ("template_body", "doc_body", "expected_exit", "needle"),
+    "case",
     [case[1:] for case in CASES],
     ids=[case[0] for case in CASES],
 )
-def test_check_sections(tmp_path, template_body, doc_body, expected_exit, needle):
+def test_check_sections(tmp_path, case, run_checker):
+    template_body, doc_body, expected_exit, needle = case
     template = write_fixture(tmp_path, "template", template_body)
     doc = write_fixture(tmp_path, "doc", doc_body)
-    result = run_checker(tmp_path, doc, template)
+    result = run_checker(doc, template)
     assert result.returncode == expected_exit, result.stderr
     if needle is not None:
         assert needle in result.stderr
 
 
-def test_should_report_a_usage_error_on_the_wrong_argument_count(tmp_path):
+def test_should_report_a_usage_error_on_the_wrong_argument_count(tmp_path, run_checker):
     template = write_fixture(tmp_path, "template", TEMPLATE_BODY)
-    result = run_checker(tmp_path, template)
+    result = run_checker(template)
     assert result.returncode == 2
     assert "usage:" in result.stderr
 
 
-def test_should_report_a_usage_error_when_a_file_is_missing(tmp_path):
+def test_should_report_a_usage_error_when_a_file_is_missing(tmp_path, run_checker):
     template = write_fixture(tmp_path, "template", TEMPLATE_BODY)
-    result = run_checker(tmp_path, tmp_path / "does-not-exist.md", template)
+    result = run_checker(tmp_path / "does-not-exist.md", template)
     assert result.returncode == 2
     assert "file not found" in result.stderr

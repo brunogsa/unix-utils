@@ -14,7 +14,6 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from child_process_env import with_coverage_collector_variables
 
 SCRIPT = Path(__file__).parent.parent / "check-ac-coverage.py"
 
@@ -63,11 +62,15 @@ def spec(body):
     return f"# Spec\n\n## Testable Acceptance Criteria\n\n{body}\n"
 
 
-def run_checker(tmp_path, *args):
-    home = tmp_path / "home"
-    home.mkdir(exist_ok=True)
-    env = with_coverage_collector_variables({"PATH": os.environ["PATH"], "LC_ALL": "C", "HOME": str(home)})
-    return subprocess.run([str(SCRIPT), *map(str, args)], capture_output=True, text=True, env=env)
+@pytest.fixture
+def run_checker(tmp_path, child_process_env):
+    def check(*args):
+        home = tmp_path / "home"
+        home.mkdir(exist_ok=True)
+        env = child_process_env({"PATH": os.environ["PATH"], "LC_ALL": "C", "HOME": str(home)})
+        return subprocess.run([str(SCRIPT), *map(str, args)], capture_output=True, text=True, env=env)
+
+    return check
 
 
 def write_pair(tmp_path, plan_text, spec_text):
@@ -170,29 +173,29 @@ CASES = [
 
 
 @pytest.mark.parametrize(("plan_text", "spec_text", "expected"), [c[1:] for c in CASES], ids=[c[0] for c in CASES])
-def test_check_ac_coverage(tmp_path, plan_text, spec_text, expected):
+def test_check_ac_coverage(tmp_path, plan_text, spec_text, expected, run_checker):
     expected_exit, needle = expected
-    result = run_checker(tmp_path, *write_pair(tmp_path, plan_text, spec_text))
+    result = run_checker(*write_pair(tmp_path, plan_text, spec_text))
     if expected_exit is not None:
         assert result.returncode == expected_exit, result.stderr
     if needle is not None:
         assert needle in result.stderr + result.stdout
 
 
-def test_should_exit_1_naming_the_rename_script_when_the_spec_holds_a_legacy_acceptance_criterion_heading(tmp_path):
+def test_should_exit_1_naming_the_rename_script_when_the_spec_holds_a_legacy_acceptance_criterion_heading(tmp_path, run_checker):
     legacy_spec = spec(f"### {'A' + 'C'}-1: The checker accepts a valid path")
     plan_path, spec_path = write_pair(tmp_path, plan(ENTRY_AC1), legacy_spec)
-    result = run_checker(tmp_path, plan_path, spec_path)
+    result = run_checker(plan_path, spec_path)
     assert result.returncode == 1
     assert f"{spec_path}:5: legacy acceptance-criterion heading" in result.stderr
     assert f"rename-criterion-ids.py --write {spec_path}" in result.stderr
 
 
-def test_should_report_a_usage_error_when_a_named_file_is_missing(tmp_path):
+def test_should_report_a_usage_error_when_a_named_file_is_missing(tmp_path, run_checker):
     plan_path, _ = write_pair(tmp_path, plan(ENTRY_AC1), "")
-    assert run_checker(tmp_path, plan_path, tmp_path / "absent-spec.md").returncode == 2
+    assert run_checker(plan_path, tmp_path / "absent-spec.md").returncode == 2
 
 
-def test_should_report_a_usage_error_when_given_the_wrong_argument_count(tmp_path):
+def test_should_report_a_usage_error_when_given_the_wrong_argument_count(tmp_path, run_checker):
     plan_path, _ = write_pair(tmp_path, plan(ENTRY_AC1), "")
-    assert run_checker(tmp_path, plan_path).returncode == 2
+    assert run_checker(plan_path).returncode == 2
