@@ -354,11 +354,12 @@ def is_committed_unchanged(path: Path) -> bool:
     # rev-parse and hash-object run no fsmonitor or filter
     # command, so a planted git config cannot act through them.
     committed = run_git(str(path.parent), "rev-parse", "--verify", "--quiet", f"HEAD:./{path.name}")
-    current = run_git(str(path.parent), "hash-object", "--no-filters", "--", path.name)
-    if committed is None or current is None:
+    if committed is None or committed.returncode != 0:
         return False
-    is_known = committed.returncode == 0 and current.returncode == 0
-    return is_known and committed.stdout.strip() == current.stdout.strip()
+    current = run_git(str(path.parent), "hash-object", "--no-filters", "--", path.name)
+    if current is None or current.returncode != 0:
+        return False
+    return committed.stdout.strip() == current.stdout.strip()
 
 
 def get_directory_option_value(segment: list[str]) -> str | None:

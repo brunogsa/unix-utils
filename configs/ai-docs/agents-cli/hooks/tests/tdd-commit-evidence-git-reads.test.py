@@ -401,12 +401,12 @@ def test_unavailable_superproject_metadata_cannot_prove_the_git_directory(git_re
 @pytest.mark.parametrize(
     ("committed", "current", "expected"),
     [
-        (CompletedProcess([], 0, "abc\n"), CompletedProcess([], 0, "abc\n"), True),
-        (CompletedProcess([], 0, "abc\n"), CompletedProcess([], 0, "def\n"), False),
-        (CompletedProcess([], 1, "abc\n"), CompletedProcess([], 0, "abc\n"), False),
-        (CompletedProcess([], 0, "abc\n"), CompletedProcess([], 1, "abc\n"), False),
-        (None, CompletedProcess([], 0, "abc\n"), False),
-        (CompletedProcess([], 0, "abc\n"), None, False),
+        (CompletedProcess([], 0, "abc\n"), CompletedProcess([], 0, "abc\n"), (True, 2)),
+        (CompletedProcess([], 0, "abc\n"), CompletedProcess([], 0, "def\n"), (False, 2)),
+        (CompletedProcess([], 1, "abc\n"), CompletedProcess([], 0, "abc\n"), (False, 1)),
+        (CompletedProcess([], 0, "abc\n"), CompletedProcess([], 1, "abc\n"), (False, 2)),
+        (None, CompletedProcess([], 0, "abc\n"), (False, 1)),
+        (CompletedProcess([], 0, "abc\n"), None, (False, 2)),
     ],
 )
 def test_unchanged_scripts_require_two_successful_matching_digests(git_reads, monkeypatch, committed, current, expected):
@@ -415,10 +415,15 @@ def test_unchanged_scripts_require_two_successful_matching_digests(git_reads, mo
         ("hash-object", "--no-filters", "--", "verify.py"): current,
     }
 
+    calls = []
+
     def run(repo, *arguments):
         assert repo == "checkout"
+        calls.append(arguments)
         return responses[arguments]
 
     monkeypatch.setattr(git_reads, "run_git", run)
 
-    assert git_reads.is_committed_unchanged(Path("checkout/verify.py")) is expected
+    expected_unchanged, expected_call_count = expected
+    assert git_reads.is_committed_unchanged(Path("checkout/verify.py")) is expected_unchanged
+    assert calls == list(responses)[:expected_call_count]
