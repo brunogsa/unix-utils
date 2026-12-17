@@ -36,7 +36,9 @@ Status and priority live on the project as single-select fields, not on the issu
 
 4. Set a field: `gh project item-edit --id <item-id> --project-id <project-node-id> --field-id <field-id> --single-select-option-id <option-id>`. One field per call, so a status plus a priority is two calls.
 
-5. List items: `gh project item-list <n> --owner <o> --format json --limit <N>`.
+5. List items: `gh project item-list <n> --owner <o> --format json --limit <N>`. Keep it above `totalCount`; the default 30 drops the rest silently.
+
+6. Find one issue's item: add `--jq '.items[] | select(.content.number==<n> and .content.repository=="<owner>/<repo>") | {id,status}'` to the list call.
 
 Manuals: https://cli.github.com/manual/gh_project_item-edit and https://cli.github.com/manual/gh_project_item-add.
 
@@ -46,4 +48,4 @@ Use the project's Priority single-select field when `field-list` shows one. Othe
 
 ## Verify
 
-After each write, re-read with `gh issue view`, and run `gh project item-list` filtered to the issue for status and priority. Trust the re-read, not the write output.
+After each write, re-read with `gh issue view`. Its `projectItems` field shows each project's `status`, so a Status change needs no extra call. For any other project field, such as Priority, use the item filter from step 6. Trust the re-read, not the write output.
