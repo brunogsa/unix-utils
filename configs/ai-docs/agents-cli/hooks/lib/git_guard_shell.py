@@ -10,6 +10,13 @@ get_statements = _shell["get_statements"]
 raw_word = _shell["raw_word"]
 literal = _shell["literal"]
 call_nodes = _shell["call_nodes"]
+has_command_substitution = _shell["has_command_substitution"]
+
+GLOB_WORD_RULE = "a guarded git command names only literal branches, paths or hunks: quote or drop the glob"
+SUBSTITUTION_WORD_RULE = (
+    "a guarded git command word holds a $( ) or backtick command substitution, which the shell runs"
+    " before git starts: single-quote the value so the shell passes it literally"
+)
 
 
 EXECUTABLES = {"git", "git-hunk"}
@@ -83,6 +90,10 @@ def chain_words(statements, source):
             return None
         calls.append(call)
     return calls
+
+
+def get_non_literal_word_rule(statements):
+    return SUBSTITUTION_WORD_RULE if has_command_substitution(statements) else GLOB_WORD_RULE
 
 
 def parse_args(args, flags: AbstractSet[str] = frozenset(), valued: AbstractSet[str] = frozenset()):

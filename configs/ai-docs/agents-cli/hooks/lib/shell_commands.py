@@ -57,6 +57,19 @@ def literal(word, source, *, strict=False):
     return "".join(part_value(part) for part in parts)
 
 
+def has_command_substitution(tree):
+    pending = [tree]
+    while pending:
+        node = pending.pop()
+        if isinstance(node, list):
+            pending.extend(node)
+        elif isinstance(node, dict):
+            if node.get("Type") == "CmdSubst":
+                return True
+            pending.extend(node.values())
+    return False
+
+
 def call_nodes(tree):
     pending = [tree]
     while pending:

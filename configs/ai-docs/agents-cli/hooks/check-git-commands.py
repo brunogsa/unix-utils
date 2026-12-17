@@ -57,9 +57,8 @@ ATTRIBUTION_RULE = (f"git commit needs {TRAILER_PLACEHOLDER} as its own last -m,
                     " or as the last paragraph of the -F file")
 
 FORMS = {
-    "commit": [f'git commit [-q] -m "<subject>" [-m "<body>"] -m "{TRAILER_PLACEHOLDER}"',
-               "git commit [-q] -F <file>   (--message/--message=/--file also work; no other option)",
-               f'git commit [-q] -m "<subject>" ... -m "{TRAILER_PLACEHOLDER}" -- <paths>'
+    "commit": [f"git commit [-q] -m '<subject>' [-m '<body>'] -m '{TRAILER_PLACEHOLDER}'",
+               f"git commit [-q] -m '<subject>' ... -m '{TRAILER_PLACEHOLDER}' -- <paths>"
                "   (commits only the named paths and leaves other staged files alone)",
                COMMIT_CHAIN,
                "(git-hunk has no -C and stages in the cwd's repository: a chain with a git-hunk step"
@@ -633,7 +632,7 @@ def check(command, cwd, vendor):
     if not segments or len(segments) == 2:
         block(f"a guarded git command runs alone; the only chain allowed is: {COMMIT_CHAIN}")
     if any(word is None for segment in segments for word in segment):
-        block("a guarded git command names only literal branches, paths or hunks: quote or drop the glob")
+        block(shell.get_non_literal_word_rule(statements))
     base_dir = os.path.abspath(cwd or ".")
     if len(segments) > 1:
         if any(segment[0] == shell.ISOLATED_GIT_ENV[0] for segment in segments):
