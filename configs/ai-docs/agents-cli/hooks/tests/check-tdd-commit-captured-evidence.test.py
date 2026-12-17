@@ -1106,20 +1106,24 @@ def dated_symlink(link, target):
 
 class TestRedCommitOfTestsAndStubs:
 
-    def test_should_deny_a_red_commit_that_stages_no_test_file(self, tmp_path):
+    @pytest.fixture(params=[red_commit, named_path_red_commit], ids=["staged", "explicit-paths"])
+    def commit_with_paths(self, request):
+        return request.param
+
+    def test_should_deny_a_red_commit_that_stages_no_test_file(self, tmp_path, commit_with_paths):
         repo = red_commit_repo(tmp_path)
         EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
-        command = red_commit("parser.py", f"-m 'RED output: {raw_log_path(RED_ENTRY)}'")
+        command = commit_with_paths("parser.py", RED_LOG_MESSAGE)
 
         reason = check_commit(tmp_path, command=command, cwd=str(repo), agent_type=RED_VERIFIER)
 
         assert reason is not None
         assert "stages no test file" in reason
 
-    def test_should_deny_a_red_commit_whose_stub_changed_after_the_red_run(self, tmp_path):
+    def test_should_deny_a_red_commit_whose_stub_changed_after_the_red_run(self, tmp_path, commit_with_paths):
         repo = red_commit_repo(tmp_path, stub_written_at=time.time())
         EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
-        command = red_commit("tests/test_parser.py parser.py", f"-m 'RED output: {raw_log_path(RED_ENTRY)}'")
+        command = commit_with_paths("tests/test_parser.py parser.py", RED_LOG_MESSAGE)
 
         reason = check_commit(tmp_path, command=command, cwd=str(repo), agent_type=RED_VERIFIER)
 
@@ -1131,54 +1135,7 @@ class TestRedCommitOfTestsAndStubs:
     # as an option or as pathspec magic, and a symlink dates a
     # file outside the repo instead of the one staged.
     @pytest.mark.parametrize(
-        ("staged_word", "make_entry"),
-        [
-            ("fixtures", lambda repo: write_dated_file(repo / "fixtures" / "amounts.csv", "-12.50\n").parent),
-            ("-A", lambda repo: write_dated_file(repo / "-A", "")),
-            (":(exclude)notes.txt", lambda repo: write_dated_file(repo / ":(exclude)notes.txt", "")),
-            ("tests/conftest.py", lambda repo: dated_symlink(repo / "tests" / "conftest.py", repo.parent / "conftest.py")),
-        ],
-        ids=["dir", "option-like-name", "pathspec-magic", "symlink-out-of-the-repo"],
-    )
-    def test_should_deny_a_red_commit_staging_anything_but_a_literal_file_inside_its_repo(
-        self, tmp_path, staged_word, make_entry
-    ):
-        repo = red_commit_repo(tmp_path)
-        entry = make_entry(repo)
-        os.utime(entry, (0, 0), follow_symlinks=False)
-        EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
-        command = red_commit(f"tests/test_parser.py '{staged_word}'", f"-m 'RED output: {raw_log_path(RED_ENTRY)}'")
-
-        reason = check_commit(tmp_path, command=command, cwd=str(repo), agent_type=RED_VERIFIER)
-
-        assert reason is not None
-        assert f"{staged_word} is no literal file inside" in reason
-
-    def test_should_deny_a_red_commit_naming_after_its_double_dash_no_test_file(self, tmp_path):
-        repo = red_commit_repo(tmp_path)
-        EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
-        command = named_path_red_commit("parser.py", f"-m 'RED output: {raw_log_path(RED_ENTRY)}'")
-
-        reason = check_commit(tmp_path, command=command, cwd=str(repo), agent_type=RED_VERIFIER)
-
-        assert reason is not None
-        assert "stages no test file" in reason
-
-    def test_should_deny_a_red_commit_naming_after_its_double_dash_a_stub_changed_after_the_red_run(self, tmp_path):
-        repo = red_commit_repo(tmp_path, stub_written_at=time.time())
-        EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
-        command = named_path_red_commit("tests/test_parser.py parser.py", f"-m 'RED output: {raw_log_path(RED_ENTRY)}'")
-
-        reason = check_commit(tmp_path, command=command, cwd=str(repo), agent_type=RED_VERIFIER)
-
-        assert reason is not None
-        assert "parser.py changed after its RED run" in reason
-
-    # git commit -- <paths> stages each path's working-tree
-    # content itself, so a dir or a symlink named there reaches
-    # more than the one file whose mtime the check dates.
-    @pytest.mark.parametrize(
-        ("named_word", "make_entry"),
+        ("path_word", "make_entry"),
         [
             ("fixtures", lambda repo: write_dated_file(repo / "fixtures" / "amounts.csv", "-12.50\n").parent),
             (":(exclude)notes.txt", lambda repo: write_dated_file(repo / ":(exclude)notes.txt", "")),
@@ -1186,21 +1143,30 @@ class TestRedCommitOfTestsAndStubs:
         ],
         ids=["dir", "pathspec-magic", "symlink-out-of-the-repo"],
     )
-    def test_should_deny_a_red_commit_naming_after_its_double_dash_anything_but_a_literal_file_inside_its_repo(
-        self, tmp_path, named_word, make_entry
+    def test_should_deny_a_red_commit_of_anything_but_a_literal_file_inside_its_repo(
+        self, tmp_path, commit_with_paths, path_word, make_entry
     ):
         repo = red_commit_repo(tmp_path)
         entry = make_entry(repo)
         os.utime(entry, (0, 0), follow_symlinks=False)
         EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
-        command = named_path_red_commit(
-            f"tests/test_parser.py '{named_word}'", f"-m 'RED output: {raw_log_path(RED_ENTRY)}'"
-        )
+        command = commit_with_paths(f"tests/test_parser.py '{path_word}'", RED_LOG_MESSAGE)
 
         reason = check_commit(tmp_path, command=command, cwd=str(repo), agent_type=RED_VERIFIER)
 
         assert reason is not None
-        assert f"{named_word} is no literal file inside" in reason
+        assert f"{path_word} is no literal file inside" in reason
+
+    def test_should_deny_a_red_commit_staging_an_option_like_file_name(self, tmp_path):
+        repo = red_commit_repo(tmp_path)
+        write_dated_file(repo / "-A", "")
+        EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
+        command = red_commit("tests/test_parser.py '-A'", RED_LOG_MESSAGE)
+
+        reason = check_commit(tmp_path, command=command, cwd=str(repo), agent_type=RED_VERIFIER)
+
+        assert reason is not None
+        assert "-A is no literal file inside" in reason
 
     @pytest.mark.parametrize(
         "command",

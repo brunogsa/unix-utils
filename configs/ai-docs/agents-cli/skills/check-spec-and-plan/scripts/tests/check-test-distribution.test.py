@@ -148,6 +148,7 @@ def build_stub_tree(tmp_path, design_tests_status, executable=True):
     script_dir.mkdir(parents=True)
     (tree / "scripts").mkdir()
     shutil.copy2(CLI_SCRIPT, script_dir)
+    shutil.copy2(CLI_SCRIPT.with_name("document_checks.py"), script_dir)
     status_file = tree / "design-tests-status"
     status_file.write_text(f"{design_tests_status}\n")
     stub = tree / "scripts" / "read-plan-tasks.py"

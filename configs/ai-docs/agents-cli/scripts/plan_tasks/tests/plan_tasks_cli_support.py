@@ -10,14 +10,19 @@ SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 CHECKOUT_SCRIPTS = SCRIPTS_DIR.parent if SCRIPTS_DIR.name == "mutants" else SCRIPTS_DIR
 
 
-def load_cli(spec, *, monkeypatch, capsys):
+def load_cli_module(spec, monkeypatch):
     assert spec is not None and spec.loader is not None and spec.origin is not None
     module = importlib.util.module_from_spec(spec)
     module.__file__ = str(CHECKOUT_SCRIPTS / Path(spec.origin).name)
     monkeypatch.setitem(sys.modules, spec.name, module)
+    spec.loader.exec_module(module)
+    return module
+
+
+def load_cli(spec, *, monkeypatch, capsys):
     with monkeypatch.context() as imports:
         imports.syspath_prepend(str(CHECKOUT_SCRIPTS))
-        spec.loader.exec_module(module)
+        module = load_cli_module(spec, monkeypatch)
 
     def run(*args):
         arguments = list(map(str, args))

@@ -5,6 +5,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from document_checks import bulleted, write_stderr_lines
+
 PLAN_READER = Path(__file__).resolve().parents[3] / "scripts" / "read-plan-tasks.py"
 
 USAGE = "usage: check-test-distribution.py <plan-path>"
@@ -96,14 +99,6 @@ def run_plan_reader(arguments):
     status = result.returncode if result.returncode >= 0 else 128 - result.returncode
     lines = result.stdout.decode("latin-1").rstrip("\n").split("\n")
     return ReaderResult(status=status, lines=lines, stderr=result.stderr or b"")
-
-
-def bulleted(items):
-    return [f"  - {item}" for item in items]
-
-
-def write_stderr_lines(lines):
-    sys.stderr.buffer.write("".join(line + "\n" for line in lines).encode("latin-1"))
 
 
 def print_help():

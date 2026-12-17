@@ -25,12 +25,7 @@ def run_script(tmp_path, plan_path):
 @pytest.fixture
 def check_pr_dag(monkeypatch):
     spec = importlib.util.spec_from_file_location("check-pr-dag", support.SCRIPTS_DIR / "check-pr-dag.py")
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    module.__file__ = str(support.CHECKOUT_SCRIPTS / "check-pr-dag.py")
-    monkeypatch.setitem(sys.modules, spec.name, module)
-    spec.loader.exec_module(module)
-    return module.main
+    return support.load_cli_module(spec, monkeypatch).main
 
 
 class TestValidGraphs:

@@ -5,6 +5,9 @@ import runpy
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from document_checks import bulleted, write_stderr_lines
+
 AGENTS_CLI = Path(__file__).resolve().parents[3]
 FENCES = runpy.run_path(str(AGENTS_CLI / "scripts" / "parse-fences.py"))
 
@@ -206,14 +209,6 @@ def spec_only_failures(spec_entries, *, plan_entries):
 
 def is_verbatim_copy(plan_entry, spec_entry):
     return (plan_entry.title, plan_entry.scenario) == (spec_entry.title, spec_entry.scenario)
-
-
-def bulleted(items):
-    return [f"  - {item}" for item in items]
-
-
-def write_stderr_lines(lines):
-    sys.stderr.buffer.write("".join(line + "\n" for line in lines).encode("latin-1"))
 
 
 def print_help():

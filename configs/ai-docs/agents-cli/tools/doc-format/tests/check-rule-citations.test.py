@@ -17,6 +17,8 @@ import sys
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
+import pytest
+
 LOADED_SCRIPT = Path(__file__).resolve().parent.parent / "check-rule-citations.py"
 SCRIPT = (
     LOADED_SCRIPT.parent.parent / LOADED_SCRIPT.name
@@ -356,173 +358,123 @@ class TestFailureScenarios:
         assert result.returncode == 2
 
 
+def _new_citation_repo(tmp_path, name, filename="pr-template.md"):
+    config_root, skill = _new_skill(tmp_path, name)
+    _git_init(config_root)
+    references = skill / "references"
+    _write(references / "writing-style.md", WRITING_STYLE_BULLETS)
+    citing = _write(references / filename, SEPARATE_PLANNED_CITATION)
+    return config_root, citing
+
+
 class TestChangedOnly:
-    def test_should_exit_1_for_an_untracked_files_hit_under_changed_only(self, tmp_path):
-        config_root, skill = _new_skill(tmp_path, "changed-only-untracked")
-        _git_init(config_root)
-        _write(skill / "references" / "writing-style.md", WRITING_STYLE_BULLETS)
-        citing = _write(skill / "references" / "pr-template.md", SEPARATE_PLANNED_CITATION)
+    @pytest.fixture(scope="class")
+    def untracked_result(self, tmp_path_factory):
+        _, citing = _new_citation_repo(tmp_path_factory.mktemp("citation"), "changed-only-untracked")
+        return _cli("--changed-only", citing)
 
-        result = _cli("--changed-only", citing)
+    @pytest.fixture(scope="class")
+    def unmodified_result(self, tmp_path_factory):
+        repo, citing = _new_citation_repo(tmp_path_factory.mktemp("citation"), "changed-only-unmodified")
+        _commit_all(repo)
+        return _cli("--changed-only", citing)
 
-        assert result.returncode == 1
-
-    def test_should_report_an_untracked_files_hit_under_changed_only_same_as_without_the_flag(self, tmp_path):
-        config_root, skill = _new_skill(tmp_path, "changed-only-untracked")
-        _git_init(config_root)
-        _write(skill / "references" / "writing-style.md", WRITING_STYLE_BULLETS)
-        citing = _write(skill / "references" / "pr-template.md", SEPARATE_PLANNED_CITATION)
-
-        result = _cli("--changed-only", citing)
-
-        assert SEPARATE_PLANNED_ROW in _rows(result)
-
-    def test_should_exit_0_for_a_pre_existing_hit_on_an_unmodified_tracked_file_under_changed_only(self, tmp_path):
-        config_root, skill = _new_skill(tmp_path, "changed-only-unmodified")
-        _git_init(config_root)
-        _write(skill / "references" / "writing-style.md", WRITING_STYLE_BULLETS)
-        citing = _write(skill / "references" / "pr-template.md", SEPARATE_PLANNED_CITATION)
-        _commit_all(config_root)
-
-        result = _cli("--changed-only", citing)
-
-        assert result.returncode == 0
-
-    def test_should_print_no_rows_for_a_pre_existing_hit_on_an_unmodified_tracked_file_under_changed_only(self, tmp_path):
-        config_root, skill = _new_skill(tmp_path, "changed-only-unmodified")
-        _git_init(config_root)
-        _write(skill / "references" / "writing-style.md", WRITING_STYLE_BULLETS)
-        citing = _write(skill / "references" / "pr-template.md", SEPARATE_PLANNED_CITATION)
-        _commit_all(config_root)
-
-        result = _cli("--changed-only", citing)
-
-        assert result.stdout == ""
-
-    def test_should_exit_1_when_the_session_appended_a_line_with_a_hit_under_changed_only(self, tmp_path):
-        config_root, skill = _new_skill(tmp_path, "changed-only-modified")
-        _git_init(config_root)
-        _write(skill / "references" / "writing-style.md", WRITING_STYLE_BULLETS)
-        citing = _write(skill / "references" / "pr-template.md", SEPARATE_PLANNED_CITATION)
-        _commit_all(config_root)
+    @pytest.fixture(scope="class")
+    def appended_result(self, tmp_path_factory):
+        repo, citing = _new_citation_repo(tmp_path_factory.mktemp("citation"), "changed-only-modified")
+        _commit_all(repo)
         with citing.open("a", encoding="utf-8") as handle:
             handle.write('Keep the changelog flat, per the "Another missing" rule in writing-style.md.\n')
+        return _cli("--changed-only", citing)
 
-        result = _cli("--changed-only", citing)
-
-        assert result.returncode == 1
-
-    def test_should_report_the_hit_on_a_newly_appended_line_under_changed_only(self, tmp_path):
-        config_root, skill = _new_skill(tmp_path, "changed-only-modified")
-        _git_init(config_root)
-        _write(skill / "references" / "writing-style.md", WRITING_STYLE_BULLETS)
-        citing = _write(skill / "references" / "pr-template.md", SEPARATE_PLANNED_CITATION)
+    @pytest.fixture(scope="class")
+    def mixed_files_result(self, tmp_path_factory):
+        config_root, tracked = _new_citation_repo(
+            tmp_path_factory.mktemp("citation"), "changed-only-multi", "pr-template-tracked.md",
+        )
         _commit_all(config_root)
-        with citing.open("a", encoding="utf-8") as handle:
-            handle.write('Keep the changelog flat, per the "Another missing" rule in writing-style.md.\n')
+        untracked = _write(
+            tracked.parent / "pr-template-untracked.md", "Cite sources per writing-style.md's provenance rule.\n",
+        )
+        return _cli("--changed-only", tracked, untracked)
 
-        result = _cli("--changed-only", citing)
+    def test_should_exit_1_for_an_untracked_files_hit_under_changed_only(self, untracked_result):
+        assert untracked_result.returncode == 1
 
-        assert '2:unresolved-rule:writing-style.md:"Another missing"' in _rows(result)
+    def test_should_report_an_untracked_files_hit_under_changed_only_same_as_without_the_flag(self, untracked_result):
+        assert SEPARATE_PLANNED_ROW in _rows(untracked_result)
 
-    def test_should_hide_the_pre_existing_hit_on_an_unchanged_first_line_under_changed_only(self, tmp_path):
-        config_root, skill = _new_skill(tmp_path, "changed-only-modified")
-        _git_init(config_root)
-        _write(skill / "references" / "writing-style.md", WRITING_STYLE_BULLETS)
-        citing = _write(skill / "references" / "pr-template.md", SEPARATE_PLANNED_CITATION)
-        _commit_all(config_root)
-        with citing.open("a", encoding="utf-8") as handle:
-            handle.write('Keep the changelog flat, per the "Another missing" rule in writing-style.md.\n')
+    def test_should_exit_0_for_a_pre_existing_hit_on_an_unmodified_tracked_file_under_changed_only(self, unmodified_result):
+        assert unmodified_result.returncode == 0
 
-        result = _cli("--changed-only", citing)
+    def test_should_print_no_rows_for_a_pre_existing_hit_on_an_unmodified_tracked_file_under_changed_only(self, unmodified_result):
+        assert unmodified_result.stdout == ""
 
-        assert SEPARATE_PLANNED_ROW not in _rows(result)
+    def test_should_exit_1_when_the_session_appended_a_line_with_a_hit_under_changed_only(self, appended_result):
+        assert appended_result.returncode == 1
 
-    def test_should_exit_1_when_only_one_of_several_files_has_a_changed_hit_under_changed_only(self, tmp_path):
-        config_root, skill = _new_skill(tmp_path, "changed-only-multi")
-        _git_init(config_root)
-        _write(skill / "references" / "writing-style.md", WRITING_STYLE_BULLETS)
-        tracked = _write(skill / "references" / "pr-template-tracked.md", SEPARATE_PLANNED_CITATION)
-        _commit_all(config_root)
-        untracked = _write(skill / "references" / "pr-template-untracked.md", "Cite sources per writing-style.md's provenance rule.\n")
+    def test_should_report_the_hit_on_a_newly_appended_line_under_changed_only(self, appended_result):
+        assert '2:unresolved-rule:writing-style.md:"Another missing"' in _rows(appended_result)
 
-        result = _cli("--changed-only", tracked, untracked)
+    def test_should_hide_the_pre_existing_hit_on_an_unchanged_first_line_under_changed_only(self, appended_result):
+        assert SEPARATE_PLANNED_ROW not in _rows(appended_result)
 
-        assert result.returncode == 1
+    def test_should_exit_1_when_only_one_of_several_files_has_a_changed_hit_under_changed_only(self, mixed_files_result):
+        assert mixed_files_result.returncode == 1
 
-    def test_should_still_flag_the_untracked_files_hit_when_several_files_are_given_under_changed_only(self, tmp_path):
-        config_root, skill = _new_skill(tmp_path, "changed-only-multi")
-        _git_init(config_root)
-        _write(skill / "references" / "writing-style.md", WRITING_STYLE_BULLETS)
-        tracked = _write(skill / "references" / "pr-template-tracked.md", SEPARATE_PLANNED_CITATION)
-        _commit_all(config_root)
-        untracked = _write(skill / "references" / "pr-template-untracked.md", "Cite sources per writing-style.md's provenance rule.\n")
+    def test_should_still_flag_the_untracked_files_hit_when_several_files_are_given_under_changed_only(self, mixed_files_result):
+        assert "1:unknown-topic:writing-style.md:provenance rule" in _rows(mixed_files_result)
 
-        result = _cli("--changed-only", tracked, untracked)
-
-        assert "1:unknown-topic:writing-style.md:provenance rule" in _rows(result)
-
-    def test_should_hide_the_tracked_unmodified_files_hit_when_several_files_are_given_under_changed_only(self, tmp_path):
-        config_root, skill = _new_skill(tmp_path, "changed-only-multi")
-        _git_init(config_root)
-        _write(skill / "references" / "writing-style.md", WRITING_STYLE_BULLETS)
-        tracked = _write(skill / "references" / "pr-template-tracked.md", SEPARATE_PLANNED_CITATION)
-        _commit_all(config_root)
-        untracked = _write(skill / "references" / "pr-template-untracked.md", "Cite sources per writing-style.md's provenance rule.\n")
-
-        result = _cli("--changed-only", tracked, untracked)
-
-        assert SEPARATE_PLANNED_ROW not in _rows(result)
+    def test_should_hide_the_tracked_unmodified_files_hit_when_several_files_are_given_under_changed_only(self, mixed_files_result):
+        assert SEPARATE_PLANNED_ROW not in _rows(mixed_files_result)
 
 
 class TestUnreadableInput:
-    def test_should_exit_2_when_the_input_is_not_valid_utf8(self, tmp_path):
-        path = tmp_path / "latin1.md"
-        path.write_bytes(b"- caf\xe9 item\n- next\n")
+    INVALID_UTF8 = b"- caf\xe9 item\n- next\n"
 
-        result = _cli(path)
+    @pytest.fixture(scope="class")
+    def invalid_input(self, tmp_path_factory):
+        path = tmp_path_factory.mktemp("citation") / "latin1.md"
+        path.write_bytes(self.INVALID_UTF8)
+        return path, _cli(path)
+
+    @pytest.fixture(scope="class")
+    def missing_input(self, tmp_path_factory):
+        path = tmp_path_factory.mktemp("citation") / "missing.md"
+        return path, _cli(path)
+
+    def test_should_exit_2_when_the_input_is_not_valid_utf8(self, invalid_input):
+        _, result = invalid_input
 
         assert result.returncode == 2
 
-    def test_should_print_nothing_on_stdout_when_the_input_is_not_valid_utf8(self, tmp_path):
-        path = tmp_path / "latin1.md"
-        path.write_bytes(b"- caf\xe9 item\n- next\n")
-
-        result = _cli(path)
+    def test_should_print_nothing_on_stdout_when_the_input_is_not_valid_utf8(self, invalid_input):
+        _, result = invalid_input
 
         assert result.stdout == ""
 
-    def test_should_print_one_stderr_line_naming_the_script_and_file_when_the_input_is_not_valid_utf8(self, tmp_path):
-        path = tmp_path / "latin1.md"
-        path.write_bytes(b"- caf\xe9 item\n- next\n")
-
-        result = _cli(path)
+    def test_should_print_one_stderr_line_naming_the_script_and_file_when_the_input_is_not_valid_utf8(self, invalid_input):
+        path, result = invalid_input
 
         assert result.stderr.rstrip("\n") == f"check-rule-citations.py: cannot read {path}: not valid UTF-8"
 
-    def test_should_leave_the_file_byte_identical_when_the_input_is_not_valid_utf8(self, tmp_path):
-        path = tmp_path / "latin1.md"
-        original = b"- caf\xe9 item\n- next\n"
-        path.write_bytes(original)
+    def test_should_leave_the_file_byte_identical_when_the_input_is_not_valid_utf8(self, invalid_input):
+        path, _ = invalid_input
 
-        _cli(path)
+        assert path.read_bytes() == self.INVALID_UTF8
 
-        assert path.read_bytes() == original
-
-    def test_should_exit_2_when_the_input_path_does_not_exist(self, tmp_path):
-        result = _cli(tmp_path / "missing.md")
+    def test_should_exit_2_when_the_input_path_does_not_exist(self, missing_input):
+        _, result = missing_input
 
         assert result.returncode == 2
 
-    def test_should_print_nothing_on_stdout_when_the_input_path_does_not_exist(self, tmp_path):
-        result = _cli(tmp_path / "missing.md")
+    def test_should_print_nothing_on_stdout_when_the_input_path_does_not_exist(self, missing_input):
+        _, result = missing_input
 
         assert result.stdout == ""
 
-    def test_should_start_the_stderr_line_with_the_checker_name_and_the_missing_path_when_the_input_path_does_not_exist(self, tmp_path):
-        path = tmp_path / "missing.md"
-
-        result = _cli(path)
+    def test_should_start_the_stderr_line_with_the_checker_name_and_the_missing_path_when_the_input_path_does_not_exist(self, missing_input):
+        path, result = missing_input
 
         assert result.stderr.startswith(f"check-rule-citations.py: cannot read {path}: ")
 
@@ -546,62 +498,48 @@ def _write_citing_pair(tmp_path, name):
 
 
 class TestUnreadableCitedFile:
-    def test_should_exit_2_when_a_cited_file_is_not_valid_utf8(self, tmp_path):
-        earlier, later, target = _write_citing_pair(tmp_path, "cited-latin1")
+    @pytest.fixture(scope="class")
+    def invalid_utf8(self, tmp_path_factory):
+        earlier, later, target = _write_citing_pair(tmp_path_factory.mktemp("citation"), "cited-latin1")
         target.write_bytes(b"# Writing style\n\n- **Bullets** caf\xe9 rule\n")
+        return target, _cli(earlier, later)
 
-        result = _cli(earlier, later)
+    @pytest.fixture(scope="class")
+    def inaccessible_file(self, tmp_path_factory):
+        earlier, later, target = _write_citing_pair(tmp_path_factory.mktemp("citation"), "cited-unopenable")
+        target.write_text("# Writing style\n\n- **Bullets** rule\n", encoding="utf-8")
+        target.chmod(0o000)
+        try:
+            return target, _cli(earlier, later)
+        finally:
+            target.chmod(0o600)
+
+    def test_should_exit_2_when_a_cited_file_is_not_valid_utf8(self, invalid_utf8):
+        _, result = invalid_utf8
 
         assert result.returncode == 2
 
-    def test_should_print_nothing_on_stdout_not_even_an_earlier_files_rows_when_a_cited_file_is_not_valid_utf8(self, tmp_path):
-        earlier, later, target = _write_citing_pair(tmp_path, "cited-latin1")
-        target.write_bytes(b"# Writing style\n\n- **Bullets** caf\xe9 rule\n")
-
-        result = _cli(earlier, later)
+    def test_should_print_nothing_on_stdout_not_even_an_earlier_files_rows_when_a_cited_file_is_not_valid_utf8(self, invalid_utf8):
+        _, result = invalid_utf8
 
         assert result.stdout == ""
 
-    def test_should_print_one_stderr_line_naming_the_checker_and_the_cited_file_when_it_is_not_valid_utf8(self, tmp_path):
-        earlier, later, target = _write_citing_pair(tmp_path, "cited-latin1")
-        target.write_bytes(b"# Writing style\n\n- **Bullets** caf\xe9 rule\n")
-
-        result = _cli(earlier, later)
+    def test_should_print_one_stderr_line_naming_the_checker_and_the_cited_file_when_it_is_not_valid_utf8(self, invalid_utf8):
+        target, result = invalid_utf8
 
         assert result.stderr.rstrip("\n") == f"check-rule-citations.py: cannot read {target}: not valid UTF-8"
 
-    def test_should_exit_2_when_a_cited_file_cannot_be_opened(self, tmp_path):
-        earlier, later, target = _write_citing_pair(tmp_path, "cited-unopenable")
-        target.write_text("# Writing style\n\n- **Bullets** rule\n", encoding="utf-8")
-        target.chmod(0o000)
-
-        try:
-            result = _cli(earlier, later)
-        finally:
-            target.chmod(0o600)
+    def test_should_exit_2_when_a_cited_file_cannot_be_opened(self, inaccessible_file):
+        _, result = inaccessible_file
 
         assert result.returncode == 2
 
-    def test_should_print_nothing_on_stdout_not_even_an_earlier_files_rows_when_a_cited_file_cannot_be_opened(self, tmp_path):
-        earlier, later, target = _write_citing_pair(tmp_path, "cited-unopenable")
-        target.write_text("# Writing style\n\n- **Bullets** rule\n", encoding="utf-8")
-        target.chmod(0o000)
-
-        try:
-            result = _cli(earlier, later)
-        finally:
-            target.chmod(0o600)
+    def test_should_print_nothing_on_stdout_not_even_an_earlier_files_rows_when_a_cited_file_cannot_be_opened(self, inaccessible_file):
+        _, result = inaccessible_file
 
         assert result.stdout == ""
 
-    def test_should_print_one_stderr_line_naming_the_checker_and_the_cited_file_when_it_cannot_be_opened(self, tmp_path):
-        earlier, later, target = _write_citing_pair(tmp_path, "cited-unopenable")
-        target.write_text("# Writing style\n\n- **Bullets** rule\n", encoding="utf-8")
-        target.chmod(0o000)
-
-        try:
-            result = _cli(earlier, later)
-        finally:
-            target.chmod(0o600)
+    def test_should_print_one_stderr_line_naming_the_checker_and_the_cited_file_when_it_cannot_be_opened(self, inaccessible_file):
+        target, result = inaccessible_file
 
         assert result.stderr.rstrip("\n") == f"check-rule-citations.py: cannot read {target}: Permission denied"

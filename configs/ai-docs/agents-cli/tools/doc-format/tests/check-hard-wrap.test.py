@@ -13,32 +13,20 @@ implementation that is off by one in exactly that way.
 """
 
 import importlib.util
-import io
 import subprocess
 import sys
-from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-LOADED_SCRIPT = Path(__file__).resolve().parent.parent / "check-hard-wrap.py"
-SCRIPT = (
-    LOADED_SCRIPT.parent.parent / LOADED_SCRIPT.name
-    if LOADED_SCRIPT.parent.name == "mutants"
-    else LOADED_SCRIPT
-)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from document_checker_support import check_document, script_paths
+
+LOADED_SCRIPT, SCRIPT = script_paths("check-hard-wrap.py")
 
 
 def run(tmp_path, content, name="doc.md"):
-    path = tmp_path / name
-    path.write_text(content, encoding="utf-8")
     spec = importlib.util.spec_from_file_location("check-hard-wrap", LOADED_SCRIPT)
-    assert spec is not None and spec.loader is not None
-    checker = importlib.util.module_from_spec(spec)
-    checker.__file__ = str(SCRIPT)
-    spec.loader.exec_module(checker)
-    args = [str(path)]
-    with redirect_stdout(io.StringIO()) as stdout, redirect_stderr(io.StringIO()) as stderr:
-        status = checker.main(args)
-    return subprocess.CompletedProcess(args, status, stdout.getvalue(), stderr.getvalue())
+    return check_document(spec, SCRIPT, tmp_path / name, content)
 
 
 def hits(result):

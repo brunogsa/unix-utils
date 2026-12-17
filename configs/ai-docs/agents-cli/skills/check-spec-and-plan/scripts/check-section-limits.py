@@ -4,6 +4,9 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from document_checks import read_first_heading_line
+
 SHARED_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
 DOC_LENGTH_COUNTER = SHARED_SCRIPTS / "count-doc-length.py"
 
@@ -93,16 +96,6 @@ def main(args):
     for problem in problems:
         print(f"{path}: {problem}")
     return 1 if problems else 0
-
-
-def read_first_heading_line(text):
-    """Return the first nonblank line after a leading `---`
-    frontmatter block, when the document opens with one."""
-    lines = text.lstrip().split("\n")
-    if lines[0].strip() == "---" and any(line.strip() == "---" for line in lines[1:]):
-        closing = next(index for index, line in enumerate(lines[1:], start=1) if line.strip() == "---")
-        lines = lines[closing + 1:]
-    return next((line for line in lines if line.strip()), "")
 
 
 def read_sections(text):
