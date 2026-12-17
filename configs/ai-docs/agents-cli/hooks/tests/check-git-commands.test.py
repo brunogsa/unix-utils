@@ -221,7 +221,11 @@ def test_allows_pinning_review_refs_in_isolated_clone(repo, isolated_review):
     assert_allowed(run_hook(command, repo))
 
 
-@pytest.mark.parametrize("args", ["rev-parse refs/pinned/head", "switch -c pr-2875 refs/pinned/head"])
+@pytest.mark.parametrize("args", [
+    "rev-parse refs/pinned/head",
+    "switch -c pr-2875 refs/pinned/head",
+    "diff -- ordinary-file.txt",
+])
 def test_allows_reading_and_checking_out_the_isolated_review(repo, isolated_review, args):
     assert_allowed(run_hook(f"{ISOLATED_GIT_ENV} git -C '{isolated_review}' {args}", repo))
 
@@ -250,6 +254,29 @@ def test_keeps_unsafe_clone_options_and_unrelated_config_overrides_blocked(repo,
 def test_blocks_pinning_review_refs_in_an_ordinary_checkout(repo):
     command = f"{ISOLATED_GIT_ENV} git -C '{repo}' fetch --no-recurse-submodules origin {REVIEW_REFS}"
     assert_blocked(run_hook(command, repo))
+
+
+def test_blocks_inspecting_a_review_clone_that_does_not_exist(repo):
+    command = f"{ISOLATED_GIT_ENV} git -C '{repo / 'missing'}' status"
+
+    result = run_hook(command, repo)
+
+    assert_blocked(result)
+    assert "absolute review clone path" in result.stderr
+
+
+@pytest.mark.parametrize(("arguments", "reason"), [
+    ("fetch --no-recurse-submodules origin", "only the two PR review refspecs"),
+    ("diff --output=review.patch", "option --output is not allowed"),
+    ("branch", "limited to PR review commands"),
+])
+def test_blocks_isolated_review_commands_outside_the_declared_forms(repo, isolated_review, arguments, reason):
+    command = f"{ISOLATED_GIT_ENV} git -C '{isolated_review}' {arguments}"
+
+    result = run_hook(command, repo)
+
+    assert_blocked(result)
+    assert reason in result.stderr
 
 
 def test_blocks_writing_a_local_branch_with_the_review_fetch(repo, isolated_review):
