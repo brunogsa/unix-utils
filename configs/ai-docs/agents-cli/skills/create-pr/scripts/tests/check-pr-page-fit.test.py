@@ -1,32 +1,22 @@
-"""Blackbox CLI tests for check-pr-page-fit.py.
-
-Every fixture is a PR body each test writes to tmp_path,
-small enough that the expected rendered-line count is
-checkable by eye.
-
-The per-section assertions read the breakdown the script
-prints under every verdict, so they hold whether the body
-passes or not.
-
-Usage:
-  ./run-tests.py <this file>
-"""
-
+import importlib.machinery
 import importlib.util
 import subprocess
 import sys
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parent.parent / "check-pr-page-fit.py"
+SCRIPTS = Path(__file__).resolve().parents[1]
+CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
+SCRIPT = CHECKOUT_SCRIPTS / "check-pr-page-fit.py"
 
 
 def _load_script():
-    """The script loaded in this process, so a mutation tester
-    can trace it. Loaded by path because the hyphenated name
-    blocks a plain import."""
-    spec = importlib.util.spec_from_file_location("check_pr_page_fit", SCRIPT)
+    spec = importlib.util.spec_from_file_location("check-pr-page-fit", SCRIPTS / SCRIPT.name)
+    assert spec is not None and isinstance(spec.loader, importlib.machinery.SourceFileLoader)
+    code = spec.loader.get_code(spec.name)
+    assert code is not None
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    module.__file__ = str(SCRIPT)
+    exec(code, vars(module))
     return module
 
 
@@ -372,7 +362,9 @@ def test_should_show_the_body_of_a_details_block_opened_mid_line_as_the_word_cou
     assert _measure(tmp_path, body, "Notes") == 4
 
 
-def test_should_charge_no_lines_for_a_comment_spanning_several_lines(tmp_path):
-    body = "## Notes\n\n<!--\nhidden\n-->"
+def test_skips_a_multiline_comment_and_resumes_counting_visible_text(tmp_path, capsys):
+    body = "## Notes\n\n<!--\nhidden\n-->\n\nVisible text after the comment."
+    path = _write_body(tmp_path, body)
 
-    assert _measure(tmp_path, body, "Notes") == 1
+    assert check_pr_page_fit.main([str(path)]) == 0
+    assert _section_lines(capsys.readouterr().out, "Notes") == 2

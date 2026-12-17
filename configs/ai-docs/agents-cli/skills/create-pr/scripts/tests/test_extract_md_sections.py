@@ -1,4 +1,6 @@
 import errno
+import importlib.machinery
+import importlib.util
 import runpy
 import subprocess
 import sys
@@ -8,7 +10,9 @@ import pytest
 from child_process_env import with_coverage_collector_variables
 
 
-EXTRACTOR = Path(__file__).resolve().parents[1] / "extract-md-sections.py"
+SCRIPTS = Path(__file__).resolve().parents[1]
+CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
+EXTRACTOR = CHECKOUT_SCRIPTS / "extract-md-sections.py"
 USAGE_FIXTURE = Path(__file__).with_name("fixtures") / "extract-md-sections-usage.txt"
 TITLE = b"Revis\xc3\xa3o"
 SECTION = b"## " + TITLE + b"\nline\n"
@@ -147,12 +151,18 @@ def test_reports_missing_titles_while_printing_the_matching_section(tmp_path):
     )
 
 
-def test_help_prints_the_complete_usage_on_stdout(tmp_path):
-    result = extract(tmp_path, b"--help")
+def test_help_prints_the_complete_usage_on_stdout(capsysbinary):
+    spec = importlib.util.spec_from_file_location("extract-md-sections", SCRIPTS / EXTRACTOR.name)
+    assert spec is not None and isinstance(spec.loader, importlib.machinery.SourceFileLoader)
+    code = spec.loader.get_code(spec.name)
+    assert code is not None
+    module = importlib.util.module_from_spec(spec)
+    module.__file__ = str(EXTRACTOR)
+    exec(code, vars(module))
 
-    assert (result.returncode, result.stdout, result.stderr) == (
-        0, USAGE_FIXTURE.read_bytes(), b""
-    )
+    assert module.main(["--help"]) == 0
+    output = capsysbinary.readouterr()
+    assert (output.out, output.err) == (USAGE_FIXTURE.read_bytes(), b"")
 
 
 def test_reports_a_missing_file_argument_with_usage(tmp_path):
