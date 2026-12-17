@@ -39,6 +39,51 @@ def test_should_ignore_added_html_code_and_lazy_quoted_text():
     assert [m["message"] for m in parse("", edits)["markers"]] == ["real"]
 
 
+def test_should_resume_parsing_after_a_single_line_html_quote():
+    edits = "<BLOCKQUOTE>quoted transcript</BLOCKQUOTE>\nAI!: revise conclusion"
+
+    assert [mark["message"] for mark in parse("", edits)["markers"]] == ["revise conclusion"]
+
+
+def test_should_resume_parsing_after_the_closing_tag_of_a_multiline_html_quote():
+    edits = "<pre>\nAI!: clipped output\n</PRE>\nAI?: check the conclusion"
+
+    assert [mark["message"] for mark in parse("", edits)["markers"]] == ["check the conclusion"]
+
+
+def test_should_ignore_tab_indented_code_in_a_draft():
+    edits = "\tAI!: command example\nAI!: revise conclusion"
+
+    assert [mark["message"] for mark in parse("", edits)["markers"]] == ["revise conclusion"]
+
+
+def test_should_end_a_lazy_quote_when_a_code_fence_starts():
+    edits = "> Quoted excerpt\n```\nAI!: example\n```\nAI?: check the conclusion"
+
+    assert [mark["message"] for mark in parse("", edits)["markers"]] == ["check the conclusion"]
+
+
+def test_should_preserve_the_line_and_unmodified_comment_of_a_source_marker():
+    note = "  // AI?: sort order"
+    result = parser["annotations"]("file", "const orders = [];\n" + note)
+
+    assert [(mark["line"], mark["verbatim"]) for mark in result["markers"]] == [(2, note)]
+
+
+def test_should_report_an_empty_instruction_in_a_source_comment():
+    result = parser["annotations"]("file", "// AI!\n")
+
+    assert result == {"markers": [], "errors": [{"line": 1, "verbatim": "// AI!"}]}
+
+
+def test_should_stop_reading_finding_notes_at_a_top_level_heading():
+    text = "### 1. [AI!: revise] Finding\n# Supporting notes\nAI?: example\n"
+
+    marks = parser["annotations"]("verdict", text)["markers"]
+
+    assert [(mark["message"], mark["verbatim"]) for mark in marks] == [("revise", "[AI!: revise]")]
+
+
 def test_should_parse_body_marks_and_credit_generated_heading_only_on_matching_provenance():
     text = (
         "### 1. [AI!: generated] Finding\nAI?: human question\n"
