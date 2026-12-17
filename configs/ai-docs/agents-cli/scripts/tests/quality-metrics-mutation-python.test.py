@@ -593,10 +593,13 @@ def python_estimate(tmp_path):
 
 
 class TestMutmutEstimate:
-    def test_skips_mutmut_and_pytest_for_docstring_interior_but_keeps_adjacent_code(self, tmp_path):
+    @pytest.mark.parametrize("ranges", [[(1, 3), (6, 8)], [(6, 6)], [(7, 7)], [(8, 8)]],
+                             ids=["full-docstrings", "opening", "interior", "closing"])
+    def test_skips_mutmut_and_pytest_for_docstring_only_edits(self, tmp_path, ranges):
         source = '\n'.join([
+            '"""Describe the pricing module.', 'List its pricing rules.', '"""', '',
             'def discount(total):', '    r"""Describe pricing.',
-            '    Explain the price cutoff.', '    """', '    return total - 10', '',
+            '    Explain the price cutoff.', '    Price après réduction."""', '    return total - 10', '',
         ])
         tree = unconfigured_tree(tmp_path, {"price.py": source})
         price = "pkg/price.py"
@@ -604,16 +607,32 @@ class TestMutmutEstimate:
         seen = []
         fake = FakePytestRun()
 
-        assert mutation_python.touched_functions(source, [(3, 5)]) == {"x_discount": (1, 5)}
-        measure_python_mutation(str(tree), {price: [(3, 5)]}, deadline, recording_tools(seen))
+        assert mutation_python.touched_functions(source, [(7, 9)]) == {"x_discount": (5, 9)}
+        measure_python_mutation(str(tree), {price: [(7, 9)]}, deadline, recording_tools(seen))
         assert seen == [[price]]
         seen.clear()
 
-        estimate = estimate_python_file(tree, price, [(3, 3)], deadline, tools=MutmutTools(run=fake))
-        result = measure_python_mutation(str(tree), {price: [(3, 3)]}, deadline, recording_tools(seen))
+        estimate = estimate_python_file(tree, price, ranges, deadline, tools=MutmutTools(run=fake))
+        result = measure_python_mutation(str(tree), {price: ranges}, deadline, recording_tools(seen))
 
         assert (fake.calls, estimate.test_seconds, estimate.mutants, seen) == ([], 0, 0, [])
         assert (result["surviving_mutants"], result["asks"]) == ([], [])
+
+    @pytest.mark.parametrize(("lines", "changed_line"), [
+        (['def discount(total):', '    """Describe pricing.', '    Pricing notes.',
+          '    Price après réduction."""; return total - 10'], 4),
+        (['def discount(', '    total=100', '): """Describe pricing.',
+          '    Pricing notes.', '    """'], 3),
+        (['def discount(total):', '    """Describe pricing.', '    Pricing notes.',
+          '    """ "Terms apply."', '    return total - 10'], 4),
+        (['def discount(total):', '    "Describe pricing."', '    return total - 10'], 2),
+    ], ids=["code-on-closing", "signature-on-opening", "concatenated-string", "ordinary-string"])
+    def test_keeps_mutation_when_a_changed_docstring_line_can_mutate(self, lines, changed_line):
+        source = '\n'.join([*lines, ''])
+
+        assert mutation_python.touched_functions(source, [(changed_line, changed_line)]) == {
+            "x_discount": (1, len(lines)),
+        }
 
     def test_does_not_time_pytest_for_a_comment_outside_every_function(self, tmp_path):
         tree = unconfigured_tree(tmp_path, {"price-report.py": "# Report pricing\n" + PRICE_SOURCE})

@@ -102,16 +102,16 @@ def _mutmut_functions(module):
 def _source_line_layout(source):
     indents = []
     dedented = {}
-    triple_quoted_spans = set()
+    triple_quoted_tokens = {}
     for token in tokenize.generate_tokens(StringIO(source).readline):
         if token.type == tokenize.INDENT:
             indents.append(token.string)
         elif token.type == tokenize.DEDENT:
             dedented[token.start[0]] = indents.pop()
-        elif token.type == tokenize.STRING and token.end[0] > token.start[0] + 1:
+        elif token.type == tokenize.STRING and token.end[0] > token.start[0]:
             if token.string.lstrip("rRuU").startswith(('"""', "'''")):
-                triple_quoted_spans.add((token.start[0], token.end[0]))
-    return dedented, triple_quoted_spans
+                triple_quoted_tokens[token.start[0], token.end[0]] = token
+    return dedented, triple_quoted_tokens
 
 
 def _definition_line(node, lines):
@@ -141,7 +141,7 @@ def _mutmut_diff_start(lines, definition_line, footer_indent):
 
 def touched_functions(source, ranges):
     lines = source.split("\n")
-    dedented, triple_quoted_spans = _source_line_layout(source)
+    dedented, triple_quoted_tokens = _source_line_layout(source)
     touched = {}
     for key, node, has_leading_lines in _mutmut_functions(ast.parse(source)):
         definition_line = _definition_line(node, lines)
@@ -150,19 +150,26 @@ def touched_functions(source, ranges):
             first_line = _mutmut_diff_start(lines, definition_line, dedented.get(definition_line))
         span = (first_line, node.end_lineno)
         overlap = _clipped_ranges(span, ranges)
-        if _has_overlap_outside_docstring_interior(node, overlap, triple_quoted_spans):
+        docstring = node.body[0]
+        token = triple_quoted_tokens.get((docstring.lineno, docstring.end_lineno))
+        if _has_mutable_overlap(node, overlap, token, lines):
             touched[key] = span
     return touched
 
 
-def _has_overlap_outside_docstring_interior(node, overlap, triple_quoted_spans):
+def _has_mutable_overlap(node, overlap, token, lines):
     if not overlap:
         return False
-    docstring = node.body[0]
-    opening_line, closing_line = docstring.lineno, docstring.end_lineno
-    if (opening_line, closing_line) not in triple_quoted_spans or ast.get_docstring(node, clean=False) is None:
+    if token is None or ast.get_docstring(node, clean=False) is None:
         return True
-    return any(start <= opening_line or end >= closing_line for start, end in overlap)
+    opening_line, opening_column = token.start
+    closing_line, closing_column = token.end
+    if lines[opening_line - 1][:opening_column].strip():
+        opening_line += 1
+    after_closing_quote = lines[closing_line - 1][closing_column:].lstrip()
+    if after_closing_quote and not after_closing_quote.startswith("#"):
+        closing_line -= 1
+    return any(start < opening_line or end > closing_line for start, end in overlap)
 
 
 def _clipped_ranges(span, ranges):
