@@ -6,13 +6,14 @@
 
 import importlib
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
 
 from quality_metrics import crap_coverage
 from quality_metrics import declaration as declaring
 from quality_metrics import dependencies, type_casts, unused_code
+from quality_metrics.coverage import not_applicable_record
 from quality_metrics.failures import (
     function_tool_failure_records,
     static_tool_failure_records,
@@ -26,6 +27,7 @@ from quality_metrics.touched import (
     changes_between,
     file_text_at,
     merge_base,
+    symbolic_links_at,
     Target,
     WHOLE_FILE,
 )
@@ -33,6 +35,7 @@ from quality_metrics.touched import (
 # CRAP and coverage share one module, which needs the test run
 # the other modules do not.
 COVERAGE_MODULE = "crap_coverage"
+SYMLINK_COVERAGE_STATUS = "not applicable: symbolic link has no source lines"
 
 # Duplication picks a file's peers by its language's declared
 # extensions, so it reads the declaration too.
@@ -90,6 +93,7 @@ class MeasureSetup:
     static_run: object = None
     source_only: bool = False
     imported_coverage: dict | None = None
+    symbolic_links: frozenset[str] = frozenset()
 
 
 def range_ends(diff_range):
@@ -100,6 +104,14 @@ def range_ends(diff_range):
 def measure_files(setup, touched_by_file, head_ref=None):
     """Measure each file; with `head_ref`, measure its text
     at that ref."""
+    if head_ref:
+        symbolic_links = symbolic_links_at(head_ref)
+    else:
+        symbolic_links = frozenset(
+            path for path, lines in touched_by_file.items()
+            if lines is not None and Path(path).is_symlink()
+        )
+    setup = replace(setup, symbolic_links=symbolic_links)
     measurements = []
     unclaimed = []
     with tempfile.TemporaryDirectory() as directory:
@@ -202,6 +214,9 @@ def measure_target(setup, target):
         setup.declaration, target.language, setup.mode, target.repo_path
     )
     for module_name, module_metrics in _group_by_module(metrics).items():
+        if module_name == COVERAGE_MODULE and target.repo_path in setup.symbolic_links:
+            measurements += _symlink_coverage(setup, target, module_metrics)
+            continue
         if module_name == COVERAGE_MODULE and setup.imported_coverage is not None:
             measurements += crap_coverage.measure_imported(
                 target, module_metrics, setup.declaration, setup.imported_coverage.get(target.repo_path)
@@ -214,6 +229,14 @@ def measure_target(setup, target):
         except ToolError as error:
             measurements += _records_for_failed_tool(setup, target, module_metrics, error)
     return measurements
+
+
+def _symlink_coverage(setup, target, module_metrics):
+    if setup.source_only and setup.imported_coverage is None:
+        return []
+    if "coverage" not in module_metrics:
+        return []
+    return [not_applicable_record(target, SYMLINK_COVERAGE_STATUS)]
 
 
 def _records_for_failed_tool(setup, target, module_metrics, error):

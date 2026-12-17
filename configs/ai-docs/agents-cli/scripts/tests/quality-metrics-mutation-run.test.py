@@ -364,9 +364,11 @@ class RecordingMeasure:
 
     def __init__(self, estimates=()):
         self.deadline, self.options, self.estimates = None, None, list(estimates)
+        self.changed = None
 
     def __call__(self, tree, changed, deadline, **options):
         self.deadline, self.options = deadline, options
+        self.changed = changed
         return {
             "surviving_mutants": [], "mutants_not_run": [], "mutation_summary": {},
             "mutation_estimates": self.estimates,
@@ -438,12 +440,14 @@ def source_only_mutation_run(tmp_path, monkeypatch, capsys):
     change to cart.py, with a recording mutmut stand-in; returns
     the exit code, the stand-in and the JSON report, or None
     when the run printed none."""
-    def run(*arguments):
+    def run(*arguments, alias_name=None):
         measure = RecordingMeasure()
         monkeypatch.setattr(mutation_python, "measure_python_mutation", measure)
         repo = make_repo(tmp_path, {"cart.py": CART_MODULE})
         base = head_of(repo)
         (repo / "cart.py").write_text(CART_MODULE + "\n\ndef count(items):\n    return len(items)\n")
+        if alias_name is not None:
+            (repo / alias_name).symlink_to("cart.py")
         commit_all(repo, "add count")
         monkeypatch.chdir(repo)
         declaration = tmp_path / "quality-metrics.yaml"
@@ -461,6 +465,12 @@ def source_only_mutation_run(tmp_path, monkeypatch, capsys):
 
 
 class TestMutationOnTheCommandLine:
+    def test_mutates_changed_source_lines_without_mutating_added_symbolic_links(self, source_only_mutation_run):
+        code, measure, _ = source_only_mutation_run("--source-only", "--mutation", alias_name="cart_alias.py")
+
+        assert code == 0
+        assert measure.changed == {"cart.py": [(3, 6)]}
+
     def test_runs_mutation_on_a_source_only_diff_within_the_mutation_budget(self, source_only_mutation_run):
         _, measure, _ = source_only_mutation_run("--source-only", "--mutation", "--mutation-budget", "60")
 

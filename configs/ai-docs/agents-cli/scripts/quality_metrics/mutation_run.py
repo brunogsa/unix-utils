@@ -112,9 +112,10 @@ def _changed_ranges(setup, tree, touched_by_file, changed_files, languages):
     """
     changed = {}
     for path, language in changed_files.items():
+        source = tree / path
         is_mutated = MUTATION_METRIC in declaration.metrics_for_file(setup.declaration, path)
-        if language in languages and is_mutated and not has_no_executable_code(tree / path):
-            changed[path] = _ranges_of(touched_by_file[path], tree / path)
+        if language in languages and is_mutated and not source.is_symlink() and not has_no_executable_code(source):
+            changed[path] = _ranges_of(touched_by_file[path], source)
     return changed
 
 

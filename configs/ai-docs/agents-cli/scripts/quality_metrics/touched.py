@@ -17,6 +17,7 @@ WHOLE_FILE = None
 HUNK_HEADER = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@")
 NEW_FILE_HEADER = "+++ b/"
 DELETED_FILE_HEADER = "+++ /dev/null"
+GIT_SYMLINK_MODE = "120000"
 
 # The git diff every lookup here starts from;
 # core.quotepath=false keeps non-ASCII paths unquoted.
@@ -166,6 +167,14 @@ def file_text_at(ref, path):
     if object_type != "blob":
         raise GitError(f"{ref}:{path} does not resolve to a file in the committed tree")
     return source.removesuffix("\n")
+
+
+def symbolic_links_at(ref):
+    entries = _git("ls-tree", "-r", "-z", "--full-tree", ref).split("\0")
+    return frozenset(
+        entry.partition("\t")[2] for entry in entries
+        if entry.startswith(f"{GIT_SYMLINK_MODE} ")
+    )
 
 
 def commit_count_since(path, since):

@@ -5,6 +5,7 @@ checkout holds no uncommitted edit or untracked file. It leaves
 the checkout as it found it.
 """
 
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -203,6 +204,38 @@ def worktrees_of(repo):
 
 
 CLEAN_CHECKOUT_STATUS = (0, "")
+
+
+@pytest.mark.parametrize("range_option", ["--diff", "--base", "--files"])
+def test_full_measurement_covers_source_changes_without_scoring_link_text(
+    tmp_path, monkeypatch, capsys, range_option
+):
+    repo = make_repo(tmp_path, INVOICE_REPO_FILES)
+    base = head_of(repo)
+    (repo / "invoice.py").write_text(ROUNDED_TOTAL_SOURCE)
+    (repo / "invoice_alias.py").symlink_to("invoice.py")
+    commit_all(repo, "round total and add an import alias")
+    install_global_collector(monkeypatch, [], {"invoice.py": {1: 1, 2: 1}, "invoice_alias.py": {1: 1, 2: 1}})
+
+    declaration_path = tmp_path / "coverage-declaration.yaml"
+    declaration_path.write_text(COVERAGE_DECLARATION_TEXT)
+    targets = {
+        "--diff": [f"{base}...HEAD"],
+        "--base": [base],
+        "--files": ["invoice.py", "invoice_alias.py"],
+    }
+    monkeypatch.chdir(repo)
+    exit_code = load_measure_script().main([range_option, *targets[range_option], "--declaration", str(declaration_path)])
+
+    payload = json.loads(capsys.readouterr().out)
+    coverage = {row["file"]: row for row in payload["measurements"] if row["metric"] == "coverage"}
+    if range_option == "--files":
+        assert coverage["invoice_alias.py"]["value"] == 100
+    else:
+        assert coverage["invoice_alias.py"]["value"] is None
+        assert coverage["invoice_alias.py"]["status"] == "not applicable: symbolic link has no source lines"
+    assert coverage["invoice.py"]["value"] == 100
+    assert exit_code == 0
 
 
 class TestDirtyCheckoutMeasuredInCleanWorktree:
