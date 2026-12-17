@@ -58,12 +58,43 @@ CONSISTENT_CRITERIA = (
 CONSISTENT_TASKS = task(1, "UTAC-1, UTAC-2") + task(2, "UTAC-2")
 
 
-def _write_plan(tmp_path, *, criteria=CONSISTENT_CRITERIA, tasks: str | None = CONSISTENT_TASKS, trailer=""):
+def review_criterion(heading, tag):
+    """A prose criterion proven only by a review check that holds
+    a named question and an answer slot."""
+    return (
+        f"### {heading}\n{SCENARIO}\n**Automated tests**\n\n- None: prose.\n\n**Proofs**\n\n"
+        f'- Review check "wording" ({tag}), on `skill.md` (step 2 of 7): only a reader can judge prose.\n'
+        "  - Does the skill read plainly?\n"
+        "  - **Answer**: pending\n\n"
+    )
+
+
+def pr_entry(number, tasks, covers, tests=None):
+    task_links = ", ".join(f"[Task {n}]" for n in tasks)
+    tests_line = f"**Tests**: {tests}\n\n" if tests is not None else ""
+    return f"### PR-{number}. Slice {number}\n\n**Tasks**: {task_links}\n\n**Covers**: {covers}\n\n{tests_line}"
+
+
+REVIEWED_CRITERIA = CONSISTENT_CRITERIA + review_criterion("DTAC-3: Delivery check", "T2")
+REVIEWED_TASKS = task(1, "UTAC-1, UTAC-2") + task(2, "UTAC-2, DTAC-3")
+TWO_PR_BREAKDOWN = pr_entry(1, [1], "UTAC-1, UTAC-2", "T1") + pr_entry(2, [2], "UTAC-2, DTAC-3", "T2")
+
+
+def _write_plan(
+    tmp_path,
+    *,
+    criteria=CONSISTENT_CRITERIA,
+    tasks: str | None = CONSISTENT_TASKS,
+    trailer="",
+    pr_breakdown: str | None = None,
+):
     """A body of None omits that whole section, which is how the
     missing-section cases are built."""
     text = "# plan_fixture\n\n"
     if criteria is not None:
         text += f"## Testable Acceptance Criteria\n\n{criteria}\n"
+    if pr_breakdown is not None:
+        text += f"## PR Breakdown\n\n{pr_breakdown}\n"
     text += "# Appendix\n\n"
     if tasks is not None:
         text += f"## Task Breakdown\n\n{tasks}\n"
@@ -246,3 +277,38 @@ def test_exits_two_when_called_with_no_argument(_run):
 
     assert result.returncode == 2
     assert "usage:" in result.stderr
+
+
+def test_passes_when_each_prs_coverage_list_equals_the_criteria_its_tasks_test_leaves_and_review_checks_cover(
+    tmp_path, _run
+):
+    plan = _write_plan(
+        tmp_path, criteria=REVIEWED_CRITERIA, tasks=REVIEWED_TASKS, pr_breakdown=TWO_PR_BREAKDOWN
+    )
+
+    result = _run(str(plan))
+
+    assert result.returncode == 0, result.stderr
+    assert "2 PR coverage lists" in result.stdout
+
+
+def test_passes_a_single_pr_plan_which_holds_no_pr_coverage_list_and_no_pr_tests_list(tmp_path, _run):
+    result = _run(str(_write_plan(tmp_path, pr_breakdown="Single PR.\n")))
+
+    assert result.returncode == 0, result.stderr
+    assert "0 PR coverage lists" in result.stdout
+
+
+def test_fails_naming_the_pr_whose_coverage_list_differs_from_the_criteria_its_tasks_test_leaves_cover(
+    tmp_path, _run
+):
+    drifted = pr_entry(1, [1], "UTAC-1, UTAC-2", "T1") + pr_entry(2, [2], "UTAC-2, UTAC-1", "T2")
+    plan = _write_plan(tmp_path, criteria=REVIEWED_CRITERIA, tasks=REVIEWED_TASKS, pr_breakdown=drifted)
+
+    result = _run(str(plan))
+
+    assert result.returncode == 1
+    covers_line = _line_of(plan, "**Covers**: UTAC-2, UTAC-1")
+    assert f"line {covers_line}: PR-2 **Covers** lists UTAC-1 that its tasks' tests do not cover" in result.stderr
+    assert "omits DTAC-3 that they cover" in result.stderr
+    assert "PR-1" not in result.stderr
