@@ -9,6 +9,7 @@ Usage:
 check-spec-and-plan/scripts/tests/check-tac-shape.test.py
 """
 
+import importlib.util
 import subprocess
 import sys
 from pathlib import Path
@@ -57,10 +58,24 @@ def plan_doc(*entries, spec_line="N/A - plan-only run"):
     return f"# Plan: Merged offers\n\nSpec: {spec_line}\n\n---\n## Acceptance Criteria\n\n" + "\n".join(entries)
 
 
-def run_gate(tmp_path, body):
-    doc = tmp_path / "doc.md"
-    doc.write_text(body)
-    return subprocess.run([sys.executable, str(SCRIPT), str(doc)], capture_output=True, text=True)
+@pytest.fixture
+def run_gate(tmp_path, monkeypatch, capsys):
+    spec = importlib.util.spec_from_file_location("check-tac-shape", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    checker = importlib.util.module_from_spec(spec)
+    with monkeypatch.context() as context:
+        context.setattr(sys, "path", sys.path.copy())
+        spec.loader.exec_module(checker)
+
+    def check(body):
+        doc = tmp_path / "doc.md"
+        doc.write_text(body)
+        arguments = [str(doc)]
+        status = checker.main(arguments)
+        stdout, stderr = capsys.readouterr()
+        return subprocess.CompletedProcess(arguments, status, stdout, stderr)
+
+    return check
 
 
 def assert_fails_naming(result, *fragments):
@@ -72,40 +87,40 @@ def assert_fails_naming(result, *fragments):
 # Happy cases
 
 
-def test_should_pass_a_spec_whose_every_user_criterion_entry_has_a_title_a_collapsed_scenario_and_a_proofs_tree(tmp_path):
-    result = run_gate(tmp_path, spec_doc(criterion("UTAC-1"), criterion("UTAC-2")))
+def test_should_pass_a_spec_whose_every_user_criterion_entry_has_a_title_a_collapsed_scenario_and_a_proofs_tree(run_gate):
+    result = run_gate(spec_doc(criterion("UTAC-1"), criterion("UTAC-2")))
 
     assert (result.returncode, result.stdout) == (0, "")
 
 
-def test_should_read_the_document_kind_after_a_leading_frontmatter_block_of_comments_and_budgets(tmp_path):
+def test_should_read_the_document_kind_after_a_leading_frontmatter_block_of_comments_and_budgets(run_gate):
     frontmatter = "---\n# performance-check budget override, approved 2026-11-21.\nwords-budget: 32768\nlines-budget: 2048\n---\n\n"
-    result = run_gate(tmp_path, frontmatter + spec_doc(criterion("UTAC-1")))
+    result = run_gate(frontmatter + spec_doc(criterion("UTAC-1")))
 
     assert (result.returncode, result.stdout) == (0, "")
 
 
-def test_should_pass_a_plan_only_plan_holding_user_and_delivery_criteria(tmp_path):
-    result = run_gate(tmp_path, plan_doc(criterion("UTAC-1"), criterion("DTAC-1")))
+def test_should_pass_a_plan_only_plan_holding_user_and_delivery_criteria(run_gate):
+    result = run_gate(plan_doc(criterion("UTAC-1"), criterion("DTAC-1")))
 
     assert (result.returncode, result.stdout) == (0, "")
 
 
-def test_should_pass_a_proofs_leaf_that_names_a_review_check_in_place_of_a_test_file(tmp_path):
+def test_should_pass_a_proofs_leaf_that_names_a_review_check_in_place_of_a_test_file(run_gate):
     review_leaf = (
         '- Review check "reader wording" (T11), on `skills/to-spec/SKILL.md` (step 2 of 7): only a reader can judge prose.\n'
         "  - Does the step ask the user before splitting?\n"
         "\n"
         "  - **Answer** (at most 2 small paragraphs, quoting at least one snippet): pending."
     )
-    result = run_gate(tmp_path, plan_doc(criterion("DTAC-1", proofs=(review_leaf,))))
+    result = run_gate(plan_doc(criterion("DTAC-1", proofs=(review_leaf,))))
 
     assert (result.returncode, result.stdout) == (0, "")
 
 
-def test_should_pass_an_after_deploy_proofs_leaf_at_step_7_naming_who_checks_and_when(tmp_path):
+def test_should_pass_an_after_deploy_proofs_leaf_at_step_7_naming_who_checks_and_when(run_gate):
     leaf = "- Prod smoke on the live gate (step 7 of 7) after deploy: the owner runs validate on the first merged plan."
-    result = run_gate(tmp_path, spec_doc(criterion("UTAC-1", proofs=(TEST_LEAF, leaf))))
+    result = run_gate(spec_doc(criterion("UTAC-1", proofs=(TEST_LEAF, leaf))))
 
     assert (result.returncode, result.stdout) == (0, "")
 
@@ -114,41 +129,41 @@ def test_should_pass_an_after_deploy_proofs_leaf_at_step_7_naming_who_checks_and
 
 
 @pytest.mark.parametrize("part", ["Given", "When", "Then", "Proofs tree"])
-def test_should_fail_naming_the_criterion_when_it_lacks_its_part(tmp_path, part):
-    result = run_gate(tmp_path, spec_doc(criterion("UTAC-1"), criterion("UTAC-2", missing=part)))
+def test_should_fail_naming_the_criterion_when_it_lacks_its_part(run_gate, part):
+    result = run_gate(spec_doc(criterion("UTAC-1"), criterion("UTAC-2", missing=part)))
 
     assert_fails_naming(result, "UTAC-2", f"lacks its {part}")
     assert "UTAC-1" not in result.stdout
 
 
-def test_should_fail_naming_the_criterion_when_it_has_no_title(tmp_path):
-    result = run_gate(tmp_path, spec_doc(criterion("UTAC-3", title="")))
+def test_should_fail_naming_the_criterion_when_it_has_no_title(run_gate):
+    result = run_gate(spec_doc(criterion("UTAC-3", title="")))
 
     assert_fails_naming(result, "UTAC-3", "lacks its title")
 
 
-def test_should_fail_naming_the_criterion_when_its_scenario_is_not_collapsed(tmp_path):
-    result = run_gate(tmp_path, spec_doc(criterion("UTAC-4", is_collapsed=False)))
+def test_should_fail_naming_the_criterion_when_its_scenario_is_not_collapsed(run_gate):
+    result = run_gate(spec_doc(criterion("UTAC-4", is_collapsed=False)))
 
     assert_fails_naming(result, "UTAC-4", "scenario is not collapsed")
 
 
 @pytest.mark.parametrize("step", [0, 8])
-def test_should_fail_a_proofs_leaf_whose_proof_scale_step_is_outside_1_to_7(tmp_path, step):
+def test_should_fail_a_proofs_leaf_whose_proof_scale_step_is_outside_1_to_7(run_gate, step):
     leaf = f"- Sync run over two contracts (step {step} of 7): the real merge runs."
-    result = run_gate(tmp_path, spec_doc(criterion("UTAC-5", proofs=(leaf,))))
+    result = run_gate(spec_doc(criterion("UTAC-5", proofs=(leaf,))))
 
     assert_fails_naming(result, "UTAC-5", f"step {step}", "outside 1 to 7")
 
 
-def test_should_fail_a_proofs_leaf_that_names_no_proof_scale_step(tmp_path):
-    result = run_gate(tmp_path, spec_doc(criterion("UTAC-6", proofs=("- None: the outcome is skill prose.",))))
+def test_should_fail_a_proofs_leaf_that_names_no_proof_scale_step(run_gate):
+    result = run_gate(spec_doc(criterion("UTAC-6", proofs=("- None: the outcome is skill prose.",))))
 
     assert_fails_naming(result, "UTAC-6", "names no step")
 
 
-def test_should_fail_a_proofs_leaf_that_gives_no_why(tmp_path):
-    result = run_gate(tmp_path, spec_doc(criterion("UTAC-7", proofs=("- Sync run over two contracts (step 4 of 7)",))))
+def test_should_fail_a_proofs_leaf_that_gives_no_why(run_gate):
+    result = run_gate(spec_doc(criterion("UTAC-7", proofs=("- Sync run over two contracts (step 4 of 7)",))))
 
     assert_fails_naming(result, "UTAC-7", "gives no why")
 
@@ -161,20 +176,20 @@ def test_should_fail_a_proofs_leaf_that_gives_no_why(tmp_path):
     ],
     ids=["not at step 7", "names no who and when"],
 )
-def test_should_fail_an_after_deploy_proofs_leaf_not_at_step_7_or_naming_no_who_and_when(tmp_path, leaf):
-    result = run_gate(tmp_path, spec_doc(criterion("UTAC-8", proofs=(leaf,))))
+def test_should_fail_an_after_deploy_proofs_leaf_not_at_step_7_or_naming_no_who_and_when(run_gate, leaf):
+    result = run_gate(spec_doc(criterion("UTAC-8", proofs=(leaf,))))
 
     assert_fails_naming(result, "UTAC-8", "after-deploy")
 
 
-def test_should_fail_a_spec_that_declares_a_delivery_criterion(tmp_path):
-    result = run_gate(tmp_path, spec_doc(criterion("UTAC-1"), criterion("DTAC-1")))
+def test_should_fail_a_spec_that_declares_a_delivery_criterion(run_gate):
+    result = run_gate(spec_doc(criterion("UTAC-1"), criterion("DTAC-1")))
 
     assert_fails_naming(result, "DTAC-1", "a spec declares no delivery criterion")
 
 
-def test_should_fail_a_criterion_number_declared_twice(tmp_path):
-    result = run_gate(tmp_path, spec_doc(criterion("UTAC-1"), criterion("UTAC-2"), criterion("UTAC-1")))
+def test_should_fail_a_criterion_number_declared_twice(run_gate):
+    result = run_gate(spec_doc(criterion("UTAC-1"), criterion("UTAC-2"), criterion("UTAC-1")))
 
     assert_fails_naming(result, "UTAC-1", "declared twice")
 
@@ -206,15 +221,15 @@ COPIED_FROM_SPEC = "spec_merged-offers.md"
         "a plan-only plan with 40 user and 25 delivery criteria",
     ],
 )
-def test_should_fail_a_document_over_the_cap_and_print_the_count_it_measured_65(tmp_path, build):
-    result = run_gate(tmp_path, build())
+def test_should_fail_a_document_over_the_cap_and_print_the_count_it_measured_65(run_gate, build):
+    result = run_gate(build())
 
     assert_fails_naming(result, "65 criteria", "cap is 64")
 
 
-def test_should_pass_a_full_run_plan_with_64_delivery_criteria_and_10_user_criteria_copied_from_its_spec(tmp_path):
+def test_should_pass_a_full_run_plan_with_64_delivery_criteria_and_10_user_criteria_copied_from_its_spec(run_gate):
     body = plan_doc(*delivery_criteria(64), *user_criteria(10), spec_line=COPIED_FROM_SPEC)
-    result = run_gate(tmp_path, body)
+    result = run_gate(body)
 
     assert (result.returncode, result.stdout) == (0, "")
 
