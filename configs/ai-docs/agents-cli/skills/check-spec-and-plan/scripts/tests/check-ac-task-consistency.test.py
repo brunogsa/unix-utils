@@ -312,3 +312,34 @@ def test_fails_naming_the_pr_whose_coverage_list_differs_from_the_criteria_its_t
     assert f"line {covers_line}: PR-2 **Covers** lists UTAC-1 that its tasks' tests do not cover" in result.stderr
     assert "omits DTAC-3 that they cover" in result.stderr
     assert "PR-1" not in result.stderr
+
+
+UNLISTED_TAG_CRITERIA = CONSISTENT_CRITERIA + criterion("UTAC-3: Unowned slice", ("covers a slice no PR owns", "T3"))
+UNLISTED_TAG_TASKS = CONSISTENT_TASKS + task(3, "UTAC-3")
+
+
+def test_fails_naming_the_task_tag_on_a_criterion_tree_that_no_prs_tests_list_names(tmp_path, _run):
+    breakdown = pr_entry(1, [1], "UTAC-1, UTAC-2", "T1") + pr_entry(2, [2], "UTAC-2", "T2")
+    plan = _write_plan(
+        tmp_path, criteria=UNLISTED_TAG_CRITERIA, tasks=UNLISTED_TAG_TASKS, pr_breakdown=breakdown
+    )
+
+    result = _run(str(plan))
+
+    assert result.returncode == 1
+    heading_line = _line_of(plan, "### UTAC-3")
+    assert f"line {heading_line}: T3 is on a criterion tree that no PR **Tests** line lists" in result.stderr
+    assert "T1 is on" not in result.stderr
+    assert "T2 is on" not in result.stderr
+
+
+def test_fails_naming_the_pr_whose_tests_line_differs_from_the_tags_its_listed_tasks_carry(tmp_path, _run):
+    breakdown = pr_entry(1, [1], "UTAC-1, UTAC-2", "T1, T2") + pr_entry(2, [2], "UTAC-2", "T2")
+    plan = _write_plan(tmp_path, pr_breakdown=breakdown)
+
+    result = _run(str(plan))
+
+    assert result.returncode == 1
+    tests_line = _line_of(plan, "**Tests**: T1, T2")
+    assert f"line {tests_line}: PR-1 **Tests** lists T2 that its tasks' tests do not carry" in result.stderr
+    assert "PR-2" not in result.stderr
