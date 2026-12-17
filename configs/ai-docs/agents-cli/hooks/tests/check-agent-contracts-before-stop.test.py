@@ -1,8 +1,7 @@
-"""Blackbox tests for the check-agent-contracts-before-stop.py
-Stop hook.
+"""Tests for the check-agent-contracts-before-stop.py Stop hook.
 
 The hook gates only agent files inside the git repo holding the
-hook itself, so each test runs a copy of it from a temporary git
+hook itself, so CLI tests run a copy of it from a temporary git
 repo standing in for unix-utils. Fixtures under that repo are
 "inside unix-utils"; fixtures elsewhere in tmp_path are "another
 repo".
@@ -18,6 +17,7 @@ Usage:
 check-agent-contracts-before-stop.test.py
 """
 
+import importlib.util
 import json
 import os
 import shutil
@@ -105,6 +105,38 @@ def run_hook(fixture, stdin, hook=None, extra_env=None):
         check=False,
     )
     return Outcome(completed.returncode, completed.stdout)
+
+
+@pytest.fixture
+def checked_in_hook():
+    spec = importlib.util.spec_from_file_location("hooks.check-agent-contracts-before-stop", HOOK_SOURCE)
+    assert spec is not None and spec.loader is not None
+    hook = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(hook)
+    return hook
+
+
+class TestCheckerOutput:
+    def test_pairs_each_checker_reason_with_its_agent_path(self, checked_in_hook, tmp_path):
+        agents = tmp_path / "agents"
+        first = write_agent(agents, "first", is_valid=False)
+        second = write_agent(agents, "second", is_valid=False)
+        write_agent(agents, "valid", is_valid=True)
+        checker = AGENTS_CLI / "scripts" / "check-agent-contract.py"
+
+        assert checked_in_hook.get_directory_violations(checker, str(agents)) == [
+            (str(agent), f"missing required heading: {heading}")
+            for agent in (first, second)
+            for heading in CANONICAL_HEADINGS
+        ]
+
+    def test_returns_no_violations_when_the_checker_reports_no_rows(self, checked_in_hook, tmp_path):
+        agents = tmp_path / "agents"
+        write_agent(agents, "valid", is_valid=True)
+        (agents / "notes.txt").write_text("not an agent file\n", encoding="utf-8")
+        checker = AGENTS_CLI / "scripts" / "check-agent-contract.py"
+
+        assert checked_in_hook.get_directory_violations(checker, str(agents)) == []
 
 
 class TestBlocking:
