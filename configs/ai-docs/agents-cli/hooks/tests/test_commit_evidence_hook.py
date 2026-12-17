@@ -487,3 +487,194 @@ def test_red_verifier_records_the_digest_and_path_of_its_validated_log(
 
     assert reason is None, reason
     assert (store_dir / "red-pins.txt").read_text(encoding="utf-8") == f"{digest}\t{raw_log}\n"
+
+
+@pytest.fixture
+def run_hook(hook, monkeypatch, capsys):
+    def run(payload):
+        monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+        assert hook.main() == 0
+        output = capsys.readouterr().out
+        return json.loads(output) if output else None
+
+    return run
+
+
+def denial(reason):
+    return {"hookSpecificOutput": {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": "deny",
+        "permissionDecisionReason": reason,
+    }}
+
+
+@pytest.mark.parametrize("payload", [None, [], 7, "not an object", {"tool_name": "Write"}])
+def test_non_agent_or_non_object_payloads_do_not_emit_a_decision(run_hook, payload):
+    assert run_hook(payload) is None
+
+
+@pytest.fixture
+def pin_directory(hook, tmp_path, monkeypatch):
+    store = tmp_path / "private-pins"
+    store.mkdir()
+    monkeypatch.setenv(hook.red_proof.RED_PIN_DIR_ENV, str(store))
+    (tmp_path / "alias").symlink_to(store, target_is_directory=True)
+    return tmp_path
+
+
+@pytest.mark.parametrize("tool_name", ["Write", "Edit", "MultiEdit", "NotebookEdit", "apply_patch"])
+@pytest.mark.parametrize("targets_pin_store", [True, False], ids=["private-store", "ordinary-file"])
+def test_file_edit_screen_follows_the_call_directory_and_blocks_private_pin_writes(
+    hook, run_hook, pin_directory, tool_name, targets_pin_store,
+):
+    path = "alias/red-pins.txt" if targets_pin_store else "notes.txt"
+    if tool_name == "apply_patch":
+        tool_input = {"command": f"*** Begin Patch\n*** Add File: {path}\n+proof\n*** End Patch"}
+    else:
+        field = "notebook_path" if tool_name == "NotebookEdit" else "file_path"
+        tool_input = {field: path}
+    payload = {
+        "agent_type": "tdd-green-coder", "tool_name": tool_name,
+        "tool_input": tool_input, "cwd": str(pin_directory),
+    }
+    expected = denial(hook.red_proof.RED_PIN_STORE_WRITE_PROBLEM) if targets_pin_store else None
+
+    assert run_hook(payload) == expected
+
+
+@pytest.mark.parametrize("tool_input", [None, {}, {"file_path": 7}])
+def test_unreadable_file_edits_are_denied(hook, run_hook, tool_input):
+    payload = {"agent_type": "tdd-green-coder", "tool_name": "Write", "tool_input": tool_input}
+
+    assert run_hook(payload) == denial(hook.red_proof.RED_PIN_STORE_WRITE_PROBLEM)
+
+
+def test_shell_cannot_name_the_private_pin_store(hook, run_hook, pin_directory):
+    command = f"cat {pin_directory / 'private-pins' / 'red-pins.txt'}"
+    payload = {"agent_type": "tdd-red-verifier", "tool_name": "Bash", "tool_input": {"command": command}}
+
+    assert run_hook(payload) == denial(hook.red_proof.RED_PIN_STORE_PROBLEM)
+
+
+def test_invalid_shell_input_does_not_crash_the_gate(run_hook):
+    payload = {"agent_type": "tdd-green-coder", "tool_name": "Bash", "tool_input": []}
+
+    assert run_hook(payload) is None
+
+
+def test_file_edit_does_not_treat_non_string_cwd_as_a_path(run_hook):
+    payload = {
+        "agent_type": "tdd-green-coder", "tool_name": "Write", "cwd": 7,
+        "tool_input": {"file_path": "notes.txt"},
+    }
+
+    assert run_hook(payload) is None
+
+
+@pytest.mark.parametrize("agent_id", [None, "../other-run", 7])
+def test_agent_transcript_rejects_missing_or_unsafe_agent_ids(hook, tmp_path, agent_id):
+    payload = {"transcript_path": str(tmp_path / "session.jsonl"), "agent_id": agent_id}
+
+    assert hook.get_agent_transcript_path(payload) is None
+
+
+def test_agent_transcript_uses_the_session_subdirectory(hook, tmp_path):
+    payload = {"transcript_path": str(tmp_path / "session.jsonl"), "agent_id": "agent-17"}
+
+    assert hook.get_agent_transcript_path(payload) == tmp_path / "session" / "subagents" / "agent-agent-17.jsonl"
+
+
+def test_non_string_explicit_transcript_path_falls_back_to_the_session(hook, tmp_path):
+    payload = {
+        "agent_transcript_path": 7, "transcript_path": str(tmp_path / "session.jsonl"), "agent_id": "17",
+    }
+
+    assert hook.get_agent_transcript_path(payload) == tmp_path / "session" / "subagents" / "agent-17.jsonl"
+
+
+@pytest.mark.parametrize("block", [
+    {"type": "text", "name": "Write", "input": {"file_path": "/tmp/tdd-green-coder_substeps_other.md"}},
+    {"type": "tool_use", "name": "Read", "input": {"file_path": "/tmp/tdd-green-coder_substeps_other.md"}},
+    {"type": "tool_use", "name": "Write", "input": "missing object"},
+    {"type": "tool_use", "name": "Write", "input": {}},
+    {"type": "tool_use", "name": "Write", "input": {"file_path": "notes.md"}},
+])
+def test_run_label_ignores_non_writes_or_unrelated_paths(hook, block):
+    assert hook.get_written_label(block) is None
+
+
+def test_green_step_refuses_its_own_red_capture(hook, red_capture):
+    evidence, _, _, records = red_capture
+
+    assert hook.get_green_step_problem(evidence, records) == (
+        f"this run captured its own RED or NEVER-RED entry in {evidence}, but RED belongs to "
+        "tdd-red-verifier: the GREEN step runs only after the verifier's RED commit and captures GREEN alone"
+    )
+
+
+def test_green_step_requires_a_closing_green_after_the_latest_red(hook, red_capture):
+    evidence, _, _, _ = red_capture
+
+    assert hook.get_green_step_problem(evidence, []) == (
+        f"{evidence} holds no GREEN entry after its latest RED entry, and only "
+        "tdd-red-verifier makes the RED commit; capture GREEN before committing"
+    )
+
+
+def test_green_step_accepts_a_closing_green_even_with_malformed_output_bytes(hook, red_capture):
+    evidence, _, _, _ = red_capture
+    evidence.write_bytes(evidence.read_bytes() + b"=== GREEN 2010-01-01T00:00:01Z ===\nexit: 0\n\xff\n")
+
+    assert hook.get_green_step_problem(evidence, []) is None
+
+
+def test_evidence_reader_accepts_a_valid_red_with_malformed_output_bytes(hook, red_capture):
+    evidence, _, _, _ = red_capture
+    evidence.write_bytes(evidence.read_bytes() + b"\xff\n")
+
+    assert hook.get_evidence_problem(evidence, "git commit", None) is None
+
+
+@pytest.mark.parametrize(("vendor", "trailer"), [
+    ("claude", "Co-Authored-By: Claude ..."),
+    ("codex", "Co-Authored-By: <model name> <noreply@openai.com>"),
+])
+def test_missing_evidence_guidance_names_the_callers_attribution_trailer(hook, vendor, trailer):
+    assert trailer in hook.get_prose_guidance(vendor)
+
+
+@pytest.mark.parametrize("path", [None, 7, ""])
+def test_codex_transcript_requires_a_nonempty_string_path(hook, path):
+    assert hook.get_run_records({"turn_id": "turn-1", "transcript_path": path}) == []
+
+
+def test_verifier_does_not_bind_its_label_from_an_unrelated_file_write(hook, red_capture):
+    _, _, _, records = red_capture
+    records[0]["message"]["content"][0]["input"]["file_path"] = "/tmp/tdd-green-coder_substeps_unrelated.md"
+
+    assert hook.get_run_labels({"agent_type": "tdd-red-verifier"}, records) == ["blank-rows"]
+
+
+def test_green_coder_cannot_commit_tests_with_its_own_red_capture(hook, tmp_path, monkeypatch, red_capture):
+    evidence, raw_log, digest, records = red_capture
+    transcript = tmp_path / "green-agent.jsonl"
+    transcript.write_text("".join(json.dumps(record) + "\n" for record in records), encoding="utf-8")
+    test_file = tmp_path / "test_parser.py"
+    test_file.write_text("def test_reads_integer(): ...\n", encoding="utf-8")
+    os.utime(test_file, (0, 0))
+    monkeypatch.setattr(hook, "EVIDENCE_PATH", str(evidence).replace("blank-rows", "{label}"))
+    command = (
+        "git diff --cached --quiet && git add test_parser.py && git commit -m 'test: read an integer' "
+        f"-m 'RED output: {raw_log}' -m 'RED sha256: {digest}'"
+    )
+    payload = {"agent_type": "tdd-green-coder", "agent_transcript_path": str(transcript)}
+
+    assert hook.get_run_problem(payload, command, str(tmp_path)) == (
+        f"this run captured its own RED or NEVER-RED entry in {evidence}, but RED belongs to "
+        "tdd-red-verifier: the GREEN step runs only after the verifier's RED commit and captures GREEN alone"
+    )
+
+
+@pytest.mark.parametrize("command", ['gi""t com""mit', "g'i't c'o'mmit"])
+def test_commit_screen_recognizes_quoted_shell_words(hook, tmp_path, command):
+    assert hook.is_possible_commit(command, str(tmp_path)) is True
