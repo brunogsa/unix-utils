@@ -1,12 +1,4 @@
 #!/usr/bin/env python3
-"""Behavior suite for get-repo-preflight.py, exercised at the
-CLI boundary.
-
-Every case builds a real git repo under tmp_path and runs the
-script as a subprocess, so what is pinned is the report a caller
-actually reads rather than the internals that happen to produce
-it.
-"""
 import importlib.util
 import json
 import os
@@ -16,7 +8,9 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT_PATH = Path(__file__).resolve().parent.parent / "get-repo-preflight.py"
+SCRIPTS = Path(__file__).resolve().parents[1]
+CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
+SCRIPT_PATH = SCRIPTS / "get-repo-preflight.py"
 
 # The global and system git configs are neutralized so
 # this suite reads the same on a machine whose own config
@@ -32,7 +26,7 @@ def load_preflight_module():
     """Import the script by path so the suite can assert against
     its own caps instead of restating them as literals that
     drift."""
-    spec = importlib.util.spec_from_file_location("get_repo_preflight", SCRIPT_PATH)
+    spec = importlib.util.spec_from_file_location("get-repo-preflight", SCRIPT_PATH)
     if spec is None or spec.loader is None:
         raise ImportError(f"cannot load {SCRIPT_PATH}")
     module = importlib.util.module_from_spec(spec)
@@ -57,12 +51,25 @@ def commit_file(repo, filename, content, message):
 
 def get_report(cwd, *args):
     return subprocess.run(
-        [sys.executable, str(SCRIPT_PATH), *args],
+        [sys.executable, str(CHECKOUT_SCRIPTS / SCRIPT_PATH.name), *args],
         cwd=cwd,
         env=ISOLATED_GIT_ENV,
         capture_output=True,
         text=True,
     )
+
+
+@pytest.fixture
+def preflight_report(monkeypatch, capsys):
+    def run(cwd):
+        monkeypatch.chdir(cwd)
+        monkeypatch.setenv("GIT_CONFIG_GLOBAL", ISOLATED_GIT_ENV["GIT_CONFIG_GLOBAL"])
+        monkeypatch.setenv("GIT_CONFIG_SYSTEM", ISOLATED_GIT_ENV["GIT_CONFIG_SYSTEM"])
+        monkeypatch.setattr(sys, "argv", [str(SCRIPT_PATH)])
+        assert preflight.main() == 0
+        return capsys.readouterr().out
+
+    return run
 
 
 def get_section(report, name):
@@ -237,20 +244,20 @@ class TestDeclaredTestCommands:
         assert report.index("[checked-paths]") < report.index("[status]")
 
     def test_should_report_the_commands_fenced_under_a_testing_heading_in_claude_md(
-        self, repo
+        self, repo, preflight_report
     ):
         (repo / "CLAUDE.md").write_text(
             "# Repo\n\n## Testing\n\n"
             "```bash\n./run-tests.py   # every bash suite\npytest\n```\n"
         )
 
-        command_lines = get_section(get_report(repo).stdout, "test-commands")
+        command_lines = get_section(preflight_report(repo), "test-commands")
 
         assert "CLAUDE.md: ./run-tests.py   # every bash suite" in command_lines
         assert "CLAUDE.md: pytest" in command_lines
 
     def test_should_keep_only_the_test_runs_under_a_build_test_and_lint_heading(
-        self, repo
+        self, repo, preflight_report
     ):
         (repo / "CLAUDE.md").write_text(
             "# Repo\n\n## Build, Test, and Lint Commands\n\n"
@@ -267,7 +274,7 @@ class TestDeclaredTestCommands:
             "```\n"
         )
 
-        command_lines = get_section(get_report(repo).stdout, "test-commands")
+        command_lines = get_section(preflight_report(repo), "test-commands")
 
         assert command_lines == [
             "CLAUDE.md: yarn test                     # All workspaces",
@@ -276,13 +283,13 @@ class TestDeclaredTestCommands:
         ]
 
     def test_should_ignore_fenced_commands_under_a_heading_unrelated_to_testing(
-        self, repo
+        self, repo, preflight_report
     ):
         (repo / "CLAUDE.md").write_text(
             "# Repo\n\n## Setup\n\n```bash\n./install.sh\n```\n"
         )
 
-        command_lines = get_section(get_report(repo).stdout, "test-commands")
+        command_lines = get_section(preflight_report(repo), "test-commands")
 
         assert command_lines == ["(none found)"]
 

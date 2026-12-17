@@ -1,13 +1,3 @@
-"""Blackbox CLI tests for get-fix-apply-list.py.
-
-Fixtures: each test writes a throwaway verdict_quality-gate_*.md
-under tmp_path and runs the script on it. Nothing reads the
-live repo.
-
-Usage:
-  ./run-tests.py <this file>
-"""
-
 import importlib.util
 import subprocess
 import sys
@@ -16,7 +6,9 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).parent.parent / "get-fix-apply-list.py"
+SCRIPTS = Path(__file__).resolve().parents[1]
+CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
+SCRIPT = SCRIPTS / "get-fix-apply-list.py"
 
 FIX_RULING = "**Standards check**: Fix\n"
 SKIP_RULING = (
@@ -79,10 +71,27 @@ MERGED_VERDICT_BODY = f"""# quality-gate verdict
 
 def _run(verdict, *flags):
     return subprocess.run(
-        [sys.executable, str(SCRIPT), *flags, str(verdict)],
+        [sys.executable, str(CHECKOUT_SCRIPTS / SCRIPT.name), *flags, str(verdict)],
         capture_output=True,
         text=True,
     )
+
+
+@pytest.fixture
+def run_apply_list(monkeypatch, capsys):
+    module = _load_apply_list()
+
+    def run(verdict, *flags):
+        command = [str(SCRIPT), *flags, str(verdict)]
+        monkeypatch.setattr(sys, "argv", command)
+        with pytest.raises(SystemExit) as exit_info:
+            module.main()
+        captured = capsys.readouterr()
+        return subprocess.CompletedProcess(
+            command, exit_info.value.code, captured.out, captured.err
+        )
+
+    return run
 
 
 def _write(tmp_path, body):
@@ -97,11 +106,16 @@ LEGACY_QUESTION_VERDICT = """## Findings
 """
 
 
-def _entry_numbers(verdict_text, today):
-    spec = importlib.util.spec_from_file_location("get_fix_apply_list", SCRIPT)
+def _load_apply_list():
+    spec = importlib.util.spec_from_file_location("get-fix-apply-list", SCRIPT)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    return module
+
+
+def _entry_numbers(verdict_text, today):
+    module = _load_apply_list()
     entries = module.list_in_scope_entries(verdict_text, today=today)
     return [entry["number"] for entry in entries]
 
@@ -137,11 +151,11 @@ class TestLegacyHeadingWithoutFarol:
 
 class TestEntriesTheFixStepApplies:
     def test_should_list_only_the_in_scope_entries_the_judge_did_not_skip_in_file_order(
-        self, tmp_path
+        self, tmp_path, run_apply_list
     ):
         verdict = _write(tmp_path, MERGED_VERDICT_BODY)
 
-        completed = _run(verdict)
+        completed = run_apply_list(verdict)
 
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout.splitlines() == ["2", "4", "5"]
@@ -242,8 +256,10 @@ class TestJudgeCandidates:
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout == ""
 
-    def test_should_list_work_for_the_judge_using_the_existing_apply_filter(self, tmp_path):
-        completed = _run(_write(tmp_path, MERGED_VERDICT_BODY), "--candidates")
+    def test_should_list_work_for_the_judge_using_the_existing_apply_filter(
+        self, tmp_path, run_apply_list
+    ):
+        completed = run_apply_list(_write(tmp_path, MERGED_VERDICT_BODY), "--candidates")
 
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout.splitlines() == ["2", "4", "5"]
@@ -633,10 +649,10 @@ class TestJudgeRulingCheck:
         assert completed.stdout == ""
 
 
-def _check_candidates(tmp_path, verdict, candidates="4\n"):
+def _check_candidates(run_apply_list, tmp_path, verdict, candidates="4\n"):
     candidate_file = tmp_path / "judge-candidates.txt"
     candidate_file.write_text(candidates, encoding="utf-8")
-    return _run(verdict, "--check", "--candidates-file", str(candidate_file))
+    return run_apply_list(verdict, "--check", "--candidates-file", str(candidate_file))
 
 
 class TestRequiredJudgeRulings:
@@ -649,8 +665,10 @@ class TestRequiredJudgeRulings:
             "INVALID (the retry already exists at billing/retry.py:22)\n",
         ],
     )
-    def test_should_accept_each_explicit_ruling_for_a_saved_candidate(self, tmp_path, ruling):
-        completed = _check_candidates(tmp_path, _write(tmp_path, _finding(ruling)))
+    def test_should_accept_each_explicit_ruling_for_a_saved_candidate(
+        self, tmp_path, ruling, run_apply_list
+    ):
+        completed = _check_candidates(run_apply_list, tmp_path, _write(tmp_path, _finding(ruling)))
 
         assert completed.returncode == 0, completed.stderr or completed.stdout
 
@@ -664,18 +682,20 @@ class TestRequiredJudgeRulings:
             (FIX_RULING + "SKIPPED (judge ruled Skip)\n", "SKIPPED"),
         ],
     )
-    def test_should_reject_missing_or_conflicting_rulings(self, tmp_path, ruling, reason):
-        completed = _check_candidates(tmp_path, _write(tmp_path, _finding(ruling)))
+    def test_should_reject_missing_or_conflicting_rulings(
+        self, tmp_path, ruling, reason, run_apply_list
+    ):
+        completed = _check_candidates(run_apply_list, tmp_path, _write(tmp_path, _finding(ruling)))
 
         assert completed.returncode == 1
         assert completed.stdout.startswith("4: ")
         assert reason in completed.stdout
 
     @pytest.mark.parametrize("ids", ["", "4\n4\n", "4\nunknown\n"])
-    def test_should_reject_a_malformed_candidate_file(self, tmp_path, ids):
+    def test_should_reject_a_malformed_candidate_file(self, tmp_path, ids, run_apply_list):
         verdict = _write(tmp_path, _finding(FIX_RULING))
 
-        completed = _check_candidates(tmp_path, verdict, ids)
+        completed = _check_candidates(run_apply_list, tmp_path, verdict, ids)
 
         assert completed.returncode == 1
         assert "judge-candidates.txt" in completed.stderr
@@ -683,10 +703,12 @@ class TestRequiredJudgeRulings:
     @pytest.mark.parametrize(
         "entry", ["", f"### 4. 🔴 [Important][refactor] Split\n\n{FIX_RULING}\n"]
     )
-    def test_should_require_the_candidate_to_appear_once_in_the_final_verdict(self, tmp_path, entry):
+    def test_should_require_the_candidate_to_appear_once_in_the_final_verdict(
+        self, tmp_path, entry, run_apply_list
+    ):
         verdict = _write(tmp_path, f"## Findings\n\n{entry}{entry}")
 
-        completed = _check_candidates(tmp_path, verdict)
+        completed = _check_candidates(run_apply_list, tmp_path, verdict)
 
         assert completed.returncode == 1
         assert completed.stdout.startswith("4: ")
@@ -707,14 +729,14 @@ def _bug_class_verdict(sites_path):
 
 class TestSitesFile:
     def test_should_make_the_fix_cover_every_site_in_the_file_when_it_lists_more_sites_than_the_body(
-        self, tmp_path
+        self, tmp_path, run_apply_list
     ):
         sites_path = tmp_path / "sites-1.txt"
         all_sites = [f"src/a.py:{line}" for line in range(1, 13)]
         sites_path.write_text("\n".join(all_sites) + "\n", encoding="utf-8")
         verdict = _write(tmp_path, _bug_class_verdict(sites_path))
 
-        completed = _run(verdict, "--sites")
+        completed = run_apply_list(verdict, "--sites")
 
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout.splitlines() == [f"1\t{site}" for site in all_sites]

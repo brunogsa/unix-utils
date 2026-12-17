@@ -1,13 +1,4 @@
-"""Blackbox CLI tests for export-open-scouts.py.
-
-Fixtures: each test writes throwaway task JSON files under
-tmp_path and points the script at them with --tasks-root.
-Nothing reads ~/.claude/tasks.
-
-Usage:
-  ./run-tests.py <this file>
-"""
-
+import importlib.util
 import json
 import subprocess
 import sys
@@ -15,7 +6,9 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).parent.parent / "export-open-scouts.py"
+SCRIPTS = Path(__file__).resolve().parents[1]
+CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
+SCRIPT = SCRIPTS / "export-open-scouts.py"
 
 SESSION_ID = "9a8c27c7-aaac-46a0-bb96-30246519abc7"
 
@@ -38,21 +31,41 @@ def _scout_subject(task_id, title):
     return f" {task_id}. [#{task_id}][Scout] {title}"
 
 
-def _run(tasks_root, out_path, *, vendor=None):
+def _arguments(tasks_root, out_path, *, vendor=None):
     vendor_args = ["--vendor", vendor] if vendor else []
+    return [*vendor_args, "--tasks-root", str(tasks_root), SESSION_ID, str(out_path)]
+
+
+def _run(tasks_root, out_path, *, vendor=None):
+    arguments = _arguments(tasks_root, out_path, vendor=vendor)
     return subprocess.run(
-        [
-            sys.executable,
-            str(SCRIPT),
-            *vendor_args,
-            "--tasks-root",
-            str(tasks_root),
-            SESSION_ID,
-            str(out_path),
-        ],
+        [sys.executable, str(CHECKOUT_SCRIPTS / SCRIPT.name), *arguments],
         capture_output=True,
         text=True,
     )
+
+
+@pytest.fixture
+def run_export(monkeypatch, capsys):
+    monkeypatch.syspath_prepend(str(SCRIPTS))
+    spec = importlib.util.spec_from_file_location("export-open-scouts", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    def run(tasks_root, out_path, *, vendor=None):
+        command = [str(SCRIPT), *_arguments(tasks_root, out_path, vendor=vendor)]
+        monkeypatch.setattr(sys, "argv", command)
+        try:
+            module.main()
+        except SystemExit as error:
+            returncode = error.code
+        else:
+            returncode = 0
+        captured = capsys.readouterr()
+        return subprocess.CompletedProcess(command, returncode, captured.out, captured.err)
+
+    return run
 
 
 def _section_headings(out_path):
@@ -65,7 +78,7 @@ def _section_headings(out_path):
 
 class TestScoutsExported:
     def test_should_export_only_pending_scouts_leaving_out_in_progress_completed_and_deleted_ones(
-        self, tmp_path
+        self, tmp_path, run_export
     ):
         tasks_root = tmp_path / "tasks"
         _write_task(tasks_root, "3", _scout_subject("3", "Stale retry comment"))
@@ -89,7 +102,7 @@ class TestScoutsExported:
         )
         out_path = tmp_path / "open-scouts.md"
 
-        completed = _run(tasks_root, out_path)
+        completed = run_export(tasks_root, out_path)
 
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout == "1\n"
@@ -158,7 +171,7 @@ class TestNothingToExport:
         ids=["session-with-no-open-scout", "session-with-no-task-directory"],
     )
     def test_should_print_0_and_write_no_file_when_no_open_scout_exists(
-        self, tmp_path, has_session_dir
+        self, tmp_path, has_session_dir, run_export
     ):
         tasks_root = tmp_path / "tasks"
         if has_session_dir:
@@ -170,7 +183,7 @@ class TestNothingToExport:
             )
         out_path = tmp_path / "open-scouts.md"
 
-        completed = _run(tasks_root, out_path)
+        completed = run_export(tasks_root, out_path)
 
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout == "0\n"
@@ -196,7 +209,7 @@ class TestNothingToExport:
         assert not out_path.exists()
 
 
-def test_reports_write_failure_when_export_path_is_a_directory(tmp_path):
+def test_reports_write_failure_when_export_path_is_a_directory(tmp_path, run_export):
     tasks_root = tmp_path / "tasks"
     _write_task(tasks_root, "3", _scout_subject("3", "Stale retry comment"))
     out_path = tmp_path / "open-scouts.md"
@@ -204,7 +217,7 @@ def test_reports_write_failure_when_export_path_is_a_directory(tmp_path):
     existing_file = out_path / "existing.md"
     existing_file.write_text("Keep this export.\n", encoding="utf-8")
 
-    completed = _run(tasks_root, out_path)
+    completed = run_export(tasks_root, out_path)
 
     assert completed.returncode == 1
     assert f"cannot write {out_path}:" in completed.stderr
@@ -239,7 +252,9 @@ def _write_codex_tasklist(tasks_root, markdown):
 
 
 class TestCodexTasklist:
-    def test_should_export_pending_scouts_and_leave_the_tasklist_untouched(self, tmp_path):
+    def test_should_export_pending_scouts_and_leave_the_tasklist_untouched(
+        self, tmp_path, run_export
+    ):
         source = (
             "# Tasklist\n\n"
             "### 10. [#10][Scout][Nit] Fix retry wording\n\n"
@@ -258,7 +273,7 @@ class TestCodexTasklist:
         tasklist = _write_codex_tasklist(tasks_root, source)
         out_path = tmp_path / "open-scouts.md"
 
-        completed = _run(tasks_root, out_path, vendor="codex")
+        completed = run_export(tasks_root, out_path, vendor="codex")
 
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout == "2\n"

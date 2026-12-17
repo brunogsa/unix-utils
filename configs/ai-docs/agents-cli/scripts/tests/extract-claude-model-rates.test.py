@@ -1,11 +1,5 @@
 #!/usr/bin/env python3
-"""Behavior suite for extract-claude-model-rates.py, exercised
-at the CLI boundary against synthetic fixture catalogs.
-
-Every case writes a tiny minified-JS-shaped catalog snippet to
-tmp_path and runs the script as a subprocess, so what is pinned
-is the stdout/exit contract a caller actually reads.
-"""
+import importlib.util
 import json
 import os
 import shutil
@@ -15,17 +9,35 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT_PATH = Path(__file__).resolve().parent.parent / "extract-claude-model-rates.py"
+SCRIPTS = Path(__file__).resolve().parents[1]
+CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
+SCRIPT_PATH = SCRIPTS / "extract-claude-model-rates.py"
 
 MARKER = b"schema_version:1,pricing_tiers:"
 
 
 def run_extractor(binary_path):
     return subprocess.run(
-        [sys.executable, str(SCRIPT_PATH), str(binary_path)],
+        [sys.executable, str(CHECKOUT_SCRIPTS / SCRIPT_PATH.name), str(binary_path)],
         capture_output=True,
         text=True,
     )
+
+
+@pytest.fixture
+def run_fixture_catalog(capsys):
+    spec = importlib.util.spec_from_file_location("extract-claude-model-rates", SCRIPT_PATH)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    def run(binary_path):
+        arguments = [str(binary_path)]
+        returncode = module.main(arguments)
+        captured = capsys.readouterr()
+        return subprocess.CompletedProcess(arguments, returncode, captured.out, captured.err)
+
+    return run
 
 
 def write_catalog(tmp_path, body_after_marker, filename="claude-fixture.bin"):
@@ -38,7 +50,9 @@ def write_catalog(tmp_path, body_after_marker, filename="claude-fixture.bin"):
     return catalog_path
 
 
-def test_it_should_price_a_model_whose_pricing_names_a_tier(tmp_path):
+def test_it_should_price_a_model_whose_pricing_names_a_tier(
+    tmp_path, run_fixture_catalog
+):
     body = (
         b'{tier_a:{input:3,output:15,cache_write_5m:3.75,cache_write_1h:6,'
         b'cache_read:0.3,web_search:10}},'
@@ -46,7 +60,7 @@ def test_it_should_price_a_model_whose_pricing_names_a_tier(tmp_path):
     )
     catalog_path = write_catalog(tmp_path, body)
 
-    result = run_extractor(catalog_path)
+    result = run_fixture_catalog(catalog_path)
 
     assert result.returncode == 0
     rates = json.loads(result.stdout)
@@ -54,7 +68,9 @@ def test_it_should_price_a_model_whose_pricing_names_a_tier(tmp_path):
     assert rates["model-a"]["output"] == pytest.approx(15e-6)
 
 
-def test_it_should_price_a_model_whose_pricing_is_an_inline_object(tmp_path):
+def test_it_should_price_a_model_whose_pricing_is_an_inline_object(
+    tmp_path, run_fixture_catalog
+):
     body = (
         b"{tier_a:{input:3,output:15,cache_write_5m:3.75,cache_write_1h:6,cache_read:0.3}},"
         b'models:[{id:"model-b",pricing:{input:4,output:20,cache_write_5m:5,'
@@ -62,7 +78,7 @@ def test_it_should_price_a_model_whose_pricing_is_an_inline_object(tmp_path):
     )
     catalog_path = write_catalog(tmp_path, body)
 
-    result = run_extractor(catalog_path)
+    result = run_fixture_catalog(catalog_path)
 
     assert result.returncode == 0
     rates = json.loads(result.stdout)
@@ -70,21 +86,25 @@ def test_it_should_price_a_model_whose_pricing_is_an_inline_object(tmp_path):
     assert rates["model-b"]["cache_read"] == pytest.approx(0.2e-6)
 
 
-def test_it_should_convert_dollars_per_mtok_to_dollars_per_token(tmp_path):
+def test_it_should_convert_dollars_per_mtok_to_dollars_per_token(
+    tmp_path, run_fixture_catalog
+):
     body = (
         b'{tier_a:{input:3,output:15,cache_write_5m:3.75,cache_write_1h:6,cache_read:0.3}},'
         b'models:[{id:"model-a",pricing:"tier_a"}]'
     )
     catalog_path = write_catalog(tmp_path, body)
 
-    result = run_extractor(catalog_path)
+    result = run_fixture_catalog(catalog_path)
 
     rates = json.loads(result.stdout)
     assert rates["model-a"]["cache_write_1h"] == pytest.approx(6e-6)
     assert rates["model-a"]["cache_write_5m"] == pytest.approx(3.75e-6)
 
 
-def test_it_should_ignore_an_id_nested_inside_a_models_entry(tmp_path):
+def test_it_should_ignore_an_id_nested_inside_a_models_entry(
+    tmp_path, run_fixture_catalog
+):
     body = (
         b"{tier_a:{input:3,output:15,cache_write_5m:3.75,cache_write_1h:6,cache_read:0.3}},"
         b'models:[{id:"model-a",provider_ids:{first_party:"model-a-nested-should-be-ignored"},'
@@ -92,42 +112,48 @@ def test_it_should_ignore_an_id_nested_inside_a_models_entry(tmp_path):
     )
     catalog_path = write_catalog(tmp_path, body)
 
-    result = run_extractor(catalog_path)
+    result = run_fixture_catalog(catalog_path)
 
     rates = json.loads(result.stdout)
     assert list(rates.keys()) == ["model-a"]
 
 
-def test_it_should_fail_with_no_stdout_when_the_catalog_marker_is_missing(tmp_path):
+def test_it_should_fail_with_no_stdout_when_the_catalog_marker_is_missing(
+    tmp_path, run_fixture_catalog
+):
     catalog_path = tmp_path / "no-marker.bin"
     catalog_path.write_bytes(b"//! this file never mentions pricing_tiers at all")
 
-    result = run_extractor(catalog_path)
+    result = run_fixture_catalog(catalog_path)
 
     assert result.returncode == 1
     assert result.stdout == ""
     assert result.stderr.strip() != ""
 
 
-def test_it_should_fail_with_no_stdout_when_a_model_names_an_unknown_tier(tmp_path):
+def test_it_should_fail_with_no_stdout_when_a_model_names_an_unknown_tier(
+    tmp_path, run_fixture_catalog
+):
     body = (
         b"{tier_a:{input:3,output:15,cache_write_5m:3.75,cache_write_1h:6,cache_read:0.3}},"
         b'models:[{id:"model-a",pricing:"tier_that_does_not_exist"}]'
     )
     catalog_path = write_catalog(tmp_path, body)
 
-    result = run_extractor(catalog_path)
+    result = run_fixture_catalog(catalog_path)
 
     assert result.returncode == 1
     assert result.stdout == ""
     assert result.stderr.strip() != ""
 
 
-def test_it_should_fail_with_a_one_line_error_and_no_traceback_for_a_zero_byte_catalog(tmp_path):
+def test_it_should_fail_with_a_one_line_error_and_no_traceback_for_a_zero_byte_catalog(
+    tmp_path, run_fixture_catalog
+):
     catalog_path = tmp_path / "empty.bin"
     catalog_path.write_bytes(b"")
 
-    result = run_extractor(catalog_path)
+    result = run_fixture_catalog(catalog_path)
 
     assert result.returncode == 1
     assert result.stdout == ""
@@ -135,49 +161,57 @@ def test_it_should_fail_with_a_one_line_error_and_no_traceback_for_a_zero_byte_c
     assert "Traceback" not in result.stderr
 
 
-def test_it_should_not_read_a_model_that_only_appears_inside_a_nested_array(tmp_path):
+def test_it_should_not_read_a_model_that_only_appears_inside_a_nested_array(
+    tmp_path, run_fixture_catalog
+):
     body = (
         b"{tier_a:{input:3,output:15,cache_write_5m:3.75,cache_write_1h:6,cache_read:0.3}},"
         b'models:[[{id:"nested-model",pricing:"tier_a"}],{id:"model-a",pricing:"tier_a"}]'
     )
     catalog_path = write_catalog(tmp_path, body)
 
-    result = run_extractor(catalog_path)
+    result = run_fixture_catalog(catalog_path)
 
     assert result.returncode == 0
     assert list(json.loads(result.stdout).keys()) == ["model-a"]
 
 
-def test_it_should_fail_when_the_only_model_is_inside_a_nested_array(tmp_path):
+def test_it_should_fail_when_the_only_model_is_inside_a_nested_array(
+    tmp_path, run_fixture_catalog
+):
     body = (
         b"{tier_a:{input:3,output:15,cache_write_5m:3.75,cache_write_1h:6,cache_read:0.3}},"
         b'models:[[{id:"nested-model",pricing:"tier_a"}]]'
     )
     catalog_path = write_catalog(tmp_path, body)
 
-    result = run_extractor(catalog_path)
+    result = run_fixture_catalog(catalog_path)
 
     assert result.returncode == 1
     assert result.stdout == ""
     assert result.stderr.strip() != ""
 
 
-def test_prices_a_model_with_an_escaped_quote_and_whitespace_in_its_tier(tmp_path):
+def test_prices_a_model_with_an_escaped_quote_and_whitespace_in_its_tier(
+    tmp_path, run_fixture_catalog
+):
     catalog_path = write_catalog(
         tmp_path,
         rb'{tier_a: {input:3,output:15}},models:[{id:"model-\"quote",pricing:"tier_a"}]',
     )
 
-    result = run_extractor(catalog_path)
+    result = run_fixture_catalog(catalog_path)
 
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)['model-"quote']["input"] == pytest.approx(3e-6)
 
 
-def test_reports_an_unterminated_catalog_when_a_quoted_value_never_closes(tmp_path):
+def test_reports_an_unterminated_catalog_when_a_quoted_value_never_closes(
+    tmp_path, run_fixture_catalog
+):
     catalog_path = write_catalog(tmp_path, b'{tier_a:{input:3,label:"incomplete}}')
 
-    result = run_extractor(catalog_path)
+    result = run_fixture_catalog(catalog_path)
 
     assert result.returncode == 1
     assert result.stdout == ""
