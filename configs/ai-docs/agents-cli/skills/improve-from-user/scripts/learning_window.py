@@ -407,17 +407,25 @@ def read_window(folder, *, pr=None, weeks=None, now=None,
               "unmatched_transcript_items": unmatched_items(
                   transcript_items, learnings + others),
               "unreadable": unreadable}
+    window.update(_window_completeness(
+        folder=folder, unreadable=unreadable, transcripts=transcripts,
+        weeks=weeks, now=now))
+    return window
+
+
+def _window_completeness(*, folder, unreadable, transcripts, weeks, now):
+    completeness: dict[str, bool | int | str] = {}
     failures = [failure_text(unreadable)] if unreadable else []
     span_days = unread_span_days(
         weeks=weeks, now=now, transcripts=transcripts)
     if span_days:
-        window["unread_span_days"] = span_days
+        completeness["unread_span_days"] = span_days
         failures.append(unread_span_failure(span_days, transcripts))
     failures.extend(write_failure_texts(folder))
-    window["complete"] = not failures
+    completeness["complete"] = not failures
     if failures:
-        window["failure"] = "; ".join(failures)
-    return window
+        completeness["failure"] = "; ".join(failures)
+    return completeness
 
 
 def landed_without_date(decided):
