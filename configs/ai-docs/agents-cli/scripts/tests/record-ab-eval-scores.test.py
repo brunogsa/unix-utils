@@ -336,6 +336,7 @@ class TestScoreRecording:
         assert diagnostic in captured.err
         assert not (pack / "scores.json").exists()
 
+    @staticmethod
     @pytest.mark.parametrize("scores_text, diagnostic", [
         pytest.param(
             SCORES_TEXT.replace("Y loyalty: 2\n", ""),
@@ -353,7 +354,7 @@ class TestScoreRecording:
             id="out-of-range-loyalty",
         ),
     ])
-    def test_refuses_an_incomplete_or_invalid_judge_score(self, tmp_path, capsys, record_main, scores_text, diagnostic):
+    def test_refuses_an_incomplete_or_invalid_judge_score(tmp_path, capsys, record_main, scores_text, diagnostic):
         pack = write_pack(tmp_path, scores_text=scores_text)
         verdict = write_verdict(tmp_path, "verdict.md", VERDICT_WITH_NO_FINDINGS)
 
@@ -409,11 +410,12 @@ class TestScoreRecording:
         assert f"{missing}: cannot read:" in captured.err
         assert not (pack / "scores.json").exists()
 
+    @staticmethod
     @pytest.mark.parametrize("supplied, missing", [
         pytest.param("--verdict-x", "--verdict-y", id="missing-y"),
         pytest.param("--verdict-y", "--verdict-x", id="missing-x"),
     ])
-    def test_reports_a_missing_required_verdict_option(self, tmp_path, capsys, record_main, supplied, missing):
+    def test_reports_a_missing_required_verdict_option(tmp_path, capsys, record_main, supplied, missing):
         pack = tmp_path / "pack"
         verdict = write_verdict(tmp_path, "verdict.md", VERDICT_WITH_NO_FINDINGS)
 
@@ -445,6 +447,7 @@ class TestScoreRecording:
         assert "unrecognized arguments: --help" in captured.err
         assert not (pack / "scores.json").exists()
 
+    @staticmethod
     @pytest.mark.parametrize("efforts, diagnostic", [
         pytest.param((), "--effort missing for reader X-1, X-2, Y-1, Y-2", id="no-effort"),
         pytest.param(
@@ -463,7 +466,7 @@ class TestScoreRecording:
             id="unknown-reader",
         ),
     ])
-    def test_refuses_invalid_reader_effort_with_a_diagnostic(self, tmp_path, capsys, record_main, efforts, diagnostic):
+    def test_refuses_invalid_reader_effort_with_a_diagnostic(tmp_path, capsys, record_main, efforts, diagnostic):
         pack = write_pack(tmp_path)
         verdict = write_verdict(tmp_path, "verdict.md", VERDICT_WITH_NO_FINDINGS)
 
