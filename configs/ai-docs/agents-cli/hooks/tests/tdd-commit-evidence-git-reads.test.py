@@ -88,6 +88,8 @@ def test_git_log_is_recognized_after_an_earlier_shell_step(git_reads, tmp_path):
     ("command", "is_safe"),
     [
         ("git worktree list", True),
+        ("git worktree list --porcelain", True),
+        ("git -C project worktree list", False),
         ("git worktree add --detach ../checkout HEAD", True),
         ("git -C project worktree add -b feature ../checkout", True),
         ("git worktree add --quiet -q --no-checkout ../checkout", True),

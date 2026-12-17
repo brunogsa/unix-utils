@@ -135,7 +135,7 @@ def is_no_commit_call(text: str, end: int, cwd: str | None) -> bool:
     if words is None:
         return False
     elif words[:1] == [WORKTREE_LIST_SUBCOMMAND]:
-        return NO_COMMIT_GIT_CALL.match(text, end) is not None or reads_in_safe_repo(text, end, cwd)
+        return worktree.group(1) is None
     elif words[:1] != [WORKTREE_ADD_SUBCOMMAND] or not has_no_earlier_step_before_git(text, end):
         return False
     repo = Path(cwd or Path.cwd()) / (worktree.group(1) or DEFAULT_WORKTREE_DIRECTORY)
