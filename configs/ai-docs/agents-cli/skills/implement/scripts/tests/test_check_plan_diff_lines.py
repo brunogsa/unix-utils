@@ -1,4 +1,5 @@
 import importlib.util
+from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
 
@@ -6,7 +7,7 @@ def test_reads_added_lines_across_hunks_and_ignores_files_without_added_text():
     scripts = Path(__file__).resolve().parents[1]
     source = scripts / "check-plan-id-leaks.py"
     spec = importlib.util.spec_from_file_location("check-plan-id-leaks", source)
-    assert spec is not None and isinstance(spec.loader, importlib.machinery.SourceFileLoader)
+    assert spec is not None and isinstance(spec.loader, SourceFileLoader)
     code = spec.loader.get_code(spec.name)
     assert code is not None
     module = importlib.util.module_from_spec(spec)

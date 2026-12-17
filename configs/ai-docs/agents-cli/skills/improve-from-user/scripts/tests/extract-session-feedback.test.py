@@ -557,12 +557,13 @@ class TestBrokenPipe:
         env.pop("CLAUDE_CODE_SESSION_ID", None)
 
         proc = subprocess.Popen(
-            [sys.executable, str(SCRIPT), "--since", "7", "--project-dirs", str(tmp_path)],
+            [sys.executable, str(CHECKOUT_SCRIPTS / SCRIPT.name), "--since", "7", "--project-dirs", str(tmp_path)],
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
             env=env,
         )
+        assert proc.stdout is not None and proc.stderr is not None
         proc.stdout.readline()
         proc.stdout.close()
         stderr = proc.stderr.read()

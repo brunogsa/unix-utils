@@ -1,5 +1,6 @@
 import importlib.util
 import json
+from importlib import import_module
 from io import StringIO
 from pathlib import Path
 from subprocess import CompletedProcess
@@ -16,16 +17,15 @@ NOTE_MESSAGE_TYPE = 2
 @pytest.fixture
 def diagram_parser(monkeypatch):
     monkeypatch.syspath_prepend(str(SCRIPTS))
-    import mermaid_structure
-
-    return mermaid_structure
+    return import_module("mermaid_structure")
 
 
 @pytest.fixture
 def install_parser_process(monkeypatch, diagram_parser):
     def install(run, *, missing=None):
         executables = {"node": "/bin/node", "mmdc": "/bin/mmdc"}
-        executables.pop(missing, None)
+        if missing is not None:
+            executables.pop(missing, None)
         monkeypatch.setattr(diagram_parser, "shutil", SimpleNamespace(which=executables.get))
         monkeypatch.setattr(diagram_parser, "subprocess", SimpleNamespace(run=run))
 

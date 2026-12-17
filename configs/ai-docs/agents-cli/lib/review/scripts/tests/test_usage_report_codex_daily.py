@@ -4,16 +4,20 @@ import runpy
 import sqlite3
 import sys
 from datetime import datetime
+from importlib import import_module
 from pathlib import Path
 
 import pytest
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
-from usage_report_codex import CodexLayoutError
-from usage_report_codex_daily import codex_days
-from usage_report_codex_rollouts import projection_messages, read_rollout, scan_rollouts
-from usage_report_codex_skills import explicit_skill_loads
+CodexLayoutError = import_module("usage_report_codex").CodexLayoutError
+codex_days = import_module("usage_report_codex_daily").codex_days
+rollouts = import_module("usage_report_codex_rollouts")
+projection_messages = rollouts.projection_messages
+read_rollout = rollouts.read_rollout
+scan_rollouts = rollouts.scan_rollouts
+explicit_skill_loads = import_module("usage_report_codex_skills").explicit_skill_loads
 
 DAY = "2026-11-29"
 NEXT = "2026-11-30"
