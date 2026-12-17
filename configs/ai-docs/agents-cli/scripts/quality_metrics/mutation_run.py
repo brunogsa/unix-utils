@@ -41,7 +41,7 @@ def run_mutation(setup, touched_by_file, changed_files, budget_seconds=BUDGET_SE
     is_opted_out = opt_out_reason is not None
     for measure, estimate, languages, tree_for in (
         (mutation.measure_javascript_mutation, mutation.estimate_javascript_file, JAVASCRIPT_LANGUAGES, _with_gitignored_files),
-        (mutation_python.measure_python_mutation, mutation_python.estimate_python_file, PYTHON_LANGUAGES, _as_built),
+        (mutation_python.measure_python_mutation, None, PYTHON_LANGUAGES, _as_built),
     ):
         changed = _changed_ranges(setup, tree, touched_by_file, changed_files, languages)
         if not changed:

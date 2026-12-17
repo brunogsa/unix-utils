@@ -11,6 +11,7 @@ from configparser import ConfigParser
 from configparser import Error as ConfigParserError
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field, replace
+from functools import partial
 from io import StringIO
 from pathlib import Path
 from typing import Callable, NamedTuple
@@ -19,16 +20,12 @@ from quality_metrics.deadline import DeadlineResult, run_until
 from quality_metrics.cannot_run import MUTATION_LIMIT, cannot_run_ask, cannot_run_record
 from quality_metrics.mutation import NOT_RUN_LABEL
 from quality_metrics.mutation_budget import (
-    TEST_TIME_SOURCE, BaselineDeadlineExceeded, MutationEstimate, line_estimate, split_by_budget,
+    TEST_TIME_SOURCE, BaselineDeadlineExceeded, MutationBudget, MutationEstimate, line_estimate, split_by_budget,
 )
+from quality_metrics.mutation_workload import MUTMUT_COMMAND, MUTMUT_VARIANT_SEPARATOR, native_estimator
 from quality_metrics.python_test_selection import copy_into_mutants, imported_file, python_test_texts
 from quality_metrics.tools import ToolError
 
-MUTMUT_VERSION = "3.8.1"
-MUTMUT_COMMAND = [
-    "uv", "run", "--with", f"mutmut=={MUTMUT_VERSION}", "--with", "pytest",
-    "--with", "pyyaml", "--with", "pytest-xdist", "--", "mutmut",
-]
 MUTMUT_READBACK = Path(__file__).resolve().with_name("mutmut_readback.py")
 MAX_READBACK_SECONDS = 5
 
@@ -214,7 +211,7 @@ def _is_on_changed_line(line, ranges):
 
 
 def _mutmut_patterns(module, functions):
-    return [f"{module}.{key}__mutmut_*" for key in functions]
+    return [f"{module}.{key}{MUTMUT_VARIANT_SEPARATOR}*" for key in functions]
 
 
 def _undecided_functions(functions, readback, run_killed):
@@ -539,29 +536,59 @@ def _test_imports(tree, changed):
 
 
 def _measure_runs(tree, runs, deadline, tools, budget):
-    if budget is not None and budget.estimate is None:
-        budget = None
     if budget is not None:
         deadline = min(deadline, time.monotonic() + budget.seconds)
     survivors, not_run, estimates, killed = [], [], [], 0
     failed_paths, last_error = [], None
     for run in runs:
-        split = split_by_budget(tree, run.changed, deadline, budget, CANNOT_RUN_STATUS)
+        split, measured = _admit_and_measure_run(tree, run, deadline, tools, budget)
         survivors.extend(split.records)
         estimates.extend(split.estimates)
         failed_paths.extend(split.failed_paths)
         last_error = split.last_error or last_error
-        if not split.fitting:
-            continue
-        admitted = replace(run, changed=split.fitting)
-        with _mutmut_config(tree, admitted):
-            measured = _measure_files(tree, admitted, deadline, tools)
         survivors.extend(measured[0])
         not_run.extend(measured[1])
         killed += measured[2]
         failed_paths.extend(measured[3])
         last_error = measured[4] or last_error
     return survivors, not_run, killed, failed_paths, last_error, estimates
+
+
+def _admit_and_measure_run(tree, run, deadline, tools, budget):
+    if budget is not None and budget.estimate is None:
+        if run.tests_by_path is not None:
+            return _measure_native_run(tree, run, deadline, tools, budget.seconds)
+        budget = MutationBudget(budget.seconds, partial(estimate_python_file, tools=tools))
+    split = split_by_budget(tree, run.changed, deadline, budget, CANNOT_RUN_STATUS)
+    admitted = replace(run, changed=split.fitting)
+    with _mutmut_config(tree, admitted) if split.fitting else nullcontext():
+        return split, _measure_files(tree, admitted, deadline, tools)
+
+
+def _measure_native_run(tree, run, deadline, tools, budget_seconds):
+    patterns, errors = _native_patterns(tree, run)
+    configured = replace(run, changed={path: run.changed[path] for path in patterns})
+    changed = {path: run.changed[path] for path in patterns.keys() | errors.keys()}
+    with _mutmut_config(tree, configured) if patterns else nullcontext():
+        estimate = native_estimator(run.folder, patterns, errors, deadline, tools)
+        budget = MutationBudget(budget_seconds, estimate)
+        split = split_by_budget(tree, changed, deadline, budget, CANNOT_RUN_STATUS)
+        admitted = replace(run, changed=split.fitting)
+        return split, _measure_files(tree, admitted, deadline, tools)
+
+
+def _native_patterns(tree, run):
+    patterns, errors = {}, {}
+    for path, ranges in sorted(run.changed.items()):
+        try:
+            functions = touched_functions((tree / path).read_text(), ranges)
+        except (OSError, SyntaxError, UnicodeError, tokenize.TokenError) as error:
+            errors[path] = ToolError(f"could not find Mutmut targets in {path}: {error}")
+            continue
+        if functions:
+            local_path = _local_path(tree, run.folder, path)
+            patterns[path] = _mutmut_patterns(module_name(local_path), functions)
+    return patterns, errors
 
 
 def _measure_files(tree, run, deadline, tools):

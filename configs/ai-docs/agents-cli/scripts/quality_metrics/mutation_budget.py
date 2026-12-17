@@ -1,11 +1,11 @@
 """Whether a file's mutation run fits the mutation budget.
 
-Each changed file's estimate is its related tests' wall time,
-measured by one clean run, times its mutant count on the
-changed lines. A file whose estimate does not fit what is left
-of the budget runs no mutant and gets one failing record
-quoting the estimate, so an over-budget file never reads as
-clean.
+Admission multiplies the related test seconds by the estimated
+number of variants to dispatch. Timing comes from one clean test
+run or the mean measured test seconds assigned per generated
+variant. The changed-line mutation score is computed separately
+from the outcomes. A file whose estimate exceeds the budget
+remaining gets one failing record and dispatches no variants.
 """
 
 import time
@@ -31,9 +31,9 @@ class BaselineDeadlineExceeded(ToolError):
 
 @dataclass(frozen=True)
 class MutationEstimate:
-    """One file's estimate inputs: the related tests' wall
-    seconds, the mutant count on its changed lines, and where
-    each input came from."""
+    """Related test seconds, the count of variants to dispatch,
+    and both inputs' sources. Seconds are a clean run's wall time
+    or the mean assigned test seconds per generated variant."""
 
     test_seconds: float
     mutants: int
@@ -42,11 +42,13 @@ class MutationEstimate:
 
 
 class MutationBudget(NamedTuple):
-    """The seconds a mutation run must fit, and the call that
-    measures one file's `MutationEstimate`."""
+    """The run limit in seconds and its per-file estimator.
+
+    A None estimator asks the Python runner to choose its source.
+    """
 
     seconds: float
-    estimate: Callable
+    estimate: Callable | None
 
 
 @dataclass(frozen=True)
@@ -84,6 +86,8 @@ def split_by_budget(tree, changed, deadline, budget, cannot_run_status):
             records.append(_budget_failure_record(path, ranges, status))
             continue
         try:
+            if estimate is None:
+                raise ToolError("mutation budget has no estimator")
             file_estimate = estimate(tree, path, ranges, baseline_deadline)
         except BaselineDeadlineExceeded:
             status = "mutation: not run, budget expired while timing the related tests"

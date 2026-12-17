@@ -791,7 +791,7 @@ def native_mutation_budget(tmp_path, monkeypatch):
             args = command[command.index("--") + 1:]
             folder = Path(cwd)
             calls.append((args, deadline, folder, mutmut_source_paths(folder), mutmut_test_selection(folder)))
-            if args[:2] == ["python", "-P"] and Path(args[2]).name == "mutmut_forecast.py":
+            if args[:2] == ["python", "-c"] and Path(args[3]).name == "mutmut_forecast.py":
                 return forecast
             return DeadlineResult(killed=False, returncode=0)
 
@@ -822,8 +822,8 @@ class TestNativeMutmutBudget:
         )
         assert len(calls) == 1 + admitted
         forecast_args, _, folder, sources, tests = calls[0]
-        assert forecast_args[:2] == ["python", "-P"]
-        assert Path(forecast_args[2]).name == "mutmut_forecast.py"
+        assert forecast_args[:2] == ["python", "-c"]
+        assert Path(forecast_args[3]).name == "mutmut_forecast.py"
         assert json.loads(forecast_args[-1]) == ["price.x_discount__mutmut_*"]
         assert (folder, sources, tests) == (root, ["price.py"], ["tests/test_price.py"])
         assert result["asks"] == []
@@ -850,8 +850,8 @@ class TestNativeMutmutBudget:
 
         assert len(calls) == 1, "a failed forecast should be the only subprocess call"
         [(args, _, _, _, _)] = calls
-        assert args[:2] == ["python", "-P"]
-        assert Path(args[2]).name == "mutmut_forecast.py"
+        assert args[:2] == ["python", "-c"]
+        assert Path(args[3]).name == "mutmut_forecast.py"
         assert result["mutation_estimates"] == []
         assert len(result["surviving_mutants"]) == 1
         [record] = result["surviving_mutants"]
