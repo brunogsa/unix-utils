@@ -1,21 +1,18 @@
-"""Blackbox CLI tests for the read-plan-tasks dispatcher.
-
-Each plan is written to tmp_path, and each run gets an
-allowlisted environment with a private HOME, so no inherited
-credential or user configuration reaches the plan readers.
-"""
-
+import importlib.util
 import os
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 
-DISPATCHER = Path(__file__).resolve().parents[1] / "read-plan-tasks.py"
-PLAN_READERS = Path(__file__).resolve().parents[1] / "plan_tasks"
-IMPLEMENT_SCRIPTS = Path(__file__).resolve().parents[2] / "skills" / "implement" / "scripts"
+SCRIPTS = Path(__file__).resolve().parents[1]
+CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
+DISPATCHER = CHECKOUT_SCRIPTS / "read-plan-tasks.py"
+PLAN_READERS = CHECKOUT_SCRIPTS / "plan_tasks"
+IMPLEMENT_SCRIPTS = CHECKOUT_SCRIPTS.parent / "skills" / "implement" / "scripts"
 PORTED_SCRIPTS = (
     PLAN_READERS / "check-pr-dag.py",
     PLAN_READERS / "check-pr-task-projection.py",
@@ -83,20 +80,58 @@ DANGLING_PRS = """\
 
 
 @pytest.fixture
-def run_dispatcher(tmp_path, child_process_env):
+def dispatcher_environment(tmp_path, child_process_env):
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
-    environment = child_process_env({
+    return child_process_env({
         "PATH": os.pathsep.join((str(Path(sys.executable).parent), os.defpath)),
         "LC_ALL": "C",
         "HOME": str(home),
     })
+
+
+@pytest.fixture
+def run_dispatcher(tmp_path, dispatcher_environment):
     def run(*args):
         return subprocess.run(
-            [str(DISPATCHER), *args], cwd=tmp_path, env=environment,
+            [str(DISPATCHER), *args], cwd=tmp_path, env=dispatcher_environment,
             stdin=subprocess.DEVNULL, capture_output=True, text=True,
             check=False, timeout=60,
         )
+
+    return run
+
+
+@pytest.fixture
+def dispatch_in_process(tmp_path, dispatcher_environment, monkeypatch, capfd):
+    spec = importlib.util.spec_from_file_location("read-plan-tasks", SCRIPTS / DISPATCHER.name)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    module.__file__ = str(DISPATCHER)
+    monkeypatch.setitem(sys.modules, spec.name, module)
+    spec.loader.exec_module(module)
+
+    def run_child(arguments, *, executable=None):
+        return subprocess.run(
+            arguments, executable=executable, cwd=tmp_path, env=dispatcher_environment,
+            stdin=subprocess.DEVNULL, check=False, timeout=60,
+        )
+
+    def exec_without_replacing_pytest(path, arguments):
+        result = run_child(arguments, executable=path)
+        raise SystemExit(result.returncode)
+
+    monkeypatch.setattr(module, "os", SimpleNamespace(execv=exec_without_replacing_pytest))
+    monkeypatch.setattr(module, "subprocess", SimpleNamespace(run=run_child))
+
+    def run(*args):
+        try:
+            status = module.main(list(args))
+        except SystemExit as exit_error:
+            assert isinstance(exit_error.code, int)
+            status = exit_error.code
+        output = capfd.readouterr()
+        return subprocess.CompletedProcess(args, status, output.out, output.err)
 
     return run
 
@@ -107,21 +142,21 @@ def write_plan(tmp_path, *sections):
     return plan
 
 
-def test_should_print_usage_and_exit_two_when_no_operation_is_named(run_dispatcher):
-    result = run_dispatcher()
+def test_should_print_usage_and_exit_two_when_no_operation_is_named(dispatch_in_process):
+    result = dispatch_in_process()
     assert (result.returncode, result.stdout) == (2, "")
     assert result.stderr == f"usage: read-plan-tasks.py {{{OPERATIONS}}} [arguments...]\n"
 
 
-def test_should_print_usage_and_exit_two_for_an_unknown_operation(run_dispatcher):
-    result = run_dispatcher("pr-dependencies", "plan_widget.md")
+def test_should_print_usage_and_exit_two_for_an_unknown_operation(dispatch_in_process):
+    result = dispatch_in_process("pr-dependencies", "plan_widget.md")
     assert (result.returncode, result.stdout) == (2, "")
     assert result.stderr == f"usage: read-plan-tasks.py {{{OPERATIONS}}} [arguments...]\n"
 
 
-def test_should_forward_an_operations_arguments_and_output(tmp_path, run_dispatcher):
+def test_should_forward_an_operations_arguments_and_output(tmp_path, dispatch_in_process):
     plan = write_plan(tmp_path, VALID_TASKS, VALID_PRS)
-    result = run_dispatcher("pr-tasks", str(plan), "PR-1")
+    result = dispatch_in_process("pr-tasks", str(plan), "PR-1")
     assert (result.returncode, result.stdout, result.stderr) == (0, "1, 2\n", "")
 
 
@@ -203,19 +238,19 @@ def test_should_validate_the_task_graph_then_the_pr_graph_then_their_projection(
     ]
 
 
-def test_should_stop_validating_at_a_task_graph_cycle_before_reading_the_pr_graph(tmp_path, run_dispatcher):
+def test_should_stop_validating_at_a_task_graph_cycle_before_reading_the_pr_graph(tmp_path, dispatch_in_process):
     plan = write_plan(tmp_path, CYCLIC_TASKS, CYCLIC_PRS)
-    result = run_dispatcher("validate", str(plan))
+    result = dispatch_in_process("validate", str(plan))
     assert (result.returncode, result.stdout) == (1, "")
     assert "cyclic task dependency" in result.stderr
     assert "PR" not in result.stderr
 
 
 def test_should_stop_validating_at_a_dangling_pr_reference_before_checking_the_projection(
-    tmp_path, run_dispatcher,
+    tmp_path, dispatch_in_process,
 ):
     plan = write_plan(tmp_path, VALID_TASKS, DANGLING_PRS)
-    result = run_dispatcher("validate", str(plan))
+    result = dispatch_in_process("validate", str(plan))
     assert result.returncode == 1
     assert result.stdout.startswith("OK: 2 task label(s)")
     assert "OK: 1 PR label(s)" not in result.stdout
@@ -242,9 +277,9 @@ def test_should_print_its_usage_line_and_exit_zero_when_asked_for_help_with_a_fl
 
 @pytest.mark.parametrize("gate", ["validate-tasks", "validate-prs"])
 def test_should_not_describe_a_graph_gate_as_checking_only_cycles_since_it_also_rejects_duplicates_and_dangling_references(
-    run_dispatcher, gate
+    dispatch_in_process, gate
 ):
-    result = run_dispatcher("--help")
+    result = dispatch_in_process("--help")
     gate_line = next(line for line in result.stdout.splitlines() if line.startswith(f"  {gate} "))
     assert "cycles" not in gate_line
 

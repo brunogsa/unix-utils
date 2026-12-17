@@ -1,3 +1,4 @@
+import importlib.util
 import os
 import subprocess
 import sys
@@ -6,12 +7,34 @@ from pathlib import Path
 import pytest
 
 
-DISPATCHER = Path(__file__).resolve().parents[2] / "read-plan-tasks.py"
-READER = Path(__file__).resolve().parents[1] / "plan-section.py"
+READERS = Path(__file__).resolve().parents[1]
+CHECKOUT_READERS = READERS.parent if READERS.name == "mutants" else READERS
+DISPATCHER = CHECKOUT_READERS.parent / "read-plan-tasks.py"
+READER = CHECKOUT_READERS / "plan-section.py"
 TEST_ENVIRONMENT = {
     "PATH": os.pathsep.join((str(Path(sys.executable).parent), os.defpath)),
     "LC_ALL": "C",
 }
+
+
+@pytest.fixture
+def read_section_in_process(tmp_path, monkeypatch, capsysbinary):
+    spec = importlib.util.spec_from_file_location("plan-section", READERS / READER.name)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    module.__file__ = str(READER)
+    monkeypatch.setitem(sys.modules, spec.name, module)
+    spec.loader.exec_module(module)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("PATH", TEST_ENVIRONMENT["PATH"])
+    monkeypatch.setenv("LC_ALL", TEST_ENVIRONMENT["LC_ALL"])
+
+    def run(*args):
+        status = module.main(list(map(str, args)))
+        output = capsysbinary.readouterr()
+        return status, output.out, output.err
+
+    return run
 
 
 def read_section(cwd, *args, locale="C"):
@@ -31,13 +54,15 @@ def run_cli(command, cwd, environment):
     return result.returncode, result.stdout, result.stderr
 
 
-def test_should_print_first_section_and_keep_the_earlier_of_two_trailing_dividers(tmp_path):
+def test_should_print_first_section_and_keep_the_earlier_of_two_trailing_dividers(
+    tmp_path, read_section_in_process,
+):
     plan = tmp_path / "plan.md"
     plan.write_bytes(
         b"## PR Breakdown\n\nSingle PR.\n\n---\n \t\n---\t\n \n## PR Breakdown\nSecond.\n"
     )
 
-    assert read_section(tmp_path, plan, "##", "^PR Breakdown[[:space:]]*$") == (
+    assert read_section_in_process(plan, "##", "^PR Breakdown[[:space:]]*$") == (
         0, b"\nSingle PR.\n\n---\n", b""
     )
 
@@ -52,11 +77,11 @@ def test_should_stop_at_next_heading_at_the_same_level_and_keep_subheadings(tmp_
     )
 
 
-def test_should_succeed_quietly_when_the_requested_heading_is_absent(tmp_path):
+def test_should_succeed_quietly_when_the_requested_heading_is_absent(tmp_path, read_section_in_process):
     plan = tmp_path / "plan.md"
     plan.write_bytes(b"## Some Other Section\n\nbody\n")
 
-    assert read_section(tmp_path, plan, "##", "^PR Breakdown[[:space:]]*$") == (0, b"", b"")
+    assert read_section_in_process(plan, "##", "^PR Breakdown[[:space:]]*$") == (0, b"", b"")
 
 
 def test_should_select_a_number_prefix_with_a_literal_dot_and_posix_alternation(tmp_path):
@@ -163,11 +188,11 @@ def test_should_keep_same_level_headings_that_appear_inside_fenced_examples(tmp_
 
 
 @pytest.mark.parametrize("fence", [b"```", b"~~~"], ids=["backticks", "tildes"])
-def test_should_reject_unclosed_fences_with_the_original_opener_line(tmp_path, fence):
+def test_should_reject_unclosed_fences_with_the_original_opener_line(tmp_path, fence, read_section_in_process):
     plan = tmp_path / "plan.md"
     plan.write_bytes(b"## Open Questions\n\n" + fence + b"\nexample\n")
 
-    assert read_section(tmp_path, plan, "##", "^Open Questions[[:space:]]*$") == (
+    assert read_section_in_process(plan, "##", "^Open Questions[[:space:]]*$") == (
         2, b"", f"error: unclosed code fence opened at line 3 in {plan}\n".encode()
     )
 
@@ -224,8 +249,8 @@ def test_should_print_usage_without_section_arguments(tmp_path):
     assert stderr == b"usage: plan-section.py <plan-file> <marker> <heading-pattern>\n"
 
 
-def test_should_explain_the_public_dispatch_command_on_help(tmp_path):
-    status, stdout, stderr = read_section(tmp_path, "--help")
+def test_should_explain_the_public_dispatch_command_on_help(read_section_in_process):
+    status, stdout, stderr = read_section_in_process("--help")
 
     assert (status, stderr) == (0, b"")
     assert b"read-plan-tasks.py section <plan-file> <marker> <heading-pattern>" in stdout

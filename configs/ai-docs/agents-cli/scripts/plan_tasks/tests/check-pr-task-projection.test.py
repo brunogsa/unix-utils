@@ -1,21 +1,13 @@
-"""Blackbox CLI tests for check-pr-task-projection.py.
-
-Fixtures: none on disk except what each test writes to
-tmp_path - every plan is a minimal, hand-built Task Breakdown +
-PR Breakdown pair, small enough that the expected FAIL/OK
-verdict is verifiable by eye.
-
-Usage:
-  pytest scripts/tests/check-pr-task-projection.test.py
-"""
-
+import importlib.util
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).parent.parent / "check-pr-task-projection.py"
+READERS = Path(__file__).resolve().parents[1]
+CHECKOUT_READERS = READERS.parent if READERS.name == "mutants" else READERS
+SCRIPT = CHECKOUT_READERS / "check-pr-task-projection.py"
 
 
 def _write_plan(tmp_path, *, task_body, pr_body):
@@ -38,6 +30,25 @@ def _run(plan_path):
         capture_output=True,
         text=True,
     )
+
+
+@pytest.fixture
+def check_projection(monkeypatch, capsys):
+    spec = importlib.util.spec_from_file_location("check-pr-task-projection", READERS / SCRIPT.name)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    module.__file__ = str(SCRIPT)
+    monkeypatch.setitem(sys.modules, spec.name, module)
+    spec.loader.exec_module(module)
+
+    def run(argument):
+        command = [str(SCRIPT), str(argument)]
+        monkeypatch.setattr(sys, "argv", command)
+        status = module.main()
+        output = capsys.readouterr()
+        return subprocess.CompletedProcess(command, status, output.out, output.err)
+
+    return run
 
 
 HAPPY_TASK_BODY = """\
@@ -137,9 +148,11 @@ def test_should_exit_0_when_every_task_lands_in_its_own_pr_or_an_ancestor_pr(tmp
     assert result.stdout.startswith("OK:")
 
 
-def test_should_exit_0_when_each_pr_is_its_own_heading_and_every_task_lands_in_its_own_or_an_ancestor_pr(tmp_path):
+def test_should_exit_0_when_each_pr_is_its_own_heading_and_every_task_lands_in_its_own_or_an_ancestor_pr(
+    tmp_path, check_projection,
+):
     plan = _write_plan(tmp_path, task_body=HAPPY_TASK_BODY, pr_body=HAPPY_HEADING_PR_BODY)
-    result = _run(plan)
+    result = check_projection(plan)
     assert result.returncode == 0, result.stderr
     assert result.stdout.startswith("OK:")
 
@@ -205,43 +218,43 @@ def test_should_exit_0_when_the_pr_breakdown_reads_the_literal_single_pr_escape(
     assert result.stdout.startswith("OK:")
 
 
-def test_should_report_a_task_claimed_by_no_pr(tmp_path):
+def test_should_report_a_task_claimed_by_no_pr(tmp_path, check_projection):
     # Task 3 is defined in the Task Breakdown but no PR's Tasks
     # list names it - the orphan-task defect (Task 27 belonging
     # to no PR).
     pr_body = "1. **PR-1** - First slice. Tasks: 1, 2. Depends on: none.\n"
     plan = _write_plan(tmp_path, task_body=HAPPY_TASK_BODY, pr_body=pr_body)
-    result = _run(plan)
+    result = check_projection(plan)
     assert result.returncode == 1
     assert "Task 3" in result.stderr
     assert "no PR" in result.stderr
 
 
-def test_should_report_a_task_claimed_by_more_than_one_pr(tmp_path):
+def test_should_report_a_task_claimed_by_more_than_one_pr(tmp_path, check_projection):
     pr_body = (
         "1. **PR-1** - First slice. Tasks: 1, 2. Depends on: none.\n\n"
         "2. **PR-2** - Second slice. Tasks: 2, 3. Depends on: PR-1.\n"
     )
     plan = _write_plan(tmp_path, task_body=HAPPY_TASK_BODY, pr_body=pr_body)
-    result = _run(plan)
+    result = check_projection(plan)
     assert result.returncode == 1
     assert "Task 2" in result.stderr
     assert "PR-1" in result.stderr and "PR-2" in result.stderr
 
 
-def test_should_report_a_pr_entry_naming_a_task_id_the_task_breakdown_does_not_define(tmp_path):
+def test_should_report_a_pr_entry_naming_a_task_id_the_task_breakdown_does_not_define(tmp_path, check_projection):
     pr_body = (
         "1. **PR-1** - First slice. Tasks: 1, 2, 4. Depends on: none.\n\n"
         "2. **PR-2** - Second slice. Tasks: 3. Depends on: PR-1.\n"
     )
     plan = _write_plan(tmp_path, task_body=HAPPY_TASK_BODY, pr_body=pr_body)
-    result = _run(plan)
+    result = check_projection(plan)
     assert result.returncode == 1
     assert "Task 4" in result.stderr
     assert "PR-1" in result.stderr
 
 
-def test_should_report_a_cross_level_task_dependency_landing_in_a_non_ancestor_pr(tmp_path):
+def test_should_report_a_cross_level_task_dependency_landing_in_a_non_ancestor_pr(tmp_path, check_projection):
     # Task 9 (in PR-1) depends on Task 10 (in PR-2); PR-1 has no
     # deps, so PR-2 is neither PR-1 nor its ancestor - the
     # cross-level violation subsuming both the cross-level cycle
@@ -264,7 +277,7 @@ def test_should_report_a_cross_level_task_dependency_landing_in_a_non_ancestor_p
         "2. **PR-2** - Second slice. Tasks: 10. Depends on: none.\n"
     )
     plan = _write_plan(tmp_path, task_body=task_body, pr_body=pr_body)
-    result = _run(plan)
+    result = check_projection(plan)
     assert result.returncode == 1
     assert "Task 9" in result.stderr
     assert "Task 10" in result.stderr
@@ -368,7 +381,9 @@ def test_should_exit_0_when_a_clarify_task_is_claimed_by_no_pr(tmp_path):
     assert result.stdout.startswith("OK:")
 
 
-def test_should_report_a_pr_that_lists_a_clarify_task_because_a_clarify_task_has_no_commit(tmp_path):
+def test_should_report_a_pr_that_lists_a_clarify_task_because_a_clarify_task_has_no_commit(
+    tmp_path, check_projection,
+):
     pr_body = (
         "### PR-1. First slice\n\n"
         "**Tasks**: 1, 2\n\n"
@@ -378,7 +393,7 @@ def test_should_report_a_pr_that_lists_a_clarify_task_because_a_clarify_task_has
         "**Depends on**: PR-1\n"
     )
     plan = _write_plan(tmp_path, task_body=CLARIFY_TASK_BODY, pr_body=pr_body)
-    result = _run(plan)
+    result = check_projection(plan)
     assert result.returncode == 1
     assert "PR-1" in result.stderr
     assert "Task 2" in result.stderr
@@ -429,11 +444,13 @@ GATE_PR_BODY_WITHOUT_THE_GATE = (
 )
 
 
-def test_should_exit_0_when_a_gate_task_is_claimed_by_no_pr_and_a_code_task_in_a_pr_with_no_ancestor_depends_on_it(tmp_path):
+def test_should_exit_0_when_a_gate_task_is_claimed_by_no_pr_and_a_code_task_in_a_pr_with_no_ancestor_depends_on_it(
+    tmp_path, check_projection,
+):
     # A gate task runs before the PR it guards merges, outside
     # the PR graph, so PR-2 needs no dependency edge toward it.
     plan = _write_plan(tmp_path, task_body=GATE_TASK_BODY, pr_body=GATE_PR_BODY_WITHOUT_THE_GATE)
-    result = _run(plan)
+    result = check_projection(plan)
     assert result.returncode == 0, result.stderr
     assert result.stdout.startswith("OK:")
 
@@ -533,12 +550,8 @@ def test_should_report_a_task_claimed_by_no_pr_when_its_heading_lacks_the_direct
 
 
 @pytest.mark.parametrize("flag", ["--help", "-h"])
-def test_should_print_its_usage_and_exit_0_when_asked_for_help_with_a_flag(flag):
-    result = subprocess.run(
-        [sys.executable, str(SCRIPT), flag],
-        capture_output=True,
-        text=True,
-    )
+def test_should_print_its_usage_and_exit_0_when_asked_for_help_with_a_flag(flag, check_projection):
+    result = check_projection(flag)
     assert result.returncode == 0
     assert result.stderr == ""
     assert "check-pr-task-projection.py <plan-file>" in result.stdout.split("Usage:")[1]
