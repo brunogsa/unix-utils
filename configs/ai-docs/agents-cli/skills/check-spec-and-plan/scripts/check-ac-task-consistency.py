@@ -24,7 +24,10 @@ stdout: one `OK: ...` line on a consistent plan, naming what
         was checked
 stderr: one `line <n>: T<k> lacks UTAC-<m>` (or DTAC-<m>) per
         citation mismatch, where <n> is the criterion entry's
-        heading line, or a diagnostic
+        heading line, or a diagnostic; one `line <n>: PR-<k>
+        **Covers** lists ... / omits ...` per PR whose coverage
+        list differs from the criteria its tasks' test leaves and
+        review checks cover, where <n> is that list's line
 exit: 0 consistent; 1 at least one mismatch; 2 usage error, or
       a section that is absent or holds no criterion entry
 """
@@ -42,6 +45,11 @@ PLAN_TASKS_SCRIPTS = SCRIPT_DIR.parents[2] / "scripts" / "plan_tasks"
 CRITERIA_SECTION = "Testable Acceptance Criteria"
 CRITERIA_HEADING = re.compile(rf"^## {CRITERIA_SECTION}[ \t]*$")
 TASKS_HEADING = re.compile(r"^## Task Breakdown[ \t]*$")
+PR_BREAKDOWN_HEADING = re.compile(r"^## PR Breakdown[ \t]*$")
+PR_ENTRY_HEADING = re.compile(r"^### (PR-\d+)\.")
+PR_COVERS_LINE = re.compile(r"^\*\*Covers\*\*:(.*)$")
+TASK_LINK = re.compile(r"\[Task (\d+)\]")
+REVIEW_CHECK_TAG = re.compile(r"\((T\d+)\)")
 
 # A load failure exits 2, the same as any other diagnostic here.
 # The extractor is loaded by path because its hyphenated name
@@ -50,6 +58,7 @@ try:
     sys.path.insert(0, str(PLAN_TASKS_SCRIPTS))
     criterion_grammar = importlib.import_module("criterion_grammar")
     plan_criteria = importlib.import_module("plan_criteria")
+    pr_criteria = importlib.import_module("pr_criteria")
     DESIGN_TESTS = runpy.run_path(str(PLAN_TASKS_SCRIPTS / "extract-design-tests.py"))
 except Exception as error:
     print(
@@ -109,6 +118,73 @@ def find_token_mismatches(row, *, task_token, headings, declared):
     return [f"line {line}: {task_token} lacks {ac}" for ac in missing], len(row.acs)
 
 
+def read_task_coverage(rows, entries):
+    """{task number: criterion ids its test leaves and review
+    checks cover}, read from the criterion trees."""
+    coverage = {}
+    for row in rows:
+        for task_token in row.task_tokens:
+            coverage.setdefault(int(task_token[1:]), set()).update(row.acs)
+    for entry in entries:
+        for proof in entry.proofs:
+            if not proof.review_check:
+                continue
+            for tag in REVIEW_CHECK_TAG.findall(proof.text):
+                coverage.setdefault(int(tag[1:]), set()).add(entry.id)
+    return coverage
+
+
+def read_pr_coverage_lines(lines):
+    """{PR label: (line number, criterion ids)} for each PR entry's
+    `**Covers**:` line. An entry with no such line maps to its
+    heading line and no ids."""
+    coverage = {}
+    label = None
+    in_breakdown = False
+    for number, text in plan_criteria.read_unfenced_lines(lines):
+        if plan_criteria.SECTION_END.match(text):
+            in_breakdown = bool(PR_BREAKDOWN_HEADING.match(text))
+            label = None
+            continue
+        heading = PR_ENTRY_HEADING.match(text)
+        if in_breakdown and heading:
+            label = heading.group(1)
+            coverage[label] = (number, set())
+        covers = PR_COVERS_LINE.match(text)
+        if in_breakdown and label and covers:
+            coverage[label] = (number, set(criterion_grammar.CRITERION_ID.findall(covers.group(1))))
+    return coverage
+
+
+def find_pr_list_mismatches(plan, lines, *, task_coverage):
+    """Every PR whose `**Covers**:` list differs from the criteria
+    its listed tasks' tests cover, plus the count of PRs checked.
+    A `Single PR.` plan holds no list and checks none."""
+    try:
+        breakdown = pr_criteria.PR_BREAKDOWN["read_pr_breakdown"](plan)
+    except pr_criteria.PR_BREAKDOWN["PlanSectionError"] as error:
+        exit_with_usage_error(f"cannot read the PR Breakdown of {plan}: {error.message}")
+    if breakdown.is_trivial:
+        return [], 0
+
+    listed_by_label = read_pr_coverage_lines(lines)
+    mismatches = []
+    for pr in breakdown.entries:
+        tasks = [int(number) for number in TASK_LINK.findall(pr.tasks)]
+        expected = set().union(*(task_coverage.get(task, set()) for task in tasks))
+        line, listed = listed_by_label.get(pr.label, (0, set()))
+        extra = pr_criteria.sorted_criteria(listed - expected)
+        missing = pr_criteria.sorted_criteria(expected - listed)
+        parts = []
+        if extra:
+            parts.append(f"lists {', '.join(extra)} that its tasks' tests do not cover")
+        if missing:
+            parts.append(f"omits {', '.join(missing)} that they cover")
+        if parts:
+            mismatches.append(f"line {line}: {pr.label} **Covers** {'; '.join(parts)}")
+    return mismatches, len(breakdown.entries)
+
+
 def main():
     if len(sys.argv) != 2:
         print(
@@ -142,6 +218,9 @@ def main():
     rows = read_annotation_rows(plan)
     headings, declared = plan_criteria.read_task_details(lines)
     mismatches, checked = find_citation_mismatches(rows, headings, declared)
+    task_coverage = read_task_coverage(rows, criterion_grammar.read_entries(text, CRITERIA_SECTION))
+    pr_mismatches, pr_checked = find_pr_list_mismatches(plan, lines, task_coverage=task_coverage)
+    mismatches += pr_mismatches
 
     if mismatches:
         for mismatch in mismatches:
@@ -150,7 +229,9 @@ def main():
 
     print(
         f"OK: {len(rows)} test leaves, {checked} task-criterion citations "
-        f"checked; every cited criterion is declared by its task."
+        f"checked; every cited criterion is declared by its task. "
+        f"{pr_checked} PR coverage lists checked, each equal to the "
+        f"criteria its tasks' tests cover."
     )
 
 
