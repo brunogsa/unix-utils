@@ -12,8 +12,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-from child_process_env import with_coverage_collector_variables
-
 SKILL_DIR = Path(__file__).resolve().parent.parent.parent
 LATERAL_SESSION = SKILL_DIR / "scripts" / "lateral-session.py"
 REFUSAL_PREFIX = "lateral-session: refused"
@@ -89,14 +87,14 @@ class Fakes:
 def child_env(*, home, fakes, socket_dir, nested_dir):
     """An allowlisted child environment with no TMUX and no
     agent vendor marker; tests add what each case needs."""
-    return with_coverage_collector_variables({
+    return {
         "PATH": os.pathsep.join([str(fakes.bin_dir), "/usr/bin", "/bin"]),
         "HOME": str(home),
         "TMUX_STUB_LOG": str(fakes.tmux_log),
         "AGENT_STUB_DIR": str(fakes.agent_dir),
         "TMUX_TMPDIR": str(socket_dir),
         "AGENT_CLI_NESTED_DIR": str(nested_dir),
-    })
+    }
 
 
 def run_lateral(*arguments, env, script=LATERAL_SESSION, timeout=30):

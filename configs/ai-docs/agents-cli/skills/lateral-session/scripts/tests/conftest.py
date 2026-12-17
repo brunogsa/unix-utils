@@ -16,13 +16,18 @@ def fakes(tmp_path):
 
 
 @pytest.fixture
-def outside_tmux_env(tmp_path, fakes):
+def outside_tmux_env(tmp_path, fakes, child_process_env):
     """The child environment with TMUX unset, a private HOME, an
     empty TMUX_TMPDIR and an empty nested-vendor dir."""
     for name in ("home", "no-tmux-server", "nested"):
         (tmp_path / name).mkdir()
-    return child_env(home=tmp_path / "home", fakes=fakes,
-                     socket_dir=tmp_path / "no-tmux-server", nested_dir=tmp_path / "nested")
+    private_env = child_env(
+        home=tmp_path / "home",
+        fakes=fakes,
+        socket_dir=tmp_path / "no-tmux-server",
+        nested_dir=tmp_path / "nested",
+    )
+    return child_process_env(private_env)
 
 
 @pytest.fixture
