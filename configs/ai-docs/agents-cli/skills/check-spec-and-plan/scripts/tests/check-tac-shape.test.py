@@ -150,6 +150,68 @@ def test_should_fail_naming_the_criterion_when_it_has_no_title(run_gate):
     assert_fails_naming(result, "UTAC-3", "lacks its title")
 
 
+EARS_RULE_POINTER = "spec-acceptance-criteria.md"
+NOT_EARS = 'title is not an EARS sentence (no "shall")'
+
+
+@pytest.mark.parametrize(
+    ("criterion_id", "doc"),
+    [("UTAC-3", spec_doc), ("DTAC-3", plan_doc)],
+    ids=["user criterion in a spec", "delivery criterion in a plan"],
+)
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Merged offer listing",
+        "When two contracts overlap, the system Shall list one merged offer",
+        "When two contracts overlap, the system shallowly lists one merged offer",
+    ],
+    ids=["a noun phrase", "a capitalized Shall", "shall only inside a longer word"],
+)
+def test_should_fail_naming_the_criterion_and_the_ears_rule_when_its_title_lacks_the_whole_lowercase_word_shall(
+    run_gate, criterion_id, doc, title
+):
+    result = run_gate(doc(criterion(criterion_id, title=title)))
+
+    assert_fails_naming(result, criterion_id, NOT_EARS, EARS_RULE_POINTER, "EARS titles")
+
+
+def test_should_fail_a_title_without_shall_even_when_its_automated_tests_and_proofs_say_shall(run_gate):
+    tests_block = (
+        "**Automated tests**\n\n"
+        "- `skills/offers/tests/merge.test.ts`\n"
+        '  - `it("the system shall list one merged offer")`\n'
+    )
+    proof = "- Sync run over two contracts (step 4 of 7): the system shall merge them end to end."
+    entry = criterion("UTAC-3", title="Merged offer listing", proofs=(proof,))
+    result = run_gate(spec_doc(entry.replace("**Proofs**", tests_block + "\n**Proofs**")))
+
+    assert_fails_naming(result, "UTAC-3", NOT_EARS)
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "The offer list shall show one merged offer per school",
+        "If the two contracts conflict, then the sync shall keep the newer one",
+        "While a sync runs, the offer list shall show the previous merge",
+        "Where offer merging is enabled, the sync shall list one merged offer",
+    ],
+    ids=["ubiquitous", "unwanted behaviour", "state-driven", "optional feature"],
+)
+def test_should_pass_a_title_written_in_each_ears_pattern(run_gate, title):
+    result = run_gate(spec_doc(criterion("UTAC-1", title=title)))
+
+    assert (result.returncode, result.stdout) == (0, "")
+
+
+def test_should_not_read_a_criterion_heading_inside_a_code_fence_as_a_title(run_gate):
+    fenced = "```markdown\n### UTAC-9: Merged offer listing\n```\n"
+    result = run_gate(spec_doc(criterion("UTAC-1"), fenced))
+
+    assert (result.returncode, result.stdout) == (0, "")
+
+
 def test_should_fail_naming_the_criterion_when_its_scenario_is_not_collapsed(run_gate):
     result = run_gate(spec_doc(criterion("UTAC-4", is_collapsed=False)))
 
