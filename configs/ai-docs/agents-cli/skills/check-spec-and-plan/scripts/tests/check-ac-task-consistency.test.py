@@ -301,27 +301,26 @@ def test_exits_two_when_the_plan_has_no_task_breakdown_section(tmp_path, _run):
     assert "Task Breakdown" in result.stderr
 
 
-def test_exits_two_when_a_backtick_fence_is_left_open_at_eof(tmp_path, _run):
-    plan = _write_plan(tmp_path, trailer="```\nunclosed\n")
+@pytest.mark.parametrize(
+    ("trailer", "diagnostic_prefix"),
+    [
+        pytest.param("```\nunclosed\n", "", id="backtick-fence-left-open-at-eof"),
+        pytest.param(
+            "```\nfenced example\n```\u00a0\n",
+            "error: cannot read the test leaves of {plan}: ",
+            id="test-leaf-reader-cannot-close-fence",
+        ),
+    ],
+)
+def test_exits_two_reporting_an_unclosed_code_fence(tmp_path, _run, trailer, diagnostic_prefix):
+    plan = _write_plan(tmp_path, trailer=trailer)
 
     result = _run(str(plan))
 
     assert result.returncode == 2
     fence_line = _line_of(plan, "```")
-    assert result.stderr == f"error: unclosed code fence opened at line {fence_line} in {plan}\n"
-
-
-def test_reports_a_fence_the_test_leaf_reader_cannot_close(tmp_path, _run):
-    plan = _write_plan(tmp_path, trailer="```\nfenced example\n```\u00a0\n")
-
-    result = _run(str(plan))
-
-    assert result.returncode == 2
-    fence_line = _line_of(plan, "```")
-    assert result.stderr == (
-        f"error: cannot read the test leaves of {plan}: "
-        f"error: unclosed code fence opened at line {fence_line} in {plan}\n"
-    )
+    fence_error = f"error: unclosed code fence opened at line {fence_line} in {plan}\n"
+    assert result.stderr == diagnostic_prefix.format(plan=plan) + fence_error
 
 
 def test_reports_when_awk_is_unavailable_to_read_the_pr_breakdown(tmp_path, _run, monkeypatch):
