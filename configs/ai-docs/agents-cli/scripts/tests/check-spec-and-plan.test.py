@@ -23,17 +23,19 @@ def planning_cli():
     return module
 
 
-def test_should_check_a_plan_with_or_without_its_spec(tmp_path):
+def test_should_check_a_plan_with_or_without_its_spec(planning_cli, tmp_path, monkeypatch, capsys):
     plan = FIXTURES / "plan_clarify.md"
     spec = FIXTURES / "spec_widget.md"
+    monkeypatch.setattr(planning_cli, "__file__", str(COVERAGE))
     for documents in ((plan,), (plan, spec)):
-        result = subprocess.run([COVERAGE, "coverage", *documents], capture_output=True, text=True)
-        assert result.returncode == 0, result.stderr
+        monkeypatch.setattr(sys, "argv", [str(COVERAGE), "coverage", *map(str, documents)])
+        assert planning_cli.main() == 0
     changed = tmp_path / spec.name
     changed.write_text(spec.read_text().replace("### UTAC-3:", "### UTAC-4:"))
     result = subprocess.run([COVERAGE, "coverage", plan, changed], capture_output=True, text=True)
     assert result.returncode == 1
     assert "UTAC-4" in result.stdout + result.stderr
+    assert capsys.readouterr().err == ""
 
 
 def test_should_check_criterion_coverage_on_a_plan_alone_with_the_coverage_command(tmp_path):
@@ -67,14 +69,17 @@ def test_should_report_both_checks_when_one_cannot_run(tmp_path):
     assert "check-ac-coverage.py" in result.stderr
 
 
-def test_should_report_the_required_plan_argument_when_coverage_has_no_documents(planning_cli, monkeypatch, capsys):
-    monkeypatch.setattr(sys, "argv", [COVERAGE.name, "coverage"])
+@pytest.mark.parametrize("documents", [[], ["plan.md", "spec.md", "extra.md"]])
+def test_should_reject_coverage_without_one_plan_and_at_most_one_spec(
+    planning_cli, monkeypatch, capsys, documents,
+):
+    monkeypatch.setattr(sys, "argv", [COVERAGE.name, "coverage", *documents])
 
     with pytest.raises(SystemExit) as exited:
         planning_cli.main()
 
     assert exited.value.code == 2
-    assert "coverage requires PLAN [SPEC]" in capsys.readouterr().err
+    assert capsys.readouterr().err.splitlines()[-1].endswith(": error: coverage requires PLAN [SPEC]")
 
 
 def test_should_report_the_missing_document_path_when_checking_coverage(planning_cli, tmp_path, monkeypatch, capsys):
