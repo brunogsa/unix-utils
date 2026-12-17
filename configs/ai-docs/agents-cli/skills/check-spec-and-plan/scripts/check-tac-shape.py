@@ -15,6 +15,8 @@ DOC_KIND = re.compile(r"^# (Plan|Spec)\b")
 PLAN_ONLY_HEADER = re.compile(r"^Spec:[ \t]*N/A\b", re.MULTILINE)
 CRITERION_CAP = 64
 SCENARIO_WORDS = ("given", "when", "then")
+EARS_KEYWORD = re.compile(r"\bshall\b")
+EARS_RULE = "skills/spec-authoring-standards/references/spec-acceptance-criteria.md 'EARS titles'"
 
 
 def print_help():
@@ -23,7 +25,8 @@ def print_help():
 Usage:
   check-tac-shape.py <doc>
 
-Each UTAC or DTAC entry needs a title, a collapsed Given, When and Then,
+Each UTAC or DTAC entry needs an EARS title holding the word "shall",
+a collapsed Given, When and Then,
 and a Proofs tree whose every leaf names a step from 1 to 7 and a why.
 An after-deploy leaf sits at step 7 and names who checks and when.
 A spec declares no DTAC, and no criterion number is declared twice.
@@ -119,6 +122,8 @@ def list_entry_problems(entry, block, doc_kind):
         problems.append("a spec declares no delivery criterion")
     if not entry.title:
         problems.append("lacks its title")
+    elif not EARS_KEYWORD.search(entry.title):
+        problems.append(f'title is not an EARS sentence (no "shall"); see {EARS_RULE}')
     if not any(line.strip() == "<details>" for line in block):
         problems.append("scenario is not collapsed in a details block")
     problems += [f"lacks its {word.capitalize()}" for word in SCENARIO_WORDS if not getattr(entry.scenario, word)]
