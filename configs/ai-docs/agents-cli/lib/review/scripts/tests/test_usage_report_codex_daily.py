@@ -1,14 +1,18 @@
 import json
+import os
 import runpy
 import sqlite3
 import sys
 from datetime import datetime
 from pathlib import Path
 
+import pytest
+
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
+from usage_report_codex import CodexLayoutError
 from usage_report_codex_daily import codex_days
-from usage_report_codex_rollouts import projection_messages
+from usage_report_codex_rollouts import projection_messages, read_rollout, scan_rollouts
 from usage_report_codex_skills import explicit_skill_loads
 
 DAY = "2026-11-29"
@@ -34,6 +38,7 @@ def write_rollout(root, name, rows):
     root.mkdir(parents=True, exist_ok=True)
     path = root / f"rollout-{name}.jsonl"
     path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    return path
 
 
 def read_days(sessions, skills=None):
@@ -260,6 +265,148 @@ def test_tracks_unpriced_tokens_by_subagent_role(tmp_path):
     ])
     row = read_days(sessions)[DAY]
     assert row["by_subagent_type"]["reviewer"]["unpriced_tokens"] == 190
+
+
+@pytest.fixture
+def rollout_with_partial_tail(tmp_path):
+    start = DAY + "T13:00:00"
+    path = write_rollout(tmp_path, "partial", [
+        record(start, "session_meta", id="main"),
+        response(start, "completed", total=19, cumulative=19),
+    ])
+    with path.open("a") as stream:
+        stream.write('{"timestamp":')
+    return path
+
+
+def test_rejects_an_incomplete_rollout_tail_by_default(rollout_with_partial_tail):
+    with pytest.raises(CodexLayoutError, match="last rollout record is incomplete") as error:
+        read_rollout(rollout_with_partial_tail)
+
+    assert str(rollout_with_partial_tail) in str(error.value)
+
+
+def test_live_rollout_preserves_complete_usage_before_an_incomplete_tail(rollout_with_partial_tail):
+    rollout = read_rollout(rollout_with_partial_tail, allow_incomplete_tail=True)
+
+    assert rollout.has_incomplete_tail
+    assert [usage.tokens["total_tokens"] for usage in rollout.usage] == [190]
+
+
+def test_keeps_a_child_without_a_role_in_subagent_totals(tmp_path):
+    sessions = tmp_path / "sessions"
+    start = DAY + "T13:00:00"
+    write_rollout(sessions, "child", [
+        record(start, "session_meta", id="child",
+               source={"subagent": {"thread_spawn": {"parent_thread_id": "main"}}}),
+        record(start, "turn_context", turn_id="turn", model="unlisted-model"),
+        response(start, "child-response", total=17, cumulative=17),
+    ])
+
+    row = read_days(sessions)[DAY]
+    assert row["by_subagent_type"]["unknown"]["unpriced_tokens"] == 170
+
+
+def test_uses_explicit_ordinals_to_exclude_inherited_usage(tmp_path):
+    start = DAY + "T13:00:00"
+    path = write_rollout(tmp_path, "child", [
+        record(start, "session_meta", id="child", subagent_history_start_ordinal=8),
+        response(start, "inherited", total=13, cumulative=13) | {"ordinal": 7},
+        response(start, "child-response", total=17, cumulative=17) | {"ordinal": 8},
+    ])
+
+    assert [usage.tokens["total_tokens"] for usage in read_rollout(path).usage] == [170]
+
+
+def test_deduplicates_replayed_legacy_usage_with_the_same_cumulative_counters(tmp_path):
+    start = DAY + "T13:00:00"
+    replayed = record(start, "event_msg", type="token_count", info={
+        "last_token_usage": token_values(13), "total_token_usage": token_values(13),
+    })
+    path = write_rollout(tmp_path, "legacy", [
+        record(start, "session_meta", id="main"),
+        record(start, "event_msg", type="task_started", turn_id="legacy-turn"),
+        record(start, "turn_context", model="gpt-6.2-sol"),
+        replayed, replayed,
+        record(start, "event_msg", type="token_count", info={
+            "last_token_usage": token_values(29), "total_token_usage": token_values(42),
+        }),
+    ])
+
+    assert [(usage.turn, usage.model, usage.tokens["total_tokens"])
+            for usage in read_rollout(path).usage] == [
+        ("legacy-turn", "gpt-6.2-sol", 130),
+        ("legacy-turn", "gpt-6.2-sol", 290),
+    ]
+
+
+def test_usage_prefers_its_explicit_turn_and_defaults_to_the_active_turn(tmp_path):
+    start = DAY + "T13:00:00"
+    path = write_rollout(tmp_path, "modern", [
+        record(start, "session_meta", id="main"),
+        record(start, "turn_context", turn_id="turn", model="gpt-6.2-sol"),
+        record(start, "turn_context", turn_id="active-turn", model="gpt-6.2-astra"),
+        response(start, "explicit", total=13, cumulative=13),
+        record(start, "token_usage_record", response_id="implicit",
+               usage=token_values(17), thread_token_usage=token_values(30)),
+    ])
+
+    assert [(usage.turn, usage.model) for usage in read_rollout(path).usage] == [
+        ("turn", "gpt-6.2-sol"), ("active-turn", "gpt-6.2-astra"),
+    ]
+
+
+def test_reports_cumulative_counter_drift_after_a_later_check_passes(tmp_path):
+    sessions = tmp_path / "sessions"
+    start = DAY + "T13:00:00"
+    write_rollout(sessions, "main", [
+        record(start, "session_meta", id="main"),
+        record(start, "turn_context", turn_id="turn", model="gpt-6.2-sol"),
+        response(start, "first", total=13, cumulative=13),
+        response(start, "mismatch", total=17, cumulative=31),
+        response(start, "match", total=19, cumulative=50),
+    ])
+
+    assert read_days(sessions)[DAY]["validation"] == {
+        "status": "drift", "checked": 2, "drift": 1,
+    }
+
+
+def test_counts_experiment_markers_from_assistant_text_only(tmp_path):
+    sessions = tmp_path / "sessions"
+    start = DAY + "T13:00:00"
+    write_rollout(sessions, "main", [
+        record(start, "session_meta", id="main"),
+        record(start, "turn_context", turn_id="turn", model="gpt-6.2-sol"),
+        record(start, "response_item", type="message", role="user", content=[
+            {"type": "input_text", "text": "[ABTest] experiment=review-method arm=B pr=24"},
+        ]),
+        record(start, "response_item", type="message", role="assistant", content=[
+            {"type": "output_text", "text": "[ABTest] experiment=review-method arm=A pr=24"},
+        ]),
+        response(start, "trial", total=13, cumulative=13),
+    ])
+
+    experiment = read_days(sessions)[DAY]["ab_tests"]["review-method"]
+    assert set(experiment) == {"A"}
+    assert experiment["A"]["trials"] == 1
+
+
+def test_retains_usage_from_a_rollout_modified_at_the_cutoff(tmp_path):
+    sessions = tmp_path / "sessions"
+    start = DAY + "T13:00:00"
+    path = write_rollout(sessions, "main", [
+        record(start, "session_meta", id="main"),
+        response(start, "first", total=13, cumulative=13),
+    ])
+    cutoff = int(datetime.fromisoformat(start).timestamp())
+    os.utime(path, (cutoff, cutoff))
+
+    rollouts, first_day, problems, _ = scan_rollouts(sessions, cutoff)
+
+    assert not problems
+    assert first_day == DAY
+    assert [usage.tokens["total_tokens"] for usage in rollouts["main"].usage] == [130]
 
 
 def test_closed_day_command_records_codex_only_and_preserves_it_after_pruning(tmp_path, monkeypatch):
