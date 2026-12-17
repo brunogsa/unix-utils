@@ -11,12 +11,16 @@ USAGE = "usage: check-section-limits.py <doc>"
 
 EXECUTIVE_SUMMARY = "Executive Summary"
 BACKGROUND = "Background and Context"
-BULLET_SECTIONS = (
-    "Goals and Success Metrics / KPIs",
-    "Glossary",
-    "User Stories",
-    "Non-Functional and Technical Requirements",
-)
+GOALS = "Goals and Success Metrics / KPIs"
+GLOSSARY = "Glossary"
+USER_STORIES = "User Stories"
+REQUIREMENTS = "Non-Functional and Technical Requirements"
+
+PARAGRAPH_COUNT = 4
+SENTENCE_LIMIT = 4
+BACKGROUND_WORD_LIMIT = 512
+BULLET_LIMITS = {GOALS: 4, GLOSSARY: 8, USER_STORIES: 8, REQUIREMENTS: 8}
+SENTENCE_LIMITED_BULLET_SECTIONS = (GOALS, GLOSSARY)
 
 SECTION_HEADING = re.compile(r"^## (?P<name>.*?)[ \t]*$")
 ANY_TOP_HEADING = re.compile(r"^#{1,2} ")
@@ -25,6 +29,7 @@ HTML_COMMENT_LINE = re.compile(r"^[ \t]*<!--.*-->[ \t]*$")
 SEPARATOR_LINE = re.compile(r"^---[ \t]*$")
 TOP_LEVEL_BULLET = re.compile(r"^- ")
 CODE_SPAN = re.compile(r"`[^`]*`")
+ABBREVIATION = re.compile(r"\b(?:e\.g|i\.e)\.")
 SENTENCE_END = re.compile(r"[.?!][)\"'*_`]*(?=\s|$)")
 
 
@@ -52,11 +57,14 @@ def main(args):
     if len(args) != 1:
         print(USAGE, file=sys.stderr)
         return 2
-    text = Path(args[0]).read_text(encoding="utf-8")
-    sections = read_sections(text)
-    for line in measure_sections(sections):
+    path = args[0]
+    text = Path(path).read_text(encoding="utf-8")
+    measured, problems = measure_sections(read_sections(text))
+    for line in measured:
         print(line)
-    return 0
+    for problem in problems:
+        print(f"{path}: {problem}")
+    return 1 if problems else 0
 
 
 def read_sections(text):
@@ -79,21 +87,56 @@ def read_sections(text):
 
 
 def measure_sections(sections):
+    """Return (measured lines, problems) over the limited sections the
+    document has; a missing section is left to the sections gate."""
+    checks = [(EXECUTIVE_SUMMARY, check_executive_summary), (BACKGROUND, check_background)]
+    checks += [(name, check_bullets) for name in BULLET_LIMITS]
     measured = []
-    if EXECUTIVE_SUMMARY in sections:
-        measured.append(describe_paragraphs(sections[EXECUTIVE_SUMMARY]))
-    if BACKGROUND in sections:
-        measured.append(f"{BACKGROUND}: {count_words(sections[BACKGROUND])} words")
-    for name in BULLET_SECTIONS:
+    problems = []
+    for name, check in checks:
         if name in sections:
-            measured.append(f"{name}: {len(list_bullets(sections[name]))} bullets")
-    return measured
+            section_measured, section_problems = check(name, sections[name])
+            measured.append(section_measured)
+            problems += section_problems
+    return measured, problems
 
 
-def describe_paragraphs(lines):
+def check_executive_summary(name, lines):
     paragraphs = list_paragraphs(lines)
-    sentence_counts = ", ".join(str(count_sentences(paragraph)) for paragraph in paragraphs)
-    return f"{EXECUTIVE_SUMMARY}: {len(paragraphs)} paragraphs, sentences per paragraph {sentence_counts}"
+    sentence_counts = [count_sentences(paragraph) for paragraph in paragraphs]
+    measured = f"{name}: {len(paragraphs)} paragraphs, sentences per paragraph {', '.join(map(str, sentence_counts))}"
+    problems = []
+    if len(paragraphs) != PARAGRAPH_COUNT:
+        problems.append(f"{name}: {len(paragraphs)} paragraphs, must be exactly {PARAGRAPH_COUNT}")
+    problems += list_long_entry_problems(name, sentence_counts)
+    return measured, problems
+
+
+def check_background(name, lines):
+    words = count_words(lines)
+    problems = []
+    if words > BACKGROUND_WORD_LIMIT:
+        problems.append(f"{name}: {words} words, at most {BACKGROUND_WORD_LIMIT} allowed")
+    return f"{name}: {words} words", problems
+
+
+def check_bullets(name, lines):
+    entries = list_bullet_entries(lines)
+    limit = BULLET_LIMITS[name]
+    problems = []
+    if len(entries) > limit:
+        problems.append(f"{name}: {len(entries)} bullets, at most {limit} allowed")
+    if name in SENTENCE_LIMITED_BULLET_SECTIONS:
+        problems += list_long_entry_problems(name, [count_sentences(entry) for entry in entries])
+    return f"{name}: {len(entries)} bullets", problems
+
+
+def list_long_entry_problems(name, sentence_counts):
+    return [
+        f"{name}: {count} sentences in one entry, at most {SENTENCE_LIMIT} allowed"
+        for count in sentence_counts
+        if count > SENTENCE_LIMIT
+    ]
 
 
 def list_shown_lines(lines):
@@ -126,14 +169,22 @@ def list_paragraphs(lines):
     return paragraphs
 
 
-def list_bullets(lines):
-    return [line for line in list_unfenced_lines(lines) if TOP_LEVEL_BULLET.match(line)]
+def list_bullet_entries(lines):
+    """Return each top-level bullet's text with its continuation and
+    sub-bullet lines joined on."""
+    entries = []
+    for line in list_unfenced_lines(lines):
+        if TOP_LEVEL_BULLET.match(line):
+            entries.append(line[2:].strip())
+        elif line.strip() and entries:
+            entries[-1] += " " + line.strip()
+    return entries
 
 
 def count_sentences(text):
     """A sentence ends at `.`, `?` or `!` plus any closers, before a
     space or the end; an unended tail counts as one more."""
-    prose = CODE_SPAN.sub("x", text)
+    prose = ABBREVIATION.sub("x", CODE_SPAN.sub("x", text))
     ends = list(SENTENCE_END.finditer(prose))
     tail = prose[ends[-1].end():] if ends else prose
     return len(ends) + (1 if tail.strip() else 0)
