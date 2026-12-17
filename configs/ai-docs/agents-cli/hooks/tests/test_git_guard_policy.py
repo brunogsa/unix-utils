@@ -2,6 +2,7 @@ import importlib.util
 import io
 import json
 import sys
+from importlib import import_module
 from pathlib import Path
 
 import pytest
@@ -48,3 +49,23 @@ def test_isolated_inspection_delegates_to_review_policy(guard, monkeypatch, tmp_
 
     with pytest.raises(guard.Blocked, match="isolated review denied"):
         guard.check_standalone(segment=segment, base_dir=str(tmp_path), vendor="claude")
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ("git status && git log --oneline", [["git", "status"], ["git", "log", "--oneline"]]),
+        ('git log --grep "two words"', [["git", "log", "--grep", "two words"]]),
+        ("git status && printf done", None),
+        ("git status | git diff", None),
+        ("git status; git diff", None),
+        ("LANG=C git status", None),
+    ],
+)
+def test_git_chain_requires_only_literal_git_steps(monkeypatch, command, expected):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1]))
+    shell = import_module("lib.git_guard_shell")
+    statements = shell.get_statements(command)
+
+    assert statements is not None
+    assert shell.chain_words(statements, command.encode()) == expected
