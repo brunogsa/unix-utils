@@ -140,3 +140,71 @@ def test_never_red_evidence_denies_a_commit_that_stages_production_code(hook, tm
     assert result is not None
     assert str(evidence) in result
     assert "stages parser.py, which is no test file" in result
+
+
+@pytest.fixture
+def screen_commit(hook, tmp_path, monkeypatch, capsys):
+    def screen(records, transcript_key, **payload_fields):
+        transcript = tmp_path / "agent.jsonl"
+        transcript.write_text("".join(json.dumps(record) + "\n" for record in records))
+        payload = {
+            "agent_type": "tdd-coder",
+            "tool_name": "Bash",
+            "tool_input": {"command": "git commit -m 'test: check blank rows'"},
+            "cwd": str(tmp_path),
+            transcript_key: str(transcript),
+            **payload_fields,
+        }
+        monkeypatch.setattr(hook, "EVIDENCE_PATH", str(tmp_path / "tdd-coder_evidences_{label}.txt"))
+        monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+
+        assert hook.main() == 0
+        output = json.loads(capsys.readouterr().out)["hookSpecificOutput"]
+        assert output["permissionDecision"] == "deny"
+        return output["permissionDecisionReason"]
+
+    return screen
+
+
+def checklist_write(*labels):
+    return {
+        "type": "assistant",
+        "message": {
+            "content": [
+                {
+                    "type": "tool_use", "name": "Write",
+                    "input": {"file_path": f"/tmp/tdd-coder_substeps_{label}.md"},
+                }
+                for label in labels
+            ],
+        },
+    }
+
+
+def test_reports_the_missing_evidence_file_for_a_claude_agent(screen_commit):
+    reason = screen_commit([checklist_write("blank-rows")], "agent_transcript_path")
+
+    assert "tdd-coder_evidences_blank-rows.txt does not exist" in reason
+
+
+def test_reports_the_missing_evidence_file_for_a_codex_agent(screen_commit):
+    patch = "*** Begin Patch\n*** Add File: /tmp/tdd-coder_substeps_blank-rows.md\n+Check blank rows\n*** End Patch"
+    record = {
+        "type": "response_item",
+        "payload": {
+            "type": "custom_tool_call", "name": "exec", "call_id": "create-checklist",
+            "input": f"text(await tools.apply_patch({json.dumps(patch)}));",
+        },
+    }
+
+    reason = screen_commit([record], "transcript_path", turn_id="blank-rows")
+
+    assert "tdd-coder_evidences_blank-rows.txt does not exist" in reason
+
+
+def test_lists_each_label_when_one_agent_writes_two_checklists(screen_commit):
+    reason = screen_commit([checklist_write("blank-rows", "headers")], "agent_transcript_path")
+
+    assert "file writes name 2 run labels" in reason
+    assert "tdd-coder_evidences_blank-rows.txt" in reason
+    assert "tdd-coder_evidences_headers.txt" in reason
