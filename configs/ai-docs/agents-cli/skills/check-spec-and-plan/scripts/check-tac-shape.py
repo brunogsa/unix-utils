@@ -16,7 +16,7 @@ PLAN_ONLY_HEADER = re.compile(r"^Spec:[ \t]*N/A\b", re.MULTILINE)
 CRITERION_CAP = 64
 SCENARIO_WORDS = ("given", "when", "then")
 EARS_KEYWORD = re.compile(r"\bshall\b")
-EARS_RULE = "skills/spec-standards/references/spec-acceptance-criteria.md 'EARS titles'"
+EARS_RULE = "skills/spec-standards/SKILL.md 'EARS titles'"
 
 
 def print_help():
