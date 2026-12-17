@@ -82,7 +82,7 @@ flowchart TD
   n4(["4. Resolved problem and seeded reminders"]):::start
   n4 --> n5["5. Step 1 · Read code and conventions, then run the solution interview"]:::gate
   n5 --> n6["6. Write the scratchpad brief once the interview closes"]:::state
-  n6 --> n7["7. Step 2 · Load evidence-standards and read its proof catalog"]:::skill
+  n6 --> n7["7. Step 2 · Load proof-standards and read its proof catalog"]:::skill
   n7 --> n8{"8. Is any verification choice missing from the spec?"}
   n8 -->|"Yes"| n8a["8a. Ask once for missing choices and confirm proposed proof"]:::gate
   n8 -->|"No"| n9["9. Record final-user verification, the proof list, and prod-check intent in the brief"]:::state

@@ -13,7 +13,7 @@ description: "Create or update a GitHub PR and its description. Auto-detects spe
 
 Read [`references/pr-page-budget.md`](references/pr-page-budget.md) before drafting or reviewing a PR body. It owns the one-page budget and cut order.
 
-Load `evidence-standards` before resolving proof sources. Use `format-pr-evidence` for the shared section. Apply [the evidence rendering rules](references/risk-and-evidence-rendering.md#verification-evidence) in every draft, including draft-only agent runs.
+Load `proof-standards` before resolving proof sources. Use `format-pr-evidence` for the shared section. Apply [the evidence rendering rules](references/risk-and-evidence-rendering.md#verification-evidence) in every draft, including draft-only agent runs.
 
 ## Process
 
@@ -41,7 +41,7 @@ A gap in evidence, or an ambiguity those steps' rules don't cover, becomes an un
 
   - None found → proceed from the changes digest (below) only, auto-resolved.
 
-- **Discover proof sources in CWD.** Request the manual proof file list from [evidence-standards](../evidence-standards/SKILL.md). Discover delivery reports separately with the top-level glob `delivery-report_*.md`.
+- **Discover proof sources in CWD.** Request the manual proof file list from [proof-standards](../proof-standards/SKILL.md). Discover delivery reports separately with the top-level glob `delivery-report_*.md`.
   - Use all manual evidence files for this change. For ambiguous candidates, list them under **(C) Evidence artifacts** and accept multiple selections. Zero means "none".
 
   - Resolve delivery reports independently. Use the single report, or ask **(E) Delivery report** to select one from several.

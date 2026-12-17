@@ -19,7 +19,7 @@ Why the how is out of scope: solution choices belong to `brainstorm-how`, which 
 
 ## Skills to load
 
-- `evidence-standards`: load it before asking the success question, so the answer names proof the end user can observe.
+- `proof-standards`: load it before asking the success question, so the answer names proof the end user can observe.
 
 ## Process
 

@@ -100,4 +100,4 @@ Those are finished work with no test owed. Route them to `direct-coder`, which e
 
 ## Manual tests
 
-When [test-standards](../test-standards/SKILL.md) calls for manual verification, pass the observed result and its source to [evidence-standards](../evidence-standards/SKILL.md) for filing. Return the evidence path with the test-cycle report.
+When [test-standards](../test-standards/SKILL.md) calls for manual verification, pass the observed result and its source to [proof-standards](../proof-standards/SKILL.md) for filing. Return the evidence path with the test-cycle report.

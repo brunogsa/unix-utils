@@ -1,6 +1,6 @@
 # Proof catalog
 
-The per-delivery-type rows for `evidence-standards`. The catalog is a guide, not a row to match: each row gives examples of proof the user accepts, and examples that do not count.
+The per-delivery-type rows for `proof-standards`. The catalog is a guide, not a row to match: each row gives examples of proof the user accepts, and examples that do not count.
 
 The "Required step" column is the step on the 7-step proof scale in `SKILL.md` that each row's proof requires before merge. Step 7 depends on the risk tier, not the row.
 

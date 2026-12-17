@@ -61,7 +61,7 @@ flowchart TD
   n1 --> n2["2. Step 1 · Ground the writer in session context, notes, optional spec, and available briefs"]
   n2 --> n3["3. Step 2 · Ask once about traceability, sizing, and qualitative review"]:::gate
   n3 --> n4["4. Store the three booleans in session scratchpad"]:::state
-  n4 --> n5["5. Step 3 · Load evidence-standards and collect recorded proof and production-check intent"]:::skill
+  n4 --> n5["5. Step 3 · Load proof-standards and collect recorded proof and production-check intent"]:::skill
   n5 --> n6{"6. Proof details missing?"}
   n6 -->|"Yes"| n6a["6a. Ask once for missing proof, final-user verification, and production-check intent"]:::gate
   n6a --> n7

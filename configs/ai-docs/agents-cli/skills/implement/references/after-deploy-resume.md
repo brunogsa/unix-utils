@@ -8,7 +8,7 @@ Use the delivery's plan and report. Skip implement's task execution, gates and p
 
    - Read the after-deploy leaves, each "(step 7 of 7)", of the plan's criterion `**Proofs**` trees on every tier. Use the report to find leaves still pending. End if none remain.
 
-   - Load `evidence-standards`.
+   - Load `proof-standards`.
 
 2. Read GitHub Actions runs for the exact merge commit with `gh run list --commit <sha>` and inspect CI and the expected deploy with `gh run view <run-id>`.
 

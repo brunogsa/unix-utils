@@ -83,7 +83,7 @@ flowchart TD
   n9a --> n7
   n9 -->|"No"| n10{"10. Are the success criteria settled?"}
   n10 -->|"No"| n7
-  n10 -->|"Yes"| n11["11. Load evidence-standards before asking what the end user can observe"]:::skill
+  n10 -->|"Yes"| n11["11. Load proof-standards before asking what the end user can observe"]:::skill
   n11 --> n12["12. Ask for observable proof of success"]:::gate
   n12 --> n13{"13. Is the answer only that tests pass for a non-refactor?"}
   n13 -->|"Yes"| n13a["13a. Ask again once, then park the question if still unanswered"]:::gate

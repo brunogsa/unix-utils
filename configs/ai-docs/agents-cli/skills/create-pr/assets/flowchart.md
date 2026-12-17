@@ -64,7 +64,7 @@ flowchart TD
     n2d["2d. Add tasklist reminder for Step 4 · Create the draft PR"]:::state
   end
   n2 --> n2a --> n2b --> n2c --> n2d
-  n2d --> n3["3. Step 1 · Load evidence-standards and discover context and proof sources"]:::skill
+  n2d --> n3["3. Step 1 · Load proof-standards and discover context and proof sources"]:::skill
   n3 --> n4["4. Resolve the Git base ref and literal origin branch when available"]
   n4 -->|"Git ref and optional origin branch"| n5["5. Dispatch changes-gatherer · agent-pinned · background · ∥ with input resolution"]:::dispatch
   n5 --> n6{"6. Spec, plan batch, evidence, ticket, or report choice unresolved?"}

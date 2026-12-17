@@ -54,7 +54,7 @@ The human body is everything above the literal `# Appendix` heading. Keep each a
 
 For the human body (everything above `# Appendix`), use [design-docs](../../design-docs/SKILL.md) as a soft guideline.
 
-Load `evidence-standards` when writing the plan's verification or proof list, and use its catalog as the guide.
+Load `proof-standards` when writing the plan's verification or proof list, and use its catalog as the guide.
 
 Keep each appendix task entry to at most 256 words across all its fields. A compact entry gives the executing agent one place to find the work, proof and files.
 

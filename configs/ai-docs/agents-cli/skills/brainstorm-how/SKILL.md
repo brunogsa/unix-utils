@@ -19,7 +19,7 @@ A spec is useful when it exists, but never a precondition.
 
 ## Skills to load
 
-- `evidence-standards`, for the proof catalog and its cross-cutting rules, at step 2.
+- `proof-standards`, for the proof catalog and its cross-cutting rules, at step 2.
 
 ## Usage
 
@@ -63,7 +63,7 @@ Why the brief matters: `to-plan` hands it to `plan-writer`, so it is a real down
 
 ### 2. Settle the agreed proof list
 
-Use `evidence-standards` to select the applicable proof rows.
+Use `proof-standards` to select the applicable proof rows.
 
 Build the proof list from the Proofs tree of every criterion: each spec UTAC and each DTAC agreed in step 1. Take each of these from the spec when it records it, and ask only for the ones it lacks, once:
 

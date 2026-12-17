@@ -221,10 +221,10 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 - [Instruction] Persist a multi-step, environment-dependent or irreversible manual verification to `evidence_<slug>.md` in CWD, even when a delivery report exists.
   - [Why] The PR body and review guide use the evidence contract to discover manual checks in the checkout.
 
-- [Instruction] **CRITICAL: Verify proof more than code** -- load `evidence-standards`, building on "Verify everything you build, accept, or claim" and "Fresh evidence only".
+- [Instruction] **CRITICAL: Verify proof more than code** -- load `proof-standards`, building on "Verify everything you build, accept, or claim" and "Fresh evidence only".
   - [Why] Otherwise the human stays the bottleneck, re-checking what the proof should have shown.
 
-  - [Example] If `evidence-standards` cannot load, write `NOT PROVEN: evidence check - skill not loaded`.
+  - [Example] If `proof-standards` cannot load, write `NOT PROVEN: evidence check - skill not loaded`.
 
 - [Instruction] Hold the code files a review lists for the human to the `code-review-guide` read-list cap.
   - [Why] The human's review time then goes to the proof, not to re-reading every changed file.
@@ -285,7 +285,7 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 
 ### Skills & standards loading
 
-- [Instruction] Load every `*-standards` skill whose trigger fires (`agent/code/doc/test/commit/debug/evidence/skill-standards`) - one change can fire several; when in doubt, load it.
+- [Instruction] Load every `*-standards` skill whose trigger fires (`agent/code/doc/test/commit/debug/proof/skill-standards`) - one change can fire several; when in doubt, load it.
   - [Why] They encode hard-won wisdom but lazy-load, so each standard you skip is wisdom the user must repeat by hand.
 
 - [Instruction] After a compaction, count a skill as still loaded only when the post-compaction reminder shows its full text; one shown truncated, or not shown at all, counts as unloaded.

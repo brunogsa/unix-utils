@@ -33,7 +33,7 @@ The caller gives you:
 
    - In the Appendix, never repeat a detail another section already carries.
 
-   - Also load `evidence-standards` once, when writing the Proofs trees, and use its catalog as the guide.
+   - Also load `proof-standards` once, when writing the Proofs trees, and use its catalog as the guide.
 
 5. The `test-standards` skill (Skill tool), once, when the spec carries acceptance criteria that will be encoded as tests.
    - Also load `code-standards` once, only when the spec names code shapes (function/type/enum names, error handling, module boundaries).

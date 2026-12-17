@@ -13,9 +13,9 @@ The scale is adapted from the Low / Medium / High table in https://claude.dev/bl
 
 | Tier | Examples | Guide label | Effect |
 |---|---|---|---|
-| Low | Docs, copy, internal-only features, additive changes behind a flag | Baixo | the Low proof requirements in `evidence-standards` |
-| Medium | Ordinary product changes, and changes to sensitive areas such as caching, the auto-updater or system prompts | Médio | the Medium proof requirements in `evidence-standards` |
-| High | The highest-risk code: money, security boundaries, data loss (including migrations), shared infrastructure | Alto | the High proof requirements in `evidence-standards` |
+| Low | Docs, copy, internal-only features, additive changes behind a flag | Baixo | the Low proof requirements in `proof-standards` |
+| Medium | Ordinary product changes, and changes to sensitive areas such as caching, the auto-updater or system prompts | Médio | the Medium proof requirements in `proof-standards` |
+| High | The highest-risk code: money, security boundaries, data loss (including migrations), shared infrastructure | Alto | the High proof requirements in `proof-standards` |
 
 ## Rating rules
 

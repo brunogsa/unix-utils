@@ -60,7 +60,7 @@ flowchart TD
   n2 --> n3{"3. Brief exists in scratchpad?"}
   n3 -->|"No"| n3a(["3a. Offer brainstorm-why and stop"])
   n3 -->|"Yes"| n4{"4. Brief defines observable user success?"}
-  n4 -->|"No"| n4a["4a. Load evidence-standards"]:::skill
+  n4 -->|"No"| n4a["4a. Load proof-standards"]:::skill
   n4a --> n4b["4b. Ask how the final user recognizes success"]:::gate
   n4b --> n4c{"4c. Only tests pass, for a non-refactor?"}
   n4c -->|"Yes"| n4c1["4c1. Re-ask once, then carry unresolved proof as an open question"]:::gate

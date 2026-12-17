@@ -104,7 +104,7 @@ flowchart TB
     n1["brainstorm-why"]
     n2["interview-for-decisions"]
     n3["brainstorm-how"]
-    n4["evidence-standards"]
+    n4["proof-standards"]
     n5["to-spec"]
     n6["check-spec-and-plan"]
     n7["to-plan"]
@@ -134,7 +134,7 @@ flowchart TB
     n5["check-spec-and-plan"]
     n6["mermaid-diagrams"]
     n7["test-driven-development"]
-    n8["evidence-standards"]
+    n8["proof-standards"]
     n9["plan-status-markers"]
     n10["tech-doc-review"]
     n11["doc-standards"]
@@ -184,7 +184,7 @@ flowchart TB
     n6["spec-authoring-standards"]
     n7["design-docs"]
     n8["glossary-standards"]
-    n9["evidence-standards"]
+    n9["proof-standards"]
     n10["code-standards"]
     n11["test-standards"]
     n12["check-doc-format"]
@@ -223,7 +223,7 @@ flowchart TB
     n8["test-standards"]
     n9["design-docs"]
     n10["glossary-standards"]
-    n11["evidence-standards"]
+    n11["proof-standards"]
     n12["task-breakdown"]
     n13["check-doc-format"]
     n1 -->|"Dispatches to draft a task plan"| n2
@@ -255,7 +255,7 @@ flowchart TB
 
 The worktree runner receives eligible tasks, paths, a base commit, and a run identifier directly. A worker receives the task, branch, and worktree path. The runner retains caller-owned worktrees and those with unresolved work, cleanup failures, or outstanding proof files, including proof outside `evidences/`. [Worktree runner](skills/run-tasks-in-worktrees/SKILL.md)
 
-An `evidence_<slug>.md` in the checkout records commands, expected and observed behavior, and outcomes. Keep raw receipts in `evidences/` when needed. The delivery report `delivery-report_<slug>.md` gives the human a summary and links the proof after implementation. [Evidence contract](skills/evidence-standards/SKILL.md) · [Implementation](skills/implement/SKILL.md)
+An `evidence_<slug>.md` in the checkout records commands, expected and observed behavior, and outcomes. Keep raw receipts in `evidences/` when needed. The delivery report `delivery-report_<slug>.md` gives the human a summary and links the proof after implementation. [Evidence contract](skills/proof-standards/SKILL.md) · [Implementation](skills/implement/SKILL.md)
 
 Before cleanup or retry, `implement` copies returned `evidence_<slug>.md` or legacy `manual-tests-evidences.md` and its linked proof to the delivery checkout. It rewrites the links for that checkout, reuses identical copies, and assigns `evidence_<unit>-<task>-<attempt>.md` to legacy or colliding reports.
 
@@ -291,7 +291,7 @@ flowchart TB
     n1["implement"]
     n2["track-session-tasks"]
     n3["read-plan-tasks"]
-    n4["evidence-standards"]
+    n4["proof-standards"]
     n5["watch-pr"]
     n6["create-pr"]
     n7["quality-gate"]
@@ -609,7 +609,7 @@ flowchart TB
     n5["metrics-review"]
     n6["proof-review"]
     n7["rate-change-risk"]
-    n8["evidence-standards"]
+    n8["proof-standards"]
     n9["check-doc-format"]
     n10["glossary-standards"]
     n11["doc-standards"]
@@ -946,7 +946,7 @@ flowchart TB
     n3["gh-cli-usage"]
     n4["rate-change-risk"]
     n5["read-plan-tasks"]
-    n6["evidence-standards"]
+    n6["proof-standards"]
     n7["commit-standards"]
     n8["quality-gate"]
     n9["write-review-verdict"]

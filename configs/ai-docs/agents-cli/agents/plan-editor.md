@@ -28,7 +28,7 @@ The caller gives you:
    For glossary contents, use [Glossaries](../skills/glossary-standards/SKILL.md).
    - Why: it owns those rules, so loading it keeps an edit from undoing them.
 
-3. The `evidence-standards` skill (Skill tool), once, when an edit touches a Proofs tree.
+3. The `proof-standards` skill (Skill tool), once, when an edit touches a Proofs tree.
 
 Read only the existing plan and the caller's instructions otherwise - an edit works from what's already on the page, so it needs neither the template nor a re-read of the spec or brief that a from-scratch write does.
 

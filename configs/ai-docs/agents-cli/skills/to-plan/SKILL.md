@@ -19,7 +19,7 @@ Use [plan-authoring-standards](../plan-authoring-standards/SKILL.md) for the doc
 
 ## Skills to load
 
-- `evidence-standards`, for the proof catalog and its cross-cutting rules, at step 3.
+- `proof-standards`, for the proof catalog and its cross-cutting rules, at step 3.
 
 ## Usage
 
@@ -63,7 +63,7 @@ Why ask here: the toggles gate the document, not the interview, so the interview
 
 ### 3. Settle the agreed proof list
 
-Use `evidence-standards` to select the proof rows to cite.
+Use `proof-standards` to select the proof rows to cite.
 
 Build the proof list from the Proofs tree of every criterion, each UTAC and each DTAC. Reuse the final-user verification, those proofs and the prod-check intent from the spec's Proofs trees and `Prod check after deploy` line or from `<scratchpad>/brainstorm-how-brief.md`, and ask only for what neither records, once.
 
@@ -75,7 +75,7 @@ Then interview the user on how each Testable Acceptance Criterion (TAC, a `### U
 
 - Ask with the ask-me tool, one bundled round per up to 4 TACs.
 
-- For each TAC, quote its title and suggest a level from the `evidence-standards` proof scale with its proof artifact, recommended option first.
+- For each TAC, quote its title and suggest a level from the `proof-standards` proof scale with its proof artifact, recommended option first.
 
 - Always offer `not verified`, which asks the user for the reason.
 

@@ -42,7 +42,7 @@ You inherit no session context. Ground the plan in the supplied brief, any suppl
 
 7. The `design-docs` skill (Skill tool), once, for page targets, Appendix and Executive Summary rules, and glossary placement. Use [Glossaries](../skills/glossary-standards/SKILL.md) to select and order terms.
 
-8. The `evidence-standards` skill (Skill tool), once, when writing the Proofs trees, using its catalog as the guide.
+8. The `proof-standards` skill (Skill tool), once, when writing the Proofs trees, using its catalog as the guide.
 
 6. When a finished section’s shape is unclear, ask `to-plan example <section>` for the relevant section of its worked example.
 

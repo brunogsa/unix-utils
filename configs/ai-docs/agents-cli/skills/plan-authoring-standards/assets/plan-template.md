@@ -47,7 +47,7 @@ What happens when it runs, step by step, no code.
 
 <!-- Limit: at most 64 criteria; a full-run plan copies its spec's UTACs, so the cap counts only its DTACs, and a plan-only plan counts both. -->
 
-<!-- A UTAC copied from the spec keeps its title and scenario verbatim and gains the Automated tests tree. `evidence-standards` holds the proof catalog. -->
+<!-- A UTAC copied from the spec keeps its title and scenario verbatim and gains the Automated tests tree. `proof-standards` holds the proof catalog. -->
 
 Every entry holds a title, a collapsed scenario, an Automated tests tree and a Proofs tree.
 

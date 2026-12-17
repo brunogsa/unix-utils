@@ -1,6 +1,6 @@
 # Judge prepared proof
 
-Use [evidence-standards](../../evidence-standards/SKILL.md) for every agreed proof item. Review the final inventory for the pinned revision. Proof findings are report-only.
+Use [proof-standards](../../proof-standards/SKILL.md) for every agreed proof item. Review the final inventory for the pinned revision. Proof findings are report-only.
 
 ## 1. Check the reviewed evidence
 

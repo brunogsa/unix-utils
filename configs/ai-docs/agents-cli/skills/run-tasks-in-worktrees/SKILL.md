@@ -111,7 +111,7 @@ Preserving the work is what lets a human resolve it, where guessing at the confl
 
 ## Cleanup, and the exception it carves
 
-After each merge, inspect the worktree root for `evidences/` or manual proof files returned by [evidence-standards](../evidence-standards/SKILL.md). When either exists, retain the worktree and branch and report both for human cleanup after proof handoff.
+After each merge, inspect the worktree root for `evidences/` or manual proof files returned by [proof-standards](../proof-standards/SKILL.md). When either exists, retain the worktree and branch and report both for human cleanup after proof handoff.
 
 Otherwise, run `git worktree remove "<worktree-path>"`. If it succeeds, run
 `git branch -d "parallel/<slug>/t<id>"` in a separate call.

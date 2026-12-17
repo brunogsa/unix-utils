@@ -27,7 +27,7 @@ flowchart TD
   n6a["6a. Record one baseline receipt per red check"]:::hook
   n7["7. Finish the shared proof inventory"]:::state
   n8["8. Dispatch reviewer with prepared inputs<br/>agent-pinned · parallel when repeated · background"]:::dispatch
-  n9["9. Load /evidence-standards"]:::skill
+  n9["9. Load /proof-standards"]:::skill
   n10["10. Judge proof and write findings and evidence section"]
   n11["11. Return verified report paths to the coordinator"]:::state
   n1 --> n2
@@ -50,7 +50,7 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
-[Review context](../../prepare-review-context/SKILL.md). [Risk rating](../../rate-change-risk/SKILL.md). [Proof standards](../../evidence-standards/SKILL.md).
+[Review context](../../prepare-review-context/SKILL.md). [Risk rating](../../rate-change-risk/SKILL.md). [Proof standards](../../proof-standards/SKILL.md).
 
 ## Pseudo-code
 
@@ -94,7 +94,7 @@ def proof_review(caller):
 
 
 def judge_prepared_proof(inventory, risk):
-    # 9 · Load /evidence-standards
+    # 9 · Load /proof-standards
     standards = load_evidence_standards()
     # 10 · Judge the prepared proof and write findings and evidence section
     return write_proof_report(inventory, risk, standards)

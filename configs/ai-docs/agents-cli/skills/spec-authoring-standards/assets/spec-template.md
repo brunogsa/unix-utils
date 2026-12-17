@@ -42,7 +42,7 @@ Use [glossary-standards](../../glossary-standards/SKILL.md) to select and order 
 ---
 ## Testable Acceptance Criteria
 
-<!-- Limit: at most 64 UTACs. Every entry holds a title, a collapsed scenario and a Proofs tree; each Proofs leaf names its step on the 7-step proof scale and why. `evidence-standards` holds the proof catalog. -->
+<!-- Limit: at most 64 UTACs. Every entry holds a title, a collapsed scenario and a Proofs tree; each Proofs leaf names its step on the 7-step proof scale and why. `proof-standards` holds the proof catalog. -->
 
 #### Happy path
 

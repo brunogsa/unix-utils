@@ -109,7 +109,7 @@ flowchart TD
 ~~~mermaid
 flowchart TD
   n1(["1. /implement with task IDs or pull request labels"]):::start
-  n1a["1a. Load evidence-standards"]:::skill
+  n1a["1a. Load proof-standards"]:::skill
   n1b["1b. Report interrupted watch, list unreviewed commits, mark presented, and end"]:::state
   n2["2. Step 1.1 · Find plan and optional matching spec in the current directory"]
   n3{"3. Unique plan selection?"}
@@ -647,7 +647,7 @@ def implement(invocation):
     # 1 · Task IDs, PR labels, or natural language when a plan exists.
     if leftover_watch_is_interrupted():
         return report_unreviewed_fixes_and_mark_presented()              # 1b ·
-    load("evidence-standards")                                          # 1a ·
+    load("proof-standards")                                          # 1a ·
 
     candidates = find_top_level_plans_and_specs()                        # 2 · Step 1.1
     if not candidates.resolve_uniquely():                                # 3 ·
@@ -933,7 +933,7 @@ def resume_after_deploy(delivery):
     pending = resolve_delivery_and_read_pending_verification(delivery)                              # 58 ·
     if not pending:
         return
-    load("evidence-standards")
+    load("proof-standards")
     runs = resolve_merge_ci_and_expected_deployment(delivery)                        # 59 ·
     if runs.succeeded:
         record_proof_for_ready_ai_owned_checks(pending)                              # 60 ·

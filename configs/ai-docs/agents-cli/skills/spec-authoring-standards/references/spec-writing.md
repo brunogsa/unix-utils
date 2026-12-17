@@ -20,7 +20,7 @@ For the human body (everything above `# Appendix`), use [design-docs](../../desi
 
 When a detail the AI needs is already carried by another section, the Appendix does not repeat it - a rejected alternative lives once, in the Functional Decisions log.
 
-Load `evidence-standards` when writing the spec's verification or proof answer, and use its catalog as the guide.
+Load `proof-standards` when writing the spec's verification or proof answer, and use its catalog as the guide.
 
 Keep each AC's Given/When/Then body to ≤128 words - roughly the 70th percentile of what specs already write, so this tightens existing practice instead of inventing new discipline.
 

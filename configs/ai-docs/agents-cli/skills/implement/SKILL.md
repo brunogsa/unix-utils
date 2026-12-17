@@ -62,7 +62,7 @@ Per-PR iteration order, the fail-fast stop predicate, label resolution, branch c
 
 ## Skills to load
 
-- `evidence-standards`
+- `proof-standards`
 
 ## 1. Pre-flight (orchestrator)
 

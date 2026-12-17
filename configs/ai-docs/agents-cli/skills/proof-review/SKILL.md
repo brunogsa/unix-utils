@@ -1,11 +1,11 @@
 ---
 name: proof-review
-description: "Review verification evidence for a branch or PR before publishing. Use on /proof-review, 'check the proof', or quality-gate's proof leg. Prepare shared check receipts once, then judge them against evidence-standards."
+description: "Review verification evidence for a branch or PR before publishing. Use on /proof-review, 'check the proof', or quality-gate's proof leg. Prepare shared check receipts once, then judge them against proof-standards."
 ---
 
 # Proof review
 
-Find missing, failed, or invalid proof for the reviewed change. Follow [evidence-standards](../evidence-standards/SKILL.md) when judging what a result proves.
+Find missing, failed, or invalid proof for the reviewed change. Follow [proof-standards](../proof-standards/SKILL.md) when judging what a result proves.
 
 A preparation-only request writes and returns the shared inventory and check receipts. A judgment request consumes that inventory without running those checks again.
 

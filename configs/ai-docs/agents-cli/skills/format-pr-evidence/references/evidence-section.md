@@ -1,6 +1,6 @@
 # Shared PR evidence
 
-Read [the proof catalog](../../evidence-standards/SKILL.md).
+Read [the proof catalog](../../proof-standards/SKILL.md).
 Use the PR merge base and the full snapshot SHA to classify tests.
 
 - Compare relevant tests at both commits. `Preexistentes` contains the same
@@ -98,7 +98,7 @@ Uma resposta fora do prazo pode atrasar a finalização da compra. Reverter a ve
 
 - Use `Nível não aferido` in place of the achieved level when the receipts cannot establish it.
 
-- Explain applicable levels in PT-BR using the [proof scale](../../evidence-standards/SKILL.md).
+- Explain applicable levels in PT-BR using the [proof scale](../../proof-standards/SKILL.md).
 
 - For a shortfall or no assigned level, put `**Falta para o nível exigido** <lacuna específica>` in its own paragraph directly below that category.
 

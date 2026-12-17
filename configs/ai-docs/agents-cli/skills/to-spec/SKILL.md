@@ -23,7 +23,7 @@ Use [spec-authoring-standards](../spec-authoring-standards/SKILL.md) for the doc
 
 ## Skills to load
 
-- `evidence-standards`: load it before asking the success question, so the answer names proof the end user can observe.
+- `proof-standards`: load it before asking the success question, so the answer names proof the end user can observe.
 
 ## Process
 

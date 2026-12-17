@@ -1,5 +1,5 @@
 ---
-name: evidence-standards
+name: proof-standards
 description: "USE PROACTIVELY when choosing, collecting, or reporting proof that a delivery works: spec and plan proof lists, verification runs, delivery reports, PR Evidences, NOT PROVEN or PENDING AFTER DEPLOY lines."
 user-invocable: false
 instructions-budget: 15
