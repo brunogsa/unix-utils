@@ -584,6 +584,9 @@ def test_scan_preserves_archive_start_and_continues_after_a_corrupt_rollout(tmp_
     start = DAY + "T13:00:00"
     archive_day = "2026-11-27"
     cutoff = int(datetime.fromisoformat(start).timestamp())
+    stale = write_rollout(sessions, "stale", [
+        record(archive_day + "T18:00:00", "session_meta", id="stale"),
+    ])
     broken = write_rollout(sessions, "a-invalid", [record(start, "session_meta", id="broken"), {}])
     current = write_rollout(sessions, "z-current", [
         record(start, "session_meta", id="main"),
@@ -592,10 +595,11 @@ def test_scan_preserves_archive_start_and_continues_after_a_corrupt_rollout(tmp_
     archive = write_rollout(tmp_path / "archived_sessions", "old", [
         record(archive_day + "T17:00:00", "session_meta", id="archive"),
     ])
+    os.utime(stale, (cutoff - 1, cutoff - 1))
     os.utime(broken, (cutoff, cutoff))
     os.utime(current, (cutoff, cutoff))
     os.utime(archive, (cutoff - 1, cutoff - 1))
-    paths_by_root = {sessions: [broken, current], archive.parent: [archive]}
+    paths_by_root = {sessions: [stale, broken, current], archive.parent: [archive]}
     monkeypatch.setattr(rollouts, "iter_rollout_paths", paths_by_root.__getitem__)
 
     found, first_day, problems, projection_error = scan_rollouts(sessions, cutoff)
