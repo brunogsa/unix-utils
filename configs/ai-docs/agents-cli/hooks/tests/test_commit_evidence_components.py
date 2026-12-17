@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from importlib import import_module
 from pathlib import Path
+from shlex import split
 
 import pytest
 
@@ -44,6 +45,38 @@ def test_staged_paths_require_the_entire_guard_chain_in_the_same_repository():
 
     assert commit_paths.get_committed_paths(good) == ("repo", ["test_report.py"])
     assert commit_paths.get_committed_paths(good.replace("-C repo add", "-C other add")) is None
+
+
+CHECK_EMPTY_INDEX = "git diff --cached --quiet"
+STAGE_README = "git add README.md"
+COMMIT_DOCS = "git commit -m 'Update guides'"
+GIT_STATUS = "git status"
+
+
+@pytest.mark.parametrize(("commands", "expected_paths"), [
+    pytest.param((CHECK_EMPTY_INDEX, STAGE_README, COMMIT_DOCS), ["README.md"], id="guarded-commit"),
+    pytest.param(("git diff --quiet", STAGE_README, COMMIT_DOCS), None, id="checks-working-tree"),
+    pytest.param((CHECK_EMPTY_INDEX, GIT_STATUS, COMMIT_DOCS), None, id="missing-add"),
+    pytest.param((CHECK_EMPTY_INDEX, STAGE_README, GIT_STATUS), None, id="missing-commit"),
+    pytest.param((STAGE_README,), ["README.md"], id="standalone-add"),
+    pytest.param((GIT_STATUS,), None, id="standalone-status"),
+    pytest.param((STAGE_README, COMMIT_DOCS), None, id="missing-index-check"),
+    pytest.param(
+        (CHECK_EMPTY_INDEX, STAGE_README, "git add CONTRIBUTING.md", COMMIT_DOCS),
+        None,
+        id="extra-staging-step",
+    ),
+    pytest.param(
+        (CHECK_EMPTY_INDEX, STAGE_README, "git commit -a -m 'Update guides'"),
+        None,
+        id="commit-stages-tracked-files",
+    ),
+])
+def test_prose_paths_come_from_a_standalone_add_or_a_guarded_commit(commands, expected_paths):
+    commit_paths = import_module("lib.tdd_commit_evidence.commit_paths")
+    segments = [split(command) for command in commands]
+
+    assert commit_paths.get_prose_call_paths(segments) == expected_paths
 
 
 def test_dependency_loader_reports_an_unloadable_artifact(tmp_path):
