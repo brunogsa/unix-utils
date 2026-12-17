@@ -32,8 +32,9 @@ WRITE_FAILURE_RESOLUTIONS = (RESOLVED_REPORTED, RESOLVED_ACKNOWLEDGED)
 # The queue folder both writers default to, relative to the
 # skills folder and absolute; the repo's .gitignore lists it.
 DEFAULT_STORE_SUBFOLDER = Path("improve-from-user") / "learning-store"
-DEFAULT_STORE_FOLDER = (
-    Path(__file__).resolve().parent.parent / "skills" / DEFAULT_STORE_SUBFOLDER)
+SCRIPTS_DIR = Path(__file__).resolve().parent
+CHECKOUT_SCRIPTS_DIR = SCRIPTS_DIR.parent if SCRIPTS_DIR.name == "mutants" else SCRIPTS_DIR
+DEFAULT_STORE_FOLDER = CHECKOUT_SCRIPTS_DIR.parent / "skills" / DEFAULT_STORE_SUBFOLDER
 SECRET_FILE_NAME = "hmac-secret"
 SECRET_BYTES = 32
 REVIEW_SKILLS = (

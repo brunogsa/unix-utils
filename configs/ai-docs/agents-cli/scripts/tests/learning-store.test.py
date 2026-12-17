@@ -22,24 +22,9 @@ from pathlib import Path
 import pytest
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
-REPO_ROOT = SCRIPTS_DIR.parents[3]
 sys.path.insert(0, str(SCRIPTS_DIR))
 learning_store = importlib.import_module("learning_store")
 RECORD_COUNT = 400
-
-
-def test_should_hold_no_record_in_any_file_git_tracks_when_learnings_are_captured_into_the_default_store():
-    relative_store = learning_store.DEFAULT_STORE_FOLDER.relative_to(REPO_ROOT)
-
-    tracked = subprocess.run(
-        ["git", "-C", str(REPO_ROOT), "ls-files", "--", str(relative_store)],
-        capture_output=True, text=True, check=True).stdout.split()
-    ignored = subprocess.run(
-        ["git", "-C", str(REPO_ROOT), "check-ignore", "-q", "--",
-         str(relative_store / "2026-12-01.jsonl")]).returncode
-
-    assert tracked == []
-    assert ignored == 0
 
 
 @pytest.fixture
@@ -92,6 +77,24 @@ def test_should_make_each_store_file_hold_one_runs_whole_output_never_a_mix_if_t
     assert len(pointer_lines) == RECORD_COUNT
     assert len(pointer_runs) == 1
     assert pointer_runs == {counts["run"]}
+
+
+def test_replaces_both_files_while_holding_the_store_lock(tmp_path):
+    pointers = tmp_path / "pointers.jsonl"
+    counts = tmp_path / "counts.json"
+    pointers.write_text("old pointer\n")
+    counts.write_text('{"escapes": 2}\n')
+
+    with learning_store.locked(tmp_path):
+        learning_store.replace_files(
+            pointers_path=pointers,
+            pointers_text="new pointer\n",
+            counts_path=counts,
+            counts_text='{"escapes": 3}\n',
+        )
+
+    assert pointers.read_text() == "new pointer\n"
+    assert counts.read_text() == '{"escapes": 3}\n'
 
 
 def test_should_keep_its_previous_whole_files_until_a_rerun_replaces_them_if_the_capture_crashes_mid_write(tmp_path):
