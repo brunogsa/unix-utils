@@ -911,14 +911,24 @@ class TestNativeMutmutBudget:
         assert result["mutation_summary"] == {"killed": 0, "survived": 0, "not_run_ranges": 0}
         assert result["asks"] == []
 
-    @pytest.mark.parametrize("forecast_fields", [
-        {"path": "price.py"},
-        {"path": "price.py", "diff": "--- price.py\n+++ price.py\n@@ invalid @@\n-    return total"},
-    ], ids=["missing-diff", "malformed-hunk"])
-    def test_fails_the_file_when_a_forecast_mutant_cannot_be_mapped(self, native_mutation_budget, forecast_fields):
+    @pytest.mark.parametrize("diff", [
+        pytest.param(None, id="missing-diff"),
+        pytest.param("--- totals.py\n+++ totals.py\n@@ -3 +3 @@\n-        return total - 10\n+        return total + 10",
+                     id="wrong-file-headers"),
+        pytest.param("--- price.py\n+++ price.py", id="missing-hunks"),
+        pytest.param("--- price.py\n+++ price.py\n@@ invalid @@\n-    return total", id="malformed-hunk"),
+        pytest.param("--- price.py\n+++ price.py\nunexpected preamble\n"
+                     "@@ -3 +3 @@\n-        return total - 10\n+        return total + 10", id="unexpected-preamble"),
+        pytest.param("--- price.py\n+++ price.py\n@@ -0 +1 @@\n-def discount(total):\n+def discount(amount):",
+                     id="zero-start-with-source-lines"),
+        pytest.param("--- price.py\n+++ price.py\n@@ -2,0 +3 @@\n+        total = round(total)", id="insertion-only"),
+        pytest.param("--- price.py\n+++ price.py\n@@ -3 +3 @@\n-        return total - 10\n+        return total + 10\n"
+                     "@@ -4 +4,2 @@\n-    return total\n+    return round(total)", id="truncated-later-hunk"),
+    ])
+    def test_fails_the_file_when_a_forecast_mutant_cannot_be_mapped(self, native_mutation_budget, diff):
         _, measure, calls = native_mutation_budget
         forecast = discount_forecast_result([
-            {"mutant": "price.x_discount__mutmut_1", "test_seconds": 4.0, **forecast_fields},
+            discount_forecast_row(1, 4.0, diff),
         ])
 
         result = measure(6, forecast)
