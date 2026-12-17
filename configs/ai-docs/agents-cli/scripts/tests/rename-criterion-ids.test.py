@@ -4,7 +4,8 @@ import subprocess
 
 SCRIPT = Path(__file__).resolve().parents[1] / "rename-criterion-ids.py"
 
-# Built at run time so this file never holds a legacy id for a sweep to match.
+# Built at run time so a sweep cannot match a legacy id in
+# this file.
 LEGACY = "A" + "C"
 
 

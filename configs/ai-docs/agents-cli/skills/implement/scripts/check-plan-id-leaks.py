@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """check-plan-id-leaks.py - flag plan criterion ids (user
-`UTAC-<n>`, delivery `DTAC-<n>` and a legacy acceptance-criterion
-id) and plan-task (`T<n>`) IDs that a branch adds to committed
-files.
+`UTAC-<n>`, delivery `DTAC-<n>` and a legacy
+acceptance-criterion id) and plan-task (`T<n>`) IDs that a
+branch adds to committed files.
 
 A plan is never committed, so an ID copied out of it is
 undecodable in code. The criterion patterns come from
 scripts/plan_tasks/criterion_grammar.py; a token that runs on
 from a longer word is never a criterion id. The token rule
-mirrors the plan annotation grammar `// <criterion id>... T<n>...`
-permitted inside plan code fences:
+mirrors the plan annotation grammar
+`// <criterion id>... T<n>...` permitted inside
+plan code fences:
   - a criterion id (word-bounded) is flagged anywhere on an
     added line, unless that line also cites a `.md` path
     committed at HEAD - the shape a repo uses to keep a

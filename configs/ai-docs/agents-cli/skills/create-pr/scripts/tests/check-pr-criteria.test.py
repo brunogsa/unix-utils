@@ -32,10 +32,10 @@ def build_spec(criteria=None):
 
 def build_plan(task_criteria, pr_tasks, plan_criteria=None):
     """task_criteria maps a task number to the criteria its Task
-    Breakdown entry in the appendix declares; pr_tasks maps a PR label to its task
-    list, or is the string 'Single PR.'; plan_criteria maps a
-    criterion id to its title for the plan's own Testable
-    Acceptance Criteria section."""
+    Breakdown entry in the appendix declares; pr_tasks maps a PR
+    label to its task list, or is the string 'Single PR.';
+    plan_criteria maps a criterion id to its title for the
+    plan's own Testable Acceptance Criteria section."""
     criteria_section = ""
     if plan_criteria:
         criteria_section = "## Testable Acceptance Criteria\n\n" + "".join(

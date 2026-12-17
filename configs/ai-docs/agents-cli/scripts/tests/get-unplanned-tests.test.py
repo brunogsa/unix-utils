@@ -3,8 +3,8 @@
 Fixtures: each test builds a throwaway git repo under
 tmp_path with a base commit, then a branch commit that adds
 test declarations, and a plan whose criterion entries'
-Automated tests trees name the planned titles. Nothing reads or writes the live
-repo.
+Automated tests trees name the planned titles. Nothing reads
+or writes the live repo.
 
 Usage:
   ./run-tests.py <this file>

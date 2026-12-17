@@ -14,7 +14,8 @@ A stub that always reports a violation would assert the filters
 away.
 
 Usage:
-  ./run-tests.py configs/ai-docs/agents-cli/hooks/tests/check-agent-contracts-before-stop.test.py
+  ./run-tests.py configs/ai-docs/agents-cli/hooks/tests/\
+check-agent-contracts-before-stop.test.py
 """
 
 import json

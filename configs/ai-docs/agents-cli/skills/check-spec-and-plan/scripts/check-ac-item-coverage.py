@@ -6,9 +6,10 @@ criteria cite each other.
 Reads the spec template's shape under `## Testable Acceptance
 Criteria`:
   - `- **E<n>:** <item>` edge items, under `#### Corner cases`
-  - `- **F<n>:** <item>` failure items, under `#### Failure modes`
-  - `**Covers:** E1, F2` under each `### UTAC-<n>:` title; a legacy
-    acceptance-criterion heading fails, naming the
+  - `- **F<n>:** <item>` failure items, under
+    `#### Failure modes`
+  - `**Covers:** E1, F2` under each `### UTAC-<n>:` title; a
+    legacy acceptance-criterion heading fails, naming the
     rename-criterion-ids.py command
 
 Fails when:

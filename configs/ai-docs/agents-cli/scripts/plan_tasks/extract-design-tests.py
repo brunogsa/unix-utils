@@ -17,7 +17,7 @@ CRITERIA_SECTION = "Testable Acceptance Criteria"
 
 @dataclass(frozen=True)
 class DesignRow:
-    """One test leaf of a criterion entry's Automated tests tree.
+    """One leaf of a criterion entry's Automated tests tree.
 
     line_number is the line of the entry's heading, since a leaf
     carries no line of its own."""

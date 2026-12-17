@@ -3,15 +3,18 @@
 # so every entry keeps the canonical shape the HUD parser reads.
 #
 # Usage:
-#   run-tasklist.py [--file PATH] add --category C [--priority P] --title T
-#       [--blocked-by 1,2] [--completion TEXT]
+#   run-tasklist.py [--file PATH] add --category C \
+#       [--priority P] --title T [--blocked-by 1,2] \
+#       [--completion TEXT]
+
 #   run-tasklist.py [--file PATH] start|done|cancel|drop ID
 #   run-tasklist.py [--file PATH] block ID --by 3,4
 #   run-tasklist.py [--file PATH] edit ID --title T
+
 #   run-tasklist.py [--file PATH] list [--open]
 #   run-tasklist.py [--file PATH] validate
 #   run-tasklist.py [--file PATH] path
-#
+
 # The file is <scratchpad>/tasklist.md of the session named by
 # CODEX_THREAD_ID, unless --file names one.
 #

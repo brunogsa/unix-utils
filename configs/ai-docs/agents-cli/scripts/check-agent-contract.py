@@ -1,23 +1,33 @@
 #!/usr/bin/env python3
-"""check-agent-contract.py - validate agent files against the agent-authoring contract
+"""check-agent-contract.py - validate agent files\
+ against the agent-authoring contract
 
-For every *.md file in <agents-directory> (hidden and non-.md files skipped):
+For every *.md file in <agents-directory>\
+ (hidden and non-.md files skipped):
 
-- frontmatter: name: matches the filename, description: is non-empty and
+- frontmatter: name: matches the filename,\
+ description: is non-empty and
     within MAX_DESC_CHARS, model: and effort: are both present.
 
-    A shadow file is exempt from the model:, effort: and description-budget
+    A shadow file is exempt from the model:, effort:\
+ and description-budget
     checks; DESC_BUDGET_EXEMPT names the other exemptions.
 
-- frontmatter: when allowedSubagents: is present, its list is non-empty, and
-    it is not declared alongside a disallowedTools: list containing Agent
+- frontmatter: when allowedSubagents: is present,\
+ its list is non-empty, and
+    it is not declared alongside a disallowedTools: list\
+ containing Agent
     (that combination can never fire).
 
-- body (fenced code blocks stripped first): either exactly one non-empty
-    "## Shadows" heading (a shadow file), or all six canonical headings.
+- body (fenced code blocks stripped first):\
+ either exactly one non-empty
+    "## Shadows" heading (a shadow file),\
+ or all six canonical headings.
 
-    The six: Objective, Inputs, Sources and tools, Procedure, Boundaries,
-    Report format. Each must be h2 (`## `), with non-empty content, in that
+    The six: Objective, Inputs, Sources and tools, Procedure,\
+ Boundaries,
+    Report format. Each must be h2 (`## `),\
+ with non-empty content, in that
     exact order, none duplicated.
 
 Usage:
@@ -26,7 +36,8 @@ Usage:
 Exit codes:
   exit: 0 - every *.md file in the directory passes.
   exit: 1 - at least one file fails (reasons printed to stdout).
-  exit: 2 - usage error, missing directory, or unreadable agent file.
+  exit: 2 - usage error, missing directory,\
+ or unreadable agent file.
 
 Examples:
   check-agent-contract.py configs/ai-docs/agents-cli/agents
@@ -125,7 +136,9 @@ def parse_agent(text):
 
 
 def get_description_chars(agent):
-    """Count characters the way the Bash checker did: every byte that is not a UTF-8 continuation byte."""
+    """Match the Bash checker by counting each byte except
+    UTF-8 continuation bytes.
+    """
     if agent.first_description is None:
         return -1
     encoded = agent.first_description.encode("utf-8", "surrogateescape")

@@ -1,5 +1,5 @@
-"""Tests for trace-tac.py (traces each user or delivery criterion to
-its PR, tasks and tests)."""
+"""Tests for trace-tac.py (traces each user or delivery
+criterion to its PR, tasks and tests)."""
 import importlib.util
 import json
 import subprocess
@@ -129,8 +129,8 @@ def write_file(root, relative, text):
 
 
 def build_stacked_repo(tmp_path):
-    """UTAC-1 is proven by the plan's planned title, UTAC-2 by one
-    test citing its id and one quoting its title, UTAC-3 by
+    """UTAC-1 is proven by the plan's planned title, UTAC-2 by
+    one test citing its id and one quoting its title, UTAC-3 by
     nothing a test file holds."""
     spec = tmp_path / "spec_widget.md"
     spec.write_text(SPEC, encoding="utf-8")

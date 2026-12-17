@@ -5,8 +5,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import criterion_grammar as grammar
 
-# A legacy acceptance-criterion id is built at run time so this file
-# holds no literal legacy id.
+# Build the legacy acceptance-criterion id at run time so this
+# file holds no literal legacy id.
 LEGACY_PREFIX = "A" + "C"
 
 ENTRY_UTAC_1 = """\

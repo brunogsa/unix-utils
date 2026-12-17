@@ -3,17 +3,20 @@
 #
 # Usage:
 #   risk-tier-file.py write --file <path> --tier <T> --sha <SHA>
-#       [--concern <text>] [--basis <digest>] [--reason <text> ...]
+#       [--concern <text>] [--basis <digest>]
+#       [--reason <text> ...]
 #
 #   risk-tier-file.py check [--file <path>] --sha <SHA>
 #       [--concern <text>] [--basis <digest>]
 #
-#   risk-tier-file.py score --likelihood <1-3> --consequence <1-3>
+#   risk-tier-file.py score --likelihood <1-3>
+#       --consequence <1-3>
 #
 # stdin: none.
 #
 # stdout: check prints the file's tier when the sha and the
-#   trimmed concern text match, as does the evidence basis when supplied.
+#   trimmed concern text match, as does the evidence basis
+#   when supplied.
 #
 # exit: 0 on success, 2 on bad usage, 1 when check asks
 #   for a re-rating.

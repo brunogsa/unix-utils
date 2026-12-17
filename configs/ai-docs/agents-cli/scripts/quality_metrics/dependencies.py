@@ -203,9 +203,10 @@ def measure(target, metrics, dependency_run):
     - An introduced problem is flagged. One the base ref already
       had is a hotspot: listed with no count past the limit, so
       it never binds the change.
-    - A Go or Python file whose tool failed, or a file the tool's
-      report never lists, must not read as clean, so it is
-      scored as a deferred violation.
+
+    - A Go or Python file whose tool failed, or a file the
+      tool's report never lists, must not read as clean, so it
+      is scored as a deferred violation.
     """
     tool = TOOL_BY_LANGUAGE.get(target.language)
     if METRIC not in metrics or tool is None:

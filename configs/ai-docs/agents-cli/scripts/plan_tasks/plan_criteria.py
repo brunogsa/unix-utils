@@ -1,5 +1,6 @@
-"""plan_criteria.py - read the acceptance criteria each task of a
-plan's Task Breakdown declares, and a spec's criterion headings.
+"""plan_criteria.py - read criteria declared by plan tasks.
+
+Read each Task Breakdown entry and a spec's criterion headings.
 
 Usage:
   import sys
@@ -34,10 +35,10 @@ SPEC_CRITERION = re.compile(r"^### (UTAC-\d+):")
 FIELD_MARKER = re.compile(r"^\*\*[^*]+\*\*:")
 ENTRY_END = re.compile(r"^(?:#{1,6} |---[ \t]*$)")
 
-# A criteria bullet declares only the ids between "Covers" and
-# the word "through" (`- Covers UTAC-4, DTAC-7 and UTAC-9 through
-# the 3 tests tagged T2.`), or to the end of the line when it
-# has no "through".
+# A criteria bullet declares the ids between "Covers" and
+# "through", or to the end of the line without "through".
+# Example: `- Covers UTAC-4, DTAC-7 and UTAC-9 through the
+# 3 tests tagged T2.`
 AC_DECLARATION = re.compile(r"^\s*[-*]\s+Covers\s+(?P<ids>.*?)(?:\s+through\b.*)?$")
 
 # Loaded by path because the hyphenated name blocks an import.
@@ -64,8 +65,10 @@ def read_unfenced_lines(lines):
 
 
 def read_breakdown_section(lines):
-    """Yield every unfenced line under `## Task Breakdown`, up to
-    the next `# ` or `## ` heading."""
+    """Yield unfenced lines under `## Task Breakdown`.
+
+    Stop at the next `# ` or `## ` heading.
+    """
     in_breakdown = False
     for _, text in read_unfenced_lines(lines):
         if SECTION_END.match(text):
@@ -78,22 +81,20 @@ def read_breakdown_section(lines):
 
 
 def read_task_details(lines):
-    """Map each `### <n>.` entry under `## Task Breakdown` to the
-    criterion ids its `**Testable Acceptance criteria**` field
-    declares.
+    """Map `### <n>.` entries under `## Task Breakdown` to the
+    ids their `**Testable Acceptance criteria**` fields declare.
 
-    Returns the set of task numbers with a Task Breakdown entry,
-    and the subset of those mapped to their declared criteria. An
-    entry missing from the second dict has no criteria field at
-    all, which is a different defect from a field that names no
-    criterion id.
+    Return all task numbers with a Task Breakdown entry and
+    the mapping of tasks to their declared criteria. A task
+    absent from the mapping lacks the criteria field. A task
+    with a field that names no criterion id maps to an empty
+    set.
 
-    The field's ids sit on the bullet lines below the field
-    marker, so this reads every line up to the entry's next
-    `**<Name>**:` marker, heading or `---` divider - blank lines
-    included - and counts only the ids a `Covers` bullet names
-    before its "through". A heading inside a fenced block is
-    skipped."""
+    Read the field's bullets until the next `**<Name>**:`
+    marker, heading, or `---` divider. Blank lines can appear
+    between bullets. Count only ids that a `Covers` bullet
+    names before "through". Skip headings inside code fences.
+    """
     entries = set()
     declared = {}
     current = None

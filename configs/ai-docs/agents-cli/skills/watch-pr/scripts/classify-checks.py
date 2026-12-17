@@ -8,8 +8,11 @@
 #     requested_at=..., previous_poll_ended_at=None).
 #
 #   classify_checks.stop_rule_met(pr_results).
-#   classify_checks.classify_mergeability(mergeable, merge_state).
-#   classify_checks.classify_watch_result(branch=..., threads=..., ci=...).
+#   classify_checks.classify_mergeability(
+#     mergeable, merge_state).
+#
+#   classify_checks.classify_watch_result(
+#     branch=..., threads=..., ci=...).
 #
 # stdin: none
 # stdout: none; a library module, not a command
@@ -261,7 +264,8 @@ def classify_watch_result(*, branch, threads, ci=None):
 
 
 def is_poll_due(*, push_times, requested_at, previous_poll_ended_at=None):
-    """Check whether the minimum poll interval has passed since the later event."""
+    """Check whether the minimum poll interval has passed since
+    the later event."""
     last_event = max(parse_time(push_time) for push_time in push_times)
     if previous_poll_ended_at is not None:
         last_event = max(last_event, parse_time(previous_poll_ended_at))

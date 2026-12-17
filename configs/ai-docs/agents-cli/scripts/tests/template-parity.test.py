@@ -1,5 +1,6 @@
-"""Whitebox tests: the spec template and the plan template hold one
-criterion entry shape, read through the shared criterion grammar module.
+"""Whitebox tests: the spec template and the plan template hold
+one criterion entry shape, read through the shared criterion
+grammar module.
 
 Usage:
   ./run-tests.py <this file>
@@ -32,8 +33,8 @@ def _entries(text):
 
 
 def _shared_part_gaps(name, text):
-    """One line per shared part a template's criterion entry lacks,
-    naming the template, the entry and the part."""
+    """One line per shared part a template's criterion entry
+    lacks, naming the template, the entry and the part."""
     entries = _entries(text)
     if not entries:
         return [f"{name}: no criterion entry under '{CRITERIA_SECTION}'"]

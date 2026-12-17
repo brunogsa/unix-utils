@@ -262,6 +262,7 @@ def event_occurrences(*, unfolded, recurrence_overrides, start_range, end_range)
     exdates = collect_exdates(unfolded)
     created_line = get_raw_line(unfolded, "CREATED")
     created_at = parse_dt_with_tz(created_line) if created_line else None
+
     # Recurrence overrides also inherit the series
     # CREATED date, which is misleading for overlap
     # resolution.

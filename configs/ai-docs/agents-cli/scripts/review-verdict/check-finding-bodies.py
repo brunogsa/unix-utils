@@ -15,7 +15,8 @@
 # the day). Planned-test and --format-only findings need none.
 #
 # Usage:
-#   check-finding-bodies.py [--format-only] [--today YYYY-MM-DD] <verdict.md> [<verdict.md> ...]
+#   check-finding-bodies.py [--format-only] \
+#       [--today YYYY-MM-DD] <verdict.md> [<verdict.md> ...]
 #   check-finding-bodies.py --findings-json <findings.json>
 #
 # stdout: "<path>: <finding N|line L>: <reason>" per verdict

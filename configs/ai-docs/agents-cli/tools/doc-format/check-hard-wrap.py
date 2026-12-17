@@ -215,11 +215,13 @@ def lines_outside_frontmatter_and_fences(lines):
 
 
 def inside_indented_code(line, previous, indent, code_column, was_in_code):
-    # Only a non-blank line can dedent out of an indented code block.
+    # Only a non-blank line can dedent out of an indented code
+    # block.
     if not line.strip():
         return was_in_code
     if indent < code_column:
         return False
+
     # An indent directly under prose is a lazy continuation.
     return was_in_code or not previous.strip()
 
@@ -267,6 +269,7 @@ def find_hits(lines):
             continue
 
         list_content_column = update_list_column(line, indent, list_content_column)
+
         # Dedenting from a code block opens a new block.
         if not i or was_in_code:
             continue

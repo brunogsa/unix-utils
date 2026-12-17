@@ -6,7 +6,8 @@ allowlisted environment, then reads its exit code and the
 `== <file>` / `  - <reason>` report rows from stdout.
 
 Usage:
-  ./run-tests.py configs/ai-docs/agents-cli/scripts/tests/check-agent-contract.test.py
+  ./run-tests.py configs/ai-docs/agents-cli/scripts/tests/\
+check-agent-contract.test.py
 """
 
 import os

@@ -28,7 +28,11 @@ FIXTURES = Path(__file__).parent / "fixtures"
 sys.path.insert(0, str(SCRIPTS))
 
 from parse_gcal_mcp import parse_gcal_events  # noqa: E402
-from parse_ics import MAX_WEEKLY_ITERATIONS, expand_rrule, parse_ics_events  # noqa: E402
+from parse_ics import (  # noqa: E402
+    MAX_WEEKLY_ITERATIONS,
+    expand_rrule,
+    parse_ics_events,
+)
 
 START = datetime(2026, 4, 13)
 END = datetime(2026, 4, 18)

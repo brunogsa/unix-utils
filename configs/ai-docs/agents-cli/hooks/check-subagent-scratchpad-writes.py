@@ -8,12 +8,12 @@
 #
 # stdin: the PreToolUse JSON payload.
 #
-# stdout: a deny decision as JSON when a subagent targets
-#   notes.md in the session scratchpad the payload's
-#   scratchpad_dir names, or any <dir>/scratchpad/notes.md
-#   when the payload names no absolute scratchpad_dir (a
-#   Codex payload or an older Claude Code), or sends a Codex
-#   patch that cannot be read; nothing otherwise
+# stdout: a JSON deny decision when a subagent targets
+# notes.md in the payload's scratchpad_dir or sends a Codex
+# patch that cannot be read. Nothing otherwise.
+#
+# Without an absolute scratchpad_dir, as with Codex or older
+# Claude Code, the deny covers any <dir>/scratchpad/notes.md.
 #
 # exit: 0 always; the deny lives in the JSON, and malformed
 #   input fails open

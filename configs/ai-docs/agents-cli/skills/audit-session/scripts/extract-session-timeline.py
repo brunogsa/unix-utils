@@ -492,7 +492,9 @@ def _collect_subagent_runs(subagent_paths):
         _, _, _, sub_commits, sub_first, sub_last = _extract_raw_events(subagent_path, label)
         commits.extend(sub_commits)
         duration = 0.0
-        # Claude Code can record the dispatch result before the subagent finishes.
+
+        # Claude Code can record the dispatch result before the
+        # subagent finishes.
         if sub_first is not None and sub_last is not None:
             duration = max(0.0, sub_last - sub_first)
             transcript_intervals.append((sub_first, sub_last))
@@ -513,7 +515,9 @@ def _partition_seconds(turns, activity_epochs, tool_spans, agent_intervals, tran
     for turn in turns:
         start, end = turn["span_start"], turn["span_end"]
         all_turn_intervals.append((start, end))
-        # A lone closing record marks completion without recording when the call began.
+
+        # A lone closing record marks completion without
+        # recording when the call began.
         if turn["measure"] == "computed" and not _has_interior_activity(activity_epochs, start, end):
             unattributed_intervals.append((start, end))
         else:

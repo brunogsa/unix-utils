@@ -13,7 +13,8 @@
 #
 # --vendor codex reads
 # <tasks-root>/<session_id>/scratchpad/tasklist.md
-#   (default /tmp/agent-cli/codex). Export pending Scout entries.
+#   (default /tmp/agent-cli/codex). Export pending Scout
+#   entries.
 #
 # An in_progress scout is left out: a subagent or lateral
 #   session may be fixing it, and exporting it would apply the

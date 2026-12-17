@@ -2,8 +2,8 @@
 # post-codex-session-state-reinject - Put a Codex session's
 # tasklist and notes back in context after compaction or resume.
 #
-# Usage:
-#   post-codex-session-state-reinject.py   (Codex SessionStart hook)
+# Usage (Codex SessionStart hook):
+#   post-codex-session-state-reinject.py
 #
 # stdin: the SessionStart hook JSON, with session_id and source.
 #

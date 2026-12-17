@@ -68,8 +68,11 @@ def main(args):
 
 
 def read_task_list(tasks):
-    """The Tasks clause as written, or its task numbers joined by
-    ", " when it lists `[Task <n>]` shortcut links."""
+    """Return the Tasks clause as written, with one exception.
+
+    When it lists `[Task <n>]` shortcut links, join the task
+    numbers with ", ".
+    """
     links = SHORTCUT_LINK.findall(tasks)
     return ", ".join(links) if links else tasks
 

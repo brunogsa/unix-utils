@@ -1,18 +1,20 @@
-"""criterion_grammar.py - read a spec's or plan's criterion entries.
+"""criterion_grammar.py - read spec and plan criterion entries.
 
-One criterion entry is a `### UTAC-<n>:` (user) or `### DTAC-<n>:`
-(delivery) heading followed by:
-  - a collapsed Given/When/Then scenario (`- **Given** ...` bullets)
-  - an `**Automated tests**` tree: a test file per top-level bullet,
-    each test title a sub-bullet ending in a task tag like `// T4`
+One entry starts with a `### UTAC-<n>:` (user) or
+`### DTAC-<n>:` (delivery) heading followed by:
+  - a collapsed Given/When/Then scenario with bullets like
+    `- **Given** ...`
+  - an `**Automated tests**` tree: a test file per top-level
+    bullet and each test title a sub-bullet ending in a task
+    tag like `// T4`
   - a `**Proofs**` tree: one top-level bullet per leaf, naming
-    "(step N of 7)", an optional `after deploy` marker right after it,
-    then a colon and the why. A review check leaf (starting with
-    "Review check") holds named questions and an `**Answer**` slot
-    as sub-bullets.
+    "(step N of 7)", an optional `after deploy` marker right
+    after it, then a colon and the why. A leaf starting with
+    "Review check" holds named questions and an `**Answer**`
+    slot as sub-bullets.
 
-A legacy acceptance-criterion heading is read with kind "legacy",
-never as a user criterion. Code fences are skipped.
+A legacy acceptance-criterion heading has kind "legacy"
+instead of "user". Code fences are skipped.
 
 Usage:
   import sys
@@ -118,8 +120,11 @@ def read_entries(text, section=None):
 
 
 def legacy_failure(path, line_number, what):
-    """The failure line for a legacy criterion `what` (an "id" or a
-    "heading") at `path:line_number`, naming the rename command."""
+    """Name the rename command in the failure for `what`.
+
+    The failure locates a legacy criterion "id" or "heading"
+    at `path:line_number`.
+    """
     return (
         f"{path}:{line_number}: legacy acceptance-criterion {what} - "
         f"rename it with: {RENAME_SCRIPT} --write {path}"
@@ -127,7 +132,7 @@ def legacy_failure(path, line_number, what):
 
 
 def read_legacy_failures(path, text):
-    """One failure line per legacy criterion heading in `text`."""
+    """Report each legacy criterion heading in `text`."""
     return [
         legacy_failure(path, entry.line, "heading")
         for entry in read_entries(text)
@@ -136,7 +141,7 @@ def read_legacy_failures(path, text):
 
 
 def entry_shape(entry):
-    """Return the names, in ENTRY_PARTS order, of the parts the entry holds."""
+    """Name the parts the entry holds in ENTRY_PARTS order."""
     held = {
         "title": bool(entry.title),
         "scenario": bool(entry.scenario.given or entry.scenario.when or entry.scenario.then),

@@ -1,12 +1,12 @@
 """pr_criteria.py - map a spec's user criteria and a plan's
 delivery criteria to the PRs of a plan.
 
-A user criterion is a spec `### UTAC-<n>: <title>` heading; a
-delivery criterion is a plan `### DTAC-<n>: <title>` heading. The
-plan assigns either to a PR through the tasks a `## PR
-Breakdown` entry lists under **Tasks**: and the `**Testable
-Acceptance criteria**` field of each task's entry under the
-appendix `## Task Breakdown`.
+A user criterion has a spec heading `### UTAC-<n>: <title>`.
+A delivery criterion has a plan heading
+`### DTAC-<n>: <title>`. Each `## PR Breakdown` entry lists
+its tasks under **Tasks**:. A PR covers the criteria in
+each task's `**Testable Acceptance criteria**` field in the
+`## Task Breakdown` appendix.
 A `Single PR.` plan is one PR, PR-1.
 
 Usage:
@@ -46,7 +46,7 @@ class PrSlice:
 
 
 def sorted_criteria(criteria):
-    """User criteria first, then delivery criteria, each by number."""
+    """Sort user criteria first, then delivery, by number."""
     return sorted(criteria, key=lambda criterion: (criterion.startswith("DTAC-"), int(criterion.split("-")[1])))
 
 
@@ -81,17 +81,21 @@ def read_spec_titles(spec):
 
 
 def read_plan_titles(plan):
-    """{criterion id: title} for every user or delivery criterion
-    heading in the plan."""
+    """Return {criterion id: title} for plan criterion headings.
+
+    Include both user and delivery criteria.
+    """
     text = read_text(plan)
     fail_on_legacy_headings(plan, text)
     return {entry.id: entry.title for entry in criterion_grammar.read_entries(text)}
 
 
 def read_criterion_titles(plan, spec=None):
-    """The titles of the criteria a PR can ship: with a spec, its
-    user criteria plus the plan's delivery criteria; without one,
-    every criterion the plan defines."""
+    """Return titles for the criteria a PR can ship.
+
+    With a spec, use its user criteria and the plan's delivery
+    criteria. Without a spec, use every criterion in the plan.
+    """
     plan_titles = read_plan_titles(plan)
     if spec is None:
         return plan_titles

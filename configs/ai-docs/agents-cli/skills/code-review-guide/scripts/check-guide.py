@@ -7,8 +7,10 @@
 #
 # stdin: unused
 # stdout: one line per violation, "<line>: <rule>: <excerpt>".
+#
 # Rules: placeholder, anchor-link, sha-in-url,
-#   template-comment, too-long, summary-spacing, context-spacing, mermaid.
+#   template-comment, too-long, summary-spacing,
+#   context-spacing, mermaid.
 #
 # The mermaid rule runs the shared diagram checker, which
 # needs mmdc.

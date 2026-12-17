@@ -4,13 +4,14 @@ criterion is declared by the task its `// T<n>` tag names.
 
 A plan's `## Testable Acceptance Criteria` entries each hold an
 `**Automated tests**` tree whose leaves end with the task that
-writes them (`it("title"); // T14`). Each task's `### <n>.` entry
-under the appendix `## Task Breakdown` lists the criteria it
-covers in its `**Testable Acceptance criteria**` field, as
-`- Covers <ids> through ...` bullets. Nothing else joins the two,
-so a leaf can cite a task whose entry never claims its criterion.
-check-ac-coverage.py does not cover this: it runs completeness
-against the spec only, and never reads the task-side field.
+writes them (`it("title"); // T14`). Each task's `### <n>.`
+entry under the appendix `## Task Breakdown` lists the criteria
+it covers in its `**Testable Acceptance criteria**` field, as
+`- Covers <ids> through ...` bullets. Nothing else joins the
+two, so a leaf can cite a task whose entry never claims its
+criterion. check-ac-coverage.py does not cover this: it runs
+completeness against the spec only, and never reads the
+task-side field.
 
 Every section scan is fence-aware: a `### <n>.` heading shown as
 sample markup inside a ``` or ~~~ fenced block is never
@@ -64,9 +65,9 @@ def exit_with_usage_error(message) -> NoReturn:
 
 
 def read_annotation_rows(plan):
-    """The plan's test leaves with their criterion's heading line,
-    read by the one shared extractor so both agree on which line
-    is a leaf."""
+    """The plan's test leaves with their criterion's heading
+    line, read by the one shared extractor so both agree on
+    which line is a leaf."""
     try:
         return DESIGN_TESTS["read_design_rows"](str(plan))
     except DESIGN_TESTS["PlanSectionError"] as error:
@@ -93,7 +94,8 @@ def find_citation_mismatches(rows, headings, declared):
 
 def find_token_mismatches(row, *, task_token, headings, declared):
     """One cited task's mismatches on a leaf, and how many of
-    the leaf's criteria were checked against its declared set."""
+    the leaf's criteria were checked against its declared
+    set."""
     line = row.line_number
     task = int(task_token[1:])
     if task not in headings:

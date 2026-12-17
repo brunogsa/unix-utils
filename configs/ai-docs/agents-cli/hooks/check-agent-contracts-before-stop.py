@@ -2,35 +2,38 @@
 """check-agent-contracts-before-stop.py - at review handoff,
 gate on agent-file contract violations THIS session wrote.
 
-One checker, one gate:
-~/unix-utils/configs/ai-docs/agents-cli/scripts/check-agent-contract.py
-validates frontmatter plus the six-heading body contract, or the
-"## Shadows" carve-out.
+The hook uses `scripts/check-agent-contract.py` relative to
+the shared agents-cli directory. It validates frontmatter
+and the six-heading body contract or the "## Shadows"
+carve-out.
 
-Rationale:
-  agent-standards tells the model to run that checker after editing an agent file, but
-  nothing enforced it. Stop is the cheaper event: PostToolUse would re-validate the whole
-  directory on every Edit/Write in every session to catch a rare defect.
+agent-standards asks the model to run the checker after
+editing an agent file. The Stop hook enforces it once at
+handoff because PostToolUse would check the whole directory
+on every Edit or Write in every session.
 
-Scope - "agent files THIS SESSION wrote", narrowed three times:
-- Session filter: files this session's own Edit/Write/NotebookEdit calls touched (read
-  from transcript_path), keeping only a .md directly inside an agents/ directory.
-- Repo filter: only agent files whose physical path sits inside the git repo holding
-  this hook. Another repo's project-local .claude/agents follows its own convention.
-- Output filter: the checker validates a whole directory, so its rows for files this
-  session never touched are dropped; otherwise one pre-existing broken file would block
-  every stop in every session.
+The session filter reads transcript_path for this session's
+Edit, Write and NotebookEdit calls, keeping only .md files
+directly inside an agents/ directory.
 
-Enforcement vs. loop-safety:
-  stop_hook_active=true bows out, so this can never spin a stop-block loop. Because that
-  guard skips the post-fix stop, the block tells the session to re-run the checker itself.
+The repo filter keeps agent files whose physical paths sit
+inside the git repo holding the hook. Project-local agents
+in another repo follow that repo's conventions.
 
-Safeguards (all silent exit 0 - never break Claude on a tooling
-or context gap):
-- the checker is missing or not executable;
-- the event is malformed, or transcript_path is missing or unreadable;
-- no touched agent file, or none inside the hook's git repo;
-- the checker is clean, or reports only files this session never touched.
+The output filter drops rows for untouched files so a
+pre-existing violation in the checked directory cannot
+block unrelated sessions.
+
+The stop_hook_active guard prevents a stop-block loop. It
+also skips the post-fix stop, so the block tells the session
+to re-run the checker.
+
+Silently exit 0 if the checker is missing or nonexecutable,
+the event is malformed, or transcript_path is missing or
+unreadable.
+
+Also exit 0 if no agent files in the hook's repo were
+touched, or the checker reports no violations in them.
 """
 
 import json
@@ -106,7 +109,8 @@ def is_inside(path, repo_root):
 
 
 def get_directory_violations(checker, directory):
-    """Re-emit the checker's '== <base>.md' and '  - <reason>' rows as (path, reason) pairs."""
+    """Pair a checker's '== <base>.md' path with the reason
+    from each following '  - <reason>' row."""
     completed = subprocess.run([checker, directory], capture_output=True, text=True, check=False)
     violations = []
     current = None

@@ -4,7 +4,8 @@
 #
 # Usage (PreToolUse hook, matcher set in settings.json):
 #   check-new-en-and-em-dashes.py < tool-call.json
-#   echo '{"tool_name":"Edit",...}' | check-new-en-and-em-dashes.py
+#   echo '{"tool_name":"Edit",...}' |
+#     check-new-en-and-em-dashes.py
 #
 # stdin: the PreToolUse JSON payload.
 #

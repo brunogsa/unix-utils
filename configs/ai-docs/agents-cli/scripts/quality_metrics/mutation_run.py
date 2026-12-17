@@ -27,8 +27,9 @@ def run_mutation(setup, touched_by_file, changed_files, budget_seconds=BUDGET_SE
     mutation_estimates, mutation_opted_out}` for the changed
     files whose language declares `mutation`.
 
-    - Every file runs only when its estimate fits what is left of
-      `budget_seconds`, which both languages share.
+    - Every file runs only when its estimate fits what is left
+      of `budget_seconds`, which both languages share.
+
     - Each tool's asks join the run's asks, once per tool.
     - A repo test run that timed out or never started opts every
       language out.

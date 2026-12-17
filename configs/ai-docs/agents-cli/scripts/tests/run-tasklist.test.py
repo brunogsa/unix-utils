@@ -4,7 +4,8 @@ Each test runs the script as a subprocess against a tasklist
 file under tmp_path, passed with --file.
 
 Usage:
-  pytest configs/ai-docs/agents-cli/scripts/tests/run-tasklist.test.py
+  pytest configs/ai-docs/agents-cli/scripts/tests/\
+run-tasklist.test.py
 """
 
 import fcntl

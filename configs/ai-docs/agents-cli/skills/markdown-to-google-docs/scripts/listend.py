@@ -16,7 +16,8 @@ def style_last_paragraph(blocks):
         return
     last = blocks[-1]
     if last["t"] in {"Plain", "Para"}:
-        # DOCX applies Compact to Plain even inside a custom-style Div.
+        # DOCX applies Compact to Plain even inside a
+        # custom-style Div.
         paragraph = {"t": "Para", "c": last["c"]}
         attributes = ["", [], [["custom-style", "List End"]]]
         blocks[-1] = {"t": "Div", "c": [attributes, [paragraph]]}

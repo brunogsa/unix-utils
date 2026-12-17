@@ -20,11 +20,10 @@
 # legs.json: {"legs": [[finding, ...], ...], "skipped": [...],
 #   "off_diff": [...]}.
 #
-# finding: {"title", "severity", "confidence",
-#   "sites": [{"path", "line", "content"}]}, plus
-#   "verdict": "drop" when the confirmation drops it at any
-#   confidence and "pre_existing": true for a finding tagged
-#   [Pre-Existing].
+# finding: {"title", "severity", "confidence", "sites":
+#   [{"path", "line", "content"}]}, plus "verdict": "drop"
+#   when the confirmation drops it at any confidence and
+#   "pre_existing": true for a finding tagged [Pre-Existing].
 #
 # A drop by the confirmation names the confidence it rated.
 #

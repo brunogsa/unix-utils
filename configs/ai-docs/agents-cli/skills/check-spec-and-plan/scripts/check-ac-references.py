@@ -2,17 +2,17 @@
 """check-ac-references.py - flag every line of a spec or plan
 that cites a user or delivery criterion by its `UTAC-<n>` or
 `DTAC-<n>` ID instead of spelling out the behavior. Lines at or
-below the plan's `# Appendix` line are not scanned for those IDs.
-A legacy acceptance-criterion ID fails anywhere, naming the
-rename-criterion-ids.py command that fixes the file.
+below the plan's `# Appendix` line are not scanned for those
+IDs. A legacy acceptance-criterion ID fails anywhere, naming
+the rename-criterion-ids.py command that fixes the file.
 
 Anchors - the places another gate joins on the ID - are exempt:
   - the spec's `### UTAC-<n>:`, `### DTAC-<n>:` and
     `### Retired: UTAC-<n>` headings
   - the plan's `- **UTAC-<n>**` coverage-list headers
   - inside a fence, a trailing
-    `// UTAC-<n>... T<n>... [on-demand]` annotation, or the exact
-    line
+    `// UTAC-<n>... T<n>... [on-demand]` annotation, or the
+    exact line
     `// UTAC-<n> - prose, verified by direct-coder diff review,
     no test`
   - the bullet lines of a `## Task Breakdown` entry's
@@ -44,6 +44,7 @@ APPENDIX_HEADING = re.compile(r"^# Appendix\b")
 SECTION_HEADING = re.compile(r"^## ")
 BREAKDOWN_HEADING = re.compile(r"^## Task Breakdown[ \t]*$")
 BREAKDOWN_ENTRY_HEADING = re.compile(r"^### ")
+
 # A PR Breakdown entry's `**Covers**:` line is the PR coverage
 # list, exempt as a whole line.
 PR_COVERAGE_LIST = re.compile(r"^\*\*Covers\*\*:")
@@ -166,8 +167,8 @@ def find_citations(lines):
 
 
 def find_legacy_ids(lines):
-    """1-based numbers of the lines holding a legacy id anywhere,
-    fenced or below the appendix line included."""
+    """1-based numbers of the lines holding a legacy id
+    anywhere, fenced or below the appendix line included."""
     return [
         number
         for number, text in enumerate(lines, start=1)

@@ -21,8 +21,10 @@ from pr_criteria import (
 USAGE = """usage: check-pr-criteria.py list [<spec>] <plan> <PR-N>
        check-pr-criteria.py validate [<spec>] <plan>
        check-pr-criteria.py check-body <pr-body.md> [<spec>] <plan> <PR-N>"""
-# Each command takes the spec as its optional operand: a plan-only
-# plan, whose criteria all sit in the plan, is given no spec.
+
+# Each command takes the spec as its optional operand: a
+# plan-only plan, whose criteria all sit in the plan, is given
+# no spec.
 ARITY = {"list": (2, 3), "validate": (1, 2), "check-body": (3, 4)}
 
 EVIDENCE_HEADING = re.compile(r"^## (?:Evidências|Evidences)[ \t]*$", re.MULTILINE)

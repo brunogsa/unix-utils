@@ -37,7 +37,8 @@ def inline_text(node):
 
 
 def label_inlines(label):
-    # Pandoc treats an escaped space as nonbreaking even in a plain label.
+    # Pandoc treats an escaped space as nonbreaking even in a
+    # plain label.
     words = ASCII_WHITESPACE.split(f"{label}:".lstrip(" \t\r\n\f\v"))
     inlines = []
     for word in words:

@@ -12,8 +12,9 @@ PreToolUse hook, matchers "spawn_agent" and
   exit code).
 
 Policy:
-  Advisor eligibility is evaluated by the shared advisor policy before model
-  selection. A denied consultation stops here even if its model is valid.
+  The shared advisor policy checks eligibility before
+  model selection. A denied consultation stops here even
+  if its model is valid.
 
   Both tools deny custom-advisor dispatch when the shared HUD
   policy is off or cannot load, including calls from workers.

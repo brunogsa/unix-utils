@@ -144,6 +144,7 @@ MAX_RELATED_SPECS_PER_SOURCE = 50
 # install step. Flags are documented at
 # pytest-cov.readthedocs.io/en/latest/config.html
 PYTEST_COV_COMMAND = ["uv", "run", "--with", "pytest-cov", "--", "pytest", "--cov"]
+
 # uv's stderr, in uv 0.13.10's words, when it could not reach
 # the package index or found no pytest-cov there. A host with
 # no network can still run pytest-cov from uv's cache.
