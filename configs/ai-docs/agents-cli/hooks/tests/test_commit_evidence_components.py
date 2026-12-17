@@ -285,6 +285,24 @@ def test_command_screen_receives_script_paths_with_their_interpreter_kind(words,
     assert identified_scripts == expected_scripts
 
 
+@pytest.mark.parametrize(("earlier_words", "is_non_shell"), [
+    pytest.param(["REPORT_FORMAT=json"], True, id="ordinary-uppercase-assignment"),
+    pytest.param(["REPORT_FORMAT="], True, id="empty-assignment"),
+    pytest.param(["PATH=/usr/bin:/bin"], False, id="command-lookup-assignment"),
+    pytest.param(["GIT_DIR=./metadata"], False, id="git-environment-assignment"),
+    pytest.param(["report_format=json"], False, id="lowercase-assignment"),
+    pytest.param(["REPORT_FORMAT=json", "true"], False, id="assignment-prefixes-another-command"),
+])
+def test_the_previous_shell_assignment_determines_how_to_screen_python(earlier_words, is_non_shell):
+    script_operands = import_module("lib.tdd_commit_evidence.script_operands")
+    words = [*earlier_words, ";", "python3", "./verify.py"]
+
+    scripts = script_operands.get_scripts(words)
+
+    assert scripts == ["./verify.py"]
+    assert isinstance(scripts[0], script_operands.NonShellScript) is is_non_shell
+
+
 def test_piped_script_input_is_recorded_even_before_another_command():
     script_operands = import_module("lib.tdd_commit_evidence.script_operands")
     words = ["cat", "./verify.sh", "|", "bash", "-", "&&", "printf", "done"]
@@ -340,6 +358,18 @@ def test_xargs_splits_replace_options_from_the_child_command(arguments, replace_
     script_operands = import_module("lib.tdd_commit_evidence.script_operands")
 
     assert script_operands.split_xargs_options(arguments) == (replace_strings, command_offset)
+
+
+@pytest.mark.parametrize(("placeholder", "has_unresolved_path"), [
+    pytest.param("X", True, id="single-character"),
+    pytest.param("in/out", True, id="contains-directory-separator"),
+    pytest.param("@@", False, id="two-character-token"),
+])
+def test_xargs_replacement_length_and_separators_affect_path_screening(placeholder, has_unresolved_path):
+    command_screen = import_module("lib.tdd_commit_evidence.command_screen")
+    words = ["xargs", "-I", placeholder, "echo", "ready"]
+
+    assert command_screen.names_config_path(words) is has_unresolved_path
 
 
 def test_the_shell_reader_preserves_quoted_words_across_chain_steps():
