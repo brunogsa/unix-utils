@@ -6,6 +6,7 @@ import os
 import shlex
 import subprocess
 import sys
+from importlib import import_module
 from pathlib import Path
 
 import pytest
@@ -32,22 +33,30 @@ def hook(monkeypatch):
     stock_hooks_dir = HOOK_PATH.resolve().parent
     assert hooks_dir in (stock_hooks_dir, stock_hooks_dir / "mutants")
     monkeypatch.syspath_prepend(str(hooks_dir))
-    from lib import tdd_commit_evidence
-    from lib.tdd_commit_evidence import (
-        capture_calls, captured_evidence, command_screen, commit_paths, evidence_entries, git_reads,
-        script_operands, shell_words,
-    )
+    tdd_commit_evidence = import_module("lib.tdd_commit_evidence")
 
     package_file = Path("lib/tdd_commit_evidence/__init__.py")
-    assert Path(tdd_commit_evidence.__file__).samefile(hooks_dir / package_file)
+    loaded_package_file = tdd_commit_evidence.__file__
+    assert loaded_package_file is not None
+    assert Path(loaded_package_file).samefile(hooks_dir / package_file)
     package_key = "_tdd_commit_evidence_" + hashlib.sha256(os.fsencode(stock_hooks_dir / package_file)).hexdigest()
     monkeypatch.setitem(sys.modules, package_key, tdd_commit_evidence)
     module = load_hook()
 
     assert module.evidence_checks is tdd_commit_evidence
-    components = (capture_calls, captured_evidence, command_screen, commit_paths, evidence_entries, git_reads, shell_words)
-    for component in components:
-        assert getattr(module, component.__name__.rsplit(".", 1)[-1]) is component
+    component_modules = (
+        "lib.tdd_commit_evidence.capture_calls",
+        "lib.tdd_commit_evidence.captured_evidence",
+        "lib.tdd_commit_evidence.command_screen",
+        "lib.tdd_commit_evidence.commit_paths",
+        "lib.tdd_commit_evidence.evidence_entries",
+        "lib.tdd_commit_evidence.git_reads",
+        "lib.tdd_commit_evidence.shell_words",
+    )
+    for component_name in component_modules:
+        component = import_module(component_name)
+        assert getattr(module, component_name.rsplit(".", 1)[-1]) is component
+    script_operands = import_module("lib.tdd_commit_evidence.script_operands")
     assert module.command_screen.split_xargs_options is script_operands.split_xargs_options
     return module
 

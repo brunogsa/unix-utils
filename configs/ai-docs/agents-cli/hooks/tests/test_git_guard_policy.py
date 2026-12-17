@@ -21,7 +21,9 @@ CLAUDE_TRAILER = "Co-Authored-By: Claude <noreply@anthropic.com>"
 def git_guard_shell(monkeypatch):
     monkeypatch.syspath_prepend(str(HOOKS_DIR))
     shell = import_module("lib.git_guard_shell")
-    assert Path(shell.__file__).resolve() == HOOKS_DIR / SHELL_MODULE_PATH
+    shell_file = shell.__file__
+    assert shell_file is not None
+    assert Path(shell_file).resolve() == HOOKS_DIR / SHELL_MODULE_PATH
     return shell
 
 
@@ -33,7 +35,9 @@ def guard(git_guard_shell, monkeypatch):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     stock_hooks_dir = path.resolve().parent
-    assert Path(module.shell.__file__).resolve() == stock_hooks_dir / SHELL_MODULE_PATH
+    shell_file = module.shell.__file__
+    assert shell_file is not None
+    assert Path(shell_file).resolve() == stock_hooks_dir / SHELL_MODULE_PATH
     monkeypatch.setattr(module, "shell", git_guard_shell)
     monkeypatch.setattr(module, "parse_args", git_guard_shell.parse_args)
     return module
