@@ -13,6 +13,8 @@ from quality_metrics.mutation_python import measure_python_mutation
 from quality_metrics import python_test_selection
 from quality_metrics.python_test_selection import ImportedFile, copy_into_mutants, imported_file
 
+CHECKOUT_PYTEST_CONFIG = python_test_selection.checkout_scripts_dir().parents[3] / "pytest.ini"
+
 
 @pytest.mark.parametrize("script, accepted, rejected", [
     pytest.param(
@@ -92,7 +94,7 @@ def test_real_mutmut_kills_a_changed_line_mutant_in_the_pinned_snapshot_script(t
     tests.mkdir(parents=True)
     script_name = "pin-pr-snapshot.py"
     script = SCRIPTS / script_name
-    shutil.copyfile(SCRIPTS.parents[3] / "pytest.ini", tmp_path / "pytest.ini")
+    shutil.copyfile(CHECKOUT_PYTEST_CONFIG, tmp_path / "pytest.ini")
     shutil.copyfile(script, scripts / script_name)
     shutil.copytree(SCRIPTS / "review-diff", scripts / "review-diff", ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copyfile(TESTS / "pin-pr-snapshot.test.py", tests / "pin-pr-snapshot.test.py")
@@ -142,7 +144,7 @@ def test_copied_package_preserves_links_to_shared_and_mutated_dependencies(tmp_p
 
 
 def test_mutmut_kills_a_mutant_when_the_test_suite_contains_a_linked_fixture(tmp_path):
-    shutil.copyfile(SCRIPTS.parents[3] / "pytest.ini", tmp_path / "pytest.ini")
+    shutil.copyfile(CHECKOUT_PYTEST_CONFIG, tmp_path / "pytest.ini")
     tests = tmp_path / "tests"
     tests.mkdir()
     (tmp_path / "probe.py").write_text("def next_probe(number):\n    return number + 3\n")
@@ -168,7 +170,7 @@ def test_mutmut_kills_a_mutant_when_the_test_suite_contains_a_linked_fixture(tmp
 
 
 def test_pytest_import_setup_can_find_the_mutated_probe(tmp_path):
-    shutil.copyfile(SCRIPTS.parents[3] / "pytest.ini", tmp_path / "pytest.ini")
+    shutil.copyfile(CHECKOUT_PYTEST_CONFIG, tmp_path / "pytest.ini")
     scripts = tmp_path / "probes"
     scripts.mkdir()
     (scripts / "conftest.py").write_text(
