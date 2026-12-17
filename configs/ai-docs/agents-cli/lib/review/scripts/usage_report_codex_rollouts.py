@@ -1,17 +1,14 @@
 import os
 import sqlite3
-import sys
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from codex_subagents import parse_rollout_metadata
 from usage_report_codex import CodexLayoutError, iter_rollout_paths, parse_rollout_line
 from usage_report_codex_skills import explicit_skill_loads, skill_read_output, skill_read_targets
 from usage_report_core import local_day
 from usage_report_scan import note_ab_markers
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
-from codex_subagents import parse_rollout_metadata
 
 TOKEN_FIELDS = ("input_tokens", "cached_input_tokens", "cache_write_input_tokens",
                 "output_tokens", "reasoning_output_tokens", "total_tokens")
