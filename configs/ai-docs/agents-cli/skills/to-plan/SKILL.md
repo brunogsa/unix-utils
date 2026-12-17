@@ -124,7 +124,7 @@ Then check the written plan: every machine-facing section body sits inside a col
 
 Give the plan’s open entries to [interview-for-decisions](../interview-for-decisions/SKILL.md) in document-question mode. For an external dependency, recommend a `[Clarify]` task with the premise that lets unaffected work proceed. Its tracker issue blocks only the dependent tasks.
 
-Get the clarify-task shape from [plan-authoring-standards](../plan-authoring-standards/SKILL.md). Send the complete heading, body, Task Details and dependency bullets to `plan-editor` alongside the returned decisions, rationale and cited sources before self-review.
+Get the clarify-task shape from [plan-authoring-standards](../plan-authoring-standards/SKILL.md). Send the complete appendix Task Breakdown entry, its PR `[Task N]` link and dependency bullets to `plan-editor` alongside the returned decisions, rationale and cited sources before self-review.
 
 ### 5. Self-review the plan once, with fresh eyes
 
