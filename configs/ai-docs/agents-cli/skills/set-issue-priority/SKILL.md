@@ -6,7 +6,7 @@ description: >-
   and applies the triage label where available. Use for "prioriza", "triar", "refina esses débitos", "set the priority on these",
   "review the priorities of this project", or pasted Jira keys / Linear issue ids or URLs. Covers
   Tech Debt and also Support / Toil / Bug tickets.
-compatibility: Jira needs the jira-cli skill; Linear needs the Linear MCP plugin (mcp__plugin_linear_linear__*).
+compatibility: Needs the issue-tracker skill, plus the jira-cli skill for Jira or the Linear MCP plugin (mcp__plugin_linear_linear__*) for Linear.
 ---
 
 # Set issue priority
@@ -127,7 +127,7 @@ Decide by evidence, never by key shape: `ACME-3160` (Jira) and `ABC-399` (Linear
 - A key whose team prefix was already resolved earlier in the session → that platform.
 - Otherwise, ask the user which platform.
 
-Then read only the matching reference file: `references/jira.md` or `references/linear.md`. Only one is needed per run, so never open the other.
+Then read only the matching reference file: `references/jira.md` or `references/linear.md`. Only one is needed per run, so never open the other. The platform references hold only rubric-specific mappings; the [issue-tracker skill](../issue-tracker/SKILL.md) makes the calls.
 
 ## Workflow
 

@@ -1,15 +1,14 @@
 # Set issue priority in Linear
 
-Exact calls for each workflow step in `../SKILL.md`, using the Linear MCP plugin (`mcp__plugin_linear_linear__*`).
+Run every call for each workflow step in `../SKILL.md` through the [issue-tracker skill](../../issue-tracker/SKILL.md) with tracker `linear`. This file holds only the rubric-specific mappings.
 
 ## Read the issue (step 1)
 
-- `get_issue` with the issue id (like `ABC-399`).
-- `list_comments` for the same issue, so the rationale accounts for what was already discussed.
+Run the read operation through the issue-tracker skill, so the rationale accounts for the comments already posted.
 
 ## Priority mapping (steps 3-4)
 
-`save_issue` takes `priority` as a number: `0=None, 1=Urgent, 2=High, 3=Medium, 4=Low`.
+Linear's `priority` is a number: `0=None, 1=Urgent, 2=High, 3=Medium, 4=Low`.
 
 | Rubric level | `priority` |
 |---|---|
@@ -24,23 +23,20 @@ Exact calls for each workflow step in `../SKILL.md`, using the Linear MCP plugin
 
 ## Post the comment (step 5)
 
-`save_comment` with `issueId` and `body`. The body is plain Markdown (no ADF); use literal newlines, not `\n` escapes.
+Run the comment operation through the issue-tracker skill with the PT-BR rationale.
 
 ## Mark as triaged (step 6)
 
-- Check `list_issue_labels` for `pre-refined-ai` in the issue's team.
-- If it exists, add it with `save_issue` `addLabels`.
+- Check the issue's team labels, through the issue-tracker skill, for `pre-refined-ai`.
+- If it exists, add it to the issue.
 - If it does not exist, skip it, because the comment footer already marks the issue as triaged.
 - Never create the label without asking the user.
-- Never pass `labels` here: `labels` REPLACES the whole set, while `addLabels` appends and `removeLabels` removes. This is the opposite trap from Jira.
 
 ## Verify (step 7)
 
-`get_issue` shows the new priority; `list_comments` shows the comment.
-
-- Trust the `get_issue` re-fetch, not the `save_issue` response: on 5 of 58 writes (2026-10-14) the response echoed the old priority although the write had landed.
+Run the issue-tracker skill's verify operation for the priority, the comment and the label.
 
 ## Batch over a project
 
-- `list_issues` with `project` and `includeArchived: true`.
+- List the project's issues through the issue-tracker skill, including archived ones.
 - Default scope is open issues (statusType not completed, canceled, or duplicate), because a comment on a closed issue notifies subscribers without changing any decision.

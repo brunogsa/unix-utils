@@ -1,30 +1,30 @@
 # Set issue priority in Jira
 
-Use [jira-cli](../../jira-cli/SKILL.md) for each operation. The rubric levels match the Jira priority names Highest, High, Medium, Low and Lowest.
+Run every call for each workflow step in `../SKILL.md` through the [issue-tracker skill](../../issue-tracker/SKILL.md) with tracker `jira`. This file holds only the rubric-specific mappings. The rubric levels match the Jira priority names Highest, High, Medium, Low and Lowest.
 
 ## Read the issue (step 1)
 
-Request the issue summary, description, priority, labels and comment history to ground the decision.
+Run the read operation through the issue-tracker skill, so the rationale accounts for the summary, description, priority, labels and comments.
 
 ## Confirm priority values (step 3)
 
-Request the instance's available priorities and confirm the selected level exists.
+Confirm the instance's available priorities include the selected level.
 
 ## Set the priority (step 4)
 
-Pass the issue key and selected priority name to the issue update.
+Run the update operation through the issue-tracker skill with the selected priority name.
 
 ## Post the comment (step 5)
 
-Pass the prepared PT-BR rationale and target issue key to the comment operation. Request the posted comment's ID for readback.
+Run the comment operation through the issue-tracker skill with the PT-BR rationale.
 
 ## Mark as triaged (step 6)
 
-Add `pre-refined-ai` after posting the rationale. Preserve existing labels when updating the issue.
+Add `pre-refined-ai` through the issue-tracker skill's update operation, after posting the rationale.
 
 ## Verify (step 7)
 
-Read the priority, labels and posted comment back from the issue.
+Run the issue-tracker skill's verify operation for the priority, labels and posted comment.
 
 ## Notes
 
