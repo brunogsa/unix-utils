@@ -73,6 +73,17 @@ def test_the_latest_attempt_excludes_proof_from_the_closed_attempt():
     assert evidence_entries.get_latest_attempt([previous_red, previous_green, latest_red]) == [latest_red]
 
 
+def test_the_first_attempt_keeps_all_proof_records_before_green():
+    evidence_entries = import_module("lib.tdd_commit_evidence.evidence_entries")
+    proofs = [
+        ("RED", "failed parser case", ""),
+        ("RED", "failed output case", ""),
+        ("NEVER-RED", "existing error case", ""),
+    ]
+
+    assert evidence_entries.get_latest_attempt([*proofs, ("GREEN", "all cases pass", "")]) == proofs
+
+
 @pytest.mark.parametrize(("header", "expected"), [
     ("Mon Nov 16 11:18:55 -03 2026", "2026-11-16T14:18:55+00:00"),
     ("Mon Nov 16 14:18:55 UTC 2026", "2026-11-16T14:18:55+00:00"),
@@ -99,6 +110,13 @@ def test_unreadable_entry_header_has_no_time(header):
     evidence_entries = import_module("lib.tdd_commit_evidence.evidence_entries")
 
     assert evidence_entries.get_entry_time(header) is None
+
+
+def test_entry_header_without_an_offset_uses_local_time():
+    evidence_entries = import_module("lib.tdd_commit_evidence.evidence_entries")
+    local_stamp = datetime(2026, 11, 16, 14, 18, 55)
+
+    assert evidence_entries.get_entry_time(f"RED {local_stamp.isoformat()}") == local_stamp.astimezone()
 
 
 def test_transcript_start_uses_the_earliest_valid_timestamp():
