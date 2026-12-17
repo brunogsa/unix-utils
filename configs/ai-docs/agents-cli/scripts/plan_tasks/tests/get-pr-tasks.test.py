@@ -26,6 +26,27 @@ def test_should_resolve_a_pr_label_to_its_listed_task_id_list(tmp_path):
     assert result.stdout.rstrip("\n") == "5, 6, 7"
 
 
+def test_should_print_a_prs_task_numbers_from_a_tasks_line_written_as_shortcut_links(tmp_path):
+    plan = write_plan(tmp_path, "shortcut-links", """\
+### PR-1. Naming and validators
+
+**Tasks**: [Task 1], [Task 2], [Task 3]
+
+### PR-2. Core loop
+
+**Tasks**: [Task 5]
+
+[Task 1]: #1-naming
+[Task 2]: #2-validators
+[Task 3]: #3-core
+[Task 5]: #5-loop""")
+
+    result = run_script(tmp_path, plan, "PR-1")
+
+    assert result.returncode == 0
+    assert result.stdout.rstrip("\n") == "1, 2, 3"
+
+
 def test_should_resolve_a_pr_label_that_lists_a_single_task(tmp_path):
     plan = write_plan(tmp_path, "corner-single-task", """\
 1. **PR-1** - First slice. Tasks: 1. Depends on: none.

@@ -1,4 +1,5 @@
 #!/usr/bin/env -S PYTHONCOERCECLOCALE=0 python3
+import re
 import runpy
 import sys
 from pathlib import Path
@@ -8,7 +9,8 @@ PR_BREAKDOWN = runpy.run_path(str(Path(__file__).resolve().parent / "parse-pr-br
 PlanSectionError = PR_BREAKDOWN["PlanSectionError"]
 WRITE_ERROR = PR_BREAKDOWN["PLAN_SECTION"]["write_error"]
 
-USAGE = "usage: get-pr-tasks.py <plan-file> <PR-N>"
+SHORTCUT_LINK = re.compile(r"\[Task (\d+)\]")
+USAGE ="usage: get-pr-tasks.py <plan-file> <PR-N>"
 
 
 def main(args):
@@ -30,8 +32,15 @@ def main(args):
         WRITE_ERROR(f"error: PR-N entry found but its Tasks: clause could not be parsed: {pr_label}")
         return 2
 
-    sys.stdout.buffer.write((entry.tasks + "\n").encode("latin-1"))
+    sys.stdout.buffer.write((read_task_list(entry.tasks) + "\n").encode("latin-1"))
     return 0
+
+
+def read_task_list(tasks):
+    """The Tasks clause as written, or its task numbers joined by
+    ", " when it lists `[Task <n>]` shortcut links."""
+    links = SHORTCUT_LINK.findall(tasks)
+    return ", ".join(links) if links else tasks
 
 
 def print_help():
@@ -41,8 +50,9 @@ Usage:
   read-plan-tasks.py pr-tasks <plan-file> <PR-N>
   get-pr-tasks.py <plan-file> <PR-N>
 
-Prints the entry's "Tasks:" clause verbatim, as the comma-separated
-list implement takes as its <task-ids> argument.
+Prints the entry's "Tasks:" clause as the comma-separated list
+implement takes as its <task-ids> argument; a clause written as
+[Task <n>] shortcut links prints as their task numbers.
 
 stdin: unused
 stdout: the task-id list

@@ -25,7 +25,7 @@ def build_spec(criteria=None):
 
 def build_plan(task_criteria, pr_tasks, plan_criteria=None):
     """task_criteria maps a task number to the criteria its Task
-    Details entry declares; pr_tasks maps a PR label to its task
+    Breakdown entry in the appendix declares; pr_tasks maps a PR label to its task
     list, or is the string 'Single PR.'; plan_criteria maps a
     criterion id to its title for the plan's own Testable
     Acceptance Criteria section."""
@@ -38,25 +38,25 @@ def build_plan(task_criteria, pr_tasks, plan_criteria=None):
         prs = pr_tasks + "\n"
     else:
         prs = "".join(
-            f"### {label}. Slice\n\n**Tasks**: {tasks}\n\n**Branch**: `feat/{label.lower()}`\n\n"
+            f"### {label}. Slice\n\n**Tasks**: "
+            + ", ".join(f"[Task {number.strip()}]" for number in tasks.split(","))
+            + f"\n\n**Branch**: `feat/{label.lower()}`\n\n"
             for label, tasks in pr_tasks.items()
         )
-    details = "".join(
-        f"<details>\n<summary>Task {task} - slice</summary>\n\n"
-        "**Testable Acceptance criteria**:\n\n"
-        + "".join(f"- {criterion}: covered\n" for criterion in criteria)
-        + "\n**Verification**: tests\n\n</details>\n\n"
+    entries = "".join(
+        f"### {task}. Slice\n\n**Brief Description**: slice\n\n"
+        "**Testable Acceptance criteria**:\n"
+        + "".join(f"- Covers {criterion} through the 1 test tagged T{task}.\n" for criterion in criteria)
+        + "\n**Verification**: tests\n\n"
         for task, criteria in task_criteria.items()
     )
     return (
         "# Plan\n\n"
         + criteria_section
-        + "## Task Breakdown\n\n"
-        + "".join(f"### {task}.\n\n**Brief Description**: slice\n\n" for task in task_criteria)
         + "## PR Breakdown\n\n"
         + prs
-        + "\n## Open Questions\n\nnone\n\n# Appendix\n\n## Task Details\n\n"
-        + details
+        + "\n## Open Questions\n\nnone\n\n# Appendix\n\n## Task Breakdown\n\n"
+        + entries
     )
 
 
@@ -150,6 +150,15 @@ MIXED_PRS = {"PR-1": "1", "PR-2": "2"}
 
 
 class TestListUserAndDeliveryCriteria:
+    def test_maps_each_pr_to_criteria_read_from_the_appendix_task_breakdown_entries(self, docs):
+        spec, plan = docs()
+
+        status, stdout, _ = run("list", spec, plan, "PR-3")
+
+        assert status == 0
+        assert [c["id"] for c in json.loads(stdout)["criteria"]] == ["UTAC-4"]
+
+
     def test_maps_each_pr_to_the_user_and_delivery_criteria_its_tasks_declare(self, docs):
         plan = build_plan(MIXED_TASKS, MIXED_PRS, DELIVERY_PLAN_CRITERIA)
         spec, plan_path = docs(plan=plan)

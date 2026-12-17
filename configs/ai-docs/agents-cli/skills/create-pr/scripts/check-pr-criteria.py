@@ -38,7 +38,7 @@ A user criterion is a spec `### UTAC-<n>: <title>` heading; a delivery
 criterion is a plan `### DTAC-<n>: <title>` heading. The plan assigns
 either to a PR through the tasks a `## PR Breakdown` entry lists under
 **Tasks**: and the `**Testable Acceptance criteria**` field of each
-task's Task Details entry. A `Single PR.` plan is one PR, {SINGLE_PR_LABEL}.
+task's entry under the appendix `## Task Breakdown`. A `Single PR.` plan is one PR, {SINGLE_PR_LABEL}.
 Leave the spec out for a plan-only plan: every criterion then comes
 from the plan. A legacy acceptance-criterion heading fails, naming the
 rename-criterion-ids.py command.

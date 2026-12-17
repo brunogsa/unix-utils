@@ -5,7 +5,8 @@ A user criterion is a spec `### UTAC-<n>: <title>` heading; a
 delivery criterion is a plan `### DTAC-<n>: <title>` heading. The
 plan assigns either to a PR through the tasks a `## PR
 Breakdown` entry lists under **Tasks**: and the `**Testable
-Acceptance criteria**` field of each task's Task Details entry.
+Acceptance criteria**` field of each task's entry under the
+appendix `## Task Breakdown`.
 A `Single PR.` plan is one PR, PR-1.
 
 Usage:

@@ -77,6 +77,59 @@ HAPPY_HEADING_PR_BODY = """\
 """
 
 
+SHORTCUT_LINK_PR_BODY = """\
+### PR-1. First slice
+
+**Tasks**: [Task 1], [Task 2]
+
+**Depends on**: none
+
+### PR-2. Second slice
+
+**Tasks**: [Task 3]
+
+**Depends on**: PR-1
+
+[Task 1]: #1-first-task
+[Task 2]: #2-second-task
+[Task 3]: #3-third-task
+"""
+
+
+def test_should_read_a_prs_tasks_line_written_as_shortcut_links_to_the_task_entries(tmp_path):
+    text = (
+        "## PR Breakdown\n\n"
+        f"{SHORTCUT_LINK_PR_BODY}\n"
+        "# Appendix\n\n"
+        "## Task Breakdown\n\n"
+        f"{HAPPY_TASK_BODY}\n"
+    )
+    plan = tmp_path / "plan_fixture.md"
+    plan.write_text(text, encoding="utf-8")
+
+    result = _run(plan)
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.startswith("OK:")
+
+
+def test_should_report_a_shortcut_link_task_claimed_by_no_pr_when_the_appendix_defines_it(tmp_path):
+    text = (
+        "## PR Breakdown\n\n"
+        "### PR-1. First slice\n\n**Tasks**: [Task 1], [Task 2]\n\n**Depends on**: none\n\n"
+        "# Appendix\n\n"
+        "## Task Breakdown\n\n"
+        f"{HAPPY_TASK_BODY}\n"
+    )
+    plan = tmp_path / "plan_fixture.md"
+    plan.write_text(text, encoding="utf-8")
+
+    result = _run(plan)
+
+    assert result.returncode == 1
+    assert "3" in result.stdout + result.stderr
+
+
 def test_should_exit_0_when_every_task_lands_in_its_own_pr_or_an_ancestor_pr(tmp_path):
     plan = _write_plan(tmp_path, task_body=HAPPY_TASK_BODY, pr_body=HAPPY_PR_BODY)
     result = _run(plan)
