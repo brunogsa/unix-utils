@@ -63,8 +63,7 @@ def print_help():
   pr-tasks <plan> <PR-N>        one PR's task-id list
   task-dependencies <plan>      Task Breakdown dependency edges as TSV
   planned-tests <plan> <N>      one task's planned test titles
-  design-tests [--pairs|--annotations] <plan>
-                                Test Design titles and breadcrumbs
+  design-tests <plan>           test leaves: title, file, criterion, task tag
   section <plan> <marker> <heading-pattern>
                                 one Markdown section's body
   validate-tasks <plan>         check the task dependency graph

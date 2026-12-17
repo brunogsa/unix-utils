@@ -28,31 +28,95 @@ N/A - export is read-only, reuses the existing export permission.
 
 Operator clicks export -> server streams CSV.
 
-## Test Design
+## Testable Acceptance Criteria
 
-```
-// widget-export
-describe("WidgetExportUseCase", () => {
-  // Happy cases
-  it("should stream a CSV file when the operator requests an export");    // UTAC-1 T1
-  // Corner cases
-  it("should return a header-only CSV when the batch is empty");   // UTAC-2 T1
-  // Failure scenarios
-  it("should return a 413 when the batch exceeds the row cap");  // UTAC-3 T2
-});
-```
+### UTAC-1: When the operator requests an export, the system shall stream the file
+<details>
+<summary>Scenario</summary>
 
-## Verification
+- **Given** a batch of widgets
+- **When** the operator clicks export
+- **Then** the system streams a CSV file
 
-N/A - fixture for the projection check.
+</details>
 
-## Verification per TAC
+**Automated tests**
 
-| TAC | Verification level | Why | Proof artifact |
-|---|---|---|---|
-| UTAC-1 | 4 - Whitebox test | the use case is called directly | `npm test -- widget-export` |
-| UTAC-2 | 4 - Whitebox test | the use case is called directly | `npm test -- widget-export` |
-| UTAC-3 | 4 - Whitebox test | the use case is called directly | `npm test -- widget-export` |
+- `src/widget-export/stream.test.ts`
+  - `it("should stream a CSV file when the operator requests an export"); // T1`
+
+**Proofs**
+
+- The test above (step 4 of 7): the use case is called directly.
+
+### UTAC-2: When the batch is empty, the system shall return an empty file
+<details>
+<summary>Scenario</summary>
+
+- **Given** an empty batch
+- **When** the operator clicks export
+- **Then** the system returns a header-only CSV
+
+</details>
+
+**Automated tests**
+
+- `src/widget-export/stream.test.ts`
+  - `it("should return a header-only CSV when the batch is empty"); // T1`
+
+**Proofs**
+
+- The test above (step 4 of 7): the use case is called directly.
+
+### UTAC-3: If the batch exceeds the row cap, then the system shall reject the export
+<details>
+<summary>Scenario</summary>
+
+- **Given** a batch above the row cap
+- **When** the operator clicks export
+- **Then** the system returns a 413 error
+
+</details>
+
+**Automated tests**
+
+- `src/widget-export/cap-check.test.ts`
+  - `it("should return a 413 when the batch exceeds the row cap"); // T4`
+
+**Proofs**
+
+- The test above (step 4 of 7): the use case is called directly.
+
+## PR Breakdown
+
+### PR-1. [ ] Widget export streaming
+
+**Tasks**: [Task 1], [Task 2]
+
+**Depends on**: none
+
+**Branch**: `feat/widget-export-stream`
+
+### PR-2. [ ] Widget export row cap
+
+**Tasks**: [Task 4]
+
+**Depends on**: PR-1
+
+**Gates**: [Task 3]
+
+**Branch**: `feat/widget-export-cap`
+
+[Task 1]: #1-stream-the-csv-writer
+[Task 2]: #2-add-the-row-cap-setting
+[Task 3]: #3-gate-prove-on-stage-that-a-10k-row-export-finishes-under-30s
+[Task 4]: #4-reject-over-cap-batches
+
+## Open Questions
+
+N/A - no open question; streaming covers the full range without pagination.
+
+# Appendix
 
 ## Task Breakdown
 
@@ -62,7 +126,13 @@ N/A - fixture for the projection check.
 
 **Brief Description**: Add the streaming CSV writer and wire the happy/corner paths.
 
-**Tests (planned)**: the two export tests in Test Design.
+**Testable Acceptance criteria**:
+- Covers UTAC-1 and UTAC-2 through the 2 tests tagged T1.
+
+**Verification**: `npm test -- widget-export`
+
+**Files (logical order)**:
+- `src/widget-export/stream.ts`
 
 **Commits (sketch, minimum)**:
   1. `~/repo` - `feat(widget-export): stream CSV for a batch`
@@ -74,7 +144,13 @@ N/A - fixture for the projection check.
 
 **Brief Description**: Add the configurable row-cap setting the export reads.
 
-**Tests (planned)**: covered by the Task 4 cap test.
+**Testable Acceptance criteria**:
+- Covers UTAC-3 through the Task 4 cap test.
+
+**Verification**: `npm test -- widget-export`
+
+**Files (logical order)**:
+- `src/widget-export/row-cap-setting.ts`
 
 **Commits (sketch, minimum)**:
   1. `~/repo` - `feat(widget-export): add the row-cap setting`
@@ -85,7 +161,10 @@ N/A - fixture for the projection check.
 
 **Brief Description**: Run one 10k-row export on Stage and record its duration in the evidence file.
 
-**Tests (planned)**: N/A - gate task, no code
+**Testable Acceptance criteria**:
+- one Stage export of 10k rows finishes under 30s
+
+**Verification**: the evidence file holds the export's request and its duration
 
 ### 4. Reject over-cap batches
 
@@ -95,90 +174,16 @@ N/A - fixture for the projection check.
 
 **Brief Description**: Add the row-cap check and 413 response.
 
-**Commits (sketch, minimum)**:
-  1. `~/repo` - `feat(widget-export): reject batches over the row cap`
-
-## PR Breakdown
-
-### PR-1. [ ] Widget export streaming
-
-**Tasks**: 1, 2
-
-**Depends on**: none
-
-**Branch**: `feat/widget-export-stream`
-
-### PR-2. [ ] Widget export row cap
-
-**Tasks**: 4
-
-**Depends on**: PR-1
-
-**Gates**: Task 3
-
-**Branch**: `feat/widget-export-cap`
-
-## Open Questions
-
-N/A - no open question; streaming covers the full range without pagination.
-
-# Appendix
-
-## Task Details
-
-<details>
-<summary>Task 1 - Stream the CSV writer</summary>
-
 **Testable Acceptance criteria**:
-- UTAC-1
-- UTAC-2
+- Covers UTAC-3 through the 1 test tagged T4.
 
-**Verification**:
-- `npm test -- widget-export`
-
-**Files (logical order)**:
-- `src/widget-export/stream.ts`
-
-</details>
-
-<details>
-<summary>Task 2 - Add the row-cap setting</summary>
-
-**Testable Acceptance criteria**:
-- UTAC-3
-
-**Verification**:
-- `npm test -- widget-export`
-
-**Files (logical order)**:
-- `src/widget-export/row-cap-setting.ts`
-
-</details>
-
-<details>
-<summary>Task 3 - Prove on Stage that a 10k-row export finishes under 30s</summary>
-
-**Testable Acceptance criteria**:
-- one Stage export of 10k rows finishes under 30s
-
-**Verification**:
-- the evidence file holds the export's request and its duration
-
-</details>
-
-<details>
-<summary>Task 4 - Reject over-cap batches</summary>
-
-**Testable Acceptance criteria**:
-- UTAC-3
-
-**Verification**:
-- `npm test -- widget-export`
+**Verification**: `npm test -- widget-export`
 
 **Files (logical order)**:
 - `src/widget-export/cap-check.ts`
 
-</details>
+**Commits (sketch, minimum)**:
+  1. `~/repo` - `feat(widget-export): reject batches over the row cap`
 
 ## Files to Create or Modify
 

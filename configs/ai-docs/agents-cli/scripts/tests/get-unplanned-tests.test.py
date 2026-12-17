@@ -2,8 +2,8 @@
 
 Fixtures: each test builds a throwaway git repo under
 tmp_path with a base commit, then a branch commit that adds
-test declarations, and a plan whose `## Test Design` section
-names the planned titles. Nothing reads or writes the live
+test declarations, and a plan whose criterion entries'
+Automated tests trees name the planned titles. Nothing reads or writes the live
 repo.
 
 Usage:
@@ -29,22 +29,38 @@ GATE_TRAILER = "Gate: changed-line coverage"
 
 PLAN_BODY = """# Plan
 
-## Test Design
+## Testable Acceptance Criteria
 
-```ts
-describe("csv import", () => {
-  // Happy cases
-  it("parses a quoted field");
-  it("sums a column");
-});
+### UTAC-1: Csv files import and export
+<details>
+<summary>Scenario</summary>
 
-describe("csv export", () => {
-  // Happy cases
-  it("handles a trailing newline");
-});
-```
+- **Given** a csv file
+- **When** it is imported or exported
+- **Then** its rows are read and written
 
-## Tasks
+</details>
+
+**Automated tests**
+
+- `tests/csv-import.test.ts`
+  - `it("parses a quoted field"); // T1`
+  - `it("sums a column"); // T1`
+
+- `tests/csv-export.test.ts`
+  - `it("handles a trailing newline"); // T2`
+
+**Proofs**
+
+- The tests above (step 4 of 7): the importer and exporter run on a file.
+
+# Appendix
+
+## Task Breakdown
+
+### 1. Import csv
+
+### 2. Export csv
 """
 
 
@@ -267,16 +283,32 @@ class TestUnplannedTests:
             tmp_path,
             """# Plan
 
-## Test Design
+## Testable Acceptance Criteria
 
-```ts
-describe("gate", () => {
-  // Happy cases
-  it("should name the gate from the adding commit's trailer");
-});
-```
+### UTAC-1: Gates are named
+<details>
+<summary>Scenario</summary>
 
-## Tasks
+- **Given** a trailer on the adding revision
+- **When** the tool runs
+- **Then** it names the gate
+
+</details>
+
+**Automated tests**
+
+- `tests/gate.test.ts`
+  - `it("should name the gate from the adding commit's trailer"); // T1`
+
+**Proofs**
+
+- The test above (step 4 of 7): the tool runs on a repo.
+
+# Appendix
+
+## Task Breakdown
+
+### 1. Name the gate
 """,
         )
 

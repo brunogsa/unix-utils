@@ -82,7 +82,7 @@ def normalize_title(title):
 
 def read_planned_titles(plan_path):
     completed = subprocess.run(
-        [str(PLAN_READER), "design-tests", "--pairs", plan_path],
+        [str(PLAN_READER), "design-tests", plan_path],
         capture_output=True,
         text=True,
     )
@@ -193,7 +193,7 @@ def read_gate(path, title, base, reviewed):
 def main():
     parser = argparse.ArgumentParser(
         description="List tests the branch adds that match no planned "
-        "title in the plan's Test Design section."
+        "title in the plan's criterion Automated tests trees."
     )
     parser.add_argument("plan", help="path to the plan markdown file")
     parser.add_argument(

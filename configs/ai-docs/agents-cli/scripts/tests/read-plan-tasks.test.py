@@ -125,6 +125,73 @@ def test_should_forward_an_operations_arguments_and_output(tmp_path, run_dispatc
     assert (result.returncode, result.stdout, result.stderr) == (0, "1, 2\n", "")
 
 
+NEW_SHAPE_PLAN = """\
+# Plan
+
+## Testable Acceptance Criteria
+
+### UTAC-1: Plan PRs export to Linear
+<details>
+<summary>Scenario</summary>
+
+- **Given** a plan
+- **When** it is exported
+- **Then** one issue per PR exists
+
+</details>
+
+**Automated tests**
+
+- `scripts/tests/export.test.py`
+  - `it("writes one issue per plan PR"); // T1`
+
+**Proofs**
+
+- The test above (step 4 of 7): the export runs on a plan.
+
+## PR Breakdown
+
+### PR-1. Linear export
+
+**Tasks**: [Task 1], [Task 2]
+
+**Depends on**: none
+
+[Task 1]: #1-export-the-plan-prs-to-linear
+[Task 2]: #2-recompose-the-existing-pr-body
+
+# Appendix
+
+## Task Breakdown
+
+### 1. Export the plan PRs to Linear
+
+**Depends on**: none
+
+**Testable Acceptance criteria**:
+- Covers UTAC-1 through the 1 test tagged T1.
+
+### 2. Recompose the existing PR body
+
+**Depends on**:
+- Task 1
+
+**Testable Acceptance criteria**:
+- Covers UTAC-1 through the 1 test tagged T1.
+"""
+
+
+@pytest.mark.parametrize("operation", ["validate-tasks", "validate-projection", "validate-prs"])
+def test_should_pass_the_new_shape_plan_fixture_for_each_validate_operation(tmp_path, run_dispatcher, operation):
+    plan = tmp_path / "plan_widget.md"
+    plan.write_text(NEW_SHAPE_PLAN, encoding="utf-8")
+
+    result = run_dispatcher(operation, str(plan))
+
+    assert (result.returncode, result.stderr) == (0, "")
+    assert result.stdout.startswith("OK:")
+
+
 def test_should_validate_the_task_graph_then_the_pr_graph_then_their_projection(tmp_path, run_dispatcher):
     plan = write_plan(tmp_path, VALID_TASKS, VALID_PRS)
     result = run_dispatcher("validate", str(plan))

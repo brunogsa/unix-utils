@@ -3,28 +3,18 @@ import importlib
 import os
 import re
 import runpy
-import subprocess
 import sys
 from pathlib import Path
 
 AGENTS_CLI = Path(__file__).resolve().parents[3]
 FENCES = runpy.run_path(str(AGENTS_CLI / "scripts" / "parse-fences.py"))
-PLAN_READER = AGENTS_CLI / "scripts" / "read-plan-tasks.py"
 
 USAGE = "usage: check-ac-coverage.py <plan-path> <spec-path>"
 sys.path.insert(0, str(AGENTS_CLI / "scripts" / "plan_tasks"))
 criterion_grammar = importlib.import_module("criterion_grammar")
 
 SPEC_AC_HEADING = re.compile(r"### (UTAC-[0-9]+):")
-AC_TOKEN = re.compile(r"(?:UTAC|DTAC)-[0-9]+")
-PLAN_AC_HEADER = re.compile(r"- \*\*((?:UTAC|DTAC)-[0-9]+)\*\*")
-CITED_TEST_PREFIX = re.compile(r'[ \t\v\f\r]+- "')
-CITED_TEST_SUFFIX = re.compile(r'"[ \t\v\f\r]*$')
-PROSE_AC_MARKER = re.compile(
-    r"[ \t\v\f\r]*// (?:UTAC|DTAC)-[0-9]+ - prose, verified by direct-coder diff review, no test"
-)
-DESIGN_HEADING_PATTERN = "^Test Design[[:space:]]*$"
-DESIGN_TESTS_ERROR = "error: could not extract Test Design breadcrumbs from {plan} (see above)"
+PLAN_SECTION = "Testable Acceptance Criteria"
 
 
 class CheckError(Exception):
@@ -59,27 +49,19 @@ def check_coverage(*, plan, spec):
         if not os.path.isfile(path):
             raise CheckError(2, f"error: file not found: {path}")
     plan_lines, spec_lines = read_fenced_lines(plan), read_fenced_lines(spec)
-    if not os.access(PLAN_READER, os.X_OK):
-        raise CheckError(2, f"error: sibling script not found or not executable: {PLAN_READER}")
 
     legacy_headings = criterion_grammar.read_legacy_failures(spec, "\n".join(spec_lines))
     if legacy_headings:
         raise CheckError(1, "\n".join(legacy_headings))
     spec_acs = read_spec_acs(spec_lines, spec=spec)
-    annotation_rows = run_plan_reader(["design-tests", "--annotations", plan], failure=DESIGN_TESTS_ERROR.format(plan=plan))
-    if is_annotated(annotation_rows):
-        failures = annotated_failures(spec_acs, annotation_rows=annotation_rows, plan=plan)
-        success = f"OK: all {len(spec_acs)} spec ACs are annotated in Test Design."
-    else:
-        failures, cited_tests = listed_failures(spec_acs, plan_lines=plan_lines, plan=plan)
-        success = (
-            f"OK: all {len(spec_acs)} spec ACs have coverage headers;"
-            f" all {len(cited_tests)} cited tests exist verbatim in Test Design."
-        )
+    failures = coverage_failures(spec_acs, plan_entries=read_covered_criteria(plan_lines))
     if failures:
         write_stderr_lines(failures)
         return 1
-    print(success)
+    print(
+        f"OK: all {len(spec_acs)} spec user criteria are covered by an Automated tests tree"
+        " or a review check."
+    )
     return 0
 
 
@@ -130,87 +112,34 @@ def ascii_lower(text):
     return text.translate(str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz"))
 
 
-def is_annotated(annotation_rows):
-    return any(any(fields[2:4]) for fields in (row.split("\t") for row in annotation_rows))
-
-
-def annotated_failures(spec_acs, *, annotation_rows, plan):
-    it_acs = {token for row in annotation_rows for token in third_field(row).split(" ") if token}
-    design_section = run_plan_reader(["section", plan, "##", DESIGN_HEADING_PATTERN], failure=None)
-    prose_acs = {
-        token for line in design_section if PROSE_AC_MARKER.fullmatch(line) for token in AC_TOKEN.findall(line)
+def read_covered_criteria(plan_lines):
+    """Return {criterion id: whether its entry holds a test leaf
+    in its Automated tests tree or a review check proof}."""
+    entries = criterion_grammar.read_entries("\n".join(plan_lines), PLAN_SECTION)
+    return {
+        entry.id: bool(entry.tests) or any(proof.review_check for proof in entry.proofs)
+        for entry in entries
+        if entry.kind != "legacy"
     }
-    spec_only = [ac for ac in spec_acs if ac not in it_acs | prose_acs]
-    if not spec_only:
-        return []
-    return ["FAIL (completeness): spec ACs with NO annotation in Test Design:", *bulleted(spec_only)]
 
 
-def third_field(row):
-    fields = row.split("\t")
-    if len(fields) == 1:
-        return row
-    return fields[2] if len(fields) > 2 else ""
-
-
-def listed_failures(spec_acs, *, plan_lines, plan):
-    """Return (failure lines, cited tests) for a plan that lists
-    each AC's tests under a '- **AC-N**' coverage header."""
-    plan_acs, cited_tests = read_coverage_headers(plan_lines)
-    design_tests = set(run_plan_reader(["design-tests", plan], failure=DESIGN_TESTS_ERROR.format(plan=plan)))
-    spec_set = set(spec_acs)
+def coverage_failures(spec_acs, *, plan_entries):
     failures = []
-    spec_only = [ac for ac in spec_acs if ac not in plan_acs]
-    if spec_only:
-        failures += ["FAIL (completeness): spec ACs with NO coverage header in the plan:", *bulleted(spec_only)]
-    plan_only = sorted(ac for ac in plan_acs - spec_set if not ac.startswith("DTAC-"))
+    uncovered = [ac for ac in spec_acs if not plan_entries.get(ac)]
+    if uncovered:
+        failures += [
+            "FAIL (completeness): spec user criteria whose plan entry is missing, or lists no test leaf"
+            " and no review check:",
+            *bulleted(uncovered),
+        ]
+    spec_set = set(spec_acs)
+    plan_only = sorted(ac for ac in plan_entries if ac.startswith("UTAC-") and ac not in spec_set)
     if plan_only:
         failures += [
-            "FAIL (completeness): plan coverage headers naming an AC absent from the spec:",
+            "FAIL (completeness): plan criterion entries naming a user criterion absent from the spec:",
             *bulleted(plan_only),
         ]
-    cited_not_design = sorted(cited_tests - design_tests)
-    if cited_not_design:
-        failures += [
-            "FAIL (honesty): tests cited under an AC but ABSENT (verbatim) from Test Design:",
-            *bulleted(cited_not_design),
-        ]
-    return failures, cited_tests
-
-
-def read_coverage_headers(lines):
-    """Return (the ACs named by '- **AC-N**' headers, the quoted
-    test titles listed under them). A '## ' heading or a '---'
-    divider ends a header's list; fence lines never count."""
-    events, _ = FENCES["scan_fence_events"](lines)
-    plan_acs, cited_tests, in_ac = set(), set(), False
-    for line, event in zip(lines, events):
-        if event.event:
-            continue
-        if not event.in_fence and (line.startswith("## ") or line == "---"):
-            in_ac = False
-        header = PLAN_AC_HEADER.match(line)
-        if header:
-            plan_acs.add(header.group(1))
-            in_ac = True
-        elif in_ac and CITED_TEST_PREFIX.match(line):
-            title = CITED_TEST_SUFFIX.sub("", CITED_TEST_PREFIX.sub("", line, count=1), count=1)
-            if title:
-                cited_tests.add(title)
-    return plan_acs, cited_tests
-
-
-def run_plan_reader(arguments, *, failure):
-    """Return the reader's stdout lines; on failure exit 1 with
-    the given message, or with the reader's own status when no
-    message is given."""
-    try:
-        result = subprocess.run([str(PLAN_READER), *arguments], stdout=subprocess.PIPE, check=False)
-    except OSError as error:
-        raise CheckError(2, f"error: cannot run {PLAN_READER}: {error.strerror}") from None
-    if result.returncode != 0:
-        raise CheckError(1, failure) if failure else CheckError(result.returncode, None)
-    return result.stdout.decode("latin-1").rstrip("\n").split("\n")
+    return failures
 
 
 def bulleted(items):
@@ -224,22 +153,20 @@ def write_stderr_lines(lines):
 def print_help():
     print("""Usage: check-ac-coverage.py <plan-path> <spec-path>
 
-Checks that a plan covers every '### UTAC-N:' its spec defines. A plan
-whose Test Design titles carry criterion annotations must annotate each
-user criterion, or mark it with a '// UTAC-N - prose, verified by
-direct-coder diff review, no test' line. Any other plan needs one
-'- **UTAC-N**' coverage header per spec user criterion, no header for a
-user criterion the spec lacks (a '- **DTAC-N**' header needs no spec
-entry), and every test cited under a header present verbatim in Test
-Design. A spec holding a legacy acceptance-criterion heading fails,
-naming the rename-criterion-ids.py command.
+Checks that the plan's criterion entries cover the spec's user criteria.
+Every '### UTAC-N:' heading in the spec's acceptance criteria section
+needs a plan entry under '## Testable Acceptance Criteria' whose
+Automated tests tree lists a test leaf, or whose Proofs hold a review
+check. A plan UTAC entry the spec never defines fails; a DTAC entry
+needs no spec heading.
 
 stdin: unused
-stdout: an OK line naming the AC and cited-test counts
-stderr: each uncovered AC, unknown AC or missing cited test
-exit: 0 when every AC is covered, 1 for a coverage gap, a spec with no
-      ACs or unreadable Test Design titles, 2 for bad usage, a missing
-      file, a missing plan reader or an unclosed code fence""")
+stdout: an OK line naming the covered criterion count
+stderr: each uncovered or unknown criterion; a spec with a legacy
+        criterion heading fails naming the rename command
+exit: 0 when every spec user criterion is covered, 1 for a coverage gap,
+      a spec with no user criterion or a legacy heading, 2 for bad
+      usage, a missing file or an unclosed code fence""")
 
 
 if __name__ == "__main__":

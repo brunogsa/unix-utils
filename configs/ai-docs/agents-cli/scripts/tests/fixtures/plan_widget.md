@@ -16,19 +16,83 @@ N/A - export is read-only, reuses the existing export permission.
 
 Operator clicks export -> server streams CSV.
 
-## Test Design
+## Testable Acceptance Criteria
 
-```
-// widget-export
-describe("WidgetExportUseCase", () => {
-  // Happy cases
-  it("should stream a CSV file when the operator requests an export");    // UTAC-1 T1
-  // Corner cases
-  it("should return a header-only CSV when the batch is empty");   // UTAC-2 T1
-  // Failure scenarios
-  it("should return a 413 when the batch exceeds the row cap");  // UTAC-3 T2
-});
-```
+### UTAC-1: When the operator requests an export, the system shall stream the file
+<details>
+<summary>Scenario</summary>
+
+- **Given** a batch of widgets
+- **When** the operator clicks export
+- **Then** the system streams a CSV file
+
+</details>
+
+**Automated tests**
+
+- `src/widget-export/stream.test.ts`
+  - `it("should stream a CSV file when the operator requests an export"); // T1`
+
+**Proofs**
+
+- The test above (step 4 of 7): the use case is called directly.
+
+### UTAC-2: When the batch is empty, the system shall return an empty file
+<details>
+<summary>Scenario</summary>
+
+- **Given** an empty batch
+- **When** the operator clicks export
+- **Then** the system returns a header-only CSV
+
+</details>
+
+**Automated tests**
+
+- `src/widget-export/stream.test.ts`
+  - `it("should return a header-only CSV when the batch is empty"); // T1`
+
+**Proofs**
+
+- The test above (step 4 of 7): the use case is called directly.
+
+### UTAC-3: If the batch exceeds the row cap, then the system shall reject the export
+<details>
+<summary>Scenario</summary>
+
+- **Given** a batch above the row cap
+- **When** the operator clicks export
+- **Then** the system returns a 413 error
+
+</details>
+
+**Automated tests**
+
+- `src/widget-export/cap-check.test.ts`
+  - `it("should return a 413 when the batch exceeds the row cap"); // T2`
+
+**Proofs**
+
+- The test above (step 4 of 7): the use case is called directly.
+
+## PR Breakdown
+
+### PR-1. [ ] Widget export streaming
+
+**Tasks**: [Task 1], [Task 2]
+
+**Depends on**: none
+
+**Branch**: `feat/widget-export-stream`
+
+[Task 1]: #1-stream-the-csv-writer
+[Task 2]: #2-reject-over-cap-batches
+
+## Open Questions
+
+N/A - no open question; streaming covers the full range without pagination.
+
+# Appendix
 
 ## Task Breakdown
 
@@ -37,6 +101,14 @@ describe("WidgetExportUseCase", () => {
 **Depends on**: none
 
 **Brief Description**: Add the streaming CSV writer and wire the happy/corner paths.
+
+**Testable Acceptance criteria**:
+- Covers UTAC-1 and UTAC-2 through the 2 tests tagged T1.
+
+**Verification**: `npm test -- widget-export`
+
+**Files (logical order)**:
+- `src/widget-export/stream.ts`
 
 **Commits (sketch, minimum)**:
   1. `~/repo` - `feat(widget-export): stream CSV for a batch`
@@ -48,52 +120,23 @@ describe("WidgetExportUseCase", () => {
 
 **Brief Description**: Add the row-cap check and 413 response.
 
+**Testable Acceptance criteria**:
+- Covers UTAC-3 through the 1 test tagged T2.
+
+**Verification**: `npm test -- widget-export`
+
+**Files (logical order)**:
+- `src/widget-export/cap-check.ts`
+
 **Commits (sketch, minimum)**:
   1. `~/repo` - `feat(widget-export): reject batches over the row cap`
 
-## PR Breakdown
-
-### PR-1. [ ] Widget export streaming
-
-**Tasks**: 1, 2
-
-**Depends on**: none
-
-**Branch**: `feat/widget-export-stream`
-
-## Open Questions
-
-N/A - no open question; streaming covers the full range without pagination.
-
-# Appendix
-
-## Task Details
+## Files to Create or Modify
 
 <details>
-<summary>Task 1 - Stream the CSV writer</summary>
+<summary>Files union</summary>
 
-**Testable Acceptance criteria**:
-- UTAC-1
-- UTAC-2
-
-**Verification**:
-- `npm test -- widget-export`
-
-**Files (logical order)**:
 - `src/widget-export/stream.ts`
-
-</details>
-
-<details>
-<summary>Task 2 - Reject over-cap batches</summary>
-
-**Testable Acceptance criteria**:
-- UTAC-3
-
-**Verification**:
-- `npm test -- widget-export`
-
-**Files (logical order)**:
 - `src/widget-export/cap-check.ts`
 
 </details>
