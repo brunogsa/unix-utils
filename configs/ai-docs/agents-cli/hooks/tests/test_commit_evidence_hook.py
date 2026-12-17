@@ -89,3 +89,26 @@ def test_reads_the_path_from_the_edit_tools_own_field(hook, tool, field):
     payload = {"tool_name": tool, "tool_input": {field: "report.txt"}}
 
     assert hook.get_edited_paths(payload) == ["report.txt"]
+
+
+@pytest.mark.parametrize(
+    ("entries", "problem"),
+    [
+        ("=== GREEN 2000-01-01T00:00:01Z ===\nexit: 0\n", "holds no === RED"),
+        ("=== RED 2000-01-01T00:00:00Z ===\nexit: 0\n", "holds no non-zero"),
+        ("=== NEVER-RED 2000-01-01T00:00:00Z ===\nexit: 0\n", "holds no GREEN entry"),
+        (
+            "=== RED 2000-01-01T00:00:00Z ===\nexit: 1\n=== GREEN 2000-01-01T00:00:01Z ===\nexit: 1\n",
+            "records exit 1, so its run did not pass",
+        ),
+    ],
+)
+def test_names_the_problem_in_an_incomplete_or_failing_evidence_attempt(hook, tmp_path, entries, problem):
+    evidence = tmp_path / "test-evidence.txt"
+    evidence.write_text(entries)
+
+    result = hook.get_evidence_problem(evidence, "git commit", str(tmp_path))
+
+    assert result is not None
+    assert str(evidence) in result
+    assert problem in result
