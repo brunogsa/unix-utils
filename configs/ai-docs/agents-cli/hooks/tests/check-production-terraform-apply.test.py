@@ -50,6 +50,8 @@ def run_guard(command, profile):
     ("command", "profile"),
     [
         ("terraform apply", "arco-prod"),
+        ("terraform apply && printf done", "arco-prod"),
+        ("printf ready | terraform apply", "arco-prod"),
         ('echo "précheck" && ./terraform -chdir="$dir" "apply" saved.plan', "PRODUCTION"),
         ("AWS_PROFILE='arco-'prod terraform apply", None),
         ('env -- AWS_PROFILE="arco-prod" exec terraform apply', None),
@@ -82,6 +84,7 @@ def test_denies_apply_when_the_profile_contains_prod(command, profile):
         ("(export AWS_PROFILE=arco-prod); terraform apply", "arco-qa"),
         ("terraform plan -out=apply", "arco-prod"),
         ("command -v terraform apply", "arco-prod"),
+        ("exec", "arco-prod"),
         ("printf '%s\\n' 'AWS_PROFILE=arco-prod terraform apply'", "arco-prod"),
     ],
 )
