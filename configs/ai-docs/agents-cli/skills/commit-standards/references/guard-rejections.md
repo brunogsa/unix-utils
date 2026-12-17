@@ -12,7 +12,8 @@ Each row's reason is the guard's own: it keeps lost work, a peer's staged files 
 | Broad `git add` (`-A`, `.`, root), chained or not | Named paths |
 | A chain with a `git-hunk stage` step whose `-C <dir>` is another repository than the cwd's, e.g. a worktree named from the main repo | The chain run from inside `<dir>` with no `-C`, or `git add <paths>` for whole files; a subagent whose cwd resets to the main repo cannot line-stage a worktree, so it stages whole files or leaves the split to a session whose cwd is that worktree |
 | An unquoted `*`, `?`, `[` or `{` in any guarded command or chain step, e.g. `git add configs/*`, `-l {1,2}`, `git push origin {feat/a,main}`, `git reset -- configs/*` | Literal paths and hunk ids, or a quoted pattern such as `--include-matching "foo*"` |
-| `git commit -a`, `--amend`, `--no-edit`, a pathspec | A new commit on named paths through the chain |
+| `git commit -a`, `--amend`, `--no-edit`, a pathspec before `--` | A new commit on named paths through the chain, or `git commit -m ... -- <paths>` |
+| `git commit -m ... --` with no path, or a `.`, `:/`, glob or outside path after `--` | `git commit -m ... -- <named paths>` |
 | `git commit --no-verify`, `--no-gpg-sign` | Never run through the guard; when the user asks for one, tell them to run it themselves |
 | `git commit --trailer "Gate: metrics"` | A `Gate: metrics` line directly above the `Co-Authored-By` line, inside the last `-m` |
 | Subject over 64 characters | A shorter subject, with the detail in the body |

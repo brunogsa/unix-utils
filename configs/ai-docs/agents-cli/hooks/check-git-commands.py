@@ -59,6 +59,8 @@ ATTRIBUTION_RULE = (f"git commit needs {TRAILER_PLACEHOLDER} as its own last -m,
 FORMS = {
     "commit": [f'git commit [-q] -m "<subject>" [-m "<body>"] -m "{TRAILER_PLACEHOLDER}"',
                "git commit [-q] -F <file>   (--message/--message=/--file also work; no other option)",
+               f'git commit [-q] -m "<subject>" ... -m "{TRAILER_PLACEHOLDER}" -- <paths>'
+               "   (commits only the named paths and leaves other staged files alone)",
                COMMIT_CHAIN,
                "(git-hunk has no -C and stages in the cwd's repository: a chain with a git-hunk step"
                " runs from the repository it commits)"],
@@ -148,13 +150,25 @@ def get_staged_gitignored_path(base_dir):
     return None
 
 
+def get_commit_paths_rule(paths, base_dir):
+    if paths is None:
+        return None
+    if not paths:
+        return "git commit -- needs at least one named path"
+    unsafe_path = next((path for path in paths if not pathspec_is_safe(path, base_dir)), None)
+    return f"{unsafe_path} is not a named path inside the repository" if unsafe_path else None
+
+
 def check_commit(args, base_dir):
     args = [part for arg in args for part in (arg.split("=", 1) if arg.startswith("--message=") else [arg])]
-    options, positionals, _ = parse_args(args, {"-q"}, COMMIT_MESSAGE_OPTIONS | {"-F", "--file"})
+    options, positionals, paths = parse_args(args, {"-q", "--"}, COMMIT_MESSAGE_OPTIONS | {"-F", "--file"})
     has_message = any(option in COMMIT_MESSAGE_OPTIONS for option in options)
     has_file = any(option in ("-F", "--file") for option in options)
     if positionals:
         return "git commit takes no pathspecs; stage with git add in the chain"
+    paths_rule = get_commit_paths_rule(paths, base_dir)
+    if paths_rule:
+        return paths_rule
     if has_message == has_file:
         return "git commit needs -m messages or one -F file, not both or neither"
     gitignored_path = get_staged_gitignored_path(base_dir)
