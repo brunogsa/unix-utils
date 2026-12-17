@@ -2,12 +2,9 @@
 
 ## Find and validate the sources
 
-1. Locate the PR's verified snapshot and staged receipts. Call
-   [edit-pending-pr-review](../../edit-pending-pr-review/SKILL.md) to read
-   the authenticated reviewer's pending draft. Match the PR, reviewed commit
-   and review ID. Use the staged body for each exact finding ID or
-   unambiguous summary boundary. Keep the review's commit as the provenance
-   when the PR branch moves.
+1. Locate the PR's verified snapshot and staged receipts. Call [pending-pr-review](../../pending-pr-review/SKILL.md) to read the authenticated reviewer's pending draft.
+
+   Match the PR, reviewed commit and review ID. Use the staged body for each exact finding ID or unambiguous summary boundary. Keep the review's commit as the provenance when the PR branch moves.
 
 2. Recover outstanding captures through
    [record-finding-outcome](../../record-finding-outcome/SKILL.md).
@@ -55,7 +52,7 @@
    mark remains on a later run, reassess it and capture a changed plan
    before editing.
 
-7. Send the prepared operations through edit-pending-pr-review. Complete each outcome after readback verifies the response and the removal of only the processed mark.
+7. Send the prepared operations through pending-pr-review. Complete each outcome after readback verifies the response and the removal of only the processed mark.
 
    For a question in a reply, read back the original reply by comment ID, verify its thread parent, and compare its exact body with the captured intended Q&A body. Require that verification even if the parent revision is already verified. For an embedded question, verify the exact intended Q&A body at its original finding ID or summary boundary.
 

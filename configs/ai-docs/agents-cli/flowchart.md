@@ -429,7 +429,7 @@ flowchart TB
     judge[["reviewer"]]
     legs[("Review-leg verdict files")]
     merged[("verdict_quality-gate_#lt;branch#gt;_#lt;timestamp#gt;.md")]
-    stage["edit-pending-pr-review"]
+    stage["pending-pr-review"]
     draft[("Pending GitHub review")]
     gh[/"GitHub"/]
     human -->|"1. Supplies the PR URL"| review
@@ -459,7 +459,7 @@ flowchart TB
     n3["rate-change-risk"]
     n4["code-review-guide"]
     n5["quality-gate"]
-    n6["edit-pending-pr-review"]
+    n6["pending-pr-review"]
     n7["proof-review"]
     n8["format-pr-evidence"]
     n9["glossary-standards"]
@@ -762,7 +762,7 @@ flowchart TB
     parse["parse-ai-markers"]
     capture["record-finding-outcome"]
     receipt[("Persistent learning store")]
-    edit["edit-pending-pr-review"]
+    edit["pending-pr-review"]
     gh[/"GitHub"/]
     human -->|"1. Adds a note, question or explicit action"| draft
     human -->|"2. Passes the PR URL to process marks"| addr
@@ -816,7 +816,7 @@ flowchart TB
 flowchart TB
     n1["address-ai-comments"]
     n2["parse-ai-markers"]
-    n3["edit-pending-pr-review"]
+    n3["pending-pr-review"]
     n4["record-finding-outcome"]
     n5["review-fix-diff"]
     n6["address-pr-comments"]

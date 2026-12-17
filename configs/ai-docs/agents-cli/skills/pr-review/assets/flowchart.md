@@ -35,7 +35,7 @@ flowchart TD
   route["9. Route verdict findings and save local items"]
   write{"10. GitHub findings to stage?"}:::gate
   current{"11. Live snapshot still matches under lock?"}:::gate
-  publish[["12. Call /edit-pending-pr-review to stage and verify findings"]]:::skill
+  publish[["12. Call /pending-pr-review to stage and verify findings"]]:::skill
   passed{"13. Pending readback verified?"}:::gate
   done(["14. Print results and the available review ID"])
   stopped(["15. Report the blocker and retain local artifacts"])

@@ -73,7 +73,7 @@ returns before review preparation, gate execution or publication.
 
 - Write comments in Brazilian Portuguese and stamp each with the verdict's reviewed commit.
 
-- Invoke [edit-pending-pr-review](../edit-pending-pr-review/SKILL.md) to stage the prepared findings and return verified receipts.
+- Invoke [pending-pr-review](../pending-pr-review/SKILL.md) to stage the prepared findings and return verified receipts.
 
 - Update the verdict's per-finding posting receipts only after readback.
 

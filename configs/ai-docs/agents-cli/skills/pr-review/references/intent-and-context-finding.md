@@ -53,7 +53,7 @@ Post quality-gate's Important `[Intent]` finding once if present. It names unava
 
 - Post each `intent/broken-refs.md` entry the same way, at its own `Anchor:` line: heading, PT-BR body and footer taken from the entry.
 
-- When the list is empty, [edit-pending-pr-review](../../edit-pending-pr-review/SKILL.md) stages these findings in the top-level body.
+- When the list is empty, [pending-pr-review](../../pending-pr-review/SKILL.md) stages these findings in the top-level body.
 
 ## Re-run
 
