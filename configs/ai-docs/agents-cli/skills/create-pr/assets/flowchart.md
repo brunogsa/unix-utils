@@ -131,9 +131,10 @@ flowchart TD
   n22{"22. Step 5 · Existing PR, requested edit, or changed scope or decision?"}
   n22 -->|"No"| n22a(["22a. Finish"])
   n22 -->|"Yes"| n23["23. Load doc-standards before editing"]:::skill
-  n23 --> n24{"24. Did draft creation find the existing PR?"}
-  n24 -->|"No"| n24a["24a. Pull current GitHub body to preserve remote edits"]:::state --> n25
-  n24 -->|"Yes"| n25["25. Edit final body, refresh unreviewed commits, and check finished CI badges"]:::state
+  n23 --> n24a["24a. Pull current GitHub body to preserve remote edits"]:::state
+  n24a --> n24{"24. Did draft creation find the existing PR?"}
+  n24 -->|"Yes"| n24b["24b. Save the live body apart from the composed draft"]:::state --> n25
+  n24 -->|"No"| n25["25. Edit final body, refresh unreviewed commits, and check finished CI badges"]:::state
   n25 --> n26{"26. Scope or decision changed with a linked Linear issue?"}
   n26 -->|"Yes"| n26a["26a. Prepare the corresponding issue edit"] --> n27
   n26 -->|"No"| n27{"27. Confirm remote changes with the user, unless the caller passed its approval"}:::gate
@@ -200,8 +201,11 @@ def publish_draft(origin_branch, final_body, title):
 def refresh_if_triggered(draft, final_body, existed):
     while trigger := next_body_update_trigger(existed):        # 22 · Step 5
         load_doc_standards()                                   # 23 ·
-        if not existed:                                        # 24 ·
-            save_current_github_body(draft, final_body)        # 24a ·
+        live_body = pull_current_github_body(draft)            # 24a ·
+        if existed:                                            # 24 ·
+            save_live_body_apart_from_draft(live_body)         # 24b ·
+        else:
+            final_body = live_body
         # 25 · Keep the review stamp fixed. Check finished CI badges against pasted evidence.
         changes = edit_final_body_and_refresh_review_and_evidence(final_body)
         if trigger.changes_scope_or_decision and draft.linear_issue:  # 26 ·
