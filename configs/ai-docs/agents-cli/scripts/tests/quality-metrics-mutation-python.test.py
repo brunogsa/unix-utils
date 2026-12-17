@@ -776,6 +776,28 @@ def fixed_python_estimate(test_seconds, mutants):
 
 
 @pytest.fixture
+def discount_forecast():
+    rows = [
+        {"mutant": "price.x_discount__mutmut_1", "test_seconds": 4.0},
+        {"mutant": "price.x_discount__mutmut_2", "test_seconds": None},
+    ]
+    return DeadlineResult(killed=False, returncode=0, stdout=json.dumps(rows))
+
+
+def discount_readback(variants):
+    rows = []
+    for mutant, status, replacement in variants:
+        diff = "".join(unified_diff(
+            PRICE_SOURCE.splitlines(keepends=True),
+            PRICE_SOURCE.replace("        return total - 10", replacement).splitlines(keepends=True),
+            fromfile="price.py", tofile="price.py",
+        ))
+        rows.append(["x_discount", status, diff, mutant])
+    rows.append(["x_discount", None, None])
+    return DeadlineResult(killed=False, returncode=0, stdout="\n".join(map(json.dumps, rows)) + "\n")
+
+
+@pytest.fixture
 def native_mutation_budget(tmp_path, monkeypatch):
     root = tmp_path / "checkout"
     (root / "tests").mkdir(parents=True)
@@ -786,7 +808,7 @@ def native_mutation_budget(tmp_path, monkeypatch):
     monkeypatch.setattr(mutation_budget, "time", clock)
     calls = []
 
-    def measure(seconds, forecast):
+    def measure(seconds, forecast, readback=None):
         def run(command, deadline, cwd, env):
             args = command[command.index("--") + 1:]
             folder = Path(cwd)
@@ -795,9 +817,13 @@ def native_mutation_budget(tmp_path, monkeypatch):
                 return forecast
             return DeadlineResult(killed=False, returncode=0)
 
+        def read(*args):
+            assert seconds > 0, "an expired budget should leave readback unstarted"
+            return readback or no_mutmut_read(*args)
+
         return measure_python_mutation(
             tmp_path, {"checkout/price.py": [(3, 3)]}, 100 + seconds,
-            MutmutTools(run=run, clock=clock.monotonic, read=no_mutmut_read),
+            MutmutTools(run=run, clock=clock.monotonic, read=read),
             budget=MutationBudget(seconds, None),
         )
 
@@ -806,14 +832,16 @@ def native_mutation_budget(tmp_path, monkeypatch):
 
 class TestNativeMutmutBudget:
     @pytest.mark.parametrize(("seconds", "admitted"), [(6, True), (3, False)], ids=["fits", "exceeds-budget"])
-    def test_admits_python_mutants_by_their_assigned_test_time(self, native_mutation_budget, seconds, admitted):
+    def test_admits_python_mutants_by_their_assigned_test_time(
+        self, native_mutation_budget, discount_forecast, seconds, admitted,
+    ):
         root, measure, calls = native_mutation_budget
-        forecast = [
-            {"mutant": "price.x_discount__mutmut_1", "test_seconds": 4.0},
-            {"mutant": "price.x_discount__mutmut_2", "test_seconds": None},
-        ]
+        readback = discount_readback([
+            ("price.x_discount__mutmut_1", "killed", "        return total + 10"),
+            ("price.x_discount__mutmut_2", "no tests", "        return total - 11"),
+        ])
 
-        result = measure(seconds, DeadlineResult(killed=False, returncode=0, stdout=json.dumps(forecast)))
+        result = measure(seconds, discount_forecast, readback)
 
         assert len(result["mutation_estimates"]) == 1, "the native forecast should yield a file estimate"
         [estimate] = result["mutation_estimates"]
@@ -831,6 +859,7 @@ class TestNativeMutmutBudget:
             run_args, _, run_folder, run_sources, run_tests = calls[1]
             assert run_args == ["mutmut", "run", "price.x_discount__mutmut_*"]
             assert (run_folder, run_sources, run_tests) == (root, sources, tests)
+            assert result["mutation_summary"] == {"killed": 1, "survived": 1, "not_run_ranges": 0}
         else:
             assert len(result["surviving_mutants"]) == 1
             [record] = result["surviving_mutants"]
@@ -838,6 +867,33 @@ class TestNativeMutmutBudget:
                 "checkout/price.py", 3, 1, 0,
             )
         assert all(deadline <= 100 + seconds for _, deadline, *_ in calls)
+
+    @pytest.mark.parametrize("returned_variants", [(), (1,), (1, 3)], ids=["none", "partial", "substituted"])
+    def test_marks_changed_lines_incomplete_when_a_forecast_mutant_has_no_result(
+        self, native_mutation_budget, discount_forecast, returned_variants,
+    ):
+        _, measure, _ = native_mutation_budget
+        readback = discount_readback([
+            (f"price.x_discount__mutmut_{variant}", "killed", "        return total + 10")
+            for variant in returned_variants
+        ])
+
+        result = measure(6, discount_forecast, readback)
+
+        assert result["mutants_not_run"] == [{"file": "checkout/price.py", "lines": "3-3", "label": NOT_RUN_LABEL}]
+
+    def test_reports_expired_budget_before_preparing_a_mutation_sandbox(self, native_mutation_budget, discount_forecast):
+        root, measure, calls = native_mutation_budget
+
+        result = measure(0, discount_forecast)
+
+        assert calls == []
+        assert len(result["surviving_mutants"]) == 1
+        [record] = result["surviving_mutants"]
+        assert (record["file"], record["line"], record["value"], record["limit"]) == (
+            "checkout/price.py", 3, 1, 0,
+        )
+        assert not (root / "mutants").exists()
 
     @pytest.mark.parametrize("forecast", [
         DeadlineResult(killed=False, returncode=1, stderr="mutmut could not collect test timings"),
