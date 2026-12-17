@@ -108,7 +108,10 @@ def link_fake_tool(shared_stub, link_path, behavior):
     Path(f"{link_path}.fixture").write_text("\n".join(fixture_lines) + "\n")
 
 
-def build_sandbox(root, shared_stub, *, gate=GO_GATE, pytest_tool=PASSING_PYTEST):
+def build_sandbox(
+    root, shared_stub, *, gate: FakeTool | None = GO_GATE,
+    pytest_tool: FakeTool | None = PASSING_PYTEST,
+):
     shutil.copy(REPO_ROOT / RUNNER_NAME, root / RUNNER_NAME)
     bin_dir = root / "bin"
     bin_dir.mkdir()
