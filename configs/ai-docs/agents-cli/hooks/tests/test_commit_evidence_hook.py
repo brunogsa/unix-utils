@@ -643,6 +643,14 @@ def test_missing_evidence_guidance_names_the_callers_attribution_trailer(hook, v
     assert trailer in hook.get_prose_guidance(vendor)
 
 
+def test_prose_commit_guidance_gives_a_shell_command_with_valid_git_options(hook):
+    guidance = hook.get_prose_guidance("claude")
+
+    assert "`git diff --cached --quiet && git add <paths> && git commit -m <message>`" in guidance
+    assert "-m or --message" in guidance
+    assert "-q" in guidance
+
+
 @pytest.mark.parametrize("path", [None, 7, ""])
 def test_codex_transcript_requires_a_nonempty_string_path(hook, path):
     assert hook.get_run_records({"turn_id": "turn-1", "transcript_path": path}) == []
@@ -663,6 +671,8 @@ def test_green_coder_cannot_commit_tests_with_its_own_red_capture(hook, tmp_path
     test_file.write_text("def test_reads_integer(): ...\n", encoding="utf-8")
     os.utime(test_file, (0, 0))
     monkeypatch.setattr(hook, "EVIDENCE_PATH", str(evidence).replace("blank-rows", "{label}"))
+    pin_store = tmp_path / "pins"
+    monkeypatch.setenv(hook.red_proof.RED_PIN_DIR_ENV, str(pin_store))
     command = (
         "git diff --cached --quiet && git add test_parser.py && git commit -m 'test: read an integer' "
         f"-m 'RED output: {raw_log}' -m 'RED sha256: {digest}'"
@@ -673,8 +683,119 @@ def test_green_coder_cannot_commit_tests_with_its_own_red_capture(hook, tmp_path
         f"this run captured its own RED or NEVER-RED entry in {evidence}, but RED belongs to "
         "tdd-red-verifier: the GREEN step runs only after the verifier's RED commit and captures GREEN alone"
     )
+    assert not (pin_store / "red-pins.txt").exists()
 
 
 @pytest.mark.parametrize("command", ['gi""t com""mit', "g'i't c'o'mmit"])
 def test_commit_screen_recognizes_quoted_shell_words(hook, tmp_path, command):
     assert hook.is_possible_commit(command, str(tmp_path)) is True
+
+
+def test_commit_screen_does_not_ignore_commit_words_in_a_heredoc(hook, tmp_path):
+    command = "cat <<'EOF'\ngit commit\nEOF"
+
+    assert hook.is_possible_commit(command, str(tmp_path))
+
+
+@pytest.mark.parametrize("command", [
+    "cd /other; sh ./preview.sh",
+    'c"d" /other; sh ./preview.sh',
+    "cat <<'EOF'\ncd /other\nEOF\nsh ./preview.sh",
+])
+def test_relative_script_requires_evidence_after_an_unplaced_directory_change(hook, tmp_path, command):
+    (tmp_path / "preview.sh").write_text("printf 'preview ready\\n'\n", encoding="utf-8")
+
+    assert hook.is_possible_commit(command, str(tmp_path))
+
+
+def test_non_string_call_directory_does_not_prevent_a_safe_preview(hook, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "preview.sh").write_text("printf 'preview ready\\n'\n", encoding="utf-8")
+
+    assert hook.get_screened_problem({"cwd": 7}, "sh ./preview.sh") is None
+
+
+def test_missing_transcript_never_reads_a_file_named_none(hook, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "None").write_text(json.dumps(checklist_write("unrelated")) + "\n", encoding="utf-8")
+
+    assert hook.get_run_records({"agent_type": "tdd-green-coder"}) == []
+
+
+def test_pin_store_screen_failure_denies_the_shell_call(hook, run_hook, monkeypatch):
+    def unreadable_store(_command):
+        raise OSError("unreadable pin directory")
+
+    monkeypatch.setattr(hook.red_proof, "names_red_pin_store", unreadable_store)
+    payload = {
+        "agent_type": "tdd-red-verifier", "tool_name": "Bash",
+        "tool_input": {"command": "printf 'preview'"},
+    }
+
+    assert run_hook(payload) == denial(hook.red_proof.RED_PIN_STORE_PROBLEM)
+
+
+def test_verifier_cannot_record_red_pins_before_its_commit_message_names_the_digest(
+    hook, tmp_path, monkeypatch, red_capture,
+):
+    evidence, raw_log, digest, records = red_capture
+    transcript = tmp_path / "verifier.jsonl"
+    transcript.write_text("".join(json.dumps(record) + "\n" for record in records), encoding="utf-8")
+    test_file = tmp_path / "test_parser.py"
+    test_file.write_text("def test_reads_integer(): ...\n", encoding="utf-8")
+    os.utime(test_file, (0, 0))
+    monkeypatch.setattr(hook, "EVIDENCE_PATH", str(evidence).replace("blank-rows", "{label}"))
+    store_dir = tmp_path / "pins"
+    monkeypatch.setenv(hook.red_proof.RED_PIN_DIR_ENV, str(store_dir))
+    payload = {"agent_type": "tdd-red-verifier", "agent_transcript_path": str(transcript)}
+    command = (
+        "git diff --cached --quiet && git add test_parser.py && git commit -m 'test: read an integer' "
+        f"-m 'RED output: {raw_log}'"
+    )
+
+    reason = hook.get_run_problem(payload, command, str(tmp_path))
+
+    assert reason is not None
+    assert f"pins no sha256 of its raw log (RED sha256: {digest})" in reason
+    assert not (store_dir / "red-pins.txt").exists()
+
+
+def test_green_coder_can_find_the_verifiers_red_pin_in_the_repo_named_by_the_command(
+    hook, tmp_path, monkeypatch, red_capture,
+):
+    evidence, raw_log, digest, records = red_capture
+    transcript = tmp_path / "green-agent.jsonl"
+    transcript.write_text(json.dumps(records[0]) + "\n", encoding="utf-8")
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    for name in tuple(os.environ):
+        if name.startswith("GIT_"):
+            monkeypatch.delenv(name)
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    subprocess.run(["git", "-C", str(repo), "init", "-q", "--template="], check=True)
+    test_file = repo / "test_parser.py"
+    test_file.write_text("def test_reads_integer(): ...\n", encoding="utf-8")
+    os.utime(test_file, (0, 0))
+    subprocess.run(["git", "-C", str(repo), "add", "test_parser.py"], check=True)
+    subprocess.run([
+        "git", "-C", str(repo), "-c", "user.name=Verifier", "-c", "user.email=verifier@example.com",
+        "commit", "-qm", "test: pin parser proof", "-m", f"RED output: {raw_log}\nRED sha256: {digest}",
+    ], check=True)
+    monkeypatch.setattr(hook, "EVIDENCE_PATH", str(evidence).replace("blank-rows", "{label}"))
+    monkeypatch.setattr(hook.red_proof, "RAW_LOG_ROOT", tmp_path)
+    monkeypatch.setenv(hook.red_proof.RED_PIN_DIR_ENV, str(tmp_path / "pins"))
+    hook.red_proof.append_red_pins_or_raise([(digest, str(raw_log))])
+    payload = {"agent_type": "tdd-green-coder", "agent_transcript_path": str(transcript)}
+    command = (
+        "git -C repo diff --cached --quiet && git -C repo add test_parser.py "
+        "&& git -C repo commit -m 'test: read an integer' "
+        f"-m 'RED output: {raw_log}'"
+    )
+
+    reason = hook.get_run_problem(payload, command, str(tmp_path))
+
+    assert reason == (
+        f"{evidence} holds no GREEN entry after its latest RED entry, and only "
+        "tdd-red-verifier makes the RED commit; capture GREEN before committing"
+    )
