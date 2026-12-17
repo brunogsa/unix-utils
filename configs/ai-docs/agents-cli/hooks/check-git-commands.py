@@ -12,6 +12,8 @@
 # stderr: the rule a blocked command broke and the allowed forms
 # exit: 0 allow (malformed input included), 2 block
 
+from __future__ import annotations
+
 import importlib.util
 import json
 import os
@@ -705,7 +707,10 @@ def check(command, cwd, vendor):
         check_chain(segments, base_dir)
         check_commit_content(" && ".join(shlex.join(segment) for segment in segments), base_dir, vendor)
         return
-    segment = segments[0]
+    check_standalone(segment=segments[0], base_dir=base_dir, vendor=vendor)
+
+
+def check_standalone(*, segment, base_dir, vendor):
     if tuple(segment[:2]) == shell.ISOLATED_GIT_ENV:
         check_review_git(segment[2:])
         return

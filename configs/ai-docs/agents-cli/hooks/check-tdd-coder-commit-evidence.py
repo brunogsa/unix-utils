@@ -223,6 +223,10 @@ CAPTURE_IN_PIPE_OR_CHAIN_PROBLEM = (
 SHELL_OPERATOR = re.compile(r"^[();<>|&]+$")
 PLAIN_WORD = r"(?:[A-Za-z0-9_./=:,@%+~-]|'[^'\n]*')+"
 PLAIN_CAPTURE_CALL = re.compile(rf"(?:cd +{PLAIN_WORD} +&& +)?{PLAIN_WORD}(?: +{PLAIN_WORD})*")
+CAPTURE_CALL_WORD = re.compile(rf"&&|{PLAIN_WORD}")
+CAPTURE_FREE_TEXT_OPTIONS = ("--reason", "--note")
+CAPTURE_ATTACHED_FREE_TEXT_PREFIXES = tuple(f"{option}=" for option in CAPTURE_FREE_TEXT_OPTIONS)
+HIDDEN_FREE_TEXT = "''"
 STAMP_LINE = re.compile(r"^evidence-stamp: (NEVER-RED|RED|GREEN) ([0-9a-f]{64})$")
 
 EVIDENCE_PATH = "/tmp/tdd-coder_evidences_{label}.txt"
@@ -693,6 +697,12 @@ CD_SCREEN_NOTE = (
     "script path"
 )
 
+EXPORT_SCREEN_NOTE = (
+    "this call names `{word}`, which the export screen counts as a possible commit, since a variable "
+    "it sets or names can reach every later program; reword that text, or pass capture-tdd-evidence.py "
+    "free text as a single-quoted --reason or --note value, which the screen reads as data"
+)
+
 SCREEN_GUIDANCE = (
     "This hook screens every Bash call: one whose text names the word commit outside one plain "
     "grep or rg, runs git with "
@@ -941,10 +951,14 @@ def is_plain_search(text: str) -> bool:
     return not any(character in SHELL_PUNCTUATION + "#$`" for character in text)
 
 
-def sets_git_environment(text: str) -> bool:
+def get_environment_screen_word(text: str) -> str | None:
     unread = HARMLESS_ASSIGNMENT_TEXT.sub("", GIT_ENVIRONMENT_READ.sub("", text))
-    is_exported = ENVIRONMENT_EXPORTER.search(text.replace("_", "")) is not None
-    return is_exported or GIT_ENVIRONMENT_NAME.search(unread) is not None
+    match = ENVIRONMENT_EXPORTER.search(text.replace("_", "")) or GIT_ENVIRONMENT_NAME.search(unread)
+    return match.group() if match is not None else None
+
+
+def sets_git_environment(text: str) -> bool:
+    return get_environment_screen_word(text) is not None
 
 
 def names_commit(text: str, cwd: str | None) -> bool:
@@ -1781,6 +1795,7 @@ def changes_directory(*texts: str) -> bool:
 def is_possible_commit(command: str, cwd: str | None) -> bool:
     # The raw text includes heredoc bodies and quoted code, so
     # a script fed to any interpreter is screened with it.
+    command = hide_capture_free_text(command)
     words = get_command_words(command)
     if may_commit(hide_search_data_words(command), cwd) or words is None or writes_program_input(words):
         return True
@@ -2109,6 +2124,23 @@ def is_trusted_capture_script(word: str) -> bool:
 def is_lone_capture_call(command: str) -> bool:
     words = None if can_run_other_code(command) else get_capture_words(command)
     return bool(words) and is_trusted_capture_script(words[0])
+
+
+def hide_capture_free_text(command: str) -> str:
+    if not is_lone_capture_call(command):
+        return command
+    free_text_spans = []
+    is_free_text_value = False
+    for match in CAPTURE_CALL_WORD.finditer(command):
+        word = shlex.split(match.group())[0]
+        if word == END_OF_OPTIONS:
+            break
+        if is_free_text_value or word.startswith(CAPTURE_ATTACHED_FREE_TEXT_PREFIXES):
+            free_text_spans.append(match.span())
+        is_free_text_value = word in CAPTURE_FREE_TEXT_OPTIONS
+    for start, end in reversed(free_text_spans):
+        command = command[:start] + HIDDEN_FREE_TEXT + command[end:]
+    return command
 
 
 def get_result_text(block: dict) -> str:
@@ -2745,6 +2777,9 @@ def get_commit_problem(payload: dict, command: str) -> str | None:
     has_bare_glob_part = words is not None and names_bare_glob_part(words)
     note_checks = [(BARE_GLOB_PART_NOTE, has_bare_glob_part), (CD_SCREEN_NOTE, runs_unplaced_script(command))]
     notes = [note for note, applies in note_checks if applies]
+    export_word = get_environment_screen_word(hide_search_data_words(hide_capture_free_text(command)))
+    if export_word is not None:
+        notes.append(EXPORT_SCREEN_NOTE.format(word=export_word))
     return "; ".join([*notes, problem])
 
 

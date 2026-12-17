@@ -52,6 +52,18 @@ def find_invocation(tree, source):
     return None
 
 
+def literal_git_call(command, source):
+    if command.get("Type") != "CallExpr":
+        return None
+    words = command.get("Args") or []
+    if not words or raw_word(words[0], source) not in EXECUTABLES:
+        return None
+    assignments = [raw_word(assignment, source) for assignment in command.get("Assigns") or []]
+    if assignments and tuple(assignments) != ISOLATED_GIT_ENV:
+        return None
+    return assignments + [literal(word, source, strict=True) for word in words]
+
+
 def chain_words(statements, source):
     if len(statements) != 1:
         return None
@@ -65,13 +77,8 @@ def chain_words(statements, source):
         if command.get("Type") == "BinaryCmd" and command.get("Op") == "&&":
             pending.extend((command["Y"], command["X"]))
             continue
-        if command.get("Type") != "CallExpr":
+        call = literal_git_call(command, source)
+        if call is None:
             return None
-        words = command.get("Args") or []
-        if not words or raw_word(words[0], source) not in EXECUTABLES:
-            return None
-        assignments = [raw_word(assignment, source) for assignment in command.get("Assigns") or []]
-        if assignments and tuple(assignments) != ISOLATED_GIT_ENV:
-            return None
-        calls.append(assignments + [literal(word, source, strict=True) for word in words])
+        calls.append(call)
     return calls
