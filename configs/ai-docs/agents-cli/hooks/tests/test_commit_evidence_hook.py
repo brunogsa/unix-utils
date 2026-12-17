@@ -4,6 +4,7 @@ import io
 import json
 import os
 import shlex
+import subprocess
 import sys
 from pathlib import Path
 
@@ -70,6 +71,38 @@ def test_does_not_require_commit_evidence_for_a_script_that_prints_a_preview(
         directory.mkdir()
         command = f"cd {shlex.quote(str(directory))} && {command}"
     (directory / "preview.sh").write_text("printf 'preview ready\\n'\n", encoding="utf-8")
+    payload = {
+        "agent_type": "tdd-coder",
+        "tool_name": "Bash",
+        "tool_input": {"command": command},
+        "cwd": str(tmp_path),
+    }
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+
+    assert hook.main() == 0
+    assert capsys.readouterr().out == ""
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        pytest.param("git status --short", id="status"),
+        pytest.param(
+            "git diff --cached --quiet && git add notes.md && git commit -m 'docs: update notes'",
+            id="prose-only-commit",
+        ),
+    ],
+)
+def test_git_status_and_prose_updates_do_not_need_evidence_in_the_call_checkout(
+    hook, tmp_path, monkeypatch, capsys, command,
+):
+    for name in tuple(os.environ):
+        if name.startswith("GIT_"):
+            monkeypatch.delenv(name)
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    subprocess.run(["git", "init", "-q", "--template=", str(tmp_path)], check=True)
+    (tmp_path / "notes.md").write_text("Release notes\n", encoding="utf-8")
     payload = {
         "agent_type": "tdd-coder",
         "tool_name": "Bash",
