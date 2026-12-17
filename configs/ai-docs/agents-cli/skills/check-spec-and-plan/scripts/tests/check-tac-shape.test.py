@@ -126,6 +126,13 @@ def test_should_pass_an_after_deploy_proofs_leaf_at_step_7_naming_who_checks_and
     assert (result.returncode, result.stdout) == (0, "")
 
 
+def test_should_pass_entries_below_a_proofs_leaf_that_holds_a_unicode_line_separator(run_gate):
+    leaf = "- Sync run over two contracts (step 4 of 7): the real merge runs end to end."
+    result = run_gate(spec_doc(criterion("UTAC-1", proofs=(leaf,)), criterion("UTAC-2")))
+
+    assert (result.returncode, result.stdout) == (0, "")
+
+
 # Failure cases - each names the criterion and what is wrong
 
 

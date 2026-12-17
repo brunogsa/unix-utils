@@ -185,6 +185,23 @@ def test_should_read_each_test_leaf_of_an_automated_tests_tree_with_its_file_tit
     ]
 
 
+def test_should_keep_a_latin1_read_criterion_line_whole_when_a_character_in_it_encodes_to_the_byte_0x85():
+    title = "Offers for Åland schools are merged"
+    utf8_entry = (
+        f"### UTAC-4: {title}\n\n"
+        "**Automated tests**\n\n"
+        "- `scripts/plan_tasks/tests/merge.test.py`\n"
+        '  - `it("merges the offers of Åland schools"); // T8`\n'
+    )
+
+    entry = read_one(utf8_entry.encode("utf-8").decode("latin-1"))
+
+    assert entry.title == title.encode("utf-8").decode("latin-1")
+    assert [(t.title, t.task_tag) for t in entry.tests] == [
+        ("merges the offers of Åland schools".encode("utf-8").decode("latin-1"), "T8")
+    ]
+
+
 def test_should_read_a_test_leaf_that_carries_no_task_tag_with_an_empty_tag():
     entry = read_one(ENTRY_DTAC_1)
 
