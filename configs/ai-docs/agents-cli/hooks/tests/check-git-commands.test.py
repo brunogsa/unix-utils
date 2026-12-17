@@ -926,6 +926,85 @@ def test_allows_a_guarded_command_the_shell_passes_literally(repo, command):
     assert_allowed(run_hook(command, repo))
 
 
+# Commit messages: the shell expands nothing inside single quotes,
+# so a backtick or $ there is text git stores. Inside double quotes
+# the same text runs a command substitution before git starts.
+
+CODE_SPAN_BODY = (
+    "The claude alias expanded to `unset ANTHROPIC_API_KEY && ... && claude`, so a prefix like `HOME=x claude`"
+    " applied only to `unset` and the session silently ran with the real HOME. A function with"
+    " `env -u ANTHROPIC_API_KEY` drops the key for that call alone and passes prefixes through."
+)
+CODE_SPAN_MESSAGES = (
+    f"-m 'fix(zsh): keep env prefixes on the claude command' -m '{CODE_SPAN_BODY}' -m '{ATTRIBUTION}'"
+)
+
+
+def test_allows_a_named_path_commit_in_another_repository_whose_single_quoted_body_holds_code_spans(
+    repo, tmp_path_factory
+):
+    (repo / ".zshrc").write_text("alias ll='ls -l'\n", encoding="utf-8")
+    elsewhere = tmp_path_factory.mktemp("elsewhere")
+
+    assert_allowed(run_hook(f"git -C {repo} commit -q {CODE_SPAN_MESSAGES} -- .zshrc", elsewhere))
+
+
+@pytest.mark.parametrize(
+    "command_shape",
+    [
+        pytest.param("git commit -m 'fix(hooks): price the plan' -m {body} " + TRAILER + " -- notes.txt",
+                     id="standalone commit of a named path"),
+        pytest.param(f"{DIFF_CHECK} && git add notes.txt && git commit -m 'fix(hooks): price the plan'"
+                     " -m {body} " + TRAILER, id="commit step of the chain"),
+    ],
+)
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param("'The plan now costs $5 a month.'", id="dollar before a digit"),
+        pytest.param("'Prints $(id) in the usage text only.'", id="dollar-paren"),
+    ],
+)
+def test_allows_a_commit_whose_single_quoted_message_holds_a_dollar_the_shell_leaves_alone(
+    repo, command_shape, body
+):
+    assert_allowed(run_hook(command_shape.format(body=body), repo))
+
+
+@pytest.mark.parametrize("path", ["*", ".", ":/"])
+def test_still_blocks_a_whole_tree_pathspec_after_single_quoted_messages_holding_code_spans(repo, path):
+    command = f"git -C {repo} commit -q {CODE_SPAN_MESSAGES} -- {shlex.quote(path)}"
+
+    result = run_hook(command, repo)
+
+    assert_blocked(result)
+    assert f"{path} {UNSAFE_COMMIT_PATH_RULE}" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param('"Pins `id` in the usage text."', id="backtick"),
+        pytest.param('"Pins $(id) in the usage text."', id="dollar-paren"),
+    ],
+)
+def test_blocks_a_double_quoted_message_the_shell_substitutes_into_and_says_to_single_quote_it(repo, body):
+    result = run_hook(f'git commit -m "{SUBJECT}" -m {body} {TRAILER} -- notes.txt', repo)
+
+    assert_blocked(result)
+    assert "substitution" in result.stderr, result.stderr
+    assert "single-quote" in result.stderr, result.stderr
+    assert "quote or drop the glob" not in result.stderr
+
+
+def test_block_message_for_a_commit_lists_only_message_forms_never_a_message_file(repo):
+    result = run_hook(f'git commit -m "{SUBJECT}" {TRAILER} notes.txt', repo)
+
+    assert_blocked(result)
+    assert "Allowed forms:" in result.stderr
+    assert [line for line in result.stderr.splitlines() if "-F" in line or "--file" in line] == []
+
+
 @pytest.mark.parametrize(("object_format", "oid_length"), [("sha1", 40), ("sha256", 64)])
 def test_allows_pushing_a_full_commit_sha_to_one_feature_branch(tmp_path, object_format, oid_length):
     subprocess.run(["git", "init", "-q", f"--object-format={object_format}", str(tmp_path)], check=True)

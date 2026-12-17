@@ -547,6 +547,39 @@ class TestCommitMessageTheShellReadsLiterally:
 
         assert check_commit(tmp_path, command=command, cwd=str(never_red_repo(tmp_path)), agent_type=RED_VERIFIER) is None
 
+    # The user's report: a guard chain whose messages are all
+    # double-quoted. Inside double quotes only $, a backtick
+    # and \ before $, `, " or \ are special, so a #, glob,
+    # && or escaped quote stages nothing.
+    @pytest.mark.parametrize(
+        "body",
+        [
+            "Reads the <test path> > log redirect as text.\n\nSecond paragraph.",
+            "Fixes the blank-row skip (#103).",
+            "Runs only after git diff --cached --quiet && git add succeed.",
+            "Reads *.csv as text.",
+            "Covers tests/test_parser.py::test_skip[blank-row].",
+            'Prints \\"blank row\\" in the skip message.',
+        ],
+        ids=["angle-brackets-and-newline", "hash", "double-ampersand", "star", "brackets", "escaped-double-quote"],
+    )
+    def test_should_read_the_staged_test_paths_when_a_double_quoted_message_holds_text_the_shell_leaves_alone(
+        self, tmp_path, body
+    ):
+        EVIDENCE.write_text(NEVER_RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        command = (
+            'git diff --cached --quiet && git add tests/test_parser.py && git commit -q'
+            f' -m "test(parser): pin the blank-row skip" -m "{body}" -m "{CO_AUTHOR}"'
+        )
+
+        assert check_commit(tmp_path, command=command, cwd=str(never_red_repo(tmp_path)), agent_type=RED_VERIFIER) is None
+
+    def test_should_read_the_staged_test_paths_when_a_single_quoted_message_holds_a_backslash(self, tmp_path):
+        EVIDENCE.write_text(NEVER_RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        command = body_message_commit("-m 'Reads C:\\Users\\ada\\notes as a Windows path.'")
+
+        assert check_commit(tmp_path, command=command, cwd=str(never_red_repo(tmp_path)), agent_type=RED_VERIFIER) is None
+
     def test_should_let_a_red_commit_through_when_its_message_holds_a_code_span(self, tmp_path):
         repo = red_commit_repo(tmp_path)
         EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
@@ -559,6 +592,7 @@ class TestCommitMessageTheShellReadsLiterally:
         "body_option",
         [
             '-m "Pins $(git add parser.py) too."',
+            '-m "Pins `git add parser.py` too."',
             "-m 'Pins the skip.'$(git add parser.py)",
             "-m \\' -m 'Pins the skip.'",
             "-m \"$( \" -m '$(git add parser.py)' \" )\"",
@@ -566,6 +600,7 @@ class TestCommitMessageTheShellReadsLiterally:
         ],
         ids=[
             "double-quoted-substitution",
+            "double-quoted-backtick-substitution",
             "substitution-glued-to-a-quoted-message",
             "escaped-quote-before-a-message",
             "nested-double-quote-inside-a-substitution",
