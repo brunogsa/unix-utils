@@ -24,7 +24,7 @@ from quality_metrics.mutation_budget import (
     line_estimate, split_by_budget,
 )
 from quality_metrics.mutation_workload import (
-    MUTMUT_COMMAND, MUTMUT_VARIANT_SEPARATOR, collect_readback, native_estimator,
+    MUTMUT_COMMAND, MUTMUT_VARIANT_SEPARATOR, NativeFile, collect_readback, native_estimator,
 )
 from quality_metrics.python_test_selection import copy_into_mutants, imported_file, python_test_texts
 from quality_metrics.tools import ToolError
@@ -230,10 +230,7 @@ def _undecided_functions(functions, readback, run_killed):
     return undecided
 
 
-def _verdicts(path, ranges, mutants, functions):
-    """`(killed count, survivors)` of the decided mutants on the
-    changed lines."""
-    killed, survivors = 0, []
+def _legacy_changed_verdicts(ranges, mutants, functions):
     for function, status, diff in mutants:
         shown = parse_show(diff) if diff else None
         if shown is None:
@@ -241,8 +238,13 @@ def _verdicts(path, ranges, mutants, functions):
         relative_line, replacement = shown
         first_line, _ = functions[function]
         line = first_line + relative_line - 1
-        if not _is_on_changed_line(line, ranges):
-            continue
+        if _is_on_changed_line(line, ranges):
+            yield line, replacement, status
+
+
+def _verdicts(path, changed_verdicts):
+    killed, survivors = 0, []
+    for line, replacement, status in changed_verdicts:
         if status in KILLED_STATUSES:
             killed += 1
         else:
@@ -253,12 +255,14 @@ def _verdicts(path, ranges, mutants, functions):
 def _read_mutants(tree, target, deadline, read):
     if time.monotonic() >= deadline:
         return DeadlineResult(killed=True)
+    diff_statuses = [*KILLED_STATUSES, *SURVIVED_STATUSES] if target.locations is None else []
     command = [
         *MUTMUT_COMMAND[:-1], "python", str(MUTMUT_READBACK), target.path,
-        json.dumps(list(target.functions)), json.dumps([*KILLED_STATUSES, *SURVIVED_STATUSES]),
+        json.dumps(list(target.functions)), json.dumps(diff_statuses),
     ]
-    if target.expected_ids is not None:
-        command.append("ids")
+    if target.locations is not None:
+        excluded_ids = sorted(mutant for mutant, location in target.locations.items() if location is None)
+        command.extend(["ids", json.dumps(excluded_ids)])
     return read(command, deadline, tree, None)
 
 
@@ -271,7 +275,12 @@ class _MutmutTarget(NamedTuple):
     path: str
     ranges: list
     functions: dict
-    expected_ids: set | None = None
+    locations: dict | None = None
+
+    def selectors(self):
+        if self.locations is not None:
+            return sorted(mutant for mutant, location in self.locations.items() if location is not None)
+        return _mutmut_patterns(module_name(self.path), self.functions)
 
 
 def _run_mutmut(tree, patterns, deadline, tools, label):
@@ -296,15 +305,16 @@ def run_mutmut_batch(tree, path, ranges, deadline, tools=MutmutTools()):
 
 
 def _run_target(tree, target, deadline, tools):
-    if not target.functions:
+    patterns = target.selectors()
+    if not patterns:
         return PythonBatchResult(killed=0, survivors=[])
-    patterns = _mutmut_patterns(module_name(target.path), target.functions)
     outcome = _run_mutmut(tree, patterns, deadline, tools, target.path)
     return _read_batch(tree, target, deadline, tools, outcome.killed)
 
 
 def _read_batch(tree, target, deadline, tools, run_killed):
-    path, ranges, functions, expected_ids = target
+    path, ranges, functions, locations = target
+    expected_ids = target.selectors() if locations is not None else None
     decided_statuses = (*KILLED_STATUSES, *SURVIVED_STATUSES)
     try:
         read_result = _read_mutants(tree, target, deadline, tools.read)
@@ -313,12 +323,15 @@ def _read_batch(tree, target, deadline, tools, run_killed):
         if not run_killed:
             raise
         readback = collect_readback(DeadlineResult(killed=True), path, run_killed, expected_ids, decided_statuses)
-    killed, survivors = _verdicts(path, ranges, readback.mutants, functions)
     undecided = readback.incomplete_functions
-    if expected_ids is None:
+    if locations is None:
+        verdicts = _legacy_changed_verdicts(ranges, readback.mutants, functions)
         undecided = _undecided_functions(functions, readback, run_killed)
-    elif undecided - functions.keys():
-        undecided = set(functions)
+    else:
+        verdicts = ((*locations[mutant], status) for mutant, status in readback.native_statuses.items())
+        if undecided - functions.keys():
+            undecided = set(functions)
+    killed, survivors = _verdicts(path, verdicts)
     not_run = [r for name in sorted(undecided) for r in _clipped_ranges(functions[name], ranges)]
     return PythonBatchResult(killed, survivors, not_run, run_killed or readback.killed)
 
@@ -383,7 +396,7 @@ class _MutmutRun:
     folder: Path
     changed: dict
     tests_by_path: dict | None
-    expected_ids: dict = field(default_factory=dict)
+    locations: dict = field(default_factory=dict)
 
 
 def _local_path(tree, folder, path):
@@ -551,21 +564,22 @@ def _admit_and_measure_run(tree, run, deadline, tools, budget):
 
 
 def _measure_native_run(tree, run, deadline, tools, budget_seconds):
-    patterns, errors = _native_patterns(tree, run)
-    changed = {path: run.changed[path] for path in patterns.keys() | errors.keys()}
+    files, errors = _native_files(tree, run)
+    changed = {path: run.changed[path] for path in files.keys() | errors.keys()}
     if tools.clock() >= deadline:
         return expired_budget_split(changed), _measure_files(tree, replace(run, changed={}), deadline, tools)
-    configured = replace(run, changed={path: run.changed[path] for path in patterns})
-    with _mutmut_config(tree, configured) if patterns else nullcontext():
-        estimate, expected_ids = native_estimator(run.folder, patterns, errors, deadline, tools)
+    configured = replace(run, changed={path: run.changed[path] for path in files})
+    with _mutmut_config(tree, configured) if files else nullcontext():
+        estimate, locations = native_estimator(run.folder, files, errors, deadline, tools)
         budget = MutationBudget(budget_seconds, estimate)
         split = split_by_budget(tree, changed, deadline, budget, CANNOT_RUN_STATUS)
-        admitted = replace(run, changed=split.fitting, expected_ids=expected_ids)
+        selected = {path: ranges for path, ranges in split.fitting.items() if any(locations[path].values())}
+        admitted = replace(run, changed=selected, locations=locations)
         return split, _measure_files(tree, admitted, deadline, tools)
 
 
-def _native_patterns(tree, run):
-    patterns, errors = {}, {}
+def _native_files(tree, run):
+    files, errors = {}, {}
     for path, ranges in sorted(run.changed.items()):
         try:
             functions = touched_functions((tree / path).read_text(), ranges)
@@ -574,8 +588,9 @@ def _native_patterns(tree, run):
             continue
         if functions:
             local_path = _local_path(tree, run.folder, path)
-            patterns[path] = _mutmut_patterns(module_name(local_path), functions)
-    return patterns, errors
+            patterns = _mutmut_patterns(module_name(local_path), functions)
+            files[path] = NativeFile(local_path, ranges, functions, patterns)
+    return files, errors
 
 
 def _measure_files(tree, run, deadline, tools):
@@ -604,9 +619,10 @@ def _shared_file_batches(tree, run, paths, deadline, tools):
     targets, patterns = {}, []
     for path in paths:
         target = _file_target(tree, run, path)
-        if target.functions:
+        selectors = target.selectors()
+        if selectors:
             targets[path] = target
-            patterns.extend(_mutmut_patterns(module_name(target.path), target.functions))
+            patterns.extend(selectors)
     if len(targets) < 2 or time.monotonic() >= deadline:
         return None
     try:
@@ -644,7 +660,7 @@ def _file_target(tree, run, path):
     local_path = _local_path(tree, run.folder, path)
     ranges = run.changed[path]
     functions = touched_functions((run.folder / local_path).read_text(), ranges)
-    return _MutmutTarget(local_path, ranges, functions, run.expected_ids.get(path))
+    return _MutmutTarget(local_path, ranges, functions, run.locations.get(path))
 
 
 def _uncovered_records(tree, paths, changed):

@@ -21,21 +21,25 @@ def collect_selected_mutants(vendor, patterns):
         vendor._check_test_to_mutant_associations(files)
     finally:
         vendor.set_mutant_under_test("")
-    return sorted(key for _, key, _ in mutants)
+    return sorted(mutants, key=lambda row: row[1])
 
 
 def measured_work(vendor, mutants):
+    get_diff = import_module("mutmut.mutation.diff_apply").get_diff_for_mutant
     stats = vendor.state()
     durations = stats.duration_by_test
     rows = []
-    for mutant in mutants:
+    for data, mutant, _ in mutants:
         function = vendor.mangled_name_from_mutant_name(mutant)
         tests = stats.tests_by_mangled_function_name.get(function, set())
         missing = [test for test in tests if test not in durations]
         if missing:
             raise KeyError(min(missing))
         seconds = sum((durations[test] for test in sorted(tests)), 0.0) if tests else None
-        rows.append({"mutant": mutant, "test_seconds": seconds})
+        rows.append({
+            "mutant": mutant, "test_seconds": seconds,
+            "path": data.path.as_posix(), "diff": get_diff(mutant, path=data.path),
+        })
     return rows
 
 

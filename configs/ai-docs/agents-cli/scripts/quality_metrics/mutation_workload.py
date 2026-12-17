@@ -1,10 +1,10 @@
 import json
 import math
-from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from quality_metrics.mutation_budget import BaselineDeadlineExceeded, MutationEstimate
+from quality_metrics.mutation_diff import changed_variant
 from quality_metrics.tools import ToolError
 
 MUTMUT_VERSION = "3.8.1"
@@ -24,15 +24,29 @@ FORECAST_LAUNCHER = (
     "sys.argv.pop(0)\n"
     "runpy.run_path(sys.argv[0], run_name='__main__')\n"
 )
-NATIVE_MUTANT_SOURCE = "generated Mutmut variants for functions overlapping changed lines"
+NATIVE_MUTANT_SOURCE = "generated Mutmut variants on changed lines"
 NATIVE_TEST_TIME_SOURCE = "mean measured test seconds assigned by Mutmut per generated variant"
 
 
-def native_estimator(folder, patterns, errors, deadline, tools):
+@dataclass(frozen=True)
+class NativeFile:
+    path: str
+    ranges: list
+    functions: dict
+    patterns: list
+
+
+@dataclass(frozen=True)
+class _NativeVariant:
+    seconds: float | None
+    location: tuple | None
+
+
+def native_estimator(folder, files, errors, deadline, tools):
     work, forecast_error = {}, None
-    if patterns:
+    if files:
         try:
-            work = _read_native_work(folder, patterns, deadline, tools)
+            work = _read_native_work(folder, files, deadline, tools)
         except ToolError as error:
             forecast_error = error
 
@@ -43,13 +57,16 @@ def native_estimator(folder, patterns, errors, deadline, tools):
             raise forecast_error
         return _native_file_estimate(path, work.get(path))
 
-    return estimate, {path: set(durations) for path, durations in work.items()}
+    return estimate, {
+        path: {mutant: variant.location for mutant, variant in variants.items()}
+        for path, variants in work.items()
+    }
 
 
-def _read_native_work(folder, patterns, deadline, tools):
+def _read_native_work(folder, files, deadline, tools):
     if tools.clock() >= deadline:
         raise BaselineDeadlineExceeded("mutation deadline reached before the Mutmut forecast")
-    selectors = [selector for file_patterns in patterns.values() for selector in file_patterns]
+    selectors = [selector for target in files.values() for selector in target.patterns]
     command = [
         *MUTMUT_COMMAND[:-1], "python", "-c", FORECAST_LAUNCHER, str(MUTMUT_FORECAST), json.dumps(selectors),
     ]
@@ -60,21 +77,21 @@ def _read_native_work(folder, patterns, deadline, tools):
         output = (result.stderr or result.stdout).strip()
         raise ToolError(output or "Mutmut forecast failed without output")
     try:
-        return _parse_native_work(result.stdout, patterns)
+        return _parse_native_work(result.stdout, files)
     except (TypeError, ValueError, OverflowError) as error:
         raise ToolError(f"invalid Mutmut forecast: {error}") from error
 
 
-def _parse_native_work(stdout, patterns):
+def _parse_native_work(stdout, files):
     rows = json.loads(stdout)
     if not isinstance(rows, list):
         raise ValueError("expected an array of variants")
     path_by_function = {
         selector.removesuffix(MUTMUT_VARIANT_SEPARATOR + "*"): path
-        for path, selectors in patterns.items()
-        for selector in selectors
+        for path, target in files.items()
+        for selector in target.patterns
     }
-    work, seen = defaultdict(dict), set()
+    work, seen = {}, set()
     for row in rows:
         mutant, seconds = _native_work_row(row)
         function, _, variant = mutant.rpartition(MUTMUT_VARIANT_SEPARATOR)
@@ -83,7 +100,10 @@ def _parse_native_work(stdout, patterns):
         if mutant in seen:
             raise ValueError(f"duplicate Mutmut variant {mutant}")
         seen.add(mutant)
-        work[path_by_function[function]][mutant] = seconds
+        path = path_by_function[function]
+        target = files[path]
+        location = _variant_location(row, target, _variant_function(mutant))
+        work.setdefault(path, {})[mutant] = _NativeVariant(seconds, location)
     return work
 
 
@@ -98,15 +118,25 @@ def _native_work_row(row):
     return mutant, seconds
 
 
-def _native_file_estimate(path, durations):
-    if not durations:
+def _variant_location(row, target, function):
+    diff = row.get("diff")
+    if row.get("path") != target.path or not isinstance(diff, str):
+        raise ValueError(f"variant requires a source path and diff for {target.path}")
+    first_line, _ = target.functions[function]
+    return changed_variant(diff, target.path, first_line, target.ranges)
+
+
+def _native_file_estimate(path, variants):
+    if variants is None:
         raise ToolError(f"Mutmut forecast returned no matching variants for {path}")
+    durations = [variant.seconds for variant in variants.values() if variant.location is not None]
     try:
-        total_seconds = math.fsum(seconds for seconds in durations.values() if seconds is not None)
+        total_seconds = math.fsum(seconds for seconds in durations if seconds is not None)
     except OverflowError as error:
         raise ToolError(f"assigned Mutmut test time overflow for {path}") from error
     count = len(durations)
-    return MutationEstimate(total_seconds / count, count, NATIVE_MUTANT_SOURCE, NATIVE_TEST_TIME_SOURCE)
+    mean_seconds = total_seconds / count if count else 0.0
+    return MutationEstimate(mean_seconds, count, NATIVE_MUTANT_SOURCE, NATIVE_TEST_TIME_SOURCE)
 
 
 @dataclass
@@ -115,6 +145,7 @@ class MutmutReadback:
     mutants: list = field(default_factory=list)
     completed: set = field(default_factory=set)
     incomplete_functions: set = field(default_factory=set)
+    native_statuses: dict = field(default_factory=dict)
 
 
 def collect_readback(result, path, run_killed, expected_ids, decided_statuses):
@@ -150,7 +181,7 @@ def _variant_function(mutant):
 
 
 def _reconcile_native_row(readback, row, pending, seen, decided_statuses):
-    function, status, diff, *ids = row
+    function, status, _diff, *ids = row
     mutant = ids[0] if len(ids) == 1 and isinstance(ids[0], str) else None
     if mutant not in pending or mutant in seen or function != _variant_function(mutant):
         readback.incomplete_functions.add(function)
@@ -158,4 +189,4 @@ def _reconcile_native_row(readback, row, pending, seen, decided_statuses):
     seen.add(mutant)
     if status in decided_statuses:
         pending.remove(mutant)
-        readback.mutants.append((function, status, diff))
+        readback.native_statuses[mutant] = status
