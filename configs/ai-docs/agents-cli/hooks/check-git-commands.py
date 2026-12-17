@@ -156,7 +156,10 @@ def get_commit_paths_rule(paths, base_dir):
     if not paths:
         return "git commit -- needs at least one named path"
     unsafe_path = next((path for path in paths if not pathspec_is_safe(path, base_dir)), None)
-    return f"{unsafe_path} is not a named path inside the repository" if unsafe_path else None
+    if unsafe_path:
+        return f"{unsafe_path} is not a named path inside the repository"
+    return (chain_checks.get_gitignored_operand_rule(paths, base_dir)
+            or chain_checks.get_non_executable_script_rule(paths, base_dir))
 
 
 def check_commit(args, base_dir):
@@ -568,6 +571,8 @@ def check_chain(segments, cwd):
                                                   cwd=cwd, chain_dir=chain_dir)
         if rule:
             block(rule)
+    if "--" in commit_args:
+        block("the chain stages with git add, so its commit names no paths")
     check_form("commit", commit_args, chain_dir)
 
 

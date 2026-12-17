@@ -32,7 +32,9 @@ git commit -q -F /path/to/msg.txt
 
 # commit of named paths only: commits your own files while another session sharing the tree has files staged,
 # since paths after -- commit alone and leave the rest of the index staged; each path must name part of the tree,
-# never ., :/, a glob, or a path outside the repository, and a bare trailing -- is blocked
+# never ., :/, a glob, or a path outside the repository, and a bare trailing -- is blocked;
+# git stages these paths itself, so they get the chain's git add checks: no gitignored runtime folder, no #! script lacking +x;
+# the form is standalone only, since a chain's commit names no paths
 git commit -q -m "fix(sync): skip schools without a CNPJ" -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>" -- configs/foo.txt
 
 # commit chain: the only form that may use &&

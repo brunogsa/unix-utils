@@ -14,6 +14,8 @@ Each row's reason is the guard's own: it keeps lost work, a peer's staged files 
 | An unquoted `*`, `?`, `[` or `{` in any guarded command or chain step, e.g. `git add configs/*`, `-l {1,2}`, `git push origin {feat/a,main}`, `git reset -- configs/*` | Literal paths and hunk ids, or a quoted pattern such as `--include-matching "foo*"` |
 | `git commit -a`, `--amend`, `--no-edit`, a pathspec before `--` | A new commit on named paths through the chain, or `git commit -m ... -- <paths>` |
 | `git commit -m ... --` with no path, or a `.`, `:/`, glob or outside path after `--` | `git commit -m ... -- <named paths>` |
+| `git commit -m ... -- <paths>` naming a path in a gitignored runtime folder, or a `#!` script without the execute bit | Leave the runtime file out; `chmod +x` the script first. The form gets the same checks as the chain's `git add` step |
+| A chain whose `git commit` names paths after `--` | The chain's commit with no paths, since its staging steps already pick the files |
 | `git commit --no-verify`, `--no-gpg-sign` | Never run through the guard; when the user asks for one, tell them to run it themselves |
 | `git commit --trailer "Gate: metrics"` | A `Gate: metrics` line directly above the `Co-Authored-By` line, inside the last `-m` |
 | Subject over 64 characters | A shorter subject, with the detail in the body |
