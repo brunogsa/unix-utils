@@ -47,12 +47,12 @@ A pushed branch with no PR is normal: pushing doesn't depend on a PR being wante
       The plan always carries them, never N/A for want of a spec.
 
   - `WARNING:`-prefixed items for any manual deploy prerequisite (new secrets, new Parameter-Store values) or other operationally-risky item needing human coordination.
-  - Zero references to untracked session docs (`spec_<slug>.md`, `plan_<slug>.md`, `verdict_*.md`, internal task/AC numbers, commit SHAs).
+  - Zero references to untracked session docs, per the writing-style rule [create-pr](../../create-pr/SKILL.md) owns, with its artifact list and `git ls-files` check.
+  - **State that the branch is already pushed, so [create-pr](../../create-pr/SKILL.md) skips its push and only creates the draft PR.** Never auto-merge.
 
-    Verify each with `git ls-files <name>`; substitute the value or drop it.
-  - **Create the draft PR only - never push, never force-push**: `gh pr create --draft --title "<title>" --body-file <file> --base <base-branch>`. Never auto-merge.
+    The create command is `gh pr create --draft --title "<title>" --body-file <file> --base <base-branch>`.
 
-    - State this in the dispatch prompt: left unsaid, the agent pushes by default.
+    - Left unsaid, the agent pushes by default, per the push rule [create-pr](../../create-pr/SKILL.md) owns.
 
     - **`<base-branch>` is the literal parent PR branch for a dependent PR.**
 
@@ -76,6 +76,8 @@ A pushed branch with no PR is normal: pushing doesn't depend on a PR being wante
     - **Branch already has an open PR** (`gh pr create` errors that one exists) → not a failure.
 
       Fall back to the REST-API body-update path below, targeting that PR number, so a rerun updates its own open PR instead of erroring.
+
+      State in the dispatch prompt that the body update is approved, so [create-pr](../../create-pr/SKILL.md) skips its user confirmation; the subagent cannot ask.
     - **Updating an existing PR's body: use the REST API, never `gh pr edit --body-file`** - the command and its mandatory read-back live in the `gh-cli-usage` skill.
       - Name the skill in the dispatch prompt; never paste the command.
 

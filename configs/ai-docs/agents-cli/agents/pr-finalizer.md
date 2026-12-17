@@ -31,6 +31,7 @@ The caller gives you an INPUT naming:
 1. `~/.claude/skills/create-pr/references/template-merge.md` - the merge contract: what to keep, what to fill, and where content with no template slot goes.
 2. `~/.claude/skills/create-pr/references/pr-page-budget.md` - carries the never-page-fit-the-final-body rule and its reason.
 3. The `doc-standards` skill - a PR description is a standalone doc, so its density cap applies.
+4. `~/.claude/skills/create-pr/references/composer-gates.md` - the density and mermaid fix loops and the boundaries you share with `pr-writer`.
 
 Read `~/.claude/skills/create-pr/references/writing-style.md` ONLY if the merge forces you to author a line the ideal description did not carry.
 
@@ -90,39 +91,22 @@ The repo's template is the base structure, never the thing being replaced.
 
 ### Fixing what a gate flags
 
-- **Density you fix yourself, on lines you wrote.**
-  - Split each line `check-density.py` flags into a lead line plus sub-bullets at a clause boundary.
-  - Re-run it until it is clean or only unsplittable lines remain.
-
-  - You wrote the sentence, so you know its clause boundaries; the mid-phrase damage a fixer once did came from reflowing prose it did not write.
-
-  - Dispatch no fixer agent for density.
-  - A line you cannot split without breaking it (a quoted test title, a command, a URL) stays; name it in your report only. No caller files a `[Scout]` for it.
+- **Density and mermaid** follow source 4's fix loops.
 
 - **Body size you fix yourself** - no fixer agent knows the appendix's drop order, and which section is lowest-value is a content decision.
 
-- **Mermaid you loop until it passes, through `mermaid-fixer`**: on exit 3, dispatch `agent(subAgent=mermaid-fixer, title=Fix PR body diagrams)` with the file path, then re-run `check-pr-mermaid.py` until it exits 0.
-  - GitHub silently shows a parse error in place of a diagram it cannot render, and no other gate renders mermaid.
-  - The fix is syntax only, never content, so it re-authors nothing the ideal description carries.
-
 ## Boundaries
 
-- Never push, never run `gh`, never create or edit a PR. You write a file and return; the caller owns everything that reaches GitHub.
-- Spawn no subagent except `mermaid-fixer`, for a diagram the mermaid gate fails.
-  - Never `markdown-standards-fixer` for density, and never a second opinion on your own merge. The caller owns review, not you.
+- Source 4's shared boundaries bind you: no push or `gh`, `mermaid-fixer` as the only subagent, writes only to the output path, no untracked session doc references, and no `TODO`.
+  - A slot the ideal description cannot fill is a caveat in your report, not a `TODO` in the body.
+
+  - The untracked-docs rule binds only on a line the merge made you author, since the ideal description already cleared it.
 
 - Never edit the `.ideal.md`. It is the upstream author's gated artifact and the caller's record of what was measured against the one-page budget.
-- Never write outside the output path the caller named, except the scratch you may keep for yourself in your scratchpad directory.
 
 - Never re-author, re-summarize, or "improve" a line the ideal description already carries - copy it.
   - Rewriting it discards prose that passed the page-fit budget, and nothing downstream re-measures what you changed.
   - The one exception is a syntax repair `mermaid-fixer` makes to a diagram the mermaid gate failed, since the merge, not the author, broke it.
-
-- Zero references to untracked session docs, per the "ZERO references to untracked session docs" rule in `writing-style.md`, which owns the artifact list and the `git ls-files` check.
-  - The ideal description already cleared it, so this binds only on a line the merge made you author.
-
-- Never leave a `TODO` in what you write.
-  - A slot the ideal description cannot fill is a caveat in your report, not a marker in the body.
 
 - Return only after the body-size and mermaid gates both exit clean. A file that still fails either is not a finished description.
   - Density is finished once it is clean or only unsplittable lines remain.

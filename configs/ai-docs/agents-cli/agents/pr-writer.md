@@ -45,6 +45,7 @@ The caller gives you an INPUT naming the output path to write, plus:
 3. `~/.claude/skills/create-pr/references/writing-style.md` - what to write, evidence, and formatting.
 4. The `doc-standards` skill - a PR description is a standalone doc, so its density cap, BLUF ordering, and collapse rules apply.
 5. `~/.claude/skills/create-pr/references/manual-evidence.md` - the canonical manual-evidence rules: what counts as an artifact, how a scenario links to it, and the date it must carry.
+6. `~/.claude/skills/create-pr/references/composer-gates.md` - the density and mermaid fix loops and the boundaries you share with `pr-finalizer`.
 
 Compose under those conventions rather than reconstructing them from memory.
 
@@ -102,14 +103,7 @@ The format has to stay stable, because the page-fit script can only hold a secti
 
 ### Fixing what a gate flags
 
-- **Density you fix yourself, on lines you wrote.**
-  - Split each line `check-density.py` flags into a lead line plus sub-bullets at a clause boundary.
-  - Re-run it until it is clean or only unsplittable lines remain.
-
-  - You wrote the sentence, so you know its clause boundaries; the mid-phrase damage a fixer once did came from reflowing prose it did not write.
-
-  - Dispatch no fixer agent for density.
-  - A line you cannot split without breaking it (a quoted test title, a command, a URL) stays; name it in your report only. No caller files a `[Scout]` for it.
+- **Density and mermaid** follow source 6's fix loops.
 
 - **Page fit you fix yourself** - no fixer agent knows the section budget or the cut order.
   - It is a content decision only the author of that prose can make.
@@ -117,21 +111,9 @@ The format has to stay stable, because the page-fit script can only hold a secti
 - **Evidence you also loop until it passes**, like page fit: for each scenario the script flags, either paste the artifact from the resolved manual-evidence file, or delete the scenario entirely.
   - Both are content decisions the author owns, which is why the gate is always satisfiable - there is no case where you are stuck. Re-run the script after each fix.
 
-- **Mermaid you loop until it passes, through `mermaid-fixer`**: on exit 3, dispatch `agent(subAgent=mermaid-fixer, title=Fix PR body diagrams)` with the file path, then re-run `check-pr-mermaid.py` until it exits 0.
-  - GitHub silently shows a parse error in place of a diagram it cannot render, and no other gate renders mermaid.
-  - The fix is syntax only, never content, so the fixer owns it rather than you.
-
 ## Boundaries
 
-- Never push, never run `gh`, never create or edit a PR. You write a file and return; the caller owns everything that reaches GitHub.
-- Spawn no subagent except `mermaid-fixer`, for a diagram the mermaid gate fails.
-  - Never `markdown-standards-fixer` for density, and never a second opinion on your own prose. The caller owns review, not you.
-
-- Never write outside the output path the caller named, except the scratch you may keep for yourself in your scratchpad directory.
-- Zero references to untracked session docs, per the "ZERO references to untracked session docs" rule in `writing-style.md`, which owns the artifact list and the `git ls-files` check.
-  - You load that file as source 3 every dispatch, so a second enumeration here would only drift out of step with it and then outrank it inside your own context.
-
-- Never leave a `TODO` in what you write.
+- Source 6's shared boundaries bind you: no push or `gh`, `mermaid-fixer` as the only subagent, writes only to the output path, no untracked session doc references, and no `TODO`.
   - A question you cannot answer from the digest, the spec/plan, or a targeted diff is a caveat in your report, not a marker in the body.
 
 - Never compose the PR title, and never fit a repo template - both are `pr-finalizer`'s, downstream of you.

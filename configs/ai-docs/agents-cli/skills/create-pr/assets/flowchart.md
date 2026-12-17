@@ -93,7 +93,9 @@ flowchart TD
   n13 --> n14["14. Collect gated final body and ticket-prefixed title when a ticket resolved"]
   n14 --> n15{"15. Step 4 · Final body exists and is nonempty?"}
   n15 -->|"No"| n15a["15a. Dispatch pr-finalizer again · agent-pinned · background · serial"]:::dispatch --> n14
-  n15 -->|"Yes"| n16(["16. Proceed to draft publication"])
+  n15 -->|"Yes"| n15b{"15b. Final body keeps every repository template heading, or no template?"}:::gate
+  n15b -->|"No: missing headings"| n15a
+  n15b -->|"Yes"| n16(["16. Proceed to draft publication"])
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
   classDef gate fill:#fee2e2,stroke:#dc2626,stroke-width:2px
@@ -107,7 +109,7 @@ flowchart TD
 
 ~~~mermaid
 flowchart TD
-  n17["17. Step 4 · Push the branch, setting its upstream when absent"]:::state
+  n17["17. Step 4 · Push the branch with upstream, unless the caller already pushed it"]:::state
   n17 --> n18["18. Create draft PR with title, body file, and literal base branch when resolved"]:::hook
   n18 --> n19{"19. Branch already has an open PR?"}
   n19 -->|"Yes"| n19a["19a. Use existing PR number and schedule a body update"] --> n21
@@ -134,7 +136,7 @@ flowchart TD
   n24 -->|"Yes"| n25["25. Edit final body, refresh unreviewed commits, and check finished CI badges"]:::state
   n25 --> n26{"26. Scope or decision changed with a linked Linear issue?"}
   n26 -->|"Yes"| n26a["26a. Prepare the corresponding issue edit"] --> n27
-  n26 -->|"No"| n27{"27. Confirm remote changes with the user"}:::gate
+  n26 -->|"No"| n27{"27. Confirm remote changes with the user, unless the caller passed its approval"}:::gate
   n27 -->|"Approved"| n28["28. Update and read back GitHub body, then apply any approved Linear edit"]:::state
   n27 -->|"Declined"| n22a
   n28 --> n22
@@ -176,7 +178,8 @@ def create_pr(parent=None, risk_tier_file=None):                 # 1 ·
     template = find_repository_template()                     # 12 · Step 3
     finalizer = dispatch_pr_finalizer(ideal_body, template, selection.ticket)  # 13 ·
     final_body, title = collect_final_body_and_title(finalizer)  # 14 ·
-    while not exists_and_nonempty(final_body):                  # 15 · Step 4
+    # 15 · Step 4 · 15b · Check template headings on the exact body GitHub receives.
+    while not exists_and_nonempty(final_body) or missing_template_headings(final_body, template):
         finalizer = redispatch_pr_finalizer(finalizer)          # 15a ·
         final_body, title = collect_final_body_and_title(finalizer)
     pull_request, existed = publish_draft(origin_branch, final_body, title)  # 16 ·
@@ -184,7 +187,8 @@ def create_pr(parent=None, risk_tier_file=None):                 # 1 ·
 
 
 def publish_draft(origin_branch, final_body, title):
-    push_branch_setting_upstream_when_needed()                 # 17 · Step 4
+    if not caller_already_pushed():
+        push_branch_setting_upstream_when_needed()             # 17 · Step 4
     draft = create_draft_pr(origin_branch, final_body, title)   # 18 ·
     existed = already_open(draft)                              # 19 ·
     if existed:
@@ -202,7 +206,7 @@ def refresh_if_triggered(draft, final_body, existed):
         changes = edit_final_body_and_refresh_review_and_evidence(final_body)
         if trigger.changes_scope_or_decision and draft.linear_issue:  # 26 ·
             changes.add(prepare_linear_edit(draft, trigger))   # 26a ·
-        if not confirm_remote_updates(changes):                # 27 ·
+        if not (caller_approved_updates() or confirm_remote_updates(changes)):  # 27 ·
             break
         update_github_body_and_read_back_then_update_issue(changes)  # 28 ·
         existed = False

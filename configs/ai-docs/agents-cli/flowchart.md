@@ -1012,12 +1012,12 @@ flowchart TB
     n2 -->|"Dispatches to author the description"| n5
     n2 -->|"Dispatches to fit the repository template"| n6
     n4 -->|"Reads the default change digest format"| n3
-    n5 -->|"Loads the section order and writing style"| n3
+    n5 -->|"Loads the section order, writing style and shared composer gates"| n3
     n5 -->|"Loads prose and density rules"| n7
     n5 -->|"Renders the evidence section"| n8
     n5 -->|"Reads the stored risk tier for proof requirements"| n9
     n5 -->|"Dispatches if a diagram fails to render"| n10
-    n6 -->|"Reads the template merge contract"| n3
+    n6 -->|"Reads the template merge contract and shared composer gates"| n3
     n6 -->|"Loads density rules for the final description"| n7
     n6 -->|"Dispatches if the merged diagram fails"| n10
 ```

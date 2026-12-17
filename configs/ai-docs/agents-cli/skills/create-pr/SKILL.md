@@ -60,6 +60,9 @@ A gap in evidence, or an ambiguity those steps' rules don't cover, becomes an un
 - **Resolve the Jira/Linear ticket ID** -- it prefixes the PR title and fills the `## Jira link` bullet; [`references/ticket-id.md`](references/ticket-id.md) holds the rule and open question **(D) Ticket ID**.
   - A caller-passed ID or "none" is final; never ask.
 
+- **Caller-passed answers are final; never ask** -- this covers the ticket ID above and a caller's approval to write an existing PR's body, which step 5's confirmation then skips.
+  - A dispatched agent cannot ask the user, so the caller answers in its prompt instead.
+
 - **The optional `<parent>` arg is this skill's whole stacked-PR surface** -- when given, base = the parent's head branch instead of the default.
   - Resolution, digest-scoping, and hand-off rules: [`references/parent-arg.md`](references/parent-arg.md).
 
@@ -141,7 +144,9 @@ What to write, how to evidence it, and how to format it: [`references/writing-st
 **Dispatch the merge either way** -- `agent(subAgent=pr-finalizer, title=Compose repo PR description)` in the background, waiting for it - step 4 pushes its output.
 
 - **A different agent from step 2's, deliberately** -- this step re-derives nothing, so it runs a tier below the author that produced its input.
-  - Effort is frontmatter-only, so the cheaper stage needs its own file; the two cannot be one agent taking a mode argument.
+  - It starts with a fresh context that holds only the ideal body and the template, so it cannot re-author from the digest.
+
+  - A failed criteria check in step 4 re-runs only this agent, never the author.
 
 - Give it three paths - the `pr_<slug>_pr<N>.ideal.md` from step 2, the repo's template, and the output `./pr_<slug>_pr<N>.final.md` - plus the ticket ID and the resolved risk tier.
 
@@ -176,9 +181,15 @@ What to write, how to evidence it, and how to format it: [`references/writing-st
   - It fails when Evidências misses or misquotes this PR's criteria, lists another PR's, or the stack-position or out-of-scope part is missing.
   - Why: no other gate compares the body with the plan.
 
-- **Push the branch here, never earlier.** Use the [feature-branch push form](../commit-standards/SKILL.md), with `-u` when it has no upstream.
+- **With a repo template, run `scripts/check-pr-template-headings.py pr_<slug>_pr<N>.final.md <template>` before pushing** -- exit 1 names each missing or misplaced heading; re-dispatch step 3's agent with them.
+  - Exit 2 is a checker error: report it and stop before publishing.
+  - Why: it runs on the exact body GitHub receives, so it catches a template section the merge dropped.
+
+- **Push the branch here, never earlier, unless the caller says it already pushed the branch.** Use the [feature-branch push form](../commit-standards/SKILL.md), with `-u` when it has no upstream. Never force-push.
 
   - The push fires CI and publishes the branch, so pushing earlier would leave a remote branch behind whenever a compose or gate failed.
+
+  - A caller that already pushed, such as `implement`'s batch end, owns the push, so this step only creates the PR.
 
 - **Create the PR as a draft with no chat-side review gate** -- `gh pr create --draft --title "<title>" --body-file pr_<slug>_pr<N>.final.md --base <base-branch>`.
 

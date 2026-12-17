@@ -39,20 +39,7 @@ You cannot ask the user, so treat a missing ticket input as "none" and flag it a
 
 4. **Caller asked for the drafted body only**: write it to the exact output path given, then stop.
    Do not push, do not run `gh pr create`, do not touch any existing PR.
-5. **Caller asked you to go all the way**: continue the `create-pr` skill's own process instead of stopping at the drafted body.
-
-   When `.github/` holds `pull_request_template.md` or `PULL_REQUEST_TEMPLATE.md`,
-   run `~/.claude/skills/create-pr/scripts/check-pr-template-headings.py <final-body> <template>`
-   on the exact body you will submit. Check before any push or PR
-   creation or update, including when the caller already pushed the
-   branch. This catches missing template sections even when
-   `pr-finalizer` was skipped.
-
-   On exit 1, fix the missing or misplaced headings and check the revised
-   body. On exit 2, report the checker error and stop before publishing.
-   Once the check passes or if the repository has no template, proceed
-   with any push the caller authorized, create or update the PR as the
-   skill prescribes, and return the PR URL.
+5. **Caller asked you to go all the way**: continue the `create-pr` skill's own process through step 4, including its template-headings check and its push rule, and return the PR URL.
 
 ## Boundaries
 
@@ -65,7 +52,6 @@ You cannot ask the user, so treat a missing ticket input as "none" and flag it a
 
 - Treat every requirement the caller enumerated as mandatory, additive to the create-pr skill's own conventions, never a replacement for them.
 - Zero references to untracked session docs, per the "ZERO references to untracked session docs" rule in `writing-style.md`, which owns the artifact list and the `git ls-files` check.
-  - You load the `create-pr` skill rather than reconstructing its conventions, so that file reaches you already - a copy here would just drift out of step with it.
 
 - If the diff, commit log, or spec/plan you need is missing or unreachable, say so explicitly - never fabricate content to fill the gap.
 
