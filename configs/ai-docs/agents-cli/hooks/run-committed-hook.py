@@ -17,6 +17,7 @@
 import io
 import json
 import os
+import posixpath
 import runpy
 import subprocess
 import sys
@@ -104,7 +105,22 @@ def extract_committed_hook_dir(hook_dir: Path, snapshot_dir: Path) -> None:
     # filters the tree by that subdir's path and finds nothing.
     tar_bytes = read_git_output(Path(top_level), "archive", "--format=tar", f"HEAD:{dir_prefix}")
     with tarfile.open(fileobj=io.BytesIO(tar_bytes), mode="r:") as archive:
-        archive.extractall(snapshot_dir, filter="data")
+        for member in archive:
+            try:
+                archive.extract(member, snapshot_dir, filter="data")
+            except tarfile.LinkOutsideDestinationError:
+                copy_committed_link_target(Path(top_level), dir_prefix, member, snapshot_dir)
+
+
+def copy_committed_link_target(top_level: Path, dir_prefix: str, member: tarfile.TarInfo, snapshot_dir: Path) -> None:
+    # A link to a file beside the hooks dir would point outside
+    # the snapshot, so the snapshot holds a copy of the file as
+    # HEAD committed it.
+    member_dir = posixpath.dirname(member.name)
+    target = posixpath.normpath(posixpath.join(dir_prefix, member_dir, member.linkname))
+    copy_path = snapshot_dir / member.name
+    copy_path.parent.mkdir(parents=True, exist_ok=True)
+    copy_path.write_bytes(read_git_output(top_level, "show", f"HEAD:{target}"))
 
 
 def get_hook_to_run(hook: Path, snapshot_dir: Path) -> Path:

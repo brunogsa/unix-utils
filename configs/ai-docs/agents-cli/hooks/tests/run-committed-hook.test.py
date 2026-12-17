@@ -77,6 +77,23 @@ def commit_hooks(repo: Path, files: dict[str, str]) -> Path:
     return hooks_dir
 
 
+def commit_hook_with_outside_link(repo: Path) -> Path:
+    """Like commit_example_hook, but the helper is a tracked
+    link to a file beside the hooks dir, as hooks/lib links
+    scripts/quality_metrics modules in the real repo."""
+    shared_dir = repo / "shared"
+    shared_dir.mkdir(parents=True)
+    (shared_dir / HELPER_NAME).write_text(helper_source("linked"), encoding="utf-8")
+    hooks_dir = repo / "hooks"
+    hooks_dir.mkdir()
+    (hooks_dir / HOOK_NAME).write_text(hook_source(), encoding="utf-8")
+    (hooks_dir / HELPER_NAME).symlink_to(Path("..") / "shared" / HELPER_NAME)
+    git(repo, "init", "--quiet")
+    git(repo, "add", "--all")
+    git(repo, "commit", "--quiet", "--no-verify", "--message", "add hooks")
+    return hooks_dir
+
+
 def commit_example_hook(repo: Path) -> Path:
     return commit_hooks(repo, {HOOK_NAME: hook_source(), HELPER_NAME: helper_source("committed")})
 
@@ -125,6 +142,14 @@ class TestUncommittedEditRunsCommittedHook:
         output = get_hook_output(run_launcher(hooks_dir / HOOK_NAME, pretooluse_payload()))
 
         assert output["version"] == "committed"
+
+    def test_should_load_the_committed_target_when_a_sibling_links_a_file_outside_the_hooks_dir(self, tmp_path):
+        hooks_dir = commit_hook_with_outside_link(tmp_path / "repo")
+        (hooks_dir / HOOK_NAME).write_text(CRASHING_SOURCE, encoding="utf-8")
+
+        output = get_hook_output(run_launcher(hooks_dir / HOOK_NAME, pretooluse_payload()))
+
+        assert output == {"version": "linked", "tool": "Bash"}
 
     def test_should_run_the_committed_hook_when_called_through_a_symlinked_home_dir(self, tmp_path):
         hooks_dir = commit_example_hook(tmp_path / "repo")
