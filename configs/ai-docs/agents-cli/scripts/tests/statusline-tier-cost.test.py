@@ -263,6 +263,15 @@ class TestSubagentCostCorner:
         session.rates_cache.write_text(json.dumps({"key": stale_key, "rates": stale}))
         assert session.render("subagent-cost").out == "+ $0.01\n"
 
+    def test_should_price_at_the_last_read_rates_when_the_upgraded_binary_no_longer_carries_a_readable_catalog(self, session):
+        replies(session.agent("compiled"), "claude-sonnet-5", '{"output_tokens":1000}', 1)
+        compiled_binary = session.home / "claude-compiled-binary"
+        compiled_binary.write_text("compiled bytecode with no plain-text catalog\n")
+        older_binary_key = rates_cache_key(session.catalog)
+        last_read = {"claude-sonnet-5": {"input": 0, "output": 0.0009, "cache_write_5m": 0, "cache_write_1h": 0, "cache_read": 0}}
+        session.rates_cache.write_text(json.dumps({"key": older_binary_key, "rates": last_read}))
+        assert session.render("subagent-cost", binary=compiled_binary).out == "+ $0.90\n"
+
     def test_should_mark_the_addendum_a_floor_when_only_the_main_sessions_advisor_consult_had_no_known_rate(self, session):
         session.transcript.write_text(advisor_consult_entry("msg_main_consult", UNKNOWN_ADVISOR_CONSULT))
         replies(session.agent("adv2"), "claude-sonnet-5", '{"output_tokens":31000}', 2)

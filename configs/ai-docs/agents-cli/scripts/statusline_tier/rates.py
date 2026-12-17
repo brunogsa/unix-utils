@@ -18,16 +18,15 @@ class RatesUnavailable(Exception):
     read."""
 
 
-def _cached_rates(cache_path, cache_key):
-    """(True, rates) on a cache hit for this key, else (False,
-    None)."""
+def _cached_entry(cache_path):
+    """(key, rates) as last written, or (None, None) when there
+    is no readable cache."""
     try:
         with open(cache_path, "rb") as handle:
             cached = parse_json_text(handle.read().decode("utf-8", "replace"))
-        is_hit = index(cached, "key") == cache_key
+        return index(cached, "key"), index(cached, "rates")
     except (OSError, JqError):
-        return False, None
-    return (True, index(cached, "rates")) if is_hit else (False, None)
+        return None, None
 
 
 def _extracted_rates(binary, env, scripts_dir, deadline):
@@ -69,15 +68,24 @@ def _write_cache(cache_path, cache_key, rates):
 def read_model_rates(env, scripts_dir, deadline):
     """The rates object keyed by model id, from the cache when
     the binary is unchanged, else freshly extracted within the
-    deadline; RatesUnavailable when neither works."""
+    deadline; RatesUnavailable when neither works.
+
+    Claude Code 2.1.348+ ships compiled bytecode with no
+    plain-text catalog, so a failed extraction reuses the last
+    rates read from an older binary, re-keyed to this one."""
     binary = paths.claude_binary(env)
     if binary is None:
         raise RatesUnavailable()
     cache_path = paths.model_rates_cache(env)
     cache_key = f"{binary}@{paths.mtime_epoch(binary)}"
-    is_hit, rates = _cached_rates(cache_path, cache_key) if os.path.isfile(cache_path) else (False, None)
-    if is_hit:
-        return rates
-    rates = _extracted_rates(binary, env, scripts_dir, deadline)
+    cached_key, cached_rates = _cached_entry(cache_path) if os.path.isfile(cache_path) else (None, None)
+    if cached_key == cache_key:
+        return cached_rates
+    try:
+        rates = _extracted_rates(binary, env, scripts_dir, deadline)
+    except RatesUnavailable:
+        if not cached_rates:
+            raise
+        rates = cached_rates
     _write_cache(cache_path, cache_key, rates)
     return rates
