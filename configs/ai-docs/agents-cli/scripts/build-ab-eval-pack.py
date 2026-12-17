@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
 import argparse
 import json
+import os
 import random
 import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 TOP_DOWN = "top-down"
 BOTTOM_UP = "bottom-up"
 LABELS = ("X", "Y")
+REVIEW_BRANCH = "candidate"
 MODE_LEAK_MARKER = "tdd-mode"
 PLAN_FILE_EXCLUDE = ":(exclude,glob)**/plan_*.md"
 TEST_PATH_PATTERN = re.compile(
@@ -39,7 +42,7 @@ Usage:
   build-ab-eval-pack.py --base <sha> --top-down <branch> --bottom-up <branch>
                         --spec <spec.md> --out <dir> --seed <int>
                         [--repo <path>] [--usage-top-down <json>] [--usage-bottom-up <json>]
-                        [--answer-key <answer-key.md>]
+                        [--answer-key <answer-key.md>] [--review-dir <dir>]
 
 Writes:
   <out>/judge/spec.md        the spec, for the judge
@@ -49,10 +52,16 @@ Writes:
   <out>/key.json             private: label -> mode and branch, seed, cost fields
   <out>/questions.md         with --answer-key only: the readers' copy of the key,
                              every Answer:/Change: line removed
+  <review-dir>/X, <review-dir>/Y
+                             with --review-dir only: a clone of --repo per label
+                             on branch candidate - the base plus one commit
+                             "candidate <label>" holding that label's diff.patch -
+                             with no remote and no other branch or tag
 
 The seed decides which mode gets label X, so a rerun with the same seed
 rebuilds the same pack. Give the judge only <out>/judge, and the readers
-only <out>/questions.md.
+only <out>/questions.md. /quality-gate and the readers read the code from
+<review-dir>/<label>, so no branch name or commit message reveals the mode.
 
 --usage-* take the JSON of
   skills/usage-audit/scripts/claude-usage-report.py --session <sid> --json
@@ -75,7 +84,10 @@ or <out>/judge.
 
 stdout: one cost line per mode, then the pack paths
 exit: 0 on success, 1 on bad input, a missing branch, a non-empty --out,
-      a diff that still names its tdd mode, or a malformed answer key""")
+      a diff that still names its tdd mode, a malformed answer key,
+      a <review-dir>/X or /Y that already exists, or a diff.patch that does not
+      apply cleanly to --base (a binary change, since diff.patch is plain git diff).
+      Each refusal writes neither the pack nor any review copy.""")
 
 
 def parse_args(args):
@@ -94,8 +106,10 @@ def parse_args(args):
     return parser.parse_args(args)
 
 
-def run_git(repo, *args):
-    result = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True)
+def run_git(repo, *args, environment=None, input_text=None):
+    result = subprocess.run(
+        ["git", "-C", repo, *args], input=input_text, capture_output=True, text=True, env=environment,
+    )
     if result.returncode != 0:
         raise UsageError(f"git {' '.join(args)} failed in {repo}: {result.stderr.strip()}")
     return result.stdout
@@ -216,6 +230,48 @@ def get_modes_by_label(seed):
     return dict(zip(LABELS, ordered_modes))
 
 
+def get_review_copy_dirs(review_dir):
+    if review_dir is None:
+        return {}
+    copy_dirs = {label: review_dir / label for label in LABELS}
+    for copy_dir in copy_dirs.values():
+        if copy_dir.exists():
+            raise UsageError(f"{copy_dir} already exists; give a --review-dir without an X or Y folder")
+    return copy_dirs
+
+
+def require_patch_applies_to_base(*, repo, base, patch_text, label):
+    if not patch_text:
+        return
+    with tempfile.TemporaryDirectory() as scratch_dir:
+        environment = {**os.environ, "GIT_INDEX_FILE": str(Path(scratch_dir) / "index")}
+        run_git(repo, "read-tree", base, environment=environment)
+        checked = subprocess.run(
+            ["git", "-C", repo, "apply", "--cached", "--check", "-"],
+            input=patch_text, capture_output=True, text=True, env=environment,
+        )
+    if checked.returncode != 0:
+        raise UsageError(
+            f"label {label}'s diff.patch does not apply cleanly to {base}, so its review copy "
+            f"would not match the judged diff: {checked.stderr.strip()}"
+        )
+
+
+def create_review_copy(*, repo, base, patch_text, label, copy_dir):
+    run_git(".", "clone", "--quiet", "--no-checkout", str(Path(repo).resolve()), str(copy_dir))
+    run_git(copy_dir, "checkout", "--quiet", "-b", REVIEW_BRANCH, base)
+    if patch_text:
+        run_git(copy_dir, "apply", "--index", "-", input_text=patch_text)
+    run_git(copy_dir, "commit", "--quiet", "--allow-empty", "-m", f"candidate {label}")
+    run_git(copy_dir, "remote", "remove", "origin")
+    other_refs = [
+        ref for ref in run_git(copy_dir, "for-each-ref", "--format=%(refname)").splitlines()
+        if ref != f"refs/heads/{REVIEW_BRANCH}"
+    ]
+    for ref in other_refs:
+        run_git(copy_dir, "update-ref", "-d", ref)
+
+
 def require_empty_out_dir(out_dir):
     if out_dir.exists() and any(out_dir.iterdir()):
         raise UsageError(f"{out_dir} already holds files; give an empty or new --out folder")
@@ -248,6 +304,12 @@ def build_pack(options):
         BOTTOM_UP: get_cost_fields(options.usage_bottom_up),
     }
     modes_by_label = get_modes_by_label(options.seed)
+    patches_by_label = {label: snapshots_by_mode[mode]["diff"] for label, mode in modes_by_label.items()}
+    review_copy_dirs = get_review_copy_dirs(options.review_dir)
+    for label in review_copy_dirs:
+        require_patch_applies_to_base(
+            repo=options.repo, base=options.base, patch_text=patches_by_label[label], label=label,
+        )
     key = {
         "seed": options.seed,
         "base": options.base,
@@ -267,6 +329,12 @@ def build_pack(options):
     if questions_text is not None:
         (options.out / "questions.md").write_text(questions_text)
         print(f"readers' questions: {options.out / 'questions.md'}")
+    for label, copy_dir in review_copy_dirs.items():
+        create_review_copy(
+            repo=options.repo, base=options.base, patch_text=patches_by_label[label],
+            label=label, copy_dir=copy_dir,
+        )
+        print(f"review copy {label}: {copy_dir}")
 
 
 def main(args):
