@@ -77,8 +77,10 @@ def test_reports_the_package_path_when_python_cannot_load_it(hook, tmp_path, mon
     monkeypatch.setattr(hook, "__file__", str(tmp_path / "check-tdd-coder-commit-evidence.py"))
     monkeypatch.setattr(hook.importlib.util, "spec_from_file_location", lambda *_: None)
 
-    with pytest.raises(ImportError, match=r"cannot load commit evidence checks from .*/tdd_commit_evidence/__init__\.py"):
+    with pytest.raises(ImportError, match="cannot load commit evidence checks from") as failure:
         hook.load_evidence_package()
+
+    assert str(tmp_path / "lib" / "tdd_commit_evidence" / "__init__.py") in str(failure.value)
 
 
 @pytest.mark.parametrize(
