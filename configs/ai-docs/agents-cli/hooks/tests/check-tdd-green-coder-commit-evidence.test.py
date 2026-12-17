@@ -2965,18 +2965,41 @@ class TestNeverRedEntry:
         assert f"stages {named_path}," in reason
 
     @pytest.mark.parametrize(
+        "paths",
+        ["tests/test_parser.py", "tests/test_parser.py src/sum.test.js"],
+        ids=["one-test", "two-tests"],
+    )
+    def test_should_let_a_commit_through_when_it_names_only_test_files_after_its_double_dash(self, tmp_path, paths):
+        EVIDENCE.write_text(NEVER_RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        command = f"git commit {TEST_COMMIT_MESSAGE} -- {paths}"
+
+        assert check_commit(tmp_path, command=command, cwd=str(never_red_repo(tmp_path)), agent_type=RED_VERIFIER) is None
+
+    def test_should_deny_naming_the_path_after_its_double_dash_that_is_no_test_file(self, tmp_path):
+        EVIDENCE.write_text(NEVER_RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
+        command = f"git commit {TEST_COMMIT_MESSAGE} -- tests/test_parser.py parser.py"
+
+        reason = check_commit(tmp_path, command=command, cwd=str(never_red_repo(tmp_path)))
+
+        assert reason is not None
+        assert "NEVER-RED" in reason
+        assert "stages parser.py," in reason
+
+    @pytest.mark.parametrize(
         "command",
         [
             f"git add -A && git commit {TEST_COMMIT_MESSAGE}",
             f"git commit -a {TEST_COMMIT_MESSAGE}",
             f"git commit {TEST_COMMIT_MESSAGE}",
-            f"git commit {TEST_COMMIT_MESSAGE} -- tests/test_parser.py",
+            f"git commit {TEST_COMMIT_MESSAGE} --",
+            f"git commit -a {TEST_COMMIT_MESSAGE} -- tests/test_parser.py",
         ],
         ids=[
             "add-all-without-the-empty-index-check",
             "commit-all",
             "commit-whatever-the-index-holds",
-            "pathspec-commit-the-git-guard-rejects",
+            "double-dash-naming-no-path",
+            "commit-all-beside-named-paths",
         ],
     )
     def test_should_deny_a_commit_whose_staged_paths_the_hook_cannot_read(self, tmp_path, command):
@@ -4139,10 +4162,17 @@ class TestRedEntryRawOutput:
 
 RED_COMMIT_SUBJECT = "-m 'test(parser): pin negative amounts against a stub'"
 CO_AUTHOR_MESSAGE = "-m 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'"
+RED_LOG_MESSAGE = f"-m 'RED output: {raw_log_path(RED_ENTRY)}'"
 
 
 def red_commit(paths, messages):
     return f"git diff --cached --quiet && git add {paths} && git commit {RED_COMMIT_SUBJECT} {messages} {CO_AUTHOR_MESSAGE}"
+
+
+def named_path_red_commit(paths, messages):
+    """The git guard's standalone form that commits only the
+    paths after `--`, leaving other staged files alone."""
+    return f"git commit {RED_COMMIT_SUBJECT} {messages} {CO_AUTHOR_MESSAGE} -- {paths}"
 
 
 def dated_symlink(link, target):
@@ -4216,9 +4246,79 @@ class TestRedCommitOfTestsAndStubs:
         assert reason is not None
         assert f"{staged_word} is no literal file inside" in reason
 
+    def test_should_deny_a_red_commit_naming_after_its_double_dash_no_test_file(self, tmp_path):
+        repo = red_commit_repo(tmp_path)
+        EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
+        command = named_path_red_commit("parser.py", f"-m 'RED output: {raw_log_path(RED_ENTRY)}'")
+
+        reason = check_commit(tmp_path, command=command, cwd=str(repo), agent_type=RED_VERIFIER)
+
+        assert reason is not None
+        assert "stages no test file" in reason
+
+    def test_should_deny_a_red_commit_naming_after_its_double_dash_a_stub_changed_after_the_red_run(self, tmp_path):
+        repo = red_commit_repo(tmp_path, stub_written_at=time.time())
+        EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
+        command = named_path_red_commit("tests/test_parser.py parser.py", f"-m 'RED output: {raw_log_path(RED_ENTRY)}'")
+
+        reason = check_commit(tmp_path, command=command, cwd=str(repo), agent_type=RED_VERIFIER)
+
+        assert reason is not None
+        assert "parser.py changed after its RED run" in reason
+
+    # git commit -- <paths> stages each path's working-tree
+    # content itself, so a dir or a symlink named there reaches
+    # more than the one file whose mtime the check dates.
+    @pytest.mark.parametrize(
+        ("named_word", "make_entry"),
+        [
+            ("fixtures", lambda repo: write_dated_file(repo / "fixtures" / "amounts.csv", "-12.50\n").parent),
+            (":(exclude)notes.txt", lambda repo: write_dated_file(repo / ":(exclude)notes.txt", "")),
+            ("tests/conftest.py", lambda repo: dated_symlink(repo / "tests" / "conftest.py", repo.parent / "conftest.py")),
+        ],
+        ids=["dir", "pathspec-magic", "symlink-out-of-the-repo"],
+    )
+    def test_should_deny_a_red_commit_naming_after_its_double_dash_anything_but_a_literal_file_inside_its_repo(
+        self, tmp_path, named_word, make_entry
+    ):
+        repo = red_commit_repo(tmp_path)
+        entry = make_entry(repo)
+        os.utime(entry, (0, 0), follow_symlinks=False)
+        EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
+        command = named_path_red_commit(
+            f"tests/test_parser.py '{named_word}'", f"-m 'RED output: {raw_log_path(RED_ENTRY)}'"
+        )
+
+        reason = check_commit(tmp_path, command=command, cwd=str(repo), agent_type=RED_VERIFIER)
+
+        assert reason is not None
+        assert f"{named_word} is no literal file inside" in reason
+
+    # Only a standalone commit naming at least one literal path
+    # shows its staged paths in its text.
+    @pytest.mark.parametrize(
+        "command",
+        [
+            f"git commit {RED_COMMIT_SUBJECT} {RED_LOG_MESSAGE} {CO_AUTHOR_MESSAGE} --",
+            (
+                "git diff --cached --quiet && git add tests/test_parser.py && git commit "
+                f"{RED_COMMIT_SUBJECT} {RED_LOG_MESSAGE} {CO_AUTHOR_MESSAGE} -- parser.py"
+            ),
+            f"git commit {RED_COMMIT_SUBJECT} {RED_LOG_MESSAGE} {CO_AUTHOR_MESSAGE} -- tests/*.py",
+        ],
+        ids=["double-dash-naming-no-path", "chain-whose-commit-also-names-paths", "glob-after-double-dash"],
+    )
+    def test_should_deny_a_red_commit_whose_named_paths_the_hook_cannot_read(self, tmp_path, command):
+        repo = red_commit_repo(tmp_path)
+        EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
+
+        reason = check_commit(tmp_path, command=command, cwd=str(repo), agent_type=RED_VERIFIER)
+
+        assert reason is not None
+        assert "staged paths cannot be read off its text" in reason
+
 
 GREEN_COMMIT = f"git diff --cached --quiet && git add parser.py && git commit -m 'feat(parser): parse negative amounts' {CO_AUTHOR_MESSAGE}"
-RED_LOG_MESSAGE = f"-m 'RED output: {raw_log_path(RED_ENTRY)}'"
 ENTRY_LOG_DIGEST = re.compile(r"^log-sha256: ([0-9a-f]{64})$", re.MULTILINE)
 
 
@@ -4259,6 +4359,56 @@ class TestRedVerifierCommit:
         )
 
         assert reason is None
+
+    @pytest.mark.parametrize(
+        ("cwd_part", "directory_option", "paths"),
+        [
+            ("", "", "tests/test_parser.py parser.py"),
+            ("", "", "tests/test_parser.py"),
+            ("..", "-C repo ", "tests/test_parser.py parser.py"),
+        ],
+        ids=["test-and-stub", "test-only", "dash-c-dir"],
+    )
+    def test_should_let_its_red_commit_through_when_it_names_its_tests_and_stubs_after_the_double_dash(
+        self, tmp_path, cwd_part, directory_option, paths
+    ):
+        repo = red_commit_repo(tmp_path)
+        EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
+        command = named_path_red_commit(paths, VERIFIER_RED_MESSAGE).replace("git commit", f"git {directory_option}commit", 1)
+
+        reason = check_commit_as_written(
+            tmp_path, red_verifier_records(), command=command, cwd=str(repo / cwd_part), agent_type=RED_VERIFIER
+        )
+
+        assert reason is None
+
+    def test_should_deny_its_red_commit_naming_paths_after_the_double_dash_when_the_message_names_no_raw_log(
+        self, tmp_path
+    ):
+        repo = red_commit_repo(tmp_path)
+        EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
+        command = named_path_red_commit("tests/test_parser.py parser.py", "-m 'RED output: see the evidence file'")
+
+        reason = check_commit_as_written(
+            tmp_path, red_verifier_records(), command=command, cwd=str(repo), agent_type=RED_VERIFIER
+        )
+
+        assert reason is not None
+        assert f"names no raw log of its RED run ({raw_log_path(RED_ENTRY)})" in reason
+
+    def test_should_deny_its_red_commit_naming_paths_after_the_double_dash_when_the_message_lacks_the_recorded_sha256(
+        self, tmp_path
+    ):
+        repo = red_commit_repo(tmp_path)
+        EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
+        command = named_path_red_commit("tests/test_parser.py parser.py", RED_LOG_MESSAGE)
+
+        reason = check_commit_as_written(
+            tmp_path, red_verifier_records(), command=command, cwd=str(repo), agent_type=RED_VERIFIER
+        )
+
+        assert reason is not None
+        assert f"RED sha256: {recorded_log_digest(RED_ENTRY)}" in reason
 
     def test_should_record_the_sha256_and_raw_log_it_pins_in_the_owner_only_pin_store_when_it_lets_its_red_commit_through(
         self, tmp_path
