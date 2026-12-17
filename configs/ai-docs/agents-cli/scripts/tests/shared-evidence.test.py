@@ -162,19 +162,7 @@ class GitHub:
     def request(self, command, *, input=None, text):
         assert command[:2] == ["gh", "api"]
         if "--method" in command:
-            self.posts += 1
-            if self.fail_post:
-                raise OSError("post failed")
-            assert isinstance(input, str)
-            body = json.loads(input)["body"]
-            self.saved = {"id": 3, "user": {"id": 4}, "body": body, "html_url": "comment-url"}
-            if self.move_after_post:
-                self.sha = OLD
-            if self.move_base_after_post:
-                self.base = OLD
-            if self.move_live_base_after_post:
-                self.live_base = OLD
-            return json.dumps(self.saved)
+            return self._post_comment(input)
         if command[-1] == "user":
             return '{"id": 4}'
         if "--paginate" in command:
@@ -188,6 +176,21 @@ class GitHub:
             "head": {"sha": self.sha},
             "base": {"sha": self.base, "ref": "main"},
         })
+
+    def _post_comment(self, request_body):
+        self.posts += 1
+        if self.fail_post:
+            raise OSError("post failed")
+        assert isinstance(request_body, str)
+        body = json.loads(request_body)["body"]
+        self.saved = {"id": 3, "user": {"id": 4}, "body": body, "html_url": "comment-url"}
+        if self.move_after_post:
+            self.sha = OLD
+        if self.move_base_after_post:
+            self.base = OLD
+        if self.move_live_base_after_post:
+            self.live_base = OLD
+        return json.dumps(self.saved)
 
 
 @pytest.fixture
