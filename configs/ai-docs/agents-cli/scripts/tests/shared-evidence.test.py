@@ -19,6 +19,8 @@ EVIDENCE = EXAMPLE.split("\x60\x60\x60markdown\n", 1)[1].split("\x60\x60\x60", 1
 SCALE = "Nível 2 (inspeção de código) / Nível 6 (execução com o provedor real)"
 LEGACY_SCALE = "Nível 2 de 6 · Inspeção de código rumo à execução em ambiente real."
 GAP_REASON = "**Falta para o nível exigido** Falta executar o fluxo com o provedor real."
+MANUAL_STAMP = f"Commit: `{HEAD}` · Nível 5"
+MANUAL_RUN = f"<details>\n<summary>Consulta ao provedor</summary>\n{MANUAL_STAMP}\n</details>"
 EVIDENCE_CHECKER = runpy.run_path(
     str(SCRIPTS / "check-evidence-section.py"), run_name="check-evidence-section",
 )
@@ -50,6 +52,32 @@ def test_invalid_evidence_is_rejected(old, replacement, violation):
         CHECK(EVIDENCE.replace(old, replacement, 1), "Medium")
 
 
+@pytest.mark.parametrize(
+    ("next_line", "entry"),
+    [
+        pytest.param(
+            "#### Novos ou alterados",
+            "- rejects a used quote (Nível 2)",
+            id="missing-quoted-title",
+        ),
+        pytest.param(
+            "#### Novos ou alterados",
+            "- `rejects a used quote`",
+            id="missing-proof-level",
+        ),
+        pytest.param(
+            "##### [checkout.spec.ts]",
+            f"- `rejects a used quote` (Nível 2) · Commit: `{HEAD}`",
+            id="stamped-test-without-file",
+        ),
+    ],
+)
+def test_automated_evidence_requires_a_file_quoted_title_and_level_for_every_test(next_line, entry):
+    evidence = EVIDENCE.replace(next_line, f"{entry}\n\n{next_line}", 1)
+    with pytest.raises(ValueError, match="test needs a file, quoted title, level and commit"):
+        CHECK(evidence, "Medium")
+
+
 def test_low_guide_cannot_recommend_files():
     with pytest.raises(ValueError, match="cap of 0 files"):
         CHECK(EVIDENCE.replace("Risco: Médio", "Risco: Baixo"), "Low")
@@ -68,6 +96,29 @@ def test_manual_claim_without_verified_commit_stays_at_step_one():
     CHECK(EVIDENCE.replace(manual, claim), "Medium")
     with pytest.raises(ValueError, match="step-1"):
         CHECK(EVIDENCE.replace(manual, claim.replace("Nível 1", "Nível 6")), "Medium")
+
+
+def evidence_with_manual_runs(*runs):
+    heading = "### Evidências manuais\n\n"
+    return EVIDENCE.replace(heading + "- Nenhum.", heading + "\n\n".join(runs), 1)
+
+
+def test_each_manual_run_requires_its_own_proof_stamp():
+    unstamped = "<details>\n<summary>Reenvio ao provedor</summary>\n</details>"
+    with pytest.raises(ValueError, match="manual run needs a commit and proof level"):
+        CHECK(evidence_with_manual_runs(MANUAL_RUN, unstamped), "Medium")
+
+
+def test_a_stamped_manual_run_can_contain_nested_evidence():
+    nested = "<details>\n<summary>Resposta do provedor</summary>\nCotação recebida.\n</details>"
+    run = MANUAL_RUN.replace(MANUAL_STAMP, f"{MANUAL_STAMP}\n{nested}\nConsulta concluída.")
+    CHECK(evidence_with_manual_runs(run), "Medium")
+
+
+def test_a_manual_run_rejects_a_second_proof_stamp():
+    run = MANUAL_RUN.replace(MANUAL_STAMP, f"{MANUAL_STAMP}\nCommit: `{OLD}` · Nível 5")
+    with pytest.raises(ValueError, match="manual run has more than one commit stamp"):
+        CHECK(evidence_with_manual_runs(run), "Medium")
 
 
 def test_legacy_review_migrates_without_using_an_evidence_or_snapshot_commit():
