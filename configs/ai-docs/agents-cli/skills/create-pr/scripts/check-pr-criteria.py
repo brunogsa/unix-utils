@@ -32,9 +32,7 @@ OUT_OF_SCOPE_HEADING = re.compile(r"^#{2,6} (?:Fora de escopo|Out of scope)\b.*$
 NEXT_SECTION = re.compile(r"^## ", re.MULTILINE)
 NEXT_HEADING = re.compile(r"^#{1,6} ", re.MULTILINE)
 
-
-def print_help():
-    print(f"""check-pr-criteria.py - tie a stacked PR to the acceptance criteria it proves
+HELP = f"""check-pr-criteria.py - tie a stacked PR to the acceptance criteria it proves
 
 A user criterion is a spec `### UTAC-<n>: <title>` heading; a delivery
 criterion is a plan `### DTAC-<n>: <title>` heading. The plan assigns
@@ -64,12 +62,12 @@ stdout: the JSON (list), one `OK: ...` line, or one `FAIL: ...` line
         per miss
 stderr: the usage text on a usage error
 exit: 0 pass; 1 at least one FAIL, including a missing file or PR;
-      2 usage error""")
+      2 usage error"""
 
 
 def main(args):
     if args in (["-h"], ["--help"]):
-        print_help()
+        print(HELP)
         return 0
     if not args or len(args) - 1 not in ARITY.get(args[0], ()):
         print(USAGE, file=sys.stderr)
