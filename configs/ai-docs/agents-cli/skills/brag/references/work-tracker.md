@@ -3,26 +3,30 @@
 
 Use Linear when its MCP tools load; use Jira only when Linear is not available and Jira credentials are available. Report "no tracker" otherwise.
 
+Make every read through the [issue-tracker skill](../../issue-tracker/SKILL.md), naming the tracker (`linear` or `jira`) in each call, because issue-tracker never guesses it.
+
 ### Linear
 
-Tools: ToolSearch `select:mcp__plugin_linear_linear__list_issues,mcp__plugin_linear_linear__get_issue,mcp__plugin_linear_linear__list_comments`.
+- Use issue-tracker's list operation with tracker `linear` twice - assignee `me` and creator `me`.
+  - Pass each call `updatedAt: <start>`, `limit: 250` and `includeArchived: true`.
 
-- Run `list_issues` twice - `assignee: "me"` and `creator: "me"` - each with `updatedAt: <start>`, `limit: 250`, `includeArchived: true`, and fields `id,title,url,status,statusType,createdAt,completedAt,canceledAt,assignee,createdBy,project,team`.
+  - Request fields `id,title,url,status,statusType,createdAt,completedAt,canceledAt,assignee,createdBy,project,team`.
 
-- When the invocation passed a saved Linear view URL (`/view/...`), also run `list_issues` with `customView: <url>` and the same `updatedAt`.
+- When the invocation passed a saved Linear view URL (`/view/...`), also run the list with `customView: <url>` and the same `updatedAt`.
 
-- A team URL with a `?filter=` parameter is not a saved view. Base64-decode that parameter, and apply its conditions (team, project, label) as `list_issues` filters or in your script.
+- A team URL with a `?filter=` parameter is not a saved view. Base64-decode that parameter, and apply its conditions (team, project, label) as list filters or in your script.
 
 - Keep an item only when `createdAt`, `completedAt` or `canceledAt` falls in the range; bucket by that date.
 
-- Open `list_comments` only for items completed in range or created by the user, at most 20 items. The comments are where decisions and handoffs show.
+- Read comments through issue-tracker's read operation (tracker `linear`), at most 20 items.
+  - Read only items completed in range or created by the user.
+
+  - The comments are where decisions and handoffs show.
 
 ### Jira
 
-Use [jira-cli](../../jira-cli/SKILL.md) to check availability and query the issues.
+- When issue-tracker reports the Jira environment variables unset, report "Jira env vars unset" and stop.
 
-- Check credential availability first. On failure report "Jira env vars unset" and stop.
-
-- Query `(assignee = currentUser() OR reporter = currentUser()) AND updated >= "<start>" ORDER BY updated ASC` with fields `summary,status,assignee,reporter,created,resolutiondate`.
+- Use issue-tracker's search operation with tracker `jira` and the query `(assignee = currentUser() OR reporter = currentUser()) AND updated >= "<start>" ORDER BY updated ASC`, with fields `summary,status,assignee,reporter,created,resolutiondate`.
 
 - Keep an item only when `created` or `resolutiondate` falls in the range; bucket by that date.
