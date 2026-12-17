@@ -12,6 +12,7 @@ Usage:
 """
 
 import json
+import os
 import subprocess
 import sys
 import time
@@ -39,7 +40,7 @@ def environment(tmp_path):
     scratch = tmp_path / "scratch"
     home.mkdir()
     scratch.mkdir()
-    return {
+    environment = {
         "PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin",
         "HOME": str(home),
         "TMPDIR": str(scratch),
@@ -49,6 +50,9 @@ def environment(tmp_path):
         "GIT_COMMITTER_NAME": "Ana Souza",
         "GIT_COMMITTER_EMAIL": "ana.souza@example.com",
     }
+    if "COVERAGE_PROCESS_CONFIG" in os.environ:
+        environment["COVERAGE_PROCESS_CONFIG"] = os.environ["COVERAGE_PROCESS_CONFIG"]
+    return environment
 
 
 @pytest.fixture

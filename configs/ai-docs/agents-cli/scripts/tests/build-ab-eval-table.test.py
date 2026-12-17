@@ -13,6 +13,7 @@ Usage:
 """
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -33,7 +34,10 @@ OUTCOME_PREFIX = "outcome:"
 def environment(tmp_path):
     home = tmp_path / "home"
     home.mkdir()
-    return {"PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin", "HOME": str(home)}
+    environment = {"PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin", "HOME": str(home)}
+    if "COVERAGE_PROCESS_CONFIG" in os.environ:
+        environment["COVERAGE_PROCESS_CONFIG"] = os.environ["COVERAGE_PROCESS_CONFIG"]
+    return environment
 
 
 def mode_run(review_scores, comprehension=(7, 9), tokens=(50000, 50000), cost=12.0, tool_calls=(30, 30)):

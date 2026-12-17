@@ -12,6 +12,7 @@ Usage:
 """
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -29,7 +30,10 @@ VERDICT_WITH_NO_FINDINGS = "# Quality gate verdict\n\n## Findings\n\nFindings wr
 def environment(tmp_path):
     home = tmp_path / "home"
     home.mkdir()
-    return {"PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin", "HOME": str(home)}
+    environment = {"PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin", "HOME": str(home)}
+    if "COVERAGE_PROCESS_CONFIG" in os.environ:
+        environment["COVERAGE_PROCESS_CONFIG"] = os.environ["COVERAGE_PROCESS_CONFIG"]
+    return environment
 
 
 def write_pack(tmp_path, scores_text=SCORES_TEXT, comprehension_text=COMPREHENSION_TEXT):

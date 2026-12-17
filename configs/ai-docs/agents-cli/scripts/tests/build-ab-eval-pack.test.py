@@ -13,6 +13,7 @@ Usage:
 """
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -30,7 +31,7 @@ SPEC_TEXT = "# Spec: Widget export\n\n### UTAC-1: When the operator requests an 
 def environment(tmp_path):
     home = tmp_path / "home"
     home.mkdir()
-    return {
+    environment = {
         "PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin",
         "HOME": str(home),
         "GIT_CONFIG_NOSYSTEM": "1",
@@ -39,6 +40,9 @@ def environment(tmp_path):
         "GIT_COMMITTER_NAME": "Ana Souza",
         "GIT_COMMITTER_EMAIL": "ana.souza@example.com",
     }
+    if "COVERAGE_PROCESS_CONFIG" in os.environ:
+        environment["COVERAGE_PROCESS_CONFIG"] = os.environ["COVERAGE_PROCESS_CONFIG"]
+    return environment
 
 
 def run_git(repo, environment, *args):
