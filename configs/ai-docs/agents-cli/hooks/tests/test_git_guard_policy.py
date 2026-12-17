@@ -71,6 +71,12 @@ def test_allows_standalone_read_commands(guard, monkeypatch, capsys, tmp_path, c
     assert capsys.readouterr().err == ""
 
 
+def test_allows_legacy_config_get(inspect_git_command):
+    status, error = inspect_git_command("git config --get user.email")
+
+    assert status == 0, error
+
+
 def test_standalone_commit_checks_attribution_for_the_calling_vendor(guard, monkeypatch, tmp_path):
     command = shlex.join([
         "git", "commit", "-m", "test: Verify Git attribution",
@@ -236,3 +242,27 @@ def test_git_chain_requires_only_literal_git_steps(git_guard_shell, command, exp
 
     assert statements is not None
     assert git_guard_shell.chain_words(statements, command.encode()) == expected
+
+
+def test_parse_args_keeps_a_lone_dash_as_a_positional_operand(git_guard_shell):
+    assert git_guard_shell.parse_args(["-"]) == ([], ["-"], None)
+
+
+def test_parse_args_consumes_the_value_after_a_valued_option(git_guard_shell):
+    args = ["--message", "-w", "release-notes.md"]
+
+    assert git_guard_shell.parse_args(args, valued={"--message"}) == (["--message"], ["release-notes.md"], None)
+
+
+@pytest.mark.parametrize(
+    "argument",
+    [
+        pytest.param("--message", id="missing-value"),
+        pytest.param("--message=Release notes", id="attached-value"),
+    ],
+)
+def test_parse_args_rejects_a_valued_option_without_a_separate_value(git_guard_shell, argument):
+    with pytest.raises(ValueError) as failure:
+        git_guard_shell.parse_args([argument], valued={"--message"})
+
+    assert str(failure.value) == f"option {argument} is not allowed"
