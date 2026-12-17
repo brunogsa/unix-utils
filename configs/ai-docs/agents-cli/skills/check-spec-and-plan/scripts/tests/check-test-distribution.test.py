@@ -1,6 +1,7 @@
 import importlib.util
 import os
 import shutil
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -41,15 +42,19 @@ def criteria(*leaves):
 
 
 @pytest.fixture
-def run_checker(capsys):
+def checker():
     script_spec = importlib.util.spec_from_file_location("check-test-distribution", SCRIPT)
     assert script_spec is not None and script_spec.loader is not None
-    checker = importlib.util.module_from_spec(script_spec)
-    checker.__file__ = str(CLI_SCRIPT)
-    script_spec.loader.exec_module(checker)
+    module = importlib.util.module_from_spec(script_spec)
+    module.__file__ = str(CLI_SCRIPT)
+    script_spec.loader.exec_module(module)
+    return module
 
-    def run(plan):
-        arguments = [str(plan)]
+
+@pytest.fixture
+def run_checker(checker, capsys):
+    def run(*args):
+        arguments = list(map(str, args))
         status = checker.main(arguments)
         stdout, stderr = capsys.readouterr()
         return subprocess.CompletedProcess(arguments, status, stdout, stderr)
@@ -93,8 +98,9 @@ def test_should_fail_naming_a_test_leaf_whose_task_tag_names_no_task_the_task_br
     result = run_checker(plan)
 
     assert result.returncode == 1
-    assert "T9" in result.stderr
-    assert SECOND_TITLE in result.stderr
+    heading, *details = result.stderr.splitlines()
+    assert heading == "FAIL: test leaves tagged with a task the Task Breakdown never defines:"
+    assert any(f"T9: {SECOND_TITLE}" in line for line in details)
     assert DISTRIBUTED_TITLE not in result.stderr
 
 
@@ -125,6 +131,15 @@ def test_should_fail_when_the_plan_has_no_task_headings(tmp_path, run_checker):
 
 def test_should_exit_two_when_the_plan_file_is_missing(tmp_path, run_checker):
     assert run_checker(tmp_path / "absent.md").returncode == 2
+
+
+@pytest.mark.parametrize("flag", ["-h", "--help"])
+def test_should_print_usage_and_exit_successfully_when_help_is_requested(run_checker, flag):
+    result = run_checker(flag)
+
+    assert result.returncode == 0
+    assert result.stdout.splitlines()[0] == "Usage: check-test-distribution.py <plan-path>"
+    assert not result.stderr
 
 
 def build_stub_tree(tmp_path, design_tests_status, executable=True):
@@ -164,3 +179,17 @@ def test_should_exit_two_when_the_extractor_cannot_be_executed(tmp_path, run_scr
 
     assert result.returncode == 2
     assert "read-plan-tasks.py" in result.stderr
+
+
+def test_should_report_the_signal_as_an_exit_status_when_the_extractor_is_terminated(
+    tmp_path, checker, run_checker, monkeypatch
+):
+    extractor = tmp_path / "read-plan-tasks.py"
+    extractor.write_text(f"#!{sys.executable}\nimport os, signal\nos.kill(os.getpid(), signal.SIGTERM)\n")
+    extractor.chmod(0o755)
+    monkeypatch.setattr(checker, "PLAN_READER", extractor)
+    plan = write_plan(tmp_path, criteria(leaf(DISTRIBUTED_TITLE, "T1")))
+
+    result = run_checker(plan)
+
+    assert result.returncode == 128 + signal.SIGTERM
