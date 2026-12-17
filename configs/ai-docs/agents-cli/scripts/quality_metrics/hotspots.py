@@ -11,6 +11,7 @@ from quality_metrics.functions import display_value, is_lower_worse, is_over_lim
 
 AMBER_PERCENT = 70
 RED_PERCENT = 100
+FLOWCHART_NODE_LIMIT = 16
 
 COLOR_SEVERITY = ["green", "amber", "red"]
 
@@ -27,18 +28,24 @@ QUOTE_ENTITY = "#quot;"
 
 
 def hotspot_view(measurements):
-    """A fenced Mermaid flowchart of the touched files."""
+    """Fenced Mermaid flowcharts of the touched files."""
     worst_by_file = _worst_record_by_touched_file(measurements)
     hottest_first = sorted(worst_by_file, key=lambda path: _order_key(path, worst_by_file[path]))
-    lines = ["```mermaid", "flowchart LR"]
+    file_nodes = []
     for index, path in enumerate(hottest_first):
         record = worst_by_file[path]
         color, label = _color_and_label(record)
         label = f"{label} · {_churn_text(record)}"
-        lines.append(f'  n{index}["{_escape(path)}<br/>{label}"]:::{color}')
-    lines += [f"  classDef {name} {style}" for name, style in COLOR_CLASSES.items()]
-    lines.append("```")
-    return "\n".join(lines)
+        file_nodes.append(f'  n{index}["{_escape(path)}<br/>{label}"]:::{color}')
+    return "\n\n".join(
+        _fenced_flowchart(file_nodes[start:start + FLOWCHART_NODE_LIMIT])
+        for start in range(0, max(1, len(file_nodes)), FLOWCHART_NODE_LIMIT)
+    )
+
+
+def _fenced_flowchart(file_nodes):
+    color_styles = [f"  classDef {name} {style}" for name, style in COLOR_CLASSES.items()]
+    return "\n".join(["```mermaid", "flowchart LR", *file_nodes, *color_styles, "```"])
 
 
 def is_neutral(record):

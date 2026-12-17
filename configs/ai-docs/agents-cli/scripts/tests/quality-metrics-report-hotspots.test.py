@@ -24,6 +24,7 @@ from quality_metrics_report_support import (
     target,
 )
 from quality_metrics_support import (
+    SCRIPTS_DIR,
     verdict_record_bullets as record_bullets,
     verdict_section as section,
 )
@@ -56,6 +57,25 @@ class TestHotspotView:
         verdict = report.build_verdict(HOTSPOT_RUN)
 
         assert "```mermaid" in section(verdict, "Code design")
+
+    def test_should_keep_all_files_in_rank_order_across_flowcharts_that_fit_the_node_limit(self, tmp_path):
+        files = [f"src/module_{index:02}.py" for index in range(17)]
+        run = measured(*(
+            with_churn(crap_record(path, "process", 12.8), index)
+            for index, path in enumerate(files, start=1)
+        ))
+
+        verdict = report.build_verdict(run)
+        design = section(verdict, "Code design")
+        source = tmp_path / "hotspots.md"
+        source.write_text(design, encoding="utf-8")
+        check = subprocess.run(
+            [sys.executable, str(SCRIPTS_DIR / "check-mermaid.py"), str(source)],
+            capture_output=True, text=True,
+        )
+
+        assert check.returncode == 0, check.stderr
+        assert [label.split("<br/>")[0] for label in labels_in_order(design)] == files[::-1]
 
 
 class TestHotspotLabels:
