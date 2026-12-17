@@ -410,6 +410,42 @@ def test_live_rollout_preserves_complete_usage_before_an_incomplete_tail(rollout
     assert [usage.tokens["total_tokens"] for usage in rollout.usage] == [190]
 
 
+@pytest.mark.parametrize(("first_line", "reason"), [
+    ("", "rollout is empty"),
+    ("{}\n", "line is not a {timestamp, type, payload} object"),
+])
+def test_invalid_rollout_header_reports_the_file_and_reason(tmp_path, first_line, reason):
+    path = tmp_path / "rollout-invalid.jsonl"
+    path.write_text(first_line)
+
+    with pytest.raises(CodexLayoutError) as error:
+        read_rollout(path)
+
+    assert str(error.value) == f"unknown Codex rollout layout in {path}: {reason}"
+
+
+@pytest.mark.parametrize(("kind", "payload", "reason"), [
+    ("event_msg", {"type": "token_count", "info": {"last_token_usage": {}}},
+     "usage requires total_tokens"),
+    ("token_usage_record", {"response_id": "call", "usage": {}},
+     "usage requires total_tokens"),
+    ("token_usage_record", {"response_id": "call", "usage": token_values(1), "thread_token_usage": {}},
+     "usage requires total_tokens"),
+    ("token_usage_record", {"usage": token_values(1)}, "token usage requires a response id"),
+])
+def test_invalid_usage_records_report_the_file_and_reason(tmp_path, kind, payload, reason):
+    start = DAY + "T13:00:00"
+    path = write_rollout(tmp_path, "invalid", [
+        record(start, "session_meta", id="main"),
+        record(start, kind, **payload),
+    ])
+
+    with pytest.raises(CodexLayoutError) as error:
+        read_rollout(path)
+
+    assert str(error.value) == f"unknown Codex rollout layout in {path}: {reason}"
+
+
 def test_keeps_a_child_without_a_role_in_subagent_totals(tmp_path):
     sessions = tmp_path / "sessions"
     start = DAY + "T13:00:00"
