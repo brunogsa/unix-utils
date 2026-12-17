@@ -44,9 +44,9 @@ def test_folds_consecutive_lines_until_a_blank_line_separates_paragraphs(convert
     ("1. Notify support", {"type": "orderedList", "content": [list_item("Notify support")]}),
 ])
 def test_starts_a_new_block_after_a_paragraph_without_a_blank_line(convert, next_line, block):
-    document = convert(f"Deployment is ready.\n{next_line}")
+    document = convert(f"Deployment is ready.\n{next_line}\nRecord the result.")
 
-    assert document["content"] == [paragraph("Deployment is ready."), block]
+    assert document["content"] == [paragraph("Deployment is ready."), block, paragraph("Record the result.")]
 
 
 def test_groups_both_bullet_markers_before_starting_a_numbered_list(convert):
