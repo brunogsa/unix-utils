@@ -41,6 +41,22 @@ def test_gated_calls_ignore_payloads_without_a_command(hook, monkeypatch, capsys
     assert capsys.readouterr().out == ""
 
 
+@pytest.mark.parametrize("command", ["rg 'git commit' notes.md", "pytest tests/test_parser.py"])
+def test_does_not_require_commit_evidence_for_reading_notes_or_running_tests(
+    hook, tmp_path, monkeypatch, capsys, command,
+):
+    payload = {
+        "agent_type": "tdd-coder",
+        "tool_name": "Bash",
+        "tool_input": {"command": command},
+        "cwd": str(tmp_path),
+    }
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+
+    assert hook.main() == 0
+    assert capsys.readouterr().out == ""
+
+
 def test_capture_screen_denial_explains_why_the_capture_must_run_alone(hook, monkeypatch, capsys):
     payload = {"agent_type": "tdd-coder", "tool_name": "Bash", "tool_input": {"command": "capture"}}
     monkeypatch.setattr(hook.capture_calls, "runs_capture_in_pipe_or_chain", lambda _: True)
