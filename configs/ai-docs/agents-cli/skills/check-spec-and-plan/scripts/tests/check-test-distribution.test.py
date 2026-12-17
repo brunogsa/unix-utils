@@ -90,20 +90,18 @@ def write_plan(tmp_path, design_body, task_body):
 
 
 CASES = [
-    ("it_should_pass_when_the_test_design_section_is_the_n_a_escape_with_a_reason", NA_REASON, DOC_ONLY_TASK, 0, None),
+    ("it_should_pass_when_the_test_design_section_is_the_n_a_escape_with_a_reason", NA_REASON, DOC_ONLY_TASK, (0, None)),
     (
         "it_should_pass_when_the_test_design_is_the_n_a_escape_and_a_task_has_no_tests_planned_field",
         NA_TERRAFORM,
         NO_FIELD_TASK,
-        0,
-        None,
+        (0, None),
     ),
     (
         "it_should_fail_when_the_test_design_body_starts_with_n_a_x_rather_than_the_escape",
         "N/Ax - a typo, not the template escape.",
         DOC_ONLY_TASK,
-        1,
-        None,
+        (1, None),
     ),
     (
         "it_should_fail_when_the_test_design_is_the_n_a_escape_but_a_task_still_plans_a_real_test",
@@ -111,31 +109,27 @@ CASES = [
         DOC_ONLY_TASK
         + "\n\n### 2. Add the deduplication helper\n\n**Tests (planned)**:\n"
         + f'- "checkTestDistribution > happy > {DISTRIBUTED_TITLE}"',
-        1,
-        DISTRIBUTED_TITLE,
+        (1, DISTRIBUTED_TITLE),
     ),
     (
         "it_should_fail_when_the_test_design_lists_real_titles_but_every_task_is_n_a",
         MATCHING_DESIGN,
         "### 1. Wire the gate\n\n**Tests (planned)**: N/A - documentation-only edit.\n\n"
         "### 2. Report the diffs\n\n**Tests (planned)**: N/A - documentation-only edit.",
-        1,
-        DISTRIBUTED_TITLE,
+        (1, DISTRIBUTED_TITLE),
     ),
     (
         "it_should_fail_when_the_test_design_body_is_prose_with_no_titles_and_no_escape",
         "We will figure out the test list once the refactor settles.",
         "### 1. Ship the thing\n\n**Tests (planned)**: N/A - documentation-only edit.",
-        1,
-        None,
+        (1, None),
     ),
     (
         "it_should_pass_when_every_designed_test_appears_in_a_tasks_planned_test_list",
         MATCHING_DESIGN,
         f'### 1. Wire the gate\n\n**Tests (planned)**:\n- "checkTestDistribution > happy > {DISTRIBUTED_TITLE}"\n\n'
         f'### 2. Report the diffs\n\n**Tests (planned)**:\n- "checkTestDistribution > failure > {ORPHAN_TITLE}"',
-        0,
-        None,
+        (0, None),
     ),
     (
         "it_should_pass_in_annotated_form_when_every_it_carries_a_t_token_naming_a_real_task",
@@ -144,52 +138,47 @@ CASES = [
         "No Tests (planned) bullet needed - the T1 annotation on the it() above already names this task.\n\n"
         "### 2. Report the diffs\n\n"
         "No Tests (planned) bullet needed - the T2 annotation on the it() above already names this task.",
-        0,
-        None,
+        (0, None),
     ),
     (
         "it_should_fail_in_annotated_form_when_an_it_carries_no_t_token",
         annotated_design("   // T1", ""),
         TWO_BARE_TASKS,
-        1,
-        ORPHAN_TITLE,
+        (1, ORPHAN_TITLE),
     ),
     (
         "it_should_fail_in_annotated_form_when_a_t_token_names_a_task_the_task_breakdown_never_defines",
         annotated_design("   // T1", "   // T9"),
         TWO_BARE_TASKS,
-        1,
-        "T9",
+        (1, "T9"),
     ),
     (
         "it_should_pass_in_annotated_form_when_a_t_token_names_an_early_task_of_a_very_long_task_breakdown",
         ONE_IT_DESIGN,
         LONG_BREAKDOWN,
-        0,
-        None,
+        (0, None),
     ),
     (
         "it_should_pass_when_the_test_design_is_the_n_a_escape_followed_by_a_very_long_explanation",
         NA_REASON + "\n\n" + LONG_PROSE,
         DOC_ONLY_TASK,
-        0,
-        None,
+        (0, None),
     ),
     (
         "it_should_fail_when_the_test_design_is_the_n_a_escape_but_a_task_with_a_very_long_body_still_plans_a_real_test",
         NA_REASON,
         '### 1. Add the deduplication helper\n\n**Tests (planned)**:\n- "should drop a repeated event id"\n\n'
         "**Notes**:\n\n" + LONG_PROSE,
-        1,
-        None,
+        (1, None),
     ),
 ]
 
 
 @pytest.mark.parametrize(
-    ("design_body", "task_body", "expected_exit", "needle"), [c[1:] for c in CASES], ids=[c[0] for c in CASES]
+    ("design_body", "task_body", "expected"), [c[1:] for c in CASES], ids=[c[0] for c in CASES]
 )
-def test_check_test_distribution(tmp_path, run_script, design_body, task_body, expected_exit, needle):
+def test_check_test_distribution(tmp_path, run_script, design_body, task_body, expected):
+    expected_exit, needle = expected
     result = run_script(SCRIPT, write_plan(tmp_path, design_body, task_body))
     assert result.returncode == expected_exit, result.stderr
     if needle is not None:
