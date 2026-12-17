@@ -71,6 +71,10 @@ git cherry-pick -n 0123456789abcdef0123456789abcdef01234567
 git stash push -m "save changes" -- configs/foo.txt
 git stash pop
 
+# mv: rename or move tracked paths; -f/--force is blocked because it can overwrite an untracked destination
+git mv configs/old.py configs/new.py
+git mv configs/a.py configs/b.py configs/archive/
+
 # worktree: add, list, remove, unlock, prune
 git worktree add -b feat/new-branch /path/to/worktree HEAD
 git worktree list

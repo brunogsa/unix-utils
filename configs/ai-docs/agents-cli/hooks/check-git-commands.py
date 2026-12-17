@@ -440,6 +440,18 @@ def check_add(args, base_dir):
     return None
 
 
+def check_mv(args, _base_dir):
+    options = args[:args.index("--")] if "--" in args else args
+    is_forced = any(arg == "--force" or (arg[:1] == "-" and arg[1:2] != "-" and "f" in arg) for arg in options)
+    if is_forced:
+        return ("git mv -f can overwrite an existing destination and lose the untracked file there;"
+                " move the destination aside first, then run git mv without -f")
+    _, positionals, paths = parse_args(args, {"-n", "--dry-run", "-v", "--verbose", "--"})
+    if len(positionals) + len(paths or []) < 2:
+        return "git mv takes a source and a destination, or several sources and a destination folder"
+    return None
+
+
 FORM_CHECKS = {
     "commit": check_commit, "push": check_push, "reset": check_reset, "clean": check_clean,
     "checkout": check_checkout, "restore": check_restore, "branch": check_branch,
@@ -447,7 +459,7 @@ FORM_CHECKS = {
     "rebase": check_rebase, "fetch": check_fetch, "cherry-pick": check_cherry_pick, "stash": check_stash,
     "remote": check_remote,
     "config": check_config, "symbolic-ref": check_symbolic_ref, "clone": check_clone,
-    "init": check_init,
+    "init": check_init, "mv": check_mv,
 }
 
 
