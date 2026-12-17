@@ -1,21 +1,13 @@
-"""Blackbox CLI tests for check-ac-coverage.py.
-
-Fixtures: each case writes its plan and spec to tmp_path and
-runs the checker with a private HOME and LC_ALL=C. A plan covers
-a user criterion through the Automated tests tree of that
-criterion's entry.
-
-Usage:
-  pytest scripts/tests/check-ac-coverage.test.py
-"""
-
+import importlib.util
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).parent.parent / "check-ac-coverage.py"
+SCRIPT = Path(__file__).resolve().parent.parent / "check-ac-coverage.py"
+CLI_SCRIPT = SCRIPT.parent.parent / SCRIPT.name if SCRIPT.parent.name == "mutants" else SCRIPT
 
 FENCED_HEADING = "## Not a real heading, just sample doc text quoted in the fence"
 UNCOVERED_AC2 = (1, "UTAC-2")
@@ -63,12 +55,20 @@ def spec(body):
 
 
 @pytest.fixture
-def run_checker(tmp_path, child_process_env):
+def run_checker(monkeypatch, capsys):
+    script_spec = importlib.util.spec_from_file_location("check-ac-coverage", SCRIPT)
+    assert script_spec is not None and script_spec.loader is not None
+    checker = importlib.util.module_from_spec(script_spec)
+    checker.__file__ = str(CLI_SCRIPT)
+    with monkeypatch.context() as context:
+        context.setattr(sys, "path", sys.path.copy())
+        script_spec.loader.exec_module(checker)
+
     def check(*args):
-        home = tmp_path / "home"
-        home.mkdir(exist_ok=True)
-        env = child_process_env({"PATH": os.environ["PATH"], "LC_ALL": "C", "HOME": str(home)})
-        return subprocess.run([str(SCRIPT), *map(str, args)], capture_output=True, text=True, env=env)
+        arguments = list(map(str, args))
+        status = checker.main(arguments)
+        stdout, stderr = capsys.readouterr()
+        return subprocess.CompletedProcess(arguments, status, stdout, stderr)
 
     return check
 
@@ -81,13 +81,17 @@ def write_pair(tmp_path, plan_text, spec_text):
     return plan_path, spec_path
 
 
+def test_cli_reads_covering_tests_from_the_automated_tests_tree(tmp_path, child_process_env):
+    plan_path, spec_path = write_pair(tmp_path, plan(ENTRY_AC1, ENTRY_AC2), spec(SPEC_BOTH))
+    home = tmp_path / "home"
+    home.mkdir()
+    env = child_process_env({"PATH": os.environ["PATH"], "LC_ALL": "C", "HOME": str(home)})
+    result = subprocess.run([str(CLI_SCRIPT), str(plan_path), str(spec_path)], capture_output=True, text=True, env=env)
+    assert result.returncode == 0, result.stderr
+    assert "all 2 spec user criteria" in result.stdout
+
+
 CASES = [
-    (
-        "it_reads_a_criterions_covering_tests_from_its_automated_tests_tree",
-        plan(ENTRY_AC1, ENTRY_AC2),
-        spec(SPEC_BOTH),
-        (0, "all 2 spec user criteria"),
-    ),
     (
         "it_should_fail_naming_the_spec_user_criterion_whose_entry_lists_no_test",
         plan(ENTRY_AC1, ENTRY_AC2_NO_TESTS),
@@ -146,7 +150,7 @@ CASES = [
         "it_should_keep_reading_spec_acs_after_a_fenced_line_that_starts_with_a_heading_marker",
         plan(ENTRY_AC1, ENTRY_AC2),
         spec(SPEC_AC1 + f"\n```\n{FENCED_HEADING}\n```\n\n{ENTRY_AC2}"),
-        (0, None),
+        (0, "all 2 spec user criteria"),
     ),
     (
         "it_should_keep_reading_spec_acs_after_a_longer_fence_quoting_an_inner_opener",
