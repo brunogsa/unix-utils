@@ -46,13 +46,19 @@ def test_should_resume_parsing_after_a_single_line_html_quote():
 
 
 def test_should_resume_parsing_after_the_closing_tag_of_a_multiline_html_quote():
-    edits = "<pre>\nAI!: clipped output\n</PRE>\nAI?: check the conclusion"
+    edits = "<pre>\nLog output\nAI!: clipped output\n</PRE>\nAI?: check the conclusion"
 
     assert [mark["message"] for mark in parse("", edits)["markers"]] == ["check the conclusion"]
 
 
 def test_should_ignore_tab_indented_code_in_a_draft():
     edits = "\tAI!: command example\nAI!: revise conclusion"
+
+    assert [mark["message"] for mark in parse("", edits)["markers"]] == ["revise conclusion"]
+
+
+def test_should_ignore_space_indented_code_outside_a_quote():
+    edits = "    AI!: command example\nAI!: revise conclusion"
 
     assert [mark["message"] for mark in parse("", edits)["markers"]] == ["revise conclusion"]
 
