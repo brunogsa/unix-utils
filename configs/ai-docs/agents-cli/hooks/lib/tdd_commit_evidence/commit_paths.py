@@ -55,9 +55,7 @@ def get_committed_paths(command: str) -> tuple[str | None, list[str]] | None:
     # Returns the call's -C dir (None when it names none) and
     # those paths, or None for any other shape, whose staged
     # paths the text cannot show.
-    text = quoted_message_text.get_command_with_masked_messages(command)
-    segments = get_chain_segments(text) if "#" not in text and "\\" not in text else None
-    chain = get_chain_without_directory(segments) if segments is not None else None
+    chain = get_readable_chain_without_directory(command)
     if chain is not None and len(chain[0]) == 1:
         named_paths = get_named_commit_paths(chain[0][0])
         return (chain[1], named_paths) if named_paths else None
@@ -70,6 +68,18 @@ def get_committed_paths(command: str) -> tuple[str | None, list[str]] | None:
     if any(step[:2] != ["git", "add"] for step in steps):
         return None
     return directory, [path for step in steps for path in get_add_paths(step[2:])]
+
+
+def get_readable_chain_without_directory(command: str) -> tuple[list[list[str]], str | None] | None:
+    text = quoted_message_text.get_command_with_masked_messages(command)
+    is_readable = "#" not in text and "\\" not in text
+    segments = get_chain_segments(text) if is_readable else None
+    return get_chain_without_directory(segments) if segments is not None else None
+
+
+def get_directory_named_by_every_step(command: str) -> str | None:
+    chain = get_readable_chain_without_directory(command)
+    return chain[1] if chain is not None else None
 
 
 def get_named_commit_paths(segment: list[str]) -> list[str]:
