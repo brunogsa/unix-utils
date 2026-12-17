@@ -334,6 +334,7 @@ def test_should_render_the_advisor_status_without_an_agent_file(tmp_path, policy
     shutil.copy(SCRIPT, script)
     for name in ("codex_subagents.py", "codex_pricing.py", "codex_scratchpad.py", "codex_tasklist.py"):
         (tmp_path / name).symlink_to(SCRIPT.with_name(name))
+    (tmp_path / "statusline_tier").symlink_to(SCRIPT.with_name("statusline_tier"), target_is_directory=True)
     if policy_enabled is not None:
         source = ADVISOR_POLICY.read_text(encoding="utf-8")
         policy_assignment = f"ADVISOR_ENABLED = {policy_enabled}"
