@@ -211,6 +211,21 @@ def test_should_read_each_proofs_leaf_with_its_proof_scale_step_its_why_and_its_
     ]
 
 
+def test_should_end_a_criterion_entry_at_a_level_four_heading_so_the_list_below_it_is_not_read_as_that_entrys_proofs():
+    text = (
+        ENTRY_UTAC_1
+        + "\n#### Edge inputs and states\n\n"
+        + "- An empty spec file (step 3 of 7): the reader returns no entries.\n"
+    )
+
+    entry = read_one(text)
+
+    assert [p.why for p in entry.proofs] == [
+        "whitebox tests call the real id readers.",
+        "the owner runs validate on the first merged plan.",
+    ]
+
+
 def test_should_read_a_review_check_leaf_with_its_named_questions_and_its_answer_slot():
     entry = read_one(ENTRY_DTAC_1)
 
