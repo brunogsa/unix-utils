@@ -134,7 +134,7 @@ Leave caller-created worktrees alone. They may hold material the user still need
 
 One thing does change meaning: an agent reading `git log <base-sha>..HEAD` for prior context finds it short or empty, since a sibling's commits sit on that sibling's own branch.
 
-Tell the agent so up front, or it chases the gap as a defect - `~/.claude/agents/tdd-green-coder.md` authors that for the agent this skill's first caller dispatches.
+Tell the agent so up front in its dispatch prompt, or it chases the gap as a defect - no agent file says it for you.
 
 ## Flowchart (human-facing)
 

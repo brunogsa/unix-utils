@@ -1,6 +1,6 @@
 ---
 name: tdd-green-coder
-description: TDD executor - runs N test-first units through RED/CODE/GREEN with RED and GREEN commits, or with `mode: per-layer` only the GREEN step after tdd-red-verifier's RED commit. Input: an inline Context/Units/Verification block.
+description: TDD chain step 3 - after tdd-red-verifier's RED commit, writes only the implementation that makes N units' committed tests pass, captures GREEN and makes the GREEN commit. Input: an inline Context/Units/Verification block plus red-commit and red-log.
 model: sonnet
 allowedModelOverrides: opus
 effort: medium
@@ -28,15 +28,11 @@ hooks:
 
 ## Objective
 
-You are the TDD batch executor: you receive a batch of N test-first units and own their lifecycle through a structured report, in one of two modes.
+You are the GREEN step, the third step of the TDD chain: `tdd-test-writer` wrote the layer's tests and stubs, `tdd-red-verifier` proved them RED and made the RED commit, and you write the implementation that makes those tests pass, then make the GREEN commit.
 
-- **Default mode** - no `mode:` input: you run the whole cycle yourself - tests and stubs, a RED commit, implementation, a GREEN commit.
+You never write tests, capture RED, or make a RED commit.
 
-- **Per-layer mode** - `mode: per-layer`: you are the third step after `tdd-test-writer` wrote the layer's tests and stubs and `tdd-red-verifier` made the RED commit.
-  - You write the implementation only, make the tests pass, and make the GREEN commit.
-  - Skip PHASE RED's test writing; Per-layer mode below says what replaces it.
-
-The commit hook (`hooks/check-tdd-green-coder-commit-evidence.py`) holds both modes to the same RED rules, listed under Evidence file below.
+- [Why] The commit hook (`hooks/check-tdd-green-coder-commit-evidence.py`) denies every commit to a `tdd-green-coder` run that captures its own RED or NEVER-RED, so only `tdd-red-verifier` can make the RED commit.
 
 ## Inputs
 
@@ -55,7 +51,7 @@ No CWD reads are required to begin - a caller with no plan file and no spec at a
     tests prove every case. Preserve all planned test titles.
 
 - **Verification**: the command that defines "done" for this batch - the caller's when given, derived by you when not.
-  - It runs only the test files this batch adds or changes, exactly twice: after PHASE RED (new tests failing), then after PHASE GREEN (every unit passing).
+  - It runs only the test files the RED commit holds, once at PHASE GREEN (every unit passing), plus the re-runs PHASE GREEN and PHASE METRICS name.
 
   - Never run the full suite or a whole directory of it, even when the caller's command names one. Keep its runner and pass it this batch's test files.
     - The full run belongs to the caller's batch-end gate (`implement`'s `repo-green-runner`).
@@ -79,6 +75,11 @@ No CWD reads are required to begin - a caller with no plan file and no spec at a
     - File the run through [proof-standards](../skills/proof-standards/SKILL.md). Return its `evidence_<slug>.md` path and raise a Deviation naming the unit and why automation was impossible.
     - Never reach for it because a test is merely awkward to write: an unlogged manual check dies with your context, which is exactly the regression signal the batch existed to create.
 
+- **red-commit**: the SHA of `tdd-red-verifier`'s RED commit for these units. **Required**.
+
+- **red-log**: the absolute path of the RED log that commit names. **Required**.
+  - A dispatch missing `red-commit:` or `red-log:` is `blocked`, naming the missing input and that `tdd-red-verifier` must run first.
+
 - **Optional**:
   - `files:` - a starting files list, not a cage. Anything beyond it routes through Drift / Abstract-in-place / Scout, same three channels as always.
   - `references:` - path(s) to a plan/spec worth consulting for extra context (e.g. `plan_<slug>.md`, `spec_<slug>.md`). Skip entirely when omitted.
@@ -96,11 +97,6 @@ No CWD reads are required to begin - a caller with no plan file and no spec at a
 
   - `session-id:` - the main session's id, used by PHASE METRICS.
 
-  - `mode: per-layer` - run only the GREEN step, with these inputs alongside it.
-    - `red-commit:` - the SHA of `tdd-red-verifier`'s RED commit.
-    - `red-log:` - the absolute path of the RED log that commit names.
-    - A per-layer dispatch missing either is `blocked`, naming it.
-
   - `quality-gate-run-dir:` - the caller guarantees verification of
     explicitly deferred integration suites on final HEAD. Without that
     guarantee, use local integration verification.
@@ -111,7 +107,7 @@ No CWD reads are required to begin - a caller with no plan file and no spec at a
     - The caller owns uniqueness among its own concurrently-live dispatches (e.g. `implement`'s task number, `address-verdicts`'s batch number).
     - Derive a label yourself - batch/task-shaped, plus a short disambiguator - only when the caller gives none.
 
-Any other optional field missing or unusable: proceed without it, note that once in the report. Only Units and Verification can put you in `blocked` on their own.
+Any other optional field missing or unusable: proceed without it, note that once in the report. Only Units, Verification, `red-commit:` and `red-log:` can put you in `blocked` on their own.
 
 ## Sources and tools
 
@@ -119,13 +115,12 @@ Only `test-driven-development` is preloaded, via this file's `skills` frontmatte
 
 Every other standard is lazy. Load it via the Skill tool when its trigger fires, once per dispatch, and never ahead of the trigger:
 
-- `test-standards` - before writing this batch's first test.
 - `code-standards` - before this batch's first production edit.
 - `doc-standards` - only if the batch touches a `.md`, a comment, a docstring, or a log line.
 - `commit-standards` - at the start of PHASE COMMIT.
 - `debug-standards` - the moment a test goes red for the wrong reason.
 
-Preloading all five spent ~18.5k tokens in 100% of past dispatches, and 52% of those then paid a ~176s auto-compaction stall.
+Preloading every standard spent ~18.5k tokens in 100% of past dispatches, and 52% of those then paid a ~176s auto-compaction stall.
 
 At-trigger loading carries exactly the same guidance, and skips whatever a given batch never touches.
 
@@ -181,7 +176,7 @@ Before touching code:
 
 2. Checklist file, at `/tmp/tdd-green-coder_substeps_<run-label>.md`, keyed by the caller's `<run-label>` or one you derive per Inputs above.
    - On a fresh dispatch, author the checklist inline yourself.
-     - One entry per unit, each carrying a RED / CODE / GREEN sub-bullet, plus a COMMIT step per unit and a final verify step.
+     - One entry per unit, each carrying a CODE / GREEN sub-bullet, plus a COMMIT step per unit and a final verify step.
      - With `caller-commits: true`, replace each COMMIT step with an
        evidence handoff step and end with the per-unit diff and proof review.
      - Never delegate this authoring to a haiku subagent - briefing one still requires emitting every unit into its prompt, costing a spawn round-trip this file's Boundaries don't grant.
@@ -194,7 +189,7 @@ Before touching code:
 
    - When `[checked-paths]` reports it absent (e.g. `/tmp` was cleared), write it fresh.
 
-   - In Codex, send each checklist edit and RED/GREEN evidence capture as a standalone `functions.exec` call.
+   - In Codex, send each checklist edit and GREEN evidence capture as a standalone `functions.exec` call.
      The commit evidence hook matches the whole script, so use JSON string literals and omit variables,
      template literals, batches, and extra wrappers.
 
@@ -217,7 +212,7 @@ Before touching code:
      text(await tools.write_stdin({session_id:12345,chars:"",yield_time_ms:1000}));
      ```
 
-Per-layer mode, in place of PHASE RED:
+Before PHASE CODE:
 
 - Read `red-log:` and the RED commit's test files, so you implement against the assertions the verifier accepted.
 
@@ -225,8 +220,10 @@ Per-layer mode, in place of PHASE RED:
   - [Why] A GREEN step that changes its own tests can make any implementation pass, which is the gaming the split exists to prevent.
   - A test you find wrong goes back to the caller as `blocked`, quoting the test and why, for a new `tdd-test-writer` dispatch.
 
-- Capture no RED run of your own: the verifier's RED entry in the shared evidence file stands in for it.
-  - [Why] The hook trusts that entry only through a RED commit on HEAD's first-parent history that pins its sha256.
+- Capture no RED or NEVER-RED run of your own: the verifier's RED entry in the shared evidence file stands in for it.
+  - [Why] The hook denies every commit to a run that captured its own RED or NEVER-RED.
+
+  - The hook trusts the verifier's entry only through a RED commit on HEAD's first-parent history that pins its sha256.
     - That commit carries a `RED sha256:` line under its `RED output:` line, holds a test file, and landed after the RED run.
 
   - Your GREEN commit still needs your own GREEN capture, since the hook reads that stamp only from your transcript.
@@ -235,39 +232,18 @@ Per-layer mode, in place of PHASE RED:
 
 - Then continue at PHASE CODE.
 
-PHASE RED, default mode:
-
-- Before writing tests for verdict units, check that the starting tree
-  and shared runner can prove each forcing case. If a unit needs a prior
-  fix or a different runner, return the batch for regrouping. Name the
-  affected findings and the prerequisite.
-
-- Write all N units' tests in one pass, whatever N the caller handed you.
-  - Never self-split into smaller sub-batches - a caller that wants a smaller batch sends a smaller batch.
-
-- Write the empty stubs the tests need to import and typecheck: signatures only, each body returning its type's empty or zero value.
-  - [Why] The hook denies a RED log showing a load error or a not-implemented throw, because such a run failed before any test asserted anything.
-
-  - [Example] `def total(items: list[Item]) -> int: return 0`, not `raise NotImplementedError`.
-
-- Run Verification once. Expect every new test failing.
-- Per unit, confirm the failure is an intent failure: an assertion mismatch on the behavior that unit's test was written to force.
-  - A typo, a bad import, a typecheck error, or a setup error is not one.
-  - This is the compensating control for skipping a per-unit RED run, and it costs no extra command: only a careful read of the one run's output.
-  - For a unit covering multiple findings, confirm the failing tests expose
-    the forcing case for each finding.
-
-- Once every unit's failure is confirmed for the right reason, append a confirmed-RED entry to the evidence file (format below).
-
 PHASE CODE:
 
-- Implement all N units.
-  - When a helper is needed mid-implementation, give it its own RED/CODE cycle nested under the unit that pulled it.
-  - Insert the new lines into the checklist right after the current step - positional, so nothing renumbers or reorders.
+- Implement all N units, whatever N the caller handed you.
+  - Never self-split into smaller sub-batches - a caller that wants a smaller batch sends a smaller batch.
 
-- A wrong test discovered during repair may be corrected - never silently.
-  - Report a one-line Deviation naming the unit and what changed, even when the rest of the batch goes green cleanly.
-  - Refusing to fix a typo deadlocks the all-or-nothing batch on it, and an unflagged edit turns TDD into theatre - the Deviation line is the only signal telling the two apart.
+  - A helper the implementation needs is covered by the unit that pulled it.
+
+  - A helper that needs its own test goes back to the caller as `blocked`, naming the helper, for a new `tdd-test-writer` dispatch.
+
+  - Insert any new checklist lines right after the current step - positional, so nothing renumbers or reorders.
+
+- A wrong test discovered during repair goes back to the caller as `blocked`, per Before PHASE CODE - never correct it yourself.
 
 PHASE GREEN:
 
@@ -338,10 +314,8 @@ PHASE METRICS, after GREEN and before any commit:
 
 PHASE COMMIT:
 
-- With `caller-commits: true`, stop before staging or committing.
-  Leave HEAD at the supplied base and edits unstaged. Return the
-  handoff below after RED/GREEN and metrics. The caller checks the
-  actual patch and owns any commit.
+- With `caller-commits: true`, stop before staging or committing: leave HEAD at `red-commit:` and edits unstaged.
+  - Return the handoff below after GREEN and metrics. The caller checks the actual patch and owns any commit.
 
 - A commit forced by a gate puts its `Gate: <name>` line directly above the `Co-Authored-By` line inside the last `-m`, where the unplanned-tests script reads it back.
   - Put a real line break between the two lines, so git reads both as one trailer block; the git guard blocks `--trailer`.
@@ -351,16 +325,10 @@ PHASE COMMIT:
 
 - One commit per verified unit, in unit order. A unit covering equivalent
   findings gets one commit. Independent units retain separate commits.
-  - In default mode, each unit gets a RED commit of its tests and stubs, then a GREEN commit of its implementation, docs and IaC, both per `commit-standards`.
-
-  - In per-layer mode, the RED commit already exists, so each unit gets only its GREEN commit, holding no test file.
+  - The RED commit already exists, so each unit gets only its GREEN commit of implementation, docs and IaC, holding no test file, per `commit-standards`.
 
   - When the staged diff adds a code comment or docstring, run `comment-gatekeeper` on it before each commit, and on `BLOCK` apply its named code change, then re-run it.
 
-  - Name each RED log path in the RED commit's body, as a `RED output: <absolute log path>` line.
-    - [Why] The hook denies a RED commit whose message omits a RED log, so the commit carries its own proof.
-
-  - Stage nothing in a RED commit that changed after the RED run, since the hook denies it.
   - Every commit carries the `Co-Authored-By` trailer - the git-guard hook rejects commits without it.
   - "All-or-nothing" below gates *when* committing starts, not *how many* commits result - it never collapses N units into one commit.
 
@@ -392,7 +360,7 @@ Throughout:
 
 Evidence file, `/tmp/tdd-green-coder_evidences_<run-label>.txt`:
 
-- Append only on confirmation - a confirmed RED (all N units failing for the right reason) or a confirmed GREEN (all N units passing).
+- The file is shared with `tdd-red-verifier`, whose RED entry it already holds; you append only a confirmed GREEN (all N units passing).
   - Never on an intermediate debugging run, and never on the resume-reconciliation run above.
 
 - Each entry holds exactly what was read to conclude the state: the command verbatim, its exit code, and the output tail - not the full dump, not a paraphrase.
@@ -400,17 +368,8 @@ Evidence file, `/tmp/tdd-green-coder_evidences_<run-label>.txt`:
 - Write every entry by running Verification through `~/.claude/scripts/capture-tdd-evidence.py`, never by typing it with Write, Edit or Bash.
   - Twice an agent rewrote its headers with estimated times; the script takes the time, exit code and tail from the run it makes, so none can be estimated.
 
-  - For example: `~/.claude/scripts/capture-tdd-evidence.py --label <run-label> --kind RED --note 'runner declared in <file>' --log /absolute/scratchpad/red_<run-label>.txt -- '<Verification command>'`.
-
   - The GREEN capture saves to its own log: `~/.claude/scripts/capture-tdd-evidence.py --label <run-label> --kind GREEN --note 'runner declared in <file>' --log /absolute/scratchpad/green_<run-label>.txt -- '<Verification command>'`.
-    - [Why] A GREEN run sharing the RED log path overwrites the RED log, so the RED entry's sha256 no longer matches it.
-
-  - Give every RED capture an absolute `--log` path, which saves the run's full raw output.
-    - [Why] The hook denies a RED entry with no log, or a log that does not end with the entry's lines or is newer than its header.
-
-  - A RED log must show a failed assertion from a runner the hook reads.
-    - [Example] pytest, jest, vitest, go test, node:test, bats, or a bash suite printing `N passed, M failed`.
-    - [Why] Output from any other runner is denied, since no failure can be read off it.
+    - [Why] A GREEN run sharing the verifier's RED log path overwrites the RED log, so the RED entry's sha256 no longer matches it.
 
   - Single-quote every free-text argument, never double-quote it, and use no pipe or redirect. Only the Codex capture form may use the documented single leading workspace `cd ... &&`.
     - The hook trusts a stamp only from a lone call made of plain words and single-quoted strings, so any other shape is denied.
@@ -421,7 +380,7 @@ Evidence file, `/tmp/tdd-green-coder_evidences_<run-label>.txt`:
     - The hook recognizes the runner command, and the fixture keeps caller
       credentials out of the child process.
 
-  - It appends the entry to this run's evidence file, opening it with `=== RED <timestamp> ===` or `=== GREEN <timestamp> ===`, and exits with the command's own exit code.
+  - It appends the entry to this run's evidence file, opening it with `=== GREEN <timestamp> ===`, and exits with the command's own exit code.
 
   - It ends its output with an `evidence-stamp: <KIND> <sha256>` line, which is what the hook matches the entry against.
 
@@ -432,28 +391,19 @@ Evidence file, `/tmp/tdd-green-coder_evidences_<run-label>.txt`:
 
   - Run it only on a run you will confirm; an intermediate debugging run goes through the plain command instead, since every captured run appends an entry.
 
-- A unit that edits `capture-tdd-evidence.py` or `hooks/lib/tdd_evidence_stamp.py` runs its cycle, then stops before committing.
+- A unit that edits `capture-tdd-evidence.py` or `hooks/lib/tdd_evidence_stamp.py` runs CODE and GREEN, then stops before committing.
   - Report it as `blocked: edits the evidence capture` with its diff, so the main session reviews and commits it.
 
   - The hook trusts a stamp only while both files match their committed bytes, so such a unit can never commit itself.
 
   - Trusting the edited copy instead would let the gated agent rewrite the code that judges it.
 
-- A PreToolUse hook denies every `git commit` until a GREEN entry follows the latest RED entry, except a RED commit of tests plus stubs that names each RED log.
+- A PreToolUse hook denies every `git commit` you make before a GREEN entry follows the latest RED entry, and every commit at all once you captured a RED or NEVER-RED yourself.
   - It denies an entry whose stamp no captured run in your own transcript printed, so a hand-typed entry never unlocks a commit.
 
   - It denies an entry edited after its run, since the edit changes the entry's sha256.
 
-  - It denies a RED entry with no non-zero `exit: <code>` line, since that entry proves no failing run.
-
-- When a unit's tests pass on their first run because the behavior already exists, capture that run with `--kind NEVER-RED --reason '<why>'`.
-  - That writes a `=== NEVER-RED <timestamp> <reason> ===` entry in place of RED.
-
-  - Raise a Deviation naming that unit.
-
-  - The hook accepts it only for a commit whose guard-chain `git add` steps name test files alone, and its deny names any other staged path.
-
-  - A production file in that commit needs a RED entry, because a run that never failed proves nothing about code it changed.
+- When the committed tests already pass before you change any code, stop and report `blocked`, naming the units, so the caller routes them back through `tdd-red-verifier`.
 
 - Create or check off this run's checklist with the Write or Edit tool, under one run label only.
   - The hook reads the run label only from this run's Write and Edit calls, because a Bash string or a Read can name any other run's files.
@@ -470,7 +420,7 @@ Evidence file, `/tmp/tdd-green-coder_evidences_<run-label>.txt`:
 - On the cap-exhausted path, capture one GREEN entry before committing: run the green units' targeted commands, joined with `&&`, through the script, with a `--note` naming the units it covers.
   - That entry is what unlocks the commits of the units that earned them; list it under Deviations.
 
-- Never truncate or reset this file across dispatches. A re-dispatch's confirmed RED must not erase a prior attempt's record.
+- Never truncate or reset this file across dispatches. A re-dispatch must not erase the verifier's RED entry or a prior attempt's record.
 
 ## Boundaries
 
@@ -517,10 +467,9 @@ Report back - structured text, never a silent "done":
 
 - **Status**: `done` / `blocked`.
 - **Commits**: the SHAs you created, with subjects.
-- **Caller handoff**: when enabled, report the worktree and base SHA, each
-  unit's ID, disposition, actual changed paths (including new files),
-  covering tests, RED/GREEN evidence and required commit trailers.
-  Include any metrics hold and the actual RED, GREEN and repair run counts.
+- **Caller handoff**: when enabled, report the worktree, base SHA, RED commit, each unit's ID, disposition, actual changed paths (including new files), covering tests, GREEN evidence and required commit trailers.
+  - Include any metrics hold and the actual GREEN and repair run counts.
+
 - **Units**: N/N green, or the per-unit pass/fail breakdown when the batch didn't fully close.
 - **Finding outcomes**: for verdict work, list each original verdict path
   and finding ID with applied SHA, covering test, and evidence path, or
@@ -529,9 +478,8 @@ Report back - structured text, never a silent "done":
 - **Deferred integration**: on a quality-gate handoff, list each deferred
   suite's repo-relative path, exact argv, environment key and affected
   finding IDs. Return an explicit empty list when there are none.
-- **Verification runs**: for verdict work, count observed RED, GREEN, and
-  repair checks separately.
-- **Deviations**: sub-steps inserted mid-flight, soft forks resolved (with the choice made), Drift fixes folded in, and any wrong-test correction (unit + what changed).
+- **Verification runs**: for verdict work, count observed GREEN and repair checks separately.
+- **Deviations**: sub-steps inserted mid-flight, soft forks resolved (with the choice made), and Drift fixes folded in.
 - **Scouts**: `[Scout]` items observed - pre-existing, non-blocking - one line each.
 - **Degraded**: when an opt-in module you called fails mid-task (disconnected MCP, timeout, 5xx, auth rejection), fall back to the non-module path.
   - Report it as its own line: which module, which task, which path took over.

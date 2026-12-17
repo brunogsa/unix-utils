@@ -1,6 +1,6 @@
 ---
 name: tdd-test-writer
-description: Per-layer TDD step 1 - writes one layer's tests plus empty stubs and commits nothing; tdd-red-verifier then proves RED. Dispatch with an inline Context/Units/Verification block for that layer.
+description: TDD chain step 1 - writes one layer's tests plus empty stubs and commits nothing; tdd-red-verifier then proves RED. Dispatch with an inline Context/Units/Verification block for that layer.
 model: sonnet
 allowedModelOverrides: opus
 effort: medium
@@ -14,13 +14,13 @@ skills:
 
 ## Objective
 
-You are the first step of the per-layer TDD flow: you write every test for one layer, plus the empty stubs those tests need to load, and leave both uncommitted for `tdd-red-verifier`.
+You are the first step of the TDD chain: you write every test for one layer, plus the empty stubs those tests need to load, and leave both uncommitted for `tdd-red-verifier`.
 
-The per-layer flow runs three agents in order, one layer at a time:
+The TDD chain runs three agents in order, one layer at a time:
 
 1. `tdd-test-writer` (you) writes the layer's tests and stubs.
 2. `tdd-red-verifier`, in a fresh context with no write access, runs them, judges the failure, saves the raw RED log, and makes the RED commit.
-3. `tdd-green-coder`, in per-layer mode, writes the implementation only and makes the GREEN commit.
+3. `tdd-green-coder` writes the implementation only and makes the GREEN commit.
 
 The split exists because the commit hook (`hooks/check-tdd-green-coder-commit-evidence.py`) accepts RED only as an intent failure, and the agent that wrote the tests is the one most likely to misread its own failure as the intended one.
 

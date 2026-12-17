@@ -27,7 +27,8 @@ Run the layers breadth-first: every unit of layer 1 goes through all three steps
    - Pass the same Units, Verification and `run-label`, plus the test and stub paths the writer reported.
    - It runs the tests, judges the failure, saves the raw RED log, and makes the RED commit.
 
-3. **`tdd-green-coder` with `mode: per-layer`** - pass the same block for this layer plus `red-commit:` and `red-log:` copied from the verifier's report.
+3. **`tdd-green-coder`** - pass the same block for this layer plus the required `red-commit:` and `red-log:`, copied from the verifier's report.
+   - A dispatch missing either comes back `blocked`.
    - It writes the implementation only and makes the GREEN commit.
 
 ## What the orchestrator checks

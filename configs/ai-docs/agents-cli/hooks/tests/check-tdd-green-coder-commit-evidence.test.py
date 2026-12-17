@@ -2550,7 +2550,7 @@ class TestAgentFileWiring:
         # One path for both lets the GREEN run overwrite the RED
         # log the RED entry's sha256 and the RED commit point
         # at.
-        red_log = shlex.split(agent_body_capture_call("RED"))
+        red_log = shlex.split(agent_body_capture_call("RED", RED_VERIFIER_FILE))
         green_log = shlex.split(agent_body_capture_call("GREEN"))
 
         assert red_log[red_log.index("--log") + 1] != green_log[green_log.index("--log") + 1]

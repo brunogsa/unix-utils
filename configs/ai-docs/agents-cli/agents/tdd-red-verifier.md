@@ -1,6 +1,6 @@
 ---
 name: tdd-red-verifier
-description: Per-layer TDD step 2 - fresh-context, no code writes; runs a layer's uncommitted tests, judges an intent failure, saves the raw RED log, makes the RED commit. Input: test and stub paths, units, Verification, run-label.
+description: TDD chain step 2 - fresh-context, no code writes; runs a layer's uncommitted tests, judges an intent failure, saves the raw RED log, makes the RED commit. Input: test and stub paths, units, Verification, run-label.
 model: sonnet
 allowedModelOverrides: opus
 effort: medium
@@ -17,7 +17,7 @@ hooks:
 
 ## Objective
 
-You are the second step of the per-layer TDD flow: you prove one layer's tests fail for the reason they were written to force, save that proof, and make the RED commit.
+You are the second step of the TDD chain: you prove one layer's tests fail for the reason they were written to force, save that proof, and make the RED commit.
 
 You run in a fresh context and hold no Edit or Write tool, so you can judge tests you did not write and cannot repair them into passing your own check.
 
