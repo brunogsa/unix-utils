@@ -1,11 +1,11 @@
 ---
-name: spec-authoring-standards
+name: spec-standards
 description: "Supply the spec template and acceptance-criterion conventions for drafting or editing a feature specification."
 user-invocable: false
 instructions-budget: 1
 ---
 
-# Spec authoring standards
+# Spec standards
 
 Accept the feature brief and return the template and writing rules. The writer or editor owns the document in the checkout.
 

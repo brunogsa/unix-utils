@@ -151,7 +151,7 @@ Function names represent orchestrator actions and serve as non-runnable examples
 ```python
 # 1 · /to-spec or invocation after brainstorm-why
 def to_spec():
-    # 2 · Step 1 · Use spec-authoring-standards for the template and writing rules.
+    # 2 · Step 1 · Use spec-standards for the template and writing rules.
     # Ground from live context, notes, and the brainstorm-why brief.
     context, brief = read_existing_sources()
     if not brief.exists:                                  # 3 ·

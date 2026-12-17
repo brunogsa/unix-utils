@@ -17,7 +17,7 @@ MISSING_BUDGET_SECTION = r"^## \*-standards skills with no `instructions-budget`
 OVER_BUDGET_SECTION = r"^## Skills over their `instructions-budget`"
 EXCLUDED = (
     "skill-standards agent-standards agents-md-standards glossary-standards"
-    " plan-authoring-standards spec-authoring-standards"
+    " plan-standards spec-standards"
 )
 INSTRUCTION_PAIR = (
     "- [Instruction] Never bundle unrelated changes into one commit.\n"
@@ -127,8 +127,8 @@ def test_specialized_standards_leave_both_totals_and_meet_their_own_budgets(fixt
         "agent-standards": 90,
         "agents-md-standards": 1,
         "glossary-standards": 4,
-        "plan-authoring-standards": 1,
-        "spec-authoring-standards": 1,
+        "plan-standards": 1,
+        "spec-standards": 1,
     }
     for name, budget in budgets.items():
         write_standards(fixture, name, f"instructions-budget: {budget}")
@@ -151,11 +151,11 @@ def test_specialized_standards_leave_both_totals_and_meet_their_own_budgets(fixt
     assert lines_containing(report, "| glossary-standards [Instruction] count |") == (
         "| glossary-standards [Instruction] count | 1 | 4 | OK |"
     )
-    assert lines_containing(report, "| plan-authoring-standards [Instruction] count |") == (
-        "| plan-authoring-standards [Instruction] count | 1 | 1 | OK |"
+    assert lines_containing(report, "| plan-standards [Instruction] count |") == (
+        "| plan-standards [Instruction] count | 1 | 1 | OK |"
     )
-    assert lines_containing(report, "| spec-authoring-standards [Instruction] count |") == (
-        "| spec-authoring-standards [Instruction] count | 1 | 1 | OK |"
+    assert lines_containing(report, "| spec-standards [Instruction] count |") == (
+        "| spec-standards [Instruction] count | 1 | 1 | OK |"
     )
     assert lines_containing(report, "- agents-md-standards: 2 [Instruction] (>1 budget)") == (
         "- agents-md-standards: 2 [Instruction] (>1 budget)"

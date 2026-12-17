@@ -146,7 +146,7 @@ Function names represent orchestrator actions and serve as non-runnable examples
 ```python
 # 1 · /to-plan or invocation after brainstorm-how
 def to_plan():
-    # 2 · Step 1 · Use plan-authoring-standards for the template and writing rules.
+    # 2 · Step 1 · Use plan-standards for the template and writing rules.
     # Use live context and notes, plus any spec and available briefs.
     # Put gaps in Open Questions instead of filling them by inference.
     context, spec = ground_plan_from_existing_sources()

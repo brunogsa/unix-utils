@@ -186,12 +186,12 @@ Every diagram in these examples was validated with the `mermaid-diagrams` skill 
   - The top comment block holds the HLD↔LLD boundary rule.
 
 - The spec - do **not** improvise from this skill's altitude/ownership notes.
-  - Use the spec authoring contract from [spec-authoring-standards](../spec-authoring-standards/SKILL.md).
+  - Use the spec authoring contract from [spec-standards](../spec-standards/SKILL.md).
 
 
   - This skill owns only the spec's *altitude and ownership*; the authoring standard supplies the section structure and `check-spec-and-plan` supplies the gates, and the interview workflow in `brainstorm-why` and `brainstorm-how`.
 
-- The plan - same rule: use the plan authoring contract from [plan-authoring-standards](../plan-authoring-standards/SKILL.md).
+- The plan - same rule: use the plan authoring contract from [plan-standards](../plan-standards/SKILL.md).
   - Authoring a spec/plan from the altitude notes above instead of these templates is the known failure mode this route exists to prevent.
 
 - Schema as JSONC - render request/response/event payloads as annotated JSONC (real values, each field tagged with type/required/constraints and an optional description); copy `references/example-good-schema.jsonc`.

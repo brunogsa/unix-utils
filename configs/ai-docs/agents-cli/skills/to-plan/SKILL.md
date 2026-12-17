@@ -15,7 +15,7 @@ It builds no context through an interview - it asks only to settle the written p
 
 Why: the skill that produced a finding owns persisting it, so a `to-plan` that had to append would be repairing an upstream skill's omission.
 
-Use [plan-authoring-standards](../plan-authoring-standards/SKILL.md) for the document template and writing rules. Use [check-spec-and-plan](../check-spec-and-plan/SKILL.md) to review the written document.
+Use [plan-standards](../plan-standards/SKILL.md) for the document template and writing rules. Use [check-spec-and-plan](../check-spec-and-plan/SKILL.md) to review the written document.
 
 ## Skills to load
 
@@ -97,7 +97,7 @@ Why once: a question already answered upstream makes the user repeat a decision 
 
 Derive a short kebab-case `<slug>` from the spec when one exists, else from the original request in the briefs or session context, without asking the user.
 
-`plan-writer` loads `task-breakdown` over the work, under the [plan-authoring-standards](../plan-authoring-standards/SKILL.md) contract; this session does not load it.
+`plan-writer` loads `task-breakdown` over the work, under the [plan-standards](../plan-standards/SKILL.md) contract; this session does not load it.
 
 Dispatch `agent(subAgent=plan-writer, title=Write the plan)` in the background and wait for it. Pass it:
 
@@ -124,7 +124,7 @@ Then check the written plan: every machine-facing section body sits inside a col
 
 Give the plan’s open entries to [interview-for-decisions](../interview-for-decisions/SKILL.md) in document-question mode. For an external dependency, recommend a `[Clarify]` task with the premise that lets unaffected work proceed. Its tracker issue blocks only the dependent tasks.
 
-Get the clarify-task shape from [plan-authoring-standards](../plan-authoring-standards/SKILL.md). Send the complete appendix Task Breakdown entry, its PR `[Task N]` link and dependency bullets to `plan-editor` alongside the returned decisions, rationale and cited sources before self-review.
+Get the clarify-task shape from [plan-standards](../plan-standards/SKILL.md). Send the complete appendix Task Breakdown entry, its PR `[Task N]` link and dependency bullets to `plan-editor` alongside the returned decisions, rationale and cited sources before self-review.
 
 ### 5. Self-review the plan once, with fresh eyes
 

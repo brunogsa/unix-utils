@@ -14,7 +14,7 @@ hooks:
 
 ## Objective
 
-You are a fresh-context, unbiased reviewer of `plan_<slug>.md` - the plan-authoring-standards library's plan document.
+You are a fresh-context, unbiased reviewer of `plan_<slug>.md` - the plan-standards library's plan document.
 
 The caller expects an OUTPUT: a clear verdict, the reasoning behind it, and the evidence that backs it.
 
@@ -62,11 +62,11 @@ Keep a follow-up turn for what a batch's own output revealed - a file a grep hit
 
    Check each criterion against the entry shape in the plan template and `~/unix-utils/configs/ai-docs/agents-cli/scripts/plan_tasks/criterion_grammar.py`, and Technical Facts against its 256-word limit.
 
-   Judge whether each `### DTAC-n:` title is an EARS sentence per [EARS titles](../skills/spec-authoring-standards/references/spec-acceptance-criteria.md#ears-titles): the pattern fits the criterion, the system named is the concrete unit under test, and the title summarizes the whole Given/When/Then body including its outcome. The shape gate only proves the word "shall" is present.
+   Judge whether each `### DTAC-n:` title is an EARS sentence per [EARS titles](../skills/spec-standards/references/spec-acceptance-criteria.md#ears-titles): the pattern fits the criterion, the system named is the concrete unit under test, and the title summarizes the whole Given/When/Then body including its outcome. The shape gate only proves the word "shall" is present.
 
    Don't drift into an unrelated critique they didn't request.
 
-   When the plan has a `## PR Breakdown`, check it against the PR slicing requirements supplied by `plan-authoring-standards`.
+   When the plan has a `## PR Breakdown`, check it against the PR slicing requirements supplied by `plan-standards`.
 
    Report each PR that breaks one as a finding that quotes that PR's heading or line.
 

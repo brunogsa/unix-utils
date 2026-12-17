@@ -31,8 +31,8 @@ STANDARDS_SUBTOTAL_EXCLUDED = (
     "agent-standards",
     "agents-md-standards",
     "glossary-standards",
-    "plan-authoring-standards",
-    "spec-authoring-standards",
+    "plan-standards",
+    "spec-standards",
 )
 EXCLUDED_LABEL = " ".join(STANDARDS_SUBTOTAL_EXCLUDED)
 

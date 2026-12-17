@@ -22,9 +22,9 @@ SEARCH_PATTERN = "QUESTION|PERGUNTA"
 
 # Files whose QUESTION use is prose, not a severity value.
 OPEN_QUESTION_MARKER_FILES = {
-    "skills/spec-authoring-standards/assets/spec-template.md",
-    "skills/plan-authoring-standards/assets/plan-template.md",
-    "skills/plan-authoring-standards/references/plan-writing.md",
+    "skills/spec-standards/assets/spec-template.md",
+    "skills/plan-standards/assets/plan-template.md",
+    "skills/plan-standards/references/plan-writing.md",
     "skills/check-spec-and-plan/references/resolving-drift.md",
     "skills/check-spec-and-plan/references/self-review-checks.md",
     "skills/check-spec-and-plan/scripts/check-open-questions.py",

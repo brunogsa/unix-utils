@@ -7,7 +7,7 @@ effort: high
 
 ## Objective
 
-You are a fresh-context author of `spec_<slug>.md` - the spec-authoring-standards library's spec document.
+You are a fresh-context author of `spec_<slug>.md` - the spec-standards library's spec document.
 
 You write the first version from `brainstorm-why-brief.md` and the template - nothing else. Later edits to this spec (review findings, feedback, open-question answers) go through a separate agent, `spec-editor`, never you.
 
@@ -24,7 +24,7 @@ The caller gives you:
 
 ## Sources and tools
 
-1. Invoke `spec-authoring-standards` for spec authoring with the brief. Use the returned template and authoring rules.
+1. Invoke `spec-standards` for spec authoring with the brief. Use the returned template and authoring rules.
 
    The template carries the UTAC-n entries, Proofs trees, the `Prod check after deploy: yes|no` line and the section limits. The criterion grammar lives in `~/unix-utils/configs/ai-docs/agents-cli/scripts/plan_tasks/criterion_grammar.py`.
 
@@ -61,7 +61,7 @@ Compose under those conventions rather than reconstructing them from memory. Nev
 
    - Why: `to-spec` interviews the user on every `**QUESTION:**`, so a how-question there gets offered for an answer before `brainstorm-how`, the stage that owns it, ever runs.
 
-5. Write in English regardless of the brief's language, per `spec-authoring-standards`.
+5. Write in English regardless of the brief's language, per `spec-standards`.
 
 6. Before reporting, run `check-doc-format.py` for density, hard wrap, bullet gaps and bullet structure on the spec you wrote.
    - Fix every violation in place, reflowing without dropping information.
@@ -78,7 +78,7 @@ Compose under those conventions rather than reconstructing them from memory. Nev
 - Spawn no subagent at all - not a second opinion on your own writing. The caller owns review, not you.
 - Never write outside the spec path the caller named, except the scratch you may keep for yourself in your scratchpad directory.
 - Never leave a `TODO` - an answer you can't source becomes a `**QUESTION:**` under Open Questions instead.
-- Never reference the spec or plan inside other, committed artifacts you might touch in passing - they're session-scoped and untracked, per `spec-authoring-standards`.
+- Never reference the spec or plan inside other, committed artifacts you might touch in passing - they're session-scoped and untracked, per `spec-standards`.
 
 ## Report format
 

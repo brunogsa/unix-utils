@@ -15,7 +15,7 @@ It builds no context through an interview - it asks about missing end-user proof
 
 Why: the skill that produced a finding owns persisting it, so a `to-spec` that had to append would be repairing an upstream skill's omission.
 
-Use [spec-authoring-standards](../spec-authoring-standards/SKILL.md) for the document template and writing rules. Use [check-spec-and-plan](../check-spec-and-plan/SKILL.md) to review the written document.
+Use [spec-standards](../spec-standards/SKILL.md) for the document template and writing rules. Use [check-spec-and-plan](../check-spec-and-plan/SKILL.md) to review the written document.
 
 ## Usage
 
@@ -114,7 +114,7 @@ Then dispatch `agent(subAgent=spec-reviewer, effort=high, title=Fresh-eyes revie
 
 - **Always - SMART Goals**: every Goal worded specific, measurable, achievable, relevant and time-bound, which the limits gate leaves unchecked.
 
-- **Always - EARS titles**: every `### UTAC-n:` title an EARS sentence per [EARS titles](../spec-authoring-standards/references/spec-acceptance-criteria.md#ears-titles): fitting pattern, concrete system, whole-body summary.
+- **Always - EARS titles**: every `### UTAC-n:` title an EARS sentence per [EARS titles](../spec-standards/references/spec-acceptance-criteria.md#ears-titles): fitting pattern, concrete system, whole-body summary.
 
 - **Only when `qualitative_pass` is true**, read back from `<scratchpad>/sdd_<session_id>.json`: placeholders, contradictions, ambiguity, completeness, human-reviewable. Exclude PR-size, plan-contradiction and Scope.
 

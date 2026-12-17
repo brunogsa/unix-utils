@@ -1,11 +1,11 @@
 ---
-name: plan-authoring-standards
+name: plan-standards
 description: "Supply the plan template, task and PR breakdown grammar, decision-log rules and clarify-task shape for drafting or editing an implementation plan."
 user-invocable: false
 instructions-budget: 1
 ---
 
-# Plan authoring standards
+# Plan standards
 
 Accept the objective, feature slug and optional spec. Return the [plan template](assets/plan-template.md), [writing rules](references/plan-writing.md), [task and PR breakdown format](references/plan-tasks-and-appendix.md), and [task details and decisions](references/plan-task-details-and-decisions.md). For a clarify-task request, return the full heading, body, task details and dependent-task links.
 

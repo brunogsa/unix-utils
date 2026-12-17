@@ -66,7 +66,7 @@ Skills send values directly or supply an exact path. The diagrams show the reade
 
 ### Approval starts implementation
 
-A spec lives in the checkout as `spec_<slug>.md`. A plan lives there as `plan_<slug>.md`. Specifications carry acceptance criteria and plans carry numbered task headings and test designs. Both can carry open questions and an appendix. The human reviews these working documents in place. An approved plan can also exist only in chat. [Spec authoring](skills/spec-authoring-standards/SKILL.md) · [Plan authoring](skills/plan-authoring-standards/SKILL.md)
+A spec lives in the checkout as `spec_<slug>.md`. A plan lives there as `plan_<slug>.md`. Specifications carry acceptance criteria and plans carry numbered task headings and test designs. Both can carry open questions and an appendix. The human reviews these working documents in place. An approved plan can also exist only in chat. [Spec authoring](skills/spec-standards/SKILL.md) · [Plan authoring](skills/plan-standards/SKILL.md)
 
 The Codex live tasklist is `tasklist.md` under the current session scratchpad, normally `/tmp/agent-cli/codex/<session-id>/scratchpad`. Entries have IDs, categories, status, and dependencies. Claude uses its live task tools. The worktree does not own the live tasklist. Reboot carries pending work into the next session. [Task tracking](skills/track-session-tasks/SKILL.md) · [Reboot](skills/reboot-session/SKILL.md)
 
@@ -128,7 +128,7 @@ flowchart TB
 ```mermaid
 flowchart TB
     n1["design-docs"]
-    n2["plan-authoring-standards"]
+    n2["plan-standards"]
     n3["glossary-standards"]
     n4["task-breakdown"]
     n5["check-spec-and-plan"]
@@ -142,7 +142,7 @@ flowchart TB
     n13["correctness-review"]
     n14["check-doc-format"]
     n15["dispatch-and-verify-agents"]
-    n16["spec-authoring-standards"]
+    n16["spec-standards"]
     n1 -->|"Use the plan template and writing conventions"| n2
     n1 -->|"Define the terms needed to read the design"| n3
     n2 -->|"Prioritize tasks before plan authoring"| n4
@@ -181,7 +181,7 @@ flowchart TB
     n3[["spec-editor"]]
     n4[["spec-reviewer"]]
     n5["check-spec-and-plan"]
-    n6["spec-authoring-standards"]
+    n6["spec-standards"]
     n7["design-docs"]
     n8["glossary-standards"]
     n9["proof-standards"]
@@ -218,7 +218,7 @@ flowchart TB
     n3[["plan-editor"]]
     n4[["plan-reviewer"]]
     n5["check-spec-and-plan"]
-    n6["plan-authoring-standards"]
+    n6["plan-standards"]
     n7["code-standards"]
     n8["test-standards"]
     n9["design-docs"]

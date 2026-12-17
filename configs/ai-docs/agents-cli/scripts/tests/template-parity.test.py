@@ -20,8 +20,8 @@ AGENTS_CLI = checkout_scripts_dir().parent
 CRITERIA_SECTION = "Testable Acceptance Criteria"
 SHARED_PARTS = ("title", "scenario", "proofs")
 TEMPLATES = {
-    "spec-template.md": AGENTS_CLI / "skills" / "spec-authoring-standards" / "assets" / "spec-template.md",
-    "plan-template.md": AGENTS_CLI / "skills" / "plan-authoring-standards" / "assets" / "plan-template.md",
+    "spec-template.md": AGENTS_CLI / "skills" / "spec-standards" / "assets" / "spec-template.md",
+    "plan-template.md": AGENTS_CLI / "skills" / "plan-standards" / "assets" / "plan-template.md",
 }
 
 

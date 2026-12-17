@@ -2,7 +2,7 @@
 
 SKILL.md step 4 loads this file when a candidate is about a spec or plan, or about the system one specifies.
 
-- Spec and plan authoring lessons go to the matching writer agent or authoring standard: `spec-authoring-standards` for acceptance criteria and spec sections, `plan-authoring-standards` for tasks and plan structure.
+- Spec and plan authoring lessons go to the matching writer agent or authoring standard: `spec-standards` for acceptance criteria and spec sections, `plan-standards` for tasks and plan structure.
 
 - What a spec or plan reviewer should have caught → the `spec-reviewer` / `plan-reviewer` agent or `check-spec-and-plan`
   - Use `write-review-verdict` when a code reviewer would also miss it.
