@@ -67,6 +67,16 @@ def test_should_allow_a_generic_call_when_the_eslint_binary_is_missing(write_typ
     assert write_typescript(tmp_path / "orders.ts", source) is None
 
 
+def test_only_counts_diagnostics_from_the_cast_rule(hook, tmp_path, monkeypatch):
+    messages = [
+        {"ruleId": "@typescript-eslint/consistent-type-assertions", "line": 2},
+        {"ruleId": "no-unused-vars", "line": 3},
+    ]
+    monkeypatch.setattr(hook, "eslint_messages", mock.Mock(return_value=messages))
+
+    assert hook.eslint_cast_lines("export const invoice = input as Invoice;", tmp_path / "invoice.ts") == [2]
+
+
 def test_eslint_runs_the_cast_rule_with_inline_configuration_disabled(hook, tmp_path, monkeypatch):
     node_tools = tmp_path / "node-tools"
     config_path = tmp_path / "eslint.config.mjs"
