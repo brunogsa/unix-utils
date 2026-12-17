@@ -120,7 +120,8 @@ Out of scope, each owned by a later spec or another team:
 
 - For 2026 and earlier, and for requests without opt-in, the shadow test diff shows 0 changed responses outside the three listed exceptions.
 
-- A brand is enabled only after a clean shadow report, an owner per remaining rejection, and stage validation by BKO and Meu Acme B2C. The order is ALFA, then BETA, then GAMA.
+- A brand is enabled only after a clean shadow report, an owner per remaining rejection,
+  and stage validation by BKO and Meu Acme B2C. The order is ALFA, then BETA, then GAMA.
 
 ---
 ## Context Diagram
@@ -903,7 +904,8 @@ None
 
 - stale cache (serving pre-change data after the change lands): covered (cached rejection after a Protheus fix; rollback waits for TTL)
 
-- resource exhaustion (disk / memory / connection pool / queue backpressure): covered (agreements by CNPJ caps its GETs in flight at a configurable concurrency, and the fake webhook upsert throttles its posts)
+- resource exhaustion (disk / memory / connection pool / queue backpressure): covered
+  (agreements by CNPJ caps its GETs in flight at a configurable concurrency, and the fake webhook upsert throttles its posts)
 
 - duplicate delivery (at-least-once redelivery): N/A - snapshot-diff
 
@@ -951,7 +953,8 @@ None
 <details>
 <summary><strong>DECISION:</strong> `isSellable` decides sold versus bonified only in the Venda</summary>
 
-- **DECISION:** __Chose__ to read `isSellable` only in the Venda and treat every Bonificado line and every Remessa teacher, coordinator or other line as bonified, __because__ 12 of 20 ALFA 2027 schools have courtesy lines with `isSellable=true`.
+- **DECISION:** __Chose__ to read `isSellable` only in the Venda and treat every Bonificado line and every Remessa teacher,
+  coordinator or other line as bonified, __because__ 12 of 20 ALFA 2027 schools have courtesy lines with `isSellable=true`.
 
   - __Accepted__ that a courtesy line Protheus marks as sold is returned as bonified, not detected as a registration error.
 
@@ -960,7 +963,8 @@ None
 <details>
 <summary><strong>DECISION:</strong> B2B keeps one SALES per Venda; B2C needs exactly one contract per type</summary>
 
-- **DECISION:** __Chose__ to translate each B2B Venda alone and to reject a B2C set with a missing or duplicate contract type, __because__ the Integrator cannot know which of two same-type contracts to merge.
+- **DECISION:** __Chose__ to translate each B2B Venda alone and to reject a B2C set with a missing or duplicate contract type,
+  __because__ the Integrator cannot know which of two same-type contracts to merge.
 
   - __Discarded__ merging B2B and B2C contracts of one school: their business models differ.
 
@@ -978,7 +982,8 @@ None
 <details>
 <summary><strong>DECISION:</strong> Rollout by querystring preview and per-brand code enablement, no per-brand flag</summary>
 
-- **DECISION:** __Chose__ `contractMerge2=true` for the shadow preview and one enablement deploy per brand, __because__ configuration is read once at boot, so a flag flip would need an apply, a restart and a cache flush anyway.
+- **DECISION:** __Chose__ `contractMerge2=true` for the shadow preview and one enablement deploy per brand,
+  __because__ configuration is read once at boot, so a flag flip would need an apply, a restart and a cache flush anyway.
 
   - __Accepted__ that a rollback waits for the cache TTL instead of flushing the cache.
 
@@ -987,7 +992,8 @@ None
 <details>
 <summary><strong>DECISION:</strong> The v2 SKU routes move to a follow-up spec</summary>
 
-- **DECISION:** __Chose__ to keep this spec to the v1 GETs, the sync consumers and the order flows, __because__ BKO Early Shipment reads the v1 GETs first, and the v2 offer rules (ADR 29 in `docs/adrs/`) add their own error levels and kit handling.
+- **DECISION:** __Chose__ to keep this spec to the v1 GETs, the sync consumers and the order flows,
+  __because__ BKO Early Shipment reads the v1 GETs first, and the v2 offer rules (ADR 29 in `docs/adrs/`) add their own error levels and kit handling.
 
   - __Discarded__ shipping both route families in one spec: it doubled the criteria without moving the 2026-10-07 stage date.
 

@@ -103,7 +103,8 @@ A runner exit of 1 is a finding to fix. For exit 2 or a `FAIL exit=2` line, insp
 
 Tell it to rank each list most useful first before cutting it to its cap, so the cut drops the least useful items, never the last written.
 
-When the re-run gates still fail on a limit or the criterion cap, stop the step. Propose a split by [decompose-scope.md](../brainstorm-why/references/decompose-scope.md) that puts the most useful content in the first spec, and ask the user before splitting.
+When the re-run gates still fail on a limit or the criterion cap, stop the step. Propose independently shippable specs and explain their dependencies.
+Recommend shipping the highest-value scope first while respecting those dependencies, and ask the user before splitting.
 
 Why one pass, then ask: a second reorganize only trims content the user agreed on, and only the user can decide that the work should become two specs.
 
