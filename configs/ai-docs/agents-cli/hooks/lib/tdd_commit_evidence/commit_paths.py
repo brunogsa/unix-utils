@@ -1,7 +1,7 @@
 from datetime import datetime
 from pathlib import Path
 
-from .dependencies import quoted_message_text, staged_file_checks, suppression_patterns
+from .dependencies import git_guard_shell, staged_file_checks, suppression_patterns
 from .evidence_entries import HEADER_CLOCK_SLACK_SECONDS
 from .git_reads import (
     LONE_READ_UNREADABLE_CHARACTERS,
@@ -71,10 +71,24 @@ def get_committed_paths(command: str) -> tuple[str | None, list[str]] | None:
 
 
 def get_readable_chain_without_directory(command: str) -> tuple[list[list[str]], str | None] | None:
-    text = quoted_message_text.get_command_with_masked_messages(command)
-    is_readable = "#" not in text and "\\" not in text
-    segments = get_chain_segments(text) if is_readable else None
-    return get_chain_without_directory(segments) if segments is not None else None
+    # This hook's other screens split words with shlex, so a
+    # backslash outside quotes, where shlex and the shell can
+    # disagree, fails closed.
+    statements = git_guard_shell.get_statements(command)
+    if statements is None or has_unquoted_backslash(statements):
+        return None
+    segments = git_guard_shell.chain_words(statements, command.encode())
+    is_readable = bool(segments) and all(word is not None for segment in segments for word in segment)
+    return get_chain_without_directory(segments) if is_readable else None
+
+
+def has_unquoted_backslash(statements: list[dict]) -> bool:
+    return any(
+        part.get("Type") == "Lit" and "\\" in part.get("Value", "")
+        for call in git_guard_shell.call_nodes(statements)
+        for word in call.get("Args") or []
+        for part in word.get("Parts") or []
+    )
 
 
 def get_directory_named_by_every_step(command: str) -> str | None:

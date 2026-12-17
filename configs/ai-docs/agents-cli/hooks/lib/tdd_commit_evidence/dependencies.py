@@ -28,4 +28,4 @@ if TYPE_CHECKING:
     from .. import per_layer_red_proof as red_proof
 else:
     red_proof = load_module("per_layer_red_proof", HOOKS_DIR / "lib" / "per_layer_red_proof.py")
-quoted_message_text = load_module("quoted_message_text", HOOKS_DIR / "lib" / "quoted_message_text.py")
+git_guard_shell = load_module("git_guard_shell", HOOKS_DIR / "lib" / "git_guard_shell.py")
