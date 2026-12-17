@@ -8,10 +8,13 @@ from pathlib import Path
 from .lexing import CommentRange
 
 
+def _formatter_directory(scanner_module: Path) -> Path:
+    directory = scanner_module.parents[1]
+    return directory.parent if directory.name == "mutants" else directory
+
+
 SCANNER_MODULE = Path(__file__).resolve()
-FORMATTER_DIRECTORY = SCANNER_MODULE.parents[1]
-if FORMATTER_DIRECTORY.name == "mutants":
-    FORMATTER_DIRECTORY = FORMATTER_DIRECTORY.parent
+FORMATTER_DIRECTORY = _formatter_directory(SCANNER_MODULE)
 NODE_MODULES = FORMATTER_DIRECTORY / "node_modules"
 INSTALLED_TOOL_PATHS = FORMATTER_DIRECTORY.parents[1] / "hooks" / "lib" / "installed_tool_paths.py"
 

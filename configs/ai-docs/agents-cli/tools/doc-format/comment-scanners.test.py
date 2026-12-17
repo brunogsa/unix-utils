@@ -22,6 +22,15 @@ def typescript():
     return typescript
 
 
+@pytest.mark.parametrize("is_mutation_copy", [False, True])
+def test_typescript_install_is_based_at_the_formatter_directory(tmp_path, typescript, is_mutation_copy):
+    formatter = tmp_path / "doc-format"
+    module_root = formatter / "mutants" if is_mutation_copy else formatter
+    scanner = module_root / "comment_format" / "typescript.py"
+
+    assert typescript._formatter_directory(scanner) == formatter
+
+
 def comment_slices(file, text):
     from comment_format.languages import try_resolve_language
 
