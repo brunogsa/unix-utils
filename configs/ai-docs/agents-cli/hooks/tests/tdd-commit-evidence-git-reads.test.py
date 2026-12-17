@@ -93,6 +93,51 @@ def test_classifies_worktree_calls_in_a_repository_with_default_hooks(git_reads,
 
 
 @pytest.mark.parametrize(
+    ("target", "is_unsafe"),
+    [
+        ("../checkout", False),
+        (".git/checkout", True),
+        ("hooks/checkout", True),
+    ],
+)
+def test_worktree_destination_respects_git_and_hook_directories(git_reads, monkeypatch, tmp_path, target, is_unsafe):
+    outputs = {
+        ("rev-parse", "--git-common-dir"): ".git\n",
+        ("rev-parse", "--git-path", "hooks"): "hooks\n",
+    }
+
+    def run(repo, *arguments):
+        assert repo == str(tmp_path)
+        return CompletedProcess(arguments, 0, outputs[arguments])
+
+    monkeypatch.setattr(git_reads, "run_git", run)
+
+    assert git_reads.places_tree_in_git_or_hooks_dir_or_unreadable(str(tmp_path), target) is is_unsafe
+
+
+@pytest.mark.parametrize("failure", [None, CompletedProcess([], 128, "")])
+@pytest.mark.parametrize("metadata", ["--git-common-dir", "--git-path"])
+def test_worktree_destination_requires_both_git_paths(git_reads, monkeypatch, tmp_path, failure, metadata):
+    def run(repo, *arguments):
+        assert repo == str(tmp_path)
+        return failure if arguments[1] == metadata else CompletedProcess(arguments, 0, ".git\n")
+
+    monkeypatch.setattr(git_reads, "run_git", run)
+
+    assert git_reads.places_tree_in_git_or_hooks_dir_or_unreadable(str(tmp_path), "../checkout") is True
+
+
+def test_worktree_target_rejects_a_symlink_in_any_path_component(git_reads, tmp_path):
+    repo = tmp_path / "project"
+    repo.mkdir()
+    (tmp_path / "checkout").mkdir()
+    (repo / "link").symlink_to(tmp_path / "checkout", target_is_directory=True)
+
+    assert git_reads.passes_through_link(str(repo), "link/nested") is True
+    assert git_reads.passes_through_link(str(repo), "../checkout/nested") is False
+
+
+@pytest.mark.parametrize(
     ("status", "output", "expected"),
     [
         (0, "user.name\nTest User\0custom.note\nfirst\nsecond\0", [("user.name", "Test User"), ("custom.note", "first\nsecond")]),
