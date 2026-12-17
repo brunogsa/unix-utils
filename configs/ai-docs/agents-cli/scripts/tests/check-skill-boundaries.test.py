@@ -1,3 +1,4 @@
+import importlib.util
 from pathlib import Path
 import subprocess
 import sys
@@ -8,9 +9,22 @@ import pytest
 CHECKER = Path(__file__).resolve().parents[1] / "check-skill-boundaries.py"
 
 
-def scan(tree):
-    return subprocess.run([sys.executable, str(CHECKER), str(tree)],
-                          text=True, capture_output=True)
+@pytest.fixture(scope="module")
+def checker():
+    spec = importlib.util.spec_from_file_location("check-skill-boundaries", CHECKER)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture
+def scan(checker, monkeypatch):
+    def run(tree):
+        monkeypatch.setattr(sys, "argv", [str(CHECKER), str(tree)])
+        return checker.main()
+
+    return run
 
 
 @pytest.fixture
@@ -35,49 +49,51 @@ def skills(tmp_path):
     ("test_call.sh", "bash ../alpha/scripts/validate.sh"),
     ("tests/fixture.sh", "source ../../alpha/scripts/shared.sh"),
 ])
-def test_private_access_names_its_caller_and_provider(skills, filename, content):
+def test_private_access_names_its_caller_and_provider(skills, filename, content, scan, capsys):
     source = skills / "beta" / filename
     source.parent.mkdir(exist_ok=True)
     source.write_text(content)
-    result = scan(skills)
-    assert result.returncode == 1
-    assert f"beta/{filename}:1:" in result.stdout
-    assert "alpha" in result.stdout
+    assert scan(skills) == 1
+    assert f"beta/{filename}:1: private dependency: alpha" in capsys.readouterr().out
 
 
-def test_owner_public_calls_and_a_quoted_fixture(skills):
+def test_owner_public_calls_and_a_quoted_fixture(skills, scan):
     (skills / "beta" / "SKILL.md").write_text(
         "Invoke [alpha](../alpha/SKILL.md). Read [notes](references/notes.md).\n"
         "See [upstream](https://example.org/alpha/scripts/doc.md).\n")
     (skills / "beta" / "tests").mkdir()
     (skills / "beta" / "tests" / "bad.md").write_text(
         "A test fixture containing ../alpha/scripts/check.py\n")
-    assert scan(skills).returncode == 0
+    assert scan(skills) == 0
 
 
 def test_empty_skill_tree_is_an_error(tmp_path):
-    assert scan(tmp_path).returncode == 2
+    result = subprocess.run(
+        [sys.executable, str(CHECKER), str(tmp_path)], text=True, capture_output=True,
+    )
+    assert result.returncode == 2
+    assert "no skill entry points" in result.stderr
 
 
-def test_path_filter_becomes_a_dependency_when_used_to_open_a_file(skills):
+def test_path_filter_becomes_a_dependency_when_used_to_open_a_file(skills, scan):
     script = skills / "beta" / "files.py"
     content = "VENDOR = 'alpha/scripts/'\nexcluded = VENDOR in path\n"
     script.write_text(content)
-    assert scan(skills).returncode == 0
+    assert scan(skills) == 0
     script.write_text(content + "open(VENDOR + 'runner.py')\n")
-    assert scan(skills).returncode == 1
+    assert scan(skills) == 1
 
 
-def test_new_command_without_filename_extension_is_scanned(skills):
+def test_new_command_without_filename_extension_is_scanned(skills, scan):
     command = skills / "beta" / "run"
     command.write_text("#!/bin/sh\nexec ../alpha/scripts/validate.sh\n")
     command.chmod(0o755)
-    assert scan(skills).returncode == 1
+    assert scan(skills) == 1
 
 
-def test_fixture_destination_does_not_hide_real_source_dependency(skills):
+def test_fixture_destination_does_not_hide_real_source_dependency(skills, scan):
     tests = skills / "beta" / "tests"
     tests.mkdir()
     (tests / "copy_inputs.py").write_text(
         'copy("../alpha/scripts/real.py", tmp_path / "alpha/scripts/fake.py")\n')
-    assert scan(skills).returncode == 1
+    assert scan(skills) == 1
