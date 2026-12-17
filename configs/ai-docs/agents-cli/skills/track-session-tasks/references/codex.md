@@ -16,9 +16,12 @@ The tasklist is `<session scratchpad>/tasklist.md`. The CLI resolves it from `CO
     | drop | `python3 $T drop 12` |
     | block | `python3 $T block 12 --by 3,4` |
     | edit | `python3 $T edit 12 --title "Enable advisor calls for workers"` |
+    | progress | `python3 $T progress --done "8 of 12 suites passed (run log path)" --remaining "Four suites remain" --next "Rerun the two timed-out suites"` |
     | list | `python3 $T list` |
     | validate | `python3 $T validate` |
     | path | `python3 $T path` |
+
+The tasklist shows automatic task counts above the checkpoint, so the checkpoint text can focus on the work itself.
 
 - [Instruction] Use `drop` only for a task that should leave no trace, and `cancel` for one decided against.
   - [Why] `drop` deletes the entry and its `Blocked by` links; `cancel` keeps it, and the HUD counts it as done.

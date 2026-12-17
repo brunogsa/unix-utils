@@ -36,6 +36,17 @@ Accept the approved plan or task entries, the running CLI, and the requested sta
 - [Instruction] Mark a task `completed` as soon as its completion condition passes and its commits land, if it has any.
   - [Why] Waiting until batch end makes finished tasks look open while later work proceeds.
 
+## Progress checkpoint
+
+The checkpoint shows verified outcomes with evidence links, remaining work, and the current or next action. Use measured counts and their known totals. Effort estimates need a separate measure.
+
+- [Instruction] **CRITICAL: Refresh the tasklist checkpoint** after a verified milestone, a material change to a blocker or next action, or a status request.
+  - [Why] A task can stay open through several milestones, so its status alone hides how much work remains.
+
+  - [Example] Eight of 12 suites passed (link to run log). Four suites remain. Next, rerun the two that timed out.
+
+## Task categories and execution
+
 - [Instruction] Give every task exactly one category from this list: `Task` (default), `Feature`, `Spike`, `Debt`, `Refactor`, `Scout`, `Harness`, `Side`, `Reminder`.
   - [Why] One shared list keeps the categories other skills filter on identical in both tools.
 

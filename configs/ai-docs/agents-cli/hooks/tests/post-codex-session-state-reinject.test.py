@@ -34,7 +34,7 @@ NOTES_CAP_BYTES = 6000
 
 EDIT_LINE = (
     "Edit it only through: python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/run-tasklist.py"
-    " <add|start|done|cancel|drop|block|edit|list|validate>"
+    " <add|start|done|cancel|drop|block|edit|progress|list|validate>"
 )
 SKILL_LINE = "Load the track-session-tasks skill if you need the tasklist rules."
 NOTES = "## Findings\n\n- The parser rejects CRLF headings (scripts/codex_tasklist.py:43).\n"
@@ -127,6 +127,33 @@ class TestReinjection:
             f"Notes: {notes}\n"
             f"{NOTES}"
         )
+
+    def test_puts_progress_before_open_tasks(self, scratchpad, session_id):
+        tasklist = scratchpad / "tasklist.md"
+        tasklist.write_text(
+            "<!-- tasklist last-id: 1 -->\n\n"
+            "<!-- tasklist progress -->\n"
+            "## Progress\n\n"
+            "**Tasks** 0 completed · 1 in progress · 0 pending · 0 canceled\n\n"
+            "**Verified** [Parser tests](pytest.log) passed\n\n"
+            "**Remaining** Run the integration tests\n\n"
+            "**Next** Test import retries\n"
+            "<!-- /tasklist progress -->\n\n"
+            "### ◼ 1. [#1][Task] Verify imports\n\n"
+            "**Status**: in_progress\n",
+            encoding="utf-8",
+        )
+
+        context = additional_context(run_hook(session_start("compact", session_id)))
+
+        assert (
+            "## Progress\n\n"
+            "**Tasks** 0 completed · 1 in progress · 0 pending · 0 canceled\n\n"
+            "**Verified** [Parser tests](pytest.log) passed\n\n"
+            "**Remaining** Run the integration tests\n\n"
+            "**Next** Test import retries\n\n"
+            "Open tasks:\n#1 [in_progress] [Task] Verify imports\n"
+        ) in context
 
     def test_leaves_out_completed_and_canceled_tasks(self, scratchpad, session_id):
         tasklist = write_deploy_chain(scratchpad)

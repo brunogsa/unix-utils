@@ -17,3 +17,5 @@
 
 - [Instruction] Record smaller work as Sub-Steps in its parent task's description, never as Tasks of their own.
   - [Why] Only work with its own commit earns a Task, so sub-steps stay under the outcome they serve.
+
+Use `TaskUpdate` to record the progress checkpoint alongside the Sub-Steps in the current task's description. On a status request, show the checkpoint with the task states from `TaskList`.

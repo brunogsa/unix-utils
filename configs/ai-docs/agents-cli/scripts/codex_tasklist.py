@@ -1,5 +1,6 @@
 import re
 import subprocess
+from collections import Counter
 from dataclasses import dataclass, replace
 from graphlib import CycleError, TopologicalSorter
 from itertools import pairwise
@@ -64,6 +65,14 @@ MISPLACED_BLOCKED_BY = re.compile(r"^\*\*Blocked by\*\*:", re.MULTILINE)
 # Dropping the highest task must not free its id, so the file
 # records the highest id it ever held.
 LAST_ID_COMMENT = re.compile(r"^<!-- tasklist last-id: (?P<task_id>[0-9]+) -->\n*", re.MULTILINE)
+PROGRESS_START = "<!-- tasklist progress -->\n"
+PROGRESS_END = "\n<!-- /tasklist progress -->"
+PROGRESS_BLOCK = re.compile(
+    re.escape(PROGRESS_START)
+    + r"(?P<summary>## Progress\n\n\*\*Tasks\*\* [^\n]+"
+    + r"(?P<checkpoint>\n\n\*\*Verified\*\* [^\n]+\n\n\*\*Remaining\*\* [^\n]+\n\n\*\*Next\*\* [^\n]+)?)"
+    + re.escape(PROGRESS_END) + r"(?=\n|$)\n{0,2}"
+)
 LABEL_WORD = re.compile(r"[A-Za-z][A-Za-z-]*")
 HEADING_WIDTH = 80
 MAX_OPEN_TASK_IDS = 4
@@ -293,6 +302,54 @@ def with_last_id(markdown, last_id):
     if recorded:
         return markdown[:recorded.start()] + comment + markdown[recorded.end():]
     return comment + markdown
+
+
+def progress_position(markdown):
+    first_section = SECTION_START.search(markdown)
+    preamble_end = first_section.start() if first_section else len(markdown)
+    last_id = LAST_ID_COMMENT.search(markdown, 0, preamble_end)
+    return last_id.end() if last_id else 0
+
+
+def progress_checkpoint(markdown):
+    progress = PROGRESS_BLOCK.match(markdown, progress_position(markdown))
+    return progress["summary"] if progress and progress["checkpoint"] else ""
+
+
+def task_count_summary(markdown):
+    preferred_labels = {
+        DONE_PRIORITY: "completed",
+        IN_PROGRESS_PRIORITY: "in progress",
+        PENDING_PRIORITY: "pending",
+        None: "unknown",
+    }
+    statuses = (
+        "canceled" if (entry["status"] or "").strip().casefold() == "canceled" else preferred_labels[priority]
+        for priority, entry in task_entries(markdown)
+    )
+    counts = Counter(statuses)
+    labels = ["completed", "in progress", "pending", "canceled"]
+    if counts["unknown"]:
+        labels.append("unknown")
+    return " · ".join(f"{counts[label]} {label}" for label in labels)
+
+
+def with_tasklist_progress(markdown, *, checkpoint=None):
+    start = progress_position(markdown)
+    previous = PROGRESS_BLOCK.match(markdown, start)
+    if checkpoint is None and previous:
+        checkpoint = previous["checkpoint"]
+    end = previous.end() if previous else start
+    summary = f"## Progress\n\n**Tasks** {task_count_summary(markdown)}"
+    progress = f"{PROGRESS_START}{summary}{checkpoint or ''}{PROGRESS_END}\n\n"
+    return markdown[:start] + progress + markdown[end:]
+
+
+def format_progress_checkpoint(*, done, remaining, next_action):
+    verified = checked_line(done, "done")
+    left = checked_line(remaining, "remaining")
+    following = checked_line(next_action, "next")
+    return f"\n\n**Verified** {verified}\n\n**Remaining** {left}\n\n**Next** {following}"
 
 
 def block_index(segments, task_id):

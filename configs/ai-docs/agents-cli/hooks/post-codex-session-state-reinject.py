@@ -34,10 +34,10 @@ from lib.lib_modules import load_lib_module
 
 if TYPE_CHECKING:
     from ..scripts.codex_scratchpad import reuse_legacy_scratchpad, scratchpad_path
-    from ..scripts.codex_tasklist import task_rows
+    from ..scripts.codex_tasklist import progress_checkpoint, task_rows
 else:
     from codex_scratchpad import reuse_legacy_scratchpad, scratchpad_path
-    from codex_tasklist import task_rows
+    from codex_tasklist import progress_checkpoint, task_rows
 
 trusted_scratchpad = load_lib_module("trusted_scratchpad")
 
@@ -45,9 +45,10 @@ THREAD_ID_ENV = "CODEX_THREAD_ID"
 HEADER = "This session's tasklist and notes, re-read from its Codex scratchpad."
 EDIT_LINE = (
     "Edit it only through: python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/run-tasklist.py"
-    " <add|start|done|cancel|drop|block|edit|list|validate>"
+    " <add|start|done|cancel|drop|block|edit|progress|list|validate>"
 )
 SKILL_LINE = "Load the track-session-tasks skill if you need the tasklist rules."
+PROGRESS_LINE_LIMIT = 2000
 
 
 def session_id_from_stdin(stdin, environ):
@@ -61,10 +62,22 @@ def note_skipped(path, reason):
     print(f"post-codex-session-state-reinject: skipped {path}: {reason}", file=sys.stderr)
 
 
+def progress_section(markdown):
+    checkpoint = progress_checkpoint(markdown)
+    if not checkpoint:
+        return ""
+    lines = (
+        line if len(line) <= PROGRESS_LINE_LIMIT else line[:PROGRESS_LINE_LIMIT] + "…"
+        for line in checkpoint.split("\n")
+    )
+    return "\n".join(lines) + "\n\n"
+
+
 def tasklist_section(path, markdown):
-    rows = task_rows(markdown.decode("utf-8"), open_only=True)
+    text = markdown.decode("utf-8")
+    rows = task_rows(text, open_only=True)
     open_tasks = "Open tasks:\n" + "".join(f"{row}\n" for row in rows) if rows else "Open tasks: none\n"
-    return f"Tasklist: {path}\n{open_tasks}{EDIT_LINE}\n{SKILL_LINE}\n"
+    return f"Tasklist: {path}\n{progress_section(text)}{open_tasks}{EDIT_LINE}\n{SKILL_LINE}\n"
 
 
 def session_state(scratchpad):

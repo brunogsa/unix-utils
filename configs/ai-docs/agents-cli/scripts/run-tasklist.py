@@ -36,12 +36,14 @@ from codex_tasklist import (
     add_task,
     drop_task,
     edit_title,
+    format_progress_checkpoint,
     set_blocked_by,
     set_status,
     task_blocks,
     task_rows,
     tasklist_segments,
     validate,
+    with_tasklist_progress,
 )
 
 THREAD_ID_ENV = "CODEX_THREAD_ID"
@@ -72,6 +74,11 @@ def parse_args(argv):
     edit = commands.add_parser("edit", help="replace a task's title")
     edit.add_argument("id")
     edit.add_argument("--title", required=True)
+
+    progress = commands.add_parser("progress", help="record verified work, remaining work, and the next action")
+    progress.add_argument("--done", required=True)
+    progress.add_argument("--remaining", required=True)
+    progress.add_argument("--next", required=True, dest="next_action")
 
     listing = commands.add_parser("list", help="print every task in creation order")
     listing.add_argument("--open", action="store_true", help="leave out completed and canceled tasks")
@@ -116,6 +123,14 @@ def changed_markdown(args, markdown):
     return edit_title(markdown, args.id, args.title), None
 
 
+def updated_tasklist(args, markdown):
+    if args.command == "progress":
+        checkpoint = format_progress_checkpoint(done=args.done, remaining=args.remaining, next_action=args.next_action)
+        return with_tasklist_progress(markdown, checkpoint=checkpoint), None
+    updated, headline = changed_markdown(args, markdown)
+    return with_tasklist_progress(updated), headline
+
+
 def write_atomically(path, text):
     with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as temporary:
         temporary.write(text)
@@ -132,7 +147,7 @@ def apply_change(args, path):
     with open(f"{path}.lock", "a", encoding="utf-8") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         markdown = path.read_text(encoding="utf-8") if path.is_file() else ""
-        updated, headline = changed_markdown(args, markdown)
+        updated, headline = updated_tasklist(args, markdown)
         write_atomically(path, updated)
     return updated, headline
 

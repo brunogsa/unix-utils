@@ -66,6 +66,10 @@ class TestAdd:
         assert completed.returncode == 0, completed.stderr
         assert tasklist.read_text(encoding="utf-8") == (
             "<!-- tasklist last-id: 1 -->\n\n"
+            "<!-- tasklist progress -->\n"
+            "## Progress\n\n"
+            "**Tasks** 0 completed · 0 in progress · 1 pending · 0 canceled\n"
+            "<!-- /tasklist progress -->\n\n"
             "### 1. [#1][Harness][Important] Own the tasklist format\n\n"
             "**Status**: pending\n\n"
             "Completion: the CLI writes every entry\n"
@@ -283,6 +287,88 @@ class TestFileResolution:
         assert completed.stdout == ""
         assert len(completed.stderr.splitlines()) == 1
         assert "CODEX_THREAD_ID" in completed.stderr
+
+
+class TestProgress:
+    def test_should_count_legacy_states_on_mutation_and_keep_the_task_body(self, tmp_path):
+        tasklist = tmp_path / "tasklist.md"
+        tasklist.write_text(
+            "<!-- tasklist last-id: 8 -->\n\n"
+            "## Notes\n\nReview whenever the test suite passes.\n\n"
+            "### 1. [Task] Prepare reports\n\n**Status**: done\n\n"
+            "### 2. [Task] Review reports\n\n**Status**: CANCELED\n\n"
+            "### 3. [Task] Send reports\n\n**Status**: in progress\n\n"
+            "### 4. [Task] Archive reports\n\nSee [notes](notes.md).\n\n"
+            "### 5. [Task] Audit reports\n\n**Status**: waiting\n",
+            encoding="utf-8",
+        )
+
+        _add(tasklist, "Organize reports")
+
+        saved = tasklist.read_text(encoding="utf-8")
+        assert saved.startswith("<!-- tasklist last-id: 9 -->\n\n<!-- tasklist progress -->\n## Progress\n")
+        assert "**Tasks** 1 completed · 1 in progress · 2 pending · 1 canceled · 1 unknown" in saved
+        assert "## Notes\n\nReview whenever the test suite passes.\n" in saved
+        assert "### 4. [Task] Archive reports\n\nSee [notes](notes.md).\n" in saved
+
+    def test_should_preserve_the_checkpoint_and_refresh_counts_across_mutations(self, tmp_path):
+        tasklist = tmp_path / "tasklist.md"
+        _add(tasklist, "Build the parser", "--completion", "Parser accepts imports")
+        _add(tasklist, "Run the tests")
+
+        saved_checkpoint = _run(
+            tasklist, "progress", "--done", "Parser cases passed in [pytest](pytest.log)",
+            "--remaining", "Review and publish the report", "--next", "Run the integration test",
+        )
+        assert saved_checkpoint.returncode == 0, saved_checkpoint.stderr
+        _add(tasklist, "Publish the first draft")
+        for command in [("start", "2"), ("done", "1"), ("edit", "2", "--title", "Verify imports"),
+                        ("cancel", "3"), ("drop", "3")]:
+            result = _run(tasklist, *command)
+            assert result.returncode == 0, result.stderr
+
+        saved = tasklist.read_text(encoding="utf-8")
+        assert saved.count("## Progress\n") == 1
+        assert "**Tasks** 1 completed · 1 in progress · 0 pending · 0 canceled" in saved
+        assert "**Verified** Parser cases passed in [pytest](pytest.log)" in saved
+        assert "**Remaining** Review and publish the report" in saved
+        assert "**Next** Run the integration test" in saved
+        assert "Completion: Parser accepts imports" in saved
+        assert "### ◼ 2. [#2][Task] Verify imports" in saved
+
+        updated = _run(
+            tasklist, "progress", "--done", "Integration test passed",
+            "--remaining", "Publish the report", "--next", "Upload the report",
+        )
+        assert updated.returncode == 0, updated.stderr
+        revised = tasklist.read_text(encoding="utf-8")
+        assert revised.count("## Progress\n") == 1
+        assert "**Verified** Integration test passed" in revised
+        assert "Parser cases passed" not in revised
+
+    @pytest.mark.parametrize(
+        ("field", "value", "message"),
+        [
+            ("done", "first\nsecond", "must fit on one line"),
+            ("remaining", "first\rsecond", "must fit on one line"),
+            ("next", "   ", "must not be empty"),
+        ],
+    )
+    def test_should_reject_invalid_checkpoint_fields_without_changing_the_tasklist(
+        self, tmp_path, field, value, message,
+    ):
+        tasklist = tmp_path / "tasklist.md"
+        _add(tasklist, "Build the parser")
+        before = tasklist.read_text(encoding="utf-8")
+        fields = {"done": "Parser passed", "remaining": "Documentation", "next": "Write the example"}
+        fields[field] = value
+        flags = [argument for name, text in fields.items() for argument in (f"--{name}", text)]
+
+        result = _run(tasklist, "progress", *flags)
+
+        assert result.returncode == 2
+        assert message in result.stderr
+        assert tasklist.read_text(encoding="utf-8") == before
 
 
 class TestAtomicWrite:
