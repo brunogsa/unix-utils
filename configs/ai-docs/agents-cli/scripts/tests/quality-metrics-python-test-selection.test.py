@@ -10,6 +10,7 @@ SCRIPTS = TESTS.parent
 sys.path.insert(0, str(SCRIPTS))
 
 from quality_metrics.mutation_python import measure_python_mutation
+from quality_metrics import python_test_selection
 from quality_metrics.python_test_selection import ImportedFile, copy_into_mutants, imported_file
 
 
@@ -42,6 +43,33 @@ def test_selects_only_tests_that_load_the_module_at_its_mutation_import_root(scr
     test_texts[selected] = accepted
 
     assert imported_file(f"tools/{script}", test_texts) == ImportedFile(Path("tools"), [selected])
+
+
+@pytest.mark.parametrize(("source", "broken_test"), [
+    pytest.param(
+        "tools/metrics/measure.py",
+        "from metrics import measure\nparameters = (",
+        id="incomplete package import suite",
+    ),
+    pytest.param(
+        "tools/measure-files.py",
+        'runpy.run_path("measure-files.py", run_name="measure-files"',
+        id="incomplete script loader suite",
+    ),
+])
+def test_does_not_select_an_unparseable_suite_as_mutation_evidence(source, broken_test):
+    assert imported_file(source, {"tools/tests/test_measure.py": broken_test}) is None
+
+
+def test_does_not_select_a_source_whose_name_cannot_be_loaded_as_a_module():
+    assert imported_file("tools/measure.files.py", {"tools/tests/test_measure.py": "import measure.files"}) is None
+
+
+def test_finds_checkout_assets_when_loaded_from_a_mutation_copy(tmp_path, monkeypatch):
+    mirrored_source = tmp_path / "mutants" / "quality_metrics" / "python_test_selection.py"
+    monkeypatch.setattr(python_test_selection, "__file__", str(mirrored_source))
+
+    assert python_test_selection.checkout_scripts_dir() == tmp_path
 
 
 def test_leaves_a_hyphenated_script_with_only_subprocess_tests_uncovered(tmp_path):
