@@ -158,6 +158,54 @@ def test_recovers_explicit_skill_loads_from_tagged_rollout_items(tmp_path):
     assert row["by_skill_marginal"]["usage-audit"]["dedicated_cost"] == row["total"]
 
 
+def test_does_not_attribute_mistyped_or_incomplete_skill_instructions(tmp_path):
+    sessions = tmp_path / "sessions"
+    start = DAY + "T13:00:00"
+    instruction = "<skill>\n<name>usage-audit</name>\n<path>/skills/usage-audit/SKILL.md</path>\n"
+    content = [
+        {"type": "output_text", "text": instruction + "</skill>"},
+        {"type": "input_text", "text": instruction},
+    ]
+    write_rollout(sessions, "main", [
+        record(start, "session_meta", id="main"),
+        record(start, "turn_context", turn_id="turn", model="gpt-6.2-sol"),
+        record(start, "response_item", type="message", role="user", content=content,
+               internal_chat_message_metadata_passthrough={
+                   "turn_id": "turn",
+                   "content_item_kinds": ["skills.selected_skill_instructions"] * len(content),
+               }),
+        response(start, "first", total=19, cumulative=19),
+    ])
+
+    assert "usage-audit" not in read_days(sessions)[DAY]["by_skill"]
+
+
+def test_attributes_a_direct_shell_skill_read_only_with_parseable_arguments(tmp_path):
+    sessions = tmp_path / "sessions"
+    start = DAY + "T13:00:00"
+    read = DAY + "T13:01:00"
+    output = "---\nname: review\ndescription: Review code\n---\n"
+    write_rollout(sessions, "main", [
+        record(start, "session_meta", id="main"),
+        record(start, "turn_context", turn_id="turn", model="gpt-6.2-sol"),
+        record(start, "response_item", type="function_call", name="exec_command",
+               call_id="invalid-json", arguments='{"cmd":'),
+        record(start, "response_item", type="function_call_output", call_id="invalid-json", output=output),
+        record(start, "response_item", type="custom_tool_call", name="exec", call_id="invalid-escape",
+               input=r'text(await tools.exec_command({cmd:"cat skills/review/SKILL.md\q"}))'),
+        record(start, "response_item", type="custom_tool_call_output", call_id="invalid-escape", output=output),
+        response(start, "before-read", total=19, cumulative=19),
+        record(read, "response_item", type="function_call", name="exec_command", call_id="read",
+               arguments=json.dumps({"cmd": "cat skills/review/SKILL.md"})),
+        record(read, "response_item", type="function_call_output", call_id="read", output=output),
+        response(read, "after-read", total=31, cumulative=50),
+    ])
+
+    attribution = read_days(sessions)[DAY]["by_skill"]["review"]
+    assert attribution["invocations"] == 1
+    assert attribution["cost"] == 0.000750
+
+
 def test_attributes_only_usage_after_a_confirmed_skill_read_in_the_same_turn(tmp_path):
     sessions = tmp_path / "sessions"
     start = DAY + "T13:00:00"
