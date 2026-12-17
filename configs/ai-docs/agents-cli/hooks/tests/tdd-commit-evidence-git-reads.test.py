@@ -195,6 +195,33 @@ def test_read_refuses_a_repository_with_program_configuration(git_reads, monkeyp
     assert git_reads.runs_only_hook_free_reads("git log", str(tmp_path)) is False
 
 
+@pytest.mark.parametrize(
+    ("config", "is_safe"),
+    [
+        (CompletedProcess([], 0, "user.name\nTest User\0"), True),
+        (CompletedProcess([], 0, "alias.log\nshow\0"), False),
+        (CompletedProcess([], 0, "core.pager\ncat\0"), False),
+        (CompletedProcess([], 128, ""), False),
+    ],
+)
+def test_reads_in_another_repository_check_its_configuration(git_reads, monkeypatch, tmp_path, config, is_safe):
+    repo = tmp_path / "project"
+    (repo / ".git" / "hooks").mkdir(parents=True)
+
+    def run(directory, *arguments):
+        assert directory == str(repo)
+        return {
+            ("config", "-z", "--get-regexp", "."): config,
+            ("rev-parse", "--git-path", "hooks"): CompletedProcess(arguments, 0, ".git/hooks\n"),
+            ("rev-parse", "--git-common-dir"): CompletedProcess(arguments, 0, ".git\n"),
+        }[arguments]
+
+    monkeypatch.setattr(git_reads, "run_git", run)
+
+    assert git_reads.is_no_commit_call("git -C project log", len("git"), str(tmp_path)) is is_safe
+    assert git_reads.is_no_commit_call("git -C project add file.py", len("git"), str(tmp_path)) is False
+
+
 def test_submodule_metadata_must_be_under_its_superprojects_git_directory(git_reads, monkeypatch, tmp_path):
     superproject = tmp_path / "project"
     submodule = superproject / "child"
