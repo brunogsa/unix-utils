@@ -117,7 +117,11 @@ def list_gates(docs):
         doc_gate(GATE, "plan", "check-files-union.py", plan, [script("check-files-union.py"), plan]),
         doc_gate(GATE, "plan", "check-ac-task-consistency.py", plan, [script("check-ac-task-consistency.py"), plan]),
         doc_gate(
-            GATE, "plan+spec", "check-ac-coverage.py", plan and spec, [script("check-ac-coverage.py"), plan, spec]
+            GATE,
+            "plan+spec" if spec else "plan",
+            "check-ac-coverage.py",
+            plan,
+            [script("check-ac-coverage.py"), plan, *([spec] if spec else [])],
         ),
         doc_gate(GATE, "spec", "check-coverage-checklists.py", spec, [script("check-coverage-checklists.py"), spec]),
         doc_gate(GATE, "spec", "check-ac-item-coverage.py", spec, [script("check-ac-item-coverage.py"), spec]),
