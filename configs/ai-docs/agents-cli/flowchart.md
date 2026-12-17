@@ -1361,7 +1361,7 @@ flowchart TB
     n1["set-issue-priority"]
     n2["jira-cli"]
     n3["brag"]
-    n4["slack-format"]
+    n4["slack-standards"]
     n1 -->|"Read and update Jira issues"| n2
     n3 -->|"Fetch ticket context for the achievements"| n2
 ```

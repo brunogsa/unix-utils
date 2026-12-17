@@ -33,6 +33,7 @@ STANDARDS_SUBTOTAL_EXCLUDED = (
     "glossary-standards",
     "plan-standards",
     "spec-standards",
+    "slack-standards",
 )
 EXCLUDED_LABEL = " ".join(STANDARDS_SUBTOTAL_EXCLUDED)
 

@@ -17,7 +17,7 @@ MISSING_BUDGET_SECTION = r"^## \*-standards skills with no `instructions-budget`
 OVER_BUDGET_SECTION = r"^## Skills over their `instructions-budget`"
 EXCLUDED = (
     "skill-standards agent-standards agents-md-standards glossary-standards"
-    " plan-standards spec-standards"
+    " plan-standards spec-standards slack-standards"
 )
 INSTRUCTION_PAIR = (
     "- [Instruction] Never bundle unrelated changes into one commit.\n"

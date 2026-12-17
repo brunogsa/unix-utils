@@ -56,7 +56,7 @@ Density covers CLAUDE.md, every `SKILL.md`, `references/*.md`, `assets/*.md` and
 
 The cross-file [Instruction] sum and CRITICAL ratio depend on the marker convention defined in `~/.claude/CLAUDE.md` → "Counting conventions". The script counts [Instruction] markers with `grep`/`awk`, no LLM judgment.
 
-Six specialized skills use individual budgets outside the shared 200-instruction totals: `skill-standards`, `agent-standards`, `agents-md-standards`, `glossary-standards`, `plan-standards`, and `spec-standards`.
+Seven specialized skills use individual budgets outside the shared 200-instruction totals: `skill-standards`, `agent-standards`, `agents-md-standards`, `glossary-standards`, `plan-standards`, `spec-standards`, and `slack-standards`.
 
 A CLAUDE.md or *-standards skill with zero [Instruction] markers fails the check.
 
