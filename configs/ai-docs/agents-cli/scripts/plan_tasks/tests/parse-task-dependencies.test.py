@@ -20,6 +20,23 @@ def run_script(tmp_path, *args):
     return support.run_cli(tmp_path, "parse-task-dependencies.py", *args)
 
 
+class TestAppendixTaskBreakdown:
+    def test_should_read_task_entries_from_a_task_breakdown_under_the_appendix_heading(self, tmp_path):
+        path = tmp_path / "appendix.md"
+        path.write_text(
+            "## PR Breakdown\n\n### PR-1. Slice\n\n**Tasks**: [Task 1], [Task 2]\n\n"
+            "# Appendix\n\n## Task Breakdown\n\n"
+            "### 1. First task\n\n**Depends on**:\n- none\n\n"
+            "### 2. Second task\n\n**Depends on**:\n- Task 1\n",
+            encoding="utf-8",
+        )
+
+        result = run_script(tmp_path, path)
+
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.rstrip("\n") == "Task 1\t\nTask 2\tTask 1"
+
+
 class TestEdges:
     def test_should_print_one_edge_line_per_task_for_none_and_task_bullets(self, tmp_path):
         plan = write_plan(tmp_path, "edges", """\

@@ -3,7 +3,7 @@ import os
 import sys
 
 USAGE = "usage: check-files-union.py <plan-file>"
-TASK_DETAILS = "Task Details"
+TASK_DETAILS = "Task Breakdown"
 FILES_UNION = "Files to Create or Modify"
 FILES_BLOCK_LABEL = "**Files (logical order)**:"
 NOT_APPLICABLE_ROW = "- N/A"
@@ -48,7 +48,7 @@ class FileEntries:
 def read_file_entries(lines):
     """Collect the first backtick span of each '- ' row under
     '## Files to Create or Modify', and of each '- ' row in a
-    Task Details '**Files (logical order)**:' block. A blank
+    Task Breakdown '**Files (logical order)**:' block. A blank
     line keeps the block open; any other line ends it."""
     entries = FileEntries()
     current_h2, in_files_block = "", False
@@ -93,7 +93,7 @@ def write_stderr_lines(lines):
 def print_help():
     print("""Usage: check-files-union.py <plan-file>
 
-Checks that every path a plan's '## Task Details' lists under a
+Checks that every path a plan's appendix '## Task Breakdown' lists under a
 '**Files (logical order)**:' block also appears in its
 '## Files to Create or Modify' union. Each '- ' row's first backtick
 span is its path; a '- N/A' row lists none.

@@ -37,6 +37,17 @@ APPENDIX_TEMPLATE_BODY = """# Plan: [Title]
 ## Technical Decisions"""
 
 
+NEW_SHAPE_TEMPLATE_BODY = """# Plan: [Title]
+
+## Technical Approach
+
+## Testable Acceptance Criteria
+
+# Appendix
+
+## Task Breakdown"""
+
+
 def run_checker(tmp_path, *paths):
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
@@ -193,6 +204,22 @@ CASES = [
         "## Threat Model\n\n## Task Breakdown",
         0,
         None,
+    ),
+    (
+        "it_should_pass_a_plan_fixture_with_no_test_design_verification_or_verification_per_tac_section",
+        NEW_SHAPE_TEMPLATE_BODY,
+        "# Plan: Parallel sessions\n\n## Technical Approach\n\n## Testable Acceptance Criteria\n\n"
+        "# Appendix\n\n## Task Breakdown\n\n### 1. Wire the gate",
+        0,
+        None,
+    ),
+    (
+        "it_should_fail_a_plan_that_keeps_task_breakdown_above_the_appendix_line",
+        NEW_SHAPE_TEMPLATE_BODY,
+        "# Plan: Parallel sessions\n\n## Technical Approach\n\n## Testable Acceptance Criteria\n\n"
+        "## Task Breakdown\n\n### 1. Wire the gate\n\n# Appendix",
+        1,
+        "## Task Breakdown is in the body but the template places it in the appendix",
     ),
 ]
 

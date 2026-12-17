@@ -26,7 +26,7 @@ def run_checker(tmp_path, *args):
 def write_plan(tmp_path, details, union):
     path = tmp_path / "plan.md"
     path.write_text(
-        f"## Task Details\n\n{details}\n\n## Files to Create or Modify\n\n{union}\n\n"
+        f"# Appendix\n\n## Task Breakdown\n\n{details}\n\n## Files to Create or Modify\n\n{union}\n\n"
         "## Next Section\n\n- `not/in/union.txt`\n"
     )
     return path
@@ -64,13 +64,25 @@ def test_should_exit_two_when_the_plan_file_is_missing_or_arg_count_is_wrong(tmp
     assert run_checker(tmp_path, tmp_path / "nope.md").returncode == 2
 
 
-def test_should_exit_two_when_the_plan_has_no_task_details_section(tmp_path):
+def test_should_check_the_files_each_appendix_task_breakdown_entry_lists_against_the_files_union(tmp_path):
+    details = (
+        "### 1. First\n\n**Brief Description**: slice\n\n**Files (logical order)**:\n- `a/one.sh`\n\n"
+        "**Commits (sketch, minimum)**:\n- `unix-utils` - `fix(a): one`\n\n"
+        "### 2. Second\n\n**Files (logical order)**:\n- `b/two.sh`"
+    )
+    result = run_checker(tmp_path, write_plan(tmp_path, details, "- `a/one.sh`"))
+    assert result.returncode == 1
+    assert "missing from files union: b/two.sh" in result.stderr
+    assert "unix-utils" not in result.stderr
+
+
+def test_should_exit_two_when_the_plan_has_no_task_breakdown_section(tmp_path):
     result = run_checker(tmp_path, write_raw(tmp_path, "## Files to Create or Modify\n\n- `a/one.sh`\n"))
     assert result.returncode == 2
 
 
 def test_should_exit_two_when_the_plan_has_no_files_union_section(tmp_path):
-    result = run_checker(tmp_path, write_raw(tmp_path, "## Task Details\n\n**Files (logical order)**:\n- `a/one.sh`\n"))
+    result = run_checker(tmp_path, write_raw(tmp_path, "## Task Breakdown\n\n**Files (logical order)**:\n- `a/one.sh`\n"))
     assert result.returncode == 2
 
 
