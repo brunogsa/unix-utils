@@ -11,11 +11,12 @@ from pathlib import Path
 
 import pytest
 
-AGENTS_CLI = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(AGENTS_CLI / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from plan_tasks import criterion_grammar as grammar
+from quality_metrics.python_test_selection import checkout_scripts_dir
 
+AGENTS_CLI = checkout_scripts_dir().parent
 CRITERIA_SECTION = "Testable Acceptance Criteria"
 SHARED_PARTS = ("title", "scenario", "proofs")
 TEMPLATES = {
