@@ -1,21 +1,16 @@
-"""Blackbox CLI tests for classify-conversion.py.
-
-Every fixture is a throwaway script this file writes under
-tmp_path - never a real repo file - so a case stays green
-independent of anything else in the repo.
-
-Usage:
-  ./run-tests.py <this file>
-"""
-
+import importlib.util
 import json
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 from pathlib import Path
 
-SCRIPT = Path(__file__).parent.parent / "classify-conversion.py"
+SCRIPTS = Path(__file__).resolve().parents[1]
+CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
+SCRIPT = SCRIPTS / "classify-conversion.py"
 
 LINE_CAP = 128
 
@@ -41,10 +36,14 @@ def _script_with_line_count(tmp_path, name, line_count, body_lines=()):
 
 
 def _run(*args):
-    return subprocess.run(
-        [sys.executable, str(SCRIPT), *[str(a) for a in args]],
-        capture_output=True, text=True,
-    )
+    spec = importlib.util.spec_from_file_location("classify-conversion", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    classifier = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(classifier)
+    arguments = list(map(str, args))
+    with redirect_stdout(StringIO()) as stdout, redirect_stderr(StringIO()) as stderr:
+        status = classifier.main(arguments)
+    return subprocess.CompletedProcess(arguments, status, stdout.getvalue(), stderr.getvalue())
 
 
 def _single_result(result):
@@ -109,7 +108,11 @@ class TestClassifyConversionHappy(_TempDirTestCase):
         script = _write_script(tmp_path, "short-glue.sh", [
             "#!/usr/bin/env bash", "echo hello",
         ])
-        payload = _single_result(_run(script))
+        result = subprocess.run(
+            [sys.executable, str(CHECKOUT_SCRIPTS / SCRIPT.name), str(script)],
+            capture_output=True, text=True,
+        )
+        payload = _single_result(result)
         self.assertEqual(payload["verdict"], "stays-sh")
         self.assertIsNone(payload["target_language"])
 
