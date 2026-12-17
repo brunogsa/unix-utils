@@ -777,21 +777,30 @@ def fixed_python_estimate(test_seconds, mutants):
 
 @pytest.fixture
 def discount_forecast():
-    rows = [
-        {"mutant": "price.x_discount__mutmut_1", "test_seconds": 4.0},
-        {"mutant": "price.x_discount__mutmut_2", "test_seconds": None},
-    ]
+    return discount_forecast_result([
+        discount_forecast_row(1, 4.0, discount_diff(PRICE_SOURCE.replace("total - 10", "total + 10"))),
+        discount_forecast_row(2, None, discount_diff(PRICE_SOURCE.replace("total - 10", "total - 11"))),
+    ])
+
+
+def discount_diff(mutated_source):
+    return "\n".join(unified_diff(
+        PRICE_SOURCE.splitlines(), mutated_source.splitlines(), fromfile="price.py", tofile="price.py", lineterm="",
+    ))
+
+
+def discount_forecast_row(number, seconds, diff):
+    return {"mutant": f"price.x_discount__mutmut_{number}", "test_seconds": seconds, "path": "price.py", "diff": diff}
+
+
+def discount_forecast_result(rows):
     return DeadlineResult(killed=False, returncode=0, stdout=json.dumps(rows))
 
 
 def discount_readback(variants):
     rows = []
     for mutant, status, replacement in variants:
-        diff = "".join(unified_diff(
-            PRICE_SOURCE.splitlines(keepends=True),
-            PRICE_SOURCE.replace("        return total - 10", replacement).splitlines(keepends=True),
-            fromfile="price.py", tofile="price.py",
-        ))
+        diff = discount_diff(PRICE_SOURCE.replace("        return total - 10", replacement))
         rows.append(["x_discount", status, diff, mutant])
     rows.append(["x_discount", None, None])
     return DeadlineResult(killed=False, returncode=0, stdout="\n".join(map(json.dumps, rows)) + "\n")
@@ -808,7 +817,7 @@ def native_mutation_budget(tmp_path, monkeypatch):
     monkeypatch.setattr(mutation_budget, "time", clock)
     calls = []
 
-    def measure(seconds, forecast, readback=None):
+    def measure(seconds, forecast, readback=None, *, changed_line=3):
         def run(command, deadline, cwd, env):
             args = command[command.index("--") + 1:]
             folder = Path(cwd)
@@ -822,7 +831,7 @@ def native_mutation_budget(tmp_path, monkeypatch):
             return readback or no_mutmut_read(*args)
 
         return measure_python_mutation(
-            tmp_path, {"checkout/price.py": [(3, 3)]}, 100 + seconds,
+            tmp_path, {"checkout/price.py": [(changed_line, changed_line)]}, 100 + seconds,
             MutmutTools(run=run, clock=clock.monotonic, read=read),
             budget=MutationBudget(seconds, None),
         )
@@ -857,7 +866,8 @@ class TestNativeMutmutBudget:
         assert result["asks"] == []
         if admitted:
             run_args, _, run_folder, run_sources, run_tests = calls[1]
-            assert run_args == ["mutmut", "run", "price.x_discount__mutmut_*"]
+            assert run_args[:2] == ["mutmut", "run"]
+            assert set(run_args[2:]) == {"price.x_discount__mutmut_1", "price.x_discount__mutmut_2"}
             assert (run_folder, run_sources, run_tests) == (root, sources, tests)
             assert result["mutation_summary"] == {"killed": 1, "survived": 1, "not_run_ranges": 0}
         else:
@@ -867,6 +877,58 @@ class TestNativeMutmutBudget:
                 "checkout/price.py", 3, 1, 0,
             )
         assert all(deadline <= 100 + seconds for _, deadline, *_ in calls)
+
+    def test_dispatches_only_mutants_on_changed_lines_within_the_budget(self, native_mutation_budget):
+        root, measure, calls = native_mutation_budget
+        (root / "price.py").write_text("DEFAULT_THRESHOLD = 100\n\n" + PRICE_SOURCE)
+        forecast = discount_forecast_result([
+            discount_forecast_row(1, 4.0, discount_diff(PRICE_SOURCE.replace("total - 10", "total + 10"))),
+            discount_forecast_row(2, 4.0, discount_diff(PRICE_SOURCE.replace("total > 100", "total > 101"))),
+        ])
+        readback = discount_readback([("price.x_discount__mutmut_1", "killed", "        return total + 10")])
+
+        result = measure(6, forecast, readback, changed_line=5)
+
+        assert len(result["mutation_estimates"]) == 1
+        [estimate] = result["mutation_estimates"]
+        assert (estimate["mutants"], estimate["estimate_seconds"], estimate["ran"]) == (1, 4.0, True)
+        assert len(calls) == 2
+        assert calls[1][0] == ["mutmut", "run", "price.x_discount__mutmut_1"]
+        assert result["mutation_summary"] == {"killed": 1, "survived": 0, "not_run_ranges": 0}
+        assert result["asks"] == []
+
+    @pytest.mark.parametrize(
+        "mutated_source", [PRICE_SOURCE.replace("total > 100", "total > 101"), PRICE_SOURCE],
+        ids=["outside-changed-line", "identical"],
+    )
+    def test_skips_mutation_when_every_diff_leaves_the_changed_line_intact(self, native_mutation_budget, mutated_source):
+        _, measure, calls = native_mutation_budget
+        forecast = discount_forecast_result([discount_forecast_row(1, 4.0, discount_diff(mutated_source))])
+
+        result = measure(6, forecast)
+
+        assert len(calls) == 1
+        assert result["mutation_summary"] == {"killed": 0, "survived": 0, "not_run_ranges": 0}
+        assert result["asks"] == []
+
+    @pytest.mark.parametrize("forecast_fields", [
+        {"path": "price.py"},
+        {"path": "price.py", "diff": "--- price.py\n+++ price.py\n@@ invalid @@\n-    return total"},
+    ], ids=["missing-diff", "malformed-hunk"])
+    def test_fails_the_file_when_a_forecast_mutant_cannot_be_mapped(self, native_mutation_budget, forecast_fields):
+        _, measure, calls = native_mutation_budget
+        forecast = discount_forecast_result([
+            {"mutant": "price.x_discount__mutmut_1", "test_seconds": 4.0, **forecast_fields},
+        ])
+
+        result = measure(6, forecast)
+
+        assert len(calls) == 1
+        assert len(result["surviving_mutants"]) == 1
+        [record] = result["surviving_mutants"]
+        assert (record["file"], record["line"], record["value"], record["limit"], record["pessimistic"]) == (
+            "checkout/price.py", 3, 1, 0, True,
+        )
 
     @pytest.mark.parametrize(
         "returned_variants", [(), (1,), (1, 3), (1, 2, 3)], ids=["none", "partial", "substituted", "extra"],
@@ -899,7 +961,10 @@ class TestNativeMutmutBudget:
 
     @pytest.mark.parametrize("forecast", [
         DeadlineResult(killed=False, returncode=1, stderr="mutmut could not collect test timings"),
-        DeadlineResult(killed=False, returncode=0, stdout='[{"mutant":"price.x_discount__mutmut_1"}]'),
+        discount_forecast_result([{
+            "mutant": "price.x_discount__mutmut_1", "path": "price.py",
+            "diff": discount_diff(PRICE_SOURCE.replace("total - 10", "total + 10")),
+        }]),
     ], ids=["preflight-exit", "missing-test-time"])
     def test_fails_the_python_file_when_test_time_cannot_be_forecast(self, native_mutation_budget, forecast):
         _, measure, calls = native_mutation_budget

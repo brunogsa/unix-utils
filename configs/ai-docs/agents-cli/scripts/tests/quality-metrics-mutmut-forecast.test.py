@@ -17,9 +17,9 @@ from quality_metrics.mutmut_forecast import main
 def mutmut_inventory(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
 
-    def install(*, mutant_ids, tests_by_function, duration_by_test):
+    def install(*, mutant_ids, tests_by_function, duration_by_test, diffs=None):
         state = SimpleNamespace(tests_by_mangled_function_name={}, duration_by_test=defaultdict(float))
-        data = SimpleNamespace(exit_code_by_key={})
+        data = SimpleNamespace(path=Path("shop/checkout.py"), exit_code_by_key={})
 
         def create_mutants(max_children):
             data.exit_code_by_key.update(dict.fromkeys(mutant_ids))
@@ -36,6 +36,10 @@ def mutmut_inventory(monkeypatch, tmp_path):
                 if not mutant_names or any(fnmatch(key, pattern) for pattern in mutant_names)
             ]
             return selected, {"shop/checkout.py": data}
+
+        def get_diff_for_mutant(mutant, *, path):
+            assert Path(path) == data.path
+            return (diffs or {}).get(mutant, "")
 
         vendor = SimpleNamespace(
             CatchOutput=lambda **kwargs: nullcontext(),
@@ -55,6 +59,9 @@ def mutmut_inventory(monkeypatch, tmp_path):
         )
         monkeypatch.setitem(sys.modules, "mutmut", SimpleNamespace(__main__=vendor, __path__=[]))
         monkeypatch.setitem(sys.modules, "mutmut.__main__", vendor)
+        monkeypatch.setitem(
+            sys.modules, "mutmut.mutation.diff_apply", SimpleNamespace(get_diff_for_mutant=get_diff_for_mutant),
+        )
 
     return install
 
@@ -62,6 +69,10 @@ def mutmut_inventory(monkeypatch, tmp_path):
 def test_forecasts_selected_variants_using_only_the_tests_mutmut_assigns_to_them(
     mutmut_inventory, capsys
 ):
+    diff = "\n".join([
+        "--- shop/checkout.py", "+++ shop/checkout.py", "@@ -1,2 +1,2 @@",
+        " def total(value):", "-    return value + 1", "+    return value - 1",
+    ])
     mutmut_inventory(
         mutant_ids=[
             "shop.checkout.x_total__mutmut_4",
@@ -77,12 +88,13 @@ def test_forecasts_selected_variants_using_only_the_tests_mutmut_assigns_to_them
             "tests/test_checkout.py::test_totals": 1.25,
             "tests/test_checkout.py::test_tax": 25.0,
         },
+        diffs={"shop.checkout.x_total__mutmut_1": diff},
     )
 
     assert main(["shop.checkout.x_total__mutmut_*"]) == 0
     assert json.loads(capsys.readouterr().out) == [
-        {"mutant": "shop.checkout.x_total__mutmut_1", "test_seconds": 1.625},
-        {"mutant": "shop.checkout.x_total__mutmut_4", "test_seconds": 1.625},
+        {"mutant": "shop.checkout.x_total__mutmut_1", "test_seconds": 1.625, "path": "shop/checkout.py", "diff": diff},
+        {"mutant": "shop.checkout.x_total__mutmut_4", "test_seconds": 1.625, "path": "shop/checkout.py", "diff": ""},
     ]
 
 
@@ -97,8 +109,8 @@ def test_distinguishes_uncovered_variants_from_variants_with_zero_measured_test_
 
     assert main(["shop.checkout.*__mutmut_*"]) == 0
     assert json.loads(capsys.readouterr().out) == [
-        {"mutant": "shop.checkout.x_tax__mutmut_1", "test_seconds": None},
-        {"mutant": "shop.checkout.x_total__mutmut_1", "test_seconds": 0.0},
+        {"mutant": "shop.checkout.x_tax__mutmut_1", "test_seconds": None, "path": "shop/checkout.py", "diff": ""},
+        {"mutant": "shop.checkout.x_total__mutmut_1", "test_seconds": 0.0, "path": "shop/checkout.py", "diff": ""},
     ]
 
 
