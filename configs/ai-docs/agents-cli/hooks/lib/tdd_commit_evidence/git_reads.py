@@ -169,14 +169,10 @@ def get_allowed_worktree_add_target_or_none(arguments: list[str]) -> str | None:
     return operands[0] if has_operands and re.fullmatch(PLAIN_DIRECTORY, operands[0]) else None
 
 
-def has_unreadable_git_answer(*answers: subprocess.CompletedProcess | None) -> bool:
-    return any(answer is None or answer.returncode != 0 for answer in answers)
-
-
 def places_tree_in_git_or_hooks_dir_or_unreadable(repo: str, target: str) -> bool:
     common = run_git(repo, "rev-parse", "--git-common-dir")
     hooks = run_git(repo, "rev-parse", "--git-path", "hooks")
-    if common is None or hooks is None or has_unreadable_git_answer(common, hooks):
+    if common is None or hooks is None or common.returncode != 0 or hooks.returncode != 0:
         return True
     tree = (Path(repo) / target).resolve()
     git_dirs = [(Path(repo) / answer.stdout.removesuffix("\n")).resolve() for answer in (common, hooks)]
