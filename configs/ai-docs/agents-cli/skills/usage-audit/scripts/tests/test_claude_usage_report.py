@@ -959,6 +959,50 @@ class TestSkillsPerRepoClass(unittest.TestCase):
                 "in the half it ran in")
 
 
+def test_backfill_after_the_last_closed_day_leaves_snapshots_untouched(tmp_path, monkeypatch, capsys):
+    snapshots = tmp_path / "snapshots"
+    snapshots.mkdir()
+    existing = snapshots / "2026-07-25.json"
+    previous = '{"day":"2026-07-25","total":5.62}\n'
+    existing.write_text(previous)
+    monkeypatch.setattr(cur, "TRANSCRIPTS_ROOT", str(tmp_path / "projects"))
+    monkeypatch.setattr(cur, "SNAPSHOTS_DIR", str(snapshots))
+    args = argparse.Namespace(since="2026-07-26", until=None, rebuild=True, top=8)
+
+    cur.run_backfill(args, last_closed_day="2026-07-25")
+
+    assert existing.read_text() == previous
+    assert list(snapshots.iterdir()) == [existing]
+    assert capsys.readouterr().out == "nothing to backfill: 2026-07-26 is after the last closed day 2026-07-25.\n"
+
+
+def test_backfill_reports_preserved_days_and_token_drift_separately(tmp_path, monkeypatch, capsys):
+    preserved, floor, drifted = "2026-07-20", "2026-07-21", "2026-07-22"
+    transcripts = tmp_path / "projects"
+    transcripts.mkdir()
+    snapshots = tmp_path / "snapshots"
+    snapshots.mkdir()
+    existing = snapshots / f"{preserved}.json"
+    existing.write_text(json.dumps({"day": preserved, "total": 5.62, "coverage": "complete"}))
+    monkeypatch.setattr(cur, "TRANSCRIPTS_ROOT", str(transcripts))
+    monkeypatch.setattr(cur, "CODEX_SESSIONS_ROOT", str(tmp_path / "codex" / "sessions"))
+    monkeypatch.setattr(cur, "SNAPSHOTS_DIR", str(snapshots))
+    monkeypatch.setattr(cur, "oldest_retained_day", lambda: floor)
+    mock_ccusage = {"input": 123, "output": 0, "cache_read": 0, "cache_write": 0, "cost": 0.0}
+    monkeypatch.setattr(cur, "_ccusage_days", {drifted: mock_ccusage})
+    monkeypatch.setattr(cur.shutil, "which", lambda _name: None)
+    args = argparse.Namespace(since=preserved, until=drifted, rebuild=True, top=8)
+
+    cur.run_backfill(args, last_closed_day=drifted)
+
+    output = capsys.readouterr()
+    assert f"KEPT the committed snapshot on 1 day(s): {preserved}" in output.out
+    assert f"TOKEN DRIFT vs ccusage on 1 day(s): {drifted}" in output.err
+    assert json.loads(existing.read_text())["total"] == 5.62
+    drifted_snapshot = json.loads((snapshots / f"{drifted}.json").read_text())
+    assert drifted_snapshot["reconciliation"]["status"] == "drift"
+
+
 class TestSnapshotMechanics(unittest.TestCase):
     """Refusal, backfill idempotency, retention coverage, and
     the ccusage cross-check's graceful degradation. Every test
