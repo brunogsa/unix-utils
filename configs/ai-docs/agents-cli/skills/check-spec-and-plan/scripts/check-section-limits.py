@@ -15,12 +15,15 @@ GOALS = "Goals and Success Metrics / KPIs"
 GLOSSARY = "Glossary"
 USER_STORIES = "User Stories"
 REQUIREMENTS = "Non-Functional and Technical Requirements"
+TECHNICAL_FACTS = "Technical Facts"
 
 PARAGRAPH_COUNT = 4
 SENTENCE_LIMIT = 4
-BACKGROUND_WORD_LIMIT = 512
+WORD_LIMITS = {BACKGROUND: 512, TECHNICAL_FACTS: 256}
 BULLET_LIMITS = {GOALS: 4, GLOSSARY: 8, USER_STORIES: 8, REQUIREMENTS: 8}
 SENTENCE_LIMITED_BULLET_SECTIONS = (GOALS, GLOSSARY)
+NO_SUB_BULLET_SECTIONS = (GLOSSARY, REQUIREMENTS)
+BULLETS_ONLY_SECTIONS = (USER_STORIES, REQUIREMENTS)
 
 SECTION_HEADING = re.compile(r"^## (?P<name>.*?)[ \t]*$")
 ANY_TOP_HEADING = re.compile(r"^#{1,2} ")
@@ -28,6 +31,8 @@ FENCE = re.compile(r"^(```|~~~)")
 HTML_COMMENT_LINE = re.compile(r"^[ \t]*<!--.*-->[ \t]*$")
 SEPARATOR_LINE = re.compile(r"^---[ \t]*$")
 TOP_LEVEL_BULLET = re.compile(r"^- ")
+SUB_BULLET = re.compile(r"^[ \t]+[-*] ")
+DOC_KIND = re.compile(r"^# (Plan|Spec)\b")
 CODE_SPAN = re.compile(r"`[^`]*`")
 ABBREVIATION = re.compile(r"\b(?:e\.g|i\.e)\.")
 SENTENCE_END = re.compile(r"[.?!][)\"'*_`]*(?=\s|$)")
@@ -41,13 +46,25 @@ def load_doc_length_counter():
 
 
 def print_help():
-    print("""check-section-limits.py - print the measured size of each limited section of a spec
+    print("""check-section-limits.py - check the section limits of a spec or plan
 
 Usage:
   check-section-limits.py <doc>
 
-stdout: one line per section the document has, with its measured count
-exit: 0 on success""")
+A spec keeps: Executive Summary at exactly 4 paragraphs of at most 4
+sentences; Background and Context at most 512 words; Goals at most 4
+bullets, Glossary at most 8, User Stories at most 8 and Non-Functional
+and Technical Requirements at most 8; every Goals and Glossary bullet at
+most 4 sentences; no sub-bullets under Glossary or requirements bullets;
+User Stories and requirements written as bullets only. A plan keeps
+Technical Facts at most 256 words. A section the document lacks is
+skipped.
+
+stdout: one line per measured section with its count, then one
+        `<doc>: <section>: <problem>` per limit broken
+stderr: a diagnostic on a usage error or an unreadable document
+exit: 0 within every limit; 1 at least one limit broken; 2 usage error,
+      or the document is missing, unreadable or neither a plan nor a spec""")
 
 
 def main(args):
@@ -58,8 +75,16 @@ def main(args):
         print(USAGE, file=sys.stderr)
         return 2
     path = args[0]
-    text = Path(path).read_text(encoding="utf-8")
-    measured, problems = measure_sections(read_sections(text))
+    try:
+        text = Path(path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        print(f"error: cannot read {path}: {error}", file=sys.stderr)
+        return 2
+    doc_kind = DOC_KIND.match(text.lstrip().split("\n", 1)[0])
+    if doc_kind is None:
+        print(f"error: {path} opens with neither '# Plan' nor '# Spec'", file=sys.stderr)
+        return 2
+    measured, problems = measure_sections(read_sections(text), doc_kind.group(1))
     for line in measured:
         print(line)
     for problem in problems:
@@ -86,11 +111,14 @@ def read_sections(text):
     return sections
 
 
-def measure_sections(sections):
+def measure_sections(sections, doc_kind):
     """Return (measured lines, problems) over the limited sections the
     document has; a missing section is left to the sections gate."""
-    checks = [(EXECUTIVE_SUMMARY, check_executive_summary), (BACKGROUND, check_background)]
-    checks += [(name, check_bullets) for name in BULLET_LIMITS]
+    if doc_kind == "Plan":
+        checks = [(TECHNICAL_FACTS, check_word_limit)]
+    else:
+        checks = [(EXECUTIVE_SUMMARY, check_executive_summary), (BACKGROUND, check_word_limit)]
+        checks += [(name, check_bullets) for name in BULLET_LIMITS]
     measured = []
     problems = []
     for name, check in checks:
@@ -112,11 +140,11 @@ def check_executive_summary(name, lines):
     return measured, problems
 
 
-def check_background(name, lines):
+def check_word_limit(name, lines):
     words = count_words(lines)
     problems = []
-    if words > BACKGROUND_WORD_LIMIT:
-        problems.append(f"{name}: {words} words, at most {BACKGROUND_WORD_LIMIT} allowed")
+    if words > WORD_LIMITS[name]:
+        problems.append(f"{name}: {words} words, at most {WORD_LIMITS[name]} allowed")
     return f"{name}: {words} words", problems
 
 
@@ -128,6 +156,12 @@ def check_bullets(name, lines):
         problems.append(f"{name}: {len(entries)} bullets, at most {limit} allowed")
     if name in SENTENCE_LIMITED_BULLET_SECTIONS:
         problems += list_long_entry_problems(name, [count_sentences(entry) for entry in entries])
+    sub_bullets = sum(1 for line in list_unfenced_lines(lines) if SUB_BULLET.match(line))
+    if name in NO_SUB_BULLET_SECTIONS and sub_bullets:
+        problems.append(f"{name}: sub-bullets are not allowed, found {sub_bullets}")
+    prose_blocks = count_prose_blocks(lines)
+    if name in BULLETS_ONLY_SECTIONS and prose_blocks:
+        problems.append(f"{name}: {prose_blocks} prose paragraphs, must be bullets")
     return f"{name}: {len(entries)} bullets", problems
 
 
@@ -155,18 +189,28 @@ def list_unfenced_lines(lines):
     return unfenced
 
 
-def list_paragraphs(lines):
-    paragraphs = []
+def list_blocks(lines):
+    """Return the runs of nonblank lines, each a list of its raw lines."""
+    blocks = []
     current = []
     for line in list_unfenced_lines(lines):
         if line.strip():
-            current.append(line.strip())
+            current.append(line)
         elif current:
-            paragraphs.append(" ".join(current))
+            blocks.append(current)
             current = []
     if current:
-        paragraphs.append(" ".join(current))
-    return paragraphs
+        blocks.append(current)
+    return blocks
+
+
+def list_paragraphs(lines):
+    return [" ".join(line.strip() for line in block) for block in list_blocks(lines)]
+
+
+def count_prose_blocks(lines):
+    """Count the blocks that open with neither a bullet nor an indented line."""
+    return sum(1 for block in list_blocks(lines) if not TOP_LEVEL_BULLET.match(block[0]) and not block[0][0].isspace())
 
 
 def list_bullet_entries(lines):
