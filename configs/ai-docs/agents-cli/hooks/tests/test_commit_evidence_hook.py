@@ -1,6 +1,7 @@
 import importlib.util
 import io
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -208,3 +209,33 @@ def test_lists_each_label_when_one_agent_writes_two_checklists(screen_commit):
     assert "file writes name 2 run labels" in reason
     assert "tdd-coder_evidences_blank-rows.txt" in reason
     assert "tdd-coder_evidences_headers.txt" in reason
+
+
+@pytest.mark.parametrize(
+    ("previous_run", "expected_problem"),
+    [
+        (True, "was last written before this run started"),
+        (False, "matches no evidence-stamp line"),
+    ],
+    ids=["previous-run-file", "current-run-file-without-stamps"],
+)
+def test_checks_the_age_and_capture_of_a_complete_evidence_file(
+    tmp_path, screen_commit, previous_run, expected_problem,
+):
+    record = {
+        **checklist_write("blank-rows"),
+        "timestamp": "2009-12-31T23:59:59Z",
+    }
+    evidence = tmp_path / "tdd-coder_evidences_blank-rows.txt"
+    evidence.write_text(
+        "=== RED 2009-12-31T23:59:59Z ===\nexit: 1\n"
+        "=== GREEN 2010-01-01T00:00:00Z ===\nexit: 0\n",
+        encoding="utf-8",
+    )
+    if previous_run:
+        os.utime(evidence, (0, 0))
+
+    reason = screen_commit([record], "agent_transcript_path")
+
+    assert str(evidence) in reason
+    assert expected_problem in reason
