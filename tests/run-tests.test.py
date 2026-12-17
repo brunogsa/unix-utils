@@ -112,7 +112,7 @@ def build_sandbox(
     root, shared_stub, *, gate: FakeTool | None = GO_GATE,
     pytest_tool: FakeTool | None = PASSING_PYTEST,
 ):
-    shutil.copy(REPO_ROOT / RUNNER_NAME, root / RUNNER_NAME)
+    (root / RUNNER_NAME).symlink_to(REPO_ROOT / RUNNER_NAME)
     bin_dir = root / "bin"
     bin_dir.mkdir()
     if gate is not None:
