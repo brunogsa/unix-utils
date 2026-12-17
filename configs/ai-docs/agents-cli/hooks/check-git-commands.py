@@ -21,7 +21,6 @@ import re
 import shlex
 import subprocess
 import sys
-from collections.abc import Set as AbstractSet
 from pathlib import Path
 
 LIB_DIR = Path(__file__).resolve().parent / "lib"
@@ -39,6 +38,7 @@ def load_lib_module(name):
 chain_checks = load_lib_module("commit_chain_checks")
 review_policy = load_lib_module("git_review_policy")
 shell = load_lib_module("git_guard_shell")
+parse_args = shell.parse_args
 FOOTER = "See the commit-standards skill."
 GLOBALS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace"}
 WHOLE_TREE_ADD_PATHS = {".", "./", "*"}
@@ -109,31 +109,6 @@ def skip_globals(tokens, start):
     while index < len(tokens) and tokens[index].startswith("-"):
         index += 2 if tokens[index] in GLOBALS_WITH_VALUE else 1
     return tokens[start:index], index
-
-
-def parse_args(args, flags: AbstractSet[str] = frozenset(), valued: AbstractSet[str] = frozenset()):
-    """Split args into options, positionals, and the paths
-    after `--` (None when there is no `--`).
-
-    Raises ValueError naming an option that is not listed.
-    """
-    options, positionals, index = [], [], 0
-    while index < len(args):
-        arg = args[index]
-        if arg == "--" and "--" in flags:
-            return options, positionals, args[index + 1:]
-        if arg in valued and index + 1 < len(args):
-            options.append(arg)
-            index += 2
-            continue
-        if arg in flags:
-            options.append(arg)
-        elif arg.startswith("-") and arg != "-":
-            raise ValueError(f"option {arg} is not allowed")
-        else:
-            positionals.append(arg)
-        index += 1
-    return options, positionals, None
 
 
 def get_staged_gitignored_path(base_dir):
