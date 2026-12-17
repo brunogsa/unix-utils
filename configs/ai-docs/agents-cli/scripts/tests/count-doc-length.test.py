@@ -426,7 +426,8 @@ def test_should_hide_a_collapsed_block_under_a_heading_named_verification(tmp_pa
 
     assert result.returncode == 0
     assert "collapsed block under Verification" not in result.stdout
-    assert _stat(result, "words") == str(len("## Verification".split()))
+    words_of_heading_and_summary = len("## Verification".split()) + 2
+    assert _stat(result, "words") == str(words_of_heading_and_summary)
 
 
 def test_should_count_an_unclosed_collapsed_block_in_full(tmp_path):

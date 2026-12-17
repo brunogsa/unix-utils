@@ -41,7 +41,7 @@ FLAG_UNCLOSED = "details block is never closed"
 
 # Sections a reader must see in full, even when a collapsed
 # block sits under them.
-VISIBLE_SECTIONS = ("Open Questions", "Verification")
+VISIBLE_SECTIONS = ("Open Questions",)
 
 MERMAID_OPENER = re.compile(r"^(```|~~~)\s*mermaid\s*$")
 FENCE_ONLY = re.compile(r"^(`{3,}|~{3,})\s*$")
