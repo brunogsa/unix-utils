@@ -129,6 +129,8 @@ def list_gates(docs):
         doc_gate(GATE, "spec", "check-ac-references.py", spec, [script("check-ac-references.py"), spec]),
         doc_gate(GATE, "plan", "check-tac-shape.py", plan, [script("check-tac-shape.py"), plan]),
         doc_gate(GATE, "spec", "check-tac-shape.py", spec, [script("check-tac-shape.py"), spec]),
+        doc_gate(GATE, "plan", "check-section-limits.py", plan, [script("check-section-limits.py"), plan]),
+        doc_gate(GATE, "spec", "check-section-limits.py", spec, [script("check-section-limits.py"), spec]),
     ]
     return gates
 
