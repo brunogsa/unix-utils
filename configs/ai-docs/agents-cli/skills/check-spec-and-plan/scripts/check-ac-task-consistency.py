@@ -30,6 +30,10 @@ stderr: one `line <n>: T<k> lacks UTAC-<m>` (or DTAC-<m>) per
         review checks cover, where <n> is that list's line;
         one `line <n>: PR-<k> **Tests** lists ... / omits ...` per
         PR whose tags differ from its listed tasks' test tags;
+        one `line <n>: T<k> declares <id> that none of its tests
+        cover` per criterion a non-`[Gate]` task's criteria field
+        lists that none of its test leaves or review checks
+        cover, where <n> is the task's heading line;
         one `line <n>: T<k> is on a criterion tree that no PR
         **Tests** line lists`, where <n> is that tree's heading
         line
@@ -55,6 +59,7 @@ PR_ENTRY_HEADING = re.compile(r"^### (PR-\d+)\.")
 PR_COVERS_LINE = re.compile(r"^\*\*Covers\*\*:(.*)$")
 PR_TESTS_LINE = re.compile(r"^\*\*Tests\*\*:(.*)$")
 TASK_TAG = re.compile(r"T\d+")
+GATE_TASK_TAG = re.compile(r"^### \d+\.\s*\[Gate\]")
 TASK_LINK = re.compile(r"\[Task (\d+)\]")
 REVIEW_CHECK_TAG = re.compile(r"\((T\d+)\)")
 
@@ -241,6 +246,39 @@ def find_tests_mismatches(label, tasks, tests_by_label, task_coverage):
     return [f"line {line}: {label} **Tests** {'; '.join(parts)}"] if parts else []
 
 
+def read_task_heading_lines(lines):
+    """{task number: (heading line, is a `[Gate]` task)} for each
+    `### <n>.` entry under `## Task Breakdown`."""
+    headings = {}
+    in_breakdown = False
+    for number, text in plan_criteria.read_unfenced_lines(lines):
+        if plan_criteria.SECTION_END.match(text):
+            in_breakdown = bool(plan_criteria.BREAKDOWN_HEADING.match(text))
+            continue
+        entry = plan_criteria.TASK_ENTRY.match(text)
+        if in_breakdown and entry:
+            headings[int(entry.group(1))] = (number, bool(GATE_TASK_TAG.match(text)))
+    return headings
+
+
+def find_unproven_declarations(lines, *, declared, task_coverage):
+    """Every criterion a task's criteria field lists that none of
+    its test leaves or review checks cover. A `[Gate]` task runs
+    proofs rather than owning criteria, so it is skipped. A plan
+    whose criterion trees carry no task tag at all has no task
+    side to compare, and passes."""
+    if not task_coverage:
+        return []
+    mismatches = []
+    for task, (line, is_gate) in read_task_heading_lines(lines).items():
+        if is_gate:
+            continue
+        unproven = declared.get(task, set()) - task_coverage.get(task, set())
+        for criterion in pr_criteria.sorted_criteria(unproven):
+            mismatches.append(f"line {line}: T{task} declares {criterion} that none of its tests cover")
+    return mismatches
+
+
 def main():
     if len(sys.argv) != 2:
         print(
@@ -275,10 +313,12 @@ def main():
     headings, declared = plan_criteria.read_task_details(lines)
     mismatches, checked = find_citation_mismatches(rows, headings, declared)
     entries = criterion_grammar.read_entries(text, CRITERIA_SECTION)
+    task_coverage = read_task_coverage(rows, entries)
+    mismatches += find_unproven_declarations(lines, declared=declared, task_coverage=task_coverage)
     pr_mismatches, pr_checked = find_pr_list_mismatches(
         plan,
         lines,
-        task_coverage=read_task_coverage(rows, entries),
+        task_coverage=task_coverage,
         tag_lines=read_tag_lines(rows, entries),
     )
     mismatches += pr_mismatches
