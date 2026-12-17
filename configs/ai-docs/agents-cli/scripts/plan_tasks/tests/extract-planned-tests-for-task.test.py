@@ -1,5 +1,8 @@
+import importlib.util
 import sys
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -50,45 +53,54 @@ def write_plan(tmp_path, criteria=CRITERIA, tasks=TASKS):
     return path
 
 
-def run_script(tmp_path, task_number, **plan_parts):
-    return support.run_cli(tmp_path, "extract-planned-tests-for-task.py", write_plan(tmp_path, **plan_parts), task_number)
+@pytest.fixture
+def planned_tests(tmp_path, monkeypatch, capsys):
+    script = support.SCRIPTS_DIR / "extract-planned-tests-for-task.py"
+    spec = importlib.util.spec_from_file_location("extract-planned-tests-for-task", script)
+    read_planned_tests = support.load_cli(spec, monkeypatch=monkeypatch, capsys=capsys)
+
+    def run(task_number, **plan_parts):
+        plan = write_plan(tmp_path, **plan_parts)
+        return read_planned_tests(plan, task_number)
+
+    return run
 
 
 class TestPlannedTests:
-    def test_should_print_the_titles_of_the_test_leaves_tagged_with_the_task_in_document_order(self, tmp_path):
-        result = run_script(tmp_path, "1")
+    def test_should_print_the_titles_of_the_test_leaves_tagged_with_the_task_in_document_order(self, planned_tests):
+        result = planned_tests("1")
 
         assert result.stdout == "should accept a valid path\nshould reject an empty path\n"
         assert result.returncode == 0
 
-    def test_should_print_only_the_titles_tagged_with_a_different_task_for_that_task(self, tmp_path):
-        assert run_script(tmp_path, "2").stdout == "should reject a missing path\n"
+    def test_should_print_only_the_titles_tagged_with_a_different_task_for_that_task(self, planned_tests):
+        assert planned_tests("2").stdout == "should reject a missing path\n"
 
-    def test_should_print_nothing_when_no_test_leaf_carries_the_tasks_tag(self, tmp_path):
-        result = run_script(tmp_path, "2", criteria=CRITERIA.replace("// T2", "// T1"))
+    def test_should_print_nothing_when_no_test_leaf_carries_the_tasks_tag(self, planned_tests):
+        result = planned_tests("2", criteria=CRITERIA.replace("// T2", "// T1"))
 
         assert result.stdout == ""
         assert result.returncode == 0
 
-    def test_should_not_match_task_1_against_a_leaf_tagged_t12(self, tmp_path):
-        result = run_script(tmp_path, "1", criteria=CRITERIA.replace("// T2", "// T12"))
+    def test_should_not_match_task_1_against_a_leaf_tagged_t12(self, planned_tests):
+        result = planned_tests("1", criteria=CRITERIA.replace("// T2", "// T12"))
 
         assert "should reject a missing path" not in result.stdout
 
-    def test_should_fail_when_the_requested_task_heading_is_missing(self, tmp_path):
-        result = run_script(tmp_path, "9")
+    def test_should_fail_when_the_requested_task_heading_is_missing(self, planned_tests):
+        result = planned_tests("9")
 
         assert result.returncode == 1
         assert "### 9." in result.stderr
 
-    def test_should_fail_naming_a_test_leaf_that_carries_no_task_tag(self, tmp_path):
-        result = run_script(tmp_path, "1", criteria=CRITERIA.replace(" // T2", ""))
+    def test_should_fail_naming_a_test_leaf_that_carries_no_task_tag(self, planned_tests):
+        result = planned_tests("1", criteria=CRITERIA.replace(" // T2", ""))
 
         assert result.returncode == 1
         assert "should reject a missing path" in result.stderr
 
-    def test_should_exit_2_when_the_task_number_is_no_positive_integer(self, tmp_path):
-        assert run_script(tmp_path, "one").returncode == 2
+    def test_should_exit_2_when_the_task_number_is_no_positive_integer(self, planned_tests):
+        assert planned_tests("one").returncode == 2
 
     def test_should_exit_2_when_the_plan_file_is_missing(self, tmp_path):
         result = support.run_cli(tmp_path, "extract-planned-tests-for-task.py", tmp_path / "absent.md", "1")

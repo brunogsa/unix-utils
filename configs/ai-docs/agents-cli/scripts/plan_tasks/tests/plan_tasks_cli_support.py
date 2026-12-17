@@ -1,11 +1,31 @@
+import importlib.util
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 from child_process_env import with_coverage_collector_variables
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 CHECKOUT_SCRIPTS = SCRIPTS_DIR.parent if SCRIPTS_DIR.name == "mutants" else SCRIPTS_DIR
+
+
+def load_cli(spec, *, monkeypatch, capsys):
+    assert spec is not None and spec.loader is not None and spec.origin is not None
+    module = importlib.util.module_from_spec(spec)
+    module.__file__ = str(CHECKOUT_SCRIPTS / Path(spec.origin).name)
+    monkeypatch.setitem(sys.modules, spec.name, module)
+    with monkeypatch.context() as imports:
+        imports.syspath_prepend(str(CHECKOUT_SCRIPTS))
+        spec.loader.exec_module(module)
+
+    def run(*args):
+        arguments = list(map(str, args))
+        status = module.main(arguments)
+        output = capsys.readouterr()
+        return subprocess.CompletedProcess(arguments, status, output.out, output.err)
+
+    return run
 
 
 def write_plan(tmp_path, name, section, body):
