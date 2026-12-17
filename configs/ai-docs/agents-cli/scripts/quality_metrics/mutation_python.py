@@ -467,9 +467,10 @@ def measure_python_mutation(tree, changed, deadline, tools=MutmutTools(), budget
       it, lists its ranges as not run.
     - A file mutmut cannot run on gets one flagged pessimistic
       record, and the run gets one ask.
-    - Without a declared mutmut config, a file no test names
-      gets one uncovered record and no mutmut run, and the rest
-      run from the folder their tests import them from.
+    - Without a declared mutmut config, files named by tests
+      run from the folder their tests import them from. Files no
+      test names get one uncovered record unless their changed
+      lines can be shown to fall outside mutable functions.
     """
     tree_path = Path(tree)
     has_config = _declares_mutmut(tree_path)
@@ -483,7 +484,7 @@ def measure_python_mutation(tree, changed, deadline, tools=MutmutTools(), budget
     else:
         runs = _runs_by_import_root(tree_path, paths, imported_by_path)
     survivors, not_run, killed, failed_paths, last_error = _measure_runs(tree_path, runs, changed, deadline, tools)
-    survivors = [*split.records, *_uncovered_records(untested, changed), *survivors]
+    survivors = [*split.records, *_uncovered_records(tree_path, untested, changed), *survivors]
     failed_paths = [*split.failed_paths, *failed_paths]
     last_error = last_error or split.last_error
     asks = [cannot_run_ask("mutmut", failed_paths, last_error)] if failed_paths else []
@@ -547,13 +548,19 @@ def _measure_files(tree, run, changed, deadline, tools):
     return survivors, not_run, killed, failed_paths, last_error
 
 
-def _uncovered_records(paths, changed):
-    """One record per file no test names, on its first changed
-    line, so the file scores as failing, not as unmeasured."""
+def _uncovered_records(tree, paths, changed):
     return [
         _survivor_record(path, changed[path][0][0], None, SURVIVED_STATUSES["no tests"])
         for path in paths
+        if _needs_uncovered_record(tree / path, changed[path])
     ]
+
+
+def _needs_uncovered_record(source_path, ranges):
+    try:
+        return bool(touched_functions(source_path.read_text(), ranges))
+    except (OSError, SyntaxError, UnicodeError, tokenize.TokenError):
+        return True
 
 
 def _not_run_after(paths, changed):

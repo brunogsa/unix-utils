@@ -321,6 +321,28 @@ class TestRunOnlyMutmutConfig:
             [], [uncovered_record("pkg/tax.py", 2)], [],
         )
 
+    def test_skips_uncovered_scoring_for_a_module_assignment_above_an_untouched_function(self, tmp_path):
+        tax_source = f"TAX_RATE = 2\n\n\n{TAX_SOURCE}"
+        tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE, "tax.py": tax_source})
+        seen = []
+
+        result = measure_python_mutation(
+            str(tree), {"pkg/tax.py": [(1, 1)]}, time.monotonic() + FIVE_MINUTES, recording_tools(seen),
+        )
+
+        assert (seen, result["surviving_mutants"], result["asks"]) == ([], [], [])
+
+    def test_scores_unreadable_or_invalid_source_as_uncovered_when_no_test_names_it(self, tmp_path):
+        tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE, "tax.py": "TAX_RATE = (\n"})
+        seen = []
+        changed = {"pkg/tax.py": [(1, 1)], "pkg/missing.py": [(1, 1)]}
+
+        result = measure_python_mutation(str(tree), changed, time.monotonic() + FIVE_MINUTES, recording_tools(seen))
+
+        assert (seen, result["surviving_mutants"], result["asks"]) == (
+            [], [uncovered_record("pkg/missing.py", 1), uncovered_record("pkg/tax.py", 1)], [],
+        )
+
     def test_copies_the_folders_of_the_changed_file_and_its_tests_into_the_mutants_tree_keeping_links(self, tmp_path):
         tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE})
         (tree / "vendored").mkdir()
