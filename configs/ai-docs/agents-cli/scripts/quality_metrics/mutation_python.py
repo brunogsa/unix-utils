@@ -300,8 +300,7 @@ def run_mutmut_batch(tree, path, ranges, deadline, tools=MutmutTools()):
     Raises a ToolError when mutmut failed, quoting its output
     when it printed any.
     """
-    functions = touched_functions((Path(tree) / path).read_text(), ranges)
-    return _run_target(tree, _MutmutTarget(path, ranges, functions), deadline, tools)
+    return _run_target(tree, _source_target(tree, path, ranges), deadline, tools)
 
 
 def _run_target(tree, target, deadline, tools):
@@ -648,7 +647,11 @@ def _individual_file_batches(tree, run, paths, deadline, tools):
             yield path, PythonBatchResult(killed=0, survivors=[], not_run=ranges)
             continue
         try:
-            batch = _run_target(run.folder, _file_target(tree, run, path), deadline, tools)
+            if path in run.locations:
+                batch = _run_target(run.folder, _file_target(tree, run, path), deadline, tools)
+            else:
+                local_path = _local_path(tree, run.folder, path)
+                batch = run_mutmut_batch(run.folder, local_path, ranges, deadline, tools)
         except ToolError as error:
             yield path, error
             continue
@@ -658,9 +661,12 @@ def _individual_file_batches(tree, run, paths, deadline, tools):
 
 def _file_target(tree, run, path):
     local_path = _local_path(tree, run.folder, path)
-    ranges = run.changed[path]
-    functions = touched_functions((run.folder / local_path).read_text(), ranges)
-    return _MutmutTarget(local_path, ranges, functions, run.locations.get(path))
+    return _source_target(run.folder, local_path, run.changed[path], run.locations.get(path))
+
+
+def _source_target(folder, path, ranges, locations=None):
+    functions = touched_functions((Path(folder) / path).read_text(), ranges)
+    return _MutmutTarget(path, ranges, functions, locations)
 
 
 def _uncovered_records(tree, paths, changed):
