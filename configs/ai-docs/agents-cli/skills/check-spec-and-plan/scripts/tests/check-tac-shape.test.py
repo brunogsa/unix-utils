@@ -78,6 +78,13 @@ def test_should_pass_a_spec_whose_every_user_criterion_entry_has_a_title_a_colla
     assert (result.returncode, result.stdout) == (0, "")
 
 
+def test_should_read_the_document_kind_after_a_leading_frontmatter_block_of_comments_and_budgets(tmp_path):
+    frontmatter = "---\n# performance-check budget override, approved 2026-11-21.\nwords-budget: 32768\nlines-budget: 2048\n---\n\n"
+    result = run_gate(tmp_path, frontmatter + spec_doc(criterion("UTAC-1")))
+
+    assert (result.returncode, result.stdout) == (0, "")
+
+
 def test_should_pass_a_plan_only_plan_holding_user_and_delivery_criteria(tmp_path):
     result = run_gate(tmp_path, plan_doc(criterion("UTAC-1"), criterion("DTAC-1")))
 

@@ -119,6 +119,14 @@ def test_should_still_fail_5_real_paragraphs_when_the_prod_check_after_deploy_li
     assert "Executive Summary: 5 paragraphs, must be exactly 4" in result.stdout
 
 
+def test_should_read_the_document_kind_after_a_leading_frontmatter_block_of_comments_and_budgets(tmp_path):
+    frontmatter = "---\n# performance-check budget override, approved 2026-11-21.\nwords-budget: 32768\nlines-budget: 2048\n---\n\n"
+    result = run_gate(tmp_path, frontmatter + spec_doc())
+
+    assert result.returncode == 0
+    assert "Executive Summary: 4 paragraphs" in result.stdout
+
+
 def test_should_skip_a_section_the_document_does_not_have_leaving_the_missing_heading_to_the_sections_gate(tmp_path):
     body = "# Spec: Merged offers\n\n" + section("Executive Summary", *FOUR_PARAGRAPHS)
     result = run_gate(tmp_path, body)
