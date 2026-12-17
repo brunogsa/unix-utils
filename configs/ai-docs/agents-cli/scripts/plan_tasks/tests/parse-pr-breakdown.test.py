@@ -137,6 +137,19 @@ class TestHeadingPerPr:
         assert result.returncode == 0
         assert rows(result) == "PR-1\t1, 2, 3\t\t\nPR-2\t4\tPR-1\tfeat-core/pr2"
 
+    def test_should_print_task_numbers_for_an_entry_that_lists_shortcut_links(self, tmp_path):
+        plan = write_plan(tmp_path, "happy-shortcut-links", """\
+### PR-1. Naming and validators
+
+**Tasks**: [Task 1], [Task 2]
+
+**Depends on**: none""")
+
+        result = run_reader(tmp_path, plan)
+
+        assert result.returncode == 0
+        assert rows(result) == "PR-1\t1, 2\t\t"
+
     def test_should_ignore_a_bolded_pr_label_and_the_dependency_named_in_an_entrys_prose(self, tmp_path):
         plan = write_plan(tmp_path, "corner-bolded-pr-in-prose", """\
 ### PR-1. Naming and validators

@@ -11,14 +11,14 @@ HOOKS_DIR = Path(__file__).resolve().parent.parent
 GATE = HOOKS_DIR / "check-spec-and-plan-coverage.py"
 BLOCKED = 2
 RECONCILE_RULES = (
-    "How to reconcile (Test Design is the source of truth for test titles):\n"
+    "How to reconcile (each criterion's Automated tests tree is the source of truth for test titles):\n"
     "- Twin - a FAIL line that is a clear rename/typo/whitespace variant of a real title on the "
-    "other side: align the CITATION (a per-task Tests-planned entry or an AC citation) to the "
-    "Test Design title. Only if Test Design is itself the lone dissenter is the typo there.\n"
-    "- Genuine gap - a cited/planned test that exists nowhere, a missing AC header, a designed "
-    "test in no task: INTERVIEW the user before editing; it needs the plan author's intent.\n"
-    "- NEVER delete a planned test, invent a Test Design line, or fabricate an AC header/citation "
-    "to force the gates green. Residual drift is fine - one honest pass, no looping (this handoff "
+    "other side: align the other side to the Automated tests tree title. Only if the tree is "
+    "itself the lone dissenter is the typo there.\n"
+    "- Genuine gap - a test that exists nowhere, a missing criterion heading, a tree leaf tagged "
+    "with no task: INTERVIEW the user before editing; it needs the plan author's intent.\n"
+    "- NEVER delete a planned test, invent an Automated tests leaf, or fabricate a criterion "
+    "heading/citation to force the gates green. Residual drift is fine - one honest pass, no looping (this handoff "
     "won't re-block).\n"
     "\n"
     "Re-run to confirm: ~/unix-utils/configs/ai-docs/agents-cli/scripts/check-spec-and-plan.py coverage <plan> [<spec>]."
@@ -147,6 +147,12 @@ class TestCoverageDriftBlock:
 
     def test_matches_the_test_design_heading_in_any_case_and_inside_a_longer_title(self, workspace, run_gate):
         write_doc(workspace, "plan_sample.md", "# Plan\n\n## 4. TEST DESIGN and coverage\n")
+        recording_checker(workspace)
+
+        assert "Missing planned test" in reason_of(run_gate(workspace))
+
+    def test_checks_a_plan_that_opens_its_criteria_under_a_testable_acceptance_criteria_heading(self, workspace, run_gate):
+        write_doc(workspace, "plan_sample.md", "# Plan\n\n## Testable Acceptance Criteria\n")
         recording_checker(workspace)
 
         assert "Missing planned test" in reason_of(run_gate(workspace))

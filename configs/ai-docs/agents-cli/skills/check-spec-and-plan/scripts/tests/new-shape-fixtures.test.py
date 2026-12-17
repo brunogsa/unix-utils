@@ -143,7 +143,7 @@ def test_should_pass_ac_coverage_on_the_new_shape_pair(tmp_path, run):
     spec = write_spec(tmp_path)
     result = run(SDD_SCRIPTS / "check-ac-coverage.py", PLAN_FILE, spec)
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "all 3 spec ACs are annotated" in result.stdout + result.stderr
+    assert "all 3 spec user criteria are covered" in result.stdout + result.stderr
 
 
 def test_should_pass_tasks_dag_on_the_new_shape_plan(run):
@@ -182,10 +182,12 @@ def test_should_not_block_the_stop_hook_on_a_clean_new_shape_pair(tmp_path, run)
     assert result.stdout + result.stderr == ""
 
 
-def test_should_block_the_stop_hook_when_an_ac_loses_its_test_design_annotation(tmp_path, run):
+def test_should_block_the_stop_hook_when_a_criterion_loses_its_automated_tests_leaf(tmp_path, run):
     install_checker(tmp_path)
     write_spec(tmp_path)
-    drifted = PLAN_FILE.read_text().replace("// UTAC-3 T2", "// T2", 1)
+    leaf = '  - `it("should return a 413 when the batch exceeds the row cap"); // T2`\n'
+    assert leaf in PLAN_FILE.read_text()
+    drifted = PLAN_FILE.read_text().replace(leaf, "", 1)
     (tmp_path / "plan_widget.md").write_text(drifted)
     result = run(sys.executable, STOP_HOOK, cwd=tmp_path, stdin="{}")
     assert json.loads(result.stdout)["decision"] == "block"
