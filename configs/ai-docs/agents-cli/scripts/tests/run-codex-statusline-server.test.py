@@ -194,7 +194,7 @@ def validate_ui_node(node, depth, counts):
 
 
 def load_server_module():
-    spec = importlib.util.spec_from_file_location("statusline_server", SCRIPT)
+    spec = importlib.util.spec_from_file_location("run-codex-statusline-server", SCRIPT)
     if spec is None or spec.loader is None:
         raise ImportError(f"cannot load {SCRIPT}")
     module = importlib.util.module_from_spec(spec)
