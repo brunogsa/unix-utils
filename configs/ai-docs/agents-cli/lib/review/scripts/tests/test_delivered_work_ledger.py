@@ -375,6 +375,20 @@ class TestBranchActivity(unittest.TestCase):
             msg="a session killed mid-write leaves a truncated last line, and "
                 "every scan after that day would crash on the same byte")
 
+    def test_keeps_valid_activity_timestamps_and_ignores_invalid_ones(self):
+        branch = "test/acme-3311"
+        first = "2026-07-14T09:00:17.000Z"
+        last = "2026-07-14T09:06:43.000Z"
+        _write_transcript(self.root, "session-a", [
+            _record(branch, first),
+            _record(branch, "unparseable"),
+            _record(branch, last),
+        ])
+
+        found = ledger.branch_activity({branch}, root=self.root)
+
+        self.assertEqual(found, {branch: [ledger.parse_epoch(first), ledger.parse_epoch(last)]})
+
 
 class TestAttributeWorkTime(unittest.TestCase):
     """Hours per merged PR is the KPI; these are the joins that
