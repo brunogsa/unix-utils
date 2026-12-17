@@ -695,6 +695,42 @@ def fixed_python_estimate(test_seconds, mutants):
 
 
 class TestMutmutBudget:
+    def test_reuses_unused_mutation_run_time_when_admitting_the_next_import_root(self, tmp_path, monkeypatch):
+        changed = {}
+        for directory in ("alpha", "beta", "gamma"):
+            root = tmp_path / directory
+            (root / "tests").mkdir(parents=True)
+            (root / "price.py").write_text(PRICE_SOURCE)
+            (root / "tests/test_price.py").write_text(PATH_LOADED_WEAK_TEST)
+            changed[f"{directory}/price.py"] = [(3, 3)]
+        elapsed = 0
+        clock = SimpleNamespace(monotonic=lambda: elapsed)
+        monkeypatch.setattr(mutation_python, "time", clock)
+        monkeypatch.setattr(mutation_budget, "time", clock)
+        runs = []
+        deadlines = []
+
+        def run(command, deadline, cwd, env):
+            nonlocal elapsed
+            runs.append(Path(cwd).name)
+            deadlines.append(deadline)
+            elapsed += 6
+            return DeadlineResult(killed=False, returncode=0)
+
+        result = measure_python_mutation(
+            tmp_path, changed, 50, MutmutTools(run=run, read=no_mutmut_read),
+            budget=MutationBudget(30, fixed_python_estimate(4, 5)),
+        )
+
+        assert runs == ["alpha", "beta"]
+        assert all(deadline <= 30 for deadline in deadlines)
+        assert [(entry["file"], entry["ran"]) for entry in result["mutation_estimates"]] == [
+            ("alpha/price.py", True), ("beta/price.py", True), ("gamma/price.py", False),
+        ]
+        [excluded] = result["surviving_mutants"]
+        assert (excluded["file"], excluded["value"], excluded["limit"]) == ("gamma/price.py", 1, 0)
+        assert result["mutants_not_run"] == result["asks"] == []
+
     def test_reports_exhausted_budget_when_the_pytest_baseline_times_out(self, tmp_path):
         path = "pkg/price.py"
         tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE}, WEAK_TEST)

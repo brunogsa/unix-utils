@@ -388,36 +388,34 @@ def _mutmut_section(paths, test_files):
 
 @dataclass(frozen=True)
 class _MutmutRun:
-    """One mutmut run: the folder it runs in, the changed files
-    it mutates as tree paths, and the tests it runs as paths
-    from that folder, None under the tree's own config."""
-
     folder: Path
-    paths: list
-    tests: list | None
+    changed: dict
+    tests_by_path: dict | None
 
 
 def _local_path(tree, folder, path):
     return (tree / path).relative_to(folder).as_posix()
 
 
-def _runs_by_import_root(tree, paths, imported_by_path):
-    paths_by_root, tests_by_root = defaultdict(list), defaultdict(set)
-    for path in paths:
+def _runs_by_import_root(tree, changed, imported_by_path):
+    paths_by_root, tests_by_root = defaultdict(dict), defaultdict(dict)
+    for path, ranges in changed.items():
         imported = imported_by_path[path]
-        paths_by_root[imported.import_root].append(path)
-        tests_by_root[imported.import_root].update(imported.tests)
+        root = imported.import_root
+        paths_by_root[root][path] = ranges
+        tests_by_root[root][path] = [_local_path(tree, tree / root, test) for test in imported.tests]
     return [
-        _MutmutRun(tree / root, root_paths, sorted(_local_path(tree, tree / root, test) for test in tests_by_root[root]))
+        _MutmutRun(tree / root, root_paths, tests_by_root[root])
         for root, root_paths in sorted(paths_by_root.items())
     ]
 
 
 def _mutmut_config(tree, run):
-    if run.tests is None:
+    if run.tests_by_path is None:
         return nullcontext()
-    local_paths = [_local_path(tree, run.folder, path) for path in run.paths]
-    return _run_only_mutmut_config(run.folder, local_paths, run.tests)
+    local_paths = [_local_path(tree, run.folder, path) for path in sorted(run.changed)]
+    tests = {test for path in run.changed for test in run.tests_by_path[path]}
+    return _run_only_mutmut_config(run.folder, local_paths, sorted(tests))
 
 
 @contextmanager
@@ -486,11 +484,11 @@ def measure_python_mutation(tree, changed, deadline, tools=MutmutTools(), budget
     and the budget estimates for the changed Python files;
     `changed` maps a path to its changed line ranges.
 
-    - With a `budget`, only the files whose summed estimates fit
-      its seconds run; each other file gets one failing record
-      quoting its estimate.
-    - The first batch the deadline killed, and every file after
-      it, lists its ranges as not run.
+    - Within each import root, summed estimates reserve time
+      from the shared deadline. The next root can use any time
+      that the preceding root did not spend. Excluded files get
+      failing records.
+    - A run stopped at the deadline reports unmeasured ranges.
     - A file mutmut cannot run on gets one flagged pessimistic
       record, and the run gets one ask.
     - Without a declared mutmut config, files named by tests
@@ -503,21 +501,19 @@ def measure_python_mutation(tree, changed, deadline, tools=MutmutTools(), budget
     imported_by_path = {} if has_config else _test_imports(tree_path, changed)
     candidates = changed if has_config else {path: changed[path] for path in imported_by_path}
     untested = sorted(changed.keys() - candidates.keys())
-    split = split_by_budget(tree_path, candidates, deadline, budget, CANNOT_RUN_STATUS)
-    paths = sorted(split.fitting)
     if has_config:
-        runs = [_MutmutRun(tree_path, paths, None)]
+        runs = [_MutmutRun(tree_path, candidates, None)]
     else:
-        runs = _runs_by_import_root(tree_path, paths, imported_by_path)
-    survivors, not_run, killed, failed_paths, last_error = _measure_runs(tree_path, runs, changed, deadline, tools)
-    survivors = [*split.records, *_uncovered_records(tree_path, untested, changed), *survivors]
-    failed_paths = [*split.failed_paths, *failed_paths]
-    last_error = last_error or split.last_error
+        runs = _runs_by_import_root(tree_path, candidates, imported_by_path)
+    survivors, not_run, killed, failed_paths, last_error, estimates = _measure_runs(
+        tree_path, runs, deadline, tools, budget,
+    )
+    survivors.extend(_uncovered_records(tree_path, untested, changed))
     asks = [cannot_run_ask("mutmut", failed_paths, last_error)] if failed_paths else []
     summary = {"killed": killed, "survived": len(survivors), "not_run_ranges": len(not_run)}
     return {
         "surviving_mutants": survivors, "mutants_not_run": not_run,
-        "mutation_summary": summary, "asks": asks, "mutation_estimates": split.estimates,
+        "mutation_summary": summary, "asks": asks, "mutation_estimates": estimates,
     }
 
 
@@ -531,26 +527,35 @@ def _test_imports(tree, changed):
     return imports
 
 
-def _measure_runs(tree, runs, changed, deadline, tools):
-    """`(survivors, not run, killed, failed paths, last error)`
-    over every run in order."""
-    survivors, not_run, killed = [], [], 0
+def _measure_runs(tree, runs, deadline, tools, budget):
+    if budget is not None:
+        deadline = min(deadline, time.monotonic() + budget.seconds)
+    survivors, not_run, estimates, killed = [], [], [], 0
     failed_paths, last_error = [], None
     for run in runs:
-        with _mutmut_config(tree, run):
-            measured = _measure_files(tree, run, changed, deadline, tools)
+        split = split_by_budget(tree, run.changed, deadline, budget, CANNOT_RUN_STATUS)
+        survivors.extend(split.records)
+        estimates.extend(split.estimates)
+        failed_paths.extend(split.failed_paths)
+        last_error = split.last_error or last_error
+        if not split.fitting:
+            continue
+        admitted = replace(run, changed=split.fitting)
+        with _mutmut_config(tree, admitted):
+            measured = _measure_files(tree, admitted, deadline, tools)
         survivors.extend(measured[0])
         not_run.extend(measured[1])
         killed += measured[2]
         failed_paths.extend(measured[3])
         last_error = measured[4] or last_error
-    return survivors, not_run, killed, failed_paths, last_error
+    return survivors, not_run, killed, failed_paths, last_error, estimates
 
 
-def _measure_files(tree, run, changed, deadline, tools):
+def _measure_files(tree, run, deadline, tools):
     """`(survivors, not run, killed, failed paths, last error)`
     over the run's paths in order, stopping at the deadline."""
-    paths = run.paths
+    changed = run.changed
+    paths = sorted(changed)
     survivors, not_run, killed = [], [], 0
     failed_paths, last_error = [], None
     for position, path in enumerate(paths):
