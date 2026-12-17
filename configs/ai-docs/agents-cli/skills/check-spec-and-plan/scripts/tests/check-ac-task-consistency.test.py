@@ -279,6 +279,15 @@ def test_exits_two_when_the_plan_has_no_criterion_entry(tmp_path, _run):
     assert "Testable Acceptance Criteria" in result.stderr
 
 
+def test_exits_two_naming_a_missing_criteria_section(tmp_path, _run):
+    plan = _write_plan(tmp_path, criteria=None)
+
+    result = _run(str(plan))
+
+    assert result.returncode == 2
+    assert result.stderr == f"error: no '## Testable Acceptance Criteria' section in {plan}\n"
+
+
 def test_exits_two_when_the_plan_has_no_task_breakdown_section(tmp_path, _run):
     result = _run(str(_write_plan(tmp_path, tasks=None)))
 
@@ -452,15 +461,20 @@ def test_fails_naming_the_task_whose_criteria_field_lists_a_criterion_none_of_it
 
 
 def test_reports_unproven_declarations_from_each_task(tmp_path, _run):
-    tasks = task(1, "UTAC-1, UTAC-2, UTAC-5") + task(2, "UTAC-2, UTAC-1")
-    plan = _write_plan(tmp_path, tasks=tasks)
+    tasks = (
+        task(1, "UTAC-1, UTAC-2, UTAC-5")
+        + task(2, "UTAC-1", title="[Gate] Run the proofs")
+        + task(3, "UTAC-2, UTAC-1")
+    )
+    criteria = CONSISTENT_CRITERIA.replace("T2", "T3")
+    plan = _write_plan(tmp_path, criteria=criteria, tasks=tasks)
 
     result = _run(str(plan))
 
     assert result.returncode == 1
     first_line = _line_of(plan, "### 1. Slice")
-    second_line = _line_of(plan, "### 2. Slice")
+    third_line = _line_of(plan, "### 3. Slice")
     assert result.stderr.splitlines() == [
         f"line {first_line}: T1 declares UTAC-5 that none of its tests cover",
-        f"line {second_line}: T2 declares UTAC-1 that none of its tests cover",
+        f"line {third_line}: T3 declares UTAC-1 that none of its tests cover",
     ]
