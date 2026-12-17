@@ -44,7 +44,7 @@ Use one entry per task in the appendix, including its details. A single entry ke
 
 Group each TDD task's units by layer, innermost first, in the entry's optional `**Layers (innermost first)**:` field, one line per layer naming its units. `implement` runs each layer through the three-step TDD chain, so a task with no grouping runs as one layer.
 
-Each task produces at least one base commit (tests, code, IaC/docs together; RED/GREEN lives inside it). At execution, trivial drift belongs in the base commit; other drift, refactor, Scout and review follow-ups get their own commits; a substantial addition becomes a new peer task. Refactors stay isolated tasks.
+Each task produces, per layer, a RED commit holding the tests and then a GREEN commit holding the code and its IaC/docs. At execution, trivial drift belongs in the GREEN commit; other drift, refactor, Scout and review follow-ups get their own commits; a substantial addition becomes a new peer task. Refactors stay isolated tasks.
 
 **Clarify task**: a question only an external party (another team, a vendor) can answer becomes `### N. [Clarify] <question to settle>`. It shares the no-base-commit exception with `[Gate]` tasks.
 
@@ -62,7 +62,7 @@ Each task produces at least one base commit (tests, code, IaC/docs together; RED
 
 - The block is enforced in Linear, not locally: `implement` treats a dependency outside the current PR as satisfied and never checks it.
 
-**Gate task**: a task with no code - a Stage proof of concept, a read-only query, a team notice, a prod check - is the other exception to "Each task produces at least one base commit".
+**Gate task**: a task with no code - a Stage proof of concept, a read-only query, a team notice, a prod check - is the other exception to "Each task produces, per layer, a RED commit and then a GREEN commit".
 
 - [Instruction] Head a gate task `### N. [Gate] <check to run>`, with `**Tests (planned)**: N/A - gate task, no code`.
   - [Why] Only a `[Gate]` or `[Clarify]` heading tag exempts a task from the missing-PR check.
