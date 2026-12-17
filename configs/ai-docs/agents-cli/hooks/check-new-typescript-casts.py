@@ -26,13 +26,11 @@ import sys
 from pathlib import Path
 from typing import NamedTuple
 
+from lib.eslint_flat_config import TYPESCRIPT_CAST_RULE, eslint_flat_config
 from lib.lib_modules import load_lib_module
 
 HOOKS_DIR = Path(__file__).resolve().parent
 SCRIPTS_DIR = HOOKS_DIR.parent / "scripts"
-sys.path.insert(0, str(SCRIPTS_DIR))
-
-from quality_metrics.eslint_flat_config import TYPESCRIPT_CAST_RULE, eslint_flat_config
 
 LOCAL_NODE_MODULES = SCRIPTS_DIR / "quality_metrics" / "node_tools" / "node_modules"
 

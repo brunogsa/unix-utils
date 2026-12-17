@@ -1,0 +1,1 @@
+../../scripts/quality_metrics/eslint_flat_config.py

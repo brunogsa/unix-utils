@@ -1,0 +1,1 @@
+../../../scripts/quality_metrics/atomic_write.py

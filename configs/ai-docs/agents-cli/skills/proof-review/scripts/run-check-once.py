@@ -10,9 +10,7 @@ import sys
 from pathlib import Path
 from typing import NamedTuple
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
-
-from quality_metrics.atomic_write import write_text_atomically
+from atomic_write import write_text_atomically
 
 
 UNAVAILABLE = 125

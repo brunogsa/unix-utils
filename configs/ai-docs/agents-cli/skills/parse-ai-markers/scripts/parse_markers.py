@@ -8,7 +8,7 @@ import re
 import sys
 from typing import NamedTuple
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from finding_tags import VERDICT_SELECTION_MARK
 
 MARK = re.compile(r"^(?:\[(?P<severity>[^\]]+)\]\s+)?AI(?P<punct>[!?:]+)(?P<tail>.*)$")

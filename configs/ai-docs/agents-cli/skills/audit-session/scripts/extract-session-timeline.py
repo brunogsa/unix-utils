@@ -25,13 +25,11 @@ import os
 import re
 import sys
 from datetime import datetime, timezone
-from pathlib import Path
 
 SCRIPT_DIR = os.path.dirname(os.path.realpath(__file__))
 if SCRIPT_DIR not in sys.path:
     sys.path.insert(0, SCRIPT_DIR)
 
-sys.path.insert(0, str(Path(SCRIPT_DIR).parents[2] / "lib" / "review" / "scripts"))
 import usage_report_core as usage_report
 from session_transcripts import require_session
 
