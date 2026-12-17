@@ -22,6 +22,8 @@ import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
+from quality_metrics.checked_trees import link_dependencies
+
 PASS = "PASS"
 FAIL = "FAIL"
 EXIT_PASS = 0
@@ -55,7 +57,9 @@ Usage:
   run outside the worktree, so it is FAIL before anything runs
 
 The command runs in a temporary git worktree under $TMPDIR, never
-in the repo's own working tree, which is removed on every exit:
+in the repo's own working tree, which is removed on every exit.
+Each outermost node_modules of the repo's working tree is linked
+into the checkout, so a runner installed there still runs:
   1. at the GREEN commit, where it must exit 0
   2. with the GREEN commit reverted, where it must exit non-zero
      with an assertion failure the commit-evidence hook accepts
@@ -151,6 +155,8 @@ def get_checkout_runs(*, repo: Path, green: str, command: str, timeout_seconds: 
         added = run_git(repo, "worktree", "add", "--detach", "--quiet", str(checkout), green)
         if added.returncode != 0:
             raise RuntimeError(f"cannot check out GREEN commit {green}: {added.stderr.strip()}")
+        repo_root = Path(run_git(repo, "rev-parse", "--show-toplevel").stdout.strip())
+        link_dependencies(repo=repo_root, tree=checkout)
         green_exit, _ = run_test_command(checkout=checkout, command=command, timeout_seconds=timeout_seconds)
         reverted = run_git(checkout, "revert", "--no-commit", green)
         if reverted.returncode != 0:

@@ -36,7 +36,7 @@ def checked_tree(repo_dir, head_ref, base_ref, config_names):
         else:
             _copy_working_files(repo, tree)
         _pin_configs_to_base(repo, tree, base_ref, config_names)
-        _link_dependencies(repo, tree)
+        link_dependencies(repo=repo, tree=tree)
         yield tree
 
 
@@ -145,7 +145,7 @@ def _is_linkable(tree, name, config_names):
     return not any((tree / parent).is_symlink() for parent in path.parents)
 
 
-def _link_dependencies(repo, tree):
+def link_dependencies(*, repo, tree):
     for current, directories, _ in os.walk(repo):
         if DEPENDENCY_DIRECTORY in directories:
             relative = (Path(current) / DEPENDENCY_DIRECTORY).relative_to(repo)
