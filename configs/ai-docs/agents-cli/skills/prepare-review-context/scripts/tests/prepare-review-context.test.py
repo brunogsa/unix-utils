@@ -118,6 +118,26 @@ def test_should_fail_before_publishing_readiness_when_an_applicable_base_link_is
     assert not (out / "context.json").exists()
 
 
+@pytest.mark.parametrize("target", [
+    pytest.param("/other-project/AGENTS.md", id="absolute"),
+    pytest.param("AGENTS.md", id="cyclic"),
+])
+def test_rejects_invalid_base_instruction_links_before_publishing_readiness(repository, tmp_path, target):
+    repo = repository
+    (repo / "AGENTS.md").symlink_to(target)
+    write(repo, "file.txt", "before\n")
+    base = commit(repo, "Invalid instruction link")
+    write(repo, "file.txt", "after\n")
+    reviewed = commit(repo, "Review change")
+    out = tmp_path / "context"
+
+    result = run(repo, out, base, base, reviewed)
+
+    assert result.returncode == 1
+    assert f"Invalid base instruction link: AGENTS.md → {target}" in result.stderr
+    assert not (out / "context.json").exists()
+
+
 def test_should_fail_when_the_requested_reviewed_commit_no_longer_matches_head(repository, tmp_path):
     repo = repository
     write(repo, "file.txt", "before\n")
