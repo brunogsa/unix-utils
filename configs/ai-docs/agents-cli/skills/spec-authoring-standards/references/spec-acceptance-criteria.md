@@ -44,7 +44,7 @@ Why: the reader spots an omission by comparing the short list against the ACs, w
 
 ## Collapsed AC body
 
-Each AC entry's EARS title (see below) stays visible in the body - it's what a scan-only read needs. The Given/When/Then scenario goes collapsed underneath it, inside a `<details><summary>Scenario</summary>` block, so the body stays scannable while the concrete example values remain one click away.
+Each UTAC or DTAC entry's EARS title (see below) stays visible in the body - it's what a scan-only read needs. The Given/When/Then scenario goes collapsed underneath it, inside a `<details><summary>Scenario</summary>` block, so the body stays scannable while the concrete example values remain one click away.
 
 Use the proof tree shown in the spec template in place of a separate “How success is verified” section.
 Each leaf states why the selected proof can verify the outcome so readers can judge it before opening the artifact.
@@ -52,11 +52,13 @@ The [shared criterion parser](../../../scripts/plan_tasks/criterion_grammar.py) 
 
 ## EARS titles
 
-Write each AC's title as one EARS (Easy Approach to Requirements Syntax, <https://alistairmavin.com/ears/>) sentence summarizing the entire Given/When/Then body - not just naming the scenario.
+Write each UTAC or DTAC title as one EARS (Easy Approach to Requirements Syntax, <https://alistairmavin.com/ears/>) sentence summarizing the entire Given/When/Then body - not just naming the scenario.
 
 Readers scan titles only and open the body when they need detail, so a title that omits the outcome loses exactly what a scan-only read needs.
 
 Only the title is EARS - the Given/When/Then body keeps the concrete example values, which EARS has no slot for.
+
+A plan's DTAC title follows the same patterns below, with the delivered check, gate or artifact as `<system>`.
 
 | Pattern | Template | Reach for it when |
 |---|---|---|
@@ -72,6 +74,8 @@ Combine when both apply: `While <precondition>, when <trigger>, the <system> sha
 
 - Bad: `UTAC-3: Expired token` - names a scenario, states no outcome, and hides whether this is the happy path or a failure.
 - Good: `UTAC-3: If the stored token is expired, then the sync job shall refresh it once before retrying` - trigger, actor, and outcome, and `If` marks it as unwanted behaviour.
+- Bad: `DTAC-2: Lint gate` - names the delivery, states no outcome.
+- Good: `DTAC-2: When a pull request adds a lint suppression, the CI lint gate shall fail the build` - trigger, the gate the change adds, and its outcome.
 
 ## Coverage checklists
 
