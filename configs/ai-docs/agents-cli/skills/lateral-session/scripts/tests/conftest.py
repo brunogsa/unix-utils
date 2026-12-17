@@ -2,7 +2,6 @@
 
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -45,26 +44,3 @@ def prompt_file(tmp_path):
     path = tmp_path / "prompt.txt"
     path.write_text("-- starts with dashes\nsecond line", encoding="utf-8")
     return path
-
-
-@pytest.fixture
-def handoff_sources(tmp_path):
-    """A tasklist, a notes file, and a scratchpad holding a file
-    and a nested file, under tmp_path/src."""
-    source = tmp_path / "src"
-    (source / "scratchpad" / "findings").mkdir(parents=True)
-    (source / "tasklist.md").write_text("1. [Task] finish the parser\n", encoding="utf-8")
-    (source / "notes.md").write_text("## Decisions\n- keep the cache - cheaper\n", encoding="utf-8")
-    (source / "scratchpad" / "diff.txt").write_text("diff of ação\n", encoding="utf-8")
-    (source / "scratchpad" / "findings" / "a.txt").write_text("deep finding\n", encoding="utf-8")
-    return source
-
-
-@pytest.fixture
-def launch(env, fakes, repo_dir, prompt_file, handoff_sources):
-    """Everything a launch inside tmux needs, in one place: the
-    child environment, the fakes, the repo, the prompt, the
-    hand-off sources and the test's own directory, which holds
-    the repo."""
-    return SimpleNamespace(env=env, fakes=fakes, repo=repo_dir, prompt=prompt_file,
-                           sources=handoff_sources, root=repo_dir.parent)

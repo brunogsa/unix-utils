@@ -47,13 +47,6 @@ AGENT_STUB = """#!/bin/sh
 record="$AGENT_STUB_DIR/$(basename "$0")"
 pwd -P > "$record.cwd"
 printf '%s\\0' "$@" > "$record.argv"
-if [ -n "${AGENT_STUB_WATCHED_FILE-}" ]; then
-  if [ -f "$AGENT_STUB_WATCHED_FILE" ]; then
-    cp "$AGENT_STUB_WATCHED_FILE" "$record.watched"
-  else
-    : > "$record.watched-missing"
-  fi
-fi
 """
 
 
@@ -90,13 +83,7 @@ class Fakes:
         if not argv_file.exists():
             return None
         argv = argv_file.read_bytes().decode("utf-8", "surrogateescape").split("\0")[:-1]
-        start = {"cwd": record.with_name(f"{name}.cwd").read_text(encoding="utf-8").rstrip("\n"), "argv": argv}
-        watched = record.with_name(f"{name}.watched")
-        if watched.exists():
-            start["watched_file"] = watched.read_text(encoding="utf-8")
-        elif record.with_name(f"{name}.watched-missing").exists():
-            start["watched_file"] = None
-        return start
+        return {"cwd": record.with_name(f"{name}.cwd").read_text(encoding="utf-8").rstrip("\n"), "argv": argv}
 
 
 def child_env(*, home, fakes, socket_dir, nested_dir):

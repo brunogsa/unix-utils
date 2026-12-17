@@ -59,22 +59,27 @@ The launcher detects the current CLI with `get-agent-vendor.py` and opens the sa
 
 ## Handing the task over
 
-Add these flags when the user hands the current task to the other tool, so the new session starts with the open tasks, `notes.md` and scratchpad files.
+When the item's tasks move to the new session, carry them with `offload-tasklist` here and `import-tasklist` there. Nothing is copied: the new session reads my scratchpad in place.
 
-- `--handoff-dest <dir>`: a hand-off folder I create, outside the source scratchpad, for example a new sibling directory.
-  - Use the hand-off folder because Codex assigns the receiving session's ID only at startup. Its scratchpad lives at `/tmp/agent-cli/codex/<sessionId>/scratchpad`.
+1. Run `printenv TMUX` before offloading. Empty output: stop and tell the user; offload nothing.
 
-  - The prompt's first line tells the new session to adopt it: "Read `<dir>/tasklist.md` as your tasklist and `<dir>/scratchpad/notes.md` as your notes before anything else."
+   - Why: the launcher refuses outside tmux, and a refusal after the offload strands the tasks in a file no session imports.
 
-- `--tasklist <file>`: the tasklist to copy, landing as `<dir>/tasklist.md`.
+2. Run `offload-tasklist --file <my scratchpad>/lateral-tasklist.md`, naming the id of each task that moves.
 
-- `--notes <file>`: my `notes.md`, landing as `<dir>/scratchpad/notes.md`.
+   - Why the ids: a bare offload skips `in_progress` tasks. Named ones keep their status and come back in flight.
 
-- `--scratchpad <dir>`: my scratchpad, copied into `<dir>/scratchpad/`.
+   - Why a file of its own: the CWD's `tasklist.md` can hold older backlog, and a file holding only this batch imports without naming ids.
 
-The copy finishes before the window opens, so the files are in the hand-off folder when the new session starts.
+   - The append failed: stop and launch nothing. No task left the tasklist.
 
-A missing tasklist, notes file or scratchpad refuses the launch before the window opens, so a hand-off never starts without its open tasks.
+3. Wait for the offload's `tasklist-sweeper` completion notification.
+
+   - Why: the sweeper renumbers the file in the background, so an import mid-sweep points its ids at the wrong entries.
+
+4. Make the prompt's first line "Run `/import-tasklist --file <absolute path of the tasklist file>` first.", and name my `notes.md` and any scratchpad file by absolute path.
+
+A refused or failed launch leaves the tasks only in the file. Tell the user, and offer to run `/import-tasklist --file <path>` here to bring them back.
 
 ## Launch
 
@@ -101,9 +106,6 @@ A start that exits closes its window within ~0.3s and loses the error while `new
 | Exit 2, `lateral-session: refused - no such dir: <path>` | Name the path looked for. Leave the entry open. |
 | Exit 2, `lateral-session: refused - unknown tool: <name>` | Name the tool passed. Leave the entry open; the tool is `claude` or `codex`. |
 | Exit 2, `lateral-session: refused - could not detect current tool` | Report the detector error. Leave the entry open until the current tool is resolved or the user names a tool. |
-| Exit 2, `lateral-session: refused - missing hand-off file: <path>` | Name the path. The window did not open and nothing was copied. Leave the entry open and write the missing file first. |
-| Exit 2, `lateral-session: refused - missing hand-off scratchpad: <dir>` | Name the dir. The window did not open and nothing was copied. Leave the entry open. |
-| Exit 2, `lateral-session: refused - hand-off copy failed into: <dir>` | Name the dir and say the copy may be partial. The window did not open. Leave the entry open. |
 | Exit 2, other `lateral-session: refused` message | Quote the argument refusal and leave the entry open. |
 | Any other non-zero exit | Name that it was tmux's `new-window` that failed, quote its stderr, leave the entry open. |
 | User later reports the window closed at once | Re-open the entry. |

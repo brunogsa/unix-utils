@@ -29,11 +29,7 @@ It takes no `--auto` flag: it asks the user nothing, and a step that cannot proc
 
 ## Steps
 
-1. **Check tmux before touching anything.** Run `printenv TMUX`.
-
-   - Empty output: stop and tell the user the reboot needs tmux. Offload nothing.
-
-   - Why: `lateral-session` refuses outside tmux, and a refusal after the offload would leave the tasks only in the tasklist file with no session to import them.
+1. **Check tmux before touching anything,** as step 1 of `lateral-session`'s "Handing the task over".
 
 2. **Write down what lives only in your head.**
 
@@ -57,23 +53,11 @@ It takes no `--auto` flag: it asks the user nothing, and a step that cannot proc
 
    - Collect every standing constraint the user gave this session, such as secrets, PII, headroom, git rules and "never push" lists. Quote the user's wording where they gave one.
 
-4. **Offload every open task by id into a file of its own.** Run `offload-tasklist --file <your scratchpad>/reboot-tasklist.md`, naming the id of every `pending` and every `in_progress` task.
+4. **Offload every open task by id,** following steps 2 and 3 of `lateral-session`'s "Handing the task over" with the file `<your scratchpad>/reboot-tasklist.md`.
 
-   - Leave out only this skill's own `[Reminder]` entries. Reminders of another mid-run skill go too.
+   - Name the id of every `pending` and every `in_progress` task. Leave out only this skill's own `[Reminder]` entries; reminders of another mid-run skill go too.
 
-   - Why the ids: a bare `/offload-tasklist` skips `in_progress` tasks, and those are the ones the goal most needs moved. Their entries keep the `in_progress` status, so they come back in flight.
-
-   - Why the file: the CWD's `tasklist.md` can hold older backlog from other offloads.
-
-   - A file holding only this batch lets the new session import all of it, and nothing else, without naming ids.
-
-   - Why the scratchpad: the prompt already sends the new session there, and the repo gets no untracked file.
-
-   - The append failed: stop. No task left the tasklist, so report the failure and launch nothing.
-
-5. **Wait for the offload's `tasklist-sweeper` to finish.** Its completion notification is the signal.
-
-   - Why: the sweeper rewrites and renumbers the file in the background. An import that reads the file mid-sweep hands its own sweeper ids that point at the wrong entries.
+5. **Wait for the offload's `tasklist-sweeper` to finish,** as that section's step 3 says.
 
 6. **Write the prompt** to `<your scratchpad>/reboot-handoff.prompt.md`, from the template below.
 

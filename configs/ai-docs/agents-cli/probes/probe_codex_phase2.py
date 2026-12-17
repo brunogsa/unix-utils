@@ -21,7 +21,6 @@ import sys
 import tempfile
 import time
 import tomllib
-import uuid
 from pathlib import Path
 
 import pytest
@@ -380,20 +379,6 @@ def list_window_ids():
     return set(result.stdout.split())
 
 
-def write_handoff_sources(work_dir, nonce):
-    """Hand-off sources for --handoff-dest; return its args."""
-    sources = work_dir / "sources"
-    scratchpad = sources / "scratchpad"
-    scratchpad.mkdir(parents=True)
-    (sources / "tasklist.md").write_text(f"task {nonce}\n")
-    (sources / "notes.md").write_text(f"note {nonce}\n")
-    (scratchpad / "dump.txt").write_text(f"dump {nonce}\n")
-    return ("--handoff-dest", str(work_dir / "dest"),
-            "--tasklist", str(sources / "tasklist.md"),
-            "--notes", str(sources / "notes.md"),
-            "--scratchpad", str(scratchpad))
-
-
 def handoff_prompt():
     """Return (prompt, marker) for the hand-off reply.
 
@@ -404,24 +389,13 @@ def handoff_prompt():
     return f"Print {clause}.", marker
 
 
-def assert_handoff_copied(dest, nonce):
-    for relative in ("tasklist.md", "scratchpad/notes.md",
-                     "scratchpad/dump.txt"):
-        copied = dest / relative
-        assert copied.is_file(), f"{copied} was not copied"
-        assert nonce in copied.read_text(), f"{copied} lost {nonce}"
-
-
-@pytest.mark.parametrize("tool,has_handoff_dest", [
-    ("codex", False), ("claude", False), ("codex", True)])
-def test_should_open_the_other_tool_with_the_handoff_prompt(
-        tool, has_handoff_dest):
+@pytest.mark.parametrize("tool", ["codex", "claude"])
+def test_should_open_the_other_tool_with_the_handoff_prompt(tool):
     """The other tool opens and answers the hand-off prompt.
 
     The probe asserts a new window starts `tool` and the tool's
     reply joins the HANDOFF_<nonce> marker, which the echoed
-    prompt never holds. The --handoff-dest case also asserts the
-    three copies landed.
+    prompt never holds.
 
     The work dir is a worktree of the trusted unix-utils, where
     Claude shows no folder trust dialog for the probe to answer.
@@ -430,26 +404,21 @@ def test_should_open_the_other_tool_with_the_handoff_prompt(
         pytest.skip(f"{tool} binary is not on PATH")
     require_tmux()
     with detached_worktree(prefix="probe-lateral-") as work_dir:
-        run_handoff_to(tool, work_dir, has_handoff_dest)
+        run_handoff_to(tool, work_dir)
 
 
-def run_handoff_to(tool, work_dir, has_handoff_dest):
-    nonce = uuid.uuid4().hex[:8]
+def run_handoff_to(tool, work_dir):
     prompt_file = work_dir / "prompt.md"
     prompt, marker = handoff_prompt()
     prompt_file.write_text(prompt)
-    handoff_args = (write_handoff_sources(work_dir, nonce)
-                    if has_handoff_dest else ())
     before = list_window_ids()
     window = None
     try:
         result = subprocess.run(
             [sys.executable, str(LATERAL_SESSION), "--tool", tool,
-             *handoff_args, str(work_dir), str(prompt_file)],
+             str(work_dir), str(prompt_file)],
             capture_output=True, text=True, timeout=60)
         assert result.returncode == 0, result.stderr
-        if has_handoff_dest:
-            assert_handoff_copied(work_dir / "dest", nonce)
         new_windows = list_window_ids() - before
         assert len(new_windows) == 1, f"new windows: {new_windows}"
         window = new_windows.pop()
