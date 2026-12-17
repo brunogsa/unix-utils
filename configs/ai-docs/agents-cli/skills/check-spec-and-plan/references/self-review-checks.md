@@ -1,8 +1,6 @@
 # Self-review checks - what each one means and what blocks
 
-Read once a plan exists, before human review.
-
-A run may write the plan alone (SKILL.md) - never report the absent spec as a finding.
+Read before human review. Plans can stand alone, so an absent spec is allowed.
 
 ## The two buckets
 
@@ -20,17 +18,15 @@ A run may write the plan alone (SKILL.md) - never report the absent spec as a fi
 
 **Judged** - the *routed judge* decides.
 
-Routing: `spec-reviewer` over a spec, `plan-reviewer` over a plan, and a check over both goes to the judge of the doc it blocks.
+Route each check to the reviewer for the document it blocks. Use `spec-reviewer` for specs and `plan-reviewer` for plans.
 
-Why never `spec-reviewer` over a plan: a plan raises questions a spec never does - test design, task decomposition, criterion tracing.
+The plan reviewer judges test design, task decomposition, and criterion tracing.
 
 - Members: the qualitative pass, the semantic half of "every criterion has a test", "how would this break?", and the two toggled checks.
 - Toggled checks: read `references/self-review-toggle-checks.md` only when that toggle is on.
 - Dispatch each at `effort=high`, matching its pin - `xhigh` and `max` buy latency, not accuracy.
 
-Run the deterministic bucket first, to exhaustion under SKILL.md's recovery loop, then the judged one.
-
-Why: a script catches breakage a judged dispatch would cost.
+Finish the deterministic recovery loop in SKILL.md before dispatching judges so they receive documents that pass the scripts.
 
 ## Qualitative pass
 
