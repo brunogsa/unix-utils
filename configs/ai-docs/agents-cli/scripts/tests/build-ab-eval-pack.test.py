@@ -474,3 +474,146 @@ class TestAnswerKeyRefusals:
 
         assert result.returncode == 1
         assert not (out_dir / "questions.md").exists()
+
+
+REVIEW_BRANCH = "candidate"
+EXPECTED_FILES_BY_MODE = {
+    "top-down": ["README.md", "src/export.py", "tests/e2e/test_export_e2e.py"],
+    "bottom-up": ["README.md", "src/export.py", "src/export.test.js"],
+}
+EXPECTED_EXPORT_TEXT_BY_MODE = {
+    "top-down": "def export_widgets(rows):\n    return 'top-down stream'\n",
+    "bottom-up": "def export_widgets(rows):\n    return 'bottom-up stream'\n",
+}
+
+
+def run_pack_with_review_dir(repo, environment, out_dir, spec_path, review_dir):
+    return run_pack(repo, environment, out_dir, spec_path, extra_args=(
+        *DEFAULT_SEED_ARGS, "--review-dir", str(review_dir),
+    ))
+
+
+def require_review_copy(review_dir, label):
+    copy = review_dir / label
+    assert (copy / ".git").exists(), f"no review copy cloned at {copy}"
+    return copy
+
+
+def read_commit_messages(repo, environment, *log_args):
+    return run_git(repo, environment, "log", "--format=%B%x00", *log_args).split("\x00")
+
+
+class TestNeutralReviewCopies:
+    def test_checks_out_one_candidate_commit_per_label_on_top_of_the_base(
+            self, repo, environment, tmp_path, spec_path):
+        review_dir = tmp_path / "review"
+        base = run_git(repo, environment, "rev-parse", "main")
+
+        result = run_pack_with_review_dir(repo, environment, tmp_path / "pack", spec_path, review_dir)
+
+        assert result.returncode == 0, result.stderr
+        for label in ("X", "Y"):
+            copy = require_review_copy(review_dir, label)
+            assert run_git(copy, environment, "symbolic-ref", "--short", "HEAD") == REVIEW_BRANCH
+            assert run_git(copy, environment, "log", "-1", "--format=%s", REVIEW_BRANCH) == f"candidate {label}"
+            assert run_git(copy, environment, "rev-parse", f"{REVIEW_BRANCH}^") == base
+            assert run_git(copy, environment, "status", "--porcelain") == ""
+
+    def test_holds_the_base_files_plus_exactly_the_changes_of_that_labels_diff(
+            self, repo, environment, tmp_path, spec_path):
+        review_dir = tmp_path / "review"
+        out_dir = tmp_path / "pack"
+
+        result = run_pack_with_review_dir(repo, environment, out_dir, spec_path, review_dir)
+
+        assert result.returncode == 0, result.stderr
+        for label, entry in read_key(out_dir)["labels"].items():
+            copy = require_review_copy(review_dir, label)
+            tracked_files = run_git(copy, environment, "ls-tree", "-r", "--name-only", REVIEW_BRANCH).splitlines()
+            assert sorted(tracked_files) == EXPECTED_FILES_BY_MODE[entry["mode"]]
+            export_text = run_git(copy, environment, "show", f"{REVIEW_BRANCH}:src/export.py") + "\n"
+            assert export_text == EXPECTED_EXPORT_TEXT_BY_MODE[entry["mode"]]
+
+    def test_leaves_no_remote_in_either_review_copy(
+            self, repo, environment, tmp_path, spec_path):
+        review_dir = tmp_path / "review"
+
+        result = run_pack_with_review_dir(repo, environment, tmp_path / "pack", spec_path, review_dir)
+
+        assert result.returncode == 0, result.stderr
+        for label in ("X", "Y"):
+            assert run_git(require_review_copy(review_dir, label), environment, "remote") == ""
+
+    def test_leaves_candidate_as_the_only_branch_or_tag_even_when_the_source_repo_tags_an_arm(
+            self, repo, environment, tmp_path, spec_path):
+        run_git(repo, environment, "tag", "ab/widget-export/top-down/run1-final", TOP_DOWN_BRANCH)
+        review_dir = tmp_path / "review"
+
+        result = run_pack_with_review_dir(repo, environment, tmp_path / "pack", spec_path, review_dir)
+
+        assert result.returncode == 0, result.stderr
+        for label in ("X", "Y"):
+            refs = run_git(require_review_copy(review_dir, label), environment, "for-each-ref", "--format=%(refname)").splitlines()
+            assert refs == [f"refs/heads/{REVIEW_BRANCH}"]
+
+    def test_keeps_every_commit_message_of_both_arms_out_of_the_review_copies_history(
+            self, repo, environment, tmp_path, spec_path):
+        run_git(repo, environment, "tag", "ab/widget-export/bottom-up/run1-final", BOTTOM_UP_BRANCH)
+        arm_messages = [
+            message.strip()
+            for branch in (TOP_DOWN_BRANCH, BOTTOM_UP_BRANCH)
+            for message in read_commit_messages(repo, environment, f"main..{branch}")
+            if message.strip()
+        ]
+        assert arm_messages, "the arms hold no commits of their own, so this check would pass vacuously"
+        review_dir = tmp_path / "review"
+
+        result = run_pack_with_review_dir(repo, environment, tmp_path / "pack", spec_path, review_dir)
+
+        assert result.returncode == 0, result.stderr
+        for label in ("X", "Y"):
+            copy = require_review_copy(review_dir, label)
+            copy_messages = {message.strip() for message in read_commit_messages(copy, environment, "--all")}
+            assert copy_messages.isdisjoint(arm_messages), f"review copy {label} still holds {copy_messages & set(arm_messages)}"
+
+    def test_lists_the_review_dir_option_in_help(self, environment):
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "--help"], env=environment, capture_output=True, text=True,
+        )
+
+        assert "--review-dir" in result.stdout
+
+
+class TestReviewCopyRefusals:
+    def test_refuses_a_review_folder_already_holding_a_label_and_creates_nothing(
+            self, repo, environment, tmp_path, spec_path):
+        review_dir = tmp_path / "review"
+        (review_dir / "X").mkdir(parents=True)
+        (review_dir / "X" / "notes.md").write_text("quality-gate verdict from round 1\n")
+        out_dir = tmp_path / "pack"
+
+        result = run_pack_with_review_dir(repo, environment, out_dir, spec_path, review_dir)
+
+        assert result.returncode == 1
+        assert str(review_dir / "X") in result.stderr
+        assert (review_dir / "X" / "notes.md").read_text() == "quality-gate verdict from round 1\n"
+        assert not (review_dir / "Y").exists()
+        assert not (out_dir / "judge").exists()
+
+    def test_refuses_a_diff_that_does_not_apply_cleanly_to_the_base_and_creates_nothing(
+            self, repo, environment, tmp_path, spec_path):
+        run_git(repo, environment, "checkout", "-q", TOP_DOWN_BRANCH)
+        (repo / "assets").mkdir()
+        (repo / "assets" / "export-icon.png").write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x10")
+        run_git(repo, environment, "add", "-A")
+        run_git(repo, environment, "commit", "-q", "-m", "add the export icon")
+        run_git(repo, environment, "checkout", "-q", "main")
+        review_dir = tmp_path / "review"
+        out_dir = tmp_path / "pack"
+
+        result = run_pack_with_review_dir(repo, environment, out_dir, spec_path, review_dir)
+
+        assert result.returncode == 1
+        assert not (review_dir / "X").exists()
+        assert not (review_dir / "Y").exists()
+        assert not (out_dir / "judge").exists()
