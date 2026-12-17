@@ -4,6 +4,7 @@ import signal
 import subprocess
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 import pytest
 
@@ -67,18 +68,24 @@ class StoppingChild:
         self.can_exit = True
 
 
+class RunnerOutcome(NamedTuple):
+    gate_status: int
+    pytest_status: int
+    exit_status: int
+    result_line: str
+
+
 @pytest.mark.parametrize(
-    ("gate_status", "pytest_status", "exit_status", "result_line"),
+    "outcome",
     [
-        (0, 0, 0, "PASS  pytest"),
-        (0, 1, 1, "FAIL  pytest"),
-        (1, 0, 2, "HEADROOM=NO-GO"),
+        RunnerOutcome(gate_status=0, pytest_status=0, exit_status=0, result_line="PASS  pytest"),
+        RunnerOutcome(gate_status=0, pytest_status=1, exit_status=1, result_line="FAIL  pytest"),
+        RunnerOutcome(gate_status=1, pytest_status=0, exit_status=2, result_line="HEADROOM=NO-GO"),
     ],
     ids=["suite-passes", "suite-fails", "gate-refuses"],
 )
 def test_main_reports_the_gate_and_suite_outcomes(
-    runner, monkeypatch, capsys, tmp_path,
-    gate_status, pytest_status, exit_status, result_line,
+    runner, monkeypatch, capsys, tmp_path, outcome: RunnerOutcome,
 ):
     gate = tmp_path / "configs/ai-docs/agents-cli/scripts/check-machine-headroom.py"
     fake_pytest = tmp_path / "bin" / "pytest"
@@ -91,10 +98,10 @@ def test_main_reports_the_gate_and_suite_outcomes(
         assert stdin == subprocess.DEVNULL
         if command[0] == str(gate):
             assert stdout == subprocess.PIPE
-            return FinishedChild(gate_status, b"HEADROOM=NO-GO\n")
+            return FinishedChild(outcome.gate_status, b"HEADROOM=NO-GO\n")
         assert stderr == subprocess.STDOUT
         stdout.write(b"sandbox pytest log\n")
-        return FinishedChild(pytest_status)
+        return FinishedChild(outcome.pytest_status)
 
     monkeypatch.setattr(runner.subprocess, "Popen", launch)
     suite = tmp_path / "suites" / "test_invoice.py"
@@ -114,20 +121,20 @@ def test_main_reports_the_gate_and_suite_outcomes(
             signal.signal(signum, handler)
 
     output = capsys.readouterr()
-    assert actual_status == exit_status
-    assert result_line in output.out.splitlines()
+    assert actual_status == outcome.exit_status
+    assert outcome.result_line in output.out.splitlines()
     assert calls[0] == [str(gate), "--wait", "300"]
-    if gate_status:
+    if outcome.gate_status:
         assert "the suites did NOT run" in output.err
         assert len(calls) == 1
     else:
         assert calls[1:] == [["pytest", "--continue-on-collection-errors", "-x", "suites/test_invoice.py"]]
-    if pytest_status:
+    if outcome.pytest_status:
         assert output.out == (
             "FAIL  pytest\n\n===== pytest =====\nsandbox pytest log\n\n"
             "pytest: no test summary found in its log\n\n0 passed, 1 failed\n"
         )
-    elif not gate_status:
+    elif not outcome.gate_status:
         assert output.out == "PASS  pytest\n\npytest: no test summary found in its log\n\n1 passed, 0 failed\n"
 
 

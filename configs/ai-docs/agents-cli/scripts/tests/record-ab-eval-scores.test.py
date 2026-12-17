@@ -316,6 +316,7 @@ class TestScoreRecording:
         assert scores["Y"]["comprehension_correct"] == 0
         assert scores["Y"]["comprehension_total"] == 8
 
+    @staticmethod
     @pytest.mark.parametrize("accuracy, diagnostic", [
         pytest.param("X: 9/9\nY: five of eight\n", "'Y: five of eight' must read", id="malformed"),
         pytest.param("X: 9/9\nY: 5/8\nY: 4/8\n", "must appear once", id="repeated"),
@@ -323,7 +324,7 @@ class TestScoreRecording:
         pytest.param("X: 9/9\nY: 9/8\n", "'Y: 9/8' must have a total above 0", id="more-correct-than-total"),
         pytest.param("X: 9/9\nY: 0/0\n", "'Y: 0/0' must have a total above 0", id="zero-total"),
     ])
-    def test_rejects_an_unusable_comprehension_reply(self, tmp_path, capsys, record_main, accuracy, diagnostic):
+    def test_rejects_an_unusable_comprehension_reply(tmp_path, capsys, record_main, accuracy, diagnostic):
         pack = write_pack(tmp_path, comprehension_text=accuracy)
         verdict = write_verdict(tmp_path, "verdict.md", VERDICT_WITH_NO_FINDINGS)
 
