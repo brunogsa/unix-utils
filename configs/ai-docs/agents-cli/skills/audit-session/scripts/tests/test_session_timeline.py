@@ -31,18 +31,17 @@ from unittest import mock
 SCRIPTS = Path(__file__).parent.parent
 
 
-def _load_module(filename, module_name):
-    """Import a dash-named script (not a valid module name) by
-    file path."""
-    spec = importlib.util.spec_from_file_location(module_name, SCRIPTS / filename)
+def _load_session_timeline():
+    script = SCRIPTS / "extract-session-timeline.py"
+    spec = importlib.util.spec_from_file_location("extract-session-timeline", script)
     if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load {filename} from {SCRIPTS}")
+        raise ImportError(f"cannot load {script}")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-sti = _load_module("extract-session-timeline.py", "session_timeline")
+sti = _load_session_timeline()
 
 
 def _iso(epoch):

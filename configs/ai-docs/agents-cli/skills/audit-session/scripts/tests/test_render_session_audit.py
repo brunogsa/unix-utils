@@ -24,18 +24,17 @@ from pathlib import Path
 SCRIPTS = Path(__file__).parent.parent
 
 
-def _load_module(filename, module_name):
-    """Import a dash-named script (not a valid module name) by
-    file path."""
-    spec = importlib.util.spec_from_file_location(module_name, SCRIPTS / filename)
+def _load_audit_renderer():
+    script = SCRIPTS / "render-session-audit.py"
+    spec = importlib.util.spec_from_file_location("scripts.render-session-audit", script)
     if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load {filename} from {SCRIPTS}")
+        raise ImportError(f"cannot load {script}")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-rsa = _load_module("render-session-audit.py", "render_session_audit")
+rsa = _load_audit_renderer()
 
 
 def _cost_fixture(**overrides):
