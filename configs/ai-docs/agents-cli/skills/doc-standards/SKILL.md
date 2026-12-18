@@ -179,8 +179,3 @@ A paged doc is one read as rendered pages - a Google Doc, a PDF.
 
 - [Instruction] **CRITICAL: Keep a paged doc's core within 6 pages and the whole doc, appendix included, within 16 pages** - count rendered pages (a Google Doc's PDF export), not markdown.
   - [Why] Readers stop before the end, so a long core buries what they came for; a pilot hit 17 pages.
-
-- [Instruction] In a reader-facing doc, write prose content as bullets and sub-bullets, keeping a table only for short, same-shape cells.
-  - [Why] A table of long prose cells reads poorly; switching the pilot's tables to bullets read much better.
-
-  - [Example] Table: a flag name with its value per environment. Bullets: a decision with its context and consequence.
