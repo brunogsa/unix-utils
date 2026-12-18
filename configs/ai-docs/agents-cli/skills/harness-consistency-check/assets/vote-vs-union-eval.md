@@ -24,33 +24,37 @@ This file records the eval that removed the 2/3 majority vote from the consisten
 
 ## Glossary
 
-- **Shard:** one slice of the repo the consistency check audits on its own, usually one skill's files plus AGENTS.md.
-
-- **Orchestrator:** a `consistency-shard-orchestrator` run. It dispatches 3 samples on one shard and merges their reports.
-
-- **Sample (child):** one `consistency-ensemble-child` run, which reads the shard and files its findings independently of the other 2.
-
-- **BLOCKING / ADVISORY:** a sample's severity for a finding. Only BLOCKING findings were scored.
-
-- **Vote:** keep a finding only if at least 2 of a run's 3 samples filed it.
-
-- **Union:** keep a finding if any of a run's 3 samples filed it.
-
-- **Planted defect (S1 to S10):** a contradiction edited into the eval copy on purpose, with an answer key kept outside the copy. S11 was a real defect already in the repo.
-
-- **Run chance:** one planted defect in one orchestrator run that could have found it. Each shard ran twice (s1 and s2), so a defect counts 2 chances.
-
-- **Sample chance:** the same, counted per sample, so 3 per run.
-
-- **Recall:** the share of chances in which the defect was found.
+- **BLOCKING:** the severity a sample gives a finding that must be fixed. Only BLOCKING findings were scored; lower-severity ADVISORY findings were not.
 
 - **Control shard:** `claude-md`, which got no planted defect, so any BLOCKING finding there counted as a false finding.
 
-- **REAL / SUBJECTIVE / FALSE:** the judge's labels for a finding that matched no planted defect, defined under Judge below.
+- **FALSE:** the judge's label for a finding whose quotes do not support its claim, or fail `verify-quote.py`.
+
+- **Orchestrator:** a `consistency-shard-orchestrator` run. It dispatches 3 samples on one shard and merges their reports.
+
+- **Planted defect (S1 to S10):** a contradiction edited into the eval copy on purpose, with an answer key kept outside the copy. S11 was a real defect already in the repo.
+
+- **Read receipt:** one `[READ] <path>` line per file a sample read in full. `check-read-receipt.py` compares those lines with the shard's file list and reports any file missing.
+
+- **REAL:** the judge's label for a finding whose verbatim quotes contradict each other or break a written rule.
+
+- **Recall:** the share of chances in which the defect was found.
+
+- **Run chance:** one planted defect in one orchestrator run that could have found it. Each shard ran twice (s1 and s2), so a defect counts 2 chances.
+
+- **Sample (child):** one `consistency-ensemble-child` run, which reads the shard and files its findings independently of the other 2.
+
+- **Sample chance:** one planted defect in one sample that could have found it, so 3 per run.
+
+- **Shard:** one slice of the repo the consistency check audits on its own, usually one skill's files plus AGENTS.md.
+
+- **SUBJECTIVE:** the judge's label for a finding that states a preference with no verifiable contradiction.
+
+- **Union:** keep a finding if any of a run's 3 samples filed it.
 
 - **`verify-quote.py`:** the script that checks a finding's quotes appear word for word in the cited files.
 
-- **Read receipt:** one `[READ] <path>` line per file a sample read in full. `check-read-receipt.py` compares those lines with the shard's file list and reports any file missing.
+- **Vote:** keep a finding only if at least 2 of a run's 3 samples filed it.
 
 ## Question and decision
 
@@ -80,13 +84,7 @@ Deviation: `usage-audit` was the largest shard by words (244,116), but 177 of it
 
 - arm A keeps at least 90% of the distinct REAL findings that either arm found.
 
-**Judge.** A blinded opus `reviewer` labels the pooled, deduplicated BLOCKING findings per shard, never seeing which arm produced each. `verify-quote.py` runs first; a finding whose quote fails it is FALSE without judgment. Labels:
-
-- REAL: verbatim quotes contradict each other or break a written rule.
-
-- SUBJECTIVE: a preference with no verifiable contradiction.
-
-- FALSE: the quotes do not support the claim.
+**Judge.** A blinded opus `reviewer` labels the pooled, deduplicated BLOCKING findings per shard, never seeing which arm produced each. `verify-quote.py` runs first; a finding whose quote fails it is FALSE without judgment. The labels REAL, SUBJECTIVE and FALSE are defined in the Glossary.
 
 ## Round 1: natural defects (superseded)
 
