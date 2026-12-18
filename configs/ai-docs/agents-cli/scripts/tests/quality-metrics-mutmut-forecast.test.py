@@ -13,7 +13,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from quality_metrics.mutmut_forecast import main
+from quality_metrics.mutmut_forecast import install_owner_filter, main
 from quality_metrics.mutation_workload import (
     FORECAST_LAUNCHER, MUTMUT_COMMAND, MUTMUT_FORECAST, MUTMUT_VARIANT_SEPARATOR,
 )
@@ -205,6 +205,50 @@ def test_uses_vendor_diff_when_indexed_functions_cannot_be_read(
     assert json.loads(capsys.readouterr().out) == [
         {"mutant": mutant, "test_seconds": None, "path": "shop/checkout.py", "diff": diff},
     ]
+
+
+class FunctionDef:
+    def __init__(self, name):
+        self.name = SimpleNamespace(value=name)
+
+
+class ClassDef(SimpleNamespace):
+    pass
+
+
+class IndentedBlock(SimpleNamespace):
+    pass
+
+
+def test_keeps_all_selected_variants_and_one_per_unselected_owner(monkeypatch):
+    total = FunctionDef("total")
+    retail_total = FunctionDef("total")
+    tax = FunctionDef("tax")
+    retail = ClassDef(name=SimpleNamespace(value="Retail"), body=IndentedBlock(body=[retail_total, object()]))
+    module = SimpleNamespace(body=[total, retail, tax, FunctionDef("unchanged"), object()])
+    variants = [
+        SimpleNamespace(contained_by_top_level_function=owner, label=label)
+        for owner, label in [(total, "total-1"), (tax, "tax-1"), (retail_total, "retail-1"),
+                             (total, "total-2"), (tax, "tax-2"), (retail_total, "retail-2")]
+    ]
+    ignored_classes, ignored_functions = ["Wholesale"], ["discount"]
+    create_mutations = Mock(return_value=(module, variants, ignored_classes, ignored_functions))
+    file_mutation = SimpleNamespace(
+        cst=SimpleNamespace(FunctionDef=FunctionDef, ClassDef=ClassDef, IndentedBlock=IndentedBlock),
+        mangle_function_name=lambda *, name, class_name: f"{class_name}.{name}" if class_name else name,
+        create_mutations=create_mutations,
+    )
+    monkeypatch.setitem(sys.modules, "mutmut.mutation.file_mutation", file_mutation)
+    monkeypatch.setitem(sys.modules, "mutmut.utils.format_utils", SimpleNamespace(
+        get_mutant_name=lambda path, name: f"{path.stem}.{name}",
+    ))
+
+    install_owner_filter({"checkout.total", "checkout.Retail.total"})
+    result_module, kept, classes, functions = file_mutation.create_mutations("shop/checkout.py")
+
+    assert [variant.label for variant in kept] == ["total-1", "tax-1", "retail-1", "total-2", "retail-2"]
+    assert (result_module, classes, functions) == (module, ignored_classes, ignored_functions)
+    create_mutations.assert_called_once_with("shop/checkout.py")
 
 
 @pytest.fixture
