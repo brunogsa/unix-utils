@@ -276,6 +276,23 @@ class TestSubagentCostCorner:
         assert (result.out, result.code) == ("+ $0.01\n", 0)
         assert json.loads(session.rates_cache.read_text())["key"] == rates_cache_key(session.catalog)
 
+    def test_should_price_from_the_catalog_when_the_rate_cache_is_a_named_pipe(self, session, monkeypatch):
+        replies(session.agent("cache"), "claude-sonnet-5", '{"output_tokens":1000}', 1)
+        os.mkfifo(session.rates_cache)
+
+        def open_without_blocking_on_the_pipe(path, *args, **kwargs):
+            target = Path(path)
+            if target == session.rates_cache and target.is_fifo():
+                pytest.fail("Opening the rate cache pipe would wait for a writer")
+            return open(path, *args, **kwargs)
+
+        monkeypatch.setattr(rates, "open", open_without_blocking_on_the_pipe, raising=False)
+
+        result = session.render("subagent-cost")
+
+        assert (result.out, result.code) == ("+ $0.01\n", 0)
+        assert session.rates_cache.is_file()
+
     def test_should_price_at_the_last_read_rates_when_the_upgraded_binary_no_longer_carries_a_readable_catalog(self, session):
         replies(session.agent("compiled"), "claude-sonnet-5", '{"output_tokens":1000}', 1)
         compiled_binary = session.home / "claude-compiled-binary"
