@@ -29,7 +29,6 @@ PYTEST_ID_LABELS = {"FAILED": "failed", "ERROR": "error"}
 HEADROOM_GATE_RELATIVE_PATH = "configs/ai-docs/agents-cli/scripts/check-machine-headroom.py"
 HEADROOM_WAIT_SECONDS = 300
 GATE_UNAVAILABLE_STATUS = 2
-GATE_NOT_EXECUTABLE_STATUS = 126
 
 
 def write_stdout_bytes(data):
@@ -83,7 +82,7 @@ def run_headroom_gate(headroom_gate, stop_request):
         )
     except OSError as error:
         print(f"run-tests.py: {headroom_gate}: {error.strerror}", file=sys.stderr, flush=True)
-        return GATE_NOT_EXECUTABLE_STATUS, b""
+        return GATE_UNAVAILABLE_STATUS, b""
 
     while stop_request.signum is None:
         try:
