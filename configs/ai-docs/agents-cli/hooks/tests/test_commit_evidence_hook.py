@@ -313,12 +313,13 @@ def test_reports_the_missing_evidence_file_for_a_codex_agent(screen_commit):
     assert "tdd-green-coder_evidences_blank-rows.txt does not exist" in reason
 
 
-def test_lists_each_label_when_one_agent_writes_two_checklists(screen_commit):
-    reason = screen_commit([checklist_write("blank-rows", "headers")], "agent_transcript_path")
+def test_lists_evidence_paths_in_label_order_when_one_agent_writes_two_checklists(screen_commit, tmp_path):
+    reason = screen_commit([checklist_write("headers", "blank-rows")], "agent_transcript_path")
 
     assert "file writes name 2 run labels" in reason
-    assert "tdd-green-coder_evidences_blank-rows.txt" in reason
-    assert "tdd-green-coder_evidences_headers.txt" in reason
+    blank_rows = tmp_path / "tdd-green-coder_evidences_blank-rows.txt"
+    headers = tmp_path / "tdd-green-coder_evidences_headers.txt"
+    assert f"({blank_rows}, {headers})" in reason
 
 
 @pytest.mark.parametrize(
@@ -329,14 +330,15 @@ def test_lists_each_label_when_one_agent_writes_two_checklists(screen_commit):
     ],
 )
 def test_ambiguous_shell_input_names_its_screen_before_the_missing_evidence(
-    screen_commit, command, diagnostic,
+    screen_commit, tmp_path, command, diagnostic,
 ):
     reason = screen_commit(
         [checklist_write("blank-rows")], "agent_transcript_path", tool_input={"command": command},
     )
 
-    assert "tdd-green-coder_evidences_blank-rows.txt does not exist" in reason
     assert reason.startswith(diagnostic)
+    missing_evidence = tmp_path / "tdd-green-coder_evidences_blank-rows.txt"
+    assert f"; {missing_evidence} does not exist." in reason
 
 
 @pytest.mark.parametrize(
@@ -698,6 +700,7 @@ def test_prose_commit_guidance_gives_a_shell_command_with_valid_git_options(hook
     guidance = hook.get_prose_guidance("claude")
 
     assert "`git diff --cached --quiet && git add <paths> && git commit -m <message>`" in guidance
+    assert ".md or .txt" in guidance.lower()
     assert "-m or --message" in guidance
     assert "-q" in guidance
 

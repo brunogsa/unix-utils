@@ -461,6 +461,16 @@ def test_inline_code_option_depends_on_the_interpreter_and_option_form(interpret
     pytest.param(["bash", "source"], [("source", False)], id="sourcing-word-as-filename"),
     pytest.param(["bash", "-", "<", "./verify.sh"], [("./verify.sh", False)], id="script-from-input-file"),
     pytest.param(["busybox", "sh", "./verify.sh"], [("./verify.sh", False)], id="nested-interpreter"),
+    pytest.param(
+        ["python3", "./summarize.py", "&&", "bash", "./publish.sh"],
+        [("./summarize.py", True), ("./publish.sh", False)],
+        id="mixed-interpreters-in-command-order",
+    ),
+    pytest.param(
+        ["python3", "./summarize.py", "&&", "node", "./render.js"],
+        [("./summarize.py", True), ("./render.js", True)],
+        id="bare-non-shell-interpreters-in-command-order",
+    ),
 ])
 def test_command_screen_receives_script_paths_with_their_interpreter_kind(words, expected_scripts):
     script_operands = import_module("lib.tdd_commit_evidence.script_operands")
@@ -533,6 +543,12 @@ def test_wrapper_reports_a_program_it_cannot_resolve(words):
     pytest.param(["--replace", "echo", "{}"], ["{}"], 1, id="default-long-replacement"),
     pytest.param(["--verbose", "--", "echo"], [], 2, id="ordinary-long-options"),
     pytest.param(["-tI", "ITEM", "echo", "ITEM"], ["ITEM"], 2, id="cluster-with-separate-replacement"),
+    pytest.param(
+        ["-I", "ITEM", "-t", "printf", "%s\\n", "ITEM"],
+        ["ITEM"],
+        3,
+        id="separate-replacement-followed-by-option-and-child",
+    ),
     pytest.param(["-JITEM", "echo", "ITEM"], ["ITEM"], 1, id="attached-bsd-replacement"),
     pytest.param(["-iITEM", "echo", "ITEM"], ["ITEM"], 1, id="attached-gnu-replacement"),
     pytest.param(["-i", "echo", "{}"], ["{}"], 1, id="default-short-replacement"),
