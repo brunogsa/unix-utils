@@ -18,6 +18,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -73,7 +74,7 @@ class TranscriptBuilder:
     def queued_user_message(self, text):
         return self.user_record(text, origin={"kind": "human"}, promptSource="queued")
 
-    def agent_dispatch(self, subagent_type, prompt, *, is_sidechain=False):
+    def agent_dispatch(self, subagent_type, prompt, *, is_sidechain=False, block_type="tool_use"):
         tool_use_id = f"toolu_{self._next_id()}"
         self.records.append({
             "parentUuid": None,
@@ -86,7 +87,7 @@ class TranscriptBuilder:
                 "type": "message",
                 "role": "assistant",
                 "content": [{
-                    "type": "tool_use",
+                    "type": block_type,
                     "id": tool_use_id,
                     "name": "Agent",
                     "input": {
@@ -107,7 +108,7 @@ class TranscriptBuilder:
         )
 
     def write(self, path):
-        path.write_text("".join(json.dumps(record) + "\n" for record in self.records), encoding="utf-8")
+        path.write_text("".join(json.dumps(record, ensure_ascii=False) + "\n" for record in self.records), encoding="utf-8")
         return path
 
 
@@ -171,16 +172,20 @@ def _transcript_with_rounds(subagent_type, prompt, rounds):
 
 
 @pytest.fixture
-def in_process_hook(monkeypatch, capsys):
+def hook_module(monkeypatch):
     monkeypatch.syspath_prepend(str(SCRIPT.parent))
     spec = importlib.util.spec_from_file_location("check-review-round-cap", SCRIPT)
     assert spec is not None and spec.loader is not None
     hook = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(hook)
+    return hook
 
+
+@pytest.fixture
+def in_process_hook(monkeypatch, capsys, hook_module):
     def run_hook(stdin_text):
         monkeypatch.setattr(sys, "stdin", io.StringIO(stdin_text))
-        hook.main()
+        hook_module.main()
         output = capsys.readouterr()
         return subprocess.CompletedProcess([str(SCRIPT)], 0, output.out, output.err)
 
@@ -221,6 +226,33 @@ def test_uses_the_total_round_count_and_points_to_the_review_loop_rule_when_deny
     assert f"already reviewed {SPEC_NAME} 3 times" in reason
     assert "report the open findings to the user and let them decide whether another review round is worth it." in reason
     assert reason.rsplit(". ", 1)[-1] == "Rule: dispatch-and-verify-agents skill, section Review loops."
+
+
+@pytest.mark.parametrize("prefix", ["{", '{"type":"assistant","message":"incomplete assistant message"}'])
+def test_keeps_counting_later_reviews_after_a_malformed_transcript_entry(tmp_path, in_process_hook, prefix):
+    prompt = _spec_review_prompt(SPEC_PATH)
+    transcript = _transcript_with_rounds(SPEC_REVIEWER, prompt, ROUND_CAP).write(tmp_path / "session.jsonl")
+    transcript.write_text(prefix + "\n" + transcript.read_text(encoding="utf-8"), encoding="utf-8")
+
+    result = in_process_hook(json.dumps(_claude_payload(transcript, _agent_input(SPEC_REVIEWER, prompt))))
+
+    assert _decision(result) == "deny"
+
+
+def test_reads_utf8_transcripts_with_an_ascii_default(tmp_path, in_process_hook, hook_module, monkeypatch):
+    prompt = _spec_review_prompt(SPEC_PATH)
+    transcript = TranscriptBuilder().typed_user_message("Review the résumé of the invoice retries.")
+    for _ in range(ROUND_CAP):
+        transcript.agent_dispatch(SPEC_REVIEWER, prompt)
+
+    def open_with_ascii_default(path, *, encoding=None):
+        return open(path, encoding=encoding or "ascii")
+
+    monkeypatch.setattr(hook_module, "open", open_with_ascii_default, raising=False)
+
+    result = _run_dispatch(tmp_path, transcript, _agent_input(SPEC_REVIEWER, prompt), run_hook=in_process_hook)
+
+    assert _decision(result) == "deny"
 
 
 class TestRoundCap:
@@ -273,6 +305,16 @@ class TestRoundCap:
 
 
 class TestUserMessageReset:
+    @pytest.mark.parametrize("flag", ["isMeta", "isCompactSummary", "isSidechain"])
+    def test_keeps_the_cap_when_a_flagged_record_claims_human_origin(self, tmp_path, in_process_hook, flag):
+        prompt = _spec_review_prompt(SPEC_PATH)
+        transcript = _transcript_with_rounds(SPEC_REVIEWER, prompt, ROUND_CAP)
+        transcript.user_record("Review the spec again.", origin={"kind": "human"}, **{flag: True})
+
+        result = _run_dispatch(tmp_path, transcript, _agent_input(SPEC_REVIEWER, prompt), run_hook=in_process_hook)
+
+        assert _decision(result) == "deny"
+
     @pytest.mark.parametrize("add_user_message", [
         pytest.param(lambda transcript: transcript.typed_user_message("Run one more review round on the spec."), id="typed"),
         pytest.param(lambda transcript: transcript.queued_user_message("Review it again please."), id="queued-while-working"),
@@ -333,6 +375,15 @@ class TestUserMessageReset:
 
 
 class TestAllowedDispatches:
+    def test_ignores_text_that_looks_like_a_review_dispatch(self, tmp_path, in_process_hook):
+        prompt = _spec_review_prompt(SPEC_PATH)
+        transcript = _transcript_with_rounds(SPEC_REVIEWER, prompt, ROUND_CAP - 1)
+        transcript.agent_dispatch(SPEC_REVIEWER, prompt, block_type="text")
+
+        result = _run_dispatch(tmp_path, transcript, _agent_input(SPEC_REVIEWER, prompt), run_hook=in_process_hook)
+
+        _assert_silent_allow(result)
+
     def test_ignores_a_review_of_the_same_document_in_a_background_transcript(self, tmp_path, in_process_hook):
         prompt = _spec_review_prompt(SPEC_PATH)
         transcript = _transcript_with_rounds(SPEC_REVIEWER, prompt, ROUND_CAP - 1)
@@ -389,12 +440,31 @@ class TestAllowedDispatches:
 
         _assert_silent_allow(result)
 
-    def test_should_allow_silently_a_tool_call_other_than_agent_dispatch(self, tmp_path):
-        transcript = _transcript_with_rounds(SPEC_REVIEWER, _spec_review_prompt(SPEC_PATH), ROUND_CAP)
+    @pytest.mark.parametrize("tool_input", [
+        pytest.param({"command": f"cat {SPEC_PATH}"}, id="shell-command"),
+        pytest.param(_agent_input(SPEC_REVIEWER, _spec_review_prompt(SPEC_PATH)), id="review-shaped-input"),
+    ])
+    def test_should_allow_silently_a_tool_call_other_than_agent_dispatch(self, tmp_path, hook_entrypoint, tool_input):
+        prompt = _spec_review_prompt(SPEC_PATH)
+        transcript = _transcript_with_rounds(SPEC_REVIEWER, prompt, ROUND_CAP)
 
-        result = _run_dispatch(tmp_path, transcript, {"command": f"cat {SPEC_PATH}"}, tool_name="Bash")
+        result = _run_dispatch(tmp_path, transcript, tool_input, tool_name="Bash", run_hook=hook_entrypoint)
 
         _assert_silent_allow(result)
+
+    def test_leaves_the_transcript_unopened_for_an_uncapped_agent(
+        self, tmp_path, in_process_hook, hook_module, monkeypatch,
+    ):
+        transcript = _transcript_with_rounds(SPEC_REVIEWER, _spec_review_prompt(SPEC_PATH), ROUND_CAP)
+        transcript_open = Mock(wraps=open)
+        monkeypatch.setattr(hook_module, "open", transcript_open, raising=False)
+
+        result = _run_dispatch(
+            tmp_path, transcript, _agent_input("spec-editor", "Apply the open findings."), run_hook=in_process_hook,
+        )
+
+        _assert_silent_allow(result)
+        transcript_open.assert_not_called()
 
 
 class TestFailOpen:
