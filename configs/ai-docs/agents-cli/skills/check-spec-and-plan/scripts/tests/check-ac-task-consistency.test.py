@@ -89,10 +89,11 @@ def _write_plan(
     tasks: str | None = CONSISTENT_TASKS,
     trailer="",
     pr_breakdown: str | None = None,
+    preamble="",
 ):
     """A body of None omits that whole section, which is how the
     missing-section cases are built."""
-    text = "# plan_fixture\n\n"
+    text = preamble + "# plan_fixture\n\n"
     if criteria is not None:
         text += f"## Testable Acceptance Criteria\n\n{criteria}\n"
     if pr_breakdown is not None:
@@ -165,6 +166,16 @@ def test_reads_each_tasks_criteria_field_from_its_task_breakdown_entry_in_the_ap
 
     assert result.returncode == 0, result.stderr
     assert result.stdout.startswith("OK:")
+    assert "3 task-criterion citations" in result.stdout
+
+
+def test_checks_a_utf8_plan_when_the_default_encoding_is_ascii(tmp_path, _run, use_ascii_default_for_document):
+    plan = _write_plan(tmp_path, criteria=CONSISTENT_CRITERIA.replace("issue per PR", "questão por PR"))
+    use_ascii_default_for_document(plan)
+
+    result = _run(str(plan))
+
+    assert result.returncode == 0, result.stderr
     assert "3 task-criterion citations" in result.stdout
 
 
@@ -443,10 +454,14 @@ UNLISTED_TAG_CRITERIA = CONSISTENT_CRITERIA + criterion("UTAC-3: Unowned slice",
 UNLISTED_TAG_TASKS = CONSISTENT_TASKS + task(3, "UTAC-3")
 
 
-def test_fails_naming_the_task_tag_on_a_criterion_tree_that_no_prs_tests_list_names(tmp_path, _run):
+def test_reports_a_missing_pr_test_assignment_even_when_the_tag_appears_before_the_breakdown(tmp_path, _run):
     breakdown = pr_entry(1, [1], "UTAC-1, UTAC-2", "T1") + pr_entry(2, [2], "UTAC-2", "T2")
     plan = _write_plan(
-        tmp_path, criteria=UNLISTED_TAG_CRITERIA, tasks=UNLISTED_TAG_TASKS, pr_breakdown=breakdown
+        tmp_path,
+        criteria=UNLISTED_TAG_CRITERIA,
+        tasks=UNLISTED_TAG_TASKS,
+        pr_breakdown=breakdown,
+        preamble="### PR-99. Example\n\n**Tests**: T3\n\n",
     )
 
     result = _run(str(plan))
@@ -519,14 +534,14 @@ def test_fails_naming_the_task_whose_criteria_field_lists_a_criterion_none_of_it
     assert "DTAC-9" not in result.stderr
 
 
-def test_reports_unproven_declarations_from_each_task(tmp_path, _run):
+def test_reports_unproven_task_declarations_in_breakdown_order_even_with_an_earlier_task_example(tmp_path, _run):
     tasks = (
         task(1, "UTAC-1, UTAC-2, UTAC-5")
         + task(2, "UTAC-1", title="[Gate] Run the proofs")
         + task(3, "UTAC-2, UTAC-1")
     )
     criteria = CONSISTENT_CRITERIA.replace("T2", "T3")
-    plan = _write_plan(tmp_path, criteria=criteria, tasks=tasks)
+    plan = _write_plan(tmp_path, criteria=criteria, tasks=tasks, preamble="### 3. Example\n\n")
 
     result = _run(str(plan))
 

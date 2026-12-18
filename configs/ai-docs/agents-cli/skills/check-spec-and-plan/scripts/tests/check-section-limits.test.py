@@ -135,6 +135,49 @@ def test_should_skip_a_section_the_document_does_not_have_leaving_the_missing_he
     assert (result.returncode, "Background and Context" in result.stdout) == (0, False)
 
 
+def test_counts_goals_after_fenced_heading_examples_and_ends_at_the_next_real_top_heading(tmp_path):
+    body = (
+        "# Spec: Merged offers\n\n"
+        + section("Goals and Success Metrics / KPIs", BULLET, "```markdown\n## Glossary\n# Example\n```", BULLET)
+        + f"# Appendix\n\n{BULLET}\n"
+    )
+    result = run_gate(tmp_path, body)
+
+    assert result.returncode == 0
+    assert "Goals and Success Metrics / KPIs: 2 bullets" in result.stdout.splitlines()
+    assert "Glossary" not in result.stdout
+
+
+def test_accepts_background_and_goals_at_their_exact_limits(tmp_path):
+    body = (
+        "# Spec: Merged offers\n\n"
+        + section("Background and Context", " ".join(["offer"] * 512))
+        + section("Goals and Success Metrics / KPIs", *bullets(4))
+    )
+    result = run_gate(tmp_path, body)
+
+    assert result.returncode == 0
+    assert "Background and Context: 512 words" in result.stdout.splitlines()
+    assert "Goals and Success Metrics / KPIs: 4 bullets" in result.stdout.splitlines()
+
+
+def test_counts_sentences_in_wrapped_paragraphs_and_unpunctuated_paragraphs(tmp_path):
+    wrapped = "Schools see one offer.\nIt lists every SKU."
+    unpunctuated = "Pending confirmation"
+    result = run_gate(tmp_path, spec_doc("Executive Summary", wrapped, unpunctuated, *FOUR_PARAGRAPHS[2:]))
+
+    assert result.returncode == 0
+    assert "Executive Summary: 4 paragraphs, sentences per paragraph 2, 1, 1, 1" in result.stdout.splitlines()
+
+
+def test_accepts_a_goal_with_four_sentences_and_a_leading_abbreviation(tmp_path):
+    goal = "- e.g. Show one offer. List each SKU. Keep the original price. Record the merge."
+    result = run_gate(tmp_path, spec_doc("Goals and Success Metrics / KPIs", goal))
+
+    assert result.returncode == 0
+    assert "Goals and Success Metrics / KPIs: 1 bullets" in result.stdout.splitlines()
+
+
 # Failure cases
 
 
@@ -210,6 +253,23 @@ def test_should_fail_a_section_written_as_a_prose_paragraph_instead_of_bullets(t
 
     assert result.returncode == 1
     assert f"{section_name}: 1 prose paragraphs, must be bullets" in result.stdout
+
+
+@pytest.mark.parametrize("prose", ["A", "A school sees one offer."])
+def test_reports_prose_at_the_end_of_user_stories_without_a_trailing_blank_line(tmp_path, prose):
+    body = f"# Spec: Merged offers\n\n## User Stories\n\n{prose}"
+    result = run_gate(tmp_path, body)
+
+    assert result.returncode == 1
+    assert f"{tmp_path / 'doc.md'}: User Stories: 1 prose paragraphs, must be bullets" in result.stdout.splitlines()
+
+
+def test_reports_a_fifth_goal_sentence_on_a_bullet_continuation(tmp_path):
+    goal = f"- {sentences(4)}\n  Confirm the merge."
+    result = run_gate(tmp_path, spec_doc("Goals and Success Metrics / KPIs", goal))
+
+    assert result.returncode == 1
+    assert "Goals and Success Metrics / KPIs: 5 sentences in one entry, at most 4 allowed" in result.stdout
 
 
 def test_should_fail_a_plan_whose_technical_facts_section_holds_257_words_printing_the_count(tmp_path):

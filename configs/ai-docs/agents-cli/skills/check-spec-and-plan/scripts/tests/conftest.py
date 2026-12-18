@@ -1,7 +1,23 @@
 import os
 import subprocess
+from pathlib import Path
 
 import pytest
+
+
+@pytest.fixture
+def use_ascii_default_for_document(monkeypatch):
+    def apply(document):
+        original_open = Path.open
+
+        def open_with_ascii_default(path, mode="r", buffering=-1, encoding=None, errors=None, newline=None):
+            if path == document and "b" not in mode and encoding in (None, "locale"):
+                encoding = "ascii"
+            return original_open(path, mode=mode, buffering=buffering, encoding=encoding, errors=errors, newline=newline)
+
+        monkeypatch.setattr(Path, "open", open_with_ascii_default)
+
+    return apply
 
 
 @pytest.fixture

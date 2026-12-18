@@ -211,18 +211,23 @@ def test_should_run_every_member_in_the_reference_order_and_pass_when_given_a_pl
         ]
     )
     assert count_prefix(result.stdout, "PASS ") == 27
+    assert "PASS exit=0 check-ac-coverage.py (plan+spec)" in result.stdout.splitlines()
 
 
-def test_should_run_the_criterion_shape_gate_on_a_plan_alone_and_on_a_spec_alone(tree):
-    plan_result = tree.run(tree.plan)
+def test_should_run_and_report_the_criterion_shape_gate_for_each_supplied_document(tree, run_checker):
+    plan_result = run_checker(tree.plan)
     plan_calls = tree.calls().split("\n")
     tree.call_log.write_text("")
-    spec_result = tree.run("--spec-only", tree.spec)
+    spec_result = run_checker("--spec-only", tree.spec)
     spec_calls = tree.calls().split("\n")
 
     assert (plan_result.returncode, spec_result.returncode) == (0, 0)
     assert [call for call in plan_calls if "check-tac-shape.py" in call] == [f"check-tac-shape.py {tree.plan}"]
     assert [call for call in spec_calls if "check-tac-shape.py" in call] == [f"check-tac-shape.py {tree.spec}"]
+    assert "PASS exit=0 check-tac-shape.py (plan)" in plan_result.stdout.splitlines()
+    assert "SKIP exit=- check-tac-shape.py (spec)" in plan_result.stdout.splitlines()
+    assert "SKIP exit=- check-tac-shape.py (plan)" in spec_result.stdout.splitlines()
+    assert "PASS exit=0 check-tac-shape.py (spec)" in spec_result.stdout.splitlines()
 
 
 def test_runs_the_section_limits_gate_on_a_spec_and_on_a_plan(tree, run_checker):
@@ -241,7 +246,9 @@ def test_runs_the_section_limits_gate_on_a_spec_and_on_a_plan(tree, run_checker)
         f"check-section-limits.py {tree.spec}"
     ]
     assert "PASS exit=0 check-section-limits.py (plan)" in both_result.stdout
+    assert "PASS exit=0 check-section-limits.py (spec)" in both_result.stdout.splitlines()
     assert "SKIP exit=- check-section-limits.py (plan)" in spec_result.stdout
+    assert "PASS exit=0 check-section-limits.py (spec)" in spec_result.stdout.splitlines()
 
 
 def test_runs_no_per_criterion_verification_table_gate_when_a_spec_is_passed(tree):
@@ -268,7 +275,7 @@ def test_runs_the_coverage_gate_on_a_plan_with_no_spec(tree, run_checker):
 
     assert result.returncode == 0
     assert f"check-ac-coverage.py {tree.plan}" in tree.calls().split("\n")
-    assert "PASS exit=0 check-ac-coverage.py" in result.stdout
+    assert "PASS exit=0 check-ac-coverage.py (plan)" in result.stdout.splitlines()
     assert "SKIP exit=- check-ac-coverage.py" not in result.stdout
 
 
