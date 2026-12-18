@@ -10,7 +10,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from statusline_tier_support import SCRIPTS_DIR, make_home, private_env, run_cli
+from statusline_tier_support import SCRIPTS_DIR, SYSTEM_PATH, make_home, private_env, run_cli
 from statusline_tier import pricing, proc, rates
 
 SANDBOX_SCAN_TIMEOUT_SECS = 60
@@ -68,6 +68,10 @@ class Session:
         pinned timeouts, so a loaded machine cannot decide the
         figure."""
         settings = dict(caller_env)
+        settings.setdefault(
+            "PATH",
+            os.pathsep.join((str(self.home / "bin"), str(Path(sys.executable).parent), SYSTEM_PATH)),
+        )
         settings.update({
             "STATUSLINE_CLAUDE_BINARY": binary or self.catalog,
             "STATUSLINE_MODEL_RATES_CACHE": self.rates_cache,
