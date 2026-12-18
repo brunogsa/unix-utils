@@ -434,6 +434,19 @@ def red_capture(hook, tmp_path, monkeypatch):
     return evidence, raw_log, log_digest, records
 
 
+def test_stamped_red_does_not_read_vouch_history(hook, red_capture, tmp_path, monkeypatch):
+    evidence, _, _, records = red_capture
+    captured_evidence = hook.captured_evidence
+    history_reads = []
+    monkeypatch.setattr(captured_evidence, "run_git", lambda *arguments: history_reads.append(arguments))
+    monkeypatch.setenv(hook.red_proof.RED_PIN_DIR_ENV, str(tmp_path / "pins"))
+
+    vouched_logs = captured_evidence.get_vouched_red_logs(evidence, records, "git commit", str(tmp_path))
+
+    assert vouched_logs == {}
+    assert history_reads == []
+
+
 @pytest.mark.parametrize(
     ("has_raw_log", "expected_problem"),
     [
