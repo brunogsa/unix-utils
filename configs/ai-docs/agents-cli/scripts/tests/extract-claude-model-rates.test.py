@@ -131,13 +131,19 @@ def test_it_should_fail_with_no_stdout_when_the_catalog_marker_is_missing(
     assert result.stderr.strip() != ""
 
 
-def test_it_should_fail_with_no_stdout_when_a_model_names_an_unknown_tier(
-    tmp_path, run_fixture_catalog
-):
-    body = (
+@pytest.mark.parametrize(
+    "body",
+    [
         b"{tier_a:{input:3,output:15,cache_write_5m:3.75,cache_write_1h:6,cache_read:0.3}},"
-        b'models:[{id:"model-a",pricing:"tier_that_does_not_exist"}]'
-    )
+        b'models:[{id:"model-a",pricing:"tier_that_does_not_exist"}]',
+        b"{tier_a:{input:3,output:15,cache_write_5m:3.75,cache_write_1h:6,cache_read:0.3}},"
+        b'models:[[{id:"nested-model",pricing:"tier_a"}]]',
+    ],
+    ids=["unknown-pricing-tier", "only-model-nested-in-array"],
+)
+def test_it_should_fail_with_no_stdout_when_the_catalog_has_no_resolvable_model(
+    tmp_path, run_fixture_catalog, body
+):
     catalog_path = write_catalog(tmp_path, body)
 
     result = run_fixture_catalog(catalog_path)
@@ -174,22 +180,6 @@ def test_it_should_not_read_a_model_that_only_appears_inside_a_nested_array(
 
     assert result.returncode == 0
     assert list(json.loads(result.stdout).keys()) == ["model-a"]
-
-
-def test_it_should_fail_when_the_only_model_is_inside_a_nested_array(
-    tmp_path, run_fixture_catalog
-):
-    body = (
-        b"{tier_a:{input:3,output:15,cache_write_5m:3.75,cache_write_1h:6,cache_read:0.3}},"
-        b'models:[[{id:"nested-model",pricing:"tier_a"}]]'
-    )
-    catalog_path = write_catalog(tmp_path, body)
-
-    result = run_fixture_catalog(catalog_path)
-
-    assert result.returncode == 1
-    assert result.stdout == ""
-    assert result.stderr.strip() != ""
 
 
 def test_prices_a_model_with_an_escaped_quote_and_whitespace_in_its_tier(

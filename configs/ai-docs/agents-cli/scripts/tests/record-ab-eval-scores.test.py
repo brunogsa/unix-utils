@@ -12,7 +12,6 @@ Usage:
 """
 
 import json
-import os
 import runpy
 import subprocess
 import sys
@@ -20,21 +19,14 @@ from pathlib import Path
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ab_eval_test_support import environment
+
 SCRIPT = Path(__file__).resolve().parent.parent / "record-ab-eval-scores.py"
 SCORES_TEXT = "## Scores\nX coverage: 2\nX loyalty: 3\nY coverage: 1\nY loyalty: 2\n\n## Why\nX covers UTAC-1 and UTAC-2.\n"
 COMPREHENSION_TEXT = "## Accuracy\nX: 7/9\nY: 5/9\n"
 DEFAULT_EFFORTS = ("X-1=48213,37", "X-2=51907,42", "Y-1=39554,28", "Y-2=61022,49")
 VERDICT_WITH_NO_FINDINGS = "# Quality gate verdict\n\n## Findings\n\nFindings written: 0.\n\n## Dropped\n"
-
-
-@pytest.fixture
-def environment(tmp_path):
-    home = tmp_path / "home"
-    home.mkdir()
-    environment = {"PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin", "HOME": str(home)}
-    if "COVERAGE_PROCESS_CONFIG" in os.environ:
-        environment["COVERAGE_PROCESS_CONFIG"] = os.environ["COVERAGE_PROCESS_CONFIG"]
-    return environment
 
 
 def write_pack(tmp_path, scores_text=SCORES_TEXT, comprehension_text=COMPREHENSION_TEXT):
