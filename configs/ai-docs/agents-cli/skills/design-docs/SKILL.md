@@ -6,26 +6,25 @@ user-invocable: false
 
 # Design & Build Docs - ADR / HLD / LLD / spec / plan
 
-How the five docs divide work, so each one is written faster and none re-derives another.
+Load the companion skills that apply to the document.
 
-This skill picks *which* doc to write and routes you to its template and a worked example. Two companion skills carry the quality bar - load them alongside this one:
+- **`doc-standards`** for prose, comments, and density checks.
 
-- **`doc-standards`** - prose, comment, and density rules for the words inside any of these docs (also runs the density check).
-- **`mermaid-diagrams`** - for every diagram you embed: validation, the target renderer version, and the common parse traps.
+- **`mermaid-diagrams`** for diagram validation, renderer versions, and parse traps.
 
 The toolbox: **ADR, HLD, LLD** (durable, committed in `docs/`) and **the spec, the plan** (throwaway, untracked, deleted after the PR).
 
-The split that matters most is **purpose**: HLD, LLD, and ADR are **decision & alignment** docs (for humans aligning); spec and plan are **AI-build** docs (spec-driven), fed from them.
+Use ADRs, HLDs, and LLDs to align people on decisions. Feed those decisions into the spec and plan for implementation.
 
-So durable docs carry tests, tasks, and launch at **alignment altitude** - strategy, titles, cross-team deps - while the plan carries the **concrete** version - commit-tasks, file paths, test titles.
+Keep test strategy, task titles, and launch dependencies in durable docs. Put commit tasks, file paths, and test titles in the plan.
 
-The spec/plan/tasks workflow splits by phase: interviewing lives in `brainstorm-why` and `brainstorm-how`; drafting and self-review live in `to-spec`, `to-plan`, and `task-breakdown`. The self-review gates both `to-spec` and `to-plan` run belong to [check-spec-and-plan](../check-spec-and-plan/SKILL.md). This skill only covers their shape and altitude.
+Use `brainstorm-why` and `brainstorm-how` to interview, and `to-spec`, `to-plan`, and `task-breakdown` to draft and review. Both drafting skills run [check-spec-and-plan](../check-spec-and-plan/SKILL.md).
 
 For specs and plans, apply the [living document conventions](references/living-spec-and-plan.md) for filenames, discovery, worktree lifetime and updates during implementation.
 
 ## Who owns what (single source of truth)
 
-When two docs could carry the same thing, this table says which one owns the full version; the others recap + link instead of repeating.
+Keep the full content with its owner.
 
 | Concern | Owner | Others |
 |---|---|---|
@@ -43,21 +42,11 @@ Diagram *type* isn't the discriminator - altitude is: the same flow/sequence/sta
 
 ## Relating docs: recap + link by file, let sections flex
 
-When two docs relate, the referencing doc points to the other by **file path, URL, or named anchor - never by a section or page number**.
-
-It adds a **brief recap** of what's there.
-
-The recap is enough to read standalone; the link is the drill-down for readers who want the full detail.
-
-Recap *and* link, never link alone and never a bare number.
+Give related docs a **brief standalone recap** and link by **file path, URL, or named anchor**. Section and page numbers can change.
 
 This holds for an OpenAPI/AsyncAPI `description` too: a param or field that introduces a domain concept defines it in 1-2 sentences and links the LLD, never a bare name.
 
-**Point only at what already exists** - a committed doc, a merged ADR, a thread, an incident ticket.
-
-Never mention another tracker issue or a doc not yet written ("see the upcoming ADR on X"); its scope shifts or it never ships, and the reader can't open it. The doc's own origin issue is the exception.
-
-A `§X` pointer rots when the target renumbers and forces a jump to understand; the inline recap keeps each doc readable on its own.
+Point only to **existing artifacts** such as committed docs, merged ADRs, threads, and incident tickets. The doc's own origin issue is the exception.
 
 So related sections are **elastic**:
 
