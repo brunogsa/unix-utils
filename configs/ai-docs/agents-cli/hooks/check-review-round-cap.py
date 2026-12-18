@@ -2,15 +2,11 @@
 """check-review-round-cap - PreToolUse gate capping spec-reviewer
 and plan-reviewer rounds per document between user messages."""
 
-import importlib.util
 import json
 import re
 import sys
 from collections import Counter
-from pathlib import Path
 
-HOOKS_DIR = Path(__file__).resolve().parent
-VENDOR_ADAPTER_PATH = HOOKS_DIR / "lib" / "hook_vendor_adapter.py"
 CLAUDE_AGENT_TOOL = "Agent"
 ROUND_CAP = 2
 REVIEWED_DOCUMENT_PATTERNS = {
@@ -20,19 +16,14 @@ REVIEWED_DOCUMENT_PATTERNS = {
 HUMAN_ORIGIN_KIND = "human"
 
 
-def load_vendor_adapter():
-    spec = importlib.util.spec_from_file_location("hook_vendor_adapter", VENDOR_ADAPTER_PATH)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
 def reviewed_document(tool_input):
     """Return the (reviewer, document file name) a capped review
     dispatch covers, or None when the cap does not apply."""
     if not isinstance(tool_input, dict):
         return None
     reviewer = tool_input.get("subagent_type")
+    if not isinstance(reviewer, str):
+        return None
     pattern = REVIEWED_DOCUMENT_PATTERNS.get(reviewer)
     prompt = tool_input.get("prompt")
     if pattern is None or not isinstance(prompt, str):
@@ -116,13 +107,14 @@ def main():
         # from a rollout, so there are no rounds to count.
         if not isinstance(payload, dict) or payload.get("tool_name") != CLAUDE_AGENT_TOOL:
             return
-        adapter = load_vendor_adapter()
-        call = adapter.hook_call_of(payload)
+        from lib.hook_vendor_adapter import DECISION_DENY, hook_call_of
+
+        call = hook_call_of(payload)
         reason = find_round_cap_denial(payload)
     except Exception:
         return  # fail open: a cap that cannot read its inputs must not block dispatch
     if reason:
-        print(json.dumps(call.answer(adapter.DECISION_DENY, reason)))
+        print(json.dumps(call.answer(DECISION_DENY, reason)))
 
 
 if __name__ == "__main__":

@@ -12,6 +12,8 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib.util
+import io
 import json
 import subprocess
 import sys
@@ -162,6 +164,26 @@ def _transcript_with_rounds(subagent_type, prompt, rounds):
     for _ in range(rounds):
         transcript.agent_dispatch(subagent_type, prompt)
     return transcript
+
+
+def test_keeps_the_review_cap_after_an_unrelated_dispatch_with_a_malformed_reviewer(tmp_path, monkeypatch, capsys):
+    prompt = _spec_review_prompt(SPEC_PATH)
+    transcript = _transcript_with_rounds(SPEC_REVIEWER, prompt, ROUND_CAP)
+    transcript.agent_dispatch(["spec-editor"], "Apply the open findings.")
+    transcript_path = transcript.write(tmp_path / "session.jsonl")
+    payload = _claude_payload(transcript_path, _agent_input(SPEC_REVIEWER, prompt))
+
+    monkeypatch.syspath_prepend(str(SCRIPT.parent))
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+    spec = importlib.util.spec_from_file_location("check-review-round-cap", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    hook = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(hook)
+    hook.main()
+
+    output = json.loads(capsys.readouterr().out)["hookSpecificOutput"]
+    assert output["permissionDecision"] == "deny"
+    assert SPEC_NAME in output["permissionDecisionReason"]
 
 
 class TestRoundCap:
