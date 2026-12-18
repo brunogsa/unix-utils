@@ -11,11 +11,6 @@
 # Claude reads <tasks-root>/<session_id>/*.json (default
 # ~/.claude/tasks).
 #
-# --vendor codex reads
-# <tasks-root>/<session_id>/scratchpad/tasklist.md
-#   (default /tmp/agent-cli/codex). Export pending Scout
-#   entries.
-#
 # An in_progress scout is left out: a subagent or lateral
 #   session may be fixing it, and exporting it would apply the
 #   same fix twice.
@@ -36,7 +31,7 @@ import re
 import sys
 from pathlib import Path
 
-from codex_scratchpad import CODEX_SCRATCH_ROOT, scratchpad_path
+from codex_scratchpad import TASKLIST_FILENAME, durable_tasklist_path, read_session_tasklist, scratchpad_path
 from codex_tasklist import task_entries, task_id
 
 SCRIPT_NAME = "export-open-scouts.py"
@@ -90,8 +85,7 @@ def scout_subject(task):
     return SUBJECT_ID_PREFIX.sub("", task["subject"]).strip()
 
 
-def read_markdown_tasks(tasklist):
-    markdown = read_text(tasklist)
+def read_markdown_tasks(tasklist, *, markdown):
     entries = [entry for _, entry in task_entries(markdown)]
     ids = [task_id(entry) for entry in entries]
     if len(ids) != len(set(ids)):
@@ -124,6 +118,20 @@ def write_scouts(out_path, open_scouts):
         sys.exit(1)
 
 
+def codex_tasklist(arguments, *, parser):
+    durable = durable_tasklist_path(arguments.session_id)
+    if durable is None:
+        parser.error("expected a Codex session ID")
+    if arguments.tasks_root is not None:
+        source = scratchpad_path(arguments.session_id, arguments.tasks_root) / TASKLIST_FILENAME
+        return source, read_text(source) if source.is_file() else None
+    try:
+        source, contents = read_session_tasklist(durable, scratchpad=scratchpad_path(arguments.session_id))
+        return source, contents.decode("utf-8") if contents is not None else None
+    except (OSError, UnicodeDecodeError) as error:
+        raise MalformedTaskError(f"cannot read tasklist for {arguments.session_id}: {error}") from error
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Export a session's open [Scout] tasks as markdown "
@@ -143,14 +151,13 @@ def main():
     parser.add_argument("out_path", type=Path, help="markdown file to write")
     arguments = parser.parse_args()
     if arguments.vendor == "codex":
-        scratchpad = scratchpad_path(
-            arguments.session_id, arguments.tasks_root or CODEX_SCRATCH_ROOT
-        )
-        if scratchpad is None:
-            parser.error("expected a Codex session ID")
-        source = scratchpad / "tasklist.md"
-        source_exists = source.is_file()
-        tasks = read_markdown_tasks(source)
+        try:
+            source, markdown = codex_tasklist(arguments, parser=parser)
+        except MalformedTaskError as error:
+            print(f"{SCRIPT_NAME}: {error}", file=sys.stderr)
+            sys.exit(1)
+        source_exists = markdown is not None
+        tasks = read_markdown_tasks(source, markdown=markdown) if source_exists else ()
     else:
         if (
             Path(arguments.session_id).name != arguments.session_id

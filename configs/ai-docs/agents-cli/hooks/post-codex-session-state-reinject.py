@@ -7,15 +7,6 @@
 #
 # stdin: the SessionStart hook JSON, with session_id and source.
 #
-# stdout: SessionStart additionalContext JSON with the
-# tasklist's
-#   open tasks and the notes, from the session scratchpad;
-#
-#   nothing when neither file exists or the scratchpad cannot
-#   be resolved. The scratchpad lives in a shared /tmp, so a
-#   dir or file that is a symlink, not this user's, or group-
-#   or world-writable is skipped rather than injected.
-#
 # stderr: why stdin or a scratchpad file was unusable or
 # skipped.
 #
@@ -33,16 +24,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lib.lib_modules import load_lib_module
 
 if TYPE_CHECKING:
-    from ..scripts.codex_scratchpad import reuse_legacy_scratchpad, scratchpad_path
+    from ..scripts.codex_scratchpad import TASKLIST_FILENAME, durable_tasklist_path, open_legacy_scratchpad, scratchpad_path
     from ..scripts.codex_tasklist import progress_checkpoint, task_rows
 else:
-    from codex_scratchpad import reuse_legacy_scratchpad, scratchpad_path
+    from codex_scratchpad import TASKLIST_FILENAME, durable_tasklist_path, open_legacy_scratchpad, scratchpad_path
     from codex_tasklist import progress_checkpoint, task_rows
 
 trusted_scratchpad = load_lib_module("trusted_scratchpad")
 
 THREAD_ID_ENV = "CODEX_THREAD_ID"
 HEADER = "This session's tasklist and notes, re-read from its Codex scratchpad."
+DURABLE_HEADER = "This session's Codex tasklist and scratchpad notes."
 EDIT_LINE = (
     "Edit it only through: python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/run-tasklist.py"
     " <add|start|done|cancel|drop|block|edit|progress|list|validate>"
@@ -80,32 +72,48 @@ def tasklist_section(path, markdown):
     return f"Tasklist: {path}\n{progress_section(text)}{open_tasks}{EDIT_LINE}\n{SKILL_LINE}\n"
 
 
-def session_state(scratchpad):
-    scratchpad_fd = trusted_scratchpad.open_trusted_dir(scratchpad, note_skipped=note_skipped)
+def read_scratchpad(scratchpad, *, tasklist_path, notes_path):
+    scratchpad_fd = open_legacy_scratchpad(scratchpad, note_skipped=note_skipped)
     if scratchpad_fd is None:
-        return None
+        return None, None
     try:
-        tasklist_path = scratchpad / "tasklist.md"
-        notes_path = scratchpad / "notes.md"
-        markdown = trusted_scratchpad.read_trusted_file(scratchpad_fd, tasklist_path, note_skipped=note_skipped)
+        markdown = None
+        if tasklist_path is not None:
+            markdown = trusted_scratchpad.read_trusted_file(scratchpad_fd, tasklist_path, note_skipped=note_skipped)
         notes = trusted_scratchpad.read_trusted_file(scratchpad_fd, notes_path, note_skipped=note_skipped)
+        return markdown, notes
     finally:
         os.close(scratchpad_fd)
+
+
+def session_state(durable, *, scratchpad):
+    try:
+        markdown = durable.read_bytes()
+    except FileNotFoundError:
+        markdown = None
+
+    legacy = scratchpad / TASKLIST_FILENAME if markdown is None else None
+    notes_path = scratchpad / "notes.md"
+    legacy_markdown, notes = read_scratchpad(scratchpad, tasklist_path=legacy, notes_path=notes_path)
     sections = []
     if markdown is not None:
-        sections.append(tasklist_section(tasklist_path, markdown))
+        sections.append(tasklist_section(durable, markdown))
+    elif legacy_markdown is not None:
+        sections.append(tasklist_section(legacy, legacy_markdown))
     if notes is not None:
         sections.append(trusted_scratchpad.notes_section(notes_path, notes))
-    return "\n".join([HEADER + "\n", *sections]) if sections else None
+    header = DURABLE_HEADER if markdown is not None else HEADER
+    return "\n".join([header + "\n", *sections]) if sections else None
 
 
 def main(stdin, environ):
     try:
-        scratchpad = scratchpad_path(session_id_from_stdin(stdin, environ))
-        if scratchpad is None:
+        thread_id = session_id_from_stdin(stdin, environ)
+        durable = durable_tasklist_path(thread_id)
+        scratchpad = scratchpad_path(thread_id)
+        if durable is None or scratchpad is None:
             return 0
-        reuse_legacy_scratchpad(scratchpad)
-        context = session_state(scratchpad)
+        context = session_state(durable, scratchpad=scratchpad)
     except (OSError, ValueError) as error:
         print(f"post-codex-session-state-reinject: {error}", file=sys.stderr)
         return 0

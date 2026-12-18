@@ -15,9 +15,6 @@
 #   run-tasklist.py [--file PATH] validate
 #   run-tasklist.py [--file PATH] path
 
-# The file is <scratchpad>/tasklist.md of the session named by
-# CODEX_THREAD_ID, unless --file names one.
-#
 # stdout: after a change, the open tasks; validate prints each
 # problem exit: 0 ok, 1 validate found problems, 2 usage error,
 # unknown id,
@@ -29,7 +26,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from codex_scratchpad import reuse_legacy_scratchpad, scratchpad_path
+from codex_scratchpad import durable_tasklist_path, make_private_dirs, read_legacy_tasklist, scratchpad_path
 from codex_tasklist import (
     NewTask,
     TasklistError,
@@ -90,11 +87,24 @@ def parse_args(argv):
 def tasklist_path(file):
     if file is not None:
         return file
-    scratchpad = scratchpad_path(os.environ.get(THREAD_ID_ENV))
-    if scratchpad is None:
+    thread_id = os.environ.get(THREAD_ID_ENV)
+    path = durable_tasklist_path(thread_id)
+    if path is None:
         raise TasklistError(f"set {THREAD_ID_ENV} to a Codex session id or pass --file")
-    reuse_legacy_scratchpad(scratchpad)
-    return scratchpad / "tasklist.md"
+    if not os.path.lexists(path):
+        migrate_legacy_tasklist(path, scratchpad=scratchpad_path(thread_id))
+    return path
+
+
+def migrate_legacy_tasklist(path, *, scratchpad):
+    markdown = read_legacy_tasklist(scratchpad)
+    if markdown is None:
+        return
+    make_private_dirs(path.parent)
+    with open(f"{path}.lock", "a", encoding="utf-8") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not os.path.lexists(path):
+            write_atomically(path, contents=markdown)
 
 
 def id_list(text):
@@ -131,24 +141,31 @@ def updated_tasklist(args, markdown):
     return with_tasklist_progress(updated), headline
 
 
-def write_atomically(path, text):
-    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as temporary:
-        temporary.write(text)
-        temporary.flush()
-        os.fsync(temporary.fileno())
-    os.replace(temporary.name, path)
+def write_atomically(path, *, contents):
+    temporary = tempfile.NamedTemporaryFile("wb", dir=path.parent, delete=False)
+    try:
+        with temporary:
+            temporary.write(contents)
+            temporary.flush()
+            os.fsync(temporary.fileno())
+        os.replace(temporary.name, path)
+    finally:
+        Path(temporary.name).unlink(missing_ok=True)
 
 
 def apply_change(args, path):
     if args.command == "add":
-        path.parent.mkdir(parents=True, exist_ok=True)
+        if args.file is None:
+            make_private_dirs(path.parent)
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
     elif not path.is_file():
         raise TasklistError(f"no tasklist at {path}")
     with open(f"{path}.lock", "a", encoding="utf-8") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         markdown = path.read_text(encoding="utf-8") if path.is_file() else ""
         updated, headline = updated_tasklist(args, markdown)
-        write_atomically(path, updated)
+        write_atomically(path, contents=updated.encode("utf-8"))
     return updated, headline
 
 

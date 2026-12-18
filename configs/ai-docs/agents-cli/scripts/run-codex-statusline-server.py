@@ -24,7 +24,7 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 
 import codex_subagents
 from codex_pricing import standard_token_cost
-from codex_scratchpad import CODEX_SCRATCH_ROOT, reuse_legacy_scratchpad, scratchpad_path
+from codex_scratchpad import CODEX_SCRATCH_ROOT, durable_tasklist_path, read_session_tasklist, scratchpad_path
 from statusline_tier.codex_usage import (
     FIVE_HOUR_WINDOW_MINUTES as FIVE_HOUR_WINDOW_MINUTES,
     format_window_length as format_window_length,
@@ -391,9 +391,7 @@ def format_running_agents(running_roles):
 
 
 def tasklist_path(state):
-    thread_id = state.get("thread", {}).get("id")
-    scratchpad = scratchpad_path(thread_id, CODEX_SCRATCH_ROOT)
-    return scratchpad / "tasklist.md" if scratchpad is not None else None
+    return durable_tasklist_path(state.get("thread", {}).get("id"))
 
 
 def read_tasklist(state):
@@ -401,11 +399,12 @@ def read_tasklist(state):
     if tasklist is None:
         return None
     try:
-        reuse_legacy_scratchpad(tasklist.parent)
-        markdown = tasklist.read_text(encoding="utf-8")
-    except FileNotFoundError:
-        return None
-    except OSError:
+        scratchpad = scratchpad_path(tasklist.parent.name, CODEX_SCRATCH_ROOT)
+        _, contents = read_session_tasklist(tasklist, scratchpad=scratchpad)
+        if contents is None:
+            return None
+        markdown = contents.decode("utf-8")
+    except (OSError, UnicodeDecodeError):
         return warning_spans("tasklist")
 
     rows = tasklist_preview_rows(markdown)
