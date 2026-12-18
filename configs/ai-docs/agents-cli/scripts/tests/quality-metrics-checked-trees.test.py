@@ -95,6 +95,32 @@ def test_loads_the_shared_suppression_checker_from_a_mutation_checkout(tmp_path)
     assert Path(result.stdout.strip()).samefile(scripts.parent / helper)
 
 
+def test_runs_the_checkout_headroom_probe_from_a_mutation_checkout(tmp_path, monkeypatch):
+    scripts = tmp_path / "agents-cli" / "scripts"
+    shutil.copytree(
+        CHECKOUT_SCRIPTS / "quality_metrics", scripts / "quality_metrics",
+        ignore=shutil.ignore_patterns("node_tools", "__pycache__"),
+    )
+    helper = Path("hooks/lib/installed_tool_paths.py")
+    (scripts.parent / helper).parent.mkdir(parents=True)
+    shutil.copy2(CHECKOUT_SCRIPTS.parent / helper, scripts.parent / helper)
+    probe_name = "check-machine-headroom.py"
+    shutil.copy2(CHECKOUT_SCRIPTS / probe_name, scripts / probe_name)
+    copy_into_mutants(scripts, ["quality_metrics/failures.py", probe_name])
+    mirror = scripts / MUTANTS_FOLDER
+    (mirror / probe_name).write_text("#!/usr/bin/env python3\nraise SystemExit(1)\n")
+    for resource in ("DISK_MB", "MEM_MB", "CPU_PCT"):
+        monkeypatch.setenv(f"HEADROOM_MIN_FREE_{resource}", "0")
+
+    read_headroom = "from quality_metrics.failures import machine_has_headroom; print(machine_has_headroom())"
+    result = subprocess.run(
+        [sys.executable, "-c", read_headroom], cwd=mirror, capture_output=True, text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "True"
+
+
 def test_checked_tree_from_linked_worktree_can_run_the_primary_checkouts_pinned_compiler(tmp_path):
     scripts = Path("configs/ai-docs/agents-cli/scripts")
     modules = scripts / "quality_metrics"
