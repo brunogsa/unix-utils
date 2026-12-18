@@ -1,0 +1,109 @@
+# Eval: 2/3 majority vote vs union of samples in the consistency check
+
+This file records the eval that removed the 2/3 majority vote from the consistency check's shard orchestrator. Nothing in the skill links here; it exists so a later reader can find the method, numbers and reasoning without the original session. The defect table and full tallies live in [vote-vs-union-eval-data.md](vote-vs-union-eval-data.md).
+
+## Question and decision
+
+The eval ran in December 2026. It asked: does the 2/3 majority vote in `consistency-shard-orchestrator` lower subjective and false BLOCKING findings enough to pay for 3 `consistency-ensemble-child` samples per shard?
+
+It decided the vote's fate.
+
+## Method
+
+**Corpus.** All runs read this repo at commit `8aad6e4f2` in isolated worktrees, since parallel sessions were editing the live tree.
+
+**Shards.** 8 shards were picked:
+
+- `claude-md` (the AGENTS.md shard);
+
+- the 3 largest skills by prose: `implement`, `create-pr`, `quality-gate`;
+
+- 4 picked at random with `random.seed(35)`: `task-status-markers`, `personal-cli-discovery`, `compare-plan-and-tests`, `personal-environment`.
+
+Deviation: `usage-audit` was the largest shard by words (244,116), but 177 of its 249 files are `usage-history` JSON data. It was skipped as unrepresentative.
+
+**Arms.** Arm A (vote) is each orchestrator run's 2/3 vote over its 3 child samples. Arm B (single sample) is each raw child report taken alone. Union, derived from the same runs, counts a finding if any of a run's 3 samples filed it.
+
+**Decision rule, fixed before any run.** Keep the vote only if both hold; otherwise drop it:
+
+- arm A's SUBJECTIVE+FALSE share is at least 15 points lower than arm B's;
+
+- arm A keeps at least 90% of the distinct REAL findings that either arm found.
+
+**Judge.** A blinded opus `reviewer` labels the pooled, deduplicated BLOCKING findings per shard, never seeing which arm produced each. `verify-quote.py` runs first; a finding whose quote fails it is FALSE without judgment. Labels:
+
+- REAL: verbatim quotes contradict each other or break a written rule.
+
+- SUBJECTIVE: a preference with no verifiable contradiction.
+
+- FALSE: the quotes do not support the claim.
+
+## Round 1: natural defects (superseded)
+
+Round 1 ran 8 voted runs (24 child samples) on the unmodified corpus.
+
+- 1 of 24 samples filed a BLOCKING finding, the REAL defect later called S11 in the data file.
+
+- The vote dropped it at 1 of 3 votes, because children 2 and 3 never read the file holding it.
+
+- Every digest reported partial reads; no claude-md child read AGENTS.md in full.
+
+The user objected that one finding cannot decide the rule, so a seeded round superseded round 1. Reaching about 10 REAL findings by plain reruns would have taken about 240 samples.
+
+## Round 2: seeded defects
+
+A second detached worktree at `8aad6e4f2` received 10 planted BLOCKING-grade cross-file contradictions (S1 to S10). The round-1 flowchart defect was still present at that commit, so it counted as an 11th known defect (S11). The answer key lived outside the worktree so no sample could read it.
+
+Each child was told to read every file of its shard in full and list them; a child that skipped a file had its report marked INCOMPLETE. Each shard got 2 orchestrator runs (s1 and s2), 16 runs in all. claude-md got no plant, since its shard lists only AGENTS.md, which no plant could edit; it served as the false-finding control.
+
+## Results
+
+Recall per arm, over the 11 known defects:
+
+- Single sample: 41 of 75 sample chances, 55%.
+
+- Vote: 12 of 25 run chances, 48%.
+
+- Union of 3 samples: 19 of 25 run chances, 76%.
+
+- The vote kept 12 of the 19 run-defects some sample found, 63%, against the 90% bar. Every drop was a defect found by 1 of 3 samples.
+
+False findings: the claude-md control shard filed 0 BLOCKING findings in 6 of 6 samples.
+
+Skimming: despite the full-read instruction, 2 of 21 s1 samples on multi-file shards missed files. One create-pr child read 12 of 48 files and claimed all; one implement child skipped every script and test.
+
+3 findings matched no planted defect. The blinded judge labeled 1 SUBJECTIVE, which the vote kept, and 2 REAL, of which the vote dropped 1. Both REAL ones were then fixed in the live tree.
+
+## Conclusions
+
+The vote fails the rule on recall alone (63% against 90%, and the rule needs both conditions), and it showed no subjectivity filtering.
+
+The cause: most misses came from samples that never read the file holding one side of the contradiction. Agreement between samples therefore measured how much their reads overlapped, not whether a finding was true.
+
+Replacement chosen: keep 3 samples per shard and report the union of their findings. In `--auto` mode, one fresh judge then rules on each finding, and the main session applies the accepted ones.
+
+Follow-up: reading discipline. A read receipt, where each child proves which files it read in full, targets the root cause that the full-read instruction alone did not fix.
+
+## Caveats
+
+- Small n: 25 run-defect chances, so each moves a percentage by about 4 points.
+
+- Seeded defects may be easier or harder to spot than natural ones; only S11 was natural, and no round-2 sample found it.
+
+- compare-plan-and-tests s2 ran twice by accident: run A found S10 in 3/3 (kept), run B in 1/3 (dropped). Run B overwrote run A's files; both count.
+
+- Children ran on sonnet, and the judge labeled each unplanted finding in one pass only.
+
+## Cost
+
+About $32 for the runs plus about $8 for the judge. The basis is $0.41 per orchestrator run and $0.52 per child run, from the 30-day usage report.
+
+## How to rerun
+
+1. Create a detached worktree at `8aad6e4f2`, or a newer base after checking that each planted side still exists.
+
+2. Re-plant S1 to S10 from the defect table in the data file, keeping the answer key outside the worktree.
+
+3. Run `consistency-shard-orchestrator` twice per shard with the full-read instruction, saving each voted report and the 3 raw child reports.
+
+4. Score each child for the single-sample column, each voted report for Vote, and any-child-found for Union; send unmatched BLOCKING findings to a blinded judge after `verify-quote.py`.
