@@ -21,12 +21,16 @@ def pandoc(text, source_format, output_format, *extra):
         input=text, capture_output=True, text=True, check=True).stdout
 
 
-def filtered_native(markdown, filter_main):
+def filtered_json(markdown, filter_main):
     document = pandoc(markdown, "markdown", "json")
     output = io.StringIO()
     with patch.object(sys, "stdin", io.StringIO(document)), patch.object(sys, "stdout", output):
         filter_main()
-    return pandoc(output.getvalue(), "json", "native")
+    return output.getvalue()
+
+
+def filtered_native(markdown, filter_main):
+    return pandoc(filtered_json(markdown, filter_main), "json", "native")
 
 
 def styled_para(style, text):
@@ -73,7 +77,9 @@ class TableBulletsTest(unittest.TestCase):
     UAT_HEADER = "| UAT | ERP | Prioridade |\n|---|---|---|\n"
 
     def assertBecomesBullets(self, table, bullets):
-        self.assertEqual(filtered_native(table, tablebullets.main), pandoc(bullets, "markdown", "native"))
+        actual = json.loads(filtered_json(table, tablebullets.main))
+        expected = json.loads(pandoc(bullets, "markdown", "json"))
+        self.assertEqual(actual["blocks"], expected["blocks"])
 
     def test_reuses_unchanged_ast_branches_without_mutating_the_document(self):
         markdown = (
@@ -169,7 +175,7 @@ class TableBulletsTest(unittest.TestCase):
             "+-----+-----+-----+\n")
 
         with self.assertRaises(SystemExit) as raised:
-            filtered_native(merged, tablebullets.main)
+            filtered_json(merged, tablebullets.main)
 
         self.assertIn("merged cells", str(raised.exception.code))
 
