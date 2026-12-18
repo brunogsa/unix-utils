@@ -60,7 +60,7 @@ def plan_doc(*entries, spec_line="N/A - plan-only run"):
 
 
 @pytest.fixture
-def run_gate(tmp_path, monkeypatch, capsys):
+def run_main(monkeypatch, checker_runner):
     spec = importlib.util.spec_from_file_location("check-tac-shape", SCRIPT)
     assert spec is not None and spec.loader is not None
     checker = importlib.util.module_from_spec(spec)
@@ -68,13 +68,15 @@ def run_gate(tmp_path, monkeypatch, capsys):
         context.setattr(sys, "path", sys.path.copy())
         spec.loader.exec_module(checker)
 
+    return checker_runner(checker.main)
+
+
+@pytest.fixture
+def run_gate(tmp_path, run_main):
     def check(body):
         doc = tmp_path / "doc.md"
         doc.write_text(body)
-        arguments = [str(doc)]
-        status = checker.main(arguments)
-        stdout, stderr = capsys.readouterr()
-        return subprocess.CompletedProcess(arguments, status, stdout, stderr)
+        return run_main(doc)
 
     return check
 
@@ -358,3 +360,11 @@ def test_should_exit_2_with_usage_when_given_no_document():
 
     assert result.returncode == 2
     assert "usage: check-tac-shape.py <doc>" in result.stderr
+
+
+def test_help_shows_how_to_check_a_spec_or_plan_without_opening_a_document(run_main):
+    result = run_main("--help")
+
+    assert (result.returncode, result.stderr) == (0, "")
+    assert "Usage:\n  check-tac-shape.py <doc>" in result.stdout
+    assert "Each UTAC or DTAC entry" in result.stdout

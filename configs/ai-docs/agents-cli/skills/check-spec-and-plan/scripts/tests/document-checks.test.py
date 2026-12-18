@@ -40,6 +40,20 @@ def test_formats_each_diagnostic_as_an_indented_bullet(document_checks):
     ]
 
 
+@pytest.mark.parametrize(
+    ("status", "diagnostic"),
+    [(2, "error: plan.md could not be read"), (1, None)],
+    ids=["prints-its-own-diagnostic", "diagnostic-already-printed"],
+)
+def test_check_error_carries_the_exit_status_and_optional_diagnostic(document_checks, status, diagnostic):
+    error = document_checks.CheckError(status, diagnostic)
+
+    assert error.status == status
+    assert error.message == diagnostic
+    if diagnostic is not None:
+        assert str(error) == diagnostic
+
+
 def test_writes_the_original_diagnostic_bytes_with_line_breaks(document_checks, capsysbinary):
     diagnostic = "Échec de validation".encode("utf-8")
     document_checks.write_stderr_lines([diagnostic.decode("latin-1"), "Try again"])

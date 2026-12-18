@@ -8,14 +8,14 @@ import pytest
 @pytest.fixture
 def use_ascii_default_for_document(monkeypatch):
     def apply(document):
-        original_open = Path.open
+        original_read_text = Path.read_text
 
-        def open_with_ascii_default(path, mode="r", buffering=-1, encoding=None, errors=None, newline=None):
-            if path == document and "b" not in mode and encoding in (None, "locale"):
+        def read_text_with_ascii_default(path, encoding=None, errors=None, **options):
+            if path == document and encoding in (None, "locale"):
                 encoding = "ascii"
-            return original_open(path, mode=mode, buffering=buffering, encoding=encoding, errors=errors, newline=newline)
+            return original_read_text(path, encoding=encoding, errors=errors, **options)
 
-        monkeypatch.setattr(Path, "open", open_with_ascii_default)
+        monkeypatch.setattr(Path, "read_text", read_text_with_ascii_default)
 
     return apply
 
