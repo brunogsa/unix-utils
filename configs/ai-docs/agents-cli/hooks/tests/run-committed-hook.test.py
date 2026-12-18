@@ -3,12 +3,6 @@
 tdd-green-coder.md wires its hooks through this launcher because
 ~/.claude links the working tree: an uncommitted half-edit
 to a hook would otherwise run in every live session.
-
-Each case builds a real git repo under tmp_path whose hook
-loads a sibling module by its own path, the way
-check-tdd-green-coder-commit-evidence.py does, commits it, then
-edits the working copy. Only the git binary is swapped or
-removed, and only in the cases that need git to fail.
 """
 
 import importlib.util
@@ -80,10 +74,7 @@ def commit_hooks(repo: Path, files: dict[str, str]) -> Path:
     return hooks_dir
 
 
-def commit_hook_with_outside_link(repo: Path) -> Path:
-    """Like commit_example_hook, but the helper is a tracked
-    link to a file beside the hooks dir, as hooks/lib links
-    scripts/quality_metrics modules in the real repo."""
+def commit_hook_with_tracked_shared_helper(repo: Path) -> Path:
     shared_dir = repo / "shared"
     shared_dir.mkdir(parents=True)
     (shared_dir / HELPER_NAME).write_text(helper_source("linked"), encoding="utf-8")
@@ -97,8 +88,19 @@ def commit_hook_with_outside_link(repo: Path) -> Path:
     return hooks_dir
 
 
-def commit_example_hook(repo: Path) -> Path:
-    return commit_hooks(repo, {HOOK_NAME: hook_source(), HELPER_NAME: helper_source("committed")})
+@pytest.fixture(scope="session")
+def committed_example_hook(tmp_path_factory):
+    template = None
+
+    def copy_committed_hook_repo(repo: Path) -> Path:
+        nonlocal template
+        if template is None:
+            template = tmp_path_factory.mktemp("committed-example-hook") / "repo"
+            commit_hooks(template, {HOOK_NAME: hook_source(), HELPER_NAME: helper_source("committed")})
+        shutil.copytree(template, repo)
+        return repo / "hooks"
+
+    return copy_committed_hook_repo
 
 
 def pretooluse_payload() -> dict:
@@ -149,8 +151,10 @@ def get_hook_output(result: subprocess.CompletedProcess) -> dict:
 
 
 class TestUncommittedEditRunsCommittedHook:
-    def test_should_run_the_committed_hook_when_its_working_copy_crashes_at_import(self, tmp_path):
-        hooks_dir = commit_example_hook(tmp_path / "repo")
+    def test_should_run_the_committed_hook_when_its_working_copy_crashes_at_import(
+        self, tmp_path, committed_example_hook,
+    ):
+        hooks_dir = committed_example_hook(tmp_path / "repo")
         (hooks_dir / HOOK_NAME).write_text(CRASHING_SOURCE, encoding="utf-8")
 
         output = get_hook_output(run_launcher(hooks_dir / HOOK_NAME, pretooluse_payload()))
@@ -158,9 +162,9 @@ class TestUncommittedEditRunsCommittedHook:
         assert output == {"version": "committed", "tool": "Bash"}
 
     def test_should_load_the_committed_sibling_when_only_the_sibling_has_an_uncommitted_edit(
-        self, tmp_path, run_launcher_main
+        self, tmp_path, run_launcher_main, committed_example_hook,
     ):
-        hooks_dir = commit_example_hook(tmp_path / "repo")
+        hooks_dir = committed_example_hook(tmp_path / "repo")
         (hooks_dir / HELPER_NAME).write_text(CRASHING_SOURCE, encoding="utf-8")
 
         exit_code, result = run_launcher_main(hooks_dir / HOOK_NAME, pretooluse_payload())
@@ -171,7 +175,7 @@ class TestUncommittedEditRunsCommittedHook:
     def test_should_load_the_committed_target_when_a_sibling_links_a_file_outside_the_hooks_dir(
         self, tmp_path, run_launcher_main
     ):
-        hooks_dir = commit_hook_with_outside_link(tmp_path / "repo")
+        hooks_dir = commit_hook_with_tracked_shared_helper(tmp_path / "repo")
         (hooks_dir / HOOK_NAME).write_text(CRASHING_SOURCE, encoding="utf-8")
 
         exit_code, result = run_launcher_main(hooks_dir / HOOK_NAME, pretooluse_payload())
@@ -179,8 +183,10 @@ class TestUncommittedEditRunsCommittedHook:
         assert exit_code == 0, result.err
         assert json.loads(result.out) == {"version": "linked", "tool": "Bash"}
 
-    def test_should_run_the_committed_hook_when_called_through_a_symlinked_home_dir(self, tmp_path):
-        hooks_dir = commit_example_hook(tmp_path / "repo")
+    def test_should_run_the_committed_hook_when_called_through_a_symlinked_home_dir(
+        self, tmp_path, committed_example_hook,
+    ):
+        hooks_dir = committed_example_hook(tmp_path / "repo")
         (hooks_dir / HOOK_NAME).write_text(CRASHING_SOURCE, encoding="utf-8")
         linked_hooks_dir = tmp_path / "linked-hooks"
         linked_hooks_dir.symlink_to(hooks_dir)
@@ -220,9 +226,9 @@ def get_deny_reason(result: subprocess.CompletedProcess) -> str:
 
 class TestUnreadableCommittedHook:
     def test_should_deny_the_tool_call_when_the_committed_hook_of_an_edited_dir_cannot_be_read(
-        self, tmp_path, run_launcher_main
+        self, tmp_path, run_launcher_main, committed_example_hook,
     ):
-        hooks_dir = commit_example_hook(tmp_path / "repo")
+        hooks_dir = committed_example_hook(tmp_path / "repo")
         (hooks_dir / HOOK_NAME).write_text(CRASHING_SOURCE, encoding="utf-8")
 
         exit_code, result = run_launcher_main(
@@ -235,9 +241,9 @@ class TestUnreadableCommittedHook:
         assert str(hooks_dir / HOOK_NAME) in decision["permissionDecisionReason"]
 
     def test_should_print_no_decision_for_a_stop_when_the_committed_hook_of_an_edited_dir_cannot_be_read(
-        self, tmp_path, run_launcher_main
+        self, tmp_path, run_launcher_main, committed_example_hook,
     ):
-        hooks_dir = commit_example_hook(tmp_path / "repo")
+        hooks_dir = committed_example_hook(tmp_path / "repo")
         (hooks_dir / HOOK_NAME).write_text(CRASHING_SOURCE, encoding="utf-8")
 
         exit_code, result = run_launcher_main(
@@ -250,16 +256,18 @@ class TestUnreadableCommittedHook:
 
 
 class TestGitCannotTellWhetherHeadHoldsTheHook:
-    def test_should_deny_the_tool_call_when_git_is_not_installed(self, tmp_path):
-        hooks_dir = commit_example_hook(tmp_path / "repo")
+    def test_should_deny_the_tool_call_when_git_is_not_installed(self, tmp_path, committed_example_hook):
+        hooks_dir = committed_example_hook(tmp_path / "repo")
         (hooks_dir / HOOK_NAME).write_text(CRASHING_SOURCE, encoding="utf-8")
 
         result = run_launcher(hooks_dir / HOOK_NAME, pretooluse_payload(), path_without_git(tmp_path))
 
         assert str(hooks_dir / HOOK_NAME) in get_deny_reason(result)
 
-    def test_should_deny_the_tool_call_when_git_fails_to_inspect_the_repo_holding_the_hook(self, tmp_path):
-        hooks_dir = commit_example_hook(tmp_path / "repo")
+    def test_should_deny_the_tool_call_when_git_fails_to_inspect_the_repo_holding_the_hook(
+        self, tmp_path, committed_example_hook,
+    ):
+        hooks_dir = committed_example_hook(tmp_path / "repo")
         (hooks_dir / HOOK_NAME).write_text(CRASHING_SOURCE, encoding="utf-8")
 
         result = run_launcher(hooks_dir / HOOK_NAME, pretooluse_payload(), git_failing_on(tmp_path, "rev-parse"))
