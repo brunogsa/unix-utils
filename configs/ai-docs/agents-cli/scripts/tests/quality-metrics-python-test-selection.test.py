@@ -13,7 +13,8 @@ from quality_metrics.mutation_python import measure_python_mutation
 from quality_metrics import python_test_selection
 from quality_metrics.python_test_selection import ImportedFile, copy_into_mutants, imported_file
 
-CHECKOUT_PYTEST_CONFIG = python_test_selection.checkout_scripts_dir().parents[3] / "pytest.ini"
+CHECKOUT_SCRIPTS = python_test_selection.checkout_scripts_dir()
+CHECKOUT_PYTEST_CONFIG = CHECKOUT_SCRIPTS.parents[3] / "pytest.ini"
 
 
 @pytest.mark.parametrize("script, accepted, rejected", [
@@ -93,11 +94,15 @@ def test_real_mutmut_kills_a_changed_line_mutant_in_the_pinned_snapshot_script(t
     tests = scripts / "tests"
     tests.mkdir(parents=True)
     script_name = "pin-pr-snapshot.py"
-    script = SCRIPTS / script_name
+    script = CHECKOUT_SCRIPTS / script_name
     shutil.copyfile(CHECKOUT_PYTEST_CONFIG, tmp_path / "pytest.ini")
     shutil.copyfile(script, scripts / script_name)
-    shutil.copytree(SCRIPTS / "review-diff", scripts / "review-diff", ignore=shutil.ignore_patterns("__pycache__"))
-    shutil.copyfile(TESTS / "pin-pr-snapshot.test.py", tests / "pin-pr-snapshot.test.py")
+    shutil.copytree(
+        CHECKOUT_SCRIPTS / "review-diff",
+        scripts / "review-diff",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    shutil.copyfile(CHECKOUT_SCRIPTS / "tests" / "pin-pr-snapshot.test.py", tests / "pin-pr-snapshot.test.py")
     changed_line = script.read_text().splitlines().index("    if expected != actual:") + 1
 
     result = measure_python_mutation(
