@@ -28,6 +28,11 @@ def check_pr_dag(monkeypatch):
     return support.load_cli_module(spec, monkeypatch).main
 
 
+def test_help_shows_how_to_validate_pr_dependencies(check_pr_dag, capsys):
+    assert check_pr_dag(["--help"]) == 0
+    assert "  read-plan-tasks.py validate-prs <plan-file>" in capsys.readouterr().out.splitlines()
+
+
 class TestValidGraphs:
     def test_should_pass_when_every_pr_dependency_resolves_to_a_real_non_cyclic_pr_label(self, tmp_path):
         plan = write_plan(tmp_path, "happy-resolves", """\

@@ -23,6 +23,11 @@ def check_tasks_dag(monkeypatch):
     return support.load_cli_module(spec, monkeypatch).main
 
 
+def test_help_shows_how_to_validate_task_dependencies(check_tasks_dag, capsys):
+    assert check_tasks_dag(["--help"]) == 0
+    assert "  read-plan-tasks.py validate-tasks <plan-file>" in capsys.readouterr().out.splitlines()
+
+
 class TestValidGraphs:
     def test_should_pass_when_every_task_dependency_resolves_to_a_real_non_cyclic_task_id(self, tmp_path):
         plan = write_plan(tmp_path, "happy-resolves", """\

@@ -20,6 +20,13 @@ def pr_tasks(monkeypatch, capsys):
     return support.load_cli(spec, monkeypatch=monkeypatch, capsys=capsys)
 
 
+def test_help_shows_how_to_list_tasks_for_a_pr(pr_tasks):
+    result = pr_tasks("--help")
+
+    assert result.returncode == 0
+    assert "  read-plan-tasks.py pr-tasks <plan-file> <PR-N>" in result.stdout.splitlines()
+
+
 def test_should_resolve_a_pr_label_to_its_listed_task_id_list(tmp_path):
     plan = write_plan(tmp_path, "happy", """\
 1. **PR-1** - Naming and validators. Tasks: 1, 2, 3. Depends on: none.

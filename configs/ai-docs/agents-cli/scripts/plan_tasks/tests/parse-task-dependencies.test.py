@@ -31,6 +31,11 @@ def parse_task_dependencies(monkeypatch):
     return support.load_cli_module(spec, monkeypatch).main
 
 
+def test_help_shows_how_to_list_task_dependencies(parse_task_dependencies, capsys):
+    assert parse_task_dependencies(["--help"]) == 0
+    assert "  read-plan-tasks.py task-dependencies <plan-file>" in capsys.readouterr().out.splitlines()
+
+
 class TestAppendixTaskBreakdown:
     def test_should_read_task_entries_from_a_task_breakdown_under_the_appendix_heading(
         self, tmp_path, parse_task_dependencies, capsysbinary
