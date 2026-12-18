@@ -14,7 +14,6 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from quality_metrics.mutmut_forecast import main
-from quality_metrics.mutation_python import _mutmut_patterns
 from quality_metrics.mutation_workload import (
     FORECAST_LAUNCHER, MUTMUT_COMMAND, MUTMUT_FORECAST, MUTMUT_VARIANT_SEPARATOR,
 )
@@ -240,7 +239,7 @@ def native_checkout(tmp_path, request):
 
 
 def forecast_native_checkout(checkout, selector):
-    selectors = _mutmut_patterns("shop.checkout", [selector])
+    selectors = [f"shop.checkout.{selector}{MUTMUT_VARIANT_SEPARATOR}*"]
     result = subprocess.run(
         [*MUTMUT_COMMAND[:-1], "python", "-c", FORECAST_LAUNCHER, str(MUTMUT_FORECAST), json.dumps(selectors)],
         cwd=checkout.parents[1], capture_output=True, text=True, timeout=60, check=False,
