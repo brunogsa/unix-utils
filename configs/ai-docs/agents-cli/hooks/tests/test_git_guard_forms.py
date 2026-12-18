@@ -2,6 +2,7 @@ import shlex
 from importlib import import_module
 from pathlib import Path
 from subprocess import run
+from unittest.mock import Mock
 
 import pytest
 
@@ -20,9 +21,11 @@ def forms(monkeypatch):
         "reset --soft HEAD~1",
         "reset --mixed -q -- notes.txt",
         "clean --dry-run",
+        "clean -n",
         "clean -ndX -q",
         "branch --sort=-committerdate --format='%(refname:short)'",
         "branch -d feature-x",
+        "branch --delete feature-x",
         "worktree add -b feature-x ../wt",
         "worktree add --detach ../wt HEAD",
         "worktree list --porcelain",
@@ -30,6 +33,7 @@ def forms(monkeypatch):
         "worktree unlock ../wt",
         "worktree prune -n -v",
         "switch feature-x",
+        "switch -c feature-x",
         "switch -c feature-x origin/main",
         "switch --create feature-x",
         "switch --detach HEAD",
@@ -37,6 +41,7 @@ def forms(monkeypatch):
         "merge --abort",
         "merge --ff-only --no-edit feature-x",
         "merge -m 'Merge feature' feature-x",
+        "merge --message 'Merge feature' feature-x",
         "rebase --continue",
         "rebase --abort",
         "rebase --skip",
@@ -45,6 +50,8 @@ def forms(monkeypatch):
         "fetch origin",
         "fetch --depth=50 origin pull/1/head",
         "fetch --depth 001 --prune origin pull/1/head",
+        "fetch -p --tags origin",
+        "fetch --no-tags origin pull/1/head --depth 50",
         "cherry-pick --abort",
         "cherry-pick -n HEAD~1",
         "remote",
@@ -54,16 +61,22 @@ def forms(monkeypatch):
         "config --local USER.NAME 'Ada Lovelace'",
         "config user.email ada.lovelace@example.com",
         "config get remote.origin.url",
+        "config get --get-all --show-origin --show-scope --global user.email",
         "config list --local",
+        "config list --system",
         "config --get user.email",
         "config --get-all user.email",
         "config --get-regexp '^alias'",
         "config --list --show-origin",
+        "config --list --local --show-scope",
+        "config --list --system",
         "config -l",
         "symbolic-ref HEAD",
         "symbolic-ref --quiet --short HEAD",
         "init",
         "init --quiet --initial-branch=main /tmp/scratch/demo-repo",
+        "init --initial-branch=feature=v2 /tmp/scratch/demo-repo",
+        "init /tmp/scratch/report=2025",
         "init -q -b main /tmp/scratch/demo-repo",
     ],
 )
@@ -78,6 +91,7 @@ def test_allows_supported_forms(forms, command, tmp_path):
     [
         ("clean -d", "git clean must be a dry run (-n or --dry-run)"),
         ("clean -nf", "option -nf is not allowed"),
+        ("clean -zn", "option -zn is not allowed"),
         ("clean --force", "option --force is not allowed"),
         ("worktree", "git worktree runs only add, list, remove, unlock or prune"),
         ("worktree lock ../wt", "git worktree runs only add, list, remove, unlock or prune"),
@@ -85,6 +99,7 @@ def test_allows_supported_forms(forms, command, tmp_path):
         ("worktree unlock ../wt ../wt2", "wrong number of paths for git worktree unlock"),
         ("switch", "git switch takes a branch, -c <new-branch> [<start>] or --detach <ref>"),
         ("switch --detach -c feature-x", "git switch takes a branch, -c <new-branch> [<start>] or --detach <ref>"),
+        ("switch --detach -c feature-x HEAD", "git switch takes a branch, -c <new-branch> [<start>] or --detach <ref>"),
         ("switch one two", "git switch takes a branch, -c <new-branch> [<start>] or --detach <ref>"),
         ("merge", "git merge takes one ref with --ff-only, --no-edit or -m <message>"),
         ("merge --ff-only --no-edit -m notes feature-x", "git merge takes one ref with --ff-only, --no-edit or -m <message>"),
@@ -115,7 +130,10 @@ def test_rejects_unsupported_forms_with_their_rule(forms, command, rule, tmp_pat
     assert forms.FORM_CHECKS[subcommand](arguments, str(tmp_path)) == rule
 
 
-@pytest.mark.parametrize("depth", ["--depth=0", "--depth=-1", "--depth=1.5", "--depth=", "--depth 1 --depth 2", "--depth"])
+@pytest.mark.parametrize(
+    "depth",
+    ["--depth=0", "--depth=-1", "--depth=1.5", "--depth=", "--depth=5=0", "--depth 1 --depth 2", "--depth"],
+)
 def test_fetch_rejects_depth_outside_positive_decimal_form(forms, depth, tmp_path):
     arguments = ["origin", "pull/1/head", *shlex.split(depth)]
 
@@ -146,6 +164,7 @@ def test_config_rejects_invalid_read_arguments_and_non_identity_writes(forms, ar
         ("reset --hard", "--hard"),
         ("branch -D feature-x", "-D"),
         ("worktree remove --force ../wt", "--force"),
+        ("fetch origin --tags=unexpected", "--tags=unexpected"),
         ("init --bare /tmp/scratch/demo-repo", "--bare"),
         ("config --unset user.name", "--unset"),
         ("config user.name -unexpected", "-unexpected"),
@@ -169,6 +188,42 @@ COMMIT_OID = "a07eb314" * 5
 def push_repo(tmp_path):
     run(["git", "init", "-q", "--object-format=sha1", str(tmp_path)], check=True)
     return str(tmp_path)
+
+
+@pytest.mark.parametrize(("object_format", "length"), [("sha1", 40), ("sha256", 64)])
+def test_accepts_full_uppercase_object_id_in_the_repository_format(forms, object_format, length, tmp_path, monkeypatch):
+    run(["git", "init", "-q", f"--object-format={object_format}", str(tmp_path)], check=True)
+    object_id = ("A07EB314" * 8)[:length]
+    git_run = Mock(wraps=run)
+    monkeypatch.setattr(forms.subprocess, "run", git_run)
+
+    assert forms.is_full_object_id(object_id, str(tmp_path)) is True
+    assert git_run.call_args.args[0][0] == "git"
+
+
+def test_rejects_a_sha256_object_id_in_a_sha1_repository(forms, push_repo):
+    assert forms.is_full_object_id("a07eb314" * 8, push_repo) is False
+
+
+def test_rejects_a_full_object_id_when_git_cannot_inspect_the_directory(forms, tmp_path):
+    assert forms.is_full_object_id(COMMIT_OID, str(tmp_path / "missing-repository")) is False
+
+
+def test_ref_name_check_reports_failure_without_writing_git_stderr(forms, tmp_path, monkeypatch, capfd):
+    git_run = Mock(wraps=run)
+    monkeypatch.setattr(forms.subprocess, "run", git_run)
+
+    assert forms.is_ref_name(FEATURE_REF, str(tmp_path / "missing-repository")) is False
+    assert capfd.readouterr().err == ""
+    assert git_run.call_args.args[0][0] == "git"
+
+
+@pytest.mark.parametrize(
+    ("name", "protected"),
+    [("refs/heads/feature@{1}", True), ("refs/heads/feature~1", True), ("refs/heads/FEATURE-X", False)],
+)
+def test_classifies_revision_expressions_without_protecting_ordinary_names(forms, name, protected):
+    assert forms.is_protected_branch(name) is protected
 
 
 @pytest.mark.parametrize(
@@ -222,6 +277,11 @@ def test_push_requires_origin_and_exactly_one_refspec(forms, arguments, push_rep
 )
 def test_push_rejects_unsafe_destination_or_source(forms, refspec, push_repo):
     assert forms.check_push(["origin", refspec], push_repo) == f"git push may not push {refspec}"
+
+
+@pytest.mark.parametrize("refspec", [f"{FEATURE_REF}:refs/tags/feature-x", f"feature-x:{FEATURE_REF}"])
+def test_push_diagnostic_names_the_refspec_after_the_upstream_flag(forms, refspec, push_repo):
+    assert forms.check_push(["-u", "origin", refspec], push_repo) == f"git push may not push {refspec}"
 
 
 @pytest.mark.parametrize(
