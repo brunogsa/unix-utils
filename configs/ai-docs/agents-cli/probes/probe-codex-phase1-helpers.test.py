@@ -8,7 +8,7 @@ directory is on sys.path through probes/conftest.py.
 import json
 from contextlib import nullcontext
 from functools import partial
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 from uuid import UUID
 
 import pytest
@@ -134,14 +134,17 @@ def test_should_confirm_the_matching_gap_in_the_sessions_durable_tasklist(offlin
     tasklist, start_session, send_prompt = offline_gap_probe
     tasklist.write_text("### 1. [#1][Harness][Recommended] probe_gap_131e3e6c\n", encoding="utf-8")
 
-    probe.test_should_file_one_harness_gap_in_the_durable_tasklist()
+    path_type = type(tasklist)
+    with patch.object(path_type, "read_text", autospec=True, side_effect=path_type.read_text) as read_text:
+        probe.test_should_file_one_harness_gap_in_the_durable_tasklist()
 
+    read_text.assert_any_call(tasklist)
     start_session.assert_called_once_with("-c", "check_for_update_on_startup=false")
     send_prompt.assert_called_once()
     pane, prompt = send_prompt.call_args.args
     assert pane == PANE
     assert "probe_gap_131e3e6c" in prompt
-    assert "Only record the entry." in prompt
+    assert prompt.endswith("Only record the entry.")
     assert send_prompt.call_args.kwargs["timeout"] == 45
 
 
