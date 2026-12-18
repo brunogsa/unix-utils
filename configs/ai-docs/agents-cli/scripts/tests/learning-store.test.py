@@ -16,6 +16,7 @@ import os
 import subprocess
 import sys
 import time
+from contextlib import ExitStack, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -272,19 +273,21 @@ def test_should_keep_the_number_of_records_with_no_duplicate_pr_record_when_the_
     assert counts_after == counts_before
 
 
-SLOW_CAPTURE_RUN = """
-import sys, time
+CONTENDING_CAPTURE_RUN = """
+import sys
 from pathlib import Path
 sys.path.insert(0, {scripts_dir!r})
 import learning_store
-pr_url, folder, slow_flag = sys.argv[1:4]
-if slow_flag != "-":
+pr_url, folder, ready_path = sys.argv[1:4]
+if ready_path:
     real_replace = learning_store.replace_whole_file
-    def slow_replace(path, text):
-        Path(slow_flag).write_text("inside")
-        time.sleep(2)
+    def wait_before_replace(path, text):
+        learning_store.replace_whole_file = real_replace
+        Path(ready_path).touch()
+        if sys.stdin.readline() != "release\\n":
+            raise RuntimeError("capture was not released")
         real_replace(path, text)
-    learning_store.replace_whole_file = slow_replace
+    learning_store.replace_whole_file = wait_before_replace
 ran = learning_store.capture(
     counts_path=Path(folder) / "counts.json", pointers_folder=folder, prs=[{{"pr_url": pr_url, "counts": {{"escapes": 1}}}}])
 print("ran" if ran else "skipped")
@@ -292,37 +295,47 @@ print("ran" if ran else "skipped")
 FIRST_PR_URL = "https://github.com/example-org/example-repo/pull/101"
 SECOND_PR_URL = "https://github.com/example-org/example-repo/pull/102"
 WAIT_FOR_FLAG_SECONDS = 30
+CAPTURE_TIMEOUT_SECONDS = 60
 
 
-def start_capture(pr_url, folder, slow_flag):
-    code = SLOW_CAPTURE_RUN.format(scripts_dir=str(SCRIPTS_DIR))
-    return subprocess.Popen(
-        [sys.executable, "-c", code, pr_url, str(folder), str(slow_flag)],
+@contextmanager
+def running_capture(pr_url, folder, ready_path=None):
+    code = CONTENDING_CAPTURE_RUN.format(scripts_dir=str(SCRIPTS_DIR))
+    process = subprocess.Popen(
+        [sys.executable, "-c", code, pr_url, str(folder), str(ready_path) if ready_path else ""],
+        stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         text=True,
     )
+    try:
+        yield process
+    finally:
+        if process.poll() is None:
+            process.kill()
+        process.communicate()
 
 
-def wait_for_file(path):
-    for _ in range(WAIT_FOR_FLAG_SECONDS * 20):
-        if path.exists():
-            return
+def wait_for_ready_capture(paths):
+    deadline = time.monotonic() + WAIT_FOR_FLAG_SECONDS
+    while time.monotonic() < deadline:
+        for path in paths:
+            if path.exists():
+                return path
         time.sleep(0.05)
-    raise AssertionError(f"{path} never appeared")
+    raise AssertionError(f"no capture reached its first write: {list(paths)}")
 
 
 def test_should_make_one_run_the_other_exit_without_doing_anything_and_every_id_in_the_counts_file_resolve_in_the_pointers_file_when_two_captures_start_at_once(
     tmp_path, id_secret
 ):
     store = tmp_path
-    slow_flag = tmp_path / "inside.flag"
-    first = start_capture(FIRST_PR_URL, store, slow_flag)
-    wait_for_file(slow_flag)
+    first_ready = tmp_path / "first-capture.ready"
+    with running_capture(FIRST_PR_URL, store, first_ready) as first:
+        wait_for_ready_capture((first_ready,))
+        with running_capture(SECOND_PR_URL, store) as second:
+            assert second.communicate(timeout=CAPTURE_TIMEOUT_SECONDS)[0].strip() == "skipped"
+        assert first.communicate(input="release\n", timeout=CAPTURE_TIMEOUT_SECONDS)[0].strip() == "ran"
 
-    second = start_capture(SECOND_PR_URL, store, "-")
-
-    assert second.communicate(timeout=60)[0].strip() == "skipped"
-    assert first.communicate(timeout=60)[0].strip() == "ran"
     first_id = learning_store.id_for_pr(FIRST_PR_URL, id_secret.read_bytes())
     counts = json.loads((store / "counts.json").read_text())
     pointers = learning_store.read_pointers(store / "pointers.jsonl")
@@ -332,15 +345,17 @@ def test_should_make_one_run_the_other_exit_without_doing_anything_and_every_id_
 
 def test_should_make_only_one_run_when_4_captures_start_at_once(tmp_path, id_secret):
     store = tmp_path
-    slow_flag = tmp_path / "inside.flag"
-    pr_urls = [
-        f"https://github.com/example-org/example-repo/pull/{number}" for number in range(101, 105)
-    ]
+    with ExitStack() as captures:
+        runs = {}
+        for number in range(101, 105):
+            pr_url = f"https://github.com/example-org/example-repo/pull/{number}"
+            ready_path = tmp_path / f"capture-{number}.ready"
+            runs[ready_path] = captures.enter_context(running_capture(pr_url, store, ready_path))
+        winner = runs.pop(wait_for_ready_capture(runs))
+        outcomes = [run.communicate(timeout=CAPTURE_TIMEOUT_SECONDS)[0].strip() for run in runs.values()]
+        outcomes.append(winner.communicate(input="release\n", timeout=CAPTURE_TIMEOUT_SECONDS)[0].strip())
 
-    runs = [start_capture(pr_url, store, slow_flag) for pr_url in pr_urls]
-    outcomes = sorted(run.communicate(timeout=60)[0].strip() for run in runs)
-
-    assert outcomes == ["ran", "skipped", "skipped", "skipped"]
+    assert sorted(outcomes) == ["ran", "skipped", "skipped", "skipped"]
     assert len(json.loads((store / "counts.json").read_text())) == 1
 
 
