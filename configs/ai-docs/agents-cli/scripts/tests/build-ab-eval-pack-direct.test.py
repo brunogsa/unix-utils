@@ -239,11 +239,23 @@ def test_builds_blind_review_copies_from_real_git_branches(pack_builder, tmp_pat
     (repo / "export.test.py").write_text("EXPECTED = 'caller work'\n")
     (repo / "staged.md").write_text("uncommitted work")
     git(repo, "add", "export.test.py", "staged.md")
-    assert pack_builder.main([
-        "--repo", str(repo), "--base", base, "--top-down", "top", "--bottom-up", "bottom",
-        "--spec", str(spec_path), "--out", str(out), "--seed", "7", "--review-dir", str(review_dir),
-        "--answer-key", str(answer_path),
-    ]) == 0
+
+    def observe_git(command, **options):
+        assert command[0] == "git"
+        if command[3] != "clone":
+            return subprocess.run(command, **options)
+        assert Path(command[-2]).resolve() == repo.resolve()
+        result = subprocess.run(command, **options)
+        assert not (Path(command[-1]) / "local.md").exists()
+        return result
+
+    with patch.object(pack_builder, "subprocess", wraps=subprocess) as subprocess_spy:
+        subprocess_spy.run.side_effect = observe_git
+        assert pack_builder.main([
+            "--repo", str(repo), "--base", base, "--top-down", "top", "--bottom-up", "bottom",
+            "--spec", str(spec_path), "--out", str(out), "--seed", "7", "--review-dir", str(review_dir),
+            "--answer-key", str(answer_path),
+        ]) == 0
     assert git(repo, "status", "--porcelain") == "M  export.test.py\nA  staged.md"
     assert git(repo, "show", ":export.test.py") == "EXPECTED = 'caller work'"
     for label in ("X", "Y"):
