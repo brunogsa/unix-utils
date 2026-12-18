@@ -27,8 +27,6 @@ Common working forms include the following.
 # commit: -m flags, Co-Authored-By as the last -m, subject at most 64 characters
 git commit -q -m "fix(sync): skip schools without a CNPJ" -m "Why the change exists." -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 
-# -F <file> is still accepted, but prefer -m: a message file is an extra file to write and clean up, while -m keeps the message in the command the reviewer reads
-
 # commit of named paths only: commits your own files while another session sharing the tree has files staged,
 # since paths after -- commit alone and leave the rest of the index staged; each path must name part of the tree,
 # never ., :/, a glob, or a path outside the repository, and a bare trailing -- is blocked;
@@ -92,6 +90,15 @@ git worktree prune -n
 # another directory: -C is the only global option, and it takes a literal path
 git -C /path/to/repo status --short
 ```
+
+## Commit message arguments
+
+The guard also accepts `-F <file>`. Prefer `-m` to keep the message visible in
+the command the reviewer reads and avoid a separate file to write and clean up.
+
+Single-quote any `-m` value containing `$`, a backtick, or `!`.
+Inside double quotes, the shell can expand variables, commands, or history
+before Git receives the message.
 
 ## Push
 

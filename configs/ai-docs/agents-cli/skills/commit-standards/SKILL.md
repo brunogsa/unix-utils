@@ -69,8 +69,8 @@ git commit -q -m "fix(sync): skip schools without a CNPJ" -m "A school with no C
 A second paragraph goes inside the same quotes." -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 ```
 
-- [Instruction] Put a `-m` value holding `$`, a backtick or `!` in single quotes, and prefer `-m` over `-F <file>`.
-  - [Why] Double quotes let the shell substitute the text, and a message file is an extra file to clean up that hides the message from the reviewer.
+See [commit message arguments](references/guarded-git-forms.md#commit-message-arguments)
+when the message contains shell metacharacters or you are considering a message file.
 
 ## How to commit
 
