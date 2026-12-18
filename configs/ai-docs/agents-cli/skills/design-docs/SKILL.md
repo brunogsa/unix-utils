@@ -1,6 +1,6 @@
 ---
 name: design-docs
-description: "USE PROACTIVELY when authoring an ADR, HLD, LLD, RFC, design doc, tech design, spec_[slug].md, plan_[slug].md, or payload schema - routes to templates, rules, and worked examples."
+description: "USE PROACTIVELY when authoring an ADR, HLD, LLD, RFC, design doc, tech design, experiment report, eval or spike write-up, spec_[slug].md, plan_[slug].md, or payload schema - routes to templates, rules, and worked examples."
 user-invocable: false
 ---
 
@@ -122,7 +122,7 @@ See [`references/dpro-structure.md`](./references/dpro-structure.md) for detaile
 
 ## The five docs at a glance
 
-Shared mental model for which doc is which - not a step you need help running.
+Shared mental model for which doc is which, not a step to run.
 
 | Doc | Lifespan | Job |
 |---|---|---|
@@ -131,6 +131,7 @@ Shared mental model for which doc is which - not a step you need help running.
 | **LLD** | Durable | Design (one component) - structure, contracts, data, de/para |
 | **Spec** | Throwaway | Why / What - requirements + acceptance criteria, one feature |
 | **Plan** | Throwaway | Build - tasks, files, commits, test titles, one feature |
+| **Experiment report** | Durable | Evidence - one question, one run |
 
 **Significant** = hard to reverse OR cross-team blast radius.
 
@@ -180,6 +181,8 @@ Every diagram in these examples was validated with the `mermaid-diagrams` skill 
 
   - Each alternative states whether it is breaking or additive against today's behavior, and a discarded one says so and why.
 
+- Experiment report - start from `assets/template-experiment-report.md` for an eval, A/B comparison, spike or benchmark.
+
 - LLD - start from `assets/template-lld.md` (one component, implementation-ready: code design, data model, contracts, de/para mappings, error/concurrency, observability).
   - See `references/example-good-lld.md` for a full worked example (numbered premises/decisions/risks/open-questions with `PR-`/`D-`/`R-`/`OQ-` tokens, de/para mappings as the core, call-sequence diagram, source/destination schemas in the appendix).
 
@@ -187,9 +190,6 @@ Every diagram in these examples was validated with the `mermaid-diagrams` skill 
 
 - The spec - do **not** improvise from this skill's altitude/ownership notes.
   - Use the spec authoring contract from [spec-standards](../spec-standards/SKILL.md).
-
-
-  - This skill owns only the spec's *altitude and ownership*; the authoring standard supplies the section structure and `check-spec-and-plan` supplies the gates, and the interview workflow in `brainstorm-why` and `brainstorm-how`.
 
 - The plan - same rule: use the plan authoring contract from [plan-standards](../plan-standards/SKILL.md).
   - Authoring a spec/plan from the altitude notes above instead of these templates is the known failure mode this route exists to prevent.
