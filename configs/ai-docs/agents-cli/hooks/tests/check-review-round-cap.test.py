@@ -1,4 +1,4 @@
-"""Blackbox CLI tests for the spec-reviewer and plan-reviewer
+"""CLI and in-process tests for the spec-reviewer and plan-reviewer
 round cap.
 
 Each test writes a session transcript as JSONL under tmp_path,
@@ -73,11 +73,11 @@ class TranscriptBuilder:
     def queued_user_message(self, text):
         return self.user_record(text, origin={"kind": "human"}, promptSource="queued")
 
-    def agent_dispatch(self, subagent_type, prompt):
+    def agent_dispatch(self, subagent_type, prompt, *, is_sidechain=False):
         tool_use_id = f"toolu_{self._next_id()}"
         self.records.append({
             "parentUuid": None,
-            "isSidechain": False,
+            "isSidechain": is_sidechain,
             "type": "assistant",
             "uuid": f"assistant-{self._next_id()}",
             "timestamp": self._timestamp(),
@@ -97,10 +97,14 @@ class TranscriptBuilder:
                 }],
             },
         })
-        return self.tool_result(tool_use_id, "Findings: 3 open questions remain in the failure-modes section.")
+        return self.tool_result(
+            tool_use_id, "Findings: 3 open questions remain in the failure-modes section.", isSidechain=is_sidechain,
+        )
 
-    def tool_result(self, tool_use_id, text):
-        return self.user_record([{"tool_use_id": tool_use_id, "type": "tool_result", "content": text, "is_error": False}])
+    def tool_result(self, tool_use_id, text, **fields):
+        return self.user_record(
+            [{"tool_use_id": tool_use_id, "type": "tool_result", "content": text, "is_error": False}], **fields,
+        )
 
     def write(self, path):
         path.write_text("".join(json.dumps(record) + "\n" for record in self.records), encoding="utf-8")
@@ -132,9 +136,9 @@ def _run_hook(stdin_text):
     )
 
 
-def _run_dispatch(tmp_path, transcript, tool_input, tool_name="Agent"):
+def _run_dispatch(tmp_path, transcript, tool_input, tool_name="Agent", run_hook=_run_hook):
     transcript_path = transcript.write(tmp_path / "session.jsonl")
-    return _run_hook(json.dumps(_claude_payload(transcript_path, tool_input, tool_name)))
+    return run_hook(json.dumps(_claude_payload(transcript_path, tool_input, tool_name)))
 
 
 def _decision(result):
@@ -166,24 +170,57 @@ def _transcript_with_rounds(subagent_type, prompt, rounds):
     return transcript
 
 
-def test_keeps_the_review_cap_after_an_unrelated_dispatch_with_a_malformed_reviewer(tmp_path, monkeypatch, capsys):
-    prompt = _spec_review_prompt(SPEC_PATH)
-    transcript = _transcript_with_rounds(SPEC_REVIEWER, prompt, ROUND_CAP)
-    transcript.agent_dispatch(["spec-editor"], "Apply the open findings.")
-    transcript_path = transcript.write(tmp_path / "session.jsonl")
-    payload = _claude_payload(transcript_path, _agent_input(SPEC_REVIEWER, prompt))
-
+@pytest.fixture
+def in_process_hook(monkeypatch, capsys):
     monkeypatch.syspath_prepend(str(SCRIPT.parent))
-    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
     spec = importlib.util.spec_from_file_location("check-review-round-cap", SCRIPT)
     assert spec is not None and spec.loader is not None
     hook = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(hook)
-    hook.main()
 
-    output = json.loads(capsys.readouterr().out)["hookSpecificOutput"]
-    assert output["permissionDecision"] == "deny"
-    assert SPEC_NAME in output["permissionDecisionReason"]
+    def run_hook(stdin_text):
+        monkeypatch.setattr(sys, "stdin", io.StringIO(stdin_text))
+        hook.main()
+        output = capsys.readouterr()
+        return subprocess.CompletedProcess([str(SCRIPT)], 0, output.out, output.err)
+
+    return run_hook
+
+
+@pytest.fixture(params=["cli", "in-process"])
+def hook_entrypoint(request):
+    if request.param == "cli":
+        return _run_hook
+    return request.getfixturevalue("in_process_hook")
+
+
+@pytest.mark.parametrize("reviewer, unrelated_prompt", [
+    pytest.param(["spec-editor"], "Apply the open findings.", id="malformed-reviewer"),
+    pytest.param("reviewer", _spec_review_prompt(SPEC_PATH), id="general-reviewer"),
+    pytest.param(SPEC_REVIEWER, "Review the spec pasted below for completeness.", id="no-document-name"),
+])
+def test_keeps_the_review_cap_after_an_unrelated_dispatch(tmp_path, in_process_hook, reviewer, unrelated_prompt):
+    prompt = _spec_review_prompt(SPEC_PATH)
+    transcript = _transcript_with_rounds(SPEC_REVIEWER, prompt, ROUND_CAP)
+    transcript.agent_dispatch(reviewer, unrelated_prompt)
+
+    result = _run_dispatch(tmp_path, transcript, _agent_input(SPEC_REVIEWER, prompt), run_hook=in_process_hook)
+
+    assert _decision(result) == "deny"
+    assert SPEC_NAME in _deny_reason(result)
+
+
+def test_uses_the_total_round_count_and_points_to_the_review_loop_rule_when_denying(tmp_path, in_process_hook):
+    prompt = _spec_review_prompt(SPEC_PATH)
+    transcript = _transcript_with_rounds(SPEC_REVIEWER, prompt, ROUND_CAP + 1)
+
+    result = _run_dispatch(tmp_path, transcript, _agent_input(SPEC_REVIEWER, prompt), run_hook=in_process_hook)
+
+    assert _decision(result) == "deny"
+    reason = _deny_reason(result)
+    assert f"already reviewed {SPEC_NAME} 3 times" in reason
+    assert "report the open findings to the user and let them decide whether another review round is worth it." in reason
+    assert "Rule: dispatch-and-verify-agents skill, section Review loops." in reason
 
 
 class TestRoundCap:
@@ -240,12 +277,14 @@ class TestUserMessageReset:
         pytest.param(lambda transcript: transcript.typed_user_message("Run one more review round on the spec."), id="typed"),
         pytest.param(lambda transcript: transcript.queued_user_message("Review it again please."), id="queued-while-working"),
     ])
-    def test_should_allow_another_round_once_the_user_sends_a_message_after_the_capped_rounds(self, tmp_path, add_user_message):
+    def test_should_allow_another_round_once_the_user_sends_a_message_after_the_capped_rounds(
+        self, tmp_path, add_user_message, hook_entrypoint,
+    ):
         prompt = _spec_review_prompt(SPEC_PATH)
         transcript = _transcript_with_rounds(SPEC_REVIEWER, prompt, ROUND_CAP)
         add_user_message(transcript)
 
-        result = _run_dispatch(tmp_path, transcript, _agent_input(SPEC_REVIEWER, prompt))
+        result = _run_dispatch(tmp_path, transcript, _agent_input(SPEC_REVIEWER, prompt), run_hook=hook_entrypoint)
 
         _assert_silent_allow(result)
 
@@ -282,18 +321,27 @@ class TestUserMessageReset:
         ),
     ])
     def test_should_keep_the_cap_when_only_records_the_user_did_not_type_follow_the_capped_rounds(
-        self, tmp_path, add_nonuser_record,
+        self, tmp_path, add_nonuser_record, hook_entrypoint,
     ):
         prompt = _spec_review_prompt(SPEC_PATH)
         transcript = _transcript_with_rounds(SPEC_REVIEWER, prompt, ROUND_CAP)
         add_nonuser_record(transcript)
 
-        result = _run_dispatch(tmp_path, transcript, _agent_input(SPEC_REVIEWER, prompt))
+        result = _run_dispatch(tmp_path, transcript, _agent_input(SPEC_REVIEWER, prompt), run_hook=hook_entrypoint)
 
         assert _decision(result) == "deny"
 
 
 class TestAllowedDispatches:
+    def test_ignores_a_review_of_the_same_document_in_a_background_transcript(self, tmp_path, in_process_hook):
+        prompt = _spec_review_prompt(SPEC_PATH)
+        transcript = _transcript_with_rounds(SPEC_REVIEWER, prompt, ROUND_CAP - 1)
+        transcript.agent_dispatch(SPEC_REVIEWER, prompt, is_sidechain=True)
+
+        result = _run_dispatch(tmp_path, transcript, _agent_input(SPEC_REVIEWER, prompt), run_hook=in_process_hook)
+
+        _assert_silent_allow(result)
+
     @pytest.mark.parametrize("prior_dispatches, tool_input", [
         pytest.param([], _agent_input(SPEC_REVIEWER, _spec_review_prompt(SPEC_PATH)), id="first-round"),
         pytest.param(
