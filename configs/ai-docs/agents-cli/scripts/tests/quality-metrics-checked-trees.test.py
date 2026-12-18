@@ -95,6 +95,49 @@ def test_loads_the_shared_suppression_checker_from_a_mutation_checkout(tmp_path)
     assert Path(result.stdout.strip()).samefile(scripts.parent / helper)
 
 
+def test_checked_tree_from_linked_worktree_can_run_the_primary_checkouts_pinned_compiler(tmp_path):
+    scripts = Path("configs/ai-docs/agents-cli/scripts")
+    modules = scripts / "quality_metrics"
+    tools = modules / "node_tools"
+    repo = make_repo(tmp_path, {
+        ".gitignore": "node_modules/\n",
+        tools / "package.json": '{"devDependencies":{"typescript":"6.0.3"}}\n',
+    })
+    for module in (CHECKOUT_SCRIPTS / "quality_metrics").glob("*.py"):
+        shutil.copy2(module, repo / modules / module.name)
+    helper = Path("hooks/lib/installed_tool_paths.py")
+    destination = repo / scripts.parent / helper
+    destination.parent.mkdir(parents=True)
+    shutil.copy2(CHECKOUT_SCRIPTS.parent / helper, destination)
+    commit_all(repo, "Add the metrics tool modules")
+
+    tsc = tools / "node_modules/.bin/tsc"
+    installed_tsc = repo / tsc
+    installed_tsc.parent.mkdir(parents=True)
+    compiler_output = "Version 6.0.3"
+    installed_tsc.write_text(f"#!/usr/bin/env python3\nprint({compiler_output!r})\n")
+    installed_tsc.chmod(0o755)
+    linked = tmp_path / "linked"
+    git(repo, "worktree", "add", "--quiet", "--detach", str(linked))
+    assert not (linked / tsc).exists()
+
+    result = subprocess.run([
+        sys.executable, "-B", "-c",
+        "from pathlib import Path\n"
+        "import subprocess\n"
+        "import sys\n"
+        "from quality_metrics.checked_trees import checked_tree\n"
+        "with checked_tree(Path(sys.argv[1]), 'HEAD', 'HEAD', []) as tree:\n"
+        "    compiler = tree / sys.argv[2]\n"
+        "    if compiler.is_file():\n"
+        "        subprocess.run([str(compiler), '--version'], check=True)\n",
+        str(linked), str(tsc),
+    ], cwd=linked / scripts, capture_output=True, text=True)
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == compiler_output
+
+
 def test_diff_tree_holds_head_code_base_configs_and_no_added_config(tmp_path):
     repo = make_repo(tmp_path, {
         "pyrightconfig.json": "strict-at-base\n",
