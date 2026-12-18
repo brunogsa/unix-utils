@@ -84,6 +84,41 @@ Replacement chosen: keep 3 samples per shard and report the union of their findi
 
 Follow-up: reading discipline. A read receipt, where each child proves which files it read in full, targets the root cause that the full-read instruction alone did not fix.
 
+## Round 3: read receipt
+
+Same seeded worktree and corpus, re-run after commits `6ec6bf258` (`check-read-receipt.py`) and `5ff37c2c7` (each child ends its report with one `[READ]` line per file read in full; the orchestrator re-dispatches a child once with its MISSING files). 16 orchestrator runs, s1 and s2 per shard, union arm only.
+
+Union recall: 15 of 24 run chances, 63%. Round 2 on the same 24 chances (counting S10 as 2 runs): 18 of 24, 75%.
+
+| Defect | Shard | Round 2 union | Round 3 union |
+|---|---|---|---|
+| S1 | implement | 2/2 | 2/2 |
+| S2 | implement | 1/2 | 0/2 |
+| S7 | implement | 2/2 | 2/2 |
+| S7 | task-status-markers | 2/2 | 2/2 |
+| S3 | create-pr | 2/2 | 1/2 |
+| S4 | create-pr | 1/2 | 0/2 |
+| S11 | create-pr | 0/2 | 0/2 |
+| S5 | quality-gate | 2/2 | 2/2 |
+| S6 | quality-gate | 0/2 | 0/2 |
+| S8 | personal-cli-discovery | 2/2 | 2/2 |
+| S9 | personal-environment | 2/2 | 2/2 |
+| S10 | compare-plan-and-tests | 2/2 | 2/2 |
+
+False findings: the claude-md control shard filed 0 BLOCKING findings in both runs.
+
+The receipt caught skimming. 2 children failed it on the first try (implement s1 read 18 of 86, implement s2 read 43 of 86) and passed 86/86 on the retry.
+
+It also caught one orchestrator that forwarded only 40 of quality-gate's 58 files to its children.
+
+In create-pr s1, the transcripts show every child read all 48 files and still missed S3, S4 and S11. Missed defects are therefore not only a reading problem.
+
+Orchestrators did not always save child reports as returned. create-pr s1 and quality-gate s1 rebuilt `[READ]` lines from the manifest, and personal-cli-discovery s2 and task-status-markers s2 condensed the child text.
+
+Commit `49228943d` forbids that, but the orchestrator still retypes the text, so the receipt stays an unverified claim. Only a cross-check against the Read calls in each child's transcript would make it deterministic, and that works in Claude Code only.
+
+Conclusion: the receipt fixes coverage, not recall. The drop of 3 run chances (12 points) cannot be told apart from noise at 24 chances. Unmatched findings were not sent to a judge this round.
+
 ## Caveats
 
 - Small n: 25 run-defect chances, so each moves a percentage by about 4 points.
