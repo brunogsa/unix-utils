@@ -227,6 +227,33 @@ def test_checked_tree_preserves_an_in_tree_alias_without_adding_node_modules_thr
             (tree / "shared" / relative.name).lstat()
 
 
+def test_checked_tree_omits_pinned_node_tools_installed_outside_git(tmp_path, monkeypatch):
+    repo = make_repo(tmp_path, {"tools/package.json": "{}\n"})
+    relative = Path("tools/node_modules")
+    installed_bin = tmp_path / "standalone" / relative / ".bin"
+    installed_bin.mkdir(parents=True)
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.resolve()))
+    monkeypatch.setattr(checked_trees, "NODE_TOOLS_BIN", installed_bin)
+
+    with checked_tree(repo, "HEAD", "HEAD", []) as tree:
+        with pytest.raises(FileNotFoundError):
+            (tree / relative).lstat()
+
+
+def test_checked_tree_omits_pinned_node_tools_installed_in_a_sibling_worktree(tmp_path, monkeypatch):
+    repo = make_repo(tmp_path, {"tools/package.json": "{}\n"})
+    sibling = tmp_path / "sibling"
+    git(repo, "worktree", "add", "--quiet", "--detach", str(sibling))
+    relative = Path("tools/node_modules")
+    installed_bin = sibling / relative / ".bin"
+    installed_bin.mkdir(parents=True)
+    monkeypatch.setattr(checked_trees, "NODE_TOOLS_BIN", installed_bin)
+
+    with checked_tree(repo, "HEAD", "HEAD", []) as tree:
+        with pytest.raises(FileNotFoundError):
+            (tree / relative).lstat()
+
+
 def test_diff_tree_holds_head_code_base_configs_and_no_added_config(tmp_path):
     repo = make_repo(tmp_path, {
         "pyrightconfig.json": "strict-at-base\n",
