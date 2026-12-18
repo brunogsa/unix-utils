@@ -8,7 +8,6 @@ import subprocess
 import sys
 
 import pytest
-from child_process_env import with_coverage_collector_variables
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "check-read-receipt.py"
@@ -48,16 +47,20 @@ def read_lines(paths):
     return "".join(f"[READ] {path}\n" for path in paths)
 
 
-def check(*args):
-    return subprocess.run(
-        [sys.executable, str(SCRIPT), *map(str, args)],
-        capture_output=True,
-        text=True,
-        stdin=subprocess.DEVNULL,
-        env=with_coverage_collector_variables({"PATH": os.environ.get("PATH", os.defpath)}),
-        timeout=PROCESS_TIMEOUT,
-        check=False,
-    )
+@pytest.fixture
+def check(child_process_env):
+    def run(*args):
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), *map(str, args)],
+            capture_output=True,
+            text=True,
+            stdin=subprocess.DEVNULL,
+            env=child_process_env({"PATH": os.environ.get("PATH", os.defpath)}),
+            timeout=PROCESS_TIMEOUT,
+            check=False,
+        )
+
+    return run
 
 
 def verdict(result):
@@ -75,7 +78,9 @@ def manifest(tmp_path):
 
 
 class TestCompleteReceipt:
-    def test_should_pass_the_shard_when_every_shard_file_has_a_read_line(self, tmp_path, manifest):
+    def test_should_pass_the_shard_when_every_shard_file_has_a_read_line(
+        self, tmp_path, manifest, check,
+    ):
         report = write_report(tmp_path, REPORT_PROSE + read_lines(reversed(DEMO_SHARD)))
 
         assert verdict(check(manifest, "demo-skill", report)) == (
@@ -83,7 +88,7 @@ class TestCompleteReceipt:
         )
 
     def test_should_match_a_read_path_written_with_dot_segments_to_its_normalized_shard_path(
-        self, tmp_path, manifest,
+        self, tmp_path, manifest, check,
     ):
         unnormalized = [
             f"{SKILLS_ROOT}/demo-skill/./SKILL.md",
@@ -99,7 +104,7 @@ class TestCompleteReceipt:
 
 
 class TestIncompleteReceipt:
-    def test_should_list_each_unread_shard_file_in_manifest_order(self, tmp_path, manifest):
+    def test_should_list_each_unread_shard_file_in_manifest_order(self, tmp_path, manifest, check):
         report = write_report(tmp_path, REPORT_PROSE + read_lines([DEMO_SHARD[2], DEMO_SHARD[0]]))
 
         assert verdict(check(manifest, "demo-skill", report)) == incomplete(
@@ -114,7 +119,7 @@ class TestIncompleteReceipt:
         ],
     )
     def test_should_list_every_shard_file_as_missing_when_the_report_has_no_read_lines(
-        self, tmp_path, manifest, report_text,
+        self, tmp_path, manifest, report_text, check,
     ):
         report = write_report(tmp_path, report_text)
 
@@ -123,7 +128,7 @@ class TestIncompleteReceipt:
         )
 
     def test_should_not_count_a_read_file_from_another_shard_toward_this_shard(
-        self, tmp_path, manifest,
+        self, tmp_path, manifest, check,
     ):
         report = write_report(tmp_path, read_lines([*OTHER_SHARD, *DEMO_SHARD[:3]]))
 
@@ -131,7 +136,9 @@ class TestIncompleteReceipt:
             "demo-skill", 3, 4, [DEMO_SHARD[3]],
         )
 
-    def test_should_count_a_shard_file_read_twice_as_one_file_read(self, tmp_path, manifest):
+    def test_should_count_a_shard_file_read_twice_as_one_file_read(
+        self, tmp_path, manifest, check,
+    ):
         report = write_report(tmp_path, read_lines([DEMO_SHARD[0]] * 4))
 
         assert verdict(check(manifest, "demo-skill", report)) == incomplete(
@@ -140,6 +147,7 @@ class TestIncompleteReceipt:
 
 
 class TestUsageErrors:
+    @staticmethod
     @pytest.mark.parametrize(
         ("slug", "has_manifest", "has_report"),
         [
@@ -150,7 +158,7 @@ class TestUsageErrors:
         ],
     )
     def test_should_exit_with_a_usage_error_on_stderr_when_an_input_cannot_be_resolved(
-        self, tmp_path, slug, has_manifest, has_report,
+        tmp_path, slug, has_manifest, has_report, check,
     ):
         manifest = (
             write_manifest(tmp_path, {"demo-skill": DEMO_SHARD})
@@ -165,7 +173,7 @@ class TestUsageErrors:
 
         assert (result.returncode, result.stdout, result.stderr != "") == (2, "", True)
 
-    def test_should_print_usage_on_help(self):
+    def test_should_print_usage_on_help(self, check):
         result = check("--help")
 
         assert (result.returncode, result.stderr) == (0, "")
