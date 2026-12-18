@@ -31,10 +31,10 @@ def _scout_subject(task_id, title):
     return f" {task_id}. [#{task_id}][Scout] {title}"
 
 
-def _arguments(tasks_root, out_path, *, vendor=None):
+def _arguments(tasks_root, out_path, *, vendor=None, session_id=SESSION_ID):
     vendor_args = ["--vendor", vendor] if vendor else []
     root_args = [] if tasks_root is None else ["--tasks-root", str(tasks_root)]
-    return [*vendor_args, *root_args, SESSION_ID, str(out_path)]
+    return [*vendor_args, *root_args, session_id, str(out_path)]
 
 
 def _run(tasks_root, out_path, *, vendor=None):
@@ -54,8 +54,9 @@ def run_export(monkeypatch, capsys):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
 
-    def run(tasks_root, out_path, *, vendor=None):
-        command = [str(SCRIPT), *_arguments(tasks_root, out_path, vendor=vendor)]
+    def run(tasks_root, out_path, *, vendor=None, session_id=SESSION_ID):
+        arguments = _arguments(tasks_root, out_path, vendor=vendor, session_id=session_id)
+        command = [str(SCRIPT), *arguments]
         monkeypatch.setattr(sys, "argv", command)
         try:
             module.main()
@@ -282,6 +283,34 @@ def _write_codex_tasklist(tasks_root, markdown):
 
 
 class TestCodexTasklist:
+    def test_rejects_an_invalid_session_id(self, tmp_path, run_export):
+        out_path = tmp_path / "open-scouts.md"
+
+        completed = run_export(tmp_path, out_path, vendor="codex", session_id="invalid-session")
+
+        assert completed.returncode == 2
+        assert "expected a Codex session ID" in completed.stderr
+        assert completed.stdout == ""
+        assert not out_path.exists()
+
+    @pytest.mark.parametrize("is_directory", [False, True], ids=["invalid-utf8", "directory"])
+    def test_reports_an_unreadable_durable_tasklist(self, tmp_path, monkeypatch, run_export, is_directory):
+        monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
+        tasklist = Path.home() / ".codex" / "tasks" / SESSION_ID / "tasklist.md"
+        tasklist.parent.mkdir(parents=True)
+        if is_directory:
+            tasklist.mkdir()
+        else:
+            tasklist.write_bytes(b"# Tasklist\n\n\xff")
+        out_path = tmp_path / "open-scouts.md"
+
+        completed = run_export(None, out_path, vendor="codex")
+
+        assert completed.returncode == 1
+        assert f"cannot read tasklist for {SESSION_ID}:" in completed.stderr
+        assert completed.stdout == ""
+        assert not out_path.exists()
+
     def test_should_export_scouts_from_the_default_durable_tasklist(self, tmp_path, monkeypatch, run_export):
         monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
         tasklist = Path.home() / ".codex" / "tasks" / SESSION_ID / "tasklist.md"
