@@ -512,51 +512,76 @@ def test_should_flag_a_widget_reply_past_64_kib_of_json_while_its_text_stays_und
     assert bool(server.exceeds_ui_caps(reply)) is exceeds
 
 
-def test_should_show_a_warning_for_a_slow_widget_within_the_deadline_while_the_others_render(
-    tmp_path,
-):
+def control_widget_completion(server, stalled_labels):
+    clock = SimpleNamespace(now=100.0)
+    started = set()
+    waits = {}
+
+    class WidgetThread:
+        def __init__(self, target, args, daemon):
+            assert daemon is True
+            self.target = target
+            self.args = args
+            self.label = args[0]
+
+        def start(self):
+            started.add(self.label)
+            if self.label not in stalled_labels:
+                self.target(*self.args)
+
+        def join(self, timeout):
+            assert started == set(server.WIDGET_LABELS)
+            if self.label in stalled_labels:
+                waits[self.label] = timeout
+                clock.now += timeout
+
+    server.threading = SimpleNamespace(Thread=WidgetThread, Lock=threading.Lock)
+    server.time = SimpleNamespace(monotonic=lambda: clock.now)
+    return clock, waits
+
+
+def test_should_show_a_warning_for_a_slow_widget_within_the_deadline_while_the_others_render(tmp_path):
     server = load_server_with_fixed_clock(tmp_path)
-    release_slow_widget = threading.Event()
+    clock, waits = control_widget_completion(server, {"long limit"})
+    started = clock.now
 
-    def stuck_reader(state):
-        release_slow_widget.wait(timeout=5)
-        return [("late", None)]
-
-    server.WIDGET_READERS["long limit"] = stuck_reader
-    started = time.monotonic()
-    try:
-        tree = server.build_widget_tree(STATE, deadline_seconds=0.3)
-        elapsed = time.monotonic() - started
-    finally:
-        release_slow_widget.set()
+    tree = server.build_widget_tree(STATE, deadline_seconds=0.3)
 
     assert flatten_text(tree) == (
         f"{LINE_ONE}\n5h 17% ▓▓░░░│░░░░ in 2hr 10m · ⚠ long limit"
     )
-    assert elapsed < 2
+    assert waits == {"long limit": pytest.approx(0.3)}
+    assert clock.now - started == pytest.approx(0.3)
 
 
 def test_should_run_widget_readers_in_parallel_so_two_slow_ones_cost_one_deadline(
     tmp_path,
 ):
     server = load_server_with_fixed_clock(tmp_path)
-    release = threading.Event()
+    clock, waits = control_widget_completion(server, {"long limit", "short limit"})
+    started = clock.now
 
-    def stuck_reader(state):
-        release.wait(timeout=5)
-        return [("late", None)]
-
-    server.WIDGET_READERS["long limit"] = stuck_reader
-    server.WIDGET_READERS["short limit"] = stuck_reader
-    started = time.monotonic()
-    try:
-        tree = server.build_widget_tree(STATE, deadline_seconds=0.5)
-        elapsed = time.monotonic() - started
-    finally:
-        release.set()
+    tree = server.build_widget_tree(STATE, deadline_seconds=0.5)
 
     assert flatten_text(tree).split("\n")[1] == "⚠ short limit · ⚠ long limit"
-    assert elapsed < 0.9
+    assert waits == {"short limit": pytest.approx(0.5), "long limit": 0.0}
+    assert clock.now - started == pytest.approx(0.5)
+
+
+def test_starts_both_live_widget_readers_before_waiting_for_either(tmp_path):
+    server = load_server_with_fixed_clock(tmp_path)
+    both_started = threading.Barrier(2)
+
+    def synchronized_reader(state):
+        both_started.wait(timeout=server.WIDGET_DEADLINE_SECONDS)
+        return [("ready", None)]
+
+    server.WIDGET_READERS["short limit"] = synchronized_reader
+    server.WIDGET_READERS["long limit"] = synchronized_reader
+
+    tree = server.build_widget_tree(STATE)
+
+    assert flatten_text(tree).split("\n")[1] == "ready · ready"
 
 
 # Codex drops a statusline read reply after 1 s
@@ -571,13 +596,7 @@ def test_should_write_the_whole_statusline_reply_within_the_widget_deadline_plus
     tmp_path,
 ):
     server = load_server_with_fixed_clock(tmp_path)
-    release_stuck_widget = threading.Event()
-
-    def stuck_reader(state):
-        release_stuck_widget.wait(timeout=10)
-        return [("late", None)]
-
-    server.WIDGET_READERS["long limit"] = stuck_reader
+    clock, waits = control_widget_completion(server, {"long limit"})
     setattr(server, "WIDGET_DEADLINE_SECONDS", 0.3)
     request = {
         "jsonrpc": "2.0",
@@ -586,17 +605,14 @@ def test_should_write_the_whole_statusline_reply_within_the_widget_deadline_plus
         "params": {"uri": STATUSLINE_URI, "_meta": {STATE_META_KEY: STATE}},
     }
     out = io.StringIO()
-    started = time.monotonic()
-    try:
-        server.serve([json.dumps(request) + "\n"], out)
-        elapsed = time.monotonic() - started
-    finally:
-        release_stuck_widget.set()
+    started = clock.now
+    server.serve([json.dumps(request) + "\n"], out)
 
     reply = json.loads(out.getvalue().splitlines()[0])
     tree = json.loads(reply["result"]["contents"][0]["text"])
     assert "⚠ long limit" in flatten_text(tree)
-    assert elapsed < 0.3 + REPLY_OVERHEAD_SECONDS
+    assert waits == {"long limit": pytest.approx(0.3)}
+    assert clock.now - started < 0.3 + REPLY_OVERHEAD_SECONDS
 
 
 def test_should_answer_inside_codex_one_second_read_deadline_with_a_warning_for_a_widget_that_never_returns(

@@ -664,9 +664,8 @@ def test_should_name_running_the_script_by_its_path_when_psutil_is_not_importabl
     shape = re.fullmatch(r'HEADROOM=UNKNOWN reason="(psutil is not importable[^"]*)"', session.out[0])
     assert shape is not None, session.out[0]
     reason = shape.group(1)
-    assert "by its path" in reason, reason
-    assert "uv run --script" in reason, reason
-    assert "python3" in reason, reason
+    assert reason.endswith("; run this script by its path so its"
+                           " `uv run --script` shebang installs psutil, not through `python3 <path>`"), reason
 
 
 def test_is_unknown_naming_the_platform_when_it_is_neither_linux_nor_macos(headroom):
