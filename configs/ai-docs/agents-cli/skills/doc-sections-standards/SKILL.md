@@ -2,7 +2,7 @@
 name: doc-sections-standards
 description: "Use when adding, editing or reviewing a glossary, an executive summary or an appendix, or sizing a doc's length, in any .md doc: eval records, research, reports, design docs, specs, plans, flowcharts."
 user-invocable: false
-instructions-budget: 13
+instructions-budget: 18
 ---
 
 # Doc sections standards
@@ -35,16 +35,37 @@ For example, a flowchart can say "Wait for enough memory" in a node and reserve 
 - [Instruction] State the doc's goal and the context a reader with no background needs inside the executive summary.
   - [Why] The summary replaces the intro, so goal and context left out of it reach no reader at all.
 
-- [Instruction] End the executive summary with the doc's decisions and conclusions.
-  - [Why] A reader who stops after the summary still leaves with the outcome the doc exists to record.
+- [Instruction] State the doc's decisions and conclusions right after the context they need, by the summary's 2nd paragraph at the latest.
+  - [Why] A reader who stops after 1 or 2 paragraphs still leaves with the outcome, unlike when it waits at the summary's end.
+
+  - [Example] Bad: the decision in paragraph 4, or as the first sentence with no context. Good: problem first, answer next, as in [BLUF](https://en.wikipedia.org/wiki/BLUF_(communication)) and [Garner](https://www.abajournal.com/columns/article/should-the-bottom-line-be-up-front-only-with-context-says-bryan-garner).
 
 - [Instruction] Write the executive summary as prose, 2 to 4 paragraphs of at most 4 sentences each.
   - [Why] Bullets drop the links between facts, so a reader with no context cannot rebuild why one finding leads to the next.
 
-- [Instruction] Make the summary readable by someone with no context, and link every prior study a research or eval record builds on.
-  - [Why] A record is read months later by people who missed the session, and an unexplained reference sends them hunting.
+- [Instruction] State nothing in the summary that the body does not support.
+  - [Why] The summary is often read or forwarded alone, so an unsupported claim spreads with no body to correct it.
+
+- [Instruction] Never point from the summary into the body, as in "see Results"; external links stay allowed.
+  - [Why] The summary is often forwarded without its body, so the pointer leads the reader nowhere.
+
+  - [Example] Writing-center guidance on standalone summaries: [Texas A&M](https://writingcenter.tamu.edu/writing-speaking-guides/executive-summaries).
+
+- [Instruction] Write the executive summary after the body is written.
+  - [Why] A summary drafted first records the outcome you expected, not the one the body found.
+
+- [Instruction] Re-check the summary against the body whenever the body changes.
+  - [Why] The vote-vs-union eval numbers changed twice in one session, and a stale summary misstates the outcome.
+
+  - [Example] Same advice from [CMU](https://www.cmu.edu/student-success/other-resources/handouts/comm-supp-pdfs/executive-summaries.pdf): write the summary last, from the finished body.
+
+- [Instruction] Explain each term the first time the summary uses it.
+  - [Why] The Glossary comes after the summary, so an unexplained term stalls the reader who stops at the summary.
 
   - [Example] Bad: "Union won; vote lost 3 findings". Good: "Keeping any finding one of three audit samples reports caught 3 real findings that majority voting dropped."
+
+- [Instruction] Link every prior study a research or eval record builds on.
+  - [Why] A record is read months later by people who missed the session, and an unlinked study sends them hunting.
 
 ## Length and appendix
 
