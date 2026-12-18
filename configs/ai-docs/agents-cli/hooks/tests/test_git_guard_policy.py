@@ -15,7 +15,7 @@ HOOKS_DIR = Path(__file__).resolve().parents[1]
 SHELL_MODULE_PATH = Path("lib", "git_guard_shell.py")
 FORMS_MODULE_PATH = Path("lib", "git_guard_forms.py")
 COMMIT_SUBJECT = "docs: Update the project notes"
-CLAUDE_TRAILER = "Co-Authored-By: Claude <noreply@anthropic.com>"
+CLAUDE_TRAILER = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 
 @pytest.fixture
@@ -117,7 +117,7 @@ def test_non_literal_words_are_rejected_with_their_specific_rule(inspect_git_com
 def test_standalone_commit_checks_attribution_for_the_calling_vendor(guard, monkeypatch, tmp_path):
     command = shlex.join([
         "git", "commit", "-m", "test: Verify Git attribution",
-        "-m", "Co-Authored-By: Codex <noreply@openai.com>",
+        "-m", "Co-Authored-By: gpt-6.2-sol <noreply@openai.com>",
     ])
     validate = Mock(side_effect=[CompletedProcess([], 0, "attributed\n"), CompletedProcess([], 0, "")])
     monkeypatch.setattr(guard, "run_lib", validate)

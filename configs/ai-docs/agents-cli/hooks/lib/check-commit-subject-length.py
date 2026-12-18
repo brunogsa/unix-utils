@@ -55,9 +55,21 @@ TRAILER_PARSER_TIMEOUT_SECONDS = 10
 NO_COMMIT_VERDICT = "no-commit"
 
 # A --trailer value may use = where a message trailer uses :.
+CO_AUTHOR_PREFIX = r"co-authored-by[ \t]*[:=][ \t]*"
+OPENAI_MODEL_FAMILY = r"(?:astra|sol|terra|luna|mini|nano)"
+MODEL_VERSION = r"[0-9]+(?:\.[0-9]+)*"
 ATTRIBUTION_TRAILERS = {
-    "claude": re.compile(r"co-authored-by\s*[:=].*claude", re.IGNORECASE),
-    "codex": re.compile(r"co-authored-by\s*[:=].*<noreply@openai\.com>", re.IGNORECASE),
+    "claude": re.compile(
+        CO_AUTHOR_PREFIX + r"claude[ -](?:opus|sonnet|haiku|fable|mythos)[ -][0-9]+(?:[.-][0-9]+)*"
+        r"[ \t]+<noreply@anthropic\.com>[ \t]*\Z",
+        re.IGNORECASE,
+    ),
+    "codex": re.compile(
+        CO_AUTHOR_PREFIX
+        + rf"(?:gpt-{MODEL_VERSION}[ -]{OPENAI_MODEL_FAMILY}|{OPENAI_MODEL_FAMILY} {MODEL_VERSION})"
+        r"[ \t]+<noreply@openai\.com>[ \t]*\Z",
+        re.IGNORECASE,
+    ),
 }
 
 # The git guard names the calling tool here; an unset value

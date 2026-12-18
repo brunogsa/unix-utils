@@ -616,7 +616,7 @@ class TestMessageFileInAssignedVariable:
 
 
 VENDOR_ENV = "CLAUDE_GIT_COMMIT_VENDOR"
-OPENAI_ATTRIBUTION = "Co-Authored-By: GPT-6 Codex <noreply@openai.com>"
+OPENAI_ATTRIBUTION = "Co-Authored-By: gpt-6.2-sol <noreply@openai.com>"
 
 
 def _run_attribution_check(command, vendor=None):

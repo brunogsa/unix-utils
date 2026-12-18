@@ -28,8 +28,8 @@ VENDOR_CODEX = "codex"
 # the check that accepts it lives in
 # check-commit-subject-length.py.
 ATTRIBUTION_TRAILER_HINTS = {
-    VENDOR_CLAUDE: "Co-Authored-By: Claude ...",
-    VENDOR_CODEX: "Co-Authored-By: <model name> <noreply@openai.com>",
+    VENDOR_CLAUDE: "Co-Authored-By: Claude <model> <version> <noreply@anthropic.com>",
+    VENDOR_CODEX: "Co-Authored-By: <model ID, e.g. gpt-6.2-sol> <noreply@openai.com>",
 }
 
 DECISION_DENY = "deny"

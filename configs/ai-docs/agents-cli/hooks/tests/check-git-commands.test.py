@@ -701,12 +701,42 @@ def test_blocks_commit_without_attribution_trailer(repo):
 
 # Only a Codex payload carries a turn_id.
 CODEX_PAYLOAD = {"turn_id": "turn-7"}
-OPENAI_ATTRIBUTION = "Co-Authored-By: GPT-6 Codex <noreply@openai.com>"
+OPENAI_ATTRIBUTION = "Co-Authored-By: gpt-6.2-sol <noreply@openai.com>"
 
 
-def test_accepts_the_openai_noreply_trailer_on_a_codex_commit(repo):
-    command = f'git commit -m "{SUBJECT}" -m "{OPENAI_ATTRIBUTION}"'
-    assert_allowed(run_hook(command, repo, CODEX_PAYLOAD))
+@pytest.mark.parametrize(
+    "vendor_payload,coauthor",
+    [
+        (CODEX_PAYLOAD, "gpt-6.2-sol <noreply@openai.com>"),
+        (CODEX_PAYLOAD, "GPT-6.2 Sol <noreply@openai.com>"),
+        (CODEX_PAYLOAD, "Astra 7.12 <noreply@openai.com>"),
+        ({}, "Claude Sonnet 5.5 <noreply@anthropic.com>"),
+        ({}, "claude-opus-6-12 <noreply@anthropic.com>"),
+    ],
+)
+def test_accepts_versioned_model_attribution(repo, vendor_payload, coauthor):
+    command = f'git commit -m "{SUBJECT}" -m "Co-Authored-By: {coauthor}"'
+    assert_allowed(run_hook(command, repo, vendor_payload))
+
+
+@pytest.mark.parametrize(
+    "vendor_payload,coauthor",
+    [
+        (CODEX_PAYLOAD, "Codex <noreply@openai.com>"),
+        (CODEX_PAYLOAD, "GPT-6 Codex <noreply@openai.com>"),
+        (CODEX_PAYLOAD, "gpt-6.2 <noreply@openai.com>"),
+        (CODEX_PAYLOAD, "Sol <noreply@openai.com>"),
+        ({}, "Claude <noreply@anthropic.com>"),
+        ({}, "Claude Sonnet <noreply@anthropic.com>"),
+        ({}, "Claude 5.5 <noreply@anthropic.com>"),
+        ({}, "Claude Sonnet 5.5 <human@example.com>"),
+    ],
+)
+def test_blocks_attribution_without_a_versioned_model_for_the_vendor(repo, vendor_payload, coauthor):
+    command = f'git commit -m "{SUBJECT}" -m "Co-Authored-By: {coauthor}"'
+    result = run_hook(command, repo, vendor_payload)
+    assert_blocked(result)
+    assert "git commit needs Co-Authored-By:" in result.stderr
 
 
 def test_blocks_the_openai_noreply_trailer_on_a_claude_code_commit(repo):

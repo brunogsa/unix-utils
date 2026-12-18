@@ -607,7 +607,7 @@ class TestRelativeScriptAfterOneLiteralCd:
         reason = possible_commit_reason(tmp_path, command, cwd="/Users/brunoagostini/unix-utils")
 
         assert "a subject of at most 64 characters" in reason
-        assert "Co-Authored-By: Claude ... as the last -m" in reason
+        assert "Co-Authored-By: Claude <model> <version> <noreply@anthropic.com> as the last -m" in reason
 
     def test_should_name_the_openai_trailer_in_the_deny_message_of_a_codex_session(self, tmp_path):
         command = "cd /Users/brunoagostini/unix-utils && true; ./run-tests.py x.py; rc=$?; exit $rc"
@@ -617,7 +617,7 @@ class TestRelativeScriptAfterOneLiteralCd:
         reason = check_codex_commit(tmp_path, records, command=command, cwd="/Users/brunoagostini/unix-utils")
 
         assert reason is not None and str(EVIDENCE) in reason
-        assert "Co-Authored-By: <model name> <noreply@openai.com> as the last -m" in reason
+        assert "Co-Authored-By: <model ID, e.g. gpt-6.2-sol> <noreply@openai.com> as the last -m" in reason
         assert "Co-Authored-By: Claude" not in reason
 
 
