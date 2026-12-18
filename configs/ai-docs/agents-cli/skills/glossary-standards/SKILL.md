@@ -1,6 +1,6 @@
 ---
 name: glossary-standards
-description: "Select, order, and define glossary terms when writing or reviewing a document, workflow, or diagram. Returns glossary guidance for the supplied terms."
+description: "Use when adding, editing or reviewing a `## Glossary` section or any list of term definitions in a .md file: docs, eval records, flowcharts, specs, plans, reports. Selects, orders and defines the terms."
 user-invocable: false
 instructions-budget: 4
 ---

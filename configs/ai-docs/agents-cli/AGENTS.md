@@ -285,7 +285,7 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 
 ### Skills & standards loading
 
-- [Instruction] Load every `*-standards` skill whose trigger fires (`agent/agents-md/code/doc/test/commit/debug/proof/skill-standards`) - one change can fire several; when in doubt, load it.
+- [Instruction] Load every `*-standards` skill whose trigger fires (`agent/agents-md/code/doc/test/commit/debug/glossary/proof/skill-standards`) - one change can fire several; when in doubt, load it.
   - [Why] They encode hard-won wisdom but lazy-load, so each standard you skip is wisdom the user must repeat by hand.
 
 - [Instruction] After a compaction, count a skill as still loaded only when the post-compaction reminder shows its full text; one shown truncated, or not shown at all, counts as unloaded.
