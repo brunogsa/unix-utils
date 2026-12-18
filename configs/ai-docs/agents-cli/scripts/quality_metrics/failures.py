@@ -36,6 +36,7 @@ from quality_metrics.functions import (
     PARAMETER_LIMIT,
     is_over_limit,
 )
+from quality_metrics.python_test_selection import checkout_scripts_dir
 from quality_metrics.size import FUNCTION_LINES_LIMIT, function_lines_limit_for
 from quality_metrics.tools import ToolError, run_command
 
@@ -86,7 +87,7 @@ GENUINE_TIMEOUTS_ALLOWED = 2
 MAX_ATTEMPTS = 3
 ASK_CHOICES = ("fix now", "defer")
 
-HEADROOM_SCRIPT = Path(__file__).resolve().parent.parent / "check-machine-headroom.py"
+HEADROOM_SCRIPT = checkout_scripts_dir() / "check-machine-headroom.py"
 
 
 class ToolTimedOutTwice(ToolError):
