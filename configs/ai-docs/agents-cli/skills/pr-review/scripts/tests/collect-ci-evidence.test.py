@@ -50,8 +50,8 @@ def test_collects_exact_head_and_fetches_each_log_once(monkeypatch, tmp_path):
                  {"check_runs": [check(3)]}],
         STATUS: [{"sha": HEAD, "statuses": [{"context": "build", "state": "pending"}]}],
         WORKFLOWS: [{"workflow_runs": [
-            {"head_sha": OTHER_HEAD, "check_suite_id": 23, "path": "wrong.yml"},
             {"head_sha": HEAD, "check_suite_id": 23, "path": ".github/workflows/unit.yml"},
+            {"head_sha": OTHER_HEAD, "check_suite_id": 23, "path": ".github/workflows/legacy.yml"},
         ]}],
         JOB_LOG: "unit test failed\n",
     })
@@ -68,6 +68,38 @@ def test_collects_exact_head_and_fetches_each_log_once(monkeypatch, tmp_path):
     assert result["unavailable"] == [
         "check_runs: dropped a result attributed to a different commit",
     ]
+
+
+def test_collects_status_only_ci_for_the_reviewed_commit(monkeypatch, tmp_path):
+    status_url = f"https://ci.example.com/{REPO}/builds/418"
+    requests = api_fixture(monkeypatch, {
+        CHECKS: [{"check_runs": []}],
+        STATUS: [{"sha": HEAD, "statuses": [
+            {"context": "build", "state": "success", "target_url": status_url},
+        ]}],
+    })
+
+    result = CI_EVIDENCE.collect(REPO, HEAD, tmp_path)
+
+    assert result["statuses"] == [
+        {"context": "build", "result": "success", "head_sha": HEAD, "url": status_url},
+    ]
+    assert result["check_runs"] == []
+    assert result["coverage_reports"] == []
+    assert result["unavailable"] == []
+    assert requests == [(CHECKS, True), (STATUS, True)]
+
+
+def test_rejects_statuses_from_a_different_commit(monkeypatch, tmp_path):
+    api_fixture(monkeypatch, {
+        CHECKS: [{"check_runs": []}],
+        STATUS: [{"sha": OTHER_HEAD, "statuses": [{"context": "build", "state": "success"}]}],
+    })
+
+    result = CI_EVIDENCE.collect(REPO, HEAD, tmp_path)
+
+    assert result["statuses"] == []
+    assert result["unavailable"] == ["statuses: response names a different commit"]
 
 
 def test_keeps_results_when_status_read_fails_and_ignores_external_log_url(monkeypatch, tmp_path):
