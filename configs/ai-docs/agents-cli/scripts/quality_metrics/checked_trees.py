@@ -13,7 +13,7 @@ from pathlib import Path
 
 from quality_metrics.dependency_trees import extract_tree_at
 from quality_metrics.node_tools_install import LOCAL_NODE_MODULES, NODE_TOOLS_BIN
-from quality_metrics.tools import ToolError, run_tool
+from quality_metrics.tools import ToolError, run_command, run_tool
 
 DEPENDENCY_DIRECTORY = "node_modules"
 
@@ -162,11 +162,10 @@ def link_dependencies(*, repo, tree):
 
 def _link_installed_node_tools(*, repo, tree):
     installed = NODE_TOOLS_BIN.parent
-    if installed == LOCAL_NODE_MODULES or not installed.is_dir():
+    if not installed.is_dir():
         return
-    try:
-        relative = LOCAL_NODE_MODULES.relative_to(repo.resolve())
-    except ValueError:
+    relative = _node_tools_path_in_checkout(repo, installed)
+    if relative is None:
         return
     link = tree / relative
     if link.exists() or link.is_symlink():
@@ -175,3 +174,29 @@ def _link_installed_node_tools(*, repo, tree):
         return
     link.parent.mkdir(parents=True, exist_ok=True)
     link.symlink_to(installed)
+
+
+def _node_tools_path_in_checkout(repo, installed):
+    repo = repo.resolve()
+    if installed == LOCAL_NODE_MODULES and installed.is_relative_to(repo):
+        return None
+    source = run_command(
+        ["git", "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-dir", "--git-common-dir"],
+        cwd=installed.parent,
+    )
+    source_paths = source.stdout.splitlines()
+    if source.returncode != 0 or len(source_paths) != 3:
+        return None
+    source_root, source_git_dir, source_common_dir = map(Path, source_paths)
+    if source_git_dir.resolve() != source_common_dir.resolve():
+        return None
+    target = run_command(
+        ["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=repo,
+    )
+    if target.returncode != 0 or Path(target.stdout.rstrip("\n")).resolve() != source_common_dir.resolve():
+        return None
+    source_path = installed.parent.resolve() / installed.name
+    try:
+        return source_path.relative_to(source_root.resolve())
+    except ValueError:
+        return None
