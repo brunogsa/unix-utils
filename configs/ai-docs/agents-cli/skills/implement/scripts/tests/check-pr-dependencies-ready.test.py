@@ -214,7 +214,7 @@ Example shown as sample markup:
 
         assert run_script(tmp_path, plan, "PR-2", repo.path).returncode == 0
 
-    def test_should_read_a_task_heading_after_a_five_backtick_fence_wrapping_a_four_backtick_sample(self, tmp_path):
+    def test_should_report_pr_ready_when_a_completed_parent_task_follows_nested_backtick_fences(self, tmp_path):
         repo = repo_with_ancestor_branch(tmp_path, "nested-longer-fence-heading", "feat-foo/pr1")
         plan = write_plan(tmp_path, "nested-longer-fence-heading", """\
 ### 1. [Done] Naming and validators
@@ -227,7 +227,14 @@ Example shown as sample markup:
 
 ### 2. [Done] Core loop""", f"{DONE_PR_1_BRANCH}\n{PR_2_ON_PR_1}")
 
-        assert run_script(tmp_path, plan, "PR-2", repo.path).returncode == 0
+        result = run_script(tmp_path, plan, "PR-2", repo.path)
+
+        assert result.returncode == 0, result.stderr
+        assert result.stdout == (
+            "OK: every parent of PR-2 is Done and an ancestor of HEAD,"
+            " and HEAD carries no commit from outside them.\n"
+        )
+        assert result.stderr == ""
 
     def test_should_ignore_a_blocked_task_heading_quoted_inside_a_nested_fenced_sample(self, tmp_path):
         repo = repo_with_ancestor_branch(tmp_path, "nested-longer-fence-phantom", "feat-foo/pr1")
