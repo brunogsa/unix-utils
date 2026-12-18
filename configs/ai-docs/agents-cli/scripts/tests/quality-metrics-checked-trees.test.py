@@ -16,6 +16,7 @@ from quality_metrics_support import SCRIPTS_DIR, commit_all, git, head_of, make_
 
 sys.path.insert(0, str(SCRIPTS_DIR))
 
+from quality_metrics import checked_trees
 from quality_metrics.checked_trees import checked_tree
 from quality_metrics.python_test_selection import MUTANTS_FOLDER, checkout_scripts_dir, copy_into_mutants
 from quality_metrics.tools import ToolError
@@ -162,6 +163,63 @@ def test_checked_tree_from_linked_worktree_can_run_the_primary_checkouts_pinned_
 
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == compiler_output
+
+
+@pytest.fixture
+def linked_checkout_with_node_tool_paths(tmp_path, monkeypatch):
+    repo = make_repo(tmp_path, {".gitignore": "node_modules/\n", "shared/package.json": "{}\n"})
+    linked = tmp_path / "linked"
+    git(repo, "worktree", "add", "--quiet", "--detach", str(linked))
+
+    relative = Path("tools/node_modules")
+    installed = repo / relative
+    monkeypatch.setattr(checked_trees, "NODE_TOOLS_BIN", installed / ".bin")
+    monkeypatch.setattr(checked_trees, "LOCAL_NODE_MODULES", linked.resolve() / relative)
+    return linked, relative, installed
+
+
+def test_checked_tree_links_the_primary_node_installation_when_the_linked_checkout_has_none(
+    linked_checkout_with_node_tool_paths,
+):
+    linked, relative, installed = linked_checkout_with_node_tool_paths
+    (installed / ".bin").mkdir(parents=True)
+
+    with checked_tree(linked, "HEAD", "HEAD", []) as tree:
+        assert (tree / relative / ".bin").samefile(installed / ".bin")
+
+
+def test_checked_tree_keeps_the_linked_checkouts_local_node_installation(linked_checkout_with_node_tool_paths):
+    linked, relative, installed = linked_checkout_with_node_tool_paths
+    (installed / ".bin").mkdir(parents=True)
+    local = linked / relative
+    (local / ".bin").mkdir(parents=True)
+
+    with checked_tree(linked, "HEAD", "HEAD", []) as tree:
+        assert (tree / relative / ".bin").samefile(local / ".bin")
+
+
+def test_checked_tree_leaves_the_node_installation_absent_when_neither_checkout_has_it(
+    linked_checkout_with_node_tool_paths,
+):
+    linked, relative, _ = linked_checkout_with_node_tool_paths
+
+    with checked_tree(linked, "HEAD", "HEAD", []) as tree:
+        with pytest.raises(FileNotFoundError):
+            (tree / relative).lstat()
+
+
+def test_checked_tree_preserves_an_in_tree_alias_without_adding_node_modules_through_it(
+    linked_checkout_with_node_tool_paths,
+):
+    linked, relative, installed = linked_checkout_with_node_tool_paths
+    (installed / ".bin").mkdir(parents=True)
+    (linked / "tools").symlink_to("shared")
+    commit_all(linked, "Link tools to the shared directory")
+
+    with checked_tree(linked, "HEAD", "HEAD", []) as tree:
+        assert (tree / "tools").is_symlink()
+        with pytest.raises(FileNotFoundError):
+            (tree / "shared" / relative.name).lstat()
 
 
 def test_diff_tree_holds_head_code_base_configs_and_no_added_config(tmp_path):
