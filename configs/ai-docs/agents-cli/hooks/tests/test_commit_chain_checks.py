@@ -1,6 +1,7 @@
 from importlib import import_module
 from pathlib import Path
 from subprocess import run
+from unittest.mock import Mock
 
 import pytest
 
@@ -49,12 +50,15 @@ def test_allows_non_runtime_paths(chain_checks, path):
     assert chain_checks.is_gitignored_runtime_path(path) is False
 
 
-def test_finds_a_staged_runtime_file_after_an_ordinary_file(chain_checks, repo):
+def test_finds_a_staged_runtime_file_after_an_ordinary_file(chain_checks, repo, monkeypatch):
     stage_file(repo, "README.md")
     protected = "skills/watch-pr/watch-state/session\nnotes.json"
     stage_file(repo, protected)
+    git_run = Mock(wraps=run)
+    monkeypatch.setattr(chain_checks.subprocess, "run", git_run)
 
     assert chain_checks.get_staged_gitignored_path(str(repo)) == protected
+    assert git_run.call_args.args[0][0] == "git"
 
 
 def test_returns_no_runtime_path_when_only_ordinary_files_are_staged(chain_checks, repo):
@@ -69,11 +73,19 @@ def test_returns_no_runtime_path_when_git_index_cannot_be_read(chain_checks, tmp
     assert chain_checks.get_staged_gitignored_path(str(missing_repo)) is None
 
 
-def test_rejects_a_named_operand_that_resolves_into_a_runtime_folder(chain_checks, tmp_path):
-    operand = "../skills/watch-pr/watch-state/session.json"
-    base_dir = tmp_path / "docs"
+@pytest.mark.parametrize(
+    ("directory", "operand"),
+    [
+        ("docs", "../skills/watch-pr/watch-state/session.json"),
+        ("skills/watch-pr/watch-state", "session.json"),
+    ],
+    ids=["relative-parent-traversal", "cwd-inside-runtime-folder"],
+)
+def test_rejects_a_named_operand_that_resolves_into_a_runtime_folder(chain_checks, tmp_path, directory, operand):
+    base_dir = tmp_path / directory
+    paths = [str(tmp_path / "README.md"), operand]
 
-    assert chain_checks.get_gitignored_operand_rule(["README.md", operand], str(base_dir)) == (
+    assert chain_checks.get_gitignored_operand_rule(paths, str(base_dir)) == (
         f"{operand} is inside a gitignored runtime folder that holds work-repo data; never stage it"
     )
 
