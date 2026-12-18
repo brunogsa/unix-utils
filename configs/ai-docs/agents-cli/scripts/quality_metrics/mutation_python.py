@@ -85,7 +85,7 @@ def module_name(path):
     return path.removesuffix(".py").replace("/", ".")
 
 
-def _mutmut_functions(module):
+def _mutation_functions(module):
     for index, node in enumerate(module.body):
         if isinstance(node, FUNCTION_NODES):
             yield f"x_{node.name}", node, index != 0
@@ -121,7 +121,7 @@ def _definition_line(node, lines):
     )
 
 
-def _mutmut_diff_start(lines, definition_line, footer_indent):
+def _mutation_diff_start(lines, definition_line, footer_indent):
     first_line = definition_line
     for line in range(definition_line - 1, 0, -1):
         text = lines[line - 1]
@@ -140,11 +140,11 @@ def touched_functions(source, ranges):
     lines = source.split("\n")
     dedented, triple_quoted_tokens = _source_line_layout(source)
     touched = {}
-    for key, node, has_leading_lines in _mutmut_functions(ast.parse(source)):
+    for key, node, has_leading_lines in _mutation_functions(ast.parse(source)):
         definition_line = _definition_line(node, lines)
         first_line = definition_line
         if has_leading_lines:
-            first_line = _mutmut_diff_start(lines, definition_line, dedented.get(definition_line))
+            first_line = _mutation_diff_start(lines, definition_line, dedented.get(definition_line))
         span = (first_line, node.end_lineno)
         overlap = _clipped_ranges(span, ranges)
         docstring = node.body[0]
@@ -213,7 +213,7 @@ def _is_on_changed_line(line, ranges):
     return any(start <= line <= end for start, end in ranges)
 
 
-def _mutmut_patterns(module, functions):
+def _mutation_patterns(module, functions):
     return [f"{module}.{key}{MUTMUT_VARIANT_SEPARATOR}*" for key in functions]
 
 
@@ -280,7 +280,7 @@ class _MutmutTarget(NamedTuple):
     def selectors(self):
         if self.locations is not None:
             return sorted(mutant for mutant, location in self.locations.items() if location is not None)
-        return _mutmut_patterns(module_name(self.path), self.functions)
+        return _mutation_patterns(module_name(self.path), self.functions)
 
 
 def _run_mutmut(tree, patterns, deadline, tools, label):
@@ -366,7 +366,7 @@ def _declares_mutmut(tree):
     return _pyproject_declares_mutmut(tree) or _setup_cfg_declares_mutmut(tree)
 
 
-def _mutmut_section(paths, test_files):
+def _mutation_config_section(paths, test_files):
     """A setup.cfg `[mutmut]` section naming `paths` as the code
     to mutate and `test_files` as the tests to run, and turning
     off a pytest config's xdist workers.
@@ -415,7 +415,7 @@ def _runs_by_import_root(tree, changed, imported_by_path):
     ]
 
 
-def _mutmut_config(tree, run):
+def _configured_mutation_run(tree, run):
     if run.tests_by_path is None:
         return nullcontext()
     local_paths = [_local_path(tree, run.folder, path) for path in sorted(run.changed)]
@@ -437,7 +437,7 @@ def _run_only_mutmut_config(folder, paths, test_files):
     setup_cfg = folder / SETUP_CFG
     original = setup_cfg.read_bytes() if setup_cfg.is_file() else None
     kept_text = f"{original.decode()}\n" if original is not None else ""
-    setup_cfg.write_text(kept_text + _mutmut_section(paths, test_files))
+    setup_cfg.write_text(kept_text + _mutation_config_section(paths, test_files))
     try:
         yield
     finally:
@@ -558,7 +558,7 @@ def _admit_and_measure_run(tree, run, deadline, tools, budget):
         budget = MutationBudget(budget.seconds, partial(estimate_python_file, tools=tools))
     split = split_by_budget(tree, run.changed, deadline, budget, CANNOT_RUN_STATUS)
     admitted = replace(run, changed=split.fitting)
-    with _mutmut_config(tree, admitted) if split.fitting else nullcontext():
+    with _configured_mutation_run(tree, admitted) if split.fitting else nullcontext():
         return split, _measure_files(tree, admitted, deadline, tools)
 
 
@@ -568,7 +568,7 @@ def _measure_native_run(tree, run, deadline, tools, budget_seconds):
     if tools.clock() >= deadline:
         return expired_budget_split(changed), _measure_files(tree, replace(run, changed={}), deadline, tools)
     configured = replace(run, changed={path: run.changed[path] for path in files})
-    with _mutmut_config(tree, configured) if files else nullcontext():
+    with _configured_mutation_run(tree, configured) if files else nullcontext():
         estimate, locations = native_estimator(run.folder, files, errors, deadline, tools)
         budget = MutationBudget(budget_seconds, estimate)
         split = split_by_budget(tree, changed, deadline, budget, CANNOT_RUN_STATUS)
@@ -587,7 +587,7 @@ def _native_files(tree, run):
             continue
         if functions:
             local_path = _local_path(tree, run.folder, path)
-            patterns = _mutmut_patterns(module_name(local_path), functions)
+            patterns = _mutation_patterns(module_name(local_path), functions)
             files[path] = NativeFile(local_path, ranges, functions, patterns)
     return files, errors
 

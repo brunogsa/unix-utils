@@ -170,7 +170,7 @@ def copy_into_mutants(root, paths):
     mutants = root / MUTANTS_FOLDER
     copied_paths = _copied_paths(paths)
     for copied in copied_paths:
-        preserve_symlinks = not _mutmut_copies_root_entry(copied.parts[0])
+        preserve_symlinks = not _root_entry_copied_by_mutmut(copied.parts[0])
         target = mutants / copied
         _copy_entry(
             root / copied, target, preserve_symlinks=preserve_symlinks,
@@ -206,7 +206,7 @@ def _copied_paths(paths):
     folders = [Path(path).parent.parts for path in paths]
     shared = os.path.commonprefix(folders)
     if shared:
-        if _mutmut_copies_root_entry(shared[0]):
+        if _root_entry_copied_by_mutmut(shared[0]):
             return [Path(shared[0])]
         return [Path(*shared)]
     return sorted({Path(Path(path).parts[0]) for path in paths})
@@ -225,7 +225,7 @@ def _on_path_names(copied_paths):
 def _mirror_other_entries(folder, mirror, on_path_names, is_root):
     for entry in folder.iterdir():
         link = mirror / entry.name
-        if entry.name in on_path_names or (is_root and _mutmut_copies_root_entry(entry.name)):
+        if entry.name in on_path_names or (is_root and _root_entry_copied_by_mutmut(entry.name)):
             continue
         if link.exists() or link.is_symlink():
             continue
@@ -235,7 +235,7 @@ def _mirror_other_entries(folder, mirror, on_path_names, is_root):
             link.symlink_to(entry)
 
 
-def _mutmut_copies_root_entry(name):
+def _root_entry_copied_by_mutmut(name):
     return name in MUTMUT_COPIED_NAMES or (name.startswith("test") and name.endswith(".py"))
 
 
