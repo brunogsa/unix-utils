@@ -50,18 +50,30 @@ def bullets(count):
 def run_gate(tmp_path, body):
     doc = tmp_path / "doc.md"
     doc.write_text(body, encoding="utf-8")
+    return run_checker(str(doc))
+
+
+def run_checker(*args):
     spec = importlib.util.spec_from_file_location("check-section-limits", SCRIPT)
     assert spec is not None and spec.loader is not None
     checker = importlib.util.module_from_spec(spec)
     checker.__file__ = str(CLI_SCRIPT)
     spec.loader.exec_module(checker)
-    arguments = [str(doc)]
+    arguments = list(args)
     with redirect_stdout(StringIO()) as stdout, redirect_stderr(StringIO()) as stderr:
         status = checker.main(arguments)
     return subprocess.CompletedProcess(arguments, status, stdout.getvalue(), stderr.getvalue())
 
 
 # Happy cases
+
+
+def test_prints_how_to_check_a_document_when_asked_for_help():
+    result = run_checker("--help")
+
+    assert result.returncode == 0
+    assert "Usage:\n  check-section-limits.py <doc>" in result.stdout
+    assert result.stderr == ""
 
 
 def test_should_pass_a_spec_within_every_section_limit_and_print_each_sections_measured_counts(tmp_path):
