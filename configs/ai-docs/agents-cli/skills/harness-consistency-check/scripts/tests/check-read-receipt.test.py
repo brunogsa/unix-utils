@@ -2,6 +2,7 @@
 carry a [READ] line for every file in that shard, so a skimmed shard reads
 INCOMPLETE, never clean."""
 
+import importlib.util
 import os
 from pathlib import Path
 import subprocess
@@ -11,6 +12,7 @@ import pytest
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "check-read-receipt.py"
+CLI_SCRIPT = SCRIPT.parent.parent / SCRIPT.name if SCRIPT.parent.name == "mutants" else SCRIPT
 PROCESS_TIMEOUT = 5
 SKILLS_ROOT = "/home/dev/unix-utils/configs/ai-docs/agents-cli/skills"
 DEMO_SHARD = [
@@ -48,10 +50,26 @@ def read_lines(paths):
 
 
 @pytest.fixture
-def check(child_process_env):
+def check(capsys):
+    spec = importlib.util.spec_from_file_location("check-read-receipt", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    def run(*args):
+        argv = list(map(str, args))
+        status = module.main(argv)
+        output = capsys.readouterr()
+        return subprocess.CompletedProcess(argv, status, output.out, output.err)
+
+    return run
+
+
+@pytest.fixture
+def check_cli(child_process_env):
     def run(*args):
         return subprocess.run(
-            [sys.executable, str(SCRIPT), *map(str, args)],
+            [sys.executable, str(CLI_SCRIPT), *map(str, args)],
             capture_output=True,
             text=True,
             stdin=subprocess.DEVNULL,
@@ -79,11 +97,11 @@ def manifest(tmp_path):
 
 class TestCompleteReceipt:
     def test_should_pass_the_shard_when_every_shard_file_has_a_read_line(
-        self, tmp_path, manifest, check,
+        self, tmp_path, manifest, check_cli,
     ):
         report = write_report(tmp_path, REPORT_PROSE + read_lines(reversed(DEMO_SHARD)))
 
-        assert verdict(check(manifest, "demo-skill", report)) == (
+        assert verdict(check_cli(manifest, "demo-skill", report)) == (
             0, "OK demo-skill: 4/4 files read\n", "",
         )
 
