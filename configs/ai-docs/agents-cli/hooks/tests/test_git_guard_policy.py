@@ -357,6 +357,12 @@ def test_parse_args_keeps_a_lone_dash_as_a_positional_operand(git_guard_shell):
     assert git_guard_shell.parse_args(["-"]) == ([], ["-"], None)
 
 
+def test_parse_args_preserves_the_symbolic_ref_short_flag(git_guard_shell):
+    args = ["--short", "HEAD"]
+
+    assert git_guard_shell.parse_args(args, flags={"--short"}) == (["--short"], ["HEAD"], None)
+
+
 def test_parse_args_consumes_the_value_after_a_valued_option(git_guard_shell):
     args = ["--message", "-w", "release-notes.md"]
 
