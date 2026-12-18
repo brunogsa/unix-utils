@@ -7,6 +7,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from document_checks import CheckError
+
 AGENTS_CLI = Path(__file__).resolve().parents[3]
 FENCES = runpy.run_path(str(AGENTS_CLI / "scripts" / "parse-fences.py"))
 PLAN_READER = AGENTS_CLI / "scripts" / "read-plan-tasks.py"
@@ -16,16 +19,6 @@ USAGE = "usage: check-coverage-checklists.py <spec-file> [<taxonomy-file>]"
 COVERAGE_PATTERN = "^Coverage Checklists[[:space:]]*$"
 BULLET_PREFIX = "- "
 ROW_VALUE = re.compile(r"covered \(.+\)|N/A - [^ \t\n\v\f\r]+")
-
-
-class CheckError(Exception):
-    """An input the check cannot trust; message is None when the
-    failing tool already wrote its own diagnostic."""
-
-    def __init__(self, status, message):
-        super().__init__(message)
-        self.status = status
-        self.message = message
 
 
 class Category:

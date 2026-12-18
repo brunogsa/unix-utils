@@ -6,22 +6,12 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from document_checks import bulleted, write_stderr_lines
+from document_checks import CheckError, bulleted, write_stderr_lines
 
 PLAN_READER = Path(__file__).resolve().parents[3] / "scripts" / "read-plan-tasks.py"
 
 USAGE = "usage: check-test-distribution.py <plan-path>"
 TASK_HEADING = re.compile(rb"^### ([0-9]+)\.", re.MULTILINE)
-
-
-class CheckError(Exception):
-    """A check that cannot finish; message is None when the
-    failing tool already wrote its own diagnostic."""
-
-    def __init__(self, status, message):
-        super().__init__(message)
-        self.status = status
-        self.message = message
 
 
 class ReaderResult:
