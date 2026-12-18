@@ -635,6 +635,52 @@ def test_evidence_reader_accepts_a_valid_red_with_malformed_output_bytes(hook, r
     assert hook.get_evidence_problem(evidence, "git commit", None) is None
 
 
+@pytest.mark.parametrize("kind", ["RED", "GREEN"])
+def test_malformed_proof_headers_are_rejected_even_in_an_ascii_runtime(hook, tmp_path, kind):
+    evidence = tmp_path / "evidence.txt"
+    if kind == "RED":
+        evidence.write_text("=== REDé 2010-01-01T00:00:00Z ===\nexit: 1\n", encoding="utf-8")
+        parent_problem = hook.get_evidence_problem(evidence, "git commit", None)
+        expected = f"{evidence} holds no === RED <timestamp> === entry"
+    else:
+        evidence.write_text(
+            "=== RED 2010-01-01T00:00:00Z ===\nexit: 1\n"
+            "=== GREENé 2010-01-01T00:00:01Z ===\nexit: 0\n", encoding="utf-8",
+        )
+        parent_problem = hook.get_green_step_problem(evidence, [])
+        expected = (
+            f"{evidence} holds no GREEN entry after its latest RED entry, and only "
+            "tdd-red-verifier makes the RED commit; capture GREEN before committing"
+        )
+    assert parent_problem == expected
+    child_code = """
+import codecs
+import importlib.util
+import json
+import locale
+import sys
+from pathlib import Path
+
+assert codecs.lookup(locale.getpreferredencoding(False)).name == "ascii"
+spec = importlib.util.spec_from_file_location("check-tdd-green-coder-commit-evidence", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+evidence = Path(sys.argv[2])
+if sys.argv[3] == "RED":
+    problem = module.get_evidence_problem(evidence, "git commit", None)
+else:
+    problem = module.get_green_step_problem(evidence, [])
+print(json.dumps(problem))
+"""
+    result = subprocess.run(
+        [sys.executable, "-X", "utf8=0", "-c", child_code, str(HOOK_PATH), str(evidence), kind],
+        env={**os.environ, "LC_ALL": "C", "PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0"},
+        capture_output=True, text=True, encoding="utf-8", check=True,
+    )
+
+    assert json.loads(result.stdout) == expected
+
+
 @pytest.mark.parametrize(("vendor", "trailer"), [
     ("claude", "Co-Authored-By: Claude ..."),
     ("codex", "Co-Authored-By: <model name> <noreply@openai.com>"),
@@ -649,6 +695,24 @@ def test_prose_commit_guidance_gives_a_shell_command_with_valid_git_options(hook
     assert "`git diff --cached --quiet && git add <paths> && git commit -m <message>`" in guidance
     assert "-m or --message" in guidance
     assert "-q" in guidance
+
+
+def test_plain_search_does_not_introduce_a_name_that_is_exported_in_the_environment(hook, monkeypatch):
+    monkeypatch.setenv("XX", "present")
+    package_path = HOOK_PATH.resolve().parent / "lib" / "tdd_commit_evidence" / "__init__.py"
+    package_name = "_tdd_commit_evidence_" + hashlib.sha256(os.fsencode(package_path)).hexdigest()
+    existing_names = set(sys.modules)
+    with monkeypatch.context() as isolated:
+        for name in existing_names:
+            if name == package_name or name.startswith(package_name + "."):
+                isolated.delitem(sys.modules, name)
+        try:
+            fresh_hook = load_hook()
+            assert fresh_hook.is_possible_commit("grep commit notes.md", None) is False
+        finally:
+            for name in tuple(sys.modules):
+                if name not in existing_names and name.startswith(package_name + "."):
+                    sys.modules.pop(name)
 
 
 @pytest.mark.parametrize("path", [None, 7, ""])
