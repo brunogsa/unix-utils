@@ -17,6 +17,7 @@ from quality_metrics.mutmut_forecast import main
 from quality_metrics.mutation_workload import (
     FORECAST_LAUNCHER, MUTMUT_COMMAND, MUTMUT_FORECAST, MUTMUT_VARIANT_SEPARATOR,
 )
+from quality_metrics.python_test_selection import checkout_scripts_dir
 
 
 @pytest.fixture
@@ -289,7 +290,7 @@ for relative in ("quality_metrics/mutation_python.py", "quality_metrics/python_t
 print(json.dumps(failures))
 """
     result = subprocess.run(
-        [*MUTMUT_COMMAND[:-1], "python", "-c", probe, str(MUTMUT_FORECAST.parent.parent), MUTMUT_VARIANT_SEPARATOR],
+        [*MUTMUT_COMMAND[:-1], "python", "-c", probe, str(checkout_scripts_dir()), MUTMUT_VARIANT_SEPARATOR],
         cwd=tmp_path, capture_output=True, text=True, timeout=60, check=False,
     )
 
