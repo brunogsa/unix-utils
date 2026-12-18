@@ -38,7 +38,7 @@ For example, a flowchart can say "Wait for enough memory" in a node and reserve 
 - [Instruction] State the doc's decisions and conclusions right after the context they need, by the summary's 2nd paragraph at the latest.
   - [Why] A reader who stops after 1 or 2 paragraphs still leaves with the outcome, unlike when it waits at the summary's end.
 
-  - [Example] Bad: the decision in paragraph 4, or as the first sentence with no context. Good: problem first, answer next, as in [BLUF](https://en.wikipedia.org/wiki/BLUF_(communication)) and [Garner](https://www.abajournal.com/columns/article/should-the-bottom-line-be-up-front-only-with-context-says-bryan-garner).
+  - [Example] Bad: the decision in paragraph 4, or as the first sentence with no context. Good: problem first, answer next, as [Garner](https://www.abajournal.com/columns/article/should-the-bottom-line-be-up-front-only-with-context-says-bryan-garner) argues.
 
 - [Instruction] Write the executive summary as prose, 2 to 4 paragraphs of at most 4 sentences each.
   - [Why] Bullets drop the links between facts, so a reader with no context cannot rebuild why one finding leads to the next.
@@ -49,15 +49,15 @@ For example, a flowchart can say "Wait for enough memory" in a node and reserve 
 - [Instruction] Never point from the summary into the body, as in "see Results"; external links stay allowed.
   - [Why] The summary is often forwarded without its body, so the pointer leads the reader nowhere.
 
-  - [Example] Writing-center guidance on standalone summaries: [Texas A&M](https://writingcenter.tamu.edu/writing-speaking-guides/executive-summaries).
+  - [Example] [Northwestern](https://www.nuwrite.northwestern.edu/communities/design/docs/report-writing-in-design/Executive%20Summary_KC.doc): summaries "should never refer the reader to any other part of the report".
 
 - [Instruction] Write the executive summary after the body is written.
   - [Why] A summary drafted first records the outcome you expected, not the one the body found.
 
+  - [Example] [Colorado State](https://writing.colostate.edu/guides/pdfs/guide76.pdf): summaries "should not be written until after your report is finished".
+
 - [Instruction] Re-check the summary against the body whenever the body changes.
   - [Why] The vote-vs-union eval numbers changed twice in one session, and a stale summary misstates the outcome.
-
-  - [Example] Same advice from [CMU](https://www.cmu.edu/student-success/other-resources/handouts/comm-supp-pdfs/executive-summaries.pdf): write the summary last, from the finished body.
 
 - [Instruction] Explain each term the first time the summary uses it.
   - [Why] The Glossary comes after the summary, so an unexplained term stalls the reader who stops at the summary.
