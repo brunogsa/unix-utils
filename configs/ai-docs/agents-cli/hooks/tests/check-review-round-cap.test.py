@@ -220,7 +220,7 @@ def test_uses_the_total_round_count_and_points_to_the_review_loop_rule_when_deny
     reason = _deny_reason(result)
     assert f"already reviewed {SPEC_NAME} 3 times" in reason
     assert "report the open findings to the user and let them decide whether another review round is worth it." in reason
-    assert "Rule: dispatch-and-verify-agents skill, section Review loops." in reason
+    assert reason.rsplit(". ", 1)[-1] == "Rule: dispatch-and-verify-agents skill, section Review loops."
 
 
 class TestRoundCap:
