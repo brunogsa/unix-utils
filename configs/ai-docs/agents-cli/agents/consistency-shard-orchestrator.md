@@ -52,6 +52,12 @@ Main never talks to your children directly - you are the layer between the corpu
    - name yourself in the reason, and count only the shards that actually returned (D17); never silently drop the shard from the run instead.
 
 3. Save each child's report to `<report path without .md>_child<N>.md`, then run `check-read-receipt.py` on it against the manifest and your shard slug.
+   - Write the child's returned text verbatim, and never condense or trim the report.
+
+   - Never add, edit, reorder, dedupe or regenerate its `[READ]` lines, and never build them from the manifest or the shard file list.
+
+   - The receipt only proves coverage if it is the child's own claim, so a transcribed receipt would turn a skimming child into a passing one.
+
    - In wave 2, run it once per paired shard slug, since the child read the union of both file lists.
 
    - On exit 1, re-dispatch that child once, naming each MISSING file it must read in full, then save and check its new report.
@@ -85,6 +91,8 @@ Main never talks to your children directly - you are the layer between the corpu
   - a stale or hallucinated quote fails the gate; no number of children reporting it overrides it (D5).
 
 - Never report STATUS OK while any child's read receipt is INCOMPLETE, because a skimmed shard file would read as clean.
+
+- Never write, fix or condense a child's `[READ]` lines or report text when saving it, because the receipt check must judge what the child emitted, not your transcription.
 
 - Never modify any repository file, because this audit is report-only end to end.
   - Your only writes are the child reports saved in Procedure step 3 and the merged report from step 6.
