@@ -35,13 +35,13 @@ REPORT_PROSE = (
 def write_manifest(tmp_path, shards):
     blocks = ["\n".join([f"[SHARD] {slug}", *paths]) for slug, paths in shards.items()]
     manifest = tmp_path / "shards.txt"
-    manifest.write_text("\n\n".join(blocks) + "\n")
+    manifest.write_text("\n\n".join(blocks) + "\n", encoding="utf-8")
     return manifest
 
 
 def write_report(tmp_path, text):
     report = tmp_path / "child-report.md"
-    report.write_text(text)
+    report.write_text(text, encoding="utf-8")
     return report
 
 
@@ -50,15 +50,19 @@ def read_lines(paths):
 
 
 @pytest.fixture
-def check(capsys):
+def receipt_script():
     spec = importlib.util.spec_from_file_location("check-read-receipt", SCRIPT)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    return module
 
+
+@pytest.fixture
+def check(capsys, receipt_script):
     def run(*args):
         argv = list(map(str, args))
-        status = module.main(argv)
+        status = receipt_script.main(argv)
         output = capsys.readouterr()
         return subprocess.CompletedProcess(argv, status, output.out, output.err)
 
@@ -120,6 +124,21 @@ class TestCompleteReceipt:
             0, "OK demo-skill: 4/4 files read\n", "",
         )
 
+    def test_should_read_accented_shard_names_and_paths_with_an_ascii_system_default(
+        self, tmp_path, check, receipt_script, monkeypatch,
+    ):
+        def open_with_ascii_default(path, *, encoding=None):
+            return open(path, encoding="ascii" if encoding is None else encoding)
+
+        monkeypatch.setattr(receipt_script, "open", open_with_ascii_default, raising=False)
+        path = f"{SKILLS_ROOT}/revisão/references/configuração.md"
+        manifest = write_manifest(tmp_path, {"revisão": [path]})
+        report = write_report(tmp_path, read_lines([path]))
+
+        assert verdict(check(manifest, "revisão", report)) == (
+            0, "OK revisão: 1/1 files read\n", "",
+        )
+
 
 class TestIncompleteReceipt:
     def test_should_list_each_unread_shard_file_in_manifest_order(self, tmp_path, manifest, check):
@@ -145,13 +164,13 @@ class TestIncompleteReceipt:
             "demo-skill", 0, 4, DEMO_SHARD,
         )
 
-    def test_should_not_count_a_read_file_from_another_shard_toward_this_shard(
+    def test_should_limit_the_receipt_to_file_entries_in_the_requested_shard(
         self, tmp_path, manifest, check,
     ):
-        report = write_report(tmp_path, read_lines([*OTHER_SHARD, *DEMO_SHARD[:3]]))
+        report = write_report(tmp_path, read_lines([*DEMO_SHARD, OTHER_SHARD[0]]))
 
-        assert verdict(check(manifest, "demo-skill", report)) == incomplete(
-            "demo-skill", 3, 4, [DEMO_SHARD[3]],
+        assert verdict(check(manifest, "other-skill", report)) == incomplete(
+            "other-skill", 1, 2, [OTHER_SHARD[1]],
         )
 
     def test_should_count_a_shard_file_read_twice_as_one_file_read(
@@ -165,31 +184,46 @@ class TestIncompleteReceipt:
 
 
 class TestUsageErrors:
-    @staticmethod
     @pytest.mark.parametrize(
-        ("slug", "has_manifest", "has_report"),
+        "slug",
         [
-            pytest.param("unknown-skill", True, True, id="unknown-shard-slug"),
-            pytest.param("demo", True, True, id="slug-prefix-of-a-real-shard"),
-            pytest.param("demo-skill", False, True, id="missing-manifest-file"),
-            pytest.param("demo-skill", True, False, id="missing-report-file"),
+            pytest.param("unknown-skill", id="unknown-shard-slug"),
+            pytest.param("demo", id="slug-prefix-of-a-real-shard"),
         ],
     )
-    def test_should_exit_with_a_usage_error_on_stderr_when_an_input_cannot_be_resolved(
-        tmp_path, slug, has_manifest, has_report, check,
+    def test_should_identify_the_requested_slug_and_manifest_when_the_shard_is_unknown(
+        self, tmp_path, manifest, slug, check,
     ):
-        manifest = (
-            write_manifest(tmp_path, {"demo-skill": DEMO_SHARD})
-            if has_manifest else tmp_path / "absent-shards.txt"
-        )
-        report = (
-            write_report(tmp_path, read_lines(DEMO_SHARD))
-            if has_report else tmp_path / "absent-report.md"
+        report = write_report(tmp_path, read_lines(DEMO_SHARD))
+
+        assert verdict(check(manifest, slug, report)) == (
+            2, "", f"Shard slug {slug!r} not found in manifest {manifest}\n",
         )
 
-        result = check(manifest, slug, report)
+    @pytest.mark.parametrize("missing_input", ["shards.txt", "child-report.md"])
+    def test_should_identify_the_unreadable_input_path_when_a_file_is_missing(
+        self, tmp_path, missing_input, check,
+    ):
+        missing_path = tmp_path / missing_input
+        if missing_input == "shards.txt":
+            manifest = missing_path
+            report = write_report(tmp_path, read_lines(DEMO_SHARD))
+        else:
+            manifest = write_manifest(tmp_path, {"demo-skill": DEMO_SHARD})
+            report = missing_path
 
-        assert (result.returncode, result.stdout, result.stderr != "") == (2, "", True)
+        result = check(manifest, "demo-skill", report)
+
+        assert (result.returncode, result.stdout) == (2, "")
+        assert result.stderr.startswith("Cannot read input: ")
+        assert str(missing_path) in result.stderr
+
+    def test_should_print_expected_arguments_and_help_hint_when_the_report_argument_is_missing(
+        self, manifest, check,
+    ):
+        assert verdict(check(manifest, "demo-skill")) == (
+            2, "", "Expected <manifest-path> <shard-slug> <report-path>. See --help.\n",
+        )
 
     def test_should_print_usage_on_help(self, check):
         result = check("--help")
