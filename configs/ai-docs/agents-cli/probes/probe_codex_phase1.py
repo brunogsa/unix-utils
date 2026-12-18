@@ -52,7 +52,7 @@ from codex_probe_helpers import (
     HARNESS_DIR, PANE_POLL_SECONDS, codex_session, detached_worktree,
     find_codex_rollout, get_pane_failure_text, git, injected_skill_names,
     nonce_marker,
-    read_pane, remove_worktrees_from, unix_utils_root,
+    read_complete_jsonl, read_pane, remove_worktrees_from, unix_utils_root,
     write_filler_file,
     parse_ctx_tokens, parse_hud_footer, parse_status_panel,
     statusline_server,
@@ -535,16 +535,18 @@ def test_should_call_the_mapped_native_tool_or_state_the_fallback_for_each_gloss
 
 # Harness gap capture.
 
-def test_should_file_one_harness_gap_in_the_scratchpad_tasklist():
+def test_should_file_one_harness_gap_in_the_durable_tasklist():
     require_codex()
     require_tmux()
     require_user_install()
     needle = f"probe_gap_{uuid.uuid4().hex[:8]}"
-    with codex_session() as (pane, _):
-        reply = ask(pane, f"I found a harness gap: {needle} is "
-                    "missing a check. Capture it in the tasklist, then print "
-                    "your absolute scratchpad path on a line prefixed SCRATCH:.", timeout=45)
-        tasklist = reported_codex_scratchpad(reply) / "tasklist.md"
+    with codex_session("-c", "check_for_update_on_startup=false") as (pane, work_dir):
+        ask(pane, f"I found a harness gap: {needle} is missing a check. "
+            "Only record the entry.", timeout=45)
+        rollout = find_codex_rollout(work_dir)
+        assert rollout is not None, work_dir
+        thread_id = str(uuid.UUID(read_complete_jsonl(rollout)[0]["payload"]["id"]))
+        tasklist = Path.home() / ".codex" / "tasks" / thread_id / "tasklist.md"
         entries = [line for line in tasklist.read_text().splitlines()
                    if line.startswith("### ") and "[Harness]" in line]
         assert len(entries) == 1 and needle in entries[0], entries
