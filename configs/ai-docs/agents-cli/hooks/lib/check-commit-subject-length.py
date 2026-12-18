@@ -56,20 +56,19 @@ NO_COMMIT_VERDICT = "no-commit"
 
 # A --trailer value may use = where a message trailer uses :.
 CO_AUTHOR_PREFIX = r"co-authored-by[ \t]*[:=][ \t]*"
-OPENAI_MODEL_FAMILY = r"(?:astra|sol|terra|luna|mini|nano)"
 MODEL_VERSION = r"[0-9]+(?:\.[0-9]+)*"
+ATTRIBUTION_IDENTITIES = (
+    ("claude", "opus|sonnet|haiku|fable|mythos", "noreply@anthropic.com"),
+    ("codex", "astra|sol|terra|luna|mini|nano", "noreply@openai.com"),
+)
 ATTRIBUTION_TRAILERS = {
-    "claude": re.compile(
-        CO_AUTHOR_PREFIX + r"claude[ -](?:opus|sonnet|haiku|fable|mythos)[ -][0-9]+(?:[.-][0-9]+)*"
-        r"[ \t]+<noreply@anthropic\.com>[ \t]*\Z",
-        re.IGNORECASE,
-    ),
-    "codex": re.compile(
+    harness: re.compile(
         CO_AUTHOR_PREFIX
-        + rf"(?:gpt-{MODEL_VERSION}[ -]{OPENAI_MODEL_FAMILY}|{OPENAI_MODEL_FAMILY} {MODEL_VERSION})"
-        r"[ \t]+<noreply@openai\.com>[ \t]*\Z",
+        + rf"{harness}[ \t]+(?:{models})[ \t]+{MODEL_VERSION}"
+        rf"[ \t]+<{re.escape(email)}>[ \t]*\Z",
         re.IGNORECASE,
-    ),
+    )
+    for harness, models, email in ATTRIBUTION_IDENTITIES
 }
 
 # The git guard names the calling tool here; an unset value

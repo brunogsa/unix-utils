@@ -701,17 +701,16 @@ def test_blocks_commit_without_attribution_trailer(repo):
 
 # Only a Codex payload carries a turn_id.
 CODEX_PAYLOAD = {"turn_id": "turn-7"}
-OPENAI_ATTRIBUTION = "Co-Authored-By: gpt-6.2-sol <noreply@openai.com>"
+OPENAI_ATTRIBUTION = "Co-Authored-By: Codex Sol 6.2 <noreply@openai.com>"
 
 
 @pytest.mark.parametrize(
     "vendor_payload,coauthor",
     [
-        (CODEX_PAYLOAD, "gpt-6.2-sol <noreply@openai.com>"),
-        (CODEX_PAYLOAD, "GPT-6.2 Sol <noreply@openai.com>"),
-        (CODEX_PAYLOAD, "Astra 7.12 <noreply@openai.com>"),
+        (CODEX_PAYLOAD, "Codex Sol 6.2 <noreply@openai.com>"),
+        (CODEX_PAYLOAD, "Codex Astra 7.12 <noreply@openai.com>"),
         ({}, "Claude Sonnet 5.5 <noreply@anthropic.com>"),
-        ({}, "claude-opus-6-12 <noreply@anthropic.com>"),
+        ({}, "Claude Opus 6.12 <noreply@anthropic.com>"),
     ],
 )
 def test_accepts_versioned_model_attribution(repo, vendor_payload, coauthor):
@@ -723,16 +722,19 @@ def test_accepts_versioned_model_attribution(repo, vendor_payload, coauthor):
     "vendor_payload,coauthor",
     [
         (CODEX_PAYLOAD, "Codex <noreply@openai.com>"),
-        (CODEX_PAYLOAD, "GPT-6 Codex <noreply@openai.com>"),
-        (CODEX_PAYLOAD, "gpt-6.2 <noreply@openai.com>"),
-        (CODEX_PAYLOAD, "Sol <noreply@openai.com>"),
+        (CODEX_PAYLOAD, "Codex 6.2 <noreply@openai.com>"),
+        (CODEX_PAYLOAD, "Codex Sol <noreply@openai.com>"),
+        (CODEX_PAYLOAD, "Sol 6.2 <noreply@openai.com>"),
+        (CODEX_PAYLOAD, "OpenCode Sol 6.2 <noreply@openai.com>"),
         ({}, "Claude <noreply@anthropic.com>"),
         ({}, "Claude Sonnet <noreply@anthropic.com>"),
         ({}, "Claude 5.5 <noreply@anthropic.com>"),
+        ({}, "Sonnet 5.5 <noreply@anthropic.com>"),
+        ({}, "OpenCode Sonnet 5.5 <noreply@anthropic.com>"),
         ({}, "Claude Sonnet 5.5 <human@example.com>"),
     ],
 )
-def test_blocks_attribution_without_a_versioned_model_for_the_vendor(repo, vendor_payload, coauthor):
+def test_blocks_attribution_without_the_calling_harness_model_and_version(repo, vendor_payload, coauthor):
     command = f'git commit -m "{SUBJECT}" -m "Co-Authored-By: {coauthor}"'
     result = run_hook(command, repo, vendor_payload)
     assert_blocked(result)

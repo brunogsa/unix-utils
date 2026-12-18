@@ -675,7 +675,7 @@ print(json.dumps(problem))
 
 @pytest.mark.parametrize(("vendor", "trailer"), [
     ("claude", "Co-Authored-By: Claude <model> <version> <noreply@anthropic.com>"),
-    ("codex", "Co-Authored-By: <model ID, e.g. gpt-6.2-sol> <noreply@openai.com>"),
+    ("codex", "Co-Authored-By: Codex <model> <version> <noreply@openai.com>"),
 ])
 def test_missing_evidence_guidance_names_the_callers_attribution_trailer(hook, vendor, trailer):
     assert trailer in hook.get_prose_guidance(vendor)

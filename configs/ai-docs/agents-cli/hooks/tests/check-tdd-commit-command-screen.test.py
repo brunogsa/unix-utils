@@ -617,7 +617,7 @@ class TestRelativeScriptAfterOneLiteralCd:
         reason = check_codex_commit(tmp_path, records, command=command, cwd="/Users/brunoagostini/unix-utils")
 
         assert reason is not None and str(EVIDENCE) in reason
-        assert "Co-Authored-By: <model ID, e.g. gpt-6.2-sol> <noreply@openai.com> as the last -m" in reason
+        assert "Co-Authored-By: Codex <model> <version> <noreply@openai.com> as the last -m" in reason
         assert "Co-Authored-By: Claude" not in reason
 
 
