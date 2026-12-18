@@ -169,7 +169,7 @@ flowchart TD
 
 ## Templates and worked examples - start here to write one
 
-Copy the matching `assets/` template and read its `references/` example. See [page targets and section placement](references/doc-length-and-shape.md) and [glossary-standards](../glossary-standards/SKILL.md).
+Copy the matching `assets/` template and read its `references/` example. Follow [doc-sections-standards](../doc-sections-standards/SKILL.md) for page length and common sections.
 
 Every diagram in these examples was validated with the `mermaid-diagrams` skill - load it before you paste your own.
 

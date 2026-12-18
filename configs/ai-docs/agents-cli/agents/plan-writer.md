@@ -40,7 +40,7 @@ You inherit no session context. Ground the plan in the supplied brief, any suppl
 
    - Why: plans shipped a wrapper helper, a vague-verb name, silent degradation and an open string type.
 
-7. The `design-docs` skill (Skill tool), once, for page targets, Appendix and Executive Summary rules, and glossary placement. Use [Glossaries](../skills/glossary-standards/SKILL.md) to select and order terms.
+7. The `design-docs` skill (Skill tool), once, for glossary placement. Use [doc-sections-standards](../skills/doc-sections-standards/SKILL.md) for page targets, Appendix and Executive Summary rules, and glossary terms.
 
 8. The `proof-standards` skill (Skill tool), once, when writing the Proofs trees, using its catalog as the guide.
 
