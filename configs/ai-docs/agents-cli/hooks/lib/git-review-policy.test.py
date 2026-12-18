@@ -35,8 +35,13 @@ def review_policy(monkeypatch):
     return get_review_git_violation
 
 
+def _git_config_value(value):
+    escaped = value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+    return f'"{escaped}"'
+
+
 def _create_review_checkout(
-    path, *, hooks_paths=("/dev/null",), fsmonitors=("false",), origins=(GITHUB_REPO,), includes=(),
+    path, *, hooks_paths=("/dev/null",), fsmonitors=("false",), origins=(GITHUB_REPO,), include_sections=(),
 ):
     environment = {
         **{name: value for name, value in os.environ.items() if not name.startswith("GIT_")},
@@ -44,18 +49,18 @@ def _create_review_checkout(
         "GIT_CONFIG_GLOBAL": os.devnull,
     }
     subprocess.run(["git", "init", "-q", "--template=", str(path)], env=environment, check=True)
-    settings = (
-        ("core.hooksPath", hooks_paths),
-        ("core.fsmonitor", fsmonitors),
-        ("remote.origin.url", origins),
-        *((key, (str(path / "review.gitconfig"),)) for key in includes),
-    )
-    for key, values in settings:
-        for value in values:
-            subprocess.run(
-                ["git", "-C", str(path), "config", "--local", "--add", key, value],
-                env=environment, check=True,
-            )
+    include_path = _git_config_value(str(path / "review.gitconfig"))
+    config_lines = [
+        "[core]",
+        *(f"\thooksPath = {_git_config_value(value)}" for value in hooks_paths),
+        *(f"\tfsmonitor = {_git_config_value(value)}" for value in fsmonitors),
+        '[remote "origin"]',
+        *(f"\turl = {_git_config_value(value)}" for value in origins),
+    ]
+    for section in include_sections:
+        config_lines.extend((f"[{section}]", f"\tpath = {include_path}"))
+    with (path / ".git" / "config").open("a", encoding="utf-8") as config:
+        config.write("\n".join(config_lines) + "\n")
     return str(path)
 
 
@@ -153,8 +158,8 @@ def test_rejects_inspecting_a_directory_git_does_not_recognize_as_a_repository(r
     pytest.param({"origins": ()}, id="no-origin"),
     pytest.param({"origins": (GITHUB_REPO, GITHUB_REPO)}, id="multiple-origin-urls"),
     pytest.param({"origins": (NON_GITHUB_REPO,)}, id="other-host"),
-    pytest.param({"includes": ("include.path",)}, id="config-include"),
-    pytest.param({"includes": ("includeIf.gitdir:/tmp/review/.path",)}, id="conditional-config-include"),
+    pytest.param({"include_sections": ("include",)}, id="config-include"),
+    pytest.param({"include_sections": ('includeIf "gitdir:/tmp/review/"',)}, id="conditional-config-include"),
 ])
 def test_requires_local_configuration_that_isolates_the_review_checkout(review_policy, review_checkout, settings):
     directory = review_checkout(**settings)
