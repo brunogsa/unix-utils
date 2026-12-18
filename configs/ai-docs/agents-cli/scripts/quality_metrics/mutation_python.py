@@ -78,6 +78,7 @@ class MutmutTools(NamedTuple):
     run: Callable = run_until
     clock: Callable = time.monotonic
     read: Callable = run_until
+    combine: Callable | None = None
 
 
 def module_name(path):

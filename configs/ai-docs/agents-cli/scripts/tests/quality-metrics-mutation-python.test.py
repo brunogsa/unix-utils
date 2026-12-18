@@ -5,6 +5,7 @@ plus an ask when mutmut cannot run at all.
 """
 
 import json
+import subprocess
 import sys
 import time
 from configparser import ConfigParser
@@ -32,7 +33,7 @@ from quality_metrics.mutation_python import (
     measure_python_mutation,
     run_mutmut_batch,
 )
-from quality_metrics.mutation_workload import MUTMUT_COMMAND
+from quality_metrics.mutation_workload import MUTMUT_COMMAND, MUTMUT_FORECAST
 from quality_metrics.tools import ToolError
 
 PRICE_SOURCE = """def discount(total):
@@ -254,14 +255,27 @@ def test_large_total():
         run_mutmut_batch(str(tree), "pkg/mod.py", [(2, 2)], time.monotonic() + FIVE_MINUTES, tools)
         assert commands[0][-1:] == ["pkg.mod.x_first__mutmut_*"]
 
-    def test_measures_a_tree_that_declares_no_mutmut_config(self, tmp_path):
+    def test_should_read_real_mutation_outcomes_in_the_same_launch(self, tmp_path, monkeypatch):
         tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE})
+        launches = []
+        start_process = subprocess.Popen
+
+        def record_launch(command, **kwargs):
+            if command[:len(MUTMUT_COMMAND) - 1] == MUTMUT_COMMAND[:-1]:
+                launches.append(command)
+            return start_process(command, **kwargs)
+
+        monkeypatch.setattr(subprocess, "Popen", record_launch)
 
         result = measure_python_mutation(str(tree), {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES)
 
         assert (result["mutation_summary"], result["asks"]) == (
             {"killed": 2, "survived": 2, "not_run_ranges": 0}, [],
         )
+        mutation_and_readback_launches = [
+            command for command in launches if str(MUTMUT_FORECAST) not in command
+        ]
+        assert len(mutation_and_readback_launches) == 1, mutation_and_readback_launches
 
     # With xdist workers mutmut records no test per mutant, so
     # it stops early and every mutant reads "not checked".
@@ -582,6 +596,38 @@ class TestDeadlineKill:
         assert batch.survivors == [record("pkg/mod.py", 2, "return value - 1")]
         assert batch.not_run == [(5, 5)]
         assert batch.is_deadline_hit
+
+    def test_should_recover_saved_native_rows_once_when_the_combined_launch_times_out(self, tmp_path):
+        tree = write_tree(tmp_path, {"mod.py": MODULE_SOURCE}, WEAK_TEST)
+        deadline = time.monotonic() + FIVE_MINUTES
+        diff = show_text("pkg.mod.x_first__mutmut_1", "survived", "return value + 1", "return value - 1")
+        saved_rows = "\n".join([
+            json.dumps(["x_first", "survived", diff]),
+            json.dumps(["x_first", None, None]),
+            "",
+        ])
+        launches = []
+
+        def timed_out(command, cutoff, cwd, env):
+            launches.append(("mutation", cutoff))
+            return DeadlineResult(killed=True, stdout=saved_rows)
+
+        def timed_out_separate_run(command, cutoff, cwd, env):
+            launches.append(("standalone mutation", cutoff))
+            return DeadlineResult(killed=True)
+
+        def read_saved_rows(command, cutoff, cwd, env):
+            launches.append(("readback", cutoff))
+            return DeadlineResult(killed=False, returncode=0, stdout=saved_rows)
+
+        tools = MutmutTools(run=timed_out_separate_run, read=read_saved_rows, combine=timed_out)
+        batch = run_mutmut_batch(str(tree), "pkg/mod.py", [(2, 2), (5, 5)], deadline, tools)
+
+        assert batch.survivors == [record("pkg/mod.py", 2, "return value - 1")]
+        assert batch.not_run == [(5, 5)]
+        assert batch.is_deadline_hit
+        assert [operation for operation, _cutoff in launches] == ["mutation", "readback"]
+        assert launches[0][1] < launches[1][1] == deadline
 
     def test_keeps_completed_readback_if_the_reader_fails_after_mutmut_timed_out(self, tmp_path):
         tree = write_tree(tmp_path, {"mod.py": MODULE_SOURCE}, WEAK_TEST)
