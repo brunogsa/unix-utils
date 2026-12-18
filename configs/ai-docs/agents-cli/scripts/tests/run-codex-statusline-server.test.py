@@ -203,6 +203,48 @@ def load_server_module():
     return module
 
 
+def scratchpad_imported_by(script):
+    run = subprocess.run(
+        [sys.executable, "-I", "-c", (
+            "import runpy, sys; from pathlib import Path; "
+            "script = Path(sys.argv[1]); sys.path.insert(0, str(script.parent)); "
+            "runpy.run_path(str(script), run_name='run-codex-statusline-server'); "
+            "print(sys.modules['codex_scratchpad'].__file__)"
+        ), str(script)],
+        capture_output=True, text=True, check=False, timeout=10,
+    )
+    assert run.returncode == 0, run.stderr
+    return Path(run.stdout.strip()).resolve()
+
+
+def test_should_prefer_scratchpad_next_to_the_mirrored_statusline_script(tmp_path):
+    source = CLI_SCRIPT.resolve().parent
+    checkout = tmp_path / "scripts"
+    sandbox = checkout / "mutants"
+    sandbox.mkdir(parents=True)
+    (tmp_path / "hooks").symlink_to(source.parent / "hooks", target_is_directory=True)
+    server = checkout / CLI_SCRIPT.name
+    shutil.copyfile(CLI_SCRIPT, server)
+    for name in ("codex_subagents.py", "codex_pricing.py", "codex_tasklist.py", "statusline_tier"):
+        original = source / name
+        for directory in (checkout, sandbox):
+            (directory / name).symlink_to(original, target_is_directory=original.is_dir())
+
+    for directory in (checkout, sandbox):
+        shutil.copyfile(source / "codex_scratchpad.py", directory / "codex_scratchpad.py")
+    mirrored = sandbox / server.name
+    mirrored.symlink_to(server)
+
+    assert scratchpad_imported_by(mirrored) == (sandbox / "codex_scratchpad.py").resolve()
+
+
+def test_should_load_checkout_siblings_for_an_installed_statusline_symlink(tmp_path):
+    installed = tmp_path / CLI_SCRIPT.name
+    installed.symlink_to(CLI_SCRIPT)
+
+    assert scratchpad_imported_by(installed) == CLI_SCRIPT.with_name("codex_scratchpad.py").resolve()
+
+
 def write_rollout(sessions_root, thread_id, start_iso, *, day_dir=None):
     """A rollout file named the way Codex names it.
 
