@@ -240,7 +240,11 @@ class IndentedBlock(SimpleNamespace):
     pass
 
 
-def test_keeps_all_selected_variants_and_one_per_unselected_owner(monkeypatch):
+@pytest.mark.parametrize("selected_owner, expected_labels", [
+    pytest.param("checkout.Retail.total", ["total-1", "tax-1", "retail-1", "retail-2"], id="class-method"),
+    pytest.param("checkout.total", ["total-1", "tax-1", "retail-1", "total-2"], id="free-function"),
+])
+def test_keeps_all_selected_variants_and_one_per_unselected_owner(monkeypatch, selected_owner, expected_labels):
     total = FunctionDef("total")
     retail_total = FunctionDef("total")
     tax = FunctionDef("tax")
@@ -263,7 +267,7 @@ def test_keeps_all_selected_variants_and_one_per_unselected_owner(monkeypatch):
         get_mutant_name=lambda path, name: f"{path.stem}.{name}",
     ))
 
-    install_owner_filter({"checkout.Retail.total"})
+    install_owner_filter({selected_owner})
     filename = "shop/checkout.py"
     source = "def total():\n    return 10\n"
     covered_lines = {2}
@@ -272,7 +276,7 @@ def test_keeps_all_selected_variants_and_one_per_unselected_owner(monkeypatch):
         filename, source, covered_lines, no_mutation_lines,
     )
 
-    assert [variant.label for variant in kept] == ["total-1", "tax-1", "retail-1", "retail-2"]
+    assert [variant.label for variant in kept] == expected_labels
     assert (result_module, classes, functions) == (module, ignored_classes, ignored_functions)
     create_mutations.assert_called_once_with(filename, source, covered_lines, no_mutation_lines)
 
