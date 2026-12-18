@@ -283,14 +283,19 @@ class TestCellCalls:
         assert result.returncode == 0, result.stderr
         assert find_cell_row(result.stdout, "widget", "important")["call"] == BOTTOM_UP
 
-    def test_calls_the_mode_whose_readers_answered_more_questions_correctly_the_accuracy_winner(
-            self, tmp_path, environment):
-        top_down_run = mode_run(
-            {"coverage": 2, "loyalty": 2, "important": 1}, comprehension=(8, 9), tokens=(70000, 70000),
-        )
-        bottom_up_run = mode_run(
-            {"coverage": 2, "loyalty": 2, "important": 1}, comprehension=(5, 9), tokens=(40000, 40000),
-        )
+    @staticmethod
+    @pytest.mark.parametrize("top_down_inputs, bottom_up_inputs, winner", [
+        pytest.param(((8, 9), (70000, 70000)), ((5, 9), (40000, 40000)), TOP_DOWN,
+                     id="more-correct-answers-despite-more-tokens"),
+        pytest.param(((7, 9), (60000, 62000)), ((7, 9), (41000, 39000)), BOTTOM_UP,
+                     id="fewer-tokens-at-equal-accuracy"),
+    ])
+    def test_calls_the_accuracy_winner(tmp_path, environment, top_down_inputs, bottom_up_inputs, winner):
+        review_scores = {"coverage": 2, "loyalty": 2, "important": 1}
+        top_down_accuracy, top_down_tokens = top_down_inputs
+        bottom_up_accuracy, bottom_up_tokens = bottom_up_inputs
+        top_down_run = mode_run(review_scores, comprehension=top_down_accuracy, tokens=top_down_tokens)
+        bottom_up_run = mode_run(review_scores, comprehension=bottom_up_accuracy, tokens=bottom_up_tokens)
         packs = write_packs(tmp_path, {
             "widget": repeat_runs(top_down_run, bottom_up_run, PILOT_RUNS),
             "one-pr-flow": repeat_runs(EVEN_RUN, EVEN_RUN, PILOT_RUNS),
@@ -299,25 +304,7 @@ class TestCellCalls:
         result = run_table(environment, "pilot", packs)
 
         assert result.returncode == 0, result.stderr
-        assert find_cell_row(result.stdout, "widget", "accuracy")["call"] == TOP_DOWN
-
-    def test_calls_the_mode_whose_readers_spent_fewer_tokens_the_accuracy_winner_when_accuracy_ties(
-            self, tmp_path, environment):
-        top_down_run = mode_run(
-            {"coverage": 2, "loyalty": 2, "important": 1}, comprehension=(7, 9), tokens=(60000, 62000),
-        )
-        bottom_up_run = mode_run(
-            {"coverage": 2, "loyalty": 2, "important": 1}, comprehension=(7, 9), tokens=(41000, 39000),
-        )
-        packs = write_packs(tmp_path, {
-            "widget": repeat_runs(top_down_run, bottom_up_run, PILOT_RUNS),
-            "one-pr-flow": repeat_runs(EVEN_RUN, EVEN_RUN, PILOT_RUNS),
-        })
-
-        result = run_table(environment, "pilot", packs)
-
-        assert result.returncode == 0, result.stderr
-        assert find_cell_row(result.stdout, "widget", "accuracy")["call"] == BOTTOM_UP
+        assert find_cell_row(result.stdout, "widget", "accuracy")["call"] == winner
 
 
 BOTTOM_UP_BETTER = mode_run({"coverage": 3, "loyalty": 3, "important": 0}, comprehension=(8, 9))

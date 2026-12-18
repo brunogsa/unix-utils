@@ -184,6 +184,18 @@ class TestFindingCounts:
 
 
 class TestRefusals:
+    @staticmethod
+    def assert_score_file_rejected(tmp_path, environment, score_file, named_line, **pack_contents):
+        pack = write_pack(tmp_path, **pack_contents)
+        verdict = write_verdict(tmp_path, "verdict.md", VERDICT_WITH_NO_FINDINGS)
+
+        result = run_record(pack, environment, verdict, verdict)
+
+        assert result.returncode != 0
+        assert score_file in result.stderr
+        assert named_line in result.stderr
+        assert not (pack / "scores.json").exists()
+
     @pytest.mark.parametrize("scores_text, named_line", [
         pytest.param("## Scores\nX coverage: 2\nX loyalty: 3\nY coverage: 1\n", "Y loyalty", id="missing"),
         pytest.param("## Scores\nX coverage: 2\nX loyalty: 3\nY coverage: 1\nY loyalty: 2\nX loyalty: 1\n",
@@ -193,15 +205,7 @@ class TestRefusals:
     ])
     def test_refuses_a_spec_judge_score_line_that_is_missing_repeated_or_outside_zero_to_three(
             self, tmp_path, environment, scores_text, named_line):
-        pack = write_pack(tmp_path, scores_text=scores_text)
-        verdict = write_verdict(tmp_path, "verdict.md", VERDICT_WITH_NO_FINDINGS)
-
-        result = run_record(pack, environment, verdict, verdict)
-
-        assert result.returncode != 0
-        assert "scores.md" in result.stderr
-        assert named_line in result.stderr
-        assert not (pack / "scores.json").exists()
+        self.assert_score_file_rejected(tmp_path, environment, "scores.md", named_line, scores_text=scores_text)
 
     @pytest.mark.parametrize("comprehension_text, named_line", [
         pytest.param("## Accuracy\nX: 7/9\n", "Y:", id="missing"),
@@ -210,15 +214,9 @@ class TestRefusals:
     ])
     def test_refuses_a_comprehension_accuracy_line_that_is_missing_exceeds_its_total_or_has_no_questions(
             self, tmp_path, environment, comprehension_text, named_line):
-        pack = write_pack(tmp_path, comprehension_text=comprehension_text)
-        verdict = write_verdict(tmp_path, "verdict.md", VERDICT_WITH_NO_FINDINGS)
-
-        result = run_record(pack, environment, verdict, verdict)
-
-        assert result.returncode != 0
-        assert "comprehension.md" in result.stderr
-        assert named_line in result.stderr
-        assert not (pack / "scores.json").exists()
+        self.assert_score_file_rejected(
+            tmp_path, environment, "comprehension.md", named_line, comprehension_text=comprehension_text
+        )
 
     def test_refuses_a_verdict_file_with_no_findings_section(self, tmp_path, environment):
         pack = write_pack(tmp_path)
