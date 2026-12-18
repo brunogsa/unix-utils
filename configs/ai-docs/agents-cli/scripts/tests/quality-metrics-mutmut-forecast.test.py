@@ -259,6 +259,45 @@ def variants_by_owner(names):
     return variants
 
 
+def test_mutmut_can_decode_variant_ids_for_mutation_collector_helpers(tmp_path):
+    probe = """
+import ast
+import json
+import sys
+from pathlib import Path
+
+from mutmut.mutation.trampoline_templates import mangle_function_name
+from mutmut.utils.format_utils import get_mutant_name, orig_function_and_class_names_from_key
+
+scripts = Path(sys.argv[1])
+separator = sys.argv[2]
+failures = {}
+for relative in ("quality_metrics/mutation_python.py", "quality_metrics/python_test_selection.py"):
+    path = Path(relative)
+    source = ast.parse((scripts / path).read_text(encoding="utf-8"))
+    for node in source.body:
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        mangled = mangle_function_name(name=node.name, class_name=None)
+        key = get_mutant_name(path, f"{mangled}{separator}1")
+        try:
+            actual = orig_function_and_class_names_from_key(key)
+        except AssertionError as error:
+            failures[key] = f"invalid function name: {error}"
+            continue
+        if actual != (node.name, None):
+            failures[key] = f"decoded as {actual!r}, expected {(node.name, None)!r}"
+print(json.dumps(failures))
+"""
+    result = subprocess.run(
+        [*MUTMUT_COMMAND[:-1], "python", "-c", probe, str(MUTMUT_FORECAST.parent.parent), MUTMUT_VARIANT_SEPARATOR],
+        cwd=tmp_path, capture_output=True, text=True, timeout=60, check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == {}
+
+
 @pytest.mark.parametrize("wildcard", [False, True], ids=["exact-method", "wildcard"])
 def test_limits_unselected_variants_for_exact_selection(native_checkout, wildcard):
     selected = "xǁRetailǁtotal"
