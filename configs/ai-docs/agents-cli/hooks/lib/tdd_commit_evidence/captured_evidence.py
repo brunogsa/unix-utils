@@ -125,6 +125,9 @@ def get_vouched_red_logs(
     # tdd-red-verifier, whose stamp this run's transcript lacks.
     if cwd is None:
         return {}
+    red_entries = get_unstamped_red_entries(evidence_path, records)
+    if not red_entries:
+        return {}
     directory = get_directory_named_by_every_step(command)
     repo = str(Path(cwd, directory or "."))
     history = run_git(
@@ -132,7 +135,7 @@ def get_vouched_red_logs(
     )
     stored_pins = red_proof.read_trusted_red_pins_or_empty()
     return red_proof.get_vouched_red_logs(
-        red_entries=get_unstamped_red_entries(evidence_path, records),
+        red_entries=red_entries,
         red_commits=red_proof.get_red_commits(history.stdout if history is not None and history.returncode == 0 else ""),
         is_test_path=lambda path: is_test_path(path, repo),
         is_trusted_pin=lambda digest, log_path: (
