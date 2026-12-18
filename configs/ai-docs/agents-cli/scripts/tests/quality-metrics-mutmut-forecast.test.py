@@ -1,5 +1,6 @@
 import ast
 import json
+import multiprocessing
 import subprocess
 import sys
 from collections import defaultdict
@@ -13,7 +14,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from quality_metrics.mutmut_forecast import exact_owners, install_owner_filter, main
+from quality_metrics.mutmut_forecast import (
+    collect_selected_mutants, exact_owners, generate_mutants, install_owner_filter, main,
+)
 from quality_metrics.mutation_workload import (
     FORECAST_LAUNCHER, MUTMUT_COMMAND, MUTMUT_FORECAST, MUTMUT_VARIANT_SEPARATOR,
 )
@@ -242,7 +245,7 @@ def test_keeps_all_selected_variants_and_one_per_unselected_owner(monkeypatch):
     retail_total = FunctionDef("total")
     tax = FunctionDef("tax")
     retail = ClassDef(name=SimpleNamespace(value="Retail"), body=IndentedBlock(body=[retail_total, object()]))
-    module = SimpleNamespace(body=[total, retail, tax, FunctionDef("unchanged"), object()])
+    module = SimpleNamespace(body=[object(), FunctionDef("unchanged"), total, retail, tax])
     variants = [
         SimpleNamespace(contained_by_top_level_function=owner, label=label)
         for owner, label in [(total, "total-1"), (tax, "tax-1"), (retail_total, "retail-1"),
@@ -260,12 +263,145 @@ def test_keeps_all_selected_variants_and_one_per_unselected_owner(monkeypatch):
         get_mutant_name=lambda path, name: f"{path.stem}.{name}",
     ))
 
-    install_owner_filter({"checkout.total", "checkout.Retail.total"})
-    result_module, kept, classes, functions = file_mutation.create_mutations("shop/checkout.py")
+    install_owner_filter({"checkout.Retail.total"})
+    filename = "shop/checkout.py"
+    source = "def total():\n    return 10\n"
+    covered_lines = {2}
+    no_mutation_lines = {1}
+    result_module, kept, classes, functions = file_mutation.create_mutations(
+        filename, source, covered_lines, no_mutation_lines,
+    )
 
-    assert [variant.label for variant in kept] == ["total-1", "tax-1", "retail-1", "total-2", "retail-2"]
+    assert [variant.label for variant in kept] == ["total-1", "tax-1", "retail-1", "retail-2"]
     assert (result_module, classes, functions) == (module, ignored_classes, ignored_functions)
-    create_mutations.assert_called_once_with("shop/checkout.py")
+    create_mutations.assert_called_once_with(filename, source, covered_lines, no_mutation_lines)
+
+
+@pytest.fixture
+def fork_pool(monkeypatch):
+    pool = Mock()
+    get_context = Mock(return_value=SimpleNamespace(Pool=pool))
+    monkeypatch.setattr(multiprocessing, "get_context", get_context)
+    return get_context, pool
+
+
+def test_restores_vendor_pool_when_filtered_generation_fails(monkeypatch, tmp_path, fork_pool):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(multiprocessing, "get_all_start_methods", lambda: ["spawn", "fork"])
+    get_context, pool = fork_pool
+    original_pool = Mock()
+    vendor = SimpleNamespace(Pool=original_pool)
+    owners = {"shop.checkout.x_total"}
+
+    def fail_after_starting_pool(**options):
+        assert options == {"max_children": 1}
+        vendor.Pool()
+        raise RuntimeError("generation failed")
+
+    vendor.create_mutants = fail_after_starting_pool
+    with pytest.raises(RuntimeError, match="generation failed"):
+        generate_mutants(vendor, owners)
+
+    get_context.assert_called_once_with("fork")
+    pool.assert_called_once_with(initializer=install_owner_filter, initargs=(owners,))
+    assert vendor.Pool is original_pool
+    original_pool.assert_not_called()
+
+
+@pytest.mark.parametrize("has_stats_cache", [True, False], ids=["cached-stats", "fork-unavailable"])
+def test_uses_original_vendor_pool_with_cached_stats_or_without_fork(
+    monkeypatch, tmp_path, fork_pool, has_stats_cache,
+):
+    monkeypatch.chdir(tmp_path)
+    if has_stats_cache:
+        cache_path = tmp_path / "mutants" / "mutmut-stats.json"
+        cache_path.parent.mkdir()
+        cache_path.write_text("{}", encoding="utf-8")
+    methods = ["spawn", "fork"] if has_stats_cache else ["spawn"]
+    monkeypatch.setattr(multiprocessing, "get_all_start_methods", lambda: methods)
+    get_context, pool = fork_pool
+    original_pool = Mock()
+    vendor = SimpleNamespace(Pool=original_pool)
+    vendor.create_mutants = Mock(side_effect=lambda **options: vendor.Pool())
+
+    generate_mutants(vendor, {"shop.checkout.x_total"})
+
+    vendor.create_mutants.assert_called_once_with(max_children=1)
+    original_pool.assert_called_once_with()
+    assert vendor.Pool is original_pool
+    get_context.assert_not_called()
+    pool.assert_not_called()
+
+
+@pytest.mark.parametrize("cache_scope", [
+    pytest.param("disposable_archive", id="disposable-archive"),
+    pytest.param(None, id="regular-checkout"),
+])
+def test_forecasts_sorted_variants_and_filters_generation_only_in_disposable_archives(
+    mutmut_inventory, monkeypatch, capsys, fork_pool, cache_scope,
+):
+    diff_api = mutmut_inventory(mutant_ids=[], tests_by_function={}, duration_by_test={})
+    diff_api.get_diff_for_mutant = Mock(return_value="")
+    monkeypatch.setattr(multiprocessing, "get_all_start_methods", lambda: ["spawn", "fork"])
+    get_context, pool = fork_pool
+    vendor = sys.modules["mutmut.__main__"]
+    original_pool = Mock()
+    vendor.Pool = original_pool
+    vendor.create_mutants = Mock(side_effect=lambda **options: vendor.Pool())
+    vendor.set_mutant_under_test = Mock()
+
+    def copy_sources():
+        vendor.set_mutant_under_test.assert_called_once_with("mutant_generation")
+        assert [entry.name for entry in Path.cwd().iterdir()] == ["mutants"]
+
+    vendor.copy_src_dir = copy_sources
+    runner = object()
+    vendor.get_mutant_runner = Mock(return_value=runner)
+    vendor.collect_or_load_stats = Mock()
+    checkout = SimpleNamespace(path=Path("shop/checkout.py"))
+    pricing = SimpleNamespace(path=Path("shop/pricing.py"))
+    files = {data.path.as_posix(): data for data in [checkout, pricing]}
+    first_owner = "shop.checkout.x_total"
+    second_owner = "shop.pricing.x_tax"
+    patterns = [f"{first_owner}__mutmut_*", f"{second_owner}__mutmut_*"]
+    first_mutant = f"{first_owner}__mutmut_1"
+    second_mutant = f"{second_owner}__mutmut_1"
+    vendor.collect_source_file_mutation_data = Mock(return_value=(
+        [(pricing, second_mutant, None), (checkout, first_mutant, None)], files,
+    ))
+    vendor._check_test_to_mutant_associations = Mock()
+
+    assert main(patterns, cache_scope=cache_scope) == 0
+
+    assert json.loads(capsys.readouterr().out) == [
+        {"mutant": first_mutant, "path": "shop/checkout.py", "test_seconds": None, "diff": ""},
+        {"mutant": second_mutant, "path": "shop/pricing.py", "test_seconds": None, "diff": ""},
+    ]
+    vendor.create_mutants.assert_called_once_with(max_children=1)
+    vendor.collect_or_load_stats.assert_called_once_with(runner, apply_config_invalidation=True)
+    vendor.collect_source_file_mutation_data.assert_called_once_with(mutant_names=patterns)
+    vendor._check_test_to_mutant_associations.assert_called_once_with(files)
+    vendor.set_mutant_under_test.assert_called_with("")
+    assert vendor.Pool is original_pool
+    if cache_scope is None:
+        original_pool.assert_called_once_with()
+        get_context.assert_not_called()
+    else:
+        original_pool.assert_not_called()
+        get_context.assert_called_once_with("fork")
+        pool.assert_called_once_with(initializer=install_owner_filter, initargs=({first_owner, second_owner},))
+
+
+def test_clears_generation_marker_when_source_copy_fails(mutmut_inventory):
+    mutmut_inventory(mutant_ids=[], tests_by_function={}, duration_by_test={})
+    vendor = sys.modules["mutmut.__main__"]
+    vendor.set_mutant_under_test = Mock()
+    vendor.copy_src_dir = Mock(side_effect=RuntimeError("copy failed"))
+
+    with pytest.raises(RuntimeError, match="copy failed"):
+        collect_selected_mutants(vendor, ["shop.checkout.x_total__mutmut_*"])
+
+    vendor.set_mutant_under_test.assert_called_with("")
 
 
 @pytest.fixture
