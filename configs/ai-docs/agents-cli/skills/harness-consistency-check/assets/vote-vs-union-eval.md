@@ -2,6 +2,56 @@
 
 This file records the eval that removed the 2/3 majority vote from the consistency check's shard orchestrator. Nothing in the skill links here; it exists so a later reader can find the method, numbers and reasoning without the original session. The defect table and full tallies live in [vote-vs-union-eval-data.md](vote-vs-union-eval-data.md).
 
+## Executive summary
+
+- The 2/3 vote was dropped. It found 48% of the planted defects, against 76% for the union of the same 3 samples, and it filtered out no subjective findings.
+
+- Its replacement keeps all 3 samples, reports the union of their findings, and lets one fresh judge rule on each finding in `--auto` mode.
+
+- Most misses came from samples that skipped a file holding one side of a contradiction.
+
+- So agreement between samples measured how much their reads overlapped, not whether a finding was true.
+
+- Round 3 added a read receipt, which caught 3 partial reads and forced full reads on retry.
+
+- Union recall did not rise with full reads: 15 of 24 run chances, against 18 of 24 before.
+
+- So full reads fix coverage, not recall. 4 planted defects were missed in every round 3 run, including by samples that read every file.
+
+- Open point: the read receipt is self-reported, and the orchestrator retypes it before the check.
+
+- Checking it against the Read calls in each sample's session log would make it tamper-proof, but only in Claude Code.
+
+## Glossary
+
+- **Shard:** one slice of the repo the consistency check audits on its own, usually one skill's files plus AGENTS.md.
+
+- **Orchestrator:** a `consistency-shard-orchestrator` run. It dispatches 3 samples on one shard and merges their reports.
+
+- **Sample (child):** one `consistency-ensemble-child` run, which reads the shard and files its findings independently of the other 2.
+
+- **BLOCKING / ADVISORY:** a sample's severity for a finding. Only BLOCKING findings were scored.
+
+- **Vote:** keep a finding only if at least 2 of a run's 3 samples filed it.
+
+- **Union:** keep a finding if any of a run's 3 samples filed it.
+
+- **Planted defect (S1 to S10):** a contradiction edited into the eval copy on purpose, with an answer key kept outside the copy. S11 was a real defect already in the repo.
+
+- **Run chance:** one planted defect in one orchestrator run that could have found it. Each shard ran twice (s1 and s2), so a defect counts 2 chances.
+
+- **Sample chance:** the same, counted per sample, so 3 per run.
+
+- **Recall:** the share of chances in which the defect was found.
+
+- **Control shard:** `claude-md`, which got no planted defect, so any BLOCKING finding there counted as a false finding.
+
+- **REAL / SUBJECTIVE / FALSE:** the judge's labels for a finding that matched no planted defect, defined under Judge below.
+
+- **`verify-quote.py`:** the script that checks a finding's quotes appear word for word in the cited files.
+
+- **Read receipt:** one `[READ] <path>` line per file a sample read in full. `check-read-receipt.py` compares those lines with the shard's file list and reports any file missing.
+
 ## Question and decision
 
 The eval ran in December 2026. It asked: does the 2/3 majority vote in `consistency-shard-orchestrator` lower subjective and false BLOCKING findings enough to pay for 3 `consistency-ensemble-child` samples per shard?
