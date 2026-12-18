@@ -77,6 +77,8 @@ cloud-deploy/
 
 See [`references/eval-workflow.md`](references/eval-workflow.md) for the full run/grade/improve process.
 
+See [`references/ab-eval.md`](references/ab-eval.md) before designing or running an A/B eval of a skill or agent variant.
+
 ## Before editing a skill
 
 - [Instruction] Load `personal-environment` before editing any skill file.
