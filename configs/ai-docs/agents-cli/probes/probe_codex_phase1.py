@@ -389,6 +389,7 @@ def test_should_show_status_details_in_the_hud_with_progress_to_the_shared_compa
     limit = statusline_server.read_system_compaction_limit()
     assert limit is not None, "shared Codex config has no compaction limit"
     displayed_tokens = parse_ctx_tokens(f"Ctx {footer['ctx_tokens']}")
+    assert displayed_tokens is not None, f"unparseable HUD token count: {footer['ctx_tokens']!r}"
     expected_progress = 100 * displayed_tokens / limit
     assert footer["ctx_percent"] == pytest.approx(expected_progress, abs=1)
 

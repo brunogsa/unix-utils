@@ -123,7 +123,9 @@ def codex_tasklist(arguments, *, parser):
     if durable is None:
         parser.error("expected a Codex session ID")
     if arguments.tasks_root is not None:
-        source = scratchpad_path(arguments.session_id, arguments.tasks_root) / TASKLIST_FILENAME
+        scratchpad = scratchpad_path(arguments.session_id, arguments.tasks_root)
+        assert scratchpad is not None
+        source = scratchpad / TASKLIST_FILENAME
         return source, read_text(source) if source.is_file() else None
     try:
         source, contents = read_session_tasklist(durable, scratchpad=scratchpad_path(arguments.session_id))

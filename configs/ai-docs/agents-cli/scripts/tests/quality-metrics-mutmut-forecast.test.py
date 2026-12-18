@@ -297,6 +297,7 @@ def test_sends_vendor_diagnostics_to_stderr_and_restores_stdout(
             raise copy_error
 
     vendor = sys.modules["mutmut.__main__"]
+    assert isinstance(vendor, SimpleNamespace)
     vendor.copy_src_dir = copy_sources
     if copy_error is None:
         assert main(["shop.checkout.x_total__mutmut_*"]) == 0
@@ -453,6 +454,7 @@ def test_forecasts_sorted_variants_and_filters_generation_only_in_disposable_arc
     monkeypatch.setattr(multiprocessing, "get_all_start_methods", lambda: ["spawn", "fork"])
     get_context, pool = fork_pool
     vendor = sys.modules["mutmut.__main__"]
+    assert isinstance(vendor, SimpleNamespace)
     original_pool = Mock()
     vendor.Pool = original_pool
     vendor.create_mutants = Mock(side_effect=lambda **options: vendor.Pool())
@@ -503,6 +505,7 @@ def test_forecasts_sorted_variants_and_filters_generation_only_in_disposable_arc
 def test_clears_generation_marker_when_source_copy_fails(mutmut_inventory):
     mutmut_inventory(mutant_ids=[], tests_by_function={}, duration_by_test={})
     vendor = sys.modules["mutmut.__main__"]
+    assert isinstance(vendor, SimpleNamespace)
     vendor.set_mutant_under_test = Mock()
     vendor.copy_src_dir = Mock(side_effect=RuntimeError("copy failed"))
 

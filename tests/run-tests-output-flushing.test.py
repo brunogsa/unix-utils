@@ -12,9 +12,13 @@ RUNNER_NAME = "run-tests.py"
 class FlushRecordingStream(io.StringIO):
     def __init__(self):
         super().__init__()
-        self.buffer = io.BytesIO()
+        self._buffer = io.BytesIO()
         self.flushed_chunks = []
         self.flushed_offset = 0
+
+    @property
+    def buffer(self) -> io.BytesIO:
+        return self._buffer
 
     def flush(self):
         pending_text = self.getvalue()
@@ -53,12 +57,13 @@ class TestOutputFlushing:
         assert stderr.flushed_chunks == [f"run-tests.py: {missing_suite}: no such file\n"]
 
     @pytest.mark.parametrize(
-        "passed, log, status",
-        [(True, b"1 passed in 0.03s\n", "PASS"), (False, b"1 failed in 0.04s\n", "FAIL")],
+        "pytest_result, status",
+        [((True, b"1 passed in 0.03s\n"), "PASS"), ((False, b"1 failed in 0.04s\n"), "FAIL")],
     )
     def test_should_flush_the_pytest_status_before_printing_the_report(
-        self, runner, monkeypatch, passed, log, status
+        self, runner, monkeypatch, pytest_result, status
     ):
+        passed, log = pytest_result
         chunks = reported_stdout_chunks(runner, monkeypatch, passed, log)
 
         assert chunks[:1] == [f"{status}  pytest\n"]
