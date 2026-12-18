@@ -129,7 +129,7 @@ flowchart TB
 flowchart TB
     n1["design-docs"]
     n2["plan-standards"]
-    n3["glossary-standards"]
+    n3["doc-sections-standards"]
     n4["task-breakdown"]
     n5["check-spec-and-plan"]
     n6["mermaid-diagrams"]
@@ -183,7 +183,7 @@ flowchart TB
     n5["check-spec-and-plan"]
     n6["spec-standards"]
     n7["design-docs"]
-    n8["glossary-standards"]
+    n8["doc-sections-standards"]
     n9["proof-standards"]
     n10["code-standards"]
     n11["test-standards"]
@@ -222,7 +222,7 @@ flowchart TB
     n7["code-standards"]
     n8["test-standards"]
     n9["design-docs"]
-    n10["glossary-standards"]
+    n10["doc-sections-standards"]
     n11["proof-standards"]
     n12["task-breakdown"]
     n13["check-doc-format"]
@@ -467,7 +467,7 @@ flowchart TB
     n6["pending-pr-review"]
     n7["proof-review"]
     n8["pr-proof-section"]
-    n9["glossary-standards"]
+    n9["doc-sections-standards"]
     n10["create-pr"]
     n1 -->|"Fetch the PR, parent and ticket intent"| n2
     n1 -->|"Rate the pinned diff before choosing proof and reading depth"| n3
@@ -616,7 +616,7 @@ flowchart TB
     n7["rate-change-risk"]
     n8["proof-standards"]
     n9["check-doc-format"]
-    n10["glossary-standards"]
+    n10["doc-sections-standards"]
     n11["doc-standards"]
     n1 -->|"Explain simplifications against a pinned diff"| n2
     n1 -->|"Write the supported simplifications as a verdict"| n3
@@ -975,7 +975,7 @@ flowchart TB
     n3["check-doc-format"]
     n4["doc-standards"]
     n5["mermaid-diagrams"]
-    n6["glossary-standards"]
+    n6["doc-sections-standards"]
     n7["docs-review"]
     n8["design-docs"]
     n1 -->|"Publish Markdown when the chosen format is Google Docs"| n2
@@ -1104,7 +1104,7 @@ flowchart TB
 ```mermaid
 flowchart TB
     n1["skill-standards"]
-    n2["glossary-standards"]
+    n2["doc-sections-standards"]
     n3["check-doc-format"]
     n4["mermaid-diagrams"]
     n5["harness-perf-check"]

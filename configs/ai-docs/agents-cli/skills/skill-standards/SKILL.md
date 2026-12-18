@@ -92,7 +92,7 @@ See [`references/ab-eval.md`](references/ab-eval.md) before designing or running
 - [Instruction] Name a callable skill for the result or effect its caller requests.
   - [Why] A caller chooses from names before it reads implementations.
 
-  - [Example] `read-plan-tasks` returns tasks from a plan. `glossary-standards` supplies a reference convention.
+  - [Example] `read-plan-tasks` returns tasks from a plan. `doc-sections-standards` supplies a reference convention.
 
 - [Instruction] Check a proposed name alongside the existing names nearest in meaning.
   - [Why] Two names can each read clearly alone and still send a caller to the wrong skill.
@@ -113,7 +113,7 @@ Use `--show-data` to inspect historical and fixture references separately. Revie
 - [Instruction] CRITICAL: Call another skill only through its public entry point.
   - [Why] A provider can reorganize its implementation when every caller depends only on its public contract.
 
-  - [Example] Invoke `glossary-standards` by name or link to its root `SKILL.md`. The provider selects its own files and steps.
+  - [Example] Invoke `doc-sections-standards` by name or link to its root `SKILL.md`. The provider selects its own files and steps.
 
 - [Instruction] Extract an independently needed job into a skill when existing public entry points cannot deliver it.
   - [Why] A caller that only needs validation would otherwise repeat a complete review or reach into its implementation.

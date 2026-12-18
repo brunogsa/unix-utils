@@ -35,7 +35,7 @@ For the writer subagent: the rules the template and the example do not show.
 
 - Label every code link `{file}:{line}` as the template does, even where the example shortens it to `:95`.
 
-- Use [Glossaries](../../glossary-standards/SKILL.md). Italicize terms in non-glossary prose; keep code spans, test titles and Mermaid labels verbatim.
+- Use [Glossaries](../../doc-sections-standards/SKILL.md). Italicize terms in non-glossary prose; keep code spans, test titles and Mermaid labels verbatim.
 
 - Label a line-range link `file:10-20`, pinned with `#L10-L20`.
 

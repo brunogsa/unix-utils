@@ -15,7 +15,7 @@ The file carries an H1 title and a human-facing non-authoritative preamble (SKIL
 
 Follow the preamble with these sections.
 
-1. `## Glossary`. Apply [glossary-standards](../../glossary-standards/SKILL.md). Define terms in context. Prioritize acronyms and flags, modes, or statuses that change decisions. Use `None.` when every term is familiar.
+1. `## Glossary`. Apply [doc-sections-standards](../../doc-sections-standards/SKILL.md). Define terms in context. Prioritize acronyms and flags, modes, or statuses that change decisions. Use `None.` when every term is familiar.
 
 2. `## Flowchart`. Show the skill's control flow in Mermaid. Split at phase boundaries when the diagram would exceed the complexity checks.
 

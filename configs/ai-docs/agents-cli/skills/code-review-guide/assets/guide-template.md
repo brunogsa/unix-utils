@@ -82,7 +82,7 @@ Remove HTML comments. Keep headings and PT-BR sentences verbatim, in order. Fill
 
 **Glossário.** As abstrações do código que o resto do guia usa.
 
-<!-- Terms and order: glossary-standards. Sub-bullet optional. -->
+<!-- Terms and order: doc-sections-standards. Sub-bullet optional. -->
 
 - *{TERM}* (`{CODE_NAME}`, [{FILE}:{LINE}]({BLOB}/{PATH}#L{LINE})): {DEFINITION}
 

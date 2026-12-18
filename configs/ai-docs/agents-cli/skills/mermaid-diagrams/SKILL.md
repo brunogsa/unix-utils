@@ -93,7 +93,7 @@ When `mmdc` reports `Parse error on line N` with a caret:
 
 **CRITICAL** In `flowchart.md` and specs or plans with a glossary, each diagram must be clear with the glossary alone.
 
-Prefer a glossary beside each chart or chart family. Use [Glossaries](../glossary-standards/SKILL.md) to select and order terms. Use plain labels for secondary concepts.
+Prefer a glossary beside each chart or chart family. Use [Glossaries](../doc-sections-standards/SKILL.md) to select and order terms. Use plain labels for secondary concepts.
 
 Read the chart and its glossary with the surrounding prose and pseudo-code hidden to check that each step is clear.
 

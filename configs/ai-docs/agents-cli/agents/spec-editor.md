@@ -25,7 +25,7 @@ The caller gives you:
 
 2. The `design-docs` skill (Skill tool), once, when an edit touches the body's length, the Appendix, the Glossary or the Executive Summary.
 
-   For glossary contents, use [Glossaries](../skills/glossary-standards/SKILL.md).
+   For glossary contents, use [Glossaries](../skills/doc-sections-standards/SKILL.md).
    - Why: it owns those rules, so loading it keeps an edit from undoing them.
 
 3. The `proof-standards` skill (Skill tool), once, when an edit touches a Proofs tree.

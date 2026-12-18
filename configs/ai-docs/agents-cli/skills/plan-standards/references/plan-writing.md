@@ -108,7 +108,7 @@ Name the proof artifact a reviewer opens, such as a test path, evidence section 
 
 ## Glossary
 
-- Write the Glossary before the first diagram. Select and order terms using [glossary-standards](../../glossary-standards/SKILL.md).
+- Write the Glossary before the first diagram. Select and order terms using [doc-sections-standards](../../doc-sections-standards/SKILL.md).
   - Why: the glossary gives the developer the terms needed to read the diagrams.
 
 ## Diagram conventions

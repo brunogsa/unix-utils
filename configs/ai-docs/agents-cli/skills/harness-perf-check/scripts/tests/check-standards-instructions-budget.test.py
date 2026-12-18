@@ -16,7 +16,7 @@ from perf_check_support import (
 MISSING_BUDGET_SECTION = r"^## \*-standards skills with no `instructions-budget`"
 OVER_BUDGET_SECTION = r"^## Skills over their `instructions-budget`"
 EXCLUDED = (
-    "skill-standards agent-standards agents-md-standards glossary-standards"
+    "skill-standards agent-standards agents-md-standards doc-sections-standards"
     " plan-standards spec-standards slack-standards"
 )
 INSTRUCTION_PAIR = (
@@ -126,7 +126,7 @@ def test_specialized_standards_leave_both_totals_and_meet_their_own_budgets(fixt
         "skill-standards": 90,
         "agent-standards": 90,
         "agents-md-standards": 1,
-        "glossary-standards": 4,
+        "doc-sections-standards": 4,
         "plan-standards": 1,
         "spec-standards": 1,
     }
@@ -148,8 +148,8 @@ def test_specialized_standards_leave_both_totals_and_meet_their_own_budgets(fixt
     assert lines_containing(report, "| *-standards [Instruction] total (") == (
         f"| *-standards [Instruction] total (excl. {EXCLUDED}) | 1 | 200 | OK |"
     )
-    assert lines_containing(report, "| glossary-standards [Instruction] count |") == (
-        "| glossary-standards [Instruction] count | 1 | 4 | OK |"
+    assert lines_containing(report, "| doc-sections-standards [Instruction] count |") == (
+        "| doc-sections-standards [Instruction] count | 1 | 4 | OK |"
     )
     assert lines_containing(report, "| plan-standards [Instruction] count |") == (
         "| plan-standards [Instruction] count | 1 | 1 | OK |"

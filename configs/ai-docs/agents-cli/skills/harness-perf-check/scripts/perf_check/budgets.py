@@ -30,7 +30,7 @@ STANDARDS_SUBTOTAL_EXCLUDED = (
     "skill-standards",
     "agent-standards",
     "agents-md-standards",
-    "glossary-standards",
+    "doc-sections-standards",
     "plan-standards",
     "spec-standards",
     "slack-standards",
