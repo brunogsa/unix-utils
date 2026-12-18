@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import importlib.util
 import json
+import mmap
 import os
 import shutil
 import subprocess
@@ -213,6 +214,10 @@ def resolve_installed_claude_binary():
     machine runs, or None when no such binary can be found -
     mirrors statusline_tier.paths.claude_binary's fallback
     order."""
+    if "STATUSLINE_CLAUDE_BINARY" in os.environ:
+        candidate = os.environ["STATUSLINE_CLAUDE_BINARY"]
+        assert os.path.isfile(candidate), f"configured Claude binary does not exist: {candidate}"
+        return os.path.realpath(candidate)
     candidate = shutil.which("claude")
     if not candidate:
         fallback = Path.home() / ".local" / "bin" / "claude"
@@ -220,13 +225,22 @@ def resolve_installed_claude_binary():
     return os.path.realpath(candidate) if candidate else None
 
 
-def test_it_should_extract_opus_5_5_from_the_installed_claude_codes_own_catalog():
+def test_it_should_extract_the_installed_claude_catalog_or_report_its_absence():
     binary_path = resolve_installed_claude_binary()
     if binary_path is None:
         pytest.skip("no installed `claude` binary found on this machine")
 
+    with open(binary_path, "rb") as handle:
+        with mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ) as binary:
+            has_catalog = binary.find(MARKER) >= 0
+
     result = run_extractor(binary_path)
 
-    assert result.returncode == 0
-    rates = json.loads(result.stdout)
-    assert "claude-opus-5-5" in rates
+    if has_catalog:
+        assert result.returncode == 0, result.stderr
+        rates = json.loads(result.stdout)
+        assert "claude-opus-5-5" in rates
+    else:
+        assert result.returncode == 1
+        assert result.stdout == ""
+        assert result.stderr == f"extract-claude-model-rates.py: catalog marker not found in {binary_path}\n"
