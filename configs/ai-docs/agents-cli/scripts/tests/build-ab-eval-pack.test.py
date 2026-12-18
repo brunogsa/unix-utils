@@ -20,7 +20,9 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ab_eval_test_support import git_environment as environment
+import ab_eval_test_support
+
+environment = ab_eval_test_support.git_environment
 
 SCRIPT = Path(__file__).resolve().parent.parent / "build-ab-eval-pack.py"
 TOP_DOWN_BRANCH = "ab/widget-export/top-down/run1"
