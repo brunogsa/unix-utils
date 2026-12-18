@@ -209,7 +209,7 @@ def test_builds_blind_review_copies_from_real_git_branches(pack_builder, tmp_pat
     out = tmp_path / "pack"
     review_dir = tmp_path / "review"
     seed_review_history(repo, [
-        ("main", "base", {}),
+        ("main", "base", {"export.test.py": b"EXPECTED = 'base'\n"}),
         ("top", "export stream", {
             "export.test.py": b"EXPECTED = 'stream'\n", "plan_widget.md": b"tdd-mode: top\n",
         }),
@@ -220,14 +220,16 @@ def test_builds_blind_review_copies_from_real_git_branches(pack_builder, tmp_pat
     ])
     git(repo, "reset", "--hard", "-q")
     base = git(repo, "rev-parse", "HEAD^")
+    (repo / "export.test.py").write_text("EXPECTED = 'caller work'\n")
     (repo / "staged.md").write_text("uncommitted work")
-    git(repo, "add", "staged.md")
+    git(repo, "add", "export.test.py", "staged.md")
     assert pack_builder.main([
         "--repo", str(repo), "--base", base, "--top-down", "top", "--bottom-up", "bottom",
         "--spec", str(spec_path), "--out", str(out), "--seed", "7", "--review-dir", str(review_dir),
         "--answer-key", str(answer_path),
     ]) == 0
-    assert git(repo, "status", "--porcelain") == "A  staged.md"
+    assert git(repo, "status", "--porcelain") == "M  export.test.py\nA  staged.md"
+    assert git(repo, "show", ":export.test.py") == "EXPECTED = 'caller work'"
     for label in ("X", "Y"):
         copy = review_dir / label
         parent, subject, patch_text = git(copy, "show", "--format=%P%n%s", "--binary", "HEAD").split("\n", 2)
@@ -247,6 +249,7 @@ def test_builds_blind_review_copies_from_real_git_branches(pack_builder, tmp_pat
     assert (review_dir / "Y" / "export.test.py").read_text() == "EXPECTED = 'buffer'\n"
     assert not (review_dir / "X" / "plan_widget.md").exists()
     assert not (review_dir / "X" / "local.md").exists()
+    assert {entry.name for entry in out.iterdir()} == {"judge", "key.json", "questions.md"}
     assert (out / "questions.md").read_text().count("### Q") == 10
     assert "Answer:" not in (out / "questions.md").read_text()
     assert (out / "judge" / "Y" / "tests.txt").read_text() == "export.test.py\n"
@@ -272,3 +275,16 @@ def test_binary_patch_is_refused_before_writing_pack_or_review_copies(pack_build
         ]))
     assert not out.exists()
     assert not review_dir.exists()
+
+
+def test_review_copy_has_a_candidate_commit_even_when_its_patch_is_empty(pack_builder, tmp_path, git_environment):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    seed_review_history(repo, [("main", "base", {"export.py": b"BASE = True\n"})])
+    base = git(repo, "rev-parse", "HEAD")
+    copy = tmp_path / "X"
+
+    pack_builder.create_review_copy(repo=repo, base=base, patch_text="", label="X", copy_dir=copy)
+
+    assert git(copy, "show", "--format=%P%n%s", "--binary", "HEAD") == f"{base}\ncandidate X"
+    assert (copy / "export.py").read_text() == "BASE = True\n"
