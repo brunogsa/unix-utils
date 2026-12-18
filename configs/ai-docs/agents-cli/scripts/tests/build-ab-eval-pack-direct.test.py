@@ -161,9 +161,8 @@ def test_empty_patch_requires_no_git_repository(pack_builder, tmp_path):
     pack_builder.require_patch_applies_to_base(repo=tmp_path, base="missing", patch_text="", label="X")
 
 
-def test_builds_blind_review_copies_from_real_git_branches(pack_builder, tmp_path, capsys):
-    repo = tmp_path / "repo"
-    repo.mkdir()
+@pytest.fixture
+def git_environment(tmp_path):
     home = tmp_path / "home"
     home.mkdir()
     identity = {"GIT_AUTHOR_NAME": "Ana Souza", "GIT_AUTHOR_EMAIL": "ana@example.com"}
@@ -172,67 +171,61 @@ def test_builds_blind_review_copies_from_real_git_branches(pack_builder, tmp_pat
         **identity, "GIT_COMMITTER_NAME": identity["GIT_AUTHOR_NAME"],
         "GIT_COMMITTER_EMAIL": identity["GIT_AUTHOR_EMAIL"],
     }
+    with patch.dict(os.environ, environment, clear=True):
+        yield
 
-    def git(*args, path=repo):
-        return subprocess.run(
-            ["git", "-C", str(path), *args], check=True, capture_output=True, text=True,
-        ).stdout.strip()
 
+def git(repo, *args):
+    return subprocess.run(
+        ["git", "-C", str(repo), *args], check=True, capture_output=True, text=True,
+    ).stdout.strip()
+
+
+def test_builds_blind_review_copies_from_real_git_branches(pack_builder, tmp_path, capsys, git_environment):
+    repo = tmp_path / "repo"
+    repo.mkdir()
     spec_path = tmp_path / "spec.md"
     spec_path.write_text("# Widget export\n")
     answer_path = tmp_path / "answer-key.md"
     answer_path.write_text(answer_key(10))
     out = tmp_path / "pack"
     review_dir = tmp_path / "review"
-    with patch.dict(os.environ, environment, clear=True):
-        git("init", "-q", "-b", "main")
-        git("commit", "--allow-empty", "-qm", "base")
-        for branch, value in (("top", "stream"), ("bottom", "buffer")):
-            git("checkout", "-qb", branch, "main")
-            (repo / "export.test.py").write_text(f"EXPECTED = {value!r}\n")
-            (repo / "plan_widget.md").write_text(f"tdd-mode: {branch}\n")
-            git("add", "-A")
-            git("commit", "-qm", f"export {value}")
-        git("checkout", "-q", "main")
-        base = git("rev-parse", "HEAD")
-        (repo / "local.md").write_text("unrelated later commit")
-        git("add", "local.md")
-        git("commit", "-qm", "later")
-        (repo / "staged.md").write_text("uncommitted work")
-        git("add", "staged.md")
-        before = git("status", "--porcelain")
-        assert pack_builder.main([
-            "--repo", str(repo), "--base", base, "--top-down", "top", "--bottom-up", "bottom",
-            "--spec", str(spec_path), "--out", str(out), "--seed", "7", "--review-dir", str(review_dir),
-            "--answer-key", str(answer_path),
-        ]) == 0
-        assert git("status", "--porcelain") == before
-        for label in ("X", "Y"):
-            copy = review_dir / label
-            assert git("rev-parse", "HEAD^", path=copy) == base
-            assert git("log", "-1", "--format=%s", path=copy) == f"candidate {label}"
-            assert git("for-each-ref", "--format=%(refname)", path=copy) == "refs/heads/candidate"
-            assert git("status", "--porcelain", path=copy) == ""
-            assert git("remote", path=copy) == ""
-            assert git("show", "--format=", "--binary", "HEAD", path=copy) == (
-                out / "judge" / label / "diff.patch"
-            ).read_text().strip()
-        output = capsys.readouterr()
-        assert f"readers' questions: {out / 'questions.md'}" in output.out
-        assert f"review copy X: {review_dir / 'X'}" in output.out
-        assert f"review copy Y: {review_dir / 'Y'}" in output.out
-        assert not output.err
-        git("checkout", "-q", "top")
-        (repo / "binary.dat").write_bytes(b"\x00\xff\x00")
-        git("add", "binary.dat")
-        git("commit", "-qm", "binary export")
-        with pytest.raises(pack_builder.UsageError, match="label X's diff.patch does not apply cleanly"):
-            pack_builder.build_pack(pack_builder.parse_args([
-                "--repo", str(repo), "--base", base, "--top-down", "top", "--bottom-up", "bottom",
-                "--spec", str(spec_path), "--out", str(tmp_path / "invalid-pack"),
-                "--seed", "7", "--review-dir", str(tmp_path / "invalid-review"),
-            ]))
-        assert not (tmp_path / "invalid-pack").exists()
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "commit", "--allow-empty", "-qm", "base")
+    for branch, value in (("top", "stream"), ("bottom", "buffer")):
+        git(repo, "checkout", "-qb", branch, "main")
+        (repo / "export.test.py").write_text(f"EXPECTED = {value!r}\n")
+        (repo / "plan_widget.md").write_text(f"tdd-mode: {branch}\n")
+        git(repo, "add", "-A")
+        git(repo, "commit", "-qm", f"export {value}")
+    git(repo, "checkout", "-q", "main")
+    base = git(repo, "rev-parse", "HEAD")
+    (repo / "local.md").write_text("unrelated later commit")
+    git(repo, "add", "local.md")
+    git(repo, "commit", "-qm", "later")
+    (repo / "staged.md").write_text("uncommitted work")
+    git(repo, "add", "staged.md")
+    before = git(repo, "status", "--porcelain")
+    assert pack_builder.main([
+        "--repo", str(repo), "--base", base, "--top-down", "top", "--bottom-up", "bottom",
+        "--spec", str(spec_path), "--out", str(out), "--seed", "7", "--review-dir", str(review_dir),
+        "--answer-key", str(answer_path),
+    ]) == 0
+    assert git(repo, "status", "--porcelain") == before
+    for label in ("X", "Y"):
+        copy = review_dir / label
+        parent, subject, patch_text = git(copy, "show", "--format=%P%n%s", "--binary", "HEAD").split("\n", 2)
+        assert parent == base
+        assert subject == f"candidate {label}"
+        assert patch_text.strip() == (out / "judge" / label / "diff.patch").read_text().strip()
+        assert git(copy, "for-each-ref", "--format=%(refname)") == "refs/heads/candidate"
+        assert git(copy, "status", "--porcelain") == ""
+        assert git(copy, "remote") == ""
+    output = capsys.readouterr()
+    assert f"readers' questions: {out / 'questions.md'}" in output.out
+    assert f"review copy X: {review_dir / 'X'}" in output.out
+    assert f"review copy Y: {review_dir / 'Y'}" in output.out
+    assert not output.err
 
     assert (review_dir / "X" / "export.test.py").read_text() == "EXPECTED = 'stream'\n"
     assert (review_dir / "Y" / "export.test.py").read_text() == "EXPECTED = 'buffer'\n"
@@ -242,3 +235,25 @@ def test_builds_blind_review_copies_from_real_git_branches(pack_builder, tmp_pat
     assert "Answer:" not in (out / "questions.md").read_text()
     assert (out / "judge" / "Y" / "tests.txt").read_text() == "export.test.py\n"
     assert json.loads((out / "key.json").read_text())["labels"]["X"]["branch"] == "top"
+
+
+def test_binary_patch_is_refused_before_writing_pack_or_review_copies(pack_builder, tmp_path, git_environment):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "commit", "--allow-empty", "-qm", "base")
+    (repo / "binary.dat").write_bytes(b"\x00\xff\x00")
+    git(repo, "add", "binary.dat")
+    git(repo, "commit", "-qm", "binary export")
+    spec_path = tmp_path / "spec.md"
+    spec_path.write_text("# Widget export\n")
+    out = tmp_path / "pack"
+    review_dir = tmp_path / "review"
+
+    with pytest.raises(pack_builder.UsageError, match="label X's diff.patch does not apply cleanly"):
+        pack_builder.build_pack(pack_builder.parse_args([
+            "--repo", str(repo), "--base", "HEAD^", "--top-down", "main", "--bottom-up", "HEAD^",
+            "--spec", str(spec_path), "--out", str(out), "--seed", "7", "--review-dir", str(review_dir),
+        ]))
+    assert not out.exists()
+    assert not review_dir.exists()
