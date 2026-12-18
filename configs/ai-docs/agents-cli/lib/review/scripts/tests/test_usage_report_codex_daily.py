@@ -13,6 +13,7 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
 CodexLayoutError = import_module("usage_report_codex").CodexLayoutError
 codex_days = import_module("usage_report_codex_daily").codex_days
+skill_events_by_thread = import_module("usage_report_codex_daily").skill_events_by_thread
 rollouts = import_module("usage_report_codex_rollouts")
 projection_messages = rollouts.projection_messages
 read_rollout = rollouts.read_rollout
@@ -533,6 +534,33 @@ def test_deduplicates_replayed_legacy_usage_with_the_same_cumulative_counters(tm
         ("legacy-turn", "gpt-6.2-sol", 130),
         ("legacy-turn", "gpt-6.2-sol", 290),
     ]
+
+
+def test_recovers_first_legacy_usage_when_cumulative_counters_are_malformed(tmp_path):
+    start = DAY + "T13:00:00"
+    path = write_rollout(tmp_path, "legacy", [
+        record(start, "session_meta", id="main"),
+        record(start, "event_msg", type="token_count", info={
+            "last_token_usage": token_values(13), "total_token_usage": "",
+        }),
+    ])
+
+    assert [usage.tokens["total_tokens"] for usage in read_rollout(path).usage] == [130]
+
+
+def test_merges_local_and_exported_explicit_skill_events_in_the_same_schema():
+    rollout = rollouts.Rollout("main", None, None, "/repo", 10)
+    rollout.explicit_skills[("local-turn", "review")] = 10
+    rollout.skill_reads[("local-turn", "testing-review")] = 11
+    exported = {"main": [("export-turn", "review", "explicit", 20)]}
+
+    assert skill_events_by_thread({"main": rollout}, (20, 21, exported)) == {
+        "main": [
+            ("export-turn", "review", "explicit", 20),
+            ("local-turn", "review", "explicit", 10),
+            ("local-turn", "testing-review", "read", 11),
+        ],
+    }
 
 
 def test_usage_prefers_its_explicit_turn_and_defaults_to_the_active_turn(tmp_path):
