@@ -361,12 +361,20 @@ def test_exits_two_when_called_with_no_argument(_run):
     assert "usage:" in result.stderr
 
 
+@pytest.mark.parametrize(
+    "breakdown",
+    [
+        pytest.param(TWO_PR_BREAKDOWN, id="markdown-headings"),
+        pytest.param(
+            TWO_PR_BREAKDOWN.replace("### PR-1.", "**PR-1**").replace("### PR-2.", "**PR-2**"),
+            id="bold-headings",
+        ),
+    ],
+)
 def test_passes_when_each_prs_coverage_list_equals_the_criteria_its_tasks_test_leaves_and_review_checks_cover(
-    tmp_path, _run
+    tmp_path, _run, breakdown
 ):
-    plan = _write_plan(
-        tmp_path, criteria=REVIEWED_CRITERIA, tasks=REVIEWED_TASKS, pr_breakdown=TWO_PR_BREAKDOWN
-    )
+    plan = _write_plan(tmp_path, criteria=REVIEWED_CRITERIA, tasks=REVIEWED_TASKS, pr_breakdown=breakdown)
 
     result = _run(str(plan))
 
@@ -392,14 +400,21 @@ def test_ignores_a_tagged_review_check_in_an_appendix_example(tmp_path, _run):
     assert "1 PR coverage lists" in result.stdout
 
 
-def test_reports_missing_pr_coverage_and_test_lists_at_the_pr_heading(tmp_path, _run):
-    breakdown = "### PR-1. Add the gate\n\n**Tasks**: [Task 1], [Task 2]\n"
+@pytest.mark.parametrize(
+    "heading",
+    [
+        pytest.param("### PR-1. Add the gate", id="markdown-heading"),
+        pytest.param("**PR-1** Add the gate", id="bold-heading"),
+    ],
+)
+def test_reports_missing_pr_coverage_and_test_lists_at_the_pr_heading(tmp_path, _run, heading):
+    breakdown = f"{heading}\n\n**Tasks**: [Task 1], [Task 2]\n"
     plan = _write_plan(tmp_path, pr_breakdown=breakdown)
 
     result = _run(str(plan))
 
     assert result.returncode == 1
-    heading_line = _line_of(plan, "### PR-1.")
+    heading_line = _line_of(plan, heading)
     assert result.stderr.splitlines()[:2] == [
         f"line {heading_line}: PR-1 **Covers** omits UTAC-1, UTAC-2 that they cover",
         f"line {heading_line}: PR-1 **Tests** omits T1, T2 that they carry",
