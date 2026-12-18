@@ -13,6 +13,7 @@ import pytest
 
 HOOKS_DIR = Path(__file__).resolve().parents[1]
 SHELL_MODULE_PATH = Path("lib", "git_guard_shell.py")
+FORMS_MODULE_PATH = Path("lib", "git_guard_forms.py")
 COMMIT_SUBJECT = "docs: Update the project notes"
 CLAUDE_TRAILER = "Co-Authored-By: Claude <noreply@anthropic.com>"
 
@@ -38,10 +39,13 @@ def guard(git_guard_shell, monkeypatch):
     shell_file = module.shell.__file__
     assert shell_file is not None
     assert Path(shell_file).resolve() == stock_hooks_dir / SHELL_MODULE_PATH
+    stock_forms_file = module.forms.__file__
+    assert stock_forms_file is not None
+    assert Path(stock_forms_file).resolve() == (stock_hooks_dir / FORMS_MODULE_PATH).resolve()
     forms = import_module("lib.git_guard_forms")
     forms_file = forms.__file__
     assert forms_file is not None
-    assert Path(forms_file).resolve() == stock_hooks_dir / "lib/git_guard_forms.py"
+    assert Path(forms_file).resolve() == (HOOKS_DIR / FORMS_MODULE_PATH).resolve()
     monkeypatch.setattr(module, "shell", git_guard_shell)
     monkeypatch.setattr(module, "parse_args", git_guard_shell.parse_args)
     monkeypatch.setattr(module, "forms", forms)
