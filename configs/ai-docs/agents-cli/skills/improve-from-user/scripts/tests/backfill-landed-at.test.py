@@ -26,7 +26,8 @@ AUDIT_SCRIPTS = CLAUDE_DIR / "lib" / "review" / "scripts"
 sys.path.insert(0, str(AUDIT_SCRIPTS))
 sys.path.insert(0, str(SHARED_SCRIPTS))
 sys.path.insert(0, str(SKILL_SCRIPTS))
-github_reader = importlib.import_module("github_reader")
+learning_recovery = importlib.import_module("learning_recovery")
+github_reader = learning_recovery.github_reader
 learning_store = importlib.import_module("learning_store")
 learning_sources = importlib.import_module("learning_sources")
 learning_dedupe = importlib.import_module("learning_dedupe")
