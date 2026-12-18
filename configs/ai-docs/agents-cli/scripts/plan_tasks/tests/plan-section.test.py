@@ -18,7 +18,7 @@ TEST_ENVIRONMENT = {
 
 
 @pytest.fixture
-def read_section_in_process(tmp_path, monkeypatch, capsysbinary):
+def plan_section_module(tmp_path, monkeypatch):
     spec = importlib.util.spec_from_file_location("plan-section", READERS / READER.name)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -28,9 +28,13 @@ def read_section_in_process(tmp_path, monkeypatch, capsysbinary):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("PATH", TEST_ENVIRONMENT["PATH"])
     monkeypatch.setenv("LC_ALL", TEST_ENVIRONMENT["LC_ALL"])
+    return module
 
+
+@pytest.fixture
+def read_section_in_process(plan_section_module, capsysbinary):
     def run(*args):
-        status = module.main(list(map(str, args)))
+        status = plan_section_module.main(list(map(str, args)))
         output = capsysbinary.readouterr()
         return status, output.out, output.err
 
@@ -82,6 +86,15 @@ def test_should_succeed_quietly_when_the_requested_heading_is_absent(tmp_path, r
     plan.write_bytes(b"## Some Other Section\n\nbody\n")
 
     assert read_section_in_process(plan, "##", "^PR Breakdown[[:space:]]*$") == (0, b"", b"")
+
+
+def test_should_return_the_physical_start_line_with_the_section_body(tmp_path, plan_section_module):
+    plan = tmp_path / "plan.md"
+    plan.write_bytes(b"# Plan\n\n## PR Breakdown\n### PR-1\n")
+
+    assert plan_section_module.read_plan_section_with_start(
+        plan, marker="##", pattern="^PR Breakdown[[:space:]]*$"
+    ) == (4, [b"### PR-1"])
 
 
 def test_should_select_a_number_prefix_with_a_literal_dot_and_posix_alternation(tmp_path):

@@ -42,11 +42,48 @@ def rows(result):
 
 
 @pytest.fixture
-def parse_pr_breakdown(monkeypatch):
+def pr_breakdown_module(monkeypatch):
     spec = importlib.util.spec_from_file_location(
         "parse-pr-breakdown", support.SCRIPTS_DIR / "parse-pr-breakdown.py"
     )
-    return support.load_cli_module(spec, monkeypatch).main
+    return support.load_cli_module(spec, monkeypatch)
+
+
+@pytest.fixture
+def parse_pr_breakdown(pr_breakdown_module):
+    return pr_breakdown_module.main
+
+
+def test_should_return_empty_lists_when_the_plan_has_no_pr_breakdown(tmp_path, pr_breakdown_module):
+    plan = write_raw(tmp_path, "no-pr-section", "# Plan\n\n## Other Section\n")
+
+    breakdown = pr_breakdown_module.read_pr_breakdown(plan)
+
+    assert breakdown.is_trivial
+    assert (breakdown.significant_lines, breakdown.entries, breakdown.labeled_rows) == ([], [], [])
+
+
+def test_should_exit_quietly_for_a_single_pr_plan(tmp_path, parse_pr_breakdown, capsys):
+    plan = write_plan(tmp_path, "single-pr", "Single PR.")
+
+    assert parse_pr_breakdown([str(plan)]) == 1
+    assert capsys.readouterr() == ("", "")
+
+
+def test_should_return_the_pr_label_and_physical_heading_line(tmp_path, pr_breakdown_module):
+    plan = write_raw(tmp_path, "numbered-pr-heading", "# Plan\n\n## PR Breakdown\n### PR-1\n")
+
+    breakdown = pr_breakdown_module.read_pr_breakdown(plan)
+
+    assert breakdown.labeled_rows == [(4, "### PR-1", "PR-1")]
+
+
+def test_should_show_the_dispatcher_and_standalone_invocations_in_help(parse_pr_breakdown, capsys):
+    assert parse_pr_breakdown(["--help"]) == 0
+    output = capsys.readouterr()
+    assert "read-plan-tasks.py pr-breakdown <plan-file>" in output.out
+    assert "parse-pr-breakdown.py <plan-file>" in output.out
+    assert output.err == ""
 
 
 class TestNumberedList:
