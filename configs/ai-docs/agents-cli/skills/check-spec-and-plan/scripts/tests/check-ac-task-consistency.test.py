@@ -178,11 +178,25 @@ def test_fails_when_a_test_leaf_names_a_task_whose_entry_does_not_declare_its_cr
     assert "lacks UTAC-1" not in result.stderr
 
 
-def test_fails_when_a_test_leaf_cites_a_criterion_the_task_only_mentions_in_passing(tmp_path, _run):
+@pytest.mark.parametrize(
+    "field_text",
+    [
+        pytest.param(
+            "- Covers UTAC-1 through the tests tagged T1, the premise of UTAC-2.\n\n",
+            id="passing-mention",
+        ),
+        pytest.param(
+            "- Covers UTAC-1 through the tests tagged T1.\n"
+            "**Verification**: tests\n"
+            "- Covers UTAC-2 through a bullet that is not in the field.\n\n",
+            id="after-next-field-marker",
+        ),
+    ],
+)
+def test_fails_when_a_test_leaf_cites_criteria_outside_a_tasks_declarations(tmp_path, _run, field_text):
     tasks = (
         "### 1. Slice\n\n**Testable Acceptance criteria**:\n"
-        "- Covers UTAC-1 through the tests tagged T1, the premise of UTAC-2.\n\n"
-        + task(2, "UTAC-2")
+        + field_text + task(2, "UTAC-2")
     )
 
     result = _run(str(_write_plan(tmp_path, tasks=tasks)))
@@ -211,20 +225,6 @@ def test_reads_criteria_bullets_after_a_blank_line_inside_the_criteria_field(tmp
     result = _run(str(_write_plan(tmp_path, tasks=tasks)))
 
     assert result.returncode == 0, result.stderr
-
-
-def test_ends_the_criteria_field_at_the_next_field_marker(tmp_path, _run):
-    tasks = (
-        "### 1. Slice\n\n**Testable Acceptance criteria**:\n"
-        "- Covers UTAC-1 through the tests tagged T1.\n"
-        "**Verification**: tests\n"
-        "- Covers UTAC-2 through a bullet that is not in the field.\n\n" + task(2, "UTAC-2")
-    )
-
-    result = _run(str(_write_plan(tmp_path, tasks=tasks)))
-
-    assert result.returncode == 1
-    assert "T1 lacks UTAC-2" in result.stderr
 
 
 def test_fails_when_a_test_leaf_names_a_task_the_task_breakdown_does_not_define(tmp_path, _run):

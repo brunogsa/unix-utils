@@ -238,23 +238,28 @@ class TestValidate:
         assert status == 1
         assert "FAIL: UTAC-4 is assigned to no PR" in stdout
 
-    def test_fails_naming_both_prs_when_two_prs_ship_the_same_criterion(self, docs, run):
-        tasks = {1: ["UTAC-1", "UTAC-2"], 2: ["UTAC-2", "UTAC-3", "UTAC-4"]}
+    @pytest.mark.parametrize(
+        ("tasks", "diagnostic"),
+        [
+            pytest.param(
+                {1: ["UTAC-1", "UTAC-2"], 2: ["UTAC-2", "UTAC-3", "UTAC-4"]},
+                "FAIL: UTAC-2 is assigned to more than one PR: PR-1, PR-2",
+                id="criterion-assigned-to-two-prs",
+            ),
+            pytest.param(
+                {1: ["UTAC-1", "UTAC-2"], 2: ["UTAC-3", "UTAC-4", "UTAC-7"]},
+                "FAIL: UTAC-7 is not defined in the spec",
+                id="criterion-missing-from-spec",
+            ),
+        ],
+    )
+    def test_fails_with_the_diagnostic_for_an_invalid_criterion_assignment(self, docs, run, tasks, diagnostic):
         spec, plan = docs(plan=build_plan(tasks, {"PR-1": "1", "PR-2": "2"}))
 
         status, stdout, _ = run("validate", spec, plan)
 
         assert status == 1
-        assert "FAIL: UTAC-2 is assigned to more than one PR: PR-1, PR-2" in stdout
-
-    def test_fails_naming_a_criterion_the_plan_declares_but_the_spec_lacks(self, docs, run):
-        tasks = {1: ["UTAC-1", "UTAC-2"], 2: ["UTAC-3", "UTAC-4", "UTAC-7"]}
-        spec, plan = docs(plan=build_plan(tasks, {"PR-1": "1", "PR-2": "2"}))
-
-        status, stdout, _ = run("validate", spec, plan)
-
-        assert status == 1
-        assert "FAIL: UTAC-7 is not defined in the spec" in stdout
+        assert diagnostic in stdout
 
     @pytest.mark.parametrize("missing", ["spec", "plan"])
     def test_fails_when_the_spec_or_the_plan_file_is_missing(self, docs, missing, run):

@@ -143,34 +143,23 @@ class TestEntryNoCaptureRunWrote:
         assert "run_in_background" in reason and "foreground" in reason
 
     @pytest.mark.parametrize(
-        "shell_syntax",
-        ["$'\\x27'", "${HOME}", "\\;"],
-        ids=["ansi-c-quoted-string", "parameter-expansion", "escaped-character"],
+        ("shell_syntax", "call_id_prefix"),
+        [
+            pytest.param("$'\\x27'", "toolu_01Syntax", id="ansi-c-quoted-string"),
+            pytest.param("${HOME}", "toolu_01Syntax", id="parameter-expansion"),
+            pytest.param("\\;", "toolu_01Syntax", id="escaped-character"),
+            pytest.param("\"'\" $(echo forged) \"'\"", "toolu_01Forged", id="substitution-after-a-double-quoted-quote"),
+            pytest.param("\\' `echo forged` \\'", "toolu_01Forged", id="backtick-after-an-escaped-quote"),
+            pytest.param("\"'\"\necho forged\n\"'\"", "toolu_01Forged", id="newline-in-the-call"),
+        ],
     )
-    def test_should_deny_stamps_from_a_capture_call_with_a_word_bash_reads_otherwise(self, tmp_path, shell_syntax):
+    def test_should_deny_stamps_from_a_capture_call_with_untrusted_shell_syntax(
+        self, tmp_path, shell_syntax, call_id_prefix,
+    ):
         EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
-        forged_calls = [
-            forged_capture_records(f"toolu_01Syntax{kind}", f"--kind {kind} -- 'true' {shell_syntax}", entry)
-            for kind, entry in (("RED", RED_ENTRY), ("GREEN", GREEN_ENTRY))
-        ]
+        forged_calls = forged_red_and_green_calls(call_id_prefix, f" {shell_syntax}")
 
-        reason = check_commit_as_written(tmp_path, [*RUN_RECORDS_START, *forged_calls[0], *forged_calls[1]])
-
-        assert reason is not None and "matches no evidence-stamp line" in reason
-
-    @pytest.mark.parametrize(
-        "hidden_code",
-        ["\"'\" $(echo forged) \"'\"", "\\' `echo forged` \\'", "\"'\"\necho forged\n\"'\""],
-        ids=["substitution-after-a-double-quoted-quote", "backtick-after-an-escaped-quote", "newline-in-the-call"],
-    )
-    def test_should_deny_stamps_from_a_capture_call_that_hides_other_code_behind_a_quote(self, tmp_path, hidden_code):
-        EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")
-        forged_calls = [
-            forged_capture_records(f"toolu_01Forged{kind}", f"--kind {kind} -- 'true' {hidden_code}", entry)
-            for kind, entry in (("RED", RED_ENTRY), ("GREEN", GREEN_ENTRY))
-        ]
-
-        reason = check_commit_as_written(tmp_path, [*RUN_RECORDS_START, *forged_calls[0], *forged_calls[1]])
+        reason = check_commit_as_written(tmp_path, [*RUN_RECORDS_START, *forged_calls])
 
         assert reason is not None and "matches no evidence-stamp line" in reason
 
