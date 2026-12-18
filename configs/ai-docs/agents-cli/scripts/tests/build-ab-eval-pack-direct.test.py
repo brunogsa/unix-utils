@@ -71,14 +71,15 @@ def answer_key(count):
 def test_reader_questions_preserve_locations_and_behavior_without_answers(pack_builder, tmp_path):
     path = tmp_path / "answer-key.md"
     path.write_text(
-        answer_key(9) + "\n### Q10 (location)\nWhere is the export implemented?\nChange: src/export.py\n"
+        answer_key(14) + "\n### Q15 (location)\nWhere is the export implemented?\n  Change: src/export.py\n"
     )
 
     questions = pack_builder.get_readers_questions_text(path)
 
     assert questions.startswith("### Q1 (behavior)\nWhat does export step 1 do?\n")
-    assert questions.endswith("### Q10 (location)\nWhere is the export implemented?\n")
-    assert questions.count("### Q") == 10
+    assert questions.endswith("### Q15 (location)\nWhere is the export implemented?\n")
+    assert questions.count("### Q") == 15
+    assert "\n\n### Q2 (behavior)\n" in questions
     assert "Answer:" not in questions
     assert "Change:" not in questions
     assert "src/export.py" not in questions
@@ -139,7 +140,28 @@ def test_missing_cli_arguments_produce_a_usage_diagnostic(pack_builder, capsys):
     assert "See --help." in output.err
 
 
-def test_builds_blind_review_copies_from_real_git_branches(pack_builder, tmp_path):
+def test_help_names_the_readers_and_blind_review_options(pack_builder, capsys):
+    assert pack_builder.main(["--help"]) == 0
+    output = capsys.readouterr()
+    assert "--answer-key" in output.out
+    assert "--review-dir" in output.out
+    assert not output.err
+
+
+def test_missing_answer_key_and_existing_review_destination_are_refused(pack_builder, tmp_path):
+    missing = tmp_path / "answer-key.md"
+    with pytest.raises(pack_builder.UsageError, match=f"cannot read answer key {missing}"):
+        pack_builder.get_readers_questions_text(missing)
+    (tmp_path / "X").mkdir()
+    with pytest.raises(pack_builder.UsageError, match="already exists; give a --review-dir without an X or Y folder"):
+        pack_builder.get_review_copy_dirs(tmp_path)
+
+
+def test_empty_patch_requires_no_git_repository(pack_builder, tmp_path):
+    pack_builder.require_patch_applies_to_base(repo=tmp_path, base="missing", patch_text="", label="X")
+
+
+def test_builds_blind_review_copies_from_real_git_branches(pack_builder, tmp_path, capsys):
     repo = tmp_path / "repo"
     repo.mkdir()
     home = tmp_path / "home"
@@ -151,13 +173,15 @@ def test_builds_blind_review_copies_from_real_git_branches(pack_builder, tmp_pat
         "GIT_COMMITTER_EMAIL": identity["GIT_AUTHOR_EMAIL"],
     }
 
-    def git(*args):
+    def git(*args, path=repo):
         return subprocess.run(
-            ["git", "-C", str(repo), *args], check=True, capture_output=True, text=True,
+            ["git", "-C", str(path), *args], check=True, capture_output=True, text=True,
         ).stdout.strip()
 
     spec_path = tmp_path / "spec.md"
     spec_path.write_text("# Widget export\n")
+    answer_path = tmp_path / "answer-key.md"
+    answer_path.write_text(answer_key(10))
     out = tmp_path / "pack"
     review_dir = tmp_path / "review"
     with patch.dict(os.environ, environment, clear=True):
@@ -171,13 +195,50 @@ def test_builds_blind_review_copies_from_real_git_branches(pack_builder, tmp_pat
             git("commit", "-qm", f"export {value}")
         git("checkout", "-q", "main")
         base = git("rev-parse", "HEAD")
+        (repo / "local.md").write_text("unrelated later commit")
+        git("add", "local.md")
+        git("commit", "-qm", "later")
+        (repo / "staged.md").write_text("uncommitted work")
+        git("add", "staged.md")
+        before = git("status", "--porcelain")
         assert pack_builder.main([
             "--repo", str(repo), "--base", base, "--top-down", "top", "--bottom-up", "bottom",
             "--spec", str(spec_path), "--out", str(out), "--seed", "7", "--review-dir", str(review_dir),
+            "--answer-key", str(answer_path),
         ]) == 0
+        assert git("status", "--porcelain") == before
+        for label in ("X", "Y"):
+            copy = review_dir / label
+            assert git("rev-parse", "HEAD^", path=copy) == base
+            assert git("log", "-1", "--format=%s", path=copy) == f"candidate {label}"
+            assert git("for-each-ref", "--format=%(refname)", path=copy) == "refs/heads/candidate"
+            assert git("status", "--porcelain", path=copy) == ""
+            assert git("remote", path=copy) == ""
+            assert git("show", "--format=", "--binary", "HEAD", path=copy) == (
+                out / "judge" / label / "diff.patch"
+            ).read_text().strip()
+        output = capsys.readouterr()
+        assert f"readers' questions: {out / 'questions.md'}" in output.out
+        assert f"review copy X: {review_dir / 'X'}" in output.out
+        assert f"review copy Y: {review_dir / 'Y'}" in output.out
+        assert not output.err
+        git("checkout", "-q", "top")
+        (repo / "binary.dat").write_bytes(b"\x00\xff\x00")
+        git("add", "binary.dat")
+        git("commit", "-qm", "binary export")
+        with pytest.raises(pack_builder.UsageError, match="label X's diff.patch does not apply cleanly"):
+            pack_builder.build_pack(pack_builder.parse_args([
+                "--repo", str(repo), "--base", base, "--top-down", "top", "--bottom-up", "bottom",
+                "--spec", str(spec_path), "--out", str(tmp_path / "invalid-pack"),
+                "--seed", "7", "--review-dir", str(tmp_path / "invalid-review"),
+            ]))
+        assert not (tmp_path / "invalid-pack").exists()
 
     assert (review_dir / "X" / "export.test.py").read_text() == "EXPECTED = 'stream'\n"
     assert (review_dir / "Y" / "export.test.py").read_text() == "EXPECTED = 'buffer'\n"
     assert not (review_dir / "X" / "plan_widget.md").exists()
+    assert not (review_dir / "X" / "local.md").exists()
+    assert (out / "questions.md").read_text().count("### Q") == 10
+    assert "Answer:" not in (out / "questions.md").read_text()
     assert (out / "judge" / "Y" / "tests.txt").read_text() == "export.test.py\n"
     assert json.loads((out / "key.json").read_text())["labels"]["X"]["branch"] == "top"

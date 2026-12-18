@@ -241,6 +241,7 @@ class TestBlockedStops:
         result = run_hook(json.dumps(payload(report(EVIDENCE))))
 
         reason = block_reason(result)
+        assert reason.startswith("tdd-green-coder must keep both run files and name them in its report: ")
         assert "checklist" in reason
         assert "/tmp/tdd-green-coder_substeps_<run-label>.md" in reason
 
