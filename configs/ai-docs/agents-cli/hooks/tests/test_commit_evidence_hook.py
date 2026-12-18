@@ -84,19 +84,23 @@ def test_gated_calls_ignore_payloads_without_a_command(hook, monkeypatch, capsys
     assert capsys.readouterr().out == ""
 
 
+def set_green_coder_bash_input(monkeypatch, cwd, command):
+    payload = {
+        "agent_type": "tdd-green-coder",
+        "tool_name": "Bash",
+        "tool_input": {"command": command},
+        "cwd": str(cwd),
+    }
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+
+
 @pytest.mark.parametrize("command", [
     "rg 'git commit' notes.md", "pytest tests/test_parser.py", "ls -a | xargs -n1 head foo/config",
 ])
 def test_does_not_require_commit_evidence_for_reading_notes_or_running_tests(
     hook, tmp_path, monkeypatch, capsys, command,
 ):
-    payload = {
-        "agent_type": "tdd-green-coder",
-        "tool_name": "Bash",
-        "tool_input": {"command": command},
-        "cwd": str(tmp_path),
-    }
-    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+    set_green_coder_bash_input(monkeypatch, tmp_path, command)
 
     assert hook.main() == 0
     assert capsys.readouterr().out == ""
@@ -113,13 +117,7 @@ def test_does_not_require_commit_evidence_for_a_script_that_prints_a_preview(
         directory.mkdir()
         command = f"cd {shlex.quote(str(directory))} && {command}"
     (directory / "preview.sh").write_text("printf 'preview ready\\n'\n", encoding="utf-8")
-    payload = {
-        "agent_type": "tdd-green-coder",
-        "tool_name": "Bash",
-        "tool_input": {"command": command},
-        "cwd": str(tmp_path),
-    }
-    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+    set_green_coder_bash_input(monkeypatch, tmp_path, command)
 
     assert hook.main() == 0
     assert capsys.readouterr().out == ""
@@ -145,13 +143,7 @@ def test_git_status_and_prose_updates_do_not_need_evidence_in_the_call_checkout(
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     subprocess.run(["git", "init", "-q", "--template=", str(tmp_path)], check=True)
     (tmp_path / "notes.md").write_text("Release notes\n", encoding="utf-8")
-    payload = {
-        "agent_type": "tdd-green-coder",
-        "tool_name": "Bash",
-        "tool_input": {"command": command},
-        "cwd": str(tmp_path),
-    }
-    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+    set_green_coder_bash_input(monkeypatch, tmp_path, command)
 
     assert hook.main() == 0
     assert capsys.readouterr().out == ""

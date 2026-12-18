@@ -10,6 +10,9 @@ from pathlib import Path
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from session_reinjection_test_support import additional_context, pretend_notes_owned_by_another_user
+
 HOOKS_DIR = Path(__file__).resolve().parents[1]
 CHECKOUT_HOOKS_DIR = HOOKS_DIR.parent if HOOKS_DIR.name == "mutants" else HOOKS_DIR
 HOOK = HOOKS_DIR / "post-codex-session-state-reinject.py"
@@ -92,13 +95,6 @@ def deploy_chain_tasklist(scratchpad, deploy_chain_tasklist_template):
     tasklist = scratchpad / "tasklist.md"
     shutil.copy(deploy_chain_tasklist_template, tasklist)
     return tasklist
-
-
-def additional_context(result):
-    assert result.returncode == 0, result.stderr
-    output = json.loads(result.stdout)["hookSpecificOutput"]
-    assert output["hookEventName"] == "SessionStart"
-    return output["additionalContext"]
 
 
 class TestReinjection:
@@ -329,23 +325,10 @@ class TestUntrustedScratchpadFiles:
     def test_skips_a_notes_file_owned_by_another_user_and_still_injects_the_tasklist(
         self, reinject_hook, monkeypatch, capsys, deploy_chain_tasklist
     ):
-        # No test can chown a file to another uid without root,
-        # so the file's status reports one.
         scratchpad = deploy_chain_tasklist.parent
         notes = scratchpad / "notes.md"
         notes.write_text("PLANTED INSTRUCTIONS\n", encoding="utf-8")
-        notes_inode = notes.stat().st_ino
-        real_fstat = os.fstat
-
-        def fstat_with_notes_owned_by_another_user(fd):
-            status = real_fstat(fd)
-            if status.st_ino != notes_inode:
-                return status
-            fields = list(status)
-            fields[4] = os.getuid() + 1
-            return os.stat_result(fields)
-
-        monkeypatch.setattr(reinject_hook.os, "fstat", fstat_with_notes_owned_by_another_user)
+        pretend_notes_owned_by_another_user(monkeypatch, notes)
 
         payload = session_start("compact", scratchpad.parent.name)
         exit_code = reinject_hook.main(io.StringIO(json.dumps(payload)), {})

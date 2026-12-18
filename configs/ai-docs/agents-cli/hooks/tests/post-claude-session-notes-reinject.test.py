@@ -23,6 +23,9 @@ from pathlib import Path
 import pytest
 from child_process_env import with_coverage_collector_variables
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from session_reinjection_test_support import additional_context, pretend_notes_owned_by_another_user
+
 HOOK = Path(__file__).resolve().parents[1] / "post-claude-session-notes-reinject.py"
 SESSION_ID = "da121c29-0b86-4370-a012-7abb1b1274fb"
 NOTES_CAP_BYTES = 6000
@@ -62,13 +65,6 @@ def session_start(source, scratchpad_dir):
         "hook_event_name": "SessionStart",
         "source": source,
     }
-
-
-def additional_context(result):
-    assert result.returncode == 0, result.stderr
-    output = json.loads(result.stdout)["hookSpecificOutput"]
-    assert output["hookEventName"] == "SessionStart"
-    return output["additionalContext"]
 
 
 class TestReinjection:
@@ -128,23 +124,10 @@ class TestUntrustedScratchpad:
         assert str(linked) in result.stderr
 
     def test_skips_a_notes_file_owned_by_another_user(self, tmp_path, scratchpad, monkeypatch, capsys):
-        # No test can chown a file to another uid without root,
-        # so the file's status reports one.
         notes = scratchpad / "notes.md"
         notes.write_text("PLANTED INSTRUCTIONS\n", encoding="utf-8")
-        notes_inode = notes.stat().st_ino
         hook = load_hook_module()
-        real_fstat = os.fstat
-
-        def fstat_with_notes_owned_by_another_user(fd):
-            status = real_fstat(fd)
-            if status.st_ino != notes_inode:
-                return status
-            fields = list(status)
-            fields[4] = os.getuid() + 1
-            return os.stat_result(fields)
-
-        monkeypatch.setattr(hook.os, "fstat", fstat_with_notes_owned_by_another_user)
+        pretend_notes_owned_by_another_user(monkeypatch, notes)
 
         exit_code = hook.main(io.StringIO(json.dumps(session_start("compact", scratchpad))))
 
