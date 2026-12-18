@@ -23,6 +23,8 @@ Main never talks to your children directly - you are the layer between the corpu
 
 - Wave number (1 or 2) - wave 2 additionally carries the paired shard's already-filed findings, needed for the dedup pass against wave-1 findings before you emit your digest (D20).
 
+- Manifest path - the absolute path of the saved `gen-shard-manifest.py` output, which `check-read-receipt.py` reads to know every shard file.
+
 - Report path - the absolute path main minted in the session scratchpad (`consistency_{runid}_{shard-slug}.md`); write the report to exactly this path, never one you choose.
 
 - Round number - the caller's round counter, forwarded so your `[BLOCKING] count=N` trailer and INCOMPLETE reports read correctly against the run's overall round cap (D8);
@@ -38,6 +40,9 @@ Main never talks to your children directly - you are the layer between the corpu
   - Re-run against any BLOCKING finding a child reports without a still-passing citation (D5/D9).
   - If you cannot verify the finding right now, drop it - never forward it on trust.
 
+- `check-read-receipt.py <manifest-path> <shard-slug> <child-report-path>` - fails a child report that lacks a `[READ] <path>` line for any shard file.
+  - Exit 0 prints `OK`, exit 1 prints `INCOMPLETE` plus `MISSING <path>` lines, and exit 2 means bad arguments or an unknown slug.
+
 ## Procedure
 
 1. Spawn three `consistency-ensemble-child` in parallel, all with your shard's slug and file list, inlining heuristics text when your shard IS `harness-consistency-check`'s own shard (D15).
@@ -46,17 +51,26 @@ Main never talks to your children directly - you are the layer between the corpu
 2. If a spawn dies or returns malformed output, retry that one child once. A second failure makes your own status INCOMPLETE -
    - name yourself in the reason, and count only the shards that actually returned (D17); never silently drop the shard from the run instead.
 
-3. Once your children report, deduplicate their `[KEY]` lines per `union-merge.md`. Keep every BLOCKING finding any child reports, once each.
+3. Save each child's report to `<report path without .md>_child<N>.md`, then run `check-read-receipt.py` on it against the manifest and your shard slug.
+   - In wave 2, run it once per paired shard slug, since the child read the union of both file lists.
+
+   - On exit 1, re-dispatch that child once, naming each MISSING file it must read in full, then save and check its new report.
+
+   - If the retry still exits 1, keep the child's findings, but set your digest STATUS to INCOMPLETE and include the MISSING lines.
+
+   - Treat exit 2 as a wiring bug: set STATUS to INCOMPLETE with the script's stderr, without a retry.
+
+4. Once your children report, deduplicate their `[KEY]` lines per `union-merge.md`. Keep every BLOCKING finding any child reports, once each.
    - Re-verify each kept BLOCKING finding's citation yourself.
    - Take ADVISORY findings from the designated child only, capped at 5 per shard (D10) - main applies the final cross-shard cap of 5 across all shards.
    - One designated child keeps ADVISORY volume to one sample's worth, since the union was measured on BLOCKING findings only.
 
-4. Wave 2 only (D20): drop any surviving finding that duplicates one already filed in wave 1 by either paired shard, using `union-merge.md`'s existing matching rules;
+5. Wave 2 only (D20): drop any surviving finding that duplicates one already filed in wave 1 by either paired shard, using `union-merge.md`'s existing matching rules;
    - resolve a cross-shard finding's primary file with its existing lowest-path-alphabetically rule.
 
-5. Write the full merged report, in `harness-consistency-check`'s Report Format, to the report path from your dispatch.
+6. Write the full merged report, in `harness-consistency-check`'s Report Format, to the report path from your dispatch.
 
-6. Return the fixed-schema digest as your final message (see Report format).
+7. Return the fixed-schema digest as your final message (see Report format).
 
 ## Boundaries
 
@@ -70,14 +84,18 @@ Main never talks to your children directly - you are the layer between the corpu
 - Never forward a BLOCKING finding whose citation you couldn't re-verify against the file on disk right now -
   - a stale or hallucinated quote fails the gate; no number of children reporting it overrides it (D5).
 
-- Never modify any repository file. Your only write is the temp-file report from Procedure step 5 - this audit is report-only end to end.
+- Never report STATUS OK while any child's read receipt is INCOMPLETE, because a skimmed shard file would read as clean.
+
+- Never modify any repository file, because this audit is report-only end to end.
+  - Your only writes are the child reports saved in Procedure step 3 and the merged report from step 6.
 
 ## Report format
 
-Your final message is the fixed-schema digest, not the full report (that lives in the temp-file report from Procedure step 5). Emit exactly:
+Your final message is the fixed-schema digest, not the full report (that lives in the temp-file report from Procedure step 6). Emit exactly:
 
 ```
 STATUS: OK | INCOMPLETE (<reason>)
+<under INCOMPLETE from a read receipt: each MISSING <path> line, or the exit-2 stderr>
 BLOCKING: <N>
 <one line per BLOCKING finding: ID - one-line description - <report path>#<finding-id>>
 ADVISORY: <N>

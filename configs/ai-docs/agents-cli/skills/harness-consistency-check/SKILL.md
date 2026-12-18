@@ -34,15 +34,13 @@ A consistency audit's value is cross-file coverage; quietly narrowing the corpus
 
 [Instruction] **A scoped invocation dispatches only the shard(s) whose slug matches the given skill name(s) or path(s), including more than one skill at once.**
 
-`gen-shard-manifest.py` always emits every shard; scoping happens entirely at this dispatch-selection step, not inside the script - it has no name-filter flag.
+`gen-shard-manifest.py` has no name filter, so scope at dispatch.
 
 [Instruction] **Keep at most 4 shard-orchestrators in flight - dispatch a replacement the instant any digest lands, never waiting for the rest of the batch.**
 
 A finished orchestrator frees its own slot plus its 3 children's, so refilling to 4 parents never exceeds the 16-agent `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` cap (4×3=16) - the hazard is deadlock, not slowness.
 
 [Instruction] **Dispatch a shard-orchestrator's 3 ensemble children in one uncapped message.**
-
-Only the parent count needs throttling - each shard's fixed 3 children never do.
 
 [Instruction] **Use pinned agents for shard sampling** - main dispatches [consistency-shard-orchestrator](../../agents/consistency-shard-orchestrator.md), which dispatches [consistency-ensemble-child](../../agents/consistency-ensemble-child.md).
 
@@ -57,6 +55,8 @@ Only the parent count needs throttling - each shard's fixed 3 children never do.
 2. Dispatch `consistency-shard-orchestrator` per shard, per the ≤4 rolling window above, forwarding that shard's file list (the skill's own shard inlines heuristics for its children).
    - Mint `<scratchpad>/consistency_{runid}_{shard-slug}.md`; pass its absolute path for the orchestrator to write.
 
+   - Save the manifest to `<scratchpad>/consistency_{runid}_manifest.txt`; pass its path for `scripts/check-read-receipt.py`.
+
 3. Collect each shard's digest: STATUS, BLOCKING count + lines, ADVISORY count, GOVERNS (see the agent's own Report format).
 
 **Wave 2 - cross-shard pairs.**
@@ -70,8 +70,10 @@ Only the parent count needs throttling - each shard's fixed 3 children never do.
 6. Sum BLOCKING across OK digests and emit `[BLOCKING] count=N`. In report-only mode, rerun after the user applies blocking fixes. Cap runs at five rounds.
 
 7. Take ADVISORY from every shard/pair, rank by confidence then heuristic priority, keep the top 5 for the whole run.
-8. **Fail loud, never silent:** a shard/pair whose children all died, digest is malformed, or BLOCKING findings all fail their citation gate -
+8. **Fail loud, never silent:** a shard/pair whose children all died, digest is malformed, read receipt stays INCOMPLETE, or BLOCKING findings all fail their citation gate -
    - makes the run's STATUS `INCOMPLETE`, naming the shard(s), never reported as "0 BLOCKING".
+
+   - Show its MISSING lines in the final report; never count it clean.
 
 ### `[KEY]` line and BLOCKING citations
 

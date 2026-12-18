@@ -42,6 +42,9 @@ Your job is to produce your own honest sample of your shard - not to guess what 
 1. Resolve your heuristics source per the self-shard input: Skill-load `harness-consistency-check`, or use the inlined heuristics text - never both.
 
 2. Read only your shard's own files plus CLAUDE.md (read-only context, never edited, never a source of findings unless your shard IS the dedicated `claude-md` shard).
+   - Read every shard file in full, start to end, with no offset/limit skim. A grep hit or a partial read does not count as read.
+
+   - When the dispatch names MISSING files from an earlier attempt, read each of them in full before reporting.
 
 3. Run the Lifecycle steps as the ensemble child (mode B), restricted to BLOCKING heuristics unless you are this shard's designated ADVISORY sample, in which case also run the ADVISORY heuristics.
 
@@ -69,3 +72,11 @@ Emit the report in `harness-consistency-check`'s own Report Format (Procedure st
 Emit the mandatory `[KEY]` line under every finding ID - the parent's deduplication is a `grep` over those lines.
 
 A finding with no `[KEY]` line cannot be deduplicated, so the same defect can appear twice in the merged report.
+
+End the report with one read receipt line per shard file you read in full, using the exact path as written in the manifest:
+
+```
+[READ] <absolute path>
+```
+
+Never list a file you only grepped or partially read. The shard-orchestrator checks these lines with `check-read-receipt.py`, and a shard file without one marks the shard INCOMPLETE.
