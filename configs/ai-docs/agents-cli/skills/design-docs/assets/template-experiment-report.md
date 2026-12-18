@@ -24,6 +24,10 @@ Best practices:
 
 - Report every number with its count, as in "63% (19 of 30)".
 
+- Keep the report self-contained: its raw data sits inline in the appendix or in a committed file it links.
+
+- Data left only in /tmp, a scratchpad or a session transcript is gone when they are cleaned, so no reader can recheck the numbers.
+
 - Follow doc-sections-standards for the executive summary, glossary, length and appendix.
 
 Sources:
@@ -88,4 +92,4 @@ TODO: the exact commands and the commit or data version they need.
 
 ### Raw data
 
-TODO: links to the logs, outputs or per-run tables the Results summarize.
+TODO: the per-run data the Results summarize, inline here or in a committed file beside this report, such as a `.csv` or a `-data.md`.

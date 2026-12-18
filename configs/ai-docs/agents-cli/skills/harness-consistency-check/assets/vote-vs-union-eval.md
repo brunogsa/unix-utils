@@ -1,4 +1,4 @@
-# Eval: 2/3 majority vote vs union of samples in the consistency check
+# Experiment: 2/3 majority vote vs union of samples in the consistency check
 
 ## Executive summary
 
@@ -44,11 +44,19 @@ Yet the union found no more defects: 15 of 24 chances to find a planted defect, 
 
 - **Vote:** keep a finding only if at least 2 of a run's 3 samples filed it.
 
-## Question and decision
+## Question and decision rule
 
 The eval ran in December 2026. It asked: does the 2/3 majority vote in `consistency-shard-orchestrator` lower subjective and false BLOCKING findings enough to pay for 3 `consistency-ensemble-child` samples per shard?
 
-It decided the vote's fate.
+Hypothesis: we expected the vote to cut SUBJECTIVE and FALSE findings, because 2 independent samples rarely file the same weak finding.
+
+Decision rule, fixed before any run. Keep the vote only if both hold:
+
+- the vote's SUBJECTIVE+FALSE share is at least 15 points lower than a single sample's;
+
+- the vote keeps at least 90% of the distinct REAL findings that either arm found.
+
+A loss or an inconclusive result drops the vote, since it costs 3 samples per shard and must clearly earn them.
 
 ## Method
 
@@ -64,69 +72,37 @@ It decided the vote's fate.
 
 Deviation: `usage-audit` was the largest shard by words (244,116), but 177 of its 249 files are `usage-history` JSON data. It was skipped as unrepresentative.
 
-**Arms.** Arm A (vote) is each orchestrator run's 2/3 vote over its 3 child samples. Arm B (single sample) is each raw child report taken alone. Union, derived from the same runs, counts a finding if any of a run's 3 samples filed it.
+**Arms.** Vote is each orchestrator run's 2/3 vote over its 3 samples. Single sample is each raw sample report taken alone. Union, derived from the same runs, counts a finding if any of a run's 3 samples filed it.
 
-**Decision rule, fixed before any run.** Keep the vote only if both hold; otherwise drop it:
+**Judge.** A blinded opus `reviewer` labels the pooled, deduplicated BLOCKING findings per shard, never seeing which arm produced each. `verify-quote.py` runs first; a finding whose quote fails it is FALSE without judgment.
 
-- arm A's SUBJECTIVE+FALSE share is at least 15 points lower than arm B's;
+**Round 1: natural defects (superseded).** 8 voted runs, 24 samples, on the unmodified corpus. It found 1 defect, and one finding cannot decide the rule; reaching about 10 REAL findings by plain reruns would have taken about 240 samples. So round 2 replaced it.
 
-- arm A keeps at least 90% of the distinct REAL findings that either arm found.
+**Round 2: seeded defects.** A second detached worktree at `8aad6e4f2` received 10 planted BLOCKING-grade cross-file contradictions (S1 to S10). The round-1 defect was still present at that commit, so it counted as an 11th known defect (S11). The answer key lived outside the worktree so no sample could read it.
 
-**Judge.** A blinded opus `reviewer` labels the pooled, deduplicated BLOCKING findings per shard, never seeing which arm produced each. `verify-quote.py` runs first; a finding whose quote fails it is FALSE without judgment. The labels REAL, SUBJECTIVE and FALSE are defined in the Glossary.
+Each sample was told to read every file of its shard in full and list them; a sample that skipped a file had its report marked INCOMPLETE. Each shard got 2 orchestrator runs (s1 and s2), 16 runs in all. claude-md got no plant, since its shard lists only AGENTS.md, which no plant could edit.
 
-## Round 1: natural defects (superseded)
-
-Round 1 ran 8 voted runs (24 child samples) on the unmodified corpus.
-
-- 1 of 24 samples filed a BLOCKING finding, the REAL defect later called S11 in the data file.
-
-- The vote dropped it at 1 of 3 votes, because children 2 and 3 never read the file holding it.
-
-- Every digest reported partial reads; no claude-md child read AGENTS.md in full.
-
-The user objected that one finding cannot decide the rule, so a seeded round superseded round 1. Reaching about 10 REAL findings by plain reruns would have taken about 240 samples.
-
-## Round 2: seeded defects
-
-A second detached worktree at `8aad6e4f2` received 10 planted BLOCKING-grade cross-file contradictions (S1 to S10). The round-1 flowchart defect was still present at that commit, so it counted as an 11th known defect (S11). The answer key lived outside the worktree so no sample could read it.
-
-Each child was told to read every file of its shard in full and list them; a child that skipped a file had its report marked INCOMPLETE. Each shard got 2 orchestrator runs (s1 and s2), 16 runs in all. claude-md got no plant, since its shard lists only AGENTS.md, which no plant could edit; it served as the false-finding control.
+**Round 3: read receipt.** Same seeded worktree, re-run after commits `6ec6bf258` (`check-read-receipt.py`) and `5ff37c2c7` (each sample ends its report with one `[READ]` line per file read in full; the orchestrator re-dispatches a sample once with its missing files). 16 orchestrator runs, s1 and s2 per shard, union arm only.
 
 ## Results
 
-The defect table and the full tallies are in [vote-vs-union-eval-data.md](vote-vs-union-eval-data.md).
+Round 1: 1 of 24 samples filed a BLOCKING finding, the REAL defect S11. The vote dropped it at 1 of 3 votes, because samples 2 and 3 never read the file holding it. Every digest reported partial reads; no claude-md sample read AGENTS.md in full.
 
-Recall per arm, over the 11 known defects:
+Round 2 recall over the 11 known defects:
 
-- Single sample: 41 of 75 sample chances, 55%.
+| Measure | Single sample | Vote | Union | Rule threshold |
+|---|---|---|---|---|
+| Recall | 55% (41 of 75 sample chances) | 48% (12 of 25 run chances) | 76% (19 of 25 run chances) | - |
+| REAL kept by the vote | - | 63% (12 of 19 found) | - | 90% |
+| Control-shard BLOCKING findings | 0 of 6 samples | 0 | 0 | - |
 
-- Vote: 12 of 25 run chances, 48%.
+Every defect the vote dropped was found by 1 of 3 samples.
 
-- Union of 3 samples: 19 of 25 run chances, 76%.
+3 round-2 findings matched no planted defect. The blinded judge labeled 1 SUBJECTIVE, which the vote kept, and 2 REAL, of which the vote dropped 1. Both REAL ones were then fixed in the live tree.
 
-- The vote kept 12 of the 19 run-defects some sample found, 63%, against the 90% bar. Every drop was a defect found by 1 of 3 samples.
+Despite the full-read instruction, 2 of 21 round-2 s1 samples on multi-file shards missed files. One create-pr sample read 12 of 48 files and claimed all; one implement sample skipped every script and test.
 
-False findings: the claude-md control shard filed 0 BLOCKING findings in 6 of 6 samples.
-
-Skimming: despite the full-read instruction, 2 of 21 s1 samples on multi-file shards missed files. One create-pr child read 12 of 48 files and claimed all; one implement child skipped every script and test.
-
-3 findings matched no planted defect. The blinded judge labeled 1 SUBJECTIVE, which the vote kept, and 2 REAL, of which the vote dropped 1. Both REAL ones were then fixed in the live tree.
-
-## Conclusions
-
-The vote fails the rule on recall alone (63% against 90%, and the rule needs both conditions), and it showed no subjectivity filtering.
-
-The cause: most misses came from samples that never read the file holding one side of the contradiction. Agreement between samples therefore measured how much their reads overlapped, not whether a finding was true.
-
-Replacement chosen: keep 3 samples per shard and report the union of their findings. In `--auto` mode, one fresh judge then rules on each finding, and the main session applies the accepted ones.
-
-Follow-up: reading discipline. A read receipt, where each child proves which files it read in full, targets the root cause that the full-read instruction alone did not fix.
-
-## Round 3: read receipt
-
-Same seeded worktree and corpus, re-run after commits `6ec6bf258` (`check-read-receipt.py`) and `5ff37c2c7` (each child ends its report with one `[READ]` line per file read in full; the orchestrator re-dispatches a child once with its MISSING files). 16 orchestrator runs, s1 and s2 per shard, union arm only.
-
-Union recall: 15 of 24 run chances, 63%. Round 2 on the same 24 chances (counting S10 as 2 runs): 18 of 24, 75%.
+Round 3 union recall: 63% (15 of 24 run chances), against 75% (18 of 24) for round 2 on the same chances, counting S10 as 2 runs.
 
 | Defect | Shard | Round 2 union | Round 3 union |
 |---|---|---|---|
@@ -143,40 +119,58 @@ Union recall: 15 of 24 run chances, 63%. Round 2 on the same 24 chances (countin
 | S9 | personal-environment | 2/2 | 2/2 |
 | S10 | compare-plan-and-tests | 2/2 | 2/2 |
 
-False findings: the claude-md control shard filed 0 BLOCKING findings in both runs.
+The claude-md control shard filed 0 BLOCKING findings in both round-3 runs.
 
-The receipt caught skimming. 2 children failed it on the first try (implement s1 read 18 of 86, implement s2 read 43 of 86) and passed 86/86 on the retry.
+The receipt caught 3 partial reads. 2 samples failed it on the first try (implement s1 read 18 of 86 files, implement s2 read 43 of 86) and passed 86 of 86 on the retry. One orchestrator forwarded only 40 of quality-gate's 58 files to its samples.
 
-It also caught one orchestrator that forwarded only 40 of quality-gate's 58 files to its children.
+In create-pr s1, the transcripts show every sample read all 48 files and still missed S3, S4 and S11.
 
-In create-pr s1, the transcripts show every child read all 48 files and still missed S3, S4 and S11. Missed defects are therefore not only a reading problem.
+## Conclusions and decision
 
-Orchestrators did not always save child reports as returned. create-pr s1 and quality-gate s1 rebuilt `[READ]` lines from the manifest, and personal-cli-discovery s2 and task-status-markers s2 condensed the child text.
+Decision: drop the vote. It fails the rule on recall alone, keeping 63% of REAL findings against the 90% bar, and the rule needs both conditions. It also showed no subjectivity filtering: the one SUBJECTIVE finding passed the vote.
 
-Commit `49228943d` forbids that, but the orchestrator still retypes the text, so the receipt stays an unverified claim. Only a cross-check against the Read calls in each child's transcript would make it deterministic, and that works in Claude Code only.
+The cause: most misses came from samples that never read the file holding one side of the contradiction. Agreement between samples therefore measured how much their reads overlapped, not whether a finding was true.
 
-Conclusion: the receipt fixes coverage, not recall. The drop of 3 run chances (12 points) cannot be told apart from noise at 24 chances. Unmatched findings were not sent to a judge this round.
+Replacement: keep 3 samples per shard and report the union of their findings. In `--auto` mode, one fresh judge then rules on each finding, and the main session applies the accepted ones.
 
-## Caveats
+The read receipt fixes coverage, not recall. Samples that read every file still missed defects, so missed defects are not only a reading problem. The drop of 3 run chances from round 2 to round 3 (12 points) cannot be told apart from noise at 24 chances.
+
+## Limitations
 
 - Small n: 25 run-defect chances, so each moves a percentage by about 4 points.
 
 - Seeded defects may be easier or harder to spot than natural ones; only S11 was natural, and no round-2 sample found it.
 
-- compare-plan-and-tests s2 ran twice by accident: run A found S10 in 3/3 (kept), run B in 1/3 (dropped). Run B overwrote run A's files; both count.
+- compare-plan-and-tests s2 ran twice by accident: run A found S10 in 3 of 3 samples (kept), run B in 1 of 3 (dropped). Run B overwrote run A's files; both count.
 
-- Children ran on sonnet, and the judge labeled each unplanted finding in one pass only.
+- Samples ran on sonnet, and the judge labeled each unplanted finding in one pass only. Round-3 unmatched findings were not sent to a judge.
 
-## Cost
+- Orchestrators did not always save sample reports as returned, so the receipt stays an unverified claim.
+  - create-pr s1 and quality-gate s1 rebuilt `[READ]` lines from the file list, and 2 others condensed the sample text.
 
-About $32 for the runs plus about $8 for the judge. The basis is $0.41 per orchestrator run and $0.52 per child run, from the 30-day usage report.
+## Next steps
 
-## How to rerun
+- Cross-check each sample's `[READ]` lines against the Read calls in its transcript, so the receipt cannot be retyped. Owner: harness maintainer.
+  - This works in Claude Code only, since Codex keeps no comparable transcript.
+
+- Exclude `usage-history` JSON data from consistency shards, the reason `usage-audit` was skipped above. Owner: harness maintainer.
+
+## Appendix (optional reading)
+
+### Cost
+
+About $32 for the runs plus about $8 for the judge. The basis is $0.41 per orchestrator run and $0.52 per sample run, from the 30-day usage report.
+
+### How to rerun
 
 1. Create a detached worktree at `8aad6e4f2`, or a newer base after checking that each planted side still exists.
 
 2. Re-plant S1 to S10 from the defect table in the data file, keeping the answer key outside the worktree.
 
-3. Run `consistency-shard-orchestrator` twice per shard with the full-read instruction, saving each voted report and the 3 raw child reports.
+3. Run `consistency-shard-orchestrator` twice per shard with the full-read instruction, saving each voted report and the 3 raw sample reports.
 
-4. Score each child for the single-sample column, each voted report for Vote, and any-child-found for Union; send unmatched BLOCKING findings to a blinded judge after `verify-quote.py`.
+4. Score each sample for the single-sample column, each voted report for Vote, and any-sample-found for Union; send unmatched BLOCKING findings to a blinded judge after `verify-quote.py`.
+
+### Raw data
+
+The planted-defect table and the full per-run tallies are in [vote-vs-union-eval-data.md](vote-vs-union-eval-data.md).

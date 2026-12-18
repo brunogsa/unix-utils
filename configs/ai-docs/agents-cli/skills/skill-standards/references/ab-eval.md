@@ -2,14 +2,27 @@
 
 Read this before designing or running an eval that compares two variants of a skill or agent workflow. Example: a 2/3 vote against a union of samples. Whether a skill triggers is a different question, covered by `eval-workflow.md`.
 
-A worked example is the vote-vs-union record in the `harness-consistency-check` skill's assets.
+## The experiment report
+
+- [Instruction] Record every eval as an experiment report, started from the template the `design-docs` skill provides.
+  - [Why] Fixed sections make records comparable, and a free outline tends to drop the decision rule or the limitations.
+
+- [Instruction] Save the report in the `assets/` of the skill the eval studied, or for an agent, of the skill that dispatches it.
+  - [Why] Whoever changes that skill next finds the evidence beside it, instead of repeating an eval nobody can locate.
+
+  - [Example] The vote-vs-union eval of `consistency-shard-orchestrator` sits in the `harness-consistency-check` skill's assets.
+
+- [Instruction] Commit the eval's per-run data with the report, inline in its appendix or in a linked file beside it.
+  - [Why] Data in /tmp or a transcript is deleted with them, leaving numbers no reader can recheck.
+
+  - [Example] That eval's data file, beside its report, holds the planted-defect table and every run's tallies.
 
 ## Before the runs
 
 - [Instruction] Run every arm on a pinned, isolated corpus: a git worktree at a fixed commit.
   - [Why] Parallel sessions edit the live tree, so arms run minutes apart would otherwise read different files.
 
-- [Instruction] Write down the decision rule and its threshold before the first run.
+- [Instruction] Write the hypothesis and the decision rule, threshold and inconclusive outcome included, into the report before the first run.
   - [Why] A rule picked after seeing the numbers bends to fit whichever arm you already prefer.
 
 - [Instruction] Seed known defects with an answer key when natural defects are too rare to measure recall.
@@ -35,6 +48,11 @@ A worked example is the vote-vs-union record in the `harness-consistency-check` 
 
 - [Instruction] Never decide on one run per arm; run enough that one sample's noise cannot flip the verdict.
   - [Why] Sample-to-sample variance in a single arm can exceed the gap between arms.
+
+- [Instruction] Call a gap between arms noise, and never decide on it, when it is no larger than the gap between two runs of the same arm.
+  - [Why] Two runs of one arm differ only by sampling luck, so a gap that size says nothing about the variants.
+
+  - [Example] At 24 chances each chance moves recall about 4 points, so the vote-vs-union eval called a 3-chance drop noise.
 
 - [Instruction] Report results as counts, never only as percentages.
   - [Why] A count shows the sample size behind the rate.
