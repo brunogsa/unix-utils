@@ -480,6 +480,36 @@ class TestRunOnlyMutmutConfig:
 
 
 class TestDeadlineKill:
+    def test_reports_unfinished_ranges_without_launching_readback_at_the_deadline(self, tmp_path, monkeypatch):
+        tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE}, WEAK_TEST)
+        deadline = 100
+        now = 90
+        monkeypatch.setattr(mutation_python, "time", SimpleNamespace(monotonic=lambda: now))
+        reader = FakePytestRun(stdout="")
+
+        def finish_mutation(command, run_deadline, cwd, env):
+            nonlocal now
+            now = deadline
+            return DeadlineResult(killed=False, returncode=0)
+
+        batch = run_mutmut_batch(
+            tree, "pkg/price.py", [(2, 3)], deadline, MutmutTools(run=finish_mutation, read=reader),
+        )
+
+        assert reader.calls == []
+        assert batch.not_run == [(2, 3)]
+        assert batch.is_deadline_hit
+
+    def test_keeps_reported_unchecked_ranges_when_readback_times_out_after_listing_a_function(self, tmp_path):
+        tree = write_tree(tmp_path, {"mod.py": MODULE_SOURCE}, WEAK_TEST)
+        stdout = "\n".join([json.dumps(["x_first", "not checked", None]), json.dumps(["x_first", None, None]), ""])
+        tools = MutmutTools(run=FakePytestRun(), read=FakePytestRun(returncode=None, killed=True, stdout=stdout))
+
+        batch = run_mutmut_batch(tree, "pkg/mod.py", [(2, 2), (5, 5)], time.monotonic() + FIVE_MINUTES, tools)
+
+        assert batch.not_run == [(2, 2), (5, 5)]
+        assert batch.is_deadline_hit
+
     def test_does_not_launch_mutmut_at_the_deadline_and_reports_the_unfinished_range(self, tmp_path, monkeypatch):
         tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE}, WEAK_TEST)
         deadline = 100
@@ -695,6 +725,11 @@ def python_estimate(tmp_path):
 
 
 class TestMutmutEstimate:
+    def test_includes_leading_comments_separated_from_a_function_by_a_blank_line(self):
+        source = "BASE_PRICE = 100\n# Discount policy\n\ndef discount(total): return total - 10\n"
+
+        assert mutation_python.touched_functions(source, [(4, 4)]) == {"x_discount": (2, 4)}
+
     @pytest.mark.parametrize("ranges", [[(1, 3), (6, 8)], [(6, 6)], [(7, 7)], [(8, 8)]],
                              ids=["full-docstrings", "opening", "interior", "closing"])
     def test_skips_mutmut_and_pytest_for_docstring_only_edits(self, tmp_path, ranges):
@@ -842,21 +877,23 @@ def native_mutation_budget(tmp_path, monkeypatch):
     monkeypatch.setattr(mutation_budget, "time", clock)
     calls = []
 
-    def measure(seconds, forecast, readback=None, *, changed_line=3, extra_changes=None):
+    def measure(seconds, forecast, readback=None, *, changed=None, mutation_result=None):
         def run(command, deadline, cwd, env):
             args = command[command.index("--") + 1:]
             folder = Path(cwd)
             calls.append((args, deadline, folder, mutmut_source_paths(folder), mutmut_test_selection(folder)))
             if args[:2] == ["python", "-c"] and Path(args[3]).name == "mutmut_forecast.py":
                 return forecast
-            return DeadlineResult(killed=False, returncode=0)
+            return mutation_result or DeadlineResult(killed=False, returncode=0)
 
         def read(*args):
             assert seconds > 0, "an expired budget should leave readback unstarted"
+            if callable(readback):
+                return readback(*args)
             return readback or no_mutmut_read(*args)
 
-        changed = {"checkout/price.py": [(changed_line, changed_line)]}
-        changed.update(extra_changes or {})
+        if changed is None:
+            changed = {"checkout/price.py": [(3, 3)]}
         return measure_python_mutation(
             tmp_path, changed, 100 + seconds,
             MutmutTools(run=run, clock=clock.monotonic, read=read),
@@ -867,6 +904,62 @@ def native_mutation_budget(tmp_path, monkeypatch):
 
 
 class TestNativeMutmutBudget:
+    def test_keeps_the_native_range_unfinished_if_run_times_out_and_readback_raises(
+        self, native_mutation_budget, discount_forecast,
+    ):
+        _, measure, _ = native_mutation_budget
+
+        def fail_to_start_reader(*args):
+            raise ToolError("could not start mutant readback")
+
+        result = measure(6, discount_forecast, fail_to_start_reader, mutation_result=DeadlineResult(killed=True))
+
+        assert result["mutants_not_run"] == [{"file": "checkout/price.py", "lines": "3-3", "label": NOT_RUN_LABEL}]
+        assert result["surviving_mutants"] == result["asks"] == []
+
+    def test_names_the_source_file_when_a_completed_native_run_returns_malformed_readback(
+        self, native_mutation_budget, discount_forecast,
+    ):
+        _, measure, _ = native_mutation_budget
+        readback = DeadlineResult(killed=False, returncode=0, stdout="broken\n")
+
+        result = measure(6, discount_forecast, readback)
+
+        [ask] = result["asks"]
+        assert ask["failed_paths"] == ["checkout/price.py"]
+        assert "invalid mutmut readback for price.py" in ask["reason"]
+
+    def test_keeps_the_native_range_unfinished_when_readback_names_the_wrong_owner(
+        self, native_mutation_budget, discount_forecast,
+    ):
+        _, measure, _ = native_mutation_budget
+        wrong_owner = ["x_stranger", "killed", None, "price.x_discount__mutmut_1"]
+        readback = DeadlineResult(killed=False, returncode=0, stdout=json.dumps(wrong_owner) + "\n")
+
+        result = measure(6, discount_forecast, readback)
+
+        assert result["mutants_not_run"] == [{"file": "checkout/price.py", "lines": "3-3", "label": NOT_RUN_LABEL}]
+        assert result["mutation_summary"] == {"killed": 0, "survived": 0, "not_run_ranges": 1}
+        assert result["asks"] == []
+
+    def test_reports_invalid_source_and_still_measures_the_other_file(self, native_mutation_budget, discount_forecast):
+        root, measure, _ = native_mutation_budget
+        (root / "broken.py").write_text("def broken():\n    return +\n")
+        (root / "tests/test_broken.py").write_text("from broken import broken\n")
+        readback = discount_readback([
+            ("price.x_discount__mutmut_1", "killed", "        return total + 10"),
+            ("price.x_discount__mutmut_2", "killed", "        return total - 11"),
+        ])
+
+        result = measure(
+            6, discount_forecast, readback, changed={"checkout/price.py": [(3, 3)], "checkout/broken.py": [(1, 1)]},
+        )
+
+        [ask] = result["asks"]
+        assert ask["failed_paths"] == ["checkout/broken.py"]
+        assert "could not find Mutmut targets in checkout/broken.py: invalid syntax" in ask["reason"]
+        assert result["mutation_summary"] == {"killed": 2, "survived": 1, "not_run_ranges": 0}
+
     @pytest.mark.parametrize(("seconds", "admitted"), [(6, True), (3, False)], ids=["fits", "exceeds-budget"])
     def test_admits_python_mutants_by_their_assigned_test_time(
         self, native_mutation_budget, discount_forecast, seconds, admitted,
@@ -910,7 +1003,9 @@ class TestNativeMutmutBudget:
         (root / "tax.py").write_text("TAX_RATE = 2\n\n" + TAX_SOURCE)
         (root / "tests/test_tax.py").write_text("from tax import TAX_RATE\n")
 
-        result = measure(3, discount_forecast, extra_changes={"checkout/tax.py": [(1, 1)]})
+        result = measure(
+            3, discount_forecast, changed={"checkout/price.py": [(3, 3)], "checkout/tax.py": [(1, 1)]},
+        )
 
         [(_, _, folder, sources, tests)] = calls
         assert (folder, sources, tests) == (root, ["price.py"], ["tests/test_price.py"])
@@ -924,7 +1019,7 @@ class TestNativeMutmutBudget:
         config_directory = root / "setup.cfg"
         config_directory.mkdir()
 
-        result = measure(6, discount_forecast, changed_line=1)
+        result = measure(6, discount_forecast, changed={"checkout/price.py": [(1, 1)]})
 
         assert calls == []
         assert config_directory.is_dir()
@@ -939,9 +1034,14 @@ class TestNativeMutmutBudget:
             discount_forecast_row(1, 4.0, discount_diff(PRICE_SOURCE.replace("total - 10", "total + 10"))),
             discount_forecast_row(2, 4.0, discount_diff(PRICE_SOURCE.replace("total > 100", "total > 101"))),
         ])
-        readback = discount_readback([("price.x_discount__mutmut_1", "killed", "        return total + 10")])
 
-        result = measure(6, forecast, readback, changed_line=5)
+        def read_with_forecast_locations(command, deadline, cwd, env):
+            script = command.index(str(mutation_python.MUTMUT_READBACK))
+            assert command[script - 1] == "python"
+            assert json.loads(command[script + 3]) == []
+            return discount_readback([("price.x_discount__mutmut_1", "killed", "        return total + 10")])
+
+        result = measure(6, forecast, read_with_forecast_locations, changed={"checkout/price.py": [(5, 5)]})
 
         assert len(result["mutation_estimates"]) == 1
         [estimate] = result["mutation_estimates"]
