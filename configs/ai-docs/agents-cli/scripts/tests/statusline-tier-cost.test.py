@@ -263,6 +263,15 @@ class TestSubagentCostCorner:
         session.rates_cache.write_text(json.dumps({"key": stale_key, "rates": stale}))
         assert session.render("subagent-cost").out == "+ $0.01\n"
 
+    def test_should_rebuild_a_malformed_rate_cache_from_the_catalog(self, session):
+        replies(session.agent("cache"), "claude-sonnet-5", '{"output_tokens":1000}', 1)
+        session.rates_cache.write_text('{"key":')
+
+        result = session.render("subagent-cost")
+
+        assert (result.out, result.code) == ("+ $0.01\n", 0)
+        assert json.loads(session.rates_cache.read_text())["key"] == rates_cache_key(session.catalog)
+
     def test_should_price_at_the_last_read_rates_when_the_upgraded_binary_no_longer_carries_a_readable_catalog(self, session):
         replies(session.agent("compiled"), "claude-sonnet-5", '{"output_tokens":1000}', 1)
         compiled_binary = session.home / "claude-compiled-binary"
@@ -291,6 +300,16 @@ class TestSubagentCostFailure:
     def test_should_render_a_bare_question_mark_when_subagents_ran_but_no_catalog_can_be_read(self, session):
         replies(session.agent("nocat"), "claude-sonnet-5", '{"output_tokens":31000}', 2)
         assert session.render("subagent-cost", binary=session.home / "no-such-binary").out == "+ ?\n"
+
+    def test_should_render_unknown_cost_when_the_compiled_catalog_has_no_cached_rates(self, session):
+        replies(session.agent("compiled"), "claude-sonnet-5", '{"output_tokens":1000}', 1)
+        compiled_binary = session.home / "claude-compiled-binary"
+        compiled_binary.write_text("compiled bytecode with no plain-text catalog\n")
+
+        result = session.render("subagent-cost", binary=compiled_binary)
+
+        assert (result.out, result.code) == ("+ ?\n", 0)
+        assert not session.rates_cache.exists()
 
     def test_should_mark_the_addendum_a_floor_when_a_subagents_transcript_cannot_be_scanned(self, session):
         session.transcript.write_text(advisor_consult_entry("msg_main_consult", ADVISOR_CONSULT_ON_OPUS_9))
