@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 from pathlib import Path
 
 import pytest
@@ -36,7 +37,7 @@ GIT_ENV = {
 }
 
 
-def hook_source() -> str:
+def hook_source(helper_path: Path = Path(HELPER_NAME)) -> str:
     """A hook that loads its sibling by its own path and
     reports the sibling's version plus the payload's tool."""
     return (
@@ -44,7 +45,7 @@ def hook_source() -> str:
         "import json\n"
         "import sys\n"
         "from pathlib import Path\n"
-        f"HELPER = Path(__file__).resolve().parent / {HELPER_NAME!r}\n"
+        f"HELPER = Path(__file__).resolve().parent / {helper_path.as_posix()!r}\n"
         "spec = importlib.util.spec_from_file_location('helper', HELPER)\n"
         "helper = importlib.util.module_from_spec(spec)\n"
         "spec.loader.exec_module(helper)\n"
@@ -74,14 +75,15 @@ def commit_hooks(repo: Path, files: dict[str, str]) -> Path:
     return hooks_dir
 
 
-def commit_hook_with_tracked_shared_helper(repo: Path) -> Path:
-    shared_dir = repo / "shared"
-    shared_dir.mkdir(parents=True)
-    (shared_dir / HELPER_NAME).write_text(helper_source("linked"), encoding="utf-8")
+def commit_hook_with_tracked_shared_helper(repo: Path, helper_path: Path) -> Path:
+    shared_helper = repo / "shared" / HELPER_NAME
+    shared_helper.parent.mkdir(parents=True)
+    shared_helper.write_text(helper_source("linked"), encoding="utf-8")
     hooks_dir = repo / "hooks"
-    hooks_dir.mkdir()
-    (hooks_dir / HOOK_NAME).write_text(hook_source(), encoding="utf-8")
-    (hooks_dir / HELPER_NAME).symlink_to(Path("..") / "shared" / HELPER_NAME)
+    helper_link = hooks_dir / helper_path
+    helper_link.parent.mkdir(parents=True)
+    (hooks_dir / HOOK_NAME).write_text(hook_source(helper_path), encoding="utf-8")
+    helper_link.symlink_to(os.path.relpath(shared_helper, helper_link.parent))
     git(repo, "init", "--quiet")
     git(repo, "add", "--all")
     git(repo, "commit", "--quiet", "--no-verify", "--message", "add hooks")
@@ -127,19 +129,23 @@ def run_launcher(hook: Path, payload: dict, env: dict | None = None) -> subproce
 
 
 @pytest.fixture
-def run_launcher_main(monkeypatch, capsys):
+def committed_hook_launcher():
     spec = importlib.util.spec_from_file_location("run-committed-hook", LAUNCHER)
     assert spec is not None and spec.loader is not None
     launcher = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(launcher)
+    return launcher
 
+
+@pytest.fixture
+def run_launcher_main(committed_hook_launcher, monkeypatch, capsys):
     def run(hook: Path, payload: dict, env: dict = GIT_ENV):
         with monkeypatch.context() as cli:
             cli.setattr(sys, "argv", [str(LAUNCHER), str(hook)])
             cli.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
             cli.setattr(sys, "path", sys.path.copy())
-            cli.setattr(launcher, "GIT_ENV", env)
-            exit_code = launcher.main()
+            cli.setattr(committed_hook_launcher, "GIT_ENV", env)
+            exit_code = committed_hook_launcher.main()
         return exit_code, capsys.readouterr()
 
     return run
@@ -172,10 +178,13 @@ class TestUncommittedEditRunsCommittedHook:
         assert exit_code == 0, result.err
         assert json.loads(result.out)["version"] == "committed"
 
-    def test_should_load_the_committed_target_when_a_sibling_links_a_file_outside_the_hooks_dir(
-        self, tmp_path, run_launcher_main
+    @pytest.mark.parametrize(
+        "helper_path", [Path(HELPER_NAME), Path("helpers") / HELPER_NAME], ids=["top-level", "nested"],
+    )
+    def test_should_load_the_committed_target_when_a_helper_links_a_shared_file(
+        self, tmp_path, run_launcher_main, helper_path,
     ):
-        hooks_dir = commit_hook_with_tracked_shared_helper(tmp_path / "repo")
+        hooks_dir = commit_hook_with_tracked_shared_helper(tmp_path / "repo", helper_path)
         (hooks_dir / HOOK_NAME).write_text(CRASHING_SOURCE, encoding="utf-8")
 
         exit_code, result = run_launcher_main(hooks_dir / HOOK_NAME, pretooluse_payload())
@@ -194,6 +203,27 @@ class TestUncommittedEditRunsCommittedHook:
         output = get_hook_output(run_launcher(linked_hooks_dir / HOOK_NAME, pretooluse_payload()))
 
         assert output["version"] == "committed"
+
+
+def test_extracts_committed_files_with_the_explicit_tar_data_filter(
+    tmp_path, committed_example_hook, committed_hook_launcher, monkeypatch,
+):
+    hooks_dir = committed_example_hook(tmp_path / "repo")
+    snapshot_dir = tmp_path / "snapshot"
+    extract = tarfile.TarFile.extract
+    filters = {}
+
+    def record_filter(archive, member, *args, **kwargs):
+        filters[member.name] = kwargs.get("filter")
+        return extract(archive, member, *args, **kwargs)
+
+    monkeypatch.setattr(tarfile.TarFile, "extract", record_filter)
+    monkeypatch.setattr(committed_hook_launcher, "GIT_ENV", GIT_ENV)
+
+    committed_hook_launcher.extract_committed_hook_dir(hooks_dir, snapshot_dir)
+
+    assert filters == {HOOK_NAME: "data", HELPER_NAME: "data"}
+    assert (snapshot_dir / HOOK_NAME).read_bytes() == (hooks_dir / HOOK_NAME).read_bytes()
 
 
 def git_failing_on(tmp_path: Path, subcommand: str) -> dict:
