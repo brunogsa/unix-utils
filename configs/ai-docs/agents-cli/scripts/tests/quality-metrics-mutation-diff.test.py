@@ -40,21 +40,37 @@ def test_maps_a_removed_line_with_no_replacement():
     assert changed_variant(diff, PATH, 10, [(12, 12)]) == (12, "")
 
 
+def test_counts_context_after_a_replacement_before_the_next_removed_line():
+    diff = HEADERS + (
+        "@@ -2,4 +2,4 @@\n"
+        "-    tax = subtotal * 0.08\n"
+        "+    tax = subtotal * 0.10\n"
+        "     validate(tax)\n"
+        "-    return subtotal + tax\n"
+        "+    return subtotal - tax\n"
+        "     # end\n"
+    )
+
+    assert changed_variant(diff, PATH, 10, [(13, 13)]) == (13, "return subtotal - tax")
+
+
 def test_an_identical_variant_has_no_changed_source_line():
     assert changed_variant("", PATH, 10, [(12, 12)]) is None
 
 
 @pytest.mark.parametrize("diff, diagnostic", [
-    pytest.param("--- total.py\n+++ total.py\n@@ -3 +3 @@\n-return tax\n+return total", "headers do not match", id="wrong-file"),
-    pytest.param(HEADERS, "no hunks", id="missing-hunk"),
+    pytest.param("--- total.py\n+++ total.py\n@@ -3 +3 @@\n-return tax\n+return total", f"diff headers do not match {PATH}", id="wrong-file"),
+    pytest.param(HEADERS, "diff has no hunks", id="missing-hunk"),
     pytest.param(HEADERS + "unexpected\n@@ -3 +3 @@\n-return tax\n+return total", "unexpected diff line", id="preamble"),
+    pytest.param(HEADERS + "@@ -3 +3 @@\nunexpected\n-return tax\n+return total", "unexpected diff line", id="invalid-hunk-body"),
     pytest.param(HEADERS + "@@ broken @@\n-return tax", "invalid diff hunk header", id="invalid-header"),
     pytest.param(HEADERS + "@@ -0 +1 @@\n-return tax\n+return total", "invalid diff hunk start", id="invalid-old-start"),
     pytest.param(HEADERS + "@@ -1 +0 @@\n-return tax\n+return total", "invalid diff hunk start", id="invalid-new-start"),
     pytest.param(HEADERS + "@@ -2,0 +3 @@\n+validate(total)", "insertion has no removed source line", id="insertion-only"),
-    pytest.param(MULTI_HUNK + "@@ -9 +9,2 @@\n-return tax\n+return total", "length does not match", id="later-hunk-truncated"),
-    pytest.param(HEADERS + "@@ -2,2 +2 @@\n-return tax\n+return total", "length does not match", id="old-count-too-large"),
+    pytest.param(MULTI_HUNK + "@@ -9 +9,2 @@\n-return tax\n+return total", "diff hunk length does not match its header", id="later-hunk-truncated"),
+    pytest.param(HEADERS + "@@ -2,2 +2 @@\n-return tax\n+return total", "diff hunk length does not match its header", id="old-count-too-large"),
 ])
 def test_rejects_malformed_diff_even_if_an_earlier_hunk_overlaps(diff, diagnostic):
-    with pytest.raises(ValueError, match=diagnostic):
+    with pytest.raises(ValueError) as error:
         changed_variant(diff, PATH, 10, [(12, 12)])
+    assert str(error.value) == diagnostic
