@@ -369,6 +369,10 @@ def test_exits_two_when_called_with_no_argument(_run):
             TWO_PR_BREAKDOWN.replace("### PR-1.", "**PR-1**").replace("### PR-2.", "**PR-2**"),
             id="bold-headings",
         ),
+        pytest.param(
+            TWO_PR_BREAKDOWN.replace("### PR-1. Slice 1", "### Delivery\u2028for PR-1"),
+            id="unicode-line-separator-in-heading",
+        ),
     ],
 )
 def test_passes_when_each_prs_coverage_list_equals_the_criteria_its_tasks_test_leaves_and_review_checks_cover(
@@ -469,14 +473,24 @@ UNLISTED_TAG_CRITERIA = CONSISTENT_CRITERIA + criterion("UTAC-3: Unowned slice",
 UNLISTED_TAG_TASKS = CONSISTENT_TASKS + task(3, "UTAC-3")
 
 
-def test_reports_a_missing_pr_test_assignment_even_when_the_tag_appears_before_the_breakdown(tmp_path, _run):
+@pytest.mark.parametrize(
+    ("preamble", "trailer"),
+    [
+        pytest.param("### PR-99. Example\n\n**Tests**: T3\n\n", "", id="before-pr-breakdown"),
+        pytest.param("", "## Appendix example\n\n### PR-99. Example\n\n**Tests**: T3\n", id="later-section"),
+    ],
+)
+def test_reports_a_missing_pr_test_assignment_even_when_the_tag_appears_outside_the_breakdown(
+    tmp_path, _run, preamble, trailer
+):
     breakdown = pr_entry(1, [1], "UTAC-1, UTAC-2", "T1") + pr_entry(2, [2], "UTAC-2", "T2")
     plan = _write_plan(
         tmp_path,
         criteria=UNLISTED_TAG_CRITERIA,
         tasks=UNLISTED_TAG_TASKS,
         pr_breakdown=breakdown,
-        preamble="### PR-99. Example\n\n**Tests**: T3\n\n",
+        preamble=preamble,
+        trailer=trailer,
     )
 
     result = _run(str(plan))
