@@ -171,21 +171,14 @@ def check_hung_command(repo_path, environment, red, green):
 
 
 class TestProvenGreen:
-    def test_should_pass_when_reverting_green_brings_back_the_assertion_failure_and_green_makes_it_pass(
+    def test_should_report_a_pass_with_both_commit_outcomes_when_green_fixes_the_assertion_failure(
         self, repo, environment
     ):
         red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
 
         result, report = check(repo, environment, red, green)
 
-        assert report["verdict"] == "PASS"
         assert result.returncode == 0
-
-    def test_should_report_both_runs_exit_codes_and_the_intent_failure_beside_the_commits(self, repo, environment):
-        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
-
-        _, report = check(repo, environment, red, green)
-
         assert report == {
             "red_commit": red,
             "green_commit": green,
@@ -298,51 +291,31 @@ class TestThrowawayCheckout:
 
 
 class TestInstalledDependencies:
-    def test_should_pass_when_the_test_command_needs_a_tool_from_the_working_trees_gitignored_node_modules(
-        self, repo, environment
-    ):
-        install_ignored_test_runner(repo, environment)
-        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
-
-        _, report = check(repo, environment, red, green, IGNORED_RUNNER_COMMAND)
-
-        assert (report["green_exit"], report["reverted_exit"], report["verdict"]) == (0, 1, "PASS")
-
-    def test_should_leave_the_real_repos_node_modules_untouched_after_linking_it_into_the_checkout(
+    def test_should_pass_with_a_tool_from_gitignored_node_modules_without_modifying_the_original_checkout(
         self, repo, environment
     ):
         install_ignored_test_runner(repo, environment)
         red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
         node_modules_before = snapshot_files(repo / "node_modules")
 
-        check(repo, environment, red, green, IGNORED_RUNNER_COMMAND)
+        _, report = check(repo, environment, red, green, IGNORED_RUNNER_COMMAND)
 
+        assert (report["green_exit"], report["reverted_exit"], report["verdict"]) == (0, 1, "PASS")
         assert snapshot_files(repo / "node_modules") == node_modules_before
         assert run_git(repo, environment, "status", "--porcelain") == ""
 
 
 class TestHungTestCommand:
-    def test_should_fail_with_exit_1_naming_the_timeout_when_the_test_command_outruns_it(self, repo, environment):
-        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
-
-        result, report = check_hung_command(repo, environment, red, green)
-
-        assert (report["verdict"], result.returncode) == ("FAIL", 1)
-        assert f"timed out after {SHORT_TIMEOUT_SECONDS} s" in result.stderr
-
-    def test_should_stop_the_child_processes_the_test_command_started_once_it_times_out(self, repo, environment):
+    def test_should_report_the_timeout_stop_the_children_and_remove_the_temporary_checkout(self, repo, environment):
         red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
         started = time.monotonic()
 
-        check_hung_command(repo, environment, red, green)
+        result, report = check_hung_command(repo, environment, red, green)
+        elapsed = time.monotonic() - started
 
-        assert time.monotonic() - started < HUNG_SECONDS
-
-    def test_should_remove_the_temp_checkout_after_the_test_command_times_out(self, repo, environment):
-        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
-
-        check_hung_command(repo, environment, red, green)
-
+        assert (report["verdict"], result.returncode) == ("FAIL", 1)
+        assert f"timed out after {SHORT_TIMEOUT_SECONDS} s" in result.stderr
+        assert elapsed < HUNG_SECONDS
         assert len(run_git(repo, environment, "worktree", "list").splitlines()) == 1
         assert list(Path(environment["TMPDIR"]).iterdir()) == []
 
