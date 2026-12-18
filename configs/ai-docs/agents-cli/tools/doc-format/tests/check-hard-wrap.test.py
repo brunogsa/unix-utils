@@ -17,6 +17,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from document_checker_support import check_document, script_paths
@@ -211,6 +213,21 @@ def test_wrapped_prose_inside_a_fenced_code_block_is_not_reported(tmp_path):
         "a tilde fence works the same way\n"
         "and its second line is also code\n"
         "~~~\n",
+    )
+
+    assert hits(result) == []
+    assert result.returncode == 0
+
+
+@pytest.mark.parametrize(
+    "preface",
+    ["", "The following examples show how to open and close a file.\n\n"],
+    ids=["at-document-start", "after-prose"],
+)
+def test_indented_code_immediately_after_a_closing_fence_is_not_reported(tmp_path, preface):
+    result = run(
+        tmp_path,
+        preface + "~~~\n~~~\n    handle = open(path)\n    handle.close()\n",
     )
 
     assert hits(result) == []
