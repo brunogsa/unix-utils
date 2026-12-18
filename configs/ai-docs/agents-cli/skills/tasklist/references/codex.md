@@ -1,6 +1,8 @@
 # Tasks in Codex
 
-The tasklist is `<session scratchpad>/tasklist.md`. The CLI resolves it from `CODEX_THREAD_ID`, so no path lookup is needed.
+The CLI resolves the tasklist from `CODEX_THREAD_ID` to `~/.codex/tasks/<thread-id>/tasklist.md`, which survives restarts.
+
+If the durable file is absent, the CLI imports the session's trusted legacy tasklist from its temporary scratchpad when accessed.
 
 - [Instruction] Change the tasklist only through `python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/run-tasklist.py`, never by editing `tasklist.md` by hand.
   - [Why] Hand edits drifted the format in 94 sampled files (22 lacked `###` headings, 73 headings lacked `[#id]`).

@@ -6,11 +6,13 @@ Export pending Scouts again to `<RUN_DIR>/live-open-scouts.md` immediately befor
 
 Run `python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/plan-scout-settlement.py <snapshot> <live-snapshot> <classification> <verified-verdict>`. On error, apply no changes. The planner prints an outcome per original Scout.
 
-- Confirm each task still matches its live snapshot and is pending before applying an outcome. Use Claude Code's task tools or targeted edits to the active Codex scratchpad tasklist.
+- Confirm each task still matches its live snapshot and is pending before applying an outcome.
 
 - Confirm the classified fix location at the reviewed revision before completing an already-fixed Scout. Retain the evidence in its description.
 
-- Use Claude's `completed` or `deleted` status. In Codex update the heading and status for a completion, or remove the matching section for a deletion.
+- Use Claude's task tools to set `completed` or `deleted`.
+
+- In Codex, run `run-tasklist.py done <id>` for a completion or `run-tasklist.py drop <id>` for a deletion using the matching task's ID.
 
 - Preserve all other entries and their IDs.
 
