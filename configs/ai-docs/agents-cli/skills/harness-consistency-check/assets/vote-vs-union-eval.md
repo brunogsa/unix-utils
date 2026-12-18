@@ -4,19 +4,13 @@ This file records the eval that removed the 2/3 majority vote from the consisten
 
 ## Executive summary
 
-The consistency check audits the harness's skills and instruction files for rules that contradict each other. It splits the repo into shards and has 3 independent samples read each shard. Until this eval, a finding was kept only if at least 2 of the 3 samples filed it. That vote was meant to filter out subjective findings.
+The consistency check audits the harness's skills and instruction files for rules that contradict each other. It splits the repo into shards and has 3 independent samples read each shard. Until this eval, it kept a finding only if at least 2 of the 3 samples filed it, to filter out subjective findings.
 
-To test the vote, we planted contradictions in an isolated copy of the repo and ran the check on it. The vote found 48% of the planted defects, against 76% for the union of the same 3 samples, and it filtered out no subjective findings.
+To test that vote, we planted contradictions in an isolated copy of the repo and ran the check on it. The vote found 48% of the planted defects, against 76% for the union of the same 3 samples, and filtered out no subjective findings. So the check now keeps the union, and one fresh judge rules on each finding in `--auto` mode.
 
-So the vote was dropped. The check now keeps the union, and one fresh judge rules on each finding in `--auto` mode.
+Most misses came from samples that skipped the file holding one side of a contradiction, so agreement measured how much reads overlapped, not whether a finding was true. A third round made each sample list every file it read in full, and this read receipt caught 3 partial reads.
 
-Most misses came from samples that skipped the file holding one side of a contradiction. Agreement between samples therefore measured how much their reads overlapped, not whether a finding was true.
-
-A third round made each sample list every file it read in full, as a read receipt. The receipt caught 3 partial reads and forced full reads on retry.
-
-Recall still did not rise: the union found 15 of 24 run chances, against 18 of 24 before. 4 planted defects were missed even by samples that read every file, so full reads fix coverage, not recall.
-
-One point stays open. The receipt is self-reported, and the orchestrator retypes it before the check runs. Checking it against the Read calls in each sample's session log would make it tamper-proof, but that works only in Claude Code.
+Yet recall did not rise: the union found 15 of 24 run chances, against 18 before, and 4 planted defects were missed even by samples that read every file. Full reads fix coverage, not recall. Still open: the receipt is self-reported, and checking it against each sample's Read calls would make it tamper-proof, but only in Claude Code.
 
 ## Glossary
 
