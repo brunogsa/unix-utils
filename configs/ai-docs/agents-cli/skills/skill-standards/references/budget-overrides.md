@@ -17,6 +17,9 @@
 - [Instruction] Trim toward the lower power first, and propose the doubling only once the file still exceeds it after that trim.
   - [Why] Doubling on a small overage buys 2x the budget for a few words, and the slack absorbs later additions unmeasured.
 
+- [Instruction] Raise the budget of an experiment report in `assets/` without asking, straight to the power of 2 that fits it.
+  - [Why] No skill loads it, so its words cost no context, and a trim strips data the report needs.
+
 - [Instruction] Skip that trim-first step for `assets/flowchart.md` - raise straight to whichever power of 2 fits its current size.
   - [Why] It costs no context, so trimming it first strips diagram fidelity for a savings that doesn't exist.
 

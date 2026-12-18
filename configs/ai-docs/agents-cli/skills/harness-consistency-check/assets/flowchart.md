@@ -1,3 +1,7 @@
+---
+words-budget: 2048
+---
+
 # Consistency check flow overview
 
 Audit AGENTS.md and skills for contradictions and gaps in shared instructions. The [owning skill](../SKILL.md) defines the procedure.

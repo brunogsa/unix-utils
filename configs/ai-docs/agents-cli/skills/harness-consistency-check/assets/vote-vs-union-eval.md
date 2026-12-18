@@ -1,3 +1,7 @@
+---
+words-budget: 2048
+---
+
 # Experiment: 2/3 majority vote vs union of samples in the consistency check
 
 ## Executive summary
