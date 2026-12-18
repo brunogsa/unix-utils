@@ -5,6 +5,12 @@ submit_tui_prompt, so these tests never start Codex. The probes
 directory is on sys.path through probes/conftest.py.
 """
 
+import json
+from contextlib import nullcontext
+from functools import partial
+from unittest.mock import Mock
+from uuid import UUID
+
 import pytest
 
 import probe_codex_phase1 as probe
@@ -95,3 +101,64 @@ def test_should_fail_naming_the_pane_when_codexs_composer_never_shows_after_esca
     assert len(sent_keys) == probe.COMPOSER_ESCAPE_ATTEMPTS
     assert f"composer never showed in pane {PANE}" in str(failure.value)
     assert "Select Model and Effort" in str(failure.value)
+
+
+@pytest.fixture
+def offline_gap_probe(monkeypatch, tmp_path):
+    thread_id = "019b3c52-7e1a-7d44-8f0b-2c6a91d4e5f3"
+    home = tmp_path / "home"
+    work_dir = tmp_path / "checkout"
+    work_dir.mkdir()
+    sessions = home / ".codex" / "sessions"
+    sessions.mkdir(parents=True)
+    rollout = sessions / "rollout-2026-12-18T14-20-00.jsonl"
+    record = {"type": "session_meta", "payload": {"id": thread_id.upper(), "cwd": str(work_dir)}}
+    rollout.write_text(json.dumps(record) + '\n{"type":"turn_context","payload":{}}\n', encoding="utf-8")
+    tasklist = home / ".codex" / "tasks" / thread_id / "tasklist.md"
+    tasklist.parent.mkdir(parents=True)
+
+    start_session = Mock(return_value=nullcontext((PANE, work_dir)))
+    send_prompt = Mock()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setattr(probe, "require_codex", Mock())
+    monkeypatch.setattr(probe, "require_tmux", Mock())
+    monkeypatch.setattr(probe, "require_user_install", Mock())
+    monkeypatch.setattr(probe.uuid, "uuid4", lambda: UUID("131e3e6c-b2fd-44c4-8880-9003f2acb07a"))
+    monkeypatch.setattr(probe, "codex_session", start_session)
+    monkeypatch.setattr(probe, "ask", send_prompt)
+    monkeypatch.setattr(probe, "find_codex_rollout", partial(probe.find_codex_rollout, sessions_root=sessions))
+    return tasklist, start_session, send_prompt
+
+
+def test_should_confirm_the_matching_gap_in_the_sessions_durable_tasklist(offline_gap_probe):
+    tasklist, start_session, send_prompt = offline_gap_probe
+    tasklist.write_text("### 1. [#1][Harness][Recommended] probe_gap_131e3e6c\n", encoding="utf-8")
+
+    probe.test_should_file_one_harness_gap_in_the_durable_tasklist()
+
+    start_session.assert_called_once_with("-c", "check_for_update_on_startup=false")
+    send_prompt.assert_called_once()
+    pane, prompt = send_prompt.call_args.args
+    assert pane == PANE
+    assert "probe_gap_131e3e6c" in prompt
+    assert "Only record the entry." in prompt
+    assert send_prompt.call_args.kwargs["timeout"] == 45
+
+
+@pytest.mark.parametrize("headings", [
+    pytest.param("### 1. [#1][Task] probe_gap_131e3e6c\n", id="wrong-category"),
+    pytest.param("### 1. [#1][Harness][Recommended] Repair the status display\n", id="wrong-gap"),
+    pytest.param(
+        "### 1. [#1][Harness][Recommended] probe_gap_131e3e6c\n"
+        "### 2. [#2][Harness][Recommended] probe_gap_131e3e6c\n",
+        id="duplicate-gap",
+    ),
+])
+def test_should_reject_a_tasklist_without_exactly_one_matching_harness_gap(offline_gap_probe, headings):
+    tasklist, _, _ = offline_gap_probe
+    tasklist.write_text(headings, encoding="utf-8")
+
+    with pytest.raises(AssertionError) as failure:
+        probe.test_should_file_one_harness_gap_in_the_durable_tasklist()
+
+    assert isinstance(failure.value.args[0], list)
