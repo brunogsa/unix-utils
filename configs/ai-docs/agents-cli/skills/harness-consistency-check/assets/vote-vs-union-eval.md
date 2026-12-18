@@ -1,10 +1,8 @@
 # Eval: 2/3 majority vote vs union of samples in the consistency check
 
-This file records the eval that removed the 2/3 majority vote from the consistency check's shard orchestrator. Nothing in the skill links here; it exists so a later reader can find the method, numbers and reasoning without the original session. The defect table and full tallies live in [vote-vs-union-eval-data.md](vote-vs-union-eval-data.md).
-
 ## Executive summary
 
-The consistency check audits the harness's skills and instruction files for rules that contradict each other. It splits the repo into shards and has 3 independent samples read each shard. Until this eval, it kept a finding only if at least 2 of the 3 samples filed it, to filter out subjective findings.
+This record explains why the consistency check dropped its 2/3 majority vote, with the method, numbers and reasoning behind it. The check audits the harness's skills and instruction files for contradicting rules, with 3 independent samples reading each shard of the repo. It kept a finding only if at least 2 samples filed it, to filter out subjective findings.
 
 To test that vote, we planted contradictions in an isolated copy of the repo and ran the check on it. The vote found 48% of the planted defects, against 76% for the union of the same 3 samples, and filtered out no subjective findings. So the check now keeps the union, and one fresh judge rules on each finding in `--auto` mode.
 
@@ -95,6 +93,8 @@ A second detached worktree at `8aad6e4f2` received 10 planted BLOCKING-grade cro
 Each child was told to read every file of its shard in full and list them; a child that skipped a file had its report marked INCOMPLETE. Each shard got 2 orchestrator runs (s1 and s2), 16 runs in all. claude-md got no plant, since its shard lists only AGENTS.md, which no plant could edit; it served as the false-finding control.
 
 ## Results
+
+The defect table and the full tallies are in [vote-vs-union-eval-data.md](vote-vs-union-eval-data.md).
 
 Recall per arm, over the 11 known defects:
 
