@@ -57,6 +57,7 @@ def test_countdown_uses_complete_time_units(seconds_left, text):
 
 @pytest.mark.parametrize("used_percent, elapsed, bar", [
     pytest.param(24, None, "▓▓░░░░░░░░", id="no-cursor"),
+    pytest.param(15, None, "▓▓░░░░░░░░", id="rounds-half-cell-to-nearest-even"),
     pytest.param(24, 0.5, "▓▓░░░│░░░░", id="cursor-in-empty-cells"),
     pytest.param(125, 1.25, "▓▓▓▓▓▓▓▓▓│", id="right-edge-clamp"),
     pytest.param(85, -0.25, "│▓▓▓▓▓▓▓░░", id="left-edge-clamp"),
@@ -97,3 +98,15 @@ def test_lengthless_window_reports_its_error_in_its_original_slot():
         read_usage_window_text(state, 0, fixed_time)
     assert str(error.value) == "rate-limit window carries no window_minutes"
     assert read_usage_window_text(state, 1, fixed_time) == "5h 17%"
+
+
+def test_a_lone_lengthless_window_leaves_the_second_slot_empty():
+    state = state_with_snapshots({"primary_limit": window(None, 8)})
+
+    assert read_usage_window_text(state, 1, fixed_time) is None
+
+
+def test_usage_widget_passes_the_current_time_to_its_reset_countdown():
+    state = state_with_snapshots({"primary_limit": window(300, 20, 9_000)})
+
+    assert read_usage_window_text(state, 0, fixed_time) == "5h 20% ▓▓░░░│░░░░ in 2hr 30m"
