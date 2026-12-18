@@ -122,7 +122,10 @@ def test_runs_the_checkout_headroom_probe_from_a_mutation_checkout(tmp_path, mon
     assert result.stdout.strip() == "True"
 
 
-def test_checked_tree_from_linked_worktree_can_run_the_primary_checkouts_pinned_compiler(tmp_path):
+@pytest.mark.parametrize("use_primary_collector", [False, True], ids=["linked-collector", "primary-collector"])
+def test_checked_tree_from_linked_worktree_can_run_the_primary_checkouts_pinned_compiler(
+    tmp_path, use_primary_collector,
+):
     scripts = Path("configs/ai-docs/agents-cli/scripts")
     modules = scripts / "quality_metrics"
     tools = modules / "node_tools"
@@ -148,18 +151,20 @@ def test_checked_tree_from_linked_worktree_can_run_the_primary_checkouts_pinned_
     git(repo, "worktree", "add", "--quiet", "--detach", str(linked))
     assert not (linked / tsc).exists()
 
+    collector_checkout = repo if use_primary_collector else linked
     result = subprocess.run([
         sys.executable, "-B", "-c",
         "from pathlib import Path\n"
         "import subprocess\n"
         "import sys\n"
+        "sys.path.insert(0, sys.argv[3])\n"
         "from quality_metrics.checked_trees import checked_tree\n"
         "with checked_tree(Path(sys.argv[1]), 'HEAD', 'HEAD', []) as tree:\n"
         "    compiler = tree / sys.argv[2]\n"
         "    if compiler.is_file():\n"
         "        subprocess.run([str(compiler), '--version'], check=True)\n",
-        str(linked), str(tsc),
-    ], cwd=linked / scripts, capture_output=True, text=True)
+        str(linked), str(tsc), str(collector_checkout / scripts),
+    ], cwd=linked, capture_output=True, text=True)
 
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == compiler_output
