@@ -23,6 +23,9 @@ from unittest.mock import patch
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ab_eval_test_support import git_environment as git_environment
+
 SCRIPTS = Path(__file__).resolve().parents[1]
 CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
 SCRIPT = CHECKOUT_SCRIPTS / "check-green-revert.py"
@@ -40,24 +43,10 @@ TEST_SOURCE = (
 
 
 @pytest.fixture
-def environment(tmp_path):
-    home = tmp_path / "home"
+def environment(tmp_path, git_environment):
     scratch = tmp_path / "scratch"
-    home.mkdir()
     scratch.mkdir()
-    environment = {
-        "PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin",
-        "HOME": str(home),
-        "TMPDIR": str(scratch),
-        "GIT_CONFIG_NOSYSTEM": "1",
-        "GIT_AUTHOR_NAME": "Ana Souza",
-        "GIT_AUTHOR_EMAIL": "ana.souza@example.com",
-        "GIT_COMMITTER_NAME": "Ana Souza",
-        "GIT_COMMITTER_EMAIL": "ana.souza@example.com",
-    }
-    if "COVERAGE_PROCESS_CONFIG" in os.environ:
-        environment["COVERAGE_PROCESS_CONFIG"] = os.environ["COVERAGE_PROCESS_CONFIG"]
-    return environment
+    return {**git_environment, "TMPDIR": str(scratch)}
 
 
 @pytest.fixture
