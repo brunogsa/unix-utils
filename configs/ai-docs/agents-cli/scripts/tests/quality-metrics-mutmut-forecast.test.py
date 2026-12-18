@@ -1,4 +1,6 @@
+import ast
 import json
+import subprocess
 import sys
 from collections import defaultdict
 from contextlib import nullcontext
@@ -12,6 +14,10 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from quality_metrics.mutmut_forecast import main
+from quality_metrics.mutation_python import _mutmut_patterns
+from quality_metrics.mutation_workload import (
+    FORECAST_LAUNCHER, MUTMUT_COMMAND, MUTMUT_FORECAST, MUTMUT_VARIANT_SEPARATOR,
+)
 
 
 @pytest.fixture
@@ -199,3 +205,71 @@ def test_uses_vendor_diff_when_indexed_functions_cannot_be_read(
     assert json.loads(capsys.readouterr().out) == [
         {"mutant": mutant, "test_seconds": None, "path": "shop/checkout.py", "diff": diff},
     ]
+
+
+@pytest.fixture
+def native_checkout(tmp_path):
+    shop = tmp_path / "shop"
+    shop.mkdir()
+    (shop / "__init__.py").touch()
+    checkout = shop / "checkout.py"
+    checkout.write_text(
+        "def total(value):\n"
+        "    return value + 2\n\n"
+        "class Retail:\n"
+        "    def total(self, value):\n"
+        "        def surcharge():\n"
+        "            return value + 7\n"
+        "        return surcharge()\n\n"
+        "class Wholesale:\n"
+        "    def total(self, value):\n"
+        "        return value + 11\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "setup.cfg").write_text("[mutmut]\nsource_paths = shop\n", encoding="utf-8")
+    (tmp_path / "test_checkout.py").write_text(
+        "from shop.checkout import Retail, Wholesale, total\n\n"
+        "def test_original_prices():\n"
+        "    assert (total(10), Retail().total(10), Wholesale().total(10)) == (12, 17, 21)\n",
+        encoding="utf-8",
+    )
+    return checkout
+
+
+@pytest.mark.parametrize("wildcard", [False, True], ids=["exact-method", "wildcard"])
+def test_instruments_only_selected_owners_or_keeps_wildcard_candidates(native_checkout, wildcard):
+    root = native_checkout.parents[1]
+    original = native_checkout.read_text(encoding="utf-8")
+    selected = "xǁRetailǁtotal"
+    all_owners = {selected, "x_total", "xǁWholesaleǁtotal"}
+    owners = all_owners if wildcard else {selected}
+    selectors = _mutmut_patterns("shop.checkout", ["*" if wildcard else selected])
+    result = subprocess.run(
+        [*MUTMUT_COMMAND[:-1], "python", "-c", FORECAST_LAUNCHER, str(MUTMUT_FORECAST), json.dumps(selectors)],
+        cwd=root, capture_output=True, text=True, timeout=60, check=False,
+    )
+
+    assert result.returncode == 0, result.stderr
+    rows = json.loads(result.stdout)
+    assert {row["mutant"].split(".")[-1].rpartition(MUTMUT_VARIANT_SEPARATOR)[0] for row in rows} == owners
+    assert all(row["test_seconds"] is not None for row in rows)
+    assert any(
+        line.startswith("-") and line[1:].strip() == "return value + 7"
+        for row in rows for line in row["diff"].splitlines()
+    )
+
+    generated = (root / "mutants" / native_checkout.relative_to(root)).read_text(encoding="utf-8")
+    assert {owner for owner in all_owners if f"def {owner}__mutmut_orig(" in generated} == owners
+    if not wildcard:
+        originals = top_level_named_definitions(original)
+        actual = top_level_named_definitions(generated)
+        assert {name: actual[name] for name in ("total", "Wholesale")} == {
+            name: originals[name] for name in ("total", "Wholesale")
+        }
+
+
+def top_level_named_definitions(source):
+    return {
+        node.name: ast.dump(node)
+        for node in ast.parse(source).body if isinstance(node, (ast.ClassDef, ast.FunctionDef))
+    }
