@@ -301,7 +301,7 @@ def main():
         exit_with_usage_error(f"plan file not found: {plan}")
 
     text = plan.read_text(encoding="utf-8")
-    lines = text.splitlines()
+    lines = text.split("\n")
 
     open_line = plan_criteria.parse_fences.find_unclosed_fence(lines)
     if open_line is not None:
