@@ -30,7 +30,7 @@ Commits record the order the work was implemented in, so a reviewer can follow t
 
 - A commit need not be green mid-PR: the e2e RED commit stays red until its last layer lands.
 
-- Repo-green is required only at PR end, through §6's repo-green gate.
+- Repo-green is required only at PR end, through §8.3's repo-green gate.
 
 ## The e2e hash lock
 

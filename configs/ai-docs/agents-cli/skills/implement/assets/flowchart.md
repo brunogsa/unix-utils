@@ -383,7 +383,7 @@ Run a task's TDD chunks serially on the same branch and index. Give each chunk i
 
 A timeout, blocked or partial report, or failed commit check goes to **Record failures and advance**. An accepted report enters at the advancement step.
 
-The task agent commits each task. RED and GREEN share a commit in the TDD lane. A refactor is separate. Batch-wide reviews wait until the gates.
+The task agent commits each task. In the TDD lane, `tdd-red-verifier` makes each layer's RED commit and `tdd-green-coder` its GREEN commit. A refactor is its own commit. Batch-wide reviews wait until the gates.
 
 ### Record failures and advance
 
