@@ -400,15 +400,15 @@ class TestChangedOnly:
         return _cli("--changed-only", citing)
 
     @pytest.fixture(scope="class")
-    def appended_result(self, tmp_path_factory):
+    def appended_citation_file(self, tmp_path_factory):
         repo, citing = _new_citation_repo(tmp_path_factory.mktemp("citation"), "changed-only-modified")
         _commit_all(repo)
         with citing.open("a", encoding="utf-8") as handle:
             handle.write('Keep the changelog flat, per the "Another missing" rule in writing-style.md.\n')
-        return citing, _run("--changed-only", citing)
+        return citing
 
     @pytest.fixture(scope="class")
-    def mixed_files_result(self, tmp_path_factory):
+    def mixed_citation_files(self, tmp_path_factory):
         config_root, tracked = _new_citation_repo(
             tmp_path_factory.mktemp("citation"), "changed-only-multi", "pr-template-tracked.md",
         )
@@ -416,7 +416,7 @@ class TestChangedOnly:
         untracked = _write(
             tracked.parent / "pr-template-untracked.md", "Cite sources per writing-style.md's provenance rule.\n",
         )
-        return _run("--changed-only", tracked, untracked)
+        return tracked, untracked
 
     def test_should_exit_1_for_an_untracked_files_hit_under_changed_only(self, untracked_result):
         assert untracked_result.returncode == 1
@@ -430,25 +430,24 @@ class TestChangedOnly:
     def test_should_print_no_rows_for_a_pre_existing_hit_on_an_unmodified_tracked_file_under_changed_only(self, unmodified_result):
         assert unmodified_result.stdout == ""
 
-    def test_should_exit_1_when_the_session_appended_a_line_with_a_hit_under_changed_only(self, appended_result):
-        _, result = appended_result
-        assert result.returncode == 1
+    def test_reports_only_the_citation_on_the_newly_appended_line_under_changed_only(self, appended_citation_file):
+        result = _run("--changed-only", appended_citation_file)
 
-    def test_reports_only_the_citation_on_the_newly_appended_line_under_changed_only(self, appended_result):
-        citing, result = appended_result
+        assert result.returncode == 1
         assert _rows(result) == [
-            f"== {citing}",
+            f"== {appended_citation_file}",
             '2:unresolved-rule:writing-style.md:"Another missing"',
         ]
 
-    def test_should_exit_1_when_only_one_of_several_files_has_a_changed_hit_under_changed_only(self, mixed_files_result):
-        assert mixed_files_result.returncode == 1
+    def test_reports_only_the_untracked_files_citation_when_the_tracked_file_is_unchanged(self, mixed_citation_files):
+        tracked, untracked = mixed_citation_files
+        result = _run("--changed-only", tracked, untracked)
 
-    def test_should_still_flag_the_untracked_files_hit_when_several_files_are_given_under_changed_only(self, mixed_files_result):
-        assert "1:unknown-topic:writing-style.md:provenance rule" in _rows(mixed_files_result)
-
-    def test_should_hide_the_tracked_unmodified_files_hit_when_several_files_are_given_under_changed_only(self, mixed_files_result):
-        assert SEPARATE_PLANNED_ROW not in _rows(mixed_files_result)
+        assert result.returncode == 1
+        assert _rows(result) == [
+            f"== {untracked}",
+            "1:unknown-topic:writing-style.md:provenance rule",
+        ]
 
 
 class TestUnreadableInput:
@@ -524,7 +523,7 @@ class TestUnreadableCitedFile:
     def invalid_utf8(self, tmp_path_factory):
         earlier, later, target = _write_citing_pair(tmp_path_factory.mktemp("citation"), "cited-latin1")
         target.write_bytes(b"# Writing style\n\n- **Bullets** caf\xe9 rule\n")
-        return target, _run(earlier, later)
+        return earlier, later, target
 
     @pytest.fixture(scope="class")
     def inaccessible_file(self, tmp_path_factory):
@@ -536,19 +535,12 @@ class TestUnreadableCitedFile:
         finally:
             target.chmod(0o600)
 
-    def test_should_exit_2_when_a_cited_file_is_not_valid_utf8(self, invalid_utf8):
-        _, result = invalid_utf8
+    def test_reports_the_invalid_cited_file_without_emitting_earlier_findings(self, invalid_utf8):
+        earlier, later, target = invalid_utf8
+        result = _run(earlier, later)
 
         assert result.returncode == 2
-
-    def test_should_print_nothing_on_stdout_not_even_an_earlier_files_rows_when_a_cited_file_is_not_valid_utf8(self, invalid_utf8):
-        _, result = invalid_utf8
-
         assert result.stdout == ""
-
-    def test_should_print_one_stderr_line_naming_the_checker_and_the_cited_file_when_it_is_not_valid_utf8(self, invalid_utf8):
-        target, result = invalid_utf8
-
         assert result.stderr == f"check-rule-citations.py: cannot read {target}: not valid UTF-8\n"
 
     def test_should_exit_2_when_a_cited_file_cannot_be_opened(self, inaccessible_file):
