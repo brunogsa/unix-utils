@@ -42,7 +42,6 @@ import shutil
 import subprocess
 import tempfile
 import time
-import tomllib
 import uuid
 from pathlib import Path
 
@@ -59,6 +58,7 @@ from codex_probe_helpers import (
     require_codex, require_system_install, require_tmux,
     require_user_install,
     submit_tui_prompt, wait_for_pane_text)
+from advisor_policy import advisor_status
 
 TURN_TIMEOUT_SECONDS = 300
 PANE_SETTLE_SECONDS = 5
@@ -353,15 +353,6 @@ def wait_for_parsed_pane(pane, parse, timeout):
     return None
 
 
-def expected_hud_advisor():
-    """The advisor model the HUD shows third, or None when the
-    custom-advisor agent file is missing."""
-    agent_path = statusline_server.ADVISOR_AGENT_PATH
-    if not agent_path.is_file():
-        return None
-    return tomllib.loads(agent_path.read_text()).get("model")
-
-
 def test_should_show_status_details_in_the_hud_with_progress_to_the_shared_compaction_limit():
     require_codex()
     require_tmux()
@@ -381,17 +372,19 @@ def test_should_show_status_details_in_the_hud_with_progress_to_the_shared_compa
     assert footer, f"the HUD footer left the pane after /status:\n{tail}"
     hud = (footer["model"], footer["effort"], footer["advisor"],
            footer["ctx_tokens"].lower(), 100 - footer["weekly_percent"])
-    expected = (status["model"], status["effort"], expected_hud_advisor(),
+    expected = (status["model"], status["effort"], advisor_status(),
                 status["ctx_used_tokens"].lower(), status["weekly_left_percent"])
     assert hud == expected, (
-        f"HUD {hud} differs from /status and the advisor file "
+        f"HUD {hud} differs from /status and the shared advisor policy "
         f"{expected}:\n{tail}")
     limit = statusline_server.read_system_compaction_limit()
     assert limit is not None, "shared Codex config has no compaction limit"
     displayed_tokens = parse_ctx_tokens(f"Ctx {footer['ctx_tokens']}")
     assert displayed_tokens is not None, f"unparseable HUD token count: {footer['ctx_tokens']!r}"
     expected_progress = 100 * displayed_tokens / limit
-    assert footer["ctx_percent"] == pytest.approx(expected_progress, abs=1)
+    assert footer["ctx_percent"] == pytest.approx(expected_progress, abs=1), (
+        f"HUD shows {footer['ctx_percent']}% context used, expected "
+        f"{expected_progress:.1f}% against the shared compaction limit")
 
 
 # Automatic compaction at 200,000 tokens.
