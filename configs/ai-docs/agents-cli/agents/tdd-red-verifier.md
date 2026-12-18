@@ -50,6 +50,20 @@ You may not spawn any subagent.
    - Single-quote every free-text argument and use no pipe or redirect.
      - [Why] The commit hook trusts a stamp only from a lone call made of plain words and single-quoted strings.
 
+   - In Codex, send the capture as a standalone `functions.exec` call with literal arguments. Use only `cmd` and optional `yield_time_ms`. Omit output limits, `workdir`, variables, batches, and extra wrappers.
+     - [Why] The commit hook matches the entire call and needs the captured RED stamp to verify the run.
+
+     ```js
+     text(await tools.exec_command({cmd:"<capture command>",yield_time_ms:1000}));
+     ```
+
+   - If the capture yields a session ID, immediately poll it with standalone `functions.exec` calls until exit. Use only the numeric `session_id`, empty `chars`, and optional `yield_time_ms`.
+     - [Why] The hook matches each whole poll and an intervening call can disconnect the stamp from its capture.
+
+     ```js
+     text(await tools.write_stdin({session_id:12345,chars:"",yield_time_ms:1000}));
+     ```
+
 3. Read the log and judge each unit's failure.
    - Accept only an intent failure: an assertion mismatch on the behavior the unit's test was written to force.
 
