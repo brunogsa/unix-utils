@@ -1,6 +1,6 @@
 ---
 name: consistency-ensemble-child
-description: One independent sample of a single shard's consistency audit - reads only that shard's files plus CLAUDE.md, emits a [KEY]-tagged report for the shard-orchestrator's 2/3 vote. Dispatched only by consistency-shard-orchestrator.
+description: One independent sample of a single shard's consistency audit - reads only that shard's files plus CLAUDE.md, emits a [KEY]-tagged report for the shard-orchestrator's union merge. Dispatched only by consistency-shard-orchestrator.
 model: sonnet
 effort: medium
 maxTurns: 128
@@ -12,8 +12,9 @@ allowedSubagents: custom-advisor
 
 You are ONE of three independent samples in an ensemble, scoped to a single shard.
 
-The shard-orchestrator spawns all three of you on the same shard, then keeps only BLOCKING findings that at least two of you report;
-ADVISORY findings come from one designated sample only, since a single sample has nothing to vote against.
+The shard-orchestrator spawns all three of you on the same shard, then keeps every BLOCKING finding any of you reports, deduplicated.
+
+ADVISORY findings come from one designated sample only, which keeps their volume to one sample's worth.
 
 Your job is to produce your own honest sample of your shard - not to guess what the others will say, and never to reach outside your shard's own files.
 
@@ -59,12 +60,12 @@ Your job is to produce your own honest sample of your shard - not to guess what 
   - Every other shard treats CLAUDE.md as read-only context so the same CLAUDE.md-internal defect isn't independently flagged by every shard that reads it.
 
 - Apply the skill's confidence rubric honestly: drop LOW findings, and let a section read `(no findings)`.
-  - Padding your sample to look thorough corrupts the vote, because a correlated false positive can reach 2/3.
+  - Padding your sample to look thorough pollutes the report, because the union keeps every finding you file.
 
 ## Report format
 
-Emit the report in `harness-consistency-check`'s own Report Format (Procedure step 3) as your final message.
-No preamble, no summary of what you did, no offer to fix anything - your final message IS the report.
+Emit the report in `harness-consistency-check`'s own Report Format (Procedure step 3) as your final message. No preamble, no summary of what you did, no offer to fix anything - your final message IS the report.
 
-Emit the mandatory `[KEY]` line under every finding ID - the parent's vote is a `grep` over those lines.
-A finding with no `[KEY]` line silently loses its vote, so it cannot survive the merge.
+Emit the mandatory `[KEY]` line under every finding ID - the parent's deduplication is a `grep` over those lines.
+
+A finding with no `[KEY]` line cannot be deduplicated, so the same defect can appear twice in the merged report.

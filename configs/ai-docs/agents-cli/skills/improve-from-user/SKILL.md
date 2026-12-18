@@ -156,7 +156,7 @@ After steps 2-7 finish inline, the main session prints a short reminder.
 Each audit then runs in *that* fresh session's main context, with the user in the loop for every finding:
 
 > Edits applied. Run the audits in a fresh session when you're ready:
-> - `/harness-consistency-check` - semantic coherence (3-subagent ensemble, ~2/3 majority vote)
+> - `/harness-consistency-check` - semantic coherence (3-subagent ensemble, union of 3 samples)
 > - `/harness-perf-check` - research-backed budgets
 
 Why a reminder instead of an automatic run:

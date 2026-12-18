@@ -1,35 +1,31 @@
 # Auto review
 
-Main reads this procedure only when `--auto` is set and the merged round is complete with findings.
-An incomplete round reports the failed shards or pairs and leaves the audited files untouched.
+Main reads this procedure only when `--auto` is set and the merged round is complete with findings. An incomplete round reports the failed shards or pairs and leaves the audited files untouched.
 
-## Get three independent verdicts
+Report mode (no `--auto`) runs no judge: the human reads the union report.
 
-After both audit waves finish, dispatch three fresh-context `reviewer` agents in parallel using their configured model and effort.
-Give each the same numbered blocking and advisory findings from the merged report, including source citations and verification receipts.
-Reviewers read the cited source, work independently, and return their verdicts to main.
-They leave audited files untouched and delegate no work.
+## Get one fresh-eyes verdict
+
+After both audit waves merge, dispatch ONE fresh-context `reviewer` agent using its configured model and effort. Give it the numbered blocking and advisory findings from the merged report, including source citations and verification receipts.
+
+The reviewer reads the cited source and returns its verdict to main. It writes nothing to the audited files and delegates no work.
 
 Require one entry per finding ID with one of these dispositions.
 
 - **APPLY** includes the reason, source path and line citations, the exact text to replace, and the exact replacement for each affected path.
 
-- **SKIP** includes the reason and the evidence behind it.
+- **SKIP** includes the reason and the evidence behind it. A SUBJECTIVE or FALSE finding is a SKIP.
 
-## Decide and apply
+A missing or malformed entry counts as SKIP.
 
-For each finding, group APPLY votes by substantive edit. Equivalent wording counts as agreement only when it changes the same source text and has the same effect.
-Count each judge once per finding. A missing or malformed entry contributes no vote.
+## Apply
 
-**Apply an edit only when at least two distinct judges approve that same edit.**
-Skip any finding below that threshold. Main has no tie-breaking vote and does not seek extra votes.
+Main applies every APPLY edit without asking the human, after checking that the cited text still matches, the edit stays within the audit scope, and the edits can be applied together.
 
-Before editing, main checks that the cited text still matches, the edit stays within the audit scope, and the approved edits can be applied together.
-Skip stale or out-of-scope edits and skip both edits if they conflict. Apply identical approved edits once.
+Skip stale or out-of-scope edits and skip both edits if they conflict. Apply identical edits once.
 
 ## Report and rerun
 
-Keep the merged report and append each finding's applied or skipped decision with its reason.
-Carry those decisions forward by round number so the final report includes earlier fixes and skips.
-If main applied a blocking edit and fewer than five rounds have run, repeat the audit at the original scope with `--auto`.
-Otherwise, return the report. If the last round includes edits, label the remaining audit counts as pre-edit counts.
+Keep the merged report and append each finding's applied or skipped decision with its reason. Carry those decisions forward by round number so the final report includes earlier fixes and skips.
+
+If main applied a blocking edit and fewer than five rounds have run, repeat the audit at the original scope with `--auto`. Otherwise, return the report. If the last round includes edits, label the remaining audit counts as pre-edit counts.

@@ -8,15 +8,15 @@ Numbered comments link the pseudo-code steps to their diagram nodes.
 
 - **BLOCKING and ADVISORY** - Script-verified contradictions or broken links can trigger a rerun. Advisory findings are ranked and capped at five.
 
-- **`--auto` and reviewers** - Three independent reviewers vote on fixes after a complete audit with findings. Two must approve the same edit before main can apply it.
+- **`--auto` and the judge** - One fresh-context reviewer judges each finding after a complete audit with findings. Main applies every edit it marks APPLY, after checking the edits still fit.
 
 - **Dispatch notation** - Agent-pinned uses the agent's configured model. `∥` means parallel. Wave 1 refills each of its four slots when a digest arrives.
 
-- **Ensemble** - Three independent reads of one shard or pair. A finding needs two votes. Main receives a digest from the shard orchestrator.
+- **Ensemble** - Three independent reads of one shard or pair. Any read's finding is kept, deduplicated across reads. Main receives a digest from the shard orchestrator.
 
 - **`GOVERNS`** - The activities and paths a shard covers. The second wave pairs shards with overlapping scope.
 
-- **`[KEY]`** - The internal citation line used for voting. It is stripped from the report. The citation check confirms a blocking finding names the script and result that verified it.
+- **`[KEY]`** - The internal citation line used for deduplication. It is stripped from the report. The citation check confirms a blocking finding names the script and result that verified it.
 
 - **Manifest and digest** - The manifest lists shards and their files. A digest is one shard or pair's compact result, including its status, findings and scope.
 
@@ -76,7 +76,7 @@ flowchart TD
 
 ### Merge verified findings and report
 
-Each orchestrator votes across three independent reads. The pair runs deduplicate against the two constituent shard results.
+Each orchestrator keeps the deduplicated union of three independent reads. The pair runs deduplicate against the two constituent shard results.
 
 ```mermaid
 flowchart TD
@@ -87,10 +87,10 @@ flowchart TD
   n14["14. Step 7 · Keep five ADVISORY findings by confidence and heuristic priority"]
   n15["15. Prepare the merged report without KEY lines"]
   n15a{"15a. Is --auto set with a complete round and findings?"}
-  n15b["15b. Dispatch three independent reviewers in parallel"]:::dispatch
-  n15c{"15c. Did two judges approve the same edit?"}
+  n15b["15b. Dispatch one fresh-context reviewer · agent-pinned"]:::dispatch
+  n15c{"15c. Did the judge mark the finding APPLY?"}
   n15d["15d. Skip the finding"]
-  n15e["15e. Main checks approved edits together before applying them"]
+  n15e["15e. Main checks APPLY edits together and applies them without a human prompt"]
   n15f["15f. Keep each round's applied and skipped decisions"]
   n16{"16. Blocking fix applied and fewer than five rounds?"}
   n16a(["16a. Rerun at the original scope"])
@@ -139,7 +139,7 @@ def audit_consistency(arguments):                                  # 1 ·
             shard_digests.append(collect_digest_and_refill(in_flight)) # 6 · Step 3
 
         pairs = pair_overlapping_governs(shard_digests, limit=5)      # 8 · Step 4
-        # Same three-child vote per union, with separate report paths and
+        # Same three-child union merge per pair, with separate report paths and
         # deduplication against both source shards.
         pair_digests = run_pair_orchestrators(pairs, max_in_flight=4) # 9 · Step 5
         digests = shard_digests + pair_digests                       # 10 ·
@@ -153,14 +153,14 @@ def audit_consistency(arguments):                                  # 1 ·
             report.mark_incomplete(failures)                        # 13a · Step 8
         applied_blocking = False
         if auto and not failures and report.has_findings:           # 15a ·
-            verdicts = request_three_parallel_reviewer_verdicts(report) # 15b ·
-            edits = approved_edits_from_two_judges(report, verdicts) # 15c ·
-            decisions = verify_and_apply_approved_edits(edits)      # 15e ·
+            verdict = request_one_fresh_reviewer_verdict(report)    # 15b ·
+            edits = edits_marked_apply(report, verdict)             # 15c ·
+            decisions = verify_and_apply_edits(edits)               # 15e ·
             for finding in report.findings:
                 if finding in edits:
                     decision = decisions[finding]
                 else:
-                    decision = skip_without_two_agreeing_judges()  # 15d ·
+                    decision = skip_with_judge_reason(verdict, finding) # 15d ·
                 auto_decisions.append((round_number, finding, decision)) # 15f ·
                 applied_blocking |= finding.is_blocking and decision.applied
         elif not auto and blocking:

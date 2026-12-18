@@ -1,6 +1,6 @@
 ---
 name: harness-consistency-check
-description: "Audit AGENTS.md and skills for contradictions, hidden constraints, and stale references. Trigger on 'consistency check'. Report-only by default. With --auto, apply verified edits approved by at least two of three judges."
+description: "Audit AGENTS.md and skills for contradictions, hidden constraints, and stale references. Trigger on 'consistency check'. Report-only by default. With --auto, apply verified edits a fresh-eyes judge approves."
 ---
 
 ## Usage
@@ -14,22 +14,22 @@ description: "Audit AGENTS.md and skills for contradictions, hidden constraints,
 
 # Harness consistency check
 
-Remove `--auto` before resolving scope. Default runs report findings.
-For complete auto rounds with findings, follow [auto review](references/auto-review.md) after merging.
+Remove `--auto` before resolving scope. Default runs report findings. For complete auto rounds with findings, follow [auto review](references/auto-review.md) after merging.
 
 ## Modes (main vs shard-orchestrator vs ensemble child)
 
-Shard the corpus to fit context. Sample each shard three times in parallel and keep findings backed by two reads to reduce false positives.
+Shard the corpus to fit context. Sample each shard three times in parallel and keep the deduplicated union of their findings, since a single sample misses real defects.
 
 | Role | Trigger | Behavior |
 |---|---|---|
 | **Main** | invoked from the top-level session (default) | wave 1: shards + dispatches shard-orchestrators (≤4 in flight); wave 2: pairs overlapping shards, re-dispatches at union scope; merges every digest into the final report |
-| **Shard-orchestrator** | dispatched by main, once per shard per wave | spawns 3 `consistency-ensemble-child`, runs the 2/3 vote, returns a fixed-schema digest |
+| **Shard-orchestrator** | dispatched by main, once per shard per wave | spawns 3 `consistency-ensemble-child`, keeps the deduplicated union, returns a fixed-schema digest |
 | **Ensemble child** | dispatched by `consistency-shard-orchestrator` | runs §Lifecycle on its own shard only, emits the raw `[KEY]`-tagged report |
 
 [Instruction] **CRITICAL: An ensemble child performs its own sampling and may dispatch only a read-only custom-advisor consultation permitted by the global advisor policy.**
 
 [Instruction] **CRITICAL: A no-argument invocation dispatches every shard the manifest emits - the default; never silently narrow the corpus, sample a subset, or stop early because the shard count looks expensive.**
+
 A consistency audit's value is cross-file coverage; quietly narrowing the corpus reports 'no findings' for files it never read.
 
 [Instruction] **A scoped invocation dispatches only the shard(s) whose slug matches the given skill name(s) or path(s), including more than one skill at once.**
@@ -37,9 +37,11 @@ A consistency audit's value is cross-file coverage; quietly narrowing the corpus
 `gen-shard-manifest.py` always emits every shard; scoping happens entirely at this dispatch-selection step, not inside the script - it has no name-filter flag.
 
 [Instruction] **Keep at most 4 shard-orchestrators in flight - dispatch a replacement the instant any digest lands, never waiting for the rest of the batch.**
+
 A finished orchestrator frees its own slot plus its 3 children's, so refilling to 4 parents never exceeds the 16-agent `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` cap (4×3=16) - the hazard is deadlock, not slowness.
 
 [Instruction] **Dispatch a shard-orchestrator's 3 ensemble children in one uncapped message.**
+
 Only the parent count needs throttling - each shard's fixed 3 children never do.
 
 [Instruction] **Use pinned agents for shard sampling** - main dispatches [consistency-shard-orchestrator](../../agents/consistency-shard-orchestrator.md), which dispatches [consistency-ensemble-child](../../agents/consistency-ensemble-child.md).
@@ -60,7 +62,7 @@ Only the parent count needs throttling - each shard's fixed 3 children never do.
 **Wave 2 - cross-shard pairs.**
 
 4. From the wave-1 GOVERNS fields, pair shards whose activities/paths overlap - capped at 5 pairs/run.
-5. Re-dispatch `consistency-shard-orchestrator` per pair at the union of both shards' file lists, same 3-child/2-of-3 vote.
+5. Re-dispatch `consistency-shard-orchestrator` per pair at the union of both shards' file lists, same 3-child union merge.
    - Mint its report path as in step 2; it dedups against both shards' wave-1 findings.
 
 **Merge and report.**
@@ -73,7 +75,7 @@ Only the parent count needs throttling - each shard's fixed 3 children never do.
 
 ### `[KEY]` line and BLOCKING citations
 
-Children emit a `[KEY]` line under each finding - the shard-orchestrator runs the two-tier vote (see its own file and [references/majority-merge.md](references/majority-merge.md)); main never runs it directly.
+Children emit a `[KEY]` line under each finding - the shard-orchestrator runs the two-tier deduplication (see its own file and [references/union-merge.md](references/union-merge.md)); main never runs it directly.
 
 Required emission (full per-finding template in §Report Format):
 
@@ -83,7 +85,7 @@ Required emission (full per-finding template in §Report Format):
    - <body bullets>
 ```
 
-[Instruction] **Emit `lines` as every line number the finding cites in `file`**, comma-separated and ascending - the defining line of each rule in the conflict, never a range. Cite the `[Instruction]` line, not its `[Why]`/`[Example]` child - the vote tolerates ±3.
+[Instruction] **Emit `lines` as every line number the finding cites in `file`**, comma-separated and ascending - the defining line of each rule in the conflict, never a range. Cite the `[Instruction]` line, not its `[Why]`/`[Example]` child - the dedup tolerates ±3.
 
 [Instruction] **CRITICAL: every BLOCKING finding (#1, #6a) carries a citation naming the script and result that verified it** - `verify-quote.py <file>` (exit 0, both quoted sides) for #1, or a `check-refs.py` output line for #6a.
 
@@ -260,7 +262,7 @@ Summary table + per-heuristic sections, each in the same fixed order as the §He
 ## ...
 ```
 
-`[KEY]` lines exist only for the shard-orchestrator's vote - strip them before any report a human reads, including main's final merged report.
+`[KEY]` lines exist only for the shard-orchestrator's dedup - strip them before any report a human reads, including main's final merged report.
 
 Status: **OK** (no findings), **REVIEW** (user judgment needed), **ISSUE** (high-confidence problem), **INCOMPLETE** (a shard/pair failed to report - name it).
 
