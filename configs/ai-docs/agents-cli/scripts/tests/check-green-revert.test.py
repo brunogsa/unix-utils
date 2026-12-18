@@ -111,9 +111,13 @@ def green_revert(monkeypatch):
     return module
 
 
-def test_main_proves_green_and_prunes_the_temporary_worktree(green_revert, repo, environment, capsys):
+def test_main_proves_green_with_installed_dependencies_and_prunes_the_worktree(
+    green_revert, repo, environment, capsys, monkeypatch
+):
+    install_ignored_test_runner(repo, environment)
     red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
-    arguments = ["--repo", str(repo), "--red", red, "--green", green, "--", TEST_COMMAND]
+    arguments = ["--repo", str(repo), "--red", red, "--green", green, "--", IGNORED_RUNNER_COMMAND]
+    monkeypatch.chdir(environment["HOME"])
 
     with patch.dict(os.environ, environment, clear=True), patch.object(tempfile, "tempdir", environment["TMPDIR"]):
         status = green_revert.main(arguments)

@@ -129,6 +129,18 @@ def test_main_reports_an_unreadable_verdict(dispatch_list, monkeypatch, tmp_path
     assert f"cannot read {missing}" in output.err
 
 
+def test_main_help_explains_which_findings_go_to_the_tdd_chain(dispatch_list, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", [str(SCRIPT), "--help"])
+
+    with pytest.raises(SystemExit) as error:
+        dispatch_list.main()
+
+    output = capsys.readouterr()
+    assert error.value.code == 0
+    assert "the TDD chain, leaving out the unplanned-tests finding." in " ".join(output.out.split())
+    assert output.err == ""
+
+
 def _assert_nothing_dispatched(verdict, findings):
     verdict.write_text("## Findings\n\n" + findings, encoding="utf-8")
 

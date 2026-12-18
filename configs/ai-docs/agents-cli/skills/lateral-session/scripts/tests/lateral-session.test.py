@@ -73,6 +73,15 @@ def test_main_refuses_outside_tmux_without_executing_a_window(lateral_session, o
     assert capsys.readouterr().err == f"{REFUSAL_PREFIX} - not inside tmux\n"
 
 
+def test_main_refuses_unknown_tool_without_executing_a_window(lateral_session, env, capsys, repo_dir, prompt_file):
+    arguments = ["--tool", "gemini", str(repo_dir), str(prompt_file)]
+    with patch.dict(os.environ, env, clear=True), patch("os.execvp") as launch:
+        assert lateral_session.main(arguments) == 2
+
+    launch.assert_not_called()
+    assert capsys.readouterr().err == f"{REFUSAL_PREFIX} - unknown tool: gemini\n"
+
+
 def assert_refused(result, fakes):
     assert result.returncode == 2
     assert result.stdout == ""
