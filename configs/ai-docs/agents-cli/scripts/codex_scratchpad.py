@@ -2,17 +2,24 @@ import json
 import os
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from codex_subagents import THREAD_ID_PATTERN
 
 
 def _checkout_root(script_path: Path) -> Path:
-    return script_path.resolve().parent.parent
+    scripts_dir = script_path.resolve().parent
+    if scripts_dir.name == "mutants":
+        scripts_dir = scripts_dir.parent
+    return scripts_dir.parent
 
 
 sys.path.insert(0, str(_checkout_root(Path(__file__))))
 
-from hooks.lib import trusted_scratchpad
+if TYPE_CHECKING:
+    import trusted_scratchpad
+else:
+    from hooks.lib import trusted_scratchpad
 
 CODEX_SCRATCH_ROOT = Path("/tmp/agent-cli/codex")
 PRIVATE_DIR_MODE = 0o700
