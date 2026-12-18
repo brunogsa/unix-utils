@@ -5,7 +5,12 @@ from pathlib import Path
 
 from codex_subagents import THREAD_ID_PATTERN
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+def _checkout_root(script_path: Path) -> Path:
+    return script_path.resolve().parent.parent
+
+
+sys.path.insert(0, str(_checkout_root(Path(__file__))))
 
 from hooks.lib import trusted_scratchpad
 

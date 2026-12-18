@@ -38,3 +38,13 @@ def test_should_leave_the_mode_of_a_scratchpad_root_that_already_exists_unchange
 
     assert exit_code == 0
     assert oct(root.stat().st_mode & 0o777) == oct(0o755)
+
+
+def test_should_find_the_same_checkout_root_from_source_and_mutation_sandbox(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(SCRIPTS_DIR))
+    scratchpad = importlib.import_module("codex_scratchpad")
+    checkout = tmp_path.resolve() / "agent_cli"
+    scripts = checkout / "scripts"
+
+    assert scratchpad._checkout_root(scripts / "codex_scratchpad.py") == checkout
+    assert scratchpad._checkout_root(scripts / "mutants" / "codex_scratchpad.py") == checkout
