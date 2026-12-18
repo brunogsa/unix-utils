@@ -94,6 +94,13 @@ def test_should_pass_a_spec_whose_every_user_criterion_entry_has_a_title_a_colla
     assert (result.returncode, result.stdout) == (0, "")
 
 
+def test_ignores_legacy_headings_when_checking_current_criterion_shape(run_gate):
+    legacy = f"### {'A' + 'C'}-9: Former criterion"
+    result = run_gate(spec_doc(criterion("UTAC-1"), legacy))
+
+    assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
+
+
 def test_should_read_the_document_kind_after_a_leading_frontmatter_block_of_comments_and_budgets(run_gate):
     frontmatter = "---\n# performance-check budget override, approved 2026-11-21.\nwords-budget: 32768\nlines-budget: 2048\n---\n\n"
     result = run_gate(frontmatter + spec_doc(criterion("UTAC-1")))
@@ -122,6 +129,13 @@ def test_should_pass_a_proofs_leaf_that_names_a_review_check_in_place_of_a_test_
 def test_should_pass_an_after_deploy_proofs_leaf_at_step_7_naming_who_checks_and_when(run_gate):
     leaf = "- Prod smoke on the live gate (step 7 of 7) after deploy: the owner runs validate on the first merged plan."
     result = run_gate(spec_doc(criterion("UTAC-1", proofs=(TEST_LEAF, leaf))))
+
+    assert (result.returncode, result.stdout) == (0, "")
+
+
+def test_accepts_step_one_for_proof_that_requires_no_deployment(run_gate):
+    leaf = "- State how the offer is merged (step 1 of 7): identifies the expected result."
+    result = run_gate(spec_doc(criterion("UTAC-1", proofs=(leaf,))))
 
     assert (result.returncode, result.stdout) == (0, "")
 
@@ -213,9 +227,24 @@ def test_should_not_read_a_criterion_heading_inside_a_code_fence_as_a_title(run_
 
 
 def test_should_fail_naming_the_criterion_when_its_scenario_is_not_collapsed(run_gate):
-    result = run_gate(spec_doc(criterion("UTAC-4", is_collapsed=False)))
+    result = run_gate(spec_doc(criterion("UTAC-4", is_collapsed=False), criterion("UTAC-5")))
 
     assert_fails_naming(result, "UTAC-4", "scenario is not collapsed")
+    assert "UTAC-5" not in result.stdout
+
+
+def test_reports_the_document_path_and_heading_line_for_each_malformed_criterion_before_a_valid_one(run_gate):
+    body = spec_doc(criterion("UTAC-1", missing="Given"), criterion("UTAC-2", missing="Then"), criterion("UTAC-3"))
+    first_line = body.splitlines().index(f"### UTAC-1: {DEFAULT_TITLE}") + 1
+    second_line = body.splitlines().index(f"### UTAC-2: {DEFAULT_TITLE}") + 1
+
+    result = run_gate(body)
+
+    assert result.returncode == 1
+    assert result.stdout.splitlines() == [
+        f"{result.args[0]}:{first_line}: UTAC-1: lacks its Given",
+        f"{result.args[0]}:{second_line}: UTAC-2: lacks its Then",
+    ]
 
 
 @pytest.mark.parametrize("step", [0, 8])
@@ -250,6 +279,15 @@ def test_should_fail_an_after_deploy_proofs_leaf_not_at_step_7_or_naming_no_who_
     result = run_gate(spec_doc(criterion("UTAC-8", proofs=(leaf,))))
 
     assert_fails_naming(result, "UTAC-8", "after-deploy")
+
+
+def test_reports_both_proof_scale_and_after_deploy_errors_at_step_eight(run_gate):
+    leaf = "- Prod smoke (step 8 of 7) after deploy: the owner validates the first merged plan."
+    result = run_gate(spec_doc(criterion("UTAC-8", proofs=(leaf,))))
+
+    assert_fails_naming(
+        result, "UTAC-8: Proofs leaf step 8 is outside 1 to 7", "UTAC-8: after-deploy leaf sits at step 7, not step 8"
+    )
 
 
 def test_should_fail_a_spec_that_declares_a_delivery_criterion(run_gate):

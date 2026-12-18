@@ -99,10 +99,13 @@ def test_reports_document_input_errors_before_running_the_check(
     assert diagnostic in stderr
 
 
-def test_passes_the_document_path_text_and_kind_to_the_check(document_checks, tmp_path):
+def test_passes_utf8_document_text_to_the_check_when_the_default_encoding_is_ascii(
+    document_checks, tmp_path, use_ascii_default_for_document
+):
     path = tmp_path / "merged-offers.md"
-    text = "---\nstatus: draft\n---\n\n# Plan: Merged offers\n"
+    text = "---\nstatus: draft\n---\n\n# Plan: Conceder bolsas de educação\n"
     path.write_text(text, encoding="utf-8")
+    use_ascii_default_for_document(path)
 
     def check(document_path, document_text, kind):
         assert (document_path, document_text, kind) == (str(path), text, "Plan")

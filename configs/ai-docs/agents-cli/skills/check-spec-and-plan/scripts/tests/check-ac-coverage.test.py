@@ -255,6 +255,17 @@ def test_reports_an_empty_criteria_section_in_the_plan_without_a_spec(tmp_path, 
     assert result.stderr == f"error: no criterion entries found in plan {tmp_path / 'plan.md'}\n"
 
 
+def test_rejects_a_plan_whose_only_covered_criterion_after_a_fenced_example_has_a_legacy_heading(tmp_path, run_checker):
+    example = "~~~~\n~~~\n~~~~\n"
+    legacy = entry(f"{'A' + 'C'}-1: Former criterion", tree("checks the former requirement"))
+    result = check_plan_alone(tmp_path, run_checker, plan(example + legacy))
+
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert str(tmp_path / "plan.md") in result.stderr
+    assert "no criterion entries" in result.stderr or "legacy acceptance-criterion heading" in result.stderr
+
+
 def test_reports_missing_spec_criteria_when_the_plan_has_no_criteria(tmp_path, run_checker):
     plan_path, spec_path = write_pair(tmp_path, plan("Nothing here yet."), spec(SPEC_BOTH))
 
@@ -353,6 +364,21 @@ def test_it_fails_naming_a_copied_user_criterion_whose_title_or_scenario_differs
     result = run_checker(plan_path, spec_path)
     assert result.returncode == 1
     assert result.stderr.splitlines() == [
+        "FAIL (verbatim): plan user criteria whose title or scenario differs from the spec's:",
+        "  - UTAC-1",
+    ]
+
+
+def test_reports_an_unknown_criterion_alongside_a_copied_criterion_with_a_changed_title(tmp_path, run_checker):
+    drifted = ENTRY_AC1.replace("The checker accepts a valid path", "The checker takes any path")
+    plan_path, spec_path = write_pair(tmp_path, plan(drifted, ENTRY_AC2), spec(ENTRY_AC1))
+
+    result = run_checker(plan_path, spec_path)
+
+    assert result.returncode == 1
+    assert result.stderr.splitlines() == [
+        "FAIL (completeness): plan criterion entries naming a user criterion absent from the spec:",
+        "  - UTAC-2",
         "FAIL (verbatim): plan user criteria whose title or scenario differs from the spec's:",
         "  - UTAC-1",
     ]
