@@ -60,7 +60,7 @@ def install_owner_filter(owners):
             kept.append(mutation)
         return module, kept, ignored_classes, ignored_functions
 
-    file_mutation.create_mutations = create_selected
+    vars(file_mutation)["create_mutations"] = create_selected
 
 
 def generate_mutants(vendor, owners):
