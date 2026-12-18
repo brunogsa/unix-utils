@@ -70,7 +70,7 @@ def read_task_statuses(plan_file):
     body = PLAN_SECTION["read_plan_section"](plan_file, marker="##", pattern=TASK_BREAKDOWN_HEADING)
     statuses = {}
     lines = [record.decode("latin-1") for record in body or []]
-    for line in PR_BREAKDOWN["unfenced_lines"](lines):
+    for _, line in PR_BREAKDOWN["unfenced_rows"](enumerate(lines)):
         heading = TASK_HEADING.match(line)
         if heading:
             status = TASK_STATUS.search(line)
