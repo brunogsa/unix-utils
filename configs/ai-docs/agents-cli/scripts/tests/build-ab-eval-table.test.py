@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ab_eval_test_support import environment
+from ab_eval_test_support import environment as environment
 
 SCRIPT = Path(__file__).resolve().parent.parent / "build-ab-eval-table.py"
 TOP_DOWN = "top-down"

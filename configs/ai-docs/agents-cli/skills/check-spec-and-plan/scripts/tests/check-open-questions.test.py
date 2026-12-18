@@ -13,18 +13,22 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from child_process_env import with_coverage_collector_variables
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
 SCRIPT = CHECKOUT_SCRIPTS / "check-open-questions.py"
 
 
-def run_checker(tmp_path, *args):
+@pytest.fixture
+def run_checker(tmp_path, child_process_env):
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
-    env = with_coverage_collector_variables({"PATH": os.environ["PATH"], "LC_ALL": "C", "HOME": str(home)})
-    return subprocess.run([str(SCRIPT), *map(str, args)], capture_output=True, text=True, env=env)
+
+    def run(*args):
+        env = child_process_env({"PATH": os.environ["PATH"], "LC_ALL": "C", "HOME": str(home)})
+        return subprocess.run([str(SCRIPT), *map(str, args)], capture_output=True, text=True, env=env)
+
+    return run
 
 
 def write_section(tmp_path, name, body):
@@ -129,8 +133,8 @@ SECTION_CASES = [
 
 
 @pytest.mark.parametrize(("body", "expected_exit"), [c[1:] for c in SECTION_CASES], ids=[c[0] for c in SECTION_CASES])
-def test_open_questions_section(tmp_path, body, expected_exit):
-    result = run_checker(tmp_path, write_section(tmp_path, "doc", body))
+def test_open_questions_section(tmp_path, run_checker, body, expected_exit):
+    result = run_checker(write_section(tmp_path, "doc", body))
     assert result.returncode == expected_exit, result.stderr
 
 
@@ -174,8 +178,8 @@ RAW_CASES = [
 
 
 @pytest.mark.parametrize(("text", "expected_exit"), [c[1:] for c in RAW_CASES], ids=[c[0] for c in RAW_CASES])
-def test_raw_document(tmp_path, text, expected_exit):
-    result = run_checker(tmp_path, write_raw(tmp_path, text))
+def test_raw_document(tmp_path, run_checker, text, expected_exit):
+    result = run_checker(write_raw(tmp_path, text))
     assert result.returncode == expected_exit, result.stderr
 
 
@@ -201,33 +205,33 @@ UNCLOSED_FENCE_CASES = [
 @pytest.mark.parametrize(
     ("text", "line"), [c[1:] for c in UNCLOSED_FENCE_CASES], ids=[c[0] for c in UNCLOSED_FENCE_CASES]
 )
-def test_unclosed_indented_fence(tmp_path, text, line):
+def test_unclosed_indented_fence(tmp_path, run_checker, text, line):
     fixture = write_raw(tmp_path, text)
-    result = run_checker(tmp_path, fixture)
+    result = run_checker(fixture)
     assert result.returncode == 2
     assert result.stderr.rstrip("\n") == f"error: unclosed code fence opened at line {line} in {fixture}"
 
 
-def test_should_fail_when_a_question_marker_survives_in_the_plan(tmp_path):
+def test_should_fail_when_a_question_marker_survives_in_the_plan(tmp_path, run_checker):
     fixture = write_section(tmp_path, "unsettled", "- **QUESTION:** which cache backend? ?")
-    result = run_checker(tmp_path, fixture)
+    result = run_checker(fixture)
     assert result.returncode == 1
     assert result.stderr != ""
 
 
-def test_should_fail_when_the_plan_is_settled_but_the_spec_still_holds_a_question(tmp_path):
+def test_should_fail_when_the_plan_is_settled_but_the_spec_still_holds_a_question(tmp_path, run_checker):
     plan = write_section(tmp_path, "plan-settled", "None")
     spec = write_section(tmp_path, "spec-unsettled", "- **QUESTION:** is the retry budget per call or per request? ?")
-    result = run_checker(tmp_path, plan, spec)
+    result = run_checker(plan, spec)
     assert result.returncode == 1
 
 
-def test_should_report_a_usage_error_when_the_named_file_is_missing(tmp_path):
-    result = run_checker(tmp_path, tmp_path / "absent.md")
+def test_should_report_a_usage_error_when_the_named_file_is_missing(tmp_path, run_checker):
+    result = run_checker(tmp_path / "absent.md")
     assert result.returncode == 2
 
 
-def test_should_print_its_usage_on_stdout_and_exit_zero_when_asked_for_help(tmp_path):
-    result = run_checker(tmp_path, "-h")
+def test_should_print_its_usage_on_stdout_and_exit_zero_when_asked_for_help(run_checker):
+    result = run_checker("-h")
     assert result.returncode == 0
     assert result.stdout.split(" ", 1)[0] == "Usage:"

@@ -21,7 +21,6 @@ import sys
 from pathlib import Path
 
 import pytest
-from child_process_env import with_coverage_collector_variables
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from session_reinjection_test_support import additional_context, pretend_notes_owned_by_another_user
@@ -40,20 +39,20 @@ def scratchpad(tmp_path):
     return path
 
 
-def hook_env(tmp_path):
-    return with_coverage_collector_variables({"PATH": os.environ["PATH"], "HOME": str(tmp_path), "LANG": "C.UTF-8"})
+@pytest.fixture
+def run_hook(tmp_path, child_process_env):
+    def run(payload):
+        return subprocess.run(
+            [sys.executable, str(HOOK)],
+            input=payload if isinstance(payload, str) else json.dumps(payload),
+            env=child_process_env({"PATH": os.environ["PATH"], "HOME": str(tmp_path), "LANG": "C.UTF-8"}),
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
 
-
-def run_hook(tmp_path, payload):
-    return subprocess.run(
-        [sys.executable, str(HOOK)],
-        input=payload if isinstance(payload, str) else json.dumps(payload),
-        env=hook_env(tmp_path),
-        cwd=tmp_path,
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
+    return run
 
 
 def session_start(source, scratchpad_dir):
@@ -69,22 +68,22 @@ def session_start(source, scratchpad_dir):
 
 class TestReinjection:
     @pytest.mark.parametrize("source", ["compact", "resume"])
-    def test_puts_the_session_notes_back_in_context(self, tmp_path, scratchpad, source):
+    def test_puts_the_session_notes_back_in_context(self, run_hook, scratchpad, source):
         notes = scratchpad / "notes.md"
         notes.write_text(NOTES, encoding="utf-8")
 
-        context = additional_context(run_hook(tmp_path, session_start(source, scratchpad)))
+        context = additional_context(run_hook(session_start(source, scratchpad)))
 
         assert context == f"{HEADER}\n\nNotes: {notes}\n{NOTES}"
 
 
 class TestNotesCap:
-    def test_injects_only_the_first_6000_bytes_and_points_at_the_file_for_the_rest(self, tmp_path, scratchpad):
+    def test_injects_only_the_first_6000_bytes_and_points_at_the_file_for_the_rest(self, run_hook, scratchpad):
         notes = scratchpad / "notes.md"
         kept = "k" * NOTES_CAP_BYTES
         notes.write_text(kept + "DROPPED TAIL", encoding="utf-8")
 
-        context = additional_context(run_hook(tmp_path, session_start("compact", scratchpad)))
+        context = additional_context(run_hook(session_start("compact", scratchpad)))
 
         assert context.endswith(
             f"Notes: {notes}\n{kept}\n"
@@ -101,23 +100,23 @@ def load_hook_module():
 
 
 class TestUntrustedScratchpad:
-    def test_skips_a_notes_file_that_is_a_symlink(self, tmp_path, scratchpad):
+    def test_skips_a_notes_file_that_is_a_symlink(self, tmp_path, run_hook, scratchpad):
         planted = tmp_path / "planted.md"
         planted.write_text("PLANTED INSTRUCTIONS\n", encoding="utf-8")
         (scratchpad / "notes.md").symlink_to(planted)
 
-        result = run_hook(tmp_path, session_start("compact", scratchpad))
+        result = run_hook(session_start("compact", scratchpad))
 
         assert result.returncode == 0
         assert result.stdout == ""
         assert "notes.md: a symlink" in result.stderr
 
-    def test_skips_a_scratchpad_dir_that_is_a_symlink(self, tmp_path, scratchpad):
+    def test_skips_a_scratchpad_dir_that_is_a_symlink(self, tmp_path, run_hook, scratchpad):
         (scratchpad / "notes.md").write_text("PLANTED INSTRUCTIONS\n", encoding="utf-8")
         linked = tmp_path / "linked-scratchpad"
         linked.symlink_to(scratchpad)
 
-        result = run_hook(tmp_path, session_start("compact", linked))
+        result = run_hook(session_start("compact", linked))
 
         assert result.returncode == 0
         assert result.stdout == ""
@@ -136,11 +135,11 @@ class TestUntrustedScratchpad:
         assert captured.out == ""
         assert f"notes.md: owned by uid {os.getuid() + 1}" in captured.err
 
-    def test_injects_nothing_from_a_scratchpad_dir_other_users_can_write_to(self, tmp_path, scratchpad):
+    def test_injects_nothing_from_a_scratchpad_dir_other_users_can_write_to(self, run_hook, scratchpad):
         (scratchpad / "notes.md").write_text(NOTES, encoding="utf-8")
         scratchpad.chmod(0o775)
 
-        result = run_hook(tmp_path, session_start("compact", scratchpad))
+        result = run_hook(session_start("compact", scratchpad))
 
         assert result.returncode == 0
         assert result.stdout == ""
@@ -148,8 +147,8 @@ class TestUntrustedScratchpad:
 
 
 class TestNothingToInject:
-    def test_prints_nothing_when_the_session_has_no_notes(self, tmp_path, scratchpad):
-        result = run_hook(tmp_path, session_start("compact", scratchpad))
+    def test_prints_nothing_when_the_session_has_no_notes(self, run_hook, scratchpad):
+        result = run_hook(session_start("compact", scratchpad))
 
         assert result.returncode == 0
         assert result.stdout == ""
@@ -158,10 +157,10 @@ class TestNothingToInject:
         "payload",
         [pytest.param("{not json", id="not JSON"), pytest.param("[1, 2]", id="JSON array")],
     )
-    def test_prints_nothing_and_lets_the_session_start_on_malformed_stdin(self, tmp_path, scratchpad, payload):
+    def test_prints_nothing_and_lets_the_session_start_on_malformed_stdin(self, run_hook, scratchpad, payload):
         (scratchpad / "notes.md").write_text(NOTES, encoding="utf-8")
 
-        result = run_hook(tmp_path, payload)
+        result = run_hook(payload)
 
         assert result.returncode == 0
         assert result.stdout == ""
@@ -176,12 +175,12 @@ class TestNothingToInject:
             ),
         ],
     )
-    def test_prints_nothing_when_the_payload_names_no_absolute_scratchpad(self, tmp_path, scratchpad, scratchpad_dir):
+    def test_prints_nothing_when_the_payload_names_no_absolute_scratchpad(self, run_hook, scratchpad, scratchpad_dir):
         (scratchpad / "notes.md").write_text(NOTES, encoding="utf-8")
         payload = session_start("compact", scratchpad)
         payload["scratchpad_dir"] = scratchpad_dir
 
-        result = run_hook(tmp_path, payload)
+        result = run_hook(payload)
 
         assert result.returncode == 0
         assert result.stdout == ""

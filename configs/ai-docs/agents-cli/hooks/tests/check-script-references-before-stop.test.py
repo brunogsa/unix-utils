@@ -6,7 +6,6 @@ import sys
 from pathlib import Path
 
 import pytest
-from child_process_env import with_coverage_collector_variables
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from stop_hook_test_support import assert_silent, reason_of
@@ -18,7 +17,7 @@ BLOCKED = 2
 
 
 @pytest.fixture
-def gate(tmp_path):
+def gate(tmp_path, child_process_env):
     home = tmp_path / "home"
     home.mkdir()
 
@@ -28,7 +27,7 @@ def gate(tmp_path):
             [*(argv or [sys.executable, str(GATE)]), *args],
             input=stdin, capture_output=True, text=True, timeout=60,
             cwd=str(tmp_path),
-            env=with_coverage_collector_variables({"PATH": os.environ["PATH"], "HOME": str(home), "LANG": "C.UTF-8"}),
+            env=child_process_env({"PATH": os.environ["PATH"], "HOME": str(home), "LANG": "C.UTF-8"}),
         )
 
     return run

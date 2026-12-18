@@ -702,9 +702,11 @@ def test_plain_search_does_not_introduce_a_name_that_is_exported_in_the_environm
             fresh_hook = load_hook()
             assert fresh_hook.is_possible_commit("grep commit notes.md", None) is False
         finally:
-            for name in tuple(sys.modules):
-                if name not in existing_names and name.startswith(package_name + "."):
-                    sys.modules.pop(name)
+            new_submodules = [
+                name for name in sys.modules if name not in existing_names and name.startswith(package_name + ".")
+            ]
+            for name in new_submodules:
+                sys.modules.pop(name)
 
 
 @pytest.mark.parametrize("path", [None, 7, ""])
