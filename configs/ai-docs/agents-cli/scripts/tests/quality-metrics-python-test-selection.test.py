@@ -9,8 +9,9 @@ TESTS = Path(__file__).resolve().parent
 SCRIPTS = TESTS.parent
 sys.path.insert(0, str(SCRIPTS))
 
-from quality_metrics.mutation_python import measure_python_mutation
 from quality_metrics import python_test_selection
+from quality_metrics.mutation_budget import MutationBudget
+from quality_metrics.mutation_python import measure_python_mutation
 from quality_metrics.python_test_selection import ImportedFile, copy_into_mutants, imported_file
 
 CHECKOUT_SCRIPTS = python_test_selection.checkout_scripts_dir()
@@ -105,8 +106,12 @@ def test_real_mutmut_kills_a_changed_line_mutant_in_the_pinned_snapshot_script(t
     shutil.copyfile(CHECKOUT_SCRIPTS / "tests" / "pin-pr-snapshot.test.py", tests / "pin-pr-snapshot.test.py")
     changed_line = script.read_text().splitlines().index("    if expected != actual:") + 1
 
+    timeout_seconds = 60
     result = measure_python_mutation(
-        tmp_path, {f"tools/{script_name}": [(changed_line, changed_line)]}, time.monotonic() + 60,
+        tmp_path,
+        {f"tools/{script_name}": [(changed_line, changed_line)]},
+        time.monotonic() + timeout_seconds,
+        budget=MutationBudget(timeout_seconds, None),
     )
 
     assert result["asks"] == []
