@@ -1,21 +1,84 @@
 import json
+import multiprocessing
 import sys
 from collections import defaultdict
 from contextlib import redirect_stdout
 from difflib import unified_diff
+from functools import partial
 from importlib import import_module
 from pathlib import Path
 
+VARIANT_PATTERN_SUFFIX = "__mutmut_*"
+MUTMUT_STATS_CACHE = Path("mutants") / "mutmut-stats.json"
 
-def collect_selected_mutants(vendor, patterns):
+
+def exact_owners(patterns):
+    owners = set()
+    for pattern in patterns:
+        owner = pattern.removesuffix(VARIANT_PATTERN_SUFFIX)
+        if owner == pattern or any(marker in owner for marker in "*?["):
+            return set()
+        owners.add(owner)
+    return owners
+
+
+def function_owners(file_mutation, module):
+    cst = file_mutation.cst
+    for statement in module.body:
+        if isinstance(statement, cst.FunctionDef):
+            yield statement, None
+            continue
+        if not isinstance(statement, cst.ClassDef) or not isinstance(statement.body, cst.IndentedBlock):
+            continue
+        methods = (method for method in statement.body.body if isinstance(method, cst.FunctionDef))
+        yield from ((method, statement.name.value) for method in methods)
+
+
+def install_owner_filter(owners):
+    file_mutation = import_module("mutmut.mutation.file_mutation")
+    get_mutant_name = import_module("mutmut.utils.format_utils").get_mutant_name
+    create_mutations = file_mutation.create_mutations
+
+    def create_selected(filename, *args, **kwargs):
+        module, mutations, ignored_classes, ignored_functions = create_mutations(filename, *args, **kwargs)
+        mutated_owners = {item.contained_by_top_level_function for item in mutations}
+        unselected = set()
+        for node, class_name in function_owners(file_mutation, module):
+            if node not in mutated_owners:
+                continue
+            name = file_mutation.mangle_function_name(name=node.name.value, class_name=class_name)
+            if get_mutant_name(Path(filename), name) not in owners:
+                unselected.add(node)
+        kept = [item for item in mutations if item.contained_by_top_level_function not in unselected]
+        return module, kept, ignored_classes, ignored_functions
+
+    file_mutation.create_mutations = create_selected
+
+
+def generate_mutants(vendor, owners):
+    can_filter = owners and not MUTMUT_STATS_CACHE.exists() and "fork" in multiprocessing.get_all_start_methods()
+    if not can_filter:
+        vendor.create_mutants(max_children=1)
+        return
+
+    original_pool = vendor.Pool
+    vendor.Pool = partial(multiprocessing.get_context("fork").Pool, initializer=install_owner_filter, initargs=(owners,))
+    try:
+        vendor.create_mutants(max_children=1)
+    finally:
+        vendor.Pool = original_pool
+
+
+def collect_selected_mutants(vendor, patterns, *, cache_scope=None):
     vendor.set_mutant_under_test("mutant_generation")
     try:
+        owners = exact_owners(patterns) if cache_scope == "disposable_archive" else set()
         Path("mutants").mkdir(exist_ok=True)
         vendor.copy_src_dir()
         vendor.copy_also_copy_files()
         vendor.setup_source_paths()
         vendor.store_lines_covered_by_tests()
-        vendor.create_mutants(max_children=1)
+        generate_mutants(vendor, owners)
 
         runner = vendor.get_mutant_runner()
         vendor.collect_or_load_stats(runner, apply_config_invalidation=True)
@@ -98,7 +161,7 @@ def measured_work(vendor, mutants):
     return rows
 
 
-def main(patterns: list[str]) -> int:
+def main(patterns: list[str], *, cache_scope=None) -> int:
     if not isinstance(patterns, list) or not patterns:
         print("expected a nonempty list of Mutmut patterns", file=sys.stderr)
         return 1
@@ -109,7 +172,7 @@ def main(patterns: list[str]) -> int:
         # Mutmut's stats output capture restores sys.stdout from sys.__stdout__.
         sys.__stdout__ = sys.stderr
         try:
-            mutants = collect_selected_mutants(vendor, patterns)
+            mutants = collect_selected_mutants(vendor, patterns, cache_scope=cache_scope)
         finally:
             sys.__stdout__ = original_stdout
 
@@ -124,4 +187,4 @@ def main(patterns: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(json.loads(sys.argv[1])))
+    sys.exit(main(json.loads(sys.argv[1]), cache_scope=globals().get("cache_scope")))

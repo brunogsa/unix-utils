@@ -22,7 +22,7 @@ FORECAST_LAUNCHER = (
     "    del sys.path[0]\n"
     "import runpy\n"
     "sys.argv.pop(0)\n"
-    "runpy.run_path(sys.argv[0], run_name='__main__')\n"
+    "runpy.run_path(sys.argv[0], run_name='__main__', init_globals={'cache_scope': 'disposable_archive'})\n"
 )
 NATIVE_MUTANT_SOURCE = "generated Mutmut variants on changed lines"
 NATIVE_TEST_TIME_SOURCE = "mean measured test seconds assigned by Mutmut per generated variant"
