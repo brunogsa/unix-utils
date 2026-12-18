@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -176,18 +177,24 @@ def linked_checkout_with_node_tool_paths(tmp_path, monkeypatch):
     linked = tmp_path / "linked"
     git(repo, "worktree", "add", "--quiet", "--detach", str(linked))
 
-    relative = Path("tools/node_modules")
+    relative = Path("tools/pinned/node_modules")
     installed = repo / relative
     monkeypatch.setattr(checked_trees, "NODE_TOOLS_BIN", installed / ".bin")
     monkeypatch.setattr(checked_trees, "LOCAL_NODE_MODULES", linked.resolve() / relative)
     return linked, relative, installed
 
 
+@pytest.mark.parametrize("parent_exists", [False, True], ids=["missing-ancestors", "existing-parent"])
 def test_checked_tree_links_the_primary_node_installation_when_the_linked_checkout_has_none(
-    linked_checkout_with_node_tool_paths,
+    linked_checkout_with_node_tool_paths, parent_exists,
 ):
     linked, relative, installed = linked_checkout_with_node_tool_paths
     (installed / ".bin").mkdir(parents=True)
+    if parent_exists:
+        parent = linked / relative.parent
+        parent.mkdir(parents=True)
+        (parent / "package.json").write_text("{}\n")
+        commit_all(linked, "Track pinned compiler configuration")
 
     with checked_tree(linked, "HEAD", "HEAD", []) as tree:
         assert (tree / relative / ".bin").samefile(installed / ".bin")
@@ -201,6 +208,20 @@ def test_checked_tree_keeps_the_linked_checkouts_local_node_installation(linked_
 
     with checked_tree(linked, "HEAD", "HEAD", []) as tree:
         assert (tree / relative / ".bin").samefile(local / ".bin")
+
+
+def test_checked_tree_keeps_a_tracked_file_at_the_pinned_installation_path(linked_checkout_with_node_tool_paths):
+    linked, relative, installed = linked_checkout_with_node_tool_paths
+    installed.mkdir(parents=True)
+    destination = linked / relative
+    destination.parent.mkdir(parents=True)
+    content = "reserved installation path\n"
+    destination.write_text(content)
+    git(linked, "add", "--force", str(relative))
+    commit_all(linked, "Reserve the installation path")
+
+    with checked_tree(linked, "HEAD", "HEAD", []) as tree:
+        assert (tree / relative).read_text() == content
 
 
 def test_checked_tree_leaves_the_node_installation_absent_when_neither_checkout_has_it(
@@ -224,7 +245,78 @@ def test_checked_tree_preserves_an_in_tree_alias_without_adding_node_modules_thr
     with checked_tree(linked, "HEAD", "HEAD", []) as tree:
         assert (tree / "tools").is_symlink()
         with pytest.raises(FileNotFoundError):
-            (tree / "shared" / relative.name).lstat()
+            (tree / "shared" / relative.relative_to("tools")).lstat()
+
+
+def test_checked_tree_links_the_primary_installation_when_the_primary_checkout_is_nested_in_the_linked_checkout(
+    tmp_path, monkeypatch,
+):
+    primary = make_repo(tmp_path, {".gitignore": "node_modules/\n"})
+    linked = tmp_path / "linked"
+    git(primary, "worktree", "add", "--quiet", "--detach", str(linked))
+    nested_primary = linked / "primary"
+    primary.rename(nested_primary)
+    git(nested_primary, "worktree", "repair", str(linked))
+    relative = Path("tools/node_modules")
+    installed = nested_primary / relative
+    installed.mkdir(parents=True)
+    monkeypatch.setattr(checked_trees, "NODE_TOOLS_BIN", installed / ".bin")
+    monkeypatch.setattr(checked_trees, "LOCAL_NODE_MODULES", linked.resolve() / relative)
+
+    with checked_tree(linked, "HEAD", "HEAD", []) as tree:
+        assert (tree / relative).samefile(installed)
+
+
+def test_pinned_installation_lookup_invokes_the_lowercase_git_executable_for_both_checkouts(
+    linked_checkout_with_node_tool_paths, monkeypatch,
+):
+    linked, relative, installed = linked_checkout_with_node_tool_paths
+    installed.mkdir(parents=True)
+    run_git = Mock(wraps=checked_trees.run_command)
+    monkeypatch.setattr(checked_trees, "run_command", run_git)
+
+    checked_trees._node_tools_path_in_checkout(linked, installed)
+
+    assert [args[0][0] for args, _ in run_git.call_args_list] == ["git", "git"]
+
+
+@pytest.mark.parametrize("common_directory_name", ["metadata ", "metadataX"], ids=["trailing-space", "trailing-X"])
+def test_checked_tree_links_the_primary_installation_with_a_significant_git_directory_suffix(
+    tmp_path, monkeypatch, common_directory_name,
+):
+    primary = make_repo(tmp_path, {".gitignore": "node_modules/\n"})
+    git(primary, "init", "--quiet", "--separate-git-dir", str(tmp_path / common_directory_name))
+    linked = tmp_path / "linked"
+    git(primary, "worktree", "add", "--quiet", "--detach", str(linked))
+    relative = Path("tools/node_modules")
+    installed = primary / relative
+    installed.mkdir(parents=True)
+    monkeypatch.setattr(checked_trees, "NODE_TOOLS_BIN", installed / ".bin")
+    monkeypatch.setattr(checked_trees, "LOCAL_NODE_MODULES", linked.resolve() / relative)
+
+    with checked_tree(linked, "HEAD", "HEAD", []) as tree:
+        assert (tree / relative).samefile(installed)
+
+
+@pytest.mark.parametrize("invalid_lookup", ["incomplete-source-output", "failed-target-with-valid-output"])
+def test_pinned_installation_lookup_refuses_an_unusable_git_result(tmp_path, monkeypatch, invalid_lookup):
+    primary = tmp_path / "primary"
+    common_directory = primary / ".git"
+    linked = tmp_path / "linked"
+    installed = primary / "tools/node_modules"
+    source_output = f"{primary}\n{common_directory}\n{common_directory}\n"
+    target_status = 0
+    if invalid_lookup == "incomplete-source-output":
+        source_output = f"{primary}\n{common_directory}\n"
+    else:
+        target_status = 128
+    run_git = Mock(side_effect=[
+        subprocess.CompletedProcess([], 0, source_output),
+        subprocess.CompletedProcess([], target_status, f"{common_directory}\n"),
+    ])
+    monkeypatch.setattr(checked_trees, "run_command", run_git)
+
+    assert checked_trees._node_tools_path_in_checkout(linked, installed) is None
 
 
 def test_checked_tree_omits_pinned_node_tools_installed_outside_git(tmp_path, monkeypatch):
