@@ -33,7 +33,7 @@ from quality_metrics.mutation_python import (
     measure_python_mutation,
     run_mutmut_batch,
 )
-from quality_metrics.mutation_workload import MUTMUT_COMMAND, MUTMUT_FORECAST
+from quality_metrics.mutation_workload import MUTMUT_COMMAND, MUTMUT_READBACK
 from quality_metrics.tools import ToolError
 
 PRICE_SOURCE = """def discount(total):
@@ -256,7 +256,7 @@ def test_large_total():
         assert commands[0][-1:] == ["pkg.mod.x_first__mutmut_*"]
 
     def test_should_read_real_mutation_outcomes_in_the_same_launch(self, tmp_path, monkeypatch):
-        tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE})
+        tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE}, WEAK_TEST)
         launches = []
         start_process = subprocess.Popen
 
@@ -267,15 +267,43 @@ def test_large_total():
 
         monkeypatch.setattr(subprocess, "Popen", record_launch)
 
-        result = measure_python_mutation(str(tree), {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES)
+        batch = run_mutmut_batch(str(tree), "pkg/price.py", [(2, 3)], time.monotonic() + FIVE_MINUTES)
 
-        assert (result["mutation_summary"], result["asks"]) == (
-            {"killed": 2, "survived": 2, "not_run_ranges": 0}, [],
-        )
-        mutation_and_readback_launches = [
-            command for command in launches if str(MUTMUT_FORECAST) not in command
+        assert batch.killed == 2
+        assert sorted(batch.survivors, key=lambda item: item["replacement"]) == [
+            record("pkg/price.py", 2, "if total > 101:"),
+            record("pkg/price.py", 2, "if total >= 100:"),
         ]
-        assert len(mutation_and_readback_launches) == 1, mutation_and_readback_launches
+        assert batch.not_run == []
+        assert not batch.is_deadline_hit
+        assert len(launches) == 1, launches
+
+    def test_routes_one_unconfigured_source_to_combined_mutation_and_readback(self, tmp_path):
+        path = "pkg/price.py"
+        tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE})
+        launches = []
+
+        def combined(command, deadline, cwd, env):
+            args = command[len(MUTMUT_COMMAND) - 1:]
+            launches.append((Path(cwd), mutmut_source_paths(Path(cwd)), mutmut_test_selection(Path(cwd)), args))
+            diff = discount_diff(PRICE_SOURCE.replace("total > 100", "total >= 100"))
+            stdout = json.dumps(["x_discount", "survived", diff])
+            return DeadlineResult(killed=False, returncode=0, stdout=stdout)
+
+        def unexpected_launch(*args):
+            pytest.fail("a single source should use combined mutation and readback")
+
+        tools = MutmutTools(run=unexpected_launch, read=unexpected_launch, combine=combined)
+        result = measure_python_mutation(tree, {path: [(2, 3)]}, time.monotonic() + FIVE_MINUTES, tools)
+
+        (cwd, source_paths, test_paths, args), = launches
+        assert (cwd, source_paths, test_paths) == (tree, [path], ["tests/test_price.py"])
+        assert args[:3] == ["python", str(MUTMUT_READBACK), "--run"]
+        assert json.loads(args[3]) == ["pkg.price.x_discount__mutmut_*"]
+        assert args[4] == path
+        assert json.loads(args[5]) == ["x_discount"]
+        assert result["surviving_mutants"] == [record(path, 2, "if total >= 100:")]
+        assert result["mutants_not_run"] == result["asks"] == []
 
     # With xdist workers mutmut records no test per mutant, so
     # it stops early and every mutant reads "not checked".
