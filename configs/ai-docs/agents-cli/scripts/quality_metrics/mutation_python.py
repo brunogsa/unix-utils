@@ -1,7 +1,6 @@
 """The soft mutation metric for Python changed lines."""
 
 import ast
-import json
 import re
 import time
 import tokenize
@@ -24,12 +23,12 @@ from quality_metrics.mutation_budget import (
     line_estimate, split_by_budget,
 )
 from quality_metrics.mutation_workload import (
-    MUTMUT_COMMAND, MUTMUT_VARIANT_SEPARATOR, NativeFile, collect_readback, native_estimator,
+    KILLED_STATUSES, MUTMUT_COMMAND, MUTMUT_READBACK as MUTMUT_READBACK, MUTMUT_VARIANT_SEPARATOR,
+    SURVIVED_STATUSES, NativeFile, combined_readback, native_estimator, read_saved_mutants, readback_command,
 )
 from quality_metrics.python_test_selection import copy_into_mutants, imported_file, python_test_texts
 from quality_metrics.tools import ToolError
 
-MUTMUT_READBACK = Path(__file__).resolve().with_name("mutmut_readback.py")
 MAX_READBACK_SECONDS = 5
 
 CANNOT_RUN_STATUS = "mutmut could not run"
@@ -49,9 +48,6 @@ NO_XDIST_PYTEST_ARGS = ("-n", "0")
 # mutmut names no mutator, so every record carries this one.
 MUTATOR = "mutmut"
 
-# mutmut's per-mutant statuses by what they mean for the metric.
-SURVIVED_STATUSES = {"survived": "survived", "no tests": "no coverage"}
-KILLED_STATUSES = ("killed", "timeout", "segfault", "caught by type check")
 NOT_RUN_STATUSES = ("not checked", "check was interrupted by user")
 
 HUNK_HEADER = re.compile(r"^@@ -(\d+)")
@@ -79,6 +75,9 @@ class MutmutTools(NamedTuple):
     clock: Callable = time.monotonic
     read: Callable = run_until
     combine: Callable | None = None
+
+
+DEFAULT_MUTMUT_TOOLS = MutmutTools(combine=run_until)
 
 
 def module_name(path):
@@ -253,20 +252,6 @@ def _verdicts(path, changed_verdicts):
     return killed, survivors
 
 
-def _read_mutants(tree, target, deadline, read):
-    if time.monotonic() >= deadline:
-        return DeadlineResult(killed=True)
-    diff_statuses = [*KILLED_STATUSES, *SURVIVED_STATUSES] if target.locations is None else []
-    command = [
-        *MUTMUT_COMMAND[:-1], "python", str(MUTMUT_READBACK), target.path,
-        json.dumps(list(target.functions)), json.dumps(diff_statuses),
-    ]
-    if target.locations is not None:
-        excluded_ids = sorted(mutant for mutant, location in target.locations.items() if location is None)
-        command.extend(["ids", json.dumps(excluded_ids)])
-    return read(command, deadline, tree, None)
-
-
 def _mutation_deadline(deadline):
     remaining = max(0, deadline - time.monotonic())
     return deadline - min(MAX_READBACK_SECONDS, remaining / 10)
@@ -287,13 +272,17 @@ class _MutmutTarget(NamedTuple):
 def _run_mutmut(tree, patterns, deadline, tools, label):
     command = [*MUTMUT_COMMAND, "run", *patterns]
     outcome = tools.run(command, _mutation_deadline(deadline), tree, None)
-    if not outcome.killed and outcome.returncode != 0:
-        output = (outcome.stdout + outcome.stderr).strip()
-        raise ToolError(output or f"mutmut crashed with no output on {label}")
+    _check_mutmut_exit(outcome, label)
     return outcome
 
 
-def run_mutmut_batch(tree, path, ranges, deadline, tools=MutmutTools()):
+def _check_mutmut_exit(outcome, label):
+    if not outcome.killed and outcome.returncode != 0:
+        output = (outcome.stdout + outcome.stderr).strip()
+        raise ToolError(output or f"mutmut crashed with no output on {label}")
+
+
+def run_mutmut_batch(tree, path, ranges, deadline, tools=DEFAULT_MUTMUT_TOOLS):
     """Mutate the functions touching one file's changed ranges.
 
     A run the deadline killed still returns what mutmut saved,
@@ -308,21 +297,33 @@ def _run_target(tree, target, deadline, tools):
     patterns = target.selectors()
     if not patterns:
         return PythonBatchResult(killed=0, survivors=[])
+    if tools.combine is not None:
+        return _run_and_read_target(tree, target, deadline, tools, patterns)
     outcome = _run_mutmut(tree, patterns, deadline, tools, target.path)
     return _read_batch(tree, target, deadline, tools, outcome.killed)
 
 
+def _run_and_read_target(tree, target, deadline, tools, patterns):
+    command = readback_command(target, patterns)
+    outcome = tools.combine(command, _mutation_deadline(deadline), tree, None)
+    _check_mutmut_exit(outcome, target.path)
+    readback = combined_readback(tree, target, deadline, partial(_read_before_deadline, tools.read), outcome)
+    return _batch_verdicts(target, readback, outcome.killed)
+
+
 def _read_batch(tree, target, deadline, tools, run_killed):
+    readback = read_saved_mutants(tree, target, deadline, partial(_read_before_deadline, tools.read), run_killed)
+    return _batch_verdicts(target, readback, run_killed)
+
+
+def _read_before_deadline(read, command, deadline, tree, env):
+    if time.monotonic() >= deadline:
+        return DeadlineResult(killed=True)
+    return read(command, deadline, tree, env)
+
+
+def _batch_verdicts(target, readback, run_killed):
     path, ranges, functions, locations = target
-    expected_ids = target.selectors() if locations is not None else None
-    decided_statuses = (*KILLED_STATUSES, *SURVIVED_STATUSES)
-    try:
-        read_result = _read_mutants(tree, target, deadline, tools.read)
-        readback = collect_readback(read_result, path, run_killed, expected_ids, decided_statuses)
-    except ToolError:
-        if not run_killed:
-            raise
-        readback = collect_readback(DeadlineResult(killed=True), path, run_killed, expected_ids, decided_statuses)
     undecided = readback.incomplete_functions
     if locations is None:
         verdicts = _legacy_changed_verdicts(ranges, readback.mutants, functions)
@@ -485,7 +486,7 @@ def estimate_python_file(tree, path, ranges, deadline, tools=MutmutTools()):
     return MutationEstimate(test_seconds, mutants, mutant_source, TEST_TIME_SOURCE)
 
 
-def measure_python_mutation(tree, changed, deadline, tools=MutmutTools(), budget=None):
+def measure_python_mutation(tree, changed, deadline, tools=DEFAULT_MUTMUT_TOOLS, budget=None):
     """Surviving mutants, not-run ranges, a summary, any asks
     and the budget estimates for the changed Python files;
     `changed` maps a path to its changed line ranges.

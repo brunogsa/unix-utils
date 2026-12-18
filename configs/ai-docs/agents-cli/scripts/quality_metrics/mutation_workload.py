@@ -3,6 +3,7 @@ import math
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from quality_metrics.deadline import DeadlineResult
 from quality_metrics.mutation_budget import BaselineDeadlineExceeded, MutationEstimate
 from quality_metrics.mutation_diff import changed_variant
 from quality_metrics.tools import ToolError
@@ -13,6 +14,10 @@ MUTMUT_COMMAND = [
     "--with", "pyyaml", "--with", "pytest-xdist", "--", "mutmut",
 ]
 MUTMUT_VARIANT_SEPARATOR = "__mutmut_"
+MUTMUT_READBACK = Path(__file__).resolve().with_name("mutmut_readback.py")
+SURVIVED_STATUSES = {"survived": "survived", "no tests": "no coverage"}
+KILLED_STATUSES = ("killed", "timeout", "segfault", "caught by type check")
+DECIDED_STATUSES = (*KILLED_STATUSES, *SURVIVED_STATUSES)
 MUTMUT_FORECAST = Path(__file__).resolve().with_name("mutmut_forecast.py")
 # Python 3.10 has no -P. Avoid shadowing dependencies with sibling scripts
 # while preserving the analyzed project's explicit PYTHONPATH.
@@ -146,6 +151,51 @@ class MutmutReadback:
     completed: set = field(default_factory=set)
     incomplete_functions: set = field(default_factory=set)
     native_statuses: dict = field(default_factory=dict)
+
+
+def readback_command(target, patterns=None):
+    command = [*MUTMUT_COMMAND[:-1], "python", str(MUTMUT_READBACK)]
+    if patterns is not None:
+        command.extend(["--run", json.dumps(patterns)])
+    diff_statuses = DECIDED_STATUSES if target.locations is None else ()
+    command.extend([target.path, json.dumps(list(target.functions)), json.dumps(diff_statuses)])
+    if target.locations is not None:
+        excluded_ids = sorted(mutant for mutant, location in target.locations.items() if location is None)
+        command.extend(["ids", json.dumps(excluded_ids)])
+    return command
+
+
+def combined_readback(tree, target, deadline, read, outcome):
+    readback = _target_readback(target, outcome, outcome.killed)
+    if not outcome.killed:
+        return readback
+    recovered = read_saved_mutants(tree, target, deadline, read, True)
+    return max((readback, recovered), key=_decided_readback_rows)
+
+
+def _decided_readback_rows(readback):
+    legacy_count = sum(status in DECIDED_STATUSES for _, status, _ in readback.mutants)
+    return len(readback.native_statuses) + legacy_count, len(readback.completed)
+
+
+def read_saved_mutants(tree, target, deadline, read, run_killed):
+    try:
+        result = read(readback_command(target), deadline, tree, None)
+    except ToolError:
+        if not run_killed:
+            raise
+        result = DeadlineResult(killed=True)
+    return _target_readback(target, result, run_killed)
+
+
+def _target_readback(target, result, run_killed):
+    expected_ids = target.selectors() if target.locations is not None else None
+    try:
+        return collect_readback(result, target.path, run_killed, expected_ids, DECIDED_STATUSES)
+    except ToolError:
+        if not run_killed:
+            raise
+        return _parse_readback("", True, expected_ids, DECIDED_STATUSES)
 
 
 def collect_readback(result, path, run_killed, expected_ids, decided_statuses):

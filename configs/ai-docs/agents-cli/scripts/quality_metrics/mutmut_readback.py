@@ -1,5 +1,7 @@
 import json
+import os
 import sys
+from contextlib import redirect_stdout
 from importlib import import_module
 from pathlib import Path
 
@@ -28,7 +30,32 @@ def main(path, functions, diff_statuses, include_ids=False, excluded_ids=()):
         print(json.dumps([function, None, None]), flush=True)
 
 
+def run_mutmut(patterns):
+    cli = import_module("mutmut.__main__").cli
+    cwd = Path.cwd()
+    original_stdout = sys.__stdout__
+    try:
+        sys.__stdout__ = sys.stderr
+        with redirect_stdout(sys.stderr):
+            exit_code = cli(args=["run", *patterns], prog_name="mutmut", standalone_mode=False)
+    finally:
+        sys.__stdout__ = original_stdout
+        os.chdir(cwd)
+    if exit_code:
+        raise SystemExit(exit_code)
+
+
+def readback_command(arguments):
+    if arguments[0] == "--run":
+        if sys.path[:1] == [str(Path(__file__).resolve().parent)]:
+            del sys.path[0]
+        run_mutmut(json.loads(arguments[1]))
+        arguments = arguments[2:]
+    path, functions, diff_statuses, *options = arguments
+    include_ids = bool(options and options[0] == "ids")
+    excluded_ids = set(json.loads(options[1])) if len(options) > 1 else set()
+    main(path, json.loads(functions), json.loads(diff_statuses), include_ids, excluded_ids)
+
+
 if __name__ == "__main__":
-    include_ids = len(sys.argv) > 4 and sys.argv[4] == "ids"
-    excluded_ids = set(json.loads(sys.argv[5])) if len(sys.argv) > 5 else set()
-    main(sys.argv[1], json.loads(sys.argv[2]), json.loads(sys.argv[3]), include_ids, excluded_ids)
+    readback_command(sys.argv[1:])
