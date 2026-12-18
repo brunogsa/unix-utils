@@ -1144,8 +1144,8 @@ flowchart TB
     n7 -->|"Can dispatch marker discovery and classification"| n4
     n8 -->|"Dispatches isolated skill evaluations"| n4
     n9 -->|"Dispatches one orchestrator per shard"| n10
-    n10 -->|"Dispatches three samples for the majority vote"| n11
-    n10 -->|"Reads the majority vote procedure"| n9
+    n10 -->|"Dispatches three samples and unions their findings"| n11
+    n10 -->|"Reads the union merge procedure"| n9
     n11 -->|"Loads heuristics unless the caller supplies them inline"| n9
     n12 -->|"Dispatches to rank cuts for over-budget instructions"| n13
     n13 -->|"Claude preloads the budget audit"| n12
