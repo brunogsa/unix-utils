@@ -102,28 +102,7 @@ Every defect the vote dropped was found by 1 of 3 samples.
 
 Despite the full-read instruction, 2 of 21 round-2 s1 samples on multi-file shards missed files. One create-pr sample read 12 of 48 files and claimed all; one implement sample skipped every script and test.
 
-Round 3 union recall: 63% (15 of 24 run chances), against 75% (18 of 24) for round 2 on the same chances, counting S10 as 2 runs.
-
-| Defect | Shard | Round 2 union | Round 3 union |
-|---|---|---|---|
-| S1 | implement | 2/2 | 2/2 |
-| S2 | implement | 1/2 | 0/2 |
-| S7 | implement | 2/2 | 2/2 |
-| S7 | task-status-markers | 2/2 | 2/2 |
-| S3 | create-pr | 2/2 | 1/2 |
-| S4 | create-pr | 1/2 | 0/2 |
-| S11 | create-pr | 0/2 | 0/2 |
-| S5 | quality-gate | 2/2 | 2/2 |
-| S6 | quality-gate | 0/2 | 0/2 |
-| S8 | personal-cli-discovery | 2/2 | 2/2 |
-| S9 | personal-environment | 2/2 | 2/2 |
-| S10 | compare-plan-and-tests | 2/2 | 2/2 |
-
-The claude-md control shard filed 0 BLOCKING findings in both round-3 runs.
-
-The receipt caught 3 partial reads. 2 samples failed it on the first try (implement s1 read 18 of 86 files, implement s2 read 43 of 86) and passed 86 of 86 on the retry. One orchestrator forwarded only 40 of quality-gate's 58 files to its samples.
-
-In create-pr s1, the transcripts show every sample read all 48 files and still missed S3, S4 and S11.
+Round 3 union recall: 63% (15 of 24 run chances), against 75% (18 of 24) for round 2 on the same chances, counting S10 as 2 runs. The receipt caught 3 partial reads, and in create-pr s1 every sample read all 48 files and still missed S3, S4 and S11. The per-defect table and the receipt catches are in the data file.
 
 ## Conclusions and decision
 

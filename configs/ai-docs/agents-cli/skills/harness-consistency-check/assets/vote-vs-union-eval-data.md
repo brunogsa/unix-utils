@@ -46,3 +46,32 @@ Each s1/s2 cell is how many of the run's 3 samples found the defect. Vote counts
 | quality-gate | `references/leg-dispatch-details.md` line 9 vs line 12 | 3/3, 1/3 | kept in s1 | SUBJECTIVE: line 9 opens with "Start nothing while it does not exit 0", so no leg starts without GO. |
 | implement | `assets/flowchart.md:386` vs `SKILL.md:439` | 2/3, 0/3 | kept in s1, dropped in s2 | REAL |
 | implement | `references/top-down-tdd-dispatch.md:33` cites "§6" where "§8.3" is meant | none, 1/3 | dropped | REAL |
+
+## Round 3 per-defect union
+
+Union finds per defect, out of 2 runs per shard, on the same seeded worktree before and after the read receipt.
+
+| Defect | Shard | Round 2 union | Round 3 union |
+|---|---|---|---|
+| S1 | implement | 2/2 | 2/2 |
+| S2 | implement | 1/2 | 0/2 |
+| S7 | implement | 2/2 | 2/2 |
+| S7 | task-status-markers | 2/2 | 2/2 |
+| S3 | create-pr | 2/2 | 1/2 |
+| S4 | create-pr | 1/2 | 0/2 |
+| S11 | create-pr | 0/2 | 0/2 |
+| S5 | quality-gate | 2/2 | 2/2 |
+| S6 | quality-gate | 0/2 | 0/2 |
+| S8 | personal-cli-discovery | 2/2 | 2/2 |
+| S9 | personal-environment | 2/2 | 2/2 |
+| S10 | compare-plan-and-tests | 2/2 | 2/2 |
+
+The claude-md control shard filed 0 BLOCKING findings in both round-3 runs.
+
+## Round 3 read-receipt catches
+
+- 2 samples failed the receipt on the first try, implement s1 reading 18 of 86 files and implement s2 reading 43 of 86. Both passed 86 of 86 on the retry.
+
+- One orchestrator forwarded only 40 of quality-gate's 58 files to its samples.
+
+- In create-pr s1, the transcripts show every sample read all 48 files and still missed S3, S4 and S11.
