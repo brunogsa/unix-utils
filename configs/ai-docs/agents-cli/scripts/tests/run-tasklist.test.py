@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 import time
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -343,16 +344,20 @@ class TestFileResolution:
 
 
 @pytest.fixture
-def run_tasklist_in_process(monkeypatch, capsys):
+def tasklist_module(monkeypatch):
     monkeypatch.syspath_prepend(str(SCRIPTS_DIR))
     spec = importlib.util.spec_from_file_location("run-tasklist", SCRIPT)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    return module
 
+
+@pytest.fixture
+def run_tasklist_in_process(tasklist_module, capsys):
     def run(tasklist, *args):
         argv = [*args] if tasklist is None else ["--file", str(tasklist), *args]
-        returncode = module.main(argv)
+        returncode = tasklist_module.main(argv)
         captured = capsys.readouterr()
         return subprocess.CompletedProcess(argv, returncode, captured.out, captured.err)
 
@@ -360,11 +365,12 @@ def run_tasklist_in_process(monkeypatch, capsys):
 
 
 @pytest.fixture
-def legacy_tasklist(tmp_path, monkeypatch, run_tasklist_in_process):
+def legacy_tasklist(tmp_path, monkeypatch, tasklist_module):
     from codex_scratchpad import scratchpad_path
 
     temporary_root = tmp_path / "temporary"
-    monkeypatch.setattr(scratchpad_path, "__defaults__", (temporary_root,))
+    tasklist_at_root = partial(scratchpad_path, root=temporary_root)
+    monkeypatch.setattr(tasklist_module, "scratchpad_path", tasklist_at_root)
     return temporary_root / THREAD_ID / "scratchpad" / "tasklist.md"
 
 
