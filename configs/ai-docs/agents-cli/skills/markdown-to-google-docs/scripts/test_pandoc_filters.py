@@ -1,24 +1,32 @@
 #!/usr/bin/env python3
 import copy
+import importlib
+import io
 import json
-import runpy
 import subprocess
+import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 SCRIPTS = Path(__file__).resolve().parent
-LIST_END = SCRIPTS / "listend.py"
-TABLE_BULLETS = SCRIPTS / "tablebullets.py"
+sys.path.insert(0, str(SCRIPTS))
+listend = importlib.import_module("listend")
+tablebullets = importlib.import_module("tablebullets")
 
 
-def native(markdown, pandoc_filter=None):
-    """Pandoc's native AST for markdown, through one filter
-    when one is given."""
-    filter_args = ["--filter", str(pandoc_filter)] if pandoc_filter else []
-    result = subprocess.run(
-        ["pandoc", "-f", "markdown", "-t", "native", *filter_args],
-        input=markdown, capture_output=True, text=True, check=True)
-    return result.stdout
+def pandoc(text, source_format, output_format, *extra):
+    return subprocess.run(
+        ["pandoc", "-f", source_format, "-t", output_format, *extra],
+        input=text, capture_output=True, text=True, check=True).stdout
+
+
+def filtered_native(markdown, filter_main):
+    document = pandoc(markdown, "markdown", "json")
+    output = io.StringIO()
+    with patch.object(sys, "stdin", io.StringIO(document)), patch.object(sys, "stdout", output):
+        filter_main()
+    return pandoc(output.getvalue(), "json", "native")
 
 
 def styled_para(style, text):
@@ -29,30 +37,30 @@ def styled_para(style, text):
 
 class ListEndTest(unittest.TestCase):
     def test_tags_the_last_paragraph_of_a_loose_item(self):
-        output = native("- a\n\n- b\n", LIST_END)
+        output = pandoc("- a\n\n- b\n", "markdown", "native", "--filter", str(SCRIPTS / "listend.py"))
 
         self.assertRegex(output, styled_para("List End", "a"))
         self.assertRegex(output, styled_para("List End", "b"))
 
     def test_turns_the_plain_of_a_tight_item_into_a_tagged_para(self):
-        output = native("- x\n- y\n", LIST_END)
+        output = filtered_native("- x\n- y\n", listend.main)
 
         self.assertRegex(output, styled_para("List End", "y"))
         self.assertNotIn('Plain [ Str "y" ]', output)
 
     def test_tags_the_last_paragraph_of_the_sub_bullets_not_the_item_text(self):
-        output = native("- a\n  - sub\n\n- b\n", LIST_END)
+        output = filtered_native("- a\n  - sub\n\n- b\n", listend.main)
 
         self.assertIn('Plain [ Str "a" ]', output)
         self.assertRegex(output, styled_para("List End", "sub"))
 
     def test_leaves_a_list_nested_in_a_quote_untagged(self):
-        output = native("> - a\n> - b\n", LIST_END)
+        output = filtered_native("> - a\n> - b\n", listend.main)
 
         self.assertNotIn("List End", output)
 
     def test_tags_the_final_item_of_a_nested_ordered_list(self):
-        output = native("1. a\n   1. sub\n   2. final\n", LIST_END)
+        output = filtered_native("1. a\n   1. sub\n   2. final\n", listend.main)
 
         self.assertIn('Plain [ Str "sub" ]', output)
         self.assertRegex(output, styled_para("List End", "final"))
@@ -65,7 +73,7 @@ class TableBulletsTest(unittest.TestCase):
     UAT_HEADER = "| UAT | ERP | Prioridade |\n|---|---|---|\n"
 
     def assertBecomesBullets(self, table, bullets):
-        self.assertEqual(native(table, TABLE_BULLETS), native(bullets))
+        self.assertEqual(filtered_native(table, tablebullets.main), pandoc(bullets, "markdown", "native"))
 
     def test_reuses_unchanged_ast_branches_without_mutating_the_document(self):
         markdown = (
@@ -73,17 +81,11 @@ class TableBulletsTest(unittest.TestCase):
             "Untouched paragraph.\n\n"
             + self.UAT_HEADER + "| UAT-01 | SAS | Must |\n\n: Caption\n"
         )
-        result = subprocess.run(
-            ["pandoc", "-f", "markdown", "-t", "json"], input=markdown,
-            capture_output=True, text=True, check=True,
-        )
-        original = json.loads(result.stdout)
+        original = json.loads(pandoc(markdown, "markdown", "json"))
         no_tables = {**original, "blocks": original["blocks"][:1]}
         original_snapshot = copy.deepcopy(original)
-        replace_tables = runpy.run_path(str(TABLE_BULLETS))["replace_tables"]
-
-        self.assertIs(replace_tables(no_tables), no_tables)
-        filtered = replace_tables(original)
+        self.assertIs(tablebullets.replace_tables(no_tables), no_tables)
+        filtered = tablebullets.replace_tables(original)
         self.assertEqual(original, original_snapshot)
         self.assertIs(filtered["meta"], original["meta"])
         self.assertIs(filtered["blocks"][0], original["blocks"][0])
@@ -119,11 +121,17 @@ class TableBulletsTest(unittest.TestCase):
             "- UAT-01\n  - SAS\n")
 
     def test_keeps_code_bold_and_links_inside_cells(self):
-        self.assertBecomesBullets(
+        output = pandoc(
             "| UAT | ERP | Pedido |\n|---|---|---|\n"
             "| **UAT-01** | `SAS` | [Pedido 4512](https://example.com/pedidos/4512) |\n",
+            "markdown", "native", "--filter", str(SCRIPTS / "tablebullets.py"),
+        )
+        bullets = (
             "- **UAT-01**\n  - ERP: `SAS`\n"
-            "  - Pedido: [Pedido 4512](https://example.com/pedidos/4512)\n")
+            "  - Pedido: [Pedido 4512](https://example.com/pedidos/4512)\n"
+        )
+
+        self.assertEqual(output, pandoc(bullets, "markdown", "native"))
 
     def test_strips_formatting_from_a_multiword_header_label(self):
         self.assertBecomesBullets(
@@ -160,20 +168,20 @@ class TableBulletsTest(unittest.TestCase):
             "|     | b3  | c3  |\n"
             "+-----+-----+-----+\n")
 
-        with self.assertRaises(subprocess.CalledProcessError) as raised:
-            native(merged, TABLE_BULLETS)
+        with self.assertRaises(SystemExit) as raised:
+            filtered_native(merged, tablebullets.main)
 
-        self.assertIn("merged cells", raised.exception.stderr)
+        self.assertIn("merged cells", str(raised.exception.code))
 
     def test_puts_the_label_on_its_own_line_when_a_cell_starts_with_a_list(self):
-        output = native(
+        output = filtered_native(
             "+-----+--------+\n"
             "| UAT | Passos |\n"
             "+=====+========+\n"
             "| U-1 | - a    |\n"
             "|     | - b    |\n"
             "+-----+--------+\n",
-            TABLE_BULLETS)
+            tablebullets.main)
 
         self.assertRegex(
             output,

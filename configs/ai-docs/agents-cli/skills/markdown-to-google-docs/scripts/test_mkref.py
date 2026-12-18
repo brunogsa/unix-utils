@@ -10,14 +10,21 @@
 #
 # stdout: unittest results
 # exit: 0 when every test passes, 1 otherwise
+import importlib
+import io
 import subprocess
 import sys
 import tempfile
 import unittest
 import zipfile
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
-SCRIPT = Path(__file__).resolve().parent / "mkref.py"
+SCRIPTS = Path(__file__).resolve().parent
+SCRIPT = SCRIPTS / "mkref.py"
+sys.path.insert(0, str(SCRIPTS))
+mkref = importlib.import_module("mkref")
 
 
 def default_reference(path):
@@ -52,22 +59,24 @@ class MkrefTest(unittest.TestCase):
         self.output = self.dir / "out.docx"
         default_reference(self.source)
 
-    def run_mkref(self, *extra):
-        return subprocess.run(
-            [sys.executable, str(SCRIPT), str(self.source),
-             str(self.output), *extra],
-            capture_output=True, text=True)
+    def run_mkref(self):
+        arguments = [str(SCRIPT), str(self.source), str(self.output)]
+        with patch.object(sys, "argv", arguments), redirect_stdout(io.StringIO()):
+            mkref.main()
 
     def test_adds_the_list_end_style(self):
-        result = self.run_mkref()
+        self.run_mkref()
 
         styles = read_part(self.output, "word/styles.xml")
-        self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('w:styleId="ListEnd"', styles)
 
     def test_prints_the_output_path(self):
-        result = self.run_mkref()
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), str(self.source), str(self.output)],
+            capture_output=True, text=True,
+        )
 
+        self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), str(self.output))
 
     def test_sets_the_house_page_margins(self):
@@ -83,10 +92,10 @@ class MkrefTest(unittest.TestCase):
                        .replace("</w:docDefaults>", "</w:other>"))
         self.source = self.dir / "broken.docx"
 
-        result = self.run_mkref()
+        with self.assertRaises(SystemExit) as raised:
+            self.run_mkref()
 
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("docDefaults not found", result.stderr)
+        self.assertIn("docDefaults not found", str(raised.exception.code))
 
     def test_exits_non_zero_when_the_document_has_no_single_sect_pr(self):
         rewrite_part(
@@ -94,10 +103,10 @@ class MkrefTest(unittest.TestCase):
             lambda x: x.replace("<w:sectPr>", "<w:sectPrX>"))
         self.source = self.dir / "broken.docx"
 
-        result = self.run_mkref()
+        with self.assertRaises(SystemExit) as raised:
+            self.run_mkref()
 
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("expected one sectPr", result.stderr)
+        self.assertIn("expected one sectPr", str(raised.exception.code))
 
 
 if __name__ == "__main__":
