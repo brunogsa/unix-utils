@@ -35,7 +35,7 @@ def get_shard_paths(manifest_text, slug):
             current_slug = line.removeprefix(SHARD_PREFIX).strip()
             if current_slug == slug:
                 shard_paths = []
-        elif current_slug == slug and line.strip():
+        elif shard_paths is not None and current_slug == slug and line.strip():
             shard_paths.append(os.path.normpath(line.strip()))
     return shard_paths
 
