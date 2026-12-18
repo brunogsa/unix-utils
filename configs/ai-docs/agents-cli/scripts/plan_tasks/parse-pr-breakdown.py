@@ -39,6 +39,7 @@ class PrEntry:
 class PrBreakdown:
     significant_lines: list
     entries: list
+    labeled_rows: list
 
     @property
     def is_trivial(self):
@@ -114,21 +115,23 @@ def read_entries_by_label(plan_file, *, pr_label):
 
 
 def read_pr_breakdown(plan_file):
-    body = PLAN_SECTION["read_plan_section"](
+    section = PLAN_SECTION["read_plan_section_with_start"](
         plan_file, marker="##", pattern=PR_BREAKDOWN_HEADING
     )
-    lines = [record.decode("latin-1") for record in body or []]
+    if section is None:
+        return PrBreakdown(significant_lines=[], entries=[], labeled_rows=[])
+    first_line, body = section
+    lines = [record.decode("latin-1") for record in body]
     significant_lines = [line for line in lines if line.strip(BLANK_CHARACTERS)]
-    return PrBreakdown(significant_lines=significant_lines, entries=parse_entries(lines))
+    rows = unfenced_rows(enumerate(lines, first_line))
+    label_of = pr_entry_label_reader(line for _, line in rows)
+    labeled_rows = [(number, line, label_of(line)) for number, line in rows]
+    return PrBreakdown(significant_lines, parse_entries(labeled_rows), labeled_rows)
 
 
-def parse_entries(lines):
-    content = unfenced_lines(lines)
-    label_of = pr_entry_label_reader(content)
-
+def parse_entries(labeled_rows):
     drafts = []
-    for line in content:
-        label = label_of(line)
+    for _, line, label in labeled_rows:
         if label:
             drafts.append(EntryDraft(label))
         if drafts:
@@ -140,19 +143,19 @@ def pr_entry_label_reader(lines):
     return heading_label if any(PR_HEADING.match(line) for line in lines) else bold_span_label
 
 
-def unfenced_lines(lines):
+def unfenced_rows(rows):
     """Drop fence lines and everything between them, so a sample
     entry never opens a phantom entry or leaks its fields into
     a real one."""
     kept = []
     in_fence, fence_char, fence_length = False, "", 0
-    for line in lines:
+    for number, line in rows:
         was_in_fence = in_fence
         in_fence, fence_char, fence_length = TOGGLE_FENCE(
             line, in_fence, fence_char, fence_length, closing_whitespace=FENCE_CLOSER_WHITESPACE
         )
         if not (was_in_fence or in_fence):
-            kept.append(line)
+            kept.append((number, line))
     return kept
 
 

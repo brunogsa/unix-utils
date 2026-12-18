@@ -46,7 +46,6 @@ import importlib
 import re
 import runpy
 import sys
-from itertools import takewhile
 from pathlib import Path
 from typing import NoReturn
 
@@ -56,7 +55,6 @@ PLAN_TASKS_SCRIPTS = SCRIPT_DIR.parents[2] / "scripts" / "plan_tasks"
 CRITERIA_SECTION = "Testable Acceptance Criteria"
 CRITERIA_HEADING = re.compile(rf"^## {CRITERIA_SECTION}[ \t]*$")
 TASKS_HEADING = re.compile(r"^## Task Breakdown[ \t]*$")
-PR_BREAKDOWN_HEADING = re.compile(r"^## PR Breakdown[ \t]*$")
 PR_COVERS_LINE = re.compile(r"^\*\*Covers\*\*:(.*)$")
 PR_TESTS_LINE = re.compile(r"^\*\*Tests\*\*:(.*)$")
 TASK_TAG = re.compile(r"T\d+")
@@ -164,23 +162,14 @@ def read_tag_lines(rows, entries):
     return tag_lines
 
 
-def read_pr_section_lines(lines):
-    unfenced = iter(plan_criteria.read_unfenced_lines(lines))
-    for _, text in unfenced:
-        if PR_BREAKDOWN_HEADING.match(text):
-            return list(takewhile(lambda row: not row[1].startswith("## "), unfenced))
-    return []
-
-
-def read_pr_field_lines(lines, *, label_of, field_line, token_pattern):
+def read_pr_field_lines(rows, *, field_line, token_pattern):
     """{PR label: (line number, tokens)} for each PR entry's
     field line, with the tokens `token_pattern` finds on it. An
     entry with no such line maps to its heading line and no
     tokens."""
     coverage = {}
     label = None
-    for number, text in lines:
-        heading = label_of(text)
+    for number, text, heading in rows:
         if heading:
             label = heading
             coverage[label] = (number, set())
@@ -190,7 +179,7 @@ def read_pr_field_lines(lines, *, label_of, field_line, token_pattern):
     return coverage
 
 
-def find_pr_list_mismatches(plan, lines, *, task_coverage, tag_lines):
+def find_pr_list_mismatches(plan, *, task_coverage, tag_lines):
     """Every PR whose `**Covers**:` or `**Tests**:` list differs
     from what its listed tasks' tests cover or carry, every task
     tag no PR's `**Tests**:` line lists, and the count of PRs
@@ -203,13 +192,11 @@ def find_pr_list_mismatches(plan, lines, *, task_coverage, tag_lines):
     if breakdown.is_trivial or not breakdown.entries:
         return [], 0
 
-    section = read_pr_section_lines(lines)
-    label_of = pr_criteria.PR_BREAKDOWN["pr_entry_label_reader"](text for _, text in section)
     covers_by_label = read_pr_field_lines(
-        section, label_of=label_of, field_line=PR_COVERS_LINE, token_pattern=criterion_grammar.CRITERION_ID
+        breakdown.labeled_rows, field_line=PR_COVERS_LINE, token_pattern=criterion_grammar.CRITERION_ID
     )
     tests_by_label = read_pr_field_lines(
-        section, label_of=label_of, field_line=PR_TESTS_LINE, token_pattern=TASK_TAG
+        breakdown.labeled_rows, field_line=PR_TESTS_LINE, token_pattern=TASK_TAG
     )
     mismatches = []
     for pr in breakdown.entries:
@@ -229,7 +216,7 @@ def find_pr_list_mismatches(plan, lines, *, task_coverage, tag_lines):
 def find_covers_mismatches(label, tasks, covers_by_label, task_coverage):
     """The mismatch of one PR's `**Covers**:` list, if any."""
     expected = set().union(*(task_coverage.get(task, set()) for task in tasks))
-    line, listed = covers_by_label.get(label, (0, set()))
+    line, listed = covers_by_label[label]
     extra = pr_criteria.sorted_criteria(listed - expected)
     missing = pr_criteria.sorted_criteria(expected - listed)
     parts = []
@@ -244,7 +231,7 @@ def find_tests_mismatches(label, tasks, tests_by_label, task_coverage):
     """The mismatch of one PR's `**Tests**:` line, if any: it
     must equal the tags of its listed tasks that have tests."""
     expected = {f"T{task}" for task in tasks if task in task_coverage}
-    line, listed = tests_by_label.get(label, (0, set()))
+    line, listed = tests_by_label[label]
     extra = sorted(listed - expected, key=lambda tag: int(tag[1:]))
     missing = sorted(expected - listed, key=lambda tag: int(tag[1:]))
     parts = []
@@ -326,7 +313,6 @@ def main():
     mismatches += find_unproven_declarations(lines, declared=declared, task_coverage=task_coverage)
     pr_mismatches, pr_checked = find_pr_list_mismatches(
         plan,
-        lines,
         task_coverage=task_coverage,
         tag_lines=read_tag_lines(rows, entries),
     )

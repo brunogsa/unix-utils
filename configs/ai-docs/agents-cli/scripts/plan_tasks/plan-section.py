@@ -48,6 +48,11 @@ def read_plan_section(plan_file, *, marker, pattern):
     None when no heading matches.
 
     """
+    section = read_plan_section_with_start(plan_file, marker=marker, pattern=pattern)
+    return section[1] if section is not None else None
+
+
+def read_plan_section_with_start(plan_file, *, marker, pattern):
     records, fence_lines = read_fenced_plan(plan_file)
     try:
         return find_section(records, fence_lines=fence_lines, marker=marker, pattern=pattern)
@@ -105,7 +110,7 @@ def find_section(records, *, fence_lines, marker, pattern):
     start_row = headings[first_match] + 1
     next_heading = first_match + 1
     stop_row = headings[next_heading] if next_heading < len(headings) else len(records)
-    return without_trailing_formatting(records[start_row:stop_row])
+    return start_row + 1, without_trailing_formatting(records[start_row:stop_row])
 
 
 def heading_rows(records, *, fence_lines, prefix):
