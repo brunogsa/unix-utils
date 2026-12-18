@@ -14,6 +14,7 @@ from uuid import UUID
 import pytest
 
 import probe_codex_phase1 as probe
+import advisor_policy
 
 PANE = "%42"
 MARKER = "DONE_1a2b3c4d"
@@ -165,3 +166,47 @@ def test_should_reject_a_tasklist_without_exactly_one_matching_harness_gap(offli
         probe.test_should_file_one_harness_gap_in_the_durable_tasklist()
 
     assert isinstance(failure.value.args[0], list)
+
+
+STATUS_PANEL = """\
+  Model:               GPT-6.2 Astra (reasoning high, summaries auto)
+  Context window:      86% left (36.2K used / 258K)
+  Weekly limit:        [█████████████████░░░] 84% left
+"""
+
+
+@pytest.fixture
+def offline_hud_probe(monkeypatch, tmp_path):
+    config = tmp_path / "config.toml"
+    config.write_text("model_auto_compact_token_limit = 200000\n", encoding="utf-8")
+    monkeypatch.setattr(probe.statusline_server, "CODEX_SYSTEM_CONFIG_PATH", config)
+    monkeypatch.setattr(probe, "require_codex", Mock())
+    monkeypatch.setattr(probe, "require_tmux", Mock())
+    monkeypatch.setattr(probe, "require_system_install", Mock())
+    monkeypatch.setattr(probe, "codex_session", Mock(return_value=nullcontext((PANE, tmp_path))))
+    monkeypatch.setattr(probe, "submit_tui_prompt", Mock())
+    monkeypatch.setattr(probe, "wait_for_pane_text", lambda pane, marker, timeout: marker)
+
+    def run(advisor_enabled, advisor_label, displayed_progress):
+        monkeypatch.setattr(advisor_policy, "ADVISOR_ENABLED", advisor_enabled)
+        footer = (f"GPT-6.2 Astra high {advisor_label} · Ctx 36.2k {displayed_progress}% · ~$0.14 · ⏱ 0h\n"
+                  "7d 16% ▓▓░│░░░░░░ in 4d 20hr 34m\n")
+        screens = [footer, STATUS_PANEL + footer, STATUS_PANEL + footer]
+        monkeypatch.setattr(probe, "read_pane", Mock(side_effect=screens))
+        probe.test_should_show_status_details_in_the_hud_with_progress_to_the_shared_compaction_limit()
+
+    return run
+
+
+@pytest.mark.parametrize(("advisor_enabled", "advisor_label"), [(True, "on"), (False, "off")])
+def test_should_accept_hud_progress_against_the_compaction_limit_and_advisor_policy(
+        offline_hud_probe, advisor_enabled, advisor_label):
+    offline_hud_probe(advisor_enabled, advisor_label, displayed_progress=18)
+
+
+def test_should_reject_hud_progress_against_the_full_context_window(offline_hud_probe):
+    with pytest.raises((AssertionError, AttributeError)) as failure:
+        offline_hud_probe(False, "off", displayed_progress=14)
+
+    assert failure.type is AssertionError
+    assert "18.1" in str(failure.value)
