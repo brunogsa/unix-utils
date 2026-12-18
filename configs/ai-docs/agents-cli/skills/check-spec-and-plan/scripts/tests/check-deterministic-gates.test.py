@@ -1,10 +1,5 @@
 """Blackbox CLI tests for check-deterministic-gates.py.
 
-Fixtures: the runner resolves every gate as a sibling of
-itself, so each case copies it into a throwaway skills tree
-whose gates are stubs. A stub appends "<name> <argv>" to
-$CALL_LOG, prints an optional marker to stderr and exits with
-the code the case picked, read from <gate>.fixture beside it.
 Every .py gate links to one shared stub, since macOS scans
 each newly written executable on its first exec (150 to 450 ms)
 while a link to an already-run file costs about 20 ms.
@@ -13,11 +8,14 @@ Usage:
   pytest scripts/tests/check-deterministic-gates.test.py
 """
 
+import errno
 import importlib.util
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -146,6 +144,45 @@ class Tree:
         }
         return subprocess.run([str(self.runner), *map(str, args)], capture_output=True, text=True, env=env)
 
+    def run_child(self, argv, *, stdout, stderr=None, check):
+        assert stdout == subprocess.PIPE
+        assert check is False
+        executable, *args = argv
+        path = Path(executable)
+        if path == self.shared / "get-authoring-template.py":
+            assert stderr is None
+            kind, = args
+            assert kind in {"plan", "spec"}
+            template = self.templates / f"{kind}-template.md"
+            if not template.is_file():
+                print(f"missing authoring template: {template}", file=sys.stderr)
+                return subprocess.CompletedProcess(argv, 2, b"")
+            return subprocess.CompletedProcess(argv, 0, os.fsencode(f"{template}\n"))
+
+        assert stderr == subprocess.STDOUT
+        if path == self.shared / "check-doc-format.py":
+            rule, *args = args
+            assert f"check-{rule}.py" in FORMAT_GATES
+            path = self.format_gate(f"check-{rule}.py")
+        elif path == self.shared / "read-plan-tasks.py":
+            command, *args = args
+            gate_name = {
+                "validate-prs": "check-pr-dag.py",
+                "validate-tasks": "check-tasks-dag.py",
+                "validate-projection": "check-pr-task-projection.py",
+            }[command]
+            path = self.skill_gate(gate_name)
+        else:
+            assert path.parent == self.sdd and path.name in SKILL_GATES
+        if not path.is_file():
+            raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), path)
+        if not os.access(path, os.X_OK):
+            raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), path)
+        with self.call_log.open("a") as log:
+            log.write(" ".join([path.name, *args]) + "\n")
+        code, marker = Path(f"{path}.fixture").read_text().splitlines()
+        return subprocess.CompletedProcess(argv, int(code), os.fsencode(f"{marker}\n") if marker else b"")
+
     def calls(self):
         return self.call_log.read_text().rstrip("\n")
 
@@ -163,10 +200,11 @@ def run_checker(tree, monkeypatch, capfd):
     checker = importlib.util.module_from_spec(script_spec)
     checker.__file__ = str(tree.runner)
     script_spec.loader.exec_module(checker)
-    monkeypatch.setenv("LC_ALL", "C")
-    monkeypatch.setenv("HOME", str(tree.root / "home"))
-    monkeypatch.setenv("CALL_LOG", str(tree.call_log))
-    monkeypatch.setenv("TEMPLATE_FIXTURES", str(tree.templates))
+    monkeypatch.setattr(
+        checker,
+        "subprocess",
+        SimpleNamespace(run=tree.run_child, PIPE=subprocess.PIPE, STDOUT=subprocess.STDOUT),
+    )
 
     def check(*args):
         arguments = list(map(str, args))
@@ -312,9 +350,9 @@ def test_should_stay_quiet_about_a_passing_gate_output(tree, run_checker):
     assert "PASSING-CHATTER" not in result.stdout + result.stderr
 
 
-def test_should_count_a_gate_usage_error_as_a_failure(tree):
+def test_should_count_a_gate_usage_error_as_a_failure(tree, run_checker):
     tree.stub(tree.skill_gate("check-tasks-dag.py"), 2, "USAGE-MARKER")
-    result = tree.run(tree.plan, tree.spec)
+    result = run_checker(tree.plan, tree.spec)
     assert result.returncode == 1
     assert "FAIL exit=2 check-tasks-dag.py" in result.stdout
 
@@ -327,9 +365,9 @@ def test_should_warn_without_failing_the_run_when_a_density_check_finds_a_violat
     assert "TOO-DENSE-MARKER" in result.stdout + result.stderr
 
 
-def test_should_warn_without_failing_the_run_when_a_plan_or_spec_has_a_hard_wrapped_paragraph(tree):
+def test_should_warn_without_failing_the_run_when_a_plan_or_spec_has_a_hard_wrapped_paragraph(tree, run_checker):
     tree.stub(tree.format_gate("check-hard-wrap.py"), 1, "HARD-WRAP-MARKER")
-    result = tree.run(tree.plan, tree.spec)
+    result = run_checker(tree.plan, tree.spec)
     assert result.returncode == 0
     assert "WARN exit=1 check-hard-wrap.py (plan)" in result.stdout
     assert "WARN exit=1 check-hard-wrap.py (spec)" in result.stdout
@@ -372,8 +410,8 @@ def test_should_exit_2_naming_the_option_with_usage_on_stderr_when_given_an_unkn
     assert tree.calls() == ""
 
 
-def test_should_run_exactly_the_spec_gates_and_report_the_plan_gates_as_skipped_when_given_spec_only(tree):
-    result = tree.run("--spec-only", tree.spec)
+def test_should_run_exactly_the_spec_gates_and_report_the_plan_gates_as_skipped_when_given_spec_only(tree, run_checker):
+    result = run_checker("--spec-only", tree.spec)
     assert result.returncode == 0
     spec = tree.spec
     assert tree.calls() == "\n".join(
@@ -394,9 +432,9 @@ def test_should_run_exactly_the_spec_gates_and_report_the_plan_gates_as_skipped_
     assert "PASS exit=0 check-pr-dag.py" not in result.stdout
 
 
-def test_should_exit_1_with_the_failing_gate_when_a_spec_gate_fails_in_spec_only_mode(tree):
+def test_should_exit_1_with_the_failing_gate_when_a_spec_gate_fails_in_spec_only_mode(tree, run_checker):
     tree.stub(tree.skill_gate("check-sections.py"), 1, "MISSING-SECTION-MARKER")
-    result = tree.run("--spec-only", tree.spec)
+    result = run_checker("--spec-only", tree.spec)
     assert result.returncode == 1
     assert "FAIL exit=1 check-sections.py (spec)" in result.stdout
 
