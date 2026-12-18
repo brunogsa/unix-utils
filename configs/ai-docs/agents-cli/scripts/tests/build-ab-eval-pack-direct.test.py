@@ -1,6 +1,7 @@
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 from pathlib import Path
 from unittest.mock import patch
@@ -161,9 +162,7 @@ def test_empty_patch_requires_no_git_repository(pack_builder, tmp_path):
     pack_builder.require_patch_applies_to_base(repo=tmp_path, base="missing", patch_text="", label="X")
 
 
-@pytest.fixture
-def git_environment(tmp_path):
-    home = tmp_path / "home"
+def isolated_git_environment(home):
     home.mkdir()
     identity = {"GIT_AUTHOR_NAME": "Ana Souza", "GIT_AUTHOR_EMAIL": "ana@example.com"}
     environment = {
@@ -171,8 +170,7 @@ def git_environment(tmp_path):
         **identity, "GIT_COMMITTER_NAME": identity["GIT_AUTHOR_NAME"],
         "GIT_COMMITTER_EMAIL": identity["GIT_AUTHOR_EMAIL"],
     }
-    with patch.dict(os.environ, environment, clear=True):
-        yield
+    return patch.dict(os.environ, environment, clear=True)
 
 
 def git(repo, *args, input_data=None):
@@ -199,27 +197,45 @@ def seed_review_history(repo, commits):
     git(repo, "fast-import", "--quiet", input_data=stream)
 
 
-def test_builds_blind_review_copies_from_real_git_branches(pack_builder, tmp_path, capsys, git_environment):
-    repo = tmp_path / "repo"
+@pytest.fixture(scope="module")
+def committed_review_history(tmp_path_factory):
+    root = tmp_path_factory.mktemp("committed-review-history")
+    repo = root / "repo"
     repo.mkdir()
+    with isolated_git_environment(root / "home"):
+        seed_review_history(repo, [
+            ("main", "base", {"export.test.py": b"EXPECTED = 'base'\n"}),
+            ("top", "export stream", {
+                "export.test.py": b"EXPECTED = 'stream'\n", "plan_widget.md": b"tdd-mode: top\n",
+            }),
+            ("bottom", "export buffer", {
+                "export.test.py": b"EXPECTED = 'buffer'\n", "plan_widget.md": b"tdd-mode: bottom\n",
+            }),
+            ("binary", "binary export", {"binary.dat": b"\x00\xff\x00"}),
+            ("main", "later", {"local.md": b"unrelated later commit"}),
+        ])
+        git(repo, "reset", "--hard", "-q")
+        base = git(repo, "rev-parse", "HEAD^")
+    return repo, base
+
+
+@pytest.fixture
+def review_repository(committed_review_history, tmp_path):
+    template, base = committed_review_history
+    repo = tmp_path / "repo"
+    shutil.copytree(template, repo)
+    with isolated_git_environment(tmp_path / "home"):
+        yield repo, base
+
+
+def test_builds_blind_review_copies_from_real_git_branches(pack_builder, tmp_path, capsys, review_repository):
+    repo, base = review_repository
     spec_path = tmp_path / "spec.md"
     spec_path.write_text("# Widget export\n")
     answer_path = tmp_path / "answer-key.md"
     answer_path.write_text(answer_key(10))
     out = tmp_path / "pack"
     review_dir = tmp_path / "review"
-    seed_review_history(repo, [
-        ("main", "base", {"export.test.py": b"EXPECTED = 'base'\n"}),
-        ("top", "export stream", {
-            "export.test.py": b"EXPECTED = 'stream'\n", "plan_widget.md": b"tdd-mode: top\n",
-        }),
-        ("bottom", "export buffer", {
-            "export.test.py": b"EXPECTED = 'buffer'\n", "plan_widget.md": b"tdd-mode: bottom\n",
-        }),
-        ("main", "later", {"local.md": b"unrelated later commit"}),
-    ])
-    git(repo, "reset", "--hard", "-q")
-    base = git(repo, "rev-parse", "HEAD^")
     (repo / "export.test.py").write_text("EXPECTED = 'caller work'\n")
     (repo / "staged.md").write_text("uncommitted work")
     git(repo, "add", "export.test.py", "staged.md")
@@ -256,13 +272,8 @@ def test_builds_blind_review_copies_from_real_git_branches(pack_builder, tmp_pat
     assert json.loads((out / "key.json").read_text())["labels"]["X"]["branch"] == "top"
 
 
-def test_binary_patch_is_refused_before_writing_pack_or_review_copies(pack_builder, tmp_path, git_environment):
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    seed_review_history(repo, [
-        ("main", "base", {}),
-        ("main", "binary export", {"binary.dat": b"\x00\xff\x00"}),
-    ])
+def test_binary_patch_is_refused_before_writing_pack_or_review_copies(pack_builder, tmp_path, review_repository):
+    repo, base = review_repository
     spec_path = tmp_path / "spec.md"
     spec_path.write_text("# Widget export\n")
     out = tmp_path / "pack"
@@ -270,21 +281,18 @@ def test_binary_patch_is_refused_before_writing_pack_or_review_copies(pack_build
 
     with pytest.raises(pack_builder.UsageError, match="label X's diff.patch does not apply cleanly"):
         pack_builder.build_pack(pack_builder.parse_args([
-            "--repo", str(repo), "--base", "HEAD^", "--top-down", "main", "--bottom-up", "HEAD^",
+            "--repo", str(repo), "--base", base, "--top-down", "binary", "--bottom-up", base,
             "--spec", str(spec_path), "--out", str(out), "--seed", "7", "--review-dir", str(review_dir),
         ]))
     assert not out.exists()
     assert not review_dir.exists()
 
 
-def test_review_copy_has_a_candidate_commit_even_when_its_patch_is_empty(pack_builder, tmp_path, git_environment):
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    seed_review_history(repo, [("main", "base", {"export.py": b"BASE = True\n"})])
-    base = git(repo, "rev-parse", "HEAD")
+def test_review_copy_has_a_candidate_commit_even_when_its_patch_is_empty(pack_builder, tmp_path, review_repository):
+    repo, base = review_repository
     copy = tmp_path / "X"
 
     pack_builder.create_review_copy(repo=repo, base=base, patch_text="", label="X", copy_dir=copy)
 
     assert git(copy, "show", "--format=%P%n%s", "--binary", "HEAD") == f"{base}\ncandidate X"
-    assert (copy / "export.py").read_text() == "BASE = True\n"
+    assert (copy / "export.test.py").read_text() == "EXPECTED = 'base'\n"
