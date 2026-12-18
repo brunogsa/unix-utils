@@ -175,10 +175,28 @@ def git_environment(tmp_path):
         yield
 
 
-def git(repo, *args):
+def git(repo, *args, input_data=None):
     return subprocess.run(
-        ["git", "-C", str(repo), *args], check=True, capture_output=True, text=True,
-    ).stdout.strip()
+        ["git", "-C", str(repo), *args], input=input_data, check=True, capture_output=True,
+    ).stdout.decode().strip()
+
+
+def seed_review_history(repo, commits):
+    git(repo, "init", "-q", "-b", "main")
+    stream = b""
+    for index, (branch, subject, files) in enumerate(commits):
+        message = subject.encode()
+        stream += f"commit refs/heads/{branch}\n".encode()
+        if index == 0:
+            stream += b"mark :1\n"
+        stream += b"committer Ana Souza <ana@example.com> 1700000000 +0000\n"
+        stream += f"data {len(message)}\n".encode() + message + b"\n"
+        if index > 0:
+            stream += b"from :1\n"
+        for path, contents in files.items():
+            stream += f"M 100644 inline {path}\ndata {len(contents)}\n".encode() + contents + b"\n"
+        stream += b"\n"
+    git(repo, "fast-import", "--quiet", input_data=stream)
 
 
 def test_builds_blind_review_copies_from_real_git_branches(pack_builder, tmp_path, capsys, git_environment):
@@ -190,28 +208,26 @@ def test_builds_blind_review_copies_from_real_git_branches(pack_builder, tmp_pat
     answer_path.write_text(answer_key(10))
     out = tmp_path / "pack"
     review_dir = tmp_path / "review"
-    git(repo, "init", "-q", "-b", "main")
-    git(repo, "commit", "--allow-empty", "-qm", "base")
-    for branch, value in (("top", "stream"), ("bottom", "buffer")):
-        git(repo, "checkout", "-qb", branch, "main")
-        (repo / "export.test.py").write_text(f"EXPECTED = {value!r}\n")
-        (repo / "plan_widget.md").write_text(f"tdd-mode: {branch}\n")
-        git(repo, "add", "-A")
-        git(repo, "commit", "-qm", f"export {value}")
-    git(repo, "checkout", "-q", "main")
-    base = git(repo, "rev-parse", "HEAD")
-    (repo / "local.md").write_text("unrelated later commit")
-    git(repo, "add", "local.md")
-    git(repo, "commit", "-qm", "later")
+    seed_review_history(repo, [
+        ("main", "base", {}),
+        ("top", "export stream", {
+            "export.test.py": b"EXPECTED = 'stream'\n", "plan_widget.md": b"tdd-mode: top\n",
+        }),
+        ("bottom", "export buffer", {
+            "export.test.py": b"EXPECTED = 'buffer'\n", "plan_widget.md": b"tdd-mode: bottom\n",
+        }),
+        ("main", "later", {"local.md": b"unrelated later commit"}),
+    ])
+    git(repo, "reset", "--hard", "-q")
+    base = git(repo, "rev-parse", "HEAD^")
     (repo / "staged.md").write_text("uncommitted work")
     git(repo, "add", "staged.md")
-    before = git(repo, "status", "--porcelain")
     assert pack_builder.main([
         "--repo", str(repo), "--base", base, "--top-down", "top", "--bottom-up", "bottom",
         "--spec", str(spec_path), "--out", str(out), "--seed", "7", "--review-dir", str(review_dir),
         "--answer-key", str(answer_path),
     ]) == 0
-    assert git(repo, "status", "--porcelain") == before
+    assert git(repo, "status", "--porcelain") == "A  staged.md"
     for label in ("X", "Y"):
         copy = review_dir / label
         parent, subject, patch_text = git(copy, "show", "--format=%P%n%s", "--binary", "HEAD").split("\n", 2)
@@ -240,11 +256,10 @@ def test_builds_blind_review_copies_from_real_git_branches(pack_builder, tmp_pat
 def test_binary_patch_is_refused_before_writing_pack_or_review_copies(pack_builder, tmp_path, git_environment):
     repo = tmp_path / "repo"
     repo.mkdir()
-    git(repo, "init", "-q", "-b", "main")
-    git(repo, "commit", "--allow-empty", "-qm", "base")
-    (repo / "binary.dat").write_bytes(b"\x00\xff\x00")
-    git(repo, "add", "binary.dat")
-    git(repo, "commit", "-qm", "binary export")
+    seed_review_history(repo, [
+        ("main", "base", {}),
+        ("main", "binary export", {"binary.dat": b"\x00\xff\x00"}),
+    ])
     spec_path = tmp_path / "spec.md"
     spec_path.write_text("# Widget export\n")
     out = tmp_path / "pack"
