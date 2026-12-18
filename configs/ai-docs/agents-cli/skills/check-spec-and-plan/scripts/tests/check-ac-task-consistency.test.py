@@ -382,6 +382,11 @@ def test_exits_two_when_called_with_no_argument(_run):
             id="carriage-return-in-heading",
         ),
         pytest.param(TWO_PR_BREAKDOWN, "## PR Breakdown\v", id="vertical-tab-after-section-heading"),
+        pytest.param(
+            TWO_PR_BREAKDOWN.replace("**Covers**: UTAC-1, UTAC-2", "**Covers**: UTAC-1, UTAC-2, éDTAC-3"),
+            "## PR Breakdown",
+            id="criterion-prefixed-with-accented-letter",
+        ),
     ],
 )
 def test_passes_when_each_prs_coverage_list_equals_the_criteria_its_tasks_test_leaves_and_review_checks_cover(
@@ -528,6 +533,19 @@ def test_fails_naming_the_pr_whose_tests_line_differs_from_the_tags_its_listed_t
     tests_line = _line_of(plan, "**Tests**: T1, T2")
     assert f"line {tests_line}: PR-1 **Tests** lists T2 that its tasks' tests do not carry" in result.stderr
     assert "PR-2" not in result.stderr
+
+
+def test_reports_an_unexpected_fullwidth_pr_test_tag_and_the_missing_ascii_tag(tmp_path, _run):
+    breakdown = TWO_PR_BREAKDOWN.replace("**Tests**: T1", "**Tests**: T１")
+    plan = _write_plan(tmp_path, criteria=REVIEWED_CRITERIA, tasks=REVIEWED_TASKS, pr_breakdown=breakdown)
+
+    result = _run(str(plan))
+
+    assert result.returncode == 1
+    tests_line = _line_of(plan, "**Tests**: T１")
+    assert result.stderr.splitlines()[0] == (
+        f"line {tests_line}: PR-1 **Tests** lists T１ that its tasks' tests do not carry; omits T1 that they carry"
+    )
 
 
 def test_lists_multiple_unexpected_and_missing_pr_tags_in_numeric_order(tmp_path, _run):
