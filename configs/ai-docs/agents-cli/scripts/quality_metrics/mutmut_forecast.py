@@ -49,7 +49,15 @@ def install_owner_filter(owners):
             name = file_mutation.mangle_function_name(name=node.name.value, class_name=class_name)
             if get_mutant_name(Path(filename), name) not in owners:
                 unselected.add(node)
-        kept = [item for item in mutations if item.contained_by_top_level_function not in unselected]
+        kept = []
+        represented_unselected_owners = set()
+        for mutation in mutations:
+            owner = mutation.contained_by_top_level_function
+            if owner in represented_unselected_owners:
+                continue
+            if owner in unselected:
+                represented_unselected_owners.add(owner)
+            kept.append(mutation)
         return module, kept, ignored_classes, ignored_functions
 
     file_mutation.create_mutations = create_selected
