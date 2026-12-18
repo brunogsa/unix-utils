@@ -243,6 +243,24 @@ def reinject_hook(monkeypatch):
     return module
 
 
+def test_should_reinject_the_durable_tasklist_with_no_temporary_session(
+    tmp_path, monkeypatch, reinject_hook, session_id, capsys,
+):
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
+    monkeypatch.setattr(reinject_hook.scratchpad_path, "__defaults__", (tmp_path / "temporary",))
+    tasklist = Path.home() / ".codex" / "tasks" / session_id / "tasklist.md"
+    run_tasklist(tasklist, "add", "--category", "Task", "--title", "Review the metrics")
+
+    exit_code = reinject_hook.main(io.StringIO(json.dumps(session_start("resume", session_id))), {})
+
+    captured = capsys.readouterr()
+    assert exit_code == 0
+    assert captured.out
+    context = json.loads(captured.out)["hookSpecificOutput"]["additionalContext"]
+    assert f"Tasklist: {tasklist}\n" in context
+    assert "Review the metrics" in context
+
+
 class TestUntrustedScratchpadFiles:
     def test_skips_a_notes_file_that_is_a_symlink_and_still_injects_the_tasklist(
         self, scratchpad, session_id, tmp_path, deploy_chain_tasklist

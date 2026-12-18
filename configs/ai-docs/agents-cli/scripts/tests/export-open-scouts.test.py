@@ -33,7 +33,8 @@ def _scout_subject(task_id, title):
 
 def _arguments(tasks_root, out_path, *, vendor=None):
     vendor_args = ["--vendor", vendor] if vendor else []
-    return [*vendor_args, "--tasks-root", str(tasks_root), SESSION_ID, str(out_path)]
+    root_args = [] if tasks_root is None else ["--tasks-root", str(tasks_root)]
+    return [*vendor_args, *root_args, SESSION_ID, str(out_path)]
 
 
 def _run(tasks_root, out_path, *, vendor=None):
@@ -281,6 +282,21 @@ def _write_codex_tasklist(tasks_root, markdown):
 
 
 class TestCodexTasklist:
+    def test_should_export_scouts_from_the_default_durable_tasklist(self, tmp_path, monkeypatch, run_export):
+        monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
+        tasklist = Path.home() / ".codex" / "tasks" / SESSION_ID / "tasklist.md"
+        tasklist.parent.mkdir(parents=True)
+        tasklist.write_text(
+            "### 4. [#4][Scout][Important] Pin the flaky fixture\n\n**Status**: pending\n",
+            encoding="utf-8",
+        )
+        out_path = tmp_path / "open-scouts.md"
+
+        completed = run_export(None, out_path, vendor="codex")
+
+        assert completed.returncode == 0, completed.stderr
+        assert _section_headings(out_path) == ["## #4 [Scout][Important] Pin the flaky fixture"]
+
     def test_should_export_pending_scouts_and_leave_the_tasklist_untouched(
         self, tmp_path, run_export
     ):

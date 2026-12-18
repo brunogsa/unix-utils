@@ -1194,6 +1194,19 @@ def tasklist_hud(tmp_path, markdown, *, thread_id=THREAD_ID, state=None, has_run
     return flatten_text(server.build_widget_tree(state))
 
 
+def test_should_show_durable_tasks_with_no_temporary_session(tmp_path, monkeypatch):
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
+    server = load_server_with_fixed_clock(tmp_path)
+    monkeypatch.setattr(server, "CODEX_SCRATCH_ROOT", tmp_path / "temporary")
+    tasklist = Path.home() / ".codex" / "tasks" / THREAD_ID / "tasklist.md"
+    tasklist.parent.mkdir(parents=True)
+    tasklist.write_text("### 1. [Task] Review the metrics\n", encoding="utf-8")
+
+    text = flatten_text(server.build_widget_tree(build_state()))
+
+    assert text.splitlines()[2:] == ["1 task (1 open, 0 done) · 1", "◻ 1. [Task] Review the metrics"]
+
+
 @pytest.mark.parametrize("legacy", [False, True], ids=["canonical", "legacy"])
 def test_should_keep_the_same_tasklist_after_the_workspace_changes(tmp_path, legacy):
     server = load_server_with_fixed_clock(tmp_path)
@@ -1266,6 +1279,7 @@ def test_should_forward_the_tmux_location_to_the_statusline_provider(codex_confi
 def test_should_register_the_displayed_thread_only_in_its_tmux_pane(
     tmp_path, monkeypatch, parent_tty, registered, lookup_times_out,
 ):
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
     server = load_server_with_fixed_clock(tmp_path)
     monkeypatch.setenv("TMUX", "/tmp/tmux-1000/default,40001,0")
     monkeypatch.setenv("TMUX_PANE", "%17")
@@ -1310,7 +1324,7 @@ def test_should_register_the_displayed_thread_only_in_its_tmux_pane(
     ]
     assert paths == (
         [
-            f"/tmp/agent-cli/codex/{thread_id}/scratchpad/tasklist.md"
+            str(tmp_path / "home" / ".codex" / "tasks" / thread_id / "tasklist.md")
             for thread_id in (THREAD_ID, resumed_thread)
         ]
         if registered else []

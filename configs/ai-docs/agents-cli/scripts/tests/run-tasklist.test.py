@@ -264,11 +264,70 @@ class TestValidate:
 
 
 class TestFileResolution:
-    def test_should_resolve_the_session_tasklist_from_the_codex_thread_id(self):
-        completed = _run(None, "path", thread_id=THREAD_ID)
+    def test_should_resolve_the_durable_tasklist_from_the_codex_thread_id(
+        self, durable_tasklist, run_tasklist_in_process,
+    ):
+        completed = run_tasklist_in_process(None, "path")
 
         assert completed.returncode == 0, completed.stderr
-        assert completed.stdout == f"/tmp/agent-cli/codex/{THREAD_ID}/scratchpad/tasklist.md\n"
+        assert completed.stdout == f"{durable_tasklist}\n"
+
+    def test_should_keep_default_tasks_after_the_temporary_session_disappears(
+        self, durable_tasklist, legacy_tasklist, run_tasklist_in_process,
+    ):
+        _add(None, "Review the metrics", run=run_tasklist_in_process)
+
+        if legacy_tasklist.parent.exists():
+            legacy_tasklist.parent.rename(legacy_tasklist.parent.with_name("discarded-scratchpad"))
+        completed = run_tasklist_in_process(None, "list")
+
+        assert completed.returncode == 0, completed.stderr
+        assert "Review the metrics" in completed.stdout
+        assert durable_tasklist.is_file()
+
+    def test_should_copy_a_trusted_legacy_tasklist_to_durable_storage_without_edits(
+        self, legacy_tasklist, durable_tasklist, run_tasklist_in_process,
+    ):
+        _add(legacy_tasklist, "Review the metrics", run=run_tasklist_in_process)
+        completed = run_tasklist_in_process(
+            legacy_tasklist, "progress", "--done", "baseline captured",
+            "--remaining", "mutation", "--next", "replay",
+        )
+        assert completed.returncode == 0, completed.stderr
+        original = legacy_tasklist.read_bytes()
+
+        completed = run_tasklist_in_process(None, "path")
+
+        assert completed.returncode == 0, completed.stderr
+        assert durable_tasklist.is_file()
+        assert durable_tasklist.read_bytes() == original
+        assert legacy_tasklist.read_bytes() == original
+
+    def test_should_prefer_the_durable_tasklist_when_a_legacy_copy_also_exists(
+        self, legacy_tasklist, durable_tasklist, run_tasklist_in_process,
+    ):
+        _add(durable_tasklist, "Current open task", run=run_tasklist_in_process)
+        _add(legacy_tasklist, "Old open task", run=run_tasklist_in_process)
+
+        completed = run_tasklist_in_process(None, "list")
+
+        assert completed.returncode == 0, completed.stderr
+        assert "Current open task" in completed.stdout
+        assert "Old open task" not in completed.stdout
+
+    def test_should_ignore_a_legacy_tasklist_symlink_when_resolving_durable_tasks(
+        self, legacy_tasklist, durable_tasklist, tmp_path, run_tasklist_in_process,
+    ):
+        outside = tmp_path / "outside.md"
+        _add(outside, "Planted task", run=run_tasklist_in_process)
+        legacy_tasklist.parent.mkdir(parents=True)
+        legacy_tasklist.symlink_to(outside)
+
+        completed = run_tasklist_in_process(None, "list")
+
+        assert completed.returncode == 0, completed.stderr
+        assert completed.stdout == "no tasks\n"
+        assert not durable_tasklist.is_file()
 
     @pytest.mark.parametrize(
         "thread_id",
@@ -292,12 +351,28 @@ def run_tasklist_in_process(monkeypatch, capsys):
     spec.loader.exec_module(module)
 
     def run(tasklist, *args):
-        argv = ["--file", str(tasklist), *args]
+        argv = [*args] if tasklist is None else ["--file", str(tasklist), *args]
         returncode = module.main(argv)
         captured = capsys.readouterr()
         return subprocess.CompletedProcess(argv, returncode, captured.out, captured.err)
 
     return run
+
+
+@pytest.fixture
+def legacy_tasklist(tmp_path, monkeypatch, run_tasklist_in_process):
+    from codex_scratchpad import scratchpad_path
+
+    temporary_root = tmp_path / "temporary"
+    monkeypatch.setattr(scratchpad_path, "__defaults__", (temporary_root,))
+    return temporary_root / THREAD_ID / "scratchpad" / "tasklist.md"
+
+
+@pytest.fixture
+def durable_tasklist(tmp_path, monkeypatch, legacy_tasklist):
+    monkeypatch.setenv("CODEX_THREAD_ID", THREAD_ID)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
+    return tmp_path / "home" / ".codex" / "tasks" / THREAD_ID / "tasklist.md"
 
 
 class TestProgress:
