@@ -137,7 +137,11 @@ def test_main_help_explains_which_findings_go_to_the_tdd_chain(dispatch_list, mo
 
     output = capsys.readouterr()
     assert error.value.code == 0
-    assert "the TDD chain, leaving out the unplanned-tests finding." in " ".join(output.out.split())
+    paragraphs = [" ".join(paragraph.split()) for paragraph in output.out.split("\n\n")]
+    assert (
+        "Print the planned-test finding headings that go to the TDD chain, "
+        "leaving out the unplanned-tests finding."
+    ) in paragraphs
     assert output.err == ""
 
 
