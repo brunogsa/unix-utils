@@ -1077,6 +1077,7 @@ class TestSnapshotMechanics(unittest.TestCase):
 
             args = argparse.Namespace(since=day, until=day, rebuild=True, top=8)
             with mock.patch.object(cur, "TRANSCRIPTS_ROOT", transcripts_root), \
+                 mock.patch.object(cur, "CODEX_SESSIONS_ROOT", os.path.join(tmp, "codex", "sessions")), \
                  mock.patch.object(cur, "SNAPSHOTS_DIR", snapshots_dir), \
                  mock.patch.object(cur.shutil, "which", return_value=None):
                 cur.run_backfill(args, last_closed_day="2026-07-25")
