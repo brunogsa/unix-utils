@@ -234,6 +234,18 @@ def test_indented_code_immediately_after_a_closing_fence_is_not_reported(tmp_pat
     assert result.returncode == 0
 
 
+def test_leading_indented_code_stays_separate_from_the_dedented_paragraph(tmp_path):
+    result = run(
+        tmp_path,
+        "    handle = open(path)\n"
+        "    handle.close()\n"
+        "Close the file when the work is finished.\n",
+    )
+
+    assert result.stdout == ""
+    assert result.returncode == 0
+
+
 def test_indented_code_block_after_a_blank_line_is_not_reported(tmp_path):
     """Markdown's other code form: four spaces opened by a blank
     line.
@@ -550,7 +562,7 @@ def run_changed_only(repo, *filenames):
     )
 
 
-def test_changed_only_hides_a_pre_existing_violation_outside_the_diff(tmp_path):
+def test_changed_only_hides_a_pre_existing_violation_outside_the_diff(tmp_path, monkeypatch, capsys):
     """The core scoping contract: a hit that predates the
     session's edit must disappear under --changed-only, while a
     hit the edit introduces still shows - proven against the
@@ -578,9 +590,17 @@ def test_changed_only_hides_a_pre_existing_violation_outside_the_diff(tmp_path):
     )
     assert hits(full_scan) == [(2, "continues-prose"), (5, "continues-prose")]
 
-    scoped = run_changed_only(repo, "doc.md")
-    assert hits(scoped) == [(5, "continues-prose")]
-    assert scoped.returncode == 1
+    spec = importlib.util.spec_from_file_location("check-hard-wrap", LOADED_SCRIPT)
+    assert spec is not None and spec.loader is not None
+    checker = importlib.util.module_from_spec(spec)
+    checker.__file__ = str(SCRIPT)
+    spec.loader.exec_module(checker)
+    monkeypatch.chdir(repo)
+
+    status = checker.main(["--changed-only", str(doc)])
+
+    assert capsys.readouterr().out.splitlines() == [f"== {doc}", "5:continues-prose"]
+    assert status == 1
 
 
 def test_changed_only_reports_nothing_when_every_hit_predates_the_change(tmp_path):

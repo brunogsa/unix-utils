@@ -11,11 +11,15 @@ Usage:
 import importlib.util
 import subprocess
 import sys
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from document_checker_support import check_document, script_paths
+from document_checker_support import script_paths
 
 LOADED_SCRIPT, SCRIPT = script_paths("check-bullet-gap.py")
 
@@ -32,9 +36,22 @@ SUB_BULLET_FIXED = (
 )
 
 
-def run(tmp_path, content):
+def _run(*args):
     spec = importlib.util.spec_from_file_location("check-bullet-gap", LOADED_SCRIPT)
-    return check_document(spec, SCRIPT, tmp_path / "doc.md", content)
+    assert spec is not None and spec.loader is not None
+    checker = importlib.util.module_from_spec(spec)
+    checker.__file__ = str(SCRIPT)
+    spec.loader.exec_module(checker)
+    arguments = list(map(str, args))
+    with redirect_stdout(StringIO()) as stdout, redirect_stderr(StringIO()) as stderr:
+        status = checker.main(arguments)
+    return subprocess.CompletedProcess(arguments, status, stdout.getvalue(), stderr.getvalue())
+
+
+def run(tmp_path, content, *options):
+    path = tmp_path / "doc.md"
+    path.write_text(content, encoding="utf-8")
+    return _run(*options, path)
 
 
 def hits(result):
@@ -101,6 +118,58 @@ def test_should_still_report_a_nested_checkbox_ending_flush_against_a_plain_bull
 
     assert hits(result) == [(2, "sub-bullet")]
     assert result.returncode == 1
+
+
+@pytest.mark.parametrize(
+    "bullet, max_chars, max_words, rows",
+    [
+        ("- abcdef", 10, 10, []),
+        ("- abcdefg", 10, 10, [(1, "over-80pct:9c/2w")]),
+        ("- a b c", 100, 5, []),
+        ("- a b c d", 100, 5, [(1, "over-80pct:9c/5w")]),
+    ],
+    ids=["character-limit", "over-character-limit", "word-limit", "over-word-limit"],
+)
+def test_requires_a_gap_only_when_a_sibling_exceeds_the_character_or_word_threshold(
+    tmp_path, bullet, max_chars, max_words, rows
+):
+    result = run(tmp_path, f"{bullet}\n- next\n", "--max-chars", max_chars, "--max-words", max_words)
+
+    assert result.returncode == int(bool(rows))
+    assert hits(result) == rows
+    assert result.stderr == ""
+
+
+def test_exits_with_a_usage_error_naming_the_unknown_option():
+    result = _run("--typo")
+
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert result.stderr == "check-bullet-gap.py: unknown opt: --typo\n"
+
+
+def test_prints_the_usage_with_threshold_options_and_a_file_operand_when_no_file_is_given():
+    result = _run()
+
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert result.stderr.startswith("usage: check-bullet-gap.py [--fix] [--changed-only] ")
+    assert "[--max-chars " in result.stderr
+    assert "[--max-words " in result.stderr
+    assert result.stderr.endswith("] <file>...\n")
+
+
+def test_reports_an_earlier_files_gap_when_the_last_file_has_no_gap(tmp_path):
+    first = tmp_path / "first.md"
+    first.write_text(SUB_BULLET_VIOLATION, encoding="utf-8")
+    last = tmp_path / "last.md"
+    last.write_text(SUB_BULLET_FIXED, encoding="utf-8")
+
+    result = _run(first, last)
+
+    assert result.returncode == 1
+    assert result.stdout == f"== {first}\n2:sub-bullet\n"
+    assert result.stderr == ""
 
 
 def _cli(*args, cwd=None):
@@ -238,7 +307,7 @@ class TestChangedOnly:
             _violation_section("A") + _violation_section("B"), encoding="utf-8"
         )
 
-        _cli("--fix", "--changed-only", "mixed.md", cwd=repo)
+        result = _run("--fix", "--changed-only", repo / "mixed.md")
 
         expected = (
             _violation_section("A")
@@ -247,6 +316,7 @@ class TestChangedOnly:
             "\n"
             "- Sibling B flush against the child above (no gap).\n"
         )
+        assert result.returncode == 0
         assert (repo / "mixed.md").read_text(encoding="utf-8") == expected
 
     def test_should_exit_0_after_fixing_every_in_scope_violation_while_a_pre_existing_one_stays(self, tmp_path):
