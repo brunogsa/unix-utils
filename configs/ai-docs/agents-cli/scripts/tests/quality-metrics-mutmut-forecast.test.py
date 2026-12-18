@@ -208,7 +208,7 @@ def test_uses_vendor_diff_when_indexed_functions_cannot_be_read(
 
 
 @pytest.fixture
-def native_checkout(tmp_path):
+def native_checkout(tmp_path, request):
     shop = tmp_path / "shop"
     shop.mkdir()
     (shop / "__init__.py").touch()
@@ -227,49 +227,69 @@ def native_checkout(tmp_path):
         encoding="utf-8",
     )
     (tmp_path / "setup.cfg").write_text("[mutmut]\nsource_paths = shop\n", encoding="utf-8")
+    price_check = getattr(
+        request, "param", "assert (total(10), Retail().total(10), Wholesale().total(10)) == (12, 17, 21)",
+    )
     (tmp_path / "test_checkout.py").write_text(
         "from shop.checkout import Retail, Wholesale, total\n\n"
         "def test_original_prices():\n"
-        "    assert (total(10), Retail().total(10), Wholesale().total(10)) == (12, 17, 21)\n",
+        f"    {price_check}\n",
         encoding="utf-8",
     )
     return checkout
 
 
-@pytest.mark.parametrize("wildcard", [False, True], ids=["exact-method", "wildcard"])
-def test_instruments_only_selected_owners_or_keeps_wildcard_candidates(native_checkout, wildcard):
-    root = native_checkout.parents[1]
-    original = native_checkout.read_text(encoding="utf-8")
-    selected = "xǁRetailǁtotal"
-    all_owners = {selected, "x_total", "xǁWholesaleǁtotal"}
-    owners = all_owners if wildcard else {selected}
-    selectors = _mutmut_patterns("shop.checkout", ["*" if wildcard else selected])
+def forecast_native_checkout(checkout, selector):
+    selectors = _mutmut_patterns("shop.checkout", [selector])
     result = subprocess.run(
         [*MUTMUT_COMMAND[:-1], "python", "-c", FORECAST_LAUNCHER, str(MUTMUT_FORECAST), json.dumps(selectors)],
-        cwd=root, capture_output=True, text=True, timeout=60, check=False,
+        cwd=checkout.parents[1], capture_output=True, text=True, timeout=60, check=False,
     )
 
     assert result.returncode == 0, result.stderr
-    rows = json.loads(result.stdout)
-    assert {row["mutant"].split(".")[-1].rpartition(MUTMUT_VARIANT_SEPARATOR)[0] for row in rows} == owners
+    return json.loads(result.stdout)
+
+
+def variants_by_owner(names):
+    variants = defaultdict(set)
+    for name in names:
+        owner, _, variant = name.rpartition(MUTMUT_VARIANT_SEPARATOR)
+        if variant.isdecimal():
+            variants[owner].add(variant)
+    return variants
+
+
+@pytest.mark.parametrize("wildcard", [False, True], ids=["exact-method", "wildcard"])
+def test_limits_unselected_variants_for_exact_selection(native_checkout, wildcard):
+    selected = "xǁRetailǁtotal"
+    other_owners = {"x_total", "xǁWholesaleǁtotal"}
+    owners = {selected, *other_owners} if wildcard else {selected}
+
+    rows = forecast_native_checkout(native_checkout, "*" if wildcard else selected)
+
+    reported = variants_by_owner(row["mutant"].split(".")[-1] for row in rows)
+    assert reported.keys() == owners
     assert all(row["test_seconds"] is not None for row in rows)
     assert any(
         line.startswith("-") and line[1:].strip() == "return value + 7"
         for row in rows for line in row["diff"].splitlines()
     )
 
+    root = native_checkout.parents[1]
     generated = (root / "mutants" / native_checkout.relative_to(root)).read_text(encoding="utf-8")
-    assert {owner for owner in all_owners if f"def {owner}__mutmut_orig(" in generated} == owners
-    if not wildcard:
-        originals = top_level_named_definitions(original)
-        actual = top_level_named_definitions(generated)
-        assert {name: actual[name] for name in ("total", "Wholesale")} == {
-            name: originals[name] for name in ("total", "Wholesale")
-        }
+    definitions = variants_by_owner(
+        node.name for node in ast.walk(ast.parse(generated)) if isinstance(node, ast.FunctionDef)
+    )
+    assert definitions.keys() == {selected, *other_owners}
+    assert {owner: definitions[owner] for owner in owners} == reported
+    assert all(len(definitions[owner]) > 1 for owner in owners)
+    assert all(len(definitions[owner]) == 1 for owner in other_owners - owners)
 
 
-def top_level_named_definitions(source):
-    return {
-        node.name: ast.dump(node)
-        for node in ast.parse(source).body if isinstance(node, (ast.ClassDef, ast.FunctionDef))
-    }
+@pytest.mark.parametrize("native_checkout", ["assert total(10) == 12"], ids=["module-total-only"], indirect=True)
+def test_reports_uncovered_selected_variants_when_only_unselected_code_runs(native_checkout):
+    rows = forecast_native_checkout(native_checkout, "xǁRetailǁtotal")
+
+    reported = variants_by_owner(row["mutant"].split(".")[-1] for row in rows)
+    assert reported.keys() == {"xǁRetailǁtotal"}
+    assert all(row["test_seconds"] is None for row in rows)
