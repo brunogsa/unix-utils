@@ -1,5 +1,7 @@
+import importlib.util
 import subprocess
 import sys
+from importlib.machinery import SourceFileLoader
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -200,6 +202,30 @@ class TestStrayCommits:
 
 
 class TestFences:
+    def test_should_read_real_task_statuses_around_a_fenced_sample(self, tmp_path):
+        plan = write_plan(tmp_path, "sample-task-statuses", """\
+### 1. [Done] Add the validators
+
+```markdown
+### 2. [Blocked] Example task quoted in the documentation
+```
+
+### 2. [Done] Wire the guard into the workflow
+### 3. Review the resulting guard""", f"{DONE_PR_1_BRANCH}\n{PR_2_ON_PR_1}")
+        scripts = Path(__file__).resolve().parents[1]
+        source = scripts / "check-pr-dependencies-ready.py"
+        spec = importlib.util.spec_from_file_location("check-pr-dependencies-ready", source)
+        assert spec is not None and isinstance(spec.loader, SourceFileLoader)
+        code = spec.loader.get_code(spec.name)
+        assert code is not None
+        guard = importlib.util.module_from_spec(spec)
+        checkout_scripts = scripts.parent if scripts.name == "mutants" else scripts
+        guard.__file__ = str(checkout_scripts / source.name)
+        exec(code, vars(guard))
+
+        read_task_statuses = vars(guard)["read_task_statuses"]
+        assert read_task_statuses(plan) == {"1": "Done", "2": "Done", "3": ""}
+
     def test_should_read_a_task_heading_that_follows_a_fenced_line_starting_with_a_heading_marker(self, tmp_path):
         repo = repo_with_ancestor_branch(tmp_path, "fenced-task-heading", "feat-foo/pr1")
         plan = write_plan(tmp_path, "fenced-task-heading", """\
