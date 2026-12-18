@@ -13,11 +13,28 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from quality_metrics.mutmut_forecast import install_owner_filter, main
+from quality_metrics.mutmut_forecast import exact_owners, install_owner_filter, main
 from quality_metrics.mutation_workload import (
     FORECAST_LAUNCHER, MUTMUT_COMMAND, MUTMUT_FORECAST, MUTMUT_VARIANT_SEPARATOR,
 )
 from quality_metrics.python_test_selection import checkout_scripts_dir
+
+
+def test_returns_distinct_owners_from_exact_variant_selectors():
+    total = "shop.checkout.x_totalX__mutmut_*"
+    tax = "shop.checkout.x_tax__mutmut_*"
+
+    assert exact_owners([total, tax, total]) == {"shop.checkout.x_totalX", "shop.checkout.x_tax"}
+
+
+@pytest.mark.parametrize("invalid_selector", [
+    pytest.param("shop.checkout.x_tax", id="missing-variant-suffix"),
+    pytest.param("shop.checkout.*__mutmut_*", id="wildcard-owner"),
+    pytest.param("shop.checkout.x_t?x__mutmut_*", id="single-character-wildcard"),
+    pytest.param("shop.checkout.x_t[ao]x__mutmut_*", id="character-class"),
+])
+def test_disables_exact_selection_if_any_selector_is_inexact(invalid_selector):
+    assert exact_owners(["shop.checkout.x_total__mutmut_*", invalid_selector]) == set()
 
 
 @pytest.fixture
