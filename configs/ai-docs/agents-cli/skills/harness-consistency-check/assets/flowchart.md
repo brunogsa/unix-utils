@@ -6,9 +6,13 @@ Numbered comments link the pseudo-code steps to their diagram nodes.
 
 ## Glossary
 
-- **BLOCKING and ADVISORY** - Script-verified contradictions or broken links can trigger a rerun. Advisory findings are ranked and capped at five.
+- **ADVISORY** - A finding that does not block. Advisory findings are ranked and capped at five.
 
-- **`--auto` and the judge** - One fresh-context reviewer judges each finding. Main applies every edit it marks APPLY.
+- **`--auto`** - The mode in which one fresh-context reviewer judges each finding. Main applies every edit it marks APPLY.
+
+- **BLOCKING** - A script-verified contradiction or broken link. A BLOCKING finding can trigger a rerun.
+
+- **Digest** - One shard or pair's compact result.
 
 - **Dispatch notation** - Agent-pinned uses the agent's model. `∥` means parallel, refilling a slot per digest.
 
@@ -16,13 +20,19 @@ Numbered comments link the pseudo-code steps to their diagram nodes.
 
 - **`GOVERNS`** - The activities and paths a shard covers. The second wave pairs shards with overlapping scope.
 
+- **INCOMPLETE** - The status of a failed shard or pair.
+
+- **ISSUE** - The status of a shard or pair with a high-confidence problem.
+
 - **`[KEY]`** - The internal deduplication line, stripped from the report.
 
-- **Manifest and digest** - The manifest lists shards and their files. A digest is one shard or pair's compact result.
+- **Manifest** - The list of shards and their files.
 
-- **OK, REVIEW, ISSUE and INCOMPLETE** - No findings, judgment needed, high-confidence problem, or a failed shard or pair, respectively.
+- **OK** - The status of a shard or pair with no findings.
 
 - **Read receipt** - A child's `[READ] <path>` lines, checked by `check-read-receipt.py`.
+
+- **REVIEW** - The status of a shard or pair whose findings need judgment.
 
 - **Shard** - One skill directory or the dedicated `claude-md` block in the manifest. A scoped invocation selects shards by skill name or path.
 
