@@ -2,13 +2,13 @@
 
 ## Executive summary
 
-This record explains why the consistency check dropped its 2/3 majority vote, with the method, numbers and reasoning behind it. The check audits the harness's skills and instruction files for contradicting rules, with 3 independent samples reading each shard of the repo. It kept a finding only if at least 2 samples filed it, to filter out subjective findings.
+This record explains, with method and numbers, why the consistency check dropped its 2/3 majority vote. The check audits the harness's skills and instruction files for contradicting rules. 3 independent AI agents, called samples, read each group of files, called a shard. The check kept a finding only if at least 2 samples filed it, to filter out subjective findings.
 
-To test that vote, we planted contradictions in an isolated copy of the repo and ran the check on it. The vote found 48% of the planted defects, against 76% for the union of the same 3 samples, and filtered out no subjective findings. So the check now keeps the union, and one fresh judge rules on each finding in `--auto` mode.
+To test that vote, we planted contradictions in an isolated copy of the repo and ran the check on it. The vote found 48% of them and filtered out no subjective findings, while the union, every finding any sample filed, found 76%. So the check now keeps the union, and in unattended runs one fresh AI judge, not a human, rules on each finding.
 
 Most misses came from samples that skipped the file holding one side of a contradiction, so agreement measured how much reads overlapped, not whether a finding was true. A third round made each sample list every file it read in full, and this read receipt caught 3 partial reads.
 
-Yet recall did not rise: the union found 15 of 24 run chances, against 18 before, and 4 planted defects were missed even by samples that read every file. Full reads fix coverage, not recall. Still open: the receipt is self-reported, and checking it against each sample's Read calls would make it tamper-proof, but only in Claude Code.
+Yet the union found no more defects: 15 of 24 chances to find a planted defect, against 18 before, and samples that read every file still missed 4 planted defects. Full reads fix coverage, not detection. Still open: the receipt is self-reported, and checking it against the files each sample actually opened would make it tamper-proof, but only in Claude Code.
 
 ## Glossary
 
