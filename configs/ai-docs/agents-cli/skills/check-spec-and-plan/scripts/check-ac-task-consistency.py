@@ -46,6 +46,7 @@ import importlib
 import re
 import runpy
 import sys
+from itertools import takewhile
 from pathlib import Path
 from typing import NoReturn
 
@@ -56,7 +57,6 @@ CRITERIA_SECTION = "Testable Acceptance Criteria"
 CRITERIA_HEADING = re.compile(rf"^## {CRITERIA_SECTION}[ \t]*$")
 TASKS_HEADING = re.compile(r"^## Task Breakdown[ \t]*$")
 PR_BREAKDOWN_HEADING = re.compile(r"^## PR Breakdown[ \t]*$")
-PR_ENTRY_HEADING = re.compile(r"^### (PR-\d+)\.")
 PR_COVERS_LINE = re.compile(r"^\*\*Covers\*\*:(.*)$")
 PR_TESTS_LINE = re.compile(r"^\*\*Tests\*\*:(.*)$")
 TASK_TAG = re.compile(r"T\d+")
@@ -164,25 +164,28 @@ def read_tag_lines(rows, entries):
     return tag_lines
 
 
-def read_pr_field_lines(lines, *, field_line, token_pattern):
+def read_pr_section_lines(lines):
+    unfenced = iter(plan_criteria.read_unfenced_lines(lines))
+    for _, text in unfenced:
+        if PR_BREAKDOWN_HEADING.match(text):
+            return list(takewhile(lambda row: not row[1].startswith("## "), unfenced))
+    return []
+
+
+def read_pr_field_lines(lines, *, label_of, field_line, token_pattern):
     """{PR label: (line number, tokens)} for each PR entry's
     field line, with the tokens `token_pattern` finds on it. An
     entry with no such line maps to its heading line and no
     tokens."""
     coverage = {}
     label = None
-    in_breakdown = False
-    for number, text in plan_criteria.read_unfenced_lines(lines):
-        if plan_criteria.SECTION_END.match(text):
-            in_breakdown = bool(PR_BREAKDOWN_HEADING.match(text))
-            label = None
-            continue
-        heading = PR_ENTRY_HEADING.match(text)
-        if in_breakdown and heading:
-            label = heading.group(1)
+    for number, text in lines:
+        heading = label_of(text)
+        if heading:
+            label = heading
             coverage[label] = (number, set())
         field = field_line.match(text)
-        if in_breakdown and label and field:
+        if label and field:
             coverage[label] = (number, set(token_pattern.findall(field.group(1))))
     return coverage
 
@@ -200,10 +203,14 @@ def find_pr_list_mismatches(plan, lines, *, task_coverage, tag_lines):
     if breakdown.is_trivial or not breakdown.entries:
         return [], 0
 
+    section = read_pr_section_lines(lines)
+    label_of = pr_criteria.PR_BREAKDOWN["pr_entry_label_reader"](text for _, text in section)
     covers_by_label = read_pr_field_lines(
-        lines, field_line=PR_COVERS_LINE, token_pattern=criterion_grammar.CRITERION_ID
+        section, label_of=label_of, field_line=PR_COVERS_LINE, token_pattern=criterion_grammar.CRITERION_ID
     )
-    tests_by_label = read_pr_field_lines(lines, field_line=PR_TESTS_LINE, token_pattern=TASK_TAG)
+    tests_by_label = read_pr_field_lines(
+        section, label_of=label_of, field_line=PR_TESTS_LINE, token_pattern=TASK_TAG
+    )
     mismatches = []
     for pr in breakdown.entries:
         tasks = [int(number) for number in TASK_LINK.findall(pr.tasks)]

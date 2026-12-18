@@ -124,10 +124,7 @@ def read_pr_breakdown(plan_file):
 
 def parse_entries(lines):
     content = unfenced_lines(lines)
-    if any(PR_HEADING.match(line) for line in content):
-        label_of = heading_label
-    else:
-        label_of = bold_span_label
+    label_of = pr_entry_label_reader(content)
 
     drafts = []
     for line in content:
@@ -137,6 +134,10 @@ def parse_entries(lines):
         if drafts:
             drafts[-1].read_fields(line)
     return [draft.to_entry() for draft in drafts]
+
+
+def pr_entry_label_reader(lines):
+    return heading_label if any(PR_HEADING.match(line) for line in lines) else bold_span_label
 
 
 def unfenced_lines(lines):
