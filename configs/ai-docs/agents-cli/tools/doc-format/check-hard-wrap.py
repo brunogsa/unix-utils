@@ -257,11 +257,14 @@ def find_hits(lines):
     hits = []
     in_indented_code = False
     list_content_column = 0
+    previous_index = -1
 
     for i, line in lines_outside_frontmatter_and_fences(lines):
-        previous = lines[i - 1] if i else ""
+        follows_previous_line = i == previous_index + 1
+        previous = lines[previous_index] if follows_previous_line and i else ""
+        previous_index = i
         indent = indent_columns(line)
-        was_in_code = in_indented_code
+        was_in_code = follows_previous_line and in_indented_code
         in_indented_code = inside_indented_code(
             line, previous, indent, list_content_column + INDENTED_CODE_INDENT, was_in_code
         )
