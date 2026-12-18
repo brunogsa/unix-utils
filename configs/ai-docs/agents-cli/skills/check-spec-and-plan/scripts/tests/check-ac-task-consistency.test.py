@@ -89,6 +89,7 @@ def _write_plan(
     tasks: str | None = CONSISTENT_TASKS,
     trailer="",
     pr_breakdown: str | None = None,
+    pr_breakdown_heading="## PR Breakdown",
     preamble="",
 ):
     """A body of None omits that whole section, which is how the
@@ -97,13 +98,13 @@ def _write_plan(
     if criteria is not None:
         text += f"## Testable Acceptance Criteria\n\n{criteria}\n"
     if pr_breakdown is not None:
-        text += f"## PR Breakdown\n\n{pr_breakdown}\n"
+        text += f"{pr_breakdown_heading}\n\n{pr_breakdown}\n"
     text += "# Appendix\n\n"
     if tasks is not None:
         text += f"## Task Breakdown\n\n{tasks}\n"
     text += trailer
     path = tmp_path / "plan_fixture.md"
-    path.write_text(text, encoding="utf-8")
+    path.write_text(text, encoding="utf-8", newline="\n")
     return path
 
 
@@ -157,7 +158,7 @@ def _line_of(plan_path, needle):
     """The 1-based line number of the first fixture line
     holding needle, located independently of the gate under
     test."""
-    lines = plan_path.read_text(encoding="utf-8").splitlines()
+    lines = plan_path.read_bytes().decode("utf-8").split("\n")
     return next(i for i, text in enumerate(lines, 1) if needle in text)
 
 
@@ -362,23 +363,37 @@ def test_exits_two_when_called_with_no_argument(_run):
 
 
 @pytest.mark.parametrize(
-    "breakdown",
+    ("breakdown", "section_heading"),
     [
-        pytest.param(TWO_PR_BREAKDOWN, id="markdown-headings"),
+        pytest.param(TWO_PR_BREAKDOWN, "## PR Breakdown", id="markdown-headings"),
         pytest.param(
             TWO_PR_BREAKDOWN.replace("### PR-1.", "**PR-1**").replace("### PR-2.", "**PR-2**"),
+            "## PR Breakdown",
             id="bold-headings",
         ),
         pytest.param(
             TWO_PR_BREAKDOWN.replace("### PR-1. Slice 1", "### Delivery\u2028for PR-1"),
+            "## PR Breakdown",
             id="unicode-line-separator-in-heading",
         ),
+        pytest.param(
+            TWO_PR_BREAKDOWN.replace("### PR-1. Slice 1", "### Delivery\rfor PR-1"),
+            "## PR Breakdown",
+            id="carriage-return-in-heading",
+        ),
+        pytest.param(TWO_PR_BREAKDOWN, "## PR Breakdown\v", id="vertical-tab-after-section-heading"),
     ],
 )
 def test_passes_when_each_prs_coverage_list_equals_the_criteria_its_tasks_test_leaves_and_review_checks_cover(
-    tmp_path, _run, breakdown
+    tmp_path, _run, breakdown, section_heading
 ):
-    plan = _write_plan(tmp_path, criteria=REVIEWED_CRITERIA, tasks=REVIEWED_TASKS, pr_breakdown=breakdown)
+    plan = _write_plan(
+        tmp_path,
+        criteria=REVIEWED_CRITERIA,
+        tasks=REVIEWED_TASKS,
+        pr_breakdown=breakdown,
+        pr_breakdown_heading=section_heading,
+    )
 
     result = _run(str(plan))
 
@@ -409,6 +424,7 @@ def test_ignores_a_tagged_review_check_in_an_appendix_example(tmp_path, _run):
     [
         pytest.param("### PR-1. Add the gate", id="markdown-heading"),
         pytest.param("**PR-1** Add the gate", id="bold-heading"),
+        pytest.param("### Add the gate\rfor PR-1", id="carriage-return-in-heading"),
     ],
 )
 def test_reports_missing_pr_coverage_and_test_lists_at_the_pr_heading(tmp_path, _run, heading):
