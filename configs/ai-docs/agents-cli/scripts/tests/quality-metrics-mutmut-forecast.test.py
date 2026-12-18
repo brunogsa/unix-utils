@@ -6,7 +6,9 @@ import sys
 from collections import defaultdict
 from contextlib import nullcontext
 from fnmatch import fnmatch
+from io import StringIO
 from pathlib import Path
+from textwrap import dedent
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -97,6 +99,14 @@ def install_index(monkeypatch, diff_api, sources, error=None):
     path = Path("mutants/shop/checkout.py.spans")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.touch()
+    is_file = Path.is_file
+
+    def index_exists(candidate):
+        if candidate.suffix.lower() == ".spans":
+            return candidate.as_posix() == path.as_posix()
+        return is_file(candidate)
+
+    monkeypatch.setattr(Path, "is_file", index_exists)
     read = Mock(side_effect=error or (lambda names: [sources[name] for name in names]))
     load = Mock(return_value=SimpleNamespace(read_function_sources=read))
     monkeypatch.setitem(
@@ -110,7 +120,13 @@ def install_index(monkeypatch, diff_api, sources, error=None):
     def parse_function(source, *, name, is_method):
         if source is None:
             return None
-        return SimpleNamespace(with_changes=lambda **changes: source.replace(name, changes["name"], 1))
+        try:
+            tree = ast.parse("class GeneratedOwner:\n" + source if is_method else source)
+        except SyntaxError:
+            return None
+        if not any(isinstance(node, ast.FunctionDef) and node.name == name for node in ast.walk(tree)):
+            return None
+        return SimpleNamespace(with_changes=lambda **changes: dedent(source).replace(name, changes["name"], 1))
 
     diff_api.generated_function_names = generated_names
     diff_api.orig_function_and_class_names_from_key = lambda mutant: ("total", None)
@@ -206,6 +222,25 @@ def test_reads_indexed_functions_once_and_preserves_the_exact_diffs(mutmut_inven
     assert diff_api.parse_generated_function.call_count == 3
 
 
+def test_returns_indexed_method_diff_with_original_method_name(mutmut_inventory, monkeypatch, capsys):
+    owner = "xǁRetailǁtotal"
+    mutant = f"shop.checkout.{owner}__mutmut_1"
+    diff_api = mutmut_inventory(mutant_ids=[mutant], tests_by_function={}, duration_by_test={})
+    install_index(monkeypatch, diff_api, {
+        f"{owner}__mutmut_orig": f"    def {owner}__mutmut_orig(self, value):\n        return value + 1\n",
+        f"{owner}__mutmut_1": f"    def {owner}__mutmut_1(self, value):\n        return value - 1\n",
+    })
+    diff_api.orig_function_and_class_names_from_key = {mutant: ("total", "Retail")}.__getitem__
+
+    assert main([f"shop.checkout.{owner}__mutmut_*"]) == 0
+    assert json.loads(capsys.readouterr().out) == [
+        {"mutant": mutant, "test_seconds": None, "path": "shop/checkout.py", "diff": "\n".join([
+            "--- shop/checkout.py", "+++ shop/checkout.py", "@@ -1,2 +1,2 @@",
+            " def total(self, value):", "-    return value + 1", "+    return value - 1",
+        ])},
+    ]
+
+
 @pytest.mark.parametrize("index_error, available", [
     (KeyError("missing"), True), (ValueError("overlap"), True), (None, True), (None, False),
 ], ids=["missing-function", "overlapping-spans", "unparseable-function", "unknown-index-version"])
@@ -216,7 +251,10 @@ def test_uses_vendor_diff_when_indexed_functions_cannot_be_read(
     diff = "--- shop/checkout.py\n+++ shop/checkout.py\n@@ -1 +1 @@\n-return value\n+return None"
     diff_api = mutmut_inventory(mutant_ids=[mutant], tests_by_function={}, duration_by_test={}, diffs={mutant: diff})
     load, _ = install_index(
-        monkeypatch, diff_api, {"x_total__mutmut_orig": None, "x_total__mutmut_1": None}, index_error,
+        monkeypatch, diff_api, {
+            "x_total__mutmut_orig": "def x_total__mutmut_orig(value):\n    return value\n",
+            "x_total__mutmut_1": "def x_total__mutmut_1(value):\n    return (\n",
+        }, index_error,
     )
     if not available:
         load.return_value = None
@@ -225,6 +263,72 @@ def test_uses_vendor_diff_when_indexed_functions_cannot_be_read(
     assert json.loads(capsys.readouterr().out) == [
         {"mutant": mutant, "test_seconds": None, "path": "shop/checkout.py", "diff": diff},
     ]
+
+
+@pytest.mark.parametrize("payload", [
+    pytest.param("[]", id="empty-list"),
+    pytest.param('"shop.checkout.*"', id="string-instead-of-list"),
+])
+def test_reports_invalid_forecast_patterns_on_stderr(payload, capsys):
+    assert main(json.loads(payload)) == 1
+
+    output = capsys.readouterr()
+    assert output.out == ""
+    assert output.err == "expected a nonempty list of Mutmut patterns\n"
+
+
+@pytest.mark.parametrize("copy_error", [
+    pytest.param(None, id="forecast-completes"),
+    pytest.param(RuntimeError("copy failed"), id="forecast-raises"),
+])
+def test_sends_vendor_diagnostics_to_stderr_and_restores_stdout(
+    mutmut_inventory, monkeypatch, capsys, copy_error,
+):
+    mutmut_inventory(mutant_ids=[], tests_by_function={}, duration_by_test={})
+    capture_stdout = sys.stdout
+    original_stdout = StringIO()
+    monkeypatch.setattr(sys, "__stdout__", original_stdout)
+
+    def copy_sources():
+        print("Copying source")
+        sys.stdout = sys.__stdout__
+        print("Vendor stdout restored")
+        if copy_error is not None:
+            raise copy_error
+
+    vendor = sys.modules["mutmut.__main__"]
+    vendor.copy_src_dir = copy_sources
+    if copy_error is None:
+        assert main(["shop.checkout.x_total__mutmut_*"]) == 0
+    else:
+        with pytest.raises(RuntimeError, match="copy failed"):
+            main(["shop.checkout.x_total__mutmut_*"])
+
+    output = capsys.readouterr()
+    assert sys.stdout is capture_stdout
+    assert sys.__stdout__ is original_stdout
+    assert original_stdout.getvalue() == ""
+    assert output.err == "Copying source\nVendor stdout restored\n"
+    assert output.out == ("[]\n" if copy_error is None else "")
+
+
+@pytest.mark.parametrize("duration", [
+    pytest.param(float("nan"), id="not-a-number"),
+    pytest.param(float("inf"), id="positive-infinity"),
+    pytest.param(float("-inf"), id="negative-infinity"),
+])
+def test_rejects_nonfinite_test_durations_without_emitting_json(mutmut_inventory, capsys, duration):
+    owner = "shop.checkout.x_total"
+    test = "tests/test_checkout.py::test_totals"
+    mutmut_inventory(
+        mutant_ids=[f"{owner}__mutmut_1"],
+        tests_by_function={owner: {test}},
+        duration_by_test={test: duration},
+    )
+
+    with pytest.raises(ValueError, match="Out of range float values"):
+        main([f"{owner}__mutmut_*"])
+    assert capsys.readouterr().out == ""
 
 
 class FunctionDef:
