@@ -87,14 +87,12 @@ def _write_plan(
     *,
     criteria: str | None = CONSISTENT_CRITERIA,
     tasks: str | None = CONSISTENT_TASKS,
-    trailer="",
     pr_breakdown: str | None = None,
     pr_breakdown_heading="## PR Breakdown",
-    preamble="",
 ):
     """A body of None omits that whole section, which is how the
     missing-section cases are built."""
-    text = preamble + "# plan_fixture\n\n"
+    text = "# plan_fixture\n\n"
     if criteria is not None:
         text += f"## Testable Acceptance Criteria\n\n{criteria}\n"
     if pr_breakdown is not None:
@@ -102,10 +100,13 @@ def _write_plan(
     text += "# Appendix\n\n"
     if tasks is not None:
         text += f"## Task Breakdown\n\n{tasks}\n"
-    text += trailer
     path = tmp_path / "plan_fixture.md"
     path.write_text(text, encoding="utf-8", newline="\n")
     return path
+
+
+def _surround_plan(plan: Path, *, before: str = "", after: str = "") -> None:
+    plan.write_bytes(before.encode("utf-8") + plan.read_bytes() + after.encode("utf-8"))
 
 
 @pytest.fixture
@@ -259,8 +260,10 @@ def test_reports_a_cited_task_with_no_criteria_field(tmp_path, _run):
 
 def test_ignores_a_task_heading_outside_the_task_breakdown(tmp_path, _run):
     trailer = "## Technical Decisions\n\n### 3. A decision numbered like a task\n"
+    plan = _write_plan(tmp_path)
+    _surround_plan(plan, after=trailer)
 
-    result = _run(str(_write_plan(tmp_path, trailer=trailer)))
+    result = _run(str(plan))
 
     assert result.returncode == 0, result.stderr
 
@@ -285,11 +288,8 @@ def test_passes_when_no_test_leaf_carries_a_task_tag(tmp_path, _run):
 
 
 def test_exits_two_when_the_plan_has_no_criterion_entry(tmp_path, _run):
-    plan = _write_plan(
-        tmp_path,
-        criteria="Nothing here.\n",
-        trailer=f"## Appendix example\n\n{CONSISTENT_CRITERIA}",
-    )
+    plan = _write_plan(tmp_path, criteria="Nothing here.\n")
+    _surround_plan(plan, after=f"## Appendix example\n\n{CONSISTENT_CRITERIA}")
 
     result = _run(str(plan))
 
@@ -325,7 +325,8 @@ def test_exits_two_when_the_plan_has_no_task_breakdown_section(tmp_path, _run):
     ],
 )
 def test_exits_two_reporting_an_unclosed_code_fence(tmp_path, _run, trailer, diagnostic_prefix):
-    plan = _write_plan(tmp_path, trailer=trailer)
+    plan = _write_plan(tmp_path)
+    _surround_plan(plan, after=trailer)
 
     result = _run(str(plan))
 
@@ -416,7 +417,8 @@ def test_passes_a_single_pr_plan_which_holds_no_pr_coverage_list_and_no_pr_tests
 def test_ignores_a_tagged_review_check_in_an_appendix_example(tmp_path, _run):
     example = review_criterion("DTAC-9: Example review", "T9")
     breakdown = pr_entry(1, [1, 2], "UTAC-1, UTAC-2", "T1, T2")
-    plan = _write_plan(tmp_path, pr_breakdown=breakdown, trailer=f"## Appendix example\n\n{example}")
+    plan = _write_plan(tmp_path, pr_breakdown=breakdown)
+    _surround_plan(plan, after=f"## Appendix example\n\n{example}")
 
     result = _run(str(plan))
 
@@ -510,9 +512,8 @@ def test_reports_a_missing_pr_test_assignment_even_when_the_tag_appears_outside_
         criteria=UNLISTED_TAG_CRITERIA,
         tasks=UNLISTED_TAG_TASKS,
         pr_breakdown=breakdown,
-        preamble=preamble,
-        trailer=trailer,
     )
+    _surround_plan(plan, before=preamble, after=trailer)
 
     result = _run(str(plan))
 
@@ -604,7 +605,8 @@ def test_reports_unproven_task_declarations_in_breakdown_order_even_with_an_earl
         + task(3, "UTAC-2, UTAC-1")
     )
     criteria = CONSISTENT_CRITERIA.replace("T2", "T3")
-    plan = _write_plan(tmp_path, criteria=criteria, tasks=tasks, preamble="### 3. Example\n\n")
+    plan = _write_plan(tmp_path, criteria=criteria, tasks=tasks)
+    _surround_plan(plan, before="### 3. Example\n\n")
 
     result = _run(str(plan))
 
