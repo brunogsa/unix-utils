@@ -131,19 +131,17 @@ class TestRedThatFailedBeforeAnyAssertionThenARedThatFailedOnOne:
 
 
 class TestRedThatFailedBeforeAnyAssertionWithNoCleanRedAfterIt:
-    def test_should_deny_when_the_later_red_also_failed_on_a_collection_error(self, tmp_path):
+    @pytest.mark.parametrize(
+        ("body", "output", "log_name"),
+        [
+            (ERROR_EXIT_BODY, PYTEST_COLLECTION_ERROR, "red-early-again.txt"),
+            (FAILED_EXIT_BODY, PYTEST_FAILURE_WITHOUT_ASSERTION, "red-key-error.txt"),
+        ],
+        ids=["collection-error", "no-assertion"],
+    )
+    def test_should_deny_when_the_later_red_failed_before_any_assertion(self, tmp_path, body, output, log_name):
         early = early_failure_red()
-        later = CapturedRed(SECOND_RED_STAMP, ERROR_EXIT_BODY, PYTEST_COLLECTION_ERROR, "red-early-again.txt")
-        write_evidence(early.entry, later.entry, suite.GREEN_ENTRY)
-
-        reason = check_verifier_commit(tmp_path,capture_records(early, later))
-
-        assert reason is not None
-        assert "import or module-not-found error" in reason
-
-    def test_should_deny_when_the_later_red_failed_on_no_assertion(self, tmp_path):
-        early = early_failure_red()
-        later = CapturedRed(SECOND_RED_STAMP, FAILED_EXIT_BODY, PYTEST_FAILURE_WITHOUT_ASSERTION, "red-key-error.txt")
+        later = CapturedRed(SECOND_RED_STAMP, body, output, log_name)
         write_evidence(early.entry, later.entry, suite.GREEN_ENTRY)
 
         reason = check_verifier_commit(tmp_path,capture_records(early, later))

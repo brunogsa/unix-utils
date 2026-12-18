@@ -8,6 +8,9 @@ from pathlib import Path
 import pytest
 from child_process_env import with_coverage_collector_variables
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from stop_hook_test_support import assert_silent, reason_of
+
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 GATE = HOOKS_DIR / "check-script-references-before-stop.py"
 CHECKER = HOOKS_DIR / "check-rename-references.py"
@@ -58,16 +61,6 @@ def isolated_gate(tmp_path, checker_source=None, entry=GATE):
 
 def fake_checker(stdout, status):
     return f"import sys\nsys.stdout.write({stdout!r})\nsys.stderr.write('checker noise\\n')\nsys.exit({status})\n"
-
-
-def reason_of(result):
-    decision = json.loads(result.stdout)
-    assert decision["decision"] == "block"
-    return decision["reason"]
-
-
-def assert_silent(result):
-    assert (result.returncode, result.stdout) == (0, ""), result.stderr
 
 
 class TestDanglingReferenceBlock:

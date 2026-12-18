@@ -1289,33 +1289,28 @@ class TestRedVerifierCommit:
 
         assert reason is None
 
-    def test_should_deny_its_red_commit_naming_paths_after_the_double_dash_when_the_message_names_no_raw_log(
-        self, tmp_path
+    @pytest.mark.parametrize("commit_builder", [named_path_red_commit, red_commit], ids=["named-paths", "staged-paths"])
+    @pytest.mark.parametrize(
+        ("message", "expected_reason"),
+        [
+            ("-m 'RED output: see the evidence file'", f"names no raw log of its RED run ({raw_log_path(RED_ENTRY)})"),
+            (RED_LOG_MESSAGE, f"RED sha256: {recorded_log_digest(RED_ENTRY)}"),
+        ],
+        ids=["missing-raw-log", "missing-sha256"],
+    )
+    def test_should_deny_its_red_commit_when_the_message_lacks_required_evidence(
+        self, tmp_path, commit_builder, message, expected_reason
     ):
         repo = red_commit_repo(tmp_path)
         EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
-        command = named_path_red_commit("tests/test_parser.py parser.py", "-m 'RED output: see the evidence file'")
+        command = commit_builder("tests/test_parser.py parser.py", message)
 
         reason = check_commit_as_written(
             tmp_path, red_verifier_records(), command=command, cwd=str(repo), agent_type=RED_VERIFIER
         )
 
         assert reason is not None
-        assert f"names no raw log of its RED run ({raw_log_path(RED_ENTRY)})" in reason
-
-    def test_should_deny_its_red_commit_naming_paths_after_the_double_dash_when_the_message_lacks_the_recorded_sha256(
-        self, tmp_path
-    ):
-        repo = red_commit_repo(tmp_path)
-        EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
-        command = named_path_red_commit("tests/test_parser.py parser.py", RED_LOG_MESSAGE)
-
-        reason = check_commit_as_written(
-            tmp_path, red_verifier_records(), command=command, cwd=str(repo), agent_type=RED_VERIFIER
-        )
-
-        assert reason is not None
-        assert f"RED sha256: {recorded_log_digest(RED_ENTRY)}" in reason
+        assert expected_reason in reason
 
     def test_should_record_the_sha256_and_raw_log_it_pins_in_the_owner_only_pin_store_when_it_lets_its_red_commit_through(
         self, tmp_path
@@ -1340,32 +1335,6 @@ class TestRedVerifierCommit:
 
         assert reason is not None
         assert not RED_PIN_STORE.exists()
-
-    def test_should_deny_its_red_commit_when_the_message_names_the_raw_log_but_not_the_sha256_its_entry_recorded(
-        self, tmp_path
-    ):
-        repo = red_commit_repo(tmp_path)
-        EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
-        command = red_commit("tests/test_parser.py parser.py", RED_LOG_MESSAGE)
-
-        reason = check_commit_as_written(
-            tmp_path, red_verifier_records(), command=command, cwd=str(repo), agent_type=RED_VERIFIER
-        )
-
-        assert reason is not None
-        assert f"RED sha256: {recorded_log_digest(RED_ENTRY)}" in reason
-
-    def test_should_deny_its_red_commit_when_the_message_names_no_raw_log(self, tmp_path):
-        repo = red_commit_repo(tmp_path)
-        EVIDENCE.write_text(RED_ENTRY, encoding="utf-8")
-        command = red_commit("tests/test_parser.py parser.py", "-m 'RED output: see the evidence file'")
-
-        reason = check_commit_as_written(
-            tmp_path, red_verifier_records(), command=command, cwd=str(repo), agent_type=RED_VERIFIER
-        )
-
-        assert reason is not None
-        assert f"names no raw log of its RED run ({raw_log_path(RED_ENTRY)})" in reason
 
     def test_should_deny_its_commit_through_the_hook_its_frontmatter_names_when_home_links_this_repo_hooks(
         self, tmp_path

@@ -10,6 +10,9 @@ from types import SimpleNamespace
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from stop_hook_test_support import assert_silent, reason_of
+
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 GATE = HOOKS_DIR / "check-spec-and-plan-coverage.py"
 BLOCKED = 2
@@ -113,32 +116,13 @@ def checker_calls(gate_module, workspace, monkeypatch):
     return record
 
 
-def reason_of(result):
-    decision = json.loads(result.stdout)
-    assert decision["decision"] == "block"
-    return decision["reason"]
-
-
-def assert_silent(result):
-    assert (result.returncode, result.stdout) == (0, ""), result.stderr
-
-
 class TestCoverageDriftBlock:
-    def test_passes_the_spec_to_the_coverage_check_when_its_criteria_open_with_user_criterion_headings(
-        self, workspace, run_gate_in_process, checker_calls,
-    ):
-        write_doc(workspace, "plan_sample.md", "## Test Design\n")
-        write_doc(workspace, "spec_sample.md", "### UTAC-1: proof\n")
-        calls = checker_calls()
-
-        assert "Missing planned test" in reason_of(run_gate_in_process())
-        assert calls == [["coverage", "plan_sample.md", "spec_sample.md"]]
-
     @pytest.mark.parametrize("spec_text", [
+        "### UTAC-1: proof\n",
         "# Spec\n",
         "### " + "A" + "C-1: proof\n",
         "### DTAC-1: proof\n",
-    ], ids=["no criterion heading", "legacy acceptance-criterion heading", "delivery criterion heading"])
+    ], ids=["user criterion heading", "no criterion heading", "legacy acceptance-criterion heading", "delivery criterion heading"])
     def test_passes_the_spec_to_the_coverage_check_whatever_its_criterion_headings(
         self, workspace, run_gate_in_process, checker_calls, spec_text,
     ):
