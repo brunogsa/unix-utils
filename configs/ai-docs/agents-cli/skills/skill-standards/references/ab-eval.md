@@ -4,7 +4,7 @@ Read this before designing or running an eval that compares two variants of a sk
 
 ## The experiment report
 
-- [Instruction] Record every eval as an experiment report, started from the template the `design-docs` skill provides.
+- [Instruction] Use the [design-docs](../../design-docs/SKILL.md) experiment report rules when recording an eval.
   - [Why] Fixed sections make records comparable, and a free outline tends to drop the decision rule or the limitations.
 
 - [Instruction] Save the report in the `assets/` of the skill the eval studied, or for an agent, of the skill that dispatches it.
@@ -22,7 +22,7 @@ Read this before designing or running an eval that compares two variants of a sk
 - [Instruction] Run every arm on a pinned, isolated corpus: a git worktree at a fixed commit.
   - [Why] Parallel sessions edit the live tree, so arms run minutes apart would otherwise read different files.
 
-- [Instruction] Write the hypothesis and the decision rule, threshold and inconclusive outcome included, into the report before the first run.
+- [Instruction] Write the hypothesis and the decision rule, threshold and inconclusive outcome included, into the experiment plan before the first run.
   - [Why] A rule picked after seeing the numbers bends to fit whichever arm you already prefer.
 
 - [Instruction] Seed known defects with an answer key when natural defects are too rare to measure recall.

@@ -183,6 +183,18 @@ Every diagram in these examples was validated with the `mermaid-diagrams` skill 
 
 - Experiment report - start from `assets/template-experiment-report.md` for an eval, A/B comparison, spike or benchmark.
 
+  - [Instruction] **CRITICAL: Never fabricate an experiment report's data or results.**
+    - [Why] Invented evidence can make an untested decision look justified.
+
+  - [Instruction] Write an experiment report only when real, verifiable run data supports its claims.
+    - [Why] A reader needs to be able to trace each claim to what the experiment actually observed.
+
+  - [Instruction] Run the experiment to collect the required evidence when existing results cannot support the requested report.
+    - [Why] A fresh measurement can answer a question that existing data leaves open.
+
+  - [Instruction] If the required evidence cannot be obtained, withhold the experiment report and tell the requester what blocked measurement.
+    - [Why] Naming the blocker makes the missing evidence visible and gives the requester a way to resolve it.
+
 - LLD - start from `assets/template-lld.md` (one component, implementation-ready: code design, data model, contracts, de/para mappings, error/concurrency, observability).
   - See `references/example-good-lld.md` for a full worked example (numbered premises/decisions/risks/open-questions with `PR-`/`D-`/`R-`/`OQ-` tokens, de/para mappings as the core, call-sequence diagram, source/destination schemas in the appendix).
 
