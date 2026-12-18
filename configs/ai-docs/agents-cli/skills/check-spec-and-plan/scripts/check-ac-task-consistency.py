@@ -192,12 +192,14 @@ def find_pr_list_mismatches(plan, *, task_coverage, tag_lines):
     if breakdown.is_trivial or not breakdown.entries:
         return [], 0
 
+    utf8_rows = [
+        (number, text.encode("latin-1").decode("utf-8"), heading)
+        for number, text, heading in breakdown.labeled_rows
+    ]
     covers_by_label = read_pr_field_lines(
-        breakdown.labeled_rows, field_line=PR_COVERS_LINE, token_pattern=criterion_grammar.CRITERION_ID
+        utf8_rows, field_line=PR_COVERS_LINE, token_pattern=criterion_grammar.CRITERION_ID
     )
-    tests_by_label = read_pr_field_lines(
-        breakdown.labeled_rows, field_line=PR_TESTS_LINE, token_pattern=TASK_TAG
-    )
+    tests_by_label = read_pr_field_lines(utf8_rows, field_line=PR_TESTS_LINE, token_pattern=TASK_TAG)
     mismatches = []
     for pr in breakdown.entries:
         tasks = [int(number) for number in TASK_LINK.findall(pr.tasks)]
