@@ -20,6 +20,9 @@ from functools import lru_cache
 from pathlib import Path
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
+MUTMUT_SCRIPTS_DIR = SCRIPTS_DIR / "mutants"
+if Path(__file__).parent.resolve() == MUTMUT_SCRIPTS_DIR:
+    SCRIPTS_DIR = MUTMUT_SCRIPTS_DIR
 sys.path.insert(0, str(SCRIPTS_DIR))
 
 import codex_subagents
