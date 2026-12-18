@@ -12,6 +12,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from quality_metrics.dependency_trees import extract_tree_at
+from quality_metrics.node_tools_install import LOCAL_NODE_MODULES, NODE_TOOLS_BIN
 from quality_metrics.tools import ToolError, run_tool
 
 DEPENDENCY_DIRECTORY = "node_modules"
@@ -37,6 +38,7 @@ def checked_tree(repo_dir, head_ref, base_ref, config_names):
             _copy_working_files(repo, tree)
         _pin_configs_to_base(repo, tree, base_ref, config_names)
         link_dependencies(repo=repo, tree=tree)
+        _link_installed_node_tools(repo=repo, tree=tree)
         yield tree
 
 
@@ -156,3 +158,20 @@ def link_dependencies(*, repo, tree):
         directories[:] = [
             name for name in directories if name not in (DEPENDENCY_DIRECTORY, ".git")
         ]
+
+
+def _link_installed_node_tools(*, repo, tree):
+    installed = NODE_TOOLS_BIN.parent
+    if installed == LOCAL_NODE_MODULES or not installed.is_dir():
+        return
+    try:
+        relative = LOCAL_NODE_MODULES.relative_to(repo.resolve())
+    except ValueError:
+        return
+    link = tree / relative
+    if link.exists() or link.is_symlink():
+        return
+    if any((tree / parent).is_symlink() for parent in relative.parents):
+        return
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.symlink_to(installed)
