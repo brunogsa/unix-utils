@@ -128,13 +128,17 @@ class TestReinjection:
     @pytest.mark.parametrize("source", ["compact", "resume"])
     def test_puts_progress_before_open_tasks(self, scratchpad, source, reinject_hook, capsys):
         tasklist = scratchpad / "tasklist.md"
+        verified_prefix = "**Verified** [Parser tests](pytest.log) passed: "
+        verified = verified_prefix + "é" * (2000 - len(verified_prefix))
+        remaining_prefix = "**Remaining** Run the integration tests: "
+        remaining = remaining_prefix + "r" * (2000 - len(remaining_prefix))
         tasklist.write_text(
             "<!-- tasklist last-id: 2 -->\n\n"
             "<!-- tasklist progress -->\n"
             "## Progress\n\n"
             "**Tasks** 1 completed · 1 in progress · 0 pending · 0 canceled\n\n"
-            "**Verified** [Parser tests](pytest.log) passed\n\n"
-            "**Remaining** Run the integration tests\n\n"
+            f"{verified}\n\n"
+            f"{remaining}Z\n\n"
             "**Next** Test import retries\n"
             "<!-- /tasklist progress -->\n\n"
             "### ◼ 1. [#1][Task] Verify imports\n\n"
@@ -152,15 +156,18 @@ class TestReinjection:
         assert output["hookEventName"] == "SessionStart"
         context = output["additionalContext"]
 
-        assert (
+        assert context == (
+            "This session's tasklist and notes, re-read from its Codex scratchpad.\n\n"
+            f"Tasklist: {tasklist}\n"
             "## Progress\n\n"
             "**Tasks** 1 completed · 1 in progress · 0 pending · 0 canceled\n\n"
-            "**Verified** [Parser tests](pytest.log) passed\n\n"
-            "**Remaining** Run the integration tests\n\n"
+            f"{verified}\n\n"
+            f"{remaining}…\n\n"
             "**Next** Test import retries\n\n"
             "Open tasks:\n#1 [in_progress] [Task] Verify imports\n"
-        ) in context
-        assert "Set up the fixture" not in context
+            f"{EDIT_LINE}\n"
+            f"{SKILL_LINE}\n"
+        )
 
     def test_leaves_out_completed_and_canceled_tasks(self, session_id, deploy_chain_tasklist):
         run_tasklist(deploy_chain_tasklist, "cancel", "3")
