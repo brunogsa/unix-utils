@@ -1,3 +1,8 @@
+---
+words-budget: off
+lines-budget: off
+---
+
 # Brainstorm How flow
 
 The [owning skill](../SKILL.md) defines the workflow. Update both views when it changes.

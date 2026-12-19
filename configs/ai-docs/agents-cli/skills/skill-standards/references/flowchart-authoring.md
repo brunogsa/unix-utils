@@ -11,6 +11,8 @@ words-budget: 2048
 
 Read this before writing or regenerating one.
 
+The file opens with front matter setting `words-budget: off` and `lines-budget: off`, per [budget overrides](budget-overrides.md).
+
 The file carries an H1 title and a human-facing non-authoritative preamble (SKILL.md's numbered steps win on conflict).
 
 Follow the preamble with these sections.
@@ -172,6 +174,4 @@ Anything under 100% is an unwritten step, not a formatting nit.
 
 Use `check-doc-format.py` to check the file's prose density. Fenced blocks are skipped, so a violation in the preamble identifies prose to revise.
 
-Both renderings count toward the same bundled-resource budgets, so a first pseudo-code pass roughly doubles the file.
-
-Raise `words-budget:`/`lines-budget:` to the next power of 2 only once the file exceeds the current one, per the sizing rules in `../SKILL.md`.
+A first pseudo-code pass roughly doubles the file, and the `off` front matter keeps the bundled-resource budgets from flagging it.

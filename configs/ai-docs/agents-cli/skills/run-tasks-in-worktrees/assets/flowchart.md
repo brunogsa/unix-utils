@@ -1,3 +1,8 @@
+---
+words-budget: off
+lines-budget: off
+---
+
 # Run tasks in worktrees
 
 The orchestrator gives eligible concurrent tasks separate Git worktrees and integrates their accepted branches in task order. The [run-tasks-in-worktrees skill](../SKILL.md) defines the workflow.

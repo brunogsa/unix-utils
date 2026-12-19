@@ -1,3 +1,8 @@
+---
+words-budget: off
+lines-budget: off
+---
+
 # Import tasklist flow overview
 
 Restore selected backlog entries and their dependencies to the live tasklist. The [owning skill](../SKILL.md) defines the workflow.

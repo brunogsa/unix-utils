@@ -1,3 +1,8 @@
+---
+words-budget: off
+lines-budget: off
+---
+
 # Offload tasklist flow overview
 
 Offload moves live tasks into a Markdown backlog and starts the backlog cleanup. The [offload-tasklist skill](../SKILL.md) defines the workflow.

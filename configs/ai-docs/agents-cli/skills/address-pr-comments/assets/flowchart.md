@@ -1,5 +1,6 @@
 ---
-words-budget: 2048
+words-budget: off
+lines-budget: off
 ---
 
 # How address-pr-comments handles PR review threads

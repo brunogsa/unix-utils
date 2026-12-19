@@ -1,3 +1,8 @@
+---
+words-budget: off
+lines-budget: off
+---
+
 # Validate a review verdict
 
 The [skill entrypoint](../SKILL.md) defines this procedure. The pseudo-code comments identify the corresponding diagram nodes.

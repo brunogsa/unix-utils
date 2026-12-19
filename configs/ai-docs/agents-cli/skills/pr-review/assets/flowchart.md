@@ -1,3 +1,8 @@
+---
+words-budget: off
+lines-budget: off
+---
+
 # GitHub pull request review
 
 [PR Review](../SKILL.md) prepares the GitHub inputs and publishes the findings from quality-gate.

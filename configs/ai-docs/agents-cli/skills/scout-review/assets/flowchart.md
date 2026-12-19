@@ -1,3 +1,8 @@
+---
+words-budget: off
+lines-budget: off
+---
+
 # Scout review flow
 
 Scout review evaluates pending Scouts against the reviewed change. The [owning skill](../SKILL.md) defines the workflow. Numbered pseudo-code comments match the diagram node IDs.

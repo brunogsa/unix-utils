@@ -1,3 +1,8 @@
+---
+words-budget: off
+lines-budget: off
+---
+
 # Check a spec and plan
 
 The [skill](../SKILL.md) defines the checks and their blocking conditions.

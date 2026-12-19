@@ -1,3 +1,8 @@
+---
+words-budget: off
+lines-budget: off
+---
+
 # Prepare review context
 
 [Owning skill](../SKILL.md) defines the workflow.

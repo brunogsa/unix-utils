@@ -1,3 +1,8 @@
+---
+words-budget: off
+lines-budget: off
+---
+
 # Tech Doc Review flowchart
 
 The [skill instructions](../SKILL.md) define the workflow. Numbered pseudo-code comments match diagram nodes.

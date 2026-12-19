@@ -1,3 +1,8 @@
+---
+words-budget: off
+lines-budget: off
+---
+
 # Refactor Check flow
 
 Find behavior-preserving improvements in changed code. The [owning skill](../SKILL.md) defines the workflow. Numbered pseudo-code comments match diagram node IDs.

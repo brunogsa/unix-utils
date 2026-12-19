@@ -1,3 +1,8 @@
+---
+words-budget: off
+lines-budget: off
+---
+
 # Proof review workflow
 
 The [skill steps](../SKILL.md) govern execution. The pseudo-code comments match the numbered diagram nodes.

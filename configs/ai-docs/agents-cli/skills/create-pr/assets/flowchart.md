@@ -1,5 +1,6 @@
 ---
-words-budget: 2048
+words-budget: off
+lines-budget: off
 ---
 
 # Create or update a draft pull request

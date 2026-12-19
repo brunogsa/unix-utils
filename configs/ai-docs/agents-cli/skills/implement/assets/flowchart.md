@@ -1,6 +1,6 @@
 ---
-words-budget: 8192
-lines-budget: 1024
+words-budget: off
+lines-budget: off
 ---
 
 # Implement workflow

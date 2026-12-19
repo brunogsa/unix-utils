@@ -1,3 +1,8 @@
+---
+words-budget: off
+lines-budget: off
+---
+
 # Metrics review flow
 
 The [owning skill](../SKILL.md) defines the workflow. Numbered comments match diagram nodes. The coordinator prepares results before the reviewer reads them.

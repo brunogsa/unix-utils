@@ -1,3 +1,8 @@
+---
+words-budget: off
+lines-budget: off
+---
+
 # Repository instruction review
 
 The diagram and pseudo-code show the same workflow. Pseudo-code comments use the diagram's node IDs. [Skill instructions](../SKILL.md) govern execution.

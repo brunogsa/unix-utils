@@ -1,3 +1,8 @@
+---
+words-budget: off
+lines-budget: off
+---
+
 # Code review guide
 
 [Code review guide](../SKILL.md) renders the evidence section for an authored PR or publishes a Brazilian Portuguese guide as a PR comment.

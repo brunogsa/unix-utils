@@ -1,3 +1,8 @@
+---
+words-budget: off
+lines-budget: off
+---
+
 # Reboot session flow overview
 
 Reboot moves the goal and open tasks to a fresh tmux window in the same checkout. The [reboot-session skill](../SKILL.md) defines the workflow.

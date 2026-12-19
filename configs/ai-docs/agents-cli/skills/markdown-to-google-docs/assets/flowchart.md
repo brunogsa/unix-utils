@@ -1,3 +1,8 @@
+---
+words-budget: off
+lines-budget: off
+---
+
 # Markdown to Google Docs publishing flow
 
 Build a Word document with embedded images, then verify the converted Google Doc. The [owning skill](../SKILL.md) defines the workflow.

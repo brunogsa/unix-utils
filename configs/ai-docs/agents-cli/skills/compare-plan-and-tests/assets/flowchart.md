@@ -1,3 +1,8 @@
+---
+words-budget: off
+lines-budget: off
+---
+
 # SDD Test Review flow
 
 Check whether the tests named by a spec-driven development plan exist. The [owning skill](../SKILL.md) defines the workflow. Numbered pseudo-code comments match diagram node IDs.

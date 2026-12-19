@@ -1,6 +1,7 @@
 ---
 # The diagram and pseudo-code carry the same workflow for human readers.
-words-budget: 2048
+words-budget: off
+lines-budget: off
 ---
 
 # Address AI Comments flow

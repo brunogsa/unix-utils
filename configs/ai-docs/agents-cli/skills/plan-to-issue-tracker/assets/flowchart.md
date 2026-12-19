@@ -1,6 +1,6 @@
 ---
-words-budget: 2048
-lines-budget: 512
+words-budget: off
+lines-budget: off
 ---
 
 # Export a plan to an issue tracker

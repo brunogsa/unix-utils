@@ -1,6 +1,6 @@
 ---
-words-budget: 4096
-lines-budget: 1024
+words-budget: off
+lines-budget: off
 ---
 
 # How address-verdicts applies review findings

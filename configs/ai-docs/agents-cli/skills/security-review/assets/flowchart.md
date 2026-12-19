@@ -1,3 +1,8 @@
+---
+words-budget: off
+lines-budget: off
+---
+
 # Security review flowchart
 
 The [skill instructions](../SKILL.md) define the workflow. Numbered pseudo-code comments match the diagram nodes.

@@ -1,3 +1,8 @@
+---
+words-budget: off
+lines-budget: off
+---
+
 # Brainstorm Why flow
 
 Numbered pseudo-code comments match the detail diagrams for [Brainstorm Why](../SKILL.md).
