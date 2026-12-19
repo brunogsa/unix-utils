@@ -12,6 +12,7 @@ Usage, from the scripts directory:
 """
 
 import ast
+from collections import Counter
 from pathlib import Path
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
@@ -45,15 +46,6 @@ def _parsed_modules(directory):
     return {path.name: ast.parse(path.read_text(encoding="utf-8")) for path in paths}
 
 
-def _top_level_nodes_except(function, modules):
-    """Every module's top-level nodes, minus `function`
-    itself."""
-    nodes = []
-    for tree in modules.values():
-        nodes += [node for node in tree.body if node is not function]
-    return nodes
-
-
 def _public_functions_by_file(modules):
     """`(module file, function node)` for every public
     function."""
@@ -70,12 +62,18 @@ def orphan_functions(scripts_dir):
     script_names = _referenced_names(_parsed_modules(scripts_dir).values())
     public = _public_functions_by_file(modules)
     assert public, f"no public functions under {scripts_dir / PACKAGE_NAME}"
+    names_by_node = {
+        node: _referenced_names([node])
+        for tree in modules.values()
+        for node in tree.body
+    }
+    referencing_node_counts = Counter(name for names in names_by_node.values() for name in names)
     orphans = []
     for file_name, function in public:
         # Its own body is skipped, so recursion is not a caller.
-        package_nodes = _top_level_nodes_except(function, modules)
-        callers = _referenced_names(package_nodes) | script_names
-        if function.name not in callers:
+        own_reference_count = int(function.name in names_by_node[function])
+        has_package_caller = referencing_node_counts[function.name] > own_reference_count
+        if not has_package_caller and function.name not in script_names:
             orphans.append((file_name, function.name))
     return orphans
 
