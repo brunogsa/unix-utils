@@ -39,7 +39,7 @@ One narrow exception launches a session by design: `reboot-session` launches one
 
 - File paths to read instead of pasted contents.
 
-  - The prompt reaches the receiving CLI as a single argument. Keep it well under Linux's 128 KiB limit (`MAX_ARG_STRLEN`).
+  - The receiving CLI gets only a pointer to the prompt file and reads the file itself, so argv puts no limit on the prompt's size.
 
 - A note that main compacted after the user explained the item, when that happened.
 
