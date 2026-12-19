@@ -62,6 +62,33 @@ class TestShardContents:
 
         assert [f for f in shard_files(output, "demo-skill") if "__pycache__" in f] == []
 
+    def test_should_leave_machine_written_json_data_out_of_the_skills_shard_and_keep_its_prose(self, tmp_path):
+        repo = new_fixture(tmp_path)
+        write_skill(repo, "demo-skill", "Demo skill body.\n")
+        write_skill_file(
+            repo, "demo-skill", "usage-history/2026-01-01.json",
+            '{"date": "2026-01-01", "skill": "demo-skill", "invocations": 14}\n',
+        )
+
+        output = run_on_fixture(tmp_path, repo).stdout
+
+        files = [f for f in shard_files(output, "demo-skill") if "AGENTS.md" not in f]
+        assert files == [f"{claude_root(repo)}/skills/demo-skill/SKILL.md"]
+
+    def test_should_keep_a_hand_written_commented_jsonc_example_in_the_skills_shard(self, tmp_path):
+        repo = new_fixture(tmp_path)
+        write_skill(repo, "demo-skill", "Demo skill body.\n")
+        write_skill_file(
+            repo, "demo-skill", "references/example-good-schema.jsonc",
+            '{\n  // The order id the ERP assigns.\n  "orderId": "ORD-20260101-0042"\n}\n',
+        )
+
+        output = run_on_fixture(tmp_path, repo).stdout
+
+        assert [f for f in shard_files(output, "demo-skill") if f.endswith(".jsonc")] == [
+            f"{claude_root(repo)}/skills/demo-skill/references/example-good-schema.jsonc",
+        ]
+
 
 class TestClaudeMdShard:
     def test_should_emit_a_dedicated_shard_holding_only_the_principles_file(self, tmp_path):

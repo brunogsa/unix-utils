@@ -105,6 +105,18 @@ class TestCrossReferences:
             f"{claude_root(repo)}/skills/{SHARED_REFERENCE}",
         ]
 
+    def test_should_leave_out_a_backtick_quoted_json_data_file_of_another_skill(self, tmp_path):
+        repo = new_fixture(tmp_path)
+        write_skill_file(
+            repo, "other-skill", "references/run-values.json",
+            '{"maxShards": 12, "samplesPerShard": 3}\n',
+        )
+        write_skill(repo, "demo-skill", "See `skills/other-skill/references/run-values.json` for the limits.\n")
+
+        output = run_on_fixture(tmp_path, repo).stdout
+
+        assert files_matching(output, "demo-skill", "run-values.json") == []
+
     def test_should_leave_out_a_path_shown_only_inside_a_fenced_code_block(self, tmp_path):
         repo = new_fixture(tmp_path)
         write_skill_file(repo, "other-skill", "references/example-only.md", "Shared reference content.\n")
