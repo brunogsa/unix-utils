@@ -31,7 +31,8 @@ DASH_PATTERN = re.compile(f"[{EM_DASH}{EN_DASH}]")
 # registration stays inert.
 OUTGOING_TOOL_PATTERN = re.compile(
     r"^(mcp__claude_ai_Slack__slack_(send_message|send_message_draft|schedule_message"
-    r"|create_canvas|update_canvas)|mcp__plugin_linear_linear__save_.*)$"
+    r"|create_canvas|update_canvas)"
+    r"|mcp__plugin_linear_linear__(Create|Update|BulkUpdate|Post|Edit|Upsert)[A-Za-z]*)$"
 )
 SNIPPET_RADIUS = 20
 MAX_SNIPPETS = 3
