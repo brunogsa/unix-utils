@@ -186,6 +186,7 @@ def assert_could_not_read_block(result):
     reason."""
     reason = block_reason(result)
     assert "could not read" in reason
+    assert "carries no last_assistant_message" in reason
     assert "unchecked" in reason
     assert "end naming both" in reason
     assert "second stop ends the run" in reason
