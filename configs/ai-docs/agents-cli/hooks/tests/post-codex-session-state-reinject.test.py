@@ -257,6 +257,7 @@ def test_should_reinject_the_durable_tasklist_with_no_temporary_session(
     assert exit_code == 0
     assert captured.out
     context = json.loads(captured.out)["hookSpecificOutput"]["additionalContext"]
+    assert context.splitlines()[0] == "This session's Codex tasklist and scratchpad notes."
     assert f"Tasklist: {tasklist}\n" in context
     assert "Review the metrics" in context
 

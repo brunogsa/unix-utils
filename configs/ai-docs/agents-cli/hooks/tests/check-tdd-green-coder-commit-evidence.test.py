@@ -107,6 +107,8 @@ class TestCommitWithNoEvidenceFile:
 
         assert reason is not None
         assert "/tmp/tdd-green-coder_evidences_<run-label>.txt" in reason
+        assert "Write or Edit" in reason
+        assert "run label is unknown" in reason.lower()
 
     def test_should_take_the_run_label_from_the_agents_tool_calls_not_from_the_prompt_prose(self, tmp_path):
         OTHER_EVIDENCE.write_text(RED_ENTRY + GREEN_ENTRY, encoding="utf-8")

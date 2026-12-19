@@ -319,11 +319,12 @@ class TestHeadroomGate:
         def test_should_say_outright_that_the_suites_did_not_run(self, result):
             assert "did NOT run" in result.output
 
-        def test_should_name_the_gate_and_why_it_could_not_start(self, result):
+        def test_should_report_only_the_launch_failure_and_refusal(self, result):
             gate_path = result.sandbox / GATE_RELATIVE_PATH
-            assert (
-                f"run-tests.py: {gate_path}: No such file or directory" in result.output
-            )
+            assert result.output.splitlines() == [
+                f"run-tests.py: {gate_path}: No such file or directory",
+                f"run-tests.py: machine headroom check failed ({gate_path}) - the suites did NOT run",
+            ]
 
         def test_should_not_execute_a_single_suite(self, result):
             assert pytest_calls(result) == []

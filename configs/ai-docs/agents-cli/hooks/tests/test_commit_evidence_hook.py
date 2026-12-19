@@ -700,9 +700,10 @@ def test_prose_commit_guidance_gives_a_shell_command_with_valid_git_options(hook
     guidance = hook.get_prose_guidance("claude")
 
     assert "`git diff --cached --quiet && git add <paths> && git commit -m <message>`" in guidance
-    assert ".md or .txt" in guidance.lower()
+    assert "literal .md or .txt file" in guidance.lower()
     assert "-m or --message" in guidance
     assert "-q" in guidance
+    assert "no pathspec after git commit" in guidance.lower()
 
 
 def test_plain_search_does_not_introduce_a_name_that_is_exported_in_the_environment(hook, monkeypatch):
