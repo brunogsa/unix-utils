@@ -20,7 +20,15 @@ CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
 SKILL_DIR = CHECKOUT_SCRIPTS.parent
 LATERAL_SESSION = CHECKOUT_SCRIPTS / "lateral-session.py"
 
-LAUNCH_COMMAND = '{tool} -- "$(cat "$LATERAL_PROMPT_FILE")"'
+LAUNCH_COMMAND = '{tool} -- "Read the file at $LATERAL_PROMPT_FILE and follow its instructions."'
+
+# On macOS a node-launched codex got SIGKILL before running when
+# one argument passed about 2000 bytes, while 1000 bytes survived.
+ARGUMENT_BYTES_KNOWN_TO_SURVIVE = 1000
+
+
+def pointer_to(prompt_path):
+    return f"Read the file at {prompt_path} and follow its instructions."
 
 
 def run_lateral(*arguments, env, script=LATERAL_SESSION, timeout=30):
@@ -90,7 +98,7 @@ def assert_refused(result, fakes):
 
 
 class TestLaunch:
-    def test_opens_one_unnamed_window_in_the_repo_running_claude_with_double_dash_then_the_prompt(
+    def test_opens_one_unnamed_window_in_the_repo_running_claude_with_double_dash_then_a_pointer_to_the_prompt_file(
             self, env, fakes, repo_dir, prompt_file):
         result = run_lateral(str(repo_dir), str(prompt_file), env=dict(env, CLAUDE_CODE_ENTRYPOINT="cli"))
 
@@ -101,10 +109,10 @@ class TestLaunch:
             LAUNCH_COMMAND.format(tool="claude"),
         ]]
         assert fakes.agent_start("claude") == {
-            "cwd": str(repo_dir), "argv": ["--", "-- starts with dashes\nsecond line"],
+            "cwd": str(repo_dir), "argv": ["--", pointer_to(prompt_file)],
         }
 
-    def test_delivers_a_30000_byte_prompt_full_of_shell_syntax_from_a_path_with_a_space_and_a_quote(
+    def test_hands_a_30000_byte_prompt_full_of_shell_syntax_over_as_one_short_pointer_naming_its_path_verbatim(
             self, env, fakes, repo_dir, tmp_path):
         prompt_dir = tmp_path / "dir with a 'quote"
         prompt_dir.mkdir()
@@ -119,7 +127,9 @@ class TestLaunch:
         assert result.returncode == 0
         assert result.stderr == ""
         assert prompt_path.stat().st_size >= 30000
-        assert fakes.agent_start("claude")["argv"] == ["--", body.removesuffix("\n")]
+        argv = fakes.agent_start("claude")["argv"]
+        assert argv == ["--", f"Read the file at {tmp_path}/dir with a 'quote/prompt file's.txt and follow its instructions."]
+        assert len(argv[1].encode()) < ARGUMENT_BYTES_KNOWN_TO_SURVIVE
 
     def test_inherits_codex_without_its_daemon_when_run_through_a_symlinked_skill_directory(
             self, env, fakes, repo_dir, prompt_file):
@@ -132,7 +142,7 @@ class TestLaunch:
 
         assert result.returncode == 0
         assert fakes.agent_start("codex") == {
-            "cwd": str(repo_dir), "argv": ["--no-daemon", "--", "-- starts with dashes\nsecond line"],
+            "cwd": str(repo_dir), "argv": ["--no-daemon", "--", pointer_to(prompt_file)],
         }
         assert fakes.agent_start("claude") is None
 
