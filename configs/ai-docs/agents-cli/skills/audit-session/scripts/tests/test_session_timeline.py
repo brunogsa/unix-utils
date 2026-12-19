@@ -1401,5 +1401,83 @@ class TestSessionTimeline(unittest.TestCase):
         self.assertEqual(payload["turns"][0]["duration_seconds"], 10.0)
 
 
+    def test_extracts_all_tool_events_in_message_order_while_skipping_non_tool_blocks(self):
+        assistant = _tool_use_record(10, "read", "Read")
+        assistant["message"]["content"] = [
+            None,
+            {"type": "text", "id": "text-block", "text": "Checking the repository"},
+            *assistant["message"]["content"],
+            {"type": "tool_use", "id": "bash", "name": "Bash", "input": {"command": "git commit -m test"}},
+        ]
+        user = _tool_result_record(11, "bash")
+        user["message"]["content"] = [
+            None,
+            {"type": "text", "tool_use_id": "text-block", "text": "Intermediate note"},
+            *user["message"]["content"],
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = _write_transcript(tmp, "tool-events.jsonl", [assistant, user])
+            events, _, _, commits, _, _ = sti._extract_raw_events(path, "main")
+
+        self.assertEqual(events, [
+            (10, "tool_use", {"id": "read", "name": "Read"}),
+            (10, "tool_use", {"id": "bash", "name": "Bash"}),
+            (11, "tool_result", {"id": "bash"}),
+        ])
+        self.assertEqual([commit["command"] for commit in commits], ["git commit -m test"])
+
+    def test_bash_tool_use_without_a_command_is_recorded_without_a_commit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = _write_transcript(tmp, "missing-command.jsonl", [_tool_use_record(10, "bash", "Bash")])
+            events, _, _, commits, _, _ = sti._extract_raw_events(path, "main")
+
+        self.assertEqual(events, [(10, "tool_use", {"id": "bash", "name": "Bash"})])
+        self.assertEqual(commits, [])
+
+    def test_turn_duration_without_milliseconds_does_not_invent_a_higher_rank(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            duration = _turn_duration_record(11, None)
+            del duration["durationMs"]
+            sid = _make_session(tmp, "sess-missing-duration", [
+                _human_record(0), _human_record(10), duration,
+            ])
+            payload = self._build(tmp, sid)
+
+        self.assertEqual([turn["duration_seconds"] for turn in payload["turns"]], [0.0, 0.0])
+        self.assertEqual(payload["turn_ranking"]["ranked_turn_indices"], [0, 1])
+
+    def test_subagent_records_extend_wall_clock_to_latest_timestamp_even_when_out_of_order(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sid = _make_session(tmp, "sess-out-of-order-subagent", [
+                _human_record(0), _assistant_text_record(2),
+            ], subagent_files={"agent-long.jsonl": [
+                _assistant_text_record(1), _assistant_text_record(5), _assistant_text_record(3),
+            ]})
+            payload = self._build(tmp, sid)
+
+        self.assertEqual(payload["agent_runs"][0]["duration_seconds"], 4.0)
+        self.assertEqual(payload["time_partition"]["wall_clock_seconds"], 5.0)
+        self.assertEqual(payload["time_partition"]["buckets"]["agent_occupied"]["seconds"], 4.0)
+
+    def test_empty_single_record_and_short_subagents_use_observed_durations_and_report_tenths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sid = _make_session(tmp, "sess-short-subagents", [
+                _human_record(0), _assistant_text_record(2),
+            ], subagent_files={
+                "agent-empty.jsonl": [],
+                "agent-single.jsonl": [_assistant_text_record(1)],
+                "agent-short.jsonl": [_assistant_text_record(0.26), _assistant_text_record(1.52)],
+            })
+            payload = self._build(tmp, sid)
+
+        runs = {run["file"]: run["duration_seconds"] for run in payload["agent_runs"]}
+        self.assertEqual(runs, {"agent-empty": 0.0, "agent-single": 0.0, "agent-short": 1.3})
+        partition = payload["time_partition"]
+        self.assertEqual(partition["buckets"]["agent_occupied"]["seconds"], 1.3)
+        self.assertEqual(partition["agent_hours_vs_wall_clock_occupied"], {
+            "agent_hours_seconds": 1.3, "wall_clock_occupied_seconds": 1.3,
+        })
+
+
 if __name__ == "__main__":
     unittest.main()
