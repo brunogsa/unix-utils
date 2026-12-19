@@ -1,10 +1,13 @@
+import io
 import json
 import os
+import runpy
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from child_process_env import with_coverage_collector_variables
@@ -78,12 +81,13 @@ def is_under_hook_scratch_roots(path):
 
 
 class Sandbox:
-    def __init__(self, base, scratch):
+    def __init__(self, base, scratch, capsys):
         self.base = base
         self.repo = base / "repo"
         self.plain = base / "plain"
         self.home = base / "home"
         self.scratch = scratch
+        self.capsys = capsys
 
     def expand(self, command):
         return (command.replace("<repo>", str(self.repo))
@@ -91,8 +95,17 @@ class Sandbox:
                 .replace("<scratch>", str(self.scratch)))
 
     def run_stdin(self, stdin, *, cwd=None, home=None, argv=None):
+        if argv is None:
+            with pytest.MonkeyPatch.context() as scope, patch.dict(os.environ, private_env(home or self.home), clear=True):
+                scope.chdir(cwd or self.repo)
+                scope.syspath_prepend(str(HOOKS_DIR))
+                scope.setattr(sys, "stdin", io.StringIO(stdin))
+                module = runpy.run_path(str(GUARD))
+                status = module["main"]([])
+            output = self.capsys.readouterr()
+            return subprocess.CompletedProcess([str(GUARD)], status, output.out, output.err)
         return subprocess.run(
-            argv or ["python3", str(GUARD)],
+            argv,
             input=stdin,
             capture_output=True,
             text=True,
@@ -141,11 +154,10 @@ def scratch_dir():
     shutil.rmtree(path, ignore_errors=True)
 
 
-@pytest.fixture
-def sandbox(scratch_free_base, scratch_dir):
-    box = Sandbox(scratch_free_base, scratch_dir)
-    box.home.mkdir()
-    write_files(box.repo, {
+@pytest.fixture(scope="session")
+def repo_template(tmp_path_factory):
+    repo = tmp_path_factory.mktemp("shell-writes-template") / "repo"
+    write_files(repo, {
         "src/index.ts": "export const x = 1;\n",
         ".gitignore": "build/\n",
         "README.md": "# Readme\n",
@@ -153,7 +165,15 @@ def sandbox(scratch_free_base, scratch_dir):
         "build/settings.json": '{"cache": "old-dir"}\n',
         "docs/wrapped.md": HARD_WRAPPED_PROSE,
     })
-    git(box.repo, "init", "-q")
+    git(repo, "init", "-q")
+    return repo
+
+
+@pytest.fixture
+def sandbox(scratch_free_base, scratch_dir, repo_template, capsys):
+    box = Sandbox(scratch_free_base, scratch_dir, capsys)
+    box.home.mkdir()
+    shutil.copytree(repo_template, box.repo)
     write_files(box.plain, {
         "batch.md": CLEAN_BATCH,
         "config.json": CONFIG_JSON,
@@ -177,7 +197,7 @@ class TestRedirectsTeeAndInPlaceEdits:
         assert sandbox.run(command).returncode == BLOCKED
 
     def test_names_the_absolute_repo_path_a_redirect_would_write(self, sandbox):
-        result = sandbox.run("printf 'export const y = 2;' > src/new.ts")
+        result = sandbox.run("printf 'export const y = 2;' > src/new.ts", argv=["python3", str(GUARD)])
 
         assert result.stderr == guarded_paths_message(sandbox.repo / "src" / "new.ts")
         assert result.stdout == ""
@@ -537,7 +557,7 @@ class TestUnrunnableProseChecker:
 
 class TestPayloadShapes:
     def test_blocks_stdin_that_is_not_a_json_object_where_the_old_bash_hook_failed_open(self, sandbox):
-        result = sandbox.run_stdin("echo hi > notes.md")
+        result = sandbox.run_stdin("echo hi > notes.md", argv=["python3", str(GUARD)])
 
         assert result.returncode == BLOCKED
         assert result.stderr == "hook stdin is not a JSON object, call blocked: 'echo hi > notes.md'\n"

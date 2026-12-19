@@ -11,13 +11,16 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import io
 import json
 import os
+import runpy
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from child_process_env import with_coverage_collector_variables
@@ -109,9 +112,16 @@ def home(tmp_path):
 
 
 @pytest.fixture
-def guard(tmp_path, home):
+def guard(tmp_path, home, monkeypatch, capsys):
     def run(stdin):
-        return run_raw(stdin, tmp_path, home)
+        with monkeypatch.context() as scope, patch.dict(os.environ, private_env(home), clear=True):
+            scope.chdir(tmp_path)
+            scope.syspath_prepend(str(HOOKS_DIR))
+            scope.setattr(sys, "stdin", io.StringIO(stdin))
+            module = runpy.run_path(str(GUARD))
+            status = module["main"]([])
+        output = capsys.readouterr()
+        return subprocess.CompletedProcess([str(GUARD)], status, output.out, output.err)
     return run
 
 
@@ -487,14 +497,14 @@ class TestBashWrites:
 
         assert result.returncode == ALLOWED
 
-    def test_blocks_a_bash_write_sent_in_the_codex_payload_shape(self, guard):
-        assert guard(bash_payload("echo x > src/a.py", codex=True)).returncode == BLOCKED
+    def test_blocks_a_bash_write_sent_in_the_codex_payload_shape(self, tmp_path, home):
+        assert run_raw(bash_payload("echo x > src/a.py", codex=True), tmp_path, home).returncode == BLOCKED
 
 
 class TestPayloadShapes:
     @pytest.mark.parametrize("stdin", ["", "echo x > src/a.py", "[1, 2]", '"verdict_x.md"'])
-    def test_blocks_stdin_that_is_no_json_object(self, guard, stdin):
-        result = guard(stdin)
+    def test_blocks_stdin_that_is_no_json_object(self, tmp_path, home, stdin):
+        result = run_raw(stdin, tmp_path, home)
 
         assert result.returncode == BLOCKED
         assert "hook stdin is not a JSON object" in result.stderr
