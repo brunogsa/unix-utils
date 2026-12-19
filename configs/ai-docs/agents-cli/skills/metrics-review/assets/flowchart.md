@@ -19,7 +19,7 @@ The [owning skill](../SKILL.md) defines the workflow. Numbered comments match di
 
 - **Source-only measurements** cover every declared metric, with coverage and CRAP only from imported LCOV. Proof review owns test, lint and build execution during a quality gate.
 
-- **Mutation** disables the default 300-second limit pending review. Explicit `--mutation-budget` enforces estimate-based admission. Excluded files fail as `mutation: not run, estimate N min`.
+- **Mutation** defaults to a shared 300-second limit. Override it with `--mutation-budget`. Excluded files fail as `mutation: not run, estimate N min`.
 
 - **Hard records** hold the commit when over limit: function limits, dead code, unused code, dependency direction and type errors.
 

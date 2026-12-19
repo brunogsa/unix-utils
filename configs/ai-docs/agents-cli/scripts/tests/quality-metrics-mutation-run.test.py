@@ -485,12 +485,14 @@ def source_only_mutation_run(tmp_path, monkeypatch, capsys, measure_cli):
 
 
 class TestMutationOnTheCommandLine:
-    def test_runs_mutation_without_a_phase_deadline_by_default(self, source_only_mutation_run):
+    def test_runs_mutation_with_a_300_second_phase_deadline_by_default(self, source_only_mutation_run, monkeypatch):
+        start = 100.0
+        monkeypatch.setattr(mutation_run, "time", SimpleNamespace(monotonic=lambda: start))
         code, measure, _ = source_only_mutation_run("--source-only", "--mutation")
 
         assert code == 0
-        assert measure.options["budget"].seconds is None
-        assert measure.deadline == float("inf")
+        assert measure.options["budget"].seconds == 300
+        assert measure.deadline == start + 300
 
     def test_uses_the_configured_deadline_when_the_default_is_enabled(self, source_only_mutation_run, monkeypatch):
         start = 100.0

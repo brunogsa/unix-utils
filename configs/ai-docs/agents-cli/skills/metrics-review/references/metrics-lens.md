@@ -68,8 +68,8 @@ Run the renderer only when numeric measurements exist. Exit 2 fails the render. 
   - Judge whether a failure would still name one behavior. Cite the test name and the unrelated assertions.
 
 - `mutation` (soft): follow [metrics candidates](metrics-candidates.md) for surviving mutants.
-  - The configured 300-second default budget is disabled pending review.
-  - With `--mutation-budget`, admit files whose test time times mutant count fits the remaining budget.
+  - The shared budget defaults to 300 seconds and can be overridden with `--mutation-budget`.
+  - Admit files whose test time times mutant count fits the remaining budget.
   - A `mutation: not run, estimate N min` record is a failing finding citing that estimate, never a dismissal.
 
 - Dismiss a measured record with the evidence that made the proposed action unnecessary. Propose any change to a declared limit or opt-out for the human to decide.

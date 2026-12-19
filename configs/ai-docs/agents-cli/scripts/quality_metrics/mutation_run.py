@@ -18,7 +18,7 @@ from quality_metrics.mutation_budget import MutationBudget
 from quality_metrics.static_run import CONFIG_NAMES
 
 BUDGET_SECONDS = 300
-MUTATION_TIMEOUT_ENABLED = False
+MUTATION_TIMEOUT_ENABLED = True
 DEFAULT_BUDGET_SECONDS = BUDGET_SECONDS if MUTATION_TIMEOUT_ENABLED else None
 MUTATION_METRIC = "mutation"
 PYTHON_LANGUAGES = ("python",)
