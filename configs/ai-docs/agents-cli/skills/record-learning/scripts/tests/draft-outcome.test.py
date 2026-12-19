@@ -1,6 +1,7 @@
 import importlib.util
 import io
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -122,7 +123,7 @@ def test_invalid_invocation_explains_how_to_correct_input(draft_command, capsys,
         draft_command(action, data)
     assert error.value.code == 1
     output = capsys.readouterr()
-    assert diagnostic in output.err
+    assert re.search(r"\b" + re.escape(diagnostic) + r"\b", output.err)
     assert output.out == ""
 
 

@@ -22,6 +22,7 @@ def mutmut_results(monkeypatch):
         data.exit_code_by_key = {
             "shop.checkout.x_total__mutmut_1": 0,
             "shop.checkout.x_total__mutmut_2": None,
+            "shop.checkout.x_total__mutmut_tag__mutmut_1": None,
             "shop.checkout.x_tax__mutmut_1": 0,
         }
 
@@ -76,6 +77,18 @@ def test_readback_reports_native_ids_after_excluding_previously_handled_mutants(
     assert [json.loads(line) for line in capsys.readouterr().out.splitlines()] == [
         ["x_total", "not checked", None, "shop.checkout.x_total__mutmut_2"],
         ["x_total", None, None],
+    ]
+
+
+def test_readback_attributes_each_saved_mutation_to_its_full_function_name(mutmut_results, capsys):
+    main("shop/checkout.py", ["x_total", "x_total__mutmut_tag"], [], include_ids=True)
+
+    assert [json.loads(line) for line in capsys.readouterr().out.splitlines()] == [
+        ["x_total", "survived", None, "shop.checkout.x_total__mutmut_1"],
+        ["x_total", "not checked", None, "shop.checkout.x_total__mutmut_2"],
+        ["x_total", None, None],
+        ["x_total__mutmut_tag", "not checked", None, "shop.checkout.x_total__mutmut_tag__mutmut_1"],
+        ["x_total__mutmut_tag", None, None],
     ]
 
 

@@ -39,6 +39,10 @@ def test_malformed_utc_suffix_cannot_date_a_transcript(entries):
     assert entries.get_run_start([{"timestamp": "2026-11-16T14:18:55XXZXX"}]) is None
 
 
+def test_utc_timestamp_alone_dates_a_transcript(entries):
+    assert entries.get_run_start([{"timestamp": "2026-11-16T14:18:55Z"}]) == FINISHED.timestamp()
+
+
 def test_evidence_written_when_the_transcript_started_is_current(entries, tmp_path):
     evidence = tmp_path / "evidence.md"
     evidence.touch()

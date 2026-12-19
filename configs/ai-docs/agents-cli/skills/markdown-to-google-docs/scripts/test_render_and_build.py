@@ -248,8 +248,8 @@ class MainPipelineTest(unittest.TestCase):
 
         self.assertEqual(raised.exception.code, 0)
         help_text = " ".join(stdout.getvalue().lower().split())
-        self.assertIn("replacing the bundled python filters", help_text)
-        self.assertIn("repeat to run several in order", help_text)
+        self.assertRegex(help_text, r"\bpandoc lua filter replacing the bundled python filters\b")
+        self.assertRegex(help_text, r"\brepeat to run several in order\b")
 
     def test_runs_pandoc_once_with_the_bundled_house_style_when_no_style_flag_is_given(self):
         self.run_main()

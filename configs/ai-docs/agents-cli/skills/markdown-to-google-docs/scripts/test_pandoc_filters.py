@@ -235,7 +235,9 @@ class TableBulletsTest(unittest.TestCase):
         with self.assertRaises(SystemExit) as raised:
             filtered_json(merged, tablebullets.main)
 
-        self.assertIn("merged cells", str(raised.exception.code))
+        message = " ".join(str(raised.exception.code).lower().split())
+        self.assertRegex(message, r"\ba table has merged cells; split them\b")
+        self.assertRegex(message, r"\bcell becomes one labelled bullet\b")
 
     def test_rejects_a_cell_spanning_two_columns(self):
         merged = (

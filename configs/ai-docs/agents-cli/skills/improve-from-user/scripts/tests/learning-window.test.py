@@ -13,6 +13,7 @@ import importlib
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -372,6 +373,22 @@ def test_should_run_unclamped_and_fail_completeness_for_the_span_not_covered_whe
     assert window["unread_span_days"] == 12
     assert "12 days" in window["failure"]
     assert "older than the oldest transcript" in window["failure"]
+
+
+def test_window_reports_a_copyable_transcript_location_and_uncovered_span(tmp_path):
+    store = tmp_path / "store"
+    append(store, 1, NOW - timedelta(days=2))
+    transcript = transcript_aged(tmp_path, 33)
+    transcript.write_text('{"type": "user"}\n{"type": "us')
+    stamp = (NOW - timedelta(days=33)).timestamp()
+    os.utime(transcript, (stamp, stamp))
+
+    window = learning_window.read_window(store, weeks=45 / 7, now=NOW, transcripts=[transcript])
+
+    assert window["complete"] is False
+    assert window["unread_span_days"] == 12
+    assert re.search(re.escape(f"{transcript}:2") + r"(?!\w)", window["failure"])
+    assert "12 days of the window are older than the oldest transcript" in window["failure"]
 
 
 @pytest.mark.parametrize("window_days, oldest_days_old, unread_days", [

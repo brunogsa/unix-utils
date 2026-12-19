@@ -285,6 +285,36 @@ def test_collects_only_coverage_from_the_pinned_workflow_run(monkeypatch, tmp_pa
     ]
 
 
+def test_recollecting_pinned_coverage_preserves_previously_saved_manifest_paths(monkeypatch, tmp_path):
+    reports = {
+        "core/lcov.info": "SF:src/core.ts\nDA:1,1\nend_of_record\n",
+        "web/lcov.info": "SF:src/web.ts\nDA:4,2\nend_of_record\n",
+    }
+    archive = io.BytesIO()
+    previous = []
+    with ZipFile(archive, mode="w") as zipped:
+        for index, (member, contents) in enumerate(reports.items(), 1):
+            zipped.writestr(member, contents)
+            path = tmp_path / f"{HEAD}-run-11-artifact-31-{index}.lcov"
+            path.write_text(contents)
+            previous.append({"member": member, "path": str(path)})
+    previous_manifest = tmp_path / "previous-ci.json"
+    previous_manifest.write_text(json.dumps({"coverage_reports": previous}))
+
+    def download(endpoint, destination):
+        assert endpoint == f"{ROOT}/actions/artifacts/31/zip"
+        destination.write_bytes(archive.getvalue())
+
+    monkeypatch.setattr(CI_EVIDENCE, "download_zip", download)
+    run = {"id": 11, "path": ".github/workflows/unit.yml"}
+    artifact = {"id": 31, "name": "coverage"}
+    first = CI_EVIDENCE.download_coverage(ROOT, HEAD, run, artifact, tmp_path)
+    second = CI_EVIDENCE.download_coverage(ROOT, HEAD, run, artifact, tmp_path)
+
+    for receipt in (json.loads(previous_manifest.read_text())["coverage_reports"], first, second):
+        assert {row["member"]: Path(row["path"]).read_text() for row in receipt} == reports
+
+
 @pytest.mark.parametrize("size", [1, CI_EVIDENCE.MAX_COVERAGE_BYTES])
 def test_accepts_coverage_artifact_size_at_each_limit(size):
     CI_EVIDENCE.validate_coverage_artifact({"id": 31, "size_in_bytes": size})
