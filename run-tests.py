@@ -16,6 +16,7 @@ EXIT_STATUS_BY_STOP_SIGNAL = {signal.SIGINT: 130, signal.SIGTERM: 143}
 PYTEST_COMMAND = ["pytest", "--continue-on-collection-errors"]
 PYTEST_FLAGS_SEPARATOR = "--"
 PYTEST_SELECTION_FLAGS = ("-k", "-m")
+PYTEST_EXCLUSION_FLAGS = ("--ignore", "--ignore-glob", "--deselect", "--lf", "--last-failed")
 FULL_SUITE_LIMIT_SECONDS = 120
 
 PYTEST_SUMMARY_LINE = re.compile(
@@ -179,7 +180,19 @@ def split_pytest_flags(args):
 
 
 def is_full_suite(named_paths, pytest_flags):
-    return not named_paths and not any(flag.startswith(PYTEST_SELECTION_FLAGS) for flag in pytest_flags)
+    if named_paths:
+        return False
+    expressions = {}
+    arguments = iter(pytest_flags)
+    for flag in arguments:
+        if flag == PYTEST_FLAGS_SEPARATOR:
+            break
+        if flag.partition("=")[0] in PYTEST_EXCLUSION_FLAGS:
+            return False
+        if flag.startswith(PYTEST_SELECTION_FLAGS):
+            option, value = flag[:2], flag[2:]
+            expressions[option] = value.removeprefix("=") if value else next(arguments, "")
+    return not any(value.strip() for value in expressions.values())
 
 
 def report_pytest(passed, log):
