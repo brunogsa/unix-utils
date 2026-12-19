@@ -1,6 +1,6 @@
 ---
 name: issue-tracker
-description: Read, create, update, or comment on issues in a named tracker (Linear, Jira, or GitHub Issues). Use for issue or ticket requests, pasted issue URLs, or GitHub Projects v2 requests such as adding an issue to a project board.
+description: Read, create, update, comment on or link issues in a named tracker (Linear, Jira, or GitHub Issues). Use for issue or ticket requests, pasted issue URLs, listing teams, projects, milestones or labels, blocked-by links, project descriptions, or GitHub Projects v2 requests such as adding an issue to a board.
 ---
 
 # Issue tracker
