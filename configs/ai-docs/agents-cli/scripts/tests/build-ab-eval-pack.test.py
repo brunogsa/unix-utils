@@ -3,7 +3,7 @@ implement runs of one spec - one top-down, one bottom-up - into
 blind X/Y folders for a fresh-context judge, plus a private
 key.json.
 
-Each test builds a small git repo under tmp_path with a base
+Each test receives its own git repo under tmp_path with a base
 commit and one branch per mode, then runs the script in a
 subprocess whose environment is an explicit allowlist, so the
 caller's git config and credentials never reach it.
@@ -13,6 +13,7 @@ Usage:
 """
 
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -49,9 +50,11 @@ def write_files_on_branch(repo, environment, branch, files_by_path):
     run_git(repo, environment, "checkout", "-q", "main")
 
 
-@pytest.fixture
-def repo(tmp_path, environment):
-    path = tmp_path / "repo"
+@pytest.fixture(scope="module")
+def repo_template(tmp_path_factory):
+    template_root = tmp_path_factory.mktemp("ab-eval-pack-template")
+    environment = ab_eval_test_support.private_git_environment(template_root)
+    path = template_root / "repo"
     path.mkdir()
     run_git(path, environment, "init", "-q", "-b", "main")
     (path / "README.md").write_text("widget service\n")
@@ -67,6 +70,13 @@ def repo(tmp_path, environment):
         "src/export.test.js": "test('streams the file', () => {});\n",
         "plan_widget-export.md": "# Plan\n\ntdd-mode: bottom-up\n",
     })
+    return path
+
+
+@pytest.fixture
+def repo(tmp_path, repo_template):
+    path = tmp_path / "repo"
+    shutil.copytree(repo_template, path)
     return path
 
 

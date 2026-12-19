@@ -17,8 +17,7 @@ def environment(tmp_path):
     return _private_process_environment(tmp_path)
 
 
-@pytest.fixture
-def git_environment(tmp_path):
+def private_git_environment(tmp_path):
     return {
         **_private_process_environment(tmp_path),
         "GIT_CONFIG_NOSYSTEM": "1",
@@ -27,3 +26,8 @@ def git_environment(tmp_path):
         "GIT_COMMITTER_NAME": "Ana Souza",
         "GIT_COMMITTER_EMAIL": "ana.souza@example.com",
     }
+
+
+@pytest.fixture
+def git_environment(tmp_path):
+    return private_git_environment(tmp_path)
