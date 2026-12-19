@@ -10,7 +10,7 @@ This record explains, with method and numbers, why the consistency check dropped
 
 To test that vote, we planted contradictions in an isolated copy of the repo and ran the check on it. The vote found 48% of them and filtered out no subjective findings, while the union, every finding any sample filed, found 76%. So the check now keeps the union, and in unattended runs one fresh AI judge, not a human, rules on each finding.
 
-Most misses came from samples that skipped the file holding one side of a contradiction, so agreement measured how much reads overlapped, not whether a finding was true. A third round made each sample list every file it read in full, and this read receipt caught 3 partial reads.
+The 3 samples of a shard got one skill's file list, but each read a different subset, often skipping one side of a contradiction. So agreement measured read overlap, not truth. A third round made each sample list every file it read in full, and this read receipt caught 3 partial reads.
 
 Yet the union found no more defects: 15 of 24 chances to find a planted defect, against 18 before, and samples that read every file still missed 4 planted defects. Full reads fix coverage, not detection. Still open: the receipt is self-reported, and checking it against the files each sample actually opened would make it tamper-proof, but only in Claude Code.
 
@@ -114,6 +114,21 @@ Decision: drop the vote. It fails the rule on recall alone, keeping 63% of REAL 
 
 The cause: most misses came from samples that never read the file holding one side of the contradiction. Agreement between samples therefore measured how much their reads overlapped, not whether a finding was true.
 
+Same shard does not mean same reads. Each orchestrator handed its 3 samples one identical file list, but nothing forced a sample to open every file, so each read its own subset:
+
+| Round | Shard | What the samples read |
+|---|---|---|
+| 1 | create-pr | Samples 2 and 3 never opened `references/post-push-changes.md`, so S11 got 1 vote of 3 |
+| 1 | claude-md | No sample read AGENTS.md, its only file, in full |
+| 2 | create-pr | One sample read 12 of 48 files, claiming all |
+| 2 | implement | One sample skipped every script and test |
+| 3 | implement | First try: 18 and 43 of 86 files; 86 of 86 on retry |
+| 3 | quality-gate | An orchestrator forwarded only 40 of 58 files |
+
+Consensus may still be useful, but this eval did not test it fairly. The vote was measured only in round 2, where reads were partial; round 3 forced full reads but scored the union alone.
+
+Round 3 also shows full reads are not enough: in create-pr s1 every sample read all 48 files and still missed S3, S4 and S11. Whether a vote over samples that all read every file filters subjective findings is the open question.
+
 Replacement: keep 3 samples per shard and report the union of their findings. In `--auto` mode, one fresh judge then rules on each finding, and the main session applies the accepted ones.
 
 The read receipt fixes coverage, not recall. Samples that read every file still missed defects, so missed defects are not only a reading problem. The drop of 3 run chances from round 2 to round 3 (12 points) cannot be told apart from noise at 24 chances.
@@ -136,7 +151,9 @@ The read receipt fixes coverage, not recall. Samples that read every file still 
 - Cross-check each sample's `[READ]` lines against the Read calls in its transcript, so the receipt cannot be retyped. Owner: harness maintainer.
   - This works in Claude Code only, since Codex keeps no comparable transcript.
 
-- Exclude `usage-history` JSON data from consistency shards, the reason `usage-audit` was skipped above. Owner: harness maintainer.
+- Re-measure the 2/3 vote on round-3 style runs, where the read receipt forces every sample to read every file, to test consensus without the partial-read confound. Owner: harness maintainer.
+
+- Done: commit `74afd6522` drops `.json` data from shards, so `usage-audit` fell from 249 files to 76.
 
 ## Appendix (optional reading)
 
