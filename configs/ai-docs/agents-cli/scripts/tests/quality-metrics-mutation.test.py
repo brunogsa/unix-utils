@@ -115,9 +115,14 @@ class TestRunUntil:
         assert result.killed
         assert process_is_gone(int(pid_file.read_text()))
 
-    def test_reports_the_exit_code_and_output_of_a_command_that_finishes_in_time(self, tmp_path):
-        result = run_until(["sh", "-c", "echo done; exit 3"], time.monotonic() + 30, tmp_path, None)
+    @pytest.mark.parametrize("seconds", [30, float("inf")], ids=["finite-deadline", "no-deadline"])
+    def test_reports_the_exit_code_and_output_of_a_command_that_finishes_in_time(self, tmp_path, seconds):
+        try:
+            result = run_until(["sh", "-c", "echo done; exit 3"], time.monotonic() + seconds, tmp_path, None)
+        except OverflowError as error:
+            result = error
 
+        assert isinstance(result, DeadlineResult), f"Expected completed command results, got {result!r}"
         assert not result.killed
         assert result.returncode == 3
         assert result.stdout == "done\n"
@@ -396,6 +401,19 @@ class TestStrykerInJestWorkspace:
 
 
 class TestStrykerJestConfigOverride:
+    def test_uses_strykers_intrinsic_dry_run_timeout_without_a_phase_budget(self, tmp_path):
+        try:
+            config = stryker_config(
+                path="src/price.js", ranges=[(2, 3)],
+                jest_options=jest_runner_options(tests=["/repo/src/price.test.js"], config_file="jest.config.js"),
+                report_path=tmp_path / "r.json", minutes_left=float("inf"),
+            )
+        except OverflowError as error:
+            config = error
+
+        assert isinstance(config, dict), f"Expected Stryker configuration, got {config!r}"
+        assert "dryRunTimeoutMinutes" not in config
+
     # jest 29 refuses testMatch beside a configured testRegex
     # ("cannot be used together", jest-config's
     # build/normalize.js), and a monorepo root config often
@@ -711,6 +729,24 @@ class TestMutationBudget:
         )
 
         assert calls == []
+
+    def test_runs_a_stryker_batch_estimated_over_five_minutes_when_no_budget_is_set(self):
+        calls = []
+
+        try:
+            result = measure_javascript_mutation(
+                Path("/tree"), {"src/cart.ts": [(4, 9)]}, float("inf"),
+                run_batch=recording_batch(calls),
+                budget=MutationBudget(None, estimates_by_path({"src/cart.ts": (4.2, 120)})),
+            )
+        except TypeError as error:
+            result = error
+
+        assert isinstance(result, dict), f"Expected Stryker mutation results, got {result!r}"
+        assert calls == ["src/cart.ts"]
+        assert result["mutation_summary"] == {"killed": 3, "survived": 0, "not_run_ranges": 0}
+        [estimate] = result["mutation_estimates"]
+        assert (estimate["budget_seconds"], estimate["estimate_seconds"], estimate["ran"]) == (None, 504.0, True)
 
     def test_records_a_failing_not_run_finding_quoting_the_estimate_when_it_exceeds_the_budget(self):
         result = measure_javascript_mutation(

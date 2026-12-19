@@ -465,6 +465,13 @@ def source_only_mutation_run(tmp_path, monkeypatch, capsys):
 
 
 class TestMutationOnTheCommandLine:
+    def test_runs_mutation_without_a_phase_deadline_by_default(self, source_only_mutation_run):
+        code, measure, _ = source_only_mutation_run("--source-only", "--mutation")
+
+        assert code == 0
+        assert measure.options["budget"].seconds is None
+        assert measure.deadline == float("inf")
+
     def test_mutates_changed_source_lines_without_mutating_added_symbolic_links(self, source_only_mutation_run):
         code, measure, _ = source_only_mutation_run("--source-only", "--mutation", alias_name="cart_alias.py")
 

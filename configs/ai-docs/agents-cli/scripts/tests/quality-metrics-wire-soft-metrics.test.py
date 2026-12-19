@@ -179,7 +179,7 @@ class FakeMeasurers:
 
 
 class TestDiffWithMutation:
-    def run_diff(self, tmp_path, monkeypatch, capsys, fakes):
+    def run_diff(self, tmp_path, monkeypatch, capsys, fakes, *options):
         monkeypatch.setattr(mutation, "measure_javascript_mutation", fakes.javascript)
         monkeypatch.setattr(mutation_python, "measure_python_mutation", fakes.python)
         repo = make_repo(tmp_path, {"cart.py": LIVE_MODULE, "cart.js": CART_JS})
@@ -191,7 +191,7 @@ class TestDiffWithMutation:
         declaration = write_declaration(tmp_path, MUTATION_DECLARATION)
         started = time.monotonic()
         code = load_measure_script().main(
-            ["--diff", f"{base}...HEAD", "--mutation", "--declaration", str(declaration)]
+            ["--diff", f"{base}...HEAD", "--mutation", "--declaration", str(declaration), *options]
         )
         return code, json.loads(capsys.readouterr().out), repo, started
 
@@ -220,7 +220,9 @@ class TestDiffWithMutation:
     ):
         fakes = FakeMeasurers()
 
-        _code, _report, _repo, started = self.run_diff(tmp_path, monkeypatch, capsys, fakes)
+        _code, _report, _repo, started = self.run_diff(
+            tmp_path, monkeypatch, capsys, fakes, "--mutation-budget", str(BUDGET_SECONDS),
+        )
 
         js_tree, js_changed, js_deadline = fakes.calls["js"]
         python_tree, python_changed, python_deadline = fakes.calls["python"]

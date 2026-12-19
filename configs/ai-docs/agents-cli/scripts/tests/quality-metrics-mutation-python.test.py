@@ -1072,15 +1072,16 @@ def native_mutation_budget(tmp_path, monkeypatch):
             return mutation_result or DeadlineResult(killed=False, returncode=0)
 
         def read(*args):
-            assert seconds > 0, "an expired budget should leave readback unstarted"
+            assert seconds is None or seconds > 0, "an expired budget should leave readback unstarted"
             if callable(readback):
                 return readback(*args)
             return readback or no_mutmut_read(*args)
 
         if changed is None:
             changed = {"checkout/price.py": [(3, 3)]}
+        deadline = float("inf") if seconds is None else 100 + seconds
         return measure_python_mutation(
-            tmp_path, changed, 100 + seconds,
+            tmp_path, changed, deadline,
             MutmutTools(run=run, clock=clock.monotonic, read=read),
             budget=MutationBudget(seconds, None),
         )
@@ -1212,7 +1213,8 @@ class TestNativeMutmutBudget:
         assert result["mutation_summary"] == {"killed": 0, "survived": 0, "not_run_ranges": 0}
         assert result["mutation_estimates"] == result["asks"] == []
 
-    def test_dispatches_only_mutants_on_changed_lines_within_the_budget(self, native_mutation_budget):
+    @pytest.mark.parametrize("seconds", [6, None], ids=["finite-budget", "without-budget"])
+    def test_dispatches_only_mutants_on_changed_lines_within_the_budget(self, native_mutation_budget, seconds):
         root, measure, calls = native_mutation_budget
         (root / "price.py").write_text("DEFAULT_THRESHOLD = 100\n\n" + PRICE_SOURCE)
         forecast = discount_forecast_result([
@@ -1226,11 +1228,16 @@ class TestNativeMutmutBudget:
             assert json.loads(command[script + 3]) == []
             return discount_readback([("price.x_discount__mutmut_1", "killed", "        return total + 10")])
 
-        result = measure(6, forecast, read_with_forecast_locations, changed={"checkout/price.py": [(5, 5)]})
+        try:
+            result = measure(seconds, forecast, read_with_forecast_locations, changed={"checkout/price.py": [(5, 5)]})
+        except TypeError as error:
+            result = error
 
+        assert isinstance(result, dict), f"Expected native mutation results, got {result!r}"
         assert len(result["mutation_estimates"]) == 1
         [estimate] = result["mutation_estimates"]
         assert (estimate["mutants"], estimate["estimate_seconds"], estimate["ran"]) == (1, 4.0, True)
+        assert estimate["budget_seconds"] == seconds
         assert len(calls) == 2
         assert calls[1][0] == ["mutmut", "run", "price.x_discount__mutmut_1"]
         assert result["mutation_summary"] == {"killed": 1, "survived": 0, "not_run_ranges": 0}
