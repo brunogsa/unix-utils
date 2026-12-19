@@ -13,6 +13,7 @@ script's own reference sweep never rewrites this file.
 
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -77,21 +78,9 @@ def make_repo(tmp_path):
     return repo
 
 
-def make_stub(tmp_path, text=STUB_INSTALL):
-    stub = tmp_path / "stub-install.sh"
-    stub.write_text(text, encoding="utf-8")
-    stub.chmod(0o755)
-    return stub
-
-
-def make_fake_ps(tmp_path, listing):
-    """A command that prints a fixed process list."""
-    (tmp_path / "ps-listing.txt").write_text(listing, encoding="utf-8")
-    fake = tmp_path / "fake-ps.sh"
-    fake.write_text(
-        f'#!/bin/sh\ncat "{tmp_path / "ps-listing.txt"}"\n', encoding="utf-8")
-    fake.chmod(0o755)
-    return fake
+def shell_command(script, text):
+    script.write_text(text, encoding="utf-8")
+    return shlex.join(["/bin/sh", str(script)])
 
 
 def run_rename(repo, tmp_path, install_text=STUB_INSTALL,
@@ -99,12 +88,13 @@ def run_rename(repo, tmp_path, install_text=STUB_INSTALL,
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
     if ps_cmd is None:
-        ps_cmd = str(make_fake_ps(tmp_path, process_list))
+        ps_cmd = shell_command(tmp_path / "fake-ps.sh", 'printf "%s" "$PROCESS_LIST"\n')
+    install_cmd = shell_command(tmp_path / "stub-install.sh", install_text)
     result = subprocess.run(
         [sys.executable, str(repo / SCRIPT_RELATIVE),
-         "--install-cmd", str(make_stub(tmp_path, install_text)),
+         "--install-cmd", install_cmd,
          "--ps-cmd", ps_cmd],
         cwd=repo, capture_output=True, text=True,
-        env={**os.environ, **GIT_ENV, "HOME": str(home)},
+        env={**os.environ, **GIT_ENV, "HOME": str(home), "PROCESS_LIST": process_list},
     )
     return result, home
