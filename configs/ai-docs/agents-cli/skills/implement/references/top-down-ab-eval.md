@@ -10,6 +10,18 @@ The chain runs `tdd-test-writer`, `tdd-red-verifier`, then `tdd-green-coder`.
 
 Fix the decision rule, pair seeds, and answer keys before the first run so results cannot influence them.
 
+## Execution isolation
+
+Before fixture setup, provision a disposable isolated VM or sandbox with no access to the host home, writable host mounts, or host control sockets.
+
+Use normal permission checks throughout. Never enable bypass permissions.
+
+Resolve every path in this protocol, including `~`, inside that environment. Git clones separate repository state, and changing `HOME` changes path defaults. Neither restricts filesystem access.
+
+Use only harmless shell-expansion test payloads, even if the code executes them by mistake. For example, pass the literal text `$(printf eval-marker)` to test command substitution.
+
+Verify the isolation and permission settings before setup and stop if any requirement cannot be confirmed.
+
 ## Decision rule
 
 Four quality measures decide the outcome:
@@ -118,7 +130,9 @@ git -C ~/ab-eval/<fixture>/<mode>-run<k> switch -c ab/<fixture>/<mode>/run<k> <b
 cp <plan for mode> <spec> ~/ab-eval/<fixture>/<mode>-run<k>/
 ```
 
-Then start a fresh `claude` session in that clone, run `/implement plan_<slug>.md`, and write the session id into the eval log. Implement pushes to the bare `origin.git`, never to the real remote.
+Before launching each session, verify [execution isolation](#execution-isolation) again and stop if it cannot be confirmed.
+
+Then start a fresh `claude` session in that clone with normal permission checks, run `/implement plan_<slug>.md`, and write the session id into the eval log. Implement pushes to the bare `origin.git`, never to the real remote.
 
 A fresh clone isolates each run better than a worktree: no run can see another run's branches, stashes or local config.
 
