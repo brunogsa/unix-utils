@@ -210,3 +210,10 @@ def test_should_reject_hud_progress_against_the_full_context_window(offline_hud_
 
     assert failure.type is AssertionError
     assert "18.1" in str(failure.value)
+
+
+def test_should_reject_hud_progress_more_than_one_percentage_point_from_expected(offline_hud_probe):
+    with pytest.raises(AssertionError) as failure:
+        offline_hud_probe(False, "off", displayed_progress=20)
+
+    assert "18.1" in str(failure.value)
