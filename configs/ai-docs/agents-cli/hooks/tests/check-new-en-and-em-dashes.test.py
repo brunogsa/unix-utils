@@ -24,7 +24,10 @@ HOOK = Path(__file__).resolve().parent.parent / "check-new-en-and-em-dashes.py"
 EM = "\u2014"
 EN = "\u2013"
 SLACK_SEND = "mcp__claude_ai_Slack__slack_send_message"
-LINEAR_SAVE = "mcp__plugin_linear_linear__save_issue"
+LINEAR_CREATE_ISSUE = "mcp__plugin_linear_linear__CreateIssue"
+LINEAR_POST_COMMENT = "mcp__plugin_linear_linear__PostComment"
+LINEAR_UPDATE_PROJECT = "mcp__plugin_linear_linear__UpdateProject"
+LINEAR_LIST_ISSUES = "mcp__plugin_linear_linear__ListIssues"
 
 
 def run_hook(payload=None, raw=None):
@@ -240,9 +243,55 @@ class OutgoingMessageToolTestCase(DashGuardTestCase):
             "tool_input": {"channel_id": "C0123ABCD", "message": "Deploy done - all green"},
         })
 
+    def test_should_deny_a_linear_issue_whose_description_holds_a_dash(self):
+        self.assert_denied({
+            "tool_name": LINEAR_CREATE_ISSUE,
+            "tool_input": {"team": "ENG", "title": "Fix login",
+                           "description": f"Login fails {EM} users see a blank page"},
+        })
+
+    def test_should_deny_a_linear_comment_whose_body_holds_a_dash(self):
+        self.assert_denied({
+            "tool_name": LINEAR_POST_COMMENT,
+            "tool_input": {"issue": "ENG-412", "body": f"Deployed to staging {EM} please retest"},
+        })
+
+    def test_should_deny_a_linear_project_update_whose_description_holds_a_dash(self):
+        self.assert_denied({
+            "tool_name": LINEAR_UPDATE_PROJECT,
+            "tool_input": {"id": "proj-checkout-revamp", "name": "Checkout revamp",
+                           "description": f"Q3 goal {EM} faster checkout"},
+        })
+
+    def test_should_deny_a_linear_project_update_whose_content_patch_holds_a_dash(self):
+        self.assert_denied({
+            "tool_name": LINEAR_UPDATE_PROJECT,
+            "tool_input": {"id": "proj-checkout-revamp",
+                           "content": [{"type": "patch", "value": f"Scope {EM} card payments only"}]},
+        })
+
+    def test_should_allow_linear_issue_comment_and_project_writes_without_a_dash(self):
+        calls = [
+            (LINEAR_CREATE_ISSUE, {"team": "ENG", "title": "Fix login",
+                                   "description": "Login fails - users see a blank page"}),
+            (LINEAR_POST_COMMENT, {"issue": "ENG-412", "body": "Deployed to staging - please retest"}),
+            (LINEAR_UPDATE_PROJECT, {"id": "proj-checkout-revamp",
+                                     "description": "Q3 goal - faster checkout",
+                                     "content": [{"type": "replace", "value": "Card payments only"}]}),
+        ]
+        for tool_name, tool_input in calls:
+            with self.subTest(tool_name=tool_name):
+                self.assert_allowed({"tool_name": tool_name, "tool_input": tool_input})
+
+    def test_should_not_check_a_linear_read_tool_even_when_its_query_holds_a_dash(self):
+        self.assert_allowed({
+            "tool_name": LINEAR_LIST_ISSUES,
+            "tool_input": {"query": f"login {EM} blank page"},
+        })
+
     def test_should_deny_a_dash_nested_inside_a_linear_payload(self):
         reason = self.assert_denied({
-            "tool_name": LINEAR_SAVE,
+            "tool_name": LINEAR_CREATE_ISSUE,
             "tool_input": {"title": "Fix login", "labels": ["bug"],
                            "extra": {"steps": ["open page", f"click {EN} submit"]}},
         })
@@ -250,7 +299,7 @@ class OutgoingMessageToolTestCase(DashGuardTestCase):
 
     def test_should_ignore_dashes_in_non_string_values_and_dict_keys(self):
         self.assert_allowed({
-            "tool_name": LINEAR_SAVE,
+            "tool_name": LINEAR_CREATE_ISSUE,
             "tool_input": {"priority": 2, "title": "Fix login", "archived": False},
         })
 
