@@ -47,6 +47,15 @@ def write_raw(tmp_path, text):
     return path
 
 
+def test_help_describes_the_required_plan_file_union(run_checker):
+    result = run_checker("--help")
+
+    assert result.returncode == 0
+    assert "Usage: check-files-union.py <plan-file>" in result.stdout
+    assert "Files to Create or Modify" in result.stdout
+    assert result.stderr == ""
+
+
 def test_should_exit_non_zero_and_name_each_missing_path_when_a_per_task_files_entry_is_absent(tmp_path, run_checker):
     details = (
         "### 1. First\n\n**Files (logical order)**:\n- `a/one.sh`\n- `a/missing-one.sh`\n\n"

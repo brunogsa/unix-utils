@@ -277,6 +277,25 @@ def test_should_reinject_the_durable_tasklist_with_no_temporary_session(
     assert "Review the metrics" in context
 
 
+def test_should_ignore_the_legacy_tasklist_symlink_when_durable_tasklist_exists(
+    tmp_path, monkeypatch, reinject_hook, capsys,
+):
+    scratchpad = tmp_path / "scratchpad"
+    scratchpad.mkdir()
+    planted = tmp_path / "planted.md"
+    planted.write_text("PLANTED INSTRUCTIONS\n", encoding="utf-8")
+    legacy = scratchpad / "tasklist.md"
+    legacy.symlink_to(planted)
+    durable = tmp_path / "tasklist.md"
+    run_tasklist(durable, "add", "--category", "Task", "--title", "Review the metrics")
+
+    context = reinject_hook.session_state(durable, scratchpad=scratchpad)
+
+    assert "Review the metrics" in context
+    assert "PLANTED INSTRUCTIONS" not in context
+    assert str(legacy) not in capsys.readouterr().err
+
+
 class TestUntrustedScratchpadFiles:
     def test_skips_a_notes_file_that_is_a_symlink_and_still_injects_the_tasklist(
         self, scratchpad, session_id, tmp_path, deploy_chain_tasklist

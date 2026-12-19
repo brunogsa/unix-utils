@@ -1,5 +1,6 @@
 import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -262,6 +263,18 @@ def test_scanner_uses_its_typescript_install_when_the_input_has_an_incompatible_
 
     source = "const ready = true; // recorded\n"
     assert comment_slices(input_dir / "fixture.ts", source) == ["// recorded"]
+
+
+def test_scanner_request_identifies_formatter_install_location(monkeypatch, tmp_path, typescript):
+    formatter = tmp_path / "formatter" / "comment_format" / "typescript.py"
+    monkeypatch.setattr(typescript, "SCANNER_MODULE", formatter)
+
+    def run_scanner(command, **kwargs):
+        assert command[-1] == str(formatter)
+        return subprocess.CompletedProcess(command, 0, '[{"start":0,"end":10}]', "")
+
+    monkeypatch.setattr(subprocess, "run", run_scanner)
+    assert typescript.scan_typescript_comments("// example", "fixture.ts") == [(0, 10)]
 
 
 def test_missing_scanner_reports_the_target_and_install_command(local_node, monkeypatch, tmp_path, typescript):

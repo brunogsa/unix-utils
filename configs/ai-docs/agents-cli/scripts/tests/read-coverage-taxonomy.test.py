@@ -51,8 +51,10 @@ def test_prints_its_usage_on_help_without_the_taxonomy(tmp_path, capsys):
     command = tmp_path / "scripts" / COMMAND.name
     status = load_taxonomy_reader(command).main(["--help"])
 
-    first_line = capsys.readouterr().out.partition("\n")[0]
+    output = capsys.readouterr().out
+    first_line = output.partition("\n")[0]
     assert (status, first_line) == (0, "read-coverage-taxonomy.py - print the test-standards coverage taxonomy")
+    assert output.rstrip().endswith("any argument other than --help was given.")
 
 
 def test_rejects_any_other_argument_with_its_usage_line(capsys):

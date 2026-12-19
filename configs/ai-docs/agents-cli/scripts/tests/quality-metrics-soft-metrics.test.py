@@ -7,6 +7,7 @@ Usage:
 """
 
 import importlib
+import importlib.util
 import json
 import sys
 from pathlib import Path
@@ -19,7 +20,6 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_support import (
-    load_measure_script,
     load_script,
     make_repo,
     run_measure,
@@ -55,7 +55,10 @@ def over_limit_record(metric):
 
 
 def print_report_for(metric, capsys):
-    script = load_measure_script()
+    spec = importlib.util.spec_from_file_location("measure-quality-metrics", SCRIPTS_DIR / "measure-quality-metrics.py")
+    assert spec is not None and spec.loader is not None
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
     found = {
         "gate_input_violations": [],
         "not_applicable": [],

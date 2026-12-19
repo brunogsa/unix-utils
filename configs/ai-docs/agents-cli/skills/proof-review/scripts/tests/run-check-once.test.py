@@ -1,4 +1,5 @@
 import importlib.util
+import hashlib
 import json
 import os
 import subprocess
@@ -129,13 +130,19 @@ def test_should_require_fresh_proof_after_the_reviewed_commit_changes(checkout):
     assert (checkout / "invocations").read_text() == "ran\nran\n"
 
 
-def test_should_reproduce_a_red_check_once_at_its_merge_base(checkout, run_in_process):
+def test_should_reproduce_a_red_check_once_at_its_merge_base(checkout, run_in_process, monkeypatch):
+    monkeypatch.setenv("CHECK_FIXTURE", "environment fixture")
+    monkeypatch.setenv("_", "volatile launcher value")
+    environment = {key: value for key, value in os.environ.items() if key != "_"}
+    expected_hash = hashlib.sha256(json.dumps(environment, sort_keys=True, ensure_ascii=True).encode()).hexdigest()
     base_commit = git(checkout, "rev-parse", "HEAD")
     baseline = checkout.parent / "baseline"
     git(checkout, "worktree", "add", "--detach", str(baseline), base_commit)
     git(checkout, "-c", "user.name=Tester", "-c", "user.email=test@example.com",
         "commit", "--allow-empty", "--no-gpg-sign", "-m", "reviewed")
-    args = request(checkout, command=[*CHECK, "7"])
+    command = [*CHECK, "7"]
+    command[2] = "import os; print(os.getenv('CHECK_FIXTURE')); print('_' in os.environ); " + command[2]
+    args = request(checkout, command=command)
     command_index = args.index("--")
     args[command_index:command_index] = [
         "--base-cwd", str(baseline), "--base-commit", base_commit,
@@ -152,10 +159,33 @@ def test_should_reproduce_a_red_check_once_at_its_merge_base(checkout, run_in_pr
     assert baseline_receipt["identity"]["commit"] == base_commit
     assert baseline_receipt["identity"]["cwd"] == str(baseline.resolve())
     assert baseline_receipt["exit_code"] == reviewed_receipt["exit_code"] == 7
+    for receipt in (baseline_receipt, reviewed_receipt):
+        assert receipt["identity"]["environment_hash"] == expected_hash
+        assert "environment fixture\nFalse\n" in Path(receipt["log"]).read_text()
     assert baseline_reply["reused"] is False
     assert second_reply["baseline"] == {**baseline_reply, "reused": True}
     assert (checkout / "invocations").read_text() == "ran\n"
     assert (baseline / "invocations").read_text() == "ran\n"
+
+
+def test_refuses_to_reproduce_a_failed_check_in_an_unrelated_repository(checkout, run_in_process):
+    baseline = checkout.parent / "unrelated"
+    baseline.mkdir()
+    git(baseline, "init", "-q")
+    git(baseline, "-c", "user.name=Tester", "-c", "user.email=test@example.com",
+        "commit", "--allow-empty", "--no-gpg-sign", "-m", "unrelated baseline")
+    args = request(checkout, command=[*CHECK, "7"])
+    command_index = args.index("--")
+    args[command_index:command_index] = [
+        "--base-cwd", str(baseline), "--base-commit", git(baseline, "rev-parse", "HEAD"),
+    ]
+
+    result = run_in_process(args)
+
+    assert result.returncode == 7
+    reply, _ = read_receipt(result)
+    assert reply["baseline"] == {"problem": "Baseline checkout is from a different repository."}
+    assert not (baseline / "invocations").exists()
 
 
 def test_should_skip_baseline_reproduction_for_a_green_local_check(checkout):

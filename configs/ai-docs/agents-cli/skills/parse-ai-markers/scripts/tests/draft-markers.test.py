@@ -39,6 +39,12 @@ def test_should_ignore_added_html_code_and_lazy_quoted_text():
     assert [m["message"] for m in parse("", edits)["markers"]] == ["real"]
 
 
+def test_ignores_marker_on_a_line_containing_an_html_comment():
+    result = parse("", "AI: hidden <!-- example -->")
+
+    assert result == {"markers": [], "errors": []}
+
+
 def test_should_resume_parsing_after_a_single_line_html_quote():
     edits = "<BLOCKQUOTE>quoted transcript</BLOCKQUOTE>\nAI!: revise conclusion"
 

@@ -18,6 +18,15 @@ TRACE_TAC = importlib.util.module_from_spec(SCRIPT_SPEC)
 TRACE_TAC.__file__ = str(CLI_SCRIPT)
 SCRIPT_SPEC.loader.exec_module(TRACE_TAC)
 
+
+def test_help_describes_tracing_criteria_to_task_breakdown(capsys):
+    assert TRACE_TAC.main(["--help"]) == 0
+
+    captured = capsys.readouterr()
+    assert "trace each Testable Acceptance Criterion" in captured.out
+    assert "Task Breakdown" in captured.out
+    assert captured.err == ""
+
 SPEC = """# Spec: Widget export
 
 ## Acceptance criteria
