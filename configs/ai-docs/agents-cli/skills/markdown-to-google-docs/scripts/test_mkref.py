@@ -20,11 +20,13 @@ import zipfile
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
+from xml.etree import ElementTree
 
 SCRIPTS = Path(__file__).resolve().parent
 SCRIPT = SCRIPTS / "mkref.py"
 sys.path.insert(0, str(SCRIPTS))
 mkref = importlib.import_module("mkref")
+WORD = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
 
 def default_reference(path):
@@ -84,6 +86,52 @@ class MkrefTest(unittest.TestCase):
 
         document = read_part(self.output, "word/document.xml")
         self.assertIn('w:top="1080"', document)
+
+    def heading_style(self, style_id):
+        styles = ElementTree.fromstring(read_part(self.output, "word/styles.xml"))
+        style = styles.find(f"{WORD}style[@{WORD}styleId='{style_id}']")
+        assert style is not None
+        return style
+
+    def test_section_heading_uses_the_house_spacing(self):
+        self.run_mkref()
+
+        spacing = self.heading_style("Heading2").find(f"{WORD}pPr/{WORD}spacing")
+        assert spacing is not None
+        self.assertEqual(spacing.get(f"{WORD}before"), "360")
+        self.assertEqual(spacing.get(f"{WORD}after"), "100")
+
+    def test_heading_levels_use_their_house_typography(self):
+        self.run_mkref()
+
+        choices = (
+            ("Heading2", "Poppins", "32", {"b", "bCs", "color"}),
+            ("Heading3", "Poppins Light", "26", set()),
+        )
+        for style_id, font, size, optional_properties in choices:
+            with self.subTest(style=style_id):
+                properties = self.heading_style(style_id).find(f"{WORD}rPr")
+                assert properties is not None
+                self.assertEqual({child.tag for child in properties}, {
+                    f"{WORD}{name}" for name in {"rFonts", "sz", "szCs"} | optional_properties
+                })
+                fonts = properties.find(f"{WORD}rFonts")
+                assert fonts is not None
+                self.assertEqual(fonts.attrib, {
+                    f"{WORD}{slot}": font for slot in ("ascii", "hAnsi", "eastAsia", "cs")
+                })
+                for size_tag in ("sz", "szCs"):
+                    size_property = properties.find(f"{WORD}{size_tag}")
+                    assert size_property is not None
+                    self.assertEqual(size_property.get(f"{WORD}val"), size)
+                self.assertEqual("".join(properties.itertext()).strip(), "")
+
+    def test_section_heading_uses_the_house_gray(self):
+        self.run_mkref()
+
+        color = self.heading_style("Heading2").find(f"{WORD}rPr/{WORD}color")
+        assert color is not None
+        self.assertEqual(color.get(f"{WORD}val"), "666666")
 
     def test_exits_non_zero_when_styles_have_no_doc_defaults(self):
         rewrite_part(

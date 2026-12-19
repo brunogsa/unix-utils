@@ -46,6 +46,17 @@ class ListEndTest(unittest.TestCase):
         self.assertRegex(output, styled_para("List End", "a"))
         self.assertRegex(output, styled_para("List End", "b"))
 
+    def test_wraps_each_loose_item_paragraph_in_a_style_without_an_identifier(self):
+        document = json.loads(filtered_json("- alpha\n\n- beta\n", listend.main))
+        expected_items = [
+            [{"t": "Div", "c": [
+                ["", [], [["custom-style", "List End"]]],
+                [{"t": "Para", "c": [{"t": "Str", "c": label}]}],
+            ]}]
+            for label in ("alpha", "beta")
+        ]
+        self.assertEqual(document["blocks"], [{"t": "BulletList", "c": expected_items}])
+
     def test_turns_the_plain_of_a_tight_item_into_a_tagged_para(self):
         output = filtered_native("- x\n- y\n", listend.main)
 
