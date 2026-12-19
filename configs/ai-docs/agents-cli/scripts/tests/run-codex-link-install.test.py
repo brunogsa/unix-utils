@@ -132,18 +132,23 @@ def codex_reply(monkeypatch):
 
 
 @pytest.fixture
-def run_install(home, repo, etc, sudo_log, fake_bin, codex_reply):
+def fake_sudo(fake_bin, sudo_log, monkeypatch):
+    monkeypatch.setenv("PATH", str(fake_bin), prepend=os.pathsep)
+    monkeypatch.setenv("SUDO_LOG", str(sudo_log))
+    return fake_bin / "fake-sudo"
+
+
+@pytest.fixture
+def run_install(home, repo, etc, fake_sudo, codex_reply):
     def run():
-        env = {**os.environ, "PATH": f"{fake_bin}:{os.environ['PATH']}", "SUDO_LOG": str(sudo_log)}
         return subprocess.run(
             [
                 sys.executable, str(SCRIPT),
                 "--home", str(home), "--repo", str(repo),
-                "--etc", str(etc), "--sudo", str(fake_bin / "fake-sudo"),
+                "--etc", str(etc), "--sudo", str(fake_sudo),
             ],
             capture_output=True,
             text=True,
-            env=env,
         )
 
     return run
