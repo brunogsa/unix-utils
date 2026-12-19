@@ -1,6 +1,8 @@
+import json
 import shutil
 import sys
 import time
+from configparser import ConfigParser
 from pathlib import Path
 
 import pytest
@@ -9,9 +11,10 @@ TESTS = Path(__file__).resolve().parent
 SCRIPTS = TESTS.parent
 sys.path.insert(0, str(SCRIPTS))
 
-from quality_metrics import python_test_selection
+from quality_metrics import mutation_python, python_test_selection
 from quality_metrics.mutation_budget import MutationBudget
-from quality_metrics.mutation_python import measure_python_mutation
+from quality_metrics.mutation_python import MutmutTools, measure_python_mutation, run_mutmut_batch
+from quality_metrics.mutation_workload import MUTMUT_COMMAND, MUTMUT_READBACK
 from quality_metrics.python_test_selection import ImportedFile, copy_into_mutants, imported_file
 
 CHECKOUT_SCRIPTS = python_test_selection.checkout_scripts_dir()
@@ -153,7 +156,7 @@ def test_copied_package_preserves_links_to_shared_and_mutated_dependencies(tmp_p
     assert original_link.readlink() == Path("../../shared_config.py")
 
 
-def test_mutmut_kills_a_mutant_when_the_test_suite_contains_a_linked_fixture(tmp_path):
+def linked_fixture_tree(tmp_path):
     shutil.copyfile(CHECKOUT_PYTEST_CONFIG, tmp_path / "pytest.ini")
     tests = tmp_path / "tests"
     tests.mkdir()
@@ -171,15 +174,22 @@ def test_mutmut_kills_a_mutant_when_the_test_suite_contains_a_linked_fixture(tmp
         "    assert next_probe(sample) == 7\n"
     )
 
-    result = measure_python_mutation(tmp_path, {"probe.py": [(2, 2)]}, time.monotonic() + 30)
-
-    assert result["asks"] == []
-    assert result["mutation_summary"]["killed"] > 0
-    assert linked_fixture.readlink() == Path("../companion.py")
-    assert companion.read_text() == "SAMPLE = 4\n"
+    return tmp_path
 
 
-def test_pytest_import_setup_can_find_the_mutated_probe(tmp_path):
+def test_mutmut_kills_a_mutant_when_the_test_suite_contains_a_linked_fixture(tmp_path):
+    root = linked_fixture_tree(tmp_path)
+    with mutation_python._run_only_mutmut_config(root, ["probe.py"], ["tests/test_probe.py"]):
+        batch = run_mutmut_batch(str(root), "probe.py", [(2, 2)], time.monotonic() + 30)
+
+    assert batch.killed == 2
+    assert batch.survivors == batch.not_run == []
+    assert not batch.is_deadline_hit
+    assert (root / "tests/companion.py").readlink() == Path("../companion.py")
+    assert (root / "companion.py").read_text() == "SAMPLE = 4\n"
+
+
+def conftest_tree(tmp_path):
     shutil.copyfile(CHECKOUT_PYTEST_CONFIG, tmp_path / "pytest.ini")
     scripts = tmp_path / "probes"
     scripts.mkdir()
@@ -193,9 +203,54 @@ def test_pytest_import_setup_can_find_the_mutated_probe(tmp_path):
         "def test_reports_the_next_probe():\n    assert next_probe(4) == 7\n"
     )
 
-    result = measure_python_mutation(
-        tmp_path, {"probes/probe.py": [(2, 2)]}, time.monotonic() + 60,
-    )
+    return scripts
 
-    assert result["asks"] == []
-    assert result["mutation_summary"]["killed"] > 0
+
+def test_pytest_import_setup_can_find_the_mutated_probe(tmp_path):
+    root = conftest_tree(tmp_path)
+    with mutation_python._run_only_mutmut_config(root, ["probe.py"], ["test_probe.py"]):
+        batch = run_mutmut_batch(str(root), "probe.py", [(2, 2)], time.monotonic() + 60)
+
+    assert batch.killed == 2
+    assert batch.survivors == batch.not_run == []
+    assert not batch.is_deadline_hit
+
+
+@pytest.mark.parametrize("build_tree, test_path, support_path", [
+    (linked_fixture_tree, "tests/test_probe.py", "tests/companion.py"),
+    (conftest_tree, "test_probe.py", "conftest.py"),
+])
+def test_collector_mirrors_test_support_at_the_selected_import_root(tmp_path, build_tree, test_path, support_path):
+    root = build_tree(tmp_path)
+    source = (root / "probe.py").relative_to(tmp_path).as_posix()
+
+    class VerifiedLaunch(Exception):
+        pass
+
+    def combined(command, deadline, cwd, env):
+        assert Path(cwd) == root
+        config = ConfigParser()
+        config.read(root / "setup.cfg")
+        assert config.get("mutmut", "source_paths").split() == ["probe.py"]
+        assert config.get("mutmut", "pytest_add_cli_args_test_selection").split() == [test_path]
+        assert config.get("mutmut", "pytest_add_cli_args").split() == ["-n", "0"]
+        for relative in ("probe.py", test_path, support_path):
+            original = root / relative
+            mirrored = root / "mutants" / relative
+            assert mirrored.read_text() == original.read_text()
+            assert not mirrored.samefile(original)
+        args = command[len(MUTMUT_COMMAND) - 1:]
+        assert args[:3] == ["python", str(MUTMUT_READBACK), "--run"]
+        assert json.loads(args[3]) == ["probe.x_next_probe__mutmut_*"]
+        assert args[4] == "probe.py"
+        assert json.loads(args[5]) == ["x_next_probe"]
+        raise VerifiedLaunch
+
+    def unexpected_launch(*args):
+        pytest.fail("a single source should use combined mutation and readback")
+
+    tools = MutmutTools(run=unexpected_launch, read=unexpected_launch, combine=combined)
+    with pytest.raises(VerifiedLaunch):
+        measure_python_mutation(tmp_path, {source: [(2, 2)]}, time.monotonic() + 30, tools)
+
+    assert not (root / "setup.cfg").exists()
