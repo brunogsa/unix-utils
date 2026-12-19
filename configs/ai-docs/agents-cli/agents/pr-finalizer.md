@@ -56,7 +56,7 @@ The repo's template is the base structure, never the thing being replaced.
    ```bash
    ~/unix-utils/configs/ai-docs/agents-cli/scripts/check-doc-format.py density <file>
    ~/.claude/skills/create-pr/scripts/check-pr-body-size.py <file>
-   python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/check-evidence-section.py --risk <tier> <file>
+   python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/check-proof-section.py --risk <tier> <file>
    ~/unix-utils/configs/ai-docs/agents-cli/scripts/check-pr-mermaid.py <file>
    ```
 

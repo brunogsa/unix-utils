@@ -9,4 +9,4 @@ Pass the pinned base and head, risk rating, intent, proof sources, and the chang
 
 Choose the [recommended files](references/read-list.md) from the supplied diff and risk rating. Render the [section](references/evidence-section.md) at the supplied output path. Use proof-standards for proof levels. Classify test changes against the supplied merge base. Preserve execution stamps, omissions and gaps.
 
-Validate the fragment or complete body with the shared harness command `python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/check-evidence-section.py --risk <tier> <file>`. Supply `--snapshot <full SHA>` for a complete wrapped review comment. Return the checked path, or the diagnostic and failing input.
+Validate the fragment or complete body with the shared harness command `python3 ~/unix-utils/configs/ai-docs/agents-cli/scripts/check-proof-section.py --risk <tier> <file>`. Supply `--snapshot <full SHA>` for a complete wrapped review comment. Return the checked path, or the diagnostic and failing input.

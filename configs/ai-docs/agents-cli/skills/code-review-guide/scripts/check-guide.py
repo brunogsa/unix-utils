@@ -55,7 +55,7 @@ FENCE = re.compile(r"^\s*```(\w*)")
 MERMAID_LANGUAGE = "mermaid"
 TEMPLATE_COMMENT_OPENER = "<!--"
 WITHOUT_GUIDE_MARKER = runpy.run_path(
-    str(Path(__file__).resolve().parents[3] / "scripts/check-evidence-section.py")
+    str(Path(__file__).resolve().parents[3] / "scripts/check-proof-section.py")
 )["without_guide_marker"]
 FIND_HARD_WRAPS = runpy.run_path(str(
     Path(__file__).resolve().parents[3] / "tools/doc-format/check-hard-wrap.py"

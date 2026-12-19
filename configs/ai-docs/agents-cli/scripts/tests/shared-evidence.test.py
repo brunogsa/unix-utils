@@ -22,7 +22,7 @@ GAP_REASON = "**Falta para o nível exigido** Falta executar o fluxo com o prove
 MANUAL_STAMP = f"Commit: `{HEAD}` · Nível 5"
 MANUAL_RUN = f"<details>\n<summary>Consulta ao provedor</summary>\n{MANUAL_STAMP}\n</details>"
 EVIDENCE_CHECKER = runpy.run_path(
-    str(SCRIPTS / "check-evidence-section.py"), run_name="check-evidence-section",
+    str(SCRIPTS / "check-proof-section.py"), run_name="check-proof-section",
 )
 CHECK = EVIDENCE_CHECKER["check_evidence"]
 COMMENT_CONTENT = EVIDENCE_CHECKER["comment_content"]

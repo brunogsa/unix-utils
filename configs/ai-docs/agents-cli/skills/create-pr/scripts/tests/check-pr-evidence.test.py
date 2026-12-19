@@ -333,7 +333,7 @@ def test_should_report_the_shared_evidence_checkers_finding_as_bad_structure_whe
 
 
 def test_should_pass_when_the_runs_verbatim_output_sits_in_a_collapsed_block_under_evidences(check, write):
-    evidence_file = write("evidence_invoice-rounding.md", RUN_EVIDENCE)
+    evidence_file = write("proof_invoice-rounding.md", RUN_EVIDENCE)
     body = write("evidence-collapsed.md", evidences(
         COVERAGE_LINE,
         "<details>\n<summary>Verification run - round its total</summary>\n\n"
@@ -343,7 +343,7 @@ def test_should_pass_when_the_runs_verbatim_output_sits_in_a_collapsed_block_und
 
 
 def test_should_fail_when_the_runs_output_sits_in_an_expanded_block(check, write):
-    evidence_file = write("evidence_invoice-rounding.md", RUN_EVIDENCE)
+    evidence_file = write("proof_invoice-rounding.md", RUN_EVIDENCE)
     body = write("evidence-expanded.md", evidences(
         f"<details open>\n<summary>Verification run - round its total</summary>\n\n{PASTED_RUN}\n\n</details>",
     ))
@@ -351,7 +351,7 @@ def test_should_fail_when_the_runs_output_sits_in_an_expanded_block(check, write
 
 
 def test_should_fail_when_the_block_paraphrases_the_run_instead_of_pasting_its_output(check, write):
-    evidence_file = write("evidence_invoice-rounding.md", RUN_EVIDENCE)
+    evidence_file = write("proof_invoice-rounding.md", RUN_EVIDENCE)
     body = write("evidence-paraphrased.md", evidences(
         f"<details>\n<summary>Verification run - round its total</summary>\n\n{FENCE}text\nrounded to 1058.34\n{FENCE}\n\n</details>",
     ))
@@ -359,7 +359,7 @@ def test_should_fail_when_the_block_paraphrases_the_run_instead_of_pasting_its_o
 
 
 def test_should_fail_when_the_run_sits_outside_the_evidences_section(check, write):
-    evidence_file = write("evidence_invoice-rounding.md", RUN_EVIDENCE)
+    evidence_file = write("proof_invoice-rounding.md", RUN_EVIDENCE)
     body = write("evidence-outside-evidences.md", (
         f"## Context\n\n<details>\n<summary>Verification run - round its total</summary>\n\n{PASTED_RUN}\n\n</details>\n\n"
         + evidences(COVERAGE_LINE)
@@ -368,7 +368,7 @@ def test_should_fail_when_the_run_sits_outside_the_evidences_section(check, writ
 
 
 def test_should_fail_and_say_there_is_no_run_to_copy_when_the_evidence_file_holds_only_a_diagram(check, write):
-    evidence_file = write("evidence_invoice-rounding.md", f"# Evidence\n\n{FENCE}mermaid\ngraph TD; A-->B\n{FENCE}")
+    evidence_file = write("proof_invoice-rounding.md", f"# Evidence\n\n{FENCE}mermaid\ngraph TD; A-->B\n{FENCE}")
     body = write("evidence-diagram-only.md", evidences(
         COVERAGE_LINE,
         f"<details>\n<summary>Verification run - round its total</summary>\n\n{FENCE}text\nround_total(1058.335) -> 1058.34\n{FENCE}\n\n</details>",
@@ -379,7 +379,7 @@ def test_should_fail_and_say_there_is_no_run_to_copy_when_the_evidence_file_hold
 
 
 def test_should_fail_when_the_pasted_blocks_first_line_only_ends_with_the_evidence_runs_first_line(check, write):
-    evidence_file = write("evidence_edited-first-line.md", (
+    evidence_file = write("proof_edited-first-line.md", (
         f"# Evidence\n\n{FENCE}text\nstored_total -> 1058.34\nround_total(1058.335) -> 1058.34\n{FENCE}"
     ))
     body = write("evidence-first-line-edited.md", evidences(

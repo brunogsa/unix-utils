@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 
-COMMENT_CONTENT = runpy.run_path(str(Path(__file__).resolve().parents[3] / "scripts/check-evidence-section.py"))[
+COMMENT_CONTENT = runpy.run_path(str(Path(__file__).resolve().parents[3] / "scripts/check-proof-section.py"))[
     "comment_content"
 ]
 SNAPSHOT_CHECK = runpy.run_path(str(

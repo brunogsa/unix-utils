@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
-EVIDENCE_SECTION_CHECKER = Path(__file__).resolve().parents[3] / "scripts" / "check-evidence-section.py"
+EVIDENCE_SECTION_CHECKER = Path(__file__).resolve().parents[3] / "scripts" / "check-proof-section.py"
 
 RISK_LABELS = {"Low": ("Low", "Baixo"), "Medium": ("Medium", "Médio"), "High": ("High", "Alto")}
 SHARED_SECTION_LINES = ("## Evidências", "### Nível de risco")
@@ -74,7 +74,7 @@ Each option adds checks that exit 3 on a miss.
       Its body gives a reason.
 
   --evidence-file <path>
-      Every fenced block of that evidence_<slug>.md is
+      Every fenced block of that proof_<slug>.md is
       pasted verbatim inside a collapsed `<details>`
       under the Evidences heading.
 
