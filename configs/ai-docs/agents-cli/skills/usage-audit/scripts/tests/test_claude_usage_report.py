@@ -129,16 +129,20 @@ def _assistant_record(message_id, request_id, epoch, *, input_tokens, output_tok
     return record
 
 
-def _user_record(epoch, text, *, cwd=None):
-    """One typed human turn, the shape is_human_message()
-    accepts."""
+def _user_record(epoch, text, *, cwd=None, origin=None, plain_string=False):
+    """One user record, by default the typed human turn shape
+    is_human_message() accepts. plain_string sends the text as
+    a bare string, the shape harness-injected records use."""
+    content = text if plain_string else [{"type": "text", "text": text}]
     record = {
         "type": "user",
         "timestamp": _iso(epoch),
-        "message": {"role": "user", "content": [{"type": "text", "text": text}]},
+        "message": {"role": "user", "content": content},
     }
     if cwd is not None:
         record["cwd"] = cwd
+    if origin is not None:
+        record["origin"] = origin
     return record
 
 
@@ -762,6 +766,82 @@ class TestRepoClassSplit(unittest.TestCase):
             result["by_repo_class"]["tooling"]["user_messages"], 1,
             msg="the turn sent from this config must count against tooling, "
                 "not inflate the numerator of touches per merged PR")
+
+    def _work_user_messages(self, user_records):
+        """Work-half typed-turn count for one session holding
+        user_records plus one reply, since a session with no
+        reply is dropped whole."""
+        since, until = cur.day_bounds("2026-07-20")
+        epoch = since + 3600
+        records = [
+            _assistant_record("msg_reply", "req_reply", epoch,
+                               input_tokens=1000, output_tokens=100,
+                               cwd=self.WORK_CWD),
+        ]
+        for offset, (text, kwargs) in enumerate(user_records, start=1):
+            records.append(_user_record(epoch + offset, text,
+                                        cwd=self.WORK_CWD, **kwargs))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = _write_transcript(tmp, "session.jsonl", records)
+            result = cur.aggregate([path], [], since, until)
+        return result["by_repo_class"]["work"]["user_messages"]
+
+    def test_a_background_task_notification_is_not_a_typed_turn(self):
+        count = self._work_user_messages([
+            ("ship the agreement filter",
+             {"origin": {"kind": "human"}, "plain_string": True}),
+            ("<task-notification>\n<task-id>b7e1</task-id>\n"
+             "<status>completed</status>\n</task-notification>",
+             {"origin": {"kind": "task-notification",
+                         "producer": "session-task"},
+              "plain_string": True}),
+        ])
+
+        self.assertEqual(
+            count, 1,
+            msg="a finished background task reporting back is the harness "
+                "talking, not the human, so only the typed turn counts")
+
+    def test_a_record_from_any_non_human_origin_is_not_a_typed_turn_even_without_the_meta_flag(self):
+        count = self._work_user_messages([
+            ("ship the agreement filter",
+             {"origin": {"kind": "human"}, "plain_string": True}),
+            ("Continue from where you left off.",
+             {"origin": {"kind": "auto-continuation"}, "plain_string": True}),
+        ])
+
+        self.assertEqual(
+            count, 1,
+            msg="a record the harness marks as coming from anyone but the "
+                "human must not count, whether or not it is flagged as meta")
+
+    def test_an_originless_task_notification_is_not_a_typed_turn_while_an_originless_typed_prompt_still_is(self):
+        count = self._work_user_messages([
+            ("ship the agreement filter", {"plain_string": True}),
+            ("<task-notification>\n<task-id>b7e1</task-id>\n"
+             "<status>completed</status>\n</task-notification>",
+             {"plain_string": True}),
+        ])
+
+        self.assertEqual(
+            count, 1,
+            msg="transcripts older than the origin field still carry typed "
+                "prompts that must count, but their task notifications "
+                "must not")
+
+    def test_originless_slash_command_and_bash_mode_output_are_not_typed_turns(self):
+        count = self._work_user_messages([
+            ("ship the agreement filter", {"plain_string": True}),
+            ("<local-command-stdout>Total cost: $1.20</local-command-stdout>",
+             {"plain_string": True}),
+            ("<bash-stdout>On branch master</bash-stdout><bash-stderr></bash-stderr>",
+             {"plain_string": True}),
+        ])
+
+        self.assertEqual(
+            count, 1,
+            msg="the output a built-in slash command or a bash-mode command "
+                "echoes back is harness output, not something the human typed")
 
     def test_a_subagents_user_records_never_count_as_touches_in_either_half(self):
         """A subagent's "user" records are its spawn prompt and
