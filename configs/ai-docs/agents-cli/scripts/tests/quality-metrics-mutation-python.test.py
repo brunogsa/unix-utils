@@ -296,6 +296,7 @@ def test_large_total():
             tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE})
             import_root = tree
             local_path, selector = path, "pkg.price.x_discount__mutmut_*"
+            (tree / "pytest.ini").write_text(XDIST_PYTEST_INI)
         launches = []
 
         def combined(command, deadline, cwd, env):
@@ -305,6 +306,9 @@ def test_large_total():
                 mirrored = cwd / "mutants" / relative_path
                 assert mirrored.read_text() == original.read_text()
                 assert not mirrored.samefile(original)
+            assert mutmut_pytest_args(cwd) == ["-n", "0"]
+            if not side_by_side:
+                assert (cwd / "pytest.ini").read_text() == XDIST_PYTEST_INI
             args = command[len(MUTMUT_COMMAND) - 1:]
             launches.append((cwd, mutmut_source_paths(cwd), mutmut_test_selection(cwd), args))
             diff = discount_diff(PRICE_SOURCE.replace("total > 100", "total >= 100"))
@@ -325,6 +329,8 @@ def test_large_total():
         assert json.loads(args[5]) == ["x_discount"]
         assert result["surviving_mutants"] == [record(path, 2, "if total >= 100:")]
         assert result["mutants_not_run"] == result["asks"] == []
+        if not side_by_side:
+            assert (tree / "pytest.ini").read_text() == XDIST_PYTEST_INI
 
     # With xdist workers mutmut records no test per mutant, so
     # it stops early and every mutant reads "not checked".
@@ -332,11 +338,17 @@ def test_large_total():
         tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE})
         (tree / "pytest.ini").write_text(XDIST_PYTEST_INI)
 
-        result = measure_python_mutation(str(tree), {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES)
+        with mutation_python._run_only_mutmut_config(tree, ["pkg/price.py"], ["tests/test_price.py"]):
+            batch = run_mutmut_batch(str(tree), "pkg/price.py", [(2, 3)], time.monotonic() + FIVE_MINUTES)
 
-        assert (result["mutation_summary"], result["asks"]) == (
-            {"killed": 2, "survived": 2, "not_run_ranges": 0}, [],
-        )
+        assert batch.killed == 2
+        assert sorted(batch.survivors, key=lambda item: item["replacement"]) == [
+            record("pkg/price.py", 2, "if total > 101:"),
+            record("pkg/price.py", 2, "if total >= 100:"),
+        ]
+        assert batch.not_run == []
+        assert not batch.is_deadline_hit
+        assert (tree / "pytest.ini").read_text() == XDIST_PYTEST_INI
 
     # The layout of a scripts folder whose tests sit in a nested
     # tests/ folder and import the script through a path built
