@@ -59,7 +59,7 @@ REFACTOR_PR_ENTRY_TEMPLATE = """\
 
 **Branch**: `{refactor_branch}`
 
-**Linear**:
+**Issue**:
 
 Forced refactors moved off {feature_pr} so they land first."""
 CONFLICT_FINDING_TEMPLATE = """\

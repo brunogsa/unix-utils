@@ -139,7 +139,7 @@ PLAN_TEXT = """\
 
 **Branch**: `master`
 
-**Linear**:
+**Issue**:
 
 The declaration is parsed.
 
@@ -153,7 +153,7 @@ The declaration is parsed.
 
 **Branch**: `feature/pr-3-metrics-gate`
 
-**Linear**:
+**Issue**:
 
 The metrics gate runs.
 
@@ -163,3 +163,7 @@ The metrics gate runs.
 
 None.
 """
+
+# Plans written before the rename to **Issue** carry **Linear**; readers
+# accept them until 2027-03-19, then this fixture goes.
+LEGACY_LINEAR_PLAN_TEXT = PLAN_TEXT.replace("**Issue**:", "**Linear**:")

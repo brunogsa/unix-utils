@@ -13,6 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import split_forced_refactors_support as support
 from split_forced_refactors_support import (
     FEATURE_BRANCH,
+    LEGACY_LINEAR_PLAN_TEXT,
     PLAN_TEXT,
     REFACTOR_BRANCH,
     build_feature_repo,
@@ -70,6 +71,29 @@ def test_should_append_the_refactor_prs_entry_and_make_the_feature_pr_depend_on_
     assert run_plan_checker("validate-prs", plan).returncode == 0
     projection = run_plan_checker("validate-projection", plan)
     assert projection.returncode == 0, projection.stderr
+
+
+@pytest.mark.parametrize(
+    "plan_fixture",
+    [PLAN_TEXT, LEGACY_LINEAR_PLAN_TEXT],
+    ids=["issue-field-plan", "legacy-linear-field-plan"],
+)
+def test_should_give_the_refactor_pr_an_empty_tracker_neutral_issue_field_for_the_export_to_fill(
+    tmp_path, run_split, plan_fixture,
+):
+    repo, base = build_feature_repo(tmp_path, [
+        ("refactor: split parser", {"parser.py": 51}, "metrics"),
+        ("refactor: split writer", {"writer.py": 50}, "metrics"),
+    ])
+    plan = tmp_path / "plan_fixture.md"
+    plan.write_text(plan_fixture)
+
+    run_split(repo, base, "--plan", str(plan), "--feature-pr", "PR-2")
+
+    new_entry = get_pr_entry(plan.read_text(), "PR-3")
+    assert "\n**Issue**:\n" in new_entry
+    assert "**Linear**" not in new_entry
+    assert run_plan_checker("validate-prs", plan).returncode == 0
 
 
 def test_should_point_the_feature_prs_plan_entry_at_the_b_branch_that_now_holds_its_behavior(
