@@ -9,9 +9,12 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib.util
+import io
 import os
 import subprocess
 import sys
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 import pytest
@@ -97,7 +100,21 @@ def check_text(tmp_path, name, content, *flags, locale=None):
     directory and checks it."""
     fixture = plain_dir(tmp_path) / name
     fixture.write_text(content.rstrip("\n"), encoding="utf-8")
-    return run_density(*flags, str(fixture), locale=locale)
+    if locale is not None:
+        return run_density(*flags, str(fixture), locale=locale)
+    args = [*flags, str(fixture)]
+    spec = importlib.util.spec_from_file_location("check-density", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    checker = importlib.util.module_from_spec(spec)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(sys, "argv", [str(SCRIPT), *args])
+        patch.delenv("DOC_STANDARDS_EDITED_LINES", raising=False)
+        with redirect_stdout(io.StringIO()) as stdout, redirect_stderr(io.StringIO()) as stderr:
+            spec.loader.exec_module(checker)
+            status = checker.main(args)
+    return subprocess.CompletedProcess(
+        [sys.executable, str(SCRIPT), *args], status, stdout.getvalue(), stderr.getvalue()
+    )
 
 
 def fixture_of(result):

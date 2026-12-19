@@ -1,7 +1,9 @@
+import io
 import os
 import re
 import subprocess
 import sys
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -74,6 +76,32 @@ class CommentChecker:
         return file
 
     def run(self, args, cwd=None, *, combine_output=True):
+        if (
+            os.environ.get("CHECK_COMMENT_FORMAT_SCRIPT")
+            or os.environ.get("CHECK_COMMENT_FORMAT_INTERPRETER")
+        ):
+            return self.run_external(args, cwd, combine_output=combine_output)
+        stdout = io.TextIOWrapper(io.BytesIO(), encoding="utf-8", write_through=True)
+        stderr = stdout if combine_output else io.TextIOWrapper(
+            io.BytesIO(), encoding="utf-8", write_through=True
+        )
+        with pytest.MonkeyPatch.context() as patch:
+            patch.chdir(cwd or self.directory)
+            patch.syspath_prepend(str(Path(SCRIPT).parent))
+            patch.setattr(sys, "stdin", io.StringIO())
+            from comment_format.cli import main
+
+            with redirect_stdout(stdout), redirect_stderr(stderr):
+                status = main([str(arg) for arg in args])
+        output = stdout.buffer.getvalue().decode("utf-8")
+        return SimpleNamespace(
+            status=status,
+            out=output.rstrip("\n"),
+            stderr=None if combine_output else stderr.buffer.getvalue().decode("utf-8"),
+            stdout=output,
+        )
+
+    def run_external(self, args, cwd=None, *, combine_output=True):
         result = subprocess.run(
             [INTERPRETER, SCRIPT, *args],
             stdin=subprocess.DEVNULL,
