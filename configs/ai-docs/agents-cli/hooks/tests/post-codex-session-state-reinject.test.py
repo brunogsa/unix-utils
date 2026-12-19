@@ -20,7 +20,6 @@ SUBPROCESS_HOOK = CHECKOUT_HOOKS_DIR / HOOK.name
 SCRIPTS_DIR = CHECKOUT_HOOKS_DIR.parent / "scripts"
 RUN_TASKLIST = SCRIPTS_DIR / "run-tasklist.py"
 CODEX_SCRATCH_ROOT = Path("/tmp/agent-cli/codex")
-SESSION_ID_NAMESPACE = uuid.UUID("0c0de5e5-7a5c-4e11-9b0b-5e55107e1d01")
 NOTES_CAP_BYTES = 6000
 
 EDIT_LINE = (
@@ -32,16 +31,13 @@ NOTES = "## Findings\n\n- The parser rejects CRLF headings (scripts/codex_taskli
 
 
 @pytest.fixture
-def session_id(request):
-    # pytest.ini runs 3 xdist workers against the one shared
-    # scratch root, so each test needs its own session.
-    return str(uuid.uuid5(SESSION_ID_NAMESPACE, request.node.nodeid))
+def session_id():
+    return str(uuid.uuid4())
 
 
 @pytest.fixture
 def scratchpad(session_id):
     session = CODEX_SCRATCH_ROOT / session_id
-    shutil.rmtree(session, ignore_errors=True)
     path = session / "scratchpad"
     path.mkdir(parents=True)
     yield path
