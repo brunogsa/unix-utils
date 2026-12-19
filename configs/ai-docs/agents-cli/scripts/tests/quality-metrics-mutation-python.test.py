@@ -26,7 +26,7 @@ from quality_metrics import mutation_budget, mutation_python
 from quality_metrics.deadline import DeadlineResult
 from quality_metrics.deferred import DEFERRED_LABEL
 from quality_metrics.mutation import NOT_RUN_LABEL
-from quality_metrics.mutation_budget import ASSUMED_MUTANTS_PER_LINE, MutationBudget, MutationEstimate
+from quality_metrics.mutation_budget import ASSUMED_MUTANTS_PER_LINE, NO_TIME_TO_ESTIMATE, MutationBudget, MutationEstimate
 from quality_metrics.mutation_python import (
     MutmutTools,
     estimate_python_file,
@@ -1234,11 +1234,12 @@ class TestNativeMutmutBudget:
             assert (run_folder, run_sources, run_tests) == (root, sources, tests)
             assert result["mutation_summary"] == {"killed": 1, "survived": 1, "not_run_ranges": 0}
         else:
-            assert len(result["surviving_mutants"]) == 1
-            [record] = result["surviving_mutants"]
-            assert (record["file"], record["line"], record["value"], record["limit"]) == (
-                "checkout/price.py", 3, 1, 0,
-            )
+            assert result["surviving_mutants"] == []
+            assert result["mutants_not_run"] == [{
+                "file": "checkout/price.py", "lines": "3-3",
+                "label": "mutation: not run, estimate 0.1 min (test time 2.0 s x 2 mutants)",
+            }]
+            assert result["mutation_summary"] == {"killed": 0, "survived": 0, "not_run_ranges": 1}
         assert all(deadline <= 100 + seconds for _, deadline, *_ in calls)
 
     def test_forecasts_only_mutable_files_and_their_tests(self, native_mutation_budget, discount_forecast):
@@ -1365,13 +1366,25 @@ class TestNativeMutmutBudget:
         result = measure(0, discount_forecast)
 
         assert calls == []
-        assert len(result["surviving_mutants"]) == 1
-        [record] = result["surviving_mutants"]
-        assert (record["file"], record["line"], record["value"], record["limit"]) == (
-            "checkout/price.py", 3, 1, 0,
-        )
-        assert result["mutants_not_run"] == []
+        assert result["surviving_mutants"] == []
+        assert result["mutants_not_run"] == [{
+            "file": "checkout/price.py", "lines": "3-3", "label": NO_TIME_TO_ESTIMATE,
+        }]
+        assert result["mutation_summary"] == {"killed": 0, "survived": 0, "not_run_ranges": 1}
         assert not (root / "mutants").exists()
+
+    def test_skips_python_file_when_native_forecasting_hits_the_deadline(self, native_mutation_budget):
+        _, measure, calls = native_mutation_budget
+
+        result = measure(6, DeadlineResult(killed=True, returncode=None))
+
+        assert len(calls) == 1
+        assert result["surviving_mutants"] == result["asks"] == []
+        assert result["mutants_not_run"] == [{
+            "file": "checkout/price.py", "lines": "3-3",
+            "label": "mutation: not run, budget expired while timing the related tests",
+        }]
+        assert result["mutation_summary"] == {"killed": 0, "survived": 0, "not_run_ranges": 1}
 
     @pytest.mark.parametrize("forecast", [
         DeadlineResult(killed=False, returncode=1, stderr="mutmut could not collect test timings"),
@@ -1485,9 +1498,11 @@ class TestMutmutBudget:
         assert [(entry["file"], entry["ran"]) for entry in result["mutation_estimates"]] == [
             ("alpha/price.py", True), ("beta/price.py", True), ("gamma/price.py", False),
         ]
-        [excluded] = result["surviving_mutants"]
-        assert (excluded["file"], excluded["value"], excluded["limit"]) == ("gamma/price.py", 1, 0)
-        assert result["mutants_not_run"] == result["asks"] == []
+        assert result["surviving_mutants"] == result["asks"] == []
+        assert result["mutants_not_run"] == [{
+            "file": "gamma/price.py", "lines": "3-3",
+            "label": "mutation: not run, estimate 0.3 min (test time 4.0 s x 5 mutants)",
+        }]
 
     def test_reports_exhausted_budget_when_the_pytest_baseline_times_out(self, tmp_path):
         path = "pkg/price.py"
@@ -1502,9 +1517,11 @@ class TestMutmutBudget:
         )
 
         assert mutation_calls.calls == []
-        [record] = result["surviving_mutants"]
-        assert (record["file"], record["line"], record["value"], record["limit"]) == (path, 2, 1, 0)
-        assert record["status"] == "mutation: not run, budget expired while timing the related tests"
+        assert result["surviving_mutants"] == []
+        assert result["mutants_not_run"] == [{
+            "file": path, "lines": "2-3", "label": "mutation: not run, budget expired while timing the related tests",
+        }]
+        assert result["mutation_summary"] == {"killed": 0, "survived": 0, "not_run_ranges": 1}
         assert result["asks"] == []
 
     def test_runs_the_admitted_file_when_a_later_baseline_times_out(self, tmp_path, monkeypatch):
@@ -1533,7 +1550,8 @@ class TestMutmutBudget:
 
         assert len(mutation_calls.calls) == 1
         assert started_estimates == ["pkg/price.py", "pkg/tax.py"]
-        assert [item["file"] for item in result["surviving_mutants"]] == ["pkg/tax.py", "pkg/total.py"]
+        assert [item["file"] for item in result["surviving_mutants"]] == ["pkg/tax.py"]
+        assert result["mutants_not_run"] == [{"file": "pkg/total.py", "lines": "2-2", "label": NO_TIME_TO_ESTIMATE}]
 
     def test_rejects_an_estimate_when_its_baseline_uses_the_remaining_run_time(self, tmp_path, monkeypatch):
         tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE}, WEAK_TEST)
@@ -1554,8 +1572,11 @@ class TestMutmutBudget:
         )
 
         assert mutation_calls.calls == []
-        [record] = result["surviving_mutants"]
-        assert (record["file"], record["value"], record["limit"]) == ("pkg/price.py", 1, 0)
+        assert result["surviving_mutants"] == []
+        assert result["mutants_not_run"] == [{
+            "file": "pkg/price.py", "lines": "3-3",
+            "label": "mutation: not run, estimate 0.4 min (test time 25.0 s x 1 mutants)",
+        }]
 
     def test_fails_an_uncovered_file_without_measuring_test_time_for_it(self, tmp_path):
         tree = unconfigured_tree(tmp_path, {"price-report.py": PRICE_SOURCE})
@@ -1584,7 +1605,7 @@ class TestMutmutBudget:
 
         assert mutmut_calls.calls == []
 
-    def test_records_a_failing_not_run_finding_quoting_the_estimate_when_it_exceeds_the_budget(self, tmp_path):
+    def test_records_skipped_ranges_quoting_the_estimate_when_it_exceeds_the_budget(self, tmp_path):
         tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE}, WEAK_TEST)
         tools = MutmutTools(run=FakePytestRun(), read=no_mutmut_read)
 
@@ -1593,10 +1614,12 @@ class TestMutmutBudget:
             budget=MutationBudget(FIVE_MINUTES, fixed_python_estimate(6.0, 80)),
         )
 
-        [record] = result["surviving_mutants"]
-        assert (record["file"], record["value"], record["limit"], record["status"]) == (
-            "pkg/price.py", 1, 0, "mutation: not run, estimate 8.0 min (test time 6.0 s x 80 mutants)",
-        )
+        assert result["surviving_mutants"] == []
+        assert result["mutants_not_run"] == [{
+            "file": "pkg/price.py", "lines": "2-3",
+            "label": "mutation: not run, estimate 8.0 min (test time 6.0 s x 80 mutants)",
+        }]
+        assert result["mutation_summary"] == {"killed": 0, "survived": 0, "not_run_ranges": 1}
 
     def test_fails_the_file_and_asks_for_mutmut_when_the_estimate_cannot_start_uv(self, tmp_path):
         tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE}, WEAK_TEST)

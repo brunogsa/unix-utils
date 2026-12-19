@@ -713,13 +713,16 @@ def recording_batch(calls):
 
 class TestMutationBudget:
     def test_expired_budget_records_every_changed_file_with_a_reason(self):
-        changed = {"a.ts": [(4, 5)], "b.ts": [(8, 9)]}
+        changed = {"a.ts": [(4, 5), (11, 13)], "b.ts": [(8, 9)]}
 
         result = expired_budget_split(changed)
 
         assert result.fitting == {}
-        assert [(r["file"], r["line"], r["status"]) for r in result.records] == [
-            ("a.ts", 4, NO_TIME_TO_ESTIMATE), ("b.ts", 8, NO_TIME_TO_ESTIMATE),
+        assert result.records == []
+        assert result.skipped == [
+            {"file": "a.ts", "lines": "4-5", "label": NO_TIME_TO_ESTIMATE},
+            {"file": "a.ts", "lines": "11-13", "label": NO_TIME_TO_ESTIMATE},
+            {"file": "b.ts", "lines": "8-9", "label": NO_TIME_TO_ESTIMATE},
         ]
 
     @pytest.mark.parametrize(("seconds", "fits"), [(3.0, True), (4.0, False)])
@@ -734,7 +737,7 @@ class TestMutationBudget:
         assert result.estimates[0]["ran"] is fits
 
     @pytest.mark.parametrize("expires_during_estimate", [False, True])
-    def test_budget_exhaustion_keeps_a_failure_record_for_each_changed_file(self, monkeypatch, expires_during_estimate):
+    def test_budget_exhaustion_keeps_a_skip_record_for_each_changed_file(self, monkeypatch, expires_during_estimate):
         monkeypatch.setattr(mutation_budget, "time", SimpleNamespace(monotonic=lambda: 0.0))
         estimate = Mock(side_effect=BaselineDeadlineExceeded("timing expired"))
         changed = {"a.ts": [(4, 5)], "b.ts": [(8, 9)]}
@@ -743,7 +746,11 @@ class TestMutationBudget:
         result = split_by_budget(Path("/tree"), changed, 100, MutationBudget(seconds, estimate), "tool unavailable")
 
         status = "mutation: not run, budget expired while timing the related tests" if expires_during_estimate else NO_TIME_TO_ESTIMATE
-        assert [(r["file"], r["status"]) for r in result.records] == [("a.ts", status), ("b.ts", status)]
+        assert result.records == []
+        assert result.skipped == [
+            {"file": "a.ts", "lines": "4-5", "label": status},
+            {"file": "b.ts", "lines": "8-9", "label": status},
+        ]
         assert result.fitting == {}
 
     def test_reports_exhausted_budget_when_the_stryker_baseline_times_out(self, tmp_path):
@@ -761,9 +768,11 @@ class TestMutationBudget:
         )
 
         assert calls == []
-        [record] = result["surviving_mutants"]
-        assert (record["file"], record["line"], record["value"], record["limit"]) == (path, 2, 1, 0)
-        assert record["status"] == "mutation: not run, budget expired while timing the related tests"
+        assert result["surviving_mutants"] == []
+        assert result["mutants_not_run"] == [{
+            "file": path, "lines": "2-4", "label": "mutation: not run, budget expired while timing the related tests",
+        }]
+        assert result["mutation_summary"] == {"killed": 0, "survived": 0, "not_run_ranges": 1}
         assert result["asks"] == []
 
     def test_runs_the_stryker_batch_when_the_estimate_fits_the_budget(self):
@@ -819,19 +828,20 @@ class TestMutationBudget:
         [estimate] = result["mutation_estimates"]
         assert (estimate["budget_seconds"], estimate["estimate_seconds"], estimate["ran"]) == (None, 504.0, True)
 
-    def test_records_a_failing_not_run_finding_quoting_the_estimate_when_it_exceeds_the_budget(self):
+    def test_records_skipped_ranges_quoting_the_estimate_when_it_exceeds_the_budget(self):
         result = measure_javascript_mutation(
-            Path("/tree"), {"src/cart.ts": [(4, 9)]}, time.monotonic() + 300,
+            Path("/tree"), {"src/cart.ts": [(4, 9), (12, 13)]}, time.monotonic() + 300,
             run_batch=recording_batch([]),
             budget=MutationBudget(300, estimates_by_path({"src/cart.ts": (4.2, 120)})),
         )
 
-        assert result["surviving_mutants"] == [{
-            "file": "src/cart.ts", "line": 4, "metric": "mutation", "value": 1, "limit": 0,
-            "scope": "file", "mutator": None, "replacement": None,
-            "status": "mutation: not run, estimate 8.4 min (test time 4.2 s x 120 mutants)",
-            "mutant_source": "stryker dry run",
-        }]
+        label = "mutation: not run, estimate 8.4 min (test time 4.2 s x 120 mutants)"
+        assert result["surviving_mutants"] == []
+        assert result["mutants_not_run"] == [
+            {"file": "src/cart.ts", "lines": "4-9", "label": label},
+            {"file": "src/cart.ts", "lines": "12-13", "label": label},
+        ]
+        assert result["mutation_summary"] == {"killed": 0, "survived": 0, "not_run_ranges": 2}
 
     def test_runs_files_in_order_until_their_summed_estimates_no_longer_fit_the_budget(self):
         calls = []
@@ -843,7 +853,9 @@ class TestMutationBudget:
         )
 
         assert calls == ["a.ts", "b.ts"]
-        assert [item["file"] for item in result["surviving_mutants"]] == ["c.ts"]
+        assert result["surviving_mutants"] == []
+        assert [item["file"] for item in result["mutants_not_run"]] == ["c.ts"]
+        assert result["mutation_summary"] == {"killed": 6, "survived": 0, "not_run_ranges": 1}
 
     def test_fails_the_file_and_asks_for_stryker_when_the_estimate_cannot_start_stryker(self):
         calls = []
