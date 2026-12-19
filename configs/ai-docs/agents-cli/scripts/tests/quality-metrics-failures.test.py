@@ -14,6 +14,7 @@ from quality_metrics_support import (
     NothingDeferredToolMap,
     commit_all,
     coverage_records_of,
+    generous_policy,
     head_of,
     install_global_collector,
     install_stub_tool,
@@ -380,11 +381,11 @@ def test_should_emit_an_ask_for_a_missing_or_crashing_global_tool_and_score_cove
     install_global_collector(
         monkeypatch, global_calls, error=ToolError("c8 crashed with a traceback")
     )
-    first_run = CoverageRun(repo, lazy_tool_map_with_detectors(repo, tmp_path))
+    first_run = CoverageRun(repo, lazy_tool_map_with_detectors(repo, tmp_path), policy=generous_policy())
 
     first_records = coverage_records_of(tmp_path, target, first_run)
     record_deferred_tool(repo, base_sha, "c8", SESSION_ID, tmp_path)
-    later_run = CoverageRun(repo, lazy_tool_map_with_detectors(repo, tmp_path))
+    later_run = CoverageRun(repo, lazy_tool_map_with_detectors(repo, tmp_path), policy=generous_policy())
     later_records = coverage_records_of(tmp_path, target, later_run)
 
     assert first_run.asks[0]["tool"] == "c8"
@@ -407,7 +408,7 @@ def test_should_emit_an_ask_when_a_passing_global_coverage_run_writes_no_data(tm
     target = Target(repo / "src/cart.js", "js", None, repo_path="src/cart.js")
     install_stub_tool(tmp_path, monkeypatch, "jest", JEST_CRASH_STUB)
     install_stub_tool(tmp_path, monkeypatch, "c8", "#!/bin/sh\nexit 0\n")
-    coverage_run = CoverageRun(repo, lazy_tool_map_with_detectors(repo, tmp_path))
+    coverage_run = CoverageRun(repo, lazy_tool_map_with_detectors(repo, tmp_path), policy=generous_policy())
 
     records = coverage_records_of(tmp_path, target, coverage_run)
 
@@ -427,7 +428,7 @@ def test_should_ask_about_the_global_tool_when_the_repo_jest_is_not_installed_an
     install_global_collector(
         monkeypatch, [], error=ToolError("c8 crashed with a traceback")
     )
-    coverage_run = CoverageRun(repo, lazy_tool_map_with_detectors(repo, tmp_path))
+    coverage_run = CoverageRun(repo, lazy_tool_map_with_detectors(repo, tmp_path), policy=generous_policy())
 
     coverage_records_of(tmp_path, target, coverage_run)
 
@@ -444,7 +445,7 @@ def test_should_ask_about_a_crashed_global_tool_in_a_headless_session_that_has_n
 
     # The entry point `claude -p` sets: no human at the prompt.
     monkeypatch.setenv("CLAUDE_CODE_ENTRYPOINT", "sdk-cli")
-    coverage_run = CoverageRun(repo, lazy_tool_map_with_detectors(repo, tmp_path))
+    coverage_run = CoverageRun(repo, lazy_tool_map_with_detectors(repo, tmp_path), policy=generous_policy())
 
     coverage_records_of(tmp_path, target, coverage_run)
 

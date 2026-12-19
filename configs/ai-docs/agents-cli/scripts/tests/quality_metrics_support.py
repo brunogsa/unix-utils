@@ -282,6 +282,7 @@ def coverage_run_for(repo, tmp_path, **options):
 
     rules = load_detector_rules(DETECTOR_RULES_PATH)
     tool_map = lazy_tool_map_for(repo, rules, "session-5e8a17", tmp_path, base_ref="HEAD")
+    options.setdefault("policy", generous_policy())
     return CoverageRun(repo, tool_map, **options)
 
 

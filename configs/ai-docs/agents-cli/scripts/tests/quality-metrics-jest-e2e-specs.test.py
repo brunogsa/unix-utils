@@ -17,7 +17,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from quality_metrics_support import SCRIPTS_DIR, coverage_records_of, coverage_run_for, install_stub_tool, make_repo
+from quality_metrics_support import (
+    SCRIPTS_DIR, coverage_records_of, coverage_run_for, generous_policy, install_stub_tool, make_repo,
+)
 
 sys.path.insert(0, str(SCRIPTS_DIR))
 
@@ -544,7 +546,7 @@ class TestRepoJestWithNoToolMap:
     ):
         repo = make_repo(tmp_path, fees_workspace(""))
         jest_stub(e2e_fails=True)
-        coverage_run = CoverageRun(repo, None, changed_files={"src/fees.js": "js"})
+        coverage_run = CoverageRun(repo, None, changed_files={"src/fees.js": "js"}, policy=generous_policy())
         target = Target(repo / "src/fees.js", "js", None, repo_path="src/fees.js")
 
         records = coverage_records_of(tmp_path, target, coverage_run)
@@ -557,7 +559,7 @@ class TestRepoJestWithNoToolMap:
     ):
         repo = make_repo(tmp_path, fees_workspace(""))
         jest_stub()
-        coverage_run = CoverageRun(repo, None, changed_files={"src/fees.js": "js"})
+        coverage_run = CoverageRun(repo, None, changed_files={"src/fees.js": "js"}, policy=generous_policy())
         target = Target(repo / "src/fees.js", "js", None, repo_path="src/fees.js")
 
         records = coverage_records_of(tmp_path, target, coverage_run)

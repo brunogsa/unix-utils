@@ -11,7 +11,7 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_support import (
-    commit_all, coverage_records_of, head_of, install_stub_tool, make_repo, measure_report,
+    commit_all, coverage_records_of, generous_policy, head_of, install_stub_tool, make_repo, measure_report,
 )
 
 from quality_metrics import gate_inputs
@@ -35,7 +35,7 @@ def jest_coverage_run(repo, map_dir, base_ref):
     tool_map = lazy_tool_map_for(
         repo, load_detector_rules(DETECTOR_RULES_PATH), "session-5a2f8c", map_dir, base_ref=base_ref
     )
-    return CoverageRun(repo, tool_map, base_ref=base_ref)
+    return CoverageRun(repo, tool_map, base_ref=base_ref, policy=generous_policy())
 
 # Records its arguments and the config text it was handed, then
 # writes an empty lcov report where jest was told to.
