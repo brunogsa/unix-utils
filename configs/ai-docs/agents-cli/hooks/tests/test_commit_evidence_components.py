@@ -459,6 +459,13 @@ def test_inline_code_option_depends_on_the_interpreter_and_option_form(interpret
     ),
     pytest.param(["python3", "-m", "tools.verify", "./verify.py"], [], id="module-takes-file-as-argument"),
     pytest.param(["bash", "source"], [("source", False)], id="sourcing-word-as-filename"),
+    pytest.param(["source", "./verify.sh"], [("./verify.sh", False)], id="source-command"),
+    pytest.param([".", "./verify.sh"], [("./verify.sh", False)], id="dot-sourcing-command"),
+    pytest.param(["<", "input.txt", "./verify.sh"], [("./verify.sh", False)], id="redirect-before-command"),
+    pytest.param(["bash", "+x", "-o", "pipefail", "./verify.sh"], [("./verify.sh", False)], id="mixed-shell-option-widths"),
+    pytest.param(["bash", "-o", "pipefail", "+x", "./verify.sh"], [("./verify.sh", False)], id="flag-after-shell-option-value"),
+    pytest.param(["bash"], [], id="interpreter-with-no-arguments"),
+    pytest.param(["bash", ";", "printf", "done"], [], id="separator-immediately-after-interpreter"),
     pytest.param(["bash", "-", "<", "./verify.sh"], [("./verify.sh", False)], id="script-from-input-file"),
     pytest.param(["busybox", "sh", "./verify.sh"], [("./verify.sh", False)], id="nested-interpreter"),
     pytest.param(
@@ -471,6 +478,32 @@ def test_inline_code_option_depends_on_the_interpreter_and_option_form(interpret
         [("./summarize.py", True), ("./render.js", True)],
         id="bare-non-shell-interpreters-in-command-order",
     ),
+    pytest.param(
+        ["python3", "./summarize.py", "&&", "node", "./render.js", "&&", "ruby", "./publish.rb"],
+        [("./summarize.py", True), ("./render.js", True), ("./publish.rb", True)],
+        id="three-bare-non-shell-interpreters-in-command-order",
+    ),
+    pytest.param(
+        ["/opt/bin/python3", "./summarize.py", "&&", "node", "./render.js"],
+        [("/opt/bin/python3", False), ("./summarize.py", False), ("./render.js", False)],
+        id="earlier-path-qualified-interpreter-could-change-lookup",
+    ),
+    pytest.param(
+        ["python3", "./summarize.py", "${functions[python3]::=sh}", "&&", "python3", "./publish.py"],
+        [("./summarize.py", True), ("./publish.py", False)],
+        id="earlier-dollar-expansion-could-change-lookup",
+    ),
+    pytest.param(
+        ["python3", "./summarize.py", "`lookup`", "&&", "python3", "./publish.py"],
+        [("./summarize.py", True), ("./publish.py", False)],
+        id="earlier-backtick-expansion-could-change-lookup",
+    ),
+    pytest.param(
+        ["/opt/bin/xargs", "--max-args", "2", "./verify.sh"],
+        [("/opt/bin/xargs", False), ("./verify.sh", False)],
+        id="qualified-xargs-with-separate-option-value",
+    ),
+    pytest.param(["xargs"], [], id="xargs-with-no-child"),
 ])
 def test_command_screen_receives_script_paths_with_their_interpreter_kind(words, expected_scripts):
     script_operands = import_module("lib.tdd_commit_evidence.script_operands")
@@ -483,7 +516,9 @@ def test_command_screen_receives_script_paths_with_their_interpreter_kind(words,
 @pytest.mark.parametrize(("earlier_words", "is_non_shell"), [
     pytest.param(["REPORT_FORMAT=json"], True, id="ordinary-uppercase-assignment"),
     pytest.param(["REPORT_FORMAT="], True, id="empty-assignment"),
+    pytest.param(["REPORT_FORMAT=GIT_DIR"], True, id="git-variable-name-as-assignment-value"),
     pytest.param(["PATH=/usr/bin:/bin"], False, id="command-lookup-assignment"),
+    pytest.param(["FPATH=/opt/functions"], False, id="function-lookup-assignment"),
     pytest.param(["GIT_DIR=./metadata"], False, id="git-environment-assignment"),
     pytest.param(["report_format=json"], False, id="lowercase-assignment"),
     pytest.param(["REPORT_FORMAT=json", "true"], False, id="assignment-prefixes-another-command"),
@@ -501,6 +536,16 @@ def test_the_previous_shell_assignment_determines_how_to_screen_python(earlier_w
 def test_piped_script_input_is_recorded_even_before_another_command():
     script_operands = import_module("lib.tdd_commit_evidence.script_operands")
     words = ["cat", "./verify.sh", "|", "bash", "-", "&&", "printf", "done"]
+
+    assert script_operands.get_scripts(words) == [script_operands.SCRIPT_FROM_STDIN]
+
+
+@pytest.mark.parametrize("words", [
+    pytest.param(["bash", "<"], id="incomplete-input-redirect"),
+    pytest.param(["bash", "<<<", "script-text"], id="here-string"),
+])
+def test_unresolved_script_input_is_recorded(words):
+    script_operands = import_module("lib.tdd_commit_evidence.script_operands")
 
     assert script_operands.get_scripts(words) == [script_operands.SCRIPT_FROM_STDIN]
 
@@ -554,6 +599,12 @@ def test_wrapper_reports_a_program_it_cannot_resolve(words):
     pytest.param(["-i", "echo", "{}"], ["{}"], 1, id="default-short-replacement"),
     pytest.param(["-EITEM", "echo", "ITEM"], [], 1, id="eof-marker-is-not-a-replacement"),
     pytest.param(["-I"], [], 2, id="incomplete-short-replacement"),
+    pytest.param(["-I", "ITEM"], ["ITEM"], 2, id="replacement-without-child"),
+    pytest.param(["-I", "$ITEM", "echo"], [""], 2, id="expanded-separate-replacement"),
+    pytest.param([], [], 0, id="no-options-or-child"),
+    pytest.param(["42"], [], 0, id="numeric-child-name"),
+    pytest.param(["2", ">"], [], 3, id="incomplete-descriptor-redirect"),
+    pytest.param(["-t", ">", "summary.txt", "-r", "echo"], [], 4, id="redirect-between-options"),
 ])
 def test_xargs_splits_replace_options_from_the_child_command(arguments, replace_strings, command_offset):
     script_operands = import_module("lib.tdd_commit_evidence.script_operands")
