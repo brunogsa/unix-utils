@@ -104,7 +104,7 @@ Applies AGENTS.md's self-describing-artifacts rule to comments and test titles -
 - [Instruction] Cite only a target the reader can open - never an uncommitted scratch file, nor a task name or term only such a file defines; recap its content inline instead.
   - [Why] An untracked evidence file exists only on the author's machine, so the pointer resolves to nothing for everyone else.
 
-  - [Example] Bad: `// see evidence_erp-empty-stage.md §9` (untracked). Good: `// Stage proved the ERP rejects an all-bonused, kit-less payload.`
+  - [Example] Bad: `// see proof_erp-empty-stage.md §9` (untracked). Good: `// Stage proved the ERP rejects an all-bonused, kit-less payload.`
 
   - [Example] Bad: `// until the schoolErrors task reports it`. Good: no comment; the ticket tracks the deferred work.
 

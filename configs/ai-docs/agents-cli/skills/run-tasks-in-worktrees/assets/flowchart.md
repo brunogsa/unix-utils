@@ -10,7 +10,7 @@ Numbered pseudo-code comments match the diagram node IDs.
 
 - **Caller and acceptance check**. The caller is the workflow launching the wave. It checks each report to decide whether to integrate, retry, or halt.
 
-- **Review proof** includes the `evidences/` directory and root manual evidence files. Its presence keeps the corresponding worktree and branch available.
+- **Review proof** includes the `proofs/` directory and root manual proof files. Its presence keeps the corresponding worktree and branch available.
 
 - **Fast-forward-only merge** advances the main branch to an accepted branch after rebase. The option is `--ff-only`.
 

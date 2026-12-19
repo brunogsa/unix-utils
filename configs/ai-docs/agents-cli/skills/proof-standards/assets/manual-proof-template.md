@@ -1,10 +1,8 @@
-<!--
-Template for evidence_<slug>.md in the checkout.
+<!-- Template for proof_<slug>.md in the checkout.
 
 Lifecycle: keep untracked through PR handoff for human review and cleanup.
 
-Format: bold one-liner per check (timestamp + what + outcome marker) plus an indented code block with the complete redacted command, payload and output for the smallest sufficient check. Avoid screenshots - text artifacts are diff-able and grep-able - unless the agreed proof list holds before and after screenshots or videos of each state. Append-only, grouped by task.
--->
+Format: bold one-liner per check (timestamp + what + outcome marker) plus an indented code block with the complete redacted command, payload and output for the smallest sufficient check. Avoid screenshots - text artifacts are diff-able and grep-able - unless the agreed proof list holds before and after screenshots or videos of each state. Append-only, grouped by task. -->
 
 # Manual Tests - Evidences
 

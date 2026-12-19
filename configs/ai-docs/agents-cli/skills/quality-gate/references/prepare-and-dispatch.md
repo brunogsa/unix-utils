@@ -50,7 +50,7 @@ Give each worker one exact verdict path inside its run directory. The proof work
 
 - Receive metrics and judgment paths together with the full PR file count and coupling status. Advisory coupling entries do not enter apply routing.
 - Collect the Scout verdict and classification. Update its tasks only after the merged verdict passes verification.
-- Collect each proof verdict and evidence section. Write the proof once to the local `evidence_<branch-slug>.md`, naming the commit and preserving other sections.
+- Collect each proof verdict and evidence section. Write the proof once to the local `proof_<branch-slug>.md`, naming the commit and preserving other sections.
 
   For every prepared `pr-review` invocation, keep proof in the verdict and leave local evidence files untouched.
 - A `[Pre-Existing]` finding stays outside the apply list regardless of its source. A proof finding remains report-only.

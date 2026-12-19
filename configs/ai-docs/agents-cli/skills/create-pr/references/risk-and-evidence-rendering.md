@@ -27,7 +27,7 @@ CI results. The renderer uses the exact head and preserves older run SHAs.
 
 - Carry forward unresolved report statuses as evidence levels and explain what closes each gap. Deduplicate against checker findings and after-deploy rows.
 
-- **A real run of the changed path, kept in the CWD `evidence_<branch-slug>.md`, is copied under `## Evidências` inside a collapsed `<details>`** -- never expanded, never outside the section.
+- **A real run of the changed path, kept in the CWD `proof_<branch-slug>.md`, is copied under `## Evidências` inside a collapsed `<details>`** -- never expanded, never outside the section.
   - Expanded or loose, the run spends page lines that a collapsed block gets for 1.
 
 - **Paste each run's fenced output verbatim** -- a paraphrase such as "rounded to 1058.34" is a claim, not the run.

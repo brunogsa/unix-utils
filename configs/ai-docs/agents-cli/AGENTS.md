@@ -196,7 +196,7 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 - [Instruction] Put ephemeral scratch - throwaway scripts, debug dumps - in the scratchpad directory, never the repo or CWD, UNLESS user-reviewed or worktree-lifetime data, then left untracked in CWD.
   - [Why] Unreviewed scratch in the repo gets committed by accident or rots as orphan debt.
 
-  - [Example] User-reviewed → CWD: a `to-spec` spec or `to-plan` plan, a `delivery-report_<slug>.md`. Worktree-lifetime → CWD, cleaned explicitly after merge: the `evidences/` folder. Never-reviewed → scratchpad: debug dumps, one-off scripts, diff snapshots.
+  - [Example] User-reviewed → CWD: a `to-spec` spec or `to-plan` plan, a `delivery-report_<slug>.md`. Worktree-lifetime → CWD, cleaned explicitly after merge: the `proofs/` folder. Never-reviewed → scratchpad: debug dumps, one-off scripts, diff snapshots.
 
 ### Verify before done
 
@@ -218,7 +218,7 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 - [Instruction] Write `delivery-report_<slug>.md` in CWD only when an `implement` run has finished or the user explicitly asks for a delivery report.
   - [Why] Completed batches benefit from one place for evidence. Routine changes can report verification in chat.
 
-- [Instruction] Persist a multi-step, environment-dependent or irreversible manual verification to `evidence_<slug>.md` in CWD, even when a delivery report exists.
+- [Instruction] Persist a multi-step, environment-dependent or irreversible manual verification to `proof_<slug>.md` in CWD, even when a delivery report exists.
   - [Why] The PR body and review guide use the evidence contract to discover manual checks in the checkout.
 
 - [Instruction] **CRITICAL: Verify proof more than code** -- load `proof-standards`, building on "Verify everything you build, accept, or claim" and "Fresh evidence only".

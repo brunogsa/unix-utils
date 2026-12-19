@@ -329,7 +329,7 @@ flowchart TD
 
 Pass the lane's task IDs, file lists, the unit branch's current HEAD, and the plan slug. Mark tasks in flight in the unit state before spawning. A singleton goes to task activation. A malformed plan stops. Failed reports use **Record failures and advance**. A merge conflict goes to **Halt or close the invocation** and keeps the worktrees.
 
-Report the branch and path for each worktree kept because it contains `evidences/` or cleanup failed. Include the Git error for failed cleanup.
+Report the branch and path for each worktree kept because it contains `proofs/` or cleanup failed. Include the Git error for failed cleanup.
 
 ### Dispatch and evaluate its report
 

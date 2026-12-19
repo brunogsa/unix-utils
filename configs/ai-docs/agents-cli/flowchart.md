@@ -253,11 +253,11 @@ flowchart TB
 
 ### Execution leaves commits and inspectable proof
 
-The worktree runner receives eligible tasks, paths, a base commit, and a run identifier directly. A worker receives the task, branch, and worktree path. The runner retains caller-owned worktrees and those with unresolved work, cleanup failures, or outstanding proof files, including proof outside `evidences/`. [Worktree runner](skills/run-tasks-in-worktrees/SKILL.md)
+The worktree runner receives eligible tasks, paths, a base commit, and a run identifier directly. A worker receives the task, branch, and worktree path. The runner retains caller-owned worktrees and those with unresolved work, cleanup failures, or outstanding proof files, including proof outside `proofs/`. [Worktree runner](skills/run-tasks-in-worktrees/SKILL.md)
 
-An `evidence_<slug>.md` in the checkout records commands, expected and observed behavior, and outcomes. Keep raw receipts in `evidences/` when needed. The delivery report `delivery-report_<slug>.md` gives the human a summary and links the proof after implementation. [Evidence contract](skills/proof-standards/SKILL.md) · [Implementation](skills/implement/SKILL.md)
+A `proof_<slug>.md` in the checkout records commands, expected and observed behavior, and outcomes. Keep raw receipts in `proofs/` when needed. The delivery report `delivery-report_<slug>.md` gives the human a summary and links the proof after implementation. [Evidence contract](skills/proof-standards/SKILL.md) · [Implementation](skills/implement/SKILL.md)
 
-Before cleanup or retry, `implement` copies returned `evidence_<slug>.md` or legacy `manual-tests-evidences.md` and its linked proof to the delivery checkout. It rewrites the links for that checkout, reuses identical copies, and assigns `evidence_<unit>-<task>-<attempt>.md` to legacy or colliding reports.
+Before cleanup or retry, `implement` copies returned `proof_<slug>.md` or a legacy `evidence_<slug>.md` or `manual-tests-evidences.md` and its linked proof to the delivery checkout. It rewrites the links for that checkout, reuses identical copies, and assigns `proof_<unit>-<task>-<attempt>.md` to legacy or colliding reports.
 
 If any source or link cannot be verified, the worker checkout stays available and the delivery report records the gap. Downstream evidence validation reads the relevant reports together and preserves the execution commit, date, and outcome of each. [Delivery evidence](skills/implement/references/delivery-evidence.md)
 
@@ -921,7 +921,7 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-    proof[("evidence_#lt;slug#gt;.md")]
+    proof[("proof_#lt;slug#gt;.md")]
     formatter["pr-proof-section"]
     fragment[("Evidências Markdown fragment")]
     create["create-pr"]

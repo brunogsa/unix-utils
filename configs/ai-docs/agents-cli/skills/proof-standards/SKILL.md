@@ -9,9 +9,9 @@ instructions-budget: 7
 
 ## Manual proof in a checkout
 
-Write multi-step, environment-dependent or irreversible manual checks to `evidence_<slug>.md` in CWD. Keep the file untracked for review through PR handoff. Use the [manual proof template](assets/manual-proof-template.md) to append each dated check and its redacted evidence under its task. Keep existing artifacts available for the human's cleanup.
+Write multi-step, environment-dependent or irreversible manual checks to `proof_<slug>.md` in CWD. Keep the file untracked for review through PR handoff. Use the [manual proof template](assets/manual-proof-template.md) to append each dated check and its redacted evidence under its task. Keep existing artifacts available for the human's cleanup.
 
-For manual proof discovery, run `python3 scripts/get-manual-evidence.py <checkout>` from this skill's directory. Return its JSON array of root-relative filenames. It includes current evidence files and `manual-tests-evidences.md` from earlier runs. An empty list means no local manual evidence was found. The caller selects evidence relevant to its pinned change.
+For manual proof discovery, run `python3 scripts/get-manual-evidence.py <checkout>` from this skill's directory. Return its JSON array of root-relative filenames. It lists `proof_*.md` files first, then legacy `evidence_*.md` and `manual-tests-evidences.md` files from earlier runs. An empty list means no local manual evidence was found. The caller selects evidence relevant to its pinned change.
 
 Turning a manual check into an automated test follows the manual-verification checklist rule in `test-standards`.
 
@@ -41,7 +41,7 @@ Every proof item reaches one step of this 7-step scale, lowest first.
 
 ## Evidence data and quality
 
-- [Instruction] Keep raw evidence data in the untracked CWD folder `evidences/` for the worktree's lifetime, never in /tmp or the scratchpad.
+- [Instruction] Keep raw evidence data in the untracked CWD folder `proofs/` for the worktree's lifetime, never in /tmp or the scratchpad.
   - [Why] A reviewer sees only the PR body, so proof must survive until the PR merges and stay checkable after cleanup.
 
   - [Example] It holds request cURLs, `.json` payloads, `.csv` files, videos, images, and the TDD chain's RED logs.
@@ -50,12 +50,12 @@ Every proof item reaches one step of this 7-step scale, lowest first.
 
   - [Example] An image or video gets a GitHub upload link plus its CWD path.
 
-- [Instruction] Mask tokens, `Authorization:` and cookie headers, secrets and PII before writing them to `evidences/` or pasting them into a PR.
+- [Instruction] Mask tokens, `Authorization:` and cookie headers, secrets and PII before writing them to `proofs/` or pasting them into a PR.
   - [Why] A PR body and a shared folder outlive the session, so an unmasked secret leaks to every later reader.
 
   - [Example] Cleanup leaves proof intact. When a delivery report is due, re-check that its evidence links resolve. A dead link counts as `NOT PROVEN`.
 
-- [Instruction] Name each entry `evidences/<slug>/<commit7>-<what>-<session8>.<ext>`, writing the commit part as `<commit7>-dirty` when tracked files had uncommitted changes.
+- [Instruction] Name each entry `proofs/<slug>/<commit7>-<what>-<session8>.<ext>`, writing the commit part as `<commit7>-dirty` when tracked files had uncommitted changes.
   - [Why] The name alone tells a checker which commit the proof ran against, or that it ran on code no commit holds.
 
   - [Example] `a1b2c3d-dirty-api-call-1a2b3c4d.json`; the `-dirty` suffix is the one `git describe --dirty` appends, and untracked files do not count.

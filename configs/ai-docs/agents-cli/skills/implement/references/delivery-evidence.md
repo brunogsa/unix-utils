@@ -4,7 +4,7 @@ Keep proof at the delivery checkout root so it survives cleanup and later sessio
 
 ## Preserve returned manual evidence
 
-On each worker return, resolve any reported `evidence_<slug>.md` or legacy `manual-tests-evidences.md` relative to the worker checkout. For a separate checkout, copy the report to the delivery checkout before cleanup or retry. Use `evidence_<unit>-<task>-<attempt>.md` when the original name is legacy or already used for different content. Reuse identical copies on retry.
+On each worker return, resolve any reported `proof_<slug>.md` relative to the worker checkout. Until 2027-03-18, also resolve the legacy `evidence_<slug>.md`, `manual-tests-evidences.md` and `evidences/` names that older checkouts still hold. For a separate checkout, copy the report to the delivery checkout before cleanup or retry. Use `proof_<unit>-<task>-<attempt>.md` when the original name is legacy or already used for different content. Reuse identical copies on retry.
 
 Copy its linked proof files into the delivery checkout and update the copied links to resolve there. Preserve the original execution SHA, date and outcome. Record the destination in the delivery report. If a source or link cannot be verified, retain the worker checkout and report the proof gap. A worker using the delivery checkout can return its existing path directly.
 
@@ -24,7 +24,7 @@ Copy its linked proof files into the delivery checkout and update the copied lin
 
   - For `NEVER-RED`, record why no failing run was available.
 
-- Record each capture path or proof gap in the unit's scratchpad notes for §8.4. Keep the captured content in `evidences/`.
+- Record each capture path or proof gap in the unit's scratchpad notes for §8.4. Keep the captured content in `proofs/`.
 
 ## Store captures
 
@@ -32,7 +32,7 @@ Copy its linked proof files into the delivery checkout and update the copied lin
 
   - Append `-dirty` if `git status --porcelain --untracked-files=no` is non-empty in the checkout where the proof was captured.
 
-- Write to `evidences/<slug>/<commit7>[-dirty]-<what>-<session8>.<ext>` in the delivery checkout.
+- Write to `proofs/<slug>/<commit7>[-dirty]-<what>-<session8>.<ext>` in the delivery checkout.
 
   - Use the first eight characters of the writing session ID and a distinct filesystem-safe `what` per proof and attempt.
 
@@ -52,7 +52,7 @@ Copy its linked proof files into the delivery checkout and update the copied lin
 
   - A prose-only change with unchanged flow can cite its changed `path:line` as step 2 proof.
 
-- Below the changelog, give each agreed proof item its result, reached and required steps, commit stamp and a relative link to its full capture in `evidences/`.
+- Below the changelog, give each agreed proof item its result, reached and required steps, commit stamp and a relative link to its full capture in `proofs/`.
 
   - A TDD item links the RED entry and cites its GREEN commit.
 
@@ -68,7 +68,7 @@ Copy its linked proof files into the delivery checkout and update the copied lin
 
   - Resolve or record other checker findings before publishing the report.
 
-- Clean up only verification worktrees and processes this run created, keeping `evidences/` and the report available.
+- Clean up only verification worktrees and processes this run created, keeping `proofs/` and the report available.
 
   - Run the checker again after cleanup. Replace every occurrence of each dead link, including its changelog entry.
 
