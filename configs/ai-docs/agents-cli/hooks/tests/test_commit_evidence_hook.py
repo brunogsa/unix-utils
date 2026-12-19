@@ -296,6 +296,12 @@ def test_reports_the_missing_evidence_file_for_a_claude_agent(screen_commit):
     assert "tdd-green-coder_evidences_blank-rows.txt does not exist" in reason
 
 
+def test_denies_a_commit_when_no_run_label_can_be_found_in_the_transcript(screen_commit):
+    reason = screen_commit([], "agent_transcript_path")
+
+    assert "no Write or Edit of this run created its checklist or evidence file, so its run label is unknown" in reason
+
+
 def codex_checklist_write():
     patch = "*** Begin Patch\n*** Add File: /tmp/tdd-green-coder_substeps_blank-rows.md\n+Check blank rows\n*** End Patch"
     return {
