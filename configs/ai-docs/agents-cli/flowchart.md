@@ -108,7 +108,7 @@ flowchart TB
     n5["to-spec"]
     n6["check-spec-and-plan"]
     n7["to-plan"]
-    n8["sdd-to-linear"]
+    n8["plan-to-issue-tracker"]
     n9["read-plan-tasks"]
     n1 -->|"Interview for the problem and acceptance criteria"| n2
     n3 -->|"Interview for solution trade-offs"| n2

@@ -2,7 +2,7 @@
 
 Spec:
 
-Linear:
+Issues:
 
 tdd-mode: bottom-up|top-down
 
@@ -89,7 +89,7 @@ Every entry holds a title, a collapsed scenario, an Automated tests tree and a P
 
 **Branch**:
 
-**Linear**:
+**Issue**:
 
 [Task 1]: #1-
 
@@ -109,7 +109,7 @@ Every entry holds a title, a collapsed scenario, an Automated tests tree and a P
 
 **Branch**:
 
-**Linear**:
+**Issue**:
 
 [Task 2]: #2-
 

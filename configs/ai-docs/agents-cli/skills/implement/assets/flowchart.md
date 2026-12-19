@@ -270,7 +270,7 @@ flowchart TD
   n21b{"21b. Is this the first layer?"}
   n21c["21c. Create or adopt the branch from the previous layer and record it"]:::state
   n22{"22. How many tasks are eligible for a worktree wave?"}:::hook
-  n23["23. Step 3.4 · Mark task active, give breadcrumb, and claim eligible Linear issue"]:::state
+  n23["23. Step 3.4 · Mark task active, give breadcrumb, and claim eligible tracker issue"]:::state
 
   n18 -->|"Yes"| n18a
   n18a --> n18b --> n19
@@ -791,8 +791,8 @@ def run_parallel_wave(wave):
 
 def run_task(task, activate=True):
     if activate:
-        # 23 · Step 3.4 · Claim an issue only when the module is enabled and
-        # the PR has an unclaimed issue. A Linear failure never halts the run.
+        # 23 · Step 3.4 · Claim an issue only when the tracker passes the access
+        # gate and the PR has an unclaimed issue. A tracker failure never halts the run.
         mark_active_with_breadcrumb_and_claim_eligible_issue(task)
 
     while True:

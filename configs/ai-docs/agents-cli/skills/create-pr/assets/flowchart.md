@@ -20,7 +20,7 @@ Gather branch context, compose a gated description, and publish it to GitHub. Th
 
 - **Pull request (PR)** proposes changes on a head branch against a base branch. A draft is visible for review while work continues.
 
-- **Review guide** is the risk-aware file list inside the evidence section. **Linear** tracks the linked work item when a scope or decision change needs to update it.
+- **Review guide** is the risk-aware file list inside the evidence section. The **issue tracker** holds the linked work item when a scope or decision change needs to update it.
 
 - **Reviewed commit** is a Git commit identifier stamped by a review run. The description stores the completed review SHA in a hidden marker.
 

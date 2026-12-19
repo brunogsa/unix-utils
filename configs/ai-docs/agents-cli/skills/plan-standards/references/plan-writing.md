@@ -62,7 +62,9 @@ Keep each appendix task entry to at most 256 words across all its fields. A comp
 
 The body opens with `Spec: <link or reference to the paired spec file>`. On a plan-only run with no spec, write `Spec: N/A - plan-only run` instead.
 
-A `Linear:` line follows `Spec:`, holding the plan's Linear project or initiative link, backtick-wrapped; `sdd-to-linear` fills it.
+An `Issues: <tracker> \`<container URL>\`` line follows `Spec:`, naming the tracker (`linear`, `jira` or `github`) and the backtick-wrapped container link; `plan-to-issue-tracker` fills it.
+
+Plans written before 2026-12-19 carry a `Linear: \`<URL>\`` line instead. Readers take it as tracker `linear` until 2027-03-19, then drop that legacy read.
 
 ## N/A escapes
 

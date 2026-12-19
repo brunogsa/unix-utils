@@ -2,7 +2,7 @@
 
 Read by `batch-end-review.md` §8.4 when it composes the package.
 
-Besides §3.4's Linear claim, `implement` calls no module itself; this section collects what its **task subagents** report.
+Besides §3.4's tracker issue claim, `implement` calls no module itself; this section collects what its **task subagents** report.
 
 A subagent whose own opt-in module failed mid-task falls back to the user's own path and says so in its report.
 

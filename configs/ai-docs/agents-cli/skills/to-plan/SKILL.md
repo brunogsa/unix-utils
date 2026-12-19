@@ -7,7 +7,7 @@ description: "Turn already-held context into plan_[slug].md by dispatching plan-
 
 For `example <section>`, return the requested section from the [finished plan example](references/plan_2027-contract-merge.md). This lookup writes nothing and completes before the authoring workflow.
 
-Write `plan_<slug>.md` from context that already exists, self-review it, and offer `sdd-to-linear`.
+Write `plan_<slug>.md` from context that already exists, self-review it, and offer `plan-to-issue-tracker`.
 
 This skill consumes context and never builds it.
 
@@ -114,7 +114,7 @@ Why the heading stays outside: a script grepping `## ` and a reader's outline bo
 
 **A failed dispatch ends the run.** When the dispatch errors, or returns and `plan_<slug>.md` does not exist on disk, report the failure with the agent's error and stop.
 
-Offer nothing, not `sdd-to-linear` and not a retry, and never present the failed write as a finished plan.
+Offer nothing, not `plan-to-issue-tracker` and not a retry, and never present the failed write as a finished plan.
 
 Check the file on disk, never the agent's "done" message alone.
 
@@ -162,9 +162,9 @@ Why fresh eyes: this session never wrote the plan, but it holds the context and 
 
 Why the post-apply review: a `plan-editor` applying findings can break a gate or add a defect, and nothing downstream reads the plan again before the human does.
 
-### 6. Offer `sdd-to-linear`
+### 6. Offer `plan-to-issue-tracker`
 
-Give the user the plan's path and offer `sdd-to-linear`, with a free-text "something else" option always open. Do not run it in this session.
+Give the user the plan's path and offer `plan-to-issue-tracker`, which exports it to Linear, Jira or GitHub, with a free-text "something else" option always open. Do not run it in this session.
 
 ## Flowchart (human-facing)
 

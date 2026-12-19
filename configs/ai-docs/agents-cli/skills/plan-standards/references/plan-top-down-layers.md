@@ -6,7 +6,7 @@ The user picks the mode in the to-plan interview. Bottom-up stays the default un
 
 ## The header line
 
-- Write `tdd-mode: top-down` or `tdd-mode: bottom-up` below the `Linear:` line, exactly as the user chose it.
+- Write `tdd-mode: top-down` or `tdd-mode: bottom-up` below the `Issues:` line, exactly as the user chose it.
   - Why: implement reads this one line to pick its dispatch flow, so any other spelling falls back to bottom-up.
 
 ## Layers per slice

@@ -145,7 +145,7 @@ The human reviews this package once every task is `[Done]`. Unfinished units hal
 - **Worktree merge-back reminder** - only when a worktree exists (read its path + branch from the state file); omit when no worktree was requested.
   - Its path, its branch, and "nothing was merged or deleted - merge back and remove it yourself".
 
-- **Linear issues** - only when `notes.md` records a Linear outcome: each issue's URL and outcome, per [`linear-issue-start.md`](linear-issue-start.md)'s "Reporting".
+- **Tracker issues** - only when `notes.md` records a tracker outcome: each issue's URL and outcome, per [`issue-start.md`](issue-start.md)'s "Reporting".
 
 ## Degraded - modules that vanished mid-run
 

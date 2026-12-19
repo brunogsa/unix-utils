@@ -89,7 +89,7 @@ Resolve candidates with this decision tree - it never prompts; ambiguity becomes
 - **No plan found** → §1.2 asks for the path; if none provided, **hard-stop** with nothing executed, naming `to-plan` as how to produce one.
 - **Plan but no spec** → proceed plan-only, spec is optional context.
 
-`implement`'s one Linear write is §3.4's: a starting task's PR issue is assigned to the user and set In Progress whenever the Linear module is enabled, with no opt-in question. Every other Linear write belongs to `sdd-to-linear`; `implement` runs no drift detection.
+`implement`'s one issue-tracker write is §3.4's: a starting task's PR issue is assigned to the user and set In Progress, with no opt-in question. Every other tracker write belongs to `plan-to-issue-tracker`; `implement` runs no drift detection.
 
 ### 1.2. Pre-flight defaults, stated - never asked
 
@@ -283,9 +283,9 @@ Per task, as it becomes the active one - the only orchestrator work between two 
 
 - `tasklist_update` that task to `in_progress`. Task-level status only; sub-steps never become tasklist items.
 - Give it a **breadcrumb** - a coarse outline of its sub-steps (e.g. the plan's acceptance-criteria titles).
-- **Claim its Linear issue** per [`references/linear-issue-start.md`](references/linear-issue-start.md); a Linear failure never halts the run.
-  - Only when `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-enabled-modules.py`, run once per run, prints `linear=true`.
-  - Only when the task's `### PR-N.` entry has a non-empty `**Linear**:` field with no outcome recorded in `notes.md` yet.
+- **Claim its tracker issue** per [`references/issue-start.md`](references/issue-start.md); a tracker failure never halts the run.
+  - Only when the plan's tracker passes that file's access gate.
+  - Only when the task's `### PR-N.` entry has a non-empty `**Issue**:` field, or a legacy `**Linear**:` field until 2027-03-19, with no outcome recorded in `notes.md` yet.
 
 **The checklist file is the subagent's, end to end.** The orchestrator supplies only the `<run-label>` key that names it.
 

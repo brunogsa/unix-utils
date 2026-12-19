@@ -52,15 +52,15 @@ Each task produces, per layer, a RED commit holding the tests and then a GREEN c
 
 - Its entry lists each question with the link to where it was asked, the premise the plan proceeds on, and what a contrary answer reopens (tasks and reads named).
 
-- Its entry also holds the backtick-wrapped `**Linear**:` field `sdd-to-linear` writes, like a PR's.
+- Its entry also holds the backtick-wrapped `**Issue**:` field `plan-to-issue-tracker` writes, like a PR's.
 
 - List it under no PR's `**Tasks**:` - `/read-plan-tasks validate-projection` rejects that, since the task has no commit.
 
 - Each dependent lists it as a `- Task N` bullet under `**Depends on**:`; that dependency is satisfied outside the PR graph.
 
-- Its acceptance criterion is "the answer is recorded in the plan's Technical Decisions log". Its Verification is "the Linear issue is closed with the answer".
+- Its acceptance criterion is "the answer is recorded in the plan's Technical Decisions log". Its Verification is "the tracker issue is closed with the answer".
 
-- The block is enforced in Linear, not locally: `implement` treats a dependency outside the current PR as satisfied and never checks it.
+- The block is enforced in the issue tracker, not locally: `implement` treats a dependency outside the current PR as satisfied and never checks it.
 
 **Gate task**: a task with no code - a Stage proof of concept, a read-only query, a team notice, a prod check - is the other exception to "Each task produces, per layer, a RED commit and then a GREEN commit".
 
@@ -148,7 +148,9 @@ Only the orchestrating agent writes two inline fields, absent until then:
 - `[<status>]` (`[Doing]`/`[Done]`/`[Blocked]`/`[Deferred]`/`[Dropped]`) after `PR-N.`, at batch-end.
 - Backtick-wrapped `**Branch**:`, once that PR's batch pushes - `/read-plan-tasks pr-breakdown` reads the branch name between backticks.
 
-Only `sdd-to-linear` writes `**Linear**:`, at export time, its issue URL wrapped in backticks like `**Branch**:`. The awk parser's `field()` ends a value at the first period, so a bare `https://linear.app/...` truncates at `https://linear`.
+Only `plan-to-issue-tracker` writes `**Issue**:`, at export time, its issue URL wrapped in backticks like `**Branch**:`. The awk parser's `field()` ends a value at the first period, so a bare `https://linear.app/...` truncates at `https://linear`.
+
+Plans exported before 2026-12-19 carry `**Linear**:` instead. Readers accept it as the same field until 2027-03-19.
 
 Each field is its own line; parsers read the first found per PR. Free prose after is for the reviewer.
 
