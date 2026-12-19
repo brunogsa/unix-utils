@@ -6,8 +6,11 @@ import re
 import shutil
 import subprocess
 import sys
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timedelta, timezone
+from io import StringIO
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -186,6 +189,21 @@ def run_hook(stdin_text):
     )
 
 
+def run_hook_in_process(stdin_text):
+    with (
+        patch.dict(os.environ, GIT_ENV, clear=True),
+        patch.dict(sys.modules),
+        patch.object(sys, "stdin", StringIO(stdin_text)),
+        redirect_stdout(StringIO()) as stdout,
+        redirect_stderr(StringIO()) as stderr,
+    ):
+        for name in tuple(sys.modules):
+            if name.startswith("_tdd_commit_evidence_"):
+                del sys.modules[name]
+        status = load_hook_module().main()
+    return subprocess.CompletedProcess([str(HOOK)], status, stdout.getvalue(), stderr.getvalue())
+
+
 def git(repo, *arguments):
     subprocess.run(["git", "-C", str(repo), *arguments], check=True, capture_output=True, env=GIT_ENV)
 
@@ -261,7 +279,7 @@ def check_commit_as_written(tmp_path, records=None, command=COMMIT, is_stamped=T
     records = records or default_run_records()
     transcript_path = write_agent_transcript(tmp_path, records, is_stamped)
     payload_fields.setdefault("cwd", str(tmp_path))
-    return deny_reason(run_hook(json.dumps(payload(command, transcript_path, **payload_fields))))
+    return deny_reason(run_hook_in_process(json.dumps(payload(command, transcript_path, **payload_fields))))
 
 
 def red_entry(header_stamp, body):
@@ -419,7 +437,7 @@ def check_codex_commit(tmp_path, records, command=COMMIT, **payload_fields):
     rollout = tmp_path / f"rollout-2026-11-29T10-00-00-{CODEX_THREAD_ID}.jsonl"
     rollout.write_text("".join(json.dumps(record) + "\n" for record in records), encoding="utf-8")
     fields = {"cwd": str(tmp_path), "agent_id": CODEX_THREAD_ID, "turn_id": CODEX_TURN_ID, **payload_fields}
-    return deny_reason(run_hook(json.dumps(payload(command, rollout, **fields))))
+    return deny_reason(run_hook_in_process(json.dumps(payload(command, rollout, **fields))))
 
 
 PYTEST_ERROR_SUMMARY = "=========================== 1 error in 0.12s ===========================\n"
