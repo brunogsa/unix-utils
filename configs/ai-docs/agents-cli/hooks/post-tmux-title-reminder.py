@@ -36,8 +36,13 @@ CLAUDE_GOAL_SOURCE = (
     'Use this order whenever the first request is a bare skill call with no topic (for example "/implement").'
 )
 
+LATERAL_GOAL_SOURCE = (
+    "If the initial request points to a lateral handoff, read the handoff before choosing the title from its"
+    " underlying goal. Otherwise derive the goal from the first real user request."
+)
+
 DIRECTIVE_OPENING = (
-    "You are running inside tmux. Set the tmux window title ONCE, now, to the SHORTEST name that conveys the"
+    "You are running inside tmux. Set the tmux window title ONCE, {timing}, to the SHORTEST name that conveys the"
     " session's goal. Rules: hyphen-separated (no spaces), no prefixes, at most 16 characters (the script"
     " truncates longer ones), only lowercase letters, digits and hyphens ([a-z0-9-]) so a quote, \"$\","
     " backtick or \";\" copied from a PR title or branch name never reaches the command, and shorter is always"
@@ -69,7 +74,11 @@ DIRECTIVE_RULES = (
 
 def title_directive(is_codex):
     goal_source = CODEX_GOAL_SOURCE if is_codex else CLAUDE_GOAL_SOURCE
-    return "\n".join([DIRECTIVE_OPENING, goal_source, DIRECTIVE_RULES])
+    timing = "now"
+    if os.environ.get("LATERAL_PROMPT_FILE"):
+        goal_source = LATERAL_GOAL_SOURCE
+        timing = "after identifying the goal"
+    return "\n".join([DIRECTIVE_OPENING.format(timing=timing), goal_source, DIRECTIVE_RULES])
 
 
 def main(arguments):
