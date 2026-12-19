@@ -1,6 +1,10 @@
+import importlib.util
+import io
 import json
+import shutil
 import subprocess
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 import pytest
@@ -16,19 +20,36 @@ ADD_CHAIN = f"{DIFF_CHECK} && git add notes.txt && {COMMIT}"
 HUNK_CHAIN = f"{DIFF_CHECK} && git-hunk stage a1b2c3 d4e5f6 && {COMMIT}"
 
 
-@pytest.fixture
-def repo(tmp_path):
-    """A scratch git repository holding one tracked file, so the
-    commit-content libs that read the index have one to read."""
-    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+@pytest.fixture(scope="session")
+def repo_template(tmp_path_factory):
+    template = tmp_path_factory.mktemp("git-guard-repo")
+    subprocess.run(["git", "init", "-q", str(template)], check=True)
     for key, value in (("user.name", "Ada Lovelace"), ("user.email", "ada@example.com")):
-        subprocess.run(["git", "-C", str(tmp_path), "config", key, value], check=True)
-    (tmp_path / "notes.txt").write_text("first draft\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(template), "config", key, value], check=True)
+    (template / "notes.txt").write_text("first draft\n", encoding="utf-8")
+    return template
+
+
+@pytest.fixture
+def repo(tmp_path, repo_template):
+    shutil.copytree(repo_template, tmp_path, dirs_exist_ok=True)
     return tmp_path
+
+
+@lru_cache(maxsize=1)
+def load_guard():
+    spec = importlib.util.spec_from_file_location("git_guard_under_test", HOOK)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load the guard from {HOOK}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def run_hook(command, cwd, extra_payload=None, env=None):
     payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(cwd), **(extra_payload or {})}
+    if env is None:
+        return run_hook_in_process(payload, cwd)
     return subprocess.run(
         [sys.executable, str(HOOK)],
         input=json.dumps(payload),
@@ -38,6 +59,18 @@ def run_hook(command, cwd, extra_payload=None, env=None):
         cwd=str(cwd),
         env=env,
     )
+
+
+def run_hook_in_process(payload, cwd):
+    guard = load_guard()
+    stdout, stderr = io.StringIO(), io.StringIO()
+    with pytest.MonkeyPatch.context() as patch:
+        patch.chdir(cwd)
+        patch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+        patch.setattr(sys, "stdout", stdout)
+        patch.setattr(sys, "stderr", stderr)
+        code = guard.main()
+    return subprocess.CompletedProcess([sys.executable, str(HOOK)], code, stdout.getvalue(), stderr.getvalue())
 
 
 def assert_allowed(result):

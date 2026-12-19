@@ -18,6 +18,7 @@ from git_guard_test_support import (
     run_hook,
 )
 from git_guard_test_support import repo as repo
+from git_guard_test_support import repo_template as repo_template
 
 
 @pytest.mark.parametrize(

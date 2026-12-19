@@ -2,9 +2,8 @@
 Bash command run a risky git subcommand only in a few fixed
 forms.
 
-Each test drives the real hook as a subprocess with a PreToolUse
-JSON payload on stdin, the way Claude Code does, and reads its
-verdict from the exit code: 0 allows, 2 blocks.
+Tests drive the real hook with a PreToolUse JSON payload on stdin
+and read its verdict from the exit code: 0 allows, 2 blocks.
 
 Every block assertion also requires the closing pointer line, so
 a hook that crashes or is missing (python exits 2 for a missing
@@ -14,7 +13,6 @@ Usage:
   ./run-tests.py <this file>
 """
 
-import importlib.util
 import os
 import shlex
 import subprocess
@@ -36,9 +34,11 @@ from git_guard_test_support import (
     TRAILER,
     assert_allowed,
     assert_blocked,
+    load_guard,
     run_hook,
 )
 from git_guard_test_support import repo as repo
+from git_guard_test_support import repo_template as repo_template
 
 HOME_PATH_RULE = "starts with ~, a home path the shell expands"
 
@@ -776,8 +776,11 @@ def test_tells_a_claude_code_commit_to_use_the_claude_trailer(repo):
     ],
 )
 def test_denies_a_codex_shell_command_the_guard_denies_on_claude(repo, command):
-    claude = run_hook(command, repo)
-    codex = run_hook(command, repo, {**CODEX_PAYLOAD, "hook_event_name": "PreToolUse", "tool_use_id": "call-1"})
+    claude = run_hook(command, repo, env=os.environ.copy())
+    codex = run_hook(
+        command, repo, {**CODEX_PAYLOAD, "hook_event_name": "PreToolUse", "tool_use_id": "call-1"},
+        env=os.environ.copy(),
+    )
 
     assert_blocked(claude)
     assert_blocked(codex)
@@ -1295,14 +1298,7 @@ def test_should_check_the_execute_bit_of_the_file_in_the_git_C_repository_not_th
 
 @pytest.fixture(scope="module")
 def guard():
-    """The guard loaded in-process, so tests call its
-    functions and a mutation tool can trace them."""
-    spec = importlib.util.spec_from_file_location("claude_git_guard_under_test", HOOK)
-    if spec is None or spec.loader is None:
-        raise ImportError(f"cannot load the guard from {HOOK}")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return load_guard()
 
 
 def test_should_raise_blocked_with_the_trailer_placeholder_left_for_main_to_fill(guard):
