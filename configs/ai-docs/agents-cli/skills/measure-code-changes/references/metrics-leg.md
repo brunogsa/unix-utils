@@ -9,7 +9,9 @@ For PRs or explicit `--source-only`, follow the
 
 For a local quality gate, run `measure-quality-metrics.py --diff <BASE>...<REVIEWED> --source-only --mutation` once with the shared heavy-command lock. Save JSON to `<RUN_DIR>/metrics-report.json`. This measures every declared metric, with coverage and CRAP only from imported LCOV.
 
-The shared mutation budget defaults to 300 seconds and can be overridden with `--mutation-budget`. Mutation admits files whose estimate (test time x mutant count) fits the remaining budget. Excluded files fail as `mutation: not run, estimate N min`.
+The shared mutation budget defaults to 300 seconds and can be overridden with `--mutation-budget`. Mutation admits files whose estimate (test time x mutant count) fits the remaining budget.
+
+Report budget-excluded ranges in `mutants_not_run`, with their reason and estimate when available. Budget skips are advisory and leave the measurement incomplete. Genuine tool failures and incomplete outcomes unrelated to the budget still fail.
 
 Report the script's `omitted_measurements` separately from its findings. [Proof review](../../proof-review/SKILL.md) owns test, lint and build execution. Skip the inspector and test setup.
 

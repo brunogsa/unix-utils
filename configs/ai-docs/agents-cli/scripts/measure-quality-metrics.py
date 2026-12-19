@@ -298,7 +298,7 @@ def _parse_arguments(arguments):
     parser.add_argument("--mutation", action="store_true",
                         help="with --diff, also mutate the changed lines of each file whose "
                              "estimate (test time x mutant count) fits the mutation budget, "
-                             "and report the survivors; every other file fails as not run")
+                             "and report the survivors; report budget-excluded files as skipped")
     parser.add_argument("--mutation-budget", type=float, metavar="SECONDS",
                         help=f"with --mutation, the seconds the estimates must fit "
                              f"(default {DEFAULT_BUDGET_SECONDS or 'disabled'}; configured {BUDGET_SECONDS:g})")
