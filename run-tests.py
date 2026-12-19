@@ -7,6 +7,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 from dataclasses import dataclass
 
 POLL_INTERVAL_SECONDS = 0.05
@@ -14,6 +15,7 @@ STOP_GRACE_SECONDS = 2
 EXIT_STATUS_BY_STOP_SIGNAL = {signal.SIGINT: 130, signal.SIGTERM: 143}
 PYTEST_COMMAND = ["pytest", "--continue-on-collection-errors"]
 PYTEST_FLAGS_SEPARATOR = "--"
+FULL_SUITE_LIMIT_SECONDS = 120
 
 PYTEST_SUMMARY_LINE = re.compile(
     r"^=*\s*((?:\d+ \w+(?:, )?)+|no tests ran) in \d+(?:\.\d+)?s\b",
@@ -229,9 +231,19 @@ def main():
     if gate_status != 0:
         return refuse_to_run(headroom_gate, gate_stdout)
 
+    started_at = time.monotonic()
     passed, log = run_pytest([*PYTEST_COMMAND, *pytest_flags, *named_paths], stop_request)
-    if stop_request.signum is None:
-        report_pytest(passed, log)
+    elapsed = time.monotonic() - started_at
+    stop_status = stop_request.get_exit_status()
+    if stop_status is not None:
+        return stop_status
+    if not named_paths and elapsed >= FULL_SUITE_LIMIT_SECONDS:
+        print(
+            f"Full suite took {elapsed:.3f}s; must finish in under {FULL_SUITE_LIMIT_SECONDS}s",
+            flush=True,
+        )
+        passed = False
+    report_pytest(passed, log)
     stop_status = stop_request.get_exit_status()
     if stop_status is not None:
         return stop_status
