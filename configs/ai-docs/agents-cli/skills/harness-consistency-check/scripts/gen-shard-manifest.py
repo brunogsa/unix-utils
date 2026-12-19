@@ -13,6 +13,7 @@ PRUNED_DIR_NAMES = frozenset({"node_modules", "__pycache__"})
 SYNCED_BUCKET = "synced"
 PRINCIPLES_NAMES = ("CLAUDE.md", "AGENTS.md")
 AGENT_SUFFIX = ".md"
+DATA_SUFFIX = ".json"
 CLAUDE_MD_SHARD = "claude-md"
 HELP_FLAGS = ("--help", "-h")
 
@@ -30,7 +31,8 @@ consistency-check hands to its per-shard ensemble dispatch.
 For each skills/*/ directory, emits a shard listing every file
 in it, plus any agents/*.md file it dispatches by name, plus
 any other in-repo file its own files reference outside its own
-directory.
+directory. Machine-written .json data files are left out, both
+as a skill's own files and as referenced files.
 
 Emits one further dedicated shard containing only CLAUDE.md,
 and adds CLAUDE.md to every other shard's file list so
@@ -245,9 +247,15 @@ def list_cross_refs(skill_dir, own_files, roots):
     for path in own_files:
         for candidate in list_ref_candidates(path):
             resolved = resolve_candidate(path, candidate, roots)
-            if resolved and not resolved.startswith(skill_dir + "/"):
+            if not resolved or is_data_file(resolved):
+                continue
+            if not resolved.startswith(skill_dir + "/"):
                 refs.append(resolved)
     return refs
+
+
+def is_data_file(path):
+    return path.endswith(DATA_SUFFIX)
 
 
 def format_shard(slug, files):
@@ -258,7 +266,10 @@ def format_shard(slug, files):
 def build_manifest(skill_dirs, kept_files, roots, agents_dir):
     shards = []
     for skill_dir in skill_dirs:
-        own_files = [path for path in kept_files if path.startswith(skill_dir + "/")]
+        own_files = [
+            path for path in kept_files
+            if path.startswith(skill_dir + "/") and not is_data_file(path)
+        ]
         if not own_files:
             continue
         files = [
