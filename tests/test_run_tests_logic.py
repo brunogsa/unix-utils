@@ -175,7 +175,7 @@ def timed_main(runner, monkeypatch, tmp_path, capsys):
     monkeypatch.setenv("PATH", str(fake_pytest.parent))
     monkeypatch.chdir(tmp_path)
 
-    def run(*, args, elapsed, gate_wait=0, pytest_status=0):
+    def run(*, args, elapsed, gate_wait=0, pytest_status=0, stop_signal=None):
         now = 1000.0
 
         def advance(seconds):
@@ -189,6 +189,8 @@ def timed_main(runner, monkeypatch, tmp_path, capsys):
 
             def wait(self, *, timeout=None):
                 advance(elapsed)
+                if stop_signal is not None:
+                    signal.raise_signal(stop_signal)
                 return super().wait(timeout=timeout)
 
         def launch(command, *, stdin, stdout, stderr=None):
@@ -242,6 +244,23 @@ def test_named_suite_is_exempt_from_the_full_suite_duration_limit(timed_main):
 
     assert status == 0
     assert "PASS  pytest" in output.out
+
+
+@pytest.mark.parametrize("selector", [["-k", "deadline"], ["-kdeadline"], ["-m", "marker"], ["-mmarker"]],
+                         ids=["keyword", "attached-keyword", "marker", "attached-marker"])
+def test_filtered_run_is_exempt_from_the_full_suite_duration_limit(timed_main, selector):
+    status, output = timed_main(args=["--", *selector], elapsed=121)
+
+    assert status == 0
+    assert "PASS  pytest" in output.out
+
+
+def test_sigterm_during_over_budget_pytest_run_exits_without_reporting(timed_main):
+    status, output = timed_main(args=[], elapsed=121, stop_signal=signal.SIGTERM)
+
+    assert status == 143
+    assert output.out == ""
+    assert output.err == ""
 
 
 @pytest.mark.parametrize("elapsed", [119.5, 121.5], ids=["under-limit", "over-limit"])
