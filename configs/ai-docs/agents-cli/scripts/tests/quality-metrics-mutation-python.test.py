@@ -93,6 +93,13 @@ def unconfigured_tree(root, sources, test_source=WEAK_TEST):
     return root
 
 
+def side_by_side_tree(root):
+    (root / "tools/scripts/tests").mkdir(parents=True)
+    (root / "tools/scripts/price.py").write_text(PRICE_SOURCE)
+    (root / "tools/scripts/tests/test_price.py").write_text(PATH_LOADED_WEAK_TEST)
+    return root
+
+
 def mutmut_source_paths(tree):
     """The `source_paths` mutmut 3.8.1 would read from the
     tree's setup.cfg `[mutmut]` section, split the way it splits
@@ -278,14 +285,28 @@ def test_large_total():
         assert not batch.is_deadline_hit
         assert len(launches) == 1, launches
 
-    def test_routes_one_unconfigured_source_to_combined_mutation_and_readback(self, tmp_path):
-        path = "pkg/price.py"
-        tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE})
+    @pytest.mark.parametrize("side_by_side", [False, True])
+    def test_routes_one_unconfigured_source_to_combined_mutation_and_readback(self, tmp_path, side_by_side):
+        path = "tools/scripts/price.py" if side_by_side else "pkg/price.py"
+        if side_by_side:
+            tree = side_by_side_tree(tmp_path)
+            import_root = tree / "tools/scripts"
+            local_path, selector = "price.py", "price.x_discount__mutmut_*"
+        else:
+            tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE})
+            import_root = tree
+            local_path, selector = path, "pkg.price.x_discount__mutmut_*"
         launches = []
 
         def combined(command, deadline, cwd, env):
+            cwd = Path(cwd)
+            for relative_path in (local_path, "tests/test_price.py"):
+                original = import_root / relative_path
+                mirrored = cwd / "mutants" / relative_path
+                assert mirrored.read_text() == original.read_text()
+                assert not mirrored.samefile(original)
             args = command[len(MUTMUT_COMMAND) - 1:]
-            launches.append((Path(cwd), mutmut_source_paths(Path(cwd)), mutmut_test_selection(Path(cwd)), args))
+            launches.append((cwd, mutmut_source_paths(cwd), mutmut_test_selection(cwd), args))
             diff = discount_diff(PRICE_SOURCE.replace("total > 100", "total >= 100"))
             stdout = json.dumps(["x_discount", "survived", diff])
             return DeadlineResult(killed=False, returncode=0, stdout=stdout)
@@ -297,10 +318,10 @@ def test_large_total():
         result = measure_python_mutation(tree, {path: [(2, 3)]}, time.monotonic() + FIVE_MINUTES, tools)
 
         (cwd, source_paths, test_paths, args), = launches
-        assert (cwd, source_paths, test_paths) == (tree, [path], ["tests/test_price.py"])
+        assert (cwd, source_paths, test_paths) == (import_root, [local_path], ["tests/test_price.py"])
         assert args[:3] == ["python", str(MUTMUT_READBACK), "--run"]
-        assert json.loads(args[3]) == ["pkg.price.x_discount__mutmut_*"]
-        assert args[4] == path
+        assert json.loads(args[3]) == [selector]
+        assert args[4] == local_path
         assert json.loads(args[5]) == ["x_discount"]
         assert result["surviving_mutants"] == [record(path, 2, "if total >= 100:")]
         assert result["mutants_not_run"] == result["asks"] == []
@@ -322,18 +343,18 @@ def test_large_total():
     # from their own location, which mutmut only copies on its
     # own for a top-level tests/ folder.
     def test_measures_a_file_whose_tests_sit_beside_it_and_load_it_from_their_own_location(self, tmp_path):
-        tree = tmp_path / "repo"
-        (tree / "tools/scripts/tests").mkdir(parents=True)
-        (tree / "tools/scripts/price.py").write_text(PRICE_SOURCE)
-        (tree / "tools/scripts/tests/test_price.py").write_text(PATH_LOADED_WEAK_TEST)
+        tree = side_by_side_tree(tmp_path / "repo")
+        scripts = tree / "tools/scripts"
+        with mutation_python._run_only_mutmut_config(scripts, ["price.py"], ["tests/test_price.py"]):
+            batch = run_mutmut_batch(str(scripts), "price.py", [(2, 3)], time.monotonic() + FIVE_MINUTES)
 
-        result = measure_python_mutation(
-            str(tree), {"tools/scripts/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES,
-        )
-
-        assert (result["mutation_summary"], result["asks"]) == (
-            {"killed": 2, "survived": 2, "not_run_ranges": 0}, [],
-        )
+        assert batch.killed == 2
+        assert sorted(batch.survivors, key=lambda item: item["replacement"]) == [
+            record("price.py", 2, "if total > 101:"),
+            record("price.py", 2, "if total >= 100:"),
+        ]
+        assert batch.not_run == []
+        assert not batch.is_deadline_hit
 
 
 PATH_LOADED_WEAK_TEST = """import sys
