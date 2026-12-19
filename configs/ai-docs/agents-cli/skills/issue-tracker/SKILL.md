@@ -19,14 +19,24 @@ When the tracker is not named, ask the user. Under `--auto`, stop with an error 
 
 | Operation | Accepted inputs | Returned result | Write effects |
 |---|---|---|---|
-| Read issue | tracker, issue id or URL | title, body, status, priority, labels, assignee, URL, and its comments | none |
-| List or search issues | tracker, scope (team, project or repo), optional query, status, label, assignee | matching issues with the same fields as read, all pages | none |
-| Create issue | tracker, scope, title, body, optional labels, assignee, priority | the new issue id and URL | creates one issue; checks for a duplicate first |
-| Update fields | tracker, issue id, any of title, body, status, priority, labels, assignee | the re-read issue | changes only the fields passed; labels already on the issue stay |
+| Check access | tracker | `ok`, or the missing prerequisite by name | none |
+| Read taxonomy | tracker, kind (teams, containers, milestones or labels), optional parent (team or container) | each item's id, name and URL, all pages; labels come with their group name | none |
+| Read issue | tracker, issue id or URL | title, body, status, priority, labels, milestone, assignee, URL, and its comments | none |
+| List or search issues | tracker, scope (team, container or repo), optional query, status, label, assignee | matching issues with the same fields as read, all pages | none |
+| Create issue | tracker, scope, title, body, optional labels, milestone, assignee, priority | the new issue id and URL | creates one issue; checks for a duplicate first |
+| Update fields | tracker, issue id, any of title, body, status, priority, labels, milestone, assignee | the re-read issue | changes only the fields passed; labels already on the issue stay |
 | Comment | tracker, issue id, Markdown body | the re-read comment list | adds one comment and notifies subscribers |
-| Verify | tracker, issue id, expected values | match or the differing fields | none |
+| Link blocked-by | tracker, blocked issue id, blocking issue id | the re-read blocked-by list of the blocked issue | adds one "blocked by" relation; relations already there stay |
+| Read blocked-by | tracker, issue id | the issues blocking it, each with id and URL | none |
+| Read container description | tracker, container id or URL | the description as Markdown, plus the container URL | none |
+| Update container description | tracker, container id, Markdown body | the re-read description | replaces the whole description |
+| Verify | tracker, issue or container id, expected values | match or the differing fields | none |
 
-Verify means re-reading the issue after every write and trusting the re-read, never the write response. A write response can echo stale values although the write landed.
+A container groups issues: a Linear initiative or project, a Jira project or epic, a GitHub repo or Projects v2 project. A milestone is a Linear project milestone, a Jira fix version or a GitHub milestone.
+
+Where an adapter marks a concept unsupported for its tracker, the operation returns `unsupported` and writes nothing. The caller skips that step and reports it, never inventing a substitute.
+
+Verify means re-reading after every write, including a relation and a container description, and trusting the re-read, never the write response. A write response can echo stale values although the write landed.
 
 ## Adapters
 

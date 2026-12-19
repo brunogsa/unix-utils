@@ -8,6 +8,8 @@ Projects v2 calls need the `project` token scope (`read:project` for reads). Che
 
 When the scope is missing, stop and ask the user to run `gh auth refresh -s project` themselves. It opens a browser, so the agent cannot run it.
 
+Check access: `gh auth status`. A non-zero exit returns `gh auth login` as the missing prerequisite; a missing `project` scope returns `gh auth refresh -s project`.
+
 ## Issue operations
 
 - Read: `gh issue view <n|url> --json number,title,body,state,labels,assignees,milestone,url,projectItems --comments`.
@@ -42,10 +44,29 @@ Status and priority live on the project as single-select fields, not on the issu
 
 Manuals: https://cli.github.com/manual/gh_project_item-edit and https://cli.github.com/manual/gh_project_item-add.
 
+## Taxonomy, milestones, links and containers
+
+| Operation | Call | Official doc |
+|---|---|---|
+| Read taxonomy: teams | unsupported: GitHub issues carry no team. Return `unsupported` | none |
+| Read taxonomy: repos | `gh repo list <owner> --json name,url --limit <N>` | [gh repo list](https://cli.github.com/manual/gh_repo_list) |
+| Read taxonomy: projects | `gh project list --owner <o> --format json --limit <N>` | [gh project list](https://cli.github.com/manual/gh_project_list) |
+| Read taxonomy: milestones | `gh api --paginate 'repos/<o>/<r>/milestones?state=open'` | [milestones](https://docs.github.com/en/rest/issues/milestones#list-milestones) |
+| Read taxonomy: labels | `gh label list -R <o>/<r> --json name,description --limit <N>`; GitHub labels are flat, with no groups | [gh label list](https://cli.github.com/manual/gh_label_list) |
+| Milestone on create or update | `gh issue create --milestone <name>`, `gh issue edit --milestone <name>`, or `--remove-milestone` | [gh issue edit](https://cli.github.com/manual/gh_issue_edit) |
+| Link blocked-by | get the blocker's numeric id with `gh api repos/<o>/<r>/issues/<blocking n> --jq .id`, then `gh api -X POST repos/<o>/<r>/issues/<blocked n>/dependencies/blocked_by -F issue_id=<id>` | [issue dependencies](https://docs.github.com/en/rest/issues/issue-dependencies) |
+| Read blocked-by | `gh api --paginate repos/<o>/<r>/issues/<n>/dependencies/blocked_by --jq '.[] \| {number,html_url}'` | [issue dependencies](https://docs.github.com/en/rest/issues/issue-dependencies) |
+| Repo description | read with `gh repo view <o>/<r> --json description,url`; write with `gh repo edit <o>/<r> --description <text>` | [gh repo edit](https://cli.github.com/manual/gh_repo_edit) |
+| Project description | read with `gh project view <n> --owner <o> --format json --jq '{readme,shortDescription,url}'`; write the Markdown with `gh project edit <n> --owner <o> --readme <md>` | [gh project edit](https://cli.github.com/manual/gh_project_edit) |
+
+`issue_id` is the issue's numeric `id`, not its `number` and not its `node_id`. The dependency calls return 422 or 403 on a rejected write; report it, never retry silently.
+
+A repo description is one plain line, so a Markdown container description belongs in a Projects v2 readme. With only a repo as container, return `unsupported` for a multi-line description.
+
 ## Priority
 
 Use the project's Priority single-select field when `field-list` shows one. Otherwise use a `priority:<level>` label. If neither exists, ask before creating either.
 
 ## Verify
 
-After each write, re-read with `gh issue view`. Its `projectItems` field shows each project's `status`, so a Status change needs no extra call. For any other project field, such as Priority, use the item filter from step 6. Trust the re-read, not the write output.
+After each write, re-read with `gh issue view`. Its `projectItems` field shows each project's `status`, so a Status change needs no extra call. For any other project field, such as Priority, use the item filter from step 6. After a relation or description write, re-read with the matching read call from the table above. Trust the re-read, not the write output.
