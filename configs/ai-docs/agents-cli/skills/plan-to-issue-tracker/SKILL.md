@@ -1,6 +1,6 @@
 ---
 name: plan-to-issue-tracker
-description: "Export an approved plan_[slug].md to Linear, Jira or GitHub, one issue per plan PR. USE when the user says 'export the plan to Linear/Jira/GitHub', 'create issues from the plan' or 'sdd-to-linear', or to-plan offers it. Writes issues, blocked-by links, decision comments and the container description, and records issue URLs in the plan."
+description: "Export a plan_[slug].md to Linear, Jira or GitHub, one issue per plan PR. USE for 'export the plan to Jira/Linear', 'create issues from the plan', 'sdd-to-linear', or to-plan's offer. Writes issues, links and comments; records URLs in the plan."
 ---
 
 # Plan To Issue Tracker
@@ -27,13 +27,13 @@ A container is where the issues land: a Linear initiative or project, a Jira pro
 
 Read the tracker from the plan's document-level `Issues:` line, `Issues: <tracker> \`<container URL>\``, where the tracker is `linear`, `jira` or `github`.
 
-A legacy `Linear: \`<URL>\`` line means tracker `linear` with that container. Accept it until 2027-03-19, when plans written before the rename have all been exported.
+A legacy `Linear: \`<URL>\`` line means tracker `linear` with that container. Accept it until 2027-03-19.
 
 Check the tracker's access before any other tracker call:
 
 - `linear`: run `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-enabled-modules.py` through the `~/.claude` symlink and read its `linear=` line. Never edit the symlink target to change the result.
 
-- `jira` or `github`: run issue-tracker's Check access. It returns `ok` or the missing prerequisite: the jira-cli skill's environment, or a `gh auth status` login.
+- `jira` or `github`: run issue-tracker's Check access. It returns `ok` or the missing prerequisite.
 
 A tracker without access gets no question about exporting at all. Say which prerequisite is missing and stop, with zero tracker calls.
 
@@ -145,7 +145,7 @@ Once the issues exist, skip handed-back issues and write each writable PR's deci
 
 The comment carries the decisions recorded in the tasks that roll into that PR, and the alternatives each one discarded.
 
-Pass a mermaid block inside a decision through unchanged. Linear and GitHub render a `mermaid` fenced block, and elsewhere it stays readable as code.
+Pass a mermaid block inside a decision through unchanged. Linear and GitHub render a `mermaid` fenced block.
 
 A PR whose tasks record no decision gets no comment at all, never an empty or placeholder one.
 
@@ -171,9 +171,9 @@ Write the comments and the container description in PT-BR, the same rule as the 
 
 - Never retry silently. Offer the retry to the user instead.
 
-- Apply the same rule to a blocked-by link whose blocking PR or clarify task has no issue, because the export stopped early or that PR was skipped.
+- For a blocked-by link whose blocking side has no issue, name that relation and finish the rest of the export.
 
-- Name that specific relation, finish the rest of the export, and never report a clean export over a partial one.
+- Never report a clean export over a partial one.
 
 - Record a rejected comment or container-description write and continue the remaining eligible operations.
 
