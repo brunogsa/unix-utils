@@ -1,12 +1,8 @@
 # Top-down vs bottom-up A/B eval
 
-Run each spec unchanged through `implement` in both modes.
+Run each spec unchanged through `implement` in both modes. The [top-down arm](top-down-tdd-dispatch.md) uses `tdd-mode: top-down`.
 
-The [top-down arm](top-down-tdd-dispatch.md) uses `tdd-mode: top-down`.
-
-The bottom-up arm runs the three-step [TDD chain](../../test-driven-development/SKILL.md) from the innermost layer out.
-
-The chain runs `tdd-test-writer`, `tdd-red-verifier`, then `tdd-green-coder`.
+Bottom-up runs the [TDD chain](../../test-driven-development/SKILL.md) inside out: `tdd-test-writer`, `tdd-red-verifier`, then `tdd-green-coder`.
 
 Fix the decision rule, pair seeds, and answer keys before the first run so results cannot influence them.
 
@@ -31,13 +27,13 @@ Four quality measures decide the outcome:
 3. **`[Important]` findings** - the count from the full `/quality-gate`, lower wins.
 4. **Comprehension accuracy** - correct answers over questions asked, per run, against the answer key. When accuracy ties, mean reader tokens per run decide it, lower wins.
 
-Record reader tool calls, tokens, dollars, and wall time beside the quality measures. The cost clauses below use dollars.
+Record reader tool calls, tokens, cost in dollars, and wall time beside quality measures.
 
 A cell is one fixture in one mode. Use the mean of its runs for each measure and the maximum minus the minimum for its spread.
 
 Within a fixture, the better mean wins when the gap is nonzero and meets or exceeds both cells' spreads.
 
-Each smaller or zero gap is a tie. Apply the same rule to the reader-token tiebreaker.
+Smaller or zero gaps tie, including in the reader-token tiebreaker.
 
 - **Retire top-down** by removing the mode when bottom-up ties or wins all 4 quality measures in every fixture in the phase.
 
@@ -58,8 +54,6 @@ Each smaller or zero gap is a tie. Apply the same rule to the reader-token tiebr
 **Full eval.** The user decides whether to proceed after seeing the pilot's measured cost per run.
 
 Add `contract-merge` and run each cell 3 times for 18 total runs, including the 8 pilot runs.
-
-Run each cell at least twice to measure variation in decomposition and cost.
 
 ## Fixtures
 
@@ -134,7 +128,7 @@ Before launching each session, verify [execution isolation](#execution-isolation
 
 Then start a fresh `claude` session in that clone with normal permission checks, run `/implement plan_<slug>.md`, and write the session id into the eval log. Implement pushes to the bare `origin.git`, never to the real remote.
 
-A fresh clone isolates each run better than a worktree: no run can see another run's branches, stashes or local config.
+A fresh clone separates each run's branches, stashes and local config.
 
 After both arms of a pair finish, [pack and score the pair](top-down-ab-eval-scoring.md).
 
