@@ -40,3 +40,16 @@ def test_measure_subprocess_gets_zero_headroom_floors_even_when_a_strict_floor_i
         "HEADROOM_MIN_FREE_MEM_MB": "0",
         "HEADROOM_MIN_FREE_DISK_MB": "0",
     }
+
+
+@pytest.mark.parametrize("mode", ["stats", "pricing.x_total__mutmut_1"])
+def test_measure_subprocess_drops_only_parent_mutation_statistics_mode(tmp_path, monkeypatch, mode):
+    script = tmp_path / "print-mutation-mode.py"
+    script.write_text("import os\nprint(os.environ.get('MUTANT_UNDER_TEST', ''))\n")
+    monkeypatch.setattr(support, "MEASURE_SCRIPT", script)
+    monkeypatch.setitem(support.GIT_ENV, "MUTANT_UNDER_TEST", mode)
+
+    result = support.run_measure(tmp_path, tmp_path / "quality-metrics.yaml")
+
+    assert result.returncode == 0
+    assert result.stdout.strip() == ("" if mode == "stats" else mode)

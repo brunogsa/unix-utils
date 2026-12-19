@@ -226,9 +226,12 @@ ZERO_HEADROOM_FLOORS = {
 
 
 def run_measure(repo, declaration_path, *arguments, env=None):
+    child_env = {**(env or GIT_ENV), **ZERO_HEADROOM_FLOORS}
+    if child_env.get("MUTANT_UNDER_TEST") == "stats":
+        child_env.pop("MUTANT_UNDER_TEST")
     return subprocess.run(
         [sys.executable, str(MEASURE_SCRIPT), *arguments, "--declaration", str(declaration_path)],
-        cwd=repo, env={**(env or GIT_ENV), **ZERO_HEADROOM_FLOORS}, capture_output=True, text=True,
+        cwd=repo, env=child_env, capture_output=True, text=True,
     )
 
 
