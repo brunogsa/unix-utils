@@ -4,6 +4,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPTS = Path(__file__).resolve().parents[1]
 CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
 SCRIPT = CHECKOUT_SCRIPTS / "check-pr-page-fit.py"
@@ -21,6 +23,18 @@ def _load_script():
 
 
 check_pr_page_fit = _load_script()
+
+
+@pytest.mark.parametrize('lines', [
+    ['visible', '<!--', 'hidden'],
+    ['<!--', '-->', 'visible'],
+])
+def test_comments_at_document_boundaries_preserve_visible_text(lines):
+    meter = check_pr_page_fit.PageMeter(lines, 80)
+
+    meter.measure()
+
+    assert meter.total == 1
 
 BREAKDOWN_HEADER = "  lines  section (subsections roll up into their parent)"
 

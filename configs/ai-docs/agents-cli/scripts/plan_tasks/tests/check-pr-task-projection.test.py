@@ -254,6 +254,37 @@ def test_should_report_a_pr_entry_naming_a_task_id_the_task_breakdown_does_not_d
     assert "PR-1" in result.stderr
 
 
+@pytest.mark.parametrize(('task_body', 'claimed_task', 'diagnostic'), [
+    ('### 1. [Clarify] Decide scope\n\n**Depends on**: none', 1, 'clarify task has no commit'),
+    ('### 1. Unclaimed task\n\n**Depends on**: none', 99, 'Task Breakdown does not define'),
+])
+def test_reports_invalid_pr_claims_in_numeric_order(tmp_path, check_projection, task_body, claimed_task, diagnostic):
+    pr_body = (
+        f'### PR-10. Later slice\n\n**Tasks**: {claimed_task}\n\n**Depends on**: none\n\n'
+        f'### PR-2. Earlier slice\n\n**Tasks**: {claimed_task}\n\n**Depends on**: none'
+    )
+    plan = _write_plan(tmp_path, task_body=task_body, pr_body=pr_body)
+
+    result = check_projection(plan)
+
+    assert result.returncode == 1
+    assert [line.strip().removeprefix('- ').split(' Tasks:')[0] for line in result.stderr.splitlines() if diagnostic in line] == [
+        'PR-2', 'PR-10',
+    ]
+
+
+def test_reports_unclaimed_tasks_in_numeric_order(tmp_path, check_projection):
+    task_body = '\n\n'.join(f'### {number}. Task slice\n\n**Depends on**: none' for number in [1, 10, 2])
+    plan = _write_plan(tmp_path, task_body=task_body, pr_body='### PR-1. First slice\n\n**Tasks**: 1\n\n**Depends on**: none')
+
+    result = check_projection(plan)
+
+    assert result.returncode == 1
+    diagnostics = [line for line in result.stderr.splitlines() if 'claimed by no PR' in line]
+    assert 'Task 2 ' in diagnostics[0]
+    assert 'Task 10 ' in diagnostics[1]
+
+
 def test_should_report_a_cross_level_task_dependency_landing_in_a_non_ancestor_pr(tmp_path, check_projection):
     # Task 9 (in PR-1) depends on Task 10 (in PR-2); PR-1 has no
     # deps, so PR-2 is neither PR-1 nor its ancestor - the

@@ -2,6 +2,7 @@ import importlib.util
 import json
 import subprocess
 import sys
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -54,7 +55,9 @@ def run_export(monkeypatch, capsys):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
 
-    def run(tasks_root, out_path, *, vendor=None, session_id=SESSION_ID):
+    def run(tasks_root, out_path, *, vendor=None, session_id=SESSION_ID, scratch_root=None):
+        if scratch_root is not None:
+            monkeypatch.setattr(module, 'scratchpad_path', partial(module.scratchpad_path, root=scratch_root))
         arguments = _arguments(tasks_root, out_path, vendor=vendor, session_id=session_id)
         command = [str(SCRIPT), *arguments]
         monkeypatch.setattr(sys, "argv", command)
@@ -326,6 +329,33 @@ class TestCodexTasklist:
         assert completed.returncode == 0, completed.stderr
         assert _section_headings(out_path) == ["## #4 [Scout][Important] Pin the flaky fixture"]
 
+    @pytest.mark.parametrize('default_root', [False, True])
+    def test_reports_a_missing_codex_tasklist_instead_of_attempting_to_read_it(self, tmp_path, monkeypatch, run_export, default_root):
+        monkeypatch.setattr(Path, 'home', lambda: tmp_path / 'home')
+        scratch_root = tmp_path / 'scratch'
+        scratch_root.mkdir()
+        out_path = tmp_path / 'open-scouts.md'
+        tasks_root = None if default_root else scratch_root
+        expected = (Path.home() / '.codex' / 'tasks' / SESSION_ID / 'tasklist.md' if default_root
+                    else scratch_root / SESSION_ID / 'scratchpad' / 'tasklist.md')
+
+        completed = run_export(tasks_root, out_path, vendor='codex', scratch_root=scratch_root if default_root else None)
+
+        assert completed.returncode == 3
+        assert str(expected) in completed.stderr
+        assert not out_path.exists()
+
+    def test_exports_from_the_legacy_session_directory_when_durable_tasklist_is_absent(self, tmp_path, monkeypatch, run_export):
+        monkeypatch.setattr(Path, 'home', lambda: tmp_path / 'home')
+        scratch_root = tmp_path / 'scratch'
+        _write_codex_tasklist(scratch_root, '### 4. [#4][Scout][Important] Pin the flaky fixture\n\n**Status**: pending\n')
+        out_path = tmp_path / 'open-scouts.md'
+
+        completed = run_export(None, out_path, vendor='codex', scratch_root=scratch_root)
+
+        assert completed.returncode == 0, completed.stderr
+        assert _section_headings(out_path) == ['## #4 [Scout][Important] Pin the flaky fixture']
+
     def test_should_export_pending_scouts_and_leave_the_tasklist_untouched(
         self, tmp_path, run_export
     ):
@@ -385,7 +415,7 @@ class TestCodexTasklist:
         assert SESSION_ID in completed.stderr
         assert not out_path.exists()
 
-    def test_should_reject_duplicate_ids_without_writing_a_snapshot(self, tmp_path):
+    def test_should_reject_duplicate_ids_without_writing_a_snapshot(self, tmp_path, run_export):
         tasks_root = tmp_path / "codex"
         tasklist = _write_codex_tasklist(
             tasks_root,
@@ -394,8 +424,9 @@ class TestCodexTasklist:
         )
         out_path = tmp_path / "open-scouts.md"
 
-        completed = _run(tasks_root, out_path, vendor="codex")
+        completed = run_export(tasks_root, out_path, vendor="codex")
 
         assert completed.returncode == 1
         assert str(tasklist) in completed.stderr
+        assert 'duplicate task IDs' in completed.stderr
         assert not out_path.exists()

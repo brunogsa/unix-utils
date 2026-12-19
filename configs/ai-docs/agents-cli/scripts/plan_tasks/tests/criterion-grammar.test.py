@@ -120,6 +120,15 @@ def test_should_report_a_legacy_acceptance_criterion_heading_as_legacy_never_as_
     assert entry.kind != "user"
 
 
+def test_legacy_heading_diagnostic_reports_its_physical_document_line():
+    text = f"# Introduction\n\n### {LEGACY_PREFIX}-3: Old criterion\n"
+
+    failures = grammar.read_legacy_failures("spec_fixture.md", text)
+
+    assert len(failures) == 1
+    assert failures[0].startswith("spec_fixture.md:3: legacy acceptance-criterion heading")
+
+
 def test_should_not_read_an_id_that_runs_on_from_a_longer_word_as_a_criterion():
     text = "### UTAC-1x: Runs on\n### XUTAC-2: Prefixed\n### DTAC-3b: Runs on\n"
 

@@ -26,19 +26,40 @@ def run_extractor(binary_path):
 
 
 @pytest.fixture
-def run_fixture_catalog(capsys):
+def extractor():
     spec = importlib.util.spec_from_file_location("extract-claude-model-rates", SCRIPT_PATH)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture
+def run_fixture_catalog(capsys, extractor):
 
     def run(binary_path):
         arguments = [str(binary_path)]
-        returncode = module.main(arguments)
+        returncode = extractor.main(arguments)
         captured = capsys.readouterr()
         return subprocess.CompletedProcess(arguments, returncode, captured.out, captured.err)
 
     return run
+
+
+def test_a_pricing_tier_cannot_take_a_colon_from_outside_its_catalog(extractor):
+    with pytest.raises(ValueError):
+        extractor.parse_pricing_tiers('{broken} trailing:{input:1}')
+
+
+def test_pricing_tier_requires_an_object_after_the_colon(extractor):
+    with pytest.raises(extractor.ExtractError, match='basic value is not an object'):
+        extractor.parse_pricing_tiers('{basic:X{input:1}}')
+
+
+def test_pricing_tier_ignores_non_numeric_fields_inside_the_rate_object(extractor):
+    tiers, _ = extractor.parse_pricing_tiers('{basic:{input:1,enabled:true}}')
+
+    assert tiers == {'basic': {'input': 1.0}}
 
 
 def write_catalog(tmp_path, body_after_marker, filename="claude-fixture.bin"):

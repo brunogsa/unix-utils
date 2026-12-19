@@ -150,6 +150,37 @@ def test_rejects_invalid_base_instruction_links_before_publishing_readiness(repo
     assert not (out / "context.json").exists()
 
 
+def test_base_instructions_follow_a_relative_link_through_its_parent_directory(repository, tmp_path, run_review):
+    write(repository, 'rules.md', 'Shared review instructions\n')
+    write(repository, 'sub/file.txt', 'before\n')
+    (repository / 'sub/AGENTS.md').symlink_to('../rules.md')
+    base = commit(repository, 'Shared scoped rules')
+    write(repository, 'sub/file.txt', 'after\n')
+    reviewed = commit(repository, 'Proposed change')
+    out = tmp_path / 'context'
+
+    exit_code, stderr = run_review(repository, out, (base, base, reviewed))
+
+    assert exit_code == 0, stderr
+    assert 'Shared review instructions' in (out / 'base-rules.md').read_text()
+
+
+def test_base_instructions_follow_a_chain_of_distinct_relative_links(repository, tmp_path, run_review):
+    write(repository, 'rules.md', 'Shared review instructions\n')
+    write(repository, 'file.txt', 'before\n')
+    (repository / 'AGENTS.md').symlink_to('alias.md')
+    (repository / 'alias.md').symlink_to('rules.md')
+    base = commit(repository, 'Linked rules')
+    write(repository, 'file.txt', 'after\n')
+    reviewed = commit(repository, 'Proposed change')
+    out = tmp_path / 'context'
+
+    exit_code, stderr = run_review(repository, out, (base, base, reviewed))
+
+    assert exit_code == 0, stderr
+    assert 'Shared review instructions' in (out / 'base-rules.md').read_text()
+
+
 def test_should_fail_when_the_requested_reviewed_commit_no_longer_matches_head(repository, tmp_path, run_review):
     repo = repository
     write(repo, "file.txt", "before\n")
