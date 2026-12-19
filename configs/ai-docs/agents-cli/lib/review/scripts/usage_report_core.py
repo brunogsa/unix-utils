@@ -298,10 +298,35 @@ def iter_records(path):
         print(f"skipping unreadable {path}: {err}", file=sys.stderr)
 
 
-def is_human_message(record, content):
-    """True when a user record is a typed human turn, not a tool
-    result or harness meta."""
+HUMAN_ORIGIN_KIND = "human"
+HARNESS_OUTPUT_TAGS = (
+    "<task-notification>",
+    "<local-command-stdout>",
+    "<bash-stdout>",
+)
+
+
+def is_harness_injected(record, content):
+    """True when the harness, not the human, wrote a user record:
+    a meta or compact-summary flag, a non-human origin kind, or a
+    payload opening with a harness output tag."""
     if record.get("isMeta") or record.get("isCompactSummary"):
+        return True
+    origin = record.get("origin")
+    if isinstance(origin, dict) and origin.get("kind") != HUMAN_ORIGIN_KIND:
+        return True
+    return first_text(content).lstrip().startswith(HARNESS_OUTPUT_TAGS)
+
+
+def is_human_message(record, content):
+    """True when a user record is a typed human turn: a plain
+    string or a text-block list with no tool result, that the
+    harness did not inject.
+
+    A record with no origin field still counts, since older
+    transcripts and slash-command and interruption records
+    carry none."""
+    if is_harness_injected(record, content):
         return False
     if isinstance(content, str):
         return True
