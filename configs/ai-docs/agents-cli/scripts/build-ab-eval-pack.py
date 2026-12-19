@@ -259,7 +259,7 @@ def require_patch_applies_to_base(*, repo, base, patch_text, label):
 
 def create_review_copy(*, repo, base, patch_text, label, copy_dir):
     run_git(".", "clone", "--quiet", "--no-checkout", str(Path(repo).resolve()), str(copy_dir))
-    run_git(copy_dir, "checkout", "--quiet", "-b", REVIEW_BRANCH, base)
+    run_git(copy_dir, "checkout", "--quiet", "-B", REVIEW_BRANCH, base)
     if patch_text:
         run_git(copy_dir, "apply", "--index", "-", input_text=patch_text)
     run_git(copy_dir, "commit", "--quiet", "--allow-empty", "-m", f"candidate {label}")

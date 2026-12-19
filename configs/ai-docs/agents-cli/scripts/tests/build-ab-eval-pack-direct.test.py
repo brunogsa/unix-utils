@@ -300,6 +300,31 @@ def test_binary_patch_is_refused_before_writing_pack_or_review_copies(pack_build
     assert not review_dir.exists()
 
 
+def test_review_copies_can_be_built_when_the_source_is_already_on_candidate_branch(pack_builder, tmp_path, review_repository):
+    repo, base = review_repository
+    git(repo, "checkout", "-q", "-b", "candidate", "main")
+    source_head = git(repo, "rev-parse", "HEAD")
+    source_refs = git(repo, "for-each-ref", "--format=%(refname) %(objectname)")
+    spec_path = tmp_path / "spec.md"
+    spec_path.write_text("# Widget export\n")
+    review_dir = tmp_path / "review"
+
+    assert pack_builder.main([
+        "--repo", str(repo), "--base", base, "--top-down", "top", "--bottom-up", "bottom",
+        "--spec", str(spec_path), "--out", str(tmp_path / "pack"), "--seed", "7", "--review-dir", str(review_dir),
+    ]) == 0
+
+    for label in ("X", "Y"):
+        copy = review_dir / label
+        assert git(copy, "rev-parse", "HEAD^") == base
+        assert git(copy, "for-each-ref", "--format=%(refname)") == "refs/heads/candidate"
+        assert git(copy, "branch", "--show-current") == "candidate"
+    assert git(repo, "branch", "--show-current") == "candidate"
+    assert git(repo, "rev-parse", "HEAD") == source_head
+    assert git(repo, "for-each-ref", "--format=%(refname) %(objectname)") == source_refs
+    assert git(repo, "status", "--porcelain") == ""
+
+
 def test_review_copy_has_a_candidate_commit_even_when_its_patch_is_empty(pack_builder, tmp_path, review_repository):
     repo, base = review_repository
     copy = tmp_path / "X"
