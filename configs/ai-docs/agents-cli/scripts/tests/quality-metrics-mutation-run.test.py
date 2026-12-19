@@ -6,6 +6,7 @@ type-only file or a barrel of re-exports has no mutant at all,
 so neither is run nor listed in any mutation record.
 """
 
+import importlib.util
 import json
 import sys
 import time
@@ -24,7 +25,6 @@ from quality_metrics_support import (
     head_of,
     install_global_collector,
     install_repo_tool_that_always_times_out,
-    load_measure_script,
     make_repo,
 )
 
@@ -444,12 +444,21 @@ CART_MODULE = "def total(items):\n    return sum(items)\n"
 
 
 @pytest.fixture
-def source_only_mutation_run(tmp_path, monkeypatch, capsys):
+def measure_cli():
+    spec = importlib.util.spec_from_file_location("measure-quality-metrics", SCRIPTS_DIR / "measure-quality-metrics.py")
+    assert spec is not None and spec.loader is not None
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    return script
+
+
+@pytest.fixture
+def source_only_mutation_run(tmp_path, monkeypatch, capsys, measure_cli):
     """Runs the measuring CLI with `arguments` on a committed
     change to cart.py, with a recording mutmut stand-in; returns
     the exit code, the stand-in and the JSON report, or None
     when the run printed none."""
-    def run(*arguments, alias_name=None):
+    def run(*arguments, alias_name=None, default_budget=None):
         measure = RecordingMeasure()
         monkeypatch.setattr(mutation_python, "measure_python_mutation", measure)
         repo = make_repo(tmp_path, {"cart.py": CART_MODULE})
@@ -461,8 +470,10 @@ def source_only_mutation_run(tmp_path, monkeypatch, capsys):
         monkeypatch.chdir(repo)
         declaration = tmp_path / "quality-metrics.yaml"
         declaration.write_text(PYTHON_MUTATION_DECLARATION)
+        if default_budget is not None:
+            monkeypatch.setattr(measure_cli, "DEFAULT_BUDGET_SECONDS", default_budget)
         try:
-            code = load_measure_script().main(
+            code = measure_cli.main(
                 ["--diff", f"{base}...HEAD", *arguments, "--declaration", str(declaration)]
             )
         except SystemExit as stopped:
@@ -480,6 +491,17 @@ class TestMutationOnTheCommandLine:
         assert code == 0
         assert measure.options["budget"].seconds is None
         assert measure.deadline == float("inf")
+
+    def test_uses_the_configured_deadline_when_the_default_is_enabled(self, source_only_mutation_run, monkeypatch):
+        start = 100.0
+        monkeypatch.setattr(mutation_run, "time", SimpleNamespace(monotonic=lambda: start))
+        budget = mutation_run.BUDGET_SECONDS
+
+        code, measure, _ = source_only_mutation_run("--source-only", "--mutation", default_budget=budget)
+
+        assert code == 0
+        assert measure.options["budget"].seconds == budget
+        assert measure.deadline == start + budget
 
     def test_mutates_changed_source_lines_without_mutating_added_symbolic_links(self, source_only_mutation_run):
         code, measure, _ = source_only_mutation_run("--source-only", "--mutation", alias_name="cart_alias.py")

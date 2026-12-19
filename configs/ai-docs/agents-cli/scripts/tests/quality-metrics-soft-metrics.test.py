@@ -54,11 +54,16 @@ def over_limit_record(metric):
     }
 
 
-def print_report_for(metric, capsys):
+def load_measure_cli():
     spec = importlib.util.spec_from_file_location("measure-quality-metrics", SCRIPTS_DIR / "measure-quality-metrics.py")
     assert spec is not None and spec.loader is not None
     script = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(script)
+    return script
+
+
+def print_report_for(metric, capsys):
+    script = load_measure_cli()
     found = {
         "gate_input_violations": [],
         "not_applicable": [],
@@ -70,6 +75,24 @@ def print_report_for(metric, capsys):
     exit_code = script._print_report([over_limit_record(metric)], found, coverage_run, None)
 
     return exit_code, json.loads(capsys.readouterr().out)
+
+
+@pytest.mark.parametrize("default_budget", [None, 27.5])
+def test_help_identifies_the_effective_mutation_budget_and_configured_seconds(monkeypatch, capsys, default_budget):
+    script = load_measure_cli()
+    monkeypatch.setattr(script, "DEFAULT_BUDGET_SECONDS", default_budget)
+
+    with pytest.raises(SystemExit) as stopped:
+        script.main(["--help"])
+
+    captured = capsys.readouterr()
+    help_text = " ".join(captured.out.split())
+    default = "disabled" if default_budget is None else str(default_budget)
+    assert stopped.value.code == 0
+    assert "--mutation-budget SECONDS" in help_text
+    assert "with --mutation, the seconds the estimates must fit" in help_text
+    assert f"(default {default}; configured {script.BUDGET_SECONDS:g})" in help_text
+    assert captured.err == ""
 
 
 class TestPerUnitDeclaration:
