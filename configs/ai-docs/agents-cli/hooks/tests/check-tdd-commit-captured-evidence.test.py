@@ -54,6 +54,7 @@ from tdd_commit_evidence_test_support import (
     check_commit_as_written,
     commit_all,
     committed_capture_install,
+    copy_repo_template,
     date_stamp,
     default_run_records,
     deny_reason,
@@ -63,9 +64,11 @@ from tdd_commit_evidence_test_support import (
     git_repo,
     home_capture_install,
     husky_repo,
+    init_repo,
     load_hook_module,
     payload,
     possible_commit_reason,
+    prepare_red_commit_repo,
     prompt_record,
     raw_log_option,
     raw_log_path,
@@ -731,11 +734,15 @@ def prose_chain(paths, commit_options=PROSE_MESSAGE):
     return f"git diff --cached --quiet && git add {paths} && git commit {commit_options}"
 
 
-def prose_repo(tmp_path):
-    repo = git_repo(tmp_path)
+def prepare_prose_repo(repo):
+    init_repo(repo)
     for name in ("SKILL.md", "notes.txt", "lib.py"):
         (repo / name).write_text("first\n", encoding="utf-8")
     commit_all(repo, "seed")
+
+
+def prose_repo(tmp_path):
+    repo = copy_repo_template(tmp_path / "repo", tmp_path.parent / "evidence-prose-repo", prepare_prose_repo)
     for name in ("SKILL.md", "notes.txt", "lib.py"):
         (repo / name).write_text("second\n", encoding="utf-8")
     (repo / "NEW.md").write_text("# New\n", encoding="utf-8")
@@ -1380,10 +1387,7 @@ def per_layer_repo(tmp_path, red_message, options=RedCommitOptions()):
         options.stored_pins,
         options.message_file,
     )
-    repo = red_commit_repo(tmp_path)
-    write_dated_file(repo / "README.md", "# parser\n")
-    git(repo, "add", "README.md")
-    git(repo, *GIT_IDENTITY, "commit", "-q", "-m", "docs: add the readme")
+    repo = repo_without_red_commit(tmp_path)
     if on_side_branch:
         git(repo, "checkout", "-q", "-b", "red-side")
     git(repo, "add", *red_paths)
@@ -1623,11 +1627,14 @@ def session_repo(tmp_path):
 
 
 def repo_without_red_commit(parent):
-    repo = red_commit_repo(parent)
+    return copy_repo_template(parent / "repo", parent.parent / "evidence-per-layer-base", prepare_per_layer_base)
+
+
+def prepare_per_layer_base(repo):
+    prepare_red_commit_repo(repo)
     write_dated_file(repo / "README.md", "# parser\n")
     git(repo, "add", "README.md")
     git(repo, *GIT_IDENTITY, "commit", "-q", "-m", "docs: add the readme")
-    return repo
 
 
 def check_green_add_from(tmp_path, staged_repo, cwd_repo):

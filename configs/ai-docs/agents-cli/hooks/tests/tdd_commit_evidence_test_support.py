@@ -208,11 +208,20 @@ def git(repo, *arguments):
     subprocess.run(["git", "-C", str(repo), *arguments], check=True, capture_output=True, env=GIT_ENV)
 
 
+def copy_repo_template(destination, template, prepare):
+    if not template.exists():
+        prepare(template)
+    shutil.copytree(template, destination)
+    return destination
+
+
 def git_repo(tmp_path):
-    repo = tmp_path / "repo"
+    return copy_repo_template(tmp_path / "repo", tmp_path.parent / "evidence-empty-repo", init_repo)
+
+
+def init_repo(repo):
     repo.mkdir()
     git(repo, "init", "-q")
-    return repo
 
 
 def deny_reason(result):
@@ -384,7 +393,8 @@ def committed_capture_install(root):
 def home_capture_install(tmp_path, monkeypatch):
     home = tmp_path / "home"
     monkeypatch.setitem(GIT_ENV, "HOME", str(home))
-    return committed_capture_install(home / ".claude")
+    root = copy_repo_template(home / ".claude", tmp_path.parent / "evidence-capture-install", committed_capture_install)
+    return root / "scripts" / "capture-tdd-evidence.py", root / "hooks" / "lib" / "tdd_evidence_stamp.py"
 
 
 # A Codex subagent's own rollout is the file its PreToolUse
@@ -549,11 +559,16 @@ def red_commit(paths, messages):
 
 
 def red_commit_repo(tmp_path, stub_written_at=0.0):
-    repo = git_repo(tmp_path)
+    repo = copy_repo_template(tmp_path / "repo", tmp_path.parent / "evidence-red-repo", prepare_red_commit_repo)
+    os.utime(repo / "parser.py", (stub_written_at, stub_written_at))
+    return repo
+
+
+def prepare_red_commit_repo(repo):
+    init_repo(repo)
     (repo / "tests").mkdir()
     write_dated_file(repo / "tests" / "test_parser.py", "def test_should_parse_a_negative_amount(): ...\n")
-    write_dated_file(repo / "parser.py", "def parse_amount(text):\n    return None\n", written_at=stub_written_at)
-    return repo
+    write_dated_file(repo / "parser.py", "def parse_amount(text):\n    return None\n")
 
 
 ENTRY_LOG_DIGEST = re.compile(r"^log-sha256: ([0-9a-f]{64})$", re.MULTILINE)
