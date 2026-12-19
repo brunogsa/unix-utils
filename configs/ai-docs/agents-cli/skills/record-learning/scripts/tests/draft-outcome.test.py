@@ -124,3 +124,18 @@ def test_invalid_invocation_explains_how_to_correct_input(draft_command, capsys,
     output = capsys.readouterr()
     assert diagnostic in output.err
     assert output.out == ""
+
+
+def test_pending_receipts_are_discovered_on_case_sensitive_filesystems(
+    tmp_path, draft_command, monkeypatch,
+):
+    captured = draft_command("capture", MARK)
+    real_glob = Path.glob
+
+    def case_sensitive_glob(folder, *args, **kwargs):
+        if folder.parent == tmp_path and folder.name not in {entry.name for entry in tmp_path.iterdir()}:
+            return iter(())
+        return real_glob(folder, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "glob", case_sensitive_glob)
+    assert draft_command("pending", None, PR) == [captured]

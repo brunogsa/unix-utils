@@ -1,5 +1,6 @@
 import hashlib
 import os
+import re
 from datetime import datetime, timedelta, timezone
 from importlib import import_module
 from pathlib import Path
@@ -66,13 +67,18 @@ def test_collection_failure_disqualifies_a_run_even_with_an_assertion(entries):
 def test_unrecognized_runner_guidance_lists_supported_test_runners(entries):
     problem = entries.get_red_output_problem("an ordinary command completed")
     for runner in ("pytest", "vitest", "jest", "go test", "node:test", "bats", "bash suite"):
-        assert runner in problem
+        assert re.search(rf"\b{re.escape(runner)}\b", problem)
 
 
-def test_pytest_summary_without_assertion_identifies_the_runner(entries):
-    problem = entries.get_red_output_problem("1 failed in 0.05s")
+@pytest.mark.parametrize(("output", "runners"), [
+    ("1 failed in 0.05s", ("pytest",)),
+    ("1 failed in 0.05s\nTests: 1 failed, 1 total", ("pytest", "jest")),
+])
+def test_summaries_without_assertions_identify_the_detected_runners(entries, output, runners):
+    problem = entries.get_red_output_problem(output)
     assert "no failed assertion" in problem
-    assert "pytest" in problem
+    for runner in runners:
+        assert re.search(rf"\b{re.escape(runner)}\b", problem)
 
 
 def test_green_exit_status_comes_from_the_capture_not_its_copied_output(entries):
