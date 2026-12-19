@@ -48,7 +48,7 @@ class MutationBudget(NamedTuple):
     A None estimator asks the Python runner to choose its source.
     """
 
-    seconds: float
+    seconds: float | None
     estimate: Callable | None
 
 
@@ -82,7 +82,7 @@ def split_by_budget(tree, changed, deadline, budget, cannot_run_status):
     if budget is None:
         return BudgetSplit(fitting=dict(changed))
     budget_seconds, estimate = budget
-    budget_deadline = min(deadline, time.monotonic() + budget_seconds)
+    budget_deadline = deadline if budget_seconds is None else min(deadline, time.monotonic() + budget_seconds)
     fitting, records, estimates, failed_paths, last_error = {}, [], [], [], None
     reserved_run_seconds = 0.0
     for path in sorted(changed):

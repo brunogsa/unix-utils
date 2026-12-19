@@ -5,6 +5,7 @@ Both languages run in the run's checked tree, so mutmut's
 deadline, so the whole phase stays inside one budget.
 """
 
+import math
 import time
 from collections import Counter
 from contextlib import nullcontext
@@ -17,12 +18,14 @@ from quality_metrics.mutation_budget import MutationBudget
 from quality_metrics.static_run import CONFIG_NAMES
 
 BUDGET_SECONDS = 300
+MUTATION_TIMEOUT_ENABLED = False
+DEFAULT_BUDGET_SECONDS = BUDGET_SECONDS if MUTATION_TIMEOUT_ENABLED else None
 MUTATION_METRIC = "mutation"
 PYTHON_LANGUAGES = ("python",)
 JAVASCRIPT_LANGUAGES = ("js", "ts")
 
 
-def run_mutation(setup, touched_by_file, changed_files, budget_seconds=BUDGET_SECONDS):
+def run_mutation(setup, touched_by_file, changed_files, budget_seconds=DEFAULT_BUDGET_SECONDS):
     """`{surviving_mutants, mutants_not_run, mutation_summary,
     mutation_estimates, mutation_opted_out}` for the changed
     files whose language declares `mutation`.
@@ -34,7 +37,7 @@ def run_mutation(setup, touched_by_file, changed_files, budget_seconds=BUDGET_SE
     - A repo test run that timed out or never started opts every
       language out.
     """
-    deadline = time.monotonic() + budget_seconds
+    deadline = math.inf if budget_seconds is None else time.monotonic() + budget_seconds
     tree = setup.static_run.tree()
     survivors, not_run, estimates, summary = [], [], [], Counter()
     opt_out_reason = getattr(setup.coverage_run, "mutation_opt_out_reason", None)
@@ -50,7 +53,7 @@ def run_mutation(setup, touched_by_file, changed_files, budget_seconds=BUDGET_SE
             result = _opted_out(changed, opt_out_reason)
         else:
             with tree_for(setup, tree) as run_tree:
-                seconds_left = max(0.0, deadline - time.monotonic())
+                seconds_left = None if budget_seconds is None else max(0.0, deadline - time.monotonic())
                 result = measure(run_tree, changed, deadline, budget=MutationBudget(seconds_left, estimate))
         survivors += result["surviving_mutants"]
         not_run += result["mutants_not_run"]

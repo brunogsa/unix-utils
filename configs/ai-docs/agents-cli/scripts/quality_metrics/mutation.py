@@ -117,7 +117,7 @@ def stryker_config(path, ranges, jest_options, report_path, minutes_left):
     with no report, which the batch reads as no related test,
     rather than Stryker aborting with an error.
     """
-    return {
+    config = {
         "testRunner": "jest",
         "jest": jest_options,
         "inPlace": True,
@@ -126,9 +126,11 @@ def stryker_config(path, ranges, jest_options, report_path, minutes_left):
         "coverageAnalysis": "perTest",
         "reporters": ["json"],
         "jsonReporter": {"fileName": str(report_path)},
-        "dryRunTimeoutMinutes": max(1, math.ceil(minutes_left)),
         "concurrency": STRYKER_CONCURRENCY,
     }
+    if minutes_left != math.inf:
+        config["dryRunTimeoutMinutes"] = max(1, math.ceil(minutes_left))
+    return config
 
 
 def _survivor_record(path, mutant, status):

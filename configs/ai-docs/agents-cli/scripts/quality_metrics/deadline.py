@@ -2,6 +2,7 @@
 process group when the deadline passes.
 """
 
+import math
 import os
 import signal
 import subprocess
@@ -38,7 +39,8 @@ def run_until(command, deadline, cwd, env):
     except FileNotFoundError as error:
         raise ToolError(f"'{command[0]}' is not installed; run install.sh") from error
     try:
-        stdout, stderr = process.communicate(timeout=max(0.0, deadline - time.monotonic()))
+        timeout = None if deadline == math.inf else max(0.0, deadline - time.monotonic())
+        stdout, stderr = process.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
         stdout, stderr = _kill_group(process)
         return DeadlineResult(killed=True, stdout=stdout, stderr=stderr)

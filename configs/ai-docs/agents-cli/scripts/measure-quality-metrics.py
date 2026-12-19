@@ -59,7 +59,7 @@ from quality_metrics.measuring import (
     require_clean_working_tree,
     resolved_since,
 )
-from quality_metrics.mutation_run import BUDGET_SECONDS, run_mutation
+from quality_metrics.mutation_run import BUDGET_SECONDS, DEFAULT_BUDGET_SECONDS, run_mutation
 from quality_metrics.repo_paths import repo_relative
 from quality_metrics.sourcing import lazy_tool_map_for
 from quality_metrics.static_run import StaticRun
@@ -300,7 +300,8 @@ def _parse_arguments(arguments):
                              "estimate (test time x mutant count) fits the mutation budget, "
                              "and report the survivors; every other file fails as not run")
     parser.add_argument("--mutation-budget", type=float, metavar="SECONDS",
-                        help=f"with --mutation, the seconds the estimates must fit (default {BUDGET_SECONDS:g})")
+                        help=f"with --mutation, the seconds the estimates must fit "
+                             f"(default {DEFAULT_BUDGET_SECONDS or 'disabled'}; configured {BUDGET_SECONDS:g})")
     parser.add_argument("--source-only", action="store_true",
                         help="measure every declared metric but mutation, unless --mutation is given, "
                              "from the head ref, without the repo's test or coverage run; "
@@ -323,7 +324,7 @@ def _parse_arguments(arguments):
     if options.mutation_budget is not None and not options.mutation:
         parser.error("--mutation-budget requires --mutation")
     if options.mutation_budget is None:
-        options.mutation_budget = BUDGET_SECONDS
+        options.mutation_budget = DEFAULT_BUDGET_SECONDS
     if options.source_only and options.session_id:
         parser.error("--source-only cannot be combined with --session-id")
     if options.diff and "..." not in options.diff:
