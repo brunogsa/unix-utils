@@ -555,6 +555,39 @@ class TestRunOnlyMutmutConfig:
 
 
 class TestDeadlineKill:
+    @pytest.mark.parametrize(("remaining", "readback_reserve"), [(0.5, 0.05), (10, 1), (100, 5)])
+    def test_reserves_the_readback_window_within_the_mutation_deadline(
+        self, tmp_path, monkeypatch, remaining, readback_reserve,
+    ):
+        tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE}, WEAK_TEST)
+        deadline = 100 + remaining
+        monkeypatch.setattr(mutation_python, "time", SimpleNamespace(monotonic=lambda: 100))
+        cutoffs = []
+
+        def run(command, cutoff, cwd, env):
+            cutoffs.append(cutoff)
+            return DeadlineResult(killed=False, returncode=0)
+
+        run_mutmut_batch(tree, "pkg/price.py", [(2, 3)], deadline, MutmutTools(run=run, read=run))
+
+        assert cutoffs == pytest.approx([deadline - readback_reserve, deadline])
+
+    def test_reports_every_remaining_file_without_counting_unrun_mutants(self, tmp_path, monkeypatch):
+        tree = write_tree(tmp_path, {"one.py": PRICE_SOURCE, "two.py": PRICE_SOURCE, "three.py": PRICE_SOURCE}, WEAK_TEST)
+        monkeypatch.setattr(mutation_python, "time", SimpleNamespace(monotonic=lambda: 90))
+        runner = FakePytestRun(returncode=None, killed=True, stdout="")
+        reader = FakePytestRun(returncode=None, killed=True, stdout="")
+        changed = {f"pkg/{name}.py": [(2, 3)] for name in ("one", "two", "three")}
+
+        result = measure_python_mutation(tree, changed, 100, MutmutTools(run=runner, read=reader))
+
+        assert len(runner.calls) == 1
+        assert result["mutation_summary"] == {"killed": 0, "survived": 0, "not_run_ranges": 3}
+        assert result["mutants_not_run"] == [
+            {"file": path, "lines": "2-3", "label": NOT_RUN_LABEL} for path in sorted(changed)
+        ]
+        assert result["asks"] == []
+
     def test_reports_unfinished_ranges_without_launching_readback_at_the_deadline(self, tmp_path, monkeypatch):
         tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE}, WEAK_TEST)
         deadline = 100
@@ -851,6 +884,32 @@ def python_estimate(tmp_path):
 
 
 class TestMutmutEstimate:
+    @pytest.mark.parametrize(("source", "changed_line", "expected"), [
+        ('@deco\ndef discount(total):\n    return total - 10\n', 3, {"x_discount": (1, 3)}),
+        ('@(\n    deco\n)\ndef discount(total):\n    return total - 10\n', 5, {"x_discount": (1, 5)}),
+        ('def first():\n    return 1\n    # Footer for first.\n\ndef discount(total):\n    return total - 10\n',
+         6, {"x_discount": (5, 6)}),
+    ], ids=["first-line-decorator", "multiline-decorator", "previous-function-footer"])
+    def test_maps_mutated_functions_to_their_exact_source_span(self, source, changed_line, expected):
+        assert mutation_python.touched_functions(source, [(changed_line, changed_line)]) == expected
+
+    @pytest.mark.parametrize(("lines", "changed_line", "expected"), [
+        (['def discount(total):', '    R"""Describe pricing.', '    """  # End.', '    return total - 10'], 3, {}),
+        (["def discount(total):", "    U'''Describe pricing.", "    '''", "    return total - 10"], 2, {}),
+        (['def discount(total): """Describe pricing.', '    Pricing notes.', '    """'], 2, {}),
+        (['def discount(total):', '    """Describe pricing.', '    Pricing notes.',
+          '    """; return total - 10'], 3, {}),
+        (['BASE_PRICE = 100', *[''] * 7, 'def discount(total):', '    """Describe pricing.',
+          '    """', '    return total - 10'], 11, {}),
+        (['def discount(total):', '    """Describe pricing."""', '    return total - 10'], 2,
+         {"x_discount": (1, 3)}),
+    ], ids=["raw-closing-comment", "unicode-single-quotes", "signature-then-docstring",
+            "body-before-closing-code", "late-docstring", "single-line-triple-quote"])
+    def test_distinguishes_mutable_source_lines_from_multiline_docstring_lines(self, lines, changed_line, expected):
+        source = '\n'.join([*lines, ''])
+
+        assert mutation_python.touched_functions(source, [(changed_line, changed_line)]) == expected
+
     def test_includes_leading_comments_separated_from_a_function_by_a_blank_line(self):
         source = "BASE_PRICE = 100\n# Discount policy\n\ndef discount(total): return total - 10\n"
 
