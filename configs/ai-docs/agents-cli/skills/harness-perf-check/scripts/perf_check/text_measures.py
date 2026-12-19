@@ -15,6 +15,7 @@ FIELD = re.compile(rb"[^ \t]+")
 FRONTMATTER_FENCE = re.compile(rb"^---\s*$")
 DESCRIPTION_KEY = re.compile(rb"^description:\s")
 WHOLE_NUMBER = re.compile(rb"[0-9]+")
+BUDGET_OFF = b"off"
 CONTINUATION_BYTES = bytes(range(0x80, 0xC0))
 WHY_WINDOW_LINES = 3
 LIST_BULLET = re.compile(rb"^\s*(?:[-*]|[0-9]+\.)\s")
@@ -90,6 +91,10 @@ def frontmatter_budget(frontmatter, key):
         if is_budget and WHOLE_NUMBER.fullmatch(fields[1]):
             return decoded(fields[1])
     return None
+
+
+def is_budget_off(frontmatter, key):
+    return any(FIELD.findall(line) == [key + b":", BUDGET_OFF] for line in frontmatter)
 
 
 def instruction_count(lines):
