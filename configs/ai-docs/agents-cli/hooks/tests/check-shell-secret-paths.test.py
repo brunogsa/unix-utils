@@ -15,11 +15,15 @@ Usage:
 """
 
 import json
+import io
 import os
+import runpy
 import shutil
 import subprocess
 import sys
+from contextlib import redirect_stdout, redirect_stderr
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -51,6 +55,19 @@ def guard_copy(tmp_path):
 
 
 def run_guard(script, payload=None, raw=None, home=FAKE_HOME):
+    stdin_text = raw if raw is not None else json.dumps(payload)
+    stdout, stderr = io.StringIO(), io.StringIO()
+    with (
+        patch.dict(os.environ, {"HOME": home}),
+        patch.object(sys, "stdin", io.StringIO(stdin_text)),
+        redirect_stdout(stdout),
+        redirect_stderr(stderr),
+    ):
+        runpy.run_path(str(script), run_name="__main__")
+    return subprocess.CompletedProcess([str(script)], 0, stdout.getvalue(), stderr.getvalue())
+
+
+def run_guard_subprocess(script, payload=None, raw=None, home=FAKE_HOME):
     stdin_text = raw if raw is not None else json.dumps(payload)
     env = {**os.environ, "HOME": home}
     return subprocess.run(
@@ -296,7 +313,7 @@ def test_lets_a_relative_name_through_when_the_repo_symlink_leads_outside_home(g
 def test_names_the_protected_path_in_the_deny_reason(guard_copy):
     script, _ = guard_copy
 
-    decision = decision_of(run_guard(script, bash_call("cat ~/.config/gh/hosts.yml")))
+    decision = decision_of(run_guard_subprocess(script, bash_call("cat ~/.config/gh/hosts.yml")))
 
     assert decision is not None
     assert "~/.config/gh" in decision["permissionDecisionReason"]
@@ -327,10 +344,10 @@ def test_reads_the_protected_paths_from_the_settings_file_beside_it(guard_copy):
     script, write_settings = guard_copy
     write_settings(["Read(~/.vault/**)"])
 
-    vault_decision = decision_of(run_guard(script, bash_call("cat ~/.vault/token")))
+    vault_decision = decision_of(run_guard_subprocess(script, bash_call("cat ~/.vault/token")))
     assert vault_decision is not None
     assert vault_decision["permissionDecision"] == "deny"
-    assert decision_of(run_guard(script, bash_call("cat ~/.ssh/id_rsa"))) is None
+    assert decision_of(run_guard_subprocess(script, bash_call("cat ~/.ssh/id_rsa"))) is None
 
 
 def test_ignores_a_tool_that_is_not_a_shell_command(guard_copy):
@@ -344,7 +361,7 @@ def test_ignores_a_tool_that_is_not_a_shell_command(guard_copy):
 def test_lets_a_malformed_call_through(guard_copy, raw):
     script, _ = guard_copy
 
-    result = run_guard(script, raw=raw)
+    result = run_guard_subprocess(script, raw=raw)
 
     assert result.returncode == 0
     assert result.stdout.strip() == ""

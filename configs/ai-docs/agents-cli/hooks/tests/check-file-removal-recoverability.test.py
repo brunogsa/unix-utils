@@ -11,10 +11,14 @@ Usage:
 """
 
 import json
+import io
 import os
+import runpy
+import shutil
 import subprocess
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from child_process_env import with_coverage_collector_variables
@@ -76,11 +80,11 @@ def home(tmp_path):
     return path
 
 
-@pytest.fixture
-def sandbox(tmp_path):
+@pytest.fixture(scope="session")
+def sandbox_template(tmp_path_factory):
     """One repo with a tracked source file, an ignored build log
     and an untracked draft: the draft has exactly one copy."""
-    repo = tmp_path / "sandbox"
+    repo = tmp_path_factory.mktemp("sandbox-template") / "sandbox"
     init_repo(repo)
     write(repo / "src" / "index.ts", "export const total = 1058.33;\n")
     write(repo / ".gitignore", "*.log\nnode_modules/\n")
@@ -92,10 +96,23 @@ def sandbox(tmp_path):
 
 
 @pytest.fixture
-def guard(sandbox, home):
+def sandbox(tmp_path, sandbox_template):
+    return shutil.copytree(sandbox_template, tmp_path / "sandbox", symlinks=True)
+
+
+@pytest.fixture
+def guard(sandbox, home, monkeypatch, capsys):
     def run(command, cwd=None, **kwargs):
         where = cwd or sandbox
-        return run_raw(bash_payload(command, where, **kwargs), where, home)
+        stdin = io.StringIO(bash_payload(command, where, **kwargs))
+        with monkeypatch.context() as scope, patch.dict(os.environ, private_env(home), clear=True):
+            scope.chdir(where)
+            scope.syspath_prepend(str(HOOKS_DIR))
+            scope.setattr(sys, "stdin", stdin)
+            module = runpy.run_path(str(GUARD))
+            status = module["main"]([])
+        output = capsys.readouterr()
+        return subprocess.CompletedProcess([str(GUARD)], status, output.out, output.err)
 
     return run
 
@@ -386,8 +403,8 @@ class TestSymlinkResolution:
 
 
 class TestPayloadShapes:
-    def test_blocks_an_untracked_rm_sent_in_the_codex_payload_shape(self, guard):
-        assert guard("rm untracked.md", codex=True).returncode == BLOCKED
+    def test_blocks_an_untracked_rm_sent_in_the_codex_payload_shape(self, sandbox, home):
+        assert run_raw(bash_payload("rm untracked.md", sandbox, codex=True), sandbox, home).returncode == BLOCKED
 
     @pytest.mark.parametrize("stdin", [
         json.dumps({"tool_name": "Bash"}),
