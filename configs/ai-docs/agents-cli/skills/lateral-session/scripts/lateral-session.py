@@ -1,7 +1,4 @@
 #!/usr/bin/env python3
-"""Open a new tmux window in a repo running claude or codex with
-a prompt file's contents as its first message."""
-
 import os
 import subprocess
 import sys
@@ -9,8 +6,8 @@ from pathlib import Path
 
 HELP = """Usage: lateral-session.py [--tool claude|codex] <repo-dir> <prompt-file>
 
-Opens a new tmux window in <repo-dir> running claude or codex with the
-contents of <prompt-file> as its first message.
+Opens a new tmux window in <repo-dir> running claude or codex, whose
+first message tells it to read and follow <prompt-file>.
 
 Without --tool, the launcher detects the current CLI.
 
@@ -58,11 +55,10 @@ def current_tool():
 
 
 def launch_window(repo_dir, prompt_file, tool):
-    # `--` keeps a prompt starting with `-`
-    # from being read as a tool option, and the prompt travels
-    # by file path in the window's environment so its bytes
-    # never pass through tmux quoting.
-    command = f'{TOOL_COMMANDS[tool]} -- "$(cat "$LATERAL_PROMPT_FILE")"'
+    # The agent gets a short pointer to the prompt file, never its text:
+    # on macOS the codex node wrapper is SIGKILLed before it starts once
+    # one argv entry passes about 1-2 KB.
+    command = f'{TOOL_COMMANDS[tool]} -- "Read the file at $LATERAL_PROMPT_FILE and follow its instructions."'
     try:
         os.execvp("tmux", ["tmux", "new-window", "-c", repo_dir, "-e", f"LATERAL_PROMPT_FILE={prompt_file}", command])
     except FileNotFoundError:
