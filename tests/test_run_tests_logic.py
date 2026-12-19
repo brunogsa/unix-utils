@@ -220,8 +220,17 @@ def timed_main(runner, monkeypatch, tmp_path, capsys):
     return run
 
 
-@pytest.mark.parametrize("args, elapsed", [([], 120), (["--", "-q"], 121.5)],
-                         ids=["exact-limit", "reporting-flags-over-limit"])
+@pytest.mark.parametrize(
+    "args, elapsed",
+    [
+        ([], 120),
+        (["--", "-q"], 121.5),
+        (["--", "-k", ""], 121),
+        (["--", "-m", ""], 121),
+        (["--", "-k", "deadline", "-k", ""], 121),
+    ],
+    ids=["exact-limit", "reporting-flags-over-limit", "empty-keyword", "empty-marker", "cleared-keyword"],
+)
 def test_full_suite_fails_at_or_above_two_minutes_with_duration_and_limit(timed_main, args, elapsed):
     status, output = timed_main(args=args, elapsed=elapsed)
 
@@ -246,8 +255,24 @@ def test_named_suite_is_exempt_from_the_full_suite_duration_limit(timed_main):
     assert "PASS  pytest" in output.out
 
 
-@pytest.mark.parametrize("selector", [["-k", "deadline"], ["-kdeadline"], ["-m", "marker"], ["-mmarker"]],
-                         ids=["keyword", "attached-keyword", "marker", "attached-marker"])
+@pytest.mark.parametrize(
+    "selector",
+    [
+        ["-k", "deadline"],
+        ["-kdeadline"],
+        ["-m", "marker"],
+        ["-mmarker"],
+        ["--ignore=tests"],
+        ["--ignore", "tests"],
+        ["--ignore-glob=*_slow.py"],
+        ["--deselect=tests/test_invoice.py::test_total"],
+        ["--lf"],
+    ],
+    ids=[
+        "keyword", "attached-keyword", "marker", "attached-marker",
+        "ignore-equals", "ignore-separated", "ignore-glob", "deselect", "last-failed",
+    ],
+)
 def test_filtered_run_is_exempt_from_the_full_suite_duration_limit(timed_main, selector):
     status, output = timed_main(args=["--", *selector], elapsed=121)
 
