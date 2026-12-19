@@ -2,7 +2,7 @@
 
 Measure every declared metric on the files the pinned range changes. Coverage and CRAP read only imported LCOV, because source-only runs no repo test run.
 
-Add `--mutation` in trusted runs. It times one run of each file's related tests, multiplies that by the file's mutant count on the changed lines, and mutates only files whose estimate fits `--mutation-budget` (300 s by default). Every other file gets a failing `mutation: not run, estimate N min` record.
+Add `--mutation` in trusted runs. It times each file's related tests and multiplies that by the file's mutant count on the changed lines. The default time budget is disabled pending the user's decision on the configured 300-second limit. With an explicit `--mutation-budget`, only files whose estimate fits the remaining budget run. Excluded files get a failing `mutation: not run, estimate N min` record.
 
 An untrusted PR omits `--mutation`, so its JSON lists mutation in `omitted_measurements`, and that counts as a failing finding.
 
