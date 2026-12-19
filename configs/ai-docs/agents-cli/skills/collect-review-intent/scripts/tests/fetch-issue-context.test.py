@@ -901,7 +901,9 @@ def test_intent_step_exits_two_for_a_manifest_key_that_is_not_a_plain_issue_key(
     assert not intent_dir.exists()
 
 
-def test_intent_step_reports_unfinished_tickets_and_preserves_completed_reads_at_the_deadline(tmp_path):
+@pytest.fixture(scope="module")
+def linked_ticket_deadline_run(tmp_path_factory):
+    tmp_path = tmp_path_factory.mktemp("linked-ticket-deadline")
     tickets = {"ABC-1": _linear_ticket("ABC-1"), "ABC-2": _linear_ticket("ABC-2")}
     env = _make_intent_stubs(tmp_path, tickets, delays={"ABC-2": SLOW_FETCH_SECONDS})
     started = time.monotonic()
@@ -910,6 +912,13 @@ def test_intent_step_reports_unfinished_tickets_and_preserves_completed_reads_at
         "--deadline", SELF_DEADLINE_SECONDS,
     )
     elapsed = time.monotonic() - started
+    return result, intent_dir, elapsed
+
+
+def test_intent_step_reports_unfinished_tickets_and_preserves_completed_reads_at_the_deadline(
+    linked_ticket_deadline_run,
+):
+    result, intent_dir, elapsed = linked_ticket_deadline_run
     assert result.returncode == PARTIAL_INTENT_EXIT
     assert (intent_dir / "ticket-ABC-1.md").exists()
     assert "deadline" in result.stderr
@@ -961,13 +970,10 @@ def test_intent_step_records_failed_linked_ticket_and_preserves_the_parent_ticke
     assert "503" in failure["error"]
 
 
-def test_intent_step_records_the_linked_ticket_with_the_deadline_error_when_the_self_deadline_passes_on_it(tmp_path):
-    tickets = {"ABC-1": _linear_ticket("ABC-1"), "ABC-2": _linear_ticket("ABC-2")}
-    env = _make_intent_stubs(tmp_path, tickets, delays={"ABC-2": SLOW_FETCH_SECONDS})
-    result, intent_dir = _intent_run(
-        tmp_path, env, _manifest_of([["linear", "ABC-1"], ["linear", "ABC-2"]]), None,
-        "--deadline", SELF_DEADLINE_SECONDS,
-    )
+def test_intent_step_records_the_linked_ticket_with_the_deadline_error_when_the_self_deadline_passes_on_it(
+    linked_ticket_deadline_run,
+):
+    result, intent_dir, _ = linked_ticket_deadline_run
     assert result.returncode == PARTIAL_INTENT_EXIT, result.stderr
     [failure] = _failed_sources(intent_dir)
     assert failure["role"] == "linked ticket"
