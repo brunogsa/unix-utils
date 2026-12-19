@@ -1,6 +1,6 @@
-"""check-read-receipt fails a consistency shard whose child report does not
-carry a [READ] line for every file in that shard, so a skimmed shard reads
-INCOMPLETE, never clean."""
+"""check-read-receipt fails a consistency shard whose child
+report does not carry a [READ] line for every file in that
+shard, so a skimmed shard reads INCOMPLETE, never clean."""
 
 import importlib.util
 import os

@@ -204,8 +204,9 @@ LOCAL_CLONE_FORM = "git clone [--bare] <absolute local repo> <absolute directory
 
 @pytest.fixture
 def ab_eval(tmp_path):
-    """An A/B evaluation workspace: a fixture repository and the bare
-    origin cloned from it, both real directories on disk."""
+    """An A/B evaluation workspace: a fixture repository and
+    the bare origin cloned from it, both real directories on
+    disk."""
     fixture_repo = tmp_path / "fixture-repo"
     origin = tmp_path / "ab-eval" / "checkout-fixture" / "origin.git"
     subprocess.run(["git", "init", "-q", str(fixture_repo)], check=True)

@@ -19,8 +19,10 @@ SURVIVED_STATUSES = {"survived": "survived", "no tests": "no coverage"}
 KILLED_STATUSES = ("killed", "timeout", "segfault", "caught by type check")
 DECIDED_STATUSES = (*KILLED_STATUSES, *SURVIVED_STATUSES)
 MUTMUT_FORECAST = Path(__file__).resolve().with_name("mutmut_forecast.py")
-# Python 3.10 has no -P. Avoid shadowing dependencies with sibling scripts
-# while preserving the analyzed project's explicit PYTHONPATH.
+
+# Python 3.10 has no -P. Avoid shadowing dependencies with
+# sibling scripts while preserving the analyzed project's
+# explicit PYTHONPATH.
 FORECAST_LAUNCHER = (
     "import sys\n"
     "if sys.path[:1] == ['']:\n"

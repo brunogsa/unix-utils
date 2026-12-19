@@ -67,14 +67,15 @@ def test_runs_the_rm_guard_on_every_codex_shell_command():
 
 def test_runs_the_tdd_green_coder_commit_evidence_gate_on_every_codex_shell_command():
     # Codex has no per-agent hooks, so the gate runs on every
-    # shell call and itself skips any caller but tdd-green-coder.
+    # shell call and itself skips any caller but
+    # tdd-green-coder.
     assert TDD_CODER_GATE_COMMAND in commands_for_matcher("PreToolUse", "Bash")
 
 
 def test_runs_the_tdd_green_coder_pin_store_screen_on_every_codex_apply_patch_edit():
-    # apply_patch is how a Codex tdd-green-coder would write a forged
-    # RED pin, and a crash here must block like the other
-    # guards.
+    # apply_patch is how a Codex tdd-green-coder would write a
+    # forged RED pin, and a crash here must block like the
+    # other guards.
     assert TDD_CODER_PATCH_GATE_COMMAND in commands_for_matcher("PreToolUse", "apply_patch")
 
 

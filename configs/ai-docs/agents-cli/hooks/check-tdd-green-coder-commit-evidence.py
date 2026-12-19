@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-# check-tdd-green-coder-commit-evidence.py - deny a tdd-green-coder Bash
-#   call that may run a git commit until its run's evidence
-#   file holds a RED entry followed by a GREEN entry.
+# check-tdd-green-coder-commit-evidence.py - deny a
+# tdd-green-coder Bash call that may run a git commit until
+# its run's evidence file holds a RED entry followed by a
+# GREEN entry.
 #
 # A RED entry proves a failing run: its body carries a
 # non-zero `exit: <code>` line, and its header a `date` or
@@ -50,8 +51,8 @@
 # Output from any other runner is denied too, since no failure
 # can be read off it.
 #
-# Why only tdd-red-verifier makes the RED commit:
-# skills/test-driven-development/references/three-step-dispatch.md
+# Why only tdd-red-verifier makes the RED commit: See
+# three-step-dispatch.md in test-driven-development.
 #
 # It must be a guard chain that stages a test file, stages only
 # literal files inside its repo, holds no file changed after the

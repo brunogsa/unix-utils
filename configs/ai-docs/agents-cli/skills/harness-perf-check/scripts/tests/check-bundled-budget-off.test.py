@@ -1,5 +1,5 @@
-"""check.py's `words-budget: off` / `lines-budget: off` switch on
-bundled files: honored only on a flowchart.md, and itself a
+"""check.py's `words-budget: off` / `lines-budget: off` switch
+on bundled files: honored only on a flowchart.md, and itself a
 failure on any other bundled file."""
 
 from pathlib import Path
@@ -11,8 +11,9 @@ SKILL_NAME = "real-skill"
 
 
 def write_bundled(fixture, relative_path, frontmatter_line, body):
-    """skills/real-skill/<relative_path> holding `frontmatter_line`
-    in YAML front matter, then `body`, beside a valid SKILL.md."""
+    """skills/real-skill/<relative_path> holding
+    `frontmatter_line` in YAML front matter, then `body`,
+    beside a valid SKILL.md."""
     write_skill(fixture, SKILL_NAME, REAL_SKILL_MD)
     path = Path(fixture) / "skills" / SKILL_NAME / relative_path
     path.parent.mkdir(parents=True, exist_ok=True)

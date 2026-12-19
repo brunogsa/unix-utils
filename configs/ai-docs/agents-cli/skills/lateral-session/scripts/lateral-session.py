@@ -55,9 +55,9 @@ def current_tool():
 
 
 def launch_window(repo_dir, prompt_file, tool):
-    # The agent gets a short pointer to the prompt file, never its text:
-    # on macOS the codex node wrapper is SIGKILLed before it starts once
-    # one argv entry passes about 1-2 KB.
+    # The agent gets a short pointer to the prompt file, never
+    # its text: on macOS the codex node wrapper is SIGKILLed
+    # before it starts once one argv entry passes about 1-2 KB.
     command = f'{TOOL_COMMANDS[tool]} -- "Read the file at $LATERAL_PROMPT_FILE and follow its instructions."'
     try:
         os.execvp("tmux", ["tmux", "new-window", "-c", repo_dir, "-e", f"LATERAL_PROMPT_FILE={prompt_file}", command])

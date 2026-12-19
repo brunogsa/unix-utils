@@ -1,5 +1,5 @@
-"""CLI and in-process tests for the spec-reviewer and plan-reviewer
-round cap.
+"""CLI and in-process tests for the spec-reviewer and
+plan-reviewer round cap.
 
 Each test writes a session transcript as JSONL under tmp_path,
 in the record shapes Claude Code writes to
@@ -496,12 +496,8 @@ class TestFailOpen:
         _assert_silent_allow(result)
 
 
-# The vendor adapter's codex_records_as_claude converts only
-# exec shell and apply_patch calls, so a Codex rollout yields no
-# spawn_agent dispatch and no typed user turn to count from: on
-# Codex the hook lets every spawn through. The transcript here
-# is the Claude shape that denies above, so a hook that counted
-# from it on Codex would fail this test.
+# The adapter omits Codex spawns and typed turns. A Claude
+# transcript that would block must pass on Codex.
 class TestCodex:
     @pytest.mark.parametrize("tool_name", ["spawn_agent", "collaborationspawn_agent"])
     def test_should_allow_silently_a_codex_spawn_of_a_capped_reviewer_since_codex_records_hold_no_countable_rounds(

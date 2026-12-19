@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-# get-test-sdd-dispatch-list.py - list planned-test findings for
-#   the TDD chain (tdd-test-writer, tdd-red-verifier, tdd-green-coder).
+# get-test-sdd-dispatch-list.py - list planned-test findings
+# for the TDD chain (tdd-test-writer, tdd-red-verifier,
+# tdd-green-coder).
 #
 # Usage:
 #   get-test-sdd-dispatch-list.py <verdict-path>

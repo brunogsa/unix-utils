@@ -1,6 +1,7 @@
 """pytest suite for check-tdd-green-coder-commit-evidence.py.
 
-The hook runs as tdd-green-coder's PreToolUse Bash hook. It denies a
+The hook runs as tdd-green-coder's PreToolUse Bash hook. It
+denies a
 `git commit` unless the run's evidence file already holds a
 confirmed RED entry followed by a confirmed GREEN entry.
 The run label comes from the run files the agent's own Write
@@ -13,10 +14,9 @@ with a label unique to this test run,
 feeds a realistic payload, and removes the files afterwards.
 Nothing inside the hook is stubbed.
 
-The last class reads tdd-green-coder.md itself, so a rename of the
-hook file or a rewording of the entry header fails a test here
-instead of silently disabling the gate.
-"""
+The last class reads tdd-green-coder.md itself, so a rename of
+the hook file or a rewording of the entry header fails a test
+here instead of silently disabling the gate."""
 
 import json
 import os

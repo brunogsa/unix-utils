@@ -177,7 +177,8 @@ def main(patterns: list[str], *, cache_scope=None) -> int:
     vendor = import_module("mutmut.__main__")
     original_stdout = sys.__stdout__
     with redirect_stdout(sys.stderr):
-        # Mutmut's stats output capture restores sys.stdout from sys.__stdout__.
+        # Mutmut's stats output capture restores sys.stdout
+        # from sys.__stdout__.
         sys.__stdout__ = sys.stderr
         try:
             mutants = collect_selected_mutants(vendor, patterns, cache_scope=cache_scope)

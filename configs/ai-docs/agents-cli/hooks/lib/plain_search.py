@@ -1,10 +1,9 @@
 """The search commands that run no program, so a git word in
 their arguments is only the text they look for.
 
-The git guard and the tdd-green-coder evidence hook share this one
-rule, so a search one of them lets through is never denied by
-the other for a different reason.
-"""
+The git guard and the tdd-green-coder evidence hook share this
+one rule, so a search one of them lets through is never denied
+by the other for a different reason."""
 
 import os
 import re

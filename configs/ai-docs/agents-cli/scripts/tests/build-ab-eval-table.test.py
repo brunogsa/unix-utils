@@ -1,12 +1,13 @@
-"""Tests for scripts/build-ab-eval-table.py, which unblinds a phase of
-scored A/B eval packs, prints the per-pack and per-cell Markdown tables,
-and applies the protocol's decision rule
-(skills/implement/references/top-down-ab-eval.md, "Decision rule").
+"""Tests for scripts/build-ab-eval-table.py, which unblinds a
+phase of scored A/B eval packs, prints the per-pack and
+per-cell Markdown tables, and applies the protocol's decision
+rule (skills/implement/references/top-down-ab-eval.md,
+"Decision rule").
 
-Each test writes pack folders named <fixture>-p<run> under tmp_path,
-each holding a key.json in the shape build-ab-eval-pack.py writes and a
-scores.json in the shape record-ab-eval-scores.py writes, then runs the
-script in a subprocess with an explicit environment allowlist.
+Each test builds <fixture>-p<run> folders under tmp_path.
+Their key.json and scores.json match the formats produced by
+build-ab-eval-pack.py and record-ab-eval-scores.py. The script
+runs in a subprocess with an explicit environment allowlist.
 
 Usage:
   ./run-tests.py <this file>
@@ -87,8 +88,9 @@ def write_pack(root, name, top_down_run, bottom_up_run, modes_by_label=None):
 
 
 def write_packs(root, runs_by_fixture):
-    """Write one pack per (top-down run, bottom-up run) pair, alternating
-    which label top-down gets so the key mapping is always exercised."""
+    """Write one pack per (top-down run, bottom-up run) pair,
+    alternating which label top-down gets so the key mapping is
+    always exercised."""
     packs = []
     for fixture, run_pairs in runs_by_fixture.items():
         for run_number, (top_down_run, bottom_up_run) in enumerate(run_pairs, start=1):
@@ -116,8 +118,9 @@ def get_cells(line):
 
 
 def read_markdown_table(stdout, second_column):
-    """Return the rows, as dicts keyed by header, of the table whose
-    second header cell is second_column ("run" or "measure")."""
+    """Return the rows, as dicts keyed by header, of the table
+    whose second header cell is second_column ("run" or
+    "measure")."""
     lines = stdout.splitlines()
     header_indexes = [
         index for index, line in enumerate(lines)

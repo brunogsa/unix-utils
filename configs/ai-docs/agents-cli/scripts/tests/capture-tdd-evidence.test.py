@@ -1,6 +1,6 @@
 """Tests for scripts/capture-tdd-evidence.py, the script a
-tdd-green-coder runs its Verification through so the evidence entry is
-written by the run itself, never typed by hand.
+tdd-green-coder runs its Verification through so the evidence
+entry is written by the run itself, never typed by hand.
 
 Each test runs the script in a subprocess with a label unique to
 this test run, so its evidence file under /tmp is its own, and

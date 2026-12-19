@@ -1,4 +1,5 @@
-"""CLI and transcript processing tests for extract-session-feedback.py.
+"""CLI and transcript processing tests for
+extract-session-feedback.py.
 
 Each CLI test writes JSONL transcripts into a tmp_path project
 directory and passes it through --project-dirs, so no test

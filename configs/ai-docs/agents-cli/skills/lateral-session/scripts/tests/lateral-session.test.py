@@ -22,8 +22,9 @@ LATERAL_SESSION = CHECKOUT_SCRIPTS / "lateral-session.py"
 
 LAUNCH_COMMAND = '{tool} -- "Read the file at $LATERAL_PROMPT_FILE and follow its instructions."'
 
-# On macOS a node-launched codex got SIGKILL before running when
-# one argument passed about 2000 bytes, while 1000 bytes survived.
+# On macOS a node-launched codex got SIGKILL before running
+# when one argument passed about 2000 bytes, while 1000 bytes
+# survived.
 ARGUMENT_BYTES_KNOWN_TO_SURVIVE = 1000
 
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""check-review-round-cap - PreToolUse gate capping spec-reviewer
-and plan-reviewer rounds per document between user messages."""
+"""check-review-round-cap - PreToolUse gate capping
+spec-reviewer and plan-reviewer rounds per document between
+user messages."""
 
 import json
 import re
@@ -33,9 +34,9 @@ def reviewed_document(tool_input):
 
 
 def is_genuine_user_message(record):
-    """True for a message the user typed or queued; tool results,
-    task notifications, skill loads and compaction summaries are
-    user records the user never wrote."""
+    """True for a message the user typed or queued; tool
+    results, task notifications, skill loads and compaction
+    summaries are user records the user never wrote."""
     if record.get("isMeta") or record.get("isCompactSummary") or record.get("isSidechain"):
         return False
     origin = record.get("origin")
@@ -102,9 +103,11 @@ def find_round_cap_denial(payload):
 def main():
     try:
         payload = json.load(sys.stdin)
-        # Codex spawn_agent calls pass through: codex_records_as_claude in
-        # lib/hook_vendor_adapter.py maps no spawn_agent call or user turn
-        # from a rollout, so there are no rounds to count.
+
+        # Codex spawn_agent calls pass through:
+        # codex_records_as_claude in lib/hook_vendor_adapter.py
+        # maps no spawn_agent call or user turn from a rollout,
+        # so there are no rounds to count.
         if not isinstance(payload, dict) or payload.get("tool_name") != CLAUDE_AGENT_TOOL:
             return
         from lib.hook_vendor_adapter import DECISION_DENY, hook_call_of
@@ -112,7 +115,9 @@ def main():
         call = hook_call_of(payload)
         reason = find_round_cap_denial(payload)
     except Exception:
-        return  # fail open: a cap that cannot read its inputs must not block dispatch
+
+        # Allow dispatch if the cap cannot read its inputs.
+        return
     if reason:
         print(json.dumps(call.answer(DECISION_DENY, reason)))
 

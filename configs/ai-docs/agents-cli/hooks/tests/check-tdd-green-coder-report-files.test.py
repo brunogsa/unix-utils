@@ -9,10 +9,9 @@ under tmp_path in the record shapes a real subagent
 transcript holds, feeds a realistic payload, and removes the
 files afterwards. Nothing inside the hook is stubbed.
 
-The last class reads tdd-green-coder.md itself, so a rename of the
-hook file or a rewording of the agent's path templates fails
-a test here instead of silently disabling the gate.
-"""
+The last class reads tdd-green-coder.md itself, so a rename of
+the hook file or a rewording of the agent's path templates
+fails a test here instead of silently disabling the gate."""
 
 import importlib.util
 import json
@@ -52,8 +51,8 @@ def run_files():
 
 
 def report(*paths):
-    """A tdd-green-coder final report ending with its Evidence and
-    Checklist lines."""
+    """A tdd-green-coder final report ending with its Evidence
+    and Checklist lines."""
     lines = [
         "**Status**: done",
         "**Commits**: 1a2b3c4d feat(hooks): block a tdd-green-coder stop missing its run files",
@@ -502,8 +501,8 @@ class TestStopsLetThroughUnchecked:
 
 
 def frontmatter_stop_command():
-    """The command wired under hooks: Stop: in tdd-green-coder.md's
-    frontmatter."""
+    """The command wired under hooks: Stop: in
+    tdd-green-coder.md's frontmatter."""
     frontmatter = AGENT_FILE.read_text(encoding="utf-8").split("---\n")[1]
     match = re.search(r"^  Stop:\n(?:^ {4,}.*\n)*?^ +command: \"(.+)\"$", frontmatter, re.MULTILINE)
     assert match, "tdd-green-coder.md frontmatter wires no hooks: Stop: command"

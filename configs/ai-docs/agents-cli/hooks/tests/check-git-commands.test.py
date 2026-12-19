@@ -2,7 +2,8 @@
 Bash command run a risky git subcommand only in a few fixed
 forms.
 
-Tests drive the real hook with a PreToolUse JSON payload on stdin
+Tests drive the real hook with a PreToolUse JSON payload on
+stdin
 and read its verdict from the exit code: 0 allows, 2 blocks.
 
 Every block assertion also requires the closing pointer line, so
@@ -214,9 +215,10 @@ def test_blocks_any_other_shape(repo, command):
     assert_blocked(run_hook(command, repo))
 
 
-# Commit of named paths only: git commit -- <paths> commits just
-# those paths and leaves the rest of the index alone, so a commit
-# never sweeps in files another session sharing the tree staged.
+# Commit of named paths only: git commit -- <paths> commits
+# just those paths and leaves the rest of the index alone, so a
+# commit never sweeps in files another session sharing the tree
+# staged.
 
 UNSAFE_COMMIT_PATH_RULE = "is not a named path inside the repository"
 EMPTY_COMMIT_PATHS_RULE = "git commit -- needs at least one named path"
@@ -591,9 +593,10 @@ def test_allows_a_guarded_command_the_shell_passes_literally(repo, command):
     assert_allowed(run_hook(command, repo))
 
 
-# Commit messages: the shell expands nothing inside single quotes,
-# so a backtick or $ there is text git stores. Inside double quotes
-# the same text runs a command substitution before git starts.
+# Commit messages: the shell expands nothing inside single
+# quotes, so a backtick or $ there is text git stores. Inside
+# double quotes the same text runs a command substitution
+# before git starts.
 
 CODE_SPAN_BODY = (
     "The claude alias expanded to `unset ANTHROPIC_API_KEY && ... && claude`, so a prefix like `HOME=x claude`"

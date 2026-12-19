@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-# check-tdd-green-coder-report-files.py - block a tdd-green-coder stop whose
-#   report does not name an existing, non-empty checklist and
-#   evidence file.
+# check-tdd-green-coder-report-files.py - block a
+# tdd-green-coder stop whose report does not name an
+# existing, non-empty checklist and evidence file.
 #
-# Usage (tdd-green-coder frontmatter Stop hook, run as SubagentStop):
+# Usage as the tdd-green-coder SubagentStop hook:
 #   check-tdd-green-coder-report-files.py
 #
 # stdin: the SubagentStop hook payload, as JSON

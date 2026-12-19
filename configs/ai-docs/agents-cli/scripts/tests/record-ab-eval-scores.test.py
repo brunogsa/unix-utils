@@ -1,11 +1,12 @@
-"""Tests for scripts/record-ab-eval-scores.py, which reads one blind
-A/B eval pack's judge replies, both labels' quality-gate verdicts and
-the four readers' effort, then writes <pack>/scores.json once.
+"""Tests for scripts/record-ab-eval-scores.py, which reads one
+blind A/B eval pack's judge replies, both labels' quality-gate
+verdicts and the four readers' effort, then writes
+<pack>/scores.json once.
 
-Each test builds a pack folder under tmp_path holding scores.md and
-comprehension.md in the judges' fixed reply formats, writes one
-verdict file per label, and runs the script in a subprocess with an
-explicit environment allowlist.
+Each test writes scores.md and comprehension.md in the judges'
+fixed reply formats under tmp_path, with one verdict file per
+label. The script runs in a subprocess with an explicit
+environment allowlist.
 
 Usage:
   ./run-tests.py <this file>

@@ -133,7 +133,8 @@ def check_rebase(args, _base_dir):
 
 
 def is_existing_absolute_local_repository(source):
-    """A `::` would let git read the path as a transport helper (`ext::`)."""
+    """A `::` would let git read the path as a transport helper
+    (`ext::`)."""
     return os.path.isabs(source) and "::" not in source and os.path.isdir(source)
 
 
@@ -245,7 +246,8 @@ def check_mv(args, _base_dir):
 
 
 def is_inside_git_dir(path):
-    """True when a normalized path has a .git component in any case, since macOS ignores case."""
+    """True when a normalized path has a .git component in any
+    case, since macOS ignores case."""
     return any(part.lower() == ".git" for part in Path(os.path.normpath(path)).parts)
 
 

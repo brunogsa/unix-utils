@@ -164,6 +164,7 @@ The metrics gate runs.
 None.
 """
 
-# Plans written before the rename to **Issue** carry **Linear**; readers
-# accept them until 2027-03-19, then this fixture goes.
+# Plans written before the rename to **Issue** carry
+# **Linear**; readers accept them until 2027-03-19, then this
+# fixture goes.
 LEGACY_LINEAR_PLAN_TEXT = PLAN_TEXT.replace("**Issue**:", "**Linear**:")

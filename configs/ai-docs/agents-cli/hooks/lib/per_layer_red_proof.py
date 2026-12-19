@@ -1,10 +1,11 @@
 """How the commit-evidence hook reads the per-layer TDD split,
 where tdd-red-verifier captures RED and makes the RED commit,
-and tdd-green-coder then captures GREEN and makes the GREEN commit.
+and tdd-green-coder then captures GREEN and makes the GREEN
+commit.
 
 The hook reads only the committing agent's own transcript, so it
-cannot see the stamp the verifier's capture printed. A tdd-green-coder
-RED entry with no stamp of its own is trusted only through a RED
+cannot see the stamp the verifier's capture printed.
+A tdd-green-coder RED entry without a stamp needs a RED
 commit on HEAD's first-parent history whose message pins, as a
 `RED output: <log>` line followed by a `RED sha256: <digest>`
 line, the sha256 that RED entry recorded. The raw log itself is

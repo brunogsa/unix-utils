@@ -50,6 +50,7 @@ def literal(word, source, *, strict=False):
         for part in parts
     ):
         return None
+
     # Only single quotes keep the shell from reading a $ or a
     # backtick, so any other part holding one stays unreadable.
     if strict and any(part["Type"] != "SglQuoted" and re.search(r"[$`]", raw_word(part, source)) for part in parts):

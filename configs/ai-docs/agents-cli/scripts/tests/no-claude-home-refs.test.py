@@ -38,9 +38,9 @@ CHECKED_GLOBS = [
 ]
 
 
-# tdd-green-coder.md and tdd-red-verifier.md name the home-linked
-# path on purpose: the commit-evidence hook trusts only a
-# capture script reached through ~/.claude/scripts.
+# tdd-green-coder.md and tdd-red-verifier.md name the
+# home-linked path on purpose: the commit-evidence hook trusts
+# only a capture script reached through ~/.claude/scripts.
 #
 # Their frontmatter hooks also run through ~/.claude/hooks.
 EXEMPT_FILES = {"agents/tdd-green-coder.md", "agents/tdd-red-verifier.md"}

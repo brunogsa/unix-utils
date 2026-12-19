@@ -17,8 +17,8 @@ Usage (Claude Code PreToolUse hook, matcher "Agent|Workflow"):
 Why this hook exists:
   Claude Code reads and caches an agent file's frontmatter at
   SESSION START. Editing disallowedTools mid-session (e.g.
-  adding Agent to tdd-green-coder.md so it can never dispatch another
-  tdd-green-coder) does not bind until a new session starts -- until
+  adding Agent to tdd-green-coder.md to prevent nested
+  dispatch) takes effect only in a new session. Until
   then the restriction reads as enforced but silently does
   nothing. This hook re-evaluates the restriction from the file
   on every call, so an edit binds immediately.
@@ -66,7 +66,8 @@ Examples:
   echo '{"tool_name":"Agent","agent_type":"tdd-green-coder"}' \
     | check-subagent-tool-permissions.py
   Denied (tdd-green-coder disallows Workflow):
-  echo '{"tool_name":"Workflow","agent_type":"tdd-green-coder"}' \
+  echo '{"tool_name":"Workflow",
+  "agent_type":"tdd-green-coder"}' \
     | check-subagent-tool-permissions.py
   Allowed (Explore has no disallowedTools pin):
   echo '{"tool_name":"Agent","agent_type":"Explore"}' \
@@ -74,7 +75,7 @@ Examples:
   Allowed (main session, no calling agent):
   echo '{"tool_name":"Agent"}' \
     | check-subagent-tool-permissions.py
-  Denied once tdd-green-coder declares allowedSubagents: Explore:
+  Denied when tdd-green-coder allows only Explore:
   echo '{"tool_name":"Agent","agent_type":"tdd-green-coder",
   "tool_input":{"subagent_type":"Grep"}}' \
     | check-subagent-tool-permissions.py

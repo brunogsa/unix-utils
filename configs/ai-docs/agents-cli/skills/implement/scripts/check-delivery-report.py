@@ -31,7 +31,8 @@ TEST_GLOBS = (
 DOC_GLOBS = ("*.md", "docs/**", "README*")
 HARNESS_LOADED_DOCS = ("AGENTS.md", "CLAUDE.md")
 
-# Legacy evidences/ folder: drop after 2027-03-18, once old checkouts are merged.
+# Legacy evidences/ folder: drop after 2027-03-18, once old
+# checkouts are merged.
 EVIDENCE_LINK = re.compile(r"(?:proofs|evidences)/[^\s)\]>\"'`]+")
 STAMPED_NAME = re.compile(r"^([0-9a-f]{7})(-dirty)?-")
 CHANGELOG_HEADING = re.compile(r"^(#+)\s+.*changelog", re.IGNORECASE)

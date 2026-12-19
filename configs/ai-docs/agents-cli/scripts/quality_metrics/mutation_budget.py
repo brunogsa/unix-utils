@@ -40,8 +40,9 @@ class BaselineDeadlineExceeded(ToolError):
 @dataclass(frozen=True)
 class MutationEstimate:
     """Related test seconds, the count of variants to dispatch,
-    and both inputs' sources. Seconds are a clean run's wall time
-    or the mean assigned test seconds per generated variant."""
+    and both inputs' sources. Seconds are a clean run's wall
+    time or the mean assigned test seconds per generated
+    variant."""
 
     test_seconds: float
     mutants: int
@@ -52,8 +53,8 @@ class MutationEstimate:
 class MutationBudget(NamedTuple):
     """The run limit in seconds and its per-file estimator.
 
-    A None estimator asks the Python runner to choose its source.
-    """
+    A None estimator asks the Python runner to choose its
+    source."""
 
     seconds: float | None
     estimate: Callable | None
@@ -62,8 +63,8 @@ class MutationBudget(NamedTuple):
 @dataclass(frozen=True)
 class BudgetSplit:
     """The changed files whose estimate fits the budget, the
-    skipped ranges and failing tool records, one estimate entry per file,
-    and the files whose estimate could not run."""
+    skipped ranges and failing tool records, one estimate entry
+    per file, and the files whose estimate could not run."""
 
     fitting: dict
     records: list = field(default_factory=list)

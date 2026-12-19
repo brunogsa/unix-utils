@@ -307,9 +307,9 @@ HARNESS_OUTPUT_TAGS = (
 
 
 def is_harness_injected(record, content):
-    """True when the harness, not the human, wrote a user record:
-    a meta or compact-summary flag, a non-human origin kind, or a
-    payload opening with a harness output tag."""
+    """True when the harness, not the human, wrote a user
+    record: a meta or compact-summary flag, a non-human origin
+    kind, or a payload opening with a harness output tag."""
     if record.get("isMeta") or record.get("isCompactSummary"):
         return True
     origin = record.get("origin")
