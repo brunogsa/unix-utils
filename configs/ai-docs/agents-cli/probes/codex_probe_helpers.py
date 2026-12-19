@@ -48,6 +48,7 @@ def load_script(module_name, script_path):
 
 
 run_tmux_prompt = load_script("run_tmux_prompt", RUN_TMUX_PROMPT)
+advisor_policy = importlib.import_module("advisor_policy")
 
 CODEX_STARTUP_SECONDS = 10
 PANE_POLL_SECONDS = 5

@@ -14,7 +14,7 @@ from uuid import UUID
 import pytest
 
 import probe_codex_phase1 as probe
-import advisor_policy
+from codex_probe_helpers import advisor_policy
 
 PANE = "%42"
 MARKER = "DONE_1a2b3c4d"

@@ -48,7 +48,7 @@ from pathlib import Path
 import pytest
 from codex_probe_helpers import (
     COMPOSER_PREFIX,
-    HARNESS_DIR, PANE_POLL_SECONDS, codex_session, detached_worktree,
+    HARNESS_DIR, PANE_POLL_SECONDS, advisor_policy, codex_session, detached_worktree,
     find_codex_rollout, get_pane_failure_text, git, injected_skill_names,
     nonce_marker,
     read_complete_jsonl, read_pane, remove_worktrees_from, unix_utils_root,
@@ -58,7 +58,6 @@ from codex_probe_helpers import (
     require_codex, require_system_install, require_tmux,
     require_user_install,
     submit_tui_prompt, wait_for_pane_text)
-from advisor_policy import advisor_status
 
 TURN_TIMEOUT_SECONDS = 300
 PANE_SETTLE_SECONDS = 5
@@ -372,7 +371,7 @@ def test_should_show_status_details_in_the_hud_with_progress_to_the_shared_compa
     assert footer, f"the HUD footer left the pane after /status:\n{tail}"
     hud = (footer["model"], footer["effort"], footer["advisor"],
            footer["ctx_tokens"].lower(), 100 - footer["weekly_percent"])
-    expected = (status["model"], status["effort"], advisor_status(),
+    expected = (status["model"], status["effort"], advisor_policy.advisor_status(),
                 status["ctx_used_tokens"].lower(), status["weekly_left_percent"])
     assert hud == expected, (
         f"HUD {hud} differs from /status and the shared advisor policy "
