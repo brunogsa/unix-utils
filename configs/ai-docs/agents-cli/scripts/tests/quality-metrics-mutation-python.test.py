@@ -718,10 +718,28 @@ class TestMutmutCannotRun:
         assert [item["file"] for item in result["surviving_mutants"]] == ["pkg/price.py"]
         assert result["asks"][0]["failed_paths"] == ["pkg/price.py"]
 
+    def test_preserves_the_real_mutmut_suite_import_error(self, tmp_path):
+        tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE}, BROKEN_TEST)
+
+        with pytest.raises(ToolError, match=r"ModuleNotFoundError: No module named 'not_a_real_module'"):
+            run_mutmut_batch(str(tree), "pkg/price.py", [(2, 3)], time.monotonic() + FIVE_MINUTES)
+
     def test_gives_a_flagged_pessimistic_record_per_changed_file_and_one_ask(self, tmp_path):
         tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE, "tax.py": TAX_SOURCE}, BROKEN_TEST)
+        selectors = []
+
+        def failed_launch(command, deadline, cwd, env):
+            selectors.extend(json.loads(command[command.index("--run") + 1]))
+            return DeadlineResult(killed=False, returncode=1, stderr="suite import failed")
+
+        def unexpected_launch(*args):
+            pytest.fail("a configured file should use combined mutation and readback")
+
+        tools = MutmutTools(run=unexpected_launch, read=unexpected_launch, combine=failed_launch)
         changed = {"pkg/price.py": [(2, 3)], "pkg/tax.py": [(2, 2)]}
-        result = measure_python_mutation(str(tree), changed, time.monotonic() + FIVE_MINUTES)
+        result = measure_python_mutation(str(tree), changed, time.monotonic() + FIVE_MINUTES, tools)
+
+        assert selectors == ["pkg.price.x_discount__mutmut_*", "pkg.tax.x_tax__mutmut_*"]
         survivors = sorted(result["surviving_mutants"], key=lambda item: item["file"])
         assert [(item["file"], item["pessimistic"], item["status"]) for item in survivors] == [
             ("pkg/price.py", True, "mutmut could not run"),
@@ -731,6 +749,7 @@ class TestMutmutCannotRun:
         [ask] = result["asks"]
         assert (ask["tool"], ask["metric"], ask["choices"]) == ("mutmut", "mutation", ["fix now", "defer"])
         assert sorted(ask["failed_paths"]) == ["pkg/price.py", "pkg/tax.py"]
+        assert "suite import failed" in ask["reason"]
 
     def test_gives_a_record_and_an_ask_when_mutmut_crashes_with_no_output(self, tmp_path):
         tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE}, WEAK_TEST)
