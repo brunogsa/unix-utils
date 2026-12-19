@@ -16,6 +16,7 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -42,11 +43,12 @@ PRE_EXISTING_SUITES = [
 FIXTURE_PY_BODY = "def test_fixture_passes():\n    assert 1 + 1 == 2\n"
 
 
-def run_fixture_pytest(tmp_path, *extra_args):
+def run_fixture_pytest(tmp_path, *extra_args, auto_workers=1):
     return subprocess.run(
         [sys.executable, "-m", "pytest", "-q",
          "--basetemp", str(tmp_path / "pytest-tmp"), *extra_args],
         cwd=tmp_path, capture_output=True, text=True,
+        env={**os.environ, "PYTEST_XDIST_AUTO_NUM_WORKERS": str(auto_workers)},
     )
 
 
@@ -63,6 +65,28 @@ class TestRunnerConfigHappy(unittest.TestCase):
                 result.returncode, 0,
                 msg=f"hyphenated-stem fixture did not pass:\n{result.stdout}{result.stderr}")
             self.assertIn("1 passed", result.stdout)
+
+    def test_should_cap_automatically_selected_workers_at_six(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            (tmp_path / "pytest.ini").write_text(PYTEST_INI.read_text())
+            (tmp_path / "sample-check.test.py").write_text(FIXTURE_PY_BODY)
+            (tmp_path / "conftest.py").write_text(
+                "def pytest_configure(config):\n"
+                "    print('workers:', len(config.getoption('tx')))\n"
+                "    print('scheduler:', config.getoption('dist'))\n"
+            )
+
+            for detected_cpus, expected_workers in ((2, 2), (32, 6)):
+                with self.subTest(detected_cpus=detected_cpus):
+                    result = run_fixture_pytest(
+                        tmp_path, "--collect-only", "-s", auto_workers=detected_cpus,
+                    )
+
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertIn(f"workers: {expected_workers}\n", result.stdout)
+                    self.assertIn("scheduler: worksteal\n", result.stdout)
+                    self.assertIn("sample-check.test.py::test_fixture_passes", result.stdout)
 
     def test_should_collect_and_run_a_suffix_named_test_file_under_the_configured_python_files_pattern(self):
         with tempfile.TemporaryDirectory() as tmp:
