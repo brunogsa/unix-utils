@@ -42,8 +42,8 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 - [Instruction] **CRITICAL: Ask when only the user can resolve uncertainty that survives search.**
   - [Why] Guessing at intent, requirements, or context only the user holds can send the work in the wrong direction.
 
-- [Instruction] Use the question tool whenever it is available to ask the user a question.
-  - [Why] The question UI keeps open decisions visible and makes answers easier to give.
+- [Instruction] Resolve questions through the available question tool, keeping the turn open until required async questions are answered, skipped, or superseded.
+  - [Why] Accepted async questions are queued, so ending the turn or leaving the picker collapsed can hide the decision.
 
 - [Instruction] Never ask a question whose answer the invocation context, a prior answer, or an already-corrected pattern already determines - resolve it and act.
   - [Why] The ask-when-uncertain rule has no counterweight, so it drifts into asking what you could have read.
@@ -54,8 +54,8 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 - [Instruction] Give each option you weighed its own description of what the user gains and gives up.
   - [Why] Concrete trade-offs let the user choose without asking what the options cost.
 
-- [Instruction] Make every question self-contained: say why the decision exists, what changes per option, and quote the thing decided on rather than naming it by id or line number.
-  - [Why] "I did not get what under :202 means" and "sry, repeat your question" are round-trips a self-contained one avoids.
+- [Instruction] Before a design question, explain current behavior and its gap in chat, then make the question self-contained with the decision and each option's trade-offs.
+  - [Why] Without the current behavior and problem, even a well-described choice forces the user to reconstruct context.
 
 - [Instruction] Bundle decisions that are open at the same time up to the question tool's limit.
   - [Why] One audited session lost 3h9m to 12 separate blocking prompts, each costing a full round-trip of my attention.
@@ -256,7 +256,7 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
     | Term | Claude Code | Codex |
     |---|---|---|
     | tasklist | the Task tools | `run-tasklist.py`, per the `tasklist` skill's Codex reference |
-    | ask me / interview me | `AskUserQuestion` | `request_user_input_async` when available, else `request_user_input` in Plan mode. With neither available, use numbered chat options, applicable multi-picks, and final `?` for tmux. |
+    | ask me / interview me | `AskUserQuestion` | `request_user_input_async`, else Plan-mode `request_user_input`, else numbered options, multi-picks, final `?`. Own verified pane showing `⇧← to answer`: `tmux send-keys -t "$TMUX_PANE" S-Left`. |
     | load a skill | the `Skill` tool | `$name`, or read the `SKILL.md` |
     | subagent | `Agent` | `spawn_agent` |
     | edit a file | Edit and Write | `apply_patch` |
