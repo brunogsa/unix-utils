@@ -209,9 +209,9 @@ class TestReinjection:
         assert f"Notes: {notes}\n" in context
 
     def test_should_reinject_the_session_named_in_the_supplied_environment(
-        self, scratchpad, session_id, deploy_chain_tasklist, reinject_hook, capsys,
+        self, session_id, deploy_chain_tasklist, reinject_hook, capsys,
     ):
-        notes = scratchpad / "notes.md"
+        notes = deploy_chain_tasklist.parent / "notes.md"
         notes.write_text(NOTES, encoding="utf-8")
 
         exit_code = reinject_hook.main(io.StringIO(json.dumps({"source": "compact"})), {"CODEX_THREAD_ID": session_id})
