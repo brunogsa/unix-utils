@@ -1,0 +1,36 @@
+{
+  "source": "Scores recorded by record-ab-eval-scores.py into packs/*/scores.json under /Users/brunoagostini/ab-eval before that folder was deleted on 2026-12-19 22:51Z. Values here are copied from the eval session transcript ~/.claude/projects/-Users-brunoagostini-unix-utils/ce67b253-07c1-40e7-b536-603fe7383bb9.jsonl. key.json was lost unopened; label->mode is recomputed from each seed with build-ab-eval-pack.py get_modes_by_label at harness commit aa5e75c8d.",
+  "label_mode_by_seed": {
+    "101": {"X": "bottom-up", "Y": "top-down"},
+    "102": {"X": "top-down", "Y": "bottom-up"},
+    "103": {"X": "bottom-up", "Y": "top-down"}
+  },
+  "packs": [
+    {
+      "pack": "widget-p1", "seed": 101, "comprehension_questions": 10,
+      "X": {"coverage": 3, "loyalty": 3, "important": 2, "nit": 1, "comprehension_correct": 20, "comprehension_total": 20},
+      "Y": {"coverage": 3, "loyalty": 3, "important": 3, "nit": 0, "comprehension_correct": 20, "comprehension_total": 20},
+      "cost_usd": {"top-down": 11.85, "bottom-up": 12.31}
+    },
+    {
+      "pack": "widget-p2", "seed": 102, "comprehension_questions": 10,
+      "X": {"coverage": 3, "loyalty": 3, "important": 7, "nit": 0, "comprehension_correct": 20, "comprehension_total": 20},
+      "Y": {"coverage": 1, "loyalty": 1, "important": 6, "nit": 0, "comprehension_correct": 14, "comprehension_total": 20},
+      "cost_usd": {"top-down": 18.72, "bottom-up": 9.42}
+    },
+    {
+      "pack": "one-pr-flow-p1", "seed": 103, "comprehension_questions": 15,
+      "X": {"coverage": 1, "loyalty": 2, "important": 12, "nit": 1, "comprehension_correct": 28, "comprehension_total": 30,
+            "reader_effort": {"X-1": {"tokens": 86608, "tool_calls": 12}, "X-2": {"tokens": 98906, "tool_calls": 16}}},
+      "Y": {"coverage": 1, "loyalty": 2, "important": 16, "nit": 4, "comprehension_correct": 28, "comprehension_total": 30,
+            "reader_effort": {"Y-1": {"tokens": 90102, "tool_calls": 12}, "Y-2": {"tokens": 84538, "tool_calls": 11}}},
+      "cost_usd": {"top-down": 116.72, "bottom-up": 69.78},
+      "session_hours": {"top-down": 2.5, "bottom-up": 1.8},
+      "compactions": {"top-down": 15, "bottom-up": 6}
+    },
+    {
+      "pack": "one-pr-flow-p2", "seed": 104,
+      "status": "not run: top-down run 2b was in progress when /Users/brunoagostini/ab-eval was deleted"
+    }
+  ]
+}
