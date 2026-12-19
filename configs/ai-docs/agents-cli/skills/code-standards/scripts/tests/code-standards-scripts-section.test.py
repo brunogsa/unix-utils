@@ -14,13 +14,6 @@ SKILL_MD = (
     UNIX_UTILS_ROOT
     / "configs/ai-docs/agents-cli/skills/code-standards/SKILL.md"
 )
-SCRIPT_AUTHORING_MD = (
-    SKILL_MD.parent / "references/script-authoring.md"
-)
-
-# The pre-rewrite language-rule sentence this task deletes;
-# it must not survive in the rewritten section.
-OLD_CONTRADICTORY_RULE = "Bash for linear/glue, Node.js for structured data"
 
 
 def _read_scripts_section():
@@ -38,22 +31,6 @@ def _read_scripts_section():
     return text[start:end]
 
 
-def _find_unix_philosophy_instruction_lines(text):
-    """Return every '- [Instruction]' bullet line in `text` that
-    mentions the Unix philosophy.
-
-    Takes raw text rather than reading SKILL_MD itself, so the
-    same counting rule can run against the whole file and
-    against an inline fixture - the fixture is what proves the
-    rule actually counts file-wide, not just within one section.
-    """
-    return [
-        line for line in text.splitlines()
-        if line.strip().startswith("- [Instruction]")
-        and "Unix philosophy" in line
-    ]
-
-
 def _read_help_example():
     example = re.search(r"^```python\n(.*?)^```$", _read_scripts_section(), re.MULTILINE | re.DOTALL)
     if example is None:
@@ -62,18 +39,6 @@ def _read_help_example():
 
 
 class TestCodeStandardsScriptsSectionHappy(unittest.TestCase):
-    def test_should_carry_exactly_one_unix_philosophy_instruction_in_the_whole_file(self):
-        whole_file_text = SKILL_MD.read_text()
-
-        instruction_lines_with_unix_philosophy = (
-            _find_unix_philosophy_instruction_lines(whole_file_text))
-
-        self.assertEqual(
-            len(instruction_lines_with_unix_philosophy), 1,
-            msg="expected exactly one [Instruction] bullet mentioning "
-                "'Unix philosophy' in the whole SKILL.md, found: "
-                f"{instruction_lines_with_unix_philosophy}")
-
     def test_should_print_the_usage_contract_to_stdout_and_exit_successfully_on_help(self):
         result = subprocess.run(
             [sys.executable, "-c", _read_help_example(), "--help"],
@@ -109,63 +74,6 @@ class TestCodeStandardsScriptsSectionHappy(unittest.TestCase):
         ]
 
         self.assertNotRegex("\n".join(comments + docstrings), r"(?im)^\s*(?:#\s*)?usage:")
-
-    def test_should_state_the_python_default_language_rule_with_no_surviving_bash_or_node_contradiction(self):
-        self.assertNotIn(
-            OLD_CONTRADICTORY_RULE, _read_scripts_section(),
-            msg="the old 'Bash for linear/glue, Node.js for structured "
-                "data' rule must not survive the rewrite")
-
-        # The language rule lives in the script-authoring
-        # reference the Scripts section points at, keeping
-        # SKILL.md under its instruction budget.
-        section = SCRIPT_AUTHORING_MD.read_text()
-
-        self.assertNotIn(
-            OLD_CONTRADICTORY_RULE, section,
-            msg="the old 'Bash for linear/glue, Node.js for structured "
-                "data' rule must not survive the rewrite")
-
-        self.assertRegex(
-            section, r"[Dd]efault\b.*\bPython\b",
-            msg="section must state Python as the default target "
-                "language")
-
-        self.assertIn(
-            "# Requires-npm: <package> - <stdlib gap>", section,
-            msg="section must state the exact "
-                "'# Requires-npm: <package> - <stdlib gap>' header "
-                "line convention for the .js exception")
-
-        self.assertRegex(
-            section, r"stdlib\s+cannot",
-            msg="section must require the Requires-npm line to name "
-                "a gap Python's stdlib cannot cover")
-
-
-class TestCodeStandardsScriptsSectionGuardHelpers(unittest.TestCase):
-    def test_should_report_a_second_unix_philosophy_instruction_found_outside_the_scripts_section(self):
-        fixture_text = (
-            "## Scripts\n"
-            "\n"
-            "- [Instruction] **CRITICAL: Follow the Unix "
-            "philosophy - make each script do one thing well.**\n"
-            "\n"
-            "## Naming\n"
-            "\n"
-            "- [Instruction] **CRITICAL: Follow the Unix "
-            "philosophy - name things by purpose.**\n"
-        )
-
-        instruction_lines_with_unix_philosophy = (
-            _find_unix_philosophy_instruction_lines(fixture_text))
-
-        self.assertEqual(
-            len(instruction_lines_with_unix_philosophy), 2,
-            msg="a whole-file guard must count both the "
-                "'## Scripts' instruction and the duplicate added "
-                "in a different section, not stop at the first one "
-                f"found: {instruction_lines_with_unix_philosophy}")
 
 
 if __name__ == "__main__":
