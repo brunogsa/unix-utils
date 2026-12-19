@@ -293,6 +293,13 @@ class TestDeclaredTestCommands:
 
         assert command_lines == ["(none found)"]
 
+    def test_should_ignore_fenced_test_commands_before_the_first_heading(self, repo, preflight_report):
+        (repo / "CLAUDE.md").write_text("```bash\npytest\n```\n\n# Repository\n")
+
+        command_lines = get_section(preflight_report(repo), "test-commands")
+
+        assert command_lines == ["(none found)"]
+
     def test_should_report_each_package_json_script_whose_name_mentions_test(self, repo):
         (repo / "package.json").write_text(
             json.dumps({"scripts": {"test": "vitest run", "build": "tsc"}})

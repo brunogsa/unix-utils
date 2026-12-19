@@ -1462,6 +1462,12 @@ def test_should_hide_the_tasklist_when_this_thread_has_no_task_entries(tmp_path,
     assert text == f"{LINE_ONE}\n{LINE_TWO}"
 
 
+def test_should_hide_the_tasklist_when_no_thread_is_reported():
+    server = load_server_module()
+
+    assert server.read_tasklist({}) is None
+
+
 def test_should_prefer_pending_to_completed_regardless_of_creation_order(tmp_path):
     markdown = (
         "### 1. [Task] First completed\n\n**Status**: done\n\n"

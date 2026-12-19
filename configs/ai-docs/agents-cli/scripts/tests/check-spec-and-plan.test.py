@@ -69,6 +69,26 @@ def test_should_report_both_checks_when_one_cannot_run(tmp_path):
     assert "check-ac-coverage.py" in result.stderr
 
 
+def test_coverage_dispatches_distribution_then_criterion_coverage(planning_cli, monkeypatch):
+    plan = FIXTURES / "plan_clarify.md"
+    spec = FIXTURES / "spec_widget.md"
+    commands = []
+
+    def record_command(arguments):
+        commands.append(arguments)
+        return subprocess.CompletedProcess(arguments, 0)
+
+    monkeypatch.setattr(planning_cli, "__file__", str(COVERAGE))
+    monkeypatch.setattr(sys, "argv", [str(COVERAGE), "coverage", str(plan), str(spec)])
+    monkeypatch.setattr(planning_cli.subprocess, "run", record_command)
+
+    assert planning_cli.main() == 0
+    assert commands == [
+        [FIXTURES.parents[2] / "check-test-distribution.py", str(plan)],
+        [FIXTURES.parents[2] / "check-ac-coverage.py", str(plan), str(spec)],
+    ]
+
+
 @pytest.mark.parametrize("documents", [[], ["plan.md", "spec.md", "extra.md"]])
 def test_should_reject_coverage_without_one_plan_and_at_most_one_spec(
     planning_cli, monkeypatch, capsys, documents,

@@ -70,6 +70,19 @@ def test_chooses_the_most_balanced_split_when_both_options_fit(density_fixer):
     ]
 
 
+@pytest.mark.parametrize(("prefix", "expected"), [
+    ("", "I am in a lab. Go to it.\n\nInternationalize. OK.\n"),
+    ("- ", "- I am in a lab.\n  - Go to it. Internationalize. OK.\n"),
+])
+def test_uses_the_line_specific_caps_to_choose_the_split(density_fixer, tmp_path, prefix, expected):
+    document = tmp_path / "caps.md"
+    document.write_text(f"{prefix}I am in a lab. Go to it. Internationalize. OK.\n")
+    caps = density_fixer.DensityCaps(prose=(25, 20), bullet=(80, 7))
+
+    assert density_fixer.split_pass(document, caps, changed_only=False) == []
+    assert document.read_text() == expected
+
+
 def test_does_not_split_at_the_period_in_an_ordered_list_marker(density_fixer):
     assert density_fixer.split_line("1. An ordered step without a sentence boundary", 20, 20) is None
 

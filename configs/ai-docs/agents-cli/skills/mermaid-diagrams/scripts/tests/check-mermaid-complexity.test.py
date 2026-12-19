@@ -1,10 +1,23 @@
 import json
+import runpy
 import subprocess
 import sys
 from pathlib import Path
 
 
 CHECKER = Path(__file__).resolve().parents[1] / "check-mermaid-complexity.py"
+
+
+def test_help_describes_file_and_changed_block_inputs(monkeypatch, capsys):
+    monkeypatch.syspath_prepend(str(CHECKER.parent))
+    checker = runpy.run_path(str(CHECKER), run_name="check-mermaid-complexity")
+
+    assert checker["main"](["--help"]) == 0
+    output = capsys.readouterr()
+    assert "Usage: check-mermaid-complexity.py FILE" in output.out
+    assert "--changed-blocks-json" in output.out
+    assert "from stdin" in output.out
+    assert output.err == ""
 
 
 def run_checker(*arguments, source=None):

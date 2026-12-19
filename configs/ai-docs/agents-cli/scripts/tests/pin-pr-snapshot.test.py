@@ -92,6 +92,17 @@ def test_accepts_matching_changed_lines_with_an_unterminated_final_context_line(
     assert (directory / "commentable-lines.txt").read_text() == "sample.txt:4\n"
 
 
+@pytest.mark.parametrize("changed_line", ["-old\n", "+new\n"])
+def test_rejects_a_diff_disagreement_about_a_changed_lines_final_newline(snapshot_inputs, changed_line):
+    module, directory, inputs = snapshot_inputs
+    inputs["local_patch"] = PATCH.replace(changed_line, changed_line + "\\ No newline at end of file\n")
+
+    with pytest.raises(ValueError, match="changed lines"):
+        module["prepare"](REPOSITORY, 7, directory)
+
+    assert not (directory / "snapshot.json").exists()
+
+
 @pytest.mark.parametrize(
     ("key", "value", "diagnostic"),
     [

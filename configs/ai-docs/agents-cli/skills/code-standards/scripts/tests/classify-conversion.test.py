@@ -282,6 +282,17 @@ def test_names_the_missing_input_without_printing_a_classification(tmp_path, opt
 
 
 class TestClassifyConversionFailure(_TempDirTestCase):
+    def test_should_explain_the_missing_separator_in_an_individual_script_header(self):
+        script = _write_script(self._tmp(), "malformed-header.sh", [
+            "#!/usr/bin/env bash", "# Requires-npm: typescript", "echo broken",
+        ])
+
+        result = _run(script)
+
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("with a spaced hyphen", result.stderr)
+        self.assertIn("typescript", result.stderr)
+
     def test_should_exit_non_zero_when_a_scripts_requires_npm_header_names_no_npm_package_or_carries_an_empty_stdlib_gap(self):
         tmp_path = self._tmp()
         no_package = _write_script(tmp_path, "no-package.sh", [
@@ -347,7 +358,8 @@ class TestClassifyConversionFailure(_TempDirTestCase):
             result.returncode, 0,
             msg=f"expected non-zero exit but got 0: {result.stdout}",
         )
-        self.assertTrue(result.stderr.strip(), msg="malformed header produced no stderr message")
+        self.assertIn("malformed-header.sh", result.stderr)
+        self.assertIn("with a spaced hyphen", result.stderr)
 
         lines = [line for line in result.stdout.splitlines() if line.strip()]
         payloads = [json.loads(line) for line in lines]
