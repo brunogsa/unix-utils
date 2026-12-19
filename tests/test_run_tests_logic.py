@@ -287,6 +287,22 @@ def test_interrupt_during_gate_wait_reaps_the_gate_after_grace(runner, tmp_path,
     assert child.poll() is not None
 
 
+def test_gate_launch_failure_reports_the_reason_without_a_headroom_result(runner, tmp_path, monkeypatch, capsys):
+    gate = tmp_path / "headroom"
+    make_executable(gate)
+
+    def deny_launch(command, *, stdin, stdout):
+        assert command[0] == str(gate)
+        raise PermissionError(errno.EACCES, "Permission denied")
+
+    monkeypatch.setattr(runner.subprocess, "Popen", deny_launch)
+
+    assert runner.run_headroom_gate(str(gate), runner.StopRequest()) == (2, b"")
+    output = capsys.readouterr()
+    assert output.out == ""
+    assert output.err == f"run-tests.py: {gate}: Permission denied\n"
+
+
 @pytest.mark.parametrize("diagnostic", [b"\nHEADROOM=NO-GO  ", b"HEADROOM=NO-GO reason X"])
 def test_gate_refusal_preserves_the_diagnostic_bytes(runner, capsysbinary, diagnostic):
     status = runner.refuse_to_run("headroom", diagnostic + b"\n\n")
