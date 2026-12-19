@@ -10,8 +10,11 @@ def main():
     checkout = parser.parse_args().checkout
     if not checkout.is_dir():
         parser.error(f"checkout is not a directory: {checkout}")
-    sources = [*checkout.glob("evidence_*.md"), checkout / "manual-tests-evidences.md"]
-    print(json.dumps(sorted(path.name for path in sources if path.is_file()), ensure_ascii=False))
+    proofs = sorted(path.name for path in checkout.glob("proof_*.md") if path.is_file())
+    # Legacy evidence_*.md names: drop after 2027-03-18, once old checkouts are merged.
+    legacy = [*checkout.glob("evidence_*.md"), checkout / "manual-tests-evidences.md"]
+    legacy_names = sorted(path.name for path in legacy if path.is_file())
+    print(json.dumps([*proofs, *legacy_names], ensure_ascii=False))
 
 
 if __name__ == "__main__":

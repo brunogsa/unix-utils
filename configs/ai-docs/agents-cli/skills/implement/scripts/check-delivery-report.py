@@ -31,7 +31,8 @@ TEST_GLOBS = (
 DOC_GLOBS = ("*.md", "docs/**", "README*")
 HARNESS_LOADED_DOCS = ("AGENTS.md", "CLAUDE.md")
 
-EVIDENCE_LINK = re.compile(r"evidences/[^\s)\]>\"'`]+")
+# Legacy evidences/ folder: drop after 2027-03-18, once old checkouts are merged.
+EVIDENCE_LINK = re.compile(r"(?:proofs|evidences)/[^\s)\]>\"'`]+")
 STAMPED_NAME = re.compile(r"^([0-9a-f]{7})(-dirty)?-")
 CHANGELOG_HEADING = re.compile(r"^(#+)\s+.*changelog", re.IGNORECASE)
 HEADING = re.compile(r"^(#+)\s")
@@ -145,7 +146,7 @@ def check_claim(claim):
     if has_proof(claim):
         return []
     reason = (
-        "no proof - needs an evidences/ link, a NOT PROVEN or "
+        "no proof - needs a proofs/ link, a NOT PROVEN or "
         "PENDING AFTER DEPLOY line, or a path:line citation"
     )
     return [Finding("unproven", claim, reason)]

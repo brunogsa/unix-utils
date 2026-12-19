@@ -41,11 +41,11 @@ def make_repo(tmp_path):
     return repo, stamp
 
 
-def add_proof(repo, name):
-    path = repo / "evidences" / "demo" / name
+def add_proof(repo, name, folder="proofs"):
+    path = repo / folder / "demo" / name
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("{}\n")
-    return f"evidences/demo/{name}"
+    return f"{folder}/demo/{name}"
 
 
 def proof_name(stamp, what="api-call", dirty=False):
@@ -212,7 +212,7 @@ class TestFlags:
 
     def test_should_flag_an_evidence_link_whose_file_is_missing_as_dead(self, tmp_path):
         repo, stamp = make_repo(tmp_path)
-        link = f"evidences/demo/{proof_name(stamp)}"
+        link = f"proofs/demo/{proof_name(stamp)}"
         write_report(repo, f"Added retry to the sync - proof: {link}")
 
         result = run_script(repo, REPORT_NAME)
@@ -228,7 +228,7 @@ class TestFlags:
 
         assert result.returncode == 1
         assert "unstamped" in result.stdout
-        assert "evidences/demo/api-call.json" in result.stdout
+        assert "proofs/demo/api-call.json" in result.stdout
 
     def test_should_flag_a_delivery_report_claim_that_carries_no_proof_link(self, tmp_path):
         repo, _ = make_repo(tmp_path)
@@ -237,7 +237,7 @@ class TestFlags:
         result = run_script(repo, REPORT_NAME)
 
         assert result.returncode == 1
-        assert "no proof" in result.stdout
+        assert "no proof - needs a proofs/ link" in result.stdout
         assert "Raised the retry limit from 3 to 5" in result.stdout
 
     def test_should_pass_a_prose_change_claim_that_carries_a_path_line_citation_and_no_evidence_link(
@@ -266,6 +266,16 @@ class TestFlags:
             f"Added a retry banner - proof: {second}",
             below=f"[api]({first})\n[screen]({second})\n",
         )
+
+        result = run_script(repo, REPORT_NAME)
+
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert result.stdout == ""
+
+    def test_should_pass_a_legacy_evidences_link_from_a_checkout_made_before_the_proofs_rename(self, tmp_path):
+        repo, stamp = make_repo(tmp_path)
+        legacy = add_proof(repo, proof_name(stamp), folder="evidences")
+        write_report(repo, f"Added retry to the sync - proof: {legacy}")
 
         result = run_script(repo, REPORT_NAME)
 
