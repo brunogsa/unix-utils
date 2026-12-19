@@ -279,6 +279,17 @@ def test_checked_tree_preserves_an_in_tree_alias_without_adding_node_modules_thr
             (tree / "shared" / relative.relative_to("tools")).lstat()
 
 
+def assert_primary_node_installation_is_linked(primary, linked, monkeypatch):
+    relative = Path("tools/node_modules")
+    installed = primary / relative
+    installed.mkdir(parents=True)
+    monkeypatch.setattr(checked_trees, "NODE_TOOLS_BIN", installed / ".bin")
+    monkeypatch.setattr(checked_trees, "LOCAL_NODE_MODULES", linked.resolve() / relative)
+
+    with checked_tree(linked, "HEAD", "HEAD", []) as tree:
+        assert (tree / relative).samefile(installed)
+
+
 def test_checked_tree_links_the_primary_installation_when_the_primary_checkout_is_nested_in_the_linked_checkout(
     tmp_path, monkeypatch,
 ):
@@ -288,14 +299,8 @@ def test_checked_tree_links_the_primary_installation_when_the_primary_checkout_i
     nested_primary = linked / "primary"
     primary.rename(nested_primary)
     git(nested_primary, "worktree", "repair", str(linked))
-    relative = Path("tools/node_modules")
-    installed = nested_primary / relative
-    installed.mkdir(parents=True)
-    monkeypatch.setattr(checked_trees, "NODE_TOOLS_BIN", installed / ".bin")
-    monkeypatch.setattr(checked_trees, "LOCAL_NODE_MODULES", linked.resolve() / relative)
 
-    with checked_tree(linked, "HEAD", "HEAD", []) as tree:
-        assert (tree / relative).samefile(installed)
+    assert_primary_node_installation_is_linked(nested_primary, linked, monkeypatch)
 
 
 def test_pinned_installation_lookup_invokes_the_lowercase_git_executable_for_both_checkouts(
@@ -319,14 +324,8 @@ def test_checked_tree_links_the_primary_installation_with_a_significant_git_dire
     git(primary, "init", "--quiet", "--separate-git-dir", str(tmp_path / common_directory_name))
     linked = tmp_path / "linked"
     git(primary, "worktree", "add", "--quiet", "--detach", str(linked))
-    relative = Path("tools/node_modules")
-    installed = primary / relative
-    installed.mkdir(parents=True)
-    monkeypatch.setattr(checked_trees, "NODE_TOOLS_BIN", installed / ".bin")
-    monkeypatch.setattr(checked_trees, "LOCAL_NODE_MODULES", linked.resolve() / relative)
 
-    with checked_tree(linked, "HEAD", "HEAD", []) as tree:
-        assert (tree / relative).samefile(installed)
+    assert_primary_node_installation_is_linked(primary, linked, monkeypatch)
 
 
 @pytest.mark.parametrize("invalid_lookup", ["incomplete-source-output", "failed-target-with-valid-output"])

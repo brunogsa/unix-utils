@@ -207,6 +207,16 @@ def test_reports_surviving_line_deletions_only_on_changed_source_lines(tmp_path,
     assert batch.survivors == [record(path, 6, "")]
 
 
+def assert_discount_mutation_results(batch, path):
+    assert batch.killed == 2
+    assert sorted(batch.survivors, key=lambda item: item["replacement"]) == [
+        record(path, 2, "if total > 101:"),
+        record(path, 2, "if total >= 100:"),
+    ]
+    assert batch.not_run == []
+    assert not batch.is_deadline_hit
+
+
 class TestRealMutmutRun:
     def test_reports_each_mutant_the_weak_test_lets_survive_on_the_changed_line(self, weak_test_batch):
         survivors = sorted(weak_test_batch.survivors, key=lambda item: item["replacement"])
@@ -276,13 +286,7 @@ def test_large_total():
 
         batch = run_mutmut_batch(str(tree), "pkg/price.py", [(2, 3)], time.monotonic() + FIVE_MINUTES)
 
-        assert batch.killed == 2
-        assert sorted(batch.survivors, key=lambda item: item["replacement"]) == [
-            record("pkg/price.py", 2, "if total > 101:"),
-            record("pkg/price.py", 2, "if total >= 100:"),
-        ]
-        assert batch.not_run == []
-        assert not batch.is_deadline_hit
+        assert_discount_mutation_results(batch, "pkg/price.py")
         assert len(launches) == 1, launches
 
     @pytest.mark.parametrize("side_by_side", [False, True])
@@ -341,13 +345,7 @@ def test_large_total():
         with mutation_python._run_only_mutmut_config(tree, ["pkg/price.py"], ["tests/test_price.py"]):
             batch = run_mutmut_batch(str(tree), "pkg/price.py", [(2, 3)], time.monotonic() + FIVE_MINUTES)
 
-        assert batch.killed == 2
-        assert sorted(batch.survivors, key=lambda item: item["replacement"]) == [
-            record("pkg/price.py", 2, "if total > 101:"),
-            record("pkg/price.py", 2, "if total >= 100:"),
-        ]
-        assert batch.not_run == []
-        assert not batch.is_deadline_hit
+        assert_discount_mutation_results(batch, "pkg/price.py")
         assert (tree / "pytest.ini").read_text() == XDIST_PYTEST_INI
 
     # The layout of a scripts folder whose tests sit in a nested
@@ -360,13 +358,7 @@ def test_large_total():
         with mutation_python._run_only_mutmut_config(scripts, ["price.py"], ["tests/test_price.py"]):
             batch = run_mutmut_batch(str(scripts), "price.py", [(2, 3)], time.monotonic() + FIVE_MINUTES)
 
-        assert batch.killed == 2
-        assert sorted(batch.survivors, key=lambda item: item["replacement"]) == [
-            record("price.py", 2, "if total > 101:"),
-            record("price.py", 2, "if total >= 100:"),
-        ]
-        assert batch.not_run == []
-        assert not batch.is_deadline_hit
+        assert_discount_mutation_results(batch, "price.py")
 
 
 PATH_LOADED_WEAK_TEST = """import sys

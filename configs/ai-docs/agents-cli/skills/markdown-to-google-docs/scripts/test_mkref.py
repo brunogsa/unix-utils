@@ -133,28 +133,23 @@ class MkrefTest(unittest.TestCase):
         assert color is not None
         self.assertEqual(color.get(f"{WORD}val"), "666666")
 
-    def test_exits_non_zero_when_styles_have_no_doc_defaults(self):
-        rewrite_part(
-            self.source, self.dir / "broken.docx", "word/styles.xml",
-            lambda x: x.replace("<w:docDefaults>", "<w:other>")
-                       .replace("</w:docDefaults>", "</w:other>"))
-        self.source = self.dir / "broken.docx"
-
-        with self.assertRaises(SystemExit) as raised:
-            self.run_mkref()
-
-        self.assertIn("docDefaults not found", str(raised.exception.code))
-
-    def test_exits_non_zero_when_the_document_has_no_single_sect_pr(self):
-        rewrite_part(
-            self.source, self.dir / "broken.docx", "word/document.xml",
-            lambda x: x.replace("<w:sectPr>", "<w:sectPrX>"))
-        self.source = self.dir / "broken.docx"
-
-        with self.assertRaises(SystemExit) as raised:
-            self.run_mkref()
-
-        self.assertIn("expected one sectPr", str(raised.exception.code))
+    def test_rejects_missing_required_docx_elements_with_a_diagnostic(self):
+        cases = (
+            ("styles without document defaults", "word/styles.xml",
+             lambda x: x.replace("<w:docDefaults>", "<w:other>")
+                        .replace("</w:docDefaults>", "</w:other>"),
+             "docDefaults not found"),
+            ("document without section properties", "word/document.xml",
+             lambda x: x.replace("<w:sectPr>", "<w:sectPrX>"),
+             "expected one sectPr"),
+        )
+        for name, part, edit, diagnostic in cases:
+            with self.subTest(case=name):
+                broken = self.dir / "broken.docx"
+                rewrite_part(self.source, broken, part, edit)
+                with patch.object(self, "source", broken), self.assertRaises(SystemExit) as raised:
+                    self.run_mkref()
+                self.assertIn(diagnostic, str(raised.exception.code))
 
 
 if __name__ == "__main__":

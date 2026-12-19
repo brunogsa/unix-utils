@@ -65,48 +65,44 @@ def test_untrusted_file_warning_names_the_skipped_path_and_reason(scratchpad_mod
     assert "unreadable file" in stderr
 
 
+@pytest.fixture
+def rejected_legacy_tasklist(scratchpad_module):
+    def read(scratchpad):
+        skipped = []
+        result = scratchpad_module.read_legacy_tasklist(
+            scratchpad, note_skipped=lambda path, reason: skipped.append((path, reason))
+        )
+        assert result is None
+        assert len(skipped) == 1
+        return skipped[0]
+
+    return read
+
+
 @pytest.mark.parametrize("target", [f"project/{THREAD_ID}", "-project/other-session"])
-def test_unexpected_legacy_alias_reports_the_rejected_session(scratchpad_module, tmp_path, target):
+def test_unexpected_legacy_alias_reports_the_rejected_session(rejected_legacy_tasklist, tmp_path, target):
     (tmp_path / target / "scratchpad").mkdir(parents=True)
     session = tmp_path / THREAD_ID
     session.symlink_to(target, target_is_directory=True)
-    skipped = []
-    result = scratchpad_module.read_legacy_tasklist(
-        session / "scratchpad", note_skipped=lambda path, reason: skipped.append((path, reason))
-    )
-    assert result is None
-    assert len(skipped) == 1
-    path, reason = skipped[0]
+    path, reason = rejected_legacy_tasklist(session / "scratchpad")
     assert path == session
     assert reason and "alias" in reason.lower()
 
 
-def test_group_writable_legacy_directory_reports_why_it_cannot_be_read(scratchpad_module, tmp_path):
+def test_group_writable_legacy_directory_reports_why_it_cannot_be_read(rejected_legacy_tasklist, tmp_path):
     scratchpad = tmp_path / THREAD_ID / "scratchpad"
     scratchpad.mkdir(parents=True)
     scratchpad.chmod(0o770)
-    skipped = []
-    result = scratchpad_module.read_legacy_tasklist(
-        scratchpad, note_skipped=lambda path, reason: skipped.append((path, reason))
-    )
-    assert result is None
-    assert len(skipped) == 1
-    path, reason = skipped[0]
+    path, reason = rejected_legacy_tasklist(scratchpad)
     assert path == scratchpad
     assert "group- or world-writable" in reason
 
 
-def test_legacy_scratchpad_open_error_reaches_the_caller_with_path_and_error(scratchpad_module, tmp_path):
+def test_legacy_scratchpad_open_error_reaches_the_caller_with_path_and_error(rejected_legacy_tasklist, tmp_path):
     scratchpad = tmp_path / THREAD_ID / "scratchpad"
     scratchpad.parent.mkdir()
     scratchpad.touch()
-    skipped = []
-    result = scratchpad_module.read_legacy_tasklist(
-        scratchpad, note_skipped=lambda path, reason: skipped.append((path, reason))
-    )
-    assert result is None
-    assert len(skipped) == 1
-    path, reason = skipped[0]
+    path, reason = rejected_legacy_tasklist(scratchpad)
     assert path == scratchpad
     assert isinstance(reason, NotADirectoryError)
 

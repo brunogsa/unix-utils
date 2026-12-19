@@ -1,7 +1,6 @@
 import importlib.util
 import os
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -55,16 +54,9 @@ def spec(body):
 
 
 @pytest.fixture
-def run_checker(monkeypatch, checker_runner):
+def run_checker(checker_from_spec):
     script_spec = importlib.util.spec_from_file_location("check-ac-coverage", SCRIPT)
-    assert script_spec is not None and script_spec.loader is not None
-    checker = importlib.util.module_from_spec(script_spec)
-    checker.__file__ = str(CLI_SCRIPT)
-    with monkeypatch.context() as context:
-        context.setattr(sys, "path", sys.path.copy())
-        script_spec.loader.exec_module(checker)
-
-    return checker_runner(checker.main)
+    return checker_from_spec(script_spec, cli_path=CLI_SCRIPT)
 
 
 def write_pair(tmp_path, plan_text, spec_text):

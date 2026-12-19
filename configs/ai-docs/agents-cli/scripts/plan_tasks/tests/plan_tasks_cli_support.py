@@ -24,9 +24,13 @@ def load_cli(spec, *, monkeypatch, capsys):
         imports.syspath_prepend(str(CHECKOUT_SCRIPTS))
         module = load_cli_module(spec, monkeypatch)
 
+    return cli_runner(module.main, capsys)
+
+
+def cli_runner(main, capsys):
     def run(*args):
         arguments = list(map(str, args))
-        status = module.main(arguments)
+        status = main(arguments)
         output = capsys.readouterr()
         return subprocess.CompletedProcess(arguments, status, output.out, output.err)
 

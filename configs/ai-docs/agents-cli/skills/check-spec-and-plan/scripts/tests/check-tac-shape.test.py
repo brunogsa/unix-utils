@@ -60,15 +60,9 @@ def plan_doc(*entries, spec_line="N/A - plan-only run"):
 
 
 @pytest.fixture
-def run_main(monkeypatch, checker_runner):
+def run_main(checker_from_spec):
     spec = importlib.util.spec_from_file_location("check-tac-shape", SCRIPT)
-    assert spec is not None and spec.loader is not None
-    checker = importlib.util.module_from_spec(spec)
-    with monkeypatch.context() as context:
-        context.setattr(sys, "path", sys.path.copy())
-        spec.loader.exec_module(checker)
-
-    return checker_runner(checker.main)
+    return checker_from_spec(spec)
 
 
 @pytest.fixture

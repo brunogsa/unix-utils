@@ -1,5 +1,4 @@
 import importlib.util
-import subprocess
 import sys
 from pathlib import Path
 
@@ -46,25 +45,14 @@ def write_plan(tmp_path, *entries):
 def extract_design_tests_module(monkeypatch):
     script = support.SCRIPTS_DIR / "extract-design-tests.py"
     spec = importlib.util.spec_from_file_location("extract-design-tests", script)
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    module.__file__ = str(support.CHECKOUT_SCRIPTS / script.name)
-    monkeypatch.setitem(sys.modules, spec.name, module)
     with monkeypatch.context() as imports:
         imports.syspath_prepend(str(support.CHECKOUT_SCRIPTS))
-        spec.loader.exec_module(module)
-    return module
+        return support.load_cli_module(spec, monkeypatch)
 
 
 @pytest.fixture
 def extract_design_tests(extract_design_tests_module, capsys):
-    def run(*args):
-        arguments = list(map(str, args))
-        status = extract_design_tests_module.main(arguments)
-        output = capsys.readouterr()
-        return subprocess.CompletedProcess(arguments, status, output.out, output.err)
-
-    return run
+    return support.cli_runner(extract_design_tests_module.main, capsys)
 
 
 class TestReadLeaves:

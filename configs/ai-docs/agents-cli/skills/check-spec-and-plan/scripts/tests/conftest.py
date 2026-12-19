@@ -1,5 +1,7 @@
+import importlib.util
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -43,3 +45,18 @@ def checker_runner(capsys):
         return check
 
     return bind
+
+
+@pytest.fixture
+def checker_from_spec(monkeypatch, checker_runner):
+    def load(spec, *, cli_path=None):
+        assert spec is not None and spec.loader is not None
+        checker = importlib.util.module_from_spec(spec)
+        if cli_path is not None:
+            checker.__file__ = str(cli_path)
+        with monkeypatch.context() as context:
+            context.setattr(sys, "path", sys.path.copy())
+            spec.loader.exec_module(checker)
+        return checker_runner(checker.main)
+
+    return load
