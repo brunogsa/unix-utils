@@ -17,11 +17,11 @@ from quality_metrics_support import SCRIPTS_DIR, commit_all, git, head_of, make_
 
 sys.path.insert(0, str(SCRIPTS_DIR))
 
-from quality_metrics import checked_trees
+from quality_metrics import checked_trees, touched
 from quality_metrics.checked_trees import checked_tree
 from quality_metrics.python_test_selection import MUTANTS_FOLDER, checkout_scripts_dir, copy_into_mutants
 from quality_metrics.tools import ToolError
-from quality_metrics.touched import GitError, file_text_at
+from quality_metrics.touched import GitError, file_text_at, symbolic_links_at
 from quality_metrics.type_check import NODE_TOOLS_BIN
 
 TSC = NODE_TOOLS_BIN / "tsc"
@@ -48,6 +48,37 @@ def test_refuses_a_committed_link_with_a_target_outside_the_checkout(tmp_path, m
 
     with pytest.raises(GitError, match="external.py"):
         file_text_at("HEAD", "external.py")
+
+
+def test_reads_committed_file_whose_name_contains_a_newline(tmp_path, monkeypatch):
+    name = "two\nlines.py"
+    source = "print('hello')\n"
+    repo = make_repo(tmp_path, {name: source})
+    monkeypatch.chdir(repo)
+
+    assert file_text_at("HEAD", name) == source
+
+
+def test_lists_all_committed_symbolic_links_with_their_full_names(tmp_path, monkeypatch):
+    repo = make_repo(tmp_path, {"value.py": "print(42)\n", "nested/readme": ""})
+    links = {"part\tname": "value.py", "link with spaces": "value.py", "nested/link": "../value.py"}
+    for name, target in links.items():
+        (repo / name).symlink_to(target)
+    commit_all(repo, "track source links")
+    monkeypatch.chdir(repo)
+
+    assert symbolic_links_at("HEAD") == frozenset(links)
+
+
+def test_invokes_lowercase_git_to_read_committed_source(tmp_path, monkeypatch):
+    repo = make_repo(tmp_path, {"value.py": "print(42)\n"})
+    monkeypatch.chdir(repo)
+    run_git = Mock(wraps=touched.subprocess.run)
+    monkeypatch.setattr(touched.subprocess, "run", run_git)
+
+    assert file_text_at("HEAD", "value.py") == "print(42)\n"
+
+    assert run_git.call_args.args[0][0] == "git"
 
 
 def test_finds_the_installed_node_tools_from_a_mutation_checkout(tmp_path):

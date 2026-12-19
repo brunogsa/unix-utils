@@ -704,7 +704,7 @@ class TestDeadlineKill:
 
         def timed_out(command, cutoff, cwd, env):
             launches.append(("mutation", cutoff))
-            return DeadlineResult(killed=True, stdout=saved_rows)
+            return DeadlineResult(killed=True)
 
         def timed_out_separate_run(command, cutoff, cwd, env):
             launches.append(("standalone mutation", cutoff))
@@ -712,6 +712,7 @@ class TestDeadlineKill:
 
         def read_saved_rows(command, cutoff, cwd, env):
             launches.append(("readback", cutoff))
+            assert Path(cwd) == tree
             return DeadlineResult(killed=False, returncode=0, stdout=saved_rows)
 
         tools = MutmutTools(run=timed_out_separate_run, read=read_saved_rows, combine=timed_out)
@@ -722,6 +723,56 @@ class TestDeadlineKill:
         assert batch.is_deadline_hit
         assert [operation for operation, _cutoff in launches] == ["mutation", "readback"]
         assert launches[0][1] < launches[1][1] == deadline
+
+    def test_does_not_start_combined_run_recovery_at_the_deadline(self, tmp_path, monkeypatch):
+        tree = write_tree(tmp_path, {"mod.py": MODULE_SOURCE}, WEAK_TEST)
+        deadline = 100
+        now = 90
+        monkeypatch.setattr(mutation_python, "time", SimpleNamespace(monotonic=lambda: now))
+        reader = FakePytestRun(stdout="")
+
+        def expire(command, cutoff, cwd, env):
+            nonlocal now
+            now = deadline
+            return DeadlineResult(killed=True)
+
+        batch = run_mutmut_batch(tree, "pkg/mod.py", [(2, 2), (5, 5)], deadline,
+                                 MutmutTools(combine=expire, read=reader))
+
+        assert reader.calls == []
+        assert batch.not_run == [(2, 2), (5, 5)]
+        assert batch.is_deadline_hit
+
+    @pytest.mark.parametrize("expires_before_targets", [True, False])
+    def test_does_not_start_shared_mutation_when_the_deadline_expires(self, tmp_path, monkeypatch, expires_before_targets):
+        tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE, "tax.py": TAX_SOURCE})
+        (tree / "tests/test_tax.py").write_text(TAX_TEST)
+        deadline = 100
+        now = deadline if expires_before_targets else 90
+        sources_read = []
+        read_text = Path.read_text
+
+        def read_source(path, *args, **kwargs):
+            nonlocal now
+            if path.parent == tree / "pkg" and path.name in {"price.py", "tax.py"}:
+                sources_read.append(path.name)
+                if path.name == "tax.py":
+                    now = deadline
+            return read_text(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "read_text", read_source)
+        monkeypatch.setattr(mutation_python, "time", SimpleNamespace(monotonic=lambda: now))
+        launched = FakePytestRun()
+        changed = {"pkg/price.py": [(2, 3)], "pkg/tax.py": [(2, 2)]}
+
+        result = measure_python_mutation(tree, changed, deadline, MutmutTools(run=launched, read=no_mutmut_read))
+
+        assert launched.calls == []
+        assert sources_read == ([] if expires_before_targets else ["price.py", "tax.py"])
+        assert result["mutants_not_run"] == [
+            {"file": "pkg/price.py", "lines": "2-3", "label": NOT_RUN_LABEL},
+            {"file": "pkg/tax.py", "lines": "2-2", "label": NOT_RUN_LABEL},
+        ]
 
     def test_keeps_completed_readback_if_the_reader_fails_after_mutmut_timed_out(self, tmp_path):
         tree = write_tree(tmp_path, {"mod.py": MODULE_SOURCE}, WEAK_TEST)
@@ -817,11 +868,12 @@ class TestMutmutCannotRun:
         assert sorted(ask["failed_paths"]) == ["pkg/price.py", "pkg/tax.py"]
         assert "suite import failed" in ask["reason"]
 
-    def test_gives_a_record_and_an_ask_when_mutmut_crashes_with_no_output(self, tmp_path):
+    @pytest.mark.parametrize("combined", [False, True])
+    def test_gives_a_record_and_an_ask_when_mutmut_crashes_with_no_output(self, tmp_path, combined):
         tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE}, WEAK_TEST)
+        crashed = FakePytestRun(returncode=139, stdout="")
         tools = MutmutTools(
-            run=lambda command, deadline, cwd, env: DeadlineResult(killed=False, returncode=139),
-            read=no_mutmut_read,
+            run=crashed, read=no_mutmut_read, combine=crashed if combined else None,
         )
         result = measure_python_mutation(
             str(tree), {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES, tools,
@@ -832,6 +884,19 @@ class TestMutmutCannotRun:
         )
         [ask] = result["asks"]
         assert (ask["tool"], ask["failed_paths"]) == ("mutmut", ["pkg/price.py"])
+        assert "mutmut crashed with no output on pkg/price.py" in ask["reason"]
+
+    def test_declared_configuration_does_not_discover_unrelated_test_links(self, tmp_path):
+        tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE}, WEAK_TEST)
+        (tree / "tests/test_unrelated.py").symlink_to("missing.py")
+        run = FakePytestRun()
+
+        result = measure_python_mutation(tree, {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES,
+                                         MutmutTools(run=run, read=no_mutmut_read))
+
+        assert len(run.calls) == 1
+        assert result["asks"] == []
+
 
     def test_gives_a_record_and_an_ask_when_reading_the_verdicts_fails(self, tmp_path):
         tree = write_tree(tmp_path, {"mod.py": MODULE_SOURCE}, WEAK_TEST)
@@ -1344,6 +1409,43 @@ class TestNativeMutmutBudget:
 
 
 class TestMutmutBudget:
+    def test_declared_configuration_estimates_with_the_supplied_runner_and_budget(self, tmp_path, monkeypatch):
+        tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE}, WEAK_TEST)
+        runner = FakePytestRun()
+        readings = iter([20.0, 21.25])
+        tools = MutmutTools(run=runner, read=no_mutmut_read, clock=lambda: next(readings))
+
+        def unexpected_subprocess(*args, **kwargs):
+            pytest.fail("both baseline and mutation must use the supplied runner")
+
+        monkeypatch.setattr(subprocess, "Popen", unexpected_subprocess)
+        result = measure_python_mutation(tree, {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES,
+                                         tools, budget=MutationBudget(60, None))
+
+        assert len(runner.calls) == 2
+        assert "pytest" in runner.calls[0][0]
+        [estimate] = result["mutation_estimates"]
+        assert (estimate["budget_seconds"], estimate["test_seconds"], estimate["ran"]) == (60, 1.25, True)
+
+    def test_does_not_write_temporary_configuration_when_no_file_fits_budget(self, tmp_path, monkeypatch):
+        tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE})
+        written = []
+        write_text = Path.write_text
+
+        def record_write(path, *args, **kwargs):
+            written.append(path)
+            return write_text(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "write_text", record_write)
+        runner = FakePytestRun()
+        result = measure_python_mutation(tree, {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES,
+                                         MutmutTools(run=runner, read=no_mutmut_read),
+                                         budget=MutationBudget(10, fixed_python_estimate(2, 10)))
+
+        assert runner.calls == []
+        assert tree / "setup.cfg" not in written
+        assert not result["mutation_estimates"][0]["ran"]
+
     def test_explains_why_a_constant_only_change_has_no_mutants(self, tmp_path):
         tree = write_tree(tmp_path, {"price.py": "DEFAULT_PRICE = 100\n"}, "from pkg.price import DEFAULT_PRICE\n")
         path = "pkg/price.py"

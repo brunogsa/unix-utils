@@ -32,7 +32,7 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 
 import pytest
 
-from quality_metrics import mutation, mutation_python
+from quality_metrics import mutation, mutation_python, mutation_run
 from quality_metrics.declaration import Declaration, Language
 from quality_metrics.failures import TimeoutPolicy
 from quality_metrics.touched import Target
@@ -396,6 +396,15 @@ def budgeted_mutation_phase(tmp_path, monkeypatch):
 
 
 class TestMutationBudgetOfThePhase:
+    def test_passes_the_fraction_of_a_second_remaining_in_the_phase_budget(self, budgeted_mutation_phase, monkeypatch):
+        clock = iter([10.0, 10.75])
+        monkeypatch.setattr(mutation_run, "time", SimpleNamespace(monotonic=lambda: next(clock)))
+
+        measure, _ = budgeted_mutation_phase(budget_seconds=1)
+
+        assert measure.deadline == 11.0
+        assert measure.options["budget"].seconds == 0.25
+
     def test_hands_stryker_a_deadline_the_caller_set_budget_away(self, budgeted_mutation_phase):
         started = time.monotonic()
 

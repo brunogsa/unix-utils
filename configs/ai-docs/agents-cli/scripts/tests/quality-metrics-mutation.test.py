@@ -13,6 +13,8 @@ import sys
 import time
 from functools import partial
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -22,6 +24,7 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 
 import pytest
 
+from quality_metrics import deadline, mutation_budget
 from quality_metrics.cannot_run import cannot_run_ask
 from quality_metrics.deadline import DeadlineResult, run_until
 from quality_metrics.deferred import DEFERRED_LABEL
@@ -39,10 +42,14 @@ from quality_metrics.mutation import (
 )
 from quality_metrics.mutation_budget import (
     ASSUMED_MUTANTS_PER_LINE,
+    BaselineDeadlineExceeded,
     ESTIMATE_FORMULA,
     TEST_TIME_SOURCE,
     MutationBudget,
     MutationEstimate,
+    NO_TIME_TO_ESTIMATE,
+    expired_budget_split,
+    split_by_budget,
 )
 from quality_metrics.sourcing import MAX_RELATED_SPECS_PER_SOURCE
 from quality_metrics.tools import ToolError
@@ -106,6 +113,27 @@ def real_report(tmp_path_factory):
 
 
 class TestRunUntil:
+    def test_expired_deadline_preserves_captured_output_from_the_killed_process(self, tmp_path, monkeypatch):
+        process = Mock(pid=4571)
+        process.communicate.side_effect = [
+            subprocess.TimeoutExpired("worker", 0), ("last completed row\n", "worker warning\n"),
+        ]
+        popen = Mock(return_value=process)
+        kill_group = Mock()
+        monkeypatch.setattr(deadline, "subprocess", SimpleNamespace(
+            Popen=popen, PIPE=subprocess.PIPE, TimeoutExpired=subprocess.TimeoutExpired,
+        ))
+        monkeypatch.setattr(deadline, "time", SimpleNamespace(monotonic=lambda: 10.0))
+        monkeypatch.setattr(deadline, "os", SimpleNamespace(killpg=kill_group))
+
+        result = run_until(["worker"], 9.0, tmp_path, None)
+
+        assert result.killed
+        process.communicate.assert_any_call(timeout=0.0)
+        assert result.stdout == "last completed row\n"
+        assert result.stderr == "worker warning\n"
+        kill_group.assert_called_once_with(process.pid, deadline.signal.SIGKILL)
+
     def test_kills_a_sleeping_grandchild_once_the_deadline_passes(self, tmp_path):
         pid_file = tmp_path / "grandchild.pid"
         script = f"sleep 300 & echo $! > {pid_file}; wait"
@@ -401,6 +429,15 @@ class TestStrykerInJestWorkspace:
 
 
 class TestStrykerJestConfigOverride:
+    def test_rounds_a_positive_subminute_budget_to_one_minute(self, tmp_path):
+        config = stryker_config(
+            path="src/price.js", ranges=[(2, 3)],
+            jest_options=jest_runner_options(tests=["/repo/src/price.test.js"], config_file="jest.config.js"),
+            report_path=tmp_path / "r.json", minutes_left=0.25,
+        )
+
+        assert config["dryRunTimeoutMinutes"] == 1
+
     def test_uses_strykers_intrinsic_dry_run_timeout_without_a_phase_budget(self, tmp_path):
         try:
             config = stryker_config(
@@ -675,6 +712,40 @@ def recording_batch(calls):
 
 
 class TestMutationBudget:
+    def test_expired_budget_records_every_changed_file_with_a_reason(self):
+        changed = {"a.ts": [(4, 5)], "b.ts": [(8, 9)]}
+
+        result = expired_budget_split(changed)
+
+        assert result.fitting == {}
+        assert [(r["file"], r["line"], r["status"]) for r in result.records] == [
+            ("a.ts", 4, NO_TIME_TO_ESTIMATE), ("b.ts", 8, NO_TIME_TO_ESTIMATE),
+        ]
+
+    @pytest.mark.parametrize(("seconds", "fits"), [(3.0, True), (4.0, False)])
+    def test_honors_explicit_budget_and_admits_an_estimate_at_its_boundary(self, monkeypatch, seconds, fits):
+        monkeypatch.setattr(mutation_budget, "time", SimpleNamespace(monotonic=lambda: 0.0))
+        changed = {"src/cart.ts": [(4, 5)]}
+        budget = MutationBudget(3, estimates_by_path({"src/cart.ts": (seconds, 1)}))
+
+        result = split_by_budget(Path("/tree"), changed, 100, budget, "tool unavailable")
+
+        assert result.fitting == (changed if fits else {})
+        assert result.estimates[0]["ran"] is fits
+
+    @pytest.mark.parametrize("expires_during_estimate", [False, True])
+    def test_budget_exhaustion_keeps_a_failure_record_for_each_changed_file(self, monkeypatch, expires_during_estimate):
+        monkeypatch.setattr(mutation_budget, "time", SimpleNamespace(monotonic=lambda: 0.0))
+        estimate = Mock(side_effect=BaselineDeadlineExceeded("timing expired"))
+        changed = {"a.ts": [(4, 5)], "b.ts": [(8, 9)]}
+        seconds = 3 if expires_during_estimate else 0
+
+        result = split_by_budget(Path("/tree"), changed, 100, MutationBudget(seconds, estimate), "tool unavailable")
+
+        status = "mutation: not run, budget expired while timing the related tests" if expires_during_estimate else NO_TIME_TO_ESTIMATE
+        assert [(r["file"], r["status"]) for r in result.records] == [("a.ts", status), ("b.ts", status)]
+        assert result.fitting == {}
+
     def test_reports_exhausted_budget_when_the_stryker_baseline_times_out(self, tmp_path):
         path = "core/src/discount.ts"
         tree = write_tree(tmp_path / "tree", {**WORKSPACE_FILES, path: ESTIMATED_SOURCE})

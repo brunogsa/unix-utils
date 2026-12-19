@@ -10,7 +10,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from quality_metrics.deadline import DeadlineResult
 from quality_metrics.mutation_budget import BaselineDeadlineExceeded
 from quality_metrics.mutation_workload import (
-    FORECAST_LAUNCHER, MUTMUT_COMMAND, MUTMUT_FORECAST, NativeFile, collect_readback, native_estimator,
+    FORECAST_LAUNCHER, MUTMUT_COMMAND, MUTMUT_FORECAST, NativeFile, collect_readback,
+    combined_readback, native_estimator, read_saved_mutants,
 )
 from quality_metrics.tools import ToolError
 
@@ -259,3 +260,56 @@ def test_readback_refuses_a_failed_reader_when_mutation_finished():
 
     with pytest.raises(ToolError, match="mutmut readback failed: cannot read results"):
         collect_readback(result, PATH, False, [FIRST], DECIDED)
+
+
+@pytest.fixture
+def readback_target():
+    return SimpleNamespace(
+        path=PATH, functions={"x_total": (2, 3)}, locations={FIRST: (2, "return total")},
+        selectors=lambda: [FIRST],
+    )
+
+
+def test_killed_combined_run_recovers_from_invalid_output_in_the_mutation_tree(tmp_path, readback_target):
+    calls = []
+
+    def read(command, deadline, cwd, env):
+        calls.append((cwd, deadline))
+        return readback_result([["x_total", "killed", None, FIRST]])
+
+    result = combined_readback(tmp_path, readback_target, DEADLINE, read,
+                               readback_result([], killed=True, suffix="bad\n"))
+
+    assert calls == [(tmp_path, DEADLINE)]
+    assert result.native_statuses == {FIRST: "killed"}
+
+
+def test_killed_combined_run_retains_decisions_when_recovery_cannot_read_saved_results(tmp_path, readback_target):
+    def read(*args):
+        raise ToolError("saved mutation results were unreadable")
+
+    result = combined_readback(tmp_path, readback_target, DEADLINE, read,
+                               readback_result([["x_total", "killed", None, FIRST]], killed=True))
+
+    assert result.native_statuses == {FIRST: "killed"}
+
+
+def test_killed_combined_run_recovers_the_most_complete_legacy_decisions(tmp_path):
+    target = SimpleNamespace(path=PATH, functions={"x_total": (2, 3)}, locations=None)
+    first_row = ["x_total", "killed", None]
+    second_row = ["x_total", "survived", "@@ -2 +2 @@\n-return subtotal\n+return total"]
+    original = readback_result([first_row], killed=True)
+    recovered = readback_result([first_row, second_row])
+
+    result = combined_readback(tmp_path, target, DEADLINE, lambda *args: recovered, original)
+
+    assert result.mutants == [tuple(first_row), tuple(second_row)]
+
+
+def test_invalid_saved_output_after_a_killed_run_marks_native_function_unfinished(tmp_path, readback_target):
+    result = read_saved_mutants(tmp_path, readback_target, DEADLINE,
+                               lambda *args: readback_result([], suffix="bad\n"), True)
+
+    assert result.native_statuses == {}
+    assert result.incomplete_functions == {"x_total"}
+    assert result.killed
