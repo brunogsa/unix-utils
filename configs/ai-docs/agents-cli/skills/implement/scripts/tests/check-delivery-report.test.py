@@ -75,22 +75,42 @@ def run_script(cwd, *args):
     )
 
 
-def test_checker_reports_missing_and_current_proof_in_process(tmp_path, monkeypatch, capsys):
-    repo, stamp = make_repo(tmp_path)
-    monkeypatch.chdir(repo)
+@pytest.fixture
+def delivery_checker():
     spec = importlib.util.spec_from_file_location("check-delivery-report", SCRIPT)
     assert spec is not None and spec.loader is not None
     checker = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(checker)
+    return checker
+
+
+def test_checker_reports_missing_and_current_proof_in_process(tmp_path, monkeypatch, capsys, delivery_checker):
+    repo, stamp = make_repo(tmp_path)
+    monkeypatch.chdir(repo)
     proof = add_proof(repo, proof_name(stamp))
     write_report(repo, f"Added retry - proof: {proof}")
-    assert checker.main([REPORT_NAME]) == 0
+    assert delivery_checker.main([REPORT_NAME]) == 0
     assert capsys.readouterr().out == ""
     (repo / proof).unlink()
-    assert checker.main([REPORT_NAME]) == 1
+    assert delivery_checker.main([REPORT_NAME]) == 1
     captured = capsys.readouterr()
     assert "dead" in captured.out
     assert proof in captured.out
+    assert captured.err == ""
+
+
+def test_unproven_claim_lists_all_accepted_evidence_forms(tmp_path, monkeypatch, capsys, delivery_checker):
+    repo, _ = make_repo(tmp_path)
+    monkeypatch.chdir(repo)
+    claim = "Raised the retry limit from 3 to 5 - proof:"
+    write_report(repo, claim)
+
+    assert delivery_checker.main([REPORT_NAME]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == (
+        f"unproven: {claim} - no proof - needs a proofs/ link, a NOT PROVEN or "
+        "PENDING AFTER DEPLOY line, or a path:line citation\n"
+    )
     assert captured.err == ""
 
 
