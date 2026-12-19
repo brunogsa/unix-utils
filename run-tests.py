@@ -15,6 +15,7 @@ STOP_GRACE_SECONDS = 2
 EXIT_STATUS_BY_STOP_SIGNAL = {signal.SIGINT: 130, signal.SIGTERM: 143}
 PYTEST_COMMAND = ["pytest", "--continue-on-collection-errors"]
 PYTEST_FLAGS_SEPARATOR = "--"
+PYTEST_SELECTION_FLAGS = ("-k", "-m")
 FULL_SUITE_LIMIT_SECONDS = 120
 
 PYTEST_SUMMARY_LINE = re.compile(
@@ -177,6 +178,10 @@ def split_pytest_flags(args):
     return args[:separator], args[separator + 1:]
 
 
+def is_full_suite(named_paths, pytest_flags):
+    return not named_paths and not any(flag.startswith(PYTEST_SELECTION_FLAGS) for flag in pytest_flags)
+
+
 def report_pytest(passed, log):
     print("PASS  pytest" if passed else "FAIL  pytest", flush=True)
     if not passed:
@@ -237,11 +242,8 @@ def main():
     stop_status = stop_request.get_exit_status()
     if stop_status is not None:
         return stop_status
-    if not named_paths and elapsed >= FULL_SUITE_LIMIT_SECONDS:
-        print(
-            f"Full suite took {elapsed:.3f}s; must finish in under {FULL_SUITE_LIMIT_SECONDS}s",
-            flush=True,
-        )
+    if is_full_suite(named_paths, pytest_flags) and elapsed >= FULL_SUITE_LIMIT_SECONDS:
+        print(f"Full suite took {elapsed:.3f}s; must finish in under {FULL_SUITE_LIMIT_SECONDS}s")
         passed = False
     report_pytest(passed, log)
     stop_status = stop_request.get_exit_status()
