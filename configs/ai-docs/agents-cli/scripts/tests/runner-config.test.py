@@ -42,6 +42,14 @@ PRE_EXISTING_SUITES = [
 FIXTURE_PY_BODY = "def test_fixture_passes():\n    assert 1 + 1 == 2\n"
 
 
+def run_fixture_pytest(tmp_path, *extra_args):
+    return subprocess.run(
+        [sys.executable, "-m", "pytest", "-q",
+         "--basetemp", str(tmp_path / "pytest-tmp"), *extra_args],
+        cwd=tmp_path, capture_output=True, text=True,
+    )
+
+
 class TestRunnerConfigHappy(unittest.TestCase):
     def test_should_collect_and_run_a_hyphenated_stem_test_file_under_the_configured_python_files_pattern(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -49,10 +57,7 @@ class TestRunnerConfigHappy(unittest.TestCase):
             (tmp_path / "pytest.ini").write_text(PYTEST_INI.read_text())
             (tmp_path / "sample-check.test.py").write_text(FIXTURE_PY_BODY)
 
-            result = subprocess.run(
-                [sys.executable, "-m", "pytest", "-q"],
-                cwd=tmp_path, capture_output=True, text=True,
-            )
+            result = run_fixture_pytest(tmp_path)
 
             self.assertEqual(
                 result.returncode, 0,
@@ -65,10 +70,7 @@ class TestRunnerConfigHappy(unittest.TestCase):
             (tmp_path / "pytest.ini").write_text(PYTEST_INI.read_text())
             (tmp_path / "sample_check_test.py").write_text(FIXTURE_PY_BODY)
 
-            result = subprocess.run(
-                [sys.executable, "-m", "pytest", "-q"],
-                cwd=tmp_path, capture_output=True, text=True,
-            )
+            result = run_fixture_pytest(tmp_path, "-n", "0")
 
             self.assertEqual(
                 result.returncode, 0,
@@ -113,10 +115,12 @@ class TestRunnerConfigHappy(unittest.TestCase):
                     f"repo-root-relative paths, not substrings")
 
     def test_should_still_list_all_five_pre_existing_test_prefixed_suites_after_the_config_change(self):
-        result = subprocess.run(
-            [sys.executable, "-m", "pytest", "--collect-only", "-q"],
-            cwd=REPO_ROOT, capture_output=True, text=True,
-        )
+        with tempfile.TemporaryDirectory() as tmp:
+            result = subprocess.run(
+                [sys.executable, "-m", "pytest", "--collect-only", "-q",
+                 "--basetemp", str(Path(tmp) / "pytest-tmp")],
+                cwd=REPO_ROOT, capture_output=True, text=True,
+            )
 
         self.assertEqual(
             result.returncode, 0,
@@ -147,10 +151,7 @@ class TestAssertionIntrospection(unittest.TestCase):
                 "    assert expected_total == 2\n"
             )
 
-            result = subprocess.run(
-                [sys.executable, "-m", "pytest", "-q"],
-                cwd=tmp_path, capture_output=True, text=True,
-            )
+            result = run_fixture_pytest(tmp_path, "-n", "0")
 
             self.assertIn(
                 "assert 1058 == 2", result.stdout,
@@ -164,10 +165,7 @@ class TestRunnerConfigCorner(unittest.TestCase):
             (tmp_path / "pytest.ini").write_text(PYTEST_INI.read_text())
             (tmp_path / "another-sample.test.py").write_text(FIXTURE_PY_BODY)
 
-            result = subprocess.run(
-                [sys.executable, "-m", "pytest", "-q"],
-                cwd=tmp_path, capture_output=True, text=True,
-            )
+            result = run_fixture_pytest(tmp_path, "-n", "0")
 
             combined_output = result.stdout + result.stderr
             self.assertEqual(

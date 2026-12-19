@@ -32,6 +32,8 @@ def run_pytest_on(rootdir, relative_test_path, *extra_args):
             str(REAL_PYTEST),
             "-n",
             "0",
+            "--basetemp",
+            str(rootdir / "pytest-tmp"),
             "-p",
             "no:cacheprovider",
             *extra_args,
