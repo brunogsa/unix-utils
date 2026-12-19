@@ -21,7 +21,8 @@ from quality_metrics.deadline import run_until
 from quality_metrics.gate_inputs import config_names
 from quality_metrics.jest_specs import specs_by_stem
 from quality_metrics.mutation_budget import (
-    TEST_TIME_SOURCE, BaselineDeadlineExceeded, MutationEstimate, line_estimate, split_by_budget,
+    NOT_RUN_LABEL as NOT_RUN_LABEL, TEST_TIME_SOURCE, BaselineDeadlineExceeded, MutationEstimate,
+    line_estimate, split_by_budget,
 )
 from quality_metrics.node_tools_install import NODE_TOOLS_BIN
 from quality_metrics.sourcing import (
@@ -34,7 +35,6 @@ STRYKER = NODE_TOOLS_BIN / "stryker"
 # Two workers leave the machine headroom for the human's work.
 STRYKER_CONCURRENCY = 2
 
-NOT_RUN_LABEL = "not run (budget)"
 NO_RELATED_TEST = "no related test"
 CANNOT_RUN_STATUS = "stryker could not run"
 

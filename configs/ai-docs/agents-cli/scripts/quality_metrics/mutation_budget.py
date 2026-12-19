@@ -24,6 +24,13 @@ ASSUMED_MUTANTS_PER_LINE = 3
 ESTIMATE_FORMULA = "test time x mutant count"
 TEST_TIME_SOURCE = "wall time of one clean run of the related tests"
 NO_TIME_TO_ESTIMATE = "mutation: not run, no budget left to time the related tests"
+NOT_RUN_LABEL = "not run (budget)"
+BUDGET_EXPIRED_WHILE_TIMING = "mutation: not run, budget expired while timing the related tests"
+OVER_BUDGET_PREFIX = "mutation: not run, estimate "
+
+
+def is_budget_skip(label):
+    return label in (NOT_RUN_LABEL, NO_TIME_TO_ESTIMATE, BUDGET_EXPIRED_WHILE_TIMING) or label.startswith(OVER_BUDGET_PREFIX)
 
 
 class BaselineDeadlineExceeded(ToolError):
@@ -98,8 +105,7 @@ def split_by_budget(tree, changed, deadline, budget, cannot_run_status):
                 raise ToolError("mutation budget has no estimator")
             file_estimate = estimate(tree, path, ranges, baseline_deadline)
         except BaselineDeadlineExceeded:
-            status = "mutation: not run, budget expired while timing the related tests"
-            skipped.extend(_budget_skip_records(path, ranges, status))
+            skipped.extend(_budget_skip_records(path, ranges, BUDGET_EXPIRED_WHILE_TIMING))
             continue
         except ToolError as error:
             records.append(cannot_run_record(path, ranges, cannot_run_status))
@@ -119,7 +125,7 @@ def split_by_budget(tree, changed, deadline, budget, cannot_run_status):
 
 def _over_budget_records(path, ranges, file_estimate, estimate_seconds):
     status = (
-        f"mutation: not run, estimate {estimate_seconds / SECONDS_PER_MINUTE:.1f} min "
+        f"{OVER_BUDGET_PREFIX}{estimate_seconds / SECONDS_PER_MINUTE:.1f} min "
         f"(test time {file_estimate.test_seconds:.1f} s x {file_estimate.mutants} mutants)"
     )
     return _budget_skip_records(path, ranges, status)

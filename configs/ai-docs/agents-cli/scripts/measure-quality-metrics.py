@@ -60,6 +60,7 @@ from quality_metrics.measuring import (
     resolved_since,
 )
 from quality_metrics.mutation_run import BUDGET_SECONDS, DEFAULT_BUDGET_SECONDS, run_mutation
+from quality_metrics.mutation_budget import is_budget_skip
 from quality_metrics.repo_paths import repo_relative
 from quality_metrics.sourcing import lazy_tool_map_for
 from quality_metrics.static_run import StaticRun
@@ -265,14 +266,13 @@ def _print_report(measurements, found, coverage_run, delta):
     #
     # A pessimistic candidate stands in for a failed tool, such
     # as jscpd, so it exits 1 even when no ask was raised.
-    #
-    # A changed range no mutant ran on, whether the budget ran
-    # out or the run opted out, measured nothing, so it exits 1
-    # like a failed one.
     has_deferred_candidate = any(item.get("pessimistic") for item in candidates)
+    has_unexpected_mutation_skip = any(
+        not is_budget_skip(item.get("label", "")) for item in found.get("mutants_not_run", [])
+    )
     has_violation = (
         violations or gate_input_violations or coverage_run.asks
-        or has_deferred_candidate or found.get("mutants_not_run")
+        or has_deferred_candidate or has_unexpected_mutation_skip
         or found.get("unmeasured_coverage_files")
     )
     return EXIT_VIOLATION if has_violation else EXIT_CLEAN

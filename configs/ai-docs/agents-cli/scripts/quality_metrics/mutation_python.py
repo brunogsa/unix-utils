@@ -17,9 +17,8 @@ from typing import Callable, NamedTuple
 
 from quality_metrics.deadline import DeadlineResult, run_until
 from quality_metrics.cannot_run import MUTATION_LIMIT, cannot_run_ask, cannot_run_record
-from quality_metrics.mutation import NOT_RUN_LABEL
 from quality_metrics.mutation_budget import (
-    TEST_TIME_SOURCE, BaselineDeadlineExceeded, MutationBudget, MutationEstimate, expired_budget_split,
+    NOT_RUN_LABEL, TEST_TIME_SOURCE, BaselineDeadlineExceeded, MutationBudget, MutationEstimate, expired_budget_split,
     line_estimate, split_by_budget,
 )
 from quality_metrics.mutation_workload import (
@@ -449,9 +448,9 @@ def _run_only_mutmut_config(folder, paths, test_files):
             setup_cfg.write_bytes(original)
 
 
-def _not_run_records(path, ranges):
+def _not_run_records(path, ranges, label):
     return [
-        {"file": path, "lines": f"{start}-{end}", "label": NOT_RUN_LABEL}
+        {"file": path, "lines": f"{start}-{end}", "label": label}
         for start, end in ranges
     ]
 
@@ -610,7 +609,8 @@ def _measure_files(tree, run, deadline, tools):
             continue
         killed += batch.killed
         survivors.extend({**survivor, "file": path} for survivor in batch.survivors)
-        not_run.extend(_not_run_records(path, batch.not_run))
+        label = NOT_RUN_LABEL if batch.is_deadline_hit else "not run (incomplete mutation results)"
+        not_run.extend(_not_run_records(path, batch.not_run, label))
     return survivors, not_run, killed, failed_paths, last_error
 
 
@@ -647,7 +647,7 @@ def _individual_file_batches(tree, run, paths, deadline, tools):
     for path in paths:
         ranges = run.changed[path]
         if deadline_hit or time.monotonic() >= deadline:
-            yield path, PythonBatchResult(killed=0, survivors=[], not_run=ranges)
+            yield path, PythonBatchResult(killed=0, survivors=[], not_run=ranges, is_deadline_hit=True)
             continue
         try:
             if path in run.locations:
