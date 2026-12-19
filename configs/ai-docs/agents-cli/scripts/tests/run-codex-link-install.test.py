@@ -77,15 +77,6 @@ def sudo_log(tmp_path):
     return tmp_path / "sudo.log"
 
 
-@pytest.fixture
-def fake_sudo(tmp_path, sudo_log):
-    """Stand-in for sudo: log argv, then run the command."""
-    script = tmp_path / "fake-sudo"
-    script.write_text(f'#!/bin/sh\necho "$*" >> {sudo_log}\nexec "$@"\n')
-    script.chmod(0o755)
-    return script
-
-
 def doctor_check(check_id, status, summary="all good"):
     category = check_id.split(".")[0]
     return {
@@ -118,36 +109,37 @@ DOCTOR_OK = doctor_reply(
 )
 
 
-@pytest.fixture
-def fake_bin(tmp_path):
-    folder = tmp_path / "fake-bin"
-    folder.mkdir()
+@pytest.fixture(scope="module")
+def fake_bin(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("fake-bin")
+    sudo = folder / "fake-sudo"
+    sudo.write_text('#!/bin/sh\necho "$*" >> "$SUDO_LOG"\nexec "$@"\n')
+    sudo.chmod(0o755)
+    codex = folder / "codex"
+    codex.write_text('#!/bin/sh\nprintf "%s\\n" "$DOCTOR_REPLY"\nexit "$DOCTOR_STATUS"\n')
+    codex.chmod(0o755)
     return folder
 
 
 @pytest.fixture
-def codex_reply(fake_bin):
-    """A fake codex on PATH; the real binary never runs."""
-    script = fake_bin / "codex"
-
+def codex_reply(monkeypatch):
     def set_reply(reply, exit_code=0):
-        script.write_text(f"#!/bin/sh\ncat <<'EOF'\n{reply}\nEOF\nexit {exit_code}\n")
-        script.chmod(0o755)
+        monkeypatch.setenv("DOCTOR_REPLY", reply)
+        monkeypatch.setenv("DOCTOR_STATUS", str(exit_code))
 
     set_reply(DOCTOR_OK)
     return set_reply
 
 
 @pytest.fixture
-def run_install(home, repo, etc, fake_sudo, fake_bin, codex_reply):
-    # codex_reply is listed so the fake codex exists first.
+def run_install(home, repo, etc, sudo_log, fake_bin, codex_reply):
     def run():
-        env = {**os.environ, "PATH": f"{fake_bin}:{os.environ['PATH']}"}
+        env = {**os.environ, "PATH": f"{fake_bin}:{os.environ['PATH']}", "SUDO_LOG": str(sudo_log)}
         return subprocess.run(
             [
                 sys.executable, str(SCRIPT),
                 "--home", str(home), "--repo", str(repo),
-                "--etc", str(etc), "--sudo", str(fake_sudo),
+                "--etc", str(etc), "--sudo", str(fake_bin / "fake-sudo"),
             ],
             capture_output=True,
             text=True,
