@@ -1181,7 +1181,9 @@ class TestNativeMutmutBudget:
 
         result = measure(6, discount_forecast, readback)
 
-        assert result["mutants_not_run"] == [{"file": "checkout/price.py", "lines": "3-3", "label": NOT_RUN_LABEL}]
+        assert result["mutants_not_run"] == [{
+            "file": "checkout/price.py", "lines": "3-3", "label": "not run (incomplete mutation results)",
+        }]
         assert result["mutation_summary"] == {"killed": 0, "survived": 0, "not_run_ranges": 1}
         assert result["asks"] == []
 
@@ -1358,7 +1360,9 @@ class TestNativeMutmutBudget:
 
         result = measure(6, discount_forecast, readback)
 
-        assert result["mutants_not_run"] == [{"file": "checkout/price.py", "lines": "3-3", "label": NOT_RUN_LABEL}]
+        assert result["mutants_not_run"] == [{
+            "file": "checkout/price.py", "lines": "3-3", "label": "not run (incomplete mutation results)",
+        }]
 
     def test_reports_expired_budget_before_preparing_a_mutation_sandbox(self, native_mutation_budget, discount_forecast):
         root, measure, calls = native_mutation_budget

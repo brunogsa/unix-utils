@@ -13,6 +13,8 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_support import (
@@ -150,18 +152,19 @@ class FakeMeasurers:
     """Stands in for both mutation tools, and records what each
     was handed."""
 
-    def __init__(self, python_asks=()):
+    def __init__(self, python_asks=(), not_run_labels=(NOT_RUN_LABEL,)):
         self.calls = {}
         self.python_asks = list(python_asks)
+        self.not_run_labels = not_run_labels
 
     def javascript(self, tree, changed, deadline, **options):
         self.calls["js"] = (Path(tree), dict(changed), deadline)
         (Path(tree) / "mutants").mkdir(exist_ok=True)
-        not_run = [{"file": "cart.js", "lines": "4-7", "label": NOT_RUN_LABEL}]
+        not_run = [{"file": "cart.js", "lines": "4-7", "label": label} for label in self.not_run_labels]
         return {
             "surviving_mutants": [survivor("cart.js", 5)],
             "mutants_not_run": not_run,
-            "mutation_summary": {"killed": 4, "survived": 1, "not_run_ranges": 1},
+            "mutation_summary": {"killed": 4, "survived": 1, "not_run_ranges": len(not_run)},
         }
 
     def python(self, tree, changed, deadline, **options):
@@ -209,11 +212,37 @@ class TestDiffWithMutation:
         assert report["violations"] == []
         assert report["holds_commit"] is False
 
-    def test_should_exit_1_when_the_mutation_budget_left_a_changed_range_not_run(
-        self, tmp_path, monkeypatch, capsys
+    @pytest.mark.parametrize("label", [
+        NOT_RUN_LABEL,
+        "mutation: not run, estimate 8.4 min (test time 4.2 s x 120 mutants)",
+        "mutation: not run, no budget left to time the related tests",
+        "mutation: not run, budget expired while timing the related tests",
+    ])
+    def test_reports_budget_skips_without_failing_the_gate(
+        self, tmp_path, monkeypatch, capsys, label,
     ):
-        code, _report, _repo, _started = self.run_diff(tmp_path, monkeypatch, capsys, FakeMeasurers())
+        code, report, _repo, _started = self.run_diff(
+            tmp_path, monkeypatch, capsys, FakeMeasurers(not_run_labels=(label,)),
+        )
 
+        assert code == EXIT_CLEAN
+        assert report["mutants_not_run"] == [{"file": "cart.js", "lines": "4-7", "label": label}]
+        assert report["mutation_summary"] == {"killed": 6, "survived": 2, "not_run_ranges": 1}
+        assert len(report["surviving_mutants"]) == 2
+
+    @pytest.mark.parametrize("label", [
+        "not run (opted out: baseline tests failed)",
+        "not run (incomplete mutation results)",
+        "unknown reason",
+    ])
+    def test_fails_measurements_skipped_for_reasons_other_than_the_budget(
+        self, tmp_path, monkeypatch, capsys, label,
+    ):
+        code, report, _repo, _started = self.run_diff(
+            tmp_path, monkeypatch, capsys, FakeMeasurers(not_run_labels=(NOT_RUN_LABEL, label)),
+        )
+
+        assert [item["label"] for item in report["mutants_not_run"]] == [NOT_RUN_LABEL, label]
         assert code == EXIT_VIOLATION
 
     def test_should_hand_both_languages_the_same_tree_deadline_and_changed_ranges(
