@@ -3,6 +3,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -273,7 +274,7 @@ def test_scanner_request_identifies_formatter_install_location(monkeypatch, tmp_
         assert command[-1] == str(formatter)
         return subprocess.CompletedProcess(command, 0, '[{"start":0,"end":10}]', "")
 
-    monkeypatch.setattr(subprocess, "run", run_scanner)
+    monkeypatch.setattr(typescript, "subprocess", SimpleNamespace(run=run_scanner))
     assert typescript.scan_typescript_comments("// example", "fixture.ts") == [(0, 10)]
 
 

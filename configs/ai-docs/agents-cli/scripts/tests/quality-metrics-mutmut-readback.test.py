@@ -109,6 +109,7 @@ def mutmut_cli(monkeypatch, tmp_path):
     def invoke(**_):
         os.chdir(tmp_path)
         print("worker progress")
+        assert sys.__stdout__ is not None
         sys.__stdout__.write("native output\n")
         return cli.return_value
 
