@@ -1,4 +1,5 @@
 import importlib.util
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -62,11 +63,15 @@ def write_report(repo, *changelog_bullets, below=""):
 
 
 def run_script(cwd, *args):
+    child_env = os.environ.copy()
+    if child_env.get("MUTANT_UNDER_TEST") == "stats":
+        child_env.pop("MUTANT_UNDER_TEST")
     return subprocess.run(
         [sys.executable, str(SCRIPT), *args],
         cwd=cwd,
         capture_output=True,
         text=True,
+        env=child_env,
     )
 
 
