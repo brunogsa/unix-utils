@@ -494,7 +494,7 @@ def measure_python_mutation(tree, changed, deadline, tools=DEFAULT_MUTMUT_TOOLS,
     - Within each import root, summed estimates reserve time
       from the shared deadline. The next root can use any time
       that the preceding root did not spend. Excluded files get
-      failing records.
+      skipped ranges.
     - A run stopped at the deadline reports unmeasured ranges.
     - A file mutmut cannot run on gets one flagged pessimistic
       record, and the run gets one ask.
@@ -542,6 +542,7 @@ def _measure_runs(tree, runs, deadline, tools, budget):
     for run in runs:
         split, measured = _admit_and_measure_run(tree, run, deadline, tools, budget)
         survivors.extend(split.records)
+        not_run.extend(split.skipped)
         estimates.extend(split.estimates)
         failed_paths.extend(split.failed_paths)
         last_error = split.last_error or last_error

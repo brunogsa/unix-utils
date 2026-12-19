@@ -5,14 +5,14 @@ number of variants to dispatch. Timing comes from one clean test
 run or the mean measured test seconds assigned per generated
 variant. The changed-line mutation score is computed separately
 from the outcomes. A file whose estimate exceeds the budget
-remaining gets one failing record and dispatches no variants.
+remaining gets skipped ranges and dispatches no variants.
 """
 
 import time
 from dataclasses import dataclass, field
 from typing import Callable, NamedTuple
 
-from quality_metrics.cannot_run import MUTATION_LIMIT, cannot_run_record
+from quality_metrics.cannot_run import cannot_run_record
 from quality_metrics.tools import ToolError
 
 SECONDS_PER_MINUTE = 60
@@ -55,7 +55,7 @@ class MutationBudget(NamedTuple):
 @dataclass(frozen=True)
 class BudgetSplit:
     """The changed files whose estimate fits the budget, the
-    failing records of the rest, one estimate entry per file,
+    skipped ranges and failing tool records, one estimate entry per file,
     and the files whose estimate could not run."""
 
     fitting: dict
@@ -63,18 +63,19 @@ class BudgetSplit:
     estimates: list = field(default_factory=list)
     failed_paths: list = field(default_factory=list)
     last_error: Exception | None = None
+    skipped: list = field(default_factory=list)
 
 
 def expired_budget_split(changed):
-    return BudgetSplit(fitting={}, records=[
-        _budget_failure_record(path, changed[path], NO_TIME_TO_ESTIMATE) for path in sorted(changed)
+    return BudgetSplit(fitting={}, skipped=[
+        record for path in sorted(changed) for record in _budget_skip_records(path, changed[path], NO_TIME_TO_ESTIMATE)
     ])
 
 
 def split_by_budget(tree, changed, deadline, budget, cannot_run_status):
     """The changed files whose estimates fit after baseline test
-    time, taken in path order, with a failure for each excluded
-    file.
+    time, taken in path order, with skipped ranges for excluded
+    files.
 
     A None `budget` lets every file run. An estimate that raises
     a ToolError fails its file as a tool that cannot run.
@@ -84,12 +85,13 @@ def split_by_budget(tree, changed, deadline, budget, cannot_run_status):
     budget_seconds, estimate = budget
     budget_deadline = deadline if budget_seconds is None else min(deadline, time.monotonic() + budget_seconds)
     fitting, records, estimates, failed_paths, last_error = {}, [], [], [], None
+    skipped = []
     reserved_run_seconds = 0.0
     for path in sorted(changed):
         ranges = changed[path]
         baseline_deadline = budget_deadline - reserved_run_seconds
         if time.monotonic() >= baseline_deadline:
-            records.append(_budget_failure_record(path, ranges, NO_TIME_TO_ESTIMATE))
+            skipped.extend(_budget_skip_records(path, ranges, NO_TIME_TO_ESTIMATE))
             continue
         try:
             if estimate is None:
@@ -97,7 +99,7 @@ def split_by_budget(tree, changed, deadline, budget, cannot_run_status):
             file_estimate = estimate(tree, path, ranges, baseline_deadline)
         except BaselineDeadlineExceeded:
             status = "mutation: not run, budget expired while timing the related tests"
-            records.append(_budget_failure_record(path, ranges, status))
+            skipped.extend(_budget_skip_records(path, ranges, status))
             continue
         except ToolError as error:
             records.append(cannot_run_record(path, ranges, cannot_run_status))
@@ -110,25 +112,21 @@ def split_by_budget(tree, changed, deadline, budget, cannot_run_status):
             reserved_run_seconds += estimate_seconds
             fitting[path] = ranges
         else:
-            records.append(_over_budget_record(path, ranges, file_estimate, estimate_seconds))
+            skipped.extend(_over_budget_records(path, ranges, file_estimate, estimate_seconds))
         estimates.append(_estimate_entry(path, file_estimate, estimate_seconds, budget_seconds, can_fit))
-    return BudgetSplit(fitting, records, estimates, failed_paths, last_error)
+    return BudgetSplit(fitting, records, estimates, failed_paths, last_error, skipped)
 
 
-def _over_budget_record(path, ranges, file_estimate, estimate_seconds):
+def _over_budget_records(path, ranges, file_estimate, estimate_seconds):
     status = (
         f"mutation: not run, estimate {estimate_seconds / SECONDS_PER_MINUTE:.1f} min "
         f"(test time {file_estimate.test_seconds:.1f} s x {file_estimate.mutants} mutants)"
     )
-    return _budget_failure_record(path, ranges, status) | {"mutant_source": file_estimate.mutant_source}
+    return _budget_skip_records(path, ranges, status)
 
 
-def _budget_failure_record(path, ranges, status):
-    return {
-        "file": path, "line": ranges[0][0], "metric": "mutation", "value": 1,
-        "limit": MUTATION_LIMIT, "scope": "file", "mutator": None, "replacement": None,
-        "status": status,
-    }
+def _budget_skip_records(path, ranges, status):
+    return [{"file": path, "lines": f"{start}-{end}", "label": status} for start, end in ranges]
 
 
 def _estimate_entry(path, file_estimate, estimate_seconds, budget_seconds, ran):

@@ -271,7 +271,7 @@ def measure_javascript_mutation(tree, changed, deadline, run_batch=run_stryker_b
     a path to its changed line ranges.
 
     - With a `budget`, only the files whose summed estimates fit
-      its seconds run; each other file gets one failing record
+      its seconds run; each other file gets skipped ranges
       quoting its estimate.
     - A finished batch keeps its results. The first killed batch
       means the deadline passed, so it and every batch after it
@@ -280,7 +280,7 @@ def measure_javascript_mutation(tree, changed, deadline, run_batch=run_stryker_b
       record, and the run gets one ask.
     """
     split = split_by_budget(tree, changed, deadline, budget, CANNOT_RUN_STATUS)
-    survivors, not_run, killed = list(split.records), [], 0
+    survivors, not_run, killed = list(split.records), list(split.skipped), 0
     failed_paths, last_error = list(split.failed_paths), split.last_error
     paths = sorted(split.fitting)
     for position, path in enumerate(paths):
