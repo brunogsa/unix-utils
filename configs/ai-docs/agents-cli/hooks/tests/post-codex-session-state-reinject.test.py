@@ -208,6 +208,21 @@ class TestReinjection:
 
         assert f"Notes: {notes}\n" in context
 
+    def test_should_reinject_the_session_named_in_the_supplied_environment(
+        self, scratchpad, session_id, deploy_chain_tasklist, reinject_hook, capsys,
+    ):
+        notes = scratchpad / "notes.md"
+        notes.write_text(NOTES, encoding="utf-8")
+
+        exit_code = reinject_hook.main(io.StringIO(json.dumps({"source": "compact"})), {"CODEX_THREAD_ID": session_id})
+
+        captured = capsys.readouterr()
+        assert exit_code == 0, captured.err
+        context = json.loads(captured.out)["hookSpecificOutput"]["additionalContext"]
+        assert f"Tasklist: {deploy_chain_tasklist}\n" in context
+        assert "#2 [in_progress] [Task] Write the CLI\n" in context
+        assert context.endswith(f"Notes: {notes}\n{NOTES}")
+
 
 class TestNotesCap:
     def test_injects_only_the_first_6000_bytes_and_points_at_the_file_for_the_rest(self, scratchpad, session_id):
