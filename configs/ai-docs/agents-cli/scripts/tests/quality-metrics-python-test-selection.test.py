@@ -79,6 +79,31 @@ def test_finds_checkout_assets_when_loaded_from_a_mutation_copy(tmp_path, monkey
     assert python_test_selection.checkout_scripts_dir() == tmp_path
 
 
+def test_finds_checkout_assets_when_loaded_from_the_original_scripts_folder(tmp_path, monkeypatch):
+    scripts = tmp_path / "scripts"
+    source = scripts / "quality_metrics" / "python_test_selection.py"
+    monkeypatch.setattr(python_test_selection, "__file__", str(source))
+
+    assert python_test_selection.checkout_scripts_dir() == scripts
+
+
+@pytest.mark.parametrize(("source", "suite"), [
+    ("valid/invalid-dir/probe.py", "# valid.invalid-dir.probe"),
+    ("probe.py", "import probe_support"),
+    ("measure-files.py", "runpy.run_path('measure-files.py', run_name=chosen_name)"),
+])
+def test_rejects_invalid_import_paths_unrelated_names_and_dynamic_script_names(source, suite):
+    assert imported_file(source, {"tests/test_probe.py": suite}) is None
+
+
+def test_selects_a_member_imported_from_a_nested_package():
+    tests = {"tests/test_probe.py": "from instruments.readers import probe"}
+
+    assert imported_file("instruments/readers/probe.py", tests) == ImportedFile(
+        Path(), list(tests),
+    )
+
+
 def test_leaves_a_hyphenated_script_with_only_subprocess_tests_uncovered(tmp_path):
     path = "pin-pr-snapshot.py"
     (tmp_path / path).write_text("def snapshot():\n    return 1\n")
@@ -154,6 +179,100 @@ def test_copied_package_preserves_links_to_shared_and_mutated_dependencies(tmp_p
     assert (copied_library / "shell_alias.py").samefile(copied_library / "shell.py")
     assert not (copied_library / "shell.py").samefile(library / "shell.py")
     assert original_link.readlink() == Path("../../shared_config.py")
+
+
+def test_leaves_unselected_root_tests_for_mutmut_to_copy(tmp_path):
+    source = tmp_path / "pkg" / "main.py"
+    source.parent.mkdir()
+    source.write_text("VALUE = 4\n")
+    (tmp_path / "test_unused.py").write_text("def test_unused(): pass\n")
+    (tmp_path / "test_fixture.json").write_text("{}")
+
+    copy_into_mutants(tmp_path, ["pkg/main.py"])
+
+    mirror = tmp_path / "mutants"
+    assert not (mirror / "test_unused.py").exists()
+    assert not (mirror / "test_unused.py").is_symlink()
+    assert (mirror / "test_fixture.json").samefile(tmp_path / "test_fixture.json")
+
+
+def test_selected_directory_link_still_points_to_the_shared_directory_outside_checkout(tmp_path):
+    checkout = tmp_path / "checkout"
+    shared = tmp_path / "shared"
+    checkout.mkdir()
+    shared.mkdir()
+    (shared / "probe.py").write_text("VALUE = 4\n")
+    (checkout / "shared").mkdir()
+    (checkout / "link").symlink_to("../shared", target_is_directory=True)
+
+    copy_into_mutants(checkout, ["link/probe.py"])
+
+    copied_link = checkout / "mutants" / "link"
+    assert copied_link.is_symlink()
+    assert copied_link.samefile(shared)
+    assert (checkout / "link").readlink() == Path("../shared")
+
+
+def test_selected_nested_test_copies_the_entire_test_tree_and_dereferences_file_links(tmp_path):
+    tests = tmp_path / "tests"
+    (tests / "unit").mkdir(parents=True)
+    (tests / "suite_support.py").write_text("VALUE = 4\n")
+    (tests / "unit" / "test_probe.py").write_text("from suite_support import VALUE\n")
+    (tests / "unit" / "fixture.py").symlink_to("../suite_support.py")
+
+    copy_into_mutants(tmp_path, ["tests/unit/test_probe.py"])
+
+    copied_tests = tmp_path / "mutants" / "tests"
+    for relative in ("suite_support.py", "unit/test_probe.py", "unit/fixture.py"):
+        copied = copied_tests / relative
+        assert copied.read_bytes() == (tests / relative).read_bytes()
+        assert not copied.is_symlink()
+        assert not copied.samefile(tests / relative)
+
+
+def test_selected_root_test_link_is_copied_as_an_independent_file(tmp_path):
+    original = tmp_path / "shared_test.py"
+    original.write_text("def test_probe(): pass\n")
+    source = tmp_path / "test_probe.py"
+    source.symlink_to(original.name)
+
+    copy_into_mutants(tmp_path, [source.name])
+
+    copied = tmp_path / "mutants" / source.name
+    assert copied.read_bytes() == original.read_bytes()
+    assert not copied.is_symlink()
+    assert not copied.samefile(original)
+
+
+def test_mirroring_preserves_existing_regular_files_and_dangling_links(tmp_path):
+    source = tmp_path / "pkg" / "main.py"
+    source.parent.mkdir()
+    source.write_text("VALUE = 4\n")
+    (tmp_path / "config.txt").write_text("original")
+    (tmp_path / "extra.txt").write_text("original")
+    mirror = tmp_path / "mutants"
+    mirror.mkdir()
+    (mirror / "config.txt").write_text("prepared")
+    (mirror / "extra.txt").symlink_to("missing.txt")
+
+    copy_into_mutants(tmp_path, ["pkg/main.py"])
+
+    assert (mirror / "config.txt").read_text() == "prepared"
+    assert (mirror / "extra.txt").readlink() == Path("missing.txt")
+
+
+def test_mirroring_preserves_the_link_to_a_shared_pytest_configuration(tmp_path):
+    source = tmp_path / "pkg" / "main.py"
+    source.parent.mkdir()
+    source.write_text("VALUE = 4\n")
+    (tmp_path / "shared_conf.py").write_text("VALUE = 4\n")
+    (tmp_path / "conftest.py").symlink_to("shared_conf.py")
+
+    copy_into_mutants(tmp_path, ["pkg/main.py"])
+
+    config = tmp_path / "mutants" / "conftest.py"
+    assert config.readlink() == Path("shared_conf.py")
+    assert config.samefile(tmp_path / "shared_conf.py")
 
 
 def linked_fixture_tree(tmp_path):

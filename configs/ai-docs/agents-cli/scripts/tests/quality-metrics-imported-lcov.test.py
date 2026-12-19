@@ -5,7 +5,14 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from quality_metrics_support import commit_all, head_of, make_repo, run_measure
+from quality_metrics_support import SCRIPTS_DIR, commit_all, head_of, make_repo, run_measure
+
+sys.path.insert(0, str(SCRIPTS_DIR))
+from quality_metrics.collection import CoverageRun
+from quality_metrics.coverage_result import imported_lcov_hits
+from quality_metrics.declaration import load_declaration
+from quality_metrics.measuring import MeasureSetup, measure_files, measure_target
+from quality_metrics.touched import Target
 
 
 def test_source_only_import_measures_only_files_present_in_pinned_report(tmp_path):
@@ -82,3 +89,83 @@ def test_source_only_reports_coverage_for_changed_code_but_not_link_text(tmp_pat
     assert payload['unmeasured_coverage_files'] == (['cart.py'] if hits is None else [])
     assert not any(row['file'] == 'alias.py' and row['metric'] == 'crap' for row in payload['measurements'])
     assert result.returncode == exit_code, result.stderr
+
+
+def test_imported_reports_merge_normalized_sources_and_discard_unusable_paths(tmp_path):
+    absolute = tmp_path / 'absolute.info'
+    absolute.write_text(
+        'SF:/ci/checkout/src/cart.py\nDA:1,2\nend_of_record\n'
+        'SF:src/cart.py\nDA:1,3\nDA:2,0\nend_of_record\n'
+        'SF:src/empty.py\nend_of_record\n'
+        'SF:/ci/checkout\nDA:1,7\nend_of_record\n'
+        'SF:/outside/other.py\nDA:1,7\nend_of_record\n'
+        'SF:../outside.py\nDA:1,7\nend_of_record\n'
+    )
+    relative = tmp_path / 'relative.info'
+    relative.write_text('SF:cart.py\nDA:1,4\nend_of_record\n')
+
+    assert imported_lcov_hits([(absolute, '/ci/checkout'), (relative, 'src')]) == {
+        'src/cart.py': {1: 9, 2: 0},
+    }
+
+
+def python_declaration(tmp_path, metrics):
+    path = tmp_path / 'declaration.yaml'
+    path.write_text(
+        'excluded_paths: []\nper_unit: []\nlanguages:\n  python:\n'
+        f'    extensions: [.py]\n    metrics: [{", ".join(metrics)}]\n'
+    )
+    return load_declaration(path)
+
+
+@pytest.mark.parametrize('pinned', [False, True])
+@pytest.mark.parametrize('metrics', [('size', 'coverage'), ('coverage', 'size')])
+def test_symlink_coverage_does_not_drop_other_measurements(tmp_path, monkeypatch, pinned, metrics):
+    repo = make_repo(tmp_path, {'cart.py': 'amount = 1\n'})
+    (repo / 'alias.py').symlink_to('cart.py')
+    commit_all(repo, 'add symbolic link')
+    monkeypatch.chdir(repo)
+    setup = MeasureSetup(
+        python_declaration(tmp_path, metrics), 'batch-end', CoverageRun(repo), None,
+        source_only=True, imported_coverage={'cart.py': {1: 1}},
+    )
+
+    measurements, unclaimed = measure_files(
+        setup, {'cart.py': {1}, 'alias.py': {1}}, head_of(repo) if pinned else None,
+    )
+
+    assert unclaimed == []
+    file_rows = {(row['file'], row['metric']): row for row in measurements if row['scope'] == 'file'}
+    assert {key: row['value'] for key, row in file_rows.items()} == {
+        ('cart.py', 'coverage'): 100, ('cart.py', 'size'): 1,
+        ('alias.py', 'coverage'): None, ('alias.py', 'size'): 1,
+    }
+    assert file_rows['alias.py', 'coverage']['status'] == 'not applicable: symbolic link has no source lines'
+
+
+@pytest.mark.parametrize(('metrics', 'imported'), [
+    (('coverage',), None),
+    (('crap',), {}),
+])
+def test_source_only_link_omits_coverage_without_report_or_coverage_metric(tmp_path, metrics, imported):
+    setup = MeasureSetup(
+        python_declaration(tmp_path, metrics), 'batch-end', None, None,
+        source_only=True, imported_coverage=imported, symbolic_links=frozenset({'alias.py'}),
+    )
+    target = Target(tmp_path / 'alias.py', 'python', {1}, repo_path='alias.py')
+
+    assert measure_target(setup, target) == []
+
+
+def test_full_measurement_reports_link_coverage_as_inapplicable_without_imported_report(tmp_path):
+    setup = MeasureSetup(
+        python_declaration(tmp_path, ('coverage',)), 'batch-end', None, None,
+        symbolic_links=frozenset({'alias.py'}),
+    )
+    target = Target(Path('alias.py'), 'python', {1}, repo_path='alias.py')
+
+    rows = measure_target(setup, target)
+
+    assert [(row['file'], row['metric'], row['value'], row['status']) for row in rows] == [
+        ('alias.py', 'coverage', None, 'not applicable: symbolic link has no source lines'),
+    ]

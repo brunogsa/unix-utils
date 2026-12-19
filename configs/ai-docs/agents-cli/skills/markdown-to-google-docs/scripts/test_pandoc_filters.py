@@ -146,6 +146,53 @@ class TableBulletsTest(unittest.TestCase):
             "| UAT-01 | Ready |\n",
             "- UAT-01\n  - Order status details: Ready\n")
 
+    def assertHeaderBecomesLabel(self, header, label_words):
+        document = json.loads(pandoc(
+            "| UAT | Label |\n|---|---|\n| UAT-01 | Ready |\n", "markdown", "json"))
+        header_blocks = json.loads(pandoc(header, "markdown", "json"))["blocks"]
+        table = document["blocks"][0]
+        _, _, _, (_, header_rows), _, _ = table["c"]
+        _, header_cells = header_rows[0]
+        header_cells[1][4] = header_blocks
+
+        actual = tablebullets.replace_tables(document)
+        expected = json.loads(pandoc("- UAT-01\n  - Ready\n", "markdown", "json"))
+        expected_cell = expected["blocks"][0]["c"][0][1]["c"][0][0]
+        prefix = []
+        for word in label_words:
+            prefix.extend([{"t": "Str", "c": word}, {"t": "Space"}])
+        expected_cell["c"] = prefix + expected_cell["c"]
+        self.assertEqual(actual["blocks"], expected["blocks"])
+
+    def test_preserves_formula_text_in_the_header_label(self):
+        self.assertHeaderBecomesLabel("$x$", ["x:"])
+
+    def test_separates_header_words_across_soft_hard_or_html_breaks(self):
+        for header in ("Order\nstatus", "Order  \nstatus", "Order<br>status"):
+            with self.subTest(header=header):
+                self.assertHeaderBecomesLabel(header, ["Order", "status:"])
+
+    def test_omits_raw_html_comments_from_the_header_label(self):
+        self.assertHeaderBecomesLabel("Order<!--internal note-->Status", ["OrderStatus:"])
+
+    def test_omits_footnote_text_from_the_header_label(self):
+        self.assertHeaderBecomesLabel("Order[^note]Status\n\n[^note]: Internal note.", ["OrderStatus:"])
+
+    def test_preserves_displayed_citation_text_in_the_header_label(self):
+        self.assertHeaderBecomesLabel("[@order]", ["[@order]:"])
+
+    def test_preserves_typographic_quotes_in_the_header_label(self):
+        self.assertHeaderBecomesLabel('"Order"', ["“Order”:"])
+
+    def test_strips_leading_breaks_from_the_header_label(self):
+        self.assertHeaderBecomesLabel("<br>Order", ["Order:"])
+
+    def test_preserves_leading_nonbreaking_space_in_the_header_label(self):
+        self.assertHeaderBecomesLabel(r"\ Order", ["\u00a0Order:"])
+
+    def test_preserves_initial_letters_in_the_header_label(self):
+        self.assertHeaderBecomesLabel("XML", ["XML:"])
+
     def test_turns_the_caption_into_a_paragraph_before_the_list(self):
         self.assertBecomesBullets(
             self.UAT_HEADER + "| UAT-01 | SAS | Must |\n\n: Casos de aceite\n",
@@ -178,6 +225,24 @@ class TableBulletsTest(unittest.TestCase):
             filtered_json(merged, tablebullets.main)
 
         self.assertIn("merged cells", str(raised.exception.code))
+
+    def test_rejects_a_cell_spanning_two_columns(self):
+        merged = (
+            "+-----+-----+\n"
+            "| A   | B   |\n"
+            "+=====+=====+\n"
+            "| merged    |\n"
+            "+-----------+\n"
+        )
+        with self.assertRaises(SystemExit) as raised:
+            filtered_json(merged, tablebullets.main)
+
+        self.assertIn("merged cells", str(raised.exception.code))
+
+    def test_keeps_the_paragraph_after_a_table(self):
+        self.assertBecomesBullets(
+            self.UAT_HEADER + "| UAT-01 | SAS | Must |\n\nNext steps.\n",
+            "- UAT-01\n  - ERP: SAS\n  - Prioridade: Must\n\nNext steps.\n")
 
     def test_puts_the_label_on_its_own_line_when_a_cell_starts_with_a_list(self):
         output = filtered_native(
