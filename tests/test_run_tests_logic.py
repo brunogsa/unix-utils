@@ -1,9 +1,11 @@
 import errno
 import importlib.util
 import io
+import re
 import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import NamedTuple
 
@@ -158,6 +160,97 @@ def test_main_reports_the_gate_and_suite_outcomes(
         )
     elif not outcome.gate_status:
         assert output.out == "PASS  pytest\n\npytest: no test summary found in its log\n\n1 passed, 0 failed\n"
+
+
+@pytest.fixture
+def timed_main(runner, monkeypatch, tmp_path, capsys):
+    gate = tmp_path / "configs/ai-docs/agents-cli/scripts/check-machine-headroom.py"
+    make_executable(gate)
+    fake_pytest = tmp_path / "bin" / "pytest"
+    make_executable(fake_pytest)
+    suite = tmp_path / "test_invoice.py"
+    suite.touch()
+    entrypoint = str(tmp_path / "run-tests.py")
+    monkeypatch.setattr(runner, "__file__", entrypoint)
+    monkeypatch.setenv("PATH", str(fake_pytest.parent))
+    monkeypatch.chdir(tmp_path)
+
+    def run(*, args, elapsed, gate_wait=0, pytest_status=0):
+        now = 1000.0
+
+        def advance(seconds):
+            nonlocal now
+            now += seconds
+
+        class TimedChild(FinishedChild):
+            def communicate(self, *, timeout):
+                advance(gate_wait)
+                return super().communicate(timeout=timeout)
+
+            def wait(self, *, timeout=None):
+                advance(elapsed)
+                return super().wait(timeout=timeout)
+
+        def launch(command, *, stdin, stdout, stderr=None):
+            if command[0] == str(gate):
+                return TimedChild(0)
+            if pytest_status:
+                stdout.write(b"==== short test summary info ====\n"
+                             b"FAILED test_invoice.py::test_total - AssertionError\n"
+                             b"==== 1 failed in 0.25s ====\n")
+            else:
+                stdout.write(b"==== 1 passed in 0.25s ====\n")
+            return TimedChild(pytest_status)
+
+        monkeypatch.setattr(runner.subprocess, "Popen", launch)
+        monkeypatch.setattr(sys, "argv", [entrypoint, *args])
+        handlers = {signum: signal.getsignal(signum) for signum in (signal.SIGINT, signal.SIGTERM)}
+        try:
+            with monkeypatch.context() as patch:
+                patch.setattr(time, "monotonic", lambda: now)
+                patch.setattr(time, "perf_counter", lambda: now)
+                status = runner.main()
+        finally:
+            for signum, handler in handlers.items():
+                signal.signal(signum, handler)
+        return status, capsys.readouterr()
+
+    return run
+
+
+@pytest.mark.parametrize("args, elapsed", [([], 120), (["--", "-q"], 121.5)],
+                         ids=["exact-limit", "reporting-flags-over-limit"])
+def test_full_suite_fails_at_or_above_two_minutes_with_duration_and_limit(timed_main, args, elapsed):
+    status, output = timed_main(args=args, elapsed=elapsed)
+
+    assert status == 1
+    diagnostic = output.out + output.err
+    seconds = re.findall(r"\b(\d+(?:\.\d+)?)\s*s(?:ec(?:ond)?s?)?\b", diagnostic)
+    assert float(elapsed) in [float(value) for value in seconds]
+    assert sum(float(value) == 120 for value in seconds) >= (2 if elapsed == 120 else 1)
+
+
+def test_full_suite_under_two_minutes_passes_even_after_headroom_wait(timed_main):
+    status, output = timed_main(args=[], elapsed=119.5, gate_wait=200)
+
+    assert status == 0
+    assert "PASS  pytest" in output.out
+
+
+def test_named_suite_is_exempt_from_the_full_suite_duration_limit(timed_main):
+    status, output = timed_main(args=["test_invoice.py", "--", "-q"], elapsed=121.5)
+
+    assert status == 0
+    assert "PASS  pytest" in output.out
+
+
+@pytest.mark.parametrize("elapsed", [119.5, 121.5], ids=["under-limit", "over-limit"])
+def test_full_suite_preserves_pytest_failures_regardless_of_duration(timed_main, elapsed):
+    status, output = timed_main(args=[], elapsed=elapsed, pytest_status=1)
+
+    assert status == 1
+    assert "FAIL  pytest" in output.out
+    assert "pytest failed: test_invoice.py::test_total" in output.out
 
 
 def test_path_rejection_reports_missing_and_non_python_suites(runner, tmp_path, capsys):
