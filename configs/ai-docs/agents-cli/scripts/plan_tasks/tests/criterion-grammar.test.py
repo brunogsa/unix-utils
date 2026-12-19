@@ -1,9 +1,9 @@
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-import criterion_grammar as grammar
+from plan_tasks import criterion_grammar as grammar
 
 # Build the legacy acceptance-criterion id at run time so this
 # file holds no literal legacy id.
@@ -149,7 +149,7 @@ def test_should_skip_a_criterion_heading_inside_a_code_fence():
         "### DTAC-4: Real two\n"
     )
 
-    assert [e.id for e in grammar.read_entries(text)] == ["UTAC-1", "DTAC-4"]
+    assert [(e.id, e.line) for e in grammar.read_entries(text)] == [("UTAC-1", 1), ("DTAC-4", 11)]
 
 
 def test_should_read_user_and_delivery_criteria_in_document_order_from_a_plan_only_plans_testable_acceptance_criteria_section():
