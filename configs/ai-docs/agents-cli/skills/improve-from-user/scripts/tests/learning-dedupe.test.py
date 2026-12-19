@@ -34,6 +34,33 @@ def append(folder, record):
         now=CAPTURED_AT)
 
 
+def test_latest_finding_without_proof_key_does_not_inherit_older_feedback():
+    older = {"finding_id": "gh:acme/orders:5501", "catch_position": 1,
+             "captured_at": "2026-12-02T09:30:00Z", "feedback_text": "Which caller?"}
+    latest = {"finding_id": older["finding_id"], "catch_position": 1,
+              "captured_at": "2026-12-03T09:30:00Z"}
+    assert learning_dedupe.merge_learnings([older, latest]) == {
+        "queued": [latest], "not_queued": [older],
+    }
+
+
+def test_feedback_record_keeps_absent_optional_fields_absent():
+    feedback = {"proof_key": ["gh:acme/orders:5501", 1], "feedback_text": "Which caller?"}
+    assert learning_dedupe.merge_learnings([feedback])["queued"] == [feedback]
+
+
+def test_escape_record_inherits_the_human_feedback_identity_answer_and_note():
+    key = ["gh:acme/orders:5501", 1]
+    feedback = {"proof_key": key, "captured_at": "2026-12-02T09:30:00Z",
+                "finding_id": "gh:acme/orders:5501", "feedback_text": "Which caller?",
+                "original_finding": "Retry can resend an order.", "answer": "Checkout calls it.",
+                "note": "Check retry idempotency."}
+    escape = {"proof_key": key, "captured_at": "2026-12-03T09:30:00Z"}
+    assert learning_dedupe.merge_learnings([feedback, escape])["queued"] == [
+        {**feedback, "captured_at": escape["captured_at"]},
+    ]
+
+
 def test_distinct_human_marks_of_one_review_thread_remain_separate_after_escape_capture(tmp_path):
     thread = ["gh:example/demo:88", 1]
     base = {"proof_key": thread, "finding_id": "gh:example/demo:88",

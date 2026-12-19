@@ -99,3 +99,28 @@ def test_recovery_after_queue_append_finishes_receipt_without_a_duplicate(tmp_pa
     assert draft_command("pending", None, PR) == []
     assert json.loads(receipt_path.read_text()) == verified
     assert len(next(tmp_path.glob("*.jsonl")).read_text().splitlines()) == 1
+
+
+def test_completion_does_not_reuse_a_different_finding_on_the_same_day(draft_command):
+    first = draft_command("capture", MARK)
+    completed_first = draft_command("complete", first)
+    second = draft_command("capture", {**MARK, "occurrence": 2, "resolution": "held"})
+    assert draft_command("pending", None, PR) == [second]
+    completed_second = draft_command("complete", second)
+    assert completed_second["finding_id"] == second["finding_id"]
+    assert completed_second["resolution"] == "held"
+    assert draft_command("complete", first) == completed_first
+    assert draft_command("pending", None, PR) == []
+
+
+@pytest.mark.parametrize(("action", "data", "diagnostic"), [
+    ("pending", None, "pending requires a PR URL"),
+    ("capture", [], "expected a JSON object"),
+])
+def test_invalid_invocation_explains_how_to_correct_input(draft_command, capsys, action, data, diagnostic):
+    with pytest.raises(SystemExit) as error:
+        draft_command(action, data)
+    assert error.value.code == 1
+    output = capsys.readouterr()
+    assert diagnostic in output.err
+    assert output.out == ""

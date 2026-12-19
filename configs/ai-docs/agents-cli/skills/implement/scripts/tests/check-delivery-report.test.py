@@ -1,3 +1,4 @@
+import importlib.util
 import subprocess
 import sys
 from pathlib import Path
@@ -67,6 +68,25 @@ def run_script(cwd, *args):
         capture_output=True,
         text=True,
     )
+
+
+def test_checker_reports_missing_and_current_proof_in_process(tmp_path, monkeypatch, capsys):
+    repo, stamp = make_repo(tmp_path)
+    monkeypatch.chdir(repo)
+    spec = importlib.util.spec_from_file_location("check-delivery-report", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    checker = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(checker)
+    proof = add_proof(repo, proof_name(stamp))
+    write_report(repo, f"Added retry - proof: {proof}")
+    assert checker.main([REPORT_NAME]) == 0
+    assert capsys.readouterr().out == ""
+    (repo / proof).unlink()
+    assert checker.main([REPORT_NAME]) == 1
+    captured = capsys.readouterr()
+    assert "dead" in captured.out
+    assert proof in captured.out
+    assert captured.err == ""
 
 
 def check_proof_after(repo, stamp, name=None):

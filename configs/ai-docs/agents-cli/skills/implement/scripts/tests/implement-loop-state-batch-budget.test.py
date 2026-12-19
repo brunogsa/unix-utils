@@ -30,7 +30,16 @@ def failing_chunk(signature: str) -> dict:
 
 
 @pytest.fixture
-def run_script(tmp_path, capsys):
+def loop_state():
+    spec = importlib.util.spec_from_file_location("implement-loop-state", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture
+def run_script(tmp_path, capsys, loop_state):
     def run(attempts: list, *, gate_dispatches: int = 0, flag: str = "", status: str = "in_progress") -> dict:
         state = {
             "phase": "tasks",
@@ -41,17 +50,33 @@ def run_script(tmp_path, capsys):
         state_path = tmp_path / "state.json"
         state_path.write_text(json.dumps(state))
         argv = [flag, str(state_path)] if flag else [str(state_path)]
-        spec = importlib.util.spec_from_file_location("implement-loop-state", SCRIPT)
-        assert spec is not None and spec.loader is not None
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-
-        assert module.main(argv) == 0
+        assert loop_state.main(argv) == 0
         output = capsys.readouterr()
         assert output.err == ""
         return json.loads(output.out)
 
     return run
+
+
+@pytest.mark.parametrize("flag", ["--help", "-h"])
+def test_help_prints_usage_on_stdout_and_succeeds(loop_state, capsys, flag):
+    assert loop_state.main([flag]) == 0
+    captured = capsys.readouterr()
+    assert captured.out == loop_state.USAGE
+    assert captured.err == ""
+
+
+def test_no_arguments_prints_usage_on_stderr_and_returns_usage_error(loop_state, capsys):
+    assert loop_state.main([]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == loop_state.USAGE
+
+
+def test_budget_report_explains_threshold_for_one_task_without_dispatches(run_script):
+    budget = run_script([], flag="--budget")
+    assert budget["budget_threshold"] == 6
+    assert budget["reason"] == "non-pass dispatches (0) vs. the batch budget (6 = 4x1 tasks + 2 gate allowance)"
 
 
 def test_reaches_the_gates_after_eight_passing_chunks_of_a_one_task_batch(run_script):
