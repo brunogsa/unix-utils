@@ -1,8 +1,10 @@
+import errno
 import fcntl
 import importlib.util
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from functools import partial
 from pathlib import Path
@@ -381,7 +383,45 @@ def durable_tasklist(tmp_path, monkeypatch, legacy_tasklist):
     return tmp_path / "home" / ".codex" / "tasks" / THREAD_ID / "tasklist.md"
 
 
+def test_session_storage_is_private_while_explicit_paths_follow_the_umask(
+    tmp_path, durable_tasklist, run_tasklist_in_process,
+):
+    explicit = tmp_path / "reports" / "tasklist.md"
+    previous_umask = os.umask(0o022)
+    try:
+        _add(None, "Review private work", run=run_tasklist_in_process)
+        _add(explicit, "Publish reports", run=run_tasklist_in_process)
+    finally:
+        os.umask(previous_umask)
+
+    assert durable_tasklist.parent.stat().st_mode & 0o777 == 0o700
+    assert explicit.parent.stat().st_mode & 0o777 == 0o755
+
+
 class TestProgress:
+    def test_help_explains_the_purpose_of_progress(self, tasklist_module, capsys):
+        with pytest.raises(SystemExit) as exit_info:
+            tasklist_module.main(["--help"])
+
+        assert exit_info.value.code == 0
+        help_text = " ".join(capsys.readouterr().out.split()).casefold()
+        assert "progress record verified work, remaining work, and the next action" in help_text
+
+    @pytest.mark.parametrize("omitted", ["done", "remaining", "next"])
+    def test_requires_every_progress_field(self, tmp_path, tasklist_module, capsys, omitted):
+        tasklist = tmp_path / "tasklist.md"
+        _add(tasklist, "Build the parser")
+        before = tasklist.read_bytes()
+        fields = {"done": "Parser passed", "remaining": "Documentation", "next": "Write the example"}
+        flags = [argument for name, text in fields.items() if name != omitted for argument in (f"--{name}", text)]
+
+        with pytest.raises(SystemExit) as exit_info:
+            tasklist_module.main(["--file", str(tasklist), "progress", *flags])
+
+        assert exit_info.value.code == 2
+        assert f"required: --{omitted}" in capsys.readouterr().err
+        assert tasklist.read_bytes() == before
+
     def test_should_count_legacy_states_on_mutation_and_keep_the_task_body(
         self, tmp_path, run_tasklist_in_process,
     ):
@@ -464,11 +504,30 @@ class TestProgress:
         result = run_tasklist_in_process(tasklist, "progress", *flags)
 
         assert result.returncode == 2
-        assert message in result.stderr
+        assert f"{field} {message}" in result.stderr
         assert tasklist.read_text(encoding="utf-8") == before
 
 
 class TestAtomicWrite:
+    def test_should_replace_tasklist_even_when_system_temp_is_on_another_filesystem(
+        self, tmp_path, monkeypatch, run_tasklist_in_process,
+    ):
+        tasklist = tmp_path / "tasklist.md"
+        temp_directory = tmp_path / "system-temp"
+        temp_directory.mkdir()
+        monkeypatch.setattr(tempfile, "tempdir", str(temp_directory))
+        replace = os.replace
+
+        def replace_on_same_filesystem(source, target):
+            if Path(source).parent != Path(target).parent:
+                raise OSError(errno.EXDEV, "Cross-device link")
+            return replace(source, target)
+
+        monkeypatch.setattr(os, "replace", replace_on_same_filesystem)
+        _add(tasklist, "Build the parser", run=run_tasklist_in_process)
+
+        assert "Build the parser" in tasklist.read_text(encoding="utf-8")
+
     def test_should_replace_the_file_so_an_open_reader_keeps_the_previous_content(self, tmp_path):
         tasklist = tmp_path / "tasklist.md"
         _add(tasklist, "Build the parser")

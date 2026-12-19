@@ -330,3 +330,41 @@ def test_validate_accepts_a_canonical_tasklist(tasklist):
 )
 def test_validate_reports_each_entry_the_hud_would_misread(tasklist, markdown, problems):
     assert tasklist.validate(markdown) == problems
+
+
+@pytest.mark.parametrize("markdown", [
+    "# Tasks\n",
+    "### 1. [#1][Task] Document the format\n\n<!-- tasklist last-id: 42 -->\n",
+])
+def test_progress_without_preamble_id_precedes_original_tasklist(tasklist, markdown):
+    updated = tasklist.with_tasklist_progress(markdown)
+
+    assert updated.startswith("<!-- tasklist progress -->\n## Progress\n")
+    assert updated.endswith(f"<!-- /tasklist progress -->\n\n{markdown}")
+
+
+def test_counts_only_progress_has_no_checkpoint(tasklist):
+    markdown = "### 1. [#1][Task] Build\n"
+    updated = tasklist.with_tasklist_progress(markdown)
+
+    assert updated == (
+        "<!-- tasklist progress -->\n## Progress\n\n"
+        "**Tasks** 0 completed · 0 in progress · 1 pending · 0 canceled\n"
+        "<!-- /tasklist progress -->\n\n" + markdown
+    )
+    assert tasklist.progress_checkpoint(updated) == ""
+
+
+def test_reads_saved_checkpoint_after_the_last_id_marker(tasklist):
+    markdown = "<!-- tasklist last-id: 1 -->\n\n### 1. [#1][Task] Build\n"
+    checkpoint = tasklist.format_progress_checkpoint(done="Parser passed", remaining="Publish", next_action="Upload")
+    updated = tasklist.with_tasklist_progress(markdown, checkpoint=checkpoint)
+
+    assert tasklist.progress_checkpoint(updated) == (
+        "## Progress\n\n**Tasks** 0 completed · 0 in progress · 1 pending · 0 canceled\n\n"
+        "**Verified** Parser passed\n\n**Remaining** Publish\n\n**Next** Upload"
+    )
+
+
+def test_no_progress_block_has_no_checkpoint(tasklist):
+    assert tasklist.progress_checkpoint("### 1. [#1][Task] Build\n") == ""
