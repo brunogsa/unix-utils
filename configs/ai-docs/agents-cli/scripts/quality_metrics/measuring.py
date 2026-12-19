@@ -9,11 +9,13 @@ import tempfile
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
+from typing import Generic, TypeVar
 
 from quality_metrics import crap_coverage
 from quality_metrics import declaration as declaring
 from quality_metrics import dependencies, type_casts, unused_code
 from quality_metrics.coverage import not_applicable_record
+from quality_metrics.collection import CoverageRun
 from quality_metrics.failures import (
     function_tool_failure_records,
     static_tool_failure_records,
@@ -22,6 +24,7 @@ from quality_metrics.failures import (
 )
 from quality_metrics.functions import FunctionToolError, measure_functions
 from quality_metrics.resolved import resolved_measurements
+from quality_metrics.static_run import StaticRun
 from quality_metrics.tools import ToolError, run_command
 from quality_metrics.touched import (
     changes_between,
@@ -81,16 +84,18 @@ METRIC_MODULES = {
 # lens judges entangled_tests.
 SKIPPED_ON_PURPOSE = {"entangled_tests"}
 
+CoverageRunType = TypeVar("CoverageRunType", bound=CoverageRun | None)
+
 
 @dataclass(frozen=True)
-class MeasureSetup:
+class MeasureSetup(Generic[CoverageRunType]):
     """What every file of one run is measured with."""
 
     declaration: object
     mode: str
-    coverage_run: object
-    dependency_run: object
-    static_run: object = None
+    coverage_run: CoverageRunType
+    dependency_run: dependencies.DependencyRun | None
+    static_run: StaticRun | None = None
     source_only: bool = False
     imported_coverage: dict | None = None
     symbolic_links: frozenset[str] = frozenset()

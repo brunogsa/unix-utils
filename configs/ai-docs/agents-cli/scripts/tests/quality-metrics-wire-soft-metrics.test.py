@@ -179,7 +179,8 @@ class FakeMeasurers:
 
 
 class TestDiffWithMutation:
-    def run_diff(self, tmp_path, monkeypatch, capsys, fakes, *options):
+    @staticmethod
+    def run_diff(tmp_path, monkeypatch, capsys, fakes, *options):
         monkeypatch.setattr(mutation, "measure_javascript_mutation", fakes.javascript)
         monkeypatch.setattr(mutation_python, "measure_python_mutation", fakes.python)
         repo = make_repo(tmp_path, {"cart.py": LIVE_MODULE, "cart.js": CART_JS})
