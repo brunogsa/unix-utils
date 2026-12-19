@@ -12,6 +12,8 @@ import re
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from tmux_hook_support import FIRST_PANE, SCRIPTS_DIR, hook_runner, in_tmux, window_with_two_panes
@@ -58,6 +60,23 @@ class TestTopLevelSession:
 
 
 class TestDirectiveText:
+    @pytest.mark.parametrize("arguments", [(), ("--codex",)], ids=["claude", "codex"])
+    def test_should_tell_lateral_sessions_to_read_the_handoff_before_choosing_a_title_from_its_goal(
+        self, tmp_path, arguments
+    ):
+        directive = run_hook(
+            tmp_path, *arguments, env={**in_tmux(), "LATERAL_PROMPT_FILE": "/tmp/lateral-handoff.md"}
+        ).directive()
+
+        assert any(
+            "goal" in line and re.search(r"\bread\b.*\bhandoff\b.*\bbefore\b.*\btitle\b", line)
+            for line in directive.lower().splitlines()
+        )
+        assert "ONCE, now" not in directive
+        assert "first tool call" not in directive
+        assert "gh pr view" not in directive
+        assert TITLE_COMMAND in directive.splitlines()
+
     def test_should_carry_no_instruction_to_re_title_when_the_conversation_shifts_to_a_new_topic(self, tmp_path):
         run = run_hook(tmp_path, env=in_tmux())
 
