@@ -66,7 +66,7 @@ class TestRunnerConfigHappy(unittest.TestCase):
                 msg=f"hyphenated-stem fixture did not pass:\n{result.stdout}{result.stderr}")
             self.assertIn("1 passed", result.stdout)
 
-    def test_should_cap_automatically_selected_workers_at_six(self):
+    def test_should_cap_automatically_selected_workers_at_four(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             (tmp_path / "pytest.ini").write_text(PYTEST_INI.read_text())
@@ -77,7 +77,7 @@ class TestRunnerConfigHappy(unittest.TestCase):
                 "    print('scheduler:', config.getoption('dist'))\n"
             )
 
-            for detected_cpus, expected_workers in ((2, 2), (32, 6)):
+            for detected_cpus, expected_workers in ((2, 2), (32, 4)):
                 with self.subTest(detected_cpus=detected_cpus):
                     result = run_fixture_pytest(
                         tmp_path, "--collect-only", "-s", auto_workers=detected_cpus,
