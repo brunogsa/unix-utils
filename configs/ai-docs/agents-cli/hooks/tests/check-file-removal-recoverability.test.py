@@ -11,17 +11,15 @@ Usage:
 """
 
 import json
-import io
 import os
-import runpy
 import shutil
 import subprocess
 import sys
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 from child_process_env import with_coverage_collector_variables
+from hook_entrypoint import run_hook_in_process
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 GUARD = HOOKS_DIR / "check-file-removal-recoverability.py"
@@ -101,18 +99,11 @@ def sandbox(tmp_path, sandbox_template):
 
 
 @pytest.fixture
-def guard(sandbox, home, monkeypatch, capsys):
+def guard(sandbox, home, capsys):
     def run(command, cwd=None, **kwargs):
         where = cwd or sandbox
-        stdin = io.StringIO(bash_payload(command, where, **kwargs))
-        with monkeypatch.context() as scope, patch.dict(os.environ, private_env(home), clear=True):
-            scope.chdir(where)
-            scope.syspath_prepend(str(HOOKS_DIR))
-            scope.setattr(sys, "stdin", stdin)
-            module = runpy.run_path(str(GUARD))
-            status = module["main"]([])
-        output = capsys.readouterr()
-        return subprocess.CompletedProcess([str(GUARD)], status, output.out, output.err)
+        stdin = bash_payload(command, where, **kwargs)
+        return run_hook_in_process(GUARD, stdin, cwd=where, env=private_env(home), capsys=capsys)
 
     return run
 

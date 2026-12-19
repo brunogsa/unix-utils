@@ -11,19 +11,17 @@ Usage:
   ./run-tests.py <this file>
 """
 
-import io
 import json
 import os
-import runpy
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 from child_process_env import with_coverage_collector_variables
+from hook_entrypoint import run_hook_in_process
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 GUARD = HOOKS_DIR / "check-reviewer-writes.py"
@@ -112,16 +110,9 @@ def home(tmp_path):
 
 
 @pytest.fixture
-def guard(tmp_path, home, monkeypatch, capsys):
+def guard(tmp_path, home, capsys):
     def run(stdin):
-        with monkeypatch.context() as scope, patch.dict(os.environ, private_env(home), clear=True):
-            scope.chdir(tmp_path)
-            scope.syspath_prepend(str(HOOKS_DIR))
-            scope.setattr(sys, "stdin", io.StringIO(stdin))
-            module = runpy.run_path(str(GUARD))
-            status = module["main"]([])
-        output = capsys.readouterr()
-        return subprocess.CompletedProcess([str(GUARD)], status, output.out, output.err)
+        return run_hook_in_process(GUARD, stdin, cwd=tmp_path, env=private_env(home), capsys=capsys)
     return run
 
 

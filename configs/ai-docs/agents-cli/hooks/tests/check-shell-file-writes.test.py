@@ -1,16 +1,14 @@
-import io
 import json
 import os
-import runpy
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 from child_process_env import with_coverage_collector_variables
+from hook_entrypoint import run_hook_in_process
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 GUARD = HOOKS_DIR / "check-shell-file-writes.py"
@@ -96,14 +94,8 @@ class Sandbox:
 
     def run_stdin(self, stdin, *, cwd=None, home=None, argv=None):
         if argv is None:
-            with pytest.MonkeyPatch.context() as scope, patch.dict(os.environ, private_env(home or self.home), clear=True):
-                scope.chdir(cwd or self.repo)
-                scope.syspath_prepend(str(HOOKS_DIR))
-                scope.setattr(sys, "stdin", io.StringIO(stdin))
-                module = runpy.run_path(str(GUARD))
-                status = module["main"]([])
-            output = self.capsys.readouterr()
-            return subprocess.CompletedProcess([str(GUARD)], status, output.out, output.err)
+            return run_hook_in_process(GUARD, stdin, cwd=cwd or self.repo,
+                                       env=private_env(home or self.home), capsys=self.capsys)
         return subprocess.run(
             argv,
             input=stdin,
