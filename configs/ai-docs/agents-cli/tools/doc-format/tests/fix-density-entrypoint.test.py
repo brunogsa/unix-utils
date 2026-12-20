@@ -180,6 +180,50 @@ def test_reports_missing_density_checker(density_fixer, tmp_path, monkeypatch, c
 
 
 @pytest.mark.parametrize(
+    ("checker_source", "expected"),
+    [
+        pytest.param(
+            "#!/usr/bin/env python3\nprint('checked')\nraise SystemExit\n",
+            (0, "checked\n", ""), id="bare-exit",
+        ),
+        pytest.param(
+            "#!/usr/bin/env python3\nprint('checked')\nraise SystemExit('checker failed')\n",
+            (1, "checked\n", "checker failed\n"), id="text-exit",
+        ),
+        pytest.param(
+            "#!/usr/bin/env python3\nprint('checked')\n",
+            (0, "checked\n", ""), id="fallthrough",
+        ),
+        pytest.param(
+            "#!/bin/sh\nprintf 'checked\\n'\nprintf 'checker failed\\n' >&2\nexit 2\n",
+            (2, "checked\n", "checker failed\n"), id="shell-fallback",
+        ),
+    ],
+)
+def test_preserves_bundled_checker_exit_status_and_output(
+    density_fixer, tmp_path, monkeypatch, checker_source, expected,
+):
+    monkeypatch.setattr(density_fixer, "SCRIPT_DIR", tmp_path)
+    checker = tmp_path / "check-density.py"
+    checker.write_text(checker_source, encoding="utf-8")
+    checker.chmod(0o755)
+
+    result = density_fixer.run_checker([str(checker)], script_index=0)
+
+    assert (result.returncode, result.stdout, result.stderr) == expected
+
+
+def test_missing_bundled_checker_reports_its_path(density_fixer, tmp_path, monkeypatch):
+    monkeypatch.setattr(density_fixer, "SCRIPT_DIR", tmp_path)
+    checker = tmp_path / "check-density.py"
+
+    with pytest.raises(FileNotFoundError) as error:
+        density_fixer.run_checker([str(checker)], script_index=0)
+
+    assert error.value.filename == str(checker)
+
+
+@pytest.mark.parametrize(
     ("arguments", "message"),
     [
         (
