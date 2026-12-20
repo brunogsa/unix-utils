@@ -12,7 +12,7 @@ import subprocess
 import sys
 
 import pytest
-from open_in_tmux_support import DIFFVIEW_IN_TMUX, PANE_OPENED_REMINDER, inside_tmux, run_script
+from open_in_tmux_support import DIFFVIEW_IN_TMUX, PANE_OPENED_REMINDER, inside_tmux, run_python_cli, run_script
 
 IDENTITY = ("-c", "user.name=Ana Souza", "-c", "user.email=ana.souza@example.com", "-c", "commit.gpgsign=false")
 
@@ -184,7 +184,7 @@ class TestFailure:
 
 @pytest.mark.parametrize("flag", ["--help", "-h"])
 def test_help_prints_usage_on_stdout_and_exits_zero(env, tmp_path, flag):
-    result = run_diffview(flag, env=env, cwd=tmp_path)
+    result = run_python_cli(DIFFVIEW_IN_TMUX, flag, env=env, cwd=tmp_path)
 
     assert result.returncode == 0
     assert result.stderr == ""

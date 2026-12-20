@@ -11,13 +11,17 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib
 import json
 import os
 import subprocess
 import sys
 from pathlib import Path
 
-SCRIPT = Path(__file__).parent.parent / "get-excluded-specs-for-range.py"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
+
+SCRIPT = Path(__file__).resolve().parent.parent / "get-excluded-specs-for-range.py"
 
 CHANGED_USE_CASE = "core/src/modules/orders/create-x/index.ts"
 
@@ -54,6 +58,10 @@ def _run(repo, *args):
         text=True,
         cwd=repo,
     )
+
+
+def _run_in_process(repo, *args):
+    return run_python_cli(SCRIPT, *args, cwd=repo)
 
 
 def _init_incident_shaped_repo(repo):
@@ -123,7 +131,7 @@ class TestFinderListsSpecsReferencingAChangedFile:
         _commit_all(tmp_path, "baseline")
         _change_use_case(tmp_path, CHANGED_USE_CASE)
 
-        result = _run(tmp_path, "HEAD~1..HEAD")
+        result = _run_in_process(tmp_path, "HEAD~1..HEAD")
 
         assert result.returncode == 0, result.stderr
         assert result.stdout.splitlines() == [spec]
@@ -137,7 +145,7 @@ class TestFinderListsSpecsReferencingAChangedFile:
         _commit_all(tmp_path, "baseline")
         _change_use_case(tmp_path, CHANGED_USE_CASE)
 
-        result = _run(tmp_path, "HEAD~1..HEAD")
+        result = _run_in_process(tmp_path, "HEAD~1..HEAD")
 
         assert result.returncode == 0, result.stderr
         assert result.stdout.splitlines() == [spec]
@@ -166,7 +174,7 @@ class TestFinderListsSpecsReachingAChangedFileThroughImportChains:
         _commit_all(tmp_path, "baseline")
         _change_use_case(tmp_path, CHANGED_USE_CASE)
 
-        result = _run(tmp_path, "HEAD~1..HEAD")
+        result = _run_in_process(tmp_path, "HEAD~1..HEAD")
 
         assert result.returncode == 0, result.stderr
         assert result.stdout.splitlines() == [SPEC_AT_CHAIN_HEAD]
@@ -177,7 +185,7 @@ class TestFinderListsSpecsReachingAChangedFileThroughImportChains:
         _commit_all(tmp_path, "baseline")
         _change_use_case(tmp_path, CHANGED_USE_CASE)
 
-        result = _run(tmp_path, "HEAD~1..HEAD")
+        result = _run_in_process(tmp_path, "HEAD~1..HEAD")
 
         assert result.returncode == 0, result.stderr
         assert result.stdout.splitlines() == [SPEC_AT_CHAIN_HEAD]
@@ -188,7 +196,7 @@ class TestFinderListsSpecsReachingAChangedFileThroughImportChains:
         _commit_all(tmp_path, "baseline")
         _change_use_case(tmp_path, CHANGED_USE_CASE)
 
-        result = _run(tmp_path, "HEAD~1..HEAD")
+        result = _run_in_process(tmp_path, "HEAD~1..HEAD")
 
         assert result.returncode == 0, result.stderr
         assert result.stdout.splitlines() == []
@@ -207,7 +215,7 @@ class TestFinderListsSpecsReachingAChangedFileThroughImportChains:
         _commit_all(tmp_path, "baseline")
         _change_use_case(tmp_path, CHANGED_USE_CASE)
 
-        result = _run(tmp_path, "HEAD~1..HEAD")
+        result = _run_in_process(tmp_path, "HEAD~1..HEAD")
 
         assert result.returncode == 0, result.stderr
         assert result.stdout.splitlines() == [SPEC_AT_CHAIN_HEAD]
@@ -222,7 +230,7 @@ class TestFinderListsSpecsReachingAChangedFileThroughImportChains:
         _commit_all(tmp_path, "baseline")
         _change_use_case(tmp_path, CHANGED_USE_CASE)
 
-        result = _run(tmp_path, "HEAD~1..HEAD")
+        result = _run_in_process(tmp_path, "HEAD~1..HEAD")
 
         assert result.returncode == 0, result.stderr
         assert result.stdout.splitlines() == []
@@ -241,7 +249,7 @@ class TestFinderListsNothingUnrelated:
         _commit_all(tmp_path, "baseline")
         _change_use_case(tmp_path, CHANGED_USE_CASE)
 
-        result = _run(tmp_path, "HEAD~1..HEAD")
+        result = _run_in_process(tmp_path, "HEAD~1..HEAD")
 
         assert result.returncode == 0, result.stderr
         assert result.stdout == ""
@@ -258,7 +266,7 @@ class TestFinderListsNothingUnrelated:
         _commit_all(tmp_path, "baseline")
         _change_use_case(tmp_path, CHANGED_USE_CASE)
 
-        result = _run(tmp_path, "HEAD~1..HEAD")
+        result = _run_in_process(tmp_path, "HEAD~1..HEAD")
 
         assert result.returncode == 0, result.stderr
         assert result.stdout == ""

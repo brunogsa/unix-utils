@@ -2,7 +2,7 @@
 window, or an existing pane, through a recording tmux stub."""
 
 import pytest
-from open_in_tmux_support import OPEN_IN_TMUX, PANE_OPENED_REMINDER, inside_tmux, run_script
+from open_in_tmux_support import OPEN_IN_TMUX, PANE_OPENED_REMINDER, inside_tmux, run_python_cli, run_script
 
 
 def run_open(*arguments, env, cwd):
@@ -12,7 +12,7 @@ def run_open(*arguments, env, cwd):
 class TestHappy:
     @pytest.mark.parametrize("mode, split_flag", [("vertical", "-h"), ("horizontal", "-v")])
     def test_split_opens_beside_the_callers_own_pane_in_its_directory(self, session, mode, split_flag):
-        result = run_open(mode, "nvim +42 src/auth.ts", env=session.env, cwd=session.cwd)
+        result = run_python_cli(OPEN_IN_TMUX, mode, "nvim +42 src/auth.ts", env=session.env, cwd=session.cwd)
 
         assert result.returncode == 0
         assert result.stdout == PANE_OPENED_REMINDER
@@ -30,8 +30,8 @@ class TestHappy:
 
     def test_window_mode_opens_a_new_window_in_the_callers_directory(
             self, env, tmux, socket_dir, tmp_path):
-        result = run_open("window", "watch -n2 kubectl get pods",
-                          env=inside_tmux(env, socket_dir=socket_dir), cwd=tmp_path)
+        result = run_python_cli(OPEN_IN_TMUX, "window", "watch -n2 kubectl get pods",
+                                env=inside_tmux(env, socket_dir=socket_dir), cwd=tmp_path)
 
         assert result.returncode == 0
         assert result.stdout == PANE_OPENED_REMINDER
@@ -39,8 +39,8 @@ class TestHappy:
 
     def test_pane_mode_types_the_command_into_that_pane_and_presses_enter(
             self, env, tmux, socket_dir, tmp_path):
-        result = run_open("pane:2", "tail -f /tmp/output.txt",
-                          env=inside_tmux(env, socket_dir=socket_dir), cwd=tmp_path)
+        result = run_python_cli(OPEN_IN_TMUX, "pane:2", "tail -f /tmp/output.txt",
+                                env=inside_tmux(env, socket_dir=socket_dir), cwd=tmp_path)
 
         assert result.returncode == 0
         assert result.stdout == PANE_OPENED_REMINDER
@@ -48,8 +48,8 @@ class TestHappy:
 
     def test_command_words_given_as_separate_arguments_join_into_one_command(
             self, env, tmux, socket_dir, tmp_path):
-        result = run_open("window", "tail", "-f", "/tmp/build.log",
-                          env=inside_tmux(env, socket_dir=socket_dir), cwd=tmp_path)
+        result = run_python_cli(OPEN_IN_TMUX, "window", "tail", "-f", "/tmp/build.log",
+                                env=inside_tmux(env, socket_dir=socket_dir), cwd=tmp_path)
 
         assert result.returncode == 0
         assert tmux.calls() == [["new-window", "-c", str(tmp_path), "tail -f /tmp/build.log"]]
@@ -79,7 +79,7 @@ class TestHappy:
 
     @pytest.mark.parametrize("flag", ["--help", "-h"])
     def test_help_prints_usage_on_stdout_and_exits_zero(self, env, tmp_path, flag):
-        result = run_open(flag, env=env, cwd=tmp_path)
+        result = run_python_cli(OPEN_IN_TMUX, flag, env=env, cwd=tmp_path)
 
         assert result.returncode == 0
         assert result.stderr == ""

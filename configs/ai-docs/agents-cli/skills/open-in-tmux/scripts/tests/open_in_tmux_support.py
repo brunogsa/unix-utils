@@ -5,6 +5,7 @@ The stub sits first on PATH and only appends its argv to a log,
 so no test can reach a real tmux server or a live session.
 """
 
+import importlib
 import os
 import shutil
 import subprocess
@@ -16,6 +17,8 @@ from child_process_env import with_coverage_collector_variables
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts"))
 
 from tests.shell_stub import link_executable
+
+run_python_cli = importlib.import_module("tests.python_cli").run_python_cli
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 OPEN_IN_TMUX = SCRIPTS_DIR / "open-in-tmux.py"

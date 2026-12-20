@@ -229,7 +229,7 @@ class TestCostFields:
         top_down_usage = write_usage_report(tmp_path / "td.json", total=41.37, session_hours=2.3, compactions=2)
         bottom_up_usage = write_usage_report(tmp_path / "bu.json", total=28.05, session_hours=1.6, compactions=0)
 
-        result = run_pack(repo, environment, tmp_path / "pack", spec_path, extra_args=(
+        result = run_pack_in_process(repo, environment, tmp_path / "pack", spec_path, extra_args=(
             *DEFAULT_SEED_ARGS,
             "--usage-top-down", str(top_down_usage),
             "--usage-bottom-up", str(bottom_up_usage),
@@ -496,10 +496,8 @@ EXPECTED_EXPORT_TEXT_BY_MODE = {
 }
 
 
-def run_pack_with_review_dir(repo, environment, out_dir, spec_path, review_dir):
-    return run_pack(repo, environment, out_dir, spec_path, extra_args=(
-        *DEFAULT_SEED_ARGS, "--review-dir", str(review_dir),
-    ))
+def review_args(review_dir):
+    return (*DEFAULT_SEED_ARGS, "--review-dir", str(review_dir))
 
 
 def require_review_copy(review_dir, label):
@@ -518,7 +516,7 @@ def pack_with_review_copies(tmp_path_factory, repo_template):
     base = run_git(repo, environment, "rev-parse", "main")
     out_dir = root / "pack"
     review_dir = root / "review"
-    result = run_pack_with_review_dir(repo, environment, out_dir, spec, review_dir)
+    result = run_pack(repo, environment, out_dir, spec, review_args(review_dir))
     assert result.returncode == 0, result.stderr
     return out_dir, review_dir, base
 
@@ -558,7 +556,7 @@ class TestNeutralReviewCopies:
         run_git(repo, environment, "tag", "ab/widget-export/top-down/run1-final", TOP_DOWN_BRANCH)
         review_dir = tmp_path / "review"
 
-        result = run_pack_with_review_dir(repo, environment, tmp_path / "pack", spec_path, review_dir)
+        result = run_pack_in_process(repo, environment, tmp_path / "pack", spec_path, review_args(review_dir))
 
         assert result.returncode == 0, result.stderr
         for label in ("X", "Y"):
@@ -577,7 +575,7 @@ class TestNeutralReviewCopies:
         assert arm_messages, "the arms hold no commits of their own, so this check would pass vacuously"
         review_dir = tmp_path / "review"
 
-        result = run_pack_with_review_dir(repo, environment, tmp_path / "pack", spec_path, review_dir)
+        result = run_pack_in_process(repo, environment, tmp_path / "pack", spec_path, review_args(review_dir))
 
         assert result.returncode == 0, result.stderr
         for label in ("X", "Y"):
@@ -597,7 +595,7 @@ class TestReviewCopyRefusals:
         (review_dir / "X" / "notes.md").write_text("quality-gate verdict from round 1\n")
         out_dir = tmp_path / "pack"
 
-        result = run_pack_with_review_dir(repo, environment, out_dir, spec_path, review_dir)
+        result = run_pack(repo, environment, out_dir, spec_path, review_args(review_dir))
 
         assert result.returncode == 1
         assert str(review_dir / "X") in result.stderr
@@ -616,7 +614,7 @@ class TestReviewCopyRefusals:
         review_dir = tmp_path / "review"
         out_dir = tmp_path / "pack"
 
-        result = run_pack_with_review_dir(repo, environment, out_dir, spec_path, review_dir)
+        result = run_pack(repo, environment, out_dir, spec_path, review_args(review_dir))
 
         assert result.returncode == 1
         assert not (review_dir / "X").exists()

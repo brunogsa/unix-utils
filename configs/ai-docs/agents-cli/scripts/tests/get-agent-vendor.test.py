@@ -1,15 +1,12 @@
 """Blackbox CLI tests for get-agent-vendor.py.
 
-Each test builds the child env from a scrubbed copy of
-os.environ, so results do not depend on whether the suite
-runs inside Claude Code or Codex.
-
 Usage, from the repo root:
   ./run-tests.py \
     configs/ai-docs/agents-cli/scripts/tests/\
 get-agent-vendor.test.py
 """
 
+import importlib
 import json
 import os
 import subprocess
@@ -17,6 +14,9 @@ import sys
 from pathlib import Path
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 SCRIPT = Path(__file__).parent.parent / "get-agent-vendor.py"
 
@@ -32,6 +32,10 @@ def scrubbed_env(**markers):
 
 
 def run_vendor(*args, **markers):
+    return run_python_cli(SCRIPT, *args, env=scrubbed_env(**markers))
+
+
+def run_vendor_cli(*args, **markers):
     return subprocess.run(
         [sys.executable, str(SCRIPT), *args],
         env=scrubbed_env(**markers),
@@ -58,7 +62,7 @@ def test_reports_claude_when_only_the_claude_code_marker_is_set():
 
 
 def test_reports_claude_from_a_plain_shell_with_no_marker():
-    result = run_vendor()
+    result = run_vendor_cli()
 
     assert result.stdout.strip() == "claude"
     assert result.returncode == 0
@@ -93,7 +97,7 @@ def test_takes_the_session_id_from_codex_session_id_when_the_flag_is_not_given(
 ):
     write_nested_vendor(tmp_path, "codex-sess-7", "claude")
 
-    result = run_vendor(
+    result = run_vendor_cli(
         CODEX_SESSION_ID="codex-sess-7",
         CLAUDE_CODE_ENTRYPOINT="cli",
         AGENT_CLI_NESTED_DIR=str(tmp_path),
@@ -134,7 +138,7 @@ def test_fails_naming_the_missing_vendor_file_when_the_session_has_none(tmp_path
 
 
 def test_looks_for_the_vendor_file_under_the_default_nested_directory():
-    result = run_vendor(
+    result = run_vendor_cli(
         "--session-id",
         "sess-absent-default-dir",
         CODEX_THREAD_ID="t-1",

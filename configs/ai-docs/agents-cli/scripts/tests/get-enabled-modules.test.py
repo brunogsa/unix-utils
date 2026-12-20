@@ -1,7 +1,11 @@
+import importlib
 import os
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 SCRIPT_UNDER_TEST = Path(__file__).resolve().parent.parent / "get-enabled-modules.py"
 
@@ -13,7 +17,7 @@ BOTH_PRESENT = (
 MALFORMED = '{"enabledPlugins": {"core@arco-ai-plugins": tru'
 
 
-def run_script(env_overrides):
+def run_modules_cli(env_overrides):
     env = {**os.environ, **env_overrides}
     return subprocess.run(
         [sys.executable, str(SCRIPT_UNDER_TEST)],
@@ -24,7 +28,9 @@ def run_script(env_overrides):
 
 
 def run_against(settings_path):
-    return run_script({"CLAUDE_SETTINGS": str(settings_path)})
+    return run_python_cli(
+        SCRIPT_UNDER_TEST, env={**os.environ, "CLAUDE_SETTINGS": str(settings_path)}
+    )
 
 
 def write_fixture(tmp_path, name, body):
@@ -35,7 +41,7 @@ def write_fixture(tmp_path, name, body):
 
 def test_reports_both_modules_present_when_both_plugins_are_enabled(tmp_path):
     fixture = write_fixture(tmp_path, "both-present.json", BOTH_PRESENT)
-    result = run_against(fixture)
+    result = run_modules_cli({"CLAUDE_SETTINGS": str(fixture)})
     assert result.stdout == "arco=true\nlinear=true\n"
     assert result.returncode == 0
 
@@ -64,7 +70,7 @@ def test_reads_the_settings_file_under_home_when_claude_settings_is_unset(tmp_pa
     (claude_dir / "settings.json").write_text(
         '{"enabledPlugins":{"core@arco-ai-plugins":true}}\n'
     )
-    result = run_script({"HOME": str(tmp_path / "home"), "CLAUDE_SETTINGS": ""})
+    result = run_modules_cli({"HOME": str(tmp_path / "home"), "CLAUDE_SETTINGS": ""})
     assert result.stdout == "arco=true\nlinear=false\n"
 
 
@@ -118,7 +124,7 @@ def test_reports_both_absent_when_the_settings_file_is_unreadable(tmp_path):
     )
     fixture.chmod(0o000)
     try:
-        result = run_against(fixture)
+        result = run_modules_cli({"CLAUDE_SETTINGS": str(fixture)})
     finally:
         fixture.chmod(0o600)
     assert result.stdout == "arco=false\nlinear=false\n"

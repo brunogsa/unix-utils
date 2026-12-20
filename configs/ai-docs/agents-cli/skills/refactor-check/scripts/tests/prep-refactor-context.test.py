@@ -10,6 +10,7 @@ Usage:
   pytest scripts/tests/prep-refactor-context.test.py
 """
 
+import importlib
 import os
 import shutil
 import subprocess
@@ -18,6 +19,9 @@ from pathlib import Path
 
 import pytest
 from child_process_env import with_coverage_collector_variables
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 SCRIPT = Path(__file__).parent.parent / "prep-refactor-context.py"
 OUTPUT_FILES = ("diff", "changed-files.txt", "untracked-files.txt", "commit-messages.txt")
@@ -128,7 +132,7 @@ def test_should_list_an_untracked_file_in_both_untracked_and_changed_but_contrib
 ):
     (scratch_repo / "new-untracked.txt").write_text("brand new\n")
     work_dir = tmp_path / "work"
-    run_script(scratch_repo, work_dir, env=env)
+    run_python_cli(SCRIPT, work_dir, cwd=scratch_repo, env=env)
     assert "new-untracked.txt" in read(work_dir / "untracked-files.txt")
     assert "new-untracked.txt" in read(work_dir / "changed-files.txt")
     assert "new-untracked.txt" not in read(work_dir / "diff")
@@ -139,7 +143,7 @@ def test_should_capture_a_staged_but_uncommitted_change_in_the_diff(tmp_path, sc
         tracked.write("staged modification\n")
     git(scratch_repo, "add", "tracked.txt", env=env)
     work_dir = tmp_path / "work"
-    run_script(scratch_repo, work_dir, env=env)
+    run_python_cli(SCRIPT, work_dir, cwd=scratch_repo, env=env)
     assert "staged modification" in read(work_dir / "diff")
 
 
@@ -153,7 +157,7 @@ def test_should_scope_all_outputs_to_a_pathspec_argument_excluding_files_outside
     (scratch_repo / "in-scope" / "file.txt").write_text("in scope modified\n")
     (scratch_repo / "out-of-scope" / "file.txt").write_text("out of scope modified\n")
     work_dir = tmp_path / "work"
-    run_script(scratch_repo, work_dir, "in-scope", env=env)
+    run_python_cli(SCRIPT, work_dir, "in-scope", cwd=scratch_repo, env=env)
     changed = read(work_dir / "changed-files.txt")
     assert "in-scope/file.txt" in changed
     assert "out-of-scope/file.txt" not in changed
@@ -193,7 +197,7 @@ def test_should_print_the_usage_header_and_exit_zero_on_help_flag(tmp_path, env)
 
 def test_should_diff_from_the_merge_base_excluding_the_base_branchs_own_newer_commits(tmp_path, diverged_repo, env):
     work_dir = tmp_path / "work"
-    run_script(diverged_repo, work_dir, env=env)
+    run_python_cli(SCRIPT, work_dir, cwd=diverged_repo, env=env)
     diff = read(work_dir / "diff")
     assert "feature-only.txt" in diff
     assert "base-only.txt" not in diff
@@ -208,7 +212,7 @@ def test_should_diff_from_an_explicit_base_ref_even_when_an_upstream_is_configur
         env=env,
     ).stdout.strip()
     work_dir = tmp_path / "work"
-    run_script(tracking_repo, "--base-ref", root_sha, work_dir, env=env)
+    run_python_cli(SCRIPT, "--base-ref", root_sha, work_dir, cwd=tracking_repo, env=env)
     diff = read(work_dir / "diff")
     assert "develop-only.txt" in diff
     assert "feature-only.txt" in diff
@@ -216,7 +220,7 @@ def test_should_diff_from_an_explicit_base_ref_even_when_an_upstream_is_configur
 
 def test_should_diff_from_the_upstream_when_no_base_ref_is_given(tmp_path, tracking_repo, env):
     work_dir = tmp_path / "work"
-    run_script(tracking_repo, work_dir, env=env)
+    run_python_cli(SCRIPT, work_dir, cwd=tracking_repo, env=env)
     diff = read(work_dir / "diff")
     assert "feature-only.txt" in diff
     assert "develop-only.txt" not in diff
