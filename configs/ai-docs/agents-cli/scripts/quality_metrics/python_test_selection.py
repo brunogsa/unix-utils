@@ -168,7 +168,15 @@ def copy_into_mutants(root, paths):
     """
     root = Path(root).absolute()
     mutants = root / MUTANTS_FOLDER
+    if mutants.is_symlink():
+        raise NotADirectoryError(mutants)
     copied_paths = _copied_paths(paths)
+    on_path_names_by_folder = _on_path_names(copied_paths)
+    for folder in on_path_names_by_folder:
+        target = mutants / folder
+        if target.is_symlink():
+            target.unlink()
+        target.mkdir(parents=True, exist_ok=True)
     for copied in copied_paths:
         preserve_symlinks = not _root_entry_copied_by_mutmut(copied.parts[0])
         target = mutants / copied
@@ -177,7 +185,7 @@ def copy_into_mutants(root, paths):
         )
         if preserve_symlinks:
             _preserve_shared_links(copied=target, mutants=mutants)
-    for folder, on_path_names in _on_path_names(copied_paths).items():
+    for folder, on_path_names in on_path_names_by_folder.items():
         _mirror_other_entries(root / folder, mutants / folder, on_path_names, is_root=folder == Path())
 
 
@@ -241,7 +249,21 @@ def _root_entry_copied_by_mutmut(name):
 
 def _copy_entry(source, target, *, preserve_symlinks=True):
     target.parent.mkdir(parents=True, exist_ok=True)
-    if source.is_dir() and (not preserve_symlinks or not source.is_symlink()):
-        shutil.copytree(source, target, symlinks=preserve_symlinks, dirs_exist_ok=True)
-    else:
-        shutil.copy2(source, target, follow_symlinks=not preserve_symlinks)
+    if target.is_symlink():
+        target.unlink()
+    is_directory = source.is_dir() and (not preserve_symlinks or not source.is_symlink())
+    if is_directory:
+        _copy_directory(source, target, preserve_symlinks=preserve_symlinks)
+        return
+    if target.is_dir():
+        raise IsADirectoryError(target)
+    shutil.copy2(source, target, follow_symlinks=not preserve_symlinks)
+
+
+def _copy_directory(source, target, *, preserve_symlinks):
+    if not target.exists():
+        shutil.copytree(source, target, symlinks=preserve_symlinks)
+        return
+    for entry in source.iterdir():
+        _copy_entry(entry, target / entry.name, preserve_symlinks=preserve_symlinks)
+    shutil.copystat(source, target)
