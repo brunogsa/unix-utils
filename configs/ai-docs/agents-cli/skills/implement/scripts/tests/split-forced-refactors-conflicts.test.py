@@ -13,7 +13,6 @@ from split_forced_refactors_support import (
     FEATURE_BRANCH,
     PLAN_TEXT,
     REFACTOR_BRANCH,
-    build_feature_repo,
     commit_files,
     git,
 )
@@ -21,6 +20,7 @@ from split_forced_refactors_support import (
 # Re-bound at module level so pytest finds the shared fixtures.
 isolated_git_env = support.isolated_git_env
 run_split = support.run_split
+build_feature_repo = support.build_feature_repo
 
 FINDING_CHECKER = (
     Path(__file__).resolve().parents[4]

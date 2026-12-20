@@ -17,7 +17,6 @@ from split_forced_refactors_support import (
     FEATURE_BRANCH,
     REFACTOR_BRANCH,
     SCRIPT,
-    build_feature_repo,
     commit_files,
     get_split_arguments,
     git,
@@ -27,24 +26,28 @@ from split_forced_refactors_support import (
 # Re-bound at module level so pytest finds the shared fixtures.
 isolated_git_env = support.isolated_git_env
 run_split = support.run_split
+build_feature_repo = support.build_feature_repo
 
 
 @pytest.fixture(scope="module")
-def seed_with_behavior(tmp_path_factory, build_feature_repo):
+def seed_with_behavior(tmp_path_factory, build_feature_repo, run_split):
     with pytest.MonkeyPatch.context() as monkeypatch:
         for name, value in support.GIT_ENV.items():
             monkeypatch.setenv(name, value)
-        return build_feature_repo(tmp_path_factory.mktemp("forced-refactors"), [
+        repo, base = build_feature_repo(tmp_path_factory.mktemp("forced-refactors"), [
             ("refactor: split parser", {"parser.py": 51}, "metrics"),
             ("refactor: split writer", {"writer.py": 50}, "metrics"),
             ("feat: add report", {"report.py": 3}, None),
         ])
+        feature_head = git(repo, "rev-parse", FEATURE_BRANCH)
+        report = run_split(repo, base)
+        return repo, base, feature_head, report
 
 
 @pytest.fixture
 def repo_with_behavior(tmp_path, seed_with_behavior):
-    source, base = seed_with_behavior
-    return shutil.copytree(source, tmp_path / "repo"), base
+    source, base, feature_head, report = seed_with_behavior
+    return shutil.copytree(source, tmp_path / "repo"), base, feature_head, report
 
 
 def test_should_print_the_json_report_and_exit_0_when_run_as_a_command(
@@ -68,11 +71,9 @@ def test_should_print_the_json_report_and_exit_0_when_run_as_a_command(
 
 
 def test_should_move_the_forced_refactors_onto_the_pr_branch_name_plus_a_from_the_base(
-    repo_with_behavior, run_split,
+    repo_with_behavior,
 ):
-    repo, base = repo_with_behavior
-
-    report = run_split(repo, base)
+    repo, base, _, report = repo_with_behavior
 
     assert report["outcome"] == "moved"
     assert report["refactor_branch"] == "feature/pr-3-metrics-gatea"
@@ -83,12 +84,9 @@ def test_should_move_the_forced_refactors_onto_the_pr_branch_name_plus_a_from_th
 
 
 def test_should_rebase_the_behavior_commits_onto_the_pr_branch_name_plus_b_leaving_the_pr_branch_untouched(
-    repo_with_behavior, run_split,
+    repo_with_behavior,
 ):
-    repo, base = repo_with_behavior
-    feature_head = git(repo, "rev-parse", FEATURE_BRANCH)
-
-    report = run_split(repo, base)
+    repo, _, feature_head, report = repo_with_behavior
 
     assert report["behavior_branch"] == "feature/pr-3-metrics-gateb"
     assert subjects_between(
@@ -225,8 +223,8 @@ def test_should_sum_only_gate_metrics_refactor_commits_leaving_gate_forced_test_
 def test_should_keep_nothing_and_leave_both_branches_alone_on_a_rerun_after_the_forced_refactors_moved(
     repo_with_behavior, run_split,
 ):
-    repo, base = repo_with_behavior
-    assert run_split(repo, base)["outcome"] == "moved"
+    repo, base, _, first_report = repo_with_behavior
+    assert first_report["outcome"] == "moved"
     heads = {
         branch: git(repo, "rev-parse", branch)
         for branch in (FEATURE_BRANCH, REFACTOR_BRANCH, BEHAVIOR_BRANCH)

@@ -10,6 +10,8 @@ import json
 import shutil
 import subprocess
 import types
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 
 import pytest
@@ -84,16 +86,23 @@ def build_feature_repo(tmp_path_factory):
         for name, value in GIT_ENV.items():
             monkeypatch.setenv(name, value)
         seed_base = build_base_repo(seed, None)
+    histories = {}
 
     def build(tmp_path, commits, base_files=None):
         repo = tmp_path / "repo"
-        if base_files:
-            base = build_base_repo(repo, base_files)
-        else:
-            shutil.copytree(seed, repo)
-            base = seed_base
-        for subject, line_counts, gate in commits:
-            commit_files(repo, subject, line_counts, gate)
+        history = json.dumps([commits, base_files])
+        if history not in histories:
+            source = tmp_path_factory.mktemp("forced-refactors-history") / "repo"
+            if base_files:
+                base = build_base_repo(source, base_files)
+            else:
+                shutil.copytree(seed, source)
+                base = seed_base
+            for subject, line_counts, gate in commits:
+                commit_files(source, subject, line_counts, gate)
+            histories[history] = source, base
+        source, base = histories[history]
+        shutil.copytree(source, repo)
         return repo, base
 
     return build
@@ -110,14 +119,16 @@ def get_split_arguments(
     ]
 
 
-@pytest.fixture
-def run_split(capsys):
+@pytest.fixture(scope="module")
+def run_split():
     def run(repo, base, *extra_arguments, feature_branch=FEATURE_BRANCH):
         arguments = get_split_arguments(
             repo, base, extra_arguments, feature_branch
         )
-        assert split_forced_refactors.main(arguments) == 0
-        return json.loads(capsys.readouterr().out)
+        output = StringIO()
+        with redirect_stdout(output):
+            assert split_forced_refactors.main(arguments) == 0
+        return json.loads(output.getvalue())
 
     return run
 

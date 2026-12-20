@@ -38,7 +38,8 @@ CONCERN = "touches invoice totals"
     ],
 )
 def test_scores_failure_likelihood_and_recovery_consequence(likelihood, consequence, tier):
-    result = run_python_cli(SCRIPT, "score", "--likelihood", str(likelihood), "--consequence", str(consequence))
+    run = _run_process if (likelihood, consequence) == (3, 3) else _run
+    result = run("score", "--likelihood", str(likelihood), "--consequence", str(consequence))
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == tier
 
@@ -48,8 +49,8 @@ def test_rating_expires_when_verified_proof_changes_with_same_head(tmp_path):
     identity = ("--file", str(path), "--sha", FULL_SHA, "--concern", CONCERN)
     first_basis = "a" * 64
     updated_basis = "b" * 64
-    assert _run("write", *identity, "--tier", "High", "--basis", first_basis).returncode == 0
-    match = _run("check", *identity, "--basis", first_basis)
+    assert _run_process("write", *identity, "--tier", "High", "--basis", first_basis).returncode == 0
+    match = _run_process("check", *identity, "--basis", first_basis)
     stale = _run("check", *identity, "--basis", updated_basis)
     assert match.returncode == 0 and match.stdout.strip() == "High"
     assert stale.returncode == 1
@@ -63,6 +64,10 @@ REASONS = ["changes how invoice totals round", "no test covers the new rounding"
 
 
 def _run(*args):
+    return run_python_cli(SCRIPT, *args)
+
+
+def _run_process(*args):
     return subprocess.run(
         [sys.executable, str(SCRIPT), *args],
         capture_output=True,
@@ -70,8 +75,8 @@ def _run(*args):
     )
 
 
-def _write(path, concern=CONCERN):
-    return _run(
+def _write(path, concern=CONCERN, *, run=_run):
+    return run(
         "write",
         "--file", str(path),
         "--tier", "Medium",
@@ -146,8 +151,8 @@ UNACCENTED_CONCERN = "nao mexer no calculo"
 def test_should_match_the_concern_text_nao_mexer_no_calculo_with_accents_with_no_character_dropped_or_replaced(tmp_path):
     risk_file = tmp_path / "risk-tier.md"
 
-    written = _write(risk_file, concern=ACCENTED_CONCERN)
-    result = _run("check", "--file", str(risk_file), "--sha", FULL_SHA, "--concern", ACCENTED_CONCERN)
+    written = _write(risk_file, concern=ACCENTED_CONCERN, run=_run_process)
+    result = _run_process("check", "--file", str(risk_file), "--sha", FULL_SHA, "--concern", ACCENTED_CONCERN)
 
     assert written.returncode == 0, written.stderr
     assert _read_back(risk_file)["concern"] == ACCENTED_CONCERN
@@ -316,7 +321,7 @@ def test_should_leave_one_writers_whole_file_never_a_mix_of_two_when_two_writes_
 
 
 def test_should_print_a_description_for_the_script_when_asked_for_help():
-    result = _run("--help")
+    result = _run_process("--help")
 
     assert result.returncode == 0
     assert "Write and match-check a risk-tier file." in result.stdout
@@ -327,7 +332,7 @@ def test_should_leave_no_temp_file_behind_when_the_write_fails_midway(tmp_path):
 
     # A lone surrogate cannot be encoded, so the write fails
     # after the temp file exists.
-    result = _write(risk_file, concern="\udcff")
+    result = _write(risk_file, concern="\udcff", run=_run_process)
 
     assert result.returncode != 0
     assert not risk_file.exists()

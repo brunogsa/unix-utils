@@ -16,7 +16,6 @@ from split_forced_refactors_support import (
     LEGACY_LINEAR_PLAN_TEXT,
     PLAN_TEXT,
     REFACTOR_BRANCH,
-    build_feature_repo,
     get_split_arguments,
     git,
     split_forced_refactors,
@@ -25,6 +24,7 @@ from split_forced_refactors_support import (
 # Re-bound at module level so pytest finds the shared fixtures.
 isolated_git_env = support.isolated_git_env
 run_split = support.run_split
+build_feature_repo = support.build_feature_repo
 
 SKILLS_DIR = Path(__file__).resolve().parents[3]
 PLAN_READER = SKILLS_DIR.parent / "scripts" / "read-plan-tasks.py"
@@ -44,19 +44,30 @@ def get_pr_entry(plan_text, label):
     return plan_text[start:end]
 
 
-def test_should_append_the_refactor_prs_entry_and_make_the_feature_pr_depend_on_it(
-    tmp_path, run_split, build_feature_repo,
-):
-    repo, base = build_feature_repo(tmp_path, [
-        ("refactor: split parser", {"parser.py": 51}, "metrics"),
-        ("refactor: split writer", {"writer.py": 50}, "metrics"),
-    ])
-    plan = tmp_path / "plan_fixture.md"
-    plan.write_text(PLAN_TEXT)
+@pytest.fixture(scope="module")
+def split_plan(tmp_path_factory, run_split, build_feature_repo):
+    results = {}
 
-    report = run_split(
-        repo, base, "--plan", str(plan), "--feature-pr", "PR-2"
-    )
+    def split(plan_text):
+        if plan_text not in results:
+            tmp_path = tmp_path_factory.mktemp("split-plan")
+            repo, base = build_feature_repo(tmp_path, [
+                ("refactor: split parser", {"parser.py": 51}, "metrics"),
+                ("refactor: split writer", {"writer.py": 50}, "metrics"),
+            ])
+            plan = tmp_path / "plan_fixture.md"
+            plan.write_text(plan_text)
+            report = run_split(repo, base, "--plan", str(plan), "--feature-pr", "PR-2")
+            results[plan_text] = plan, report
+        return results[plan_text]
+
+    return split
+
+
+def test_should_append_the_refactor_prs_entry_and_make_the_feature_pr_depend_on_it(
+    split_plan,
+):
+    plan, report = split_plan(PLAN_TEXT)
 
     plan_text = plan.read_text()
     new_entry = get_pr_entry(plan_text, "PR-3")
@@ -79,16 +90,9 @@ def test_should_append_the_refactor_prs_entry_and_make_the_feature_pr_depend_on_
     ids=["issue-field-plan", "legacy-linear-field-plan"],
 )
 def test_should_give_the_refactor_pr_an_empty_tracker_neutral_issue_field_for_the_export_to_fill(
-    tmp_path, run_split, plan_fixture, build_feature_repo,
+    split_plan, plan_fixture,
 ):
-    repo, base = build_feature_repo(tmp_path, [
-        ("refactor: split parser", {"parser.py": 51}, "metrics"),
-        ("refactor: split writer", {"writer.py": 50}, "metrics"),
-    ])
-    plan = tmp_path / "plan_fixture.md"
-    plan.write_text(plan_fixture)
-
-    run_split(repo, base, "--plan", str(plan), "--feature-pr", "PR-2")
+    plan, _ = split_plan(plan_fixture)
 
     new_entry = get_pr_entry(plan.read_text(), "PR-3")
     assert "\n**Issue**:\n" in new_entry
