@@ -15,6 +15,8 @@ Use peer headings `## AS-IS` and `## TO-BE`. Under TO-BE, use `### Architecture 
 
 In AS-IS, Architecture & Interfaces and General Flow, let diagrams show relationships, steps and branches. Use prose only for what the diagram leaves unclear, such as a trade-off or an exception. Cut any recap that makes readers follow the same steps twice.
 
+Apply the [prose limits and diagram conventions](references/plan-writing.md#diagram-conventions) independently to each of the three sections.
+
 Use the [design comparison](references/plan-writing.md#design-comparison) to evaluate alternatives and boundary discipline before plan approval.
 
 Use the [design-docs](../design-docs/SKILL.md) living-document conventions for location, language, naming, appendix structure and lifetime.

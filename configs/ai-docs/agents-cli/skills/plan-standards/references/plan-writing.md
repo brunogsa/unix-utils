@@ -115,7 +115,7 @@ Name the proof artifact a reviewer opens, such as a test path, evidence section 
 ## Glossary
 
 - Write the Glossary before the first diagram. Select and order terms using [doc-sections-standards](../../doc-sections-standards/SKILL.md).
-  - Why: the glossary gives the developer the terms needed to read the diagrams.
+  - Why: a reader unfamiliar with the project needs the terms to understand the diagrams, design decisions and acceptance criteria.
 
 ## Diagram conventions
 
@@ -128,6 +128,10 @@ Follow `mermaid-diagrams`. Lead AS-IS, Architecture & Interfaces and General Flo
 - **General Flow**: sequence diagram or flowchart showing execution start, data carried, module order and branches. Keep it legible without codebase knowledge, with no code.
 
 In all three sections, use prose for context the diagram cannot convey clearly, including evidence, why a choice was made, trade-offs, exceptions, and non-obvious limits or consequences.
+
+Keep each of AS-IS, Architecture & Interfaces and General Flow to at most four short prose paragraphs with at most four sentences each. Diagrams, tables, code blocks and link definitions do not count toward these paragraph limits. AS-IS also retains its 256-word limit.
+
+Move implementation details beyond these limits to the relevant appendix tasks so readers can assess the design without reading the implementation instructions.
 
 Omit prose recaps and numbered walkthroughs of information already clear in the diagram. If there is no additional context, the diagram alone is enough.
 

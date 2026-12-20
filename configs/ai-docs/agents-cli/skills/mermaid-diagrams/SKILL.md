@@ -212,6 +212,8 @@ Load [`references/flow-ordering.md`](references/flow-ordering.md) whenever a rea
 
 It also carries the don't-over-color rule and routes on to the one added / removed / changed legend for to-be, migration and flowchart-diff diagrams.
 
+Use the visible legend conventions in [diagram lifecycle](references/diagram-lifecycle.md) for every diagram using nonstandard markers.
+
 ## C4L1 Context Diagram
 
 System under design + external actors. High-level, `flowchart TD`.

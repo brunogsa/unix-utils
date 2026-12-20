@@ -13,6 +13,10 @@ Given a doc and the section being written, return the rules for its common secti
 
 Given the artifact and its candidate terms, return the selected glossary entries for the caller to insert or compare with an existing glossary.
 
+- [Instruction] Choose and define terms so a reader with no prior project knowledge can understand the document using the glossary.
+  - [Why] Unexplained component names and domain terms force readers to reconstruct relationships before they can evaluate the design.
+  - [Example] Include unfamiliar component names from diagrams and workflows, domain concepts from acceptance criteria, and terms that distinguish possible outcomes.
+
 - [Instruction] Keep at most 16 distinct terms in each glossary.
   - [Why] A short list lets readers scan for a definition without losing their place.
 
