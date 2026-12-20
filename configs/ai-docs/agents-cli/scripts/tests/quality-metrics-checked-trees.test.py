@@ -19,6 +19,7 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 
 from quality_metrics import checked_trees, touched
 from quality_metrics.checked_trees import checked_tree
+from quality_metrics.dependency_trees import is_clean_checkout_of
 from quality_metrics.python_test_selection import MUTANTS_FOLDER, checkout_scripts_dir, copy_into_mutants
 from quality_metrics.tools import ToolError
 from quality_metrics.touched import GitError, file_text_at, symbolic_links_at
@@ -26,6 +27,57 @@ from quality_metrics.type_check import NODE_TOOLS_BIN
 
 TSC = NODE_TOOLS_BIN / "tsc"
 CHECKOUT_SCRIPTS = checkout_scripts_dir()
+
+
+def test_clean_checkout_matches_the_pinned_commit_on_a_branch_or_detached_head(tmp_path):
+    repo = make_repo(tmp_path, {"src/app.py": "base\n"})
+    pinned = head_of(repo)
+    assert is_clean_checkout_of(repo, pinned, [])
+    assert is_clean_checkout_of(repo, "main", [])
+
+    git(repo, "checkout", "--quiet", "--detach", pinned)
+    assert is_clean_checkout_of(repo, pinned, [])
+
+
+def test_clean_checkout_rejects_a_different_pinned_commit(tmp_path):
+    repo = make_repo(tmp_path, {"src/app.py": "base\n"})
+    base = head_of(repo)
+    git(repo, "commit", "--quiet", "--allow-empty", "-m", "Next revision")
+
+    assert not is_clean_checkout_of(repo, base, [])
+
+
+def test_clean_checkout_rejects_unstaged_or_staged_tracked_changes(tmp_path):
+    repo = make_repo(tmp_path, {"src/app.py": "base\n"})
+    pinned = head_of(repo)
+    (repo / "src/app.py").write_text("changed\n")
+    assert not is_clean_checkout_of(repo, pinned, [])
+    assert not is_clean_checkout_of(repo, pinned, ["src"])
+
+    git(repo, "add", "src/app.py")
+    assert not is_clean_checkout_of(repo, pinned, [])
+    assert not is_clean_checkout_of(repo, pinned, ["src"])
+
+
+@pytest.mark.parametrize("name", ["new.py", "# branch.oid header\n# branch.head main"])
+def test_clean_checkout_rejects_untracked_files_even_with_header_like_names(tmp_path, name):
+    repo = make_repo(tmp_path, {"src/app.py": "base\n"})
+    (repo / "src" / name).write_text("untracked\n")
+
+    assert not is_clean_checkout_of(repo, head_of(repo), [])
+    assert not is_clean_checkout_of(repo, head_of(repo), ["src"])
+
+
+def test_clean_checkout_of_restricted_paths_ignores_unrelated_changes(tmp_path):
+    repo = make_repo(tmp_path, {"src/app.py": "base\n", "notes.txt": "base\n"})
+    pinned = head_of(repo)
+    (repo / "notes.txt").write_text("changed\n")
+    git(repo, "add", "notes.txt")
+    (repo / "notes.txt").write_text("further change\n")
+    (repo / "untracked.txt").write_text("untracked\n")
+
+    assert not is_clean_checkout_of(repo, pinned, [])
+    assert is_clean_checkout_of(repo, pinned, ["src"])
 
 
 def test_reads_the_committed_source_at_the_target_of_a_relative_link(tmp_path, monkeypatch):

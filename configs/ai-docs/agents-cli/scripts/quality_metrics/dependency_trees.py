@@ -1,5 +1,6 @@
 """Extracts the source trees a dependency tool runs over."""
 
+import re
 import shutil
 import sys
 import tarfile
@@ -8,6 +9,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from quality_metrics.tools import run_command, run_tool
+from quality_metrics.touched import FULL_COMMIT_ID
 
 # The node tools `install.sh` installs into a gitignored folder
 # beside this package, which no export or fresh worktree holds.
@@ -36,6 +38,9 @@ def is_clean_checkout_of(repo_dir, head_ref, paths):
     """Whether the checkout sits on the head ref's commit with
     no uncommitted edit to any of the paths, so it holds the
     same files an export of the ref would."""
+    is_clean = _pinned_checkout_is_clean(repo_dir, head_ref, paths)
+    if is_clean is not None:
+        return is_clean
     checkout_commit = run_command(["git", "-C", str(repo_dir), "rev-parse", "--verify", "HEAD^{commit}"])
     if checkout_commit.returncode != 0:
         return False
@@ -46,6 +51,26 @@ def is_clean_checkout_of(repo_dir, head_ref, paths):
             return False
     status = run_command(["git", "-C", str(repo_dir), "status", "--porcelain", "--", *paths])
     return status.returncode == 0 and not status.stdout.strip()
+
+
+def _pinned_checkout_is_clean(repo_dir, head_ref, paths) -> bool | None:
+    if not head_ref or not FULL_COMMIT_ID.fullmatch(head_ref):
+        return None
+    status = run_command([
+        "git", "-C", str(repo_dir), "status", "--porcelain=v2", "--branch",
+        "--no-ahead-behind", "-z", "--", *paths,
+    ])
+    oid_header = f"# branch.oid {head_ref}\x00"
+    if status.returncode != 0 or not status.stdout.startswith(oid_header):
+        return None
+    remaining_status = status.stdout.removeprefix(oid_header)
+    clean_status = (
+        r"# branch\.head (?:\(detached\)|[^\x00-\x20\x7f]+)\x00"
+        r"(?:# branch\.upstream [^\x00-\x20\x7f]+\x00"
+        r"(?:# branch\.ab (?:\+[0-9]+ -[0-9]+|\+\? -\?)\x00)?)?"
+        r"(?:# stash [1-9][0-9]*\x00)?"
+    )
+    return re.fullmatch(clean_status, remaining_status) is not None
 
 
 @contextmanager
