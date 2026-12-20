@@ -389,6 +389,87 @@ def test_ignores_appendix_subsections_named_like_to_be_design_sections(tmp_path)
     assert "General Flow: 4 paragraphs, sentences per paragraph 4, 4, 4, 4" in result.stdout.splitlines()
 
 
+EXTENDED_GLOSSARY_LINK = "See the [Extended Glossary](#extended-glossary) for additional definitions."
+EXTENDED_GLOSSARY = "# Appendix\n\n## Extended Glossary\n\n- SKU identifies a product.\n"
+
+
+@pytest.fixture(params=["Plan", "Spec"])
+def glossary_document(request):
+    def make_document(*blocks, extra=""):
+        body = section("Glossary", *blocks)
+        return f"# {request.param}: Merged offers\n\n{body}{extra}"
+
+    return make_document
+
+
+def test_accepts_eight_glossary_entries_without_an_extended_glossary(tmp_path, glossary_document):
+    result = run_gate(tmp_path, glossary_document(*bullets(8)))
+
+    assert result.returncode == 0, result.stdout
+    assert "Glossary: 8 bullets" in result.stdout.splitlines()
+
+
+def test_accepts_a_glossary_with_no_terms(tmp_path, glossary_document):
+    result = run_gate(tmp_path, glossary_document("None."))
+
+    assert result.returncode == 0, result.stdout
+
+
+def test_rejects_a_ninth_glossary_entry(tmp_path, glossary_document):
+    result = run_gate(tmp_path, glossary_document(*bullets(9)))
+
+    assert result.returncode == 1, result.stdout
+    assert "Glossary: 9 bullets, at most 8 allowed" in result.stdout
+
+
+@pytest.mark.parametrize("marker", ["*", "+"])
+def test_counts_standard_markdown_bullet_markers_towards_the_glossary_limit(tmp_path, glossary_document, marker):
+    result = run_gate(tmp_path, glossary_document(*bullets(8), f"{marker} SKU identifies a product."))
+
+    assert result.returncode == 1, result.stdout
+    assert "Glossary: 9 bullets, at most 8 allowed" in result.stdout
+
+
+def test_accepts_a_link_to_extra_definitions_without_counting_it_as_a_term_or_a_sentence(tmp_path, glossary_document):
+    entries = (*bullets(7), f"- {sentences(4)}")
+    extended = "# Appendix\n\n" + section("Extended Glossary", *bullets(9))
+    result = run_gate(tmp_path, glossary_document(*entries, EXTENDED_GLOSSARY_LINK, extra=extended))
+
+    assert result.returncode == 0, result.stdout
+    assert "Glossary: 8 bullets" in result.stdout.splitlines()
+
+
+@pytest.mark.parametrize(
+    "extra, link",
+    [
+        (EXTENDED_GLOSSARY, ""),
+        ("", EXTENDED_GLOSSARY_LINK),
+        (EXTENDED_GLOSSARY, "See the [Extended Glossary](#other-section)."),
+        ("# Appendix\n\n## Extended Glossary\n\n", EXTENDED_GLOSSARY_LINK),
+        ("# Appendix\n\n" + section("Extended Glossary", "None."), EXTENDED_GLOSSARY_LINK),
+        (section("Extended Glossary", BULLET) + "# Appendix\n", EXTENDED_GLOSSARY_LINK),
+        ("# Appendix\n\n```markdown\n## Extended Glossary\n\n" + BULLET + "\n```\n", EXTENDED_GLOSSARY_LINK),
+        (EXTENDED_GLOSSARY, "```markdown\n" + EXTENDED_GLOSSARY_LINK + "\n```"),
+    ],
+    ids=[
+        "missing-link", "missing-section", "wrong-target", "empty-section", "placeholder-only",
+        "before-appendix", "fenced-section", "fenced-link",
+    ],
+)
+def test_rejects_extra_glossary_definitions_readers_cannot_reach_or_use(tmp_path, glossary_document, extra, link):
+    result = run_gate(tmp_path, glossary_document(*bullets(8), link, extra=extra))
+
+    assert result.returncode == 1, result.stdout
+    assert "Glossary" in result.stdout
+
+
+def test_rejects_a_glossary_link_followed_by_another_definition(tmp_path, glossary_document):
+    result = run_gate(tmp_path, glossary_document(BULLET, EXTENDED_GLOSSARY_LINK, BULLET, extra=EXTENDED_GLOSSARY))
+
+    assert result.returncode == 1, result.stdout
+    assert "Glossary" in result.stdout
+
+
 def test_should_exit_2_on_a_missing_document(tmp_path):
     result = subprocess.run(
         [sys.executable, str(CLI_SCRIPT), str(tmp_path / "absent.md")], capture_output=True, text=True
