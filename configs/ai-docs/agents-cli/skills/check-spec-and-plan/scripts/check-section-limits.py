@@ -17,6 +17,9 @@ EXECUTIVE_SUMMARY = "Executive Summary"
 BACKGROUND = "Background and Context"
 GOALS = "Goals and Success Metrics / KPIs"
 GLOSSARY = "Glossary"
+EXTENDED_GLOSSARY = "Extended Glossary"
+EXTENDED_GLOSSARY_LINK = re.compile(r"\[Extended Glossary\]\(#extended-glossary\)")
+EXTENDED_GLOSSARY_REFERENCE = re.compile(r"\[Extended Glossary\]\([^)]+\)")
 USER_STORIES = "User Stories"
 REQUIREMENTS = "Non-Functional and Technical Requirements"
 TECHNICAL_FACTS = "Technical Facts"
@@ -40,8 +43,8 @@ NON_PROSE_BLOCK = re.compile(r"^\s*(?:#{1,6} |[-*+] |\d+[.)] |\||\[[^\]]+\]:|<!-
 FENCE = re.compile(r"^(```|~~~)")
 HTML_COMMENT_LINE = re.compile(r"^[ \t]*<!--.*-->[ \t]*$")
 SEPARATOR_LINE = re.compile(r"^---[ \t]*$")
-TOP_LEVEL_BULLET = re.compile(r"^- ")
-SUB_BULLET = re.compile(r"^[ \t]+[-*] ")
+TOP_LEVEL_BULLET = re.compile(r"^[-*+] ")
+SUB_BULLET = re.compile(r"^[ \t]+[-*+] ")
 CODE_SPAN = re.compile(r"`[^`]*`")
 ABBREVIATION = re.compile(r"\b(?:e\.g|i\.e)\.")
 PROD_CHECK_LINE = re.compile(r"^Prod check after deploy:")
@@ -71,8 +74,10 @@ most 4 sentences; no sub-bullets under Glossary or requirements bullets;
 User Stories and requirements written as bullets only. A plan keeps
 AS-IS (or legacy Technical Facts) at most 256 words, and each AS-IS,
 Architecture & Interfaces and General Flow at most 4 prose paragraphs of
-at most 4 sentences each. A section the document lacks is
-skipped.
+at most 4 sentences each. Both plans and specs allow at most 8 main
+Glossary entries and an optional nonempty Extended Glossary in the
+Appendix, linked on its own line at the end of the main Glossary.
+A section the document lacks is skipped.
 
 stdout: one line per measured section with its count, then one
         `<doc>: <section>: <problem>` per limit broken
@@ -82,12 +87,40 @@ exit: 0 within every limit; 1 at least one limit broken; 2 usage error,
 
 
 def check_document_sections(path, text, kind):
-    measured, problems = measure_sections(read_sections(text), kind)
+    sections = read_sections(text)
+    measured, problems = measure_sections(sections, kind)
+    problems += check_extended_glossary(text=text, glossary_lines=sections.get(GLOSSARY, []),
+                                       extension=sections.get(EXTENDED_GLOSSARY, []))
     for line in measured:
         print(line)
     for problem in problems:
         print(f"{path}: {problem}")
     return 1 if problems else 0
+
+
+def check_extended_glossary(*, text, glossary_lines, extension):
+    lines = list_unfenced_lines(text.splitlines())
+    appendix_positions = [i for i, line in enumerate(lines) if line.rstrip() == "# Appendix"]
+    extension_positions = [i for i, line in enumerate(lines) if line.rstrip() == f"## {EXTENDED_GLOSSARY}"]
+    main_lines = [line for line in list_unfenced_lines(glossary_lines) if line.strip()]
+    links = EXTENDED_GLOSSARY_REFERENCE.findall("\n".join(CODE_SPAN.sub("", line) for line in main_lines))
+    if not extension_positions:
+        return ["Glossary: link requires an Extended Glossary in the Appendix"] if links else []
+    if len(extension_positions) != 1 or not appendix_positions or extension_positions[0] < appendix_positions[0]:
+        return ["Extended Glossary: must occur once after # Appendix"]
+    if not list_bullet_entries(extension):
+        return ["Extended Glossary: must contain definitions"]
+    if len(links) != 1 or not is_extension_link_line(main_lines[-1]):
+        return ["Glossary: end with one standalone link to #extended-glossary"]
+    return []
+
+
+def is_extension_link_line(line):
+    return (
+        bool(EXTENDED_GLOSSARY_LINK.search(CODE_SPAN.sub("", line)))
+        and not NON_PROSE_BLOCK.match(line)
+        and not line[0].isspace()
+    )
 
 
 def read_sections(text, heading_pattern=SECTION_HEADING, boundary_pattern=ANY_TOP_HEADING):
@@ -115,6 +148,7 @@ def measure_sections(sections, doc_kind):
         subsections = read_sections("\n".join(sections.get(TO_BE, [])), SUBSECTION_HEADING, ANY_SUBSECTION_HEADING)
         sections = {**sections, **{name: subsections[name] for name in TO_BE_PROSE_SECTIONS if name in subsections}}
         checks = [(AS_IS, check_word_limit), (TECHNICAL_FACTS, check_word_limit)]
+        checks.append((GLOSSARY, check_bullets))
         checks += [(name, check_plan_prose) for name in (AS_IS, *TO_BE_PROSE_SECTIONS)]
     else:
         checks = [(EXECUTIVE_SUMMARY, check_executive_summary), (BACKGROUND, check_word_limit)]
@@ -161,6 +195,8 @@ def check_plan_prose(name, lines):
 
 
 def check_bullets(name, lines):
+    if name == GLOSSARY:
+        lines = [line for line in lines if not is_extension_link_line(line)]
     entries = list_bullet_entries(lines)
     limit = BULLET_LIMITS[name]
     problems = []
