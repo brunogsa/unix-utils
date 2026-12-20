@@ -7,46 +7,46 @@ Issues:
 ---
 ## Executive Summary
 
-Follow `design-docs` and `doc-sections-standards` for the summary, with at most four short paragraphs of at most four sentences each.
+Follow `design-docs` and `doc-sections-standards`. Limit prose to four short paragraphs of up to four sentences each.
 
 Prod check after deploy: yes|no
 
 ---
 ## Glossary
 
-Use [doc-sections-standards](../../doc-sections-standards/SKILL.md) to simplify language and select up to eight terms. Assume readers have no prior project knowledge. Link to an optional Extended Glossary in the Appendix only when further definitions are necessary. Write "None." when no definitions are needed.
+Use [doc-sections-standards](../../doc-sections-standards/SKILL.md). Simplify language, define up to eight terms, assume no project knowledge. Link to an optional Appendix Extended Glossary only for necessary additional definitions. Write "None." if definitions are unnecessary.
 
 ---
 ## AS-IS
 
-Lead with one visible Mermaid map of existing systems and relationships. Add a compact visible legend for any custom markers used. Cite code or other evidence for facts the diagram cannot convey. Keep the section to at most 256 rendered words across all formats, including the diagram, and four short paragraphs of at most four sentences each.
+Lead with one visible Mermaid map of existing systems and relationships. Include a compact visible custom-marker legend if needed. Cite code or other evidence for facts beyond the diagram. Limit all formats combined, including Mermaid, to 256 rendered words and the summary's paragraph and sentence caps.
 
-If there is no current system, write only `N/A - <reason>`.
+Without a current system, write only `N/A - <reason>`.
 
 ---
 ## TO-BE
 
 ### Architecture
 
-Lead with one visible Mermaid diagram showing the chosen architecture and relationships, with a compact visible legend for any custom markers used.
+Lead with one visible Mermaid diagram of chosen architecture and relationships. Follow the AS-IS legend rule.
 
-Each TO-BE subsection has an independent limit of 256 rendered words across all formats combined, excluding Mermaid, and four short paragraphs of at most four sentences each. Move further implementation details to the relevant appendix tasks. The diagram alone is enough when no context is needed.
+Per TO-BE subsection, apply AS-IS limits excluding Mermaid words. Put further implementation details in relevant appendix tasks. Use diagrams alone when sufficient.
 
 Link consequential choices to the collapsed Technical Decisions appendix.
 
-For a trivial change, write only `N/A - <reason>`.
+For trivial changes, write only `N/A - <reason>`.
 
 ### Interfaces & Boundaries
 
-Describe the chosen contracts, signatures or types, state ownership, operation path and the knowledge each caller needs. If a Mermaid diagram clarifies these relationships, place one first.
+Describe chosen contracts, signatures or types, state ownership, operation path and needed caller knowledge. Lead with Mermaid if it clarifies relationships.
 
-Identify where external input is validated and converted to typed values, where errors are handled, and how pure rules are separated from thin I/O. Avoid repeated validation inside a trusted domain and keep framework types outside it.
+Locate external input validation, typed conversion and error handling. Describe separation of pure rules from thin I/O. Avoid repeated trusted-domain validation and keep framework types outside it.
 
-When no interface or boundary changes apply, write only `N/A - <reason>`.
+Without interface or boundary changes, write only `N/A - <reason>`.
 
 ### General Flow
 
-Lead with one visible Mermaid diagram showing the steps and branches of the execution flow, with a compact visible legend for any custom markers used. Use the TO-BE word and paragraph limits for exceptions or limits the diagram cannot convey. Move further implementation details to the relevant appendix tasks. The diagram alone is enough when no context is needed.
+Lead with one visible Mermaid diagram of execution steps and branches. Follow the AS-IS legend rule. Within TO-BE word and paragraph limits, describe exceptions or limits beyond the diagram.
 
 For a trivial or no-flow change, write only `N/A - <reason>`.
 
