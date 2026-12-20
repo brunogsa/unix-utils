@@ -64,13 +64,13 @@ Keep a follow-up turn for what a batch's own output revealed - a file a grep hit
 
    Check each criterion against the entry shape in the plan template and `~/unix-utils/configs/ai-docs/agents-cli/scripts/plan_tasks/criterion_grammar.py`, and AS-IS against its 256-word limit.
 
-   In full reviews and relevant focused reviews, apply the shared [prose limits](../skills/doc-sections-standards/SKILL.md) to Executive Summary, AS-IS, Architecture & Interfaces and General Flow independently. Follow plan-standards for diagram conventions.
+   In full reviews and relevant focused reviews, apply the shared [prose limits](../skills/doc-sections-standards/SKILL.md) to Executive Summary, AS-IS, Architecture, Interfaces & Boundaries, and General Flow independently. Follow plan-standards for subsection order, section word limits and diagram conventions.
 
    Flag prose that repeats diagram content and identify unique detail to retain. Check that custom diagram markers have visible legends.
 
    Apply [glossary standards](../skills/doc-sections-standards/SKILL.md#glossary): challenge avoidable technical terms and abstractions, and judge whether plain wording or an explanation at first use suffices. Check that essential definitions and any necessary Extended Glossary let a reader without project context understand the diagrams, decisions and acceptance criteria.
 
-   For nontrivial designs in those reviews, check that the plan compares two feasible module, type or signature options and explains the choice. Judge whether the chosen design gives each responsibility one owner, one implementation path and an interface that requires minimal caller knowledge.
+   For nontrivial designs in those reviews, check the body links to collapsed Technical Decisions entries against plan-standards' decision-log rules, including the alternatives compared in the interview. Judge whether the chosen design gives each responsibility one owner, one implementation path and an interface that requires minimal caller knowledge.
 
    Follow a raw input through the proposed typed interface into pure logic. Identify where parsing, narrowing and errors belong.
 

@@ -37,7 +37,7 @@ Read only the existing plan and the caller's instructions otherwise. When the ca
 1. Read the existing plan in full.
 2. Apply only the exact changes the caller named - leave every other line verbatim.
 
-   When editing AS-IS or TO-BE's Architecture & Interfaces or General Flow, follow plan-standards' prose limits and diagram conventions, including visible legends. Preserve unique context and keep prose complementary to the diagram.
+   When editing AS-IS or TO-BE's Architecture, Interfaces & Boundaries, or General Flow, follow plan-standards' word limits, subsection order and diagram conventions, including visible legends. Preserve unique context and keep prose complementary to the diagram.
 
    When editing the Glossary, use plan-standards to keep it understandable for a reader without project context.
 
@@ -46,7 +46,7 @@ Read only the existing plan and the caller's instructions otherwise. When the ca
 
 5. Adding or changing a criterion keeps the DTAC-n entry shape of the plan template (grammar in `~/unix-utils/configs/ai-docs/agents-cli/scripts/plan_tasks/criterion_grammar.py`), and AS-IS stays at most 256 words.
 
-6. Adding a decision appends a new `<details>` entry below the execution divider, inside `## Technical Decisions` in the appendix.
+6. Adding a decision appends a new `<details>` entry below the execution divider, inside `## Technical Decisions` in the appendix, following plan-standards' decision-log rules and linking to it from the body.
 
 7. Keep content on its current side of the H1 `# Appendix`. Move a section across it only when the caller requests the move and the plan template requires it.
    - Why: plan validation checks section placement against the template.
