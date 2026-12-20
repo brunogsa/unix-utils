@@ -189,7 +189,7 @@ class TestClaudeMdImports:
     ):
         append_claude_lines(fixture, *lines)
 
-        result = run_check(fixture, fake_home)
+        result = run_check_in_process(fixture, fake_home)
 
         assert table_row(result.stdout, IMPORT_ROW) == f"| {IMPORT_ROW} | 0 | 0 | OK |"
         assert result.returncode == 0

@@ -4,7 +4,15 @@ failure on any other bundled file."""
 
 from pathlib import Path
 
-from perf_check_support import MARKED_CLAUDE_MD, REAL_SKILL_MD, new_fixture, run_check, section_lines, words_line, write_skill
+from perf_check_support import (
+    MARKED_CLAUDE_MD,
+    REAL_SKILL_MD,
+    new_fixture,
+    run_check_in_process as run_check,
+    section_lines,
+    words_line,
+    write_skill,
+)
 
 SECTION = r"^## Bundled resources failing size or heading checks"
 SKILL_NAME = "real-skill"

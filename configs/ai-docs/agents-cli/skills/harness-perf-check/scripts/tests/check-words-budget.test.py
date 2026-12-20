@@ -1,7 +1,13 @@
 """check.py's SKILL.md word budget: 2048 words by default, a
 `words-budget:` override up to a 4096-word ceiling."""
 
-from perf_check_support import MARKED_CLAUDE_MD, new_fixture, run_check, section_lines, write_skill_with_words
+from perf_check_support import (
+    MARKED_CLAUDE_MD,
+    new_fixture,
+    run_check_in_process as run_check,
+    section_lines,
+    write_skill_with_words,
+)
 
 SECTION = r"^## Skills exceeding budgets"
 
