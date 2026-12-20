@@ -1,16 +1,16 @@
 """Blackbox CLI tests for risk-tier-file.py.
 
-Each test runs the script as a subprocess against a file
-under tmp_path. Nothing reads or writes the live repo.
-
 Usage:
   ./run-tests.py <this file>
 """
 
+import io
 import json
 import os
+import runpy
 import subprocess
 import sys
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 import pytest
@@ -37,7 +37,7 @@ CONCERN = "touches invoice totals"
     ],
 )
 def test_scores_failure_likelihood_and_recovery_consequence(likelihood, consequence, tier):
-    result = _run("score", "--likelihood", str(likelihood), "--consequence", str(consequence))
+    result = _run_in_process("score", "--likelihood", str(likelihood), "--consequence", str(consequence))
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == tier
 
@@ -69,6 +69,20 @@ def _run(*args):
     )
 
 
+def _run_in_process(*args):
+    command = [str(SCRIPT), *args]
+    stdout, stderr = io.StringIO(), io.StringIO()
+    original_argv, original_path = sys.argv, sys.path[:]
+    try:
+        sys.argv = command.copy()
+        with redirect_stdout(stdout), redirect_stderr(stderr), pytest.raises(SystemExit) as exit_info:
+            runpy.run_path(str(SCRIPT), run_name="__main__")
+    finally:
+        sys.argv = original_argv
+        sys.path[:] = original_path
+    return subprocess.CompletedProcess(command, exit_info.value.code, stdout.getvalue(), stderr.getvalue())
+
+
 def _write(path, concern=CONCERN):
     return _run(
         "write",
@@ -82,7 +96,7 @@ def _write(path, concern=CONCERN):
 
 
 def _check(risk_file, sha=FULL_SHA, concern=CONCERN):
-    return _run("check", "--file", str(risk_file), "--sha", sha, "--concern", concern)
+    return _run_in_process("check", "--file", str(risk_file), "--sha", sha, "--concern", concern)
 
 
 def _read_back(path):
@@ -121,7 +135,7 @@ def test_should_print_the_files_tier_and_exit_0_when_the_files_sha_and_trimmed_c
     risk_file = tmp_path / "risk-tier.md"
     _write(risk_file)
 
-    result = _check(risk_file)
+    result = _run("check", "--file", str(risk_file), "--sha", FULL_SHA, "--concern", CONCERN)
 
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "Medium"
@@ -146,7 +160,7 @@ def test_should_match_the_concern_text_nao_mexer_no_calculo_with_accents_with_no
     risk_file = tmp_path / "risk-tier.md"
 
     written = _write(risk_file, concern=ACCENTED_CONCERN)
-    result = _check(risk_file, concern=ACCENTED_CONCERN)
+    result = _run("check", "--file", str(risk_file), "--sha", FULL_SHA, "--concern", ACCENTED_CONCERN)
 
     assert written.returncode == 0, written.stderr
     assert _read_back(risk_file)["concern"] == ACCENTED_CONCERN

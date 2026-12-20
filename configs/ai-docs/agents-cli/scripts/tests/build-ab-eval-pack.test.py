@@ -3,20 +3,20 @@ implement runs of one spec - one top-down, one bottom-up - into
 blind X/Y folders for a fresh-context judge, plus a private
 key.json.
 
-Each test receives its own git repo under tmp_path with a base
-commit and one branch per mode, then runs the script in a
-subprocess whose environment is an explicit allowlist, so the
-caller's git config and credentials never reach it.
-
 Usage:
   ./run-tests.py <this file>
 """
 
+import io
 import json
+import os
+import runpy
 import shutil
 import subprocess
 import sys
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -46,7 +46,7 @@ def write_files_on_branch(repo, environment, branch, files_by_path):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
     run_git(repo, environment, "add", "-A")
-    run_git(repo, environment, "commit", "-q", "-m", f"work on {branch}")
+    run_git(repo, environment, "-c", "maintenance.auto=false", "commit", "-q", "-m", f"work on {branch}")
     run_git(repo, environment, "checkout", "-q", "main")
 
 
@@ -87,21 +87,33 @@ def spec_path(tmp_path):
     return path
 
 
-def run_pack(repo, environment, out_dir, spec_path, extra_args=DEFAULT_SEED_ARGS):
+def pack_args(repo, environment, out_dir, spec_path, extra_args):
     base = run_git(repo, environment, "rev-parse", "main")
+    return [
+        "--repo", str(repo),
+        "--base", base,
+        "--top-down", TOP_DOWN_BRANCH,
+        "--bottom-up", BOTTOM_UP_BRANCH,
+        "--spec", str(spec_path),
+        "--out", str(out_dir),
+        *extra_args,
+    ]
+
+
+def run_pack(repo, environment, out_dir, spec_path, extra_args=DEFAULT_SEED_ARGS):
     return subprocess.run(
-        [
-            sys.executable, str(SCRIPT),
-            "--repo", str(repo),
-            "--base", base,
-            "--top-down", TOP_DOWN_BRANCH,
-            "--bottom-up", BOTTOM_UP_BRANCH,
-            "--spec", str(spec_path),
-            "--out", str(out_dir),
-            *extra_args,
-        ],
+        [sys.executable, str(SCRIPT), *pack_args(repo, environment, out_dir, spec_path, extra_args)],
         env=environment, capture_output=True, text=True,
     )
+
+
+def run_pack_in_process(repo, environment, out_dir, spec_path, extra_args=DEFAULT_SEED_ARGS):
+    args = pack_args(repo, environment, out_dir, spec_path, extra_args)
+    main = runpy.run_path(str(SCRIPT))["main"]
+    stdout, stderr = io.StringIO(), io.StringIO()
+    with patch.dict(os.environ, environment, clear=True), redirect_stdout(stdout), redirect_stderr(stderr):
+        returncode = main(args)
+    return subprocess.CompletedProcess(args, returncode, stdout.getvalue(), stderr.getvalue())
 
 
 def read_key(out_dir):
@@ -184,8 +196,8 @@ class TestBlindPacking:
 class TestSeededLabels:
     def test_repeats_the_same_label_assignment_for_the_same_seed(
             self, repo, environment, tmp_path, spec_path):
-        run_pack(repo, environment, tmp_path / "first", spec_path, extra_args=("--seed", "11"))
-        run_pack(repo, environment, tmp_path / "second", spec_path, extra_args=("--seed", "11"))
+        run_pack_in_process(repo, environment, tmp_path / "first", spec_path, extra_args=("--seed", "11"))
+        run_pack_in_process(repo, environment, tmp_path / "second", spec_path, extra_args=("--seed", "11"))
 
         first_key = read_key(tmp_path / "first")
         second_key = read_key(tmp_path / "second")
@@ -197,7 +209,7 @@ class TestSeededLabels:
         top_down_labels = set()
         for seed in range(8):
             out_dir = tmp_path / f"pack-{seed}"
-            run_pack(repo, environment, out_dir, spec_path, extra_args=("--seed", str(seed)))
+            run_pack_in_process(repo, environment, out_dir, spec_path, extra_args=("--seed", str(seed)))
             top_down_labels.add(find_label_for_mode(read_key(out_dir), "top-down"))
 
         assert top_down_labels == {"X", "Y"}
@@ -457,14 +469,24 @@ def run_pack_with_answer_key(repo, environment, spec_path):
     return build_pack
 
 
+@pytest.fixture
+def run_pack_with_answer_key_in_process(repo, environment, spec_path):
+    def build_pack(out_dir, answer_key):
+        return run_pack_in_process(repo, environment, out_dir, spec_path, extra_args=(
+            *DEFAULT_SEED_ARGS, "--answer-key", str(answer_key),
+        ))
+
+    return build_pack
+
+
 class TestAnswerKeyRefusals:
     @pytest.mark.parametrize(("key_text", "offending_question"), MALFORMED_KEYS.values(), ids=MALFORMED_KEYS.keys())
     def test_refuses_a_malformed_key_naming_the_offending_question_and_writes_no_questions_file(
-            self, tmp_path, run_pack_with_answer_key, key_text, offending_question):
+            self, tmp_path, run_pack_with_answer_key_in_process, key_text, offending_question):
         answer_key = write_answer_key(tmp_path / "answer-key.md", key_text)
         out_dir = tmp_path / "pack"
 
-        result = run_pack_with_answer_key(out_dir, answer_key)
+        result = run_pack_with_answer_key_in_process(out_dir, answer_key)
 
         assert result.returncode == 1
         assert offending_question in result.stderr
