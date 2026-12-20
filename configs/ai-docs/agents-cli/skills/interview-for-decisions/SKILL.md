@@ -35,6 +35,8 @@ Number each question. Group open decisions whose prerequisites are settled up to
 
 Put the recommended option first and explain why its trade-offs fit the objective. Follow AGENTS.md's question-tool rules and keep free-text answers available for options the user wishes to challenge or add.
 
+When expanded Codex terminal questions capture scrolling and these shortcuts are displayed, tell the user once with the first question: `Shift+Right for chat scrollback, Shift+Left to return`. Leave the picker collapsed if the user closes it to read.
+
 Fall back to free-text chat only when a question cannot be shaped into options.
 
 Recompute the frontier after each batch so dependent questions use the answers just given.
