@@ -20,7 +20,7 @@ Use the delivery's plan and report. Skip implement's task execution, gates and p
 
    - If the deploy failed or is unfinished, record the run or user-reported outcome and keep the affected checks open. Go to the decision below.
 
-     Add a dated line, `NOT PROVEN: post-deploy check - Actual Evidence Score unassessed - deploy failed|not finished`.
+     Add a dated line, `NOT PROVEN: post-deploy check - actual <N>/7 or unassessed, required <M>/7 - deploy failed|not finished`. Use only an independently assessed score supported by surviving current evidence.
 
 3. Once the relevant deploy succeeds and prerequisites are met, run the pending AI-owned checks that can be performed read-only.
 
@@ -30,7 +30,7 @@ Use the delivery's plan and report. Skip implement's task execution, gates and p
 
    - Record the deployed commit and environment. Update the local report with each result and evidence link.
 
-   - Pass the evidence and planned item to `proof-review`. Record its independent Actual Evidence Score, or `unassessed` if unavailable. Record the Required Score and keep shortfalls `NOT PROVEN`. Keep unrun checks open with their reasons.
+   - Pass the evidence and planned item to `proof-review`. Record its independent Actual Evidence Score, or `unassessed` if unavailable. Record the Required Score (7/7 for mandatory production verification) and keep shortfalls `NOT PROVEN`. Keep unrun checks open with their reasons.
 
 ## Wait for the user's decision
 

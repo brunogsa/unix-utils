@@ -13,7 +13,7 @@ Rate the branch's risk tier once with the `rate-change-risk` skill, over the who
 
 - Before dispatch, add a prod check for High or for Medium with `Prod check after deploy: yes`.
 
-  - Enter the concrete prod read-back in its criterion's `Proofs` tree as an `After deploy: ` item. Name AI as owner and "once deploy succeeds" as timing, with Planned Evidence Score 7/7, method and catalog Required Score.
+  - Enter the concrete prod read-back in its criterion's `Proofs` tree as an `After deploy: ` item. Name AI as owner and "once deploy succeeds" as timing, with Planned Evidence Score 7/7 and method. Keep the catalog's pre-merge minimum as Required Score. Production verification independently requires an actual score of 7/7 on these tiers.
 
   - Reuse equivalent rows and keep the agreed pre-merge proof.
 
@@ -25,7 +25,7 @@ Rate the branch's risk tier once with the `rate-change-risk` skill, over the who
 
 - Carry each after-deploy row into the delivery report as `PENDING AFTER DEPLOY` and use the [shared PR evidence format](../../pr-proof-section/SKILL.md) for the PR.
 
-  - Name the item, planned and required scores, owner and timing. Also list human-owned rows in the report's Attention section.
+  - Name the item, required score (7/7 for mandatory production verification), owner and timing. Omit scores for unscored human actions. Also list human-owned rows in the report's Attention section.
 
 - §8.2's `/quality-gate` invocation and §8.4's PR step pass the same file by the same flag.
   - Why: the PR step after fix commits runs `check` with the new SHA, so the rating is redone when the head or evidence basis changes.
