@@ -18,7 +18,7 @@ A link into an added step is a **solid** edge - the green node already says it i
 
 Don't dash it: dashed means "exists today, goes away", the opposite message.
 
-- **Show a small visible legend for nonstandard markers.** Use a rendered `subgraph "Legend"` or a compact legend beside the diagram, with one swatch per custom marker used. A `%%` comment is invisible to readers.
+- **Show a small visible legend for nonstandard markers.** Use a rendered `subgraph "Legend"` or compact adjacent legend, with one swatch per custom marker. `%%` comments are invisible to readers.
   - Readers need to decode custom colors, borders and other markers without opening the Mermaid source. Standard diagram symbols need no legend.
 
 - **Don't invent markers the legend doesn't define.** Show "this should go away" with the removed marker, not a new color.

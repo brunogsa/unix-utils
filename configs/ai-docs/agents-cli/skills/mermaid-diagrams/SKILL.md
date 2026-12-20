@@ -7,7 +7,7 @@ description: "Best practices for writing Mermaid diagrams. Use when writing, rev
 
 ## Validate before paste - non-negotiable
 
-Run every diagram through `mmdc` before sharing it. A syntax error can leave readers with raw source.
+Run every diagram through `mmdc` before sharing. Syntax errors can expose raw source.
 
 ```bash
 # Use the session scratchpad.
