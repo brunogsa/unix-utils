@@ -16,6 +16,11 @@ N/A - fixture for the projection check.
 
 ## Technical Approach & High Level Architecture
 
+```mermaid
+flowchart LR
+    Widgets[(Widgets table)] --> Export[CSV exporter] --> Response[HTTP response]
+```
+
 Stream a CSV from the widgets table.
 
 ## Threat Model
@@ -25,6 +30,12 @@ Stream a CSV from the widgets table.
 N/A - export is read-only, reuses the existing export permission.
 
 ## General Flow
+
+```mermaid
+sequenceDiagram
+    Operator->>Server: Request export
+    Server-->>Operator: Stream CSV
+```
 
 Operator clicks export -> server streams CSV.
 
