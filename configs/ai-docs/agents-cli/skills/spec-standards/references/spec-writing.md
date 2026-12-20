@@ -64,7 +64,9 @@ Every section keeps its heading even when it doesn't apply - write `N/A - <reaso
 - Context Diagram: for a trivial or no-flow change (one-line config, copy tweak).
 - User Stories: when no distinct user role applies, bare `N/A` with no reason clause needed.
 
-Follow the `mermaid-diagrams` skill for the Context Diagram's conventions - lead with a C4L1 context diagram (plus sequence diagrams when a flow needs them), from the perspective of the users in the User Stories and Acceptance Criteria. A validated picture is the fastest way for the reviewer to grasp the system boundary; add prose only for what it can't show. Show the current behavior and intended user-visible change when both matter. Use separate diagrams if combining them obscures the difference. Follow the shared explanatory section limits and use compact visible legends for custom markers.
+Follow `mermaid-diagrams` and lead with a C4L1 context diagram from the perspective of the users in the User Stories and Acceptance Criteria. Add sequence diagrams when a flow needs them. Use compact, visible legends for custom markers.
+
+Show both current behavior and the intended user-visible change when both matter. Use separate diagrams if combining them obscures the difference. A validated diagram helps reviewers see the system boundary quickly. Reserve prose for what the diagram cannot show and follow the shared explanatory section limits.
 
 ## Functional Decisions log
 

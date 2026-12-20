@@ -2,25 +2,19 @@
 
 Read before human review. Specs are optional.
 
-## The two buckets
+## Who checks what
 
-**Deterministic** - a script or renderer returns the verdict.
+**Deterministic checks** run in scripts or renderers.
 
 - Members: `scripts/check-mermaid-renders.py`, the density checks, `check-hard-wrap.py`, `scripts/check-sections.py`, `scripts/check-test-distribution.py`.
   - `/read-plan-tasks validate-prs`, `/read-plan-tasks validate-tasks`, `/read-plan-tasks validate-projection`, `scripts/check-files-union.py`, `check-ac-task-consistency.py`, `check-ac-references.py`.
   - With a spec: `check-ac-coverage.py`, `check-coverage-checklists.py`, `check-ac-references.py` on the spec.
 
-- Run all with `scripts/check-deterministic-gates.py <plan> [<spec>]`; no spec `SKIP`s the spec-taking gates.
-  - `--spec-only <spec>` runs only the spec gates, `SKIP`ping the rest.
+- Run `scripts/check-deterministic-gates.py <plan> [<spec>]` or `--spec-only <spec>`. Gates without their document report `SKIP`.
 
-- Dispatch the mermaid fixer at its agent file's pinned model - never name one here.
-  - Why: `check-subagent-dispatch-policy.py` hard-denies an override, so no caller can follow a named model.
+- Let the Mermaid fixer use its pinned model. `check-subagent-dispatch-policy.py` rejects overrides.
 
-**Judged** - the *routed judge* decides.
-
-Route each check to the reviewer for the document it blocks. Use `spec-reviewer` for specs and `plan-reviewer` for plans.
-
-The plan reviewer judges test design, task decomposition, and criterion tracing.
+**Judged checks** go to the blocked document's reviewer. Use `spec-reviewer` for specs and `plan-reviewer` for plans. The latter judges test design, task decomposition, and criterion tracing.
 
 - Members: the qualitative pass, the semantic half of "every criterion has a test", "how would this break?", and the two toggled checks.
 - Toggled checks: read `references/self-review-toggle-checks.md` only when that toggle is on.
