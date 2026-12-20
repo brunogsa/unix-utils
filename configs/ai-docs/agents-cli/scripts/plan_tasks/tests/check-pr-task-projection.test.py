@@ -33,7 +33,7 @@ def _patch_plan_section(monkeypatch):
     native_run = subprocess.run
 
     def run(*args, **kwargs):
-        command = args[0] if len(args) == 1 else None
+        command = args[0] if len(args) == 1 else ()
         can_run_section_reader_in_process = (
             isinstance(command, list)
             and len(command) == 4
