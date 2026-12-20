@@ -62,6 +62,29 @@ def scan_for_marker(directory, marker):
     return any(marker in path.read_text(errors="replace") for path in directory.rglob("*") if path.is_file())
 
 
+def test_detects_a_marker_in_a_surviving_file_when_the_first_scanned_file_disappears(tmp_path, monkeypatch):
+    marker = "RAW-SECRET-MARKER-do-not-leak"
+    (tmp_path / "first-cache").write_text(marker)
+    (tmp_path / "second-cache").write_text(marker)
+    read_text = Path.read_text
+    disappeared = False
+
+    def read_after_disappearance(path, *args, **kwargs):
+        nonlocal disappeared
+        if not disappeared:
+            path.unlink()
+            disappeared = True
+        return read_text(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", read_after_disappearance)
+    try:
+        found = scan_for_marker(tmp_path, marker)
+    except FileNotFoundError as error:
+        raise AssertionError("The credential scan must continue after a file disappears") from error
+
+    assert (disappeared, found) == (True, True)
+
+
 class TestTierHappy:
     def test_reads_subscription_type_from_the_credentials_file_when_one_exists(self, home):
         (home / "credentials.json").write_text('{"subscriptionType":"enterprise"}')
