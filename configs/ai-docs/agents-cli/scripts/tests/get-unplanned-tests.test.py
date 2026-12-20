@@ -47,9 +47,14 @@ PLAN_BODY = """# Plan
 - `tests/csv-export.test.ts`
   - `it("handles a trailing newline"); // T2`
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
-- The tests above (step 4 of 7): the importer and exporter run on a file.
+- Test output from the importer and exporter.
+  - **Planned Evidence Score** - 4/7. Run the importer and exporter on a file.
+  - **Required Score for category 'Harness, skills & docs'** - 2/7.
+
+</details>
 
 # Appendix
 
@@ -375,9 +380,14 @@ class TestUnplannedTests:
 - `tests/gate.test.ts`
   - `it("should name the gate from the adding commit's trailer"); // T1`
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
-- The test above (step 4 of 7): the tool runs on a repo.
+- Test output from the tool running on a repository.
+  - **Planned Evidence Score** - 4/7. Run the tool on a repository.
+  - **Required Score for category 'Harness, skills & docs'** - 2/7.
+
+</details>
 
 # Appendix
 

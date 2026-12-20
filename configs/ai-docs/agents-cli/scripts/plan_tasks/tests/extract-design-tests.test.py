@@ -18,7 +18,12 @@ SCENARIO = """\
 
 </details>
 """
-PROOFS = "**Proofs**\n\n- The tests above (step 4 of 7): the use case is called directly.\n"
+PROOFS = (
+    "<details>\n<summary>Proofs</summary>\n\n"
+    "- Test output from the use case.\n"
+    "  - **Planned Evidence Score** - 4/7. Call the use case directly.\n"
+    "  - **Required Score for category 'Harness, skills & docs'** - 2/7.\n\n</details>\n"
+)
 
 PERSIST_TITLE = "should persist the agreement when the payload validates"
 DLQ_TITLE = "should DLQ the message when the downstream returns 5xx"

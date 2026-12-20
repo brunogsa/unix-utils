@@ -26,9 +26,14 @@ CRITERIA = """\
   - `it("should reject a missing path"); // T2`
   - `it("should reject an empty path"); // T1`
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
-- The tests above (step 4 of 7): the checker is run on a path.
+- Test output from the path checker.
+  - **Planned Evidence Score** - 4/7. Run the checker on a path.
+  - **Required Score for category 'Harness, skills & docs'** - 2/7.
+
+</details>
 """
 
 TASKS = """\

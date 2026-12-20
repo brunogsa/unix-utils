@@ -45,7 +45,10 @@ def test_should_check_criterion_coverage_on_a_plan_alone_with_the_coverage_comma
         "### DTAC-1: The gate runs in the pipeline\n"
         "<details>\n<summary>Scenario</summary>\n\n"
         "- **Given** a plan\n- **When** the gate runs\n- **Then** it answers\n\n</details>\n\n"
-        "**Proofs**\n\n- The gate run (step 4 of 7): the checker is run on a plan.\n"
+        "<details>\n<summary>Proofs</summary>\n\n"
+        "- Test output from the gate.\n"
+        "  - **Planned Evidence Score** - 4/7. Run the checker on a plan.\n"
+        "  - **Required Score for category 'Harness, skills & docs'** - 2/7.\n\n</details>\n"
     )
     result = subprocess.run([COVERAGE, "coverage", uncovered_plan], capture_output=True, text=True)
     assert result.returncode == 1

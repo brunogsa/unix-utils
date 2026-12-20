@@ -23,9 +23,17 @@ SCENARIO = """\
 """
 
 
-def entry(heading, tests="", proofs="- The test above (step 4 of 7): the checker is run on a path."):
+def entry(
+    heading,
+    tests="",
+    proofs=(
+        "- Test output from the path checker.\n"
+        "  - **Planned Evidence Score** - 4/7. Run the checker on a path.\n"
+        "  - **Required Score for category 'Harness, skills & docs'** - 2/7."
+    ),
+):
     tests_block = f"**Automated tests**\n\n{tests}\n\n" if tests else ""
-    return f"### {heading}\n{SCENARIO}\n{tests_block}**Proofs**\n\n{proofs}\n"
+    return f"### {heading}\n{SCENARIO}\n{tests_block}<details>\n<summary>Proofs</summary>\n\n{proofs}\n\n</details>\n"
 
 
 def tree(title, file="scripts/tests/check-thing.test.py"):
@@ -36,7 +44,9 @@ ENTRY_AC1 = entry("UTAC-1: The checker accepts a valid path", tree("should accep
 ENTRY_AC2 = entry("UTAC-2: The checker rejects a missing path", tree("should reject a missing path"))
 ENTRY_AC2_NO_TESTS = entry("UTAC-2: The checker rejects a missing path")
 REVIEW_CHECK_PROOF = (
-    "- Review check (step 3 of 7): does the reminder text tell the operator to retry?\n"
+    "- Review check: reminder text that tells the operator to retry.\n"
+    "  - **Planned Evidence Score** - 3/7. Walk through the operator's reminder.\n"
+    "  - **Required Score for category 'Harness, skills & docs'** - 2/7.\n"
     "  - Is the retry named?\n"
     "  - **Answer**: pending"
 )
@@ -272,7 +282,12 @@ def test_reports_missing_spec_criteria_when_the_plan_has_no_criteria(tmp_path, r
 
 
 def test_reports_coverage_and_review_check_problems_in_separate_groups(tmp_path, run_checker):
-    incomplete = "- Review check (step 3 of 7): check the diagnostic.\n  - Is the missing path named?"
+    incomplete = (
+        "- Review check: diagnostic naming the missing path.\n"
+        "  - **Planned Evidence Score** - 3/7. Walk through the diagnostic.\n"
+        "  - **Required Score for category 'Harness, skills & docs'** - 2/7.\n"
+        "  - Is the missing path named?"
+    )
     delivery = ENTRY_DTAC1_NO_TESTS
     review = entry("DTAC-2: A reader confirms the diagnostic", proofs=incomplete)
     plan_path, spec_path = write_pair(tmp_path, plan(delivery, review, ENTRY_AC2), spec(SPEC_AC1))
@@ -332,7 +347,12 @@ def test_it_fails_naming_a_delivery_criterion_with_no_test_leaf_and_no_review_ch
     ids=["no-named-question", "no-answer-slot"],
 )
 def test_it_fails_naming_an_incomplete_review_check(tmp_path, run_checker, proof_leaf, diagnostic):
-    proofs = f"- Review check (step 3 of 7): does the reminder text tell the operator to retry?\n  - {proof_leaf}"
+    proofs = (
+        "- Review check: reminder text that tells the operator to retry.\n"
+        "  - **Planned Evidence Score** - 3/7. Walk through the operator's reminder.\n"
+        "  - **Required Score for category 'Harness, skills & docs'** - 2/7.\n"
+        f"  - {proof_leaf}"
+    )
     result = check_plan_alone(
         tmp_path, run_checker, plan(entry("DTAC-1: The gate runs in the pipeline", tree("should run"), proofs))
     )

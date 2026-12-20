@@ -364,10 +364,10 @@ def test_should_reject_a_spec_with_the_proofs_section_before_the_scenario(run_ga
 
 
 def test_should_fail_naming_the_criterion_when_its_scenario_is_not_collapsed(run_gate):
-    result = run_gate(spec_doc(criterion("UTAC-4", missing="Scenario details"), criterion("UTAC-5")))
+    result = run_gate(spec_doc(criterion(user_criterion_id(4), missing="Scenario details"), criterion(user_criterion_id(5))))
 
-    assert_fails_naming(result, "UTAC-4", "scenario is not collapsed")
-    assert "UTAC-5" not in result.stdout
+    assert_fails_naming(result, user_criterion_id(4), "scenario is not collapsed")
+    assert user_criterion_id(5) not in result.stdout
 
 
 def test_reports_the_document_path_and_heading_line_for_each_malformed_criterion_before_a_valid_one(run_gate):

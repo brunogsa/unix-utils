@@ -40,7 +40,12 @@ SCENARIO = """\
 </details>
 """
 
-PROOFS = "**Proofs**\n\n- The tests above (step 4 of 7): the gate is run on a plan.\n"
+PROOFS = (
+    "<details>\n<summary>Proofs</summary>\n\n"
+    "- Test output from the gate.\n"
+    "  - **Planned Evidence Score** - 4/7. Run the gate on a plan.\n"
+    "  - **Required Score for category 'Harness, skills & docs'** - 2/7.\n\n</details>\n"
+)
 
 
 def criterion(heading, *leaves, file="scripts/tests/gate.test.py"):
@@ -64,10 +69,13 @@ def review_criterion(heading, tag):
     """A prose criterion proven only by a review check that
     holds a named question and an answer slot."""
     return (
-        f"### {heading}\n{SCENARIO}\n**Automated tests**\n\n- None: prose.\n\n**Proofs**\n\n"
-        f'- Review check "wording" ({tag}), on `skill.md` (step 2 of 7): only a reader can judge prose.\n'
+        f"### {heading}\n{SCENARIO}\n**Automated tests**\n\n- None: prose.\n\n"
+        "<details>\n<summary>Proofs</summary>\n\n"
+        f'- Review check "wording" ({tag}), on `skill.md`.\n'
+        "  - **Planned Evidence Score** - 2/7. Have a reader judge the prose.\n"
+        "  - **Required Score for category 'Harness, skills & docs'** - 2/7.\n"
         "  - Does the skill read plainly?\n"
-        "  - **Answer**: pending\n\n"
+        "  - **Answer**: pending\n\n</details>\n\n"
     )
 
 

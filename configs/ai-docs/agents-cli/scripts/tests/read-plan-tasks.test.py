@@ -181,9 +181,14 @@ NEW_SHAPE_PLAN = """\
 - `scripts/tests/export.test.py`
   - `it("writes one issue per plan PR"); // T1`
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
-- The test above (step 4 of 7): the export runs on a plan.
+- Test output from the plan exporter.
+  - **Planned Evidence Score** - 4/7. Run the exporter on a plan.
+  - **Required Score for category 'Harness, skills & docs'** - 2/7.
+
+</details>
 
 ## PR Breakdown
 

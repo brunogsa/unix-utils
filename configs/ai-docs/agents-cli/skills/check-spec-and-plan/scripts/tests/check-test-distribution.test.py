@@ -30,7 +30,12 @@ ENTRY_HEAD = """\
 **Automated tests**
 
 """
-ENTRY_TAIL = "\n\n**Proofs**\n\n- The tests above (step 4 of 7): the checker is run on a plan.\n"
+ENTRY_TAIL = (
+    "\n\n<details>\n<summary>Proofs</summary>\n\n"
+    "- Test output from the plan checker.\n"
+    "  - **Planned Evidence Score** - 4/7. Run the checker on a plan.\n"
+    "  - **Required Score for category 'Harness, skills & docs'** - 2/7.\n\n</details>\n"
+)
 
 
 def leaf(title, tag):
