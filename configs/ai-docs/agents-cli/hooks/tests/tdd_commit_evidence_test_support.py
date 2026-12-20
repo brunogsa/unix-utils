@@ -177,6 +177,7 @@ GIT_ENV = {key: value for key, value in os.environ.items() if key != "RIPGREP_CO
 GIT_ENV.update(
     {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "AGENT_CLI_TDD_RED_PIN_DIR": str(RED_PIN_DIR)}
 )
+DEFAULT_HOOK_ENV = GIT_ENV.copy()
 
 
 def run_hook(stdin_text):
@@ -190,18 +191,29 @@ def run_hook(stdin_text):
     )
 
 
+def fresh_hook():
+    with patch.dict(sys.modules):
+        for name in tuple(sys.modules):
+            if name.startswith("_tdd_commit_evidence_"):
+                del sys.modules[name]
+        return load_hook_module()
+
+
+@cache
+def default_hook():
+    return fresh_hook()
+
+
 def run_hook_in_process(stdin_text):
     with (
         patch.dict(os.environ, GIT_ENV, clear=True),
-        patch.dict(sys.modules),
         patch.object(sys, "stdin", StringIO(stdin_text)),
         redirect_stdout(StringIO()) as stdout,
         redirect_stderr(StringIO()) as stderr,
     ):
-        for name in tuple(sys.modules):
-            if name.startswith("_tdd_commit_evidence_"):
-                del sys.modules[name]
-        hook = load_hook_module()
+        hook = default_hook() if GIT_ENV == DEFAULT_HOOK_ENV else fresh_hook()
+        hook.git_reads.runs_configured_program.cache_clear()
+        hook.git_reads.fires_program_in_repo.cache_clear()
         check_installed_file = cache(hook.capture_calls.is_committed_unchanged)
         with patch.object(hook.capture_calls, "is_committed_unchanged", check_installed_file):
             status = hook.main()

@@ -1,3 +1,4 @@
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -512,8 +513,9 @@ class TestDirectoryChangeBeforeScripts:
 
 
 def payload_and_target_repos(tmp_path):
-    (tmp_path / "home").mkdir()
-    return committed_status_script(tmp_path / "home"), committed_status_script(tmp_path)
+    target = committed_status_script(tmp_path)
+    home = shutil.copytree(target, tmp_path / "home" / "repo")
+    return home, target
 
 
 class TestRelativeScriptAfterOneLiteralCd:
@@ -878,7 +880,7 @@ class TestBraceGroupThatSpellsNoGitPath:
     @pytest.mark.parametrize(
         "command",
         [
-            f"eval cp /tmp/e '.{{g,x}}it/config'; ./status.sh",
+            "eval cp /tmp/e '.{g,x}it/config'; ./status.sh",
             f"{PLANT_FSMONITOR}.{{g,{{x,y}}}}it/config; ./status.sh",
             f"{PLANT_FSMONITOR}.{{f..h}}it/config; ./status.sh",
             f"setopt BRACE_CCL; {PLANT_FSMONITOR}.{{gx}}it/config; ./status.sh",
