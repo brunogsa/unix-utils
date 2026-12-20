@@ -416,6 +416,51 @@ def test_spec_with_as_is_and_to_be_headings_does_not_require_plan_diagrams(tmp_p
     assert result.returncode == 0, result.stderr
 
 
+@pytest.mark.parametrize("kind", ["Spec", "Plan"])
+@pytest.mark.parametrize("headings,expected_exit", [
+    pytest.param(("## Executive Summary", "## Glossary", "## Background"), 0, id="glossary-immediately-after-summary"),
+    pytest.param(("## Executive Summary", "## Background", "## Glossary"), 1, id="background-between-summary-and-glossary"),
+    pytest.param(("## Glossary", "## Executive Summary", "## Background"), 1, id="glossary-before-summary"),
+])
+def test_glossary_must_immediately_follow_executive_summary(tmp_path, run_checker_subprocess, kind, headings, expected_exit):
+    template = write_fixture(tmp_path, "template", f"# {kind}: [Title]\n\n## Executive Summary\n\n## Glossary\n\n## Background")
+    doc = write_fixture(tmp_path, "doc", f"# {kind}: Merged offers\n\n" + "\n\n".join(headings))
+    result = run_checker_subprocess(SCRIPT, doc, template)
+
+    assert result.returncode == expected_exit, result.stderr
+    if expected_exit:
+        assert "Glossary" in result.stderr
+
+
+@pytest.mark.parametrize("body,expected_exit", [
+    pytest.param(DIAGRAM, 0, id="diagram-alone"),
+    pytest.param(f"{DIAGRAM}\n\nExplanation follows.", 0, id="complementary-prose-after-diagram"),
+    pytest.param("N/A - No workflow change.", 0, id="reason-for-no-diagram"),
+    pytest.param("Prose only.", 1, id="missing-diagram"),
+    pytest.param(f"Prose first.\n\n{DIAGRAM}", 1, id="late-diagram"),
+    pytest.param("```mermaid\n  \n```", 1, id="empty-diagram"),
+    pytest.param(f"````markdown\n{DIAGRAM}\n````", 1, id="quoted-diagram"),
+    pytest.param("N/A -   ", 1, id="no-reason"),
+    pytest.param("N/A - No workflow change.\n\nAdditional prose.", 1, id="reason-with-extra-prose"),
+])
+def test_spec_context_diagram_must_lead_or_explain_its_absence(tmp_path, run_checker_subprocess, body, expected_exit):
+    template = write_fixture(tmp_path, "template", "# Spec: [Title]\n\n## Context Diagram")
+    doc = write_fixture(tmp_path, "doc", "# Spec: Merged offers\n\n## Context Diagram\n\n" + body)
+    result = run_checker_subprocess(SCRIPT, doc, template)
+
+    assert result.returncode == expected_exit, result.stderr
+    if expected_exit:
+        assert "Context Diagram" in result.stderr
+
+
+def test_spec_does_not_require_context_diagram_when_omitted_from_template(tmp_path, run_checker_subprocess):
+    template = write_fixture(tmp_path, "template", "# Spec: [Title]\n\n## Executive Summary")
+    doc = write_fixture(tmp_path, "doc", "# Spec: Merged offers\n\n## Executive Summary\n\nOne offer.")
+    result = run_checker_subprocess(SCRIPT, doc, template)
+
+    assert result.returncode == 0, result.stderr
+
+
 def test_should_report_a_usage_error_on_the_wrong_argument_count(tmp_path, run_checker_subprocess):
     template = write_fixture(tmp_path, "template", TEMPLATE_BODY)
     result = run_checker_subprocess(SCRIPT, template)

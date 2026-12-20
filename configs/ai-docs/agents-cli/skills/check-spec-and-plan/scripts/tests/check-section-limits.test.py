@@ -116,20 +116,22 @@ def test_should_not_end_a_sentence_at_e_g_i_e_a_decimal_such_as_1_5_or_a_file_na
     assert "sentences per paragraph 2, 1, 1, 1" in result.stdout
 
 
-def test_should_not_count_the_prod_check_after_deploy_line_as_an_executive_summary_paragraph_or_sentence(tmp_path):
+@pytest.mark.parametrize("kind", ["Spec", "Plan"])
+def test_should_not_count_the_prod_check_after_deploy_line_as_an_executive_summary_paragraph_or_sentence(tmp_path, kind):
     prod_check = "Prod check after deploy: yes. Verify the merged offer in production. Check the sync log. Watch the alert."
-    result = run_gate(tmp_path, spec_doc("Executive Summary", *FOUR_PARAGRAPHS, prod_check))
+    result = run_gate(tmp_path, f"# {kind}: Merged offers\n\n" + section("Executive Summary", *FOUR_PARAGRAPHS, prod_check))
 
     assert result.returncode == 0
     assert "Executive Summary: 4 paragraphs, sentences per paragraph 1, 1, 1, 1" in result.stdout
 
 
-def test_should_still_fail_5_real_paragraphs_when_the_prod_check_after_deploy_line_follows(tmp_path):
+@pytest.mark.parametrize("kind", ["Spec", "Plan"])
+def test_should_still_fail_5_real_paragraphs_when_the_prod_check_after_deploy_line_follows(tmp_path, kind):
     paragraphs = tuple(f"Paragraph {number} names one offer." for number in range(1, 6))
-    result = run_gate(tmp_path, spec_doc("Executive Summary", *paragraphs, "Prod check after deploy: no"))
+    result = run_gate(tmp_path, f"# {kind}: Merged offers\n\n" + section("Executive Summary", *paragraphs, "Prod check after deploy: no"))
 
     assert result.returncode == 1
-    assert "Executive Summary: 5 paragraphs, must be exactly 4" in result.stdout
+    assert "Executive Summary: 5 paragraphs, at most 4 allowed" in result.stdout
 
 
 def test_should_read_the_document_kind_after_a_leading_frontmatter_block_of_comments_and_budgets(tmp_path):
@@ -193,15 +195,60 @@ def test_accepts_a_goal_with_four_sentences_and_a_leading_abbreviation(tmp_path)
 # Failure cases
 
 
-@pytest.mark.parametrize("paragraph_count", [3, 5])
-def test_should_fail_an_executive_summary_that_does_not_hold_exactly_4_paragraphs_printing_the_count(
-    tmp_path, paragraph_count
-):
-    paragraphs = tuple(f"Paragraph {number} names one offer." for number in range(1, paragraph_count + 1))
-    result = run_gate(tmp_path, spec_doc("Executive Summary", *paragraphs))
+SHARED_PROSE_SECTIONS = (
+    ("Spec", "Executive Summary"),
+    ("Plan", "Executive Summary"),
+    ("Spec", "Background and Context"),
+    ("Spec", "Context Diagram"),
+)
 
-    assert result.returncode == 1
-    assert f"Executive Summary: {paragraph_count} paragraphs, must be exactly 4" in result.stdout
+
+@pytest.mark.parametrize("kind,name", SHARED_PROSE_SECTIONS)
+@pytest.mark.parametrize("paragraph_count", [1, 3, 4])
+def test_accepts_up_to_four_short_paragraphs_in_each_explanatory_section(
+    tmp_path, kind, name, paragraph_count
+):
+    paragraphs = tuple(sentences(4) for _ in range(paragraph_count))
+    result = run_gate(tmp_path, f"# {kind}: Merged offers\n\n" + section(name, *paragraphs))
+
+    assert result.returncode == 0, result.stdout
+    assert f"{name}: {paragraph_count} paragraphs" in result.stdout
+
+
+@pytest.mark.parametrize("kind,name", SHARED_PROSE_SECTIONS)
+def test_rejects_a_fifth_paragraph_in_each_explanatory_section(tmp_path, kind, name):
+    result = run_gate(tmp_path, f"# {kind}: Merged offers\n\n" + section(name, *FOUR_PARAGRAPHS, "One more offer."))
+
+    assert result.returncode == 1, result.stdout
+    assert f"{name}: 5 paragraphs, at most 4 allowed" in result.stdout
+
+
+@pytest.mark.parametrize("kind,name", SHARED_PROSE_SECTIONS)
+def test_rejects_a_fifth_sentence_in_one_explanatory_paragraph(tmp_path, kind, name):
+    result = run_gate(tmp_path, f"# {kind}: Merged offers\n\n" + section(name, sentences(5)))
+
+    assert result.returncode == 1, result.stdout
+    assert f"{name}: 5 sentences in one entry, at most 4 allowed" in result.stdout
+
+
+@pytest.mark.parametrize("kind,name", SHARED_PROSE_SECTIONS)
+def test_excludes_diagrams_code_tables_and_links_from_explanatory_paragraph_counts(tmp_path, kind, name):
+    diagram = "```mermaid\nflowchart TD\n    Input --> Validation\n```"
+    code = "```markdown\n## Background and Context\n" + sentences(5) + "\n```"
+    table = "| Option | Meaning |\n|---|---|\n| Merge | " + sentences(5) + " |"
+    blocks = (diagram, *FOUR_PARAGRAPHS, code, table, "[Task 1]: #merge-offers")
+    result = run_gate(tmp_path, f"# {kind}: Merged offers\n\n" + section(name, *blocks))
+
+    assert result.returncode == 0, result.stdout
+    assert f"{name}: 4 paragraphs, sentences per paragraph 1, 1, 1, 1" in result.stdout.splitlines()
+
+
+def test_accepts_a_context_diagram_without_explanatory_paragraphs(tmp_path):
+    diagram = "```mermaid\nflowchart TD\n    Input --> Validation\n```"
+    result = run_gate(tmp_path, "# Spec: Merged offers\n\n" + section("Context Diagram", diagram))
+
+    assert result.returncode == 0, result.stdout
+    assert "Context Diagram: 0 paragraphs" in result.stdout
 
 
 @pytest.mark.parametrize(
