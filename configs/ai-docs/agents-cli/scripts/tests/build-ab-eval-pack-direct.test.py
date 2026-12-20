@@ -180,7 +180,7 @@ def git(repo, *args, input_data=None):
 
 
 def seed_review_history(repo, commits):
-    git(repo, "init", "-q", "-b", "main")
+    git(repo, "init", "-q", "--template=", "-b", "main")
     stream = b""
     for index, (branch, subject, files) in enumerate(commits):
         message = subject.encode()

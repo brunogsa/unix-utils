@@ -6,7 +6,7 @@ import pytest
 def _private_process_environment(tmp_path):
     home = tmp_path / "home"
     home.mkdir()
-    environment = {"PATH": "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin", "HOME": str(home)}
+    environment = {"PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin", "HOME": str(home)}
     if "COVERAGE_PROCESS_CONFIG" in os.environ:
         environment["COVERAGE_PROCESS_CONFIG"] = os.environ["COVERAGE_PROCESS_CONFIG"]
     return environment

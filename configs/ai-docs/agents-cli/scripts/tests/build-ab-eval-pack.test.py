@@ -109,6 +109,34 @@ def run_pack_in_process(repo, environment, out_dir, spec_path, extra_args=DEFAUL
     return run_python_cli(SCRIPT, *args, env=environment)
 
 
+def shared_pack_inputs(tmp_path_factory, repo_template, name):
+    root = tmp_path_factory.mktemp(name)
+    repo = root / "repo"
+    shutil.copytree(repo_template, repo)
+    spec = root / "spec_widget-export.md"
+    spec.write_text(SPEC_TEXT)
+    return repo, ab_eval_test_support.private_git_environment(root), spec, root
+
+
+@pytest.fixture(scope="module")
+def default_pack(tmp_path_factory, repo_template):
+    repo, environment, spec, root = shared_pack_inputs(tmp_path_factory, repo_template, "default-pack")
+    out_dir = root / "pack"
+    result = run_pack(repo, environment, out_dir, spec)
+    assert result.returncode == 0, result.stderr
+    return out_dir, result.stdout
+
+
+@pytest.fixture(scope="module")
+def help_output(tmp_path_factory):
+    environment = ab_eval_test_support.private_git_environment(tmp_path_factory.mktemp("pack-help"))
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--help"], env=environment, capture_output=True, text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    return result.stdout
+
+
 def read_key(out_dir):
     key_path = out_dir / "key.json"
     assert key_path.is_file(), f"no key.json written under {out_dir}"
@@ -140,12 +168,8 @@ def write_usage_report(path, total, session_hours, compactions):
 
 class TestBlindPacking:
     def test_writes_each_runs_diff_into_the_label_the_private_key_names_for_its_mode(
-            self, repo, environment, tmp_path, spec_path):
-        out_dir = tmp_path / "pack"
-
-        result = run_pack(repo, environment, out_dir, spec_path)
-
-        assert result.returncode == 0, result.stderr
+            self, default_pack):
+        out_dir, _ = default_pack
         key = read_key(out_dir)
         top_down_label = find_label_for_mode(key, "top-down")
         bottom_up_label = find_label_for_mode(key, "bottom-up")
@@ -153,11 +177,8 @@ class TestBlindPacking:
         assert "bottom-up stream" in read_judge_file(out_dir, bottom_up_label, "diff.patch")
 
     def test_lists_only_the_test_files_each_run_added_or_changed(
-            self, repo, environment, tmp_path, spec_path):
-        out_dir = tmp_path / "pack"
-
-        run_pack(repo, environment, out_dir, spec_path)
-
+            self, default_pack):
+        out_dir, _ = default_pack
         key = read_key(out_dir)
         top_down_tests = read_judge_file(out_dir, find_label_for_mode(key, "top-down"), "tests.txt")
         bottom_up_tests = read_judge_file(out_dir, find_label_for_mode(key, "bottom-up"), "tests.txt")
@@ -165,22 +186,16 @@ class TestBlindPacking:
         assert bottom_up_tests.splitlines() == ["src/export.test.js"]
 
     def test_keeps_the_plan_file_and_its_tdd_mode_line_out_of_the_judge_folders(
-            self, repo, environment, tmp_path, spec_path):
-        out_dir = tmp_path / "pack"
-
-        run_pack(repo, environment, out_dir, spec_path)
-
+            self, default_pack):
+        out_dir, _ = default_pack
         for label in ("X", "Y"):
             diff_text = read_judge_file(out_dir, label, "diff.patch")
             assert "plan_widget-export.md" not in diff_text
             assert "tdd-mode" not in diff_text
 
     def test_copies_the_spec_beside_the_label_folders_for_the_judge(
-            self, repo, environment, tmp_path, spec_path):
-        out_dir = tmp_path / "pack"
-
-        run_pack(repo, environment, out_dir, spec_path)
-
+            self, default_pack):
+        out_dir, _ = default_pack
         spec_copy = out_dir / "judge" / "spec.md"
         assert spec_copy.is_file()
         assert spec_copy.read_text() == SPEC_TEXT
@@ -225,11 +240,11 @@ class TestCostFields:
         assert "bottom-up: total=$28.05 main=$4.44 subagents=$23.61 hours=1.6 compactions=0" in result.stdout
 
     def test_prints_not_available_for_a_mode_given_no_usage_report(
-            self, repo, environment, tmp_path, spec_path):
-        result = run_pack(repo, environment, tmp_path / "pack", spec_path)
+            self, default_pack):
+        _, stdout = default_pack
 
-        assert "top-down: cost n/a (no usage report given)" in result.stdout
-        assert "bottom-up: cost n/a (no usage report given)" in result.stdout
+        assert "top-down: cost n/a (no usage report given)" in stdout
+        assert "bottom-up: cost n/a (no usage report given)" in stdout
 
     def test_records_the_cost_fields_only_in_the_private_key_never_in_the_judge_folders(
             self, repo, environment, tmp_path, spec_path):
@@ -250,7 +265,7 @@ class TestRefusals:
             self, repo, environment, tmp_path, spec_path):
         run_git(repo, environment, "checkout", "-q", TOP_DOWN_BRANCH)
         (repo / "src" / "export.py").write_text("# tdd-mode: top-down slice 1\ndef export_widgets(rows):\n    return ''\n")
-        run_git(repo, environment, "commit", "-q", "-am", "leak the mode")
+        run_git(repo, environment, "-c", "maintenance.auto=false", "commit", "-q", "-am", "leak the mode")
         run_git(repo, environment, "checkout", "-q", "main")
         out_dir = tmp_path / "pack"
 
@@ -288,13 +303,8 @@ class TestRefusals:
         assert result.returncode == 1
         assert "ab/widget-export/top-down/run9" in result.stderr
 
-    def test_prints_usage_to_stdout_and_exits_zero_for_help(self, environment):
-        result = subprocess.run(
-            [sys.executable, str(SCRIPT), "--help"], env=environment, capture_output=True, text=True,
-        )
-
-        assert result.returncode == 0
-        assert "--top-down" in result.stdout
+    def test_prints_usage_to_stdout_and_exits_zero_for_help(self, help_output):
+        assert "--top-down" in help_output
 
 
 ANSWER_KEY_ITEMS = [
@@ -367,17 +377,22 @@ MALFORMED_KEYS = {
 }
 
 
+@pytest.fixture(scope="module")
+def pack_with_ten_questions(tmp_path_factory, repo_template):
+    repo, environment, spec, root = shared_pack_inputs(tmp_path_factory, repo_template, "ten-questions")
+    answer_key = write_answer_key(root / "answer-key.md", build_answer_key_text(10))
+    out_dir = root / "pack"
+    result = run_pack(repo, environment, out_dir, spec, extra_args=(
+        *DEFAULT_SEED_ARGS, "--answer-key", str(answer_key),
+    ))
+    assert result.returncode == 0, result.stderr
+    return out_dir
+
+
 class TestReadersQuestionsFile:
     def test_writes_every_heading_and_question_in_key_order_without_any_answer_line(
-            self, repo, environment, tmp_path, spec_path):
-        answer_key = write_answer_key(tmp_path / "answer-key.md", build_answer_key_text(10))
-        out_dir = tmp_path / "pack"
-
-        result = run_pack(repo, environment, out_dir, spec_path, extra_args=(
-            *DEFAULT_SEED_ARGS, "--answer-key", str(answer_key),
-        ))
-
-        assert result.returncode == 0, result.stderr
+            self, pack_with_ten_questions):
+        out_dir = pack_with_ten_questions
         questions_path = out_dir / "questions.md"
         assert questions_path.is_file(), f"no questions.md written under {out_dir}"
         questions_text = questions_path.read_text()
@@ -407,25 +422,15 @@ class TestReadersQuestionsFile:
         assert "### Q15 (behavior)" in questions_path.read_text()
 
     def test_writes_the_questions_file_beside_the_judge_folder_never_inside_it(
-            self, repo, environment, tmp_path, spec_path):
-        answer_key = write_answer_key(tmp_path / "answer-key.md", build_answer_key_text(10))
-        out_dir = tmp_path / "pack"
-
-        run_pack(repo, environment, out_dir, spec_path, extra_args=(
-            *DEFAULT_SEED_ARGS, "--answer-key", str(answer_key),
-        ))
+            self, pack_with_ten_questions):
+        out_dir = pack_with_ten_questions
 
         assert (out_dir / "questions.md").is_file()
         assert list((out_dir / "judge").rglob("questions.md")) == []
 
     def test_keeps_every_answer_out_of_the_private_key_and_the_judge_folder(
-            self, repo, environment, tmp_path, spec_path):
-        answer_key = write_answer_key(tmp_path / "answer-key.md", build_answer_key_text(10))
-        out_dir = tmp_path / "pack"
-
-        run_pack(repo, environment, out_dir, spec_path, extra_args=(
-            *DEFAULT_SEED_ARGS, "--answer-key", str(answer_key),
-        ))
+            self, pack_with_ten_questions):
+        out_dir = pack_with_ten_questions
 
         assert (out_dir / "questions.md").is_file(), "the key was never read, so this check would pass vacuously"
         key_text = (out_dir / "key.json").read_text()
@@ -436,20 +441,13 @@ class TestReadersQuestionsFile:
             assert question not in judge_text
 
     def test_writes_no_questions_file_when_no_answer_key_is_given(
-            self, repo, environment, tmp_path, spec_path):
-        out_dir = tmp_path / "pack"
+            self, default_pack):
+        out_dir, _ = default_pack
 
-        result = run_pack(repo, environment, out_dir, spec_path)
-
-        assert result.returncode == 0, result.stderr
         assert sorted(path.name for path in out_dir.iterdir()) == ["judge", "key.json"]
 
-    def test_lists_the_answer_key_option_in_help(self, environment):
-        result = subprocess.run(
-            [sys.executable, str(SCRIPT), "--help"], env=environment, capture_output=True, text=True,
-        )
-
-        assert "--answer-key" in result.stdout
+    def test_lists_the_answer_key_option_in_help(self, help_output):
+        assert "--answer-key" in help_output
 
 
 @pytest.fixture
@@ -524,15 +522,22 @@ def read_commit_messages(repo, environment, *log_args):
     return run_git(repo, environment, "log", "--format=%B%x00", *log_args).split("\x00")
 
 
+@pytest.fixture(scope="module")
+def pack_with_review_copies(tmp_path_factory, repo_template):
+    repo, environment, spec, root = shared_pack_inputs(tmp_path_factory, repo_template, "review-copies")
+    base = run_git(repo, environment, "rev-parse", "main")
+    out_dir = root / "pack"
+    review_dir = root / "review"
+    result = run_pack_with_review_dir(repo, environment, out_dir, spec, review_dir)
+    assert result.returncode == 0, result.stderr
+    return out_dir, review_dir, base
+
+
 class TestNeutralReviewCopies:
     def test_checks_out_one_candidate_commit_per_label_on_top_of_the_base(
-            self, repo, environment, tmp_path, spec_path):
-        review_dir = tmp_path / "review"
-        base = run_git(repo, environment, "rev-parse", "main")
+            self, environment, pack_with_review_copies):
+        _, review_dir, base = pack_with_review_copies
 
-        result = run_pack_with_review_dir(repo, environment, tmp_path / "pack", spec_path, review_dir)
-
-        assert result.returncode == 0, result.stderr
         for label in ("X", "Y"):
             copy = require_review_copy(review_dir, label)
             assert run_git(copy, environment, "symbolic-ref", "--short", "HEAD") == REVIEW_BRANCH
@@ -541,13 +546,9 @@ class TestNeutralReviewCopies:
             assert run_git(copy, environment, "status", "--porcelain") == ""
 
     def test_holds_the_base_files_plus_exactly_the_changes_of_that_labels_diff(
-            self, repo, environment, tmp_path, spec_path):
-        review_dir = tmp_path / "review"
-        out_dir = tmp_path / "pack"
+            self, environment, pack_with_review_copies):
+        out_dir, review_dir, _ = pack_with_review_copies
 
-        result = run_pack_with_review_dir(repo, environment, out_dir, spec_path, review_dir)
-
-        assert result.returncode == 0, result.stderr
         for label, entry in read_key(out_dir)["labels"].items():
             copy = require_review_copy(review_dir, label)
             tracked_files = run_git(copy, environment, "ls-tree", "-r", "--name-only", REVIEW_BRANCH).splitlines()
@@ -556,12 +557,9 @@ class TestNeutralReviewCopies:
             assert export_text == EXPECTED_EXPORT_TEXT_BY_MODE[entry["mode"]]
 
     def test_leaves_no_remote_in_either_review_copy(
-            self, repo, environment, tmp_path, spec_path):
-        review_dir = tmp_path / "review"
+            self, environment, pack_with_review_copies):
+        _, review_dir, _ = pack_with_review_copies
 
-        result = run_pack_with_review_dir(repo, environment, tmp_path / "pack", spec_path, review_dir)
-
-        assert result.returncode == 0, result.stderr
         for label in ("X", "Y"):
             assert run_git(require_review_copy(review_dir, label), environment, "remote") == ""
 
@@ -597,12 +595,8 @@ class TestNeutralReviewCopies:
             copy_messages = {message.strip() for message in read_commit_messages(copy, environment, "--all")}
             assert copy_messages.isdisjoint(arm_messages), f"review copy {label} still holds {copy_messages & set(arm_messages)}"
 
-    def test_lists_the_review_dir_option_in_help(self, environment):
-        result = subprocess.run(
-            [sys.executable, str(SCRIPT), "--help"], env=environment, capture_output=True, text=True,
-        )
-
-        assert "--review-dir" in result.stdout
+    def test_lists_the_review_dir_option_in_help(self, help_output):
+        assert "--review-dir" in help_output
 
 
 class TestReviewCopyRefusals:
@@ -627,7 +621,7 @@ class TestReviewCopyRefusals:
         (repo / "assets").mkdir()
         (repo / "assets" / "export-icon.png").write_bytes(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x10")
         run_git(repo, environment, "add", "-A")
-        run_git(repo, environment, "commit", "-q", "-m", "add the export icon")
+        run_git(repo, environment, "-c", "maintenance.auto=false", "commit", "-q", "-m", "add the export icon")
         run_git(repo, environment, "checkout", "-q", "main")
         review_dir = tmp_path / "review"
         out_dir = tmp_path / "pack"

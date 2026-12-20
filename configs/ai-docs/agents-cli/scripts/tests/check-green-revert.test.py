@@ -14,6 +14,7 @@ Usage:
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -25,6 +26,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ab_eval_test_support import git_environment as git_environment
+from ab_eval_test_support import private_git_environment
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
@@ -53,7 +55,7 @@ def environment(tmp_path, git_environment):
 def repo(tmp_path, environment):
     path = tmp_path / "repo"
     path.mkdir()
-    run_git(path, environment, "init", "-q", "-b", "main")
+    run_git(path, environment, "init", "--template=", "-q", "-b", "main")
     return path
 
 
@@ -68,7 +70,7 @@ def record(repo_path, environment, files, message):
     for name, source in files.items():
         (repo_path / name).write_text(source, encoding="utf-8")
     run_git(repo_path, environment, "add", "-A")
-    run_git(repo_path, environment, "commit", "-q", "-m", message)
+    run_git(repo_path, environment, "-c", "maintenance.auto=false", "commit", "-q", "-m", message)
     return run_git(repo_path, environment, "rev-parse", "HEAD")
 
 
@@ -76,6 +78,25 @@ def build_red_green(repo_path, environment, *, red_stub, green_source):
     red = record(repo_path, environment, {"invoice.py": red_stub, "test_invoice.py": TEST_SOURCE}, "test: RED")
     green = record(repo_path, environment, {"invoice.py": green_source}, "feat: GREEN")
     return red, green
+
+
+@pytest.fixture(scope="module")
+def red_green_template(tmp_path_factory):
+    root = tmp_path_factory.mktemp("red-green-template")
+    environment = private_git_environment(root)
+    path = root / "repo"
+    path.mkdir()
+    run_git(path, environment, "init", "--template=", "-q", "-b", "main")
+    red, green = build_red_green(path, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+    return path, red, green
+
+
+@pytest.fixture
+def red_green_repo(tmp_path, red_green_template):
+    template, red, green = red_green_template
+    path = tmp_path / "repo"
+    shutil.copytree(template, path)
+    return path, red, green
 
 
 def run_script(environment, arguments):
@@ -172,9 +193,9 @@ def check_hung_command(repo_path, environment, red, green):
 
 class TestProvenGreen:
     def test_should_report_a_pass_with_both_commit_outcomes_when_green_fixes_the_assertion_failure(
-        self, repo, environment
+        self, red_green_repo, environment
     ):
-        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+        repo, red, green = red_green_repo
 
         result, report = check(repo, environment, red, green)
 
@@ -215,16 +236,18 @@ class TestUnprovenGreen:
 
         assert (report["green_exit"], report["verdict"]) == (1, "FAIL")
 
-    def test_should_fail_when_the_failing_output_comes_from_no_runner_the_commit_hook_reads(self, repo, environment):
-        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+    def test_should_fail_when_the_failing_output_comes_from_no_runner_the_commit_hook_reads(
+        self, red_green_repo, environment
+    ):
+        repo, red, green = red_green_repo
         command = "test -n \"$(grep -l 'round(sum' invoice.py)\" || { echo 'totals differ'; exit 1; }"
 
         _, report = check(repo, environment, red, green, command)
 
         assert (report["reverted_exit"], report["reverted_is_intent_failure"], report["verdict"]) == (1, False, "FAIL")
 
-    def test_should_fail_when_the_test_command_cannot_run(self, repo, environment):
-        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+    def test_should_fail_when_the_test_command_cannot_run(self, red_green_repo, environment):
+        repo, red, green = red_green_repo
 
         _, report = check(repo, environment, red, green, "no-such-test-runner test_invoice.py")
 
@@ -232,17 +255,16 @@ class TestUnprovenGreen:
 
 
 class TestUnusableCommits:
-    def test_should_fail_with_a_report_line_when_the_green_commit_does_not_exist(self, repo, environment):
-        red, _ = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+    def test_should_fail_with_a_report_line_when_the_green_commit_does_not_exist(self, red_green_repo, environment):
+        repo, red, _ = red_green_repo
         missing = "0123456789abcdef0123456789abcdef01234567"
 
         result, report = check(repo, environment, red, missing)
 
         assert (report["green_commit"], report["verdict"], result.returncode) == (missing, "FAIL", 1)
 
-    def test_should_fail_when_the_red_commit_is_not_in_the_green_commit_history(self, repo, environment):
-        base = record(repo, environment, {"invoice.py": STUB_SOURCE, "test_invoice.py": TEST_SOURCE}, "test: RED")
-        green = record(repo, environment, {"invoice.py": REAL_SOURCE}, "feat: GREEN")
+    def test_should_fail_when_the_red_commit_is_not_in_the_green_commit_history(self, red_green_repo, environment):
+        repo, base, green = red_green_repo
         run_git(repo, environment, "checkout", "-q", "-b", "side", base)
         unrelated = record(repo, environment, {"notes.md": "side work\n"}, "docs: side")
 
@@ -252,8 +274,10 @@ class TestUnusableCommits:
 
 
 class TestThrowawayCheckout:
-    def test_should_run_the_tests_in_a_temp_checkout_that_is_gone_afterwards(self, tmp_path, repo, environment):
-        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+    def test_should_run_the_tests_in_a_temp_checkout_that_is_gone_afterwards(
+        self, tmp_path, red_green_repo, environment
+    ):
+        repo, red, green = red_green_repo
         marker = tmp_path / "checkout-path.txt"
 
         check(repo, environment, red, green, f"pwd >> {marker}; {TEST_COMMAND}")
@@ -264,9 +288,9 @@ class TestThrowawayCheckout:
         assert [Path(path).exists() for path in checkout_paths] == [False, False]
 
     def test_should_leave_the_real_working_tree_and_its_worktree_list_unchanged_after_a_passing_check(
-        self, repo, environment
+        self, red_green_repo, environment
     ):
-        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+        repo, red, green = red_green_repo
 
         _, report = check(repo, environment, red, green)
 
@@ -306,8 +330,10 @@ class TestInstalledDependencies:
 
 
 class TestHungTestCommand:
-    def test_should_report_the_timeout_stop_the_children_and_remove_the_temporary_checkout(self, repo, environment):
-        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+    def test_should_report_the_timeout_stop_the_children_and_remove_the_temporary_checkout(
+        self, red_green_repo, environment
+    ):
+        repo, red, green = red_green_repo
         started = time.monotonic()
 
         result, report = check_hung_command(repo, environment, red, green)
@@ -321,8 +347,8 @@ class TestHungTestCommand:
 
 
 class TestCommandReachingTheRealTree:
-    def test_should_refuse_without_running_a_command_that_changes_into_the_real_repo(self, repo, environment):
-        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+    def test_should_refuse_without_running_a_command_that_changes_into_the_real_repo(self, red_green_repo, environment):
+        repo, red, green = red_green_repo
 
         result, report = check(repo, environment, red, green, f"cd {repo} && touch ran-in-real-tree")
 
@@ -338,18 +364,18 @@ class TestCommandReachingTheRealTree:
         ids=["changes into the real repo", "names a real repo test file"],
     )
     def test_should_explain_that_a_command_naming_a_path_inside_the_real_repo_would_run_outside_the_worktree(
-        self, repo, environment, command_template
+        self, red_green_repo, environment, command_template
     ):
-        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+        repo, red, green = red_green_repo
 
         result, _ = check(repo, environment, red, green, command_template.format(repo=repo))
 
         assert "would run outside the throwaway worktree" in result.stderr
 
     def test_should_still_run_a_command_naming_a_sibling_path_that_only_shares_the_repo_name_prefix(
-        self, repo, environment
+        self, red_green_repo, environment
     ):
-        red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
+        repo, red, green = red_green_repo
 
         _, report = check(repo, environment, red, green, f"pwd >> {repo}-notes.txt; {TEST_COMMAND}")
 
