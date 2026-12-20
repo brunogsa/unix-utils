@@ -26,11 +26,14 @@ REQUIREMENTS = "Non-Functional and Technical Requirements"
 TECHNICAL_FACTS = "Technical Facts"
 AS_IS = "AS-IS"
 TO_BE = "TO-BE"
-TO_BE_PROSE_SECTIONS = ("Architecture & Interfaces", "General Flow")
+TO_BE_DESIGN_SECTIONS = ("Architecture", "Interfaces & Boundaries", "General Flow")
+TO_BE_PROSE_SECTIONS = (*TO_BE_DESIGN_SECTIONS, "Architecture & Interfaces")
+TECHNICAL_DECISIONS = "Technical Decisions"
 
 PARAGRAPH_COUNT = 4
 SENTENCE_LIMIT = 4
-WORD_LIMITS = {BACKGROUND: 512, AS_IS: 256, TECHNICAL_FACTS: 256}
+WORD_LIMITS = {BACKGROUND: 512, AS_IS: 256, TECHNICAL_FACTS: 256,
+               **dict.fromkeys(TO_BE_DESIGN_SECTIONS, 256), TECHNICAL_DECISIONS: 256}
 BULLET_LIMITS = {GOALS: 4, GLOSSARY: 8, USER_STORIES: 8, REQUIREMENTS: 8}
 SENTENCE_LIMITED_BULLET_SECTIONS = (GOALS, GLOSSARY)
 NO_SUB_BULLET_SECTIONS = (GLOSSARY, REQUIREMENTS)
@@ -75,9 +78,11 @@ bullets, Glossary at most 8, User Stories at most 8 and Non-Functional
 and Technical Requirements at most 8; every Goals and Glossary bullet at
 most 4 sentences; no sub-bullets under Glossary or requirements bullets;
 User Stories and requirements written as bullets only. A plan keeps
-AS-IS (or legacy Technical Facts) at most 256 words, and each AS-IS,
-Architecture & Interfaces and General Flow at most 4 prose paragraphs of
-at most 4 sentences each. Both plans and specs allow at most 8 main
+AS-IS (or legacy Technical Facts) at most 256 words, and Architecture,
+Interfaces & Boundaries and General Flow each at most 256 words excluding
+Mermaid diagrams. Each design section keeps at most 4 prose paragraphs of
+at most 4 sentences each. Each expanded Technical Decisions record keeps at
+most 256 words including its summary. Both plans and specs allow at most 8 main
 Glossary entries and an optional nonempty Extended Glossary in the
 Appendix, linked on its own line at the end of the main Glossary.
 A section the document lacks is skipped.
@@ -151,6 +156,8 @@ def measure_sections(sections, doc_kind):
         subsections = read_sections("\n".join(sections.get(TO_BE, [])), SUBSECTION_HEADING, ANY_SUBSECTION_HEADING)
         sections = {**sections, **{name: subsections[name] for name in TO_BE_PROSE_SECTIONS if name in subsections}}
         checks = [(AS_IS, check_word_limit), (TECHNICAL_FACTS, check_word_limit)]
+        checks += [(name, check_design_word_limit) for name in TO_BE_DESIGN_SECTIONS]
+        checks.append((TECHNICAL_DECISIONS, check_decision_limits))
         checks.append((GLOSSARY, check_bullets))
         prose_sections = (AS_IS, *TO_BE_PROSE_SECTIONS)
     else:
@@ -170,10 +177,49 @@ def measure_sections(sections, doc_kind):
 
 def check_word_limit(name, lines):
     words = count_words(lines)
+    return word_limit_result(name, words)
+
+
+def word_limit_result(name, words):
     problems = []
     if words > WORD_LIMITS[name]:
         problems.append(f"{name}: {words} words, at most {WORD_LIMITS[name]} allowed")
     return f"{name}: {words} words", problems
+
+
+def check_design_word_limit(name, lines):
+    counter = load_doc_length_counter()
+    content = []
+    for item in counter.group_fences(lines):
+        if isinstance(item, str):
+            content.append(item)
+        elif not counter.MERMAID_OPENER.match(item[0]):
+            content.extend(item)
+    return check_word_limit(name, content)
+
+
+def decision_records(lines, counter):
+    depth = 0
+    record = []
+    for item in counter.group_fences(lines):
+        if isinstance(item, str) and counter.DETAILS_OPEN.match(item):
+            depth += 1
+            record.append(counter.DETAILS_OPEN.sub("<details open>", item, count=1))
+        elif isinstance(item, str) and counter.DETAILS_CLOSE.match(item) and depth:
+            record.append(item)
+            depth -= 1
+            if depth == 0:
+                yield record
+                record = []
+        elif depth:
+            record.extend([item] if isinstance(item, str) else item)
+
+
+def check_decision_limits(name, lines):
+    counter = load_doc_length_counter()
+    counts = [count_words(record) for record in decision_records(lines, counter)]
+    problems = [problem for words in counts for problem in word_limit_result(name, words)[1]]
+    return f"{name}: words per decision {', '.join(map(str, counts))}", problems
 
 
 def check_prose(name, lines):

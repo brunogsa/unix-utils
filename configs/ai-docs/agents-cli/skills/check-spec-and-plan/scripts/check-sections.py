@@ -13,8 +13,9 @@ SECTION_PREFIX = "## "
 APPENDIX_LINE = re.compile(r"# Appendix[ \t]*")
 PLAN_DIAGRAM_SECTIONS = {"## Technical Approach & High Level Architecture", "## General Flow"}
 AS_IS, TO_BE = "## AS-IS", "## TO-BE"
-ARCHITECTURE, GENERAL_FLOW = "### Architecture & Interfaces", "### General Flow"
-PLAN_SHAPE_HEADINGS = (AS_IS, TO_BE, ARCHITECTURE, GENERAL_FLOW)
+ARCHITECTURE, INTERFACES, GENERAL_FLOW = "### Architecture", "### Interfaces & Boundaries", "### General Flow"
+PLAN_SHAPE_HEADINGS = (AS_IS, TO_BE, ARCHITECTURE, INTERFACES, GENERAL_FLOW)
+LEGACY_PLAN_SHAPE_HEADINGS = (AS_IS, TO_BE, "### Architecture & Interfaces", GENERAL_FLOW)
 EXECUTIVE_SUMMARY, GLOSSARY = "## Executive Summary", "## Glossary"
 CONTEXT_DIAGRAM = "## Context Diagram"
 
@@ -91,25 +92,49 @@ def check_glossary_order(doc_lines):
 
 def check_plan(doc_lines, doc_scanned, template_lines):
     if set(PLAN_SHAPE_HEADINGS).issubset(template_lines):
-        check_plan_shape(doc_lines)
+        check_plan_shape(doc_lines, PLAN_SHAPE_HEADINGS)
+        if LEGACY_PLAN_SHAPE_HEADINGS[2] in doc_lines:
+            raise CheckError(1, [f"FAIL: replace {LEGACY_PLAN_SHAPE_HEADINGS[2]} with {ARCHITECTURE} and {INTERFACES}."])
+        check_design_diagrams(doc_scanned)
+    elif set(LEGACY_PLAN_SHAPE_HEADINGS).issubset(template_lines):
+        check_plan_shape(doc_lines, LEGACY_PLAN_SHAPE_HEADINGS)
         check_leading_diagrams(scanned_lines=doc_scanned, required={AS_IS})
-        check_leading_diagrams(scanned_lines=doc_scanned, required={ARCHITECTURE, GENERAL_FLOW}, depth=3)
+        check_leading_diagrams(scanned_lines=doc_scanned, required=set(LEGACY_PLAN_SHAPE_HEADINGS[2:]), depth=3)
     else:
         check_leading_diagrams(scanned_lines=doc_scanned, required=PLAN_DIAGRAM_SECTIONS.intersection(template_lines))
 
 
-def check_plan_shape(doc_lines):
-    for heading in PLAN_SHAPE_HEADINGS:
+def check_plan_shape(doc_lines, headings):
+    for heading in headings:
         if doc_lines.count(heading) != 1:
             raise CheckError(1, [f"FAIL: {heading} must occur exactly once."])
     check_heading_order(doc_lines, AS_IS, TO_BE)
-    check_heading_order(doc_lines, ARCHITECTURE, GENERAL_FLOW)
+    for first, second in zip(headings[2:], headings[3:]):
+        check_heading_order(doc_lines, first, second)
     parent = None
     for line in doc_lines:
         if line.startswith(("# ", SECTION_PREFIX)):
             parent = line
-        if line in (ARCHITECTURE, GENERAL_FLOW) and parent != TO_BE:
+        if line in headings[2:] and parent != TO_BE:
             raise CheckError(1, [f"FAIL: {line} must be under {TO_BE}."])
+
+
+def check_design_diagrams(scanned_lines):
+    bodies = dict(section_bodies(scanned_lines, 2))
+    bodies.update(section_bodies(bodies[TO_BE], 3))
+    for heading in (AS_IS, ARCHITECTURE, INTERFACES, GENERAL_FLOW):
+        if not valid_design_diagram(bodies[heading], heading):
+            raise CheckError(1, [f"FAIL: {heading} must open with one nonempty Mermaid diagram or use a standalone 'N/A - <reason>' body."])
+
+
+def valid_design_diagram(body, heading):
+    if standalone_na(body):
+        return True
+    diagram_count = sum(event.event == "open" and event.tail.strip() == "mermaid" for _, event in body)
+    if diagram_count:
+        return diagram_count == 1 and leading_mermaid(body)
+    first_line = next((line.strip() for line, _ in body if line.strip()), "")
+    return heading == INTERFACES and bool(first_line) and not first_line.startswith("N/A")
 
 
 def check_heading_order(lines, first, second):
@@ -241,9 +266,10 @@ Templates with Executive Summary and Glossary require Glossary as the next
 H2 after Executive Summary. A declared Context Diagram must open with a
 nonempty Mermaid diagram or a standalone N/A reason.
 Plan templates declaring AS-IS and TO-BE require them in that order, with
-Architecture & Interfaces followed by General Flow under TO-BE. AS-IS and
-both subsections must open with a nonempty Mermaid diagram or a standalone
-N/A reason. Legacy plans keep their declared architecture and flow checks.
+Architecture, Interfaces & Boundaries and General Flow under TO-BE, in that
+order. Each opens with one nonempty Mermaid diagram or a standalone N/A
+reason. Interfaces & Boundaries may omit the diagram. Legacy plans keep
+their declared architecture and flow checks.
 
 stdin: unused
 stdout: an OK line naming the template section count
