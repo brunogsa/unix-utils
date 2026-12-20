@@ -31,6 +31,7 @@ ADDRESS_RUN_B = blame_tests.ADDRESS_RUN_B
 IMPLEMENT_RUN = blame_tests.IMPLEMENT_RUN
 WATCH_PR_RUN = blame_tests.WATCH_PR_RUN
 commit_file = blame_tests.commit_file
+write_and_commit_file = blame_tests.write_and_commit_file
 make_repo = blame_tests.make_repo
 numbered = blame_tests.numbered
 
@@ -41,8 +42,8 @@ def test_should_charge_one_injected_defect_to_the_run_whose_commit_last_wrote_th
         tmp_path):
     repo = make_repo(tmp_path / "repo")
     written_by_implement = numbered("retry", 1, 60)
-    commit_file(repo, "src/retry-policy.ts", written_by_implement,
-                "retry policy", IMPLEMENT_RUN)
+    write_and_commit_file(repo, "src/retry-policy.ts", written_by_implement,
+                          "retry policy", IMPLEMENT_RUN)
     fixed = written_by_implement.copy()
     fixed[56] = "retry line 57 fixed;"
     fix = commit_file(repo, "src/retry-policy.ts", fixed,
@@ -59,8 +60,8 @@ def test_should_charge_one_injected_defect_to_the_run_whose_commit_last_wrote_th
         tmp_path):
     repo = make_repo(tmp_path / "repo")
     mapper = numbered("map", 1, 150)
-    commit_file(repo, "src/order-mapper.ts", mapper, "map orders",
-                ADDRESS_RUN_B)
+    write_and_commit_file(repo, "src/order-mapper.ts", mapper, "map orders",
+                          ADDRESS_RUN_B)
     fixed = mapper.copy()
     fixed[132] = "map line 133 fixed;"
     fix = commit_file(repo, "src/order-mapper.ts", fixed,
@@ -98,12 +99,12 @@ def test_should_count_one_injected_defect_against_that_implement_run_when_the_de
         tmp_path):
     repo = make_repo(tmp_path / "repo")
     poller = numbered("poll", 1, 100)
-    commit_file(repo, "src/payment-poller.ts", poller, "payment poller",
-                IMPLEMENT_RUN)
+    write_and_commit_file(repo, "src/payment-poller.ts", poller, "payment poller",
+                          IMPLEMENT_RUN)
     watched = poller.copy()
     watched[9] = "poll line 10 by the nested watch run;"
-    commit_file(repo, "src/payment-poller.ts", watched,
-                "fix a CI failure", WATCH_PR_RUN)
+    write_and_commit_file(repo, "src/payment-poller.ts", watched,
+                          "fix a CI failure", WATCH_PR_RUN)
     fixed = watched.copy()
     fixed[87] = "poll line 88 fixed;"
     fix = commit_file(repo, "src/payment-poller.ts", fixed,
@@ -120,12 +121,12 @@ def test_should_charge_that_watch_pr_run_and_the_report_should_show_its_row_with
         tmp_path):
     repo = make_repo(tmp_path / "repo")
     loader = numbered("load", 1, 40)
-    commit_file(repo, "src/ci-config-loader.ts", loader, "config loader",
-                IMPLEMENT_RUN)
+    write_and_commit_file(repo, "src/ci-config-loader.ts", loader, "config loader",
+                          IMPLEMENT_RUN)
     auto_fixed = loader.copy()
     auto_fixed[21] = "load line 22 by the watch run;"
-    commit_file(repo, "src/ci-config-loader.ts", auto_fixed,
-                "fix a CI failure", WATCH_PR_RUN)
+    write_and_commit_file(repo, "src/ci-config-loader.ts", auto_fixed,
+                          "fix a CI failure", WATCH_PR_RUN)
     fixed = auto_fixed.copy()
     fixed[21] = "load line 22 fixed;"
     fix = commit_file(repo, "src/ci-config-loader.ts", fixed,
@@ -151,8 +152,8 @@ def test_should_still_count_one_injected_defect_charged_to_the_run_that_wrote_th
         tmp_path):
     repo = make_repo(tmp_path / "repo")
     writer = numbered("write", 1, 120)
-    commit_file(repo, "src/batch-writer.ts", writer, "batch writer",
-                IMPLEMENT_RUN)
+    write_and_commit_file(repo, "src/batch-writer.ts", writer, "batch writer",
+                          IMPLEMENT_RUN)
     finding = injected_defects.SkippedFinding(
         path="src/batch-writer.ts", first_line=90, last_line=94,
         behavior_changing=True)
@@ -166,8 +167,8 @@ def test_should_count_no_injected_defect_if_a_skipped_finding_proposes_a_change_
         tmp_path):
     repo = make_repo(tmp_path / "repo")
     labels = numbered("label", 1, 70)
-    commit_file(repo, "src/label-printer.ts", labels, "label printer",
-                IMPLEMENT_RUN)
+    write_and_commit_file(repo, "src/label-printer.ts", labels, "label printer",
+                          IMPLEMENT_RUN)
     finding = injected_defects.SkippedFinding(
         path="src/label-printer.ts", first_line=30, last_line=33,
         behavior_changing=False)
@@ -181,8 +182,8 @@ def test_should_count_one_injected_defect_per_charged_run_if_several_catches_are
         tmp_path):
     repo = make_repo(tmp_path / "repo")
     totals = numbered("total", 1, 100)
-    commit_file(repo, "src/order-totals.ts", totals, "order totals",
-                IMPLEMENT_RUN)
+    write_and_commit_file(repo, "src/order-totals.ts", totals, "order totals",
+                          IMPLEMENT_RUN)
     fixed = totals.copy()
     fixed[41] = "total line 42 fixed;"
     fixed[42] = "total line 43 fixed;"
@@ -201,8 +202,8 @@ def test_should_still_count_one_injected_defect_for_a_valid_finding_skipped_for_
         tmp_path):
     repo = make_repo(tmp_path / "repo")
     discounts = numbered("discount", 1, 110)
-    commit_file(repo, "src/discount-rules.ts", discounts,
-                "discount rules", IMPLEMENT_RUN)
+    write_and_commit_file(repo, "src/discount-rules.ts", discounts,
+                          "discount rules", IMPLEMENT_RUN)
     finding = injected_defects.SkippedFinding(
         path="src/discount-rules.ts", first_line=75, last_line=78,
         behavior_changing=True)
@@ -216,7 +217,7 @@ def test_should_count_no_injected_defect_if_a_fix_changes_no_behavior(
         tmp_path):
     repo = make_repo(tmp_path / "repo")
     commented = numbered("note", 1, 30)
-    commit_file(repo, "src/notes.ts", commented, "notes", IMPLEMENT_RUN)
+    write_and_commit_file(repo, "src/notes.ts", commented, "notes", IMPLEMENT_RUN)
     renamed = commented.copy()
     renamed[11] = "note line 12 renamed;"
     rename_fix = commit_file(repo, "src/notes.ts", renamed,
@@ -239,8 +240,8 @@ def test_should_count_no_injected_defect_if_a_defect_is_caught_by_the_writing_ru
         tmp_path):
     repo = make_repo(tmp_path / "repo")
     syncer = numbered("sync", 1, 90)
-    commit_file(repo, "src/inventory-sync.ts", syncer, "inventory sync",
-                IMPLEMENT_RUN)
+    write_and_commit_file(repo, "src/inventory-sync.ts", syncer, "inventory sync",
+                          IMPLEMENT_RUN)
     fixed = syncer.copy()
     fixed[44] = "sync line 45 fixed by the run's own green check;"
     fix = commit_file(repo, "src/inventory-sync.ts", fixed,
@@ -258,8 +259,8 @@ def test_should_count_no_injected_defect_if_the_developer_steers_code_a_run_has_
     repo = make_repo(tmp_path / "repo")
     steered = numbered("route", 1, 50)
     steered[19] = "route line 20 as the developer steered;"
-    commit_file(repo, "src/route-planner.ts", steered, "route planner",
-                IMPLEMENT_RUN)
+    write_and_commit_file(repo, "src/route-planner.ts", steered, "route planner",
+                          IMPLEMENT_RUN)
     catch = injected_defects.Catch(fix=None, behavior_changing=True)
 
     charges, _record = injected_defects.settle_catch(
@@ -310,7 +311,7 @@ def test_should_record_it_as_unclassified_never_as_no_defect_if_the_behavior_cha
         tmp_path):
     repo = make_repo(tmp_path / "repo")
     tax = numbered("tax", 1, 90)
-    commit_file(repo, "src/tax-rules.ts", tax, "tax rules", IMPLEMENT_RUN)
+    write_and_commit_file(repo, "src/tax-rules.ts", tax, "tax rules", IMPLEMENT_RUN)
     fixed = tax.copy()
     fixed[66] = "tax line 67 fixed;"
     fix = commit_file(repo, "src/tax-rules.ts", fixed, "fix the tax rule")
@@ -327,8 +328,8 @@ def test_should_list_it_unclassified_final_and_never_counted_if_a_pre_merge_catc
         tmp_path):
     repo = make_repo(tmp_path / "repo")
     retry = numbered("retry", 1, 80)
-    commit_file(repo, "src/retry-policy.ts", retry, "retry policy",
-                IMPLEMENT_RUN)
+    write_and_commit_file(repo, "src/retry-policy.ts", retry, "retry policy",
+                          IMPLEMENT_RUN)
     merged_at = datetime(2026, 11, 3, 18, 2, 11, tzinfo=timezone.utc)
     fragile = injected_defects.Catch(
         fix=None, behavior_changing=None,
@@ -357,8 +358,8 @@ def test_should_charge_each_defect_once_when_the_capture_runs_twice_over_the_sam
         tmp_path):
     repo = make_repo(tmp_path / "repo")
     invoice = numbered("invoice", 1, 260)
-    commit_file(repo, "src/invoice-sync.ts", invoice, "invoice sync",
-                IMPLEMENT_RUN)
+    write_and_commit_file(repo, "src/invoice-sync.ts", invoice, "invoice sync",
+                          IMPLEMENT_RUN)
     fixed = invoice.copy()
     fixed[213] = "invoice line 214 fixed;"
     fix = commit_file(repo, "src/invoice-sync.ts", fixed,
@@ -378,8 +379,8 @@ def test_should_return_a_ci_failure_s_learning_record_without_writing_it_and_ret
         tmp_path):
     repo = make_repo(tmp_path / "repo")
     invoice = numbered("invoice", 1, 260)
-    commit_file(repo, "src/invoice-sync.ts", invoice, "invoice sync",
-                IMPLEMENT_RUN)
+    write_and_commit_file(repo, "src/invoice-sync.ts", invoice, "invoice sync",
+                          IMPLEMENT_RUN)
     fixed = invoice.copy()
     fixed[213] = "invoice line 214 fixed;"
     fix = commit_file(repo, "src/invoice-sync.ts", fixed,
