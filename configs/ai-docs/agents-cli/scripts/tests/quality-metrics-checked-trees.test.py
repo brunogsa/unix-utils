@@ -81,6 +81,37 @@ def test_invokes_lowercase_git_to_read_committed_source(tmp_path, monkeypatch):
     assert run_git.call_args.args[0][0] == "git"
 
 
+def test_reuses_a_committed_file_only_within_one_measurement(tmp_path, monkeypatch):
+    repo = make_repo(tmp_path, {"value.py": "print(42)\n"})
+    commit = head_of(repo)
+    monkeypatch.chdir(repo)
+    run_git = Mock(wraps=subprocess.run)
+    monkeypatch.setattr(subprocess, "run", run_git)
+
+    with touched.reuse_pinned_file_texts([commit]):
+        assert file_text_at(commit, "value.py") == "print(42)\n"
+        assert file_text_at(commit, "value.py") == "print(42)\n"
+        assert run_git.call_count == 1
+
+    assert file_text_at(commit, "value.py") == "print(42)\n"
+    assert run_git.call_count == 2
+
+
+def test_reads_the_current_directory_and_branch_tip_during_a_pinned_measurement(tmp_path, monkeypatch):
+    repo = make_repo(tmp_path, {"value.py": "print(42)\n", "nested/value.py": "print(21)\n"})
+    commit = head_of(repo)
+    monkeypatch.chdir(repo)
+
+    with touched.reuse_pinned_file_texts([commit, "HEAD"]):
+        assert file_text_at(commit, "value.py") == "print(42)\n"
+        assert file_text_at("HEAD", "value.py") == "print(42)\n"
+        (repo / "value.py").write_text("print(75)\n")
+        commit_all(repo, "change the printed number")
+        assert file_text_at("HEAD", "value.py") == "print(75)\n"
+        monkeypatch.chdir(repo / "nested")
+        assert file_text_at(commit, "value.py") == "print(21)\n"
+
+
 def test_finds_the_installed_node_tools_from_a_mutation_checkout(tmp_path):
     scripts = tmp_path / "agents-cli" / "scripts"
     modules = scripts / "quality_metrics"

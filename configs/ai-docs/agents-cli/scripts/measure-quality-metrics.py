@@ -76,6 +76,7 @@ from quality_metrics.touched import (
     GitError,
     merge_base,
     repo_root,
+    reuse_pinned_file_texts,
     touched_files_between,
     touched_files_since,
     WHOLE_FILE,
@@ -131,6 +132,12 @@ def _measure(options, head_ref, user_checkout):
     """Measure from the current directory and print the report;
     returns the exit code."""
     judged_against = _judged_against_ref(options)
+    cache = reuse_pinned_file_texts((judged_against, head_ref)) if options.diff else nullcontext()
+    with cache:
+        return _measure_against(options, head_ref, user_checkout, judged_against)
+
+
+def _measure_against(options, head_ref, user_checkout, judged_against):
     declaration = _load_committed_declaration(options, judged_against)
     mode = _mode_for(options)
     touched_by_file = _targets_from(options)

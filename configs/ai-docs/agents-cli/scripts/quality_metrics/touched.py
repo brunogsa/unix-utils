@@ -6,9 +6,12 @@ lines, so the code they move is never bound by a limit.
 
 import re
 import subprocess
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
-from typing import Optional, Set
+from typing import Callable, Optional, Set
 
 # A file with no recorded hunks (a new file, or one named by
 # --files) is touched on every line.
@@ -18,6 +21,8 @@ HUNK_HEADER = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@")
 NEW_FILE_HEADER = "+++ b/"
 DELETED_FILE_HEADER = "+++ /dev/null"
 GIT_SYMLINK_MODE = "120000"
+PinnedReader = tuple[Path, frozenset[str], Callable[[str, str], str]]
+_PINNED_FILE_TEXTS: ContextVar[Optional[PinnedReader]] = ContextVar("pinned_file_texts", default=None)
 
 # The git diff every lookup here starts from;
 # core.quotepath=false keeps non-ASCII paths unquoted.
@@ -159,6 +164,26 @@ def merge_base(base_ref, head_ref):
 def file_text_at(ref, path):
     """The text of `path` (relative to the working directory)
     as of `ref`."""
+    cache = _PINNED_FILE_TEXTS.get()
+    if cache is not None:
+        directory, refs, read_text = cache
+        if ref in refs and Path.cwd() == directory:
+            return read_text(ref, path)
+    return _read_file_text_at(ref, path)
+
+
+@contextmanager
+def reuse_pinned_file_texts(refs):
+    read_text = lru_cache(_read_file_text_at)
+    pinned_refs = frozenset(ref for ref in refs if re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", ref))
+    token = _PINNED_FILE_TEXTS.set((Path.cwd(), pinned_refs, read_text))
+    try:
+        yield
+    finally:
+        _PINNED_FILE_TEXTS.reset(token)
+
+
+def _read_file_text_at(ref, path):
     result = _git(
         "cat-file", "--batch=%(objecttype)", "--follow-symlinks", "-z",
         input_text=f"{ref}:./{path}\0",
