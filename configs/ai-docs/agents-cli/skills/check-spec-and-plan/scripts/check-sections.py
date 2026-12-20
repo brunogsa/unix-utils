@@ -11,6 +11,7 @@ FENCES = runpy.run_path(str(AGENTS_CLI / "scripts" / "parse-fences.py"))
 USAGE = "usage: check-sections.py <doc-path> <template-path>"
 SECTION_PREFIX = "## "
 APPENDIX_LINE = re.compile(r"# Appendix[ \t]*")
+PLAN_DIAGRAM_SECTIONS = {"## Technical Approach & High Level Architecture", "## General Flow"}
 
 
 class CheckError(Exception):
@@ -45,8 +46,9 @@ def check_sections(*, doc, template):
     for path in (doc, template):
         if not os.path.isfile(path):
             raise CheckError(2, [f"error: file not found: {path}"])
-    doc_lines = read_prose_lines(doc)
-    template_lines = read_prose_lines(template)
+    doc_scanned = read_scanned_lines(doc)
+    doc_lines = prose_lines(doc_scanned)
+    template_lines = prose_lines(read_scanned_lines(template))
 
     template_sections = {line for line in template_lines if line.startswith(SECTION_PREFIX)}
     if not template_sections:
@@ -66,6 +68,8 @@ def check_sections(*, doc, template):
         )
     if has_appendix_line(template_lines):
         check_appendix_sides(doc_lines=doc_lines, template_lines=template_lines, names=(doc_name, template_name))
+    if any(line == "# Plan" or line.startswith("# Plan:") for line in template_lines):
+        check_plan_diagrams(scanned_lines=doc_scanned, required=template_sections & PLAN_DIAGRAM_SECTIONS)
     return len(template_sections)
 
 
@@ -100,9 +104,7 @@ def check_appendix_sides(*, doc_lines, template_lines, names):
         )
 
 
-def read_prose_lines(path):
-    """Return the file's lines outside every column-zero code
-    fence, failing on a fence left open."""
+def read_scanned_lines(path):
     with open(path, "rb") as document:
         text = document.read().decode("latin-1")
     lines = text.split("\n")
@@ -111,7 +113,54 @@ def read_prose_lines(path):
     events, opener_line = FENCES["scan_fence_events"](lines)
     if opener_line is not None:
         raise CheckError(2, [f"error: unclosed code fence opened at line {opener_line} in {path}"])
-    return [line for line, event in zip(lines, events) if not event.in_fence and event.event != "close"]
+    return list(zip(lines, events))
+
+
+def prose_lines(scanned_lines):
+    return [line for line, event in scanned_lines if not event.in_fence and event.event != "close"]
+
+
+def section_bodies(scanned_lines):
+    heading = None
+    body = []
+    for line, event in scanned_lines:
+        if not event.in_fence and not event.event and line.startswith(("# ", SECTION_PREFIX)):
+            yield heading, body
+            heading, body = line, []
+        else:
+            body.append((line, event))
+    yield heading, body
+
+
+def standalone_na(body):
+    lines = [line for line, _ in body if line.strip()]
+    if lines and re.fullmatch(r" {0,3}---[ \t]*", lines[-1]):
+        lines.pop()
+    return len(lines) == 1 and re.fullmatch(r" {0,3}N/A -\s*\S.*", lines[0].rstrip()) is not None
+
+
+def leading_mermaid(body):
+    for index, (line, event) in enumerate(body):
+        if not line.strip() or re.match(r" {0,3}#{3,6} ", line):
+            continue
+        if event.event != "open" or event.tail.strip() != "mermaid":
+            return False
+        first_content = next((event for content, event in body[index + 1:] if content.strip()), None)
+        return first_content is not None and first_content.event != "close"
+    return False
+
+
+def check_plan_diagrams(*, scanned_lines, required):
+    invalid = {
+        heading for heading, body in section_bodies(scanned_lines)
+        if heading in required and not standalone_na(body) and not leading_mermaid(body)
+    }
+    if invalid:
+        raise CheckError(1, [
+            "FAIL: plan sections must open with a nonempty Mermaid diagram:",
+            *(f"  - {heading}" for heading in sorted(invalid)),
+            "Place a Mermaid code block before the prose, or use a standalone 'N/A - <reason>' body.",
+        ])
 
 
 def has_appendix_line(lines):
@@ -141,12 +190,14 @@ Checks that a doc keeps every '## ' section its template defines. When
 the template has a '# Appendix' line, the doc must have one too, and
 each shared section must sit on the same side of it as in the template.
 Headings inside code fences are ignored.
+Plan templates also require a leading nonempty Mermaid diagram or a standalone
+N/A reason in the declared architecture and general flow sections.
 
 stdin: unused
 stdout: an OK line naming the template section count
-stderr: each missing or misplaced section
-exit: 0 when every section is present and placed, 1 for a missing or
-      misplaced section, 2 for bad usage, a missing file, a template
+stderr: each missing, misplaced or invalid section
+exit: 0 when every section is valid, 1 for a missing, misplaced or
+      invalid section, 2 for bad usage, a missing file, a template
       with no sections or an unclosed code fence""")
 
 
