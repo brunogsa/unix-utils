@@ -24,7 +24,7 @@ CODEX_AUTO_SIGNATURE = "_via Codex (`address-pr-comments --auto`, juiz automáti
 
 
 def review_comment(
-    *, number=1234567, author=REVIEWER, created_at=REVIEW_TIME,
+    *, number=1234567, author: str | None = REVIEWER, created_at=REVIEW_TIME,
     body="Should this retry on a timeout?", path=CART_PATH, database_id=True,
 ):
     return {
@@ -69,12 +69,16 @@ def candidate(thread_id, *comments):
     }
 
 
-def checker_arguments(tmp_path, threads, candidates, *filters, has_next_page=False, errors=None):
+def query_result(threads, *, has_next_page=False, errors=None):
     raw = {"data": {"repository": {"pullRequest": {
         "reviewThreads": connection(threads, has_next_page=has_next_page),
     }}}}
     if errors is not None:
         raw["errors"] = errors
+    return raw
+
+
+def checker_arguments(tmp_path, raw, candidates, *filters):
     threads_file = tmp_path / "gql.json"
     candidates_file = tmp_path / "candidates.json"
     threads_file.write_text(json.dumps(raw), encoding="utf-8")
@@ -82,10 +86,8 @@ def checker_arguments(tmp_path, threads, candidates, *filters, has_next_page=Fal
     return ["--threads", str(threads_file), "--candidates", str(candidates_file), "--me", ME, *filters]
 
 
-def run_checker(tmp_path, threads, candidates, *filters, has_next_page=False, errors=None):
-    arguments = checker_arguments(
-        tmp_path, threads, candidates, *filters, has_next_page=has_next_page, errors=errors
-    )
+def run_checker(tmp_path, threads, candidates, *filters):
+    arguments = checker_arguments(tmp_path, query_result(threads), candidates, *filters)
     return run_python_cli(SCRIPT, *arguments)
 
 
@@ -96,7 +98,7 @@ class TestEligibility:
             thread(review_comment(), thread_id=OTHER_THREAD_ID),
         ]
         result = subprocess.run(
-            [sys.executable, str(SCRIPT), *checker_arguments(tmp_path, threads, [])],
+            [sys.executable, str(SCRIPT), *checker_arguments(tmp_path, query_result(threads), [])],
             capture_output=True,
             text=True,
         )
@@ -299,7 +301,8 @@ class TestTranscript:
 
 class TestIncompleteFetch:
     def test_rejects_unfetched_thread_discovery_pages(self, tmp_path):
-        result = run_checker(tmp_path, [], [], has_next_page=True)
+        incomplete = query_result([], has_next_page=True)
+        result = run_python_cli(SCRIPT, *checker_arguments(tmp_path, incomplete, []))
 
         assert result.returncode == 2
         assert "thread discovery pages" in result.stderr
@@ -315,7 +318,8 @@ class TestIncompleteFetch:
         assert "comment pages" in result.stderr
 
     def test_rejects_partial_graphql_data_with_errors(self, tmp_path):
-        result = run_checker(tmp_path, [], [], errors=[{"message": "Query timeout"}])
+        partial = query_result([], errors=[{"message": "Query timeout"}])
+        result = run_python_cli(SCRIPT, *checker_arguments(tmp_path, partial, []))
 
         assert result.returncode == 2
         assert "GraphQL errors" in result.stderr

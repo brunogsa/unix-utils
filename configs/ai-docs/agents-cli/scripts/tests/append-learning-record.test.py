@@ -77,11 +77,10 @@ def repo(tmp_path, repo_template):
     return repo_dir
 
 
-def run_script(cwd, learning_folder, record, *extra_args, env_overrides=None, separate_process=False):
+def run_script(cwd, learning_folder, record, *extra_args, separate_process=False):
     """Run the script with record on stdin. The git ceiling
     stops a non-repo cwd from finding a repo further up."""
-    env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(Path(cwd).parent),
-           **(env_overrides or {})}
+    env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(Path(cwd).parent)}
     args = ["--learning-folder", str(learning_folder), *extra_args]
     if not separate_process:
         return run_python_cli(SCRIPT, *args, stdin=json.dumps(record), cwd=cwd, env=env)
@@ -405,13 +404,13 @@ def test_should_exit_2_and_write_nothing_when_stdin_holds_a_json_array_instead_o
 
 
 def test_should_record_frozen_code_as_absent_and_still_exit_0_when_git_is_not_installed(
-        repo, tmp_path):
+        repo, tmp_path, monkeypatch):
     learning_folder = tmp_path / "learning"
     no_git_folder = tmp_path / "bin-without-git"
     no_git_folder.mkdir()
 
-    result = run_script(repo, learning_folder, applied_record("finding-no-git"),
-                        env_overrides={"PATH": str(no_git_folder)}, separate_process=True)
+    monkeypatch.setenv("PATH", str(no_git_folder))
+    result = run_script(repo, learning_folder, applied_record("finding-no-git"), separate_process=True)
 
     assert result.returncode == 0, result.stderr
     [record] = read_queue(learning_folder)

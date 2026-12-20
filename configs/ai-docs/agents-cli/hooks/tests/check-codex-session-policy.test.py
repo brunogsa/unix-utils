@@ -27,7 +27,7 @@ DEFAULT_MARKER_DIR = Path("/tmp/agent-cli/session-start")
 ASTRA = "gpt-6.3-astra"
 
 
-def run_hook(tmp_path, payload, marker_dir=None, requirements=None, models=None, *, real_process=False):
+def run_hook(tmp_path, payload, marker_dir=None, requirements=None, models=None):
     """Run the hook, every outside input redirected to tmp_path.
 
     requirements: requirements.toml text, or None for no file.
@@ -50,7 +50,7 @@ def run_hook(tmp_path, payload, marker_dir=None, requirements=None, models=None,
     env["CODEX_REQUIREMENTS_TOML"] = str(requirements_path)
     env["AGENT_CLI_SESSION_START_DIR"] = str(marker_dir or tmp_path / "markers")
     stdin = payload if isinstance(payload, str) else json.dumps(payload)
-    if not real_process:
+    if marker_dir is None:
         return run_python_cli(HOOK, stdin=stdin, env=env)
     return subprocess.run(
         [sys.executable, str(HOOK)],
@@ -83,7 +83,7 @@ def message_of(result):
 def test_should_write_the_marker_named_by_the_session_id_creating_the_folder(tmp_path):
     marker_dir = tmp_path / "not" / "yet" / "there"
 
-    result = run_hook(tmp_path, start_payload("abc-123"), marker_dir=marker_dir, real_process=True)
+    result = run_hook(tmp_path, start_payload("abc-123"), marker_dir=marker_dir)
 
     assert result.returncode == 0
     assert (marker_dir / "abc-123.ok").is_file()
