@@ -67,7 +67,7 @@ def child_env(*, home, stub, socket_dir):
     })
 
 
-def inside_tmux(env, *, socket_dir, pane="%7"):
+def inside_tmux(env, *, socket_dir, pane: str | None = "%7"):
     """env plus a fake TMUX value pointing at a socket that does
     not exist, and TMUX_PANE when pane is not None."""
     inside = dict(env, TMUX=f"{socket_dir}/default,4242,0")
