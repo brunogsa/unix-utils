@@ -79,6 +79,11 @@ class MutmutTools(NamedTuple):
 DEFAULT_MUTMUT_TOOLS = MutmutTools(combine=run_until)
 
 
+class _NativeMutationContext(NamedTuple):
+    deadline: float
+    tools: MutmutTools
+
+
 def module_name(path):
     """The dotted module mutmut names mutants after."""
     return path.removesuffix(".py").replace("/", ".")
@@ -537,13 +542,14 @@ def _ranked_native_parts(tree, run, deadline, tools):
     if tools.clock() >= deadline:
         yield expired_budget_split(run.changed), ([], [], 0, [], None)
         return
-    with _configured_native_estimator(tree, run, files, errors, deadline, tools) as (estimate, locations):
+    context = _NativeMutationContext(deadline, tools)
+    with _configured_native_estimator(tree, run, files, errors, context) as (estimate, locations):
         for path, ranges in run.changed.items():
             if path not in files and path not in errors:
                 continue
             remaining = max(0, deadline - time.monotonic())
             split = split_by_budget(tree, {path: ranges}, deadline, MutationBudget(remaining, estimate), CANNOT_RUN_STATUS)
-            yield split, _measure_native_files(tree, run, split.fitting, locations, deadline, tools)
+            yield split, _measure_native_files(tree, run, split.fitting, locations, context)
 
 
 def _admit_and_measure_run(tree, run, deadline, tools, budget):
@@ -562,23 +568,24 @@ def _measure_native_run(tree, run, deadline, tools, budget_seconds):
     changed = {path: run.changed[path] for path in files.keys() | errors.keys()}
     if tools.clock() >= deadline:
         return expired_budget_split(changed), _measure_files(tree, replace(run, changed={}), deadline, tools)
-    with _configured_native_estimator(tree, run, files, errors, deadline, tools) as (estimate, locations):
+    context = _NativeMutationContext(deadline, tools)
+    with _configured_native_estimator(tree, run, files, errors, context) as (estimate, locations):
         budget = MutationBudget(budget_seconds, estimate)
         split = split_by_budget(tree, changed, deadline, budget, CANNOT_RUN_STATUS)
-        return split, _measure_native_files(tree, run, split.fitting, locations, deadline, tools)
+        return split, _measure_native_files(tree, run, split.fitting, locations, context)
 
 
 @contextmanager
-def _configured_native_estimator(tree, run, files, errors, deadline, tools):
+def _configured_native_estimator(tree, run, files, errors, context):
     configured = replace(run, changed={path: run.changed[path] for path in files})
     with _configured_mutation_run(tree, configured) if files else nullcontext():
-        yield native_estimator(run.folder, files, errors, deadline, tools)
+        yield native_estimator(run.folder, files, errors, context.deadline, context.tools)
 
 
-def _measure_native_files(tree, run, fitting, locations, deadline, tools):
+def _measure_native_files(tree, run, fitting, locations, context):
     selected = {path: ranges for path, ranges in fitting.items() if any(locations[path].values())}
     admitted = replace(run, changed=selected, locations=locations)
-    return _measure_files(tree, admitted, deadline, tools)
+    return _measure_files(tree, admitted, context.deadline, context.tools)
 
 
 def _native_files(tree, run):
