@@ -1,3 +1,4 @@
+import importlib
 import json
 import os
 import subprocess
@@ -8,6 +9,8 @@ import pytest
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 HOOK = HOOKS_DIR / "post-implement-progress-reminder.py"
+sys.path.insert(0, str(HOOKS_DIR.parent / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 STATE_DIR = Path("/tmp")
 BATCH_BASE_SHA = "3f9a1c4d5e6b7a8c9d0e1f2a3b4c5d6e7f8a9b0c"
@@ -53,6 +56,8 @@ def hook(tmp_path, child_process_env):
 
     def run(stdin, argv=None):
         env = child_process_env({"PATH": os.environ["PATH"], "HOME": str(home), "LANG": "C.UTF-8"})
+        if argv is None and not isinstance(stdin, str):
+            return run_python_cli(HOOK, stdin=json.dumps(stdin), env=env, cwd=tmp_path)
         return subprocess.run(
             argv or [sys.executable, str(HOOK)],
             input=stdin if isinstance(stdin, str) else json.dumps(stdin),

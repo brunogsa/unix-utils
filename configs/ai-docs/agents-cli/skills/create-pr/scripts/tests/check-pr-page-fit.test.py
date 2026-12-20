@@ -9,6 +9,8 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
 SCRIPT = CHECKOUT_SCRIPTS / "check-pr-page-fit.py"
+sys.path.insert(0, str(SCRIPT.parents[3] / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 
 def _load_script():
@@ -71,7 +73,7 @@ def _text_lines(prefix, count):
 
 
 def _measure(tmp_path, body, section):
-    return _section_lines(_run(_write_body(tmp_path, body)).stdout, section)
+    return _section_lines(run_python_cli(SCRIPT, _write_body(tmp_path, body)).stdout, section)
 
 
 THREE_LEVEL_COLLAPSED_BODY = f"""## Appendix

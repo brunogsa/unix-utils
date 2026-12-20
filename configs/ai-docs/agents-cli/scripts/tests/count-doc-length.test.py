@@ -16,6 +16,8 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).resolve().parent.parent / "count-doc-length.py"
+sys.path.insert(0, str(SCRIPT.parent / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 
 def _load_script():
@@ -35,11 +37,7 @@ count_doc_length = _load_script()
 def _run(tmp_path, body):
     path = tmp_path / "doc_fixture.md"
     path.write_text(body + "\n", encoding="utf-8")
-    return subprocess.run(
-        [sys.executable, str(SCRIPT), str(path)],
-        capture_output=True,
-        text=True,
-    )
+    return run_python_cli(SCRIPT, path)
 
 
 def _stat(result, name):

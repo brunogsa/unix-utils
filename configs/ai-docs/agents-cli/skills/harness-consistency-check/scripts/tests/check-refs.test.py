@@ -1,3 +1,4 @@
+import importlib
 import os
 import subprocess
 import sys
@@ -8,6 +9,8 @@ import pytest
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 CHECKER = SCRIPTS / "check-refs.py"
+sys.path.insert(0, str(SCRIPTS.parents[2] / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 JIRA_SKILL = SCRIPTS.parents[1] / "jira-cli" / "SKILL.md"
 EM_DASH_HEADING = (
     "# Target\n## Counting conventions \u2014 markers for deterministic"
@@ -25,7 +28,22 @@ def workspace(tmp_path):
 
 
 @pytest.fixture
-def run_checker(tmp_path, workspace):
+def run_checker(workspace):
+    _, home = workspace
+
+    def run(*args):
+        env = {"PATH": os.defpath, "HOME": str(home), "LC_ALL": "C"}
+        result = run_python_cli(CHECKER, *args, env=env)
+        return subprocess.CompletedProcess(
+            result.args, result.returncode,
+            result.stdout.encode("utf-8"), result.stderr.encode("utf-8"),
+        )
+
+    return run
+
+
+@pytest.fixture
+def run_checker_process(tmp_path, workspace):
     interpreter_directory = tmp_path / "python-bin"
     interpreter_directory.mkdir()
     (interpreter_directory / "python3").symlink_to(sys.executable)
@@ -293,20 +311,20 @@ class TestDestinationShapes:
         assert_result(run_checker(str(docs / "source.md")), 0, "")
 
     def test_passes_a_home_relative_path_that_exists_under_home(
-            self, run_checker, workspace):
+            self, run_checker_process, workspace):
         docs, home = workspace
         write_tree(home, {"notes/guide.md": "# Guide\n"})
         write_tree(docs, {"source.md": "See [guide](~/notes/guide.md).\n"})
 
-        assert_result(run_checker(str(docs / "source.md")), 0, "")
+        assert_result(run_checker_process(str(docs / "source.md")), 0, "")
 
     def test_reports_a_home_relative_path_missing_under_home(
-            self, run_checker, workspace):
+            self, run_checker_process, workspace):
         docs, _ = workspace
         write_tree(docs, {"source.md": "See [guide](~/notes/missing.md).\n"})
         path = docs / "source.md"
 
-        assert_result(run_checker(str(path)), 1,
+        assert_result(run_checker_process(str(path)), 1,
                       f"{path}:1 -> ~/notes/missing.md\n")
 
 
@@ -324,39 +342,39 @@ class TestArguments:
                       f"{path}:1 -> missing-guide.md\n")
 
     def test_lists_broken_refs_in_argument_order_across_files(
-            self, run_checker, workspace):
+            self, run_checker_process, workspace):
         docs, _ = workspace
         write_tree(docs, {"b.md": "[b](missing-b.md)\n",
                           "a.md": "[a](missing-a.md)\n"})
 
         assert_result(
-            run_checker(str(docs / "b.md"), str(docs / "a.md")), 1,
+            run_checker_process(str(docs / "b.md"), str(docs / "a.md")), 1,
             f"{docs}/b.md:1 -> missing-b.md\n{docs}/a.md:1 -> missing-a.md\n")
 
     def test_rejects_a_missing_file_before_scanning_any_other_file(
-            self, run_checker, workspace):
+            self, run_checker_process, workspace):
         docs, _ = workspace
         write_tree(docs, {"source.md": "[doc](missing.md)\n"})
         missing = docs / "absent.md"
 
-        assert_result(run_checker(str(docs / "source.md"), str(missing)), 1,
+        assert_result(run_checker_process(str(docs / "source.md"), str(missing)), 1,
                       "", f"ERROR: file not found: {missing}\n")
 
     @pytest.mark.parametrize("flag", ["--help", "-h"])
-    def test_prints_usage_to_stdout_for_a_help_flag(self, run_checker, flag):
-        result = run_checker(flag)
+    def test_prints_usage_to_stdout_for_a_help_flag(self, run_checker_process, flag):
+        result = run_checker_process(flag)
 
         assert (result.returncode, result.stderr) == (0, b"")
         assert result.stdout.startswith(b"check-refs.py - ")
         assert b"Usage:\n  check-refs.py <file> [file...]\n" in result.stdout
 
     def test_rejects_no_files_with_the_error_then_usage_on_stderr(
-            self, run_checker):
-        usage = run_checker("--help").stdout.decode("utf-8")
+            self, run_checker_process):
+        usage = run_checker_process("--help").stdout.decode("utf-8")
 
-        assert_result(run_checker(), 1, "", f"ERROR: no files given\n{usage}")
+        assert_result(run_checker_process(), 1, "", f"ERROR: no files given\n{usage}")
 
 
 def test_reports_zero_broken_refs_against_the_real_jira_cli_skill_file(
-        run_checker):
-    assert_result(run_checker(str(JIRA_SKILL)), 0, "")
+        run_checker_process):
+    assert_result(run_checker_process(str(JIRA_SKILL)), 0, "")

@@ -8,6 +8,8 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).resolve().parent.parent / "check-delivery-report.py"
+sys.path.insert(0, str(SCRIPT.parents[3] / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 GIT_IDENTITY = ["-c", "user.name=Test Runner", "-c", "user.email=test@example.com"]
 
@@ -69,16 +71,20 @@ def write_report(repo, *changelog_bullets, below=""):
     return repo / REPORT_NAME
 
 
-def run_script(cwd, *args):
+def script_env():
     child_env = os.environ.copy()
     if child_env.get("MUTANT_UNDER_TEST") == "stats":
         child_env.pop("MUTANT_UNDER_TEST")
+    return child_env
+
+
+def run_script(cwd, *args):
     return subprocess.run(
         [sys.executable, str(SCRIPT), *args],
         cwd=cwd,
         capture_output=True,
         text=True,
-        env=child_env,
+        env=script_env(),
     )
 
 
@@ -126,7 +132,7 @@ def check_proof_after(repo, stamp, name=None):
     with `stamp`, run against the repo's current HEAD."""
     link = add_proof(repo, name or proof_name(stamp))
     write_report(repo, f"Added retry to the sync - proof: {link}")
-    return run_script(repo, REPORT_NAME)
+    return run_python_cli(SCRIPT, REPORT_NAME, cwd=repo, env=script_env())
 
 
 class TestStalenessPathRule:

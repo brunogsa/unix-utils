@@ -25,12 +25,21 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parent.parent
 CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
 SCRIPT = SCRIPTS / "learn-ledger.py"
+sys.path.insert(0, str(CHECKOUT_SCRIPTS.parents[2] / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 ITEM_A = {"origin": "lateral-marker", "verbatim": "never mock the database in integration tests"}
 ITEM_B = {"origin": "lateral-marker", "verbatim": "prefer fakes over bare mocks"}
 
 
 def _run_ledger(ledger, stdin_text, *args):
+    return run_python_cli(
+        CHECKOUT_SCRIPTS / SCRIPT.name, *args, stdin=stdin_text,
+        env={**os.environ, "LEARN_LEDGER": str(ledger)},
+    )
+
+
+def _launch_ledger(ledger, stdin_text, *args):
     return subprocess.run(
         [sys.executable, str(CHECKOUT_SCRIPTS / SCRIPT.name), *args],
         input=stdin_text,
@@ -69,9 +78,9 @@ def _ledger_lines(ledger):
 class TestHappyPath:
     def test_should_exit_0_when_unseen_runs_after_an_add(self, tmp_path):
         ledger = tmp_path / "ledger.jsonl"
-        _run_ledger(ledger, _items(ITEM_A), "add", "--verdict", "applied")
+        _launch_ledger(ledger, _items(ITEM_A), "add", "--verdict", "applied")
 
-        result = _run_ledger(ledger, _items(ITEM_A, ITEM_B), "unseen")
+        result = _launch_ledger(ledger, _items(ITEM_A, ITEM_B), "unseen")
 
         assert result.returncode == 0
 
@@ -87,7 +96,7 @@ class TestHappyPath:
         ledger = tmp_path / "ledger.jsonl"
         _run_ledger(ledger, _items(ITEM_A), "add", "--verdict", "applied")
 
-        result = _run_ledger(ledger, _items(ITEM_A, ITEM_B), "unseen")
+        result = _launch_ledger(ledger, _items(ITEM_A, ITEM_B), "unseen")
 
         assert result.stderr.strip() == "learn-ledger: dropped 1 already-handled item(s)"
 

@@ -9,6 +9,8 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
 SCRIPT = SCRIPTS / "get-fix-apply-list.py"
+sys.path.insert(0, str(CHECKOUT_SCRIPTS / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 FIX_RULING = "**Standards check**: Fix\n"
 SKIP_RULING = (
@@ -70,11 +72,7 @@ MERGED_VERDICT_BODY = f"""# quality-gate verdict
 
 
 def _run(verdict, *flags):
-    return subprocess.run(
-        [sys.executable, str(CHECKOUT_SCRIPTS / SCRIPT.name), *flags, str(verdict)],
-        capture_output=True,
-        text=True,
-    )
+    return run_python_cli(CHECKOUT_SCRIPTS / SCRIPT.name, *flags, verdict)
 
 
 @pytest.fixture
@@ -145,7 +143,11 @@ class TestLegacyHeadingWithoutFarol:
             "## Findings\n\n### 1. [Important][refactor] Split the parser\n",
         )
 
-        completed = _run(verdict)
+        completed = subprocess.run(
+            [sys.executable, str(CHECKOUT_SCRIPTS / SCRIPT.name), str(verdict)],
+            capture_output=True,
+            text=True,
+        )
 
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout.splitlines() == ["1"]

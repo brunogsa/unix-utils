@@ -16,6 +16,7 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib
 import json
 import resource
 import subprocess
@@ -24,10 +25,14 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).parent.parent / "check-rename-references.py"
+SCRIPT = Path(__file__).resolve().parent.parent / "check-rename-references.py"
+sys.path.insert(0, str(SCRIPT.parent.parent / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 
 def _run(*args):
+    if args:
+        return run_python_cli(SCRIPT, *args)
     return subprocess.run(
         [sys.executable, str(SCRIPT), *args],
         capture_output=True,

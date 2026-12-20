@@ -1,3 +1,4 @@
+import importlib
 import os
 import subprocess
 import sys
@@ -8,6 +9,8 @@ import pytest
 
 
 SCRIPT = Path(__file__).resolve().parent.parent / "check-pr-evidence.py"
+sys.path.insert(0, str(SCRIPT.parents[3] / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 COMMAND = [sys.executable, str(SCRIPT)]
 
 COVERAGE_LINE = "12 tests added, covering 5 acceptance criteria."
@@ -28,13 +31,29 @@ class Run:
 
 
 @pytest.fixture
-def check(tmp_path, child_process_env):
+def check_env(tmp_path, child_process_env):
     home = tmp_path / "home"
     home.mkdir()
 
+    def environment(locale="en_US.UTF-8"):
+        return child_process_env({"PATH": os.environ.get("PATH", ""), "HOME": str(home), "LANG": locale, "LC_ALL": locale})
+
+    return environment
+
+
+@pytest.fixture
+def check(check_env):
+    def run(*args):
+        result = run_python_cli(SCRIPT, *args, env=check_env())
+        return Run(result.returncode, result.stdout, result.stderr)
+
+    return run
+
+
+@pytest.fixture
+def check_process(check_env):
     def run(*args, locale="en_US.UTF-8"):
-        env = child_process_env({"PATH": os.environ.get("PATH", ""), "HOME": str(home), "LANG": locale, "LC_ALL": locale})
-        result = subprocess.run([*COMMAND, *map(str, args)], capture_output=True, encoding="utf-8", env=env)
+        result = subprocess.run([*COMMAND, *map(str, args)], capture_output=True, encoding="utf-8", env=check_env(locale))
         return Run(result.returncode, result.stdout, result.stderr)
 
     return run
@@ -218,8 +237,8 @@ def test_should_pass_a_fully_automated_body_whose_evidences_carries_only_the_cou
     assert check(body).code == 0
 
 
-def test_should_exit_1_with_nothing_on_stdout_when_the_file_does_not_exist(check, tmp_path):
-    run = check(tmp_path / "does-not-exist.md")
+def test_should_exit_1_with_nothing_on_stdout_when_the_file_does_not_exist(check_process, tmp_path):
+    run = check_process(tmp_path / "does-not-exist.md")
     assert run.code == 1
     assert run.out == ""
 
@@ -265,16 +284,16 @@ def test_should_exit_1_and_name_the_rejected_tier_when_risk_is_not_low_medium_or
     assert run.err_starts("error: --risk takes Low, Medium or High, got: Bogus") == 1
 
 
-def test_should_print_the_usage_with_every_option_on_stdout_and_exit_0_when_asked_for_help(check):
-    run = check("--help")
+def test_should_print_the_usage_with_every_option_on_stdout_and_exit_0_when_asked_for_help(check_process):
+    run = check_process("--help")
     assert run.code == 0
     assert "Usage:" in run.out
     for option in ("--risk <Low|Medium|High>", "--evidence-file <path>", "--flow-order <flow,flow,...>", "--ci-badges <path>"):
         assert option in run.out
 
 
-def test_should_print_the_usage_on_stderr_after_a_usage_error(check):
-    run = check()
+def test_should_print_the_usage_on_stderr_after_a_usage_error(check_process):
+    run = check_process()
     assert run.err_starts("error: missing <file> argument") == 1
     assert "Usage:" in run.err
 
@@ -285,9 +304,9 @@ def test_should_pass_a_collapsed_risk_block_whose_summary_shows_the_stored_tier(
 
 
 @pytest.mark.parametrize("locale", ["en_US.UTF-8", "C"])
-def test_should_accept_the_pt_br_label_of_the_stored_risk_tier_under_a_utf8_or_c_locale(check, write, locale):
+def test_should_accept_the_pt_br_label_of_the_stored_risk_tier_under_a_utf8_or_c_locale(check_process, write, locale):
     body = write("risk-pt-br-label.md", evidences(risk_block("Risk: Médio")))
-    assert check("--risk", "Medium", body, locale=locale).code == 0
+    assert check_process("--risk", "Medium", body, locale=locale).code == 0
 
 
 def test_should_fail_when_the_description_has_no_risk_section(check, write):

@@ -1,3 +1,4 @@
+import importlib
 import os
 import shutil
 import subprocess
@@ -8,6 +9,8 @@ import pytest
 from child_process_env import with_coverage_collector_variables
 
 SCRIPT = Path(__file__).resolve().parent.parent / "check-plan-id-leaks.py"
+sys.path.insert(0, str(SCRIPT.parents[3] / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 GIT_IDENTITY = ["-c", "user.name=Test Runner", "-c", "user.email=test@example.com"]
 GIT_ENV = with_coverage_collector_variables({
@@ -77,12 +80,15 @@ def repo(tmp_path, seed_repo):
 
 
 def run_script(repo, *args):
+    env = {**GIT_ENV, "HOME": str(repo.parent)}
+    if args:
+        return run_python_cli(SCRIPT, *args, cwd=repo, env=env)
     return subprocess.run(
         [sys.executable, str(SCRIPT), *args],
         cwd=repo,
         capture_output=True,
         text=True,
-        env={**GIT_ENV, "HOME": str(repo.parent)},
+        env=env,
     )
 
 

@@ -11,6 +11,7 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib
 import json
 import subprocess
 import sys
@@ -19,6 +20,8 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).resolve().parent.parent / "check-auto-solve-judge-coverage.py"
+sys.path.insert(0, str(SCRIPT.parent / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 RETRY_THREAD = "PRRT_kwDOAbc123"
 NAMING_THREAD = "PRRT_kwDOAbc456"
@@ -68,11 +71,7 @@ def _run(tmp_path, rulings, candidates=None):
     )
     rulings_path = tmp_path / "judge-rulings.json"
     rulings_path.write_text(json.dumps(rulings), encoding="utf-8")
-    return subprocess.run(
-        [sys.executable, str(SCRIPT), "--candidates", str(candidates_path),
-         "--rulings", str(rulings_path)],
-        capture_output=True, text=True,
-    )
+    return run_python_cli(SCRIPT, "--candidates", candidates_path, "--rulings", rulings_path)
 
 
 class TestEveryThreadRuled:

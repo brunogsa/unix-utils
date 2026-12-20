@@ -12,6 +12,7 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib
 import json
 import os
 import shutil
@@ -26,6 +27,8 @@ from child_process_env import with_coverage_collector_variables
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 SCRIPT = HOOKS_DIR / "check-prose-after-shell-changes.py"
+sys.path.insert(0, str(HOOKS_DIR.parent / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 LAUNCHER = [sys.executable]
 SETTINGS = HOOKS_DIR.parent / "settings.json"
 MARK_COMMAND = "python3 ~/.claude/hooks/check-prose-after-shell-changes.py --mark"
@@ -81,6 +84,9 @@ class Fixture:
         return env
 
     def run_hook(self, cwd, payload, *args, env_set=None, script=SCRIPT):
+        if args == ("--mark",) and script == SCRIPT and env_set is None:
+            result = run_python_cli(script, *args, stdin=json.dumps(payload), cwd=cwd, env=self.env())
+            return Ran(result.returncode, result.stdout, result.stderr)
         result = subprocess.run(
             [*LAUNCHER, str(script), *args],
             input=json.dumps(payload),

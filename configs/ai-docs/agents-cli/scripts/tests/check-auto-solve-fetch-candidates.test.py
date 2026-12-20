@@ -1,5 +1,6 @@
 """Test thread eligibility and transcript checks."""
 
+import importlib
 import json
 import subprocess
 import sys
@@ -8,6 +9,8 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).resolve().parent.parent / "check-auto-solve-fetch-candidates.py"
+sys.path.insert(0, str(SCRIPT.parent / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 ME = "octo-author"
 REVIEWER = "review-bot"
 THREAD_ID = "PRRT_kwDOAbc001"
@@ -66,7 +69,7 @@ def candidate(thread_id, *comments):
     }
 
 
-def run_checker(tmp_path, threads, candidates, *filters, has_next_page=False, errors=None):
+def checker_arguments(tmp_path, threads, candidates, *filters, has_next_page=False, errors=None):
     raw = {"data": {"repository": {"pullRequest": {
         "reviewThreads": connection(threads, has_next_page=has_next_page),
     }}}}
@@ -76,12 +79,14 @@ def run_checker(tmp_path, threads, candidates, *filters, has_next_page=False, er
     candidates_file = tmp_path / "candidates.json"
     threads_file.write_text(json.dumps(raw), encoding="utf-8")
     candidates_file.write_text(json.dumps(candidates), encoding="utf-8")
-    return subprocess.run(
-        [sys.executable, str(SCRIPT), "--threads", str(threads_file),
-         "--candidates", str(candidates_file), "--me", ME, *filters],
-        capture_output=True,
-        text=True,
+    return ["--threads", str(threads_file), "--candidates", str(candidates_file), "--me", ME, *filters]
+
+
+def run_checker(tmp_path, threads, candidates, *filters, has_next_page=False, errors=None):
+    arguments = checker_arguments(
+        tmp_path, threads, candidates, *filters, has_next_page=has_next_page, errors=errors
     )
+    return run_python_cli(SCRIPT, *arguments)
 
 
 class TestEligibility:
@@ -90,7 +95,11 @@ class TestEligibility:
             thread(review_comment()),
             thread(review_comment(), thread_id=OTHER_THREAD_ID),
         ]
-        result = run_checker(tmp_path, threads, [])
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), *checker_arguments(tmp_path, threads, [])],
+            capture_output=True,
+            text=True,
+        )
 
         assert result.returncode == 1
         assert result.stdout.splitlines() == [

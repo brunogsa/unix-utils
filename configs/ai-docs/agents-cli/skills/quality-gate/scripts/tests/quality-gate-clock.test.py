@@ -8,6 +8,7 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib
 import json
 import os
 import subprocess
@@ -16,7 +17,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).parent.parent / "quality-gate-clock.py"
+SCRIPT = Path(__file__).resolve().parent.parent / "quality-gate-clock.py"
+sys.path.insert(0, str(SCRIPT.parents[3] / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 # 3-refactor runs 10:00:00-10:12:00 (12.0 min), 4.1-judge runs
 # 10:10:00-10:24:18 (14.3 min), overlapping like parallel legs.
@@ -78,6 +81,10 @@ class ClockCase(unittest.TestCase):
 
     def clock(self, *args):
         env = {**os.environ, "QUALITY_GATE_LEDGER": str(self.ledger)}
+        return run_python_cli(SCRIPT, *args, env=env)
+
+    def clock_process(self, *args):
+        env = {**os.environ, "QUALITY_GATE_LEDGER": str(self.ledger)}
         return subprocess.run(
             [sys.executable, str(SCRIPT), *[str(a) for a in args]],
             capture_output=True,
@@ -102,8 +109,8 @@ class ClockCase(unittest.TestCase):
 class MarkTest(ClockCase):
     def test_appends_one_tab_separated_line_per_mark(self):
         run = self.run_dir()
-        first = self.clock("mark", run, "3-refactor", "start")
-        second = self.clock("mark", run, "3-refactor", "end")
+        first = self.clock_process("mark", run, "3-refactor", "start")
+        second = self.clock_process("mark", run, "3-refactor", "end")
 
         self.assertEqual((first.returncode, second.returncode), (0, 0))
         lines = (run / "timings.tsv").read_text().splitlines()
@@ -118,7 +125,7 @@ class MarkTest(ClockCase):
             )
 
     def test_missing_run_dir_exits_2_with_usage(self):
-        result = self.clock(
+        result = self.clock_process(
             "mark", self.tmp / "nope", "3-refactor", "start"
         )
 
@@ -158,7 +165,7 @@ class ReportTest(ClockCase):
     def test_table_lists_phases_in_start_order_with_total(self):
         run = self.run_dir(tsv=CLOSED_TSV)
 
-        result = self.clock("report", run, "--target-min", 20)
+        result = self.clock_process("report", run, "--target-min", 20)
 
         self.assertEqual(result.returncode, 0, result.stderr)
         out = result.stdout
@@ -265,7 +272,7 @@ class ReportTest(ClockCase):
     def test_appends_one_ledger_line_with_the_run_facts(self):
         run = self.run_dir(tsv=UNCLOSED_TSV)
 
-        self.clock(
+        self.clock_process(
             "report", run, "--target-min", 20,
             "--repo", "unix-utils", "--branch", "feat-x",
         )
@@ -287,13 +294,13 @@ class ReportTest(ClockCase):
     def test_repeat_report_replaces_its_line_instead_of_duplicating(self):
         run = self.run_dir(tsv=UNCLOSED_TSV)
         other = self.run_dir("run2", tsv=CLOSED_TSV)
-        self.clock("report", run)
-        self.clock("report", other)
+        self.clock_process("report", run)
+        self.clock_process("report", other)
 
         # the unclosed phase later closes, so a rerun updates it
         with open(run / "timings.tsv", "a", encoding="utf-8") as fh:
             fh.write("6-apply-1\tend\t2026-11-17T10:09:00\n")
-        self.clock("report", run)
+        self.clock_process("report", run)
 
         rows = self.ledger_rows()
         self.assertEqual(len(rows), 2)
@@ -348,7 +355,7 @@ class HistoryTest(ClockCase):
             ),
         ])
 
-        result = self.clock("history")
+        result = self.clock_process("history")
 
         self.assertEqual(result.returncode, 0, result.stderr)
         out = result.stdout

@@ -23,6 +23,8 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).resolve().parent.parent / "render-codex-agents.py"
+sys.path.insert(0, str(SCRIPT.parent / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 HARNESS = SCRIPT.parent.parent
 REAL_AGENTS = HARNESS / "agents"
 REAL_CODEX_AGENTS = HARNESS / "codex" / "agents"
@@ -65,6 +67,10 @@ def render_one(tmp_path, model: str | None = "sonnet", effort: str | None = None
 
 
 def run_script(*args):
+    return run_python_cli(SCRIPT, *args)
+
+
+def launch_script(*args):
     return subprocess.run(
         [sys.executable, str(SCRIPT), *args],
         capture_output=True,
@@ -100,7 +106,7 @@ def test_renders_each_agent_with_its_name_description_and_instructions(tmp_path)
 
 
 def test_help_describes_what_the_script_does():
-    result = run_script("--help")
+    result = launch_script("--help")
 
     assert result.returncode == 0
     assert "Render agents to Codex agent TOML" in result.stdout
@@ -233,7 +239,7 @@ def test_render_succeeds_when_another_render_removes_the_same_deleted_agent_file
     ]
     write_agent(agents, "diff-reviewer", "Reviews a diff", REVIEWER_BODY)
     write_agent(agents, "note-taker", "Takes notes", "Write notes.\n")
-    run_script(*dirs)
+    launch_script(*dirs)
     (agents / "note-taker.md").unlink()
     module = load_script_module()
     listed_orphans = module.find_orphans
@@ -263,11 +269,11 @@ def test_render_replaces_a_changed_agent_file_whole_so_codex_never_reads_it_half
         "--out-dir", str(out),
     )
     write_agent(agents, "diff-reviewer", "Reviews a diff", REVIEWER_BODY)
-    run_script(*dirs)
+    launch_script(*dirs)
     before = (out / "diff-reviewer.toml").stat().st_ino
     write_agent(agents, "diff-reviewer", "Reviews a diff", REVIEWER_BODY + "Also check tests.\n")
 
-    result = run_script(*dirs)
+    result = launch_script(*dirs)
 
     assert result.returncode == 0, result.stderr
     rendered = out / "diff-reviewer.toml"

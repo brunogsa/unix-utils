@@ -24,6 +24,8 @@ import pytest
 SCRIPTS = Path(__file__).resolve().parents[1]
 CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
 SCRIPT = CHECKOUT_SCRIPTS / "get-test-sdd-dispatch-list.py"
+sys.path.insert(0, str(CHECKOUT_SCRIPTS / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 # The last day the script still reads a heading with no farol.
 LEGACY_LAST_DAY = "2026-12-25"
@@ -74,10 +76,10 @@ FAROL_AND_NO_FAROL_VERDICT_BODY = """## Findings
 
 
 def _run(verdict, today=None):
-    command = [sys.executable, str(SCRIPT), str(verdict)]
+    arguments = [str(verdict)]
     if today is not None:
-        command += ["--today", today]
-    return subprocess.run(command, capture_output=True, text=True)
+        arguments += ["--today", today]
+    return run_python_cli(SCRIPT, *arguments)
 
 
 @pytest.fixture
@@ -166,7 +168,11 @@ class TestTestSddFindingsSentToTddCoder:
             encoding="utf-8",
         )
 
-        completed = _run(verdict, today=A_DAY_WITHIN_LEGACY_READ)
+        completed = subprocess.run(
+            [sys.executable, str(SCRIPT), str(verdict), "--today", A_DAY_WITHIN_LEGACY_READ],
+            capture_output=True,
+            text=True,
+        )
 
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout.splitlines() == [note, question]

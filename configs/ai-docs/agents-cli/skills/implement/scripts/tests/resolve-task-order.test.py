@@ -1,9 +1,14 @@
+import importlib
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import implement_cli_support as support
+
+sys.path.insert(0, str(support.SCRIPTS_DIR.parents[2] / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
+SCRIPT = support.SCRIPTS_DIR / "resolve-task-order.py"
 
 CANONICAL_GRAMMAR_ERROR = (
     "error: unparsable **Depends on** field in: Task 2\n"
@@ -26,11 +31,11 @@ def write_plan(tmp_path, name, *tasks):
 
 
 def order(tmp_path, plan, task_ids):
-    return support.run_cli(tmp_path, "resolve-task-order.py", plan, task_ids)
+    return run_python_cli(SCRIPT, plan, task_ids, env=support.isolated_env(tmp_path))
 
 
 def verify(tmp_path, plan, task_ids, candidate_order):
-    return support.run_cli(tmp_path, "resolve-task-order.py", "--verify", plan, task_ids, candidate_order)
+    return run_python_cli(SCRIPT, "--verify", plan, task_ids, candidate_order, env=support.isolated_env(tmp_path))
 
 
 def printed_order(result):
@@ -41,7 +46,7 @@ class TestOrder:
     def test_should_print_a_linear_order_for_a_simple_chain_of_dependencies(self, tmp_path):
         plan = write_plan(tmp_path, "chain", task(1, "First task"), task(2, "Second task", 1), task(3, "Third task", 2))
 
-        result = order(tmp_path, plan, "1, 2, 3")
+        result = support.run_cli(tmp_path, "resolve-task-order.py", plan, "1, 2, 3")
 
         assert result.returncode == 0
         assert printed_order(result) == "1, 2, 3"
@@ -147,7 +152,7 @@ class TestDependsOnGrammar:
             task(1, "First task"), "### 2. Second task\n\n**Depends on**:\n- none\n- Task 1",
         )
 
-        result = order(tmp_path, plan, "1, 2")
+        result = support.run_cli(tmp_path, "resolve-task-order.py", plan, "1, 2")
 
         assert result.returncode == 2
         assert result.stdout == ""

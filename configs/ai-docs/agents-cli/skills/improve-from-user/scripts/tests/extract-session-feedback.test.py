@@ -20,6 +20,8 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parent.parent
 CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
 SCRIPT = SCRIPTS / "extract-session-feedback.py"
+sys.path.insert(0, str(CHECKOUT_SCRIPTS.parents[2] / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 DAY = 86400
 
@@ -74,6 +76,8 @@ def _run_script(args, session_id=None):
     env.pop("CLAUDE_CODE_SESSION_ID", None)
     if session_id:
         env["CLAUDE_CODE_SESSION_ID"] = session_id
+    else:
+        return run_python_cli(CHECKOUT_SCRIPTS / SCRIPT.name, *args, env=env)
     return subprocess.run(
         [sys.executable, str(CHECKOUT_SCRIPTS / SCRIPT.name), *args],
         capture_output=True,
