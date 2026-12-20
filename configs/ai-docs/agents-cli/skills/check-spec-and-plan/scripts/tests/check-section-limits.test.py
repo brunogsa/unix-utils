@@ -355,7 +355,7 @@ def test_as_is_section_has_a_limit_of_256_rendered_words(tmp_path, words, expect
     assert (f"AS-IS: {words} words, at most 256 allowed" in result.stdout) == bool(expected_exit)
 
 
-PLAN_PROSE_SECTIONS = ("AS-IS", "Architecture & Interfaces", "General Flow")
+PLAN_PROSE_SECTIONS = ("AS-IS", "Architecture", "Interfaces & Boundaries", "General Flow")
 
 
 def plan_prose_doc(section_name=None, blocks=()):
@@ -418,7 +418,8 @@ def test_accepts_a_plan_design_with_only_diagrams(tmp_path):
         "# Plan: Merged offers\n\n"
         + section("AS-IS", diagram)
         + "## TO-BE\n\n"
-        + f"### Architecture & Interfaces\n\n{diagram}\n\n"
+        + f"### Architecture\n\n{diagram}\n\n"
+        + f"### Interfaces & Boundaries\n\n{diagram}\n\n"
         + f"### General Flow\n\n{diagram}\n"
     )
     result = run_gate(tmp_path, plan)
@@ -426,6 +427,55 @@ def test_accepts_a_plan_design_with_only_diagrams(tmp_path):
     assert result.returncode == 0, result.stdout
     for name in PLAN_PROSE_SECTIONS:
         assert f"{name}: 0 paragraphs" in result.stdout
+
+
+@pytest.mark.parametrize("name", PLAN_PROSE_SECTIONS[1:])
+@pytest.mark.parametrize("words,expected_exit", [(256, 0), (257, 1)])
+def test_each_to_be_section_caps_rendered_words_excluding_the_diagram(tmp_path, name, words, expected_exit):
+    diagram = "```mermaid\nflowchart TD\n    Input --> Validation\n```"
+    prose = " ".join(["offer"] * words)
+    result = run_gate(tmp_path, plan_prose_doc(name, (diagram, prose)))
+
+    assert result.returncode == expected_exit, result.stdout
+    assert f"{name}: {words} words" in result.stdout.splitlines()
+    if expected_exit:
+        assert f"{name}: {words} words, at most 256 allowed" in result.stdout
+
+
+@pytest.mark.parametrize("name", PLAN_PROSE_SECTIONS)
+def test_design_word_budget_combines_prose_bullets_nested_bullets_tables_and_code(tmp_path, name):
+    words = " ".join(["offer"] * 52)
+    blocks = (
+        words,
+        f"- {words}\n  - {words}",
+        f"| Contract |\n|---|\n| {words} |",
+        f"```text\n{words}\n```",
+    )
+    result = run_gate(tmp_path, plan_prose_doc(name, blocks))
+
+    assert result.returncode == 1, result.stdout
+    assert f"{name}:" in result.stdout
+    assert "words, at most 256 allowed" in result.stdout
+
+
+def decision_record(summary, body):
+    return f"<details>\n<summary>{summary}</summary>\n\n{body}\n\n</details>"
+
+
+@pytest.mark.parametrize("words,expected_exit", [(256, 0), (257, 1)])
+def test_each_collapsed_technical_decision_caps_the_summary_and_expanded_body(tmp_path, words, expected_exit):
+    body = " ".join(["offer"] * (words - 2))
+    decisions = (
+        decision_record("Merge offers", body),
+        decision_record("Retry failures", " ".join(["retry"] * 254)),
+    )
+    plan = plan_prose_doc() + "# Appendix\n\n" + section("Technical Decisions", *decisions)
+    result = run_gate(tmp_path, plan)
+
+    assert result.returncode == expected_exit, result.stdout
+    if expected_exit:
+        assert "Technical Decisions" in result.stdout
+        assert "257 words, at most 256 allowed" in result.stdout
 
 
 def test_ignores_appendix_subsections_named_like_to_be_design_sections(tmp_path):
