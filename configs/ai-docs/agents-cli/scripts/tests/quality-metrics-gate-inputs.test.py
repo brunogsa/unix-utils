@@ -6,8 +6,7 @@ from pathlib import Path
 
 import pytest
 
-SCRIPTS_DIR = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(SCRIPTS_DIR))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_support import (
@@ -391,3 +390,20 @@ class TestHappyPath:
             {"kind": "coverage_exclude", "file": "jest.config.js", "value": "src/report.ts"}
         ]
         assert (measured_with / "jest.config.js").read_text() == JEST_CONFIG_WITHOUT_EXCLUDES
+
+    def test_reports_an_exclusion_in_a_new_config_when_git_cannot_list_the_commit(self, tmp_path, monkeypatch):
+        repo = make_repo(tmp_path, {"src/report.ts": REPORT_SOURCE})
+        base = head_of(repo)
+        (repo / "jest.config.js").write_text(JEST_CONFIG_EXCLUDING_REPORT)
+        commit_all(repo, "exclude the report in a new config")
+        run = gate_inputs.run_command
+
+        def fail_listing(command, **kwargs):
+            if command[:2] == ["git", "ls-tree"]:
+                return subprocess.CompletedProcess(command, 1, "", "cannot list tree")
+            return run(command, **kwargs)
+
+        monkeypatch.setattr(gate_inputs, "run_command", fail_listing)
+        assert gate_inputs.added_coverage_excludes(repo, base, "HEAD") == [
+            {"kind": "coverage_exclude", "file": "jest.config.js", "value": "src/report.ts"}
+        ]

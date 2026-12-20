@@ -197,7 +197,7 @@ def write_base_ref_configs(repo_dir, base_ref, directory):
     order.
     """
     copies = []
-    for name in config_names("jest"):
+    for name in _names_at(repo_dir, base_ref, config_names("jest")):
         text = _text_at(repo_dir, base_ref, name)
         if text is not None:
             copy_path = Path(directory) / name
@@ -249,7 +249,8 @@ def write_base_ref_coverage_config(repo_dir, base_ref, directory):
     empty copy, so no file of the branch's can shape the
     measured number.
     """
-    for name, marker in COVERAGE_PY_CONFIG_MARKERS.items():
+    for name in _names_at(repo_dir, base_ref, COVERAGE_PY_CONFIG_MARKERS):
+        marker = COVERAGE_PY_CONFIG_MARKERS[name]
         text = _text_at(repo_dir, base_ref, name)
         if text is not None and marker in text:
             return _write_copy(directory, name, text)
@@ -289,9 +290,12 @@ def _net_suppressions(path, net_added):
 
 def added_coverage_excludes(repo_dir, base_ref, head_ref=None):
     violations = []
-    for name in config_names("jest"):
-        base_text = _text_at(repo_dir, base_ref, name)
-        head_text = _text_at(repo_dir, head_ref, name)
+    names = config_names("jest")
+    base = _names_at(repo_dir, base_ref, names)
+    head = _names_at(repo_dir, head_ref, names)
+    for name in names:
+        base_text = _text_at(repo_dir, base_ref, name) if name in base else None
+        head_text = _text_at(repo_dir, head_ref, name) if name in head else None
 
         # A positive glob dropped from collectCoverageFrom
         # narrows coverage like an added `!` entry does.
@@ -347,6 +351,16 @@ def _untracked_texts(repo_dir):
 def config_names(tool):
     rules = load_detector_rules(DETECTOR_RULES_PATH)
     return next(rule["configs"] for rule in rules if rule["tool"] == tool)
+
+
+def _names_at(repo_dir, ref, names):
+    if ref is None:
+        return names
+    listing = run_command(["git", "ls-tree", "-z", "--name-only", ref, "--", *names], cwd=repo_dir)
+    if listing.returncode:
+        return names
+    present = set(listing.stdout.split("\0"))
+    return [name for name in names if name in present]
 
 
 def _text_at(repo_dir, ref, path):
