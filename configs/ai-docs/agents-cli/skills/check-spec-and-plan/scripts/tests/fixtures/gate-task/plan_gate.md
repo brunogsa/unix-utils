@@ -10,11 +10,13 @@ N/A - fixture for the projection check.
 
 None.
 
-## Technical Facts
+## AS-IS
 
 N/A - fixture for the projection check.
 
-## Technical Approach & High Level Architecture
+## TO-BE
+
+### Architecture & Interfaces
 
 ```mermaid
 flowchart LR
@@ -23,7 +25,7 @@ flowchart LR
 
 Stream a CSV from the widgets table.
 
-## General Flow
+### General Flow
 
 ```mermaid
 sequenceDiagram

@@ -2,11 +2,29 @@
 
 Spec: spec_widget.md
 
-## Technical Approach & High Level Architecture
+## AS-IS
+
+N/A - fixture for the projection check.
+
+## TO-BE
+
+### Architecture & Interfaces
+
+```mermaid
+flowchart LR
+    Export["CSV exporter"] --> Widgets[("Widgets table")]
+    Export --> Response["HTTP response"]
+```
 
 Stream a CSV from the widgets table.
 
-## General Flow
+### General Flow
+
+```mermaid
+sequenceDiagram
+    Operator->>Server: Request export
+    Server-->>Operator: Stream CSV
+```
 
 Operator clicks export -> server streams CSV.
 

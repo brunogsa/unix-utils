@@ -17,19 +17,26 @@ Prod check after deploy: yes|no
 Use [doc-sections-standards](../../doc-sections-standards/SKILL.md) to select and order terms. Give each retained term one bullet with what it means and why readers need it. Write "None." when this plan adds no new term.
 
 ---
-## Technical Facts
+## AS-IS
 
-Where the code stands today, newcomer's map first, at most 256 words, ranked most useful first.
+Lead with a visible Mermaid map of existing systems and relationships. Add prose only for facts the diagram cannot convey. Cite code or other evidence for the facts. Keep the section to at most 256 words, ranked most useful first.
+
+If there is no current system, write only `N/A - <reason>`.
 
 ---
-## Technical Approach & High Level Architecture
+## TO-BE
+
+### Architecture & Interfaces
 
 Lead with a visible Mermaid diagram showing the architecture and relationships. Add prose only for context the diagram cannot convey clearly, such as design rationale or trade-offs. The diagram alone is enough when no context is needed.
 
-For a trivial or no-flow change, write only `N/A - <reason>`.
+For a nontrivial design, compare two viable approaches with proposed signatures or types, boundaries, state ownership, one operation path and the knowledge each caller needs. Recommend one and explain the trade-offs.
 
----
-## General Flow
+Identify where external input is validated and converted to typed values, where errors are handled, and how pure rules are separated from thin I/O. Avoid repeated validation inside a trusted domain and keep framework types outside it.
+
+For a trivial change, write only `N/A - <reason>`.
+
+### General Flow
 
 Lead with a visible Mermaid diagram showing the steps and branches of the execution flow. Add prose only for context the diagram cannot convey clearly, such as non-obvious exceptions or limits. The diagram alone is enough when no context is needed.
 

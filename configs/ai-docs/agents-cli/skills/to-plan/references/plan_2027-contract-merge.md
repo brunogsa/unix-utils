@@ -17,9 +17,10 @@ LLD (PT-BR, owns structure, contracts, error codes, flows and phases): `docs/des
 
 - [Executive Summary](#executive-summary)
 - [Glossary](#glossary)
-- [Technical Facts](#technical-facts)
-- [Technical Approach & High Level Architecture](#technical-approach--high-level-architecture)
-- [General Flow](#general-flow)
+- [AS-IS](#as-is)
+- [TO-BE](#to-be)
+  - [Architecture & Interfaces](#architecture--interfaces)
+  - [General Flow](#general-flow)
 - [Testable Acceptance Criteria](#testable-acceptance-criteria)
 - [PR Breakdown](#pr-breakdown)
 - [Open Questions](#open-questions)
@@ -73,22 +74,23 @@ Prod check after deploy: no
 - **v2 algorithm** merges contracts for year 2027 or later when the request supplies `contractMerge2=true` or the brand is enabled. Algorithm versions are independent of HTTP route versions.
 
 ---
-## Technical Facts
+## AS-IS
 
-- The v1 algorithm use cases are today's code, renamed; 2026 traffic keeps reading through them.
+```mermaid
+flowchart TD
+  callers["Agreement API, sync and order callers"] --> current["ALFA, BETA and GAMA use cases"]
+  current --> protheus["ALFA and BETA Protheus"]
+  current --> hub["GAMA hub"]
+```
 
-- GAMA exposes its Protheus contracts through the hub, while ALFA and BETA expose their own Protheus.
+The original use cases and their callers are listed in [the v1 algorithm rename task](#2-done-rename-todays-use-cases-to-the-v1-algorithm-structure-only), with paths under `core/src/modules/sales-agreements/` and `core/src/modules/orders/`. The GAMA SKU use case does not extend the shared Protheus bases.
 
-- The API Gateway cache key includes `contractMerge2`, so a v2 read never serves a cached v1 answer.
-
-- The integrator-middleware validates every request against the OpenAPI document before the controller runs.
-
-- The GAMA SKU use case does not extend the Protheus bases of the v1 algorithm.
-
-- Scripts call the deployed HTTP API with their own API key, separate from BKO's.
+The integrator-middleware validates requests against OpenAPI before the controller runs.
 
 ---
-## Technical Approach & High Level Architecture
+## TO-BE
+
+### Architecture & Interfaces
 
 ```mermaid
 flowchart TD
@@ -122,30 +124,20 @@ flowchart TD
   ctrl --> snap
 ```
 
-The Integrator returns one SALES agreement per 2027 B2C school by merging its Venda, Remessa and optional Bonificado contracts. The controller and the sync consumers fork by brand between the v1 algorithm (today's code, renamed) and the v2 algorithm (contract merge).
+The controller accepts literal `contractMerge2=true`. The gateway includes it in the cache key to keep cached v1 and v2 answers separate. Each brand is also enabled by a code constant in its own deploy. Scripts use a separate API key from BKO's.
 
-- The v2 algorithm is one shared base use case, `BaseProtheusMergedAgreementUseCase`, with one child per brand (ALFA, BETA, GAMA) that only fetches its contracts and maps them to the merge input.
-  - The base runs a pipeline of pure, brand-agnostic functions, detailed ahead.
+| Approach | Interface and operation path | Trade-off |
+| --- | --- | --- |
+| Separate v2 base (chosen) | `listAgreements(schoolDocNumber: string, filters: AgreementFilters): Promise<AgreementListResult>` calls the brand's `fetchContracts`, maps to `ContractInput` and runs the shared pipeline. | Both algorithms can evolve independently. Retirement deletes the fork. |
+| Branch inside the existing use cases | The same listing signature belongs to the existing brand use case, which selects a merge or legacy path with `if (v2)`. | The existing use cases own both algorithms. Edits risk changing 2026 behavior and retirement requires removing branches. |
 
-  - Most rules apply only to B2C agreements; the rules shared with B2B are named in each function below.
+Callers need the brand and existing listing or SKU parameters, plus opt-in when required. The new base owns the merge pipeline. Brand children fetch and map external contracts. The middleware validates HTTP input. The base validates required fields and contract classification once before later merge rules use the inputs. Pure functions take domain types and booleans, while the base reads configuration and logs warnings.
 
-- The v1 algorithm stays byte-for-byte today's behavior, so 2026 traffic carries no regression risk and retirement means deleting the fork.
+The v1 GET routes, events and orders reject the whole agreement through `SalesAgreementRejectedError` (422, non-retryable) with one callback classifier. On the v2 SKU routes, an agreement-level code answers 422 and a SKU-level code drops only its SKU.
 
-- The v2 algorithm opts in per request with `contractMerge2=true` (literal `true` only), or per brand by a code constant shipped in its own deploy.
+The snapshot table stores the previously published SKUs. The new `isSupplementary` field changes every SKU hash, so one UPDATE wave follows the first sync of each agreement. The decision accepts this wave without a migration.
 
-- On the v1 GET routes, events and orders, any violation rejects the whole agreement through one `SalesAgreementRejectedError` (422, non-retryable) with one callback classifier.
-  - The v2 SKU routes are the exception (Tasks 29 and 31): an agreement-level code answers 422, while a SKU-level code drops only its SKU.
-
-Trade-offs the diagram cannot show:
-
-- The v2 algorithm gets its own base and never subclasses the Protheus bases of the v1 algorithm, so base edits cannot leak into the v1 algorithm.
-
-- The new `isSupplementary` field changes every SKU hash, so one UPDATE wave follows the first sync of each agreement; accepted, no migration.
-
----
-## General Flow
-
-### Overview
+### General Flow
 
 ```mermaid
 flowchart TD
@@ -156,7 +148,7 @@ flowchart TD
   read -->|"2027+ inputs ready"| merge
 ```
 
-### Route the request and read contracts
+#### Route the request and read contracts
 
 ```mermaid
 sequenceDiagram
@@ -171,7 +163,7 @@ sequenceDiagram
   P-->>U: contract payloads
 ```
 
-### Merge contract inputs and return the outcome
+#### Merge contract inputs and return the outcome
 
 ```mermaid
 sequenceDiagram
@@ -191,7 +183,7 @@ sequenceDiagram
 
 Technical failures while reading related contracts follow a different path: the listing reports the ERP error code with no retry, and the sync consumers retry then send the message to the DLQ with no callback.
 
-### Code design: the v2 algorithm pipeline
+#### Code design: the v2 algorithm pipeline
 
 The base use case owns the whole pipeline; each brand child only fetches its contracts and maps them to `ContractInput`. Every box marked « pure » is a function in `core/src/modules/sales-agreements/shared/merge-contracts/`, one per file, with no I/O, logger or config read.
 
@@ -207,7 +199,7 @@ The base use case owns the whole pipeline; each brand child only fetches its con
 
   - v2 routes (`/v2/.../skus` and `/v2/.../skus/{sku}`): the merged SKUs become a `SkuOfferSources`, which the unchanged `buildSkuOffersV2` explodes into offers. The v2 base on `origin/main` runs no `validateSkuBonification`, so this branch skips it.
 
-#### Pipeline overview
+##### Pipeline overview
 
 ```mermaid
 flowchart TD
@@ -223,7 +215,7 @@ flowchart TD
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
 ```
 
-#### Fetch and validate contract inputs
+##### Fetch and validate contract inputs
 
 ```mermaid
 flowchart TD
@@ -256,7 +248,7 @@ flowchart TD
   For B2C it also checks the Venda and Remessa pair, duplicate types, a requested Remessa or Bonificado ID and a B2B contract
   offered to the B2C merge.
 
-#### Build the agreement by business model
+##### Build the agreement by business model
 
 ```mermaid
 flowchart TD
@@ -281,7 +273,7 @@ flowchart TD
 - `validateSkuLines` checks Remessa coverage and quantity at kit level, staff placement and Venda or Bonificado line
   conflicts. With the supplementary flag on, it also checks for misplaced supplementary items.
 
-#### Project the caller-specific output
+##### Project the caller-specific output
 
 ```mermaid
 flowchart TD
