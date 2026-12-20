@@ -41,7 +41,7 @@ JIRA_CREDENTIALS = {"JIRA_EMAIL": "dev@example.com", "JIRA_API_TOKEN": "token-fo
 # On a loaded machine (load average 30-53) the instant stub
 # took over 1.5 s to finish, so the deadline must leave it a
 # wide margin while staying well short of the slow stub's sleep.
-SELF_DEADLINE_SECONDS = "8"
+SELF_DEADLINE_SECONDS = "4"
 SLOW_FETCH_SECONDS = 30
 
 
