@@ -12,12 +12,14 @@ USAGE = "usage: check-tac-shape.py <doc>"
 
 FIRST_STEP, LAST_STEP = 1, 7
 AFTER_DEPLOY_STEP = 7
-ANY_HEADING = re.compile(r"^#{1,3} ")
 PLAN_ONLY_HEADER = re.compile(r"^Spec:[ \t]*N/A\b", re.MULTILINE)
 CRITERION_CAP = 64
 SCENARIO_WORDS = ("given", "when", "then")
 EARS_KEYWORD = re.compile(r"\bshall\b")
 EARS_RULE = "skills/spec-standards/SKILL.md 'EARS titles'"
+SCENARIO_MARKER = "<summary>Scenario in Gherkin</summary>"
+DETAILS_SECTION = re.compile(r"<details>\n(?P<summary><summary>[^\n]+</summary>)\n(?P<body>.+?)\n</details>(?:\n|$)", re.DOTALL)
+SECTION_TAG = re.compile(r"</?(?:details|summary)\b", re.IGNORECASE)
 
 
 def print_help():
@@ -27,8 +29,10 @@ Usage:
   check-tac-shape.py <doc>
 
 Each UTAC or DTAC entry needs an EARS title holding the word "shall",
-a collapsed Given, When and Then,
-and a Proofs tree whose every leaf names a step from 1 to 7 and a why.
+and separate closed details blocks in this order: Scenario in Gherkin,
+Automated tests (plans only), and Proofs. Each block must be nonempty.
+The scenario holds Given, When and Then, and every Proofs leaf names
+a step from 1 to 7 and a why. Review-only plans may explain N/A in Automated tests.
 An after-deploy leaf sits at step 7 and names who checks and when.
 A spec declares no DTAC, and no criterion number is declared twice.
 A document holds at most 64 criteria: a spec counts its UTACs, a plan
@@ -49,7 +53,7 @@ def check_document_criteria(path, text, kind):
 
 
 def list_problems(path, text, doc_kind):
-    lines = text.split("\n")
+    lines = list(criterion_grammar._unfenced_lines(text, None))
     entries = [entry for entry in criterion_grammar.read_entries(text) if entry.kind != "legacy"]
     problems = []
     declared_ids = set()
@@ -78,9 +82,10 @@ def count_toward_cap(entries, doc_kind, *, is_plan_only):
 def entry_block(lines, entry):
     """Return the entry's own lines, up to the next heading."""
     block = []
-    for index in range(entry.line, len(lines)):
-        line = lines[index]
-        if ANY_HEADING.match(line):
+    for line_number, line in lines:
+        if line_number <= entry.line:
+            continue
+        if criterion_grammar.ANY_HEADING.match(line):
             break
         block.append(line)
     return block
@@ -94,14 +99,42 @@ def list_entry_problems(entry, block, doc_kind):
         problems.append("lacks its title")
     elif not EARS_KEYWORD.search(entry.title):
         problems.append(f'title is not an EARS sentence (no "shall"); see {EARS_RULE}')
-    if not any(line.strip() == "<details>" for line in block):
-        problems.append("scenario is not collapsed in a details block")
+    problems += list_section_problems(block, doc_kind)
     problems += [f"lacks its {word.capitalize()}" for word in SCENARIO_WORDS if not getattr(entry.scenario, word)]
     if not entry.proofs:
         problems.append("lacks its Proofs tree")
     for leaf in entry.proofs:
         problems += list_leaf_problems(leaf)
     return problems
+
+
+def list_section_problems(block, doc_kind):
+    expected = [SCENARIO_MARKER]
+    if doc_kind == "plan":
+        expected.append(criterion_grammar.TESTS_MARKER)
+    expected.append(criterion_grammar.PROOFS_MARKER)
+    lines = [line.strip() for line in block if line.strip()]
+    if lines and lines[0].startswith("**Covers:**"):
+        lines.pop(0)
+    remaining = "\n".join(lines).removesuffix("\n---")
+    for marker in expected:
+        section = DETAILS_SECTION.match(remaining)
+        if not section or section.group("summary") != marker:
+            return [section_order_problem(marker, section)]
+        if SECTION_TAG.search(section.group("body")):
+            return [f"nested or malformed details block under {marker}"]
+        remaining = remaining[section.end():]
+    if remaining:
+        return ["unexpected content outside required details blocks; Automated tests is allowed only in plans"]
+    return []
+
+
+def section_order_problem(marker, section):
+    if marker == SCENARIO_MARKER:
+        return "scenario is not collapsed in its own Scenario in Gherkin details block"
+    label = marker.removeprefix("<summary>").removesuffix("</summary>")
+    found = section.group("summary") if section else "no closed block"
+    return f"expected one closed {label} details block in section order; found {found}"
 
 
 def list_leaf_problems(leaf):
