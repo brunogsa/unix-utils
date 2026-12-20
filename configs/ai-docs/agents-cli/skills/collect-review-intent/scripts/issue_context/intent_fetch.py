@@ -17,7 +17,6 @@ from .fetchers import (
     TRACKER_JIRA,
     TRACKER_LINEAR,
     TRACKER_UNKNOWN,
-    kill_active_fetchers,
     run_fetcher_full,
     skip_reason,
 )
@@ -257,7 +256,7 @@ def run_phase(jobs, deadline_at, failures):
             return_when=FIRST_EXCEPTION,
         )
         if pending:
-            kill_active_fetchers()
+            ABORT.set()
         results = {}
         for future, label in futures.items():
             result = (
@@ -270,7 +269,7 @@ def run_phase(jobs, deadline_at, failures):
                 results[label] = result
         return results
     except BaseException:
-        kill_active_fetchers()
+        ABORT.set()
         raise
     finally:
         executor.shutdown(wait=False, cancel_futures=True)

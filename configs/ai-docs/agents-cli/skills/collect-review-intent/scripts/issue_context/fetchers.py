@@ -6,6 +6,7 @@ import shutil
 import signal
 import subprocess
 import threading
+import time
 
 LOG_PREFIX = "issue-context:"
 
@@ -29,11 +30,8 @@ JIRA_COMMAND = [
 LINEAR_COMMAND = ["linear", "issue", "view"]
 LINEAR_FLAGS = ["--no-comments", "--no-pager", "--no-download"]
 
-# Fetchers running now, so a failed or overdue phase can stop
-# them all.
-_ACTIVE_PROCESSES = set()
-_ACTIVE_LOCK = threading.Lock()
 ABORT = threading.Event()
+COMMUNICATE_INTERVAL_SECONDS = 0.2
 
 
 def parse_references(text):
@@ -61,27 +59,32 @@ def run_fetcher_full(command, timeout_seconds):
     its children too; otherwise one would hold the pipe open.
     """
 
-    # Register the child before the deadline handler lists it.
-    with _ACTIVE_LOCK:
-        if ABORT.is_set():
-            return None, False, "aborted"
-        process = subprocess.Popen(
-            command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE, text=True, start_new_session=True,
-        )
-        _ACTIVE_PROCESSES.add(process)
-    try:
-        stdout, stderr = process.communicate(timeout=timeout_seconds)
-    except subprocess.TimeoutExpired:
-        _kill_process(process)
-        process.communicate()
-        return None, True, ""
-    finally:
-        with _ACTIVE_LOCK:
-            _ACTIVE_PROCESSES.discard(process)
-    if process.returncode != 0 or not stdout.strip():
-        return None, False, stderr
-    return stdout, False, stderr
+    if ABORT.is_set():
+        return None, False, "aborted"
+    with subprocess.Popen(
+        command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE, text=True, start_new_session=True,
+    ) as process:
+        return _read_fetcher(process, deadline=time.monotonic() + timeout_seconds)
+
+
+def _read_fetcher(process, *, deadline):
+    while not ABORT.is_set():
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        try:
+            stdout, stderr = process.communicate(timeout=min(remaining, COMMUNICATE_INTERVAL_SECONDS))
+        except subprocess.TimeoutExpired:
+            continue
+        if process.returncode != 0 or not stdout.strip():
+            return None, False, stderr
+        return stdout, False, stderr
+    is_aborted = ABORT.is_set()
+    _stop_fetcher(process)
+    if is_aborted:
+        return None, False, "aborted"
+    return None, True, ""
 
 
 def _run_fetcher(command, timeout_seconds):
@@ -90,14 +93,16 @@ def _run_fetcher(command, timeout_seconds):
     return stdout, did_time_out
 
 
-def kill_active_fetchers():
-    """Stop every running fetcher and keep new ones from
-    starting."""
-    ABORT.set()
-    with _ACTIVE_LOCK:
-        running = list(_ACTIVE_PROCESSES)
-    for process in running:
+def _stop_fetcher(process):
+    for _ in range(2):
+        if process.returncode is not None:
+            return
         _kill_process(process)
+        try:
+            process.communicate(timeout=COMMUNICATE_INTERVAL_SECONDS)
+        except subprocess.TimeoutExpired:
+            continue
+        return
 
 
 def _kill_process(process):
