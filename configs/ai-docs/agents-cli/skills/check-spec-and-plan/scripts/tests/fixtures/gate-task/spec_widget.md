@@ -48,7 +48,7 @@ N/A - no new external integration.
 
 ### UTAC-1: When the operator requests an export, the system shall stream the file
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** a batch of widgets
 - **When** the operator clicks export
@@ -56,16 +56,19 @@ N/A - no new external integration.
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - Automated export test (step 4 of 7): call the export and check its CSV output.
+
+</details>
 
 #### Corner cases
 
 ### UTAC-2: When the batch is empty, the system shall return an empty file
 **Covers:** E1
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** an empty batch
 - **When** the operator clicks export
@@ -73,16 +76,19 @@ N/A - no new external integration.
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - Automated empty-batch test (step 4 of 7): check that the CSV contains only the header.
+
+</details>
 
 #### Failure modes
 
 ### UTAC-3: If the batch exceeds the row cap, then the system shall reject the export
 **Covers:** F1
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** a batch above the row cap
 - **When** the operator clicks export
@@ -90,9 +96,12 @@ N/A - no new external integration.
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - Automated row-cap test (step 4 of 7): verify that a batch above the cap returns HTTP 413.
+
+</details>
 
 ## Open Questions
 

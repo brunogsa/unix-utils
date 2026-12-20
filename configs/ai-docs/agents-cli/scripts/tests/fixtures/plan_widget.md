@@ -37,7 +37,7 @@ sequenceDiagram
 
 ### UTAC-1: When the operator requests an export, the system shall stream the file
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** a batch of widgets
 - **When** the operator clicks export
@@ -45,18 +45,24 @@ sequenceDiagram
 
 </details>
 
-**Automated tests**
+<details>
+<summary>Automated tests</summary>
 
 - `src/widget-export/stream.test.ts`
   - `it("should stream a CSV file when the operator requests an export"); // T1`
 
-**Proofs**
+</details>
+
+<details>
+<summary>Proofs</summary>
 
 - The test above (step 4 of 7): the use case is called directly.
 
+</details>
+
 ### UTAC-2: When the batch is empty, the system shall return an empty file
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** an empty batch
 - **When** the operator clicks export
@@ -64,18 +70,24 @@ sequenceDiagram
 
 </details>
 
-**Automated tests**
+<details>
+<summary>Automated tests</summary>
 
 - `src/widget-export/stream.test.ts`
   - `it("should return a header-only CSV when the batch is empty"); // T1`
 
-**Proofs**
+</details>
+
+<details>
+<summary>Proofs</summary>
 
 - The test above (step 4 of 7): the use case is called directly.
 
+</details>
+
 ### UTAC-3: If the batch exceeds the row cap, then the system shall reject the export
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** a batch above the row cap
 - **When** the operator clicks export
@@ -83,14 +95,20 @@ sequenceDiagram
 
 </details>
 
-**Automated tests**
+<details>
+<summary>Automated tests</summary>
 
 - `src/widget-export/cap-check.test.ts`
   - `it("should return a 413 when the batch exceeds the row cap"); // T2`
 
-**Proofs**
+</details>
+
+<details>
+<summary>Proofs</summary>
 
 - The test above (step 4 of 7): the use case is called directly.
+
+</details>
 
 ## PR Breakdown
 
