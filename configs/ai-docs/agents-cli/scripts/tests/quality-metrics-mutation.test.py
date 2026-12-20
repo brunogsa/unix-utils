@@ -709,6 +709,85 @@ class TestRelatedTestsInVitestWorkspace:
         assert fake.config["testRunner"] == "vitest"
 
 
+@pytest.fixture(params=["jest", "vitest"])
+def discovery_workspace(request):
+    if request.param == "jest":
+        tree, calls_log, listing = request.getfixturevalue("workspace_tree")
+        spec = tree / "core/test/checkout.spec.ts"
+        listing.write_text(f"{spec}\n")
+        return tree, "core/src/price.ts", calls_log, "jest", JEST_LISTING_STUB
+    workspace = request.getfixturevalue("vitest_workspace_tree")
+    workspace.vitest_listing_file.write_text(vitest_listing([workspace.spec]))
+    return workspace.tree, "widget/src/price.ts", workspace.vitest_calls, "vitest", VITEST_LISTING_STUB
+
+
+@pytest.fixture
+def stalled_discovery(discovery_workspace, tmp_path, monkeypatch):
+    tree, path, _, runner, listing_stub = discovery_workspace
+    pid_file = tmp_path / "discovery-child.pid"
+    monkeypatch.setenv("DISCOVERY_CHILD_PID", str(pid_file))
+    stall = '#!/bin/sh\nsleep 4 &\necho $! > "$DISCOVERY_CHILD_PID"\nwait\n'
+    install_stub(tree, runner, stall + listing_stub.split("\n", 1)[1])
+    return tree, path, pid_file
+
+
+class TestDiscoveryDeadline:
+    def test_rejects_the_baseline_when_related_test_discovery_exceeds_the_deadline(self, stalled_discovery):
+        tree, path, pid_file = stalled_discovery
+        stryker = Mock(return_value=DeadlineResult(killed=False, returncode=0, stdout=""))
+        started = time.monotonic()
+
+        with pytest.raises(BaselineDeadlineExceeded):
+            estimate_javascript_file(tree, path, [(2, 3)], started + 1, tools=StrykerTools(run=stryker))
+
+        assert time.monotonic() - started < 3
+        assert process_is_gone(int(pid_file.read_text()))
+        stryker.assert_not_called()
+
+    def test_skips_mutation_when_related_test_discovery_exceeds_the_deadline(self, stalled_discovery):
+        tree, path, pid_file = stalled_discovery
+        stryker = Mock(return_value=DeadlineResult(killed=False, returncode=0, stdout=""))
+        started = time.monotonic()
+
+        result = run_stryker_batch(tree, path, [(2, 3)], started + 1, tools=StrykerTools(run=stryker))
+
+        assert result is None
+        assert time.monotonic() - started < 3
+        assert process_is_gone(int(pid_file.read_text()))
+        stryker.assert_not_called()
+
+    def test_does_not_start_related_test_discovery_when_the_baseline_budget_is_exhausted(self, discovery_workspace):
+        tree, path, calls_log, _, _ = discovery_workspace
+        stryker = Mock(return_value=DeadlineResult(killed=False, returncode=0, stdout=""))
+
+        with pytest.raises(BaselineDeadlineExceeded):
+            estimate_javascript_file(tree, path, [(2, 3)], time.monotonic() - 1, tools=StrykerTools(run=stryker))
+
+        assert not calls_log.exists()
+        stryker.assert_not_called()
+
+    def test_does_not_start_related_test_discovery_when_the_mutation_budget_is_exhausted(self, discovery_workspace):
+        tree, path, calls_log, _, _ = discovery_workspace
+        stryker = Mock(return_value=DeadlineResult(killed=False, returncode=0, stdout=""))
+
+        result = run_stryker_batch(tree, path, [(2, 3)], time.monotonic() - 1, tools=StrykerTools(run=stryker))
+
+        assert result is None
+        assert not calls_log.exists()
+        stryker.assert_not_called()
+
+    @pytest.mark.parametrize("operation", [estimate_javascript_file, run_stryker_batch])
+    def test_propagates_discovery_failures_other_than_deadline_expiry(self, discovery_workspace, operation):
+        tree, path, _, runner, _ = discovery_workspace
+        install_stub(tree, runner, '#!/bin/sh\necho "broken test configuration" >&2\nexit 1\n')
+        stryker = Mock()
+
+        with pytest.raises(ToolError, match="broken test configuration"):
+            operation(tree, path, [(2, 3)], time.monotonic() + 60, tools=StrykerTools(run=stryker))
+
+        stryker.assert_not_called()
+
+
 NODE_TOOLS_PACKAGE_JSON = SCRIPTS_DIR / "quality_metrics/node_tools/package.json"
 
 
