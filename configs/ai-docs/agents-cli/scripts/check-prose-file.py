@@ -158,22 +158,27 @@ def set_edited_lines(value):
         os.environ[EDITED_LINES_VARIABLE] = value
 
 
-def run_python_checker(arguments, env, changed_line_scope=None):
-    original_argv = sys.argv
-    original_edited_lines = os.environ.get(EDITED_LINES_VARIABLE)
-    output = io.StringIO()
+def run_python_checker_status(arguments, env, output, changed_line_scope):
     try:
         sys.argv = arguments
         set_edited_lines(env.get(EDITED_LINES_VARIABLE))
         with redirect_stdout(output), redirect_stderr(io.StringIO()):
             runpy.run_path(arguments[0], run_name="__main__", init_globals={"changed_line_scope": changed_line_scope})
-            status = 0
+            return 0
     except SystemExit as error:
-        status = error.code
+        return error.code
     except Exception:
-        status = 1
         if changed_line_scope is not None:
             changed_line_scope.clear()
+        return 1
+
+
+def run_python_checker(arguments, env, changed_line_scope=None):
+    original_argv = sys.argv
+    original_edited_lines = os.environ.get(EDITED_LINES_VARIABLE)
+    output = io.StringIO()
+    try:
+        status = run_python_checker_status(arguments, env, output, changed_line_scope)
     finally:
         sys.argv = original_argv
         set_edited_lines(original_edited_lines)
@@ -182,15 +187,7 @@ def run_python_checker(arguments, env, changed_line_scope=None):
     return output.getvalue() if status == 1 else None
 
 
-def run_checker(checker, scope_flag, file_path, env, changed_line_scope=None):
-    arguments = [str(checker)]
-    if scope_flag:
-        arguments.append(scope_flag)
-    if file_path.startswith("-"):
-        arguments.append("--")
-    arguments.append(file_path)
-    if is_python_checker(checker):
-        return run_python_checker(arguments, env, changed_line_scope)
+def run_subprocess_checker(arguments, env, changed_line_scope):
     if changed_line_scope is not None:
         changed_line_scope.clear()
     result = subprocess.run(
@@ -203,6 +200,18 @@ def run_checker(checker, scope_flag, file_path, env, changed_line_scope=None):
     if result.returncode != 1:
         return None
     return result.stdout.decode("utf-8", errors="replace")
+
+
+def run_checker(checker, scope_flag, file_path, env, changed_line_scope=None):
+    arguments = [str(checker)]
+    if scope_flag:
+        arguments.append(scope_flag)
+    if file_path.startswith("-"):
+        arguments.append("--")
+    arguments.append(file_path)
+    if is_python_checker(checker):
+        return run_python_checker(arguments, env, changed_line_scope)
+    return run_subprocess_checker(arguments, env, changed_line_scope)
 
 
 def collect_rows(doc_scripts_dir, scope_flag, file_path, env):
