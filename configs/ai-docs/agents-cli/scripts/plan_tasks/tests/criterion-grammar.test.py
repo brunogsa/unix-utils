@@ -1,6 +1,8 @@
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from plan_tasks import criterion_grammar as grammar
@@ -279,3 +281,54 @@ def test_should_report_no_answer_slot_for_a_review_check_that_holds_none():
 
     assert review.questions == ["Does it hold?"]
     assert review.answer_slot is None
+
+
+@pytest.mark.parametrize("historical", [ENTRY_UTAC_1, ENTRY_DTAC_1], ids=["automated and deploy proofs", "review-only proof"])
+def test_should_extract_the_same_criterion_from_historical_and_collapsed_sections(historical):
+    collapsed = (
+        historical.replace("<summary>Scenario</summary>", "<summary>Scenario in Gherkin</summary>")
+        .replace("**Automated tests**", "<details>\n<summary>Automated tests</summary>")
+        .replace("**Proofs**", "</details>\n\n<details>\n<summary>Proofs</summary>")
+        + "\n</details>\n"
+    )
+
+    assert read_one(collapsed) == read_one(historical)
+
+
+def test_should_read_only_content_inside_its_own_collapsed_section():
+    entry = read_one("""\
+### DTAC-1: A sync shall list merged offers
+<details>
+<summary>Scenario in Gherkin</summary>
+
+- **Given** two contracts
+- **When** the sync runs
+- **Then** one offer is listed
+
+</details>
+
+- **And** an unrelated offer is listed
+
+<details>
+<summary>Automated tests</summary>
+
+- `tests/merge.test.py`
+  - `it("merges offers"); // T2`
+
+</details>
+
+  - `it("reads an unrelated offer"); // T3`
+
+<details>
+<summary>Proofs</summary>
+
+- Running the sync (step 4 of 7): confirms the merge.
+
+</details>
+
+- Unrelated smoke (step 7 of 7): it exercises another criterion.
+""")
+
+    assert entry.scenario.then == ["one offer is listed"]
+    assert [(test.title, test.task_tag) for test in entry.tests] == [("merges offers", "T2")]
+    assert [proof.why for proof in entry.proofs] == ["confirms the merge."]
