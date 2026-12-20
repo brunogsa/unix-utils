@@ -132,6 +132,12 @@ class TestCornerCases:
 
         assert declaration.language_for_file(loaded, nested_gitignore) is None
 
+    @pytest.mark.parametrize("license_file", ["LICENSE", "skills/demo/LICENSE"])
+    def test_should_exclude_license_files_at_any_depth_from_code_metrics(self, license_file):
+        loaded = declaration.load_declaration(SHIPPED_DECLARATION)
+
+        assert declaration.is_excluded_path(loaded, license_file)
+
     def test_should_still_measure_a_code_file_under_a_nested_coverage_directory_since_directory_entries_match_only_from_the_repo_root(
         self,
     ):
