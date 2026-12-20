@@ -33,7 +33,7 @@ LLD (PT-BR, owns structure, contracts, error codes, flows and phases): `docs/des
 
 The Integrator will return one merged SALES agreement per 2027 B2C school, by merging its Venda, Remessa and optional Bonificado contracts, for ALFA, BETA and GAMA. The delivery is 20 tasks in 17 pull requests.
 
-Today's use cases are renamed, unchanged, to the v1 algorithm, so 2026 traffic carries no regression risk. The v2 algorithm is one base use case, `BaseProtheusMergedAgreementUseCase`, with one child per brand over a pipeline of pure functions. A request opts in with `contractMerge2=true`, or a brand is enabled by a code constant shipped in its own deploy.
+Rename today's use cases to the v1 algorithm to preserve 2026 behavior. The v2 algorithm is one base use case, `BaseProtheusMergedAgreementUseCase`, with one child per brand over a pipeline of pure functions. A request opts in with `contractMerge2=true`, or a brand is enabled by a code constant shipped in its own deploy.
 
 Any violation rejects the whole agreement through one `SalesAgreementRejectedError` (422, non-retryable). A shadow test proves each brand before its enablement deploy, in the order ALFA, BETA, GAMA.
 

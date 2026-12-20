@@ -2,13 +2,13 @@
 
 ## Executive Summary
 
-Operators need a way to save a widget batch for offline use.
-
-The export streams CSV so the application can handle batches of up to 10,000 rows.
+Operators need a way to save a widget batch for offline use. The export streams CSV for batches of up to 10,000 rows in under 30 seconds.
 
 An empty batch produces a CSV with column headers. A batch above the row cap is rejected.
 
-A 10,000-row export finishes in under 30 seconds.
+## Glossary
+
+None.
 
 ## Background and Context
 
@@ -21,10 +21,6 @@ The widget export button never worked for large batches.
 ## How success is verified (final user's view)
 
 N/A - fixture for the projection check.
-
-## Glossary
-
-None.
 
 ## Context Diagram
 
