@@ -18,7 +18,7 @@ from typing import Callable, NamedTuple
 from quality_metrics.deadline import DeadlineResult, run_until
 from quality_metrics.cannot_run import MUTATION_LIMIT, cannot_run_ask, cannot_run_record
 from quality_metrics.mutation_budget import (
-    NOT_RUN_LABEL, TEST_TIME_SOURCE, BaselineDeadlineExceeded, MutationBudget, MutationEstimate, expired_budget_split,
+    NOT_RUN_LABEL, TEST_TIME_SOURCE, BaselineDeadlineExceeded, MutationBudget, MutationEstimate, RankedMutationBudget, expired_budget_split,
     line_estimate, split_by_budget,
 )
 from quality_metrics.mutation_workload import (
@@ -504,6 +504,8 @@ def measure_python_mutation(tree, changed, deadline, tools=DEFAULT_MUTMUT_TOOLS,
     """
     tree_path = Path(tree)
     runs, untested = python_mutation_runs(tree_path, changed)
+    if isinstance(budget, RankedMutationBudget):
+        runs = _ranked_import_runs(runs, changed)
     survivors, not_run, killed, failed_paths, last_error, estimates = _measure_runs(
         tree_path, runs, deadline, tools, budget,
     )
@@ -535,13 +537,27 @@ def _test_imports(tree, changed):
     return imports
 
 
+def _ranked_import_runs(runs, changed):
+    by_path = {path: run for run in runs for path in run.changed}
+    current, selected = None, {}
+    for path in changed:
+        run = by_path.get(path)
+        if run is not current and selected:
+            yield replace(current, changed=selected)
+            selected = {}
+        current = run
+        if run is not None:
+            selected[path] = changed[path]
+    if selected:
+        yield replace(current, changed=selected)
+
+
 def _measure_runs(tree, runs, deadline, tools, budget):
     if budget is not None and budget.seconds is not None:
         deadline = min(deadline, time.monotonic() + budget.seconds)
     survivors, not_run, estimates, killed = [], [], [], 0
     failed_paths, last_error = [], None
-    for run in runs:
-        split, measured = _admit_and_measure_run(tree, run, deadline, tools, budget)
+    for split, measured in _run_parts(tree, runs, deadline, tools, budget):
         survivors.extend(split.records)
         not_run.extend(split.skipped)
         estimates.extend(split.estimates)
@@ -553,6 +569,31 @@ def _measure_runs(tree, runs, deadline, tools, budget):
         failed_paths.extend(measured[3])
         last_error = measured[4] or last_error
     return survivors, not_run, killed, failed_paths, last_error, estimates
+
+
+def _run_parts(tree, runs, deadline, tools, budget):
+    for run in runs:
+        if not isinstance(budget, RankedMutationBudget):
+            yield _admit_and_measure_run(tree, run, deadline, tools, budget)
+        elif budget is not None and budget.estimate is None and run.tests_by_path is not None:
+            yield from _ranked_native_parts(tree, run, deadline, tools)
+        else:
+            for path, ranges in run.changed.items():
+                yield _admit_and_measure_run(tree, replace(run, changed={path: ranges}), deadline, tools, budget)
+
+
+def _ranked_native_parts(tree, run, deadline, tools):
+    files, errors = _native_files(tree, run)
+    if tools.clock() >= deadline:
+        yield expired_budget_split(run.changed), ([], [], 0, [], None)
+        return
+    with _configured_native_estimator(tree, run, files, errors, deadline, tools) as (estimate, locations):
+        for path, ranges in run.changed.items():
+            if path not in files and path not in errors:
+                continue
+            remaining = max(0, deadline - time.monotonic())
+            split = split_by_budget(tree, {path: ranges}, deadline, MutationBudget(remaining, estimate), CANNOT_RUN_STATUS)
+            yield split, _measure_native_files(tree, run, split.fitting, locations, deadline, tools)
 
 
 def _admit_and_measure_run(tree, run, deadline, tools, budget):
@@ -592,7 +633,7 @@ def _measure_native_files(tree, run, fitting, locations, deadline, tools):
 
 def _native_files(tree, run):
     files, errors = {}, {}
-    for path, ranges in sorted(run.changed.items()):
+    for path, ranges in run.changed.items():
         try:
             functions = touched_functions((tree / path).read_text(), ranges)
         except (OSError, SyntaxError, UnicodeError, tokenize.TokenError) as error:

@@ -60,6 +60,10 @@ class MutationBudget(NamedTuple):
     estimate: Callable | None
 
 
+class RankedMutationBudget(MutationBudget):
+    pass
+
+
 @dataclass(frozen=True)
 class BudgetSplit:
     """The changed files whose estimate fits the budget, the
