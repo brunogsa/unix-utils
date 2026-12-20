@@ -92,6 +92,7 @@ class TestPinnedFunctionMeasurements:
 
         assert measure.call_count == 2
 
+    @staticmethod
     @pytest.mark.parametrize(
         "filename, language, repo_path, source",
         [
@@ -102,7 +103,7 @@ class TestPinnedFunctionMeasurements:
         ],
     )
     def test_should_measure_each_target_when_report_reuse_is_unavailable(
-        self, tmp_path, filename, language, repo_path, source
+        tmp_path, filename, language, repo_path, source
     ):
         path = tmp_path / filename
         if source is not None:
