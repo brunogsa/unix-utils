@@ -14,6 +14,8 @@ import sys
 import types
 from pathlib import Path
 
+from shell_stub import write_shell_stub
+
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 MEASURE_SCRIPT = SCRIPTS_DIR / "measure-quality-metrics.py"
 SHIPPED_DECLARATION = SCRIPTS_DIR / "quality-metrics.yaml"
@@ -163,9 +165,7 @@ def install_stub_tool(tmp_path, monkeypatch, name, script):
     """
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
-    stub = bin_dir / name
-    stub.write_text(script)
-    stub.chmod(0o755)
+    write_shell_stub(bin_dir / name, script)
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
 
 

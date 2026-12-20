@@ -19,6 +19,10 @@ from pathlib import Path
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts/tests"))
+
+from shell_stub import write_shell_stub
+
 SCRIPT = Path(__file__).parent.parent / "fetch-issue-context.py"
 CHECKER = Path(__file__).resolve().parents[4] / "scripts/review-verdict/check-finding-bodies.py"
 
@@ -74,7 +78,8 @@ def _make_linear(
     )
     hit_exit = 1 if fail_after_output else 0
     delay = f"sleep {sleep_seconds}\n" if sleep_seconds else ""
-    script.write_text(
+    write_shell_stub(
+        script,
         "#!/bin/bash\n"
         f"{stall}"
         f'echo "$@" >> "{tmp_path}/argv.log"\n'
@@ -86,9 +91,7 @@ def _make_linear(
         "fi\n"
         "echo 'Failed to view issue: Could not find referenced Issue.' >&2\n"
         "exit 1\n",
-        encoding="utf-8",
     )
-    script.chmod(0o755)
     return bin_dir
 
 
@@ -97,13 +100,12 @@ def _write_jira_entry_point(home, body):
     the fetch-jira-review-context subcommand, its key in $2."""
     entry_point = home / "unix-utils/configs/ai-docs/agents-cli/scripts/jira/jira.py"
     entry_point.parent.mkdir(parents=True, exist_ok=True)
-    entry_point.write_text(
+    write_shell_stub(
+        entry_point,
         "#!/bin/bash\n"
         '[ "$1" = "fetch-jira-review-context" ] || { echo "unexpected subcommand: $1" >&2; exit 2; }\n'
         f"{body}",
-        encoding="utf-8",
     )
-    entry_point.chmod(0o755)
 
 
 def _make_jira_helper(tmp_path):
@@ -476,7 +478,8 @@ def _make_intent_stubs(tmp_path, tickets, delays=None, errors=None, jira_errors=
     bin_dir.mkdir(exist_ok=True)
     linear = bin_dir / "linear"
     probe_before, probe_after = _in_flight_probe(tmp_path)
-    linear.write_text(
+    write_shell_stub(
+        linear,
         "#!/bin/bash\n"
         'key="$3"\n'
         f'echo "$@" >> "{tmp_path}/linear-called.log"\n'
@@ -489,12 +492,9 @@ def _make_intent_stubs(tmp_path, tickets, delays=None, errors=None, jira_errors=
         f'[ -e "{data}/$key.$ext" ] || {{ echo "Issue $key not found" >&2; exit 1; }}\n'
         f'IFS= read -r -d "" payload < "{data}/$key.$ext"\n'
         "printf '%s' \"$payload\"\n",
-        encoding="utf-8",
     )
-    linear.chmod(0o755)
     gh = bin_dir / "gh"
-    gh.write_text(f'#!/bin/bash\necho "$@" >> "{tmp_path}/gh-called.log"\nexit 1\n', encoding="utf-8")
-    gh.chmod(0o755)
+    write_shell_stub(gh, f'#!/bin/bash\necho "$@" >> "{tmp_path}/gh-called.log"\nexit 1\n')
     _write_jira_entry_point(
         home,
         'key="$2"\n'
@@ -775,7 +775,7 @@ def test_intent_step_reports_partial_context_when_linear_misses_and_jira_fails(t
 def test_intent_step_reports_partial_context_when_linear_misses_and_jira_times_out(tmp_path):
     env = _make_intent_stubs(tmp_path, {}, delays={"ABC-12": 5})
     linear = tmp_path / "bin" / "linear"
-    linear.write_text('#!/bin/bash\necho "Issue ABC-12 not found" >&2\nexit 1\n', encoding="utf-8")
+    write_shell_stub(linear, '#!/bin/bash\necho "Issue ABC-12 not found" >&2\nexit 1\n')
     result, _ = _intent_run(tmp_path, env, _manifest_of([["unknown", "ABC-12"]]), None, "--timeout", "0.5")
     assert result.returncode == PARTIAL_INTENT_EXIT
     assert "ABC-12" in result.stderr

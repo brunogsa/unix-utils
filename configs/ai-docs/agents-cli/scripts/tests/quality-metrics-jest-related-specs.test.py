@@ -34,7 +34,7 @@ for argument in "$@"; do
     --listTests)
       if [ -n "$LIST_TESTS_FAILS" ]; then echo "haste map error" >&2; exit 1; fi
       for source in "${@#--findRelatedTests}"; do
-        related="$RELATED_SPECS_DIR/$(basename "$source").txt"
+        related="$RELATED_SPECS_DIR/${source##*/}.txt"
         if [ -f "$related" ]; then cat "$related"; fi
       done; exit 0;;
     --coverageDirectory=*) report_dir="${argument#--coverageDirectory=}";;

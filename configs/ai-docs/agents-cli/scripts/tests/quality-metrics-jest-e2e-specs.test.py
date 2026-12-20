@@ -69,13 +69,13 @@ for argument in "$@"; do
 done
 unit_ran=no; e2e_ran=no; e2e_specs=()
 for path in "${paths[@]}"; do
-  printf '%s\n' "$path" | grep -Eq '\.(test|spec)\.js$' || continue
+  [[ "$path" == *.test.js || "$path" == *.spec.js ]] || continue
   ignored=no
   for pattern in "${ignore_patterns[@]}"; do
-    if printf '%s\n' "$path" | grep -Eq -- "$pattern"; then ignored=yes; fi
+    if [[ "$path" =~ $pattern ]]; then ignored=yes; fi
   done
   [ "$ignored" = yes ] && continue
-  if printf '%s\n' "$path" | grep -Eq '\.(e2e|integration)\.'; then
+  if [[ "$path" == *.e2e.* || "$path" == *.integration.* ]]; then
     e2e_ran=yes; e2e_specs+=("$path")
   else
     unit_ran=yes

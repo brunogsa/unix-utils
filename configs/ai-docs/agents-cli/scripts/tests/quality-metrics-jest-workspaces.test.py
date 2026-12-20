@@ -187,7 +187,7 @@ if [ ${#cli_patterns[@]} -gt 0 ]; then patterns=("${cli_patterns[@]}"); else pat
 while IFS= read -r spec; do
   ignored=no
   for pattern in "${patterns[@]}"; do
-    if printf '%s\\n' "$spec" | grep -Eq -- "$pattern"; then ignored=yes; fi
+    if [[ "$spec" =~ $pattern ]]; then ignored=yes; fi
   done
   if [ "$ignored" = no ]; then echo "$spec" >> "$SPECS_LOG"; fi
 done < <(find "$PWD" -name '*.test.js')
@@ -272,7 +272,8 @@ def move_stub_jest_to_repo_root_node_modules(tmp_path, repo, monkeypatch):
     workspaces install it, and nowhere on PATH."""
     local_bin = repo / "node_modules" / ".bin"
     local_bin.mkdir(parents=True)
-    (tmp_path / "bin" / "jest").rename(local_bin / "jest")
+    for name in ("jest", "jest.fixture"):
+        (tmp_path / "bin" / name).rename(local_bin / name)
     monkeypatch.setenv("PATH", path_without_tool("jest"))
 
 
