@@ -209,7 +209,10 @@ def run_hook_in_process(stdin_text):
 
 
 def git(repo, *arguments):
-    subprocess.run(["git", "-C", str(repo), *arguments], check=True, capture_output=True, env=GIT_ENV)
+    subprocess.run(
+        ["git", "-C", str(repo), "-c", "maintenance.auto=false", *arguments],
+        check=True, capture_output=True, env=GIT_ENV,
+    )
 
 
 def copy_repo_template(destination, template, prepare):
@@ -352,8 +355,7 @@ def prepare_husky_repo(repo, extra_hooks):
 
 def commit_all(repo, message):
     git(repo, "add", ".")
-    git(repo, "-c", "maintenance.auto=false", "-c", "user.name=Test", "-c", "user.email=test@example.com",
-        "commit", "-qm", message)
+    git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", message)
 
 
 def frontmatter_pretooluse_command(agent_file=AGENT_FILE):
@@ -396,8 +398,7 @@ def committed_capture_install(root):
     stamp_source.write_text(STAMP_LIB_PATH.read_text(encoding="utf-8"), encoding="utf-8")
     git(root, "init", "-q", "--template=")
     git(root, "add", "scripts", "hooks")
-    git(root, "-c", "maintenance.auto=false", "-c", "user.name=t", "-c", "user.email=t@t.t",
-        "commit", "-qm", "add the capture install")
+    git(root, "-c", "user.name=t", "-c", "user.email=t@t.t", "commit", "-qm", "add the capture install")
     return script, stamp_source
 
 
