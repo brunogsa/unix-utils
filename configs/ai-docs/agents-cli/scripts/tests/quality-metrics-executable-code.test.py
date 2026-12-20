@@ -82,6 +82,19 @@ class TestUncertainFiles:
     def test_should_answer_no_for_a_file_that_does_not_exist(self, tmp_path):
         assert has_no_executable_code(str(tmp_path / "missing.ts")) is False
 
+    def test_should_accept_a_type_only_file_when_only_the_parser_can_read_it(self, tmp_path, monkeypatch):
+        source = tmp_path / "contract.ts"
+        source.write_text(TYPE_ONLY_SOURCE)
+        open_path = Path.open
+
+        def deny_read(path, *args, **kwargs):
+            if path == source:
+                raise PermissionError(str(path))
+            return open_path(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "open", deny_read)
+        assert has_no_executable_code(source) is True
+
     @pytest.mark.parametrize("text", ["", "\n\n", "// only a comment\n/* and a block */\n"])
     def test_should_answer_no_for_a_program_with_no_statements(self, tmp_path, text):
         assert probe(tmp_path, "empty.ts", text) is False

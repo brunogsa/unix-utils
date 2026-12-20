@@ -20,6 +20,7 @@ DECLARATIONS_WITHOUT_EXECUTABLE_CODE = frozenset({
     "InterfaceDeclaration",
     "TypeAliasDeclaration",
 })
+EXECUTABLE_PREFIXES = (b"module.exports =", b"export function ", b"export const ", b"function ")
 JS_TS_SYNTAX_PROBE = """
 const { readFileSync } = require('node:fs');
 const { createRequire } = require('node:module');
@@ -50,12 +51,23 @@ def _is_without_executable_code(statement):
     return statement["kind"] in DECLARATIONS_WITHOUT_EXECUTABLE_CODE
 
 
+def _starts_with_executable_statement(path):
+    try:
+        if not path.is_file():
+            return False
+        with path.open("rb") as source:
+            return source.read(4096).lstrip().startswith(EXECUTABLE_PREFIXES)
+    except OSError:
+        return False
+
+
 @functools.lru_cache(maxsize=None)
 def has_no_executable_code(path):
     """True only when every top-level statement of the JS/TS
     file at `path` is an import, a re-export, a type-only
     export, a type alias or an interface."""
-    if Path(path).suffix not in JS_TS_SUFFIXES:
+    source_path = Path(path)
+    if source_path.suffix not in JS_TS_SUFFIXES or _starts_with_executable_statement(source_path):
         return False
     try:
         result = run_command([
