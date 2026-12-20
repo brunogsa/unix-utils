@@ -220,10 +220,10 @@ def run_hook_in_process(stdin_text):
     return subprocess.CompletedProcess([str(HOOK)], status, stdout.getvalue(), stderr.getvalue())
 
 
-def git(repo, *arguments):
+def git(repo, *arguments, **env_overrides):
     subprocess.run(
         ["git", "-C", str(repo), "-c", "maintenance.auto=false", *arguments],
-        check=True, capture_output=True, env=GIT_ENV,
+        check=True, capture_output=True, env={**GIT_ENV, **env_overrides},
     )
 
 

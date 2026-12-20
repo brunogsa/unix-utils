@@ -27,7 +27,6 @@ from tdd_commit_evidence_test_support import (
     EVIDENCE,
     FAILING_TEST_COMMAND,
     FILE_EDIT_TOOLS,
-    GIT_ENV,
     GO_SUMMARY,
     GREEN_ENTRY,
     HOOKS_DIR,
@@ -1413,11 +1412,9 @@ def commit_red_history(repo, red_message, options):
         message_options = ["-F", str(message_path)]
     else:
         message_options = ["-m", "test(parser): pin negative amounts", "-m", red_message]
-    subprocess.run(
-        ["git", "-C", str(repo), *GIT_IDENTITY, "commit", "-q", *message_options],
-        check=True,
-        capture_output=True,
-        env={**GIT_ENV, "GIT_COMMITTER_DATE": options.committed_at.isoformat()},
+    git(
+        repo, *GIT_IDENTITY, "commit", "-q", *message_options,
+        GIT_COMMITTER_DATE=options.committed_at.isoformat(),
     )
     if options.on_side_branch:
         git(repo, "checkout", "-q", "-")
