@@ -296,8 +296,11 @@ def test_should_extract_the_same_criterion_from_historical_and_collapsed_section
 
 
 def test_should_read_only_content_inside_its_own_collapsed_section():
-    entry = read_one("""\
-### DTAC-1: A sync shall list merged offers
+    criterion_number = 1
+    merge_task_number = 2
+    unrelated_task_number = 3
+    entry = read_one(f"""\
+### DTAC-{criterion_number}: A sync shall list merged offers
 <details>
 <summary>Scenario in Gherkin</summary>
 
@@ -313,11 +316,11 @@ def test_should_read_only_content_inside_its_own_collapsed_section():
 <summary>Automated tests</summary>
 
 - `tests/merge.test.py`
-  - `it("merges offers"); // T2`
+  - `it("merges offers"); // T{merge_task_number}`
 
 </details>
 
-  - `it("reads an unrelated offer"); // T3`
+  - `it("reads an unrelated offer"); // T{unrelated_task_number}`
 
 <details>
 <summary>Proofs</summary>
@@ -330,5 +333,5 @@ def test_should_read_only_content_inside_its_own_collapsed_section():
 """)
 
     assert entry.scenario.then == ["one offer is listed"]
-    assert [(test.title, test.task_tag) for test in entry.tests] == [("merges offers", "T2")]
+    assert [(test.title, test.task_tag) for test in entry.tests] == [("merges offers", f"T{merge_task_number}")]
     assert [proof.why for proof in entry.proofs] == ["confirms the merge."]
