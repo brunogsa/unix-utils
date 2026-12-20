@@ -9,10 +9,14 @@ imports it and never collects it.
 """
 
 import json
+import runpy
 import subprocess
 import sys
+from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import dataclass
+from io import StringIO
 from pathlib import Path
+from unittest.mock import patch
 
 SCRIPT = Path(__file__).resolve().parent.parent / "check-finding-bodies.py"
 
@@ -136,7 +140,27 @@ def run_script(*args):
 
 
 def check_text(tmp_path, text):
-    return run_script(write_file(tmp_path, text))
+    path = write_file(tmp_path, text)
+    arguments = [str(SCRIPT), str(path)]
+    stdout, stderr = StringIO(), StringIO()
+    status = 0
+    with (
+        patch.object(sys, "argv", arguments[:]),
+        patch.object(sys, "path", [str(SCRIPT.parent), *sys.path]),
+        patch.dict(sys.modules),
+        redirect_stdout(stdout),
+        redirect_stderr(stderr),
+    ):
+        for name in tuple(sys.modules):
+            if name.split(".")[0] == "finding_bodies":
+                del sys.modules[name]
+        try:
+            runpy.run_path(str(SCRIPT), run_name="__main__")
+        except SystemExit as error:
+            status = error.code
+    return subprocess.CompletedProcess(
+        [sys.executable, *arguments], status, stdout.getvalue(), stderr.getvalue(),
+    )
 
 
 def violations_of(result):
