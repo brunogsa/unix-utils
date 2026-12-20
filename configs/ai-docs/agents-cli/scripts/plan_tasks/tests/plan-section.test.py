@@ -97,7 +97,7 @@ def test_should_return_the_physical_start_line_with_the_section_body(tmp_path, p
     ) == (4, [b"### PR-1"])
 
 
-def test_should_select_a_number_prefix_with_a_literal_dot_and_posix_alternation(tmp_path):
+def test_should_select_a_number_prefix_with_a_literal_dot_and_posix_alternation(tmp_path, read_section_in_process):
     plan = tmp_path / "plan.md"
     plan.write_bytes(
         b"### 30. Thirtieth task\nthirtieth body\n"
@@ -105,7 +105,7 @@ def test_should_select_a_number_prefix_with_a_literal_dot_and_posix_alternation(
         b"### 31. Other task\nother body\n"
     )
 
-    assert read_section(tmp_path, plan, "###", "^(3|4)[.]") == (0, b"\nthird body\n", b"")
+    assert read_section_in_process(plan, "###", "^(3|4)[.]") == (0, b"\nthird body\n", b"")
 
 
 def installed_utf8_locale():

@@ -10,15 +10,19 @@ Usage:
   pytest scripts/tests/check-mermaid-renders.test.py
 """
 
+import importlib
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 from child_process_env import with_coverage_collector_variables
 
 SCRIPT = Path(__file__).parent.parent / "check-mermaid-renders.py"
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts/tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 MMDC_STUB = r"""#!/usr/bin/env bash
 input="" output=""
@@ -29,10 +33,11 @@ while [ $# -gt 0 ]; do
     *) shift ;;
   esac
 done
-if grep -q SILENT "$input"; then
+content=$(<"$input")
+if [[ "$content" == *SILENT* ]]; then
   exit 1
 fi
-if grep -q ';' "$input"; then
+if [[ "$content" == *';'* ]]; then
   printf 'Error: Parse error on line 3:\n...TP: dispatch plan-writer\n---------------------^\n\nParser.parseError (file:///fake/mermaid.core.mjs:10:5)\n    at Object.parse (file:///fake/mermaid.core.mjs:20:7)\n    at render (file:///fake/cli.js:30:9)\n' >&2
   exit 1
 fi
@@ -65,16 +70,27 @@ def env_for(tmp_path, path_value):
 
 
 @pytest.fixture
-def run(tmp_path):
+def renderer_env(tmp_path):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     stub = bin_dir / "mmdc"
     stub.write_text(MMDC_STUB)
     stub.chmod(0o755)
-    env = env_for(tmp_path, f"{bin_dir}:{os.environ['PATH']}")
+    return env_for(tmp_path, f"{bin_dir}:{os.environ['PATH']}")
 
+
+@pytest.fixture
+def run(renderer_env):
     def run_script(*args):
-        return subprocess.run([str(SCRIPT), *map(str, args)], capture_output=True, text=True, env=env)
+        return subprocess.run([str(SCRIPT), *map(str, args)], capture_output=True, text=True, env=renderer_env)
+
+    return run_script
+
+
+@pytest.fixture
+def run_in_process(renderer_env):
+    def run_script(*args):
+        return run_python_cli(SCRIPT, *args, env=renderer_env)
 
     return run_script
 
@@ -100,15 +116,15 @@ def test_should_fail_when_a_sequence_diagram_carries_a_semicolon_inside_a_messag
     assert result.stdout == ""
 
 
-def test_should_drop_the_renderers_stack_frames_from_a_failing_diagrams_report(tmp_path, run):
-    result = run(write(tmp_path, "stack-frames.md", two_block_doc(SEMICOLON_MESSAGE)))
+def test_should_drop_the_renderers_stack_frames_from_a_failing_diagrams_report(tmp_path, run_in_process):
+    result = run_in_process(write(tmp_path, "stack-frames.md", two_block_doc(SEMICOLON_MESSAGE)))
     assert "at Object.parse" not in result.stderr
     assert "Parser.parseError" not in result.stderr
     assert "1 of 2 mermaid diagrams" in result.stderr
 
 
-def test_should_print_the_failure_summary_when_the_renderer_fails_without_any_message(tmp_path, run):
-    result = run(write(tmp_path, "silent-failure.md", "# Doc\n\n```mermaid\ngraph TD\n  SILENT --> B\n```\n"))
+def test_should_print_the_failure_summary_when_the_renderer_fails_without_any_message(tmp_path, run_in_process):
+    result = run_in_process(write(tmp_path, "silent-failure.md", "# Doc\n\n```mermaid\ngraph TD\n  SILENT --> B\n```\n"))
     assert result.returncode == 1
     assert "silent-failure.md:3" in result.stderr
     assert "mermaid-fixer" in result.stderr
@@ -144,21 +160,21 @@ NO_DIAGRAM_CASES = [
 
 
 @pytest.mark.parametrize("text", [c[1] for c in NO_DIAGRAM_CASES], ids=[c[0] for c in NO_DIAGRAM_CASES])
-def test_should_count_no_diagrams(tmp_path, run, text):
-    result = run(write(tmp_path, "doc.md", text))
+def test_should_count_no_diagrams(tmp_path, run_in_process, text):
+    result = run_in_process(write(tmp_path, "doc.md", text))
     assert result.returncode == 0
     assert "no mermaid" in result.stdout
 
 
-def test_should_render_a_diagram_written_with_a_tilde_fence(tmp_path, run):
-    result = run(write(tmp_path, "tilde-diagram.md", "# Doc\n\n~~~mermaid\ngraph TD\n  A[Start] --> B[End]\n~~~\n"))
+def test_should_render_a_diagram_written_with_a_tilde_fence(tmp_path, run_in_process):
+    result = run_in_process(write(tmp_path, "tilde-diagram.md", "# Doc\n\n~~~mermaid\ngraph TD\n  A[Start] --> B[End]\n~~~\n"))
     assert result.returncode == 0
     assert "1" in result.stdout
 
 
-def test_should_render_a_mermaid_diagram_fenced_under_a_list_item(tmp_path, run):
+def test_should_render_a_mermaid_diagram_fenced_under_a_list_item(tmp_path, run_in_process):
     text = "# Doc\n\n- Flow:\n\n  ```mermaid\n  graph TD\n    A --> B;\n  ```\n"
-    result = run(write(tmp_path, "list-item.md", text))
+    result = run_in_process(write(tmp_path, "list-item.md", text))
     assert result.returncode == 1
     assert "list-item.md:5" in result.stderr
 

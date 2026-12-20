@@ -60,10 +60,6 @@ def _run(repo, *args):
     )
 
 
-def _run_in_process(repo, *args):
-    return run_python_cli(SCRIPT, *args, cwd=repo)
-
-
 def _init_incident_shaped_repo(repo):
     """Commit the baseline the range will diff against: the
     tsconfig with its alias, two use cases, and no specs yet."""
@@ -93,6 +89,12 @@ def _commit_all(repo, message):
 def _change_use_case(repo, relative_path):
     _write(repo, relative_path, "export class Changed { constructor(dep: unknown) {} }\n")
     _git(repo, "commit", "-qam", "change a use case")
+
+
+def _find_specs_after_use_case_change(repo):
+    _commit_all(repo, "baseline")
+    _change_use_case(repo, CHANGED_USE_CASE)
+    return run_python_cli(SCRIPT, "HEAD~1..HEAD", cwd=repo)
 
 
 class TestFinderListsSpecsReferencingAChangedFile:
@@ -128,10 +130,7 @@ class TestFinderListsSpecsReferencingAChangedFile:
         )
         spec = "core/test/modules/orders/consumers/x.consumer.integration.spec.ts"
         _write(tmp_path, spec, "import { CreateX } from '@orders/create-x';\n")
-        _commit_all(tmp_path, "baseline")
-        _change_use_case(tmp_path, CHANGED_USE_CASE)
-
-        result = _run_in_process(tmp_path, "HEAD~1..HEAD")
+        result = _find_specs_after_use_case_change(tmp_path)
 
         assert result.returncode == 0, result.stderr
         assert result.stdout.splitlines() == [spec]
@@ -142,10 +141,7 @@ class TestFinderListsSpecsReferencingAChangedFile:
         _init_incident_shaped_repo(tmp_path)
         spec = "core/src/modules/orders/create-x/create-x.e2e.spec.ts"
         _write(tmp_path, spec, "import { CreateX } from './index';\n")
-        _commit_all(tmp_path, "baseline")
-        _change_use_case(tmp_path, CHANGED_USE_CASE)
-
-        result = _run_in_process(tmp_path, "HEAD~1..HEAD")
+        result = _find_specs_after_use_case_change(tmp_path)
 
         assert result.returncode == 0, result.stderr
         assert result.stdout.splitlines() == [spec]
@@ -171,10 +167,7 @@ class TestFinderListsSpecsReachingAChangedFileThroughImportChains:
     def test_should_list_a_spec_that_reaches_the_changed_provider_through_one_module(self, tmp_path):
         _init_incident_shaped_repo(tmp_path)
         _write_import_chain(tmp_path, 1)
-        _commit_all(tmp_path, "baseline")
-        _change_use_case(tmp_path, CHANGED_USE_CASE)
-
-        result = _run_in_process(tmp_path, "HEAD~1..HEAD")
+        result = _find_specs_after_use_case_change(tmp_path)
 
         assert result.returncode == 0, result.stderr
         assert result.stdout.splitlines() == [SPEC_AT_CHAIN_HEAD]
@@ -182,10 +175,7 @@ class TestFinderListsSpecsReachingAChangedFileThroughImportChains:
     def test_should_list_a_spec_that_reaches_the_changed_file_in_exactly_three_hops(self, tmp_path):
         _init_incident_shaped_repo(tmp_path)
         _write_import_chain(tmp_path, 2)
-        _commit_all(tmp_path, "baseline")
-        _change_use_case(tmp_path, CHANGED_USE_CASE)
-
-        result = _run_in_process(tmp_path, "HEAD~1..HEAD")
+        result = _find_specs_after_use_case_change(tmp_path)
 
         assert result.returncode == 0, result.stderr
         assert result.stdout.splitlines() == [SPEC_AT_CHAIN_HEAD]
@@ -193,10 +183,7 @@ class TestFinderListsSpecsReachingAChangedFileThroughImportChains:
     def test_should_not_list_a_spec_that_reaches_the_changed_file_only_in_four_hops(self, tmp_path):
         _init_incident_shaped_repo(tmp_path)
         _write_import_chain(tmp_path, 3)
-        _commit_all(tmp_path, "baseline")
-        _change_use_case(tmp_path, CHANGED_USE_CASE)
-
-        result = _run_in_process(tmp_path, "HEAD~1..HEAD")
+        result = _find_specs_after_use_case_change(tmp_path)
 
         assert result.returncode == 0, result.stderr
         assert result.stdout.splitlines() == []
@@ -212,10 +199,7 @@ class TestFinderListsSpecsReachingAChangedFileThroughImportChains:
             f"{ORDERS_DIR}/cycle/b.ts",
             "import { A } from './a';\nimport { X } from '../create-x';\nexport const B = A + X;\n",
         )
-        _commit_all(tmp_path, "baseline")
-        _change_use_case(tmp_path, CHANGED_USE_CASE)
-
-        result = _run_in_process(tmp_path, "HEAD~1..HEAD")
+        result = _find_specs_after_use_case_change(tmp_path)
 
         assert result.returncode == 0, result.stderr
         assert result.stdout.splitlines() == [SPEC_AT_CHAIN_HEAD]
@@ -227,10 +211,7 @@ class TestFinderListsSpecsReachingAChangedFileThroughImportChains:
         _write(tmp_path, SPEC_AT_CHAIN_HEAD, "import { A } from '../../../src/modules/orders/cycle/a';\n")
         _write(tmp_path, f"{ORDERS_DIR}/cycle/a.ts", "import { B } from './b';\nexport const A = B;\n")
         _write(tmp_path, f"{ORDERS_DIR}/cycle/b.ts", "import { A } from './a';\nexport const B = A;\n")
-        _commit_all(tmp_path, "baseline")
-        _change_use_case(tmp_path, CHANGED_USE_CASE)
-
-        result = _run_in_process(tmp_path, "HEAD~1..HEAD")
+        result = _find_specs_after_use_case_change(tmp_path)
 
         assert result.returncode == 0, result.stderr
         assert result.stdout.splitlines() == []
@@ -246,10 +227,7 @@ class TestFinderListsNothingUnrelated:
             "core/test/modules/orders/consumers/y.consumer.integration.spec.ts",
             "import { CancelY } from '@orders/cancel-y';\n",
         )
-        _commit_all(tmp_path, "baseline")
-        _change_use_case(tmp_path, CHANGED_USE_CASE)
-
-        result = _run_in_process(tmp_path, "HEAD~1..HEAD")
+        result = _find_specs_after_use_case_change(tmp_path)
 
         assert result.returncode == 0, result.stderr
         assert result.stdout == ""
@@ -263,10 +241,7 @@ class TestFinderListsNothingUnrelated:
             "core/test/modules/orders/create-x/index.spec.ts",
             "import { CreateX } from '@orders/create-x';\n",
         )
-        _commit_all(tmp_path, "baseline")
-        _change_use_case(tmp_path, CHANGED_USE_CASE)
-
-        result = _run_in_process(tmp_path, "HEAD~1..HEAD")
+        result = _find_specs_after_use_case_change(tmp_path)
 
         assert result.returncode == 0, result.stderr
         assert result.stdout == ""

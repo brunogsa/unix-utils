@@ -59,8 +59,6 @@ def trailer(run):
 
 
 def commit_file(repo, name, lines, subject, run=None):
-    """Write the whole file and commit it, carrying the run's
-    trailer when a run is given. Returns the commit sha."""
     target = repo / name
     is_new_file = not target.exists()
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -68,6 +66,10 @@ def commit_file(repo, name, lines, subject, run=None):
     if is_new_file:
         git(repo, "add", name)
     git(repo, "commit", "-q", "-m", subject + trailer(run), "--", name)
+
+
+def commit_file_and_get_sha(repo, name, lines, subject, run=None):
+    commit_file(repo, name, lines, subject, run)
     return git(repo, "rev-parse", "HEAD")
 
 
@@ -85,8 +87,8 @@ def test_should_count_one_injected_defect_against_that_implement_run_when_a_qual
                 "sync invoices", IMPLEMENT_RUN)
     fixed = seed + written_by_implement
     fixed[213] = "sync line 214 fixed;"
-    fix = commit_file(repo, "src/invoice-sync.ts", fixed,
-                      "fix the invoice total", QUALITY_GATE_RUN)
+    fix = commit_file_and_get_sha(repo, "src/invoice-sync.ts", fixed,
+                                  "fix the invoice total", QUALITY_GATE_RUN)
 
     charges = defect_blame.charge_fix(repo, fix)
 
@@ -112,7 +114,7 @@ def test_should_charge_in_order_the_run_that_wrote_the_enclosing_function_then_t
     pricing = numbered("seed", 1, 39) + function_lines(40, 61)
     commit_file(one_run, "src/pricing.ts", pricing, "pricing",
                 IMPLEMENT_RUN)
-    null_check = commit_file(
+    null_check = commit_file_and_get_sha(
         one_run, "src/pricing.ts",
         add_line_after(pricing, 41, "  if (price == null) return 0;"),
         "guard null price", QUALITY_GATE_RUN)
@@ -123,7 +125,7 @@ def test_should_charge_in_order_the_run_that_wrote_the_enclosing_function_then_t
     commit_file(top_level, "src/pricing.ts",
                 numbered("seed", 1, 2) + constants,
                 "constants", ADDRESS_RUN_B)
-    missing_constant = commit_file(
+    missing_constant = commit_file_and_get_sha(
         top_level, "src/pricing.ts",
         numbered("seed", 1, 2) + constants + ["export const CAP = 5;"],
         "add the missing constant")
@@ -136,7 +138,7 @@ def test_should_charge_in_order_the_run_that_wrote_the_enclosing_function_then_t
     rewritten[50:60] = numbered("  rewritten", 51, 60)
     commit_file(two_runs, "src/pricing.ts", rewritten,
                 "rewrite the tail", ADDRESS_RUN_C)
-    two_run_fix = commit_file(
+    two_run_fix = commit_file_and_get_sha(
         two_runs, "src/pricing.ts",
         add_line_after(rewritten, 41, "  if (price == null) return 0;"),
         "guard null price", QUALITY_GATE_RUN)
@@ -144,8 +146,8 @@ def test_should_charge_in_order_the_run_that_wrote_the_enclosing_function_then_t
     new_file = make_repo(tmp_path / "new-file")
     commit_file(new_file, "src/pricing.ts", pricing, "pricing",
                 IMPLEMENT_RUN)
-    guard_file = commit_file(new_file, "src/pricing-guard.ts",
-                             ["export const GUARD = true;"], "guard file")
+    guard_file = commit_file_and_get_sha(new_file, "src/pricing-guard.ts",
+                                         ["export const GUARD = true;"], "guard file")
 
     assert defect_blame.charge_fix(one_run, null_check) == {
         IMPLEMENT_RUN: 1}
@@ -179,7 +181,7 @@ def test_should_charge_every_run_that_wrote_the_function_when_a_fix_only_adds_a_
     line_above_fix[5] = line_above_fix[5] + " + 1"
     commit_file(repo, path, line_above_fix, "adjust the subtotal",
                 ADDRESS_RUN_C)
-    fix = commit_file(
+    fix = commit_file_and_get_sha(
         repo, path,
         add_line_after(line_above_fix, 6, "    if not items: return 0"),
         "guard an empty list")
@@ -199,10 +201,10 @@ def test_should_count_the_defect_in_the_no_skill_run_bucket_never_against_a_skil
                 "add flags\n\nCo-Authored-By: Claude <noreply@anthropic.com>")
     first_fix = by_claude.copy()
     first_fix[17] = "hand line 18 fixed;"
-    first = commit_file(repo, "src/cli-args.ts", first_fix, "fix flag")
+    first = commit_file_and_get_sha(repo, "src/cli-args.ts", first_fix, "fix flag")
     second_fix = first_fix.copy()
     second_fix[24] = "claude line 25 fixed;"
-    second = commit_file(repo, "src/cli-args.ts", second_fix, "fix value")
+    second = commit_file_and_get_sha(repo, "src/cli-args.ts", second_fix, "fix value")
 
     charges = defect_blame.charge_fixes(repo, [first, second])
 
@@ -221,8 +223,8 @@ def test_should_charge_that_nested_run_in_its_own_mode_not_the_outer_skill_when_
                 "auto-solve a finding", ADDRESS_RUN_B)
     fixed = nested_edit.copy()
     fixed[76] = "consumer line 77 fixed;"
-    fix = commit_file(repo, "src/queue-consumer.ts", fixed,
-                      "fix the behavior from a teammate comment")
+    fix = commit_file_and_get_sha(repo, "src/queue-consumer.ts", fixed,
+                                  "fix the behavior from a teammate comment")
 
     charges = defect_blame.charge_fix(repo, fix)
 
@@ -250,8 +252,8 @@ def test_should_still_charge_the_run_that_last_changed_it_ignoring_moves_and_re_
         "move parseHeader" + trailer(ADDRESS_RUN_B))
     reindented = indented(parse_header)
     reindented[6] = "      header line 6 fixed;"
-    fix = commit_file(repo, "src/http-header.ts", reindented,
-                      "fix the header value")
+    fix = commit_file_and_get_sha(repo, "src/http-header.ts", reindented,
+                                  "fix the header value")
 
     charges = defect_blame.charge_fix(repo, fix)
 
@@ -268,7 +270,7 @@ def test_should_charge_each_run_one_injected_defect_if_one_fix_changes_lines_tha
     commit_file(repo, "src/tax-rules.ts", two_runs, "tax rate",
                 ADDRESS_RUN_B)
     fixed = rules + ["tax line 30 fixed;", "tax line 31 fixed;"]
-    fix = commit_file(repo, "src/tax-rules.ts", fixed, "fix both lines")
+    fix = commit_file_and_get_sha(repo, "src/tax-rules.ts", fixed, "fix both lines")
 
     charges = defect_blame.charge_fix(repo, fix)
 
@@ -289,14 +291,14 @@ def test_should_record_the_defect_as_unattributed_apart_from_the_no_skill_run_bu
     seed = numbered("seed", 1, 30)
     export_lines = numbered("export", 31, 40)
     commit_file(repo, "src/report-export.ts", seed, "seed file")
-    dropped = commit_file(repo, "src/report-export.ts", seed + export_lines,
-                          "export the report", IMPLEMENT_RUN)
+    dropped = commit_file_and_get_sha(repo, "src/report-export.ts", seed + export_lines,
+                                      "export the report", IMPLEMENT_RUN)
     touched = ["seed line 1 touched;", *seed[1:]] + export_lines
     commit_file(repo, "src/report-export.ts", touched, "touch the header")
     fixed = touched.copy()
     fixed[34] = "export line 35 fixed;"
-    fix = commit_file(repo, "src/report-export.ts", fixed,
-                      "fix the exported value")
+    fix = commit_file_and_get_sha(repo, "src/report-export.ts", fixed,
+                                  "fix the exported value")
     delete_commit_object(repo, dropped)
 
     charges = defect_blame.charge_fix(repo, fix)
@@ -321,8 +323,8 @@ def test_should_charge_the_innermost_run_that_wrote_them_and_check_each_run_agai
                 "address a teammate comment", ADDRESS_RUN_C)
     fixed = innermost.copy()
     fixed[44] = "refund line 45 fixed;"
-    fix = commit_file(repo, "src/refund-handler.ts", fixed,
-                      "fix the refund amount")
+    fix = commit_file_and_get_sha(repo, "src/refund-handler.ts", fixed,
+                                  "fix the refund amount")
 
     charges = defect_blame.charge_fix(repo, fix)
     runs = [
@@ -373,18 +375,18 @@ def test_should_still_map_its_rebased_commits_to_that_run_or_record_the_defect_u
     default_branch = git(repo, "rev-parse", "--abbrev-ref", "HEAD")
     git(repo, "checkout", "-q", "-b", "implement-branch")
     export_lines = numbered("export", 31, 40)
-    original = commit_file(repo, "src/report-export.ts", seed + export_lines,
-                           "export the report", IMPLEMENT_RUN)
+    original = commit_file_and_get_sha(repo, "src/report-export.ts", seed + export_lines,
+                                       "export the report", IMPLEMENT_RUN)
     git(repo, "checkout", "-q", default_branch)
-    moved_base = commit_file(repo, "docs/notes.txt", ["unrelated note"],
-                             "add an unrelated note")
+    moved_base = commit_file_and_get_sha(repo, "docs/notes.txt", ["unrelated note"],
+                                         "add an unrelated note")
     git(repo, "checkout", "-q", "implement-branch")
     git(repo, "rebase", "-q", moved_base)
     rebased = git(repo, "rev-parse", "HEAD")
     fixed = seed + export_lines
     fixed[34] = "export line 35 fixed;"
-    fix = commit_file(repo, "src/report-export.ts", fixed,
-                      "fix the exported value")
+    fix = commit_file_and_get_sha(repo, "src/report-export.ts", fixed,
+                                  "fix the exported value")
 
     charges = defect_blame.charge_fix(repo, fix)
 
@@ -402,9 +404,9 @@ def test_should_charge_the_nested_run_when_an_outer_skill_s_check_catches_a_defe
                 "address a finding", ADDRESS_RUN_B)
     fixed = seed + nested_lines
     fixed[33] = "total line 34 fixed;"
-    fix = commit_file(repo, "src/order-total.ts", fixed,
-                      "fix the total the outer run's check caught",
-                      IMPLEMENT_RUN)
+    fix = commit_file_and_get_sha(repo, "src/order-total.ts", fixed,
+                                  "fix the total the outer run's check caught",
+                                  IMPLEMENT_RUN)
 
     charges = defect_blame.charge_fix(repo, fix)
 
