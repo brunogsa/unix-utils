@@ -22,6 +22,7 @@
 
 import argparse
 import json
+import os
 import re
 import string
 import subprocess
@@ -37,6 +38,7 @@ FORCED_REFACTOR_GATE = "metrics"
 MAX_FILES = 2
 MAX_CHANGED_LINES = 64
 SPLIT_LETTERS = string.ascii_lowercase
+LOCAL_BRANCH_REF_PREFIX = "refs/heads/"
 PLAN_TEMP_PREFIX = ".split-forced-refactors-"
 FINDING_TEMP_PREFIX = ".split-forced-refactors-finding-"
 PR_BREAKDOWN_HEADING_RE = re.compile(r"^## PR Breakdown[ \t]*$", re.M)
@@ -181,15 +183,18 @@ def get_plan_with_refactor_entry(plan_text, feature_pr, split_branches):
     return f"{head}\n\n{new_entry}\n{separator}", label
 
 
-def branch_exists(repo, branch):
-    return git_succeeds(
-        repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"
+def get_local_branch_refs(repo):
+    result = subprocess.run(
+        ["git", "for-each-ref", "--format=%(refname)", LOCAL_BRANCH_REF_PREFIX],
+        cwd=repo, check=True, capture_output=True,
     )
+    return set(os.fsdecode(result.stdout).split("\n"))
 
 
-def get_split_stem_and_letter(repo, branch):
+def get_split_stem_and_letter(local_branch_refs, branch):
     stem, letter = branch[:-1], branch[-1:]
-    if letter in SPLIT_LETTERS[1:] and branch_exists(repo, f"{stem}a"):
+    first_split_ref = f"{LOCAL_BRANCH_REF_PREFIX}{stem}a"
+    if letter in SPLIT_LETTERS[1:] and first_split_ref in local_branch_refs:
         return stem, letter
     return branch, ""
 
@@ -201,10 +206,11 @@ def get_split_branches(repo, feature_branch):
     A split already ran when a part lettered after the feature
     branch's own letter exists, as <stem>a does for <stem>.
     """
-    stem, own_letter = get_split_stem_and_letter(repo, feature_branch)
+    local_branch_refs = get_local_branch_refs(repo)
+    stem, own_letter = get_split_stem_and_letter(local_branch_refs, feature_branch)
     taken_letters = [
         letter for letter in SPLIT_LETTERS
-        if branch_exists(repo, f"{stem}{letter}")
+        if f"{LOCAL_BRANCH_REF_PREFIX}{stem}{letter}" in local_branch_refs
     ]
     if any(letter > own_letter for letter in taken_letters):
         return None
