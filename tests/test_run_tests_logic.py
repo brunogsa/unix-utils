@@ -196,7 +196,9 @@ def timed_main(runner, monkeypatch, tmp_path, capsys):
         def launch(command, *, stdin, stdout, stderr=None):
             if command[0] == str(gate):
                 return TimedChild(0)
-            if pytest_status:
+            if pytest_status == pytest.ExitCode.USAGE_ERROR:
+                stdout.write(b"ERROR: usage error: argument -k: expected one argument\n")
+            elif pytest_status:
                 stdout.write(b"==== short test summary info ====\n"
                              b"FAILED test_invoice.py::test_total - AssertionError\n"
                              b"==== 1 failed in 0.25s ====\n")
@@ -228,8 +230,14 @@ def timed_main(runner, monkeypatch, tmp_path, capsys):
         (["--", "-k", ""], 121),
         (["--", "-m", ""], 121),
         (["--", "-k", "deadline", "-k", ""], 121),
+        (["--", "-kdeadline", "-k", ""], 121),
+        (["--", "-k="], 121),
+        (["--", "--", "-k"], 121),
     ],
-    ids=["exact-limit", "reporting-flags-over-limit", "empty-keyword", "empty-marker", "cleared-keyword"],
+    ids=[
+        "exact-limit", "reporting-flags-over-limit", "empty-keyword", "empty-marker", "cleared-keyword",
+        "cleared-attached-keyword", "empty-keyword-assignment", "flag-looking-filename",
+    ],
 )
 def test_full_suite_fails_at_or_above_two_minutes_with_duration_and_limit(timed_main, args, elapsed):
     status, output = timed_main(args=args, elapsed=elapsed)
@@ -260,6 +268,7 @@ def test_named_suite_is_exempt_from_the_full_suite_duration_limit(timed_main):
     [
         ["-k", "deadline"],
         ["-kdeadline"],
+        ["-kx"],
         ["-m", "marker"],
         ["-mmarker"],
         ["--ignore=tests"],
@@ -269,7 +278,7 @@ def test_named_suite_is_exempt_from_the_full_suite_duration_limit(timed_main):
         ["--lf"],
     ],
     ids=[
-        "keyword", "attached-keyword", "marker", "attached-marker",
+        "keyword", "attached-keyword", "single-character-keyword", "marker", "attached-marker",
         "ignore-equals", "ignore-separated", "ignore-glob", "deselect", "last-failed",
     ],
 )
@@ -295,6 +304,14 @@ def test_full_suite_preserves_pytest_failures_regardless_of_duration(timed_main,
     assert status == 1
     assert "FAIL  pytest" in output.out
     assert "pytest failed: test_invoice.py::test_total" in output.out
+
+
+def test_missing_keyword_argument_preserves_pytest_usage_error(timed_main):
+    status, output = timed_main(args=["--", "-k"], elapsed=1, pytest_status=pytest.ExitCode.USAGE_ERROR)
+
+    assert status == 1
+    assert "FAIL  pytest" in output.out
+    assert "ERROR: usage error: argument -k: expected one argument" in output.out
 
 
 def test_path_rejection_reports_missing_and_non_python_suites(runner, tmp_path, capsys):
