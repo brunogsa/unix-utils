@@ -1,12 +1,9 @@
 """Prove check-lint-suppressions flags net-new lint/type-checker
 suppressions.
 
-Each test drives the real hooks/check-lint-suppressions.py as a
-subprocess with a PostToolUse JSON payload on stdin, the way
-Claude Code does, and reads the exit code and stderr - exit 2
-is the channel PostToolUse feeds back to the model.
 """
 
+import importlib
 import json
 import subprocess
 import sys
@@ -14,14 +11,18 @@ import unittest
 from pathlib import Path
 
 HOOK = Path(__file__).resolve().parent.parent / "check-lint-suppressions.py"
+sys.path.insert(0, str(HOOK.parent.parent / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 FEEDBACK_EXIT = 2
 
 ESLINT_IMPORT_ORDER = "// eslint-disable-next-line import/order\n"
 IMPORT_LINE = "import { AgreementService } from '../agreement.service';\n"
 
 
-def run_hook(payload=None, raw=None):
+def run_hook(payload=None, raw=None, *, launch=False):
     stdin_text = raw if raw is not None else json.dumps(payload)
+    if not launch:
+        return run_python_cli(HOOK, stdin=stdin_text)
     return subprocess.run(
         [sys.executable, str(HOOK)],
         input=stdin_text,
@@ -63,8 +64,8 @@ def write_payload(file_path, content, write_type):
 
 
 class LintSuppressionGuardTestCase(unittest.TestCase):
-    def assert_flagged(self, payload):
-        result = run_hook(payload)
+    def assert_flagged(self, payload, *, launch=False):
+        result = run_hook(payload, launch=launch)
         self.assertEqual(result.returncode, FEEDBACK_EXIT, result.stderr)
         return result.stderr
 
@@ -81,7 +82,8 @@ class EditAddingSuppression(LintSuppressionGuardTestCase):
                 "/repo/src/agreement/agreement.service.spec.ts",
                 IMPORT_LINE,
                 ESLINT_IMPORT_ORDER + IMPORT_LINE,
-            )
+            ),
+            launch=True,
         )
 
         self.assertIn("eslint-disable-next-line", stderr)

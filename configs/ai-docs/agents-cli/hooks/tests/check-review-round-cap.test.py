@@ -23,6 +23,8 @@ from unittest.mock import Mock
 import pytest
 
 SCRIPT = Path(__file__).parent.parent / "check-review-round-cap.py"
+sys.path.insert(0, str(SCRIPT.parent.parent / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 SPEC_REVIEWER = "spec-reviewer"
 PLAN_REVIEWER = "plan-reviewer"
@@ -129,6 +131,10 @@ def _agent_input(subagent_type, prompt):
 
 
 def _run_hook(stdin_text):
+    return run_python_cli(SCRIPT, stdin=stdin_text)
+
+
+def _launch_hook(stdin_text):
     return subprocess.run(
         [sys.executable, str(SCRIPT)],
         input=stdin_text,
@@ -195,7 +201,7 @@ def in_process_hook(monkeypatch, capsys, hook_module):
 @pytest.fixture(params=["cli", "in-process"])
 def hook_entrypoint(request):
     if request.param == "cli":
-        return _run_hook
+        return _launch_hook
     return request.getfixturevalue("in_process_hook")
 
 
@@ -262,7 +268,7 @@ class TestRoundCap:
     ):
         transcript = _transcript_with_rounds(subagent_type, prompt, ROUND_CAP)
 
-        result = _run_dispatch(tmp_path, transcript, _agent_input(subagent_type, prompt))
+        result = _run_dispatch(tmp_path, transcript, _agent_input(subagent_type, prompt), run_hook=_launch_hook)
 
         assert result.returncode == 0, result.stderr
         assert _decision(result) == "deny"

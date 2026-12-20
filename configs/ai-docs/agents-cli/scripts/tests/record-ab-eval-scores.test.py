@@ -3,15 +3,11 @@ blind A/B eval pack's judge replies, both labels' quality-gate
 verdicts and the four readers' effort, then writes
 <pack>/scores.json once.
 
-Each test writes scores.md and comprehension.md in the judges'
-fixed reply formats under tmp_path, with one verdict file per
-label. The script runs in a subprocess with an explicit
-environment allowlist.
-
 Usage:
   ./run-tests.py <this file>
 """
 
+import importlib
 import json
 import runpy
 import subprocess
@@ -22,6 +18,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ab_eval_test_support import environment as environment
+
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 SCRIPT = Path(__file__).resolve().parent.parent / "record-ab-eval-scores.py"
 SCORES_TEXT = "## Scores\nX coverage: 2\nX loyalty: 3\nY coverage: 1\nY loyalty: 2\n\n## Why\nX covers UTAC-1 and UTAC-2.\n"
@@ -45,10 +43,7 @@ def write_verdict(tmp_path, name, text):
 
 
 def run_record(pack, environment, verdict_x, verdict_y, efforts=DEFAULT_EFFORTS):
-    return subprocess.run(
-        [sys.executable, str(SCRIPT), *record_arguments(pack, verdict_x, verdict_y, efforts)],
-        env=environment, capture_output=True, text=True,
-    )
+    return run_python_cli(SCRIPT, *record_arguments(pack, verdict_x, verdict_y, efforts), env=environment)
 
 
 def record_arguments(pack, verdict_x, verdict_y, efforts=DEFAULT_EFFORTS):
@@ -85,9 +80,10 @@ class TestRecordedScores:
             "### 2. 🔴 [Important][auto-review][proof-review] NOT PROVEN: the export stream was never run",
         ))
 
-        result = run_record(pack, environment, verdict_x, verdict_y, efforts=(
-            "X-1=48213,37", "X-2=51907,42", "Y-1=39554,28", "Y-2=61022,49",
-        ))
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), *record_arguments(pack, verdict_x, verdict_y)],
+            env=environment, capture_output=True, text=True,
+        )
 
         assert result.returncode == 0, result.stderr
         assert read_scores(pack) == {

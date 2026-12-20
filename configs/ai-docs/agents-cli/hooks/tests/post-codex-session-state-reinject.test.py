@@ -18,6 +18,8 @@ CHECKOUT_HOOKS_DIR = HOOKS_DIR.parent if HOOKS_DIR.name == "mutants" else HOOKS_
 HOOK = HOOKS_DIR / "post-codex-session-state-reinject.py"
 SUBPROCESS_HOOK = CHECKOUT_HOOKS_DIR / HOOK.name
 SCRIPTS_DIR = CHECKOUT_HOOKS_DIR.parent / "scripts"
+sys.path.insert(0, str(SCRIPTS_DIR / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 RUN_TASKLIST = SCRIPTS_DIR / "run-tasklist.py"
 CODEX_SCRATCH_ROOT = Path("/tmp/agent-cli/codex")
 NOTES_CAP_BYTES = 6000
@@ -51,10 +53,13 @@ def codex_env(thread_id=None):
     return env
 
 
-def run_hook(payload, thread_id=None):
+def run_hook(payload, thread_id=None, *, launch=False):
+    stdin = payload if isinstance(payload, str) else json.dumps(payload)
+    if not launch:
+        return run_python_cli(SUBPROCESS_HOOK, stdin=stdin, env=codex_env(thread_id))
     return subprocess.run(
         [sys.executable, str(SUBPROCESS_HOOK)],
-        input=payload if isinstance(payload, str) else json.dumps(payload),
+        input=stdin,
         env=codex_env(thread_id),
         capture_output=True,
         text=True,
@@ -101,7 +106,7 @@ class TestReinjection:
         notes = scratchpad / "notes.md"
         notes.write_text(NOTES, encoding="utf-8")
 
-        context = additional_context(run_hook(session_start(source, session_id)))
+        context = additional_context(run_hook(session_start(source, session_id), launch=True))
 
         assert context == (
             "This session's tasklist and notes, re-read from its Codex scratchpad.\n"

@@ -4,6 +4,7 @@ Named without a `.test.py` or `test_` marker, so pytest
 imports it and never collects it.
 """
 
+import importlib
 import os
 import subprocess
 import sys
@@ -12,6 +13,8 @@ from pathlib import Path
 from child_process_env import with_coverage_collector_variables
 
 SCRIPT = Path(__file__).resolve().parent.parent / "gen-shard-manifest.py"
+sys.path.insert(0, str(SCRIPT.parents[3] / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 CLAUDE_CONFIG = Path("configs") / "ai-docs" / "agents-cli"
 SKILLS = CLAUDE_CONFIG / "skills"
 SKILL_FRONTMATTER = '---\nname: {name}\ndescription: "Demo."\n---\n'
@@ -66,6 +69,11 @@ def ignore_in_fixture(repo, home, ignored_lines):
 
 
 def run_gen(home, *args):
+    home.mkdir(exist_ok=True)
+    return run_python_cli(SCRIPT, *args, env=child_env(home))
+
+
+def run_gen_process(home, *args):
     home.mkdir(exist_ok=True)
     return subprocess.run(
         [sys.executable, str(SCRIPT), *map(str, args)],

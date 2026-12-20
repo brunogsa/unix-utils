@@ -14,6 +14,7 @@ from gen_shard_manifest_support import (
     ignore_in_fixture,
     new_fixture,
     run_gen,
+    run_gen_process,
     run_on_fixture,
     shard_files,
     write_file,
@@ -261,7 +262,7 @@ class TestUserConfigDefault:
         write_file(home / ".claude" / "CLAUDE.md", "# Principles\n")
         write_file(home / ".claude" / "skills" / "demo-skill" / "SKILL.md", "Demo.\n")
 
-        output = run_gen(home).stdout
+        output = run_gen_process(home).stdout
 
         physical_home = os.path.realpath(home)
         assert shard_files(output, "demo-skill") == [

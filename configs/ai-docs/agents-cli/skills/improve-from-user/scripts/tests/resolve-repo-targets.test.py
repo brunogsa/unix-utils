@@ -18,6 +18,8 @@ import sys
 from pathlib import Path
 
 SCRIPT = Path(__file__).parent.parent / "resolve-repo-targets.py"
+sys.path.insert(0, str(SCRIPT.resolve().parents[3] / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 
 def _load_script_module():
@@ -83,7 +85,8 @@ def _run_from(cwd, home):
 
 
 def _verdict(cwd, home):
-    return json.loads(_run_from(cwd, home).stdout)
+    result = run_python_cli(SCRIPT.resolve(), "--json", cwd=cwd, env={**os.environ, "HOME": str(home)})
+    return json.loads(result.stdout)
 
 
 class TestHappyPath:
@@ -127,7 +130,7 @@ class TestHappyPath:
         repo = _make_git_repo(tmp_path, "unix-utils")
         _add_unix_utils_marker(repo)
 
-        verdict = _verdict(repo, home)
+        verdict = json.loads(_run_from(repo, home).stdout)
 
         projects = home / ".claude" / "projects"
         assert sorted(verdict["read_scope_dirs"]) == [

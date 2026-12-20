@@ -1,3 +1,4 @@
+import importlib
 import os
 import subprocess
 import sys
@@ -8,10 +9,17 @@ from child_process_env import with_coverage_collector_variables
 
 
 SCRIPT = Path(__file__).resolve().parent.parent / "check-pr-body-size.py"
+sys.path.insert(0, str(SCRIPT.parents[3] / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 USAGE = "check-pr-body-size.py <file> [warn-margin]"
 
 
 def _run(*args):
+    result = run_python_cli(SCRIPT, *args)
+    return result.returncode, result.stdout, result.stderr
+
+
+def _run_process(*args):
     result = subprocess.run(
         [sys.executable, str(SCRIPT), *map(str, args)],
         capture_output=True,
@@ -62,7 +70,7 @@ def test_should_report_the_path_and_reason_when_read_permission_is_denied(tmp_pa
     path.write_bytes(b"Body\n")
     path.chmod(0)
 
-    assert _run(path) == (1, "", f"error: cannot read file: {path}: Permission denied\n")
+    assert _run_process(path) == (1, "", f"error: cannot read file: {path}: Permission denied\n")
 
 
 @pytest.mark.parametrize(
@@ -90,7 +98,7 @@ def test_should_count_utf8_characters_and_raw_bytes_under_the_c_locale(tmp_path)
     path = tmp_path / "body with spaces.md"
     path.write_bytes("café \U0001f642\r\n".encode("utf-8"))
 
-    assert _run(path) == (0, "OK: 8 chars (12 bytes) - under the 65536 cap (65528 to spare).\n", "")
+    assert _run_process(path) == (0, "OK: 8 chars (12 bytes) - under the 65536 cap (65528 to spare).\n", "")
 
 
 def test_should_reject_a_nondecimal_warning_margin(tmp_path):
@@ -104,4 +112,4 @@ def test_should_report_invalid_utf8_as_unreadable(tmp_path):
     path = tmp_path / "invalid utf8.md"
     path.write_bytes(b"\xff\n")
 
-    assert _run(path) == (1, "", f"error: file is not valid UTF-8: {path}\n")
+    assert _run_process(path) == (1, "", f"error: file is not valid UTF-8: {path}\n")

@@ -9,6 +9,8 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "draft-outcome.py"
+sys.path.insert(0, str(SCRIPT.parents[3] / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 PR = "https://github.com/example/project/pull/12"
 MARK = {"pr": PR, "review_id": 12, "comment_id": 42, "reviewed_commit": "123",
         "original_finding": "First version", "feedback_text": "AI? Which caller?",
@@ -16,6 +18,12 @@ MARK = {"pr": PR, "review_id": 12, "comment_id": 42, "reviewed_commit": "123",
 
 
 def invoke(folder, action, data=None, *args):
+    result = run_python_cli(SCRIPT, action, *args, "--learning-folder", folder, stdin=json.dumps(data))
+    result.check_returncode()
+    return json.loads(result.stdout)
+
+
+def invoke_process(folder, action, data=None, *args):
     result = subprocess.run([sys.executable, SCRIPT, action, *args,
                              "--learning-folder", folder], input=json.dumps(data),
                             text=True, capture_output=True, check=True)
@@ -40,7 +48,7 @@ def draft_command(tmp_path, monkeypatch, capsys):
 
 
 def test_repeated_capture_and_completion_keep_one_verified_answer(tmp_path):
-    first = invoke(tmp_path, "capture", MARK)
+    first = invoke_process(tmp_path, "capture", MARK)
     assert invoke(tmp_path, "capture", MARK) == first
     assert invoke(tmp_path, "pending", None, PR) == [first]
     completed = invoke(tmp_path, "complete", first)

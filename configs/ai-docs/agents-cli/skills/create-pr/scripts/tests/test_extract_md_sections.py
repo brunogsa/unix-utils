@@ -13,13 +13,22 @@ from child_process_env import with_coverage_collector_variables
 SCRIPTS = Path(__file__).resolve().parents[1]
 CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
 EXTRACTOR = CHECKOUT_SCRIPTS / "extract-md-sections.py"
+sys.path.insert(0, str(EXTRACTOR.parents[3] / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 USAGE_FIXTURE = Path(__file__).with_name("fixtures") / "extract-md-sections-usage.txt"
 TITLE = b"Revis\xc3\xa3o"
 SECTION = b"## " + TITLE + b"\nline\n"
 TASK_DESIGN = b"## Task Design\n\n- row one\n- row two\n"
 
 
-def extract(directory, *args, utf8_mode="1", stdio_encoding="utf-8"):
+def extract(directory, *args):
+    result = run_python_cli(EXTRACTOR, *(arg.decode("utf-8") for arg in args), cwd=directory)
+    return subprocess.CompletedProcess(
+        result.args, result.returncode, result.stdout.encode("utf-8"), result.stderr.encode("utf-8"),
+    )
+
+
+def extract_process(directory, *args, utf8_mode="1", stdio_encoding="utf-8"):
     env = with_coverage_collector_variables({
         "LC_ALL": "C",
         "PYTHONCOERCECLOCALE": "0",
@@ -273,7 +282,7 @@ def test_returns_a_zero_match_for_an_empty_document(tmp_path):
 def test_matches_utf8_title_bytes_in_either_argument_mode(tmp_path, utf8_mode):
     (tmp_path / "fixture.md").write_bytes(SECTION)
 
-    result = extract(tmp_path, b"fixture.md", TITLE, utf8_mode=utf8_mode)
+    result = extract_process(tmp_path, b"fixture.md", TITLE, utf8_mode=utf8_mode)
 
     assert (result.returncode, result.stdout, result.stderr) == (0, SECTION, b"")
 
@@ -283,7 +292,7 @@ def test_preserves_filename_and_missing_title_bytes_in_diagnostics(tmp_path, std
     filename = TITLE + b".md"
     (tmp_path / filename.decode("utf-8")).write_bytes(SECTION)
 
-    result = extract(tmp_path, filename, TITLE + b"?", stdio_encoding=stdio_encoding)
+    result = extract_process(tmp_path, filename, TITLE + b"?", stdio_encoding=stdio_encoding)
 
     assert (result.returncode, result.stdout, result.stderr) == (
         2,

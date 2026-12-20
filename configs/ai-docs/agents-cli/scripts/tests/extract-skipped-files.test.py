@@ -1,3 +1,4 @@
+import importlib
 import os
 from pathlib import Path
 import subprocess
@@ -5,6 +6,8 @@ import sys
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 SCRIPT = Path(__file__).resolve().parents[1] / "review-diff" / "extract-skipped-files.py"
 COMMAND = [sys.executable, str(SCRIPT)]
@@ -24,10 +27,10 @@ def skipped(tmp_path, patch):
     diff_file = tmp_path / "pr.diff"
     diff_file.write_bytes(patch)
     out_dir = tmp_path / "out"
-    result = run(str(diff_file), str(out_dir))
+    result = run_python_cli(SCRIPT, diff_file, out_dir)
     assert result.returncode == 0, result.stderr
-    assert result.stdout == b""
-    assert result.stderr == b""
+    assert result.stdout == ""
+    assert result.stderr == ""
     return (out_dir / "skipped-binary.txt").read_bytes(), (out_dir / "skipped-deleted.txt").read_bytes()
 
 

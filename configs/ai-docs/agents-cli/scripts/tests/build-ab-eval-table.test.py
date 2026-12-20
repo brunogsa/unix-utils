@@ -4,15 +4,11 @@ per-cell Markdown tables, and applies the protocol's decision
 rule (skills/implement/references/top-down-ab-eval.md,
 "Decision rule").
 
-Each test builds <fixture>-p<run> folders under tmp_path.
-Their key.json and scores.json match the formats produced by
-build-ab-eval-pack.py and record-ab-eval-scores.py. The script
-runs in a subprocess with an explicit environment allowlist.
-
 Usage:
   ./run-tests.py <this file>
 """
 
+import importlib
 import json
 import subprocess
 import sys
@@ -22,6 +18,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ab_eval_test_support import environment as environment
+
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 SCRIPT = Path(__file__).resolve().parent.parent / "build-ab-eval-table.py"
 TOP_DOWN = "top-down"
@@ -107,10 +105,7 @@ def repeat_runs(top_down_run, bottom_up_run, count):
 
 
 def run_table(environment, phase, packs):
-    return subprocess.run(
-        [sys.executable, str(SCRIPT), "--phase", phase, *(str(pack) for pack in packs)],
-        env=environment, capture_output=True, text=True,
-    )
+    return run_python_cli(SCRIPT, "--phase", phase, *packs, env=environment)
 
 
 def get_cells(line):
@@ -179,7 +174,10 @@ class TestPackRows:
         packs.append(write_pack(tmp_path, "widget-p2", EVEN_RUN, EVEN_RUN))
         packs += write_packs(tmp_path, {"one-pr-flow": repeat_runs(EVEN_RUN, EVEN_RUN, PILOT_RUNS)})
 
-        result = run_table(environment, "pilot", packs)
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "--phase", "pilot", *(str(pack) for pack in packs)],
+            env=environment, capture_output=True, text=True,
+        )
 
         assert result.returncode == 0, result.stderr
         row = find_pack_row(result.stdout, "widget", "1")

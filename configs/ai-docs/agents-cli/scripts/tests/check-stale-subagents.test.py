@@ -2,11 +2,6 @@
 that stopped writing their transcript (stuck) or ran past the
 32-minute soft limit (long-running), without ever killing one.
 
-Each test builds a throwaway session folder shaped like Claude
-Code's own: <session>.jsonl beside <session>/subagents/, holding
-agent-<id>.jsonl plus agent-<id>.meta.json per subagent. The
-script runs as a subprocess, the way Claude Code runs a hook.
-
 Variables only tests set pin the inputs: STALE_SUBAGENTS_NOW
 (ISO-8601 UTC "now"), STALE_SUBAGENTS_STATE_DIR (the dedupe and
 pidfile folder) and STALE_SUBAGENTS_POLL_SECONDS (watch period).
@@ -15,6 +10,7 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib
 import json
 import os
 import subprocess
@@ -24,6 +20,9 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import NamedTuple, Optional
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 SCRIPT = Path(__file__).resolve().parent.parent / "check-stale-subagents.py"
 UTC_TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
@@ -153,6 +152,9 @@ class StaleSubagentsTest(unittest.TestCase):
                 "STALE_SUBAGENTS_POLL_SECONDS": "0.05"}
 
     def run_script(self, mode, stdin_text, now=NOW):
+        return run_python_cli(SCRIPT, mode, stdin=stdin_text, env=self.environment(now))
+
+    def run_script_subprocess(self, mode, stdin_text, now=NOW):
         return subprocess.run(
             [sys.executable, str(SCRIPT), mode], input=stdin_text,
             capture_output=True, text=True, timeout=30, env=self.environment(now))
@@ -209,7 +211,7 @@ class StuckDetectionTest(StaleSubagentsTest):
     def test_should_report_a_leaf_subagent_as_stuck_with_its_id_type_description_and_idle_minutes_when_its_transcript_was_last_written_exactly_16_minutes_ago(self):
         self.write_agent("a075cb0485a3b0a16", started_min_ago=21, last_write_min_ago=16)
 
-        result = self.run_hook(self.prompt_payload())
+        result = self.run_script_subprocess("--hook", json.dumps(self.prompt_payload()))
 
         self.assertEqual(0, result.returncode, result.stderr)
         [line] = result.stdout.splitlines()
@@ -392,7 +394,9 @@ class StuckDetectionTest(StaleSubagentsTest):
 
 class OrphanTest(StaleSubagentsTest):
     def test_should_print_nothing_and_exit_0_when_a_session_starts(self):
-        result = self.run_session_start("startup", minutes_ago(10))
+        payload = {"session_id": SESSION_ID, "hook_event_name": "SessionStart",
+                   "source": "startup", "transcript_path": str(self.transcript_path)}
+        result = self.run_script_subprocess("--session-start", json.dumps(payload), minutes_ago(10))
 
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual("", result.stdout)
@@ -492,7 +496,7 @@ class HookEventsTest(StaleSubagentsTest):
         exited_process.wait()
         self.seed_watcher_pid(exited_process.pid)
 
-        result = self.run_hook(self.tool_payload())
+        result = self.run_script_subprocess("--hook", json.dumps(self.tool_payload()))
 
         self.assertIn(self.watch_command_text(), self.additional_context(result))
 
@@ -500,7 +504,7 @@ class HookEventsTest(StaleSubagentsTest):
         self.write_agent("a075cb0485a3b0a16", started_min_ago=3, last_write_min_ago=1)
         self.seed_watcher_pid(os.getpid())
 
-        result = self.run_hook(self.background_dispatch_payload())
+        result = self.run_script_subprocess("--hook", json.dumps(self.background_dispatch_payload()))
 
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual("", result.stdout)

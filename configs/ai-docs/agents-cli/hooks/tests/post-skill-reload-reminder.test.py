@@ -1,3 +1,4 @@
+import importlib
 import json
 import os
 import subprocess
@@ -8,6 +9,8 @@ import pytest
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 HOOK = HOOKS_DIR / "post-skill-reload-reminder.py"
+sys.path.insert(0, str(HOOKS_DIR.parent / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 IMPLEMENT_LOAD = '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"implement"}}]}}'
 
@@ -25,10 +28,12 @@ def sandbox(tmp_path):
 
 @pytest.fixture
 def hook(sandbox, child_process_env):
-    def run(stdin, argv=None):
+    def run(stdin, *, launch=False):
         env = child_process_env({"PATH": os.environ["PATH"], "HOME": str(sandbox / "home"), "LANG": "C.UTF-8"})
+        if not launch:
+            return run_python_cli(HOOK, stdin=stdin, cwd=sandbox, env=env)
         return subprocess.run(
-            argv or [sys.executable, str(HOOK)],
+            [sys.executable, str(HOOK)],
             input=stdin,
             capture_output=True,
             text=True,
@@ -110,7 +115,7 @@ class TestDirective:
         assert "'brainstorm'" not in directive
 
     def test_answers_in_the_session_start_additional_context_envelope(self, hook, transcript):
-        result = hook(compact_payload(transcript(IMPLEMENT_LOAD)))
+        result = hook(compact_payload(transcript(IMPLEMENT_LOAD)), launch=True)
 
         assert json.loads(result.stdout)["hookSpecificOutput"]["hookEventName"] == "SessionStart"
 

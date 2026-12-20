@@ -11,9 +11,11 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from gen_shard_manifest_support import (
+    CLAUDE_CONFIG,
     claude_root,
     new_fixture,
     run_gen,
+    run_gen_process,
     run_on_fixture,
     shard_files,
     write_agent,
@@ -174,7 +176,7 @@ class TestBinaryFiles:
             tmp_path, b"\x89PNG\x00\x00 `skills/other-skill/references/shared.md`\n",
         )
 
-        output = run_on_fixture(tmp_path, repo).stdout
+        output = run_gen_process(tmp_path / "home", repo / CLAUDE_CONFIG).stdout
 
         assert files_matching(output, "demo-skill", SHARED_REFERENCE) == []
 
@@ -183,7 +185,7 @@ class TestBinaryFiles:
             tmp_path, "caf\xe9 `skills/other-skill/references/shared.md`\n".encode("latin-1"),
         )
 
-        output = run_on_fixture(tmp_path, repo).stdout
+        output = run_gen_process(tmp_path / "home", repo / CLAUDE_CONFIG).stdout
 
         assert files_matching(output, "demo-skill", SHARED_REFERENCE) == []
 
