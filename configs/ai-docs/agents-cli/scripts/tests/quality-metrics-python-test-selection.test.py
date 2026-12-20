@@ -293,6 +293,38 @@ def test_later_mutation_isolates_a_previously_mirrored_source(tmp_path, selected
     assert (mirror / support.name).samefile(support)
 
 
+def test_refuses_to_copy_into_a_linked_mutation_workspace(tmp_path):
+    source = tmp_path / "price.py"
+    source.write_text("PRICE = 100\n")
+    destination = tmp_path / "other-workspace"
+    destination.mkdir()
+    mirror = tmp_path / "mutants"
+    mirror.symlink_to(destination, target_is_directory=True)
+
+    with pytest.raises(NotADirectoryError) as error:
+        copy_into_mutants(tmp_path, [source.name])
+
+    assert error.value.args == (mirror,)
+    assert mirror.readlink() == destination
+    assert not list(destination.iterdir())
+
+
+def test_refuses_to_copy_a_source_file_into_an_existing_directory(tmp_path):
+    source = tmp_path / "price.py"
+    source.write_text("PRICE = 100\n")
+    destination = tmp_path / "mutants" / source.name
+    destination.mkdir(parents=True)
+    existing = destination / "notes.txt"
+    existing.write_text("keep this file\n")
+
+    with pytest.raises(IsADirectoryError) as error:
+        copy_into_mutants(tmp_path, [source.name])
+
+    assert error.value.args == (destination,)
+    assert list(destination.iterdir()) == [existing]
+    assert existing.read_text() == "keep this file\n"
+
+
 def test_mirroring_preserves_the_link_to_a_shared_pytest_configuration(tmp_path):
     source = tmp_path / "pkg" / "main.py"
     source.parent.mkdir()
