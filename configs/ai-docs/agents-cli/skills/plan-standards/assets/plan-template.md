@@ -29,15 +29,6 @@ Lead with a visible Mermaid diagram showing the architecture and relationships. 
 For a trivial or no-flow change, write only `N/A - <reason>`.
 
 ---
-## Threat Model
-
-- [ ] untrusted input enters (user input, webhooks, files, LLM output)
-- [ ] permissions change (who can see/do what)
-- [ ] personal data (PII/LGPD) is stored, logged, or shared
-- [ ] a secret/credential is read, written, or could be logged
-- [ ] code, shell, or SQL is built from input (injection)
-
----
 ## General Flow
 
 Lead with a visible Mermaid diagram showing the steps and branches of the execution flow. Add prose only for context the diagram cannot convey clearly, such as non-obvious exceptions or limits. The diagram alone is enough when no context is needed.
@@ -151,6 +142,19 @@ Every entry holds a title, a collapsed scenario, an Automated tests tree and a P
 <summary>Files union</summary>
 
 - `path/to/file`
+
+</details>
+
+## Threat Model
+
+<details>
+<summary>Security checklist</summary>
+
+- [ ] untrusted input enters (user input, webhooks, files, LLM output)
+- [ ] permissions change (who can see/do what)
+- [ ] personal data (PII/LGPD) is stored, logged, or shared
+- [ ] a secret/credential is read, written, or could be logged
+- [ ] code, shell, or SQL is built from input (injection)
 
 </details>
 

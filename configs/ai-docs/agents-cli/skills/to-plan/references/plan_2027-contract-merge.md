@@ -19,13 +19,13 @@ LLD (PT-BR, owns structure, contracts, error codes, flows and phases): `docs/des
 - [Glossary](#glossary)
 - [Technical Facts](#technical-facts)
 - [Technical Approach & High Level Architecture](#technical-approach--high-level-architecture)
-- [Threat Model](#threat-model)
 - [General Flow](#general-flow)
 - [Testable Acceptance Criteria](#testable-acceptance-criteria)
 - [PR Breakdown](#pr-breakdown)
 - [Open Questions](#open-questions)
 - [Task Breakdown](#task-breakdown)
 - [Files to Create or Modify](#files-to-create-or-modify)
+- [Threat Model](#threat-model)
 - [Technical Decisions](#technical-decisions)
 
 ## Executive Summary
@@ -141,25 +141,6 @@ Trade-offs the diagram cannot show:
 - The v2 algorithm gets its own base and never subclasses the Protheus bases of the v1 algorithm, so base edits cannot leak into the v1 algorithm.
 
 - The new `isSupplementary` field changes every SKU hash, so one UPDATE wave follows the first sync of each agreement; accepted, no migration.
-
----
-## Threat Model
-
-- [x] untrusted input enters (user input, webhooks, files, LLM output): the `contractMerge2` value and the fake webhook bodies.
-  - Mitigated by comparing the raw value to the literal `true` and declaring it in OpenAPI so the middleware validates it.
-  - Webhook bodies are built to pass the same OpenAPI check.
-
-- [x] permissions change (who can see/do what): BKO moves from the shared `uat_test` key to its own key.
-  - Mitigated by a dedicated key whose usage plan gets a throttle in the last phase.
-
-- [x] personal data (PII/LGPD) is stored, logged, or shared: school CNPJs enter logs and the shadow report.
-  - Mitigated by logging only CNPJ and ids as the repo already does, and by writing reports to a gitignored path.
-
-- [x] a secret/credential is read, written, or could be logged: the BKO key and the scripts' own API key.
-  - Mitigated by handing the BKO key's value to the BKO team outside the repo and reading script credentials from environment variables only.
-  - Dry-run never prints them.
-
-- [ ] code, shell, or SQL is built from input (injection)
 
 ---
 ## General Flow
@@ -2352,6 +2333,29 @@ It waits for Task 22 for the reason stated in Task 23.
 - `core/test/modules/sales-agreements/get-skus-v2-from-sales-agreement-beta/index.spec.ts`
 - `core/test/modules/sales-agreements/get-skus-v2-from-sales-agreement-is/index.spec.ts`
 - `core/test/modules/sales-agreements/shared/controller-v2.e2e.spec.ts`
+</details>
+
+## Threat Model
+
+<details>
+<summary>Security checklist</summary>
+
+- [x] untrusted input enters (user input, webhooks, files, LLM output): the `contractMerge2` value and the fake webhook bodies.
+  - Mitigated by comparing the raw value to the literal `true` and declaring it in OpenAPI so the middleware validates it.
+  - Webhook bodies are built to pass the same OpenAPI check.
+
+- [x] permissions change (who can see/do what): BKO moves from the shared `uat_test` key to its own key.
+  - Mitigated by a dedicated key whose usage plan gets a throttle in the last phase.
+
+- [x] personal data (PII/LGPD) is stored, logged, or shared: school CNPJs enter logs and the shadow report.
+  - Mitigated by logging only CNPJ and ids as the repo already does, and by writing reports to a gitignored path.
+
+- [x] a secret/credential is read, written, or could be logged: the BKO key and the scripts' own API key.
+  - Mitigated by handing the BKO key's value to the BKO team outside the repo and reading script credentials from environment variables only.
+  - Dry-run never prints them.
+
+- [ ] code, shell, or SQL is built from input (injection)
+
 </details>
 
 ## Technical Decisions

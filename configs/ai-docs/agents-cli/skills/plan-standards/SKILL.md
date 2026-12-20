@@ -15,6 +15,8 @@ In Technical Approach and General Flow, let diagrams show relationships, steps a
 
 Use the [design-docs](../design-docs/SKILL.md) living-document conventions for location, language, naming, appendix structure and lifetime.
 
+Place Threat Model in the appendix as a collapsed security checklist for the executing agent. Keep unmitigated threats in visible Open Questions for approval.
+
 The public command `~/unix-utils/configs/ai-docs/agents-cli/scripts/get-authoring-template.py plan` returns the template path for callers that need its canonical headings. Use [task-breakdown](../task-breakdown/SKILL.md) for commit-sized work, dependencies, and ordering; mirror that order in the PR breakdown.
 
 ## Plan without a spec

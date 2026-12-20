@@ -6,12 +6,6 @@ Spec: spec_widget.md
 
 Stream a CSV from the widgets table.
 
-## Threat Model
-
-- [x] permissions change (who can see/do what)
-
-N/A - export is read-only, reuses the existing export permission.
-
 ## General Flow
 
 Operator clicks export -> server streams CSV.
@@ -138,6 +132,17 @@ N/A - no open question; streaming covers the full range without pagination.
 
 - `src/widget-export/stream.ts`
 - `src/widget-export/cap-check.ts`
+
+</details>
+
+## Threat Model
+
+<details>
+<summary>Security checklist</summary>
+
+- [x] permissions change (who can see/do what)
+
+N/A - export is read-only, reuses the existing export permission.
 
 </details>
 

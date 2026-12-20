@@ -129,6 +129,8 @@ Keep diagrams legible by leaving explanatory prose outside them.
 
 ## Threat Model
 
+Place this section between Files to Create or Modify and Technical Decisions in the appendix. Collapse the checklist under a `Security checklist` summary because the executing agent consults it. Keep the section heading outside the details block.
+
 The five checkbox lines already in the template, plus trust boundaries marked as dashed subgraphs on the Technical Approach diagram - never a second diagram:
 
 ```
