@@ -10,7 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from quality_metrics_functions_support import (
     PACKAGE_LINE, go_function_nested, violation_summary, write_declaration,
 )
-from quality_metrics_support import commit_all, head_of, make_repo, run_measure
+from quality_metrics_support import commit_all, head_of, make_repo, run_measure, run_measure_in_process
 
 FIXTURE_DIR = Path(__file__).resolve().parent / "fixtures" / "quality-metrics"
 
@@ -32,14 +32,16 @@ class TestCrossPlatformMeasurement:
         report = json.loads(result.stdout)
 
         expected = json.loads((FIXTURE_DIR / "expected-measurements.json").read_text())
-        order = lambda item: (item["file"], item["scope"], item["function"] or "", item["metric"])
+
+        def measurement_key(item):
+            return (item["file"], item["scope"], item["function"] or "", item["metric"])
 
         # Churn is repo history, not a measured value.
         measured_values = [
             {key: value for key, value in item.items() if key != "churn"}
             for item in report["measurements"]
         ]
-        assert sorted(measured_values, key=order) == sorted(expected, key=order)
+        assert sorted(measured_values, key=measurement_key) == sorted(expected, key=measurement_key)
         assert [item["function"] for item in report["violations"]] == ["build_report"]
 
 
@@ -51,7 +53,7 @@ class TestUntrackedNonAsciiFile:
         (repo / "café.go").write_text(PACKAGE_LINE + go_function_nested("untracked_deep", 5))
         declaration_path = write_declaration(tmp_path, ["nesting"])
 
-        result = run_measure(repo, declaration_path, "--per-unit")
+        result = run_measure_in_process(repo, declaration_path, "--per-unit")
 
         report = json.loads(result.stdout)
         assert violation_summary(report) == [("untracked_deep", "nesting", 5, 3)]
@@ -67,7 +69,7 @@ class TestExplicitFiles:
         repo = make_repo(tmp_path, {"current.sh": "current() {\n  echo ok\n}\n"})
         declaration_path = write_declaration(tmp_path, ["size"])
 
-        result = run_measure(
+        result = run_measure_in_process(
             repo, declaration_path, *mode_flags, "--files", "current.sh", "retired.sh", "absent.sh",
         )
 
@@ -91,7 +93,7 @@ class TestUndecodableChangedFile:
         commit_all(repo, "change the logo")
         declaration_path = write_declaration(tmp_path, ["nesting"])
 
-        result = run_measure(repo, declaration_path, "--diff", f"{base}...HEAD")
+        result = run_measure_in_process(repo, declaration_path, "--diff", f"{base}...HEAD")
 
         assert "UnicodeDecodeError" not in result.stderr
         assert result.returncode == 0
@@ -113,7 +115,7 @@ class TestBashDeclaredMetrics:
             ).replace("per_unit: [nesting]", f"per_unit: [nesting, size, {metric}]")
         )
 
-        result = run_measure(repo, declaration_path, "--per-unit")
+        result = run_measure_in_process(repo, declaration_path, "--per-unit")
 
         assert result.returncode == 2
         assert "TypeError" not in result.stderr

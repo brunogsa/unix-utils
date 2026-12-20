@@ -19,7 +19,7 @@ from quality_metrics_support import (
     install_stub_tool,
     load_measure_script,
     make_repo,
-    run_measure,
+    run_measure_in_process,
     stubbed_env,
 )
 
@@ -73,7 +73,7 @@ def measure_cart(tmp_path, monkeypatch, lizard_stub, *extra_arguments):
     install_stub_tool(tmp_path, monkeypatch, "lizard", lizard_stub)
     declaration_path = tmp_path / "declaration.yaml"
     declaration_path.write_text(DECLARATION_TEXT)
-    return run_measure(
+    return run_measure_in_process(
         repo, declaration_path, "--files", "src/cart.py", *extra_arguments,
         env=stubbed_env(),
     )
@@ -109,7 +109,7 @@ def measure_cart_with_tool_deferred(tmp_path, monkeypatch, tool, stub, declarati
     install_stub_tool(tmp_path, monkeypatch, tool, stub)
     declaration_path = tmp_path / "declaration.yaml"
     declaration_path.write_text(declaration_text)
-    return run_measure(
+    return run_measure_in_process(
         repo, declaration_path, "--files", "src/cart.py",
         "--session-id", SESSION_ID, "--map-dir", str(tmp_path),
         env=stubbed_env(),

@@ -30,7 +30,7 @@ from quality_metrics_support import (
     install_stub_tool,
     make_changed_repo,
     make_repo,
-    run_measure,
+    run_measure_in_process,
     stubbed_env,
 )
 
@@ -77,7 +77,7 @@ def write_declaration(tmp_path, text):
 
 
 def measure_branch(repo, declaration_path, base, *extra):
-    result = run_measure(
+    result = run_measure_in_process(
         repo, declaration_path, "--diff", f"{base}...HEAD", "--source-only", *extra,
         env=stubbed_env(),
     )

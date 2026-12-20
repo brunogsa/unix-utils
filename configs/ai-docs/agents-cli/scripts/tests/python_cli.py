@@ -29,12 +29,12 @@ def package_modules(package):
     return {name: module for name, module in sys.modules.copy().items() if name.partition(".")[0] == package}
 
 
-def run_with_fresh_package(package, *argv, stdin="", env=None):
+def run_with_fresh_package(package, *argv, stdin="", env=None, cwd=None):
     previous = package_modules(package)
     for name in previous:
         del sys.modules[name]
     try:
-        return run_python_cli(*argv, stdin=stdin, env=env)
+        return run_python_cli(*argv, stdin=stdin, env=env, cwd=cwd)
     finally:
         for name in package_modules(package):
             del sys.modules[name]

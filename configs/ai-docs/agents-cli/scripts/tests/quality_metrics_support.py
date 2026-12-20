@@ -22,6 +22,7 @@ from unittest.mock import patch
 
 import pytest
 
+from python_cli import run_with_fresh_package
 from shell_stub import write_shell_stub
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
@@ -283,6 +284,13 @@ def run_measure(repo, declaration_path, *arguments, env=None):
     return subprocess.run(
         [sys.executable, str(MEASURE_SCRIPT), *arguments, "--declaration", str(declaration_path)],
         cwd=repo, env=measure_environment(env), capture_output=True, text=True,
+    )
+
+
+def run_measure_in_process(repo, declaration_path, *arguments, env=None):
+    return run_with_fresh_package(
+        "quality_metrics", MEASURE_SCRIPT, *arguments, "--declaration", str(declaration_path),
+        cwd=repo, env=measure_environment(env),
     )
 
 

@@ -5,7 +5,9 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from quality_metrics_support import SCRIPTS_DIR, commit_all, head_of, make_changed_repo, make_repo, run_measure
+from quality_metrics_support import (
+    SCRIPTS_DIR, commit_all, head_of, make_changed_repo, make_repo, run_measure_in_process,
+)
 
 sys.path.insert(0, str(SCRIPTS_DIR))
 from quality_metrics.collection import CoverageRun
@@ -28,8 +30,10 @@ def test_source_only_import_measures_only_files_present_in_pinned_report(tmp_pat
     report = tmp_path / 'lcov.info'
     report.write_text('SF:/ci/checkout/src/cart.js\nDA:1,1\nend_of_record\n')
 
-    result = run_measure(repo, declaration, '--source-only', '--diff', f'{base}...{head}',
-                         '--coverage-commit', head, '--coverage-lcov', str(report), '/ci/checkout')
+    result = run_measure_in_process(
+        repo, declaration, '--source-only', '--diff', f'{base}...{head}',
+        '--coverage-commit', head, '--coverage-lcov', str(report), '/ci/checkout',
+    )
 
     payload = json.loads(result.stdout or '{}')
     coverage = {row['file']: row['value'] for row in payload.get('measurements', [])
@@ -37,8 +41,10 @@ def test_source_only_import_measures_only_files_present_in_pinned_report(tmp_pat
     assert coverage == {'src/cart.js': 100, 'src/shipping.js': None}, result.stderr
     assert payload['unmeasured_coverage_files'] == ['src/shipping.js']
 
-    mismatch = run_measure(repo, declaration, '--source-only', '--diff', f'{base}...{head}',
-                           '--coverage-commit', base, '--coverage-lcov', str(report), '/ci/checkout')
+    mismatch = run_measure_in_process(
+        repo, declaration, '--source-only', '--diff', f'{base}...{head}',
+        '--coverage-commit', base, '--coverage-lcov', str(report), '/ci/checkout',
+    )
     assert mismatch.returncode == 2
     assert 'must match the full reviewed SHA' in mismatch.stderr
 
@@ -54,8 +60,10 @@ def test_source_only_import_maps_workspace_relative_coverage(tmp_path):
     report = tmp_path / 'lcov.info'
     report.write_text('SF:src/cart.js\nDA:1,1\nend_of_record\n')
 
-    result = run_measure(repo, declaration, '--source-only', '--diff', f'{base}...{head}',
-                         '--coverage-commit', head, '--coverage-lcov', str(report), 'core')
+    result = run_measure_in_process(
+        repo, declaration, '--source-only', '--diff', f'{base}...{head}',
+        '--coverage-commit', head, '--coverage-lcov', str(report), 'core',
+    )
 
     assert result.returncode == 0, result.stderr
     coverage = [row for row in json.loads(result.stdout)['measurements'] if row['metric'] == 'coverage']
@@ -77,8 +85,10 @@ def test_source_only_reports_coverage_for_changed_code_but_not_link_text(tmp_pat
     report = tmp_path / 'lcov.info'
     report.write_text(f'SF:cart.py\nDA:1,1\nDA:3,{hits}\nend_of_record\n' if hits is not None else '')
 
-    result = run_measure(repo, declaration, '--source-only', '--diff', f'{base}...{head}',
-                         '--coverage-commit', head, '--coverage-lcov', str(report), '/ci/checkout')
+    result = run_measure_in_process(
+        repo, declaration, '--source-only', '--diff', f'{base}...{head}',
+        '--coverage-commit', head, '--coverage-lcov', str(report), '/ci/checkout',
+    )
 
     payload = json.loads(result.stdout)
     coverage = {row['file']: row for row in payload['measurements'] if row['metric'] == 'coverage'}
