@@ -1,4 +1,5 @@
 import json
+import importlib
 import os
 import re
 import shutil
@@ -8,6 +9,9 @@ from pathlib import Path
 
 import pytest
 from child_process_env import with_coverage_collector_variables
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+copy_stop_libraries = importlib.import_module("stop_hook_test_support").copy_stop_libraries
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 ORCHESTRATOR = HOOKS_DIR / "run-session-stop-checks.py"
@@ -51,7 +55,7 @@ def hooks(tmp_path):
     directory.mkdir()
     shutil.copy(ORCHESTRATOR, directory / ORCHESTRATOR.name)
     shutil.copy(IMPLEMENT_GATE, directory / IMPLEMENT_GATE.name)
-    shutil.copytree(HOOKS_DIR / "lib", directory / "lib")
+    copy_stop_libraries(directory)
     for name, (label, variable) in STUB_GATES.items():
         (directory / name).write_text(STUB_GATE.format(name=label, variable=variable), encoding="utf-8")
     (directory / "post-tmux-attention-notification.py").write_text(STUB_NOTIFY, encoding="utf-8")

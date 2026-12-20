@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from stop_hook_test_support import assert_silent, reason_of
+from stop_hook_test_support import assert_silent, copy_stop_libraries, reason_of
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 GATE = HOOKS_DIR / "check-script-references-before-stop.py"
@@ -50,7 +50,7 @@ def isolated_gate(tmp_path, checker_source=None, entry=GATE):
     hooks = tmp_path / "isolated-hooks"
     hooks.mkdir(exist_ok=True)
     shutil.copy(GATE, hooks / GATE.name)
-    shutil.copytree(HOOKS_DIR / "lib", hooks / "lib", dirs_exist_ok=True)
+    copy_stop_libraries(hooks)
     if entry != GATE:
         shutil.copy(entry, hooks / entry.name)
     if checker_source is not None:
