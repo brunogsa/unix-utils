@@ -4,25 +4,12 @@ mechanically-fixable subset of doc-standards density
 violations: gap-missing bullets and over-cap lines with a
 safe sentence-boundary split.
 
-Never reimplements check-bullet-gap.py's or
-check-density.py's skip logic (frontmatter/fenced-code/
-mermaid/table/HTML-only/link-only lines) - it shells out
-to both and only acts on the lines they report as
-violations, so the two checkers stay the single source of
-truth for what counts as "prose" here.
-
 Two caps, chosen by line shape, mirroring
 check-density.py's own two tiers:
   prose line (no bullet marker):
     512 chars / 64 words (--max-chars/--max-words)
   bullet/sub-bullet/ordered line:
     256 chars / 32 words (--bullet-chars/--bullet-words)
-Both the subprocess call to check-density.py and this
-script's own candidate-split scoring select the cap pair
-the same way check-density.py does - by
-BULLET_MARKER, so the two never disagree on which lines
-are bullets.
-
 Both halves of a split are emitted as their own rendered
 element: a bullet's second half becomes an indented
 sub-bullet, a paragraph's becomes a second paragraph
@@ -118,9 +105,13 @@ Exit codes:
 """
 
 import importlib.util
+import os
 import re
+import runpy
 import subprocess
 import sys
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 from pathlib import Path
 from typing import NamedTuple
 
@@ -289,15 +280,35 @@ def split_line(line, max_chars, max_words):
     return [first, "", second]
 
 
+def run_checker(command, *, script_index):
+    script = Path(command[script_index])
+    try:
+        with script.open("rb") as source:
+            python_script = source.readline() == b"#!/usr/bin/env python3\n"
+    except OSError:
+        python_script = False
+    if not python_script or not os.access(script, os.X_OK):
+        return subprocess.run(command, capture_output=True, text=True)
+
+    original_argv = sys.argv
+    try:
+        sys.argv = command[script_index:]
+        with redirect_stdout(StringIO()) as stdout, redirect_stderr(StringIO()) as stderr:
+            try:
+                runpy.run_path(str(script), run_name="__main__")
+                status = 0
+            except SystemExit as error:
+                status = error.code or 0
+        return subprocess.CompletedProcess(
+            command, status, stdout.getvalue(), stderr.getvalue()
+        )
+    finally:
+        sys.argv = original_argv
+
+
 def get_density_hits(path, caps, changed_only):
     """Parse check-density.py's <line>:<chars>:<words> rows
     for one file.
-
-    Passes both cap pairs through as check-density.py's own
-    --max-chars/--max-words (prose) and
-    --bullet-chars/--bullet-words (bullet), so the subprocess
-    and this script's own split-candidate scoring always agree
-    on what counts as over-cap.
 
     Raises RuntimeError, naming `path`, when check-density.py
     itself exits outside {0, 1} - e.g. 2, a usage or
@@ -318,7 +329,7 @@ def get_density_hits(path, caps, changed_only):
     if changed_only:
         args.append("--changed-only")
     args.append(str(path))
-    result = subprocess.run(args, capture_output=True, text=True)
+    result = run_checker(args, script_index=0)
     if result.returncode not in (0, 1):
         raise RuntimeError(
             f"fix-density.py: check-density.py failed for {path}: "
@@ -405,9 +416,7 @@ def converge(path, caps, changed_only):
 
     residue = []
     for _ in range(MAX_ITERATIONS):
-        bullet_gap_result = subprocess.run(
-            bullet_gap_args, capture_output=True, text=True
-        )
+        bullet_gap_result = run_checker(bullet_gap_args, script_index=1)
         if bullet_gap_result.returncode not in (0, 1):
             raise RuntimeError(
                 f"fix-density.py: check-bullet-gap.py --fix failed for "

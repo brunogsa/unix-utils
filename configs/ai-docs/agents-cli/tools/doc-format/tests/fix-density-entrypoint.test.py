@@ -101,6 +101,63 @@ def test_checks_changed_line_scope_before_attempting_repairs(density_fixer, tmp_
 
 
 @pytest.mark.parametrize(
+    "checker_source",
+    [
+        "#!/bin/sh\nprintf 'checker failed\\n' >&2\nexit 2\n",
+        "#!/usr/bin/env python3\nimport sys\nif __name__ == '__main__':\n"
+        "    print('checker failed', file=sys.stderr)\n    sys.exit(2)\n",
+    ],
+    ids=["shell-checker", "python-checker-without-main-function"],
+)
+def test_reports_alternate_density_checker_failure(density_fixer, tmp_path, monkeypatch, capsys, checker_source):
+    checker = tmp_path / "check-density.py"
+    checker.write_text(checker_source, encoding="utf-8")
+    checker.chmod(0o755)
+    monkeypatch.setattr(density_fixer, "DENSITY_SCRIPT", checker)
+    document = tmp_path / "notes.md"
+    original = "First sentence. Second sentence.\n"
+    document.write_text(original, encoding="utf-8")
+
+    assert density_fixer.main(["--max-chars", "20", str(document)]) == 2
+    output = capsys.readouterr()
+    assert output.out == ""
+    assert output.err == f"fix-density.py: check-density.py failed for {document}: checker failed\n"
+    assert document.read_text(encoding="utf-8") == original
+
+
+def test_accepts_a_checker_that_finishes_without_an_explicit_exit(density_fixer, tmp_path, monkeypatch, capsys):
+    checker = tmp_path / "check-density.py"
+    checker.write_text(
+        "#!/usr/bin/env python3\nfrom pathlib import Path\nimport sys\n"
+        "Path('checked').write_text(sys.argv[-1], encoding='utf-8')\n",
+        encoding="utf-8",
+    )
+    checker.chmod(0o755)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(density_fixer, "DENSITY_SCRIPT", checker)
+    document = tmp_path / "notes.md"
+    document.write_text("Short line.\n", encoding="utf-8")
+
+    assert density_fixer.main([str(document)]) == 0
+    assert (tmp_path / "checked").read_text(encoding="utf-8") == str(document)
+    assert capsys.readouterr() == ("", "")
+
+
+def test_reports_missing_density_checker(density_fixer, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(density_fixer, "DENSITY_SCRIPT", tmp_path / "check-density.py")
+    document = tmp_path / "notes.md"
+    original = "First sentence. Second sentence.\n"
+    document.write_text(original, encoding="utf-8")
+
+    assert density_fixer.main(["--max-chars", "20", str(document)]) == 2
+    output = capsys.readouterr()
+    assert output.out == ""
+    assert output.err.startswith("fix-density.py: cannot read ")
+    assert "No such file or directory" in output.err
+    assert document.read_text(encoding="utf-8") == original
+
+
+@pytest.mark.parametrize(
     ("arguments", "message"),
     [
         (
