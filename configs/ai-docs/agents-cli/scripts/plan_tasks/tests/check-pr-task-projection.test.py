@@ -34,14 +34,15 @@ def _patch_plan_section(monkeypatch):
 
     def run(*args, **kwargs):
         command = args[0] if len(args) == 1 else None
-        if (
+        can_run_section_reader_in_process = (
             isinstance(command, list)
             and len(command) == 4
             and command[0] == str(PLAN_SECTION)
             and all(isinstance(argument, str) for argument in command)
             and kwargs == {"capture_output": True, "text": True, "check": True}
             and os.access(PLAN_SECTION, os.X_OK)
-        ):
+        )
+        if can_run_section_reader_in_process:
             result = run_python_cli(PLAN_SECTION, *command[1:])
             result.check_returncode()
             return result
