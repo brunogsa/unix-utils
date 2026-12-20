@@ -73,9 +73,19 @@ class PublicBoundary:
 
     def dependencies(self, line, owner):
         text = WEB_URL.sub("", line)
-        targets = {path_owner(match.group(), self.names)
-                   for match in PATH_TEXT.finditer(text)}
-        for rule in (self.step, self.owned_step, self.piece, self.joined, self.module):
+        targets = set()
+        rules = []
+        if "/" in text:
+            targets.update(path_owner(match.group(), self.names)
+                           for match in PATH_TEXT.finditer(text))
+            rules.append(self.piece)
+        if re.search(r"[\d§]", text):
+            rules.extend((self.step, self.owned_step))
+        if "'" in text or '"' in text:
+            rules.append(self.joined)
+        if "." in text:
+            rules.append(self.module)
+        for rule in rules:
             targets.update(match["skill"] for match in rule.finditer(text))
         return sorted(target for target in targets if target and target != owner)
 
