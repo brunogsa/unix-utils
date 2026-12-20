@@ -47,8 +47,9 @@ Why: the reader spots an omission by comparing the short list against the ACs, w
 Keep each UTAC entry's EARS title visible. Under it, place separate sibling `<details>` blocks with summaries `Scenario in Gherkin` and `Proofs`, in that order.
 Each opening tag, summary tag and closing tag occupies its own line. Omit `open` so both blocks are closed by default, and leave blank lines around their Markdown contents. Readers can scan the titles and expand each scenario or proof independently.
 
+Follow [the evidence format](../../proof-standards/SKILL.md#evidence-in-acceptance-criteria) for the legend and each proof. The template examples show the shape. Replace their content and scores with the agreed checks.
+
 Use the proof tree shown in the spec template in place of a separate “How success is verified” section.
-Each leaf states why the selected proof can verify the outcome so readers can judge it before opening the artifact.
 The [shared criterion parser](../../../scripts/plan_tasks/criterion_grammar.py) owns the syntax used by the format and coverage checks.
 
 ## EARS titles

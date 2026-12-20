@@ -3,27 +3,27 @@
 ## Proof before merge
 
 - [Instruction] Run the before-merge real run as the local service plus local infra, with external systems pointed at prod-like environments or mocked.
-  - [Why] A run with every external mocked or emulated reaches step 5 only, since a mock answers what its author wrote.
+  - [Why] A run with every external mocked or emulated reaches a score of 5/7 only, since a mock answers what its author wrote.
 
   - [Example] Prod-like means a non-local environment only: a QA sandbox, or prod read-only. A mock replaying captured real responses still counts as mocked.
 
-- [Instruction] Record each agreed proof shortfall as a nonblocking Important finding using `NOT PROVEN: <item> - reached step <N>, needs step <M> - <why>` in delivery records.
-  - [Why] Without the step, `NOT PROVEN` says only that proof is missing, not how far it got.
+- [Instruction] Record each agreed proof shortfall as a nonblocking Important finding using `NOT PROVEN: <item> - actual <N>/7 or unassessed, required <M>/7 - <why>` in delivery records.
+  - [Why] Without the score, `NOT PROVEN` says only that proof is missing, not how far it got.
 
-  - [Example] `NOT PROVEN: Protheus readback - reached step 4, needs step 6 - no Protheus sandbox reachable`.
+  - [Example] `NOT PROVEN: Protheus readback - actual 4/7, required 6/7 - no Protheus sandbox reachable`.
 
-  - [Example] The delivery report carries the legacy line in the scenario fence. [PR evidence](../../pr-proof-section/SKILL.md) shows the reached and required levels.
+  - [Example] The delivery report carries the shortfall in the scenario fence. [PR evidence](../../pr-proof-section/SKILL.md) shows the actual and required scores.
 
-- [Instruction] In delivery records, label a check that only runs after merge `PENDING AFTER DEPLOY: <item> - step <N> - <who checks, when>`.
+- [Instruction] In delivery records, label a check that only runs after merge `PENDING AFTER DEPLOY: <item> - required score <N>/7 - <who checks, when>`.
   - [Why] A check not yet runnable is not a failed proof, so it raises no finding.
 
-  - [Example] [PR evidence](../../pr-proof-section/SKILL.md) shows the required level, the owner, and when the check runs.
+  - [Example] [PR evidence](../../pr-proof-section/SKILL.md) shows the required score, the owner, and when the check runs.
 
-  - [Example] An after-deploy action with no proof step, such as a terraform apply, reads `PENDING AFTER DEPLOY: <action> - <who, when>`.
+  - [Example] An after-deploy action with no proof score, such as a terraform apply, reads `PENDING AFTER DEPLOY: <action> - <who, when>`.
 
-  - [Example] Step 6 pending applies in a repo that applies to stage only after merge, such as an Observability alarm.
+  - [Example] A pending 6/7 check applies in a repo that applies to stage only after merge, such as an Observability alarm.
 
-  - [Example] Infra in that repo still reaches step 6 before merge through the real-account `terraform plan`; only its post-apply read is pending.
+  - [Example] Infra in that repo still reaches a score of 6/7 before merge through the real-account `terraform plan`; only its post-apply read is pending.
 
 - [Instruction] Raise an Important finding when the PR evidence omits an agreed post-deploy check, its owner, or its timing.
   - [Why] A check without an owner and timing can be missed after deployment.
@@ -37,12 +37,12 @@
 
 ## Tier, choice and the unavailable chain
 
-- [Instruction] Check the agreed proof list on every `rate-change-risk` tier, Low included, and require step 7 only on High, or on Medium whose recorded prod-check intent is yes.
+- [Instruction] Check the agreed proof list on every `rate-change-risk` tier, Low included, and require a score of 7/7 only on High, or on Medium whose recorded prod-check intent is yes.
   - [Why] Tier scales depth, but the agreed list holds on every tier, and the tier is unknown when the intent is decided.
 
   - [Example] The human's proof decision in brainstorm-how or to-plan records a prod-check intent, yes or no, for every delivery.
 
-  - [Example] Low is never asked for step 7; a Low step-6 stage check that runs only after merge reads `PENDING AFTER DEPLOY` with an after-deploy leaf in its criterion's `Proofs` tree.
+  - [Example] Low is never asked for a score of 7/7; a Low 6/7 stage check that runs only after merge reads `PENDING AFTER DEPLOY` with an after-deploy leaf in its criterion's `Proofs` tree.
 
   - [Example] A Low item with no after-merge proof falls back to the next-best pre-merge proof and stays `NOT PROVEN`.
 
@@ -54,7 +54,7 @@
 - [Instruction] Apply the proof-unavailable chain to every agreed before-merge item in this order: prove before merge, file the repo's missing ability, fall back to the next-best proof, write `NOT PROVEN`.
   - [Why] Each later step is reached only after the earlier one failed, so a gap is filed before it is accepted.
 
-  - [Example] Infra gets its step 6 from a pre-prod/UAT/stage environment or the real account (`terraform plan`); Observability only from the alarm reproduced in a pre-prod/UAT/stage environment.
+  - [Example] Infra gets a score of 6/7 from a pre-prod/UAT/stage environment or the real account (`terraform plan`); Observability only from the alarm reproduced in a pre-prod/UAT/stage environment.
 
   - [Example] A prod-behavior check can run on the user's own branch with the local app's env vars set to prod's, prod writes mocked or blocked, and the rest mocked or emulated.
 
@@ -65,11 +65,11 @@
   - [Example] Only a gap in the user's own harness (unix-utils) becomes a `[Harness]` item.
 
 - [Instruction] On a High delivery, or a Medium one with prod-check intent yes, run a verification just after the deploy.
-  - [Why] Step 7 is the only proof of prod behavior, and the decision it feeds cannot wait for a later report.
+  - [Why] A score of 7/7 is the only proof of prod behavior, and the decision it feeds cannot wait for a later report.
 
-  - [Example] An after-deploy "(step 7 of 7)" leaf in a plan criterion's `Proofs` tree appears once under `Após o deploy` in the PR evidence.
+  - [Example] An after-deploy item scored 7/7 in a plan criterion's `Proofs` tree appears once under `Após o deploy` in the PR evidence.
 
-  - [Example] Each row reads: item | required step, or `-` for a stepless action | before or after deploy | who checks | when.
+  - [Example] Each row reads: item | required score, or `-` for an unscored action | before or after deploy | who checks | when.
 
   - [Example] A row a human checks, such as a terraform apply, is listed in the delivery report's Attention list as a reminder, and implement never runs it.
 

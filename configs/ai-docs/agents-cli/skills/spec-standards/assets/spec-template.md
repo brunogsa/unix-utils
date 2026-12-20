@@ -44,8 +44,23 @@ Lead with a Mermaid diagram from the user's perspective, or `N/A - <reason>` for
 ---
 ## Testable Acceptance Criteria
 
+<details>
+<summary>How evidence is scored</summary>
+
+| Score | What we have |
+|---|---|
+| 1/7 | Someone says it works. |
+| 2/7 | We can point to the code or documentation supporting the claim. |
+| 3/7 | We can walk through exactly how the behavior occurs. |
+| 4/7 | A test calls the implementation directly and checks the result. |
+| 5/7 | We use the product as a caller would, with external dependencies simulated or controlled. |
+| 6/7 | We exercise the behavior against real external systems outside production. |
+| 7/7 | We verify the behavior in production after deployment. |
+
+</details>
+
 <!-- Limit: at most 64 UTACs. Every entry holds a visible title and separate, closed Scenario in Gherkin and Proofs blocks.
-Each Proofs leaf names its step on the 7-step proof scale and why. `proof-standards` holds the proof catalog. -->
+Give each artifact its planned method and both scores. `proof-standards` holds the proof catalog. -->
 
 #### Happy path
 
@@ -62,7 +77,9 @@ Each Proofs leaf names its step on the 7-step proof scale and why. `proof-standa
 <details>
 <summary>Proofs</summary>
 
-- <the proof> (step N of 7): <why this proof fits>
+- Request and response logs showing the API returned the requested record.
+  - **Planned Evidence Score** - 6/7. Call the API in staging and check the saved record.
+  - **Required Score for category 'Backend & integrations'** - 6/7.
 
 </details>
 
@@ -86,7 +103,9 @@ Each Proofs leaf names its step on the 7-step proof scale and why. `proof-standa
 <details>
 <summary>Proofs</summary>
 
-- <the proof> (step N of 7): <why this proof fits>
+- The response body showing an empty result for an empty batch.
+  - **Planned Evidence Score** - 6/7. Call the staging API with an empty batch.
+  - **Required Score for category 'Backend & integrations'** - 6/7.
 
 </details>
 
@@ -110,7 +129,9 @@ Each Proofs leaf names its step on the 7-step proof scale and why. `proof-standa
 <details>
 <summary>Proofs</summary>
 
-- <the proof> (step N of 7): <why this proof fits>
+- The error response and database query showing a failed request saved nothing.
+  - **Planned Evidence Score** - 6/7. Send invalid input to the staging API and read back the database.
+  - **Required Score for category 'Backend & integrations'** - 6/7.
 
 </details>
 

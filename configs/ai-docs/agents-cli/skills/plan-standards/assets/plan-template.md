@@ -53,6 +53,21 @@ For a trivial or no-flow change, write only `N/A - <reason>`.
 ---
 ## Testable Acceptance Criteria
 
+<details>
+<summary>How evidence is scored</summary>
+
+| Score | What we have |
+|---|---|
+| 1/7 | Someone says it works. |
+| 2/7 | We can point to the code or documentation supporting the claim. |
+| 3/7 | We can walk through exactly how the behavior occurs. |
+| 4/7 | A test calls the implementation directly and checks the result. |
+| 5/7 | We use the product as a caller would, with external dependencies simulated or controlled. |
+| 6/7 | We exercise the behavior against real external systems outside production. |
+| 7/7 | We verify the behavior in production after deployment. |
+
+</details>
+
 <!-- Limit: at most 64 criteria; a full-run plan copies its spec's UTACs, so the cap counts only its DTACs, and a plan-only plan counts both. -->
 
 <!-- A UTAC copied from the spec keeps its title and scenario verbatim and gains the Automated tests tree. `proof-standards` holds the proof catalog. -->
@@ -80,7 +95,9 @@ Every entry holds a visible title and three separate, closed blocks in the order
 <details>
 <summary>Proofs</summary>
 
-- <the proof> (step N of 7): <why this proof fits>
+- Request and response logs showing the API returned the requested record.
+  - **Planned Evidence Score** - 6/7. Call the API in staging and check the saved record.
+  - **Required Score for category 'Backend & integrations'** - 6/7.
 
 </details>
 

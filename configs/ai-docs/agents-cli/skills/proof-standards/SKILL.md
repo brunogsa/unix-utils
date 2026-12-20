@@ -19,25 +19,41 @@ Principles for what counts as proof that a delivery works. Open [`references/cat
 
 ## The proof scale
 
-Every proof item reaches one step of this 7-step scale, lowest first.
+A score describes how directly the evidence checks the claim. It is not a percentage of work completed.
 
-| Step | Proof |
+| Score | What we have |
 |---|---|
-| 1 | You said so. |
-| 2 | You pointed at the line: a `file:line`, or the library's source. |
-| 3 | You walked the failure step by step. |
-| 4 | Whitebox test: a unit or integration test calling the real code. |
-| 5 | Blackbox test: the entrypoint or service run end to end, with externals mocked or emulated, preferably replaying captured prod or prod-like data. |
-| 6 | Real non-prod run: a real external system answers. A pre-prod/UAT/stage deploy counts before merge only where the repo allows it; a QA sandbox counts only when it is a real environment, not an emulator. |
-| 7 | Verified in prod after deploy. |
+| 1/7 | Someone says it works. |
+| 2/7 | We can point to the code or documentation supporting the claim. |
+| 3/7 | We can walk through exactly how the behavior occurs. |
+| 4/7 | A test calls the implementation directly and checks the result. |
+| 5/7 | We use the product as a caller would, with external dependencies simulated or controlled. |
+| 6/7 | We exercise the behavior against real external systems outside production. |
+| 7/7 | We verify the behavior in production after deployment. |
 
-- [Example] Step 5 emulators: LocalStack, a local DynamoDB and a Docker Postgres.
+A caller can use the CLI, API or UI. At 5/7, prefer replaying captured data. At 6/7, the external system must actually answer. A stage deployment counts before merge only where allowed.
+
+- [Example] Emulators at 5/7 include LocalStack, a local DynamoDB and a Docker Postgres.
   - [Why] Each answers what its authors implemented, not what the real system does, and LocalStack covers only part of AWS.
 
-- [Example] Step 6: the local service pointed at a sandbox, stage or read-only prod; a pre-prod/UAT/stage deploy; `terraform plan` against the real account, for Infra only.
+- [Example] At 6/7, examples include the local service pointed at a sandbox, stage or read-only prod; a pre-prod/UAT/stage deploy; `terraform plan` against the real account, for Infra only.
 
 - [Instruction] Read [delivery proof](references/delivery-proof.md) when choosing, running, reporting or reviewing delivery checks, recording TDD evidence, or checking a deployment.
-  - [Why] These cases need the required proof level, rules for shortfalls, or the RED and GREEN record.
+  - [Why] These cases need the required score, rules for shortfalls, or the RED and GREEN record.
+
+## Evidence in acceptance criteria
+
+Start Testable Acceptance Criteria with the collapsed scale from the template. For each proof, name the artifact and the specific result a reader should see. Keep it to two short sentences. Apply [bro](../bro/SKILL.md) and [unslop](../unslop/SKILL.md) to each item.
+
+- Logs showing the slow command stopped after two seconds and left no child processes.
+  - **Planned Evidence Score** - 5/7. Run the CLI against a controlled project.
+  - **Required Score for category 'CI tooling'** - 4/7.
+
+Use the [catalog](references/catalog.md) for the category minimum. Explain the planned method after its score. If that method falls short, flag the gap before approval. Keep the agreed scores intact during implementation.
+
+For prose, start with `Review check` and keep the task tag, named questions and `**Answer**` slot after the scores. For production, start with `After deploy:`, name the owner and timing, and plan for 7/7.
+
+Only [proof-review](../proof-review/SKILL.md) assigns the Actual Evidence Score from checked artifacts. Keep it in the review record. Missing or stale evidence stays unassessed.
 
 ## Evidence data and quality
 

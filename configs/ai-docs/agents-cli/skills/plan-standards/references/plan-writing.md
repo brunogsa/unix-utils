@@ -117,6 +117,8 @@ Put each opening tag, summary tag and closing tag on its own line, with blank li
 
 When only a review can prove a criterion, keep the `Automated tests` block and state why no automated test applies. Put the review check with its named question and `**Answer**` slot in the `Proofs` block.
 
+Follow [the evidence format](../../proof-standards/SKILL.md#evidence-in-acceptance-criteria) for the legend and each proof. The template examples show the shape. Replace their content and scores with the agreed checks.
+
 Name the proof artifact a reviewer opens, such as a test path, evidence section or log query. Carry over the proof decision from the `to-plan` interview so reviewers can spot weak or missing proof before work begins.
 
 ## Glossary
