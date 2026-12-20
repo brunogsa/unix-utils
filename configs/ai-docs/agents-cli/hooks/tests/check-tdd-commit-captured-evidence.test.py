@@ -6,7 +6,7 @@ import shlex
 import subprocess
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -1380,20 +1380,35 @@ class RedCommitOptions:
 
 
 def per_layer_repo(tmp_path, red_message, options=RedCommitOptions()):
-    on_side_branch, committed_at, red_paths, stored_pins, message_file = (
-        options.on_side_branch,
-        options.committed_at,
-        options.red_paths,
-        options.stored_pins,
-        options.message_file,
-    )
-    repo = repo_without_red_commit(tmp_path)
-    if on_side_branch:
+    default_message = red_proof_message(raw_log_path(RED_ENTRY), recorded_log_digest(RED_ENTRY))
+    if red_message == default_message and replace(options, stored_pins=STORED_FROM_MESSAGE) == RedCommitOptions():
+        repo = copy_repo_template(
+            tmp_path / "repo", tmp_path.parent / "evidence-per-layer-red", prepare_default_red_history
+        )
+    else:
+        repo = repo_without_red_commit(tmp_path)
+        commit_red_history(repo, red_message, options)
+    stored_pins = options.stored_pins
+    pins = [(digest, log) for log, digest in RED_PIN_LINES.findall(red_message)] if stored_pins is STORED_FROM_MESSAGE else stored_pins
+    if pins:
+        store_red_pins(pins)
+    (repo / "parser.py").write_text("from decimal import Decimal\n\n\ndef parse_amount(text):\n    return Decimal(text)\n")
+    return repo
+
+
+def prepare_default_red_history(repo):
+    copy_repo_template(repo, repo.parent / "evidence-per-layer-base", prepare_per_layer_base)
+    message = red_proof_message(raw_log_path(RED_ENTRY), recorded_log_digest(RED_ENTRY))
+    commit_red_history(repo, message, RedCommitOptions())
+
+
+def commit_red_history(repo, red_message, options):
+    if options.on_side_branch:
         git(repo, "checkout", "-q", "-b", "red-side")
-    git(repo, "add", *red_paths)
+    git(repo, "add", *options.red_paths)
     full_message = f"test(parser): pin negative amounts\n\n{red_message}\n"
-    if message_file:
-        message_path = tmp_path / "red-commit-message.txt"
+    if options.message_file:
+        message_path = repo.parent / "red-commit-message.txt"
         message_path.write_text(full_message, encoding="utf-8")
         message_options = ["-F", str(message_path)]
     else:
@@ -1402,15 +1417,10 @@ def per_layer_repo(tmp_path, red_message, options=RedCommitOptions()):
         ["git", "-C", str(repo), *GIT_IDENTITY, "commit", "-q", *message_options],
         check=True,
         capture_output=True,
-        env={**GIT_ENV, "GIT_COMMITTER_DATE": committed_at.isoformat()},
+        env={**GIT_ENV, "GIT_COMMITTER_DATE": options.committed_at.isoformat()},
     )
-    pins = [(digest, log) for log, digest in RED_PIN_LINES.findall(red_message)] if stored_pins is STORED_FROM_MESSAGE else stored_pins
-    if pins:
-        store_red_pins(pins)
-    if on_side_branch:
+    if options.on_side_branch:
         git(repo, "checkout", "-q", "-")
-    (repo / "parser.py").write_text("from decimal import Decimal\n\n\ndef parse_amount(text):\n    return Decimal(text)\n")
-    return repo
 
 
 def verifier_red_entry_and_log():
