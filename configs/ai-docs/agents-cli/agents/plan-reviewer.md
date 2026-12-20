@@ -66,7 +66,9 @@ Keep a follow-up turn for what a batch's own output revealed - a file a grep hit
 
    In full reviews and relevant focused reviews, apply the plan-standards prose limits and diagram conventions to AS-IS, Architecture & Interfaces and General Flow independently.
 
-   Flag prose that repeats diagram content and identify unique detail to retain. Check that custom diagram markers have visible legends. Judge whether the Glossary lets a reader without project context follow the diagrams, workflow and acceptance criteria.
+   Flag prose that repeats diagram content and identify unique detail to retain. Check that custom diagram markers have visible legends.
+
+   Apply [glossary standards](../skills/doc-sections-standards/SKILL.md#glossary): challenge avoidable technical terms and abstractions, and judge whether plain wording or an explanation at first use suffices. Check that essential definitions and any necessary Extended Glossary let a reader without project context understand the diagrams, decisions and acceptance criteria.
 
    For nontrivial designs in those reviews, check that the plan compares two feasible module, type or signature options and explains the choice. Judge whether the chosen design gives each responsibility one owner, one implementation path and an interface that requires minimal caller knowledge.
 
