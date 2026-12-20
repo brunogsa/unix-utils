@@ -259,10 +259,10 @@ def test_allows_a_commit_of_named_paths_in_another_repository_named_with_C(repo,
         pytest.param("../outside.txt", id="a path outside the repository"),
     ],
 )
-def test_blocks_and_names_a_commit_path_that_is_a_pattern_the_whole_tree_or_outside_the_repository(repo, path):
+def test_blocks_and_names_a_commit_path_that_is_a_pattern_the_whole_tree_or_outside_the_repository(repo_template, path):
     command = f'git commit -m "{SUBJECT}" {TRAILER} -- {shlex.quote(path)}'
 
-    result = run_hook(command, repo)
+    result = run_hook(command, repo_template)
 
     assert_blocked(result)
     assert f"{path} {UNSAFE_COMMIT_PATH_RULE}" in result.stderr
@@ -367,8 +367,8 @@ def test_blocks_named_paths_on_the_commit_of_the_add_chain_because_the_chain_alr
         pytest.param("git add notes.txt && git -C /b add notes.txt", id="second staging step in another repository"),
     ],
 )
-def test_blocks_a_chain_whose_staging_steps_include_one_outside_the_allowed_forms(repo, steps):
-    assert_blocked(run_hook(f"{DIFF_CHECK} && {steps} && {COMMIT}", repo))
+def test_blocks_a_chain_whose_staging_steps_include_one_outside_the_allowed_forms(repo_template, steps):
+    assert_blocked(run_hook(f"{DIFF_CHECK} && {steps} && {COMMIT}", repo_template))
 
 
 def test_blocks_a_chain_of_several_staging_steps_that_skips_the_leading_index_check(repo):
@@ -387,8 +387,8 @@ def test_blocks_a_chain_of_several_staging_steps_that_skips_the_leading_index_ch
         pytest.param("--exclude-matching debug", id="every line except those matching a pattern"),
     ],
 )
-def test_allows_staging_selected_lines_of_one_hunk_in_the_chain(repo, selection):
-    assert_allowed(run_hook(f"{DIFF_CHECK} && git-hunk stage 2a70dfa0 {selection} && {COMMIT}", repo))
+def test_allows_staging_selected_lines_of_one_hunk_in_the_chain(repo_template, selection):
+    assert_allowed(run_hook(f"{DIFF_CHECK} && git-hunk stage 2a70dfa0 {selection} && {COMMIT}", repo_template))
 
 
 def test_allows_line_selection_in_a_chain_that_names_its_repository_with_C(repo):
@@ -517,8 +517,8 @@ def test_allows_a_chain_that_stages_selected_lines_of_two_different_hunks(repo):
         pytest.param("git-hunk stage 2a70dfa0 -l `cat lines`", id="line value from a backtick substitution"),
     ],
 )
-def test_blocks_any_other_git_hunk_stage_in_the_chain(repo, middle):
-    assert_blocked(run_hook(f"{DIFF_CHECK} && {middle} && {COMMIT}", repo))
+def test_blocks_any_other_git_hunk_stage_in_the_chain(repo_template, middle):
+    assert_blocked(run_hook(f"{DIFF_CHECK} && {middle} && {COMMIT}", repo_template))
 
 
 # Chain staging step: the shell must not rewrite what it stages
@@ -535,8 +535,8 @@ def test_blocks_any_other_git_hunk_stage_in_the_chain(repo, middle):
         pytest.param("git-hunk stage abc1234 --include-matching foo*", id="match pattern the shell expands"),
     ],
 )
-def test_blocks_an_unquoted_glob_or_brace_in_the_chains_staging_step(repo, middle):
-    result = run_hook(f"{DIFF_CHECK} && {middle} && {COMMIT}", repo)
+def test_blocks_an_unquoted_glob_or_brace_in_the_chains_staging_step(repo_template, middle):
+    result = run_hook(f"{DIFF_CHECK} && {middle} && {COMMIT}", repo_template)
     assert_blocked(result)
     assert "glob" in result.stderr, result.stderr
 
@@ -550,8 +550,8 @@ def test_blocks_an_unquoted_glob_or_brace_in_the_chains_staging_step(repo, middl
         pytest.param("git add a/b.md c/d.md", id="git add of two literal paths"),
     ],
 )
-def test_allows_a_staging_step_the_shell_passes_literally(repo, middle):
-    assert_allowed(run_hook(f"{DIFF_CHECK} && {middle} && {COMMIT}", repo))
+def test_allows_a_staging_step_the_shell_passes_literally(repo_template, middle):
+    assert_allowed(run_hook(f"{DIFF_CHECK} && {middle} && {COMMIT}", repo_template))
 
 
 # Every guarded command: the shell must not rewrite its words
@@ -572,8 +572,8 @@ def test_allows_a_staging_step_the_shell_passes_literally(repo, middle):
                      id="commit step of the chain with an unquoted star in its message"),
     ],
 )
-def test_blocks_an_unquoted_glob_or_brace_in_any_guarded_command(repo, command):
-    result = run_hook(command, repo)
+def test_blocks_an_unquoted_glob_or_brace_in_any_guarded_command(repo_template, command):
+    result = run_hook(command, repo_template)
     assert_blocked(result)
     assert "quote or drop the glob" in result.stderr, result.stderr
 
@@ -589,8 +589,8 @@ def test_blocks_an_unquoted_glob_or_brace_in_any_guarded_command(repo, command):
                      id="commit message quoting a star and braces"),
     ],
 )
-def test_allows_a_guarded_command_the_shell_passes_literally(repo, command):
-    assert_allowed(run_hook(command, repo))
+def test_allows_a_guarded_command_the_shell_passes_literally(repo_template, command):
+    assert_allowed(run_hook(command, repo_template))
 
 
 # Commit messages: the shell expands nothing inside single
@@ -634,9 +634,9 @@ def test_allows_a_named_path_commit_in_another_repository_whose_single_quoted_bo
     ],
 )
 def test_allows_a_commit_whose_single_quoted_message_holds_a_dollar_the_shell_leaves_alone(
-    repo, command_shape, body
+    repo_template, command_shape, body
 ):
-    assert_allowed(run_hook(command_shape.format(body=body), repo))
+    assert_allowed(run_hook(command_shape.format(body=body), repo_template))
 
 
 @pytest.mark.parametrize("path", ["*", ".", ":/"])
@@ -716,9 +716,9 @@ OPENAI_ATTRIBUTION = "Co-Authored-By: Codex Sol 6.2 <noreply@openai.com>"
         ({}, "Claude Opus 6.12 <noreply@anthropic.com>"),
     ],
 )
-def test_accepts_versioned_model_attribution(repo, vendor_payload, coauthor):
+def test_accepts_versioned_model_attribution(repo_template, vendor_payload, coauthor):
     command = f'git commit -m "{SUBJECT}" -m "Co-Authored-By: {coauthor}"'
-    assert_allowed(run_hook(command, repo, vendor_payload, env=os.environ.copy()))
+    assert_allowed(run_hook(command, repo_template, vendor_payload, env=os.environ.copy()))
 
 
 @pytest.mark.parametrize(
@@ -737,9 +737,9 @@ def test_accepts_versioned_model_attribution(repo, vendor_payload, coauthor):
         ({}, "Claude Sonnet 5.5 <human@example.com>"),
     ],
 )
-def test_blocks_attribution_without_the_calling_harness_model_and_version(repo, vendor_payload, coauthor):
+def test_blocks_attribution_without_the_calling_harness_model_and_version(repo_template, vendor_payload, coauthor):
     command = f'git commit -m "{SUBJECT}" -m "Co-Authored-By: {coauthor}"'
-    result = run_hook(command, repo, vendor_payload)
+    result = run_hook(command, repo_template, vendor_payload)
     assert_blocked(result)
     assert "git commit needs Co-Authored-By:" in result.stderr
 
@@ -778,10 +778,10 @@ def test_tells_a_claude_code_commit_to_use_the_claude_trailer(repo):
         pytest.param("git clean -fd", id="clean"),
     ],
 )
-def test_denies_a_codex_shell_command_the_guard_denies_on_claude(repo, command):
-    claude = run_hook(command, repo, env=os.environ.copy())
+def test_denies_a_codex_shell_command_the_guard_denies_on_claude(repo_template, command):
+    claude = run_hook(command, repo_template, env=os.environ.copy())
     codex = run_hook(
-        command, repo, {**CODEX_PAYLOAD, "hook_event_name": "PreToolUse", "tool_use_id": "call-1"},
+        command, repo_template, {**CODEX_PAYLOAD, "hook_event_name": "PreToolUse", "tool_use_id": "call-1"},
         env=os.environ.copy(),
     )
 
@@ -954,8 +954,8 @@ def test_blocks_checkout_of_an_existing_directory_and_names_the_safe_commands(re
         ),
     ],
 )
-def test_still_allows_near_misses(repo, command):
-    assert_allowed(run_hook(command, repo))
+def test_still_allows_near_misses(repo_template, command):
+    assert_allowed(run_hook(command, repo_template))
 
 
 # A plain search runs no program, so a guarded word it names is
@@ -979,8 +979,8 @@ def get_environment_without_rg_config():
         pytest.param("grep -n restore check-git-commands.py | head -5", id="grep for restore piped to head"),
     ],
 )
-def test_allows_a_plain_search_whose_pattern_is_a_guarded_git_word(repo, command):
-    assert_allowed(run_hook(command, repo, env=get_environment_without_rg_config()))
+def test_allows_a_plain_search_whose_pattern_is_a_guarded_git_word(repo_template, command):
+    assert_allowed(run_hook(command, repo_template, env=get_environment_without_rg_config()))
 
 
 @pytest.mark.parametrize(
@@ -992,8 +992,8 @@ def test_allows_a_plain_search_whose_pattern_is_a_guarded_git_word(repo, command
     ],
 )
 
-def test_allows_an_rg_search_with_program_options_and_no_git_invocation(repo, command):
-    assert_allowed(run_hook(command, repo, env=get_environment_without_rg_config()))
+def test_allows_an_rg_search_with_program_options_and_no_git_invocation(repo_template, command):
+    assert_allowed(run_hook(command, repo_template, env=get_environment_without_rg_config()))
 
 
 def test_allows_an_rg_search_whose_config_can_add_a_program(repo):
@@ -1034,8 +1034,8 @@ REAL_WORLD_SPEC_CHECK = (
         pytest.param(REAL_WORLD_SPEC_CHECK, id="spec check saving its output under a variable-named scratchpad"),
     ],
 )
-def test_allows_a_redirect_to_a_variable_named_file_beside_a_quoted_guarded_word(repo, command):
-    assert_allowed(run_hook(command, repo))
+def test_allows_a_redirect_to_a_variable_named_file_beside_a_quoted_guarded_word(repo_template, command):
+    assert_allowed(run_hook(command, repo_template))
 
 
 @pytest.mark.parametrize(
@@ -1048,8 +1048,8 @@ def test_allows_a_redirect_to_a_variable_named_file_beside_a_quoted_guarded_word
         pytest.param('hub > "$f" push', id="another command whose argument follows a redirect"),
     ],
 )
-def test_leaves_dynamic_and_non_git_commands_with_redirects_alone(repo, command):
-    assert_allowed(run_hook(command, repo))
+def test_leaves_dynamic_and_non_git_commands_with_redirects_alone(repo_template, command):
+    assert_allowed(run_hook(command, repo_template))
 
 
 @pytest.mark.parametrize(
@@ -1063,8 +1063,8 @@ def test_leaves_dynamic_and_non_git_commands_with_redirects_alone(repo, command)
         pytest.param("git >f commit -m x", id="redirect before commit"),
     ],
 )
-def test_blocks_a_redirect_between_git_and_its_subcommand(repo, command):
-    assert_blocked(run_hook(command, repo))
+def test_blocks_a_redirect_between_git_and_its_subcommand(repo_template, command):
+    assert_blocked(run_hook(command, repo_template))
 
 
 @pytest.mark.parametrize(
@@ -1075,8 +1075,8 @@ def test_blocks_a_redirect_between_git_and_its_subcommand(repo, command):
         pytest.param("git log |>f $X push", id="pipe glued to a redirect"),
     ],
 )
-def test_blocks_a_command_separator_glued_to_a_redirect(repo, command):
-    assert_blocked(run_hook(command, repo))
+def test_blocks_a_command_separator_glued_to_a_redirect(repo_template, command):
+    assert_blocked(run_hook(command, repo_template))
 
 
 @pytest.mark.parametrize(
@@ -1091,8 +1091,8 @@ def test_blocks_a_command_separator_glued_to_a_redirect(repo, command):
         pytest.param("git reset --hard", id="plain hard reset"),
     ],
 )
-def test_still_blocks_an_unlisted_push_reset_or_clean_form_with_or_without_a_redirect(repo, command):
-    assert_blocked(run_hook(command, repo))
+def test_still_blocks_an_unlisted_push_reset_or_clean_form_with_or_without_a_redirect(repo_template, command):
+    assert_blocked(run_hook(command, repo_template))
 
 
 @pytest.mark.parametrize(
@@ -1159,9 +1159,9 @@ def test_allows_a_commit_with_an_over_width_staged_source_comment(repo):
         ),
     ],
 )
-def test_should_refuse_a_claude_commit_that_stages_a_path_inside_any_gitignored_runtime_folder(repo, staged_path):
+def test_should_refuse_a_claude_commit_that_stages_a_path_inside_any_gitignored_runtime_folder(repo_template, staged_path):
     command = f"{DIFF_CHECK} && git add {staged_path} && {COMMIT}"
-    result = run_hook(command, repo)
+    result = run_hook(command, repo_template)
     assert_blocked(result)
     assert "gitignored" in result.stderr
 
@@ -1334,8 +1334,8 @@ def test_should_refuse_staging_every_change_with_the_all_files_flag_short_or_lon
 
 
 @pytest.mark.parametrize("command", ["git add -Av", "git add -vA", "git add -nAf notes.txt"])
-def test_should_refuse_the_all_files_flag_bundled_with_other_short_flags(repo, command):
-    assert_blocked_for_broad_add(run_hook(command, repo))
+def test_should_refuse_the_all_files_flag_bundled_with_other_short_flags(repo_template, command):
+    assert_blocked_for_broad_add(run_hook(command, repo_template))
 
 
 @pytest.mark.parametrize("command", ["git add .", "git add ./"])
@@ -1431,8 +1431,8 @@ def test_should_refuse_a_path_that_normalizes_to_the_current_directory_or_above_
         pytest.param("git add $((1))", id="paths from an arithmetic expansion"),
     ],
 )
-def test_should_refuse_an_add_whose_paths_come_from_outside_its_own_words(repo, command):
-    assert_blocked(run_hook(command, repo))
+def test_should_refuse_an_add_whose_paths_come_from_outside_its_own_words(repo_template, command):
+    assert_blocked(run_hook(command, repo_template))
 
 
 @pytest.mark.parametrize(
@@ -1445,8 +1445,8 @@ def test_should_refuse_an_add_whose_paths_come_from_outside_its_own_words(repo, 
         pytest.param("git add 'file[12].txt'", id="character class"),
     ],
 )
-def test_should_refuse_an_add_path_holding_a_glob_character(repo, command):
-    assert_blocked_for_broad_add(run_hook(command, repo))
+def test_should_refuse_an_add_path_holding_a_glob_character(repo_template, command):
+    assert_blocked_for_broad_add(run_hook(command, repo_template))
 
 
 def test_should_judge_an_add_paths_against_the_directory_named_by_dash_c(repo):
@@ -1459,8 +1459,8 @@ def test_should_judge_an_add_paths_against_the_directory_named_by_dash_c(repo):
 
 
 @pytest.mark.parametrize("command", ["git add --al", "git add --no-ign", "git add --pathspec-fr=f"])
-def test_should_refuse_an_abbreviated_long_option_that_widens_the_add(repo, command):
-    assert_blocked_for_broad_add(run_hook(command, repo))
+def test_should_refuse_an_abbreviated_long_option_that_widens_the_add(repo_template, command):
+    assert_blocked_for_broad_add(run_hook(command, repo_template))
 
 
 def test_should_refuse_a_magic_pathspec_add(repo):
@@ -1587,8 +1587,8 @@ def test_should_give_no_reason_for_an_add_of_named_paths(guard, repo, args):
         pytest.param("echo git add . >| out.txt", id="echo redirected with a clobber redirect"),
     ],
 )
-def test_should_allow_text_that_only_mentions_git_add_after_a_harmless_command(repo, command):
-    assert_allowed(run_hook(command, repo))
+def test_should_allow_text_that_only_mentions_git_add_after_a_harmless_command(repo_template, command):
+    assert_allowed(run_hook(command, repo_template))
 
 
 @pytest.mark.parametrize(
@@ -1610,8 +1610,8 @@ def test_should_allow_text_that_only_mentions_git_add_after_a_harmless_command(r
         pytest.param('({ echo "git add ."; })|sh', id="a brace group inside a parenthesis group closed into a pipe"),
     ],
 )
-def test_allows_text_naming_git_add_even_when_another_command_reads_it(repo, command):
-    assert_allowed(run_hook(command, repo))
+def test_allows_text_naming_git_add_even_when_another_command_reads_it(repo_template, command):
+    assert_allowed(run_hook(command, repo_template))
 
 
 @pytest.mark.parametrize(
@@ -1622,8 +1622,8 @@ def test_allows_text_naming_git_add_even_when_another_command_reads_it(repo, com
         pytest.param("env FOO=1 git add .", id="env with an assignment"),
     ],
 )
-def test_blocks_an_explicit_add_after_a_wrapper_prefix(repo, command):
-    assert_blocked(run_hook(command, repo))
+def test_blocks_an_explicit_add_after_a_wrapper_prefix(repo_template, command):
+    assert_blocked(run_hook(command, repo_template))
 
 
 # Broad git add hidden in a shell string a wrapper runs
@@ -1641,16 +1641,16 @@ def test_blocks_an_explicit_add_after_a_wrapper_prefix(repo, command):
         pytest.param('bash -c "git add -A"', id="bash -c"),
     ],
 )
-def test_allows_git_add_text_in_a_wrapper_string(repo, command):
-    assert_allowed(run_hook(command, repo))
+def test_allows_git_add_text_in_a_wrapper_string(repo_template, command):
+    assert_allowed(run_hook(command, repo_template))
 
 
 @pytest.mark.parametrize(
     "command",
     ["xargs sh -c 'git add named.txt'", "watch 'git add named.txt'", "ssh host 'ls'", "su -c 'ls'"],
 )
-def test_should_allow_a_named_add_or_no_add_inside_a_wrapper_string(repo, command):
-    assert_allowed(run_hook(command, repo))
+def test_should_allow_a_named_add_or_no_add_inside_a_wrapper_string(repo_template, command):
+    assert_allowed(run_hook(command, repo_template))
 
 
 @pytest.mark.parametrize(
@@ -1662,8 +1662,8 @@ def test_should_allow_a_named_add_or_no_add_inside_a_wrapper_string(repo, comman
         pytest.param("su -c 'git commit -m x'", id="su -c"),
     ],
 )
-def test_allows_commit_or_push_as_text_in_a_runner_string(repo, command):
-    assert_allowed(run_hook(command, repo))
+def test_allows_commit_or_push_as_text_in_a_runner_string(repo_template, command):
+    assert_allowed(run_hook(command, repo_template))
 
 
 @pytest.mark.parametrize("command", ["ssh host 'git status'", "watch 'git log'"])

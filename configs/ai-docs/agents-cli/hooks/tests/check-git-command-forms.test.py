@@ -31,20 +31,20 @@ from git_guard_test_support import repo_template as repo_template
         pytest.param("git mv -- -draft.md notes.md", id="source after -- that starts with a dash"),
     ],
 )
-def test_allows_renaming_or_moving_tracked_files_with_git_mv(repo, command):
-    assert_allowed(run_hook(command, repo))
+def test_allows_renaming_or_moving_tracked_files_with_git_mv(repo_template, command):
+    assert_allowed(run_hook(command, repo_template))
 
 
 @pytest.mark.parametrize("option", ["-f", "--force", "-fv"])
-def test_blocks_a_forced_git_mv_because_it_can_overwrite_an_existing_destination(repo, option):
-    result = run_hook(f"git mv {option} sync.py sync_orders.py", repo)
+def test_blocks_a_forced_git_mv_because_it_can_overwrite_an_existing_destination(repo_template, option):
+    result = run_hook(f"git mv {option} sync.py sync_orders.py", repo_template)
     assert_blocked(result)
     assert "overwrite" in result.stderr, result.stderr
 
 
 @pytest.mark.parametrize("command", ["git mv", "git mv sync.py", "git mv -- sync.py"])
-def test_blocks_a_git_mv_missing_its_source_or_destination(repo, command):
-    assert_blocked(run_hook(command, repo))
+def test_blocks_a_git_mv_missing_its_source_or_destination(repo_template, command):
+    assert_blocked(run_hook(command, repo_template))
 
 
 @pytest.mark.parametrize(
@@ -58,8 +58,8 @@ def test_blocks_a_git_mv_missing_its_source_or_destination(repo, command):
         pytest.param("git mv .git/config a.txt", id="source inside .git"),
     ],
 )
-def test_blocks_a_git_mv_into_or_out_of_the_git_directory_because_git_still_moves_the_file(repo, command):
-    result = run_hook(command, repo)
+def test_blocks_a_git_mv_into_or_out_of_the_git_directory_because_git_still_moves_the_file(repo_template, command):
+    result = run_hook(command, repo_template)
     assert_blocked(result)
     assert "invalid path" in result.stderr, result.stderr
 
@@ -72,8 +72,8 @@ def test_blocks_a_git_mv_into_or_out_of_the_git_directory_because_git_still_move
         pytest.param("git mv notes.git.md notes.md", id="name containing .git"),
     ],
 )
-def test_allows_a_git_mv_whose_path_only_contains_dot_git_in_a_longer_name(repo, command):
-    assert_allowed(run_hook(command, repo))
+def test_allows_a_git_mv_whose_path_only_contains_dot_git_in_a_longer_name(repo_template, command):
+    assert_allowed(run_hook(command, repo_template))
 
 
 @pytest.mark.parametrize(
@@ -84,8 +84,8 @@ def test_allows_a_git_mv_whose_path_only_contains_dot_git_in_a_longer_name(repo,
         pytest.param("git mv sync.py sync_orders.py; git status", id="rename then a semicolon"),
     ],
 )
-def test_blocks_git_mv_chained_with_another_command(repo, command):
-    assert_blocked(run_hook(command, repo))
+def test_blocks_git_mv_chained_with_another_command(repo_template, command):
+    assert_blocked(run_hook(command, repo_template))
 
 
 def test_allows_a_feature_push_with_a_full_oid_lease_for_the_same_destination(repo):
@@ -105,9 +105,9 @@ def test_allows_a_feature_push_with_a_full_oid_lease_for_the_same_destination(re
         "--force-if-includes",
     ],
 )
-def test_rejects_force_without_a_full_oid_lease_for_the_same_destination(repo, option):
+def test_rejects_force_without_a_full_oid_lease_for_the_same_destination(repo_template, option):
     refs = "refs/heads/feature-x:refs/heads/feature-x"
-    assert_blocked(run_hook(f"git push {option} origin {refs}", repo))
+    assert_blocked(run_hook(f"git push {option} origin {refs}", repo_template))
 
 
 @pytest.mark.parametrize("branch", ["main", "Master"])
@@ -126,8 +126,8 @@ def test_allows_fetching_one_review_ref_from_origin_at_a_positive_depth(repo, de
     "depth",
     ["--depth=0", "--depth=-1", "--depth=1.5", "--depth=", "--depth", "--depth=1 --depth=2", "--deepen=50"],
 )
-def test_blocks_fetch_depth_outside_the_positive_decimal_form(repo, depth):
-    assert_blocked(run_hook(f"git fetch origin pull/1/head {depth}", repo))
+def test_blocks_fetch_depth_outside_the_positive_decimal_form(repo_template, depth):
+    assert_blocked(run_hook(f"git fetch origin pull/1/head {depth}", repo_template))
 
 
 ISOLATED_GIT_ENV = "GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null"
@@ -150,8 +150,8 @@ REVIEW_REFS = "refs/pull/2875/head:refs/pinned/head refs/heads/feat/parent:refs/
     ],
     ids=["https", "explicit-directory", "isolated", "isolated-with-github-auth"],
 )
-def test_allows_safe_standalone_clone(repo, command):
-    assert_allowed(run_hook(command, repo))
+def test_allows_safe_standalone_clone(repo_template, command):
+    assert_allowed(run_hook(command, repo_template))
 
 
 @pytest.fixture
@@ -196,8 +196,8 @@ def test_allows_reading_and_checking_out_the_isolated_review(repo, isolated_revi
         f"{ISOLATED_GIT_ENV} git push origin refs/heads/fix:refs/heads/fix",
     ],
 )
-def test_keeps_unsafe_clone_options_and_unrelated_config_overrides_blocked(repo, command):
-    assert_blocked(run_hook(command, repo))
+def test_keeps_unsafe_clone_options_and_unrelated_config_overrides_blocked(repo_template, command):
+    assert_blocked(run_hook(command, repo_template))
 
 
 LOCAL_CLONE_FORM = "git clone [--bare] <absolute local repo> <absolute directory>"
@@ -334,8 +334,8 @@ def test_allows_aborting_or_staging_one_cherry_pick_without_committing(repo, arg
 @pytest.mark.parametrize(
     "args", ["HEAD~1", "--continue", "-n HEAD~1 HEAD~2", "-n HEAD~2..HEAD", "-n HEAD^@", "-n", "-n --allow-empty"],
 )
-def test_blocks_other_cherry_pick_forms(repo, args):
-    assert_blocked(run_hook(f"git cherry-pick {args}", repo))
+def test_blocks_other_cherry_pick_forms(repo_template, args):
+    assert_blocked(run_hook(f"git cherry-pick {args}", repo_template))
 
 
 @pytest.mark.parametrize(("object_format", "oid_length"), [("sha1", 40), ("sha256", 64)])
@@ -371,9 +371,9 @@ def test_blocks_a_source_sha_whose_length_does_not_match_the_repository(tmp_path
         pytest.param("'{commit}:refs/heads/feat/review-fix' feat/other", id="multiple destinations"),
     ],
 )
-def test_blocks_pinned_pushes_outside_the_single_fast_forward_form(repo, arguments):
+def test_blocks_pinned_pushes_outside_the_single_fast_forward_form(repo_template, arguments):
     oid = "a07eb314" * 5
-    assert_blocked(run_hook("git push origin " + arguments.format(oid=oid, commit=f"{oid}^{{commit}}"), repo))
+    assert_blocked(run_hook("git push origin " + arguments.format(oid=oid, commit=f"{oid}^{{commit}}"), repo_template))
 
 
 # Per-subcommand allowed forms
@@ -547,8 +547,8 @@ def test_blocks_each_unlisted_form(repo_template, command):
         pytest.param("git init -q -b main /tmp/scratch/demo-repo", id="quiet init of a named branch in an absolute directory"),
     ],
 )
-def test_allows_creating_a_scratch_repository_with_git_init(repo, command):
-    assert_allowed(run_hook(command, repo))
+def test_allows_creating_a_scratch_repository_with_git_init(repo_template, command):
+    assert_allowed(run_hook(command, repo_template))
 
 
 @pytest.mark.parametrize(
@@ -565,8 +565,8 @@ def test_allows_creating_a_scratch_repository_with_git_init(repo, command):
         pytest.param("git init /tmp/scratch/demo-repo && git status", id="init chained to another git command"),
     ],
 )
-def test_blocks_git_init_options_and_directories_outside_the_scratch_form(repo, command):
-    assert_blocked(run_hook(command, repo))
+def test_blocks_git_init_options_and_directories_outside_the_scratch_form(repo_template, command):
+    assert_blocked(run_hook(command, repo_template))
 
 
 def test_block_message_for_git_init_lists_the_allowed_init_form(repo):
@@ -586,8 +586,8 @@ def test_block_message_for_git_init_lists_the_allowed_init_form(repo):
         pytest.param("git -C /tmp/scratch/demo-repo config USER.NAME 'Ada Lovelace'", id="identity name key in upper case"),
     ],
 )
-def test_allows_setting_the_commit_identity_of_a_repository(repo, command):
-    assert_allowed(run_hook(command, repo))
+def test_allows_setting_the_commit_identity_of_a_repository(repo_template, command):
+    assert_allowed(run_hook(command, repo_template))
 
 
 @pytest.mark.parametrize(
@@ -599,8 +599,8 @@ def test_allows_setting_the_commit_identity_of_a_repository(repo, command):
         pytest.param("git config list --local", id="list subcommand in the local scope"),
     ],
 )
-def test_keeps_allowing_read_only_config_forms_beside_the_identity_writes(repo, command):
-    assert_allowed(run_hook(command, repo))
+def test_keeps_allowing_read_only_config_forms_beside_the_identity_writes(repo_template, command):
+    assert_allowed(run_hook(command, repo_template))
 
 
 @pytest.mark.parametrize(
@@ -619,8 +619,8 @@ def test_keeps_allowing_read_only_config_forms_beside_the_identity_writes(repo, 
         pytest.param("git config user.nameX 'Ada Lovelace'", id="key that only starts with an identity key"),
     ],
 )
-def test_blocks_config_writes_other_than_the_commit_identity(repo, command):
-    assert_blocked(run_hook(command, repo))
+def test_blocks_config_writes_other_than_the_commit_identity(repo_template, command):
+    assert_blocked(run_hook(command, repo_template))
 
 
 def test_block_message_for_git_config_lists_the_identity_write_form(repo):
