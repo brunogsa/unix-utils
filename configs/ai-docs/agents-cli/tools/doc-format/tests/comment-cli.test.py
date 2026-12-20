@@ -151,6 +151,24 @@ def test_missing_later_git_scope_prevents_any_repairs(tmp_path):
     assert (tmp_path / first).read_bytes() == LONG_LINE
 
 
+def test_changed_only_refuses_help_named_files_before_repair(tmp_path):
+    name = "--help"
+    record_baseline(tmp_path, name, b"# Release notes.\n")
+    path = tmp_path / name
+    path.write_bytes(LONG_LINE)
+
+    result = run_checker(tmp_path, "--fix", "--changed-only", "--lang", "python",
+                         "--max-chars", "20", f"./{name}")
+
+    assert result.returncode == 2
+    assert result.stdout == b""
+    assert result.stderr == (
+        b"check-comment-format.py: could not determine changed lines for ./--help\n"
+        b"Expected one line number per row.\n"
+    )
+    assert path.read_bytes() == LONG_LINE
+
+
 def test_changed_only_reports_the_edited_line_from_its_own_repository(tmp_path):
     repo = tmp_path / "project"
     repo.mkdir()
