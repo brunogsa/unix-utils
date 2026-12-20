@@ -302,7 +302,7 @@ class TestE2eSpecsThatFailOrCannotRun:
         coverage_run = coverage_run_for(repo, tmp_path, changed_files={"src/fees.js": "js"})
         tool_map = coverage_run.tool_map
         assert tool_map is not None
-        record_deferred_tool(tool_map.repo, tool_map.base_sha, "jest", tool_map.session_id, tool_map.map_dir)
+        record_deferred_tool(tool_map.repo, tool_map.base_sha, "jest", tool_map.session_id, Path(tool_map.map_dir))
         target = Target(repo / "src/fees.js", "js", None, repo_path="src/fees.js")
 
         records = coverage_records_of(tmp_path, target, coverage_run)

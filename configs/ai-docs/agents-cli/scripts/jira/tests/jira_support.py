@@ -76,7 +76,7 @@ class FakeJira:
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
-            def log_message(self, *_args):
+            def log_message(self, format: str, *args: object) -> None:
                 pass
 
             def _answer(self):

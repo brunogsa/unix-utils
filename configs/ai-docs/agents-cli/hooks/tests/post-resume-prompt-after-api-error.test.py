@@ -179,6 +179,7 @@ class Harness:
         return state_file.read_text() if state_file.is_file() else "absent"
 
     def assert_skip(self, session_id, previous_state):
+        assert self.result is not None
         assert self.result.returncode == 0, self.result.stderr
         assert self.tmux_calls() == []
         assert self.retry_state(session_id) == previous_state

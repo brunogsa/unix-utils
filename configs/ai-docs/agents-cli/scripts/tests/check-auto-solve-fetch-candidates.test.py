@@ -25,7 +25,7 @@ CODEX_AUTO_SIGNATURE = "_via Codex (`address-pr-comments --auto`, juiz automáti
 
 def review_comment(
     *, number=1234567, author: str | None = REVIEWER, created_at=REVIEW_TIME,
-    body="Should this retry on a timeout?", path=CART_PATH, database_id=True,
+    body="Should this retry on a timeout?", database_id=True,
 ):
     return {
         "id": f"PRRC_kwDOAbc{number}",
@@ -33,7 +33,7 @@ def review_comment(
         "author": {"login": author} if author else None,
         "createdAt": created_at,
         "body": body,
-        "path": path,
+        "path": CART_PATH,
         "url": f"https://github.com/acme/widgets/pull/7#discussion_r{number}",
     }
 
@@ -223,7 +223,7 @@ class TestEligibility:
     def test_filters_by_the_opening_author_and_file(self, tmp_path):
         opening = review_comment()
         my_reply = review_comment(number=1234568, author=ME, created_at=REPLY_TIME)
-        outside = review_comment(path="docs/cart.md")
+        outside = review_comment() | {"path": "docs/cart.md"}
         threads = [thread(opening, my_reply), thread(outside, thread_id=OTHER_THREAD_ID)]
         result = run_checker(
             tmp_path, threads, [candidate(THREAD_ID, opening, my_reply)],
