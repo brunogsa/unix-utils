@@ -2,6 +2,10 @@ from pathlib import Path
 import subprocess
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from python_cli import fresh_package, run_python_cli_bytes
+
 
 SCRIPT = Path(__file__).resolve().parents[1] / "review-diff" / "extract-commentable-lines.py"
 COMMAND = [sys.executable, str(SCRIPT)]
@@ -18,7 +22,8 @@ def diff(*lines):
 def commentable(tmp_path, patch):
     diff_file = tmp_path / "pr.diff"
     diff_file.write_bytes(patch)
-    result = run(str(diff_file))
+    with fresh_package("unified_diff"):
+        result = run_python_cli_bytes(SCRIPT, diff_file)
     assert result.returncode == 0, result.stderr
     assert result.stderr == b""
     return result.stdout

@@ -21,6 +21,7 @@ from pathlib import Path
 import pytest
 
 from document_checker_support import empty_repo_template
+from python_cli import run_python_cli_bytes
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 
@@ -114,6 +115,12 @@ def run(checker, *args, env=C_LOCALE_ENV):
     )
 
 
+def run_with_unreadable_input(checker, *args, make_input):
+    if checker.suffix == ".py" and make_input in (missing_path, directory_path):
+        return run_python_cli_bytes(checker, *args, env=C_LOCALE_ENV)
+    return run(checker, *args)
+
+
 def prefixed_stderr_lines(result, checker):
     stderr_lines = result.stderr.decode("utf-8", errors="replace").splitlines()
     return [line for line in stderr_lines if line.startswith(f"{checker.name}: ")]
@@ -125,7 +132,7 @@ def unreadable_run(tmp_path_factory):
     def observe(checker, mode_args, make_input):
         path = make_input(tmp_path_factory.mktemp("unreadable"))
         before = path.read_bytes() if make_input is write_non_utf8_fixture else None
-        result = run(checker, *mode_args, str(path))
+        result = run_with_unreadable_input(checker, *mode_args, str(path), make_input=make_input)
         after = path.read_bytes() if make_input is write_non_utf8_fixture else None
         return path, result, before, after
 
@@ -140,7 +147,9 @@ def later_unreadable_run(tmp_path_factory):
         violating = write_violating_fixture(directory)
         before = violating.read_bytes()
         unreadable = make_unreadable(directory)
-        result = run(checker, *mode_args, str(violating), str(unreadable))
+        result = run_with_unreadable_input(
+            checker, *mode_args, str(violating), str(unreadable), make_input=make_unreadable,
+        )
         return result, before, violating.read_bytes()
 
     return observe

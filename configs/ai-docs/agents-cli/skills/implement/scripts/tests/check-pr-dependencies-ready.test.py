@@ -1,3 +1,4 @@
+import importlib
 import shutil
 import subprocess
 import sys
@@ -9,6 +10,10 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import implement_cli_support as support
+
+sys.path.insert(0, str(support.SCRIPTS_DIR.parents[2] / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
+SCRIPT = support.SCRIPTS_DIR / "check-pr-dependencies-ready.py"
 
 GIT_IDENTITY = ["-c", "user.name=Test", "-c", "user.email=test@example.com"]
 
@@ -77,7 +82,7 @@ def write_plan(tmp_path, slug, task_body, pr_body):
 
 
 def run_script(tmp_path, plan, pr_label, worktree):
-    return support.run_cli(tmp_path, "check-pr-dependencies-ready.py", plan, pr_label, worktree)
+    return run_python_cli(SCRIPT, plan, pr_label, worktree, env=support.isolated_env(tmp_path))
 
 
 DONE_PR_1_BRANCH = "1. **[Done] PR-1** - Naming and validators. Tasks: 1, 2. Depends on: none. Branch: `feat-foo/pr1`."
@@ -136,7 +141,7 @@ class TestBlocked:
 1. **PR-1** - Naming and validators. Tasks: 1, 2. Depends on: none. Branch: `feat-foo/pr1`.
 2. **PR-2** - Core loop. Tasks: 3. Depends on: PR-1.""")
 
-        result = run_script(tmp_path, plan, "PR-2", repo.path)
+        result = support.run_cli(tmp_path, SCRIPT.name, plan, "PR-2", repo.path)
 
         assert result.returncode == 1
         assert "2" in result.stderr
@@ -265,7 +270,7 @@ Example shown as sample markup:
 
 ### 2. [Done] Core loop""", f"{DONE_PR_1_BRANCH}\n{PR_2_ON_PR_1}")
 
-        result = run_script(tmp_path, plan, "PR-2", repo.path)
+        result = support.run_cli(tmp_path, SCRIPT.name, plan, "PR-2", repo.path)
 
         assert result.returncode == 0, result.stderr
         assert result.stdout == (

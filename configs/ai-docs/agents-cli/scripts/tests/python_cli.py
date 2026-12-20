@@ -4,6 +4,7 @@ import runpy
 import subprocess
 import sys
 import tempfile
+from contextlib import contextmanager
 from unittest.mock import patch
 
 import pytest
@@ -29,19 +30,32 @@ def package_modules(package):
     return {name: module for name, module in sys.modules.copy().items() if name.partition(".")[0] == package}
 
 
-def run_with_fresh_package(package, *argv, stdin="", env=None, cwd=None):
+@contextmanager
+def fresh_package(package):
     previous = package_modules(package)
     for name in previous:
         del sys.modules[name]
     try:
-        return run_python_cli(*argv, stdin=stdin, env=env, cwd=cwd)
+        yield
     finally:
         for name in package_modules(package):
             del sys.modules[name]
         sys.modules.update(previous)
 
 
+def run_with_fresh_package(package, *argv, stdin="", env=None, cwd=None):
+    with fresh_package(package):
+        return run_python_cli(*argv, stdin=stdin, env=env, cwd=cwd)
+
+
 def run_python_cli(*argv, stdin="", env=None, cwd=None, merge_stderr=False):
+    result = run_python_cli_bytes(*argv, stdin=stdin, env=env, cwd=cwd, merge_stderr=merge_stderr)
+    output = result.stdout.decode("utf-8")
+    errors = None if result.stderr is None else result.stderr.decode("utf-8")
+    return subprocess.CompletedProcess(result.args, result.returncode, output, errors)
+
+
+def run_python_cli_bytes(*argv, stdin="", env=None, cwd=None, merge_stderr=False):
     script = argv[0]
     command = list(map(str, argv))
     environment = os.environ.copy() if env is None else env
@@ -61,6 +75,6 @@ def run_python_cli(*argv, stdin="", env=None, cwd=None, merge_stderr=False):
         scope.setattr(sys, "stdout", stdout)
         scope.setattr(sys, "stderr", stdout if merge_stderr else stderr)
         status = run_main(script)
-        output = stdout.buffer.getvalue().decode("utf-8")
-        errors = None if merge_stderr else stderr.buffer.getvalue().decode("utf-8")
+        output = stdout.buffer.getvalue()
+        errors = None if merge_stderr else stderr.buffer.getvalue()
     return subprocess.CompletedProcess(command, status, output, errors)
