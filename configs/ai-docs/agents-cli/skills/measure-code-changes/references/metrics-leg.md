@@ -1,6 +1,6 @@
 # Metrics Leg
 
-The coordinator prepares these inputs before dispatch. The review worker follows [metrics-review](../../metrics-review/SKILL.md) and reads the same inputs on a retry.
+Prepare once before dispatch. [Metrics-review](../../metrics-review/SKILL.md) workers reuse these inputs on retries.
 
 ## 1. Choose measurement scope
 
@@ -18,8 +18,11 @@ and High runs share one deadline covering forecasts, tests and cleanup (240 and
 the limit. The runner tries ranked files whose workload fits the remaining time.
 
 Pass any prior report as `--reuse-report <ABS_JSON>`
-with current arguments. The collector validates reuse and measures afresh
+with current arguments. The metrics command validates reuse and measures afresh
 on mismatch. Save stdout to a different file.
+
+An exit 2 for invalid gate input fails the gate before ordinary unavailable-metric
+handling. Return stderr to the coordinator for input correction.
 
 Report policy skips from `mutation_skip_reason` separately from budget-excluded
 ranges in `mutants_not_run`, with their reason and estimate when available.
@@ -54,7 +57,8 @@ Run the shipped measurement script against the real checkout. It can preserve gi
 
 Omit unavailable optional arguments. Outside Git use `--files FILE...` and omit `--diff`.
 
-Take the shared heavy-command lock while measuring. Exit 0 or 1 yields JSON for the judge. Exit 2 means unmeasured. Retain stderr and the failure status in either numeric mode.
+Take the shared heavy-command lock. Exit 0 or 1 yields JSON for the judge. Other
+exit 2 outcomes mean unmeasured. Retain stderr and failure status.
 
 Read the report's `asks` before any judgment. When its coverage source is red, follow [coverage build diagnosis](red-coverage-build.md). Resolve tool and setup failures during preparation. A new invocation is justified when its tool or fixture state changes. Keep the original failed result visible beside the replacement.
 
@@ -79,7 +83,8 @@ Save stdout, stderr and the exit status as preparation artifacts. Each finding n
 
 ## PR dependency graph
 
-Run this once for the same range from the repo root. It draws the changed JS/TS files and their direct importers and imports as Mermaid, since the whole-repo graph is too big to read. Cycle and layer-breaking edges are labelled and drawn in red.
+Run once for the pinned range from the repo root. Mermaid shows changed JS/TS files,
+their direct importers and imports, with cycle and layer-breaking edges in red.
 
 ```sh
 ~/unix-utils/configs/ai-docs/agents-cli/scripts/render-pr-dependency-graph.py \

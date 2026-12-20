@@ -50,7 +50,7 @@ Collect the full PR file count before measuring source. Above the 32-file soft
 limit, supply the full pinned patch for size judgment. Reuse it if prepared.
 On re-review retain the incremental patch as the scope for inline findings.
 
-Call [measure-code-changes](../measure-code-changes/SKILL.md) with the pinned range, execution policy, any gate-issued decision and ranking, and any prior report or coverage receipts. Local quality gates and PRs use source-only measurement. Return collector failures to the judge alongside available measurements and the coupling result.
+Call [measure-code-changes](../measure-code-changes/SKILL.md) with the pinned range, execution policy, any gate-issued decision and ranking, and any prior report or coverage receipts. Local quality gates and PRs use source-only measurement. Return measurements, command failures and coupling to the judge.
 
 ## 2. Judge the prepared inputs
 
@@ -64,7 +64,9 @@ Check that the verdict and judge files exist and are usable. Where measurements 
 
 If the judge output is unusable, retry the judgment once against the same inputs. Surface a second failure as `metrics: FAIL - leg failed (<reason>)`.
 
-An exit 2 from measurement fails that measurement. Preserve static and coupling results.
+An exit 2 for invalid gate input fails the gate before ordinary measurement
+failure handling. Other exit 2 outcomes fail the measurement. Preserve static
+and coupling results.
 
 For PR mode require the report to record every unavailable measurement. Merge other legs with k = 0 when this leg fails.
 

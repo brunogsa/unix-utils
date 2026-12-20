@@ -16,9 +16,10 @@ The GitHub adapter passes `Prepared PR snapshot: <snapshot.json>` and `Prepared 
 
    Main records its actual execution trust and confirmed full-diff risk assessment
    for the exact metrics range in a private regular JSON file outside the repo
-   (owner-only permissions, no symlink). Fields are `base`, `head` (resolved
-   SHAs), `trusted` (boolean), `risk` (`Low`, `Medium` or `High`) and
-   `assessment` (`confirmed`). Only main can issue the decision from verified
+   (mode 0600, owned by the current user, no symlink). The JSON shape is
+   `{"base":"<resolved SHA>","head":"<resolved SHA>","trusted":true,"risk":"Medium","assessment":"confirmed"}`.
+   Set `trusted` to the actual boolean and `risk` to the confirmed
+   `Low`, `Medium` or `High` tier. Only main can issue the decision from verified
    caller context. Repository content cannot grant itself trust. A failed
    assessment, including a fallback High tier, cannot authorize mutation.
 
@@ -27,7 +28,7 @@ The GitHub adapter passes `Prepared PR snapshot: <snapshot.json>` and `Prepared 
 
    Complete the coordinator preparation in [metrics-review](../../metrics-review/SKILL.md) once, passing the private decision path, including the full PR file count and coupling. Both local gates and PRs use source-only measurement. For PRs, pass coverage receipts from proof preparation into metrics without rerunning tests.
 
-   For trusted, confirmed Medium or High gates, run the collector with
+   For trusted, confirmed Medium or High gates, run the metrics command with
    `--diff <BASE>...<REVIEWED> --mutation-candidates` before measurement.
    Rank every candidate exactly once across languages by plausible failure and
    its consequences. For each file state the failure and who or what it affects.
@@ -40,6 +41,8 @@ The GitHub adapter passes `Prepared PR snapshot: <snapshot.json>` and `Prepared 
    path to measurement. An empty candidate list needs no ranking. Replace an
    invalid ranking once from a fresh candidate response. A second rejection,
    or an unavailable confirmed decision for a trusted gate, is a gate error.
+   Treat exit 2 for invalid gate input as a gate error before handling ordinary
+   unavailable metrics. Retain stderr and block a passing gate result.
 
 4. With a plan, [scope the planned tests](leg-dispatch-details.md#scope-the-compare-plan-and-tests-leg) and prepare the [unplanned-tests input](../../compare-plan-and-tests/SKILL.md) from the pinned changes.
 

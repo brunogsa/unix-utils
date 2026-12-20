@@ -20,7 +20,11 @@ At §7, build the report from the ledger returned by `/address-verdicts`.
 
 - Name the validation inventory and receipt directory. Count executed and reused checks by commit, and link every red or unavailable result.
 
-- Report each file that ran and its estimated workload from `mutation_estimates`. List budget skips from `mutants_not_run` as advisory incomplete measurement, with their reason, test time and mutant count when available.
+- Report each file that ran and its estimated workload from `mutation_estimates`.
+  List policy exemptions from `mutation_skip_reason` separately from budget skips
+  in `mutants_not_run` (advisory incomplete measurement), with their reasons,
+  test times and mutant counts when available. Survivors and tool failures retain
+  their own outcomes.
 
 - Name each deferred integration suite with its final commit, outcome and receipt. Report blocked publication with the missing or failing proof.
 

@@ -19,7 +19,10 @@ The [owning skill](../SKILL.md) defines the workflow. Numbered comments match di
 
 - **Source-only measurements** cover every declared metric, with coverage and CRAP only from imported LCOV. Proof review owns test, lint and build execution during a quality gate.
 
-- **Mutation** defaults to a shared 300-second limit. Override it with `--mutation-budget`. Report budget-excluded ranges as advisory skips, with their reason and estimate when available.
+- **Mutation** runs only in trusted quality gates with confirmed Medium or High risk.
+  A shared deadline allows 240 or 480 seconds respectively. The gate ranks eligible
+  files by consequence across languages. `--mutation-budget` can lower that deadline.
+  Report policy exemptions, advisory budget skips, surviving mutants and tool errors separately.
 
 - **Hard records** hold the commit when over limit: function limits, dead code, unused code, dependency direction and type errors.
 
@@ -39,7 +42,7 @@ The [owning skill](../SKILL.md) defines the workflow. Numbered comments match di
 flowchart TD
   n1(["1. Start metrics review with a local or supplied scope"]):::start
   n1 --> n2{"2. PR, quality gate, or source-only?"}:::gate
-  n2 -->|"Yes"| n2a["2a. Measure source and churn with verified coverage when supplied"]
+  n2 -->|"Yes"| n2a["2a. Measure source with verified coverage and supplied gate decision and ranking"]
   n2a --> n2b["2b. Record omitted measurements"]:::state
   n2 -->|"No"| n3{"3. Tool map available?"}:::gate
   n3 -->|"No"| n3a["3a. Dispatch Explore inspector · agent-pinned · foreground · serial"]:::dispatch
@@ -93,7 +96,7 @@ Function names represent orchestrator actions.
 def prepare_metrics(supplied_scope=None):
     scope = resolve_or_accept_scope(supplied_scope)                # 1 ·
     if scope.source_only:                                         # 2 ·
-        measurements = measure_source_with_verified_coverage()    # 2a ·
+        measurements = measure_source_with_verified_gate_inputs(scope)  # 2a ·
         record_omitted_measurements(measurements)                  # 2b ·
     else:
         if not tool_map_available(scope):                          # 3 ·
