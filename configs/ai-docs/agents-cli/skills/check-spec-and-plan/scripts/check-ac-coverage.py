@@ -87,13 +87,13 @@ def read_user_criteria_by_id(spec_lines, *, spec):
     section = acceptance_criteria_lines(spec_lines)
     if not "\n".join(section).rstrip("\n"):
         write_stderr_lines(
-            [f"warning: no '## ...Acceptance Criteria...' heading in {spec}; scanning whole file for '### UTAC-N:'"]
+            [f"warning: no '## ...Acceptance Criteria...' heading in {spec}; scanning whole file for '#### UTAC-N:'"]
         )
         section = spec_lines
     entries = criterion_grammar.read_entries("\n".join(blank_fence_markers_and_fenced_lines(section)))
     spec_entries = {entry.id: entry for entry in entries if entry.kind == "user"}
     if not spec_entries:
-        raise CheckError(1, f"error: no '### UTAC-N:' definitions found in spec {spec}")
+        raise CheckError(1, f"error: no '#### UTAC-N:' definitions found in spec {spec}")
     return spec_entries
 
 
@@ -209,7 +209,7 @@ Acceptance Criteria' lists a test leaf in its Automated tests tree, or
 holds a review check in its Proofs. A review check needs at least one
 named question and an '**Answer**' slot.
 
-With a spec, every '### UTAC-N:' heading in the spec's acceptance
+With a spec, every '#### UTAC-N:' heading in the spec's acceptance
 criteria section also needs a plan entry, and that entry must keep the
 spec's title and scenario verbatim. A plan UTAC entry the spec never
 defines fails; a DTAC entry needs no spec heading.
