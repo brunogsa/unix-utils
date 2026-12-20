@@ -337,10 +337,10 @@ class TestWriteReports:
             handle.write("\nA new short clean paragraph.\n")
         assert in_process_box.write(repo / "old.md") == (0, "")
 
-    def test_should_fail_open_on_a_non_utf8_file_outside_a_git_repo(self, box):
-        plain = box.plain_dir()
+    def test_should_fail_open_on_a_non_utf8_file_outside_a_git_repo(self, in_process_box):
+        plain = in_process_box.plain_dir()
         (plain / "latin1.md").write_bytes(b"caf\xe9 caf\xe9\n")
-        assert box.write(plain / "latin1.md") == (0, "")
+        assert in_process_box.write(plain / "latin1.md") == (0, "")
 
     def test_should_cap_the_output_over_the_threshold_outside_a_git_repo(self, in_process_box):
         plain = in_process_box.plain_dir()
