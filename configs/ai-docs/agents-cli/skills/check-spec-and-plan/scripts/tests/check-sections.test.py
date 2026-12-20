@@ -333,6 +333,9 @@ def check_plan_shape(tmp_path, run_checker, *blocks):
                      id="missing_interfaces"),
         pytest.param((AS_IS, DIAGRAM, TO_BE, "### Architecture & Interfaces", DIAGRAM, FLOW, DIAGRAM), ARCHITECTURE_HEADING,
                      id="legacy_combined_heading"),
+        pytest.param((AS_IS, DIAGRAM, TO_BE, ARCHITECTURE_HEADING, DIAGRAM, INTERFACES, DIAGRAM,
+                      "### Architecture & Interfaces", DIAGRAM, FLOW, DIAGRAM), "### Architecture & Interfaces",
+                     id="legacy_combined_heading_alongside_replacement_headings"),
         pytest.param((AS_IS, DIAGRAM, TO_BE, INTERFACES, DIAGRAM, ARCHITECTURE_HEADING, DIAGRAM, FLOW, DIAGRAM), INTERFACES,
                      id="interfaces_before_architecture"),
         pytest.param((AS_IS, DIAGRAM, TO_BE, ARCHITECTURE_HEADING, DIAGRAM, INTERFACES, DIAGRAM), FLOW,
@@ -379,6 +382,28 @@ def test_accepts_ordered_plan_sections_with_other_headings_and_a_flow_overview(t
     )
 
     assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("architecture,expected_exit", [
+    pytest.param(DIAGRAM, 0, id="leading_diagram"),
+    pytest.param("", 1, id="missing_diagram"),
+])
+def test_legacy_plan_template_requires_a_combined_architecture_and_interfaces_diagram(
+    tmp_path, run_checker, architecture, expected_exit,
+):
+    combined_heading = "### Architecture & Interfaces"
+    template = write_fixture(
+        tmp_path, "template", f"# Plan: [Title]\n\n{AS_IS}\n\n{TO_BE}\n\n{combined_heading}\n\n{FLOW}",
+    )
+    doc = write_fixture(
+        tmp_path, "doc", f"# Plan: Parallel sessions\n\n{AS_IS}\n\n{DIAGRAM}\n\n{TO_BE}\n\n"
+        f"{combined_heading}\n\n{architecture}\n\n{FLOW}\n\n{DIAGRAM}",
+    )
+    result = run_checker(doc, template)
+
+    assert result.returncode == expected_exit, result.stderr
+    if expected_exit:
+        assert combined_heading in result.stderr
 
 
 @pytest.mark.parametrize("heading", [AS_IS, ARCHITECTURE_HEADING, FLOW], ids=["as_is", "architecture", "general_flow"])
