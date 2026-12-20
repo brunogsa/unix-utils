@@ -83,10 +83,13 @@ Keep each of the following sections to at most four short prose paragraphs of at
 |---|---|
 | Executive Summary | Executive Summary |
 | Background and Context | AS-IS |
-| Context Diagram | Architecture & Interfaces |
+| Context Diagram | Architecture |
+| | Interfaces & Boundaries |
 | | General Flow |
 
 Diagrams, tables, code blocks, lists and link definitions do not count toward the prose limit. A diagram alone suffices when it explains the relevant facts. Prose complements the diagram, and supporting details beyond the limit belong in the appendix. Use visible legends for custom markers per `mermaid-diagrams`.
+
+For plans, use [plan-standards](../plan-standards/SKILL.md) for the additional word limits across all rendered formats in AS-IS and the three TO-BE subsections.
 
 Place the Glossary immediately after the Executive Summary in specs and plans.
 

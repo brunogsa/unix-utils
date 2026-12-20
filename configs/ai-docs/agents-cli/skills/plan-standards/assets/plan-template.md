@@ -19,26 +19,32 @@ Use [doc-sections-standards](../../doc-sections-standards/SKILL.md) to simplify 
 ---
 ## AS-IS
 
-Lead with a visible Mermaid map of existing systems and relationships. Add a compact visible legend for any custom markers used. Cite code or other evidence for facts the diagram cannot convey. Keep the section to at most 256 words and four short paragraphs of at most four sentences each.
+Lead with one visible Mermaid map of existing systems and relationships. Add a compact visible legend for any custom markers used. Cite code or other evidence for facts the diagram cannot convey. Keep the section to at most 256 rendered words across all formats, including the diagram, and four short paragraphs of at most four sentences each.
 
 If there is no current system, write only `N/A - <reason>`.
 
 ---
 ## TO-BE
 
-### Architecture & Interfaces
+### Architecture
 
-Lead with a visible Mermaid diagram showing the architecture and relationships, with a compact visible legend for any custom markers used. Complement it with at most four short paragraphs of at most four sentences each. Move further implementation details to the relevant appendix tasks. The diagram alone is enough when no context is needed.
+Lead with one visible Mermaid diagram showing the chosen architecture and relationships, with a compact visible legend for any custom markers used. Each TO-BE subsection has an independent limit of 256 rendered words across all formats combined, excluding Mermaid, and four short paragraphs of at most four sentences each. Move further implementation details to the relevant appendix tasks. The diagram alone is enough when no context is needed.
 
-For a nontrivial design, compare two viable approaches with proposed signatures or types, boundaries, state ownership, one operation path and the knowledge each caller needs. Recommend one and explain the trade-offs.
-
-Identify where external input is validated and converted to typed values, where errors are handled, and how pure rules are separated from thin I/O. Avoid repeated validation inside a trusted domain and keep framework types outside it.
+Link consequential choices to the collapsed Technical Decisions appendix.
 
 For a trivial change, write only `N/A - <reason>`.
 
+### Interfaces & Boundaries
+
+Describe the chosen contracts, signatures or types, state ownership, operation path and the knowledge each caller needs. If a Mermaid diagram clarifies these relationships, place one first.
+
+Identify where external input is validated and converted to typed values, where errors are handled, and how pure rules are separated from thin I/O. Avoid repeated validation inside a trusted domain and keep framework types outside it.
+
+When no interface or boundary changes apply, write only `N/A - <reason>`.
+
 ### General Flow
 
-Lead with a visible Mermaid diagram showing the steps and branches of the execution flow, with a compact visible legend for any custom markers used. Use at most four short paragraphs of at most four sentences each for exceptions or limits the diagram cannot convey. Move further implementation details to the relevant appendix tasks. The diagram alone is enough when no context is needed.
+Lead with one visible Mermaid diagram showing the steps and branches of the execution flow, with a compact visible legend for any custom markers used. Use the TO-BE word and paragraph limits for exceptions or limits the diagram cannot convey. Move further implementation details to the relevant appendix tasks. The diagram alone is enough when no context is needed.
 
 For a trivial or no-flow change, write only `N/A - <reason>`.
 
@@ -170,8 +176,10 @@ Every entry holds a title, a collapsed scenario, an Automated tests tree and a P
 <details>
 <summary><strong>DECISION:</strong></summary>
 
+- **Context:**
 - **DECISION:** __Chose__ , __because__
-  - __Discarded__ :
+  - __Discarded__ : <actual alternative and trade-offs, or reason no other option is feasible>
+- **Consequences:**
 
 </details>
 
@@ -180,7 +188,10 @@ Every entry holds a title, a collapsed scenario, an Automated tests tree and a P
 <details>
 <summary><strong>DECISION (Task N):</strong></summary>
 
+- **Context:**
 - **DECISION (Task N):** __Chose__ , __because__
+  - __Discarded__ : <actual alternative and trade-offs, or reason no other option is feasible>
   - __Supersedes__ __because__
+- **Consequences:**
 
 </details>

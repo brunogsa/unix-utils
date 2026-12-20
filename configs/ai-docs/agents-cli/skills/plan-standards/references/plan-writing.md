@@ -72,7 +72,9 @@ Every section keeps its heading even when it doesn't apply - write `N/A - <reaso
 
 - AS-IS: when there is genuinely no prior affected system.
 
-- Architecture & Interfaces: for a trivial change.
+- Architecture: for a trivial change.
+
+- Interfaces & Boundaries: when there are no relevant interface or boundary changes.
 
 - General Flow: for a trivial or no-flow change.
 
@@ -92,7 +94,7 @@ Write the plan the way a human technical writer would: one story, facts first, t
   - List what already exists, the constraints, and the contracts the change must honor.
   - Give each fact its `file:line` or doc URL as evidence.
 
-- **TO-BE** contains **Architecture & Interfaces** followed by **General Flow**. Architecture & Interfaces shows what we change and how the pieces relate, including their contracts.
+- **TO-BE** contains **Architecture**, **Interfaces & Boundaries**, then **General Flow**. Architecture shows the chosen pieces and their relationships. Interfaces & Boundaries describes their contracts and ownership.
 
 - **General Flow** shows the steps and branches when someone runs it.
 
@@ -119,17 +121,19 @@ Name the proof artifact a reviewer opens, such as a test path, evidence section 
 
 ## Diagram conventions
 
-Follow `mermaid-diagrams`. Lead AS-IS, Architecture & Interfaces and General Flow each with a Mermaid diagram.
+Follow `mermaid-diagrams`. Lead AS-IS, Architecture and General Flow each with one main Mermaid diagram. Interfaces & Boundaries may have one optional diagram, placed first if used. A standalone `N/A - <reason>` replaces the entire section when it does not apply.
 
 - **AS-IS**: map the affected systems, existing interfaces and dependencies.
 
-- **Architecture & Interfaces**: simple flowchart or C4L1 diagram showing proposed pieces and their relationships.
+- **Architecture**: simple flowchart or C4L1 diagram showing proposed pieces and their relationships.
+
+- **Interfaces & Boundaries**: show the chosen contracts, types, state owners and trust boundaries, using a diagram only if it clarifies the relationships.
 
 - **General Flow**: sequence diagram or flowchart showing execution start, data carried, module order and branches. Keep it legible without codebase knowledge, with no code.
 
-In all three sections, use prose for context the diagram cannot convey clearly, including evidence, why a choice was made, trade-offs, exceptions, and non-obvious limits or consequences.
+In all four sections, use prose for context the diagram cannot convey clearly, including evidence, exceptions and non-obvious limits or consequences. Link consequential choices to their Technical Decisions entries.
 
-Follow the explanatory section limits in `doc-sections-standards`. AS-IS retains its 256-word limit.
+Follow the explanatory section limits in `doc-sections-standards`. Each of these four sections has an independent maximum of 256 rendered words across all formats combined, including lists, nested lists, tables and code blocks. Exclude Mermaid from this count in TO-BE only. AS-IS retains its 256-word total including diagram content.
 
 Move implementation details beyond these limits to the relevant appendix tasks so readers can assess the design without reading the implementation instructions.
 
@@ -139,11 +143,11 @@ Keep diagrams legible by leaving explanatory prose outside them.
 
 ## Design comparison
 
-For a nontrivial design, let the user evaluate the implementation before coding. In Architecture & Interfaces, sketch two viable alternatives with concrete module boundaries, proposed types and interface signatures.
+Before plan approval, compare at least two genuine viable options for each consequential design choice during the interview, including the chosen option. If only one is feasible, record why. Sketch concrete module boundaries, proposed types and interface signatures.
 
 Judge whether each piece of state has one owner and each operation has one way to be performed. Trace one operation through the modules. Compare how little each caller needs to know to perform it.
 
-Compare trade-offs and recommend an option. Revisit repeated workarounds as evidence of a potentially misplaced boundary. Carry accepted decisions from the design interview and label remaining decisions as open.
+Compare trade-offs and recommend an option. Revisit repeated workarounds as evidence of a potentially misplaced boundary. Record only the options actually considered in the collapsed Technical Decisions appendix, and link the selected design to its decision. Label remaining decisions as open.
 
 For each alternative, trace every raw input to its adapter, validation, type narrowing, error mapping and typed domain interface.
 
@@ -157,7 +161,7 @@ Adapted from [architect](https://github.com/cursor/plugins/blob/main/pstack/skil
 
 Place this section between Files to Create or Modify and Technical Decisions in the appendix. Collapse the checklist under a `Security checklist` summary because the executing agent consults it. Keep the section heading outside the details block.
 
-The five checkbox lines already in the template, plus trust boundaries marked as dashed subgraphs on the Architecture & Interfaces diagram - never a second diagram:
+The five checkbox lines already in the template, plus trust boundaries marked as dashed subgraphs on the Architecture diagram:
 
 ```
 subgraph trust_public["trust: public internet"]

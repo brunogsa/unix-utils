@@ -55,7 +55,7 @@ Invoke [interview-for-decisions](../interview-for-decisions/SKILL.md) with the s
 
 Ask only how questions: architecture, approach and alternatives, risks and their mitigations, and failure modes. Ground every question in the user's own conventions, read from their `AGENTS.md`, skills and code, and never import outside ones.
 
-For consequential design choices, discuss concrete alternatives with the user using the design comparison in [plan-standards](../plan-standards/SKILL.md). Revisit recurring workarounds as evidence that the existing boundaries deserve reconsideration. For large or contested designs, obtain independent competing proposals before comparing them with the user. Record which decisions the user accepts and which remain open.
+For consequential design choices, apply the design comparison in [plan-standards](../plan-standards/SKILL.md) during the interview before approval. Compare at least two genuinely viable options, including the chosen one, or record why only one is feasible. Revisit recurring workarounds as evidence that the existing boundaries deserve reconsideration. For large or contested designs, obtain independent competing proposals before comparing them with the user. Record the context, actual options and trade-offs, accepted choice, rationale and consequences in the brief for the Technical Decisions appendix. Record which decisions remain open.
 
 The WHAT this skill asks for is the delivery criteria: what the system must do for the approach to count as delivered, each written as a plan DTAC (`### DTAC-n`). In a plan-only run with no spec, also ask for the user criteria (UTACs), since no `brainstorm-why` asked for them.
 

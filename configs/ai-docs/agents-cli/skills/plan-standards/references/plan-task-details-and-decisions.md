@@ -33,3 +33,5 @@ At that point, insert the divider line already present in the template and switc
 Each decision is its own collapsed `<details>`, with the summary carrying a one-line gist of the choice.
 
 `__Chose__`: approach taken. `__because__`: the reason. `__Discarded__`: the alternative plus why it lost. `__Supersedes__`: first ~60 chars of the prior entry replaced.
+
+For Technical Decisions, keep each entry within 256 rendered words across all formats. Record the context, options actually considered and their trade-offs, the choice and its rationale, and its consequences. Include the chosen option among the options compared. When only one option is feasible, record the reason. Link to the entry from the chosen design in TO-BE.
