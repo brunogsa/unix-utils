@@ -576,8 +576,12 @@ class TestStrykerInWorkspaceWithJestAndVitest:
 
 # Stand in for the repo's installed jest and vitest: each logs
 # its real cwd and arguments; jest lists the spec in
-# JEST_LISTING_FILE, vitest prints VITEST_LISTING_FILE, a
-# jest-compatible JSON report.
+# JEST_LISTING_FILE. Vitest copies VITEST_LISTING_FILE, a
+# jest-compatible JSON report, only to the path its
+# --outputFile names and prints non-JSON progress to stdout,
+# because vitest 5 writes no JSON report to stdout
+# (https://vitest.dev/guide/migration) while --outputFile
+# writes it on vitest 3, 4 and 5 (https://vitest.dev/guide/cli).
 JEST_STUB_FOR_VITEST_TREE = """#!/bin/sh
 { pwd -P; printf '%s\\t' "$@"; echo; } >> "$JEST_CALLS_LOG"
 cat "$JEST_LISTING_FILE"
@@ -585,7 +589,19 @@ cat "$JEST_LISTING_FILE"
 
 VITEST_LISTING_STUB = """#!/bin/sh
 { pwd -P; printf '%s\\t' "$@"; echo; } >> "$VITEST_CALLS_LOG"
-cat "$VITEST_LISTING_FILE"
+output_file=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --outputFile=*) output_file="${1#--outputFile=}" ;;
+    --outputFile) if [ $# -gt 1 ]; then shift; output_file="$1"; fi ;;
+  esac
+  shift
+done
+echo " RUN  v5.1.2 $(pwd -P)"
+if [ -n "$output_file" ]; then
+  cat "$VITEST_LISTING_FILE" > "$output_file"
+fi
+exit 0
 """
 
 
