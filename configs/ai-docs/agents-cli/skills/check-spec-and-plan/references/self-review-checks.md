@@ -89,9 +89,11 @@ The runner calls `get-authoring-template.py` for each canonical template. Extra 
 
 For plans, `## AS-IS`, `### Architecture & Interfaces` and `### General Flow` must open with a visible Mermaid diagram or contain only `N/A - <reason>`.
 
-Use plan-standards for diagram content and when the exception applies.
+For specs, `## Context Diagram` must open with a visible Mermaid diagram or contain only `N/A - <reason>`.
 
-The plan editor fixes diagram placement and omissions. `check-mermaid-renders.py` verifies rendering.
+Use the applicable spec-standards or plan-standards for diagram content and when the exception applies.
+
+The spec or plan editor fixes diagram placement and omissions in its document. `check-mermaid-renders.py` verifies rendering. The mermaid fixer repairs render failures.
 
 ## Every test has a task
 

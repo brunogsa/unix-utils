@@ -72,7 +72,7 @@ A toggled-off check or pass is omitted; self-review's output states what was ski
 ### Iteration rounds and drift (conditional - load only when they fire)
 
 - **Formal-check recovery loop** - on a blocking failure, fix the issue, then re-run only the check that failed.
-  - Route missing or misplaced leading diagrams reported by `check-sections.py` to the plan editor; route render failures to the mermaid fixer.
+  - Route missing or misplaced leading diagrams reported by `check-sections.py` to the spec or plan editor for its document. Route render failures to the mermaid fixer.
   - Never re-run the whole block from the top; the others already passed over text the fix didn't touch.
   - Send every failure of one run to the editor in one dispatch, and stop at the caller's round cap with the remaining failures reported, per the Review loops rules in [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md).
 
