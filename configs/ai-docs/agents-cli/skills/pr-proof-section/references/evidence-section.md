@@ -20,8 +20,8 @@ Use the PR merge base and the full snapshot SHA to classify tests.
 
 - Stamp every item or a group of items at the same commit. Never infer an
   execution SHA from the inspected head or advance a stamp after a push.
-  Record missing execution as a gap. Use `Nível real não aferido` for an
-  unsupported claim and `Commit: desconhecido` when no execution SHA can be traced.
+  Record missing execution as a gap. Put unsupported manual claims with no
+  traceable execution SHA in `Lacunas de verificação`.
 
 - Preserve dated, redacted manual artifacts, their scenario anchors in authored bodies, and the existing staleness and RED/GREEN rules. Organize manual runs by flow, riskiest first, and then in execution order.
 
@@ -37,8 +37,7 @@ Use the PR merge base and the full snapshot SHA to classify tests.
 
 Use exactly the following order and labels. Use `- Nenhum.` for empty
 categories. Stamp a test file group or its individual entries, using
-`Commit: \`<40-character SHA>\`` or `Commit: desconhecido`. Each entry carries
-`Nível real <N>/7` or `Nível real não aferido`.
+`Commit: \`<40-character SHA>\``. Each entry carries `Nível N`.
 
 ```markdown
 ## Evidências
@@ -54,7 +53,7 @@ categories. Stamp a test file group or its individual entries, using
 
 Commit: `0123456789abcdef0123456789abcdef01234567`
 
-- `rejects an expired quote` (Nível real 2/7, encontrado no código)
+- `rejects an expired quote` (Nível 2, encontrado no código)
 
 #### Novos ou alterados
 
@@ -70,11 +69,11 @@ Commit: `0123456789abcdef0123456789abcdef01234567`
 
 #### Antes do merge
 
-- Recusa pelo provedor · Nível real 2/7 (inspeção de código) / Nível planejado 6/7 / Nível exigido 6/7 · Enviar a cotação vencida ao provedor em QA.
+- Recusa pelo provedor · Nível 2 (inspeção de código) / Nível 6 (execução em QA) · Enviar a cotação vencida ao provedor em QA.
 
 ### Nível de risco
 
-**Recusa pelo provedor** Nível real 2/7 (inspeção de código) / Nível planejado 6/7 / Nível exigido 6/7 (Backend e integrações)
+**Categoria de entrega** Backend e integrações · Nível 2 (inspeção de código) / Nível 6 (execução com o provedor real)
 
 **Falta para o nível exigido** Falta executar o fluxo com o provedor real.
 
@@ -95,25 +94,26 @@ Uma resposta fora do prazo pode atrasar a finalização da compra. Reverter a ve
 </details>
 ```
 
-- Give each proof item one line. Use `Nível real <N>/7 (<evidência>) / Nível planejado <M>/7 / Nível exigido <R>/7 (<categoria>)` even when the target is met. Omit the planned level when unavailable.
+- Give each catalog target one line. Use `Nível <alcançado> (<evidência>) / Nível <exigido> (<verificação>)` even when the target is met.
 
-- Use `Nível real não aferido` in place of the achieved level when the receipts cannot establish it.
+- Use `Nível não aferido` in place of the achieved level when the receipts cannot establish it.
 
 - Explain applicable levels in PT-BR using the [proof scale](../../proof-standards/SKILL.md).
 
-- For a required shortfall or unassessed actual level, put `**Falta para o nível exigido** <lacuna específica>` directly below that item. Translate the proof-review `NOT PROVEN` finding and keep its severity. Explain a planned shortfall even when the required level is met. Keep `PENDING AFTER DEPLOY` as `Pendente após o deploy` with its owner and timing.
+- For a shortfall or no assigned level, put `**Falta para o nível exigido** <lacuna específica>` in its own paragraph directly below that category.
 
 - Show only populated gap subsections, in before-merge then after-deploy order. Use `- Nenhum.` directly below the heading if both are empty.
 
 - In before-merge gaps, name the claim, give its evidence levels, and say what observation closes the gap. Use prose for source and tooling issues with no agreed level.
 
+- When a plan exists, explain each planned shortfall in prose in the relevant verification gap, even when the required level is met. Preserve proof-review's finding severity in the verdict.
+
 - In after-deploy gaps, use `- <item> · <níveis> · Responsável: <pessoa ou função> · Quando: <momento>`. Omit `<níveis>` for an action with no proof target.
 
 - In the manual block each claim is a stamped bullet. Each captured run
   is a nested collapsed `Scenario N - <fluxo>: <verificação>` with its
-  anchor when linked from the body. Put `Commit: \`<sha>\` · Nível real <N>/7` on
-  its own line inside the block before the artifact. Use `Commit: desconhecido`
-  and `Nível real não aferido` when appropriate. Checker-output blocks
+  anchor when linked from the body. Put `Commit: \`<sha>\` · Nível N` on
+  its own line inside the block before the artifact. Checker-output blocks
   use the same stamp and level.
 
 - Use the stored tier and explain likelihood, impact, recovery and the
