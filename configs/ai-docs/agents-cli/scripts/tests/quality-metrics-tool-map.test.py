@@ -9,6 +9,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_support import GIT_ENV, SCRIPTS_DIR, commit_all, head_of, make_repo
+from python_cli import run_python_cli
 
 sys.path.insert(0, str(SCRIPTS_DIR))
 
@@ -27,11 +28,16 @@ JSCPD_CONFIG = '{"threshold": 5}\n'
 ESLINT_CONFIG = "module.exports = [];\n"
 
 
-def detect(repo, map_dir, base_sha):
-    result = subprocess.run(
-        [sys.executable, str(DETECT_SCRIPT), "--repo", str(repo), "--base", base_sha,
-         "--session-id", SESSION_ID, "--map-dir", str(map_dir)],
-        cwd=repo, env=GIT_ENV, capture_output=True, text=True,
+def run_detector_process(script, *args, cwd, env):
+    return subprocess.run(
+        [sys.executable, str(script), *args], cwd=cwd, env=env, capture_output=True, text=True,
+    )
+
+
+def detect(repo, map_dir, base_sha, *, runner=run_detector_process):
+    result = runner(
+        DETECT_SCRIPT, "--repo", str(repo), "--base", base_sha,
+        "--session-id", SESSION_ID, "--map-dir", str(map_dir), cwd=repo, env=GIT_ENV,
     )
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)
@@ -74,7 +80,7 @@ def test_should_leave_out_a_tool_whose_config_exists_only_on_the_branch_not_at_t
     (repo / "jest.config.js").write_text(JEST_CONFIG)
     commit_all(repo, "branch adds a jest config")
 
-    entry = detect(repo, tmp_path, base_sha)
+    entry = detect(repo, tmp_path, base_sha, runner=run_python_cli)
 
     assert tool_names(entry) == ["jscpd"]
 
@@ -82,7 +88,7 @@ def test_should_leave_out_a_tool_whose_config_exists_only_on_the_branch_not_at_t
 def test_should_list_jest_for_a_monorepo_whose_base_ref_keeps_its_jest_config_only_in_a_workspace_folder(tmp_path):
     repo = make_repo(tmp_path, {"core/jest.config.js": JEST_CONFIG, "core/src/index.js": "module.exports = 1;\n"})
 
-    entry = detect(repo, tmp_path, head_of(repo))
+    entry = detect(repo, tmp_path, head_of(repo), runner=run_python_cli)
 
     assert entry["tools"] == [
         {"tool": "jest", "metric": "coverage", "languages": ["js", "ts"]}
@@ -92,7 +98,7 @@ def test_should_list_jest_for_a_monorepo_whose_base_ref_keeps_its_jest_config_on
 def test_should_list_jest_once_when_the_base_ref_has_both_a_root_and_workspace_jest_configs(tmp_path):
     repo = make_repo(tmp_path, {"packages/api/jest.config.ts": JEST_CONFIG, "jest.config.js": JEST_CONFIG})
 
-    entry = detect(repo, tmp_path, head_of(repo))
+    entry = detect(repo, tmp_path, head_of(repo), runner=run_python_cli)
 
     assert tool_names(entry) == ["jest"]
     assert len(entry["tools"]) == 1
@@ -105,7 +111,7 @@ def test_should_leave_out_jest_whose_workspace_config_exists_only_on_the_branch_
     (repo / "core" / "jest.config.js").write_text(JEST_CONFIG)
     commit_all(repo, "branch adds a workspace jest config")
 
-    entry = detect(repo, tmp_path, base_sha)
+    entry = detect(repo, tmp_path, base_sha, runner=run_python_cli)
 
     assert tool_names(entry) == ["jscpd"]
 
@@ -113,7 +119,7 @@ def test_should_leave_out_jest_whose_workspace_config_exists_only_on_the_branch_
 def test_should_ignore_a_jest_config_that_sits_only_inside_node_modules(tmp_path):
     repo = make_repo(tmp_path, {"node_modules/some-package/jest.config.js": JEST_CONFIG})
 
-    entry = detect(repo, tmp_path, head_of(repo))
+    entry = detect(repo, tmp_path, head_of(repo), runner=run_python_cli)
 
     assert entry["tools"] == []
 
@@ -121,7 +127,7 @@ def test_should_ignore_a_jest_config_that_sits_only_inside_node_modules(tmp_path
 def test_should_not_list_a_non_jest_tool_whose_config_sits_only_in_a_subfolder(tmp_path):
     repo = make_repo(tmp_path, {"core/.jscpd.json": JSCPD_CONFIG, "core/.coveragerc": "[run]\n"})
 
-    entry = detect(repo, tmp_path, head_of(repo))
+    entry = detect(repo, tmp_path, head_of(repo), runner=run_python_cli)
 
     assert entry["tools"] == []
 
@@ -129,7 +135,7 @@ def test_should_not_list_a_non_jest_tool_whose_config_sits_only_in_a_subfolder(t
 def test_should_list_no_tool_for_a_repo_whose_base_ref_has_only_an_eslint_config(tmp_path):
     repo = make_repo(tmp_path, {"eslint.config.js": ESLINT_CONFIG})
 
-    entry = detect(repo, tmp_path, head_of(repo))
+    entry = detect(repo, tmp_path, head_of(repo), runner=run_python_cli)
 
     assert entry["tools"] == []
 
