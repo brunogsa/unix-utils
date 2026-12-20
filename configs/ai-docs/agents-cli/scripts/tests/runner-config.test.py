@@ -357,6 +357,58 @@ class TestAssertionIntrospection(unittest.TestCase):
                 msg=f"bare AssertionError, no rewritten operands:\n{result.stdout}")
 
 
+class TestExplicitSuiteSelection(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.checkout = Path(tmp.name) / "checkout"
+        prepare_worker_probe(self.checkout)
+        agents_dir = Path("configs/ai-docs/agents-cli")
+        nested_conftest = REPO_ROOT / agents_dir / "conftest.py"
+        (self.checkout / agents_dir / "conftest.py").write_text(nested_conftest.read_text())
+        self.suites = agents_dir / "selection_cases"
+        suite_dir = self.checkout / self.suites
+        suite_dir.mkdir()
+        (suite_dir / "first.test.py").write_text(FIXTURE_PY_BODY)
+        (suite_dir / "second.test.py").write_text(FIXTURE_PY_BODY)
+
+    def test_should_collect_distinct_suites_in_the_requested_order(self):
+        first = self.suites / "first.test.py"
+        second = self.suites / "second.test.py"
+
+        result = run_fixture_pytest(
+            self.checkout, "-n", "0", "--collect-only", str(second), str(first))
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        collected = [line for line in result.stdout.splitlines() if line.startswith(f"{self.suites}/")]
+        self.assertEqual(collected, [f"{second}::test_fixture_passes", f"{first}::test_fixture_passes"])
+
+    def test_should_repeat_a_suite_in_order_when_asked_to_keep_duplicates(self):
+        first = self.suites / "first.test.py"
+        second = self.suites / "second.test.py"
+
+        result = run_fixture_pytest(
+            self.checkout, "-n", "0", "--collect-only", "--keep-duplicates", str(second), str(first), str(second))
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        collected = [line for line in result.stdout.splitlines() if line.startswith(f"{self.suites}/")]
+        self.assertEqual(collected, [
+            f"{second}::test_fixture_passes",
+            f"{first}::test_fixture_passes",
+            f"{second}::test_fixture_passes",
+        ])
+
+    def test_should_fail_collection_when_an_explicit_suite_cannot_be_imported(self):
+        broken = self.suites / "broken.test.py"
+        (self.checkout / broken).write_text("raise RuntimeError('broken suite import')\n")
+
+        result = run_fixture_pytest(
+            self.checkout, "-n", "0", "--collect-only", str(self.suites / "first.test.py"), str(broken))
+
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("RuntimeError: broken suite import", result.stdout)
+
+
 class TestRunnerConfigCorner(unittest.TestCase):
     def test_should_raise_no_module_import_error_for_a_hyphenated_test_stem_under_importlib_import_mode(self):
         with tempfile.TemporaryDirectory() as tmp:
