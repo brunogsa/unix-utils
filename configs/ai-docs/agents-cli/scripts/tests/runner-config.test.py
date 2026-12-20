@@ -85,7 +85,7 @@ def prepare_worker_probe(checkout):
     )
 
 
-def worker_probe_command(checkout, home, cores, *args, away=None, hold=False):
+def worker_probe_command(home, cores, *args, away=None, hold=False):
     env = {**os.environ, "HOME": str(home), "XDG_CACHE_HOME": str(home / "cache"),
            "XDG_STATE_HOME": str(home / "state"), "PYTEST_XDIST_AUTO_NUM_WORKERS": str(cores)}
     for name in ("PYTEST_ADDOPTS", "UNIX_UTILS_AWAY", "HOLD_WORKERS",
@@ -103,19 +103,20 @@ def worker_probe_command(checkout, home, cores, *args, away=None, hold=False):
         "import pytest; sys.exit(pytest.main(sys.argv[2:]))",
         str(cores), "-p", "worker_probe", "-q", "-s", *args,
     ]
-    return command, dict(cwd=checkout, env=env, text=True)
+    return command, env
 
 
 def run_worker_probe(checkout, home, cores, *args, away=None):
-    command, kwargs = worker_probe_command(checkout, home, cores, *args, away=away)
-    return subprocess.run(command, capture_output=True, timeout=15, **kwargs)
+    command, env = worker_probe_command(home, cores, *args, away=away)
+    return subprocess.run(command, capture_output=True, timeout=15,
+                          cwd=checkout, env=env, text=True)
 
 
 @contextmanager
 def hold_worker_probe(checkout, home, cores, *args):
-    command, kwargs = worker_probe_command(checkout, home, cores, *args, hold=True)
+    command, env = worker_probe_command(home, cores, *args, hold=True)
     with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                          stderr=subprocess.STDOUT, **kwargs) as holder:
+                          stderr=subprocess.STDOUT, cwd=checkout, env=env, text=True) as holder:
         try:
             deadline = time.monotonic() + 10
             ready = checkout / "workers-ready"
@@ -245,9 +246,9 @@ class TestRunnerConfigHappy(unittest.TestCase):
             try:
                 with hold_worker_probe(first, home, 1) as allocated:
                     self.assertEqual(allocated, "1")
-                    command, kwargs = worker_probe_command(second, home, 1)
+                    command, env = worker_probe_command(home, 1)
                     waiter = subprocess.Popen(command, stdout=subprocess.PIPE,
-                                              stderr=subprocess.STDOUT, **kwargs)
+                                              stderr=subprocess.STDOUT, cwd=second, env=env, text=True)
                     deadline = time.monotonic() + 10
                     while not (second / "probe-started").exists() and waiter.poll() is None and time.monotonic() < deadline:
                         time.sleep(0.02)
