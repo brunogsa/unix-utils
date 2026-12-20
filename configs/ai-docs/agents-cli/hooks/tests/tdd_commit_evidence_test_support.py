@@ -8,6 +8,7 @@ import subprocess
 import sys
 from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime, timedelta, timezone
+from functools import cache
 from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
@@ -200,7 +201,10 @@ def run_hook_in_process(stdin_text):
         for name in tuple(sys.modules):
             if name.startswith("_tdd_commit_evidence_"):
                 del sys.modules[name]
-        status = load_hook_module().main()
+        hook = load_hook_module()
+        check_installed_file = cache(hook.capture_calls.is_committed_unchanged)
+        with patch.object(hook.capture_calls, "is_committed_unchanged", check_installed_file):
+            status = hook.main()
     return subprocess.CompletedProcess([str(HOOK)], status, stdout.getvalue(), stderr.getvalue())
 
 
@@ -221,7 +225,8 @@ def git_repo(tmp_path):
 
 def init_repo(repo):
     repo.mkdir()
-    git(repo, "init", "-q")
+    git(repo, "init", "-q", "--template=")
+    (repo / ".git" / "hooks").mkdir()
 
 
 def deny_reason(result):
@@ -343,7 +348,8 @@ def husky_repo(tmp_path, extra_hooks=()):
 
 def commit_all(repo, message):
     git(repo, "add", ".")
-    git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", message)
+    git(repo, "-c", "maintenance.auto=false", "-c", "user.name=Test", "-c", "user.email=test@example.com",
+        "commit", "-qm", message)
 
 
 def frontmatter_pretooluse_command(agent_file=AGENT_FILE):
@@ -384,9 +390,10 @@ def committed_capture_install(root):
     stamp_source.parent.mkdir(parents=True)
     script.write_text("print('appended the entry')\n", encoding="utf-8")
     stamp_source.write_text(STAMP_LIB_PATH.read_text(encoding="utf-8"), encoding="utf-8")
-    git(root, "init", "-q")
+    git(root, "init", "-q", "--template=")
     git(root, "add", "scripts", "hooks")
-    git(root, "-c", "user.name=t", "-c", "user.email=t@t.t", "commit", "-qm", "add the capture install")
+    git(root, "-c", "maintenance.auto=false", "-c", "user.name=t", "-c", "user.email=t@t.t",
+        "commit", "-qm", "add the capture install")
     return script, stamp_source
 
 
