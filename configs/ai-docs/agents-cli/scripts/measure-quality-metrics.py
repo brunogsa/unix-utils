@@ -59,7 +59,8 @@ from quality_metrics.measuring import (
     require_clean_working_tree,
     resolved_since,
 )
-from quality_metrics.mutation_run import BUDGET_SECONDS, DEFAULT_BUDGET_SECONDS, run_mutation
+from quality_metrics.mutation_run import run_mutation
+from quality_metrics.mutation_policy import candidate_ranges, gate_policy, pinned_refs
 from quality_metrics.mutation_budget import is_budget_skip
 from quality_metrics.repo_paths import repo_relative
 from quality_metrics.sourcing import lazy_tool_map_for
@@ -91,6 +92,9 @@ def main(arguments):
     options = _parse_arguments(arguments)
     try:
         _anchor_at_repo_root(options)
+        if options.diff:
+            options.pinned_refs = pinned_refs(range_ends(options.diff))
+            options.diff = f"{options.pinned_refs['base']}...{options.pinned_refs['head']}"
         head_ref = range_ends(options.diff)[1] if options.diff else None
         checkout = (
             nullcontext(Path.cwd()) if options.source_only and not options.diff
@@ -129,6 +133,12 @@ def _measure(options, head_ref, user_checkout):
     mode = _mode_for(options)
     touched_by_file = _targets_from(options)
     changed_files = _changed_files_by_language(declaration, touched_by_file)
+    report_inputs, skip_reason, deadline = _mutation_inputs(options, user_checkout, declaration,
+                                                           touched_by_file, changed_files)
+    if options.mutation_candidates:
+        print(json.dumps(report_inputs))
+        return EXIT_CLEAN
+    should_mutate = deadline is not None and skip_reason is None
     refs = dependencies.RefRange(judged_against, head_ref)
     if options.source_only:
         setup = _source_only_setup(options, declaration, refs, changed_files)
@@ -138,8 +148,9 @@ def _measure(options, head_ref, user_checkout):
     try:
         measurements, unclaimed = measure_files(setup, touched_by_file, head_ref)
         mutated = (
-            run_mutation(setup, touched_by_file, changed_files, options.mutation_budget)
-            if options.mutation else None
+            run_mutation(setup, touched_by_file, changed_files, report_inputs["budget_seconds"],
+                         order=tuple(row["file"] for row in report_inputs["ranking"]), deadline=deadline)
+            if should_mutate else None
         )
     finally:
         if setup.static_run:
@@ -158,9 +169,24 @@ def _measure(options, head_ref, user_checkout):
         "unclaimed_files": unclaimed,
     }
     if options.source_only:
-        found.update(_omitted_metrics_of_source_only(setup, measurements, options.mutation))
+        found.update(_omitted_metrics_of_source_only(setup, measurements, should_mutate))
+    if report_inputs is not None:
+        found["report_inputs"] = report_inputs
+    if options.mutation and skip_reason:
+        found["mutation_skip_reason"] = skip_reason
     delta = branch_debt_delta(judged_against, head_ref or "HEAD", declaration)
     return _print_report(measurements, found, setup.coverage_run, delta)
+
+
+def _mutation_inputs(options, user_checkout, declaration, touched_by_file, changed_files):
+    if not options.diff:
+        return None, None, None
+    refs = options.pinned_refs
+    candidates = (candidate_ranges(declaration, touched_by_file, changed_files)
+                  if options.mutation or options.mutation_candidates else [])
+    if options.mutation_candidates:
+        return {**refs, "candidates": candidates}, None, None
+    return gate_policy(options, user_checkout, refs, candidates)
 
 
 def _omitted_metrics_of_source_only(setup, measurements, is_mutated):
@@ -301,15 +327,14 @@ def _parse_arguments(arguments):
                              "the committed range changes, and list the over-limit "
                              "functions it removes as resolved")
     parser.add_argument("--mutation", action="store_true",
-                        help="with --diff, also mutate the changed lines of each file whose "
+                        help="with --diff and a trusted gate decision, mutate changed lines in ranked files whose "
                              "estimate (test time x mutant count) fits the mutation budget, "
                              "and report the survivors; report budget-excluded files as skipped")
     parser.add_argument("--mutation-budget", type=float, metavar="SECONDS",
-                        help=f"with --mutation, the seconds the estimates must fit "
-                             f"(default {DEFAULT_BUDGET_SECONDS or 'disabled'}; configured {BUDGET_SECONDS:g})")
-    parser.add_argument("--gate-decision", metavar="FILE")
-    parser.add_argument("--mutation-ranking", metavar="FILE")
-    parser.add_argument("--mutation-candidates", action="store_true")
+                        help="lower the gate's mutation budget (Medium 240 seconds, High 480 seconds)")
+    parser.add_argument("--gate-decision", metavar="FILE", help="private gate decision for the reviewed commits")
+    parser.add_argument("--mutation-ranking", metavar="FILE", help="private JSON file with ordered paths and reasons")
+    parser.add_argument("--mutation-candidates", action="store_true", help="list eligible files and ranges without running tools")
     parser.add_argument("--source-only", action="store_true",
                         help="measure every declared metric but mutation, unless --mutation is given, "
                              "from the head ref, without the repo's test or coverage run; "
@@ -327,18 +352,24 @@ def _parse_arguments(arguments):
     options = parser.parse_args(arguments)
     if options.diff and (options.files or options.per_unit):
         parser.error("--diff cannot be combined with --files or --per-unit")
-    if options.mutation and not options.diff:
-        parser.error("--mutation requires --diff")
-    if options.mutation_budget is not None and not options.mutation:
-        parser.error("--mutation-budget requires --mutation")
-    if options.mutation_budget is None:
-        options.mutation_budget = DEFAULT_BUDGET_SECONDS
+    _validate_mutation_options(parser, options)
     if options.source_only and options.session_id:
         parser.error("--source-only cannot be combined with --session-id")
     if options.diff and "..." not in options.diff:
         parser.error("--diff takes a range written BASE...HEAD")
     _validate_imported_lcov(parser, options)
     return options
+
+
+def _validate_mutation_options(parser, options):
+    if options.mutation and not options.diff:
+        parser.error("--mutation requires --diff")
+    if any((options.mutation_candidates, options.gate_decision, options.mutation_ranking)) and not options.diff:
+        parser.error("mutation and gate options require --diff")
+    if options.mutation_ranking and not options.gate_decision:
+        parser.error("--mutation-ranking requires --gate-decision")
+    if options.mutation_budget is not None and not options.mutation:
+        parser.error("--mutation-budget requires --mutation")
 
 
 def _validate_imported_lcov(parser, options):
