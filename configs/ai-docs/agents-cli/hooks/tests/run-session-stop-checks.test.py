@@ -83,11 +83,14 @@ def orchestrate(hooks, tmp_path):
     home = tmp_path / "home"
     home.mkdir()
     run_subprocess = subprocess.run
-    stub_commands = {(sys.executable, str(hooks / name)) for name in [*STUB_GATES, "post-tmux-attention-notification.py"]}
+    in_process_commands = {
+        (sys.executable, str(hooks / name))
+        for name in [*STUB_GATES, IMPLEMENT_GATE.name, "post-tmux-attention-notification.py"]
+    }
 
-    def run_stub_subprocess(command, **options):
+    def run_child_command(command, **options):
         expected = {"input": options.get("input"), "stdout": options.get("stdout"), "stderr": subprocess.DEVNULL, "check": False}
-        if tuple(command[:2]) not in stub_commands or options != expected or options["stdout"] not in (None, subprocess.PIPE):
+        if tuple(command[:2]) not in in_process_commands or options != expected or options["stdout"] not in (None, subprocess.PIPE):
             return run_subprocess(command, **options)
         result = run_python_cli(Path(command[1]), *command[2:], stdin=options["input"].decode("utf-8"))
         stdout = result.stdout.encode("utf-8")
@@ -107,7 +110,7 @@ def orchestrate(hooks, tmp_path):
                                     cwd=str(tmp_path), env=env)
         else:
             with pytest.MonkeyPatch.context() as patch:
-                patch.setattr(subprocess, "run", run_stub_subprocess)
+                patch.setattr(subprocess, "run", run_child_command)
                 result = run_with_fresh_package("lib", script, stdin=stdin, cwd=tmp_path, env=env)
         return Run(result, entry.parent if entry else hooks)
 
