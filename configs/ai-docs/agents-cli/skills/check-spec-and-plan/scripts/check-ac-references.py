@@ -7,7 +7,7 @@ IDs. A legacy acceptance-criterion ID fails anywhere, naming
 the rename-criterion-ids.py command that fixes the file.
 
 Anchors - the places another gate joins on the ID - are exempt:
-  - the spec's `### UTAC-<n>:`, `### DTAC-<n>:` and
+  - the authored `#### UTAC-<n>:`, `#### DTAC-<n>:` and
     `### Retired: UTAC-<n>` headings
   - the plan's `- **UTAC-<n>**` coverage-list headers
   - inside a fence, a trailing

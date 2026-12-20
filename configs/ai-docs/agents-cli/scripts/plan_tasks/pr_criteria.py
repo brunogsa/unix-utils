@@ -1,9 +1,9 @@
 """pr_criteria.py - map a spec's user criteria and a plan's
 delivery criteria to the PRs of a plan.
 
-A user criterion has a spec heading `### UTAC-<n>: <title>`.
+A user criterion has a spec heading `#### UTAC-<n>: <title>`.
 A delivery criterion has a plan heading
-`### DTAC-<n>: <title>`. Each `## PR Breakdown` entry lists
+`#### DTAC-<n>: <title>`. Each `## PR Breakdown` entry lists
 its tasks under **Tasks**:. A PR covers the criteria in
 each task's `**Testable Acceptance criteria**` field in the
 `## Task Breakdown` appendix.
@@ -67,7 +67,7 @@ def read_text(path):
 
 
 def read_spec_titles(spec):
-    """{criterion id: title} for every `### UTAC-<n>: <title>`
+    """{criterion id: title} for every `#### UTAC-<n>: <title>`
     heading outside a fence. A legacy criterion heading fails,
     naming the rename command."""
     text = read_text(spec)
