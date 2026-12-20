@@ -113,8 +113,7 @@ def split_by_budget(tree, changed, deadline, budget, cannot_run_status):
             failed_paths.append(path)
             last_error = error
             continue
-        estimate_seconds = file_estimate.test_seconds * file_estimate.mutants
-        can_fit = estimate_seconds <= baseline_deadline - time.monotonic()
+        estimate_seconds, can_fit = estimate_fits(file_estimate, baseline_deadline - time.monotonic())
         if can_fit:
             reserved_run_seconds += estimate_seconds
             fitting[path] = ranges
@@ -122,6 +121,11 @@ def split_by_budget(tree, changed, deadline, budget, cannot_run_status):
             skipped.extend(_over_budget_records(path, ranges, file_estimate, estimate_seconds))
         estimates.append(_estimate_entry(path, file_estimate, estimate_seconds, budget_seconds, can_fit))
     return BudgetSplit(fitting, records, estimates, failed_paths, last_error, skipped)
+
+
+def estimate_fits(file_estimate, seconds_left):
+    estimate_seconds = file_estimate.test_seconds * file_estimate.mutants
+    return estimate_seconds, estimate_seconds <= seconds_left
 
 
 def _over_budget_records(path, ranges, file_estimate, estimate_seconds):

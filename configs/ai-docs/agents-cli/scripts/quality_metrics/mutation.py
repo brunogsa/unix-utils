@@ -307,6 +307,10 @@ def measure_javascript_mutation(tree, changed, deadline, run_batch=run_stryker_b
       record, and the run gets one ask.
     """
     split = split_by_budget(tree, changed, deadline, budget, CANNOT_RUN_STATUS)
+    return measure_admitted_javascript(tree, changed, deadline, run_batch, split)
+
+
+def measure_admitted_javascript(tree, changed, deadline, run_batch, split):
     survivors, not_run, killed = list(split.records), list(split.skipped), 0
     failed_paths, last_error = list(split.failed_paths), split.last_error
     paths = sorted(split.fitting)

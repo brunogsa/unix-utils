@@ -503,14 +503,7 @@ def measure_python_mutation(tree, changed, deadline, tools=DEFAULT_MUTMUT_TOOLS,
       lines can be shown to fall outside mutable functions.
     """
     tree_path = Path(tree)
-    has_config = _declares_mutmut(tree_path)
-    imported_by_path = {} if has_config else _test_imports(tree_path, changed)
-    candidates = changed if has_config else {path: changed[path] for path in imported_by_path}
-    untested = sorted(changed.keys() - candidates.keys())
-    if has_config:
-        runs = [_MutmutRun(tree_path, candidates, None)]
-    else:
-        runs = _runs_by_import_root(tree_path, candidates, imported_by_path)
+    runs, untested = python_mutation_runs(tree_path, changed)
     survivors, not_run, killed, failed_paths, last_error, estimates = _measure_runs(
         tree_path, runs, deadline, tools, budget,
     )
@@ -521,6 +514,15 @@ def measure_python_mutation(tree, changed, deadline, tools=DEFAULT_MUTMUT_TOOLS,
         "surviving_mutants": survivors, "mutants_not_run": not_run,
         "mutation_summary": summary, "asks": asks, "mutation_estimates": estimates,
     }
+
+
+def python_mutation_runs(tree, changed):
+    if _declares_mutmut(tree):
+        return [_MutmutRun(tree, changed, None)], []
+    imported_by_path = _test_imports(tree, changed)
+    candidates = {path: changed[path] for path in imported_by_path}
+    untested = sorted(changed.keys() - candidates.keys())
+    return _runs_by_import_root(tree, candidates, imported_by_path), untested
 
 
 def _test_imports(tree, changed):
@@ -569,14 +571,23 @@ def _measure_native_run(tree, run, deadline, tools, budget_seconds):
     changed = {path: run.changed[path] for path in files.keys() | errors.keys()}
     if tools.clock() >= deadline:
         return expired_budget_split(changed), _measure_files(tree, replace(run, changed={}), deadline, tools)
-    configured = replace(run, changed={path: run.changed[path] for path in files})
-    with _configured_mutation_run(tree, configured) if files else nullcontext():
-        estimate, locations = native_estimator(run.folder, files, errors, deadline, tools)
+    with _configured_native_estimator(tree, run, files, errors, deadline, tools) as (estimate, locations):
         budget = MutationBudget(budget_seconds, estimate)
         split = split_by_budget(tree, changed, deadline, budget, CANNOT_RUN_STATUS)
-        selected = {path: ranges for path, ranges in split.fitting.items() if any(locations[path].values())}
-        admitted = replace(run, changed=selected, locations=locations)
-        return split, _measure_files(tree, admitted, deadline, tools)
+        return split, _measure_native_files(tree, run, split.fitting, locations, deadline, tools)
+
+
+@contextmanager
+def _configured_native_estimator(tree, run, files, errors, deadline, tools):
+    configured = replace(run, changed={path: run.changed[path] for path in files})
+    with _configured_mutation_run(tree, configured) if files else nullcontext():
+        yield native_estimator(run.folder, files, errors, deadline, tools)
+
+
+def _measure_native_files(tree, run, fitting, locations, deadline, tools):
+    selected = {path: ranges for path, ranges in fitting.items() if any(locations[path].values())}
+    admitted = replace(run, changed=selected, locations=locations)
+    return _measure_files(tree, admitted, deadline, tools)
 
 
 def _native_files(tree, run):
