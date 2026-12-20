@@ -233,36 +233,37 @@ class TestRunnerConfigHappy(unittest.TestCase):
                 self.assertIn("sample-check.test.py::test_fixture_passes", result.stdout)
 
     def test_should_wait_for_a_slot_when_all_workers_are_occupied(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp_path = Path(tmp)
-            first = tmp_path / "first"
-            second = tmp_path / "second"
-            home = tmp_path / "home"
-            home.mkdir()
-            prepare_worker_probe(first)
-            prepare_worker_probe(second)
-            waiter = None
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        tmp_path = Path(tmp.name)
+        first = tmp_path / "first"
+        second = tmp_path / "second"
+        home = tmp_path / "home"
+        home.mkdir()
+        prepare_worker_probe(first)
+        prepare_worker_probe(second)
+        waiter = None
 
-            try:
-                with hold_worker_probe(first, home, 1) as allocated:
-                    self.assertEqual(allocated, "1")
-                    command, env = worker_probe_command(home, 1)
-                    waiter = subprocess.Popen(command, stdout=subprocess.PIPE,
-                                              stderr=subprocess.STDOUT, cwd=second, env=env, text=True)
-                    deadline = time.monotonic() + 10
-                    while not (second / "probe-started").exists() and waiter.poll() is None and time.monotonic() < deadline:
-                        time.sleep(0.02)
-                    self.assertTrue((second / "probe-started").exists())
-                    with self.assertRaises(subprocess.TimeoutExpired):
-                        waiter.wait(timeout=0.5)
+        try:
+            with hold_worker_probe(first, home, 1) as allocated:
+                self.assertEqual(allocated, "1")
+                command, env = worker_probe_command(home, 1)
+                waiter = subprocess.Popen(command, stdout=subprocess.PIPE,
+                                          stderr=subprocess.STDOUT, cwd=second, env=env, text=True)
+                deadline = time.monotonic() + 10
+                while not (second / "probe-started").exists() and waiter.poll() is None and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                self.assertTrue((second / "probe-started").exists())
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    waiter.wait(timeout=0.5)
 
-                stdout, _ = waiter.communicate(timeout=15)
-                self.assertEqual(waiter.returncode, 0, stdout)
-                self.assertIn("workers: 1\n", stdout)
-            finally:
-                if waiter is not None and waiter.poll() is None:
-                    waiter.kill()
-                    waiter.communicate()
+            stdout, _ = waiter.communicate(timeout=15)
+            self.assertEqual(waiter.returncode, 0, stdout)
+            self.assertIn("workers: 1\n", stdout)
+        finally:
+            if waiter is not None and waiter.poll() is None:
+                waiter.kill()
+                waiter.communicate()
 
     def test_should_collect_and_run_a_suffix_named_test_file_under_the_configured_python_files_pattern(self):
         with tempfile.TemporaryDirectory() as tmp:
