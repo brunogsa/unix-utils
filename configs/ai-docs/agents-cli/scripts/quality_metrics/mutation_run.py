@@ -25,7 +25,7 @@ PYTHON_LANGUAGES = ("python",)
 JAVASCRIPT_LANGUAGES = ("js", "ts")
 
 
-def run_mutation(setup, touched_by_file, changed_files, budget_seconds=DEFAULT_BUDGET_SECONDS):
+def run_mutation(setup, touched_by_file, changed_files, budget_seconds=DEFAULT_BUDGET_SECONDS, *, order=None, deadline=None):
     """`{surviving_mutants, mutants_not_run, mutation_summary,
     mutation_estimates, mutation_opted_out}` for the changed
     files whose language declares `mutation`.
