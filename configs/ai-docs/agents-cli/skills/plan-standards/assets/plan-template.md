@@ -24,7 +24,7 @@ Where the code stands today, newcomer's map first, at most 256 words, ranked mos
 ---
 ## Technical Approach & High Level Architecture
 
-Lead with a visible Mermaid diagram of the architecture, followed by what we change and why.
+Lead with a visible Mermaid diagram showing the architecture and relationships. Add prose only for context the diagram cannot convey clearly, such as design rationale or trade-offs. The diagram alone is enough when no context is needed.
 
 For a trivial or no-flow change, write only `N/A - <reason>`.
 
@@ -40,7 +40,7 @@ For a trivial or no-flow change, write only `N/A - <reason>`.
 ---
 ## General Flow
 
-Lead with a visible Mermaid diagram of the execution flow, followed by any needed prose.
+Lead with a visible Mermaid diagram showing the steps and branches of the execution flow. Add prose only for context the diagram cannot convey clearly, such as non-obvious exceptions or limits. The diagram alone is enough when no context is needed.
 
 For a trivial or no-flow change, write only `N/A - <reason>`.
 

@@ -9,7 +9,7 @@ instructions-budget: 1
 
 Accept the objective, feature slug and optional spec. Return the [plan template](assets/plan-template.md), [writing rules](references/plan-writing.md), [task and PR breakdown format](references/plan-tasks-and-appendix.md), and [task details and decisions](references/plan-task-details-and-decisions.md). For a clarify-task request, return the full heading, body, task details and dependent-task links.
 
-The writer or editor owns the checkout document.
+The writer or editor owns the checkout document. Technical Approach and General Flow use diagrams with complementary prose, as described in the writing rules. Readers can follow the design once and use the prose to understand details the diagrams cannot convey clearly.
 
 Use the [design-docs](../design-docs/SKILL.md) living-document conventions for location, language, naming, appendix structure and lifetime.
 

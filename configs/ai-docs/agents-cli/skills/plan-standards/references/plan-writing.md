@@ -88,9 +88,9 @@ Write the plan the way a human technical writer would: one story, facts first, t
   - List what already exists, the constraints, and the contracts the change must honor.
   - Give each fact its `file:line` or doc URL as evidence.
 
-- **Technical Approach & High Level Architecture** says what we change and why, with the diagram of the pieces.
+- **Technical Approach & High Level Architecture** shows what we change and how the pieces relate, with prose for the rationale and other context.
 
-- **General Flow** says what happens, step by step, when someone runs it.
+- **General Flow** shows the steps and branches when someone runs it.
 
 - Each of these parts hands off to the next and cites a fact instead of restating it.
 
@@ -117,8 +117,15 @@ Name the proof artifact a reviewer opens, such as a test path, evidence section 
 
 Follow `mermaid-diagrams`; lead Technical Approach and General Flow each with a diagram - faster to scan than prose.
 
-- **Technical Approach**: flowchart or C4L1 diagram, kept simple; prose only for trade-offs it can't convey.
-- **General Flow**: sequence diagram or flowchart of execution start, data carried, and module order - legible without codebase knowledge, no code.
+- **Technical Approach**: simple flowchart or C4L1 diagram showing the pieces and their relationships.
+
+- **General Flow**: sequence diagram or flowchart showing execution start, data carried, module order and branches. Keep it legible without codebase knowledge, with no code.
+
+In both sections, use prose for context the diagram cannot convey clearly, including why a choice was made, trade-offs, exceptions, and non-obvious limits or consequences.
+
+Omit prose recaps and numbered walkthroughs of information already clear in the diagram. If there is no additional context, the diagram alone is enough.
+
+Keep diagrams legible by leaving explanatory prose outside them.
 
 ## Threat Model
 
