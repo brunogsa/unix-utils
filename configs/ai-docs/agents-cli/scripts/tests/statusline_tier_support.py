@@ -75,63 +75,58 @@ FAKE_CCSTATUSLINE = r"""#!/bin/bash
 payload="$(cat)"
 config_file="$HOME/.config/ccstatusline/settings.json"
 out=""
-while IFS= read -r widget; do
-  type=$(printf '%s' "$widget" | jq -r '.type')
+while IFS= read -r -d '' type && IFS= read -r -d '' marker && IFS= read -r -d '' value; do
   case "$type" in
     custom-command)
-      marker=$(printf '%s' "$widget" | jq -r '.id')
-      cmd=$(printf '%s' "$widget" | jq -r '.commandPath')
+      cmd="$value"
       val=$(printf '%s' "$payload" | eval "$cmd" 2>/dev/null)
       status=$?
       [ "$status" -ne 0 ] && val="[Exit: ${status}]"
       ;;
     custom-text)
-      marker="text"
-      val=$(printf '%s' "$widget" | jq -r '.customText')
+      val="$value"
       ;;
     model)
-      marker="$type"
       val=$(printf '%s' "$payload" | jq -r '.model.display_name // .model // empty')
       ;;
     thinking-effort)
-      marker="$type"
       val=$(printf '%s' "$payload" | jq -r '.effort.level // empty')
       ;;
     context-length)
-      marker="$type"
       val=$(printf '%s' "$payload" | jq -r '.context_window.context_window_size // empty')
       ;;
     context-percentage)
-      marker="$type"
       val=$(printf '%s' "$payload" | jq -r '.context_window.used_percentage // empty')
       ;;
     session-cost)
-      marker="$type"
       val=$(printf '%s' "$payload" | jq -r '.cost.total_cost_usd // empty')
       ;;
     session-usage)
-      marker="$type"
       val=$(printf '%s' "$payload" | jq -r '.rate_limits.five_hour.used_percentage // empty')
       ;;
     reset-timer)
-      marker="$type"
       val=$(printf '%s' "$payload" | jq -r '.rate_limits.five_hour.resets_at // empty')
       ;;
     weekly-usage)
-      marker="$type"
       val=$(printf '%s' "$payload" | jq -r '.rate_limits.seven_day.used_percentage // empty')
       ;;
     weekly-reset-timer)
-      marker="$type"
       val=$(printf '%s' "$payload" | jq -r '.rate_limits.seven_day.resets_at // empty')
       ;;
     *)
-      marker="$type"
       val=""
       ;;
   esac
   [ -n "$val" ] && out="${out}[${marker}:${val}]"
-done < <(jq -c '.lines[][]' "$config_file")
+done < <(jq -j '
+  def field:
+    (if type == "string" then gsub("\u0000"; "") | sub("\n+$"; "") else . end), "\u0000";
+  .lines[][] |
+  if .type == "custom-command" then .type, .id, .commandPath
+  elif .type == "custom-text" then .type, "text", .customText
+  else .type, .type, ""
+  end | field
+' "$config_file")
 printf '%s\n' "$out"
 """
 
