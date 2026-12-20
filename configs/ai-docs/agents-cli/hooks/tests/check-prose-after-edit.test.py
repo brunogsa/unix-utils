@@ -187,6 +187,34 @@ def box(tmp_path):
     shutil.rmtree(home, ignore_errors=True)
 
 
+@pytest.fixture(scope="module")
+def report_box(tmp_path_factory):
+    home = Path(tempfile.mkdtemp(dir=Path.home(), prefix=".prose-hook-test-")).resolve()
+    yield Box(tmp_path_factory.mktemp("reports"), home)
+    shutil.rmtree(home, ignore_errors=True)
+
+
+@pytest.fixture(scope="module")
+def small_report(report_box):
+    repo = report_box.repo()
+    write(repo / "small.md", f"{WALL}\n")
+    return report_box.write(repo / "small.md")
+
+
+@pytest.fixture(scope="module")
+def large_report(report_box):
+    repo = report_box.repo()
+    write_walls(repo / "big.md", 15)
+    return report_box.write(repo / "big.md"), repo
+
+
+@pytest.fixture(scope="module")
+def nested_report(report_box):
+    repo = report_box.repo()
+    write_walls(repo / "subdir" / "big.md", 15)
+    return report_box.write(repo / "subdir" / "big.md")
+
+
 @pytest.fixture
 def slash_tmp():
     directory = Path(tempfile.mkdtemp(dir="/tmp", prefix="prose-hook-skip-"))
@@ -237,10 +265,8 @@ class TestWriteReports:
         assert ran.code == 2
         assert "my-tasklist.md" in ran.out
 
-    def test_should_use_the_counts_regime_over_the_threshold(self, box):
-        repo = box.repo()
-        write_walls(repo / "big.md", 15)
-        ran = box.write(repo / "big.md")
+    def test_should_use_the_counts_regime_over_the_threshold(self, large_report):
+        ran, repo = large_report
         assert ran.code == 2
         assert "15 violations" in ran.out
         assert not has_any_row(ran.out)
@@ -254,10 +280,8 @@ class TestWriteReports:
         assert ran.code == 2
         assert not has_any_row(ran.out)
 
-    def test_should_use_the_line_number_regime_under_the_threshold(self, box):
-        repo = box.repo()
-        write(repo / "small.md", f"{WALL}\n")
-        ran = box.write(repo / "small.md")
+    def test_should_use_the_line_number_regime_under_the_threshold(self, small_report):
+        ran = small_report
         assert ran.code == 2
         assert has_row(ran.out, "L1")
         assert "tools/doc-format/check-density.py" not in ran.out
@@ -424,27 +448,17 @@ class TestTempAndExemptFiles:
 
 
 class TestReportShape:
-    def test_should_carry_the_rule_block_verbatim_in_every_report(self, box):
-        under = box.repo()
-        write(under / "small.md", f"{WALL}\n")
-        over = box.repo()
-        write_walls(over / "big.md", 15)
-        for ran in (box.write(under / "small.md"), box.write(over / "big.md")):
+    def test_should_carry_the_rule_block_verbatim_in_every_report(self, small_report, large_report):
+        for ran in (small_report, large_report[0]):
             for rule in RULE_LINES:
                 assert rule in ran.out
 
-    def test_should_tell_the_model_to_fix_through_write_or_edit_never_through_bash(self, box):
-        under = box.repo()
-        write(under / "small.md", f"{WALL}\n")
-        over = box.repo()
-        write_walls(over / "big.md", 15)
-        assert BASH_ADVICE in box.write(under / "small.md").out
-        assert BASH_ADVICE in box.write(over / "big.md").out
+    def test_should_tell_the_model_to_fix_through_write_or_edit_never_through_bash(self, small_report, large_report):
+        assert BASH_ADVICE in small_report.out
+        assert BASH_ADVICE in large_report[0].out
 
-    def test_should_keep_the_basename_in_the_header_for_a_nested_file(self, box):
-        repo = box.repo()
-        write_walls(repo / "subdir" / "big.md", 15)
-        out = box.write(repo / "subdir" / "big.md").out
+    def test_should_keep_the_basename_in_the_header_for_a_nested_file(self, nested_report):
+        out = nested_report.out
         assert "prose-format: big.md" in out
         assert "subdir/big.md - " not in out
 
@@ -521,10 +535,8 @@ class TestReportShape:
 
 
 class TestPrintedCommands:
-    def test_should_run_the_printed_pointer_command_for_a_nested_file(self, box):
-        repo = box.repo()
-        write_walls(repo / "subdir" / "big.md", 15)
-        ran = box.write(repo / "subdir" / "big.md")
+    def test_should_run_the_printed_pointer_command_for_a_nested_file(self, nested_report):
+        ran = nested_report
         assert ran.code == 2
         command = pointer_line(ran.out)
         assert command is not None

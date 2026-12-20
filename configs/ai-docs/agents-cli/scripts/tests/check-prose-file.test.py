@@ -155,14 +155,17 @@ class TestArguments:
         pytest.param(["a.md", "--candidate"], id="scope-after-file"),
     ]
 
-    @pytest.mark.parametrize("arguments", BAD_ARGUMENTS)
-    def test_should_exit_2_and_print_nothing_to_stdout_on_bad_arguments(self, arguments):
-        result = run_prose(*arguments)
+    @staticmethod
+    @pytest.fixture(scope="class", params=BAD_ARGUMENTS)
+    def bad_argument_result(request):
+        return run_prose(*request.param)
+
+    def test_should_exit_2_and_print_nothing_to_stdout_on_bad_arguments(self, bad_argument_result):
+        result = bad_argument_result
         assert (result.returncode, result.stdout) == (2, "")
 
-    @pytest.mark.parametrize("arguments", BAD_ARGUMENTS)
-    def test_should_print_the_usage_line_to_stderr_on_bad_arguments(self, arguments):
-        result = run_prose(*arguments)
+    def test_should_print_the_usage_line_to_stderr_on_bad_arguments(self, bad_argument_result):
+        result = bad_argument_result
         assert result.stderr.startswith("Usage: check-prose-file.py ")
         assert result.stderr.endswith(f" {USAGE_TAIL}")
         assert len(result.stderr.splitlines()) == 1
@@ -241,25 +244,39 @@ class TestCleanFile:
 
 
 class TestReportUnderTheThreshold:
-    def test_should_print_the_whole_report_to_stderr_for_one_density_violation(self, tmp_path):
-        document = write(tmp_path, "wall.md", WALL + "\n")
-        result = run_prose("--candidate", str(document))
+    @staticmethod
+    @pytest.fixture(scope="class")
+    def single_density(tmp_path_factory):
+        document = write(tmp_path_factory.mktemp("single-density"), "wall.md", WALL + "\n")
+        return run_prose("--candidate", str(document))
+
+    @staticmethod
+    @pytest.fixture(scope="class")
+    def two_density(tmp_path_factory):
+        document = write(tmp_path_factory.mktemp("two-density"), "walls.md", f"{WALL}\n\n{WALL}\n")
+        return run_prose("--candidate", str(document))
+
+    @staticmethod
+    @pytest.fixture(scope="class")
+    def all_labels(tmp_path_factory):
+        document = write(tmp_path_factory.mktemp("all-labels"), "mix.md", ONE_EACH)
+        return run_prose("--candidate", str(document))
+
+    def test_should_print_the_whole_report_to_stderr_for_one_density_violation(self, single_density):
+        result = single_density
         expected = "prose-format: wall.md - 1 violation\n\n  density   L1 600c/120w\n\n" + RULES
         assert result.stderr == expected
 
-    def test_should_leave_stdout_empty_when_it_reports(self, tmp_path):
-        document = write(tmp_path, "wall.md", WALL + "\n")
-        result = run_prose("--candidate", str(document))
+    def test_should_leave_stdout_empty_when_it_reports(self, single_density):
+        result = single_density
         assert (result.stdout, result.stderr.startswith("prose-format: ")) == ("", True)
 
-    def test_should_exit_2_when_it_reports(self, tmp_path):
-        document = write(tmp_path, "wall.md", WALL + "\n")
-        result = run_prose("--candidate", str(document))
+    def test_should_exit_2_when_it_reports(self, single_density):
+        result = single_density
         assert result.returncode == 2
 
-    def test_should_pluralize_the_header_for_two_violations(self, tmp_path):
-        document = write(tmp_path, "walls.md", f"{WALL}\n\n{WALL}\n")
-        result = run_prose("--candidate", str(document))
+    def test_should_pluralize_the_header_for_two_violations(self, two_density):
+        result = two_density
         assert header_of(result) == "prose-format: walls.md - 2 violations"
 
     def test_should_show_only_the_basename_in_the_header_for_a_nested_file(self, tmp_path):
@@ -267,9 +284,8 @@ class TestReportUnderTheThreshold:
         result = run_prose("--candidate", str(document))
         assert header_of(result) == "prose-format: wall.md - 1 violation"
 
-    def test_should_carry_chars_and_words_for_each_density_line(self, tmp_path):
-        document = write(tmp_path, "walls.md", f"{WALL}\n\n{WALL}\n")
-        result = run_prose("--candidate", str(document))
+    def test_should_carry_chars_and_words_for_each_density_line(self, two_density):
+        result = two_density
         assert report_rows(result) == ["  density   L1 600c/120w, L3 600c/120w"]
 
     def test_should_keep_hard_wrap_rows_bare_line_numbers(self, tmp_path):
@@ -297,9 +313,8 @@ class TestReportUnderTheThreshold:
         result = run_prose("--candidate", str(document))
         assert report_rows(result) == ["  dangling-dash   L1"]
 
-    def test_should_list_each_label_once_in_checker_order_with_aligned_rows(self, tmp_path):
-        document = write(tmp_path, "mix.md", ONE_EACH)
-        result = run_prose("--candidate", str(document))
+    def test_should_list_each_label_once_in_checker_order_with_aligned_rows(self, all_labels):
+        result = all_labels
         assert report_rows(result) == [
             "  density          L1 600c/120w",
             "  hard-wrap        L4",
@@ -309,14 +324,12 @@ class TestReportUnderTheThreshold:
             "  dangling-dash    L22",
         ]
 
-    def test_should_report_each_row_even_when_a_checker_of_another_label_also_hits(self, tmp_path):
-        document = write(tmp_path, "mix.md", ONE_EACH)
-        result = run_prose("--candidate", str(document))
+    def test_should_report_each_row_even_when_a_checker_of_another_label_also_hits(self, all_labels):
+        result = all_labels
         assert header_of(result) == "prose-format: mix.md - 6 violations"
 
-    def test_should_not_print_pointer_commands_under_the_threshold(self, tmp_path):
-        document = write(tmp_path, "mix.md", ONE_EACH)
-        result = run_prose("--candidate", str(document))
+    def test_should_not_print_pointer_commands_under_the_threshold(self, all_labels):
+        result = all_labels
         assert (len(report_rows(result)), checker_lines(result)) == (6, [])
 
     def test_should_stay_under_the_threshold_at_exactly_10_violations(self, tmp_path):
@@ -326,9 +339,20 @@ class TestReportUnderTheThreshold:
 
 
 class TestReportOverTheThreshold:
-    @pytest.fixture
-    def counts(self, tmp_path):
-        document = write(tmp_path, "big.md", "\n\n".join([WALL] * 11) + "\n")
+    @staticmethod
+    @pytest.fixture(scope="class")
+    def counts(tmp_path_factory):
+        document = write(tmp_path_factory.mktemp("counts"), "big.md", "\n\n".join([WALL] * 11) + "\n")
+        return run_prose("--candidate", str(document)), document
+
+    @staticmethod
+    @pytest.fixture(scope="class")
+    def mixed_counts(tmp_path_factory):
+        document = write(
+            tmp_path_factory.mktemp("mixed-counts"),
+            "mixed.md",
+            "\n\n".join([WALL] * 12) + f"\n\n- Run by {EM_DASH}\n- the premise.\n",
+        )
         return run_prose("--candidate", str(document)), document
 
     def test_should_switch_to_per_label_counts_at_11_violations(self, counts):
@@ -391,17 +415,15 @@ class TestReportOverTheThreshold:
         result = run_prose("--candidate", str(document))
         assert report_rows(result)[0] == row
 
-    def test_should_pad_every_label_to_the_widest_label_of_the_report(self, tmp_path):
-        document = write(tmp_path, "mixed.md", "\n\n".join([WALL] * 12) + f"\n\n- Run by {EM_DASH}\n- the premise.\n")
-        result = run_prose("--candidate", str(document))
+    def test_should_pad_every_label_to_the_widest_label_of_the_report(self, mixed_counts):
+        result, _ = mixed_counts
         assert report_rows(result)[:2] == [
             "  density          12  line over its cap (prose 512c/64w, bullet 256c/32w)",
             "  dangling-dash     1  bullet ends in a dash and the next bullet continues its sentence",
         ]
 
-    def test_should_print_one_pointer_command_for_each_checker_that_hit_in_checker_order(self, tmp_path):
-        document = write(tmp_path, "mixed.md", "\n\n".join([WALL] * 12) + f"\n\n- Run by {EM_DASH}\n- the premise.\n")
-        result = run_prose("--candidate", str(document))
+    def test_should_print_one_pointer_command_for_each_checker_that_hit_in_checker_order(self, mixed_counts):
+        result, document = mixed_counts
         quoted = shlex.quote(str(document))
         assert checker_lines(result) == [
             f"  {DOC_FORMAT_DIR}/check-density.py            {quoted}",

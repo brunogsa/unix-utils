@@ -6,13 +6,21 @@ imports it and never collects it.
 """
 
 import importlib.machinery
+import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import types
+from contextlib import redirect_stderr, redirect_stdout
+from functools import cache
 from pathlib import Path
+from unittest.mock import patch
+
+import pytest
 
 from shell_stub import write_shell_stub
 
@@ -188,18 +196,34 @@ def load_measure_script():
 
 
 def git(repo, *args):
-    subprocess.run(["git", *args], cwd=repo, env=GIT_ENV, check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-c", "maintenance.auto=false", *args],
+        cwd=repo, env=GIT_ENV, check=True, capture_output=True,
+    )
+
+
+@cache
+def _empty_repo_seed(tmp_root):
+    repo = Path(tempfile.mkdtemp(prefix="quality-metrics-empty-", dir=tmp_root))
+    git(repo, "init", "--quiet", "--initial-branch=main", "--template=")
+    return repo
+
+
+@cache
+def _committed_repo_seed(tmp_root, files):
+    repo = Path(tempfile.mkdtemp(prefix="quality-metrics-repo-", dir=tmp_root))
+    shutil.copytree(_empty_repo_seed(tmp_root), repo, dirs_exist_ok=True)
+    for name, text in files:
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
+        (repo / name).write_text(text)
+    commit_all(repo, "base")
+    return repo
 
 
 def make_repo(tmp_path, files):
     repo = tmp_path / "repo"
-    repo.mkdir()
-    git(repo, "init", "--quiet", "--initial-branch=main", "--template=")
-    for name, text in files.items():
-        (repo / name).parent.mkdir(parents=True, exist_ok=True)
-        (repo / name).write_text(text)
-    git(repo, "add", "--all")
-    git(repo, "commit", "--quiet", "-m", "base")
+    seed = _committed_repo_seed(tmp_path.parent, tuple(files.items()))
+    shutil.copytree(seed, repo)
     return repo
 
 
@@ -225,13 +249,17 @@ ZERO_HEADROOM_FLOORS = {
 }
 
 
-def run_measure(repo, declaration_path, *arguments, env=None):
+def measure_environment(env):
     child_env = {**(env or GIT_ENV), **ZERO_HEADROOM_FLOORS}
     if child_env.get("MUTANT_UNDER_TEST") == "stats":
         child_env.pop("MUTANT_UNDER_TEST")
+    return child_env
+
+
+def run_measure(repo, declaration_path, *arguments, env=None):
     return subprocess.run(
         [sys.executable, str(MEASURE_SCRIPT), *arguments, "--declaration", str(declaration_path)],
-        cwd=repo, env=child_env, capture_output=True, text=True,
+        cwd=repo, env=measure_environment(env), capture_output=True, text=True,
     )
 
 
@@ -398,6 +426,21 @@ def measure_report(repo, declaration_path, *arguments, env=None):
     """The measure script's parsed JSON report; fails loudly on
     no output.
     """
-    result = run_measure(repo, declaration_path, *arguments, env=env)
-    assert result.stdout, f"no output; stderr: {result.stderr}"
-    return json.loads(result.stdout)
+    stdout, stderr = io.StringIO(), io.StringIO()
+    with (
+        pytest.MonkeyPatch.context() as scope,
+        patch.dict(os.environ, measure_environment(env), clear=True),
+        redirect_stdout(stdout),
+        redirect_stderr(stderr),
+    ):
+        scope.chdir(repo)
+        scope.syspath_prepend(str(SCRIPTS_DIR))
+        from quality_metrics.executable_code import has_no_executable_code
+
+        has_no_executable_code.cache_clear()
+        try:
+            load_measure_script().main([*arguments, "--declaration", str(declaration_path)])
+        finally:
+            has_no_executable_code.cache_clear()
+    assert stdout.getvalue(), f"no output; stderr: {stderr.getvalue()}"
+    return json.loads(stdout.getvalue())
