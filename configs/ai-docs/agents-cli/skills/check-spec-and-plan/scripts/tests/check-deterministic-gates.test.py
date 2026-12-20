@@ -395,21 +395,21 @@ def test_should_count_a_hard_wrap_checker_usage_error_as_a_failure(tree, run_che
     assert "FAIL exit=2 check-hard-wrap.py (plan)" in result.stdout
 
 
-def test_should_exit_2_with_usage_on_stderr_when_given_no_arguments(tree):
-    result = tree.run()
+def test_should_exit_2_with_usage_on_stderr_when_given_no_arguments(run_checker):
+    result = run_checker()
     assert result.returncode == 2
     assert "usage:" in result.stderr
 
 
-def test_should_exit_2_with_usage_on_stderr_when_given_more_than_two_arguments(tree):
-    result = tree.run(tree.plan, tree.spec, tree.plan)
+def test_should_exit_2_with_usage_on_stderr_when_given_more_than_two_arguments(tree, run_checker):
+    result = run_checker(tree.plan, tree.spec, tree.plan)
     assert result.returncode == 2
     assert "usage:" in result.stderr
 
 
 @pytest.mark.parametrize("flag", ["--help", "-h"])
-def test_should_print_usage_on_stdout_and_exit_0_without_running_any_gate_when_given_help_or_h(tree, flag):
-    result = tree.run(flag)
+def test_should_print_usage_on_stdout_and_exit_0_without_running_any_gate_when_given_help_or_h(tree, run_checker, flag):
+    result = run_checker(flag)
     assert result.returncode == 0
     assert "usage:" in result.stdout
     assert result.stderr == ""
@@ -453,29 +453,29 @@ def test_should_exit_1_with_the_failing_gate_when_a_spec_gate_fails_in_spec_only
     assert "FAIL exit=1 check-sections.py (spec)" in result.stdout
 
 
-def test_should_exit_2_with_usage_on_stderr_when_spec_only_has_no_file_argument(tree):
-    result = tree.run("--spec-only")
+def test_should_exit_2_with_usage_on_stderr_when_spec_only_has_no_file_argument(tree, run_checker):
+    result = run_checker("--spec-only")
     assert result.returncode == 2
     assert "usage:" in result.stderr
     assert tree.calls() == ""
 
 
-def test_should_exit_2_naming_the_file_when_the_spec_only_file_is_missing(tree):
-    result = tree.run("--spec-only", tree.skills / "nospec.md")
+def test_should_exit_2_naming_the_file_when_the_spec_only_file_is_missing(tree, run_checker):
+    result = run_checker("--spec-only", tree.skills / "nospec.md")
     assert result.returncode == 2
     assert "nospec.md" in result.stderr
     assert tree.calls() == ""
 
 
-def test_should_exit_2_naming_the_file_when_the_plan_is_missing(tree):
-    result = tree.run(tree.skills / "nope.md")
+def test_should_exit_2_naming_the_file_when_the_plan_is_missing(tree, run_checker):
+    result = run_checker(tree.skills / "nope.md")
     assert result.returncode == 2
     assert "nope.md" in result.stderr
     assert tree.calls() == ""
 
 
-def test_should_exit_2_naming_the_file_when_the_spec_is_missing(tree):
-    result = tree.run(tree.plan, tree.skills / "nospec.md")
+def test_should_exit_2_naming_the_file_when_the_spec_is_missing(tree, run_checker):
+    result = run_checker(tree.plan, tree.skills / "nospec.md")
     assert result.returncode == 2
     assert "nospec.md" in result.stderr
 

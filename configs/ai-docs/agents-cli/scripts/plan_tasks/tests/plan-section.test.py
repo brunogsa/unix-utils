@@ -190,12 +190,12 @@ def test_should_name_awk_when_the_heading_matcher_cannot_start(tmp_path):
         pytest.param(b"```\n```markdown\n## Fake Boundary\n```\n", id="info-string"),
     ],
 )
-def test_should_keep_same_level_headings_that_appear_inside_fenced_examples(tmp_path, fence):
+def test_should_keep_same_level_headings_that_appear_inside_fenced_examples(tmp_path, fence, read_section_in_process):
     plan = tmp_path / "plan.md"
     body = b"\nbody before fence\n\n" + fence + b"\nbody after fence\n"
     plan.write_bytes(b"## Task Breakdown\n" + body + b"\n## Next Section\nnot included\n")
 
-    assert read_section(tmp_path, plan, "##", "^Task Breakdown[[:space:]]*$") == (
+    assert read_section_in_process(plan, "##", "^Task Breakdown[[:space:]]*$") == (
         0, body, b""
     )
 
@@ -210,39 +210,39 @@ def test_should_reject_unclosed_fences_with_the_original_opener_line(tmp_path, f
     )
 
 
-def test_should_accept_a_closing_fence_at_eof_without_a_final_newline(tmp_path):
+def test_should_accept_a_closing_fence_at_eof_without_a_final_newline(tmp_path, read_section_in_process):
     plan = tmp_path / "plan.md"
     body = b"\nNone\n\n```\nexample\n```"
     plan.write_bytes(b"## Open Questions\n" + body)
 
-    assert read_section(tmp_path, plan, "##", "^Open Questions[[:space:]]*$") == (
+    assert read_section_in_process(plan, "##", "^Open Questions[[:space:]]*$") == (
         0, body + b"\n", b""
     )
 
 
-def test_should_reject_an_unclosed_fence_after_the_selected_section_before_printing(tmp_path):
+def test_should_reject_an_unclosed_fence_after_the_selected_section_before_printing(tmp_path, read_section_in_process):
     plan = tmp_path / "plan.md"
     plan.write_bytes(b"## PR Breakdown\nSingle PR.\n## Notes\n~~~\nunclosed example\n")
 
-    assert read_section(tmp_path, "plan.md", "##", "^PR Breakdown$") == (
+    assert read_section_in_process("plan.md", "##", "^PR Breakdown$") == (
         2, b"", b"error: unclosed code fence opened at line 4 in plan.md\n"
     )
 
 
-def test_should_preserve_carriage_returns_in_body_records(tmp_path):
+def test_should_preserve_carriage_returns_in_body_records(tmp_path, read_section_in_process):
     plan = tmp_path / "plan.md"
     plan.write_bytes(b"## PR Breakdown\r\nbody\r\n\r\n---\r\n## Notes\r\nnot included\r\n")
 
-    assert read_section(tmp_path, plan, "##", "^PR Breakdown[[:space:]]*$") == (
+    assert read_section_in_process(plan, "##", "^PR Breakdown[[:space:]]*$") == (
         0, b"body\r\n", b""
     )
 
 
-def test_should_treat_a_carriage_return_after_a_fence_marker_as_closing_text(tmp_path):
+def test_should_treat_a_carriage_return_after_a_fence_marker_as_closing_text(tmp_path, read_section_in_process):
     plan = tmp_path / "plan.md"
     plan.write_bytes(b"## PR Breakdown\r\n```\r\nexample\r\n```\r\n")
 
-    assert read_section(tmp_path, "plan.md", "##", "^PR Breakdown[[:space:]]*$") == (
+    assert read_section_in_process("plan.md", "##", "^PR Breakdown[[:space:]]*$") == (
         2, b"", b"error: unclosed code fence opened at line 2 in plan.md\n"
     )
 
@@ -269,7 +269,7 @@ def test_should_explain_the_public_dispatch_command_on_help(read_section_in_proc
     assert b"read-plan-tasks.py section <plan-file> <marker> <heading-pattern>" in stdout
 
 
-def test_should_name_a_missing_plan_file_before_trying_to_match_headings(tmp_path):
-    assert read_section(tmp_path, "missing.md", "##", "^PR Breakdown$") == (
+def test_should_name_a_missing_plan_file_before_trying_to_match_headings(read_section_in_process):
+    assert read_section_in_process("missing.md", "##", "^PR Breakdown$") == (
         2, b"", b"error: plan file not found: missing.md\n"
     )
