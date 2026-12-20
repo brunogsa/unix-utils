@@ -140,7 +140,8 @@ def launch_hook(*, script, stdin_text, cwd, env):
 class Box:
     """A private HOME and TMPDIR plus hook runners."""
 
-    def __init__(self, tmp_path, home):
+    def __init__(self, tmp_path, home, *, runner=launch_hook):
+        self.runner = runner
         self.tmp_path = tmp_path
         self.home = home
         (tmp_path / "private-tmp").mkdir()
@@ -169,8 +170,8 @@ class Box:
                 env[key] = value
         return env
 
-    def run_raw(self, stdin_text, script=SCRIPT, cwd=None, env=None, runner=launch_hook):
-        result = runner(script=script, stdin_text=stdin_text, cwd=cwd or self.tmp_path, env=self.env(env))
+    def run_raw(self, stdin_text, script=SCRIPT, cwd=None, env=None):
+        result = self.runner(script=script, stdin_text=stdin_text, cwd=cwd or self.tmp_path, env=self.env(env))
         return Ran(result.returncode, result.stdout)
 
     def run(self, tool_name, tool_input, **kwargs):
@@ -179,20 +180,29 @@ class Box:
     def write(self, file_path, **kwargs):
         return self.run("Write", {"file_path": str(file_path)}, **kwargs)
 
-    def edit(self, file_path, old, new, replace_all=False, **kwargs):
+    def edit(self, file_path, old, new, replace_all=False):
         return self.run(
             "Edit",
             {"file_path": str(file_path), "old_string": old, "new_string": new, "replace_all": replace_all},
-            **kwargs,
         )
 
 
 @pytest.fixture
-def box(tmp_path):
+def private_home():
     """A private HOME outside system temp, removed after."""
     home = Path(tempfile.mkdtemp(dir=Path.home(), prefix=".prose-hook-test-")).resolve()
-    yield Box(tmp_path, home)
+    yield home
     shutil.rmtree(home, ignore_errors=True)
+
+
+@pytest.fixture
+def box(tmp_path, private_home):
+    return Box(tmp_path, private_home)
+
+
+@pytest.fixture
+def in_process_box(tmp_path, private_home):
+    return Box(tmp_path, private_home, runner=run_hook_in_process)
 
 
 @pytest.fixture(scope="module")
@@ -254,10 +264,10 @@ class TestWriteReports:
         assert "3 violations" in ran.out
         assert "== " not in ran.out
 
-    def test_should_report_a_wall_of_text_write_with_an_uppercase_extension(self, box):
-        repo = box.repo()
+    def test_should_report_a_wall_of_text_write_with_an_uppercase_extension(self, in_process_box):
+        repo = in_process_box.repo()
         write_walls(repo / "NOTES.MD")
-        ran = box.write(repo / "NOTES.MD", runner=run_hook_in_process)
+        ran = in_process_box.write(repo / "NOTES.MD")
         assert ran.code == 2
         assert "NOTES.MD" in ran.out
 
@@ -266,10 +276,10 @@ class TestWriteReports:
         write_walls(repo / "tasklist.md")
         assert box.write(repo / "tasklist.md") == (0, "")
 
-    def test_should_still_report_a_wall_of_text_in_a_file_that_only_ends_in_tasklist_md(self, box):
-        repo = box.repo()
+    def test_should_still_report_a_wall_of_text_in_a_file_that_only_ends_in_tasklist_md(self, in_process_box):
+        repo = in_process_box.repo()
         write_walls(repo / "my-tasklist.md")
-        ran = box.write(repo / "my-tasklist.md", runner=run_hook_in_process)
+        ran = in_process_box.write(repo / "my-tasklist.md")
         assert ran.code == 2
         assert "my-tasklist.md" in ran.out
 
@@ -280,11 +290,11 @@ class TestWriteReports:
         assert not has_any_row(ran.out)
         assert f"check-density.py   --changed-only {repo}/big.md" in ran.out
 
-    def test_should_not_flake_when_the_fixture_path_contains_l_digit_over_threshold(self, box):
-        repo = Path(tempfile.mkdtemp(dir=box.tmp_path, prefix="tmpL2")).resolve()
+    def test_should_not_flake_when_the_fixture_path_contains_l_digit_over_threshold(self, in_process_box):
+        repo = Path(tempfile.mkdtemp(dir=in_process_box.tmp_path, prefix="tmpL2")).resolve()
         git(repo, "init", "-q", ".")
         write_walls(repo / "big.md", 15)
-        ran = box.write(repo / "big.md", runner=run_hook_in_process)
+        ran = in_process_box.write(repo / "big.md")
         assert ran.code == 2
         assert not has_any_row(ran.out)
 
@@ -318,24 +328,24 @@ class TestWriteReports:
         assert "prose-format: wall.md" in ran.out
         assert has_row(ran.out, "L1")
 
-    def test_should_not_report_pre_existing_violations_inside_a_git_repo_after_a_clean_edit(self, box):
-        repo = box.repo()
+    def test_should_not_report_pre_existing_violations_inside_a_git_repo_after_a_clean_edit(self, in_process_box):
+        repo = in_process_box.repo()
         write(repo / "old.md", f"{WALL}\n")
         git(repo, "add", "old.md")
         git(repo, "commit", "-q", "-m", "seed")
         with open(repo / "old.md", "a", encoding="utf-8") as handle:
             handle.write("\nA new short clean paragraph.\n")
-        assert box.write(repo / "old.md", runner=run_hook_in_process) == (0, "")
+        assert in_process_box.write(repo / "old.md") == (0, "")
 
     def test_should_fail_open_on_a_non_utf8_file_outside_a_git_repo(self, box):
         plain = box.plain_dir()
         (plain / "latin1.md").write_bytes(b"caf\xe9 caf\xe9\n")
         assert box.write(plain / "latin1.md") == (0, "")
 
-    def test_should_cap_the_output_over_the_threshold_outside_a_git_repo(self, box):
-        plain = box.plain_dir()
+    def test_should_cap_the_output_over_the_threshold_outside_a_git_repo(self, in_process_box):
+        plain = in_process_box.plain_dir()
         write_walls(plain / "big.md", 15)
-        ran = box.write(plain / "big.md", runner=run_hook_in_process)
+        ran = in_process_box.write(plain / "big.md")
         assert ran.code == 2
         assert "15 violations" in ran.out
         assert not has_any_row(ran.out)
@@ -351,8 +361,8 @@ class TestEditScope:
         write_notes_with_three_long_lines(repo / "notes.md", self.CLEAN_TAIL)
         assert box.edit(repo / "notes.md", "Old tail.", self.CLEAN_TAIL) == (0, "")
 
-    def test_should_not_report_pre_existing_violations_in_a_staged_new_file_after_a_clean_edit(self, box):
-        repo = box.repo()
+    def test_should_not_report_pre_existing_violations_in_a_staged_new_file_after_a_clean_edit(self, in_process_box):
+        repo = in_process_box.repo()
 
         # HEAD must exist, or the diff against it fails silently
         # and the file reads clean for the wrong reason.
@@ -361,7 +371,7 @@ class TestEditScope:
         git(repo, "commit", "-q", "-m", "base")
         write_notes_with_three_long_lines(repo / "notes.md", self.CLEAN_TAIL)
         git(repo, "add", "notes.md")
-        assert box.edit(repo / "notes.md", "Old tail.", self.CLEAN_TAIL, runner=run_hook_in_process) == (0, "")
+        assert in_process_box.edit(repo / "notes.md", "Old tail.", self.CLEAN_TAIL) == (0, "")
 
     def test_should_report_only_the_over_cap_line_an_edit_wrote_to_an_untracked_file(self, box):
         repo = box.repo()
@@ -372,38 +382,37 @@ class TestEditScope:
         assert "notes.md - 1 violation" in ran.out
         assert has_row(ran.out, "L9")
 
-    def test_should_report_every_over_cap_line_a_replace_all_edit_wrote_to_an_untracked_file(self, box):
-        repo = box.repo()
+    def test_should_report_every_over_cap_line_a_replace_all_edit_wrote_to_an_untracked_file(self, in_process_box):
+        repo = in_process_box.repo()
         delta_line = "delta " * 120
         write_notes_with_three_long_lines(repo / "notes.md", delta_line)
         with open(repo / "notes.md", "a", encoding="utf-8") as handle:
             handle.write(f"\n{delta_line}\n")
-        ran = box.edit(repo / "notes.md", "TODO.", delta_line, replace_all=True, runner=run_hook_in_process)
+        ran = in_process_box.edit(repo / "notes.md", "TODO.", delta_line, replace_all=True)
         assert ran.code == 2
         assert "notes.md - 2 violations" in ran.out
 
-    def test_should_not_report_the_pre_existing_line_right_after_an_edit_that_ends_in_a_newline(self, box):
-        repo = box.repo()
+    def test_should_not_report_the_pre_existing_line_right_after_an_edit_that_ends_in_a_newline(self, in_process_box):
+        repo = in_process_box.repo()
         write(repo / "notes.md", f"Intro.\n\nA fresh short clean line.\n\n{'alpha ' * 120}\n")
-        ran = box.edit(
+        ran = in_process_box.edit(
             repo / "notes.md",
             "Intro.\n\n",
             "Intro.\n\nA fresh short clean line.\n\n",
-            runner=run_hook_in_process,
         )
         assert ran == (0, "")
 
-    def test_should_check_the_whole_untracked_file_when_the_edit_text_is_not_in_it(self, box):
-        repo = box.repo()
+    def test_should_check_the_whole_untracked_file_when_the_edit_text_is_not_in_it(self, in_process_box):
+        repo = in_process_box.repo()
         write_notes_with_three_long_lines(repo / "notes.md", "Old tail.")
-        ran = box.edit(repo / "notes.md", "Old tail.", "A line a later write already replaced.", runner=run_hook_in_process)
+        ran = in_process_box.edit(repo / "notes.md", "Old tail.", "A line a later write already replaced.")
         assert ran.code == 2
         assert "notes.md - 3 violations" in ran.out
 
-    def test_should_check_the_whole_untracked_file_when_the_edit_deleted_text(self, box):
-        repo = box.repo()
+    def test_should_check_the_whole_untracked_file_when_the_edit_deleted_text(self, in_process_box):
+        repo = in_process_box.repo()
         write_notes_with_three_long_lines(repo / "notes.md", "Kept tail.")
-        ran = box.edit(repo / "notes.md", "\n\nA deleted line.", "", runner=run_hook_in_process)
+        ran = in_process_box.edit(repo / "notes.md", "\n\nA deleted line.", "")
         assert ran.code == 2
         assert "notes.md - 3 violations" in ran.out
 
@@ -471,38 +480,38 @@ class TestReportShape:
         assert "prose-format: big.md" in out
         assert "subdir/big.md - " not in out
 
-    def test_should_align_the_flag_column_across_printed_commands(self, box):
-        repo = box.repo()
+    def test_should_align_the_flag_column_across_printed_commands(self, in_process_box):
+        repo = in_process_box.repo()
         bullet = "- " + "word " * 40
 
         # Bullets over the cap on two physical lines trip both
         # check-density.py and check-hard-wrap.py: two script
         # names of different length, over the threshold.
         write(repo / "mixed.md", "".join(f"{bullet}\ncontinuation line {i}\n\n" for i in range(12)))
-        ran = box.write(repo / "mixed.md", runner=run_hook_in_process)
+        ran = in_process_box.write(repo / "mixed.md")
         assert ran.code == 2
         columns = [line.index("--changed-only") for line in ran.out.splitlines() if "--changed-only" in line]
         assert len(columns) >= 2
         assert len(set(columns)) == 1
 
-    def test_should_carry_density_char_word_counts_under_the_threshold(self, box):
-        repo = box.repo()
+    def test_should_carry_density_char_word_counts_under_the_threshold(self, in_process_box):
+        repo = in_process_box.repo()
         write(repo / "small.md", f"{WALL}\n\n{WALL}\n")
-        ran = box.write(repo / "small.md", runner=run_hook_in_process)
+        ran = in_process_box.write(repo / "small.md")
         assert ran.code == 2
         assert "L1 " in ran.out
         assert re.search(r"^  density.*[0-9]+c/[0-9]+w.*,.*[0-9]+c/[0-9]+w", ran.out, re.MULTILINE)
 
-    def test_should_keep_hard_wrap_rows_bare_under_the_threshold(self, box):
-        repo = box.repo()
+    def test_should_keep_hard_wrap_rows_bare_under_the_threshold(self, in_process_box):
+        repo = in_process_box.repo()
         write(repo / "hardwrap.md", "One sentence here.\nAnd a second physical line\nfor the same paragraph.\n")
-        out = box.write(repo / "hardwrap.md", runner=run_hook_in_process).out
+        out = in_process_box.write(repo / "hardwrap.md").out
         hard_wrap_rows = [line for line in out.splitlines() if line.startswith("  hard-wrap")]
         assert len(hard_wrap_rows) == 1
         assert not re.search(r"c/[0-9]+w", hard_wrap_rows[0])
 
-    def test_should_report_list_structure_rows_and_their_fix_line(self, box):
-        repo = box.repo()
+    def test_should_report_list_structure_rows_and_their_fix_line(self, in_process_box):
+        repo = in_process_box.repo()
         write(
             repo / "structure.md",
             "- The rollout happens in two waves:\n"
@@ -511,7 +520,7 @@ class TestReportShape:
             "  - Level two of the chain.\n"
             "    - Level three of the chain.\n",
         )
-        ran = box.write(repo / "structure.md", runner=run_hook_in_process)
+        ran = in_process_box.write(repo / "structure.md")
         assert ran.code == 2
         assert has_row(ran.out, "L1")
         assert "dangling-colon" in ran.out
@@ -519,26 +528,26 @@ class TestReportShape:
         assert "staircase" in ran.out
         assert RULE_LINES[3] in ran.out
 
-    def test_should_tell_the_author_how_to_fix_a_dangling_dash_row(self, box):
-        repo = box.repo()
+    def test_should_tell_the_author_how_to_fix_a_dangling_dash_row(self, in_process_box):
+        repo = in_process_box.repo()
         write(
             repo / "dash.md",
             f"- Either flag marks a run with nobody standing by {EM_DASH}\n"
             "- the same premise the other step uses, so a prompt here stalls the run.\n",
         )
-        ran = box.write(repo / "dash.md", runner=run_hook_in_process)
+        ran = in_process_box.write(repo / "dash.md")
         assert has_row(ran.out, "L1")
         assert "rewrite the pair as two full sentences" in ran.out
 
-    def test_should_describe_the_dangling_dash_row_over_the_threshold(self, box):
-        repo = box.repo()
+    def test_should_describe_the_dangling_dash_row_over_the_threshold(self, in_process_box):
+        repo = in_process_box.repo()
         write(
             repo / "dash.md",
             f"{WALL}\n\n" * 15
             + f"- Either flag marks a run with nobody standing by {EM_DASH}\n"
             "- the same premise the other step uses, so a prompt here stalls the run.\n",
         )
-        out = box.write(repo / "dash.md", runner=run_hook_in_process).out
+        out = in_process_box.write(repo / "dash.md").out
         assert "dangling-dash" in out
         assert "bullet ends in a dash and the next bullet continues its sentence" in out
 
