@@ -101,6 +101,8 @@ def test_help_describes_the_three_commands_without_input_files(run, flag):
     assert "list        prints the PR's criteria as JSON" in stdout
     assert "validate    every spec and plan criterion sits in exactly one PR" in stdout
     assert "check-body  the body's `## Evidências` section" in stdout
+    assert "`#### UTAC-<n>: <title>`" in stdout
+    assert "`#### DTAC-<n>: <title>`" in stdout
     assert stderr == ""
 
 

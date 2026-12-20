@@ -25,6 +25,8 @@ def test_help_describes_tracing_criteria_to_task_breakdown(capsys):
     captured = capsys.readouterr()
     assert "trace each Testable Acceptance Criterion" in captured.out
     assert "Task Breakdown" in captured.out
+    assert "`#### UTAC-<n>: <title>`" in captured.out
+    assert "`#### DTAC-<n>: <title>`" in captured.out
     assert captured.err == ""
 
 SPEC = """# Spec: Widget export

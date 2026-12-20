@@ -134,13 +134,13 @@ CASES = [
         "it_should_report_a_diagnostic_when_the_spec_defines_no_ac_headings_at_all",
         plan(ENTRY_AC1),
         spec("None yet."),
-        (1, "no '### UTAC-N:' definitions found"),
+        (1, "no '#### UTAC-N:' definitions found"),
     ),
     (
         "it_should_warn_and_scan_the_whole_file_when_a_spec_with_a_code_fence_has_no_acceptance_criteria_heading",
         plan(ENTRY_AC1),
         f"# Spec\n\n```sh\necho sample\n```\n\n{SPEC_AC1}",
-        (0, "no '## ...Acceptance Criteria...' heading"),
+        (0, "scanning whole file for '#### UTAC-N:'"),
     ),
     (
         "it_should_ignore_an_ac_heading_sitting_outside_the_specs_acceptance_criteria_section",
@@ -228,6 +228,7 @@ def test_help_shows_how_to_check_a_plan_with_or_without_a_spec(run_checker, opti
     assert result.returncode == 0
     assert result.stderr == ""
     assert result.stdout.startswith("Usage: check-ac-coverage.py <plan-path> [<spec-path>]\n")
+    assert "'#### UTAC-N:'" in result.stdout
 
 
 def test_names_the_spec_file_when_it_declares_no_user_criterion(tmp_path, run_checker):
@@ -236,7 +237,7 @@ def test_names_the_spec_file_when_it_declares_no_user_criterion(tmp_path, run_ch
     result = run_checker(plan_path, spec_path)
 
     assert result.returncode == 1
-    assert result.stderr == f"error: no '### UTAC-N:' definitions found in spec {spec_path}\n"
+    assert result.stderr == f"error: no '#### UTAC-N:' definitions found in spec {spec_path}\n"
 
 
 ENTRY_DTAC1 = entry("DTAC-1: The gate runs in the pipeline", tree("should run the gate"))
