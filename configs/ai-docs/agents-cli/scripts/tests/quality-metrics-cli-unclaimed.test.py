@@ -19,6 +19,7 @@ from quality_metrics_support import (
     head_of,
     make_repo,
     run_measure,
+    run_measure_in_process,
     stubbed_env,
 )
 
@@ -39,14 +40,14 @@ languages:
 NOT_MEASURED_STATUS = "not measured: no language entry"
 
 
-def measure_unclaimed_ruby_file(tmp_path, entry_point, *extra_arguments):
+def measure_unclaimed_ruby_file(tmp_path, entry_point, *extra_arguments, measure=run_measure_in_process):
     """The script's (result, repo) for lib/convert.rb, which no
     entry claims."""
     repo = make_repo(tmp_path, {"lib/convert.rb": "def convert(x)\n  x\nend\n"})
     declaration_path = tmp_path / "declaration.yaml"
     declaration_path.write_text(NO_RUBY_DECLARATION_TEXT)
     env = {**stubbed_env(), "CLAUDE_CODE_ENTRYPOINT": entry_point}
-    result = run_measure(
+    result = measure(
         repo, declaration_path, "--files", "lib/convert.rb", *extra_arguments, env=env
     )
     return result, repo
@@ -63,7 +64,9 @@ def session_arguments(tmp_path):
 def test_should_ask_about_a_changed_code_file_no_language_entry_claims_in_an_interactive_or_a_headless_session(
     tmp_path, entry_point
 ):
-    result, _ = measure_unclaimed_ruby_file(tmp_path, entry_point, *session_arguments(tmp_path))
+    result, _ = measure_unclaimed_ruby_file(
+        tmp_path, entry_point, *session_arguments(tmp_path), measure=run_measure,
+    )
 
     report = json.loads(result.stdout)
     assert result.returncode == 1
@@ -97,7 +100,7 @@ def test_should_score_an_unclaimed_code_file_pessimistically_once_its_extension_
     declaration_path = tmp_path / "declaration.yaml"
     declaration_path.write_text(NO_RUBY_DECLARATION_TEXT)
 
-    result = run_measure(
+    result = run_measure_in_process(
         repo, declaration_path, "--files", "lib/convert.rb",
         *session_arguments(tmp_path), env=stubbed_env(),
     )

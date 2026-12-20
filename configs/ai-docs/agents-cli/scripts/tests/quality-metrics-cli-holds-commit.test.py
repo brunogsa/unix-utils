@@ -17,6 +17,7 @@ from quality_metrics_support import (
     install_stub_tool,
     make_repo,
     run_measure,
+    run_measure_in_process,
     stubbed_env,
 )
 
@@ -49,11 +50,11 @@ exit 1
 """
 
 
-def measure_cart(tmp_path, source, *extra_arguments, env=None):
+def measure_cart(tmp_path, source, *extra_arguments, env=None, measure=run_measure_in_process):
     repo = make_repo(tmp_path, {"src/cart.py": source})
     declaration_path = tmp_path / "declaration.yaml"
     declaration_path.write_text(DECLARATION_TEXT)
-    return run_measure(
+    return measure(
         repo, declaration_path, "--files", "src/cart.py", *extra_arguments,
         env=env or stubbed_env(),
     )
@@ -68,6 +69,7 @@ def test_should_not_hold_the_commit_when_the_function_tool_crashed_and_the_run_a
         tmp_path, SIX_PARAMETER_PYTHON,
         "--session-id", SESSION_ID, "--map-dir", str(tmp_path),
         env=stubbed_env(),
+        measure=run_measure,
     )
 
     report = json.loads(result.stdout)

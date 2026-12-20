@@ -635,7 +635,7 @@ def test_intent_step_treats_a_ticket_with_no_project_epic_or_parent_as_no_failur
         "tickets": [["linear", LINEAR_TICKET], ["jira", "PAY-9"]],
         "parents": [],
     }
-    result, intent_dir = _intent_run(tmp_path, env, manifest)
+    result, intent_dir = _intent_run(tmp_path, env, manifest, runner=_run_in_process)
     assert result.returncode == 0, result.stderr
     names = sorted(p.name for p in intent_dir.glob("*.md"))
     assert f"ticket-{LINEAR_TICKET}.md" in names
@@ -665,7 +665,7 @@ def test_intent_step_fetches_each_distinct_source_once_when_one_jira_ticket_is_n
     tickets["PAY-7"] = {"tracker": "jira", "text": "## Jira Card: PAY-7 - Card form\n\nBody."}
     env = _make_intent_stubs(tmp_path, tickets)
     refs = [["jira", "PAY-7"], *[["linear", key] for key in linear_keys], ["unknown", "PAY-7"]]
-    result, intent_dir = _intent_run(tmp_path, env, _manifest_of(refs))
+    result, intent_dir = _intent_run(tmp_path, env, _manifest_of(refs), runner=_run_in_process)
     assert result.returncode == 0, result.stderr
     assert _logged_keys(tmp_path, "jira-called.log") == ["PAY-7"]
     assert sorted(_logged_keys(tmp_path, "linear-called.log", skip_json=True)) == linear_keys
@@ -675,7 +675,7 @@ def test_intent_step_fetches_each_distinct_source_once_when_one_jira_ticket_is_n
 def test_intent_step_fetches_all_forty_tickets_of_a_release_pr_with_no_cap(tmp_path):
     keys = [f"REL-{n}" for n in range(1, 41)]
     env = _make_intent_stubs(tmp_path, {key: _linear_ticket(key) for key in keys})
-    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["linear", key] for key in keys]))
+    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["linear", key] for key in keys]), runner=_run_in_process)
     assert result.returncode == 0, result.stderr
     assert sorted(p.name for p in intent_dir.glob("ticket-*.md")) == sorted(f"ticket-{key}.md" for key in keys)
 
@@ -800,7 +800,7 @@ def test_intent_step_counts_a_linked_ref_that_a_tracker_answers_not_found_for_as
     commentable = tmp_path / "commentable-lines.txt"
     commentable.write_text("src/app.py:3\nsrc/app.py:4\n", encoding="utf-8")
     manifest = _manifest_of([["linear", LINEAR_TICKET], ["jira", "PAY-99"]])
-    result, intent_dir = _intent_run(tmp_path, env, manifest, "--commentable-lines", str(commentable))
+    result, intent_dir = _intent_run(tmp_path, env, manifest, "--commentable-lines", str(commentable), runner=_run_in_process)
     assert result.returncode == 0, result.stderr
     assert (intent_dir / f"ticket-{LINEAR_TICKET}.md").exists()
     assert not (intent_dir / "ticket-PAY-99.md").exists()
@@ -867,7 +867,7 @@ def test_intent_step_writes_no_finding_when_only_a_stack_parent_ticket_or_a_jira
     env = _make_intent_stubs(tmp_path, tickets, jira_errors={JIRA_EPIC: "HTTP 404 Not Found"})
     manifest = _manifest_of([])
     manifest["parents"] = [{"title": "Add card form", "body": "Parent.", "tickets": [["jira", JIRA_PARENT_TICKET], ["jira", "PAY-98"]]}]
-    result, intent_dir = _intent_run(tmp_path, env, manifest)
+    result, intent_dir = _intent_run(tmp_path, env, manifest, runner=_run_in_process)
     assert result.returncode == 0, result.stderr
     assert (intent_dir / f"ticket-{JIRA_PARENT_TICKET}.md").exists()
     assert not (intent_dir / BROKEN_REFS).exists()
@@ -901,7 +901,7 @@ def test_intent_step_ignores_an_epic_line_that_sits_in_the_ticket_description(tm
         JIRA_EPIC: {"tracker": "jira", "text": f"## Jira Card: {JIRA_EPIC} - Payments overhaul"},
     }
     env = _make_intent_stubs(tmp_path, tickets)
-    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["jira", JIRA_PARENT_TICKET]]))
+    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["jira", JIRA_PARENT_TICKET]]), runner=_run_in_process)
     assert result.returncode == 0, result.stderr
     assert not (intent_dir / f"epic-{JIRA_EPIC}.md").exists()
 
@@ -1025,7 +1025,7 @@ def _follow_ups_run(env, intent_dir, *, runner=_run):
 
 def test_first_pass_fetches_tickets_and_stack_parents_but_no_linear_project_or_jira_epic(tmp_path):
     env = _make_intent_stubs(tmp_path, STACKED_TICKETS)
-    result, intent_dir = _intent_run(tmp_path, env, STACKED_MANIFEST)
+    result, intent_dir = _intent_run(tmp_path, env, STACKED_MANIFEST, runner=_run_in_process)
     assert result.returncode == 0, result.stderr
     names = sorted(p.name for p in intent_dir.glob("*.md"))
     assert f"ticket-{LINEAR_TICKET}.md" in names
@@ -1098,8 +1098,8 @@ def test_follow_ups_pass_retries_a_malformed_project_reply_and_preserves_the_epi
 def test_follow_ups_pass_keeps_the_stack_parent_failure_the_first_pass_recorded(tmp_path):
     tickets = {LINEAR_TICKET: _linear_ticket(LINEAR_TICKET)}
     env = _make_intent_stubs(tmp_path, tickets, jira_errors={JIRA_PARENT_TICKET: "HTTP 503 Service Unavailable"})
-    _, intent_dir = _intent_run(tmp_path, env, _stack_parent_manifest(LINEAR_TICKET, JIRA_PARENT_TICKET))
-    result = _follow_ups_run(env, intent_dir)
+    _, intent_dir = _intent_run(tmp_path, env, _stack_parent_manifest(LINEAR_TICKET, JIRA_PARENT_TICKET), runner=_run_in_process)
+    result = _follow_ups_run(env, intent_dir, runner=_run_in_process)
     assert result.returncode == 0, result.stderr
     assert [f["ref"] for f in _failed_sources(intent_dir)] == [JIRA_PARENT_TICKET]
 

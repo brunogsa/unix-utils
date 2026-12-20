@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from quality_metrics_support import GIT_ENV, git, make_repo, run_measure
+from quality_metrics_support import GIT_ENV, git, make_repo, run_measure, run_measure_in_process
 
 CART_PYTHON = (
     "def apply_discount(total, rate):\n"
@@ -38,10 +38,10 @@ def commit_dated(repo, message, days_ago):
     )
 
 
-def churn_by_file(repo, tmp_path, *files):
+def churn_by_file(repo, tmp_path, *files, measure=run_measure_in_process):
     declaration_path = tmp_path / "declaration.yaml"
     declaration_path.write_text(DECLARATION_TEXT)
-    result = run_measure(repo, declaration_path, "--files", *files)
+    result = measure(repo, declaration_path, "--files", *files)
     assert result.returncode in (0, 1), result.stderr
     report = json.loads(result.stdout)
     return {record["file"]: record["churn"] for record in report["measurements"]}
@@ -60,7 +60,7 @@ def test_should_count_only_the_commits_of_the_last_90_days_for_a_file_with_an_ol
     (repo / "a.py").write_text(CART_PYTHON + "\n# third\n")
     commit_dated(repo, "third change", days_ago=1)
 
-    churn = churn_by_file(repo, tmp_path, "a.py")
+    churn = churn_by_file(repo, tmp_path, "a.py", measure=run_measure)
 
     assert churn == {"a.py": 2}
 
