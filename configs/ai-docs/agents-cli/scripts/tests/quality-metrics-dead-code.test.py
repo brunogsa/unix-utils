@@ -1,5 +1,6 @@
 """dead_code: soft candidates, only in changed files."""
 
+import importlib
 import subprocess
 import sys
 from pathlib import Path
@@ -17,6 +18,8 @@ from quality_metrics.dead_code import dead_code_records
 from quality_metrics.static_run import StaticRun, type_check_target
 from quality_metrics.tools import ToolError
 from quality_metrics.touched import Target
+
+write_shell_stub = importlib.import_module("shell_stub").write_shell_stub
 
 GO_MODULE = "module example\n\ngo 1.21\n"
 
@@ -192,8 +195,7 @@ class TestOneToolFailingInAMixedChange:
         })
         bin_dir = tmp_path / "node_bin"
         bin_dir.mkdir()
-        (bin_dir / "knip").write_text(CRASHING_KNIP_STUB)
-        (bin_dir / "knip").chmod(0o755)
+        write_shell_stub(bin_dir / "knip", CRASHING_KNIP_STUB)
         monkeypatch.setattr(dead_code, "NODE_TOOLS_BIN", bin_dir)
         static_run = StaticRun(repo, "HEAD", None, {"cart.py": "python", "web/checkout.js": "js"})
         yield repo, static_run
@@ -239,8 +241,7 @@ class TestKnipCrashingInOnePackageOfAMonorepo:
         })
         bin_dir = tmp_path / "node_bin"
         bin_dir.mkdir()
-        (bin_dir / "knip").write_text(KNIP_CRASHING_ON_CUCUMBER_CONFIG_STUB)
-        (bin_dir / "knip").chmod(0o755)
+        write_shell_stub(bin_dir / "knip", KNIP_CRASHING_ON_CUCUMBER_CONFIG_STUB)
         monkeypatch.setattr(dead_code, "NODE_TOOLS_BIN", bin_dir)
         static_run = StaticRun(repo, "HEAD", None, {
             "core/src/sku-mapper.ts": "ts",

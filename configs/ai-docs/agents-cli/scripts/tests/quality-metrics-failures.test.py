@@ -1,3 +1,4 @@
+import importlib
 import os
 import signal
 import subprocess
@@ -51,6 +52,8 @@ from quality_metrics.tool_map import DETECTOR_RULES_PATH, LazyToolMap, load_dete
 from quality_metrics.tools import ToolError, run_command
 from quality_metrics.touched import Target, touched_files_since
 
+write_shell_stub = importlib.import_module("shell_stub").write_shell_stub
+
 MEASURED_COMPLEXITY = {"metric": "complexity", "value": 7}
 
 SESSION_ID = "session-4c9e21"
@@ -85,8 +88,7 @@ def waiter_recording(budgets, went_go=True, seconds_waited=5):
 def stub_headroom_script(tmp_path, monkeypatch, body):
     """Point the headroom wait at a sh script running `body`."""
     script = tmp_path / "stub-headroom.sh"
-    script.write_text(f"#!/bin/sh\n{body}\n")
-    script.chmod(0o755)
+    write_shell_stub(script, f"#!/bin/sh\n{body}\n")
     monkeypatch.setattr(failures_module, "HEADROOM_SCRIPT", script)
 
 

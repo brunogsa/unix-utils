@@ -29,6 +29,7 @@ import pytest
 SCRIPT = Path(__file__).resolve().parent.parent / "check-prose-file.py"
 sys.path.insert(0, str(SCRIPT.parent / "tests"))
 run_python_cli = importlib.import_module("python_cli").run_python_cli
+write_shell_stub = importlib.import_module("shell_stub").write_shell_stub
 document_git = importlib.import_module("document_git_support")
 git, new_repo = document_git.git, document_git.new_repo
 LAUNCHER = [sys.executable]
@@ -733,8 +734,8 @@ class TestCheckerExecution:
     def test_should_accept_shell_checker_output_only_for_findings(
         self, tmp_path, prose_checker, status, expected
     ):
-        checker = write(tmp_path, "checker.sh", f"#!/bin/sh\nprintf '7:600:120\\n'\nexit {status}\n")
-        checker.chmod(0o755)
+        checker = tmp_path / "checker.sh"
+        write_shell_stub(checker, f"#!/bin/sh\nprintf '7:600:120\\n'\nexit {status}\n")
 
         assert prose_checker.run_checker(checker, "", "notes.md", dict(os.environ)) == expected
 

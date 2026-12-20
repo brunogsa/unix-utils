@@ -1,3 +1,4 @@
+import importlib
 import importlib.util
 import io
 import json
@@ -14,6 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from stop_hook_test_support import assert_silent, reason_of
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HOOKS_DIR.parent / "scripts" / "tests"))
+write_shell_stub = importlib.import_module("shell_stub").write_shell_stub
 GATE = HOOKS_DIR / "check-spec-and-plan-coverage.py"
 BLOCKED = 2
 RECONCILE_RULES = (
@@ -48,15 +51,21 @@ def hook_copy(workspace, name):
     return workspace / "agents-cli" / "hooks" / name
 
 
-def write_checker(path, body, executable=True):
+def write_checker(path, body, executable=True, private_executable=False):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("#!/bin/sh\n" + body, encoding="utf-8")
-    path.chmod(0o755 if executable else 0o644)
+    script = "#!/bin/sh\n" + body
+    if executable and not private_executable:
+        write_shell_stub(path, script)
+    else:
+        path.write_text(script, encoding="utf-8")
+        path.chmod(0o755 if executable else 0o644)
     return path
 
 
-def install_checker(workspace, body, executable=True):
-    return write_checker(workspace / "agents-cli" / "scripts" / "check-spec-and-plan.py", body, executable)
+def install_checker(workspace, body, executable=True, private_executable=False):
+    return write_checker(
+        workspace / "agents-cli" / "scripts" / "check-spec-and-plan.py", body, executable, private_executable,
+    )
 
 
 def write_doc(workspace, name, text):
@@ -159,7 +168,7 @@ class TestCoverageDriftBlock:
         checker = install_checker(workspace, (
             'printf "%s\\n" "$0" > checker-path\n'
             '[ "$2" = plan_mid.md ] && exit 0\necho "drift in $2" >&2\nexit 1\n'
-        ))
+        ), private_executable=True)
 
         reason = reason_of(run_gate_in_process())
 

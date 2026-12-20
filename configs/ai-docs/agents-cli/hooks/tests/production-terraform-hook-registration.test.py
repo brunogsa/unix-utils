@@ -1,11 +1,15 @@
+import importlib
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
 HARNESS = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(HARNESS / "scripts" / "tests"))
+write_shell_stub = importlib.import_module("shell_stub").write_shell_stub
 GUARD = HARNESS / "hooks" / "check-production-terraform-apply.py"
 
 
@@ -38,8 +42,7 @@ def test_registered_hook_blocks_production_before_terraform_runs(tmp_path, clien
         (tmp_path / "unix-utils").symlink_to(config_path.resolve().parents[4])
 
     terraform = tmp_path / "terraform"
-    terraform.write_text("#!/bin/sh\nprintf '%s\\n' \"$AWS_PROFILE\"\n", encoding="utf-8")
-    terraform.chmod(0o755)
+    write_shell_stub(terraform, "#!/bin/sh\nprintf '%s\\n' \"$AWS_PROFILE\"\n")
 
     config = json.loads(config_path.read_text(encoding="utf-8"))
     commands = [

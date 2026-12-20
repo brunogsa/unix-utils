@@ -1,7 +1,11 @@
 """check.py's density section, driven through a stub format
 checker so each scan outcome is exercised on purpose."""
 
+import importlib
+
 from perf_check_support import new_fixture, run_check
+
+write_shell_stub = importlib.import_module("shell_stub").write_shell_stub
 
 
 def install_density_stub(home, body):
@@ -9,11 +13,10 @@ def install_density_stub(home, body):
     stub that refuses anything but the `density` subcommand."""
     checker = home / ".claude" / "scripts" / "check-doc-format.py"
     checker.unlink()
-    checker.write_text(
+    write_shell_stub(
+        checker,
         f"#!/usr/bin/env bash\n[[ $1 == density ]] || exit 2\nshift\n{body}\n",
-        encoding="utf-8",
     )
-    checker.chmod(0o755)
 
 
 def test_a_scan_that_dies_partway_fails_the_density_section(tmp_path, fake_home):

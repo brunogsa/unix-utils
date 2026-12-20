@@ -11,6 +11,8 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
 COVERAGE = CHECKOUT_SCRIPTS / "check-spec-and-plan.py"
 FIXTURES = CHECKOUT_SCRIPTS.parent / "skills/check-spec-and-plan/scripts/tests/fixtures/clarify-task"
+sys.path.insert(0, str(CHECKOUT_SCRIPTS / "tests"))
+write_shell_stub = importlib.import_module("shell_stub").write_shell_stub
 
 
 @pytest.fixture
@@ -64,8 +66,7 @@ def test_should_report_both_checks_when_one_cannot_run(tmp_path):
     checks.mkdir(parents=True)
     for name, code in [("check-test-distribution.py", 2), ("check-ac-coverage.py", 1)]:
         check = checks / name
-        check.write_text(f"#!/bin/sh\necho '{name}' >&2\nexit {code}\n")
-        check.chmod(0o755)
+        write_shell_stub(check, f"#!/bin/sh\necho '{name}' >&2\nexit {code}\n")
     result = subprocess.run([cli, "coverage", __file__, __file__], capture_output=True, text=True)
     assert result.returncode == 1
     assert "check-test-distribution.py" in result.stderr
