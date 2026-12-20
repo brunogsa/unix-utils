@@ -13,6 +13,7 @@ import time
 from functools import partial
 from pathlib import Path
 from types import SimpleNamespace
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -379,6 +380,7 @@ class RecordingMeasure:
     def __init__(self, estimates=()):
         self.deadline, self.options, self.estimates = None, None, list(estimates)
         self.changed = None
+        self.error = ""
 
     def __call__(self, tree, changed, deadline, **options):
         self.deadline, self.options = deadline, options
@@ -466,15 +468,24 @@ def measure_cli():
     return script
 
 
+class DecisionInput(NamedTuple):
+    enabled: bool = True
+    overrides: dict | None = None
+    location: str = "private"
+
+
+class RankingInput(NamedTuple):
+    enabled: bool = True
+    overrides: dict | None = None
+
+
 @pytest.fixture
 def source_only_mutation_run(tmp_path, monkeypatch, capsys, measure_cli):
     """Runs the measuring CLI with `arguments` on a committed
     change to cart.py, with a recording mutmut stand-in; returns
     the exit code, the stand-in and the JSON report, or None
     when the run printed none."""
-    def run(*arguments, alias_name=None, risk="Medium", trusted=True, assessment="confirmed",
-            decision=True, ranking=True, decision_overrides=None, ranking_overrides=None,
-            empty=False, decision_location="private"):
+    def run(*arguments, alias_name=None, empty=False, decision=DecisionInput(), ranking=RankingInput()):
         measure = RecordingMeasure()
         monkeypatch.setattr(mutation_python, "measure_python_mutation", measure)
         links = ((alias_name, "cart.py"),) if alias_name is not None else ()
@@ -490,16 +501,16 @@ def source_only_mutation_run(tmp_path, monkeypatch, capsys, measure_cli):
         head = head_of(repo)
         decision_path = tmp_path / "decision.json"
         decision_path.write_text(json.dumps({
-            "base": base, "head": head, "trusted": trusted, "risk": risk,
+            "base": base, "head": head, "trusted": True, "risk": "Medium",
             "checkout": str(repo.resolve()), "scope": "source-only" if "--source-only" in arguments else "full",
-            "assessment": assessment, **(decision_overrides or {}),
+            "assessment": "confirmed", **(decision.overrides or {}),
         }))
         decision_path.chmod(0o600)
-        if decision_location == "public":
+        if decision.location == "public":
             decision_path.chmod(0o644)
-        elif decision_location == "checkout":
+        elif decision.location == "checkout":
             decision_path = decision_path.rename(repo / "decision.json")
-        elif decision_location == "symlink":
+        elif decision.location == "symlink":
             link = tmp_path / "decision-link.json"
             link.symlink_to(decision_path)
             decision_path = link
@@ -507,11 +518,11 @@ def source_only_mutation_run(tmp_path, monkeypatch, capsys, measure_cli):
         ranking_path.write_text(json.dumps({
             "base": base, "head": head,
             "files": [{"file": "cart.py", "reason": "cart totals"}],
-            **(ranking_overrides or {}),
+            **(ranking.overrides or {}),
         }))
         ranking_path.chmod(0o600)
-        gate_arguments = ["--gate-decision", str(decision_path)] if decision else []
-        ranking_arguments = ["--mutation-ranking", str(ranking_path)] if ranking else []
+        gate_arguments = ["--gate-decision", str(decision_path)] if decision.enabled else []
+        ranking_arguments = ["--mutation-ranking", str(ranking_path)] if ranking.enabled else []
         try:
             code = measure_cli.main(
                 ["--diff", f"{base}...HEAD", *arguments, "--declaration", str(declaration),
@@ -530,7 +541,9 @@ class TestMutationOnTheCommandLine:
     @pytest.mark.parametrize(("risk", "budget"), [("Medium", 240), ("High", 480)])
     def test_uses_the_risk_specific_deadline(self, source_only_mutation_run, risk, budget):
         start = time.monotonic()
-        code, measure, _ = source_only_mutation_run("--source-only", "--mutation", risk=risk)
+        code, measure, _ = source_only_mutation_run(
+            "--source-only", "--mutation", decision=DecisionInput(overrides={"risk": risk}),
+        )
         assert code == 0
         assert start + budget <= measure.deadline <= time.monotonic() + budget
         assert budget - (time.monotonic() - start) <= measure.options["budget"].seconds <= budget
@@ -556,14 +569,16 @@ class TestMutationOnTheCommandLine:
         assert "mutation" not in report["omitted_measurements"]
 
     def test_rejects_a_mutation_budget_without_mutation_as_a_usage_error(self, source_only_mutation_run):
-        code, measure, _ = source_only_mutation_run("--mutation-budget", "60", decision=False, ranking=False)
+        code, measure, _ = source_only_mutation_run(
+            "--mutation-budget", "60", decision=DecisionInput(enabled=False), ranking=RankingInput(enabled=False),
+        )
 
         assert (code, measure.options) == (2, None)
 
     @pytest.mark.parametrize("decision_options", [
-        {"decision": False, "ranking": False},
-        {"trusted": False, "ranking": False},
-        {"risk": "Low", "ranking": False},
+        {"decision": DecisionInput(enabled=False), "ranking": RankingInput(enabled=False)},
+        {"decision": DecisionInput(overrides={"trusted": False}), "ranking": RankingInput(enabled=False)},
+        {"decision": DecisionInput(overrides={"risk": "Low"}), "ranking": RankingInput(enabled=False)},
     ])
     def test_skips_mutation_outside_a_trusted_medium_or_high_risk_gate(
         self, source_only_mutation_run, decision_options,
@@ -575,24 +590,24 @@ class TestMutationOnTheCommandLine:
         assert "mutation" in report["omitted_measurements"]
 
     @pytest.mark.parametrize("decision_options", [
-        {"assessment": "failed"},
-        {"assessment": "timed-out"},
-        {"risk": "Unknown"},
-        {"decision_overrides": {"head": "0" * 40}},
-        {"decision_overrides": {"checkout": "/different-checkout"}},
-        {"decision_overrides": {"scope": "full"}},
-        {"decision_overrides": {"trusted": "true"}},
-        {"decision_location": "public"},
-        {"decision_location": "checkout"},
-        {"decision_location": "symlink"},
-        {"ranking": False},
-        {"ranking_overrides": {"base": "0" * 40}},
-        {"ranking_overrides": {"files": []}},
-        {"ranking_overrides": {"files": [{"file": "cart.py", "reason": ""}]}},
-        {"ranking_overrides": {"files": [{"file": "cart.py", "reason": "totals"},
-                                          {"file": "cart.py", "reason": "duplicate"}]}},
-        {"ranking_overrides": {"files": [{"file": "cart.py", "reason": "cart totals"},
-                                          {"file": "unrelated.py", "reason": "extra"}]}},
+        {"decision": DecisionInput(overrides={"assessment": "failed"})},
+        {"decision": DecisionInput(overrides={"assessment": "timed-out"})},
+        {"decision": DecisionInput(overrides={"risk": "Unknown"})},
+        {"decision": DecisionInput(overrides={"head": "0" * 40})},
+        {"decision": DecisionInput(overrides={"checkout": "/different-checkout"})},
+        {"decision": DecisionInput(overrides={"scope": "full"})},
+        {"decision": DecisionInput(overrides={"trusted": "true"})},
+        {"decision": DecisionInput(location="public")},
+        {"decision": DecisionInput(location="checkout")},
+        {"decision": DecisionInput(location="symlink")},
+        {"ranking": RankingInput(enabled=False)},
+        {"ranking": RankingInput(overrides={"base": "0" * 40})},
+        {"ranking": RankingInput(overrides={"files": []})},
+        {"ranking": RankingInput(overrides={"files": [{"file": "cart.py", "reason": ""}]})},
+        {"ranking": RankingInput(overrides={"files": [{"file": "cart.py", "reason": "totals"},
+                                                     {"file": "cart.py", "reason": "duplicate"}]})},
+        {"ranking": RankingInput(overrides={"files": [{"file": "cart.py", "reason": "cart totals"},
+                                                     {"file": "unrelated.py", "reason": "extra"}]})},
     ])
     def test_rejects_invalid_gate_inputs_before_mutation(self, source_only_mutation_run, decision_options):
         code, measure, report = source_only_mutation_run("--source-only", "--mutation", **decision_options)
@@ -611,7 +626,8 @@ class TestMutationOnTheCommandLine:
 
     def test_lists_exact_changed_mutation_candidates_without_running_tools(self, source_only_mutation_run):
         code, measure, report = source_only_mutation_run(
-            "--mutation-candidates", alias_name="cart_alias.py", decision=False, ranking=False,
+            "--mutation-candidates", alias_name="cart_alias.py",
+            decision=DecisionInput(enabled=False), ranking=RankingInput(enabled=False),
         )
 
         assert (code, measure.options) == (0, None)
@@ -620,7 +636,7 @@ class TestMutationOnTheCommandLine:
 
     def test_empty_eligible_changes_require_no_ranking(self, source_only_mutation_run):
         code, measure, report = source_only_mutation_run(
-            "--source-only", "--mutation", empty=True, ranking=False,
+            "--source-only", "--mutation", empty=True, ranking=RankingInput(enabled=False),
         )
 
         assert (code, measure.options) == (0, None)
