@@ -88,6 +88,20 @@ class TestMutationFlag:
         assert result.returncode == EXIT_USAGE
         assert "--mutation requires --diff" in result.stderr
 
+    def test_should_exit_2_when_gate_decision_is_passed_without_diff(self, capsys):
+        with pytest.raises(SystemExit) as stopped:
+            load_measure_script().main(["--gate-decision", "gate-decision.json"])
+
+        assert stopped.value.code == EXIT_USAGE
+        assert "mutation and gate options require --diff" in capsys.readouterr().err
+
+    def test_should_exit_2_when_mutation_ranking_is_passed_without_gate_decision(self, capsys):
+        with pytest.raises(SystemExit) as stopped:
+            load_measure_script().main(["--diff", "HEAD~1...HEAD", "--mutation-ranking", "ranking.json"])
+
+        assert stopped.value.code == EXIT_USAGE
+        assert "--mutation-ranking requires --gate-decision" in capsys.readouterr().err
+
     def test_should_start_no_mutation_tool_and_report_no_mutation_keys_on_a_plain_diff(
         self, tmp_path, monkeypatch, capsys
     ):
