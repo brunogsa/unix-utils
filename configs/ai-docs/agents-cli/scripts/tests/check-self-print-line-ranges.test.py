@@ -88,38 +88,21 @@ class TestFlagsFixedRangeSelfPrinters:
             "sed -n '2,14p' $0",
             "sed -n '2,25p' \"${BASH_SOURCE[0]}\" | sed 's/^# //'",
             "sed -n '2,25p' ${BASH_SOURCE[0]}",
+            "head -n 14 \"$0\"",
+            "head -14 \"${BASH_SOURCE[0]}\"",
+            "awk 'NR<=14' \"$0\"",
         ],
         ids=[
             "sed-quoted-dollar-zero",
             "sed-bare-dollar-zero",
             "sed-quoted-bash-source",
             "sed-bare-bash-source",
+            "head-n",
+            "head-dash-count",
+            "awk-nr-bound",
         ],
     )
-    def test_sed_line_range_over_the_script_itself_is_flagged(
-        self, tmp_path, usage_line
-    ):
-        repo = _make_repo(tmp_path)
-        _commit(
-            repo,
-            "configs/tools/stale-help.sh",
-            _script_with_usage_line(usage_line),
-        )
-        result = run_python_cli(SCRIPT, "--repo-root", repo)
-
-        assert result.returncode == 1
-        assert result.stdout.splitlines() == ["configs/tools/stale-help.sh:5"]
-
-    @pytest.mark.parametrize(
-        "usage_line",
-        [
-            "head -n 14 \"$0\"",
-            "head -14 \"${BASH_SOURCE[0]}\"",
-            "awk 'NR<=14' \"$0\"",
-        ],
-        ids=["head-n", "head-dash-count", "awk-nr-bound"],
-    )
-    def test_head_or_awk_line_cap_over_the_script_itself_is_flagged(
+    def test_fixed_line_limit_over_the_script_itself_is_flagged(
         self, tmp_path, usage_line
     ):
         repo = _make_repo(tmp_path)
