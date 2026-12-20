@@ -8,11 +8,10 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from document_checks import CheckError
+from document_checks import CheckError, read_section
 
 AGENTS_CLI = Path(__file__).resolve().parents[3]
 FENCES = runpy.run_path(str(AGENTS_CLI / "scripts" / "parse-fences.py"))
-PLAN_READER = AGENTS_CLI / "scripts" / "read-plan-tasks.py"
 TAXONOMY_READER = AGENTS_CLI / "scripts" / "read-coverage-taxonomy.py"
 
 USAGE = "usage: check-coverage-checklists.py <spec-file> [<taxonomy-file>]"
@@ -120,20 +119,6 @@ def read_taxonomy_labels(taxonomy_file, category):
             f" '## {category.taxonomy_heading}' section",
         )
     return labels
-
-
-def read_section(path, *, marker, pattern):
-    try:
-        result = subprocess.run(
-            [str(PLAN_READER), "section", path, marker, pattern],
-            stdout=subprocess.PIPE,
-            check=False,
-        )
-    except OSError as error:
-        raise CheckError(2, f"error: cannot run {PLAN_READER}: {error.strerror}") from None
-    if result.returncode != 0:
-        raise CheckError(result.returncode, None)
-    return result.stdout.decode("latin-1").rstrip("\n")
 
 
 def strip_fenced_lines(text, *, source):

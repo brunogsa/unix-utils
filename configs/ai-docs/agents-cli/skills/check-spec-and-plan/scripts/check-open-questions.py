@@ -2,16 +2,14 @@
 import os
 import re
 import runpy
-import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from document_checks import CheckError, write_stderr_lines
+from document_checks import CheckError, read_section, write_stderr_lines
 
 AGENTS_CLI = Path(__file__).resolve().parents[3]
 FENCES = runpy.run_path(str(AGENTS_CLI / "scripts" / "parse-fences.py"))
-PLAN_READER = AGENTS_CLI / "scripts" / "read-plan-tasks.py"
 
 USAGE = "usage: check-open-questions.py <plan-file> [<spec-file>]"
 OPEN_QUESTIONS_PATTERN = "^Open Questions[[:space:]]*$"
@@ -53,7 +51,7 @@ def find_unsettled_questions(doc):
     Fences may be indented under a list item there, so the scan
     tolerates leading spaces and tabs.
     """
-    section_lines = read_section_lines(doc)
+    section_lines = read_section(doc, marker="##", pattern=OPEN_QUESTIONS_PATTERN).split("\n")
     heading_line = find_heading_line(read_lines(doc))
     events, opener_line = FENCES["scan_fence_events"](section_lines, indent=True)
     if opener_line is not None:
@@ -65,21 +63,6 @@ def find_unsettled_questions(doc):
         for line, event in zip(section_lines, events)
         if not event.event and not event.in_fence and QUESTION_MARKER in line
     ]
-
-
-def read_section_lines(doc):
-    try:
-        result = subprocess.run(
-            [str(PLAN_READER), "section", doc, "##", OPEN_QUESTIONS_PATTERN],
-            stdout=subprocess.PIPE,
-            check=False,
-        )
-    except OSError as error:
-        raise CheckError(2, f"error: cannot run {PLAN_READER}: {error.strerror}") from None
-    if result.returncode != 0:
-        raise CheckError(result.returncode, None)
-
-    return result.stdout.decode("latin-1").rstrip("\n").split("\n")
 
 
 def read_lines(doc):

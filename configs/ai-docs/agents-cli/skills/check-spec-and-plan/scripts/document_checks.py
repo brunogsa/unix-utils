@@ -1,5 +1,7 @@
 import re
+import runpy
 import sys
+from functools import cache
 from pathlib import Path
 
 DOC_KIND = re.compile(r"^# (Plan|Spec)\b")
@@ -13,6 +15,23 @@ class CheckError(Exception):
         super().__init__(message)
         self.status = status
         self.message = message
+
+
+@cache
+def section_reader():
+    script = Path(__file__).resolve().parents[3] / "scripts" / "plan_tasks" / "plan-section.py"
+    return runpy.run_path(str(script))
+
+
+def read_section(path, *, marker, pattern):
+    reader = section_reader()
+    try:
+        lines = reader["read_plan_section"](path, marker=marker, pattern=pattern)
+    except reader["PlanSectionError"] as error:
+        if error.message:
+            reader["write_error"](error.message)
+        raise CheckError(error.status, None) from error
+    return b"\n".join(lines or []).decode("latin-1").rstrip("\n")
 
 
 def run_document_check(args, *, usage, print_help, check):
