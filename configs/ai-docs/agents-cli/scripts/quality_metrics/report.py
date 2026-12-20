@@ -327,17 +327,39 @@ def _new_candidate_sections(report, keys):
             keys["type_casts"],
         )
     ]
+    sections.extend(_mutation_summary_sections(report))
     survivors = report.get("surviving_mutants", [])
     not_run = report.get("mutants_not_run", [])
     if survivors or not_run:
-        sections.append(
-            _counted_section(
-                "Surviving mutants", survivors, _describe_mutant, keys["survivors"]
-            )
-        )
+        sections.extend(_mutation_result_sections(survivors, keys["survivors"]))
         sections.append(
             _counted_section("Mutants not run", not_run, _describe_not_run)
         )
+    return sections
+
+
+def _mutation_summary_sections(report):
+    details = []
+    if report.get("mutation_skip_reason"):
+        details.append(_bullet(report["mutation_skip_reason"]))
+    if report.get("mutation_incomplete"):
+        details.append(_bullet("Mutation coverage incomplete"))
+    if "mutation_elapsed_seconds" in report:
+        details.append(_bullet(f"Elapsed time: {report['mutation_elapsed_seconds']} seconds"))
+    if report.get("mutation_order"):
+        details.append("Execution order:")
+        details.extend(_bullet(path) for path in report["mutation_order"])
+    return [_section("Mutation execution", details)] if details else []
+
+
+def _mutation_result_sections(records, keys):
+    survivors = [(record, key) for record, key in zip(records, keys) if not record.get("pessimistic")]
+    errors = [(record, key) for record, key in zip(records, keys) if record.get("pessimistic")]
+    sections = []
+    for title, entries in (("Surviving mutants", survivors), ("Mutation tool errors", errors)):
+        if entries or title == "Surviving mutants":
+            sections.append(_counted_section(title, [row for row, _ in entries], _describe_mutant,
+                                             [key for _, key in entries]))
     return sections
 
 

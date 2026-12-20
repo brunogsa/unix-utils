@@ -63,6 +63,7 @@ from quality_metrics.mutation_run import run_mutation
 from quality_metrics.mutation_policy import candidate_ranges, gate_policy, pinned_refs
 from quality_metrics.mutation_budget import is_budget_skip
 from quality_metrics.repo_paths import repo_relative
+from quality_metrics.report_reuse import file_digest, matching_report, measurement_inputs
 from quality_metrics.sourcing import lazy_tool_map_for
 from quality_metrics.static_run import StaticRun
 from quality_metrics.tool_map import (
@@ -138,6 +139,10 @@ def _measure(options, head_ref, user_checkout):
     if options.mutation_candidates:
         print(json.dumps(report_inputs))
         return EXIT_CLEAN
+    reused = matching_report(options.reuse_report, user_checkout, report_inputs)
+    if reused is not None:
+        print(json.dumps(reused, indent=2))
+        return _report_exit_code(reused)
     should_mutate = deadline is not None and skip_reason is None
     refs = dependencies.RefRange(judged_against, head_ref)
     if options.source_only:
@@ -170,12 +175,18 @@ def _measure(options, head_ref, user_checkout):
     }
     if options.source_only:
         found.update(_omitted_metrics_of_source_only(setup, measurements, should_mutate))
-    if report_inputs is not None:
-        found["report_inputs"] = report_inputs
-    if options.mutation and skip_reason:
-        found["mutation_skip_reason"] = skip_reason
+    found.update(_report_metadata(report_inputs, skip_reason if options.mutation else None))
     delta = branch_debt_delta(judged_against, head_ref or "HEAD", declaration)
     return _print_report(measurements, found, setup.coverage_run, delta)
+
+
+def _report_metadata(report_inputs, skip_reason):
+    metadata = {}
+    if report_inputs is not None:
+        metadata["report_inputs"] = report_inputs
+    if skip_reason:
+        metadata["mutation_skip_reason"] = skip_reason
+    return metadata
 
 
 def _mutation_inputs(options, user_checkout, declaration, touched_by_file, changed_files):
@@ -186,7 +197,9 @@ def _mutation_inputs(options, user_checkout, declaration, touched_by_file, chang
                   if options.mutation or options.mutation_candidates else [])
     if options.mutation_candidates:
         return {**refs, "candidates": candidates}, None, None
-    return gate_policy(options, user_checkout, refs, candidates)
+    inputs, skip_reason, deadline = gate_policy(options, user_checkout, refs, candidates)
+    inputs.update(measurement_inputs(options))
+    return inputs, skip_reason, deadline
 
 
 def _omitted_metrics_of_source_only(setup, measurements, is_mutated):
@@ -365,7 +378,7 @@ def _parse_arguments(arguments):
 def _validate_mutation_options(parser, options):
     if options.mutation and not options.diff:
         parser.error("--mutation requires --diff")
-    if any((options.mutation_candidates, options.gate_decision, options.mutation_ranking)) and not options.diff:
+    if any((options.mutation_candidates, options.gate_decision, options.mutation_ranking, options.reuse_report)) and not options.diff:
         parser.error("mutation and gate options require --diff")
     if options.mutation_ranking and not options.gate_decision:
         parser.error("--mutation-ranking requires --gate-decision")
@@ -478,6 +491,8 @@ def _load_committed_declaration(options, judged_against):
         committed_path = gate_inputs.write_base_ref_declaration(
             Path.cwd(), judged_against, options.declaration, directory
         )
+        if options.diff:
+            options.declaration_digest = file_digest(committed_path)
         return declaring.load_declaration(committed_path)
 
 

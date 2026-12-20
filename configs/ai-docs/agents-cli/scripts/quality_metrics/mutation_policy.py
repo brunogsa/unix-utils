@@ -25,7 +25,7 @@ def candidate_ranges(declaration, touched_by_file, changed_files):
     return [{"file": path, "ranges": ranges} for path, ranges in sorted(changed.items()) if ranges]
 
 
-def _private_json(filename, checkout, refs):
+def read_private_json(filename, checkout, refs):
     path = Path(filename)
     if not path.is_absolute() or path.resolve().is_relative_to(checkout.resolve()):
         raise ToolError(f"{filename}: expected an absolute private JSON file outside the checkout")
@@ -49,7 +49,7 @@ def _ranking(filename, checkout, refs, candidates):
         return []
     if not filename:
         raise ToolError("--mutation-ranking is required for the eligible mutation files")
-    records = _private_json(filename, checkout, refs).get("files")
+    records = read_private_json(filename, checkout, refs).get("files")
     if not isinstance(records, list):
         raise ToolError("mutation ranking files must be a list")
     for row in records:
@@ -79,7 +79,7 @@ def gate_policy(options, checkout, refs, candidates):
               "decision": None, "ranking": [], "budget_seconds": None}
     if not options.gate_decision:
         return inputs, "no gate decision", None
-    decision = _private_json(options.gate_decision, checkout, refs)
+    decision = read_private_json(options.gate_decision, checkout, refs)
     if type(decision.get("trusted")) is not bool:
         raise ToolError("gate decision trusted must be a boolean")
     inputs["decision"] = {key: decision.get(key) for key in ("trusted", "risk", "assessment")}
