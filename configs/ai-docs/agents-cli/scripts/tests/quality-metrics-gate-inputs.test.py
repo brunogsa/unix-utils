@@ -450,6 +450,7 @@ class TestBaseWorkspaceJestConfig:
 
         copied = gate_inputs.write_base_ref_workspace_config(repo, base, "packages/app")
 
+        assert copied is not None
         assert copied.parent == config.parent
         assert copied != config
         assert copied.read_text() == JEST_CONFIG_WITHOUT_EXCLUDES
