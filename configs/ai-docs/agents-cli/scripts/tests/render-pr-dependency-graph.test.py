@@ -23,6 +23,7 @@ from quality_metrics_support import (
     make_repo,
     path_without_tool,
 )
+from python_cli import run_with_fresh_package
 
 RENDER_SCRIPT = SCRIPTS_DIR / "render-pr-dependency-graph.py"
 TOO_LARGE_MESSAGE = "too large to read; narrow the range"
@@ -50,6 +51,10 @@ def run_render(cwd, *arguments, env=None):
         [sys.executable, str(RENDER_SCRIPT), *arguments],
         cwd=cwd, env=env or GIT_ENV, capture_output=True, text=True, timeout=120,
     )
+
+
+def run_render_in_process(cwd, *arguments):
+    return run_with_fresh_package("quality_metrics", RENDER_SCRIPT, *arguments, cwd=cwd, env=GIT_ENV)
 
 
 def write_tree(root, files):
@@ -98,7 +103,7 @@ def test_marks_an_import_of_an_outer_layer_with_the_broken_layer_rule(tmp_path):
         "  - name: domain\n    paths: [src/domain/**]\n"
     )
 
-    result = run_render(tree, "--layers", str(layers), "--files", "src/domain/rules.js")
+    result = run_render_in_process(tree, "--layers", str(layers), "--files", "src/domain/rules.js")
 
     assert result.returncode == 0, result.stderr
     assert result.stdout == (
@@ -118,7 +123,7 @@ def test_refuses_a_graph_over_500_edges_naming_its_edge_count_and_printing_no_di
     files["src/hub.js"] = "".join(f"require('./leaf{index}');\n" for index in range(leaf_count))
     tree = write_tree(tmp_path / "tree", files)
 
-    result = run_render(tree, "--files", "src/hub.js")
+    result = run_render_in_process(tree, "--files", "src/hub.js")
 
     assert result.returncode == 1
     assert result.stdout == ""

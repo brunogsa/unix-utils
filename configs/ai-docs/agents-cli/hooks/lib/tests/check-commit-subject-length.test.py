@@ -356,25 +356,25 @@ class TestSubjectCap:
         assert result.returncode == 0
         assert result.stdout != ""
 
-    def test_should_deny_a_two_line_first_paragraph_joined_past_the_cap(self):
-        result = _run_checker(f'git commit -m "{TWO_LINE_FIRST}\n{TWO_LINE_SECOND}"')
+    def test_should_deny_a_two_line_first_paragraph_joined_past_the_cap(self, run_checker):
+        result = run_checker(f'git commit -m "{TWO_LINE_FIRST}\n{TWO_LINE_SECOND}"')
 
         assert result.returncode == 0
         assert result.stdout != ""
 
-    def test_should_allow_a_short_first_message_followed_by_a_long_one(self):
-        result = _run_checker(f'git commit -m "{SHORT_SUBJECT}" -m "{SUBJECT_OVER_CAP}"')
+    def test_should_allow_a_short_first_message_followed_by_a_long_one(self, run_checker):
+        result = run_checker(f'git commit -m "{SHORT_SUBJECT}" -m "{SUBJECT_OVER_CAP}"')
 
         assert (result.returncode, result.stdout) == (0, "")
 
-    def test_should_deny_an_empty_first_message_followed_by_a_long_one(self):
-        result = _run_checker(f'git commit -m "" -m "{SUBJECT_OVER_CAP}"')
+    def test_should_deny_an_empty_first_message_followed_by_a_long_one(self, run_checker):
+        result = run_checker(f'git commit -m "" -m "{SUBJECT_OVER_CAP}"')
 
         assert result.returncode == 0
         assert result.stdout != ""
 
-    def test_should_name_the_length_the_cap_and_the_subject_in_the_reason(self):
-        result = _run_checker(f'git commit -m "{SUBJECT_OVER_CAP}"')
+    def test_should_name_the_length_the_cap_and_the_subject_in_the_reason(self, run_checker):
+        result = run_checker(f'git commit -m "{SUBJECT_OVER_CAP}"')
 
         assert "65" in result.stdout
         assert "64" in result.stdout
@@ -481,28 +481,28 @@ class TestMessageFile:
 
         _assert_denied(result, SUBJECT_OVER_CAP)
 
-    def test_should_allow_a_message_file_whose_subject_is_exactly_64_characters(self, tmp_path):
+    def test_should_allow_a_message_file_whose_subject_is_exactly_64_characters(self, tmp_path, run_checker):
         path = _write_message_file(tmp_path, SUBJECT_AT_CAP)
 
-        result = _run_checker(f"git commit -F {path}")
+        result = run_checker(f"git commit -F {path}")
 
         assert (result.returncode, result.stdout) == (0, "")
 
-    def test_should_join_a_two_line_first_paragraph_of_the_file_past_the_cap(self, tmp_path):
+    def test_should_join_a_two_line_first_paragraph_of_the_file_past_the_cap(self, tmp_path, run_checker):
         path = tmp_path / "msg.txt"
         path.write_text(f"{TWO_LINE_FIRST}\n{TWO_LINE_SECOND}\n\nBody.\n")
 
-        result = _run_checker(f"git commit -F {path}")
+        result = run_checker(f"git commit -F {path}")
 
         _assert_denied(result, SUBJECT_OVER_CAP)
 
-    def test_should_allow_when_the_message_file_does_not_exist(self, tmp_path):
-        result = _run_checker(f"git commit -F {tmp_path / 'missing.txt'}")
+    def test_should_allow_when_the_message_file_does_not_exist(self, tmp_path, run_checker):
+        result = run_checker(f"git commit -F {tmp_path / 'missing.txt'}")
 
         assert (result.returncode, result.stdout) == (0, "")
 
-    def test_should_allow_when_the_message_path_is_a_directory(self, tmp_path):
-        result = _run_checker(f"git commit -F {tmp_path}")
+    def test_should_allow_when_the_message_path_is_a_directory(self, tmp_path, run_checker):
+        result = run_checker(f"git commit -F {tmp_path}")
 
         assert (result.returncode, result.stdout) == (0, "")
 
@@ -520,17 +520,17 @@ class TestMessageFile:
 
         assert (result.returncode, result.stdout) == (0, "")
 
-    def test_should_allow_when_a_message_and_a_file_are_both_given_since_git_rejects_it(self, tmp_path):
+    def test_should_allow_when_a_message_and_a_file_are_both_given_since_git_rejects_it(self, tmp_path, run_checker):
         path = _write_message_file(tmp_path, SUBJECT_OVER_CAP)
 
-        result = _run_checker(f'git commit -m "{SHORT_SUBJECT}" -F {path}')
+        result = run_checker(f'git commit -m "{SHORT_SUBJECT}" -F {path}')
 
         assert (result.returncode, result.stdout) == (0, "")
 
-    def test_should_allow_when_the_editor_can_rewrite_the_file_message(self, tmp_path):
+    def test_should_allow_when_the_editor_can_rewrite_the_file_message(self, tmp_path, run_checker):
         path = _write_message_file(tmp_path, SUBJECT_OVER_CAP)
 
-        result = _run_checker(f"git commit -e -F {path}")
+        result = run_checker(f"git commit -e -F {path}")
 
         assert (result.returncode, result.stdout) == (0, "")
 
@@ -568,10 +568,10 @@ class TestMessageFileInAssignedVariable:
 
         _assert_denied(result, SUBJECT_OVER_CAP)
 
-    def test_should_allow_a_short_subject_read_through_an_assigned_variable(self, tmp_path):
+    def test_should_allow_a_short_subject_read_through_an_assigned_variable(self, tmp_path, run_checker):
         _write_message_file(tmp_path, SUBJECT_AT_CAP)
 
-        result = _run_checker(f'S={tmp_path} && git commit -F "$S/msg.txt"')
+        result = run_checker(f'S={tmp_path} && git commit -F "$S/msg.txt"')
 
         assert (result.returncode, result.stdout) == (0, "")
 
@@ -621,10 +621,10 @@ class TestMessageFileInAssignedVariable:
 
         assert (result.returncode, result.stdout) == (0, "")
 
-    def test_should_still_bail_on_an_expansion_in_any_other_word_before_the_options_end(self, tmp_path):
+    def test_should_still_bail_on_an_expansion_in_any_other_word_before_the_options_end(self, tmp_path, run_checker):
         _write_message_file(tmp_path, SUBJECT_OVER_CAP)
 
-        result = _run_checker(f'S={tmp_path}; git commit -F "$S/msg.txt" "$(echo notes.txt)"')
+        result = run_checker(f'S={tmp_path}; git commit -F "$S/msg.txt" "$(echo notes.txt)"')
 
         assert (result.returncode, result.stdout) == (0, "")
 
@@ -697,20 +697,22 @@ class TestAttributionAcrossSeveralCommits:
 
         assert (returncode, output.out) == (0, "")
 
-    def test_should_still_attribute_when_only_a_non_commit_stage_expands(self):
-        result = _run_attribution_check(f'echo "$HOME" && {ATTRIBUTED_COMMIT}')
+    def test_should_still_attribute_when_only_a_non_commit_stage_expands(self, capsys):
+        returncode = checker.main([str(CHECKER), checker.ATTRIBUTED_FLAG, f'echo "$HOME" && {ATTRIBUTED_COMMIT}'])
+        output = capsys.readouterr()
 
-        assert (result.returncode, result.stdout) == (0, checker.ATTRIBUTED_VERDICT)
+        assert (returncode, output.out) == (0, checker.ATTRIBUTED_VERDICT)
 
     def test_should_report_no_commit_for_a_command_that_runs_none(self):
         result = _run_attribution_check("git status && cat hooks/check-git-commands.py hooks/lib/check-commit-subject-length.py")
 
         assert (result.returncode, result.stdout) == (0, checker.NO_COMMIT_VERDICT)
 
-    def test_should_attribute_two_commits_that_both_carry_the_trailer(self):
-        result = _run_attribution_check(f"{ATTRIBUTED_COMMIT} && {ATTRIBUTED_COMMIT}")
+    def test_should_attribute_two_commits_that_both_carry_the_trailer(self, capsys):
+        returncode = checker.main([str(CHECKER), checker.ATTRIBUTED_FLAG, f"{ATTRIBUTED_COMMIT} && {ATTRIBUTED_COMMIT}"])
+        output = capsys.readouterr()
 
-        assert (result.returncode, result.stdout) == (0, checker.ATTRIBUTED_VERDICT)
+        assert (returncode, output.out) == (0, checker.ATTRIBUTED_VERDICT)
 
 
 def _git_env(home):

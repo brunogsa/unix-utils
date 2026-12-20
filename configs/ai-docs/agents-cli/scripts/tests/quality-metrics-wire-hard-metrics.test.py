@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_support import (
     SCRIPTS_DIR, commit_all, head_of, install_stub_tool,
-    load_measure_script, make_repo, run_measure,
+    load_measure_script, make_repo, run_measure, run_measure_in_process,
 )
 
 sys.path.insert(0, str(SCRIPTS_DIR))
@@ -91,7 +91,7 @@ class TestTypeErrorsAtDiff:
         (repo / "cart.py").write_text(TYPE_ERROR_MODULE)
         commit_all(repo, "add a type error")
 
-        result = run_measure(repo, write_declaration(tmp_path), "--diff", f"{base}...HEAD")
+        result = run_measure_in_process(repo, write_declaration(tmp_path), "--diff", f"{base}...HEAD")
 
         found = records_of(result, "violations", "type_errors")
         assert result.returncode == 1

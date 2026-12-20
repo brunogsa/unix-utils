@@ -9,6 +9,7 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib
 import os
 import shutil
 import subprocess
@@ -18,6 +19,8 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).parent.parent / "find-change-coupling.py"
+sys.path.insert(0, str(SCRIPT.parents[3] / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 PRICES = "src/prices.ts"
 PRICES_SCHEMA = "src/prices-schema.json"
@@ -76,10 +79,17 @@ def repo_with_co_changed_pair(tmp_path, co_changed_pair_template):
     return Path(shutil.copytree(co_changed_pair_template, tmp_path / "repo"))
 
 
+def _coupling_args(repo, base, head):
+    return ["--repo", str(repo), "--base", base, "--head", head]
+
+
 def _run(repo, base, head="HEAD"):
+    return run_python_cli(SCRIPT, *_coupling_args(repo, base, head))
+
+
+def _run_subprocess(repo, base, head="HEAD"):
     return subprocess.run(
-        [sys.executable, str(SCRIPT),
-         "--repo", str(repo), "--base", base, "--head", head],
+        [sys.executable, str(SCRIPT), *_coupling_args(repo, base, head)],
         capture_output=True, text=True,
     )
 
@@ -89,7 +99,7 @@ def test_should_raise_a_finding_when_only_one_file_of_a_historically_co_changed_
     base = _git(repo, "rev-parse", "HEAD")
     _commit(repo, [PRICES], 5)
 
-    result = _run(repo, base)
+    result = _run_subprocess(repo, base)
 
     assert result.returncode == 0, result.stderr
     finding_lines = [
@@ -122,7 +132,7 @@ def test_should_say_so_in_its_output_and_never_pass_silently_if_the_repo_has_no_
     base = _git(clone, "rev-parse", "HEAD")
     _commit(clone, [PRICES], 5)
 
-    result = _run(clone, base)
+    result = _run_subprocess(clone, base)
 
     assert result.returncode == 3
     assert "no usable git history" in result.stdout
@@ -163,7 +173,7 @@ def test_should_raise_no_finding_for_a_partner_that_was_deleted_before_the_base(
 def test_should_fail_with_the_git_error_when_the_base_ref_does_not_exist(repo_with_co_changed_pair):
     repo = repo_with_co_changed_pair
 
-    result = _run(repo, "no-such-ref")
+    result = _run_subprocess(repo, "no-such-ref")
 
     assert result.returncode == 2
     assert "no-such-ref" in result.stderr

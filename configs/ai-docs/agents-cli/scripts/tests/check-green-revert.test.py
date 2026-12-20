@@ -2,11 +2,6 @@
 commit is what makes its tests pass and that the RED tests fail
 on an assertion without it.
 
-Each test builds a small git repo under tmp_path holding a
-python module and its pytest suite, then runs the script in a
-subprocess whose environment is an explicit allowlist, so the
-caller's git config and credentials never reach it.
-
 Usage:
   ./run-tests.py <this file>
 """
@@ -27,6 +22,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ab_eval_test_support import git_environment as git_environment
 from ab_eval_test_support import private_git_environment
+from python_cli import run_python_cli
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
@@ -106,8 +102,17 @@ def run_script(environment, arguments):
     return result, json.loads(result.stdout.strip().splitlines()[-1])
 
 
+def check_arguments(repo_path, red, green, command):
+    return ["--repo", str(repo_path), "--red", red, "--green", green, "--", command]
+
+
 def check(repo_path, environment, red, green, command=TEST_COMMAND):
-    return run_script(environment, ["--repo", str(repo_path), "--red", red, "--green", green, "--", command])
+    result = run_python_cli(SCRIPT, *check_arguments(repo_path, red, green, command), env=environment)
+    return result, json.loads(result.stdout.strip().splitlines()[-1])
+
+
+def check_cli(repo_path, environment, red, green, command=TEST_COMMAND):
+    return run_script(environment, check_arguments(repo_path, red, green, command))
 
 
 @pytest.fixture
@@ -197,7 +202,7 @@ class TestProvenGreen:
     ):
         repo, red, green = red_green_repo
 
-        result, report = check(repo, environment, red, green)
+        result, report = check_cli(repo, environment, red, green)
 
         assert result.returncode == 0
         assert report == {
@@ -280,7 +285,7 @@ class TestThrowawayCheckout:
         repo, red, green = red_green_repo
         marker = tmp_path / "checkout-path.txt"
 
-        check(repo, environment, red, green, f"pwd >> {marker}; {TEST_COMMAND}")
+        check_cli(repo, environment, red, green, f"pwd >> {marker}; {TEST_COMMAND}")
 
         checkout_paths = marker.read_text(encoding="utf-8").split() if marker.exists() else []
         assert len(checkout_paths) == 2
@@ -292,7 +297,7 @@ class TestThrowawayCheckout:
     ):
         repo, red, green = red_green_repo
 
-        _, report = check(repo, environment, red, green)
+        _, report = check_cli(repo, environment, red, green)
 
         assert report["verdict"] == "PASS"
         assert run_git(repo, environment, "status", "--porcelain") == ""
@@ -307,7 +312,7 @@ class TestThrowawayCheckout:
         run_git(repo, environment, "merge", "-q", "--no-ff", "-m", "merge fix", "fix")
         merge = run_git(repo, environment, "rev-parse", "HEAD")
 
-        _, report = check(repo, environment, red, merge)
+        _, report = check_cli(repo, environment, red, merge)
 
         assert report["verdict"] == "FAIL"
         assert len(run_git(repo, environment, "worktree", "list").splitlines()) == 1
@@ -322,7 +327,7 @@ class TestInstalledDependencies:
         red, green = build_red_green(repo, environment, red_stub=STUB_SOURCE, green_source=REAL_SOURCE)
         node_modules_before = snapshot_files(repo / "node_modules")
 
-        _, report = check(repo, environment, red, green, IGNORED_RUNNER_COMMAND)
+        _, report = check_cli(repo, environment, red, green, IGNORED_RUNNER_COMMAND)
 
         assert (report["green_exit"], report["reverted_exit"], report["verdict"]) == (0, 1, "PASS")
         assert snapshot_files(repo / "node_modules") == node_modules_before

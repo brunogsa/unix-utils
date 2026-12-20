@@ -12,6 +12,7 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib
 import os
 import subprocess
 import sys
@@ -19,6 +20,9 @@ from pathlib import Path
 
 import pytest
 from child_process_env import with_coverage_collector_variables
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 SCRIPT = Path(__file__).parent.parent / "resolve-base-ref.py"
 
@@ -120,6 +124,11 @@ def _clone_with_lagging_local_main(tmp_path):
 
 
 def _resolve(repo):
+    result = run_python_cli(SCRIPT, cwd=repo, env=GIT_ENV)
+    return result.stdout.rstrip("\n"), result.returncode
+
+
+def _resolve_subprocess(repo):
     result = subprocess.run(
         [str(SCRIPT)],
         cwd=repo,
@@ -141,7 +150,7 @@ class TestResolveBaseRefHappy:
         # main also exists, so origin/HEAD must win over it.
         _commit_on(repo, "main")
 
-        assert _resolve(repo) == ("origin/trunk", 0)
+        assert _resolve_subprocess(repo) == ("origin/trunk", 0)
 
     def test_should_print_origin_main_not_the_lagging_local_main_when_origin_head_points_at_main(
         self, tmp_path
@@ -214,7 +223,7 @@ class TestResolveBaseRefFailure:
         # A repo with no commits has no resolvable ref at all.
         repo = _fresh_repo(tmp_path)
 
-        assert _resolve(repo) == ("", 1)
+        assert _resolve_subprocess(repo) == ("", 1)
 
 
 def _resolve_cli(repo, *args, path=GIT_ENV["PATH"]):
