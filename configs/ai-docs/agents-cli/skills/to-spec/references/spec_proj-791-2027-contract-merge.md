@@ -36,9 +36,7 @@ The Integrator must return one merged SALES agreement per B2C school and year fo
 
 Behavior stays unchanged for school years 2026 and earlier and for any caller that does not opt in, except the error policy, ALFA B2C SKU flow aligned to BETA and GAMA, and GAMA `isBonification`. Opt in with `contractMerge2=true`. Each brand is then enabled in its own deploy, ALFA first, then BETA, then GAMA.
 
-Enable each brand only after a clean 2027 shadow test and BKO stage validation, once every remaining rejection is a confirmed registration error with a named owner.
-
-Stage delivery is due on 2026-10-07. If delivery slips, operations keeps creating remessa orders manually per school.
+Enable each brand only after a clean 2027 shadow test and BKO stage validation, once every remaining rejection is a confirmed registration error with a named owner. Stage delivery is due on 2026-10-07. If delivery slips, operations keeps creating remessa orders manually per school.
 
 Prod check after deploy: no
 
@@ -1145,7 +1143,7 @@ None
 
 - boundary numbers (0, -1, MAX_INT, off-by-one): covered (`estimatedStudentCount` 0 for teacher-only grades; Remessa quantity equal to Venda, and one below it)
 
-- caps and limits - N caps require an explicit N+1 case proving enforcement: N/A - none
+- caps and limits - a cap of N owes an explicit N+1 case proving the cap engages: N/A - none
 
 - numeric precision (float rounding, division remainders, shares that must reconcile to a total, currency as cents vs float): covered (duplicate-conflict prices and discounts compared as exact decimals, never floats)
 

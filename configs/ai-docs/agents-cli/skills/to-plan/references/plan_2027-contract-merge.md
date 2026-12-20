@@ -21,7 +21,9 @@ LLD (PT-BR, owns structure, contracts, error codes, flows and phases): `docs/des
 - [TO-BE](#to-be)
   - [Architecture](#architecture)
   - [Interfaces & Boundaries](#interfaces--boundaries)
+
   - [General Flow](#general-flow)
+
 - [Testable Acceptance Criteria](#testable-acceptance-criteria)
 - [PR Breakdown](#pr-breakdown)
 - [Open Questions](#open-questions)
@@ -160,9 +162,9 @@ Technical failures while reading related contracts report the ERP error code wit
 <details>
 <summary>Scenario in Gherkin</summary>
 
-- **Given** the ALFA enablement deploy is live and the cache TTL has passed
+- **Given** ALFA enablement deploy is live and cache TTL has passed
 - **When** a 2027 ALFA GET is called without `contractMerge2`, and a 2026 GET likewise
-- **Then** the 2027 response equals the v2 algorithm output and the 2026 response equals the v1 algorithm output
+- **Then** 2027 returns v2 output and 2026 returns v1 output
 
 </details>
 
@@ -170,8 +172,11 @@ Technical failures while reading related contracts report the ERP error code wit
 <summary>Automated tests</summary>
 
 - `enablement e2e specs, one per brand PR`
+
   - `it("should return the v2 algorithm for a 2027 GET without the querystring and the v1 algorithm for 2026 once the brand is enabled"); // T20`
+
   - `it("should return the v2 algorithm for a 2027 GET without the querystring and the v1 algorithm for 2026 once the brand is enabled"); // T21`
+
   - `it("should return the v2 algorithm for a 2027 GET without the querystring and the v1 algorithm for 2026 once the brand is enabled"); // T22`
 
 </details>
@@ -193,8 +198,8 @@ Technical failures while reading related contracts report the ERP error code wit
 
 - **Given** an ALFA 2027 B2C school with 1 Venda, 1 Remessa and 1 Bonificado
 - **When** `GET /v1/schools/{CNPJ}/sales-agreements?contractMerge2=true`
-- **Then** `successes` holds exactly 1 SALES whose id is the Venda's legacy id
-- **And** its header fields equal the Venda's, and `contractedSegmentsAndGrades` is derived from the SKUs of all three contracts
+- **Then** `successes` holds exactly 1 SALES whose id is Venda's legacy id
+- **And** its header fields equal Venda's, and `contractedSegmentsAndGrades` is derived from the SKUs of all three contracts
 
 </details>
 
@@ -202,19 +207,30 @@ Technical failures while reading related contracts report the ERP error code wit
 <summary>Automated tests</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`
+
   - `it("should return the B2C Venda, Remessa and Bonificado as one set"); // T4`
+
 - `core/test/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.spec.ts`
+
   - `it("should group the Venda, Remessa and Bonificado lines of each kit-level SKU code under that code, by source contract"); // T5`
+
 - `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts`
   - `it("should return one SALES agreement with the Venda id and header from a B2C Venda, Remessa and Bonificado"); // T6`
+
   - `it("should throw MergeInputNotB2CError when any contract it receives is B2B"); // T6`
+
 - `core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts`
+
   - `it.each(validB2CCombinations)("should accept a B2C agreement with FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED %s, the Bonificado %s, a %s student SKU placed where that flag allows, a %s Remessa SKU and repeated lines in the %s"); // T7`
+
   - `it("should list the merged agreement under successes when every check passes"); // T7`
+
 - `core/test/modules/sales-agreements/shared/use-cases/protheus-alfa-merged-agreement.use-case.spec.ts`
   - `it("should fetch the Venda and its related contracts of the same CNPJ, year and business model"); // T7`
   - `it("should fetch the Venda and its related contracts of the same CNPJ, year and business model"); // T9`
+
   - `it("should fetch the Venda and its related contracts of the same CNPJ, year and business model"); // T11`
+
 - `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts`
   - `it("should return the v2 algorithm output when contractMerge2 is true for a 2027 agreement"); // T8`
 
@@ -235,8 +251,8 @@ Technical failures while reading related contracts report the ERP error code wit
 <details>
 <summary>Scenario in Gherkin</summary>
 
-- **Given** standard SKU X with 79 sold in the Venda and 10 bonified in the Bonificado, and in the Remessa with 79 or more
-- **When** the SKUs are fetched with `contractMerge2=true`
+- **Given** standard SKU X with 79 sold in Venda and 10 bonified in Bonificado, and in Remessa with 79 or more
+- **When** fetching SKUs with `contractMerge2=true`
 - **Then** SKU X appears once, sold quantity 79, bonified quantity 10, sold price, `isBonification=false`
 
 </details>
@@ -245,7 +261,9 @@ Technical failures while reading related contracts report the ERP error code wit
 <summary>Automated tests</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.spec.ts`
+
   - `it("should keep a Venda's sold line and bonified line of one SKU as two lines"); // T5`
+
 - `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts`
   - `it("should return one SKU with separate sold and bonified quantities and the sold price when a standard student SKU is sold in the Venda and bonified in the Bonificado"); // T6`
 
@@ -266,12 +284,12 @@ Technical failures while reading related contracts report the ERP error code wit
 <details>
 <summary>Scenario in Gherkin</summary>
 
-- **Given** SKU B fully bonified in the Venda, and SKU S fully bonified in the Bonificado
-- **And** both are in the Remessa with enough quantity
-- **And** with the flag on, B is sent as `isSupplementary=true` and S as `false`
-- **And** separately, with the flag off, the placement sets those values
-- **When** the SKUs are fetched with `contractMerge2=true`
-- **Then** both SKUs are returned with `isBonification=true`, priced from their source contract, under either flag state
+- **Given** SKU B fully bonified in Venda, and SKU S fully bonified in Bonificado
+- **And** both are in Remessa with sufficient quantity
+- **And** with flag on, B is sent as `isSupplementary=true` and S as `false`
+- **And** separately, with flag off, the placement sets those values
+- **When** fetching SKUs with `contractMerge2=true`
+- **Then** both SKUs return with `isBonification=true`, priced from their source contract, under either flag state
 
 </details>
 
@@ -280,9 +298,13 @@ Technical failures while reading related contracts report the ERP error code wit
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts`
   - `it("should accept a supplementary student SKU bonified in the Venda"); // T5`
+
   - `it("should accept a standard student SKU bonified in the Bonificado"); // T5`
+
 - `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts`
+
   - `it("should set isBonification true on a SKU whose units are all bonified"); // T6`
+
 - `core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts`
   - `it.each(validB2CCombinations)("should accept a B2C agreement with FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED %s, the Bonificado %s, a %s student SKU placed where that flag allows, a %s Remessa SKU and repeated lines in the %s"); // T7`
 
@@ -304,8 +326,8 @@ Technical failures while reading related contracts report the ERP error code wit
 <summary>Scenario in Gherkin</summary>
 
 - **Given** a Remessa with a bonified TEACHER kit and a COORDINATOR kit, an otherwise valid agreement
-- **When** the SKUs are fetched with `contractMerge2=true`
-- **Then** both SKUs are returned with `isBonification=true` and their `targetUser`, and grade `bonused[]` counts them per `targetUser`
+- **When** fetching SKUs with `contractMerge2=true`
+- **Then** both SKUs return with `isBonification=true` and their `targetUser`, and grade `bonused[]` counts them per `targetUser`
 - **And** each has `quantity` 0, and `bonused` equal to its Remessa quantity
 
 </details>
@@ -314,7 +336,9 @@ Technical failures while reading related contracts report the ERP error code wit
 <summary>Automated tests</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts`
+
   - `it("should include the bonified teacher, coordinator and other SKUs of the Remessa with their targetUser"); // T6`
+
 - `core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts`
   - `it.each(validB2CCombinations)("should accept a B2C agreement with FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED %s, the Bonificado %s, a %s student SKU placed where that flag allows, a %s Remessa SKU and repeated lines in the %s"); // T7`
 
@@ -335,12 +359,12 @@ Technical failures while reading related contracts report the ERP error code wit
 <details>
 <summary>Scenario in Gherkin</summary>
 
-- **Given** SKUs with `isSupplementary` true, false and absent in the Protheus payload
-- **When** fetched for a 2026 and a 2027 contract, with and without `contractMerge2=true`, and with the flag on
-- **Then** each SKU shows the value Protheus sent, with no inference from placement
-- **And** the SKU with no value is output as `false`
-- **And** a 2026 or B2B contract, or a request served by the v1 algorithm, shows the value Protheus sent whatever the flag state
-- **And** the v2 algorithm's B2C 2027+ path with the flag off is covered by the flag-off inference AC below
+- **Given** SKUs with `isSupplementary` true, false and absent in Protheus payload
+- **When** fetched for a 2026 and a 2027 contract, with and without `contractMerge2=true`, and with flag on
+- **Then** each SKU shows Protheus's value, without placement inference
+- **And** the SKU with no value outputs `false`
+- **And** a 2026 or B2B contract, or a request served by v1, shows Protheus's value under either flag state
+- **And** v2's B2C 2027+ path with flag off is covered by the flag-off inference AC below
 - **And** an DELTA SKU is unchanged and carries no `isSupplementary`
 
 </details>
@@ -409,9 +433,9 @@ Technical failures while reading related contracts report the ERP error code wit
 <details>
 <summary>Scenario in Gherkin</summary>
 
-- **Given** a B2B school with 2 Vendas, one of them 100% bonified
+- **Given** a B2B school with 2 Vendas, one 100% bonified
 - **When** listed with `contractMerge2=true`
-- **Then** 2 SALES are returned, each with its own legacy id, no merge, no pair search
+- **Then** 2 SALES are returned, each with its legacy id, no merge, no pair search
 
 </details>
 
@@ -444,9 +468,9 @@ Technical failures while reading related contracts report the ERP error code wit
 <details>
 <summary>Scenario in Gherkin</summary>
 
-- **Given** a brand, a CNPJ, a `collectionYear` and the Venda's contract number
+- **Given** a brand, a CNPJ, a `collectionYear` and Venda's contract number
 - **When** the script runs without the post flag
-- **Then** it prints the webhook URL and the body for the Venda, and no request is posted to any webhook
+- **Then** it prints the webhook URL and the body for Venda, without posting webhook requests
 
 </details>
 
@@ -474,10 +498,10 @@ Technical failures while reading related contracts report the ERP error code wit
 <summary>Scenario in Gherkin</summary>
 
 - **Given** every CRM Account whose ContractedBrands includes ALFA, BETA or GAMA
-- **When** the shadow test reads their 2027 agreements via the GET with `contractMerge2=true&dataQualityErrors=true`, and without `contractMerge2` for the diff base
-- **Then** the report lists each agreement with its success or rejection code and the ADD/UPDATE/REMOVE counts
-- **And** a 504 with `contractMerge2=true` where the call without it succeeds is flagged as a regression
-- **And** a 504 on both calls is listed as a timeout that exists without the merge
+- **When** the shadow test reads their 2027 agreements via the GET with `contractMerge2=true&dataQualityErrors=true`, and without `contractMerge2` as baseline
+- **Then** the report lists each agreement's success or rejection code and the ADD/UPDATE/REMOVE counts
+- **And** a 504 with `contractMerge2=true` where the call without it succeeds flags a regression
+- **And** a 504 on both calls records a pre-existing timeout
 - **And** the Backoffice and Meu Acme B2C validate it, and every remaining rejection has a named business owner
 
 </details>
@@ -512,14 +536,14 @@ Technical failures while reading related contracts report the ERP error code wit
 <details>
 <summary>Scenario in Gherkin</summary>
 
-- **Given** the flag is off (the default), and a 2027 B2C agreement with student SKUs, all in the Remessa with enough quantity
-- **And** SKU A bonused only in the Venda, sent with `isSupplementary=false`
-- **And** SKU B bonused only in the Bonificado, sent with `isSupplementary=true`
+- **Given** the flag is off (the default), and a 2027 B2C agreement with student SKUs, all in Remessa with sufficient quantity
+- **And** SKU A bonused only in Venda, sent with `isSupplementary=false`
+- **And** SKU B bonused only in Bonificado, sent with `isSupplementary=true`
 - **And** SKU C bonused in neither, sent with `isSupplementary=true`
-- **When** the SKUs are fetched with `contractMerge2=true`
+- **When** fetching SKUs with `contractMerge2=true`
 - **Then** A is output with `isSupplementary=true`, B with `isSupplementary=false` and C with `isSupplementary=true`
-- **And** the agreement is not rejected for placement
-- **And** a 2026 agreement and a B2B Venda keep the value Protheus sent, whatever the flag state
+- **And** the algorithm skips placement validation
+- **And** a 2026 agreement and a B2B Venda keep Protheus's value, under either flag state
 
 </details>
 
@@ -572,8 +596,8 @@ Technical failures while reading related contracts report the ERP error code wit
 <summary>Scenario in Gherkin</summary>
 
 - **Given** a rejected agreement cached (prod TTL 900 s, stage 300 s) and the data then fixed in Protheus
-- **When** the same GET is repeated before the TTL ends
-- **Then** the rejection is still returned; after the TTL the merged agreement is returned
+- **When** that GET is repeated before TTL expiry
+- **Then** the rejection persists; after TTL the merged agreement is returned
 
 </details>
 
@@ -602,8 +626,8 @@ Technical failures while reading related contracts report the ERP error code wit
 <summary>Scenario in Gherkin</summary>
 
 - **Given** a B2B Remessa, and separately a B2C Bonificado
-- **When** each is queried by its own legacy id with `contractMerge2=true` on `GET /v1/schools/:docNumber/sales-agreements/:id/skus` (and `/skus/:sku`)
-- **Then** the B2B contract returns 422 with a data-quality message, and the B2C one is rejected as a data-quality error; 2.0 consumers query by the Venda's id
+- **When** each is queried by its legacy id with `contractMerge2=true` on `GET /v1/schools/:docNumber/sales-agreements/:id/skus` (and `/skus/:sku`)
+- **Then** the B2B contract returns 422 with a data-quality message, and B2C one is rejected for data quality; 2.0 consumers query by Venda's id
 
 </details>
 
@@ -612,7 +636,9 @@ Technical failures while reading related contracts report the ERP error code wit
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`
   - `it("should reject a B2B Bonificado or a B2B Remessa as its own data-quality error"); // T4`
+
   - `it("should reject a B2C Remessa or Bonificado queried directly by its own id"); // T4`
+
 - `core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts`
   - `it("should answer a SKU query by the id of a B2B Bonificado or B2B Remessa with a data-quality rejection"); // T7`
   - `it("should reject a SKU query by the own id of a B2C Remessa or Bonificado"); // T7`
@@ -637,7 +663,7 @@ Technical failures while reading related contracts report the ERP error code wit
 
 - **Given** a 2027 B2C school with a Remessa but no Venda, then one with a Venda but no Remessa
 - **When** listed with `contractMerge2=true&dataQualityErrors=true`
-- **Then** the no-Venda case has 1 entry per orphan contract; the no-Remessa case has 1 entry under the Venda's id
+- **Then** the no-Venda case has 1 entry per orphan contract; the no-Remessa case has 1 entry for Venda's id
 
 </details>
 
@@ -669,8 +695,8 @@ Technical failures while reading related contracts report the ERP error code wit
 - **Given** 2 Vendas for one 2027 B2C CNPJ (for GAMA, two B2C SALES contracts)
 - **When** listed with `contractMerge2=true&dataQualityErrors=true`
 - **Then** `errors` has 1 entry per Venda with `AGREEMENT_B2C_DUPLICATE_CONTRACT_TYPE_SAME_YEAR`; nothing is merged
-- **And** variant: a school with 2 Remessas gets 1 entry under the Venda's id with `AGREEMENT_B2C_DUPLICATE_CONTRACT_TYPE_SAME_YEAR`
-- **And** variant: a school with 2 Bonificados gets 1 entry under the Venda's id with `AGREEMENT_B2C_DUPLICATE_CONTRACT_TYPE_SAME_YEAR`
+- **And** a school with 2 Remessas gets 1 entry under Venda's id with `AGREEMENT_B2C_DUPLICATE_CONTRACT_TYPE_SAME_YEAR`
+- **And** a school with 2 Bonificados gets 1 entry under Venda's id with `AGREEMENT_B2C_DUPLICATE_CONTRACT_TYPE_SAME_YEAR`
 
 </details>
 
@@ -678,7 +704,9 @@ Technical failures while reading related contracts report the ERP error code wit
 <summary>Automated tests</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`
+
   - `it("should reject with the duplicate contract code, saying the Venda cannot be matched to its Remessa or Bonificado, when two contracts share type, year and business model"); // T4`
+
   - `it("should report one error entry per Venda when a school has two Vendas of one year and business model"); // T4`
   - `it("should report one error entry under the Venda id when a school has two Remessas"); // T4`
   - `it("should report one error entry under the Venda id when a school has two Bonificados"); // T4`
@@ -702,8 +730,8 @@ Technical failures while reading related contracts report the ERP error code wit
 <summary>Scenario in Gherkin</summary>
 
 - **Given** a contract with a blank `anoCompetencia`
-- **When** it is listed with `contractMerge2=true&dataQualityErrors=true`
-- **Then** `errors` has the `AGREEMENT_INVALID_YEAR` entry and no agreement is returned for it
+- **When** listed with `contractMerge2=true&dataQualityErrors=true`
+- **Then** `errors` includes `AGREEMENT_INVALID_YEAR` and `successes` excludes that agreement
 - **And** a malformed value (e.g. "20X7") behaves the same
 
 </details>
@@ -732,10 +760,10 @@ Technical failures while reading related contracts report the ERP error code wit
 <details>
 <summary>Scenario in Gherkin</summary>
 
-- **Given** a Venda student SKU Z not in the Remessa (compared before kit unpacking)
-- **And** separately: a Venda student SKU Y with Venda quantity 79 and Remessa quantity 78
+- **Given** a Venda student SKU Z not in Remessa (compared before kit unpacking)
+- **And** separately, a Venda student SKU Y with Venda quantity 79 and Remessa quantity 78
 - **When** fetched with `contractMerge2=true`
-- **Then** each agreement is rejected and the message names the SKU and the rule, with both quantities for SKU Y
+- **Then** each agreement is rejected and the message names the SKU and rule, with both quantities for SKU Y
 
 </details>
 
@@ -765,10 +793,10 @@ Technical failures while reading related contracts report the ERP error code wit
 <summary>Scenario in Gherkin</summary>
 
 - **Given** the flag is on
-- **And** separately: a supplementary SKU bonified in the Bonificado; a standard SKU bonified in the Venda
-- **And** separately: a bonified Venda SKU sent without `isSupplementary` is output as `false`, so it counts as standard
-- **When** each agreement is fetched with `contractMerge2=true`
-- **Then** each is rejected with 1 error entry with `AGREEMENT_B2C_STUDENT_BONUSED_SKU_MISPLACED`, naming the SKU and the placement rule
+- **And** separately, a supplementary SKU bonified in Bonificado; a standard SKU bonified in Venda
+- **And** separately, a bonified Venda SKU missing `isSupplementary` returns `false`, so it counts as standard
+- **When** fetching each agreement with `contractMerge2=true`
+- **Then** each fails with 1 error entry with `AGREEMENT_B2C_STUDENT_BONUSED_SKU_MISPLACED`, naming the SKU and the placement rule
 
 </details>
 
@@ -777,7 +805,9 @@ Technical failures while reading related contracts report the ERP error code wit
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/classify-supplementary.spec.ts`
   - `it("should keep the value Protheus sent on every line, whatever the placement"); // T5`
+
   - `it("should set false on a line sent without isSupplementary"); // T5`
+
 - `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts`
   - `it("should reject with the misplaced code a supplementary student SKU bonified in the Bonificado"); // T5`
   - `it("should reject with the misplaced code a standard student SKU bonified in the Venda"); // T5`
@@ -801,8 +831,8 @@ Technical failures while reading related contracts report the ERP error code wit
 <details>
 <summary>Scenario in Gherkin</summary>
 
-- **Given** separately: a sold TEACHER SKU in the Venda; a bonified COORDINATOR SKU in the Venda; a TEACHER SKU in the Bonificado
-- **When** each is fetched with `contractMerge2=true`
+- **Given** separately: a sold TEACHER SKU in Venda; a bonified COORDINATOR SKU in Venda; a TEACHER SKU in Bonificado
+- **When** fetching each with `contractMerge2=true`
 - **Then** each agreement is rejected, one error entry naming the SKU and rule
 
 </details>
@@ -832,10 +862,10 @@ Technical failures while reading related contracts report the ERP error code wit
 <details>
 <summary>Scenario in Gherkin</summary>
 
-- **Given** a SKU with `targetUser` "ADMIN" in one B2C and one B2B 2027 agreement, a blank one, and a whitespace-only one
-- **When** fetched with `contractMerge2=true` on the listing or a v1 SKU route
-- **Then** all four agreements are rejected naming the SKU
-- **And** no later rule's rejection code is reported for those agreements, even when a later rule would also fail
+- **Given** a SKU with `targetUser` "ADMIN" in one B2C and one B2B 2027 agreement, a blank one, and whitespace-only
+- **When** fetched with `contractMerge2=true` via listing or v1 SKU routes
+- **Then** all four agreements fail naming the SKU
+- **And** later rejection codes are omitted even if those rules fail
 
 </details>
 
@@ -843,8 +873,11 @@ Technical failures while reading related contracts report the ERP error code wit
 <summary>Automated tests</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/validate-mandatory-fields.spec.ts`
+
   - `it.each(["ADMIN", "blank", "whitespace-only"])("should report a %s targetUser on a B2C and on a B2B line with the invalid targetUser code, naming the contract and the SKU"); // T4`
+
   - `it("should report a missing field and an invalid targetUser together, each with its own code"); // T4`
+
 - `core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts`
   - `it("should reject with only the invalid targetUser code, running no later check, when a fetched line carries a blank or out-of-range targetUser"); // T7`
 
@@ -866,9 +899,9 @@ Technical failures while reading related contracts report the ERP error code wit
 <details>
 <summary>Scenario in Gherkin</summary>
 
-- **Given** SKU Y twice in one Venda with different prices
+- **Given** SKU Y twice in one Venda at different prices
 - **When** fetched with `contractMerge2=true`
-- **Then** the agreement is rejected naming Y and the conflicting field
+- **Then** the agreement fails naming Y and the conflicting field
 
 </details>
 
@@ -996,14 +1029,14 @@ Technical failures while reading related contracts report the ERP error code wit
 <details>
 <summary>Scenario in Gherkin</summary>
 
-- **Given** the Remessa fetch times out
+- **Given** Remessa fetch times out
 - **When** listed with `contractMerge2=true&dataQualityErrors=true`
-- **Then** exactly 1 attempt is made and `errors` has an `ERP_TIMEOUT_ERROR` entry under the Venda's id
-- **And** a 5xx gives an `ERP_SERVER_INTERNAL_ERROR` entry under the Venda's id
-- **And** a failure that is neither a timeout nor a 5xx (for example a 404 on the Remessa's items read) gives `AGREEMENT_B2C_RELATED_CONTRACT_FETCH_FAILED`
-- **And** a 404 or empty Remessa read means Protheus has no Remessa. Reject the Venda with `AGREEMENT_B2C_MISSING_SALES_OR_SHIPMENT` instead of returning a fetch error.
+- **Then** exactly 1 attempt is made and `errors` has an `ERP_TIMEOUT_ERROR` entry under Venda's id
+- **And** a 5xx gives an `ERP_SERVER_INTERNAL_ERROR` entry under Venda's id
+- **And** a failure  neither a timeout nor a 5xx (for example a 404 on Remessa's items read) gives `AGREEMENT_B2C_RELATED_CONTRACT_FETCH_FAILED`
+- **And** a 404 or empty Remessa read means Protheus has no Remessa. Reject Venda with `AGREEMENT_B2C_MISSING_SALES_OR_SHIPMENT` instead of returning a fetch error.
 
-- **And** when the Venda's own items read fails with neither a timeout nor a 5xx, the entry is `AGREEMENT_CONTRACT_ITEMS_FETCH_FAILED`, and only that year's B2C entry (or that B2B Venda) carries it
+- **And** when Venda's own items read fails with neither a timeout nor a 5xx, the entry is `AGREEMENT_CONTRACT_ITEMS_FETCH_FAILED`, and only that year's B2C entry (or that B2B Venda) carries it
 
 </details>
 
@@ -1035,10 +1068,10 @@ Technical failures while reading related contracts report the ERP error code wit
 
 - **Given** a 2027 B2C school whose Remessa has a line with no SKU code
 - **When** listed with `contractMerge2=true&dataQualityErrors=true`
-- **Then** `errors` has one entry under the Venda's id with `AGREEMENT_PROTHEUS_MANDATORY_FIELD_MISSING`, naming the contract and the missing field
-- **And** no later rule's rejection code is reported for that agreement, even when a later rule would also fail
-- **And** a contract with no id or no lines list, or a line with no quantity or price, is rejected the same way
-- **And** a 2027 B2B Venda with a line missing its price is rejected the same way
+- **Then** `errors` has one entry under Venda's id with `AGREEMENT_PROTHEUS_MANDATORY_FIELD_MISSING`, naming the contract and missing field
+- **And** later rejection codes are omitted even if those rules fail
+- **And** a contract with no id or no lines list, or a line with no quantity or price, is rejected identically
+- **And** a 2027 B2B Venda with a line missing its price is rejected identically
 - **And** the v1 SKU GETs answer 422 with the same entry
 
 </details>
@@ -1082,7 +1115,7 @@ Technical failures while reading related contracts report the ERP error code wit
 
 - **Given** ALFA enabled and a webhook for a Bonificado that now holds a coordinator SKU
 - **When** the consumer processes it
-- **Then** one error callback, classified `integrator_sales_agreement_rejected`, carries the GET's `errorCode` and `solutionMsg` in its message, no event of either kind is published, and the message is deleted
+- **Then** one error callback, classified `integrator_sales_agreement_rejected`, carries the GET's `errorCode` and `solutionMsg` in its message, neither event is published, and the message is deleted
 
 </details>
 
@@ -1115,7 +1148,7 @@ Technical failures while reading related contracts report the ERP error code wit
 <details>
 <summary>Scenario in Gherkin</summary>
 
-- **Given** a Protheus timeout while fetching the Remessa, after enablement
+- **Given** a Protheus timeout while fetching Remessa, after enablement
 - **When** the consumer processes the message
 - **Then** it is retried, ends in the DLQ, and no error callback is published
 
@@ -1151,7 +1184,7 @@ Technical failures while reading related contracts report the ERP error code wit
 - **When** the order flow runs
 - **Then** an error callback is published, the message is deleted and not in the DLQ
 - **And** the error row keeps the payload; other order errors keep today's routing
-- **And** failure case: if publishing the business-error callback fails, the failure is logged and swallowed, and the message is still deleted
+- **And** if publishing the business-error callback fails, the flow logs and swallows it, and the message is still deleted
 
 </details>
 
@@ -1186,7 +1219,7 @@ Technical failures while reading related contracts report the ERP error code wit
 
 - **Given** a list of CNPJs, and the GET for one CNPJ times out (or returns 5xx)
 - **When** agreements by CNPJ runs
-- **Then** that CNPJ is reported as failed, the remaining CNPJs are processed, and the exit code is non-zero
+- **Then** that CNPJ is reported as failed, processing continues for remaining CNPJs, and the exit code is non-zero
 
 </details>
 
@@ -1214,10 +1247,10 @@ Technical failures while reading related contracts report the ERP error code wit
 <details>
 <summary>Scenario in Gherkin</summary>
 
-- **Given** the flag is off and a 2027 B2C agreement with a student SKU bonused in both the Venda and the Bonificado
+- **Given** the flag is off and a 2027 B2C agreement with a student SKU bonused in both Venda and Bonificado
 - **When** listed with `contractMerge2=true&dataQualityErrors=true`
-- **Then** `errors` has 1 entry under the Venda's id with `AGREEMENT_SKU_LINES_CONFLICT`, naming the SKU and both contracts
-- **And** with the flag on, the same agreement is rejected with `AGREEMENT_B2C_STUDENT_BONUSED_SKU_MISPLACED` instead
+- **Then** `errors` has 1 entry for Venda's id with `AGREEMENT_SKU_LINES_CONFLICT`, naming the SKU and both contracts
+- **And** with flag on, that agreement fails with `AGREEMENT_B2C_STUDENT_BONUSED_SKU_MISPLACED` instead
 
 </details>
 
@@ -1266,10 +1299,10 @@ Technical failures while reading related contracts report the ERP error code wit
 
 - **And** the exceptions are:
   - the error policy for this initiative's errors.
-  - the ALFA B2C SKU flow aligned to BETA and GAMA.
+  - ALFA B2C SKU flow aligned to BETA and GAMA.
   - GAMA `isBonification`.
 
-- **And** negative case: a request with `contractMerge2=false`, or without `contractMerge2`, returns today's output
+- **And** a request with `contractMerge2=false`, or without `contractMerge2`, returns today's output
 
 - **And** a request with `contractMerge2=1` or an empty `contractMerge2` returns 400 from the middleware, since only `true` and `false` are accepted
 
@@ -1282,13 +1315,19 @@ Technical failures while reading related contracts report the ERP error code wit
   - `it("should return the v1 algorithm output for a 2027 agreement when contractMerge2 is absent and the brand is not enabled"); // T8`
   - `it.each(["false", "1", "TRUE", "empty"])("should return the v1 algorithm output when contractMerge2 is %s, or anything but the literal true"); // T8`
   - `it("should always return the v1 algorithm output for a 2026 or earlier agreement, even with contractMerge2 true"); // T8`
+
   - `it("should accept contractMerge2 on the SKU GETs and fork them like the listing"); // T8`
+
 - `core/test/modules/sales-agreements/sync-sales-agreements-protheus-alfa-b2c/consumer.spec.ts`
+
   - `it("should keep the ALFA B2C event fork on the v1 algorithm while the enablement constant is false"); // T12`
+
 - `core/test/modules/error-callbacks and the order-flow specs`
   - `it("should keep the order fork on the v1 algorithm while the enablement constant is false"); // T13`
   - `it("should keep the order fork on the v1 algorithm while the enablement constant is false"); // T9`
+
   - `it("should keep the order fork on the v1 algorithm while the enablement constant is false"); // T11`
+
 - `existing v1 algorithm specs, run unchanged`
   - `it("should behave exactly as before the rename"); // T2`
 
@@ -1318,7 +1357,7 @@ Technical failures while reading related contracts report the ERP error code wit
 
 - **Given** a 2027 B2C school with 1 Venda and 1 Remessa only
 - **When** listed with `contractMerge2=true`
-- **Then** 1 SALES is returned and `errors` is empty
+- **Then** response contains 1 SALES and `errors` is empty
 
 </details>
 
@@ -1326,11 +1365,17 @@ Technical failures while reading related contracts report the ERP error code wit
 <summary>Automated tests</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`
+
   - `it("should return the set without a Bonificado when the school has none"); // T4`
+
 - `core/test/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.spec.ts`
+
   - `it("should index a set with no Bonificado when the school has none"); // T5`
+
 - `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts`
+
   - `it("should return the agreement from the Venda and the Remessa when there is no Bonificado"); // T6`
+
 - `core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts`
   - `it.each(validB2CCombinations)("should accept a B2C agreement with FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED %s, the Bonificado %s, a %s student SKU placed where that flag allows, a %s Remessa SKU and repeated lines in the %s"); // T7`
 
@@ -1355,9 +1400,9 @@ Technical failures while reading related contracts report the ERP error code wit
 - **Given** an BETA Cortesia contract with empty `modeloNegocio` (today silently dropped by the B2C filter)
 - **And** a contract whose `tipoContrato` holds only spaces
 - **When** listed with `contractMerge2=true&dataQualityErrors=true`
-- **Then** `errors` has an entry with `AGREEMENT_BLANK_CONTRACT_CLASSIFICATION` naming the contract
-- **And** the whitespace-only case gets the same `AGREEMENT_BLANK_CONTRACT_CLASSIFICATION`
-- **And** an ALFA contract with `modeloNegocio: null` gets the same `AGREEMENT_BLANK_CONTRACT_CLASSIFICATION`
+- **Then** `errors` has an entry for `AGREEMENT_BLANK_CONTRACT_CLASSIFICATION` naming the contract
+- **And** the whitespace-only case gets `AGREEMENT_BLANK_CONTRACT_CLASSIFICATION`
+- **And** an ALFA contract with `modeloNegocio: null` gets `AGREEMENT_BLANK_CONTRACT_CLASSIFICATION`
 
 </details>
 
@@ -1385,9 +1430,9 @@ Technical failures while reading related contracts report the ERP error code wit
 <details>
 <summary>Scenario in Gherkin</summary>
 
-- **Given** a student SKU in the Remessa that is in neither the Venda nor the Bonificado
-- **When** the SKUs are fetched with `contractMerge2=true`
-- **Then** the SKU is not in the response and the agreement is not rejected
+- **Given** a student SKU in Remessa  in neither Venda nor Bonificado
+- **When** fetching SKUs with `contractMerge2=true`
+- **Then** the SKU is not in output and the agreement passes
 
 </details>
 
@@ -1395,7 +1440,9 @@ Technical failures while reading related contracts report the ERP error code wit
 <summary>Automated tests</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.spec.ts`
+
   - `it("should give a SKU no lines for a contract that does not hold it"); // T5`
+
 - `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts`
   - `it("should not add to the agreement a student SKU that exists only in the Remessa, and not reject it"); // T6`
 
@@ -1428,9 +1475,13 @@ Technical failures while reading related contracts report the ERP error code wit
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/merge-repeated-sku-lines.spec.ts`
   - `it("should sum repeated identical lines on the same contract, sold with sold and bonified with bonified"); // T4`
+
   - `it("should never sum lines of one SKU that sit on different contracts"); // T4`
+
 - `core/test/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.spec.ts`
+
   - `it.each(validB2CCombinations)("should accept a B2C agreement with FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED %s, the Bonificado %s, a %s student SKU placed where that flag allows, a %s Remessa SKU and repeated lines in the %s"); // T7`
+
   - `it.each(validB2BCombinations)("should accept a B2B Venda holding a %s SKU, %s, with repeated lines %s"); // T7`
 
 </details>
@@ -1452,9 +1503,9 @@ Technical failures while reading related contracts report the ERP error code wit
 <summary>Scenario in Gherkin</summary>
 
 - **Given** SKU with Venda 79, Remessa 79, Bonificado 10
-- **And** separately: the same SKU with Remessa 85
+- **And** separately, the same SKU with Remessa 85
 - **When** fetched with `contractMerge2=true`
-- **Then** in both, sold is 79 and bonified is 10; the Remessa quantity alters neither
+- **Then** in both, sold is 79 and bonified is 10; Remessa quantity alters neither
 
 </details>
 
@@ -1484,7 +1535,7 @@ Technical failures while reading related contracts report the ERP error code wit
 
 - **Given** a merged agreement with a grade holding only teacher, coordinator and other SKUs, and OpenAPI validation on (stage)
 - **When** listed with `contractMerge2=true`
-- **Then** the grade is returned with `estimatedStudentCount` 0 and the agreement is not rejected for it
+- **Then** the grade returns with `estimatedStudentCount` 0 and the agreement passes validation
 
 </details>
 
@@ -1517,7 +1568,7 @@ Technical failures while reading related contracts report the ERP error code wit
 
 - **Given** a 2027 B2B Venda with sold teacher items
 - **When** fetched with `contractMerge2=true`
-- **Then** the agreement is returned and a warning log names the SKU
+- **Then** the agreement returns and a warning names the SKU
 
 </details>
 
@@ -2226,18 +2277,19 @@ flowchart TD
 
 ```
 
-- ALFA and BETA fetch from Protheus by CNPJ, year and business model. GAMA lists contracts via the hub by CNPJ and uses
-  `enrichChildSkusWithShrinkStatus`. Kit children are fetched for SKU paths only.
+- ALFA and BETA fetch from Protheus by CNPJ, year and business model. GAMA lists contracts via the hub by CNPJ and uses `enrichChildSkusWithShrinkStatus`. Kit children are fetched for SKU paths only.
 
-- `validateMandatoryFields` checks the contract ID, line list and each line's SKU code, quantities and price
-  (`AGREEMENT_PROTHEUS_MANDATORY_FIELD_MISSING`). It accepts STUDENT, TEACHER, COORDINATOR or OTHER as `targetUser`
-  (`AGREEMENT_INVALID_TARGET_USER`). On v2 SKU routes, an invalid target user drops the affected SKU before repeated lines are merged.
+- `validateMandatoryFields` checks the contract ID, line list and each line's SKU code, quantities and price (`AGREEMENT_PROTHEUS_MANDATORY_FIELD_MISSING`).
+
+- It accepts STUDENT, TEACHER, COORDINATOR or OTHER as `targetUser` (`AGREEMENT_INVALID_TARGET_USER`).
+
+- On v2 SKU routes, an invalid target user drops the affected SKU before repeated lines are merged.
 
 - `mergeRepeatedSkuLines` sums sold and bonified quantities separately. A divergent match field becomes a line-conflict violation.
 
 - `validateContractSet` checks for blank classifications, the agreement year and B2B BONUS or SHIPMENT contract types.
-  For B2C it also checks the Venda and Remessa pair, duplicate types, a requested Remessa or Bonificado ID and a B2B contract
-  offered to the B2C merge.
+
+- For B2C it also checks the Venda and Remessa pair, duplicate types, a requested Remessa or Bonificado ID and a B2B contract offered to the B2C merge.
 
 ###### Build the agreement by business model
 
@@ -2257,12 +2309,9 @@ flowchart TD
   model -->|"B2B"| translateB2B --> merged
 ```
 
-- `classifySupplementary` assigns `isSupplementary` per line. With
-  `FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED` off, it uses where the SKU is bonified. With the flag on,
-  it uses the value sent by Protheus.
+- `classifySupplementary` assigns `isSupplementary` per line. With `FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED` off, it uses where the SKU is bonified. With the flag on, it uses the value sent by Protheus.
 
-- `validateSkuLines` checks Remessa coverage and quantity at kit level, staff placement and Venda or Bonificado line
-  conflicts. With the supplementary flag on, it also checks for misplaced supplementary items.
+- `validateSkuLines` checks Remessa coverage and quantity at kit level, staff placement and Venda or Bonificado line conflicts. With the supplementary flag on, it also checks for misplaced supplementary items.
 
 ###### Project the caller-specific output
 
@@ -2281,8 +2330,7 @@ flowchart TD
 
 - Agreement listing emits one entry per grade code and includes bonified counts for all four target users.
 
-- `SkuOfferSources` retains `isShrinked` and `nestedChildSkusByKit`. Its `salesContractLegacyId` is the Venda ID
-  and its `skuViolations` holds one entry per dropped SKU.
+- `SkuOfferSources` retains `isShrinked` and `nestedChildSkusByKit`. Its `salesContractLegacyId` is the Venda ID and its `skuViolations` holds one entry per dropped SKU.
 
 Signatures the tasks below build. The existing unpack helpers (`validateSkuBonification`, `validateSkuShrinkStatus`, `unpackSalesAgreementKits`, `stripShrinkStatus`) are reused as they are.
 
@@ -3001,7 +3049,9 @@ It waits for Task 22 for the reason stated in Task 23.
   - Task 4: types, mandatory fields, repeated lines and the contract set.
   - Task 5: the B2C merge and the B2B translation.
   - Task 6: the supplementary class, the SKU-line checks and the grades.
+
   - Superseded by the final Task Breakdown: Task 5 owns the B2C SKU index, supplementary class and SKU-line checks. Task 6 owns B2C merge, B2B translation and grades.
+
   - __Because__ each task then ships stops whose inputs already exist, and the PR-4 review reads in pipeline order.
   - __Discarded__ grouping by rule family (contract checks, SKU checks, assembly), which split one stop across tasks.
 
