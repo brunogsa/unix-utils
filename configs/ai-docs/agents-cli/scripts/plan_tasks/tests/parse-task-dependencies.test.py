@@ -57,6 +57,21 @@ class TestAppendixTaskBreakdown:
 
 
 class TestEdges:
+    def test_should_keep_dependencies_separated_by_blank_lines_until_the_next_field(self, tmp_path):
+        plan = write_plan(tmp_path, "spaced-edges", (
+            "### 1. First task\n\n**Depends on**: none\n\n"
+            "### 2. Second task\n\n**Depends on**: none\n\n"
+            "### 3. Third task\n\n**Depends on**: none\n\n"
+            "### 4. Fourth task\n\n**Depends on**:\n"
+            "- Task 1\n\n- Task 2\n \t\n- Task 3\n\n"
+            "**Verification**:\n- Task 9"
+        ))
+
+        result = run_script(tmp_path, plan)
+
+        assert result.returncode == 0
+        assert result.stdout.rstrip("\n").splitlines()[-1] == "Task 4\tTask 1,Task 2,Task 3"
+
     def test_should_print_one_edge_line_per_task_for_none_and_task_bullets(self, tmp_path):
         plan = write_plan(tmp_path, "edges", """\
 ### 1. First task

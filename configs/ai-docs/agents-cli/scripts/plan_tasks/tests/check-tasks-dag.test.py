@@ -181,6 +181,24 @@ class TestMalformedDependsOn:
 
 
 class TestBrokenGraphs:
+    def test_should_detect_a_dangling_dependency_after_a_blank_line(self, tmp_path):
+        plan = write_plan(tmp_path, "spaced-dangling", """\
+### 1. First task
+
+**Depends on**: none
+
+### 2. Second task
+
+**Depends on**:
+- Task 1
+
+- Task 9""")
+
+        result = run_script(tmp_path, plan)
+
+        assert result.returncode == 1
+        assert "Task 9" in result.stderr
+
     def test_should_detect_a_two_task_cycle_when_task_1_and_task_2_depend_on_each_other(
         self, tmp_path, check_tasks_dag, capsys
     ):
