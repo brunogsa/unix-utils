@@ -717,7 +717,7 @@ def test_intent_step_retries_an_unrecognized_fetch_failure_and_preserves_other_t
     env = _make_intent_stubs(tmp_path, tickets, errors={"ABC-1": message})
     manifest = _manifest_of([["linear", "ABC-1"], ["linear", "ABC-2"]])
 
-    result, intent_dir = _intent_run(tmp_path, env, manifest)
+    result, intent_dir = _intent_run(tmp_path, env, manifest, runner=_run_in_process)
 
     assert result.returncode == PARTIAL_INTENT_EXIT, result.stderr
     assert sorted(_logged_keys(tmp_path, "linear-called.log")) == ["ABC-1", "ABC-1", "ABC-2"]
@@ -1019,8 +1019,8 @@ def test_intent_step_writes_no_failed_sources_file_when_every_fetch_succeeds(tmp
     assert not (intent_dir / FAILED_SOURCES).exists()
 
 
-def _follow_ups_run(env, intent_dir):
-    return _run("", env, "--intent-dir", str(intent_dir), "--follow-ups-only")
+def _follow_ups_run(env, intent_dir, *, runner=_run):
+    return runner("", env, "--intent-dir", str(intent_dir), "--follow-ups-only")
 
 
 def test_first_pass_fetches_tickets_and_stack_parents_but_no_linear_project_or_jira_epic(tmp_path):
@@ -1084,10 +1084,10 @@ def test_follow_ups_pass_appends_any_reads_still_in_progress_at_the_deadline(tmp
 ])
 def test_follow_ups_pass_retries_a_malformed_project_reply_and_preserves_the_epic(tmp_path, reply):
     env = _make_intent_stubs(tmp_path, STACKED_TICKETS)
-    _, intent_dir = _intent_run(tmp_path, env, STACKED_MANIFEST)
+    _, intent_dir = _intent_run(tmp_path, env, STACKED_MANIFEST, runner=_run_in_process)
     (tmp_path / "data" / f"{LINEAR_TICKET}.json").write_text(reply, encoding="utf-8")
 
-    result = _follow_ups_run(env, intent_dir)
+    result = _follow_ups_run(env, intent_dir, runner=_run_in_process)
 
     assert result.returncode == PARTIAL_INTENT_EXIT, result.stderr
     assert _logged_keys(tmp_path, "linear-called.log") == [LINEAR_TICKET] * 3
