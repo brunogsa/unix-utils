@@ -7,7 +7,7 @@ Issues:
 ---
 ## Executive Summary
 
-Follow `design-docs` for what this section holds and how long it runs.
+Follow `design-docs` and `doc-sections-standards` for the summary, with at most four short paragraphs of at most four sentences each.
 
 Prod check after deploy: yes|no
 

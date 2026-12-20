@@ -114,7 +114,7 @@ Name the proof artifact a reviewer opens, such as a test path, evidence section 
 
 ## Glossary
 
-- Write the Glossary before the first diagram. Use [doc-sections-standards](../../doc-sections-standards/SKILL.md) to simplify terms first, select up to eight essential terms and link to an optional Extended Glossary in the Appendix.
+- Write the Glossary immediately after the Executive Summary. Use [doc-sections-standards](../../doc-sections-standards/SKILL.md) to simplify terms first, select up to eight essential terms and link to an optional Extended Glossary in the Appendix.
   - Why: a reader unfamiliar with the project needs the terms to understand the diagrams, design decisions and acceptance criteria.
 
 ## Diagram conventions
@@ -129,7 +129,7 @@ Follow `mermaid-diagrams`. Lead AS-IS, Architecture & Interfaces and General Flo
 
 In all three sections, use prose for context the diagram cannot convey clearly, including evidence, why a choice was made, trade-offs, exceptions, and non-obvious limits or consequences.
 
-Keep each of AS-IS, Architecture & Interfaces and General Flow to at most four short prose paragraphs with at most four sentences each. Diagrams, tables, code blocks and link definitions do not count toward these paragraph limits. AS-IS also retains its 256-word limit.
+Follow the explanatory section limits in `doc-sections-standards`. AS-IS retains its 256-word limit.
 
 Move implementation details beyond these limits to the relevant appendix tasks so readers can assess the design without reading the implementation instructions.
 

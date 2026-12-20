@@ -48,7 +48,7 @@ The formal checks run in sequence:
 | Check | Run by | Catches | Toggle? |
 |---|---|---|---|
 | Every diagram renders | `check-mermaid-renders.py` | a diagram `mmdc` cannot parse | Always on |
-| Every template section is written | `check-sections.py` | a dropped heading, or a missing or late leading Mermaid diagram in AS-IS, Architecture & Interfaces or General Flow | Always on |
+| Every template section is written | `check-sections.py` | a dropped heading, misplaced Glossary or missing leading Mermaid diagram in the design sections or Context Diagram (unless N/A applies) | Always on |
 | Every criterion entry is well formed | `check-tac-shape.py` | a `### UTAC-<n>:` or `### DTAC-<n>:` entry missing its title, collapsed Given/When/Then or Proofs tree, a Proofs leaf with no why or a step outside 1-7, a reused number, or more than 64 criteria | Always on |
 | Every section stays within its limits | `check-section-limits.py` | a section over its limits, a Glossary over eight entries, or an invalid Extended Glossary link or section | Always on |
 | Every criterion has a test | `check-ac-coverage.py`, then `plan-reviewer` | a plan criterion entry with no Automated tests leaf and no review check in its Proofs tree, or a spec UTAC the plan does not copy verbatim | Always on |

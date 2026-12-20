@@ -3,21 +3,11 @@
 ---
 ## Executive Summary
 
-<!-- Limit: exactly 4 paragraphs, at most 4 sentences each. -->
+<!-- Limit: at most 4 short paragraphs, at most 4 sentences each. -->
 
 Follow `design-docs` for what this section holds and how long it runs.
 
 Prod check after deploy: yes|no
-
----
-## Background and Context
-
-<!-- Limit: at most 512 words, ranked most useful first. -->
-
----
-## Goals and Success Metrics / KPIs
-
-<!-- Limit: at most 4 bullets, each at most 4 sentences, in SMART wording. -->
 
 ---
 ## Glossary
@@ -27,7 +17,19 @@ Prod check after deploy: yes|no
 Use [doc-sections-standards](../../doc-sections-standards/SKILL.md) to simplify language and select up to eight terms. Link to an optional Extended Glossary in the Appendix only when further definitions are necessary. Write "None." when no definitions are needed.
 
 ---
+## Background and Context
+
+<!-- Limit: at most 512 words and 4 short paragraphs of at most 4 sentences each. -->
+
+---
+## Goals and Success Metrics / KPIs
+
+<!-- Limit: at most 4 bullets, each at most 4 sentences, in SMART wording. -->
+
+---
 ## Context Diagram
+
+Lead with a Mermaid diagram from the user's perspective, or `N/A - <reason>` for a trivial or no-flow change. Use visible legends for custom markers and add only complementary prose, within the shared section limits.
 
 ---
 ## User Stories

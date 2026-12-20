@@ -48,7 +48,7 @@ For example, a flowchart can say "Wait for enough memory" in a node and reserve 
 
   - [Example] Bad: the decision in paragraph 4, or as the first sentence with no context. Good: problem first, answer next, as [Garner](https://www.abajournal.com/columns/article/should-the-bottom-line-be-up-front-only-with-context-says-bryan-garner) argues.
 
-- [Instruction] Write the executive summary as prose, 2 to 4 paragraphs of at most 4 sentences each.
+- [Instruction] Write the executive summary as prose using the section limits below.
   - [Why] Bullets drop the links between facts, so a reader with no context cannot rebuild why one finding leads to the next.
 
 - [Instruction] State nothing in the summary that the body does not support.
@@ -74,6 +74,21 @@ For example, a flowchart can say "Wait for enough memory" in a node and reserve 
 
 - [Instruction] Link every prior study a research or eval record builds on.
   - [Why] A record is read months later by people who missed the session, and an unlinked study sends them hunting.
+
+## Explanatory sections
+
+Keep each of the following sections to at most four short prose paragraphs of at most four sentences each. Use fewer whenever sufficient.
+
+| Spec | Plan |
+|---|---|
+| Executive Summary | Executive Summary |
+| Background and Context | AS-IS |
+| Context Diagram | Architecture & Interfaces |
+| | General Flow |
+
+Diagrams, tables, code blocks, lists and link definitions do not count toward the prose limit. A diagram alone suffices when it explains the relevant facts. Prose complements the diagram, and supporting details beyond the limit belong in the appendix. Use visible legends for custom markers per `mermaid-diagrams`.
+
+Place the Glossary immediately after the Executive Summary in specs and plans.
 
 ## Length and appendix
 

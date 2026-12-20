@@ -26,7 +26,7 @@ Two sources conflict with our rules. Carnegie Mellon encourages bullet points, a
 
 ## Practices not adopted
 
-- **Length at 5 to 10% of the body.** Waterloo, Boston University and Colorado State ask for it. Our cap of 2 to 4 paragraphs is fixed and shorter.
+- **Length at 5 to 10% of the body.** Waterloo, Boston University and Colorado State ask for it. Our cap is four short paragraphs.
 
 - **Bullet points.** Carnegie Mellon: summaries "permit and often encourage bullet points". We keep prose, because bullets drop the links between findings.
 

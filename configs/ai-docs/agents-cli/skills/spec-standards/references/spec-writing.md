@@ -38,7 +38,7 @@ Why: a reader who stops early still leaves with the high-level picture, and deta
 
 ## Background / Context
 
-Why this change is needed - business context, pain point, or opportunity.
+Why this change is needed - business context, pain point, or opportunity. Follow the explanatory section limits in `doc-sections-standards` and the 512-word cap.
 
 ## Goals and Success Metrics / KPIs
 
@@ -46,7 +46,7 @@ What we want to achieve (outcomes, not implementation).
 
 ## Glossary
 
-- Write the Glossary before the first diagram. Use [doc-sections-standards](../../doc-sections-standards/SKILL.md) to simplify terms first, select up to eight essential terms and link to an optional Extended Glossary in the Appendix.
+- Write the Glossary immediately after the Executive Summary. Use [doc-sections-standards](../../doc-sections-standards/SKILL.md) to simplify terms first, select up to eight essential terms and link to an optional Extended Glossary in the Appendix.
   - Why: a reader unfamiliar with the project needs the terms to understand diagrams and acceptance criteria.
 
 ## User Stories
@@ -64,7 +64,7 @@ Every section keeps its heading even when it doesn't apply - write `N/A - <reaso
 - Context Diagram: for a trivial or no-flow change (one-line config, copy tweak).
 - User Stories: when no distinct user role applies, bare `N/A` with no reason clause needed.
 
-Follow the `mermaid-diagrams` skill for the Context Diagram's conventions - lead with a C4L1 context diagram (plus sequence diagrams when a flow needs them), from the perspective of the users in the User Stories and Acceptance Criteria. A validated picture is the fastest way for the reviewer to grasp the system boundary; add prose only for what it can't show.
+Follow the `mermaid-diagrams` skill for the Context Diagram's conventions - lead with a C4L1 context diagram (plus sequence diagrams when a flow needs them), from the perspective of the users in the User Stories and Acceptance Criteria. A validated picture is the fastest way for the reviewer to grasp the system boundary; add prose only for what it can't show. Show the current behavior and intended user-visible change when both matter. Use separate diagrams if combining them obscures the difference. Follow the shared explanatory section limits and use compact visible legends for custom markers.
 
 ## Functional Decisions log
 

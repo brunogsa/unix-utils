@@ -42,7 +42,7 @@ Sources:
 
 ## Executive summary
 
-TODO: 2 to 4 prose paragraphs, written last. Say what was tested and why it mattered, then the decision and the numbers behind it. Explain each term on first use.
+TODO: At most four short paragraphs of at most four sentences each, written last. Say what was tested and why it mattered, then the decision and the numbers behind it. Explain each term on first use.
 
 ## Glossary
 
