@@ -153,22 +153,27 @@ def measure(target, metrics):
 
     Each touched function gets one record per requested metric.
     """
+    limits = {
+        "nesting": NESTING_LIMIT,
+        "parameters": PARAMETER_LIMIT,
+        "cognitive_complexity": COGNITIVE_COMPLEXITY_LIMIT,
+    }
     results = []
     for function in touched_functions(target):
-        measurements = {
-            "nesting": (function.nesting, NESTING_LIMIT),
-            "parameters": (function.parameters, PARAMETER_LIMIT),
-            "cognitive_complexity": (function.cognitive_complexity, COGNITIVE_COMPLEXITY_LIMIT),
+        values = {
+            "nesting": function.nesting,
+            "parameters": function.parameters,
+            "cognitive_complexity": function.cognitive_complexity,
         }
         for metric in metrics:
-            value, limit = measurements[metric]
+            value = values[metric]
             if value is None:
                 raise ToolError(
                     f"{target.language} cannot measure {metric}; "
                     f"drop it from the {target.language} metrics in the declaration"
                 )
             results.append(measurement(
-                target, metric, value, limit, function
+                target, metric, value, limits[metric], function
             ))
     return results
 
