@@ -10,9 +10,13 @@ Match receipts to the repository, commit, command, working directory, scope, and
 
 - Raise one Important finding for a declared checker whose proof is missing, stale, or unavailable.
 
-For every proof item in the inventory, including catalog requirements when no plan is available, assign its Actual Evidence Score on the seven-point scale in proof-standards from evidence you have inspected. Cite the artifact or run, execution SHA, and the observation that proves the claimed behavior. Check relevance, freshness, and any required baseline comparison. A plan, a claim, a CI badge, or a count of tests alone cannot establish an actual score for a proof item. Record `Actual Evidence Score: unassessed` when evidence is missing, stale, or insufficient to judge its level, with the reason.
+For every proof item in the inventory, including catalog requirements when no plan is available, assign its Actual Evidence Score on the seven-point scale in proof-standards from evidence you have inspected. Cite the artifact or run, execution SHA, and the observation that proves the claimed behavior.
 
-Compare the actual score with the required score and, when available, the planned score. Explain any shortfall against the plan even when the required score is met. Mark agreed checks that can only run after merge, in stage or production, `PENDING AFTER DEPLOY` with their owner and timing until they can run. For other items below the required score or with an unassessed actual score, raise one Important `NOT PROVEN` finding per item and identify the missing observation. Raise a Recommended finding for a planned shortfall when the required score is met.
+Check relevance, freshness, and any required baseline comparison. A plan, a claim, a CI badge, or a count of tests alone cannot establish an actual score for a proof item. Record `Actual Evidence Score: unassessed` when evidence is missing, stale, or insufficient to judge its level, with the reason.
+
+Compare the actual score with the required score and, when available, the planned score. Explain any shortfall against the plan even when the required score is met. Mark agreed checks that can only run after merge, in stage or production, `PENDING AFTER DEPLOY` with their owner and timing until they can run.
+
+For other items below the required score or with an unassessed actual score, raise one Important `NOT PROVEN` finding per item and identify the missing observation. Raise a Recommended finding for a planned shortfall when the required score is met.
 
 ## 2. Compare red checks with baseline evidence
 

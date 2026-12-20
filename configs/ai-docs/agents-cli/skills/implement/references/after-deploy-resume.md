@@ -30,7 +30,8 @@ Use the delivery's plan and report. Skip implement's task execution, gates and p
 
    - Record the deployed commit and environment. Update the local report with each result and evidence link.
 
-   - Pass the evidence and planned item to `proof-review`. Record its independent Actual Evidence Score, or `unassessed` if unavailable. Record the Required Score (7/7 for mandatory production verification) and keep shortfalls `NOT PROVEN`. Keep unrun checks open with their reasons.
+   - Pass the evidence and planned item to `proof-review`. Record its independent Actual Evidence Score, or `unassessed` if unavailable.
+     - Record the Required Score (7/7 for mandatory production verification) and keep shortfalls `NOT PROVEN`. Keep unrun checks open with their reasons.
 
 ## Wait for the user's decision
 

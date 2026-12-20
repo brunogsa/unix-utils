@@ -42,7 +42,9 @@
 
   - [Example] The human's proof decision in brainstorm-how or to-plan records a prod-check intent, yes or no, for every delivery.
 
-  - [Example] Low is never asked for a score of 7/7; a Low 6/7 stage check that runs only after merge reads `PENDING AFTER DEPLOY` with an after-deploy leaf in its criterion's `Proofs` tree.
+  - [Example] Low is never asked for a score of 7/7.
+
+  - [Example] A Low 6/7 stage check that runs only after merge reads `PENDING AFTER DEPLOY` with an after-deploy leaf in its criterion's `Proofs` tree.
 
   - [Example] A Low item with no after-merge proof falls back to the next-best pre-merge proof and stays `NOT PROVEN`.
 

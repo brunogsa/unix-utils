@@ -13,7 +13,9 @@ Rate the branch's risk tier once with the `rate-change-risk` skill, over the who
 
 - Before dispatch, add a prod check for High or for Medium with `Prod check after deploy: yes`.
 
-  - Enter the concrete prod read-back in its criterion's `Proofs` tree as an `After deploy: ` item. Name AI as owner and "once deploy succeeds" as timing, with Planned Evidence Score 7/7 and method. Keep the catalog's pre-merge minimum as Required Score. Production verification independently requires an actual score of 7/7 on these tiers.
+  - Enter the concrete prod read-back in its criterion's `Proofs` tree as an `After deploy: ` item.
+    - Name AI as owner and "once deploy succeeds" as timing, with Planned Evidence Score 7/7 and method.
+    - Keep the catalog's pre-merge minimum as Required Score. Production verification independently requires an actual score of 7/7 on these tiers.
 
   - Reuse equivalent rows and keep the agreed pre-merge proof.
 

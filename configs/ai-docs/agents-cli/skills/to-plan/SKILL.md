@@ -75,11 +75,15 @@ Then interview the user on how each Testable Acceptance Criterion (TAC, a `### U
 
 - Ask with the ask-me tool, one bundled round per up to 4 TACs.
 
-- For each TAC, quote its title. Name each concrete proof artifact and what to look for, its Planned Evidence Score out of 7 and method, and its Required Score from the applicable catalog category. Recommend an option first and surface any score shortfall.
+- For each TAC, quote its title.
+  - Name each concrete proof artifact and what to look for, its Planned Evidence Score out of 7 and method, and its Required Score from the applicable catalog category.
+
+  - Recommend an option first and surface any score shortfall.
 
 - Always offer `not verified`, which asks the user for the reason.
 
-- The user decides what will and will not be done. Pass every answer, including each `not verified` reason, to `plan-writer` as Proofs-tree leaves. Record only planned and required scores in the plan.
+- The user decides what will and will not be done. Pass every answer, including each `not verified` reason, to `plan-writer` as Proofs-tree leaves.
+  - Record only planned and required scores in the plan.
 
 Why ask per TAC: the user owns the cost of each proof, and a level picked silently hides which criteria ship with weak proof.
 

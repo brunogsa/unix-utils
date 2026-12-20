@@ -31,7 +31,8 @@ Use the PR merge base and the full snapshot SHA to classify tests.
 
 - Name each relevant gap and its consequence. Distinguish absent tests, unverified execution, and missing real-system proof.
 
-- Copy proof-review's actual, planned (when available), and required scores for each proof item, including successes. Keep the agreed proof targets when the risk changes. Do not assign actual scores from badges, claims, plans, or counts. Link the reviewed evidence and its execution SHA.
+- Copy proof-review's actual, planned (when available), and required scores for each proof item, including successes. Keep the agreed proof targets when the risk changes.
+  - Do not assign actual scores from badges, claims, plans, or counts. Link the reviewed evidence and its execution SHA.
 
 ## Markdown contract
 

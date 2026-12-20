@@ -54,9 +54,11 @@ Copy its linked proof files into the delivery checkout and update the copied lin
 
 - Below the changelog, give each agreed proof item its result, Planned Evidence Score, Required Score, Actual Evidence Score, commit stamp and a relative link to its full capture in `proofs/`.
 
-  - Pass each runnable item and its collected evidence to `proof-review`. Copy its independently assessed Actual Evidence Score. If unavailable, record `unassessed`. A score below the required score or an unavailable assessment remains `NOT PROVEN`.
+  - Pass each runnable item and its collected evidence to `proof-review`. Copy its independently assessed Actual Evidence Score.
+    - If unavailable, record `unassessed`. A score below the required score or an unavailable assessment remains `NOT PROVEN`.
 
-  - Keep checks that run only after merge, including stage and production checks, `PENDING AFTER DEPLOY` until runnable. Record their required score, owner and timing. For an unscored action, record only the action, owner and timing.
+  - Keep checks that run only after merge, including stage and production checks, `PENDING AFTER DEPLOY` until runnable.
+    - Record their required score, owner and timing. For an unscored action, record only the action, owner and timing.
 
   - A TDD item links the RED entry and cites its GREEN commit.
 
@@ -68,7 +70,8 @@ Copy its linked proof files into the delivery checkout and update the copied lin
 
   - For RED proof, reproduce the failure before the fix in isolation and verify the test passes at final HEAD. Record both contexts and stamp the final verification.
 
-  - If a re-run is unavailable, use `NOT PROVEN: <item> - actual <N>/7 or unassessed, required <M>/7 - stale, ran against <commit>` and state why. Use only an independently assessed score supported by surviving current evidence.
+  - If a re-run is unavailable, use `NOT PROVEN: <item> - actual <N>/7 or unassessed, required <M>/7 - stale, ran against <commit>` and state why.
+    - Use only an independently assessed score supported by surviving current evidence.
 
   - Resolve or record other checker findings before publishing the report.
 
