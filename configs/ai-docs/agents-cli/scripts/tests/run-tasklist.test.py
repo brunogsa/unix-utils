@@ -11,6 +11,9 @@ from pathlib import Path
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
+
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 CHECKOUT_SCRIPTS_DIR = SCRIPTS_DIR.parent if SCRIPTS_DIR.name == "mutants" else SCRIPTS_DIR
 SCRIPT = SCRIPTS_DIR / "run-tasklist.py"
@@ -28,8 +31,10 @@ def _env(thread_id=None):
     return env
 
 
-def _run(tasklist, *args, thread_id=None):
+def _run(tasklist, *args, thread_id=None, separate_process=False):
     file_args = ["--file", str(tasklist)] if tasklist is not None else []
+    if not separate_process:
+        return run_python_cli(SUBPROCESS_SCRIPT, *file_args, *args, env=_env(thread_id))
     return subprocess.run(
         [sys.executable, str(SUBPROCESS_SCRIPT), *file_args, *args],
         capture_output=True,
@@ -58,6 +63,7 @@ class TestAdd:
         completed = _run(
             tasklist, "add", "--category", "Harness", "--priority", "Important",
             "--title", "Own the tasklist format", "--completion", "the CLI writes every entry",
+            separate_process=True,
         )
 
         assert completed.returncode == 0, completed.stderr
@@ -337,7 +343,7 @@ class TestFileResolution:
         [pytest.param(None, id="unset"), pytest.param("../escape", id="not a session id")],
     )
     def test_should_exit_2_with_one_line_when_no_session_tasklist_can_be_resolved(self, thread_id):
-        completed = _run(None, "list", thread_id=thread_id)
+        completed = _run(None, "list", thread_id=thread_id, separate_process=True)
 
         assert completed.returncode == 2
         assert completed.stdout == ""
@@ -534,7 +540,7 @@ class TestAtomicWrite:
         before = tasklist.read_text(encoding="utf-8")
 
         with tasklist.open(encoding="utf-8") as reader:
-            _run(tasklist, "done", "1")
+            _run(tasklist, "done", "1", separate_process=True)
             seen_by_reader = reader.read()
 
         assert seen_by_reader == before

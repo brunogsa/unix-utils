@@ -22,6 +22,8 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).parent.parent / "check-subagent-dispatch-policy.py"
+sys.path.insert(0, str(SCRIPT.resolve().parent.parent / "scripts/tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 EXPLORE_AGENT = """---
 name: Explore
@@ -55,10 +57,12 @@ def _write_agent(home, file_stem, frontmatter):
     (agents_dir / f"{file_stem}.md").write_text(frontmatter, encoding="utf-8")
 
 
-def _run_guard(tool_input, home, script=SCRIPT, *, caller_agent_type=None):
+def _run_guard(tool_input, home, script=SCRIPT, *, caller_agent_type=None, real_process=False):
     payload = {"tool_name": "Agent", "tool_input": tool_input}
     if caller_agent_type is not None:
         payload["agent_type"] = caller_agent_type
+    if script == SCRIPT and not real_process:
+        return run_python_cli(script, stdin=json.dumps(payload), env={**os.environ, "HOME": str(home)})
     return subprocess.run(
         [sys.executable, str(script)],
         input=json.dumps(payload),
@@ -82,7 +86,7 @@ class TestHappyPath:
     def test_should_allow_the_dispatch_when_subagent_type_is_explore_and_no_model_is_given(self, tmp_path):
         _write_agent(tmp_path, "Explore", EXPLORE_AGENT)
 
-        result = _run_guard({"subagent_type": "Explore"}, tmp_path)
+        result = _run_guard({"subagent_type": "Explore"}, tmp_path, real_process=True)
 
         assert _decision(result) == "allow"
 
@@ -283,7 +287,7 @@ class TestFailureScenarios:
     def test_should_deny_the_dispatch_when_subagent_type_is_explore_and_the_model_is_haiku_which_is_neither_its_opus_default_nor_its_sonnet_override(self, tmp_path):
         _write_agent(tmp_path, "Explore", EXPLORE_AGENT)
 
-        result = _run_guard({"subagent_type": "Explore", "model": "haiku"}, tmp_path)
+        result = _run_guard({"subagent_type": "Explore", "model": "haiku"}, tmp_path, real_process=True)
 
         assert _decision(result) == "deny"
 
@@ -340,7 +344,7 @@ def _write_codex_only_agent(home, file_stem, toml_text):
     (agents_dir / f"{file_stem}.toml").write_text(toml_text, encoding="utf-8")
 
 
-def _run_codex_guard(tool_input, home, script=SCRIPT, *, caller_agent_type=None, tool_name="spawn_agent"):
+def _run_codex_guard(tool_input, home, script=SCRIPT, *, caller_agent_type=None, tool_name="spawn_agent", real_process=False):
     # turn_id is the field that marks a payload as Codex's.
     payload = {
         "hook_event_name": "PreToolUse",
@@ -350,6 +354,8 @@ def _run_codex_guard(tool_input, home, script=SCRIPT, *, caller_agent_type=None,
     }
     if caller_agent_type is not None:
         payload["agent_type"] = caller_agent_type
+    if script == SCRIPT and not real_process:
+        return run_python_cli(script, stdin=json.dumps(payload), env={**os.environ, "HOME": str(home)})
     return subprocess.run(
         [sys.executable, str(script)],
         input=json.dumps(payload),
@@ -371,7 +377,7 @@ class TestCodexHappyPath:
     def test_should_allow_a_codex_spawn_of_a_sonnet_pinned_agent_given_the_openai_model_its_sonnet_tier_maps_to(self, tmp_path):
         _write_agent(tmp_path, "spec-writer", SONNET_ONLY_AGENT)
 
-        result = _run_codex_guard({"agent_type": "spec-writer", "model": CODEX_MODEL_MAP["sonnet"]}, tmp_path)
+        result = _run_codex_guard({"agent_type": "spec-writer", "model": CODEX_MODEL_MAP["sonnet"]}, tmp_path, real_process=True)
 
         assert _decision(result) == "allow"
 
@@ -458,7 +464,7 @@ class TestCodexFailureScenarios:
     def test_should_deny_a_codex_spawn_of_a_sonnet_pinned_agent_given_the_opus_openai_model_when_no_override_is_declared(self, tmp_path):
         _write_agent(tmp_path, "spec-writer", SONNET_ONLY_AGENT)
 
-        result = _run_codex_guard({"agent_type": "spec-writer", "model": CODEX_MODEL_MAP["opus"]}, tmp_path)
+        result = _run_codex_guard({"agent_type": "spec-writer", "model": CODEX_MODEL_MAP["opus"]}, tmp_path, real_process=True)
 
         assert _decision(result) == "deny"
 

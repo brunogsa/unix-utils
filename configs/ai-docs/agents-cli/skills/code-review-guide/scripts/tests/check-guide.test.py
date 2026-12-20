@@ -1,4 +1,5 @@
 """Tests for check-guide.py (the review guide's final gate)."""
+import importlib.util
 import os
 import re
 import subprocess
@@ -74,11 +75,24 @@ def run_check_with_stub(guide_path, stub, mermaid_exit=0, mermaid_message=""):
 
 
 @pytest.fixture
-def check_text(tmp_path, fake_mermaid_check):
+def check_text(tmp_path, fake_mermaid_check, monkeypatch, capsys):
+    spec = importlib.util.spec_from_file_location("check_guide", SCRIPT)
+    assert spec is not None and spec.loader is not None
+    check = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(check)
+    check.MERMAID_CHECK = fake_mermaid_check
+
     def run(text, mermaid_exit=0, mermaid_message=""):
         guide_path = tmp_path / "guide.md"
         guide_path.write_text(text, encoding="utf-8")
-        return run_check_with_stub(guide_path, fake_mermaid_check, mermaid_exit, mermaid_message)
+        if mermaid_exit != 0:
+            return run_check_with_stub(guide_path, fake_mermaid_check, mermaid_exit, mermaid_message)
+        monkeypatch.setenv("MERMAID_EXIT", str(mermaid_exit))
+        monkeypatch.setenv("MERMAID_MESSAGE", mermaid_message)
+        command = [str(SCRIPT), str(guide_path)]
+        status = check.main(command)
+        output = capsys.readouterr()
+        return subprocess.CompletedProcess(command, status, output.out, output.err)
 
     return run
 

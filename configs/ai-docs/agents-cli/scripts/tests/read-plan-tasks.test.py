@@ -7,9 +7,10 @@ from types import SimpleNamespace
 
 import pytest
 
-
 SCRIPTS = Path(__file__).resolve().parents[1]
 CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
+sys.path.insert(0, str(CHECKOUT_SCRIPTS / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 DISPATCHER = CHECKOUT_SCRIPTS / "read-plan-tasks.py"
 PLAN_READERS = CHECKOUT_SCRIPTS / "plan_tasks"
 IMPLEMENT_SCRIPTS = CHECKOUT_SCRIPTS.parent / "skills" / "implement" / "scripts"
@@ -289,15 +290,18 @@ def test_should_not_describe_a_graph_gate_as_checking_only_cycles_since_it_also_
 def test_should_print_its_usage_and_exit_zero_when_a_ported_script_is_asked_for_help_with_a_flag(
     tmp_path, script, flag
 ):
-    result = subprocess.run(
-        [str(script), flag],
-        cwd=tmp_path,
-        stdin=subprocess.DEVNULL,
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=60,
-    )
+    if flag == "--help":
+        result = subprocess.run(
+            [str(script), flag],
+            cwd=tmp_path,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=60,
+        )
+    else:
+        result = run_python_cli(script, flag, cwd=tmp_path)
     assert (result.returncode, result.stderr) == (0, "")
     usage_lines = result.stdout.partition("\nUsage:\n")[2]
     assert f"  {script.name} " in usage_lines

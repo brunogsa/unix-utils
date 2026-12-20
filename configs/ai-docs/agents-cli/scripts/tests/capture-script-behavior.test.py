@@ -221,8 +221,8 @@ class TestCaptureScriptBehaviorHappy(_TempDirTestCase):
              "fixture_files": {}, "git_init": False},
         ])
         emitted = self.tmp_path / "original.test.py"
-        capture_result = _run("capture", "--script", str(script), "--table", str(table),
-                               "--out", str(emitted))
+        capture_result = _run_in_process("capture", "--script", str(script), "--table", str(table),
+                                          "--out", str(emitted))
         self.assertEqual(capture_result.returncode, 0, msg=capture_result.stderr)
 
         rewrite = _write_executable(self.tmp_path / "rewrite.sh", (
@@ -292,8 +292,8 @@ class TestCaptureScriptBehaviorCorner(_TempDirTestCase):
         ])
         json_out = self.tmp_path / "captured.json"
 
-        result = _run("capture", "--script", str(script), "--table", str(table),
-                       "--json-out", str(json_out))
+        result = _run_in_process("capture", "--script", str(script), "--table", str(table),
+                                 "--json-out", str(json_out))
 
         self.assertEqual(result.returncode, 0, msg=result.stderr)
         row = json.loads(json_out.read_text())["rows"][0]
@@ -456,7 +456,7 @@ class TestCaptureScriptBehaviorCorner(_TempDirTestCase):
         )
         json_out = self.tmp_path / "captured.json"
 
-        result = _run("capture", "--script", str(script), "--table", str(table), "--json-out", str(json_out))
+        result = _run_in_process("capture", "--script", str(script), "--table", str(table), "--json-out", str(json_out))
 
         self.assertEqual(result.returncode, 0, msg=result.stderr)
         branch_hits = json.loads(json_out.read_text())["branch_hits"]
@@ -480,8 +480,8 @@ class TestCaptureScriptBehaviorCorner(_TempDirTestCase):
         json_out = self.tmp_path / "captured.json"
         emitted = self.tmp_path / "toy.test.py"
 
-        result = _run("capture", "--script", str(script), "--table", str(table),
-                       "--json-out", str(json_out), "--out", str(emitted))
+        result = _run_in_process("capture", "--script", str(script), "--table", str(table),
+                                 "--json-out", str(json_out), "--out", str(emitted))
 
         self.assertEqual(result.returncode, 0, msg=result.stderr)
         branch_hits = json.loads(json_out.read_text())["branch_hits"]

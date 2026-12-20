@@ -572,7 +572,7 @@ class TestUnresolvableInputsExitTwo:
         repo, base = init_repo()
         plan = _plan(tmp_path, "# Plan\n\n## Tasks\n\n- build it\n")
 
-        completed = _run(repo, plan, base)
+        completed = run_python_cli(SCRIPT, plan, "--base", base, cwd=repo)
 
         assert completed.returncode == 2
         assert completed.stdout == ""

@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 
 HOOK = Path(__file__).resolve().parent.parent / "check-new-typescript-casts.py"
+sys.path.insert(0, str(HOOK.parent.parent / "scripts/tests"))
 ESLINT_OVERRIDE_VARIABLE = "TYPE_CAST_GUARD_ESLINT"
 LOCAL_NODE_MODULES = HOOK.parent.parent / "scripts" / "quality_metrics" / "node_tools" / "node_modules"
 
@@ -41,6 +42,8 @@ ORDER_SERVICE = (
 
 def run_hook(payload, env_overrides=None, hook=HOOK):
     env = dict(os.environ, **(env_overrides or {}))
+    if hook == HOOK and env_overrides is None and __name__ != "__main__":
+        return importlib.import_module("python_cli").run_python_cli(hook, stdin=json.dumps(payload), env=env)
     return subprocess.run(
         [sys.executable, str(hook)],
         input=json.dumps(payload),

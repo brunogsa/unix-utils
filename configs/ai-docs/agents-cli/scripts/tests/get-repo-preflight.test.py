@@ -55,8 +55,8 @@ def commit_file(repo, filename, content, message):
 
 
 def get_report(cwd, *args, subprocess_cli=False):
-    if not subprocess_cli and not args:
-        return run_python_cli(CHECKOUT_SCRIPTS / SCRIPT_PATH.name, cwd=cwd, env=ISOLATED_GIT_ENV)
+    if not subprocess_cli:
+        return run_python_cli(CHECKOUT_SCRIPTS / SCRIPT_PATH.name, *args, cwd=cwd, env=ISOLATED_GIT_ENV)
     return subprocess.run(
         [sys.executable, str(CHECKOUT_SCRIPTS / SCRIPT_PATH.name), *args],
         cwd=cwd,
@@ -214,7 +214,7 @@ class TestCommitLog:
         for index in range(4):
             commit_file(repo, f"unit-{index}.py", "pass\n", f"feat: add unit {index}")
 
-        log_lines = get_section(get_report(repo, "--log-count", "2").stdout, "log")
+        log_lines = get_section(get_report(repo, "--log-count", "2", subprocess_cli=True).stdout, "log")
 
         assert len(log_lines) == 2
 

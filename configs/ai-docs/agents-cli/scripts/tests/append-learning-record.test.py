@@ -2,10 +2,6 @@
 address skills call to append one outcome record to the learning
 queue.
 
-Each test runs the script in a subprocess against a throwaway
-learning folder and, where git matters, a throwaway git repo
-under tmp_path, so nothing touches the real learning store.
-
 Usage:
   ./run-tests.py <this file>
 """
@@ -27,8 +23,10 @@ import pytest
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SCRIPTS_DIR))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 learning_store = importlib.import_module("learning_store")
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 SCRIPT = SCRIPTS_DIR / "append-learning-record.py"
 CAPTURE_SCRIPT = (learning_store.CHECKOUT_SCRIPTS_DIR.parent / "skills" / "usage-audit" / "scripts"
@@ -79,14 +77,16 @@ def repo(tmp_path, repo_template):
     return repo_dir
 
 
-def run_script(cwd, learning_folder, record, *extra_args, env_overrides=None):
+def run_script(cwd, learning_folder, record, *extra_args, env_overrides=None, separate_process=False):
     """Run the script with record on stdin. The git ceiling
     stops a non-repo cwd from finding a repo further up."""
     env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(Path(cwd).parent),
            **(env_overrides or {})}
+    args = ["--learning-folder", str(learning_folder), *extra_args]
+    if not separate_process:
+        return run_python_cli(SCRIPT, *args, stdin=json.dumps(record), cwd=cwd, env=env)
     return subprocess.run(
-        [sys.executable, str(SCRIPT), "--learning-folder",
-         str(learning_folder), *extra_args],
+        [sys.executable, str(SCRIPT), *args],
         input=json.dumps(record), cwd=cwd, env=env,
         capture_output=True, text=True)
 
@@ -109,7 +109,7 @@ def test_should_make_the_record_carry_the_given_commit_stamp_and_the_code_frozen
     head_sha = git(repo, "rev-parse", "HEAD")
 
     verdict = run_script(repo, learning_folder, applied_record("finding-verdict"),
-                         "--stamp", VERDICT_STAMP)
+                         "--stamp", VERDICT_STAMP, separate_process=True)
 
     assert verdict.returncode == 0, verdict.stderr
     [record] = read_queue(learning_folder)
@@ -301,7 +301,7 @@ def test_should_make_the_queue_hold_every_record_from_both_each_one_whole_when_t
     }
 
     def address_run(finding_ids):
-        return [run_script(repo, learning_folder, applied_record(finding_id))
+        return [run_script(repo, learning_folder, applied_record(finding_id), separate_process=True)
                 for finding_id in finding_ids]
 
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -411,7 +411,7 @@ def test_should_record_frozen_code_as_absent_and_still_exit_0_when_git_is_not_in
     no_git_folder.mkdir()
 
     result = run_script(repo, learning_folder, applied_record("finding-no-git"),
-                        env_overrides={"PATH": str(no_git_folder)})
+                        env_overrides={"PATH": str(no_git_folder)}, separate_process=True)
 
     assert result.returncode == 0, result.stderr
     [record] = read_queue(learning_folder)

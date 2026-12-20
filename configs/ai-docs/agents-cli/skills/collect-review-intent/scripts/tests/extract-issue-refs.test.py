@@ -8,20 +8,22 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib
 import json
 import os
 import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts/tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
+write_shell_stub = importlib.import_module("shell_stub").write_shell_stub
+
 SCRIPT = Path(__file__).parent.parent / "extract-issue-refs.py"
 
 
 def _run(text, *args):
-    return subprocess.run(
-        [sys.executable, str(SCRIPT), *args],
-        input=text, capture_output=True, text=True,
-    )
+    return run_python_cli(SCRIPT, *args, stdin=text)
 
 
 def _lines(result):
@@ -31,7 +33,10 @@ def _lines(result):
 
 def test_jira_browse_url_yields_a_jira_reference():
     text = "Fixes https://acme.atlassian.net/browse/PAY-482 for checkout"
-    assert _lines(_run(text)) == ["jira PAY-482"]
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT)], input=text, capture_output=True, text=True,
+    )
+    assert _lines(result) == ["jira PAY-482"]
 
 
 def test_linear_url_with_trailing_slug_yields_a_linear_reference():
@@ -165,13 +170,12 @@ def _write_jira_entry_point(tmp_path, body):
     answers only the Jira project listing request."""
     entry_point = tmp_path / "home/unix-utils/configs/ai-docs/agents-cli/scripts/jira/jira.py"
     entry_point.parent.mkdir(parents=True, exist_ok=True)
-    entry_point.write_text(
+    write_shell_stub(
+        entry_point,
         "#!/bin/bash\n"
         '[ "$*" = "jira-api-request GET /rest/api/3/project" ] || { echo "unexpected call: $*" >&2; exit 2; }\n'
         f"{body}",
-        encoding="utf-8",
     )
-    entry_point.chmod(0o755)
 
 
 def _make_key_listings(tmp_path, linear_teams, jira_projects, linear_error=None,
@@ -188,15 +192,14 @@ def _make_key_listings(tmp_path, linear_teams, jira_projects, linear_error=None,
     # stderr pipe open.
     sleep_line = f"exec sleep {linear_sleep_seconds}\n" if linear_sleep_seconds else ""
     linear = bin_dir / "linear"
-    linear.write_text(
+    write_shell_stub(
+        linear,
         "#!/bin/bash\n"
         f'echo "$@" >> "{tmp_path}/linear-listed.log"\n'
         f"{sleep_line}"
         f"{error_line}"
         f"printf '%s' '{rows}'\n",
-        encoding="utf-8",
     )
-    linear.chmod(0o755)
     projects = json.dumps([{"key": key} for key in jira_projects])
     _write_jira_entry_point(
         tmp_path,

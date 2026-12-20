@@ -10,6 +10,7 @@ Usage:
   pytest scripts/tests/check-pr-mermaid.test.py
 """
 
+import importlib
 import os
 import subprocess
 import sys
@@ -19,6 +20,9 @@ import pytest
 
 SCRIPTS_DIR = Path(__file__).resolve().parents[4] / "scripts"
 SCRIPT = SCRIPTS_DIR / "check-pr-mermaid.py"
+
+sys.path.insert(0, str(SCRIPTS_DIR / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 
 def write_body(tmp_path, body):
@@ -159,9 +163,9 @@ flowchart LR
     assert "%%" in result.stderr
 
 
-def test_should_exit_1_when_the_file_does_not_exist(tmp_path, run):
-    assert run(tmp_path / "does-not-exist.md").returncode == 1
+def test_should_exit_1_when_the_file_does_not_exist(tmp_path):
+    assert run_python_cli(SCRIPT, tmp_path / "does-not-exist.md").returncode == 1
 
 
-def test_should_exit_1_when_called_with_no_argument(run):
-    assert run().returncode == 1
+def test_should_exit_1_when_called_with_no_argument():
+    assert run_python_cli(SCRIPT).returncode == 1

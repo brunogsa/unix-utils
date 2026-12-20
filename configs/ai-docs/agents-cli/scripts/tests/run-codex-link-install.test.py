@@ -1,3 +1,4 @@
+import importlib
 import json
 import os
 import subprocess
@@ -6,6 +7,9 @@ import tomllib
 from pathlib import Path
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 SCRIPT = Path(__file__).resolve().parent.parent / "run-codex-link-install.py"
 
@@ -140,13 +144,15 @@ def fake_sudo(fake_bin, sudo_log, monkeypatch):
 
 @pytest.fixture
 def run_install(home, repo, etc, fake_sudo, codex_reply):
-    def run():
+    def run(*, separate_process=False):
+        args = [
+            "--home", str(home), "--repo", str(repo),
+            "--etc", str(etc), "--sudo", str(fake_sudo),
+        ]
+        if not separate_process:
+            return run_python_cli(SCRIPT, *args)
         return subprocess.run(
-            [
-                sys.executable, str(SCRIPT),
-                "--home", str(home), "--repo", str(repo),
-                "--etc", str(etc), "--sudo", str(fake_sudo),
-            ],
+            [sys.executable, str(SCRIPT), *args],
             capture_output=True,
             text=True,
         )
@@ -164,7 +170,7 @@ def link_state(home):
 
 
 def test_should_link_the_codex_instructions_agents_and_skills_to_the_harness_folder(home, repo, run_install):
-    result = run_install()
+    result = run_install(separate_process=True)
 
     assert result.returncode == 0, result.stderr
     assert (home / ".codex" / "AGENTS.md").readlink() == repo / INSTRUCTIONS_SOURCE

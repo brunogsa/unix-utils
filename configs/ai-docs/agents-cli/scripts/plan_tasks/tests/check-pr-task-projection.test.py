@@ -9,6 +9,9 @@ READERS = Path(__file__).resolve().parents[1]
 CHECKOUT_READERS = READERS.parent if READERS.name == "mutants" else READERS
 SCRIPT = CHECKOUT_READERS / "check-pr-task-projection.py"
 
+sys.path.insert(0, str(CHECKOUT_READERS.parent / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
+
 
 def _write_plan(tmp_path, *, task_body, pr_body):
     """Write a minimal plan_<slug>.md fixture with only the two
@@ -25,11 +28,7 @@ def _write_plan(tmp_path, *, task_body, pr_body):
 
 
 def _run(plan_path):
-    return subprocess.run(
-        [sys.executable, str(SCRIPT), str(plan_path)],
-        capture_output=True,
-        text=True,
-    )
+    return run_python_cli(SCRIPT, plan_path)
 
 
 @pytest.fixture
@@ -143,7 +142,9 @@ def test_should_report_a_shortcut_link_task_claimed_by_no_pr_when_the_appendix_d
 
 def test_should_exit_0_when_every_task_lands_in_its_own_pr_or_an_ancestor_pr(tmp_path):
     plan = _write_plan(tmp_path, task_body=HAPPY_TASK_BODY, pr_body=HAPPY_PR_BODY)
-    result = _run(plan)
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), str(plan)], capture_output=True, text=True,
+    )
     assert result.returncode == 0, result.stderr
     assert result.stdout.startswith("OK:")
 
