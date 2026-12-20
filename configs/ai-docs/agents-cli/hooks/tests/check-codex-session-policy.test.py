@@ -1,6 +1,6 @@
 """Blackbox tests for the check-codex-session-policy.py hook.
 
-Each test runs the real hook as a subprocess with a Codex
+Each hook invocation uses a Codex
 SessionStart JSON payload on stdin. The marker folder, the Codex
 home and the requirements file are pointed at temp dirs through
 env vars, so no test leaves a marker behind or reads the real
@@ -10,6 +10,7 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib
 import json
 import os
 import subprocess
@@ -18,13 +19,15 @@ import uuid
 from pathlib import Path
 
 HOOK = Path(__file__).resolve().parent.parent / "check-codex-session-policy.py"
+sys.path.insert(0, str(HOOK.parent.parent / "scripts/tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 HOOKS_JSON = Path(__file__).resolve().parents[2] / "codex" / "hooks.json"
 HOOK_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/check-codex-session-policy.py"
 DEFAULT_MARKER_DIR = Path("/tmp/agent-cli/session-start")
 ASTRA = "gpt-6.3-astra"
 
 
-def run_hook(tmp_path, payload, marker_dir=None, requirements=None, models=None):
+def run_hook(tmp_path, payload, marker_dir=None, requirements=None, models=None, *, real_process=False):
     """Run the hook, every outside input redirected to tmp_path.
 
     requirements: requirements.toml text, or None for no file.
@@ -46,9 +49,12 @@ def run_hook(tmp_path, payload, marker_dir=None, requirements=None, models=None)
     env["CODEX_HOME"] = str(codex_home)
     env["CODEX_REQUIREMENTS_TOML"] = str(requirements_path)
     env["AGENT_CLI_SESSION_START_DIR"] = str(marker_dir or tmp_path / "markers")
+    stdin = payload if isinstance(payload, str) else json.dumps(payload)
+    if not real_process:
+        return run_python_cli(HOOK, stdin=stdin, env=env)
     return subprocess.run(
         [sys.executable, str(HOOK)],
-        input=payload if isinstance(payload, str) else json.dumps(payload),
+        input=stdin,
         env=env,
         capture_output=True,
         text=True,
@@ -77,7 +83,7 @@ def message_of(result):
 def test_should_write_the_marker_named_by_the_session_id_creating_the_folder(tmp_path):
     marker_dir = tmp_path / "not" / "yet" / "there"
 
-    result = run_hook(tmp_path, start_payload("abc-123"), marker_dir=marker_dir)
+    result = run_hook(tmp_path, start_payload("abc-123"), marker_dir=marker_dir, real_process=True)
 
     assert result.returncode == 0
     assert (marker_dir / "abc-123.ok").is_file()

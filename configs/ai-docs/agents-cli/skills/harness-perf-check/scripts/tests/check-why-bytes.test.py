@@ -3,7 +3,13 @@ bytes across CLAUDE.md, every skill and bundled references."""
 
 import pytest
 
-from perf_check_support import new_fixture, run_check, section_lines, strip_fixture_prefix, write_skill
+from perf_check_support import (
+    new_fixture,
+    run_check_in_process as run_check,
+    section_lines,
+    strip_fixture_prefix,
+    write_skill,
+)
 
 CAP = 128
 SECTION = r"^## \[Why\] lines over "

@@ -77,10 +77,9 @@ def record_keys(count):
 
 def run_density(*args, cwd=None, locale=None):
     env = {k: v for k, v in os.environ.items() if k != "DOC_STANDARDS_EDITED_LINES"}
-    if locale is None and cwd is not None:
+    if locale is None:
         return run_python_cli(SCRIPT, *args, cwd=cwd, env=env)
-    if locale is not None:
-        env["LC_ALL"] = locale
+    env["LC_ALL"] = locale
     return subprocess.run(
         [sys.executable, str(SCRIPT), *args],
         cwd=cwd,

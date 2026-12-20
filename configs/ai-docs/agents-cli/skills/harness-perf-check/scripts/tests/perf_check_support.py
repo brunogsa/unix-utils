@@ -7,14 +7,18 @@ reasons unrelated to the gate under test. `build_fake_home`
 gives each test a private HOME instead.
 """
 
+import importlib
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 TESTS_DIR = Path(__file__).resolve().parent
 CHECK_SCRIPT = TESTS_DIR.parent / "check.py"
 AGENTS_CLI_DIR = TESTS_DIR.parents[3]
+sys.path.insert(0, str(AGENTS_CLI_DIR / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 HELPER_SCRIPTS = (
     "check-agent-contract.py",
     "check-doc-format.py",
@@ -96,6 +100,10 @@ def run_check(target, home):
         capture_output=True,
         text=True,
     )
+
+
+def run_check_in_process(target, home):
+    return run_python_cli(CHECK_SCRIPT, target, env={**os.environ, "HOME": str(home)})
 
 
 def section_lines(report, heading_pattern, line_pattern=r"^- "):

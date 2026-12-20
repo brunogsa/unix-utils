@@ -9,6 +9,7 @@ from perf_check_support import (
     MARKED_CLAUDE_MD,
     new_fixture,
     run_check,
+    run_check_in_process,
     table_row,
     write_skill_with_words,
 )
@@ -25,7 +26,7 @@ def fixture(tmp_path):
 
 
 def report_of(fixture, home):
-    return run_check(fixture, home).stdout
+    return run_check_in_process(fixture, home).stdout
 
 
 def set_description(skill_md, description):

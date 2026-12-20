@@ -8,7 +8,7 @@ from perf_check_support import (
     MARKED_CLAUDE_MD,
     new_fixture,
     row_cell,
-    run_check,
+    run_check_in_process as run_check,
     section_lines,
     write_skill,
 )

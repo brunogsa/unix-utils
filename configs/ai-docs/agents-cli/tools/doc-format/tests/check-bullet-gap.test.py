@@ -175,14 +175,7 @@ def test_reports_an_earlier_files_gap_when_the_last_file_has_no_gap(tmp_path):
 
 
 def _cli(*args, cwd=None):
-    if cwd is not None:
-        return run_python_cli(SCRIPT, *args, cwd=cwd)
-    return subprocess.run(
-        [sys.executable, str(SCRIPT), *args],
-        capture_output=True,
-        text=True,
-        cwd=cwd,
-    )
+    return run_python_cli(SCRIPT, *args, cwd=cwd)
 
 
 def _new_repo(tmp_path, name):
@@ -212,7 +205,11 @@ class TestFixMode:
         path = tmp_path / "sub-bullet.md"
         path.write_text(SUB_BULLET_VIOLATION, encoding="utf-8")
 
-        result = _cli("--fix", str(path))
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "--fix", str(path)],
+            capture_output=True,
+            text=True,
+        )
 
         assert result.returncode == 0
         assert path.read_text(encoding="utf-8") == SUB_BULLET_FIXED

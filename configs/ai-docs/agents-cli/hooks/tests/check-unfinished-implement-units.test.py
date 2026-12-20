@@ -1,3 +1,4 @@
+import importlib
 import json
 import os
 import subprocess
@@ -9,6 +10,8 @@ from child_process_env import with_coverage_collector_variables
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 GATE = HOOKS_DIR / "check-unfinished-implement-units.py"
+sys.path.insert(0, str(HOOKS_DIR.parent / "scripts/tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 ALLOWED = 0
 MID_FLIGHT = 0
 NOT_MID_FLIGHT = 1
@@ -21,12 +24,15 @@ def gate(tmp_path):
     home = tmp_path / "home"
     home.mkdir()
 
-    def run(stdin, args=(), argv=None):
+    def run(stdin, args=(), argv=None, *, real_process=False):
+        env = with_coverage_collector_variables({"PATH": os.environ["PATH"], "HOME": str(home), "LANG": "C.UTF-8"})
+        if argv is None and not real_process:
+            return run_python_cli(GATE, *args, stdin=stdin, cwd=tmp_path, env=env)
         return subprocess.run(
             [*(argv or [sys.executable, str(GATE)]), *args],
             input=stdin, capture_output=True, text=True, timeout=30,
             cwd=str(tmp_path),
-            env=with_coverage_collector_variables({"PATH": os.environ["PATH"], "HOME": str(home), "LANG": "C.UTF-8"}),
+            env=env,
         )
 
     return run
@@ -81,7 +87,7 @@ class TestMidFlightBlock:
     def test_prints_the_block_as_indented_json_on_one_trailing_newline(self, gate, session_id):
         write_state(session_id, {"phase": "tasks"})
 
-        result = gate(stop_payload(session_id))
+        result = gate(stop_payload(session_id), real_process=True)
 
         assert result.returncode == ALLOWED
         assert result.stdout.startswith('{\n  "decision": "block",\n  "reason": "Implement run')
@@ -267,7 +273,7 @@ class TestCheckQuery:
     def test_rejects_an_unknown_argument_with_a_usage_error_naming_it(self, gate, session_id):
         write_state(session_id, {"phase": "tasks"})
 
-        result = gate(stop_payload(session_id), args=["--chek"])
+        result = gate(stop_payload(session_id), args=["--chek"], real_process=True)
 
         assert result.returncode == USAGE_ERROR
         assert result.stderr == (

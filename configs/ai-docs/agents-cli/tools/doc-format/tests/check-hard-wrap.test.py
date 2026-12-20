@@ -24,6 +24,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from document_checker_support import check_document, commit_base, script_paths
 
 LOADED_SCRIPT, SCRIPT = script_paths("check-hard-wrap.py")
+sys.path.insert(0, str(SCRIPT.parents[2] / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 
 def run(tmp_path, content, name="doc.md"):
@@ -549,12 +551,9 @@ def run_changed_only(repo, *filenames):
     outside the work tree, matching how a real fixer agent
     always runs from inside the repo it is editing.
     """
-    return subprocess.run(
-        [sys.executable, str(SCRIPT), "--changed-only"]
-        + [str(repo / name) for name in filenames],
+    return run_python_cli(
+        SCRIPT, "--changed-only", *(str(repo / name) for name in filenames),
         cwd=repo,
-        capture_output=True,
-        text=True,
     )
 
 
@@ -581,9 +580,7 @@ def test_changed_only_hides_a_pre_existing_violation_outside_the_diff(tmp_path, 
         encoding="utf-8",
     )
 
-    full_scan = subprocess.run(
-        [sys.executable, str(SCRIPT), str(doc)], capture_output=True, text=True
-    )
+    full_scan = run_python_cli(SCRIPT, str(doc))
     assert hits(full_scan) == [(2, "continues-prose"), (5, "continues-prose")]
 
     spec = importlib.util.spec_from_file_location("check-hard-wrap", LOADED_SCRIPT)
@@ -650,9 +647,7 @@ def test_changed_only_ignores_a_hit_when_only_the_continued_line_changed(tmp_pat
         encoding="utf-8",
     )
 
-    full_scan = subprocess.run(
-        [sys.executable, str(SCRIPT), str(doc)], capture_output=True, text=True
-    )
+    full_scan = run_python_cli(SCRIPT, str(doc))
     assert hits(full_scan) == [(2, "continues-prose")]
 
     scoped = run_changed_only(repo, "doc.md")
@@ -698,9 +693,7 @@ def test_changed_only_on_an_untracked_file_matches_the_full_scan(tmp_path):
         encoding="utf-8",
     )
 
-    full_scan = subprocess.run(
-        [sys.executable, str(SCRIPT), str(doc)], capture_output=True, text=True
-    )
+    full_scan = run_python_cli(SCRIPT, str(doc))
     scoped = run_changed_only(repo, "new.md")
 
     assert hits(scoped) == hits(full_scan) == [(2, "continues-prose")]
@@ -797,9 +790,7 @@ def test_changed_only_scopes_a_continues_bullet_hit_the_same_as_prose(tmp_path):
         encoding="utf-8",
     )
 
-    full_scan = subprocess.run(
-        [sys.executable, str(SCRIPT), str(doc)], capture_output=True, text=True
-    )
+    full_scan = run_python_cli(SCRIPT, str(doc))
     assert hits(full_scan) == [(2, "continues-bullet"), (4, "continues-bullet")]
 
     scoped = run_changed_only(repo, "doc.md")
@@ -822,11 +813,7 @@ def test_each_hitting_file_gets_its_own_header(tmp_path):
     second = tmp_path / "second.md"
     second.write_text("also wrapped one,\nalso wrapped two.\n", encoding="utf-8")
 
-    result = subprocess.run(
-        [sys.executable, str(SCRIPT), str(first), str(clean), str(second)],
-        capture_output=True,
-        text=True,
-    )
+    result = run_python_cli(SCRIPT, str(first), str(clean), str(second))
 
     assert result.stdout.splitlines() == [
         f"== {first}",
@@ -860,11 +847,7 @@ def test_exits_2_naming_script_and_file_when_input_is_not_valid_utf8(tmp_path):
 def test_exits_2_naming_script_and_file_when_input_path_does_not_exist(tmp_path):
     path = tmp_path / "missing.md"
 
-    result = subprocess.run(
-        [sys.executable, str(SCRIPT), str(path)],
-        capture_output=True,
-        text=True,
-    )
+    result = run_python_cli(SCRIPT, str(path))
 
     assert result.returncode == 2, result.stderr
     assert result.stdout == ""

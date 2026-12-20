@@ -9,6 +9,7 @@ Usage:
 """
 
 import hashlib
+import importlib
 import json
 import subprocess
 import sys
@@ -18,6 +19,10 @@ import pytest
 
 SCRIPT = Path(__file__).parent.parent / "get-confirmed-findings.py"
 APPLY_LIST_SCRIPT = Path(__file__).parents[2] / "get-fix-apply-list.py"
+READERS = SCRIPT.parent
+CHECKOUT_READERS = READERS.parent if READERS.name == "mutants" else READERS
+sys.path.insert(0, str(CHECKOUT_READERS.parent / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 
 def _finding(title, confidence, line=1, content="const a = 1;",
@@ -38,12 +43,12 @@ def _in_file(finding, path):
 def _run(tmp_path, legs, skipped=(), verdict_text=None):
     legs_path = tmp_path / "legs.json"
     legs_path.write_text(json.dumps({"legs": legs, "skipped": list(skipped)}))
-    command = [sys.executable, str(SCRIPT), str(legs_path)]
+    args = [str(legs_path)]
     if verdict_text is not None:
         verdict_path = tmp_path / "verdict.md"
         verdict_path.write_text(verdict_text)
-        command += ["--verdict", str(verdict_path)]
-    return subprocess.run(command, capture_output=True, text=True)
+        args += ["--verdict", str(verdict_path)]
+    return run_python_cli(SCRIPT, *args)
 
 
 def _result(completed):
@@ -318,11 +323,7 @@ def test_should_write_the_dropped_section_with_a_zero_off_diff_count_line_when_t
     verdict_path = tmp_path / "verdict.md"
     verdict_path.write_text("## Findings\n")
 
-    completed = subprocess.run(
-        [sys.executable, str(SCRIPT), str(legs_path),
-         "--verdict", str(verdict_path)],
-        capture_output=True, text=True,
-    )
+    completed = run_python_cli(SCRIPT, legs_path, "--verdict", verdict_path)
 
     result = _result(completed)
     assert result["findings"] == []
@@ -493,11 +494,7 @@ def test_should_treat_every_finding_as_new_if_no_prior_verdict_file_exists_on_a_
     legs_path.write_text(json.dumps({"legs": [leg]}))
     missing_verdict = tmp_path / "deleted-verdict.md"
 
-    completed = subprocess.run(
-        [sys.executable, str(SCRIPT), str(legs_path),
-         "--verdict", str(missing_verdict)],
-        capture_output=True, text=True,
-    )
+    completed = run_python_cli(SCRIPT, legs_path, "--verdict", missing_verdict)
 
     result = _result(completed)
     assert _titles(result["findings"]) == [f"Nit {n}" for n in range(1, 5)]

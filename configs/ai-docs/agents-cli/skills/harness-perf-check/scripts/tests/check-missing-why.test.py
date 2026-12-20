@@ -4,7 +4,13 @@ before the next [Instruction]."""
 
 import pytest
 
-from perf_check_support import new_fixture, run_check, section_lines, strip_fixture_prefix, write_skill
+from perf_check_support import (
+    new_fixture,
+    run_check_in_process as run_check,
+    section_lines,
+    strip_fixture_prefix,
+    write_skill,
+)
 
 SECTION = r"^## CRITICAL \[Instruction\] lines with no \[Why\]"
 CRITICAL_VERIFY = "- [Instruction] CRITICAL: Verify everything you build.\n"
