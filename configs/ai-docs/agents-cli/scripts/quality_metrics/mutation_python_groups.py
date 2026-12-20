@@ -45,11 +45,11 @@ def ranked_import_runs(runs, changed):
     current, selected = None, {}
     for path in changed:
         run = by_path.get(path)
-        if run is not current and selected:
+        if current is not None and run is not current:
             yield replace(current, changed=selected)
             selected = {}
         current = run
         if run is not None:
             selected[path] = changed[path]
-    if selected:
+    if current is not None:
         yield replace(current, changed=selected)

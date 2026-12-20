@@ -159,7 +159,7 @@ def _measure(options, head_ref, user_checkout):
         mutated = (
             run_mutation(setup, touched_by_file, changed_files, report_inputs["budget_seconds"],
                          order=tuple(row["file"] for row in report_inputs["ranking"]), deadline=deadline)
-            if should_mutate else None
+            if should_mutate and report_inputs is not None else None
         )
     finally:
         if setup.static_run:
