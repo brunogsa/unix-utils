@@ -88,8 +88,6 @@ class TaskDependencies:
     bare field over a lone "- none" bullet or one "- Task N"
     bullet per dependency.
 
-    The bullet block ends at the first line that is no bullet,
-    so a blank line before the bullets leaves the field empty.
     Any other shape is ungrammatical, because reading it as
     dependency-free would pass a graph nobody checked.
     """
@@ -123,7 +121,7 @@ class TaskDependencies:
             self.deps.append(label.group())
         elif NONE_BULLET.match(line):
             self.none_bullets += 1
-        else:
+        elif line.strip(BLANK_CHARACTERS) or not (self.deps or self.none_bullets):
             self.is_reading_bullets = False
 
     @property
