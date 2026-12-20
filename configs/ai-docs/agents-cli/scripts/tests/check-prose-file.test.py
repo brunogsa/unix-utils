@@ -696,6 +696,59 @@ class TestCheckerExecution:
         spec.loader.exec_module(module)
         return module
 
+    def test_should_determine_changed_lines_once_per_worktree_check(self, tmp_path, monkeypatch, prose_checker, capsys):
+        repo = new_repo(tmp_path)
+        baseline = "".join(f"Clean paragraph {number}.\n\n" for number in range(1, 16))
+        document = write(repo, "notes.md", baseline)
+        commit_all(repo, "notes.md")
+        git_commands = []
+        original_run = subprocess.run
+
+        def spy_run(arguments, *args, **kwargs):
+            if arguments[0] == "git":
+                git_commands.append(tuple(arguments))
+            return original_run(arguments, *args, **kwargs)
+
+        monkeypatch.setattr(subprocess, "run", spy_run)
+
+        scope_queries = []
+        for content, expected_rows in (
+            (baseline + ONE_EACH, [
+                "  density          L31 600c/120w",
+                "  hard-wrap        L34",
+                "  bullet-gap       L41",
+                "  dangling-colon   L36",
+                "  staircase        L44",
+                "  dangling-dash    L52",
+            ]),
+            (ONE_EACH + "\n" + baseline, [
+                "  density          L1 600c/120w",
+                "  hard-wrap        L4",
+                "  bullet-gap       L11",
+                "  dangling-colon   L6",
+                "  staircase        L14",
+                "  dangling-dash    L22",
+            ]),
+        ):
+            document.write_text(content, encoding="utf-8")
+            git_commands.clear()
+            status = prose_checker.main(["--worktree", str(document)])
+            result = capsys.readouterr()
+            assert (status, result.out, result.err.splitlines()[0]) == (
+                2, "", "prose-format: notes.md - 6 violations",
+            )
+            assert [line for line in result.err.splitlines() if line.startswith("  ")] == expected_rows
+            scope_queries.append(tuple(
+                sum(option in command for command in git_commands)
+                for option in ("--is-inside-work-tree", "--show-toplevel", "-U0")
+            ))
+
+        for membership_queries, root_queries, diff_queries in scope_queries:
+            assert membership_queries + root_queries >= 1
+            assert membership_queries <= 1
+            assert root_queries <= 1
+            assert diff_queries == 1
+
     @pytest.mark.parametrize(
         "termination, expected",
         [("", None), ("raise RuntimeError('checker failed')", "7:600:120\n")],
