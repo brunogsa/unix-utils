@@ -1,12 +1,10 @@
 """Blackbox CLI tests for check-sections.py.
 
-Fixtures: each case writes its doc and template to tmp_path and
-runs the checker with a private HOME and LC_ALL=C.
-
 Usage:
   pytest scripts/tests/check-sections.test.py
 """
 
+import importlib.util
 from pathlib import Path
 
 import pytest
@@ -43,6 +41,12 @@ NEW_SHAPE_TEMPLATE_BODY = """# Plan: [Title]
 # Appendix
 
 ## Task Breakdown"""
+
+
+@pytest.fixture
+def run_checker(checker_from_spec):
+    spec = importlib.util.spec_from_file_location("check-sections", SCRIPT)
+    return checker_from_spec(spec)
 
 
 def write_fixture(tmp_path, name, body):
@@ -219,11 +223,11 @@ CASES = [
     [case[1:] for case in CASES],
     ids=[case[0] for case in CASES],
 )
-def test_check_sections(tmp_path, case, run_checker_subprocess):
+def test_check_sections(tmp_path, case, run_checker):
     template_body, doc_body, expected_exit, needle = case
     template = write_fixture(tmp_path, "template", template_body)
     doc = write_fixture(tmp_path, "doc", doc_body)
-    result = run_checker_subprocess(SCRIPT, doc, template)
+    result = run_checker(doc, template)
     assert result.returncode == expected_exit, result.stderr
     if needle is not None:
         assert needle in result.stderr
@@ -266,34 +270,34 @@ DIAGRAM_TEMPLATE = (
                      id="accepts_general_flow_na_independently"),
     ],
 )
-def test_plan_requires_leading_diagrams(tmp_path, run_checker_subprocess, architecture, flow, missing_sections):
+def test_plan_requires_leading_diagrams(tmp_path, run_checker, architecture, flow, missing_sections):
     template = write_fixture(tmp_path, "template", DIAGRAM_TEMPLATE)
     doc = write_fixture(
         tmp_path, "doc",
         f"# Plan: Parallel sessions\n\n## {ARCHITECTURE}\n\n{architecture}\n\n"
         f"## {GENERAL_FLOW}\n\n{flow}\n\n# Appendix\n\n## Task Details\n\n{DIAGRAM}",
     )
-    result = run_checker_subprocess(SCRIPT, doc, template)
+    result = run_checker(doc, template)
     assert result.returncode == (1 if missing_sections else 0), result.stderr
     for section in (ARCHITECTURE, GENERAL_FLOW):
         assert (section in result.stderr) == (section in missing_sections), result.stderr
 
 
 @pytest.mark.parametrize("title", ["# Spec: [Title]", "# Document"])
-def test_non_plan_templates_allow_prose_in_the_diagram_sections(tmp_path, run_checker_subprocess, title):
+def test_non_plan_templates_allow_prose_in_the_diagram_sections(tmp_path, run_checker, title):
     template = write_fixture(tmp_path, "template", f"{title}\n\n## {ARCHITECTURE}\n\n## {GENERAL_FLOW}")
     doc = write_fixture(tmp_path, "doc", f"{title}\n\n## {ARCHITECTURE}\n\nProse.\n\n## {GENERAL_FLOW}\n\nProse.")
-    result = run_checker_subprocess(SCRIPT, doc, template)
+    result = run_checker(doc, template)
     assert result.returncode == 0, result.stderr
 
 
-def test_plan_does_not_require_diagrams_in_sections_omitted_from_the_template(tmp_path, run_checker_subprocess):
+def test_plan_does_not_require_diagrams_in_sections_omitted_from_the_template(tmp_path, run_checker):
     template = write_fixture(tmp_path, "template", f"# Plan: [Title]\n\n## {ARCHITECTURE}")
     doc = write_fixture(
         tmp_path, "doc",
         f"# Plan: Parallel sessions\n\n## {ARCHITECTURE}\n\n{DIAGRAM}\n\n## {GENERAL_FLOW}\n\nFlow prose.",
     )
-    result = run_checker_subprocess(SCRIPT, doc, template)
+    result = run_checker(doc, template)
     assert result.returncode == 0, result.stderr
 
 
@@ -306,10 +310,10 @@ PLAN_SHAPE_TEMPLATE = f"# Plan: [Title]\n\n{AS_IS}\n\n{TO_BE}\n\n{ARCHITECTURE_H
 DESIGN_HEADINGS = (AS_IS, ARCHITECTURE_HEADING, INTERFACES, FLOW)
 
 
-def check_plan_shape(tmp_path, run_checker_subprocess, *blocks):
+def check_plan_shape(tmp_path, run_checker, *blocks):
     template = write_fixture(tmp_path, "template", PLAN_SHAPE_TEMPLATE)
     doc = write_fixture(tmp_path, "doc", "\n\n".join(("# Plan: Parallel sessions", *blocks)))
-    return run_checker_subprocess(SCRIPT, doc, template)
+    return run_checker(doc, template)
 
 
 @pytest.mark.parametrize(
@@ -359,16 +363,16 @@ def check_plan_shape(tmp_path, run_checker_subprocess, *blocks):
                      id="general_flow_after_appendix_boundary"),
     ],
 )
-def test_rejects_invalid_as_is_and_to_be_structure(tmp_path, run_checker_subprocess, blocks, invalid_heading):
-    result = check_plan_shape(tmp_path, run_checker_subprocess, *blocks)
+def test_rejects_invalid_as_is_and_to_be_structure(tmp_path, run_checker, blocks, invalid_heading):
+    result = check_plan_shape(tmp_path, run_checker, *blocks)
 
     assert result.returncode == 1, result.stderr
     assert invalid_heading.lstrip("# ") in result.stderr
 
 
-def test_accepts_ordered_plan_sections_with_other_headings_and_a_flow_overview(tmp_path, run_checker_subprocess):
+def test_accepts_ordered_plan_sections_with_other_headings_and_a_flow_overview(tmp_path, run_checker):
     result = check_plan_shape(
-        tmp_path, run_checker_subprocess,
+        tmp_path, run_checker,
         "## Glossary", "### Terms", AS_IS, DIAGRAM, "## Constraints", TO_BE,
         ARCHITECTURE_HEADING, DIAGRAM, INTERFACES, DIAGRAM, FLOW, "#### Overview", DIAGRAM, "#### Error paths", "Retry once.",
         "## Risks", "### Mitigations", f"````markdown\n{AS_IS}\n{FLOW}\n````",
@@ -390,11 +394,11 @@ def test_accepts_ordered_plan_sections_with_other_headings_and_a_flow_overview(t
     ],
 )
 def test_each_plan_section_requires_its_own_leading_nonempty_diagram_or_standalone_na(
-    tmp_path, run_checker_subprocess, heading, body,
+    tmp_path, run_checker, heading, body,
 ):
     bodies = {section: body if section == heading else DIAGRAM for section in DESIGN_HEADINGS}
     result = check_plan_shape(
-        tmp_path, run_checker_subprocess, AS_IS, bodies[AS_IS], TO_BE,
+        tmp_path, run_checker, AS_IS, bodies[AS_IS], TO_BE,
         ARCHITECTURE_HEADING, bodies[ARCHITECTURE_HEADING], INTERFACES, bodies[INTERFACES], FLOW, bodies[FLOW],
     )
 
@@ -404,13 +408,13 @@ def test_each_plan_section_requires_its_own_leading_nonempty_diagram_or_standalo
 
 
 @pytest.mark.parametrize("heading", DESIGN_HEADINGS)
-def test_allows_standalone_na_independently_in_each_plan_section(tmp_path, run_checker_subprocess, heading):
+def test_allows_standalone_na_independently_in_each_plan_section(tmp_path, run_checker, heading):
     bodies = {
         section: "N/A - No affected system." if section == heading else DIAGRAM
         for section in DESIGN_HEADINGS
     }
     result = check_plan_shape(
-        tmp_path, run_checker_subprocess, AS_IS, bodies[AS_IS], TO_BE,
+        tmp_path, run_checker, AS_IS, bodies[AS_IS], TO_BE,
         ARCHITECTURE_HEADING, bodies[ARCHITECTURE_HEADING], INTERFACES, bodies[INTERFACES], FLOW, bodies[FLOW],
     )
 
@@ -418,13 +422,13 @@ def test_allows_standalone_na_independently_in_each_plan_section(tmp_path, run_c
 
 
 @pytest.mark.parametrize("heading", DESIGN_HEADINGS)
-def test_rejects_a_second_mermaid_diagram_in_the_same_design_section(tmp_path, run_checker_subprocess, heading):
+def test_rejects_a_second_mermaid_diagram_in_the_same_design_section(tmp_path, run_checker, heading):
     bodies = {
         section: f"{DIAGRAM}\n\nExplanation.\n\n{DIAGRAM}" if section == heading else DIAGRAM
         for section in DESIGN_HEADINGS
     }
     result = check_plan_shape(
-        tmp_path, run_checker_subprocess, AS_IS, bodies[AS_IS], TO_BE,
+        tmp_path, run_checker, AS_IS, bodies[AS_IS], TO_BE,
         ARCHITECTURE_HEADING, bodies[ARCHITECTURE_HEADING], INTERFACES, bodies[INTERFACES], FLOW, bodies[FLOW],
     )
 
@@ -441,10 +445,10 @@ def test_rejects_a_second_mermaid_diagram_in_the_same_design_section(tmp_path, r
     pytest.param("N/A - No interface change.\n\nAdditional prose.", 1, id="na_with_prose"),
 ])
 def test_interfaces_diagram_is_optional_but_must_be_leading_and_nonempty_if_present(
-    tmp_path, run_checker_subprocess, body, expected_exit,
+    tmp_path, run_checker, body, expected_exit,
 ):
     result = check_plan_shape(
-        tmp_path, run_checker_subprocess, AS_IS, DIAGRAM, TO_BE,
+        tmp_path, run_checker, AS_IS, DIAGRAM, TO_BE,
         ARCHITECTURE_HEADING, DIAGRAM, INTERFACES, body, FLOW, DIAGRAM,
     )
 
@@ -470,10 +474,10 @@ def test_spec_with_as_is_and_to_be_headings_does_not_require_plan_diagrams(tmp_p
     pytest.param(("## Executive Summary", "## Background", "## Glossary"), 1, id="background-between-summary-and-glossary"),
     pytest.param(("## Glossary", "## Executive Summary", "## Background"), 1, id="glossary-before-summary"),
 ])
-def test_glossary_must_immediately_follow_executive_summary(tmp_path, run_checker_subprocess, kind, headings, expected_exit):
+def test_glossary_must_immediately_follow_executive_summary(tmp_path, run_checker, kind, headings, expected_exit):
     template = write_fixture(tmp_path, "template", f"# {kind}: [Title]\n\n## Executive Summary\n\n## Glossary\n\n## Background")
     doc = write_fixture(tmp_path, "doc", f"# {kind}: Merged offers\n\n" + "\n\n".join(headings))
-    result = run_checker_subprocess(SCRIPT, doc, template)
+    result = run_checker(doc, template)
 
     assert result.returncode == expected_exit, result.stderr
     if expected_exit:
@@ -491,20 +495,20 @@ def test_glossary_must_immediately_follow_executive_summary(tmp_path, run_checke
     pytest.param("N/A -   ", 1, id="no-reason"),
     pytest.param("N/A - No workflow change.\n\nAdditional prose.", 1, id="reason-with-extra-prose"),
 ])
-def test_spec_context_diagram_must_lead_or_explain_its_absence(tmp_path, run_checker_subprocess, body, expected_exit):
+def test_spec_context_diagram_must_lead_or_explain_its_absence(tmp_path, run_checker, body, expected_exit):
     template = write_fixture(tmp_path, "template", "# Spec: [Title]\n\n## Context Diagram")
     doc = write_fixture(tmp_path, "doc", "# Spec: Merged offers\n\n## Context Diagram\n\n" + body)
-    result = run_checker_subprocess(SCRIPT, doc, template)
+    result = run_checker(doc, template)
 
     assert result.returncode == expected_exit, result.stderr
     if expected_exit:
         assert "Context Diagram" in result.stderr
 
 
-def test_spec_does_not_require_context_diagram_when_omitted_from_template(tmp_path, run_checker_subprocess):
+def test_spec_does_not_require_context_diagram_when_omitted_from_template(tmp_path, run_checker):
     template = write_fixture(tmp_path, "template", "# Spec: [Title]\n\n## Executive Summary")
     doc = write_fixture(tmp_path, "doc", "# Spec: Merged offers\n\n## Executive Summary\n\nOne offer.")
-    result = run_checker_subprocess(SCRIPT, doc, template)
+    result = run_checker(doc, template)
 
     assert result.returncode == 0, result.stderr
 
