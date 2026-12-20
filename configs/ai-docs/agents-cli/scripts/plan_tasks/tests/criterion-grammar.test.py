@@ -270,6 +270,22 @@ def test_should_read_each_proof_artifact_with_its_scores_category_method_and_dep
     assert all(not hasattr(p, "step") for p in entry.proofs)
 
 
+def test_should_flag_an_unbulleted_score_after_a_wrapped_proof_method():
+    text = ENTRY_UTAC_1.replace(
+        "Whitebox tests call the real id readers.",
+        "Whitebox tests call\n    the real id readers.\n    **Actual Evidence Score** - 4/7.",
+    )
+
+    proof, after_deploy = read_one(text).proofs
+
+    assert proof.invalid_fields is True
+    assert proof.why == "Whitebox tests call the real id readers."
+    assert (proof.planned_score, proof.required_score) == (4, 2)
+    assert proof.category == "Harness, skills & docs"
+    assert after_deploy == read_one(ENTRY_UTAC_1).proofs[1]
+    assert after_deploy.invalid_fields is False
+
+
 def test_should_end_a_criterion_entry_at_a_level_four_heading_so_the_list_below_it_is_not_read_as_that_entrys_proofs():
     text = (
         ENTRY_UTAC_1
@@ -298,6 +314,21 @@ def test_should_read_a_review_check_leaf_with_its_named_questions_and_its_answer
     ]
     assert review.answer_slot is not None
     assert review.answer_slot.endswith("pending.")
+
+
+def test_should_flag_a_review_check_prompt_that_is_not_a_question():
+    text = ENTRY_DTAC_1.replace(
+        "Does it ask the user before splitting?",
+        "Inspect whether it asks the user before splitting.",
+    )
+
+    [review] = read_one(text).proofs
+
+    assert review.invalid_fields is True
+    assert review.questions == ["Does the step send a spec over its limits to the editor exactly once?"]
+    assert (review.planned_score, review.required_score) == (2, 2)
+    assert review.category == "Harness, skills & docs"
+    assert review.answer_slot == "**Answer** (at most 2 small paragraphs, quoting at least one snippet): pending."
 
 
 def test_should_report_no_answer_slot_for_a_review_check_that_holds_none():
