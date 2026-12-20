@@ -477,6 +477,7 @@ def source_only_mutation_run(tmp_path, monkeypatch, capsys, measure_cli):
         decision_path = tmp_path / "decision.json"
         decision_path.write_text(json.dumps({
             "base": base, "head": head, "trusted": trusted, "risk": risk,
+            "checkout": str(repo.resolve()), "scope": "source-only" if "--source-only" in arguments else "full",
             "assessment": assessment, **(decision_overrides or {}),
         }))
         decision_path.chmod(0o600)
@@ -564,6 +565,8 @@ class TestMutationOnTheCommandLine:
         {"assessment": "timed-out"},
         {"risk": "Unknown"},
         {"decision_overrides": {"head": "0" * 40}},
+        {"decision_overrides": {"checkout": "/different-checkout"}},
+        {"decision_overrides": {"scope": "full"}},
         {"decision_overrides": {"trusted": "true"}},
         {"decision_location": "public"},
         {"decision_location": "checkout"},

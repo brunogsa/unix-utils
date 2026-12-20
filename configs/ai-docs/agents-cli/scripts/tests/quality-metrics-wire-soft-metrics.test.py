@@ -197,6 +197,7 @@ class TestDiffWithMutation:
         decision = tmp_path / "decision.json"
         decision.write_text(json.dumps({
             "base": base, "head": head, "trusted": True, "risk": "High", "assessment": "confirmed",
+            "checkout": str(repo.resolve()), "scope": "source-only" if "--source-only" in options else "full",
         }))
         decision.chmod(0o600)
         ranking = tmp_path / "ranking.json"

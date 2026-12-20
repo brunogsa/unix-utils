@@ -1,4 +1,5 @@
 import json
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -141,6 +142,7 @@ def test_should_revalidate_the_gate_decision_even_when_a_report_exists(cli, tmp_
     decision = private_json(tmp_path / "decision.json", {
         "base": base, "head": head_of(repo), "trusted": True,
         "risk": "Low", "assessment": "confirmed",
+        "checkout": str(repo.resolve()), "scope": "full",
     })
     code, original = run("--mutation", "--gate-decision", decision)
     assert code == 0
@@ -155,12 +157,63 @@ def test_should_revalidate_the_gate_decision_even_when_a_report_exists(cli, tmp_
     assert calls == ["measurement"]
 
 
+@pytest.mark.parametrize(("field", "replacement"), [
+    ("checkout", None),
+    ("checkout", "/different-checkout"),
+    ("scope", None),
+    ("scope", "source-only"),
+])
+def test_should_refuse_gate_decisions_with_missing_or_mismatched_review_context_before_reuse_or_measurement(
+    cli, tmp_path, field, replacement,
+):
+    run, calls, repo, base, *_ = cli
+    decision_data = {
+        "base": base, "head": head_of(repo), "trusted": True,
+        "risk": "Low", "assessment": "confirmed",
+        "checkout": str(repo.resolve()), "scope": "full",
+    }
+    decision = private_json(tmp_path / "decision.json", decision_data)
+    arguments = ["--mutation", "--gate-decision", decision]
+    code, original = run(*arguments)
+    assert code == 0
+    saved = private_json(tmp_path / "report.json", original)
+    assert run(*arguments, "--reuse-report", saved) == (0, original)
+    if replacement is None:
+        del decision_data[field]
+    else:
+        decision_data[field] = replacement
+    private_json(decision, decision_data)
+
+    assert run(*arguments, "--reuse-report", saved) == (2, None)
+    assert run(*arguments) == (2, None)
+    assert calls == ["measurement"]
+
+
+def test_should_measure_fresh_when_another_checkout_has_the_same_reviewed_commits(cli, tmp_path, monkeypatch):
+    run, calls, repo, *_ = cli
+    code, original = run()
+    assert code == 0
+    saved = private_json(tmp_path / "report.json", original)
+    other_checkout = tmp_path / "other-checkout"
+    shutil.copytree(repo, other_checkout)
+    assert head_of(other_checkout) == head_of(repo)
+    monkeypatch.chdir(other_checkout)
+
+    code, refreshed = run("--reuse-report", saved)
+
+    assert code == 0
+    assert calls == ["measurement", "measurement"]
+    assert refreshed["report_inputs"]["checkout"] == str(other_checkout.resolve())
+    assert original["report_inputs"]["checkout"] == str(repo.resolve())
+
+
 @pytest.mark.parametrize("change", ["risk", "trust", "ranking-order", "ranking-reason", "budget"])
 def test_should_measure_fresh_when_the_mutation_gate_inputs_change(cli, tmp_path, change):
     run, calls, repo, base, _, measurement_times, mutation_calls = cli
     decision_data = {
         "base": base, "head": head_of(repo), "trusted": True,
         "risk": "Medium", "assessment": "confirmed",
+        "checkout": str(repo.resolve()), "scope": "full",
     }
     ranking_data = {
         "base": base, "head": head_of(repo), "files": [
