@@ -65,7 +65,7 @@ Why: an unrenderable diagram is broken outright; reflowing prose is a judgment c
 
 ## Every criterion has a test
 
-Every UTAC and DTAC entry in the plan's `## Testable Acceptance Criteria` is proven by ≥1 leaf of its `**Automated tests**` tree, or by a review check in its `**Proofs**` tree (mechanics: `plan-tasks-and-appendix.md`).
+Every UTAC and DTAC entry in the plan's `## Testable Acceptance Criteria` is proven by ≥1 leaf in its `Automated tests` details block, or by a review check in its `Proofs` details block (mechanics: `plan-tasks-and-appendix.md`).
 
 - Mechanical half - `scripts/check-ac-coverage.py <plan> [<spec>]` checks that every entry has a test leaf or a review check; exit 1 blocks.
   - With a spec, it also checks every spec UTAC is copied into the plan verbatim.

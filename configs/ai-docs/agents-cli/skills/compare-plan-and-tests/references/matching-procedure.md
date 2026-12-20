@@ -12,7 +12,7 @@ For each id `<N>`, first check that task's plan entry for a `**DECISION:** Skip 
 
 Call [read-plan-tasks](../../read-plan-tasks/SKILL.md) with operation `planned-tests PLAN N`.
 
-The script reads the `**Automated tests**` tree of every criterion entry, where each test leaf ends with its task tag such as `// T4`, and prints the titles tagged with this task.
+The script reads the `Automated tests` details block of every criterion entry, where each test leaf ends with its task tag such as `// T4`, and prints the titles tagged with this task.
 
 Handle its exit codes exactly this way - never fall back to inline AI judgment on a parse failure:
 

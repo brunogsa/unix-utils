@@ -6,7 +6,7 @@ Use the delivery's plan and report. Skip implement's task execution, gates and p
 
 1. Match the PR, merge commit, plan and report to the delivery. If several fit or an identifier is missing, ask for it before running a check.
 
-   - Read the after-deploy leaves, each "(step 7 of 7)", of the plan's criterion `**Proofs**` trees on every tier. Use the report to find leaves still pending. End if none remain.
+   - Read the after-deploy leaves, each "(step 7 of 7)", of the plan's criterion `Proofs` trees on every tier. Use the report to find leaves still pending. End if none remain.
 
    - Load `proof-standards`.
 

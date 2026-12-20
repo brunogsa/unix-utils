@@ -44,7 +44,8 @@ Why: the reader spots an omission by comparing the short list against the ACs, w
 
 ## Collapsed AC body
 
-Each UTAC or DTAC entry's EARS title (see below) stays visible in the body - it's what a scan-only read needs. The Given/When/Then scenario goes collapsed underneath it, inside a `<details><summary>Scenario</summary>` block, so the body stays scannable while the concrete example values remain one click away.
+Keep each UTAC entry's EARS title visible. Under it, place separate sibling `<details>` blocks with summaries `Scenario in Gherkin` and `Proofs`, in that order.
+Each opening tag, summary tag and closing tag occupies its own line. Omit `open` so both blocks are closed by default, and leave blank lines around their Markdown contents. Readers can scan the titles and expand each scenario or proof independently.
 
 Use the proof tree shown in the spec template in place of a separate “How success is verified” section.
 Each leaf states why the selected proof can verify the outcome so readers can judge it before opening the artifact.

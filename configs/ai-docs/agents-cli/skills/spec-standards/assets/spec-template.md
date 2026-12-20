@@ -44,13 +44,14 @@ Lead with a Mermaid diagram from the user's perspective, or `N/A - <reason>` for
 ---
 ## Testable Acceptance Criteria
 
-<!-- Limit: at most 64 UTACs. Every entry holds a title, a collapsed scenario and a Proofs tree; each Proofs leaf names its step on the 7-step proof scale and why. `proof-standards` holds the proof catalog. -->
+<!-- Limit: at most 64 UTACs. Every entry holds a visible title and separate, closed Scenario in Gherkin and Proofs blocks.
+Each Proofs leaf names its step on the 7-step proof scale and why. `proof-standards` holds the proof catalog. -->
 
 #### Happy path
 
 ### UTAC-1: When <trigger>, the system shall <response>
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given**
 - **When**
@@ -58,9 +59,12 @@ Lead with a Mermaid diagram from the user's perspective, or `N/A - <reason>` for
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - <the proof> (step N of 7): <why this proof fits>
+
+</details>
 
 #### Corner cases
 
@@ -71,7 +75,7 @@ Lead with a Mermaid diagram from the user's perspective, or `N/A - <reason>` for
 ### UTAC-2: When <edge input or state>, the system shall <response>
 **Covers:** E1
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given**
 - **When**
@@ -79,9 +83,12 @@ Lead with a Mermaid diagram from the user's perspective, or `N/A - <reason>` for
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - <the proof> (step N of 7): <why this proof fits>
+
+</details>
 
 #### Failure modes
 
@@ -92,7 +99,7 @@ Lead with a Mermaid diagram from the user's perspective, or `N/A - <reason>` for
 ### UTAC-3: If <failure>, then the system shall <response>
 **Covers:** F1
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given**
 - **When**
@@ -100,9 +107,12 @@ Lead with a Mermaid diagram from the user's perspective, or `N/A - <reason>` for
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - <the proof> (step N of 7): <why this proof fits>
+
+</details>
 
 ---
 ## Open Questions

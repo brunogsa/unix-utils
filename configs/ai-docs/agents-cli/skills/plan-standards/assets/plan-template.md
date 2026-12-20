@@ -57,11 +57,11 @@ For a trivial or no-flow change, write only `N/A - <reason>`.
 
 <!-- A UTAC copied from the spec keeps its title and scenario verbatim and gains the Automated tests tree. `proof-standards` holds the proof catalog. -->
 
-Every entry holds a title, a collapsed scenario, an Automated tests tree and a Proofs tree.
+Every entry holds a visible title and three separate, closed blocks in the order shown.
 
 ### DTAC-1: When <trigger>, the system shall <response>
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given**
 - **When**
@@ -69,14 +69,20 @@ Every entry holds a title, a collapsed scenario, an Automated tests tree and a P
 
 </details>
 
-**Automated tests**
+<details>
+<summary>Automated tests</summary>
 
 - `path/to/file.test`
   - `it("title"); // T1`
 
-**Proofs**
+</details>
+
+<details>
+<summary>Proofs</summary>
 
 - <the proof> (step N of 7): <why this proof fits>
+
+</details>
 
 ---
 ## PR Breakdown

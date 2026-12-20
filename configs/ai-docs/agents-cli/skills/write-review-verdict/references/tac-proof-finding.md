@@ -9,7 +9,7 @@ Use this shape when a review of another person's PR finds a gap in the proof of 
 
 - **Proof now:** step <N> of the proof-standards proof scale - <what gives it, as `path:line` or the artifact link>
 
-- **Ideal proof:** step <M> - <why that step, quoting the criterion's `**Proofs**` leaf and its "(step N of 7)" when a plan exists, else the proof-standards rule that sets it>
+- **Ideal proof:** step <M> - <why that step, quoting the criterion's `Proofs` leaf and its "(step N of 7)" when a plan exists, else the proof-standards rule that sets it>
 
 - **Your call:** keep as is (accept step <N>; record `NOT PROVEN: <item> - reached step <N>, needs step <M> - <why>`) or raise the proof (ask the author for <the concrete step-<M> proof>)
 ```
