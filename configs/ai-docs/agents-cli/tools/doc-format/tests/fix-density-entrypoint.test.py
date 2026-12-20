@@ -1,4 +1,5 @@
 import importlib.util
+import os
 from pathlib import Path
 
 import pytest
@@ -141,6 +142,27 @@ def test_accepts_a_checker_that_finishes_without_an_explicit_exit(density_fixer,
     assert density_fixer.main([str(document)]) == 0
     assert (tmp_path / "checked").read_text(encoding="utf-8") == str(document)
     assert capsys.readouterr() == ("", "")
+
+
+def test_reports_checker_text_exit_with_isolated_environment(density_fixer, tmp_path, monkeypatch):
+    variable = "UNIX_UTILS_TEST_DENSITY_CHECKER"
+    monkeypatch.setenv(variable, "")
+    monkeypatch.delenv(variable)
+    checker = tmp_path / "alternate-checker.py"
+    checker.write_text(
+        "#!/usr/bin/env python3\nimport os\nimport sys\n"
+        f"os.environ[{variable!r}] = 'checker value'\n"
+        "sys.exit('checker failed')\n",
+        encoding="utf-8",
+    )
+    checker.chmod(0o755)
+
+    result = density_fixer.run_checker([str(checker)], script_index=0)
+
+    assert result.returncode == 1
+    assert result.stderr == "checker failed\n"
+    assert result.stdout == ""
+    assert variable not in os.environ
 
 
 def test_reports_missing_density_checker(density_fixer, tmp_path, monkeypatch, capsys):
