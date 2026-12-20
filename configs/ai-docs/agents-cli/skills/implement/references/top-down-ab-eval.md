@@ -18,6 +18,12 @@ Use only harmless shell-expansion test payloads, even if the code executes them 
 
 Verify the isolation and permission settings before setup and stop if any requirement cannot be confirmed.
 
+Inside the isolated environment, run unix-utils' `./install.sh` from its clone before fixture setup, so uv, the pinned metric node tools and the metrics' Python packages exist there.
+
+Before the first run, confirm `~/unix-utils/configs/ai-docs/agents-cli/scripts/check-machine-headroom.py` prints `HEADROOM=GO` or `HEADROOM=NO-GO`, not `UNKNOWN`. Also confirm `~/unix-utils/configs/ai-docs/agents-cli/scripts/quality_metrics/node_tools/node_modules/.bin/` holds `stryker`, `knip`, `eslint` and `pyright`.
+
+Stop if either check fails. A pinned home without these tools lost the headroom check and 3 metric tools in the 2026-12-18 pilot, and a metric the tools never measured cannot decide the eval.
+
 ## Decision rule
 
 Four quality measures decide the outcome:
