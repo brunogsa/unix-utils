@@ -1,3 +1,4 @@
+import importlib
 import os
 import subprocess
 import sys
@@ -13,7 +14,7 @@ SHARED_TESTS = SCRIPTS.parents[2] / "scripts" / "tests"
 @pytest.mark.parametrize("task_kind", ["clarify", "gate"])
 def test_should_pass_every_plan_gate_and_the_projection_check_for_a_human_task(task_kind, monkeypatch):
     monkeypatch.syspath_prepend(str(SHARED_TESTS))
-    from python_cli import run_python_cli
+    run_python_cli = importlib.import_module("python_cli").run_python_cli
 
     run_subprocess = subprocess.run
 
