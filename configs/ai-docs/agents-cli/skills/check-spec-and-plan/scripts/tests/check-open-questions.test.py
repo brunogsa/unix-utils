@@ -30,7 +30,11 @@ def write_raw(tmp_path, text):
 
 
 @pytest.fixture
-def open_questions(monkeypatch):
+def open_questions(tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("LC_ALL", "C")
     monkeypatch.syspath_prepend(str(SCRIPTS))
     spec = importlib.util.spec_from_file_location("check-open-questions", SCRIPTS / SCRIPT.name)
     assert spec is not None and spec.loader is not None
@@ -38,6 +42,11 @@ def open_questions(monkeypatch):
     module.__file__ = str(SCRIPT)
     spec.loader.exec_module(module)
     return module
+
+
+@pytest.fixture
+def run_checker(open_questions, checker_runner):
+    return checker_runner(open_questions.main)
 
 
 def test_main_reports_only_unsettled_questions_in_the_plan_and_spec(open_questions, tmp_path, capsys):
@@ -119,8 +128,8 @@ SECTION_CASES = [
 
 
 @pytest.mark.parametrize(("body", "expected_exit"), [c[1:] for c in SECTION_CASES], ids=[c[0] for c in SECTION_CASES])
-def test_open_questions_section(tmp_path, run_checker_subprocess, body, expected_exit):
-    result = run_checker_subprocess(SCRIPT, write_section(tmp_path, "doc", body))
+def test_open_questions_section(tmp_path, run_checker, body, expected_exit):
+    result = run_checker(write_section(tmp_path, "doc", body))
     assert result.returncode == expected_exit, result.stderr
 
 
@@ -164,8 +173,8 @@ RAW_CASES = [
 
 
 @pytest.mark.parametrize(("text", "expected_exit"), [c[1:] for c in RAW_CASES], ids=[c[0] for c in RAW_CASES])
-def test_raw_document(tmp_path, run_checker_subprocess, text, expected_exit):
-    result = run_checker_subprocess(SCRIPT, write_raw(tmp_path, text))
+def test_raw_document(tmp_path, run_checker, text, expected_exit):
+    result = run_checker(write_raw(tmp_path, text))
     assert result.returncode == expected_exit, result.stderr
 
 
@@ -191,9 +200,9 @@ UNCLOSED_FENCE_CASES = [
 @pytest.mark.parametrize(
     ("text", "line"), [c[1:] for c in UNCLOSED_FENCE_CASES], ids=[c[0] for c in UNCLOSED_FENCE_CASES]
 )
-def test_unclosed_indented_fence(tmp_path, run_checker_subprocess, text, line):
+def test_unclosed_indented_fence(tmp_path, run_checker, text, line):
     fixture = write_raw(tmp_path, text)
-    result = run_checker_subprocess(SCRIPT, fixture)
+    result = run_checker(fixture)
     assert result.returncode == 2
     assert result.stderr.rstrip("\n") == f"error: unclosed code fence opened at line {line} in {fixture}"
 
