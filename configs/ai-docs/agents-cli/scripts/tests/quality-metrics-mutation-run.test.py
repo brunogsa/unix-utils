@@ -139,50 +139,62 @@ HEADROOM_GO_POLICY = TimeoutPolicy(headroom_is_go=lambda: True)
 HEADROOM_NO_GO_POLICY = TimeoutPolicy(headroom_is_go=lambda: False, wait_for_headroom=lambda budget: (False, 0))
 
 
-@pytest.fixture
-def mutation_after_repo_test_run(tmp_path, monkeypatch):
+def mutation_after_repo_test_run(tmp_path, monkeypatch, policy, **schedule):
     """Runs the mutation phase on one changed TS source after a
     repo test run that always times out under `policy`; returns
     the files handed to Stryker and the phase's result."""
-    def run(policy, **schedule):
-        handed_to_stryker = []
+    handed_to_stryker = []
 
-        def record_stryker_run(tree, changed, deadline):
-            handed_to_stryker.extend(changed)
-            return {"surviving_mutants": [], "mutants_not_run": [], "mutation_summary": {}}
+    def record_stryker_run(tree, changed, deadline):
+        handed_to_stryker.extend(changed)
+        return {"surviving_mutants": [], "mutants_not_run": [], "mutation_summary": {}}
 
-        monkeypatch.setattr(mutation, "measure_javascript_mutation", record_stryker_run)
-        repo = make_repo(tmp_path, {
-            "jest.config.js": "module.exports = { collectCoverage: true };\n",
-            "src/discount.ts": DISCOUNT_SOURCE,
-        })
-        install_repo_tool_that_always_times_out(tmp_path, monkeypatch)
-        install_global_collector(monkeypatch, [], {})
-        coverage_run = coverage_run_for(repo, tmp_path, policy=policy)
-        coverage_records_of(
-            tmp_path, Target(repo / "src/discount.ts", "ts", None, repo_path="src/discount.ts"),
-            coverage_run,
-        )
-        declaration = Declaration(
-            languages={"ts": Language(extensions=(".ts",), metrics=("mutation",))},
-            excluded_paths=(), ignored_extensions=(), per_unit=(),
-        )
-        setup = SimpleNamespace(
-            declaration=declaration,
-            static_run=SimpleNamespace(tree=lambda: repo),
-            coverage_run=coverage_run,
-        )
-        result = run_mutation(setup, {"src/discount.ts": None}, {"src/discount.ts": "ts"}, **schedule)
-        return handed_to_stryker, result
+    monkeypatch.setattr(mutation, "measure_javascript_mutation", record_stryker_run)
+    repo = make_repo(tmp_path, {
+        "jest.config.js": "module.exports = { collectCoverage: true };\n",
+        "src/discount.ts": DISCOUNT_SOURCE,
+    })
+    install_repo_tool_that_always_times_out(tmp_path, monkeypatch)
+    install_global_collector(monkeypatch, [], {})
+    coverage_run = coverage_run_for(repo, tmp_path, policy=policy)
+    coverage_records_of(
+        tmp_path, Target(repo / "src/discount.ts", "ts", None, repo_path="src/discount.ts"),
+        coverage_run,
+    )
+    declaration = Declaration(
+        languages={"ts": Language(extensions=(".ts",), metrics=("mutation",))},
+        excluded_paths=(), ignored_extensions=(), per_unit=(),
+    )
+    setup = SimpleNamespace(
+        declaration=declaration,
+        static_run=SimpleNamespace(tree=lambda: repo),
+        coverage_run=coverage_run,
+    )
+    result = run_mutation(setup, {"src/discount.ts": None}, {"src/discount.ts": "ts"}, **schedule)
+    return handed_to_stryker, result
 
-    return run
+
+@pytest.fixture(scope="module")
+def timed_out_repo_test_run(tmp_path_factory):
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        return mutation_after_repo_test_run(
+            tmp_path_factory.mktemp("timed-out-repo-test-run"), monkeypatch, HEADROOM_GO_POLICY,
+        )
+
+
+@pytest.fixture(scope="module")
+def repo_test_run_never_started(tmp_path_factory):
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        return mutation_after_repo_test_run(
+            tmp_path_factory.mktemp("repo-test-run-never-started"), monkeypatch, HEADROOM_NO_GO_POLICY,
+        )
 
 
 class TestRepoTestRunTimeout:
     def test_runs_no_mutant_and_lists_each_changed_range_as_opted_out_when_the_repo_test_run_timed_out(
-        self, mutation_after_repo_test_run
+        self, timed_out_repo_test_run
     ):
-        handed_to_stryker, result = mutation_after_repo_test_run(HEADROOM_GO_POLICY)
+        handed_to_stryker, result = timed_out_repo_test_run
 
         assert handed_to_stryker == []
         assert result["mutants_not_run"] == [{
@@ -192,16 +204,18 @@ class TestRepoTestRunTimeout:
         }]
 
     def test_flags_the_mutation_run_as_opted_out_when_the_repo_test_run_timed_out(
-        self, mutation_after_repo_test_run
+        self, timed_out_repo_test_run
     ):
-        _, result = mutation_after_repo_test_run(HEADROOM_GO_POLICY)
+        _, result = timed_out_repo_test_run
 
         assert result["mutation_opted_out"] is True
 
     def test_marks_ranked_mutations_as_opted_out_when_the_repo_test_run_timed_out(
-        self, mutation_after_repo_test_run,
+        self, tmp_path, monkeypatch,
     ):
-        handed_to_stryker, result = mutation_after_repo_test_run(HEADROOM_GO_POLICY, order=("src/discount.ts",))
+        handed_to_stryker, result = mutation_after_repo_test_run(
+            tmp_path, monkeypatch, HEADROOM_GO_POLICY, order=("src/discount.ts",),
+        )
 
         assert handed_to_stryker == []
         assert result["mutation_order"] == []
@@ -215,9 +229,9 @@ class TestRepoTestRunTimeout:
 
 class TestRepoTestRunNeverStarted:
     def test_lists_each_changed_range_as_opted_out_because_headroom_stayed_no_go(
-        self, mutation_after_repo_test_run
+        self, repo_test_run_never_started
     ):
-        handed_to_stryker, result = mutation_after_repo_test_run(HEADROOM_NO_GO_POLICY)
+        handed_to_stryker, result = repo_test_run_never_started
 
         assert handed_to_stryker == []
         assert result["mutants_not_run"] == [{
@@ -226,8 +240,8 @@ class TestRepoTestRunNeverStarted:
             "label": "not run (opted out: the repo test run never started, as machine headroom stayed NO-GO)",
         }]
 
-    def test_flags_the_mutation_run_as_opted_out(self, mutation_after_repo_test_run):
-        _, result = mutation_after_repo_test_run(HEADROOM_NO_GO_POLICY)
+    def test_flags_the_mutation_run_as_opted_out(self, repo_test_run_never_started):
+        _, result = repo_test_run_never_started
 
         assert result["mutation_opted_out"] is True
 

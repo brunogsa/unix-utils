@@ -11,6 +11,9 @@ import importlib
 import json
 import sys
 import time
+from contextlib import redirect_stderr, redirect_stdout
+from functools import cache
+from io import StringIO
 from pathlib import Path
 
 import pytest
@@ -197,7 +200,7 @@ class FakeMeasurers:
 
 class TestDiffWithMutation:
     @staticmethod
-    def run_diff(tmp_path, monkeypatch, capsys, fakes, *options):
+    def run_diff(tmp_path, monkeypatch, fakes, *options):
         monkeypatch.setattr(mutation, "measure_javascript_mutation", fakes.javascript)
         monkeypatch.setattr(mutation_python, "measure_python_mutation", fakes.python)
         repo, base = make_changed_repo(
@@ -224,23 +227,23 @@ class TestDiffWithMutation:
         }))
         ranking.chmod(0o600)
         started = time.monotonic()
-        try:
-            code = load_measure_script().main(
-                ["--diff", f"{base}...HEAD", "--mutation", "--declaration", str(declaration),
-                 "--gate-decision", str(decision), "--mutation-ranking", str(ranking), *options]
-            )
-        except SystemExit as stopped:
-            code = stopped.code
-        captured = capsys.readouterr()
-        assert captured.out.strip(), (code, captured.err)
-        return code, json.loads(captured.out), repo, started
+        stdout, stderr = StringIO(), StringIO()
+        with redirect_stdout(stdout), redirect_stderr(stderr):
+            try:
+                code = load_measure_script().main(
+                    ["--diff", f"{base}...HEAD", "--mutation", "--declaration", str(declaration),
+                     "--gate-decision", str(decision), "--mutation-ranking", str(ranking), *options]
+                )
+            except SystemExit as stopped:
+                code = stopped.code
+        assert stdout.getvalue().strip(), (code, stderr.getvalue())
+        return code, json.loads(stdout.getvalue()), repo, started
 
     def test_should_fill_survivors_not_run_ranges_and_a_summary_from_both_languages(
-        self, tmp_path, monkeypatch, capsys
+        self, budget_diff
     ):
-        fakes = FakeMeasurers()
-
-        _code, report, _repo, _started = self.run_diff(tmp_path, monkeypatch, capsys, fakes)
+        _code, stdout, _tree_exists, _mutants_exist = budget_diff(NOT_RUN_LABEL)
+        report = json.loads(stdout)
 
         assert sorted(item["file"] for item in report["surviving_mutants"]) == ["cart.js", "cart.py"]
         assert report["mutants_not_run"] == [{"file": "cart.js", "lines": "4-7", "label": NOT_RUN_LABEL}]
@@ -256,11 +259,10 @@ class TestDiffWithMutation:
         "mutation: not run, budget expired while timing the related tests",
     ])
     def test_reports_budget_skips_without_failing_the_gate(
-        self, tmp_path, monkeypatch, capsys, label,
+        self, budget_diff, label,
     ):
-        code, report, _repo, _started = self.run_diff(
-            tmp_path, monkeypatch, capsys, FakeMeasurers(not_run_labels=(label,)),
-        )
+        code, stdout, _tree_exists, _mutants_exist = budget_diff(label)
+        report = json.loads(stdout)
 
         assert code == EXIT_CLEAN
         assert report["mutants_not_run"] == [{"file": "cart.js", "lines": "4-7", "label": label}]
@@ -273,22 +275,22 @@ class TestDiffWithMutation:
         "unknown reason",
     ])
     def test_fails_measurements_skipped_for_reasons_other_than_the_budget(
-        self, tmp_path, monkeypatch, capsys, label,
+        self, tmp_path, monkeypatch, label,
     ):
         code, report, _repo, _started = self.run_diff(
-            tmp_path, monkeypatch, capsys, FakeMeasurers(not_run_labels=(NOT_RUN_LABEL, label)),
+            tmp_path, monkeypatch, FakeMeasurers(not_run_labels=(NOT_RUN_LABEL, label)),
         )
 
         assert [item["label"] for item in report["mutants_not_run"]] == [NOT_RUN_LABEL, label]
         assert code == EXIT_VIOLATION
 
     def test_should_hand_both_languages_the_same_tree_deadline_and_changed_ranges(
-        self, tmp_path, monkeypatch, capsys
+        self, tmp_path, monkeypatch
     ):
         fakes = FakeMeasurers()
 
         _code, _report, _repo, started = self.run_diff(
-            tmp_path, monkeypatch, capsys, fakes, "--mutation-budget", str(BUDGET_SECONDS),
+            tmp_path, monkeypatch, fakes, "--mutation-budget", str(BUDGET_SECONDS),
         )
 
         js_tree, js_changed, js_deadline = fakes.calls["js"]
@@ -301,27 +303,25 @@ class TestDiffWithMutation:
         assert all(start <= end for start, end in js_changed["cart.js"])
 
     def test_should_remove_the_tree_mutmut_wrote_into_and_leave_the_repo_clean(
-        self, tmp_path, monkeypatch, capsys
+        self, budget_diff
     ):
-        fakes = FakeMeasurers()
+        _code, _stdout, tree_exists, mutants_exist = budget_diff(NOT_RUN_LABEL)
 
-        _code, _report, repo, _started = self.run_diff(tmp_path, monkeypatch, capsys, fakes)
-
-        assert not fakes.calls["python"][0].exists()
-        assert not (repo / "mutants").exists()
+        assert not tree_exists
+        assert not mutants_exist
 
     def test_should_join_the_mutmut_asks_once_per_tool_and_exit_1(
-        self, tmp_path, monkeypatch, capsys
+        self, tmp_path, monkeypatch
     ):
         fakes = FakeMeasurers(python_asks=["mutmut could not run on a.py", "mutmut could not run on b.py"])
 
-        code, report, _repo, _started = self.run_diff(tmp_path, monkeypatch, capsys, fakes)
+        code, report, _repo, _started = self.run_diff(tmp_path, monkeypatch, fakes)
 
         assert [ask["tool"] for ask in report["asks"]] == ["mutmut"]
         assert code == EXIT_VIOLATION
 
     def test_should_keep_the_run_and_ask_for_stryker_when_a_stryker_batch_crashes(
-        self, tmp_path, monkeypatch, capsys
+        self, tmp_path, monkeypatch
     ):
         fakes = FakeMeasurers()
         real_measure = mutation.measure_javascript_mutation
@@ -337,10 +337,25 @@ class TestDiffWithMutation:
             tree, changed, deadline, run_batch=crashing_stryker,
         )
 
-        code, report, _repo, _started = self.run_diff(tmp_path, monkeypatch, capsys, fakes)
+        code, report, _repo, _started = self.run_diff(tmp_path, monkeypatch, fakes)
 
         statuses = {item["file"]: item["status"] for item in report["surviving_mutants"]}
         assert statuses == {"cart.js": "stryker could not run", "cart.py": "survived"}
         assert [ask["tool"] for ask in report["asks"]] == ["stryker"]
         assert "boom" in report["asks"][0]["reason"]
         assert code == EXIT_VIOLATION
+
+
+@pytest.fixture(scope="module")
+def budget_diff(tmp_path_factory):
+    @cache
+    def run(label):
+        fakes = FakeMeasurers(not_run_labels=(label,))
+        tmp_path = tmp_path_factory.mktemp("mutation-budget")
+        with pytest.MonkeyPatch.context() as monkeypatch:
+            code, report, repo, _started = TestDiffWithMutation.run_diff(tmp_path, monkeypatch, fakes)
+            tree_exists = fakes.calls["python"][0].exists()
+            mutants_exist = (repo / "mutants").exists()
+        return code, json.dumps(report), tree_exists, mutants_exist
+
+    return run

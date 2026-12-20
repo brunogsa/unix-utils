@@ -11,6 +11,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_support import (
@@ -116,17 +118,24 @@ def measure_cart_with_tool_deferred(tmp_path, monkeypatch, tool, stub, declarati
     )
 
 
-def test_should_exit_1_listing_the_function_metrics_as_violations_when_a_crashed_function_tool_is_already_deferred(
-    tmp_path, monkeypatch
-):
-    result = measure_cart_with_tool_deferred(
-        tmp_path, monkeypatch, "lizard", LIZARD_CRASH_STUB, DECLARATION_TEXT
-    )
+@pytest.fixture(scope="module")
+def deferred_lizard_result(tmp_path_factory):
+    tmp_path = tmp_path_factory.mktemp("deferred-lizard")
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        result = measure_cart_with_tool_deferred(
+            tmp_path, monkeypatch, "lizard", LIZARD_CRASH_STUB, DECLARATION_TEXT
+        )
+    return result.returncode, result.stdout
 
-    report = json.loads(result.stdout)
+
+def test_should_exit_1_listing_the_function_metrics_as_violations_when_a_crashed_function_tool_is_already_deferred(
+    deferred_lizard_result
+):
+    returncode, stdout = deferred_lizard_result
+    report = json.loads(stdout)
     assert report["asks"] == []
     assert sorted(item["metric"] for item in report["violations"]) == ["nesting", "parameters"]
-    assert result.returncode == 1
+    assert returncode == 1
 
 
 DUPLICATION_DECLARATION_TEXT = """\
@@ -160,13 +169,10 @@ def test_should_exit_1_on_the_flagged_duplication_record_when_a_crashed_jscpd_is
 
 
 def test_should_not_hold_the_commit_on_the_flagged_records_of_a_crashed_function_tool(
-    tmp_path, monkeypatch
+    deferred_lizard_result
 ):
-    result = measure_cart_with_tool_deferred(
-        tmp_path, monkeypatch, "lizard", LIZARD_CRASH_STUB, DECLARATION_TEXT
-    )
-
-    report = json.loads(result.stdout)
+    _, stdout = deferred_lizard_result
+    report = json.loads(stdout)
     assert report["violations"] != []
     assert report["holds_commit"] is False
 
