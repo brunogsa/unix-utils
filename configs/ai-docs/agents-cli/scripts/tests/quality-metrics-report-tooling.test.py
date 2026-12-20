@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import quality_metrics_report_support as support_report
 import quality_metrics_support as support
+from python_cli import run_python_cli
 
 sys.path.insert(0, str(support.SCRIPTS_DIR))
 
@@ -114,10 +115,7 @@ class TestFailedRelatedSpecsAsk:
         verdict_path = tmp_path / "tooling.md"
         verdict_path.write_text(_tooling_verdict_for(EIGHTEEN_TIMED_OUT_SPECS))
 
-        result = subprocess.run(
-            [str(support_report.DOC_SCRIPTS_DIR / checker), str(verdict_path)],
-            capture_output=True, text=True,
-        )
+        result = run_python_cli(support_report.DOC_SCRIPTS_DIR / checker, verdict_path)
 
         assert (result.returncode, result.stdout) == (0, ""), result.stdout + result.stderr
 
@@ -144,10 +142,7 @@ class TestFailedRelatedSpecsAsk:
         verdict_path = tmp_path / "tooling.md"
         verdict_path.write_text(_tooling_verdict_for([*failed_specs, *other_failed_specs]))
 
-        result = subprocess.run(
-            [str(support_report.DOC_SCRIPTS_DIR / checker), str(verdict_path)],
-            capture_output=True, text=True,
-        )
+        result = run_python_cli(support_report.DOC_SCRIPTS_DIR / checker, verdict_path)
 
         assert (result.returncode, result.stdout) == (0, ""), result.stdout + result.stderr
 
@@ -181,10 +176,7 @@ class TestMutationToolCouldNotRunAsk:
         verdict_path = tmp_path / "tooling.md"
         verdict_path.write_text(_mutation_tool_verdict(SIXTY_ONE_UNRUNNABLE_FILES))
 
-        result = subprocess.run(
-            [str(support_report.DOC_SCRIPTS_DIR / checker), str(verdict_path)],
-            capture_output=True, text=True,
-        )
+        result = run_python_cli(support_report.DOC_SCRIPTS_DIR / checker, verdict_path)
 
         assert (result.returncode, result.stdout) == (0, ""), result.stdout + result.stderr
 

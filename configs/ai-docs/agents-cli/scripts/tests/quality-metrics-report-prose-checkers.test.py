@@ -6,7 +6,6 @@ Usage:
   ./run-tests.py <this file>
 """
 
-import subprocess
 import sys
 from pathlib import Path
 
@@ -14,6 +13,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from python_cli import run_python_cli
 from quality_metrics_report_support import (
     DOC_SCRIPTS_DIR,
     PROSE_CHECKERS,
@@ -113,8 +113,7 @@ RUNS = {
 def _check(tmp_path, checker, verdict):
     verdict_path = tmp_path / "verdict_metrics.md"
     verdict_path.write_text(verdict)
-    return subprocess.run([str(DOC_SCRIPTS_DIR / checker), str(verdict_path)],
-                          capture_output=True, text=True)
+    return run_python_cli(DOC_SCRIPTS_DIR / checker, verdict_path)
 
 
 class TestRenderedVerdictPassesTheProseCheckers:
