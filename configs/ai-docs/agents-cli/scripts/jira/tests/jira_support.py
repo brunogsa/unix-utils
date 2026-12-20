@@ -9,9 +9,13 @@ import json
 import os
 import socket
 import subprocess
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests"))
+from python_cli import run_with_fresh_package
 
 JIRA_PY = Path(__file__).resolve().parent.parent / "jira.py"
 
@@ -130,3 +134,7 @@ def run_jira(env, *args, stdin=""):
     return subprocess.run(
         [str(JIRA_PY), *args], input=stdin, capture_output=True, text=True, env=env, timeout=30,
     )
+
+
+def run_jira_in_process(env, *args, stdin=""):
+    return run_with_fresh_package("jira_cli", JIRA_PY, *args, stdin=stdin, env=env)

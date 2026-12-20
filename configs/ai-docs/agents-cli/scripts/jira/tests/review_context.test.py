@@ -1,5 +1,5 @@
 import pytest
-from jira_support import run_jira
+from jira_support import run_jira, run_jira_in_process
 
 ISSUE_PATH = "/rest/api/3/issue/PROJ-123?fields=summary,description,parent&expand=renderedFields"
 HELP = (
@@ -64,7 +64,7 @@ def test_renders_the_card_with_its_parent_and_the_description_converted_to_markd
 def test_takes_the_key_from_a_browse_url_and_renders_only_the_title_without_parent_or_description(env, jira):
     jira.reply("GET", ISSUE_PATH, 200, {"key": "PROJ-123", "fields": {"summary": "Retry failed charges"}})
 
-    result = run_jira(env, "fetch-jira-review-context", "https://acme.atlassian.net/browse/PROJ-123?focusedCommentId=5")
+    result = run_jira_in_process(env, "fetch-jira-review-context", "https://acme.atlassian.net/browse/PROJ-123?focusedCommentId=5")
 
     assert result.returncode == 0
     assert result.stdout == "## Jira Card: PROJ-123 - Retry failed charges\n\n"
@@ -99,7 +99,7 @@ def test_stops_before_any_request_when_the_token_is_unset(env, jira):
 
 
 def test_exits_one_with_the_jira_message_for_a_missing_issue(env):
-    result = run_jira(env, "fetch-jira-review-context", "PROJ-123")
+    result = run_jira_in_process(env, "fetch-jira-review-context", "PROJ-123")
 
     assert result.returncode == 1
     assert result.stdout == ""
@@ -109,7 +109,7 @@ def test_exits_one_with_the_jira_message_for_a_missing_issue(env):
 def test_exits_one_with_the_status_and_prints_no_card_when_jira_answers_with_an_html_page(env, jira):
     jira.reply("GET", ISSUE_PATH, 500, "<html><body><h1>500 Internal Server Error</h1></body></html>")
 
-    result = run_jira(env, "fetch-jira-review-context", "PROJ-123")
+    result = run_jira_in_process(env, "fetch-jira-review-context", "PROJ-123")
 
     assert result.returncode == 1
     assert result.stdout == ""
@@ -119,7 +119,7 @@ def test_exits_one_with_the_status_and_prints_no_card_when_jira_answers_with_an_
 def test_exits_one_naming_the_key_when_jira_returns_an_issue_without_fields(env, jira):
     jira.reply("GET", ISSUE_PATH, 200, {"id": "10042", "key": "PROJ-123"})
 
-    result = run_jira(env, "fetch-jira-review-context", "PROJ-123")
+    result = run_jira_in_process(env, "fetch-jira-review-context", "PROJ-123")
 
     assert result.returncode == 1
     assert result.stdout == ""

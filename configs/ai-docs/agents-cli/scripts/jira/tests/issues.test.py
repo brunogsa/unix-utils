@@ -1,4 +1,4 @@
-from jira_support import run_jira
+from jira_support import run_jira, run_jira_in_process
 
 SEARCH_PATH = "/rest/api/3/search/jql"
 CREATE_PATH = "/rest/api/3/issue"
@@ -28,7 +28,7 @@ class TestQueryJira:
     def test_splits_custom_fields_on_commas_and_sends_the_given_result_limit(self, env, jira):
         jira.reply("POST", SEARCH_PATH, 200, '{"issues":[]}')
 
-        run_jira(env, "query-jira", "project = PROJ", "25", "key,summary,labels")
+        run_jira_in_process(env, "query-jira", "project = PROJ", "25", "key,summary,labels")
 
         assert jira.bodies("POST", SEARCH_PATH) == [
             {"jql": "project = PROJ", "maxResults": 25, "fields": ["key", "summary", "labels"]}
@@ -37,7 +37,7 @@ class TestQueryJira:
     def test_prints_the_jql_error_and_exits_one_when_jira_rejects_the_query(self, env, jira):
         jira.reply("POST", SEARCH_PATH, 400, JQL_ERROR)
 
-        result = run_jira(env, "query-jira", "project = (PROJ")
+        result = run_jira_in_process(env, "query-jira", "project = (PROJ")
 
         assert result.returncode == 1
         assert result.stdout == ""
@@ -51,14 +51,14 @@ class TestQueryJira:
     ):
         jira.reply("POST", SEARCH_PATH, 500, HTML_500)
 
-        result = run_jira(env, "query-jira", "project = PROJ")
+        result = run_jira_in_process(env, "query-jira", "project = PROJ")
 
         assert result.returncode == 1
         assert result.stdout == ""
         assert result.stderr == "Error: Jira API returned HTTP 500\n"
 
     def test_prints_usage_and_sends_nothing_without_a_jql(self, env, jira):
-        result = run_jira(env, "query-jira")
+        result = run_jira_in_process(env, "query-jira")
 
         assert result.returncode == 1
         assert result.stderr == (
@@ -68,7 +68,7 @@ class TestQueryJira:
         assert jira.requests == []
 
     def test_refuses_a_result_limit_that_is_not_json_and_sends_nothing(self, env, jira):
-        result = run_jira(env, "query-jira", "project = PROJ", "lots")
+        result = run_jira_in_process(env, "query-jira", "project = PROJ", "lots")
 
         assert result.returncode == 1
         assert result.stderr == "Error: maxResults must be JSON; got: lots\n"
@@ -89,12 +89,12 @@ class TestGetJiraIssue:
         path = "/rest/api/3/issue/PROJ-123?fields=summary,labels"
         jira.reply("GET", path, 200, '{"key":"PROJ-123"}')
 
-        result = run_jira(env, "get-jira-issue", "PROJ-123", "summary,labels")
+        result = run_jira_in_process(env, "get-jira-issue", "PROJ-123", "summary,labels")
 
         assert result.stdout == '{"key":"PROJ-123"}'
 
     def test_prints_the_not_found_message_and_exits_one_for_a_missing_issue(self, env):
-        result = run_jira(env, "get-jira-issue", "PROJ-404")
+        result = run_jira_in_process(env, "get-jira-issue", "PROJ-404")
 
         assert result.returncode == 1
         assert result.stdout == ""
@@ -111,14 +111,14 @@ class TestGetJiraIssue:
     def test_exits_one_with_the_status_and_prints_no_issue_when_jira_answers_with_an_html_page(self, env, jira):
         jira.reply("GET", "/rest/api/3/issue/PROJ-123?fields=key,summary,status,issuetype,project", 500, HTML_500)
 
-        result = run_jira(env, "get-jira-issue", "PROJ-123")
+        result = run_jira_in_process(env, "get-jira-issue", "PROJ-123")
 
         assert result.returncode == 1
         assert result.stdout == ""
         assert result.stderr == "Error: Jira API returned HTTP 500\n"
 
     def test_prints_usage_without_an_issue_key(self, env):
-        result = run_jira(env, "get-jira-issue")
+        result = run_jira_in_process(env, "get-jira-issue")
 
         assert result.returncode == 1
         assert result.stderr == "Usage: get-jira-issue <issue-key> [fields]\n"
@@ -141,14 +141,14 @@ class TestCreateJiraIssue:
     def test_sends_only_project_type_and_summary_without_extra_fields(self, env, jira):
         jira.reply("POST", CREATE_PATH, 201, CREATED)
 
-        run_jira(env, "create-jira-issue", "PROJ", "Task", "Rotate the API keys")
+        run_jira_in_process(env, "create-jira-issue", "PROJ", "Task", "Rotate the API keys")
 
         assert jira.bodies("POST", CREATE_PATH) == [{"fields": {
             "project": {"key": "PROJ"}, "issuetype": {"name": "Task"}, "summary": "Rotate the API keys",
         }}]
 
     def test_prints_three_usage_lines_without_a_summary(self, env, jira):
-        result = run_jira(env, "create-jira-issue", "PROJ", "Task")
+        result = run_jira_in_process(env, "create-jira-issue", "PROJ", "Task")
 
         assert result.returncode == 1
         assert result.stderr == (
@@ -159,7 +159,7 @@ class TestCreateJiraIssue:
         assert jira.requests == []
 
     def test_refuses_extra_fields_that_are_not_a_json_object_and_sends_nothing(self, env, jira):
-        result = run_jira(env, "create-jira-issue", "PROJ", "Task", "Rotate the API keys", '["team-a"]')
+        result = run_jira_in_process(env, "create-jira-issue", "PROJ", "Task", "Rotate the API keys", '["team-a"]')
 
         assert result.returncode == 1
         assert result.stderr == 'Error: json-fields must be a JSON object; got: ["team-a"]\n'
@@ -168,7 +168,7 @@ class TestCreateJiraIssue:
     def test_exits_one_with_the_status_and_prints_no_issue_when_the_create_fails_with_an_html_page(self, env, jira):
         jira.reply("POST", CREATE_PATH, 500, HTML_500)
 
-        result = run_jira(env, "create-jira-issue", "PROJ", "Task", "Rotate the API keys")
+        result = run_jira_in_process(env, "create-jira-issue", "PROJ", "Task", "Rotate the API keys")
 
         assert result.returncode == 1
         assert result.stdout == ""
@@ -188,14 +188,14 @@ class TestUpdateJiraIssue:
     def test_prints_the_jira_error_and_no_success_line_when_the_update_is_rejected(self, env, jira):
         jira.reply("PUT", "/rest/api/3/issue/PROJ-123", 400, LABELS_ERROR)
 
-        result = run_jira(env, "update-jira-issue", "PROJ-123", '{"labels":["kit1:1"]}')
+        result = run_jira_in_process(env, "update-jira-issue", "PROJ-123", '{"labels":["kit1:1"]}')
 
         assert result.returncode == 1
         assert result.stdout == ""
         assert result.stderr == LABELS_ERROR_LINES
 
     def test_prints_two_usage_lines_without_fields(self, env):
-        result = run_jira(env, "update-jira-issue", "PROJ-123")
+        result = run_jira_in_process(env, "update-jira-issue", "PROJ-123")
 
         assert result.returncode == 1
         assert result.stderr == (
@@ -204,7 +204,7 @@ class TestUpdateJiraIssue:
         )
 
     def test_refuses_fields_that_are_not_json_and_sends_nothing(self, env, jira):
-        result = run_jira(env, "update-jira-issue", "PROJ-123", "{summary: oops")
+        result = run_jira_in_process(env, "update-jira-issue", "PROJ-123", "{summary: oops")
 
         assert result.returncode == 1
         assert result.stderr == "Error: json-fields must be JSON; got: {summary: oops\n"
@@ -216,7 +216,7 @@ class TestUpsertJiraIssue:
         jira.reply("POST", SEARCH_PATH, 200, '{"issues":[]}')
         jira.reply("POST", CREATE_PATH, 201, CREATED)
 
-        run_jira(env, "upsert-jira-issue", "PROJ", "Story", 'Fix "login" redirect')
+        run_jira_in_process(env, "upsert-jira-issue", "PROJ", "Story", 'Fix "login" redirect')
 
         assert jira.bodies("POST", SEARCH_PATH) == [{
             "jql": 'project = PROJ AND summary ~ "\\"Fix \\"login\\" redirect\\"" AND issuetype = "Story"',
@@ -228,7 +228,7 @@ class TestUpsertJiraIssue:
         jira.reply("POST", SEARCH_PATH, 200, '{"issues":[{"key":"PROJ-7","fields":{"summary":"Checkout retries"}}]}')
         jira.reply("PUT", "/rest/api/3/issue/PROJ-7", 204, "")
 
-        result = run_jira(env, "upsert-jira-issue", "PROJ", "Story", "Checkout retries", '{"labels":["team-a"]}')
+        result = run_jira_in_process(env, "upsert-jira-issue", "PROJ", "Story", "Checkout retries", '{"labels":["team-a"]}')
 
         assert result.returncode == 0
         assert result.stdout == "Issue PROJ-7 updated successfully\nPROJ-7\n"
@@ -249,7 +249,7 @@ class TestUpsertJiraIssue:
         jira.reply("POST", SEARCH_PATH, 200, '{"issues":[{"key":"PROJ-7"}]}')
         jira.reply("PUT", "/rest/api/3/issue/PROJ-7", 400, LABELS_ERROR)
 
-        result = run_jira(env, "upsert-jira-issue", "PROJ", "Story", "Checkout retries", '{"labels":["kit1:1"]}')
+        result = run_jira_in_process(env, "upsert-jira-issue", "PROJ", "Story", "Checkout retries", '{"labels":["kit1:1"]}')
 
         assert result.returncode == 1
         assert result.stdout == ""
@@ -259,7 +259,7 @@ class TestUpsertJiraIssue:
         jira.reply("POST", SEARCH_PATH, 200, '{"issues":[]}')
         jira.reply("POST", CREATE_PATH, 400, LABELS_ERROR)
 
-        result = run_jira(env, "upsert-jira-issue", "PROJ", "Story", "Checkout retries", '{"labels":["kit1:1"]}')
+        result = run_jira_in_process(env, "upsert-jira-issue", "PROJ", "Story", "Checkout retries", '{"labels":["kit1:1"]}')
 
         assert result.returncode == 1
         assert result.stdout == ""
@@ -269,7 +269,7 @@ class TestUpsertJiraIssue:
         jira.reply("POST", SEARCH_PATH, 200, '{"issues":[{"key":"PROJ-7"}]}')
         jira.reply("PUT", "/rest/api/3/issue/PROJ-7", 500, HTML_500)
 
-        result = run_jira(env, "upsert-jira-issue", "PROJ", "Story", "Checkout retries", '{"labels":["team-a"]}')
+        result = run_jira_in_process(env, "upsert-jira-issue", "PROJ", "Story", "Checkout retries", '{"labels":["team-a"]}')
 
         assert result.returncode == 1
         assert result.stdout == ""
@@ -279,7 +279,7 @@ class TestUpsertJiraIssue:
         jira.reply("POST", SEARCH_PATH, 200, '{"issues":[]}')
         jira.reply("POST", CREATE_PATH, 500, HTML_500)
 
-        result = run_jira(env, "upsert-jira-issue", "PROJ", "Story", "Checkout retries")
+        result = run_jira_in_process(env, "upsert-jira-issue", "PROJ", "Story", "Checkout retries")
 
         assert result.returncode == 1
         assert result.stdout == ""
@@ -288,7 +288,7 @@ class TestUpsertJiraIssue:
     def test_creates_nothing_and_exits_one_with_the_jql_error_when_jira_rejects_the_search(self, env, jira):
         jira.reply("POST", SEARCH_PATH, 400, JQL_ERROR)
 
-        result = run_jira(env, "upsert-jira-issue", "PROJ", "Story", "Checkout retries")
+        result = run_jira_in_process(env, "upsert-jira-issue", "PROJ", "Story", "Checkout retries")
 
         assert result.returncode == 1
         assert result.stdout == ""
@@ -303,7 +303,7 @@ class TestUpsertJiraIssue:
     ):
         jira.reply("POST", SEARCH_PATH, 500, HTML_500)
 
-        result = run_jira(env, "upsert-jira-issue", "PROJ", "Story", "Checkout retries")
+        result = run_jira_in_process(env, "upsert-jira-issue", "PROJ", "Story", "Checkout retries")
 
         assert result.returncode == 1
         assert result.stdout == ""
@@ -311,7 +311,7 @@ class TestUpsertJiraIssue:
         assert jira.bodies("POST", CREATE_PATH) == []
 
     def test_prints_usage_without_a_summary(self, env):
-        result = run_jira(env, "upsert-jira-issue", "PROJ", "Story")
+        result = run_jira_in_process(env, "upsert-jira-issue", "PROJ", "Story")
 
         assert result.returncode == 1
         assert result.stderr == "Usage: upsert-jira-issue <project> <issue-type> <summary> [json-fields]\n"
@@ -330,7 +330,7 @@ class TestDeleteJiraIssue:
     def test_asks_jira_to_delete_subtasks_too_with_the_subtasks_flag(self, env, jira):
         jira.reply("DELETE", "/rest/api/3/issue/PROJ-123?deleteSubtasks=true", 204, "")
 
-        result = run_jira(env, "delete-jira-issue", "PROJ-123", "--delete-subtasks")
+        result = run_jira_in_process(env, "delete-jira-issue", "PROJ-123", "--delete-subtasks")
 
         assert result.stdout == "Issue PROJ-123 deleted successfully\n"
         assert [r["path"] for r in jira.requests] == ["/rest/api/3/issue/PROJ-123?deleteSubtasks=true"]
@@ -339,7 +339,7 @@ class TestDeleteJiraIssue:
         body = {"errorMessages": ["The issue has subtasks; pass deleteSubtasks=true."], "errors": {}}
         jira.reply("DELETE", "/rest/api/3/issue/PROJ-123", 400, body)
 
-        result = run_jira(env, "delete-jira-issue", "PROJ-123")
+        result = run_jira_in_process(env, "delete-jira-issue", "PROJ-123")
 
         assert result.returncode == 1
         assert result.stdout == ""
@@ -350,14 +350,14 @@ class TestDeleteJiraIssue:
     def test_exits_one_with_the_status_and_no_success_line_when_the_delete_fails_with_an_html_page(self, env, jira):
         jira.reply("DELETE", "/rest/api/3/issue/PROJ-123", 500, HTML_500)
 
-        result = run_jira(env, "delete-jira-issue", "PROJ-123")
+        result = run_jira_in_process(env, "delete-jira-issue", "PROJ-123")
 
         assert result.returncode == 1
         assert result.stdout == ""
         assert result.stderr == "Error: Jira API returned HTTP 500\n"
 
     def test_prints_two_usage_lines_without_an_issue_key(self, env):
-        result = run_jira(env, "delete-jira-issue")
+        result = run_jira_in_process(env, "delete-jira-issue")
 
         assert result.returncode == 1
         assert result.stderr == (

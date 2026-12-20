@@ -1,4 +1,4 @@
-from jira_support import run_jira
+from jira_support import run_jira, run_jira_in_process
 
 TRANSITIONS_PATH = "/rest/api/3/issue/PROJ-123/transitions"
 HTML_500 = "<html><body><h1>500 Internal Server Error</h1></body></html>"
@@ -16,14 +16,14 @@ class TestGetJiraTransitions:
         assert result.stdout == "11: To Do\n31: Done\n"
 
     def test_exits_one_with_the_jira_message_for_a_missing_issue(self, env):
-        result = run_jira(env, "get-jira-transitions", "PROJ-123")
+        result = run_jira_in_process(env, "get-jira-transitions", "PROJ-123")
 
         assert result.returncode == 1
         assert result.stdout == ""
         assert "Issue does not exist" in result.stderr
 
     def test_prints_usage_without_an_issue_key(self, env):
-        result = run_jira(env, "get-jira-transitions")
+        result = run_jira_in_process(env, "get-jira-transitions")
 
         assert result.returncode == 1
         assert result.stderr == "Usage: get-jira-transitions <issue-key>\n"
@@ -43,7 +43,7 @@ class TestTransitionJiraIssue:
         body = {"errorMessages": ["Transition id '99' is not valid for this issue."], "errors": {}}
         jira.reply("POST", TRANSITIONS_PATH, 400, body)
 
-        result = run_jira(env, "transition-jira-issue", "PROJ-123", "99")
+        result = run_jira_in_process(env, "transition-jira-issue", "PROJ-123", "99")
 
         assert result.returncode == 1
         assert result.stdout == ""
@@ -54,14 +54,14 @@ class TestTransitionJiraIssue:
     def test_exits_one_with_the_status_and_no_success_line_when_jira_answers_with_an_html_page(self, env, jira):
         jira.reply("POST", TRANSITIONS_PATH, 500, HTML_500)
 
-        result = run_jira(env, "transition-jira-issue", "PROJ-123", "31")
+        result = run_jira_in_process(env, "transition-jira-issue", "PROJ-123", "31")
 
         assert result.returncode == 1
         assert result.stdout == ""
         assert result.stderr == "Error: Jira API returned HTTP 500\n"
 
     def test_prints_two_usage_lines_without_a_transition_id(self, env):
-        result = run_jira(env, "transition-jira-issue", "PROJ-123")
+        result = run_jira_in_process(env, "transition-jira-issue", "PROJ-123")
 
         assert result.returncode == 1
         assert result.stderr == (

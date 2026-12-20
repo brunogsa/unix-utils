@@ -25,6 +25,22 @@ def run_main(script):
     return 0
 
 
+def package_modules(package):
+    return {name: module for name, module in sys.modules.copy().items() if name.partition(".")[0] == package}
+
+
+def run_with_fresh_package(package, *argv, stdin="", env=None):
+    previous = package_modules(package)
+    for name in previous:
+        del sys.modules[name]
+    try:
+        return run_python_cli(*argv, stdin=stdin, env=env)
+    finally:
+        for name in package_modules(package):
+            del sys.modules[name]
+        sys.modules.update(previous)
+
+
 def run_python_cli(*argv, stdin="", env=None, cwd=None, merge_stderr=False):
     script = argv[0]
     command = list(map(str, argv))

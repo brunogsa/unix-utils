@@ -1,4 +1,4 @@
-from jira_support import run_jira
+from jira_support import run_jira, run_jira_in_process
 
 LINKS_PATH = "/rest/api/3/issue/PROJ-1?fields=issuelinks"
 LINK_PATH = "/rest/api/3/issueLink"
@@ -27,7 +27,7 @@ class TestGetJiraLinks:
     def test_says_no_links_were_found_when_the_issue_has_none(self, env, jira):
         jira.reply("GET", LINKS_PATH, 200, {"key": "PROJ-1", "fields": {"issuelinks": []}})
 
-        result = run_jira(env, "get-jira-links", "PROJ-1")
+        result = run_jira_in_process(env, "get-jira-links", "PROJ-1")
 
         assert result.returncode == 0
         assert result.stdout == "No links found for PROJ-1\n"
@@ -36,7 +36,7 @@ class TestGetJiraLinks:
         body = '{"key":"PROJ-1","fields":{"issuelinks":[]}}'
         jira.reply("GET", LINKS_PATH, 200, body)
 
-        result = run_jira(env, "get-jira-links", "PROJ-1", "--raw")
+        result = run_jira_in_process(env, "get-jira-links", "PROJ-1", "--raw")
 
         assert result.returncode == 0
         assert result.stdout == body
@@ -44,21 +44,21 @@ class TestGetJiraLinks:
     def test_exits_one_with_the_status_and_prints_no_raw_body_when_jira_answers_with_an_html_page(self, env, jira):
         jira.reply("GET", LINKS_PATH, 500, HTML_500)
 
-        result = run_jira(env, "get-jira-links", "PROJ-1", "--raw")
+        result = run_jira_in_process(env, "get-jira-links", "PROJ-1", "--raw")
 
         assert result.returncode == 1
         assert result.stdout == ""
         assert result.stderr == "Error: Jira API returned HTTP 500\n"
 
     def test_exits_one_with_the_jira_message_for_a_missing_issue(self, env):
-        result = run_jira(env, "get-jira-links", "PROJ-1")
+        result = run_jira_in_process(env, "get-jira-links", "PROJ-1")
 
         assert result.returncode == 1
         assert result.stdout == ""
         assert "Issue does not exist" in result.stderr
 
     def test_prints_usage_without_an_issue_key(self, env):
-        result = run_jira(env, "get-jira-links")
+        result = run_jira_in_process(env, "get-jira-links")
 
         assert result.returncode == 1
         assert result.stderr == "Usage: get-jira-links <issue-key> [--raw]\n"
@@ -79,7 +79,7 @@ class TestLinkJiraIssues:
     def test_prints_the_jira_error_and_no_link_line_for_an_unknown_link_type(self, env, jira):
         jira.reply("POST", LINK_PATH, 404, LINK_TYPE_ERROR)
 
-        result = run_jira(env, "link-jira-issues", "PROJ-100", "Blockz", "PROJ-101")
+        result = run_jira_in_process(env, "link-jira-issues", "PROJ-100", "Blockz", "PROJ-101")
 
         assert result.returncode == 1
         assert result.stdout == ""
@@ -90,14 +90,14 @@ class TestLinkJiraIssues:
     def test_exits_one_with_the_status_and_no_link_line_when_jira_answers_with_an_html_page(self, env, jira):
         jira.reply("POST", LINK_PATH, 500, HTML_500)
 
-        result = run_jira(env, "link-jira-issues", "PROJ-100", "Blocks", "PROJ-101")
+        result = run_jira_in_process(env, "link-jira-issues", "PROJ-100", "Blocks", "PROJ-101")
 
         assert result.returncode == 1
         assert result.stdout == ""
         assert result.stderr == "Error: Jira API returned HTTP 500\n"
 
     def test_prints_three_usage_lines_without_a_target(self, env):
-        result = run_jira(env, "link-jira-issues", "PROJ-100", "Blocks")
+        result = run_jira_in_process(env, "link-jira-issues", "PROJ-100", "Blocks")
 
         assert result.returncode == 1
         assert result.stderr == (
@@ -120,14 +120,14 @@ class TestDeleteJiraLink:
     def test_exits_one_with_the_status_and_no_success_line_when_the_delete_fails_with_an_html_page(self, env, jira):
         jira.reply("DELETE", "/rest/api/3/issueLink/12345", 500, HTML_500)
 
-        result = run_jira(env, "delete-jira-link", "12345")
+        result = run_jira_in_process(env, "delete-jira-link", "12345")
 
         assert result.returncode == 1
         assert result.stdout == ""
         assert result.stderr == "Error: Jira API returned HTTP 500\n"
 
     def test_prints_two_usage_lines_without_a_link_id(self, env):
-        result = run_jira(env, "delete-jira-link")
+        result = run_jira_in_process(env, "delete-jira-link")
 
         assert result.returncode == 1
         assert result.stderr == (
@@ -155,7 +155,7 @@ class TestBulkLinkJiraIssues:
     def test_counts_a_link_answered_with_an_html_error_page_as_failed(self, env, jira):
         jira.replies("POST", LINK_PATH, [(201, ""), (500, HTML_500)])
 
-        result = run_jira(env, "bulk-link-jira-issues", "Parent-Child", "PROJ-100", "PROJ-101", "PROJ-102")
+        result = run_jira_in_process(env, "bulk-link-jira-issues", "Parent-Child", "PROJ-100", "PROJ-101", "PROJ-102")
 
         assert result.returncode == 0
         assert result.stdout == (
@@ -165,7 +165,7 @@ class TestBulkLinkJiraIssues:
         assert result.stderr == "Error: Jira API returned HTTP 500\n"
 
     def test_prints_two_usage_lines_without_any_target(self, env, jira):
-        result = run_jira(env, "bulk-link-jira-issues", "Parent-Child", "PROJ-100")
+        result = run_jira_in_process(env, "bulk-link-jira-issues", "Parent-Child", "PROJ-100")
 
         assert result.returncode == 1
         assert result.stderr == (

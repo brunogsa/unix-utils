@@ -23,6 +23,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts/tests"))
 
 write_shell_stub = importlib.import_module("shell_stub").write_shell_stub
+run_with_fresh_package = importlib.import_module("python_cli").run_with_fresh_package
 
 SCRIPT = Path(__file__).parent.parent / "fetch-issue-context.py"
 CHECKER = Path(__file__).resolve().parents[4] / "scripts/review-verdict/check-finding-bodies.py"
@@ -169,6 +170,10 @@ def _run(stdin, env, *args):
     )
 
 
+def _run_in_process(stdin, env, *args):
+    return run_with_fresh_package("issue_context", SCRIPT, *args, stdin=stdin, env=env)
+
+
 def test_linear_reference_is_fetched_through_the_cli_with_the_three_no_flags(tmp_path):
     _make_jira_helper(tmp_path)
     result = _run(f"linear {LINEAR_KEY}\n", _env(tmp_path))
@@ -191,7 +196,7 @@ def test_jira_reference_is_fetched_through_the_helper_when_jira_url_is_set(tmp_p
 
 def test_jira_reference_is_skipped_with_exit_one_when_jira_url_is_unset(tmp_path):
     _make_jira_helper(tmp_path)
-    result = _run(f"jira {JIRA_KEY}\n", _env(tmp_path, jira_url=None))
+    result = _run_in_process(f"jira {JIRA_KEY}\n", _env(tmp_path, jira_url=None))
     assert result.returncode == 1
     assert result.stdout == ""
     assert "JIRA_URL unset" in result.stderr
@@ -200,7 +205,7 @@ def test_jira_reference_is_skipped_with_exit_one_when_jira_url_is_unset(tmp_path
 
 def test_unknown_reference_that_jira_misses_is_fetched_from_linear(tmp_path):
     _make_jira_helper(tmp_path)
-    result = _run(f"unknown {LINEAR_KEY}\n", _env(tmp_path))
+    result = _run_in_process(f"unknown {LINEAR_KEY}\n", _env(tmp_path))
     assert result.returncode == 0, result.stderr
     assert LINEAR_BLOCK in result.stdout
     assert (tmp_path / "jira-called.log").read_text().strip() == LINEAR_KEY
@@ -209,7 +214,7 @@ def test_unknown_reference_that_jira_misses_is_fetched_from_linear(tmp_path):
 
 def test_unknown_reference_goes_straight_to_linear_when_jira_url_is_unset(tmp_path):
     _make_jira_helper(tmp_path)
-    result = _run(f"unknown {LINEAR_KEY}\n", _env(tmp_path, jira_url=None))
+    result = _run_in_process(f"unknown {LINEAR_KEY}\n", _env(tmp_path, jira_url=None))
     assert result.returncode == 0, result.stderr
     assert LINEAR_BLOCK in result.stdout
     assert not (tmp_path / "jira-called.log").exists()
@@ -224,7 +229,7 @@ def test_two_references_print_two_snippets_in_input_order_separated_by_one_blank
 
 def test_reference_nobody_has_gives_empty_stdout_a_not_found_note_and_exit_one(tmp_path):
     _make_jira_helper(tmp_path)
-    result = _run(f"unknown {UNKNOWN_KEY}\n", _env(tmp_path))
+    result = _run_in_process(f"unknown {UNKNOWN_KEY}\n", _env(tmp_path))
     assert result.returncode == 1
     assert result.stdout == ""
     assert f"{UNKNOWN_KEY} not found (tried jira, linear)" in result.stderr
@@ -239,14 +244,14 @@ def test_one_hit_and_one_miss_prints_the_hit_and_exits_one(tmp_path):
 
 
 def test_empty_stdin_exits_zero_with_empty_stdout(tmp_path):
-    result = _run("", _env(tmp_path))
+    result = _run_in_process("", _env(tmp_path))
     assert result.returncode == 0
     assert result.stdout == ""
 
 
 def test_linear_reference_with_no_linear_cli_on_path_exits_one_with_a_not_installed_note(tmp_path):
     _make_jira_helper(tmp_path)
-    result = _run(f"linear {LINEAR_KEY}\n", _env(tmp_path, with_linear=False))
+    result = _run_in_process(f"linear {LINEAR_KEY}\n", _env(tmp_path, with_linear=False))
     assert result.returncode == 1
     assert f"linear skipped for {LINEAR_KEY} (linear CLI not installed)" in result.stderr
 
@@ -271,7 +276,7 @@ def test_linear_cli_slower_than_the_timeout_counts_as_a_miss_and_returns_promptl
 
 
 def test_malformed_line_exits_two(tmp_path):
-    result = _run("just-one-token\n", _env(tmp_path))
+    result = _run_in_process("just-one-token\n", _env(tmp_path))
     assert result.returncode == 2
     assert result.stderr != ""
 
@@ -296,7 +301,7 @@ def test_help_exits_zero_when_run_in_isolated_mode_from_another_directory(tmp_pa
 
 def test_non_positive_timeout_exits_two_with_empty_stdout(tmp_path):
     for value in ("0", "-1"):
-        result = _run(f"linear {LINEAR_KEY}\n", _env(tmp_path), "--timeout", value)
+        result = _run_in_process(f"linear {LINEAR_KEY}\n", _env(tmp_path), "--timeout", value)
         assert result.returncode == 2, value
         assert result.stdout == "", value
 
@@ -304,7 +309,7 @@ def test_non_positive_timeout_exits_two_with_empty_stdout(tmp_path):
 def test_linear_cli_that_prints_the_issue_and_then_fails_counts_as_a_miss(tmp_path):
     _make_jira_helper(tmp_path)
     env = _env(tmp_path, fail_after_output=True)
-    result = _run(f"linear {LINEAR_KEY}\n", env)
+    result = _run_in_process(f"linear {LINEAR_KEY}\n", env)
     assert result.returncode == 1
     assert result.stdout == ""
     assert f"{LINEAR_KEY} not found" in result.stderr
@@ -312,7 +317,7 @@ def test_linear_cli_that_prints_the_issue_and_then_fails_counts_as_a_miss(tmp_pa
 
 def test_unknown_reference_with_no_jira_url_and_no_linear_cli_is_skipped_naming_both_reasons(tmp_path):
     _make_jira_helper(tmp_path)
-    result = _run(f"unknown {LINEAR_KEY}\n", _env(tmp_path, jira_url=None, with_linear=False))
+    result = _run_in_process(f"unknown {LINEAR_KEY}\n", _env(tmp_path, jira_url=None, with_linear=False))
     assert result.returncode == 1
     assert result.stdout == ""
     assert "JIRA_URL unset" in result.stderr
@@ -321,7 +326,7 @@ def test_unknown_reference_with_no_jira_url_and_no_linear_cli_is_skipped_naming_
 
 def test_unknown_reference_skipped_by_jira_and_missed_by_linear_logs_one_line_with_both_outcomes(tmp_path):
     _make_jira_helper(tmp_path)
-    result = _run(f"unknown {UNKNOWN_KEY}\n", _env(tmp_path, jira_url=None))
+    result = _run_in_process(f"unknown {UNKNOWN_KEY}\n", _env(tmp_path, jira_url=None))
     assert result.returncode == 1
     outcome_lines = [line for line in result.stderr.splitlines() if UNKNOWN_KEY in line]
     assert len(outcome_lines) == 1
@@ -521,10 +526,10 @@ def _write_manifest(tmp_path, manifest):
     return path
 
 
-def _intent_run(tmp_path, env, manifest, intent_dir=None, *extra):
+def _intent_run(tmp_path, env, manifest, intent_dir=None, *extra, runner=_run):
     intent_dir = intent_dir or tmp_path / "work" / "intent"
     manifest_path = _write_manifest(tmp_path, manifest)
-    result = _run("", env, "--intent-dir", str(intent_dir), "--manifest", str(manifest_path), *extra)
+    result = runner("", env, "--intent-dir", str(intent_dir), "--manifest", str(manifest_path), *extra)
     return result, intent_dir
 
 
@@ -690,7 +695,7 @@ def test_intent_step_runs_four_fetches_at_a_time(tmp_path):
 def test_intent_step_reports_partial_context_when_a_429_repeats_on_its_one_retry(tmp_path):
     tickets = {"ABC-1": _linear_ticket("ABC-1")}
     env = _make_intent_stubs(tmp_path, tickets, errors={"ABC-1": "HTTP 429 Too Many Requests"})
-    result, _ = _intent_run(tmp_path, env, _manifest_of([["linear", "ABC-1"]]))
+    result, _ = _intent_run(tmp_path, env, _manifest_of([["linear", "ABC-1"]]), runner=_run_in_process)
     assert result.returncode == PARTIAL_INTENT_EXIT
     assert "ABC-1" in result.stderr
     assert "429" in result.stderr
@@ -722,7 +727,7 @@ def test_intent_step_retries_an_unrecognized_fetch_failure_and_preserves_other_t
 
 def test_intent_step_asks_only_linear_for_a_bare_key_linear_finds(tmp_path):
     env = _make_intent_stubs(tmp_path, {"ABC-12": _linear_ticket("ABC-12")})
-    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["unknown", "ABC-12"]]))
+    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["unknown", "ABC-12"]]), runner=_run_in_process)
     assert result.returncode == 0, result.stderr
     assert (intent_dir / "ticket-ABC-12.md").exists()
     assert not (tmp_path / "jira-called.log").exists()
@@ -730,7 +735,7 @@ def test_intent_step_asks_only_linear_for_a_bare_key_linear_finds(tmp_path):
 
 def test_intent_step_uppercases_a_lowercase_bare_key_and_fetches_it_from_linear(tmp_path):
     env = _make_intent_stubs(tmp_path, {"ABC-12": _linear_ticket("ABC-12")})
-    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["unknown", "abc-12"]]))
+    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["unknown", "abc-12"]]), runner=_run_in_process)
     assert result.returncode == 0, result.stderr
     assert "Body of ABC-12." in (intent_dir / "ticket-ABC-12.md").read_text()
     assert _logged_keys(tmp_path, "linear-called.log", skip_json=True) == ["ABC-12"]
@@ -739,7 +744,7 @@ def test_intent_step_uppercases_a_lowercase_bare_key_and_fetches_it_from_linear(
 def test_intent_step_keeps_the_jira_ticket_when_linear_misses_a_bare_key_and_jira_finds_it(tmp_path):
     tickets = {"PAY-7": {"tracker": "jira", "text": "## Jira Card: PAY-7 - Card form\n\nBody of PAY-7."}}
     env = _make_intent_stubs(tmp_path, tickets)
-    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["unknown", "PAY-7"]]))
+    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["unknown", "PAY-7"]]), runner=_run_in_process)
     assert result.returncode == 0, result.stderr
     assert "Body of PAY-7." in (intent_dir / "ticket-PAY-7.md").read_text()
     assert _logged_keys(tmp_path, "linear-called.log", skip_json=True) == ["PAY-7"]
@@ -749,7 +754,7 @@ def test_intent_step_keeps_the_jira_ticket_when_linear_misses_a_bare_key_and_jir
 def test_intent_step_names_the_missing_jira_url_when_linear_misses(tmp_path):
     env = _make_intent_stubs(tmp_path, {})
     env.pop("JIRA_URL")
-    result, _ = _intent_run(tmp_path, env, _manifest_of([["unknown", "ABC-12"]]))
+    result, _ = _intent_run(tmp_path, env, _manifest_of([["unknown", "ABC-12"]]), runner=_run_in_process)
     assert result.returncode == PARTIAL_INTENT_EXIT
     assert "ABC-12" in result.stderr
     assert "JIRA_URL" in result.stderr
@@ -757,7 +762,7 @@ def test_intent_step_names_the_missing_jira_url_when_linear_misses(tmp_path):
 
 def test_intent_step_counts_a_bare_key_as_not_found_when_linear_and_jira_both_answer_not_found(tmp_path):
     env = _make_intent_stubs(tmp_path, {})
-    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["unknown", "ABC-12"]]))
+    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["unknown", "ABC-12"]]), runner=_run_in_process)
     assert result.returncode == 0, result.stderr
     assert not (intent_dir / "ticket-ABC-12.md").exists()
     assert "ABC-12 not found" in result.stderr
@@ -767,7 +772,7 @@ def test_intent_step_counts_a_bare_key_as_not_found_when_linear_and_jira_both_an
 
 def test_intent_step_reports_partial_context_when_linear_misses_and_jira_fails(tmp_path):
     env = _make_intent_stubs(tmp_path, {}, jira_errors={"ABC-12": "HTTP 503 Service Unavailable"})
-    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["unknown", "ABC-12"]]))
+    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["unknown", "ABC-12"]]), runner=_run_in_process)
     assert result.returncode == PARTIAL_INTENT_EXIT
     assert "ABC-12" in result.stderr
     assert not (intent_dir / "ticket-ABC-12.md").exists()
@@ -808,7 +813,7 @@ def test_intent_step_counts_a_linked_ref_that_a_tracker_answers_not_found_for_as
 def test_intent_step_recognizes_linear_not_found_even_when_the_ticket_number_matches_an_http_error(tmp_path):
     diagnostic = "\x1b[31mFailed to view issue: Issue not found: ABC-503\x1b[0m"
     env = _make_intent_stubs(tmp_path, {}, errors={"ABC-503": diagnostic})
-    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["linear", "ABC-503"]]))
+    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["linear", "ABC-503"]]), runner=_run_in_process)
     assert result.returncode == 0, result.stderr
     assert "ABC-503" in (intent_dir / BROKEN_REFS).read_text(encoding="utf-8")
     assert _logged_keys(tmp_path, "linear-called.log") == ["ABC-503"]
@@ -844,7 +849,7 @@ def test_broken_ref_entry_body_passes_the_finding_body_checker_with_tag_suggesti
 
 
 def test_help_says_intent_dir_needs_a_manifest_or_the_follow_ups_only_flag(tmp_path):
-    result = _run("", _env(tmp_path), "--help")
+    result = _run_in_process("", _env(tmp_path), "--help")
     assert result.returncode == 0
     assert "needs --manifest or --follow-ups-only" in " ".join(result.stdout.split())
 
@@ -1006,7 +1011,7 @@ def test_intent_step_exits_four_and_records_the_stack_parent_when_only_its_ticke
 
 def test_intent_step_writes_no_failed_sources_file_when_every_fetch_succeeds(tmp_path):
     env = _make_intent_stubs(tmp_path, {LINEAR_TICKET: _linear_ticket(LINEAR_TICKET)})
-    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["linear", LINEAR_TICKET]]))
+    result, intent_dir = _intent_run(tmp_path, env, _manifest_of([["linear", LINEAR_TICKET]]), runner=_run_in_process)
     assert result.returncode == 0, result.stderr
     assert not (intent_dir / FAILED_SOURCES).exists()
 
