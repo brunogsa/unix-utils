@@ -14,8 +14,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 RUNNER_NAME = "run-tests.py"
 RUNNER_ARGV_PREFIX = [sys.executable]
 
-GATE_RELATIVE_PATH = "configs/ai-docs/agents-cli/scripts/check-machine-headroom.py"
-LEGACY_TEST_DIR = "configs/ai-docs/agents-cli/tests"
+GATE_RELATIVE_PATH = "configs/agents-cli/scripts/check-machine-headroom.py"
+LEGACY_TEST_DIR = "configs/agents-cli/tests"
 LEGACY_BASH_SUITE = f"{LEGACY_TEST_DIR}/test-invoices.sh"
 LEGACY_NODE_SUITE = f"{LEGACY_TEST_DIR}/invoices.test.js"
 

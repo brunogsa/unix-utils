@@ -61,7 +61,7 @@ Confirm target before wiring. (Shared target-repo question with #12 - decide onc
 
 **Goal**: Understand and run the evals shipped with the `skill-creator` skill; assess whether to adopt them for the user's own skills.
 
-**Where**: the `skill-creator` skill (plugin-provided or under `configs/ai-docs/agents-cli/skills/` - check which first).
+**Where**: the `skill-creator` skill (plugin-provided or under `configs/agents-cli/skills/` - check which first).
 Read its eval harness, understand what it checks (skill quality / frontmatter / progressive disclosure), run it against the user's existing skills.
 
 **Deliverable**: explanation of what the evals check + how to run them + whether they're worth wiring into the user's skill-authoring loop.
@@ -101,7 +101,7 @@ Sources: code.claude.com/docs (permission-modes, hooks-guide, sandboxing, server
 
 **Goal**: Check whether the brainstorm, document-authoring and planning validation skills are over-engineered; simplify if so.
 
-**Scope**: `brainstorm-why`, `brainstorm-how`, `spec-standards`, `plan-standards`, and `check-spec-and-plan` under `configs/ai-docs/agents-cli/skills/`.
+**Scope**: `brainstorm-why`, `brainstorm-how`, `spec-standards`, `plan-standards`, and `check-spec-and-plan` under `configs/agents-cli/skills/`.
 Look for machinery with no real caller, speculative configurability, ceremony that outweighs its payoff, or steps a simpler path would replace.
 
 **Deliverable**: a verdict (over-engineered where? or "no, justified") plus the simplifying edits if any. No change is a valid outcome - but state the evidence either way.
@@ -112,7 +112,7 @@ Look for machinery with no real caller, speculative configurability, ceremony th
 
 **Goal**: Same as #1, for the `implement` skill.
 
-**Scope**: `configs/ai-docs/agents-cli/skills/implement/`. Same lens: unused machinery, speculative scope, ceremony vs. payoff, simpler-path-exists.
+**Scope**: `configs/agents-cli/skills/implement/`. Same lens: unused machinery, speculative scope, ceremony vs. payoff, simpler-path-exists.
 
 **Deliverable**: verdict + simplifying edits if warranted, evidence either way.
 
@@ -122,7 +122,7 @@ Look for machinery with no real caller, speculative configurability, ceremony th
 
 **Goal**: Same as #1, for the review-cluster skills, watching for overlap/duplication across the three as its own over-engineering smell.
 
-**Scope**: `configs/ai-docs/agents-cli/skills/auto-review/`, `pr-review/`, `code-review-pipeline/`. Same lens plus: do three skills earn their separation, or is there redundant machinery that should be centralized?
+**Scope**: `configs/agents-cli/skills/auto-review/`, `pr-review/`, `code-review-pipeline/`. Same lens plus: do three skills earn their separation, or is there redundant machinery that should be centralized?
 
 **Deliverable**: verdict + simplifying edits if warranted, evidence either way.
 
@@ -135,7 +135,7 @@ Look for machinery with no real caller, speculative configurability, ceremony th
 
 - **Stacked (dependent) PRs** - a chain where PR B branches off PR A's head (not base), so B's diff shows only its own delta; A must merge (or rebase) first.
 
-**Scope**: `configs/ai-docs/agents-cli/skills/implement/`. Likely touches how the skill plans branch/commit grouping and how it hands off to PR creation (`create-pr` skill).
+**Scope**: `configs/agents-cli/skills/implement/`. Likely touches how the skill plans branch/commit grouping and how it hands off to PR creation (`create-pr` skill).
 
 **Design questions to settle before wiring**:
 - How does the skill decide the grouping - explicit user direction, task-dependency inference from the plan, or both? Default when unspecified?
@@ -201,7 +201,7 @@ The Given/When/Then body stayed untouched and keeps carrying the concrete exampl
 
 - Test Design breadcrumbs (`<describe> > it`) are compared verbatim by `check-test-distribution.py`, and AC titles never enter that comparison.
 
-**The five patterns** live in the Title rule of `configs/ai-docs/agents-cli/skills/spec-standards/assets/spec-template.md` - not restated here, so the two can't drift apart.
+**The five patterns** live in the Title rule of `configs/agents-cli/skills/spec-standards/assets/spec-template.md` - not restated here, so the two can't drift apart.
 
 What makes them checkable at all is that they are a closed keyword set in fixed clause order.
 
@@ -274,9 +274,9 @@ Keep `.sh` only where a junior developer could read the whole script end-to-end 
 
 A rename or extension change is never local - the filename is referenced from three places that will not fail loudly:
 
-- `configs/ai-docs/agents-cli/settings.json` hardcodes script filenames in BOTH `permissions.allow` and `hooks`. A stale allow-entry reads as a missing permission, not as a typo.
+- `configs/agents-cli/settings.json` hardcodes script filenames in BOTH `permissions.allow` and `hooks`. A stale allow-entry reads as a missing permission, not as a typo.
 - Permission entries are canonical absolute paths, one per platform (macOS `/Users/...` + Linux `/home/...`) - per the `personal-environment` skill, both must move together.
-- 81 markdown files under `configs/ai-docs/agents-cli/` name a script in prose; `install.sh` mirrors the setup. Every rename touches all of them in the same commit.
+- 81 markdown files under `configs/agents-cli/` name a script in prose; `install.sh` mirrors the setup. Every rename touches all of them in the same commit.
 
 ### Open questions to settle before converting anything
 

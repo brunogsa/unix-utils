@@ -1,0 +1,429 @@
+"""Prove the pytest/node test-discovery configuration this repo
+ships.
+
+Exercises the repo's own `pytest.ini` plus Node's built-in
+`node --test` discovery, both as real subprocesses against
+throwaway fixture files, so a regression in either config shows
+up here instead of silently de-collecting a suite on the next
+`pytest` run.
+
+Run only via pytest, never `python3 <file>` directly: these
+tests shell out to `sys.executable -m pytest`, which only
+resolves pytest inside the pipx-managed interpreter that
+pytest itself launches.
+
+Usage:
+  ./run-tests.py <this file>
+"""
+
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from contextlib import contextmanager
+from pathlib import Path
+
+# This file sits at configs/agents-cli/scripts/tests/,
+# so the repo root is four parents up: tests -> scripts ->
+# agents-cli -> configs -> repo root.
+REPO_ROOT = Path(__file__).resolve().parents[4]
+PYTEST_INI = REPO_ROOT / "pytest.ini"
+
+# The five suites that predate this work's *.test.py convention
+# and must keep collecting once python_files also matches the
+# new pattern.
+PRE_EXISTING_SUITES = [
+    "configs/agents-cli/skills/brag/scripts/tests/test_parsers_parity.py",
+    "configs/agents-cli/skills/usage-audit/scripts/tests/test_build_usage_viewer.py",
+    "configs/agents-cli/skills/usage-audit/scripts/tests/test_claude_usage_report.py",
+    "configs/agents-cli/skills/usage-audit/scripts/tests/test_config_change_ledger.py",
+    "configs/agents-cli/lib/review/scripts/tests/test_delivered_work_ledger.py",
+]
+
+FIXTURE_PY_BODY = "def test_fixture_passes():\n    assert 1 + 1 == 2\n"
+
+
+def run_fixture_pytest(tmp_path, *extra_args, auto_workers=1):
+    return subprocess.run(
+        [sys.executable, "-m", "pytest", "-q",
+         "--basetemp", str(tmp_path / "pytest-tmp"), *extra_args],
+        cwd=tmp_path, capture_output=True, text=True,
+        env={**os.environ, "PYTEST_XDIST_AUTO_NUM_WORKERS": str(auto_workers)},
+    )
+
+
+def prepare_worker_probe(checkout):
+    checkout.mkdir()
+    (checkout / "pytest.ini").write_text(PYTEST_INI.read_text())
+    (checkout / "conftest.py").write_text((REPO_ROOT / "conftest.py").read_text())
+    helper = Path("configs/agents-cli/scripts/git_ignored.py")
+    (checkout / helper).parent.mkdir(parents=True)
+    (checkout / helper).write_text((REPO_ROOT / helper).read_text())
+    (checkout / "sample-check.test.py").write_text(FIXTURE_PY_BODY)
+    (checkout / "worker_probe.py").write_text(
+        "import os\n"
+        "import sys\n"
+        "from pathlib import Path\n"
+        "import pytest\n"
+        "Path('probe-started').touch()\n"
+        "\n"
+        "@pytest.hookimpl(tryfirst=True)\n"
+        "def pytest_sessionstart(session):\n"
+        "    config = session.config\n"
+        "    workers = len(config.getoption('tx'))\n"
+        "    print(f'workers: {workers}', flush=True)\n"
+        "    print(f'scheduler: {config.getoption(\"dist\")}', flush=True)\n"
+        "    if config.option.collectonly:\n"
+        "        return\n"
+        "    if os.environ.get('HOLD_WORKERS') == '1':\n"
+        "        Path('workers-ready.tmp').write_text(str(workers))\n"
+        "        Path('workers-ready.tmp').rename('workers-ready')\n"
+        "        sys.stdin.readline()\n"
+        "    pytest.exit('worker allocation observed', returncode=0)\n"
+    )
+
+
+def worker_probe_command(home, cores, *args, away=None, hold=False):
+    env = {**os.environ, "HOME": str(home), "XDG_CACHE_HOME": str(home / "cache"),
+           "XDG_STATE_HOME": str(home / "state"), "PYTEST_XDIST_AUTO_NUM_WORKERS": str(cores)}
+    for name in ("PYTEST_ADDOPTS", "UNIX_UTILS_AWAY", "HOLD_WORKERS",
+                 "PYTEST_XDIST_WORKER", "PYTEST_XDIST_WORKER_COUNT", "PYTEST_XDIST_TESTRUNUID"):
+        env.pop(name, None)
+    if away is not None:
+        env["UNIX_UTILS_AWAY"] = away
+    if hold:
+        env["HOLD_WORKERS"] = "1"
+    command = [
+        sys.executable, "-c",
+        "import os, sys; cores = int(sys.argv[1]); "
+        "os.cpu_count = lambda: cores; os.process_cpu_count = lambda: cores; "
+        "os.sched_getaffinity = lambda pid: set(range(cores)); "
+        "import pytest; sys.exit(pytest.main(sys.argv[2:]))",
+        str(cores), "-p", "worker_probe", "-q", "-s", *args,
+    ]
+    return command, env
+
+
+def run_worker_probe(checkout, home, cores, *args, away=None):
+    command, env = worker_probe_command(home, cores, *args, away=away)
+    return subprocess.run(command, capture_output=True, timeout=15,
+                          cwd=checkout, env=env, text=True)
+
+
+@contextmanager
+def hold_worker_probe(checkout, home, cores, *args):
+    command, env = worker_probe_command(home, cores, *args, hold=True)
+    with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, cwd=checkout, env=env, text=True) as holder:
+        try:
+            deadline = time.monotonic() + 10
+            ready = checkout / "workers-ready"
+            while not ready.exists() and holder.poll() is None and time.monotonic() < deadline:
+                time.sleep(0.02)
+            if not ready.exists():
+                raise AssertionError("first pytest process failed to allocate workers")
+            yield ready.read_text()
+        finally:
+            try:
+                stdout, _ = holder.communicate(input="\n", timeout=15)
+            except subprocess.TimeoutExpired:
+                holder.kill()
+                holder.communicate()
+                raise
+            if holder.returncode != 0:
+                raise AssertionError(stdout)
+
+
+class TestRunnerConfigHappy(unittest.TestCase):
+    def test_should_collect_and_run_a_hyphenated_stem_test_file_under_the_configured_python_files_pattern(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            (tmp_path / "pytest.ini").write_text(PYTEST_INI.read_text())
+            (tmp_path / "sample-check.test.py").write_text(FIXTURE_PY_BODY)
+
+            result = run_fixture_pytest(tmp_path)
+
+            self.assertEqual(
+                result.returncode, 0,
+                msg=f"hyphenated-stem fixture did not pass:\n{result.stdout}{result.stderr}")
+            self.assertIn("1 passed", result.stdout)
+
+    def test_should_allocate_the_floor_of_three_quarters_of_logical_cpus_by_default(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            checkout = tmp_path / "checkout"
+            home = tmp_path / "home"
+            home.mkdir()
+            prepare_worker_probe(checkout)
+
+            for cores, away, expected_workers in ((11, None, 8), (1, None, 1), (11, "true", 8)):
+                with self.subTest(cores=cores, away=away):
+                    result = run_worker_probe(checkout, home, cores, away=away)
+
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertIn(f"workers: {expected_workers}\n", result.stdout, result.stdout + result.stderr)
+                    self.assertIn("scheduler: worksteal\n", result.stdout)
+
+    def test_should_reserve_only_one_logical_cpu_when_away_mode_is_enabled(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            checkout = tmp_path / "checkout"
+            home = tmp_path / "home"
+            home.mkdir()
+            prepare_worker_probe(checkout)
+
+            for cores, expected_workers in ((11, 10), (1, 1)):
+                with self.subTest(cores=cores):
+                    result = run_worker_probe(checkout, home, cores, away="1")
+
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertIn(f"workers: {expected_workers}\n", result.stdout, result.stdout + result.stderr)
+
+    def test_should_respect_an_explicit_worker_count_up_to_the_shared_budget(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            checkout = tmp_path / "checkout"
+            home = tmp_path / "home"
+            home.mkdir()
+            prepare_worker_probe(checkout)
+
+            for requested, expected in ((9, 8), (3, 3), (0, 0)):
+                with self.subTest(requested=requested):
+                    result = run_worker_probe(checkout, home, 11, "-n", str(requested))
+
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertIn(f"workers: {expected}\n", result.stdout, result.stdout + result.stderr)
+
+    def test_should_share_available_workers_across_checkouts_and_release_them_on_exit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            first = tmp_path / "first"
+            second = tmp_path / "second"
+            home = tmp_path / "home"
+            home.mkdir()
+            prepare_worker_probe(first)
+            prepare_worker_probe(second)
+            with hold_worker_probe(first, home, 11, "-n", "3") as allocated:
+                self.assertEqual(allocated, "3")
+
+                concurrent = run_worker_probe(second, home, 11)
+                self.assertEqual(concurrent.returncode, 0, concurrent.stdout + concurrent.stderr)
+                self.assertIn("workers: 5\n", concurrent.stdout, concurrent.stdout + concurrent.stderr)
+
+            released = run_worker_probe(second, home, 11)
+            self.assertEqual(released.returncode, 0, released.stdout + released.stderr)
+            self.assertIn("workers: 8\n", released.stdout, released.stdout + released.stderr)
+
+    def test_should_discover_tests_while_all_worker_slots_are_occupied(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            first = tmp_path / "first"
+            second = tmp_path / "second"
+            home = tmp_path / "home"
+            home.mkdir()
+            prepare_worker_probe(first)
+            prepare_worker_probe(second)
+            with hold_worker_probe(first, home, 1) as allocated:
+                self.assertEqual(allocated, "1")
+
+                result = run_worker_probe(second, home, 1, "--collect-only")
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("sample-check.test.py::test_fixture_passes", result.stdout)
+
+    def test_should_wait_for_a_slot_when_all_workers_are_occupied(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        tmp_path = Path(tmp.name)
+        first = tmp_path / "first"
+        second = tmp_path / "second"
+        home = tmp_path / "home"
+        home.mkdir()
+        prepare_worker_probe(first)
+        prepare_worker_probe(second)
+        waiter = None
+
+        try:
+            with hold_worker_probe(first, home, 1) as allocated:
+                self.assertEqual(allocated, "1")
+                command, env = worker_probe_command(home, 1)
+                waiter = subprocess.Popen(command, stdout=subprocess.PIPE,
+                                          stderr=subprocess.STDOUT, cwd=second, env=env, text=True)
+                deadline = time.monotonic() + 10
+                while not (second / "probe-started").exists() and waiter.poll() is None and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                self.assertTrue((second / "probe-started").exists())
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    waiter.wait(timeout=0.5)
+
+            stdout, _ = waiter.communicate(timeout=15)
+            self.assertEqual(waiter.returncode, 0, stdout)
+            self.assertIn("workers: 1\n", stdout)
+        finally:
+            if waiter is not None and waiter.poll() is None:
+                waiter.kill()
+                waiter.communicate()
+
+    def test_should_collect_and_run_a_suffix_named_test_file_under_the_configured_python_files_pattern(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            (tmp_path / "pytest.ini").write_text(PYTEST_INI.read_text())
+            (tmp_path / "sample_check_test.py").write_text(FIXTURE_PY_BODY)
+
+            result = run_fixture_pytest(tmp_path, "-n", "0")
+
+            self.assertEqual(
+                result.returncode, 0,
+                msg=f"suffix-named fixture did not pass:\n{result.stdout}{result.stderr}")
+            self.assertIn("1 passed", result.stdout)
+
+    def test_should_collect_and_run_a_stem_test_js_file_under_node_test_with_no_added_configuration(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            tests_dir = tmp_path / "tests"
+            tests_dir.mkdir()
+            (tests_dir / "sample-check.test.js").write_text(
+                "const { test } = require('node:test');\n"
+                "const assert = require('node:assert');\n"
+                "test('fixture passes', () => { assert.strictEqual(1 + 1, 2); });\n"
+            )
+
+            # No path argument: node --test discovers
+            # files by name - **/*.test.js by default -
+            # not by directory, wherever they sit under cwd.
+            #
+            # Passing "tests/" makes node require() it as
+            # a single module path, failing with
+            # MODULE_NOT_FOUND - the opposite of "no added
+            # configuration" this test is proving.
+            result = subprocess.run(
+                ["node", "--test"],
+                cwd=tmp_path, capture_output=True, text=True,
+            )
+
+            self.assertEqual(
+                result.returncode, 0,
+                msg=f"node --test did not discover the fixture:\n{result.stdout}{result.stderr}")
+            self.assertIn("# pass 1", result.stdout)
+
+    def test_should_list_each_pre_existing_suite_as_a_path_that_resolves_under_the_repo_root(self):
+        for suite in PRE_EXISTING_SUITES:
+            self.assertTrue(
+                (REPO_ROOT / suite).is_file(),
+                msg=f"{suite} does not resolve to a real file under "
+                    f"{REPO_ROOT} - PRE_EXISTING_SUITES entries must be "
+                    f"repo-root-relative paths, not substrings")
+
+    def test_should_still_list_all_five_pre_existing_test_prefixed_suites_after_the_config_change(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = subprocess.run(
+                [sys.executable, "-m", "pytest", "--collect-only", "-q",
+                 "--basetemp", str(Path(tmp) / "pytest-tmp")],
+                cwd=REPO_ROOT, capture_output=True, text=True,
+            )
+
+        self.assertEqual(
+            result.returncode, 0,
+            msg=f"repo-root collection failed:\n{result.stdout}{result.stderr}")
+
+        for suite in PRE_EXISTING_SUITES:
+            self.assertIn(
+                f"{suite}::", result.stdout,
+                msg=f"{suite} collected no tests - the "
+                    f"python_files config de-collected a pre-existing suite")
+
+
+class TestAssertionIntrospection(unittest.TestCase):
+    def test_should_show_both_operands_of_a_failed_comparison_in_a_dotted_stem_test_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            (tmp_path / "pytest.ini").write_text(PYTEST_INI.read_text())
+            conftest = REPO_ROOT / "conftest.py"
+            if conftest.is_file():
+                (tmp_path / "conftest.py").write_text(conftest.read_text())
+                helper = REPO_ROOT / "configs/agents-cli/scripts/git_ignored.py"
+                helper_copy = tmp_path / "configs/agents-cli/scripts/git_ignored.py"
+                helper_copy.parent.mkdir(parents=True)
+                helper_copy.write_text(helper.read_text())
+            (tmp_path / "sample-check.test.py").write_text(
+                "def test_mismatch():\n"
+                "    expected_total = 1058\n"
+                "    assert expected_total == 2\n"
+            )
+
+            result = run_fixture_pytest(tmp_path, "-n", "0")
+
+            self.assertIn(
+                "assert 1058 == 2", result.stdout,
+                msg=f"bare AssertionError, no rewritten operands:\n{result.stdout}")
+
+
+class TestExplicitSuiteSelection(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.checkout = Path(tmp.name) / "checkout"
+        prepare_worker_probe(self.checkout)
+        agents_dir = Path("configs/agents-cli")
+        nested_conftest = REPO_ROOT / agents_dir / "conftest.py"
+        (self.checkout / agents_dir / "conftest.py").write_text(nested_conftest.read_text())
+        self.suites = agents_dir / "selection_cases"
+        suite_dir = self.checkout / self.suites
+        suite_dir.mkdir()
+        (suite_dir / "first.test.py").write_text(FIXTURE_PY_BODY)
+        (suite_dir / "second.test.py").write_text(FIXTURE_PY_BODY)
+
+    def test_should_collect_distinct_suites_in_the_requested_order(self):
+        first = self.suites / "first.test.py"
+        second = self.suites / "second.test.py"
+
+        result = run_fixture_pytest(
+            self.checkout, "-n", "0", "--collect-only", str(second), str(first))
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        collected = [line for line in result.stdout.splitlines() if line.startswith(f"{self.suites}/")]
+        self.assertEqual(collected, [f"{second}::test_fixture_passes", f"{first}::test_fixture_passes"])
+
+    def test_should_repeat_a_suite_in_order_when_asked_to_keep_duplicates(self):
+        first = self.suites / "first.test.py"
+        second = self.suites / "second.test.py"
+
+        result = run_fixture_pytest(
+            self.checkout, "-n", "0", "--collect-only", "--keep-duplicates", str(second), str(first), str(second))
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        collected = [line for line in result.stdout.splitlines() if line.startswith(f"{self.suites}/")]
+        self.assertEqual(collected, [
+            f"{second}::test_fixture_passes",
+            f"{first}::test_fixture_passes",
+            f"{second}::test_fixture_passes",
+        ])
+
+    def test_should_fail_collection_when_an_explicit_suite_cannot_be_imported(self):
+        broken = self.suites / "broken.test.py"
+        (self.checkout / broken).write_text("raise RuntimeError('broken suite import')\n")
+
+        result = run_fixture_pytest(
+            self.checkout, "-n", "0", "--collect-only", str(self.suites / "first.test.py"), str(broken))
+
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("RuntimeError: broken suite import", result.stdout)
+
+
+class TestRunnerConfigCorner(unittest.TestCase):
+    def test_should_raise_no_module_import_error_for_a_hyphenated_test_stem_under_importlib_import_mode(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            (tmp_path / "pytest.ini").write_text(PYTEST_INI.read_text())
+            (tmp_path / "another-sample.test.py").write_text(FIXTURE_PY_BODY)
+
+            result = run_fixture_pytest(tmp_path, "-n", "0")
+
+            combined_output = result.stdout + result.stderr
+            self.assertEqual(
+                result.returncode, 0,
+                msg="hyphenated stem failed under importlib:"
+                    f"\n{combined_output}")
+            self.assertNotIn("ModuleNotFoundError", combined_output)
+            self.assertNotIn("import file mismatch", combined_output)

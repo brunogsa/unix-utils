@@ -22,19 +22,19 @@ Prefer OS-independent paths. If a tool requires literal home paths, cover both `
 
 - `configs/` holds the symlink sources, including the shared CopyQ and Espanso configurations and the Xubuntu-specific XFCE shortcuts.
 
-- `configs/ai-docs/agents-cli/` holds the installed instructions, skills, hooks, and client configuration. Changes here can affect other repos.
+- `configs/agents-cli/` holds the installed instructions, skills, hooks, and client configuration. Changes here can affect other repos.
 
 ## Editing configuration
 
 - Edit the versioned source under `configs/`. Commands such as Claude Code's `/config`, `git config --global`, and `gh auth setup-git` can replace an installed symlink with a regular file.
 
-- Use the [personal-environment skill](configs/ai-docs/agents-cli/skills/personal-environment/SKILL.md) for installed paths, permissions, and symlink handling.
+- Use the [personal-environment skill](configs/agents-cli/skills/personal-environment/SKILL.md) for installed paths, permissions, and symlink handling.
 
 - Mirror additions and removals of packages, plugins, MCP servers, config files, and symlink targets in `install.sh` so fresh and existing installs agree.
 
 - Install each enabled Claude plugin explicitly. Keep intentionally disabled plugins out of the installer because installing them enables them in the shared settings file.
 
-- Leave session changes to `model` and `effortLevel` in `configs/ai-docs/agents-cli/settings.json` unstaged. Commit intended changes to other settings separately.
+- Leave session changes to `model` and `effortLevel` in `configs/agents-cli/settings.json` unstaged. Commit intended changes to other settings separately.
 
 - Prefer CLI scripts and skills for workflows the shell can support. Use MCP for capabilities that require it.
 
@@ -42,11 +42,11 @@ Prefer OS-independent paths. If a tool requires literal home paths, cover both `
 
 - Read and edit shared skill files in the versioned skills directory so installed symlinks cannot hide a stale copy.
 
-- When editing repository instruction files, use [agents-md-standards](configs/ai-docs/agents-cli/skills/agents-md-standards/SKILL.md). For reviews, use [agents-md-review](configs/ai-docs/agents-cli/skills/agents-md-review/SKILL.md).
+- When editing repository instruction files, use [agents-md-standards](configs/agents-cli/skills/agents-md-standards/SKILL.md). For reviews, use [agents-md-review](configs/agents-cli/skills/agents-md-review/SKILL.md).
 
 ## Delivery risk
 
-For [rate-change-risk](configs/ai-docs/agents-cli/skills/rate-change-risk/SKILL.md), rate changes to this repository Low by default and cap the tier at Medium.
+For [rate-change-risk](configs/agents-cli/skills/rate-change-risk/SKILL.md), rate changes to this repository Low by default and cap the tier at Medium.
 
 Most workstation changes are reversible through Git. Use Medium when a plausible failure leaves lasting harm that a Git revert cannot repair.
 
@@ -78,7 +78,7 @@ Run affected suites by suite file path through the repository runner. It refuses
 
 - Treat exit 1 as a failed run and exit 2 as a headroom refusal. On exit 2, check machine load before retrying.
 
-- After editing an agent definition, refresh generated Codex agents with `configs/ai-docs/agents-cli/scripts/render-codex-agents.py` if the Codex render hook has not updated them.
+- After editing an agent definition, refresh generated Codex agents with `configs/agents-cli/scripts/render-codex-agents.py` if the Codex render hook has not updated them.
 
 ## Git workflow
 

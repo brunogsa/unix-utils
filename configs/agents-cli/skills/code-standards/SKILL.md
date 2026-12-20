@@ -1,0 +1,324 @@
+---
+name: code-standards
+description: "USE PROACTIVELY when you write, edit, or review code - any language, including config that is itself code like init.lua, not just settings.json - even one-liners. Not for pure reading."
+user-invocable: false
+words-budget: 4096
+instructions-budget: 63
+---
+
+# Code Standards
+
+Open `references/more-examples.md` when a rule's intent is unclear without a worked bad/good contrast.
+
+## Readability & decomposition
+
+### Lower reviewer load: nesting & dense lines
+
+- [Instruction] **CRITICAL: Minimize reviewer context - each name, helper, literal and test must read without opening another file, the plan, or a term the change coined.**
+  - [Why] AI writes in seconds; the reviewer pays minutes on every read - optimize the recurring cost, not the one-time write.
+
+- [Instruction] Treat more than 2 nesting levels as a smell, past the measured limit below as a refactor - reduce it by extracting inner units or early returns.
+  - [Why] Each nesting level multiplies the mental state the reader holds - bugs hide where "I don't understand" lives.
+
+- [Instruction] Write code within the limits `metrics-review` measures, reading each from its constant in [`quality_metrics/`](../../scripts/quality_metrics/), never from a copied number.
+  - [Why] Limits change often, so a copied number goes stale; code blind to them is reworked once the gate flags it.
+  - [Example] `grep -n '^[A-Z_]*LIMIT' ~/unix-utils/configs/agents-cli/scripts/quality_metrics/*.py` prints each limit beside its module.
+
+- [Instruction] **CRITICAL: Split a statement that chains 2+ array operations (filter/map/flatMap/reduce/groupBy), nests callbacks, or wraps an unfamiliar API into intermediate variables, each named for what it holds, not for the operation.**
+  - [Why] A chained one-liner hides what each step holds.
+  - [Example] Bad/good pair: `references/more-examples.md`, "Chained array operations and nested callbacks".
+
+### Comments
+
+- [Instruction] Cap a code comment at 4 sentences of prose, or convert it to a bullet list of one sentence each.
+  - [Why] A comment past a few sentences reads as prose to parse, not text to scan - the same problem bullets solve.
+
+- [Instruction] When a function needs a long or complex comment to explain itself, treat that as a signal to restructure it, not a documentation task.
+  - [Example] Clearer name, narrower params, or a pure return over a mutated accumulator.
+  - [Why] The comment compensates for the function's shape - fixing the shape removes the need for it, not polishing it.
+
+### Extraction: helpers, components, wrappers
+
+- [Instruction] When a render tree exceeds ~50 lines with multiple conditional branches, extract each branch into a self-naming sub-component (inline same-file is fine; any framework's templates).
+  - [Why] Flat anonymous markup forces parsing every branch; named sub-components let the top level read as an outline.
+
+- [Instruction] When extracting, preserve data-testids and behavior - you're moving the markup, not changing it.
+  - [Why] Altering behavior or testids during an extraction is a refactor disguised as a move - it breaks tests, erodes trust.
+
+- [Instruction] Extract a helper for 2-4 callsites only when extraction raises BOTH the readability and cognitive-load bars.
+  - [Why] One bar alone doesn't justify indirection; both must rise or inline wins - DRY cuts complexity, not a value itself.
+  - [Example] Readability bar: the helper's name communicates intent better than the inline form - a self-evident inline pattern gains only indirection.
+  - [Example] Cognitive-load bar: extraction shrinks the reader's working set - a 10-line helper hiding a 2-line pattern spreads it across two files.
+
+- [Instruction] A wrapper, including a test helper around the code under test, must add behavior (retry, logging, validation) or tame a counter-intuitive API, never just forward.
+  - [Why] Each counter-intuitive-API site is a future bug, so taming it pays off; wrapping `Date.now()` only adds indirection.
+  - [Example] Bad: `const getKitBimestre = (kit) => kit.bimestre;`, or a body that is one call to what it wraps. Good: `kit.bimestre` at the call site, and call the callee directly.
+
+- [Instruction] When unifying duplicated code, normalize outputs only when callers' existing contracts permit it - never add a parameter whose only job is to preserve a caller's existing wording or formatting.
+  - [Why] That parameter buys permanent branching for a difference no caller needs.
+  - [Example] Bad: `formatRateioViolation(sum, { prefix })`, whose body branches `const kit = options.prefix ? 'KIT' : 'Kit'`. Good: `formatRateioViolation(sum)`, one message for both callers.
+
+## Naming
+
+### Name by purpose, clearly
+
+- [Instruction] **CRITICAL: Name functions and variables by what the caller gets, in words a reader new to the change already knows, not how it works.**
+  - [Why] Implementation changes with refactors but the contract shouldn't - a mechanism-named function lies after a rewrite.
+
+- [Instruction] Reject a vague, overloaded verb (`resolve`, `handle`, `process`, `manage`) in a name - name the specific operation performed instead.
+  - [Why] A vague verb could mean any of several operations, forcing the reader to open the body to learn which one happens.
+
+- [Instruction] Rename when a name implies the wrong concept, even when it computes the right value.
+  - [Why] A reader trusts the name, not what it computes; a misleading name misdirects them even though the value is correct.
+
+- [Instruction] In identifiers, avoid numbered phases (`Phase-1`), abbreviated prefixes (`sa`/`sap`), and platform-colliding acronyms (`SAP` vs ERP).
+  - [Why] A reviewer skimming the diff in 18 months shouldn't have to recover spec context to decode `sa` or `Phase-2`.
+
+- [Instruction] Namespace a concept by the external system whose vocabulary it belongs to - in the file, class, and module name alike.
+  - [Why] Un-namespaced, the name implies every integrated system, so the reader can't tell which one's contract it obeys.
+  - [Example] `build-professor-lines.helper.ts` → `build-ebs-professor-lines.helper.ts`; "professor line" is Oracle EBS's term, not SAP B1's, Raizes' or SGE's.
+
+- [Instruction] Use locale-neutral names in shared code (`documentNumber` over `cnpj`) - reserve locale-specific forms for where the locale IS the contract (URL segments, validators, i18n'd end-user strings).
+  - [Why] A `cnpj` field locks shared code to one country's regulations; `documentNumber` survives expansion to others.
+
+- [Instruction] Don't mix languages in code identifiers - keep names in one language (default English), unless a country-specific term (`cnpj`, `notaFiscal`) turns obscure when translated.
+  - [Why] A half-native-half-English name reads awkwardly and splits the vocabulary, forcing readers to code-switch mid-line.
+
+- [Instruction] When a name only makes sense alongside a comment explaining a business rule, rename it instead of keeping the comment.
+  - [Why] A reader trusts the name over a comment, which can go stale or be skipped - a misleading name still misleads.
+  - [Example] Bad: `enum Scenario { A, B, C, D }` plus a comment mapping each letter to its rule. Good: members named after the rule, like `SCHOOL_MAIN_ADDRESS`.
+
+### Booleans, conditions & naming conventions
+
+- [Instruction] Prefix booleans with `is`/`has`/`should`/`can`.
+  - [Why] An affirmative prefix signals the value is a boolean and which way true points.
+
+- [Instruction] **CRITICAL: When a condition spans 3+ clauses or negates a quantifier over a collection, extract it into a named boolean used at the if site.**
+  - [Why] Such a condition hides intent behind stacked clauses or a flipped negation; a named boolean documents it.
+
+- [Instruction] Encode a collection's type in its name - plural for arrays, a `Set`/`Map` suffix for those.
+  - [Why] The convention is a free type system; drop it and the reader looks up the type at every use.
+
+## Architecture & layering
+
+### Layering & responsibilities
+
+- [Instruction] **CRITICAL: Code top-down - start at the controller/worker layer and pull a helper only once a caller needs it.**
+  - [Why] Helpers shaped by real demand match their callers; speculative ones built ahead of a caller don't.
+
+- [Instruction] **CRITICAL: One job per function, at one level of abstraction - classifying input, checking it and building the result are three jobs.**
+  - [Why] A function doing two jobs has two reasons to change (SRP) - editing it for one job risks breaking the other.
+
+- [Instruction] Make the controller the logging owner - avoid duplicate `info` across layers; helpers stay quiet (`debug` only, or `info` solely for what the controller can't see).
+  - [Why] One owner per log line keeps the output deduplicated and tells the reader which layer to trust for each fact.
+
+- [Instruction] Let a low-level client signal failures as typed errors and let the business-aware caller decide what each one means - never bake the business reaction into the client.
+  - [Why] The client sees the protocol, not the domain, so a policy chosen there binds every caller that will ever use it.
+  - [Example] Bad: a contract-lookup use case throwing a terminal "no contract for this ERP" error. Good: it returns `[]`, and the sync caller decides that empty means an error callback.
+  - [Example] One queue contract has the consumer send an error callback and acknowledge a business rejection. The consumer retries a dependency outage.
+
+- [Instruction] Never let shared code import from a feature-specific module; move the symbol both need into a shared location.
+  - [Why] Importing a feature from shared code ties every consumer to that feature's lifetime.
+  - [Example] Bad: a shared use case importing `ERP_TIMEOUT_ERROR` from the listing module's `errors/`. Good: generic codes live in a shared `errors/`, imported by both.
+
+- [Instruction] Builder/factory functions should only assemble data from explicit parameters. Business decisions (conditionals, calculations, transformations) belong at the use-case/caller level.
+  - [Why] Business decisions buried in builders hide the rules; pulling them out keeps logic visible and builders reusable.
+
+- [Instruction] Design one pipeline that produces correct output for all N spec cases, and redesign it for a new requirement instead of bolting on a branch.
+  - [Why] A 1:1 case translation couples control flow to spec - a spec change forces code change; each branch hides a bug.
+
+- [Instruction] When you work around another system's broken guarantee, say in the code that your data covers only what passed through you - it is not the source of truth.
+  - [Why] The workaround misses every record that never passed through you.
+  - [Example] "ERP must reject duplicates and doesn't; this table has only the agreements we created - ERP fix tracked separately."
+
+### Design & performance choices
+
+- [Instruction] **Information hiding** -- expose intent, hide implementation across code APIs, CLI interfaces, doc structures, and test helpers; clients depend only on the contract.
+  - [Why] Hiding internals lets you change them later without breaking callers; exposing them creates coupling kept forever.
+
+- [Instruction] **Keep backward compatibility unless told otherwise** -- changing shared code, APIs, schemas, or configs must not break existing callers without explicit approval.
+  - [Why] Shared code's blast radius is every consumer; a silent breaking change ships failures you can't see from the diff.
+
+- [Instruction] Never add a dependency as optional only so callers that don't use it keep compiling.
+  - [Why] Every use of an optional dependency must branch on "not configured", a mode the callers it protects never need.
+  - [Example] Bad: `routing?: Routing` plus `if (!this.routing) throw`, kept so a bare `super(logger)` compiles. Good: `deps: Deps` required, and that consumer implements its handler interface with its own check.
+
+- [Instruction] Drive optional behavior with an explicit flag the consumer sets, not a heuristic that infers intent from incidental state.
+  - [Why] An inferred trigger fires on a data coincidence the consumer never chose.
+
+- [Example] Bad: `hasReadableDetail: detail !== undefined` - inferred from whether a field happened to parse. Good: a `shouldPrintResponse` flag the caller sets deliberately.
+
+- [Instruction] Pass a single `ctx` object for cross-cutting values (request ID, user, trace) that logging and tracing need but business logic doesn't - not a new param at every layer.
+  - [Why] Without a context, cross-cutting values add a param at every layer.
+
+- [Instruction] Parallelize CPU-bound work with worker threads; use async only for I/O.
+  - [Why] Async on CPU-bound tasks blocks the event loop - concurrency in name only.
+
+- [Instruction] Simplest correct version first. Memoization/caching needs profiling proof OR a clear Big-O reason.
+  - [Why] An optimization untied to profile or Big-O adds complexity that may miss the hot path - no measured benefit.
+
+- [Instruction] When a filter/dedup/build-style pipeline is hard to follow in one combined pass, split it into named steps even at a performance cost, absent profiling proof the combined form is needed.
+  - [Why] A combined pass forces holding every stage in mind; named steps verify one at a time.
+  - [Example] Deduplicating by owner and local event ID collapses a replay for one owner and keeps both events when two owners use the same local ID.
+
+## Functions, purity & side effects
+
+- [Instruction] Don't mark a function `async` (or return a `Promise`) unless it performs genuine asynchronous work.
+  - [Why] Wrapping already-resolved or purely synchronous logic in `async` forces every caller to `await` for nothing.
+
+- [Example] `buildLines(payload)` became `async buildLines(payload): Promise<Line[]>` only to call an `async` mapper with nothing to await, and the async spread to every caller.
+
+- [Instruction] **CRITICAL: Prefer pure functions, especially for complex and business logic - concentrate unavoidable side effects in few places, like controllers.**
+  - [Why] Pure logic is reusable, tests without mocks, and survives every I/O swap (HTTP → queue → CLI).
+  - [Example] Controller: I/O, validation, logging. Use case: pure business logic, no I/O.
+
+- [Instruction] **Name a helper for what it returns, not its operation - a `get`-noun signals a new immutable; a verb like `append` signals mutation.**
+  - [Why] The name is the only clue whether a result is fresh or mutated.
+
+- [Instruction] Inject what's hard to mock - pass I/O collaborators as parameters.
+  - [Why] A passed-in collaborator lets a test swap in a fake; an imported singleton binds at load.
+
+- [Instruction] **Use named-param objects for any function with 2+ params.**
+  - [Why] Positional args lose meaning at call sites (`configure(3, 5000)` - what's 3?).
+
+- [Instruction] Never add a boolean flag parameter that switches a function's behavior - split it into two named functions, or pass a named option or enum for a real mode choice.
+  - [Why] A bare `true` at the call site says nothing, and the function hides two behaviors behind one name.
+  - [Example] Bad: `render(user, true)`. Good: `renderCompact(user)`.
+
+- [Instruction] **CRITICAL: In the signature, list the specific fields the function needs rather than passing whole config objects.**
+  - [Why] Fat-object params hide coupling - the signature stops documenting real dependencies.
+
+## Error handling & resilience
+
+- [Instruction] Always validate input at trust boundaries (user input, external APIs, queue payloads, a runtime-derived enum value); trust internals.
+  - [Why] Validating internals wastes effort; only the trust boundary takes untrusted data - the one place a check catches it.
+  - [Example] An export contract accepts recognized formats, defaults an omitted format to CSV, and rejects unknown values before passing a narrowed format to the exporter.
+
+- [Example] A runtime-derived enum value checked at the boundary, throwing a domain error on mismatch:
+```ts
+const SGE_SIGLAS_NIVEL: readonly string[] = Object.values(SgeSiglaNivel);
+
+function assertSgeSiglaNivel(value: string): asserts value is SgeSiglaNivel {
+  if (!SGE_SIGLAS_NIVEL.includes(value)) {
+    throw new SgeInvalidSiglaNivelError(value);
+  }
+}
+```
+
+- [Instruction] **CRITICAL: Fail loudly, not silently - errors propagate or get logged explicitly; when an internal invariant breaks, fail fast and never coerce, swallow, or default it away.**
+  - [Why] A crash stops the program at the bug; a swallowed error runs on, corrupting data downstream with no trail back.
+
+- [Instruction] Include the affected entity's identifying key (SKU, order id, user id) in the error message itself, not only in surrounding logs.
+  - [Why] Whoever triages reads the message first - a generic one forces hunting for which entity failed.
+  - [Example] A failed order update names the rejected `shippingZone` field and a safe order ID, and keeps the original validation error as its cause.
+
+- [Instruction] Phrase an error message as the rule that must hold, not as a judgment word about the violation.
+  - [Why] A judgment word makes the reader infer which rule broke; the rule stated outright hands it to them.
+  - [Example] Bad: "professor marca disagrees with student marca". Good: "professor and student lines must share one marca; got X and Y".
+
+- [Instruction] Make batch operations idempotent and resumable, so a crash mid-flight can safely re-run from where it stopped.
+  - [Why] Long batches eventually crash; without idempotent resumability you re-run the whole thing and risk duplicates.
+  - [Example] Recovery after an interrupted file replacement restores the original bytes. An empty file at the original path still loses the user data.
+
+- [Instruction] Retry a transient failure - a timeout, a rate limit, a dropped connection - at least once before escalating it.
+  - [Why] A transient failure often clears on its own, so escalating the first one reports a gap that does not exist.
+
+- [Instruction] On fatal failure, emit a best-effort report of what completed before aborting.
+  - [Why] A partial-progress report turns a crashed batch into a known state instead of a guess about what landed.
+  - [Example] A report keeps rows from readable sources, names each source it could not read, and lists successfully read sources with zero rows as empty.
+
+## Data handling
+
+- [Instruction] **Normalize data at the entry point - convert string dates and numbers-as-strings to proper types right after validation.**
+  - [Why] Defer normalization and you scatter `parseInt`/`new Date` across the codebase.
+  - [Example] A daily completions report uses completion time. A job starting before midnight and completing at midnight belongs to the new day when its start cutoff is inclusive.
+
+- [Instruction] Never recover a value by parsing a string the same codebase composed - carry the original value alongside the composed one instead.
+  - [Why] The parse re-derives what the code already held, and it breaks silently the moment the composition format changes.
+  - [Example] Bad: `parseBimestreFromBimester(bimester, anoVigencia)` slicing `${bimestre}${anoVigencia}` back apart. Good: pass `bimestre` through beside the composed field.
+
+- [Instruction] Before comparing a value with another, run both through the normalizer that produced the first one.
+  - [Why] Two normalizers drift on an edge character and turn the comparison into a false alarm.
+  - [Example] Bad: comparing `dOeste` (the mapper strips the apostrophe) with `d oeste` (the warn check's regex turns it into a space). Good: one shared normalizer applied to both sides.
+
+- [Instruction] **CRITICAL: Use an enum for a fixed set of related magic values, a named constant for a standalone one - repeated string literals count, even compiler-checked ones.**
+  - [Why] A `10`/`"KIT"` scattered across files is a coordination problem on change - a constant is grep-able, changed once.
+
+- [Instruction] Distinguish missing from intentional zero/empty - check null/undefined, not falsiness; a blank required string is missing.
+  - [Why] `if (count)` treats `0` and `undefined` identically - falsiness checks paper over the distinction and ship bugs.
+
+- [Instruction] When a return type separates absent (`undefined`/`null`) from empty, state in the type or its doc comment which real case each one means.
+
+  - [Why] A bare `string[] | undefined` reads as two spellings of "nothing", so callers collapse both with `?? []`.
+
+  - [Example] Bad: `findSchoolContractedBrands(): Promise<string[] | undefined>` alone. Good: its doc says `undefined` = no allowed account holds the CNPJ, `[]` = the account holds no brand.
+
+## Scripts
+
+Open `references/script-authoring.md` before you create, convert, rename, or add tests for a standalone script - it holds the language default, `.sh` conversion bar, naming lexicon and test layout.
+
+For harness script ownership and placement, see [skill-standards](../skill-standards/SKILL.md). Tests follow the owning script, including `scripts/tests/` inside a skill.
+
+### Scripts: human-friendly
+
+- [Instruction] Give every script a `--help` option.
+  - [Why] Users need the invocation forms and I/O contract at the command line.
+
+- [Instruction] Put the help text in a dedicated function as the string it prints directly.
+  - [Why] Help stops depending on source comments or docstrings that an editor can reformat.
+
+- [Instruction] Route help to stdout with exit 0, bad input to stderr with exit 1, unless the script's exit 1 reports a result - then bad input exits 2.
+  - [Why] Callers tell success from misuse by exit code, and must also tell "found something" from "could not look".
+
+  - [Example] grep and diff: 0 is clean, 1 is a match or difference, 2 is trouble.
+
+- [Example]
+```python
+#!/usr/bin/env python3
+import fileinput
+import json
+import sys
+
+
+def print_help():
+    print("""extract-field.py - Extract a field from JSON lines
+
+Usage:
+  extract-field.py <field> [file]
+  cat data.jsonl | extract-field.py .name
+
+stdin: JSON lines, when no file argument is given
+stdout: the extracted field value, one per line
+exit: 0 on success, 1 on bad input""")
+
+
+def main(args):
+    if args == ["--help"]:
+        print_help()
+        return 0
+    if len(args) not in (1, 2) or args[0].startswith("-"):
+        print("Expected a field and optional file. See --help.", file=sys.stderr)
+        return 1
+
+    field = args[0].removeprefix(".")
+    try:
+        with fileinput.input(files=args[1:] or ("-",), encoding="utf-8") as lines:
+            for line in lines:
+                print(json.dumps(json.loads(line)[field]))
+    except (KeyError, OSError, TypeError, ValueError) as error:
+        print(error, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
+```
+
+### Scripts: composition
+
+- [Instruction] Follow the Unix philosophy - make each script do one thing well and compose via stdin/stdout pipes.
+  - [Why] A small, pipeable tool composes into pipelines; a monolithic script becomes a private API nobody reuses.
+
+- [Instruction] Accept behavior as parameters rather than hardcoding it.
+  - [Why] Parameterized behavior lets the next caller reuse the script unchanged; hardcoded choices force a fork.

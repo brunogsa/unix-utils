@@ -1,0 +1,212 @@
+{
+  "description": "Codex hooks: tmux attention tint, SessionEnd releases title ownership (timeout 3 s, the Codex cap), nested-vendor ask, the session-start marker and workspace-policy warning, and the git, rm-recoverability, secret-read (the settings.json Read deny list, since a Codex deny-read profile cannot extend danger-full-access), dash, subagent-notes and TypeScript type-cast guards, and the subagent model guard on spawn_agent (it reads the agent pins through the renderer's Claude-to-OpenAI model map), each answering through hook_vendor_adapter. The tdd-green-coder commit-evidence gate runs on every Bash call, since Codex has no per-agent hooks, and skips any caller whose agent_type is not tdd-green-coder; it reads the stamps from the subagent's own rollout and never blocks on a crash of its wrapper. The same gate runs on every apply_patch, screening only for a write into the RED pin store, and blocks on a crash like the other apply_patch guards. The Codex agent re-render (render-codex-agents-on-edit-or-start.py) runs on every SessionStart and after an apply_patch that touches agents/*.md or codex/agents/*.toml, and never blocks: Codex reads agents only from the rendered TOML files. The Grep|Glob guard is not ported: Codex has no Grep or Glob tool. The first title and implement reminders use SessionStart additionalContext. PostCompact updates the title counter. Structured questions use PreToolUse and PostToolUse for tmux attention. The canary has no hook: the global instructions carry it, and Codex loads them as ~/.codex/AGENTS.md. Named gaps, with no Codex event: PostToolUseFailure (the Bash prose aftercheck on a failed command) and StopFailure (resume on an API error). The spec-reviewer and plan-reviewer round cap (check-review-round-cap.py) is a Codex gap too and is not registered: hook_vendor_adapter maps no spawn_agent calls or user turns from a rollout, so it has no rounds to count. On a compact or resume SessionStart, post-codex-session-state-reinject.py puts the session tasklist's open tasks and the session notes back in additionalContext, since Codex re-injects only AGENTS.md and the skill list after compaction. Loaded skill bodies stay a gap: the compaction skill-reload hook (post-skill-reload-reminder) reads Skill tool calls from a Claude transcript, which a Codex transcript never holds, so the reinjection only carries a fixed line telling the model to load tasklist for the tasklist rules.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/agents-cli/hooks/check-git-commands.py || exit 2"
+          },
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/agents-cli/hooks/check-production-terraform-apply.py || exit 2"
+          },
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/agents-cli/hooks/check-headless-agent-launch.py || exit 2"
+          },
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/agents-cli/hooks/check-shell-secret-paths.py || exit 2"
+          },
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/agents-cli/hooks/check-file-removal-recoverability.py || exit 2"
+          },
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/agents-cli/hooks/run-committed-hook.py ~/unix-utils/configs/agents-cli/hooks/check-tdd-green-coder-commit-evidence.py || true"
+          }
+        ]
+      },
+      {
+        "matcher": "apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/agents-cli/hooks/check-new-en-and-em-dashes.py || exit 2"
+          },
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/agents-cli/hooks/check-subagent-scratchpad-writes.py || exit 2"
+          },
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/agents-cli/hooks/check-new-typescript-casts.py || exit 2"
+          },
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/agents-cli/hooks/check-edited-mermaid-diagrams.py || exit 2"
+          },
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/agents-cli/hooks/run-committed-hook.py ~/unix-utils/configs/agents-cli/hooks/check-tdd-green-coder-commit-evidence.py || exit 2"
+          }
+        ]
+      },
+      {
+        "matcher": "^(collaboration)?spawn_agent$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/agents-cli/hooks/check-subagent-dispatch-policy.py || exit 2"
+          }
+        ]
+      },
+      {
+        "matcher": "^request_user_input$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/agents-cli/hooks/post-codex-tmux-attention-state.py"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "apply_patch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/agents-cli/hooks/render-codex-agents-on-edit-or-start.py"
+          },
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/agents-cli/hooks/check-edited-mermaid-diagrams.py",
+            "timeout": 55
+          }
+        ]
+      },
+      {
+        "matcher": "^request_user_input_async$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/agents-cli/hooks/post-codex-tmux-attention-state.py"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/agents-cli/hooks/post-nested-session-vendor-question.py"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/agents-cli/hooks/check-codex-session-policy.py"
+          }
+        ]
+      },
+      {
+        "matcher": "startup|clear|resume|fork",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/agents-cli/scripts/codex_scratchpad.py --session-start"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/agents-cli/hooks/render-codex-agents-on-edit-or-start.py"
+          }
+        ]
+      },
+      {
+        "matcher": "startup|clear|resume|fork",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/agents-cli/hooks/post-tmux-title-reminder.py --codex"
+          },
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/agents-cli/scripts/tmux-window-title.py --reset-counter"
+          }
+        ]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/agents-cli/hooks/post-implement-progress-reminder.py"
+          }
+        ]
+      },
+      {
+        "matcher": "compact|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/agents-cli/hooks/post-codex-session-state-reinject.py"
+          }
+        ]
+      }
+    ],
+    "PostCompact": [
+      {
+        "matcher": "^(manual|auto)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/agents-cli/hooks/render-codex-tmux-compaction-count.py"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/agents-cli/scripts/tmux-window-title.py --release-owner",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/agents-cli/hooks/post-codex-tmux-attention-state.py"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/unix-utils/configs/agents-cli/hooks/post-codex-tmux-attention-state.py"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -30,7 +30,7 @@ PYTEST_SHORT_SUMMARY_HEADER = " short test summary info "
 PYTEST_FAILED_ID_LINE = re.compile(r"^(FAILED|ERROR) (.+?)(?: - .*)?$", re.MULTILINE)
 PYTEST_ID_LABELS = {"FAILED": "failed", "ERROR": "error"}
 
-HEADROOM_GATE_RELATIVE_PATH = "configs/ai-docs/agents-cli/scripts/check-machine-headroom.py"
+HEADROOM_GATE_RELATIVE_PATH = "configs/agents-cli/scripts/check-machine-headroom.py"
 HEADROOM_WAIT_SECONDS = 300
 GATE_UNAVAILABLE_STATUS = 2
 

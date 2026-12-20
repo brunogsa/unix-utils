@@ -150,7 +150,7 @@ def pytest_cmdline_main(config):
         config.option.numprocesses = reserve_workers(count=count, budget=budget, locks=locks)
         return (yield)
 
-SHARED_SCRIPTS_DIR = Path(__file__).resolve().parent / "configs/ai-docs/agents-cli/scripts"
+SHARED_SCRIPTS_DIR = Path(__file__).resolve().parent / "configs/agents-cli/scripts"
 SHARED_TEST_SUPPORT_DIR = Path(__file__).resolve().parent / "tests/support"
 sys.path.insert(0, str(SHARED_TEST_SUPPORT_DIR))
 IGNORED_DIRECTORIES = pytest.StashKey[dict[Path, bool]]()
