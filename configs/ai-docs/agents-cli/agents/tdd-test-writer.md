@@ -7,7 +7,7 @@ effort: medium
 maxTurns: 128
 tools: Bash, Read, Edit, Write, Grep, Glob, Skill, Agent
 disallowedTools: Workflow
-allowedSubagents: Explore, custom-advisor
+allowedSubagents: Explore, custom-advisor, web-fetch
 skills:
   - test-driven-development
 ---
