@@ -69,7 +69,7 @@ def write(path, text):
 
 def track(repo, *paths):
     git(repo, "add", "--", *paths)
-    git(repo, "commit", "-q", "-m", "fixture")
+    git(repo, "-c", "maintenance.auto=false", "commit", "-q", "-m", "fixture")
 
 
 @pytest.fixture

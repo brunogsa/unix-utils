@@ -69,9 +69,9 @@ def commit_hooks(repo: Path, files: dict[str, str]) -> Path:
     hooks_dir.mkdir(parents=True)
     for name, source in files.items():
         (hooks_dir / name).write_text(source, encoding="utf-8")
-    git(repo, "init", "--quiet")
+    git(repo, "init", "--quiet", "--template=")
     git(repo, "add", "--all")
-    git(repo, "commit", "--quiet", "--no-verify", "--message", "add hooks")
+    git(repo, "-c", "maintenance.auto=false", "commit", "--quiet", "--no-verify", "--message", "add hooks")
     return hooks_dir
 
 
@@ -84,9 +84,9 @@ def commit_hook_with_tracked_shared_helper(repo: Path, helper_path: Path) -> Pat
     helper_link.parent.mkdir(parents=True)
     (hooks_dir / HOOK_NAME).write_text(hook_source(helper_path), encoding="utf-8")
     helper_link.symlink_to(os.path.relpath(shared_helper, helper_link.parent))
-    git(repo, "init", "--quiet")
+    git(repo, "init", "--quiet", "--template=")
     git(repo, "add", "--all")
-    git(repo, "commit", "--quiet", "--no-verify", "--message", "add hooks")
+    git(repo, "-c", "maintenance.auto=false", "commit", "--quiet", "--no-verify", "--message", "add hooks")
     return hooks_dir
 
 
