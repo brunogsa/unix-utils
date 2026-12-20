@@ -239,12 +239,13 @@ def test_should_accept_criteria_under_all_three_groups(grouped_document):
     assert (result.returncode, result.stdout) == (0, "")
 
 
-@pytest.mark.parametrize("empty_group", ["happy", "failure", "corner", "both inventories"])
+@pytest.mark.parametrize("empty_group", ["happy", "failure", "corner", "corner before divider", "both inventories"])
 def test_should_accept_literal_none_in_an_empty_group(grouped_document, empty_group):
     empty = {
         "happy": {"happy": "### Happy Path\n\nNone\n\n"},
         "failure": {"failure_part": "### Failure Scenarios\n\nNone\n\n"},
         "corner": {"corner_part": "### Corner Cases\n\nNone\n\n"},
+        "corner before divider": {"corner_part": "### Corner Cases\n\nNone\n\n---\n\n"},
         "both inventories": {
             "failure_part": "### Failure Scenarios\n\nNone\n\n",
             "corner_part": "### Corner Cases\n\nNone\n\n",
