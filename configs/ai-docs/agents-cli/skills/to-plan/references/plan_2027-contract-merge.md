@@ -45,33 +45,19 @@ Prod check after deploy: no
 
 - **B2C agreement** combines the Venda (SALES), the Remessa (SHIPMENT), and an optional Bonificado (BONUS) for a business-to-consumer school.
 
-- **Base merge use case** is `BaseProtheusMergedAgreementUseCase`. It runs the shared pipeline to validate, classify and merge mapped contracts.
-
 - **BKO** is the Backoffice application that reads school agreements for administrative operations.
-
-- **`ContractInput`** is the common contract shape that each brand implementation produces from its ERP data.
-
-- **DLQ** is the dead-letter queue where messages wait for investigation after technical read failures exhaust their retries.
 
 - **Integrator** is the service that reads school agreements from the brands' contract systems and publishes changes to downstream systems.
 
-- **`MergedSalesAgreement`** is the pipeline's agreement output with kit-level and standalone SKUs.
-
 - **Protheus** is the enterprise resource planning system for ALFA, BETA and GAMA. GAMA exposes its Protheus contracts through the hub.
 
-- **Replay** resends agreement upserts.
-
-- **`SalesAgreementRejectedError`** signals a merge-rule violation. It can produce HTTP 422, a listing error or an error callback. On v2 SKU routes, a SKU-level violation affects only its SKU.
-
-- **Shadow test** compares the original and merged agreement results.
-
 - **SKU** means stock-keeping unit and identifies a kit, a child item or a standalone item.
-
-- **Task and pull request dependencies** use `TN` for task N and `PRN` for pull request N. An arrow runs from a prerequisite to the item that needs it.
 
 - **v1 algorithm** reads contracts using the original implementation.
 
 - **v2 algorithm** merges contracts for year 2027 or later when the request supplies `contractMerge2=true` or the brand is enabled. Algorithm versions are independent of HTTP route versions.
+
+See the [Extended Glossary](#extended-glossary) for additional definitions.
 
 ---
 ## AS-IS
@@ -1618,9 +1604,27 @@ None.
 ---
 # Appendix
 
+## Extended Glossary
+
+- **Base merge use case** is `BaseProtheusMergedAgreementUseCase`. It checks and merges the contracts from each brand.
+
+- **`ContractInput`** is the common contract shape that each brand implementation produces from its ERP data.
+
+- **DLQ** is the dead-letter queue where messages wait for investigation after technical read failures exhaust their retries.
+
+- **`MergedSalesAgreement`** is the merged agreement with kit-level and standalone SKUs.
+
+- **Replay** resends agreement upserts.
+
+- **`SalesAgreementRejectedError`** signals a merge-rule violation. It can produce HTTP 422, a listing error or an error callback. On v2 SKU routes, a SKU-level violation affects only its SKU.
+
+- **Shadow test** compares the original and merged agreement results.
+
 ## Task Breakdown
 
 [Task dependency overview and phase diagrams](contract-merge-dependency-diagrams.md#task-dependencies)
+
+Dependency diagrams use `TN` for task N and `PRN` for pull request N. An arrow runs from a prerequisite to the item that needs it.
 
 ### 1. [Done] OpenAPI contract and contract tests (contractMerge2 param; cache key; 422 on /skus; wording)
 

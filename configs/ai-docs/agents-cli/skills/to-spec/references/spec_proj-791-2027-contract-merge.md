@@ -45,21 +45,21 @@ Prod check after deploy: no
 
 <!-- Limit: at most 8 bullets, each at most 4 sentences, with no sub-bullets. -->
 
-- **Venda, Remessa and Bonificado** are the SALES, SHIPMENT and BONUS contracts of one B2C school and year. The Remessa lists what ships, and the Bonificado lists courtesy items.
+- **Bonified** means delivered free of charge. A SKU has `isBonification=true` only when all its units are free.
 
 - **Contract set** groups one Venda, one Remessa and an optional Bonificado by CNPJ (the school's registration number), year and business model. A B2B Venda never joins a set.
-
-- **v1 and v2 algorithm** name today's agreement logic and the new merge. The v2 algorithm runs from contract year 2027 when the request sends `contractMerge2=true` or the brand is enabled.
-
-- **Bonified** means delivered free of charge. A SKU has `isBonification=true` only when all of its units are bonified.
-
-- **Supplementary items** are learning boosters marked by Protheus `isSupplementary`. The supplementary flag decides whether the merge infers that value from placement or validates placement against it.
 
 - **Registration error** means the contract data breaks a business rule, so the whole agreement is rejected with an `AGREEMENT_*` code. It is a business error: an error callback, no DLQ.
 
 - **Shadow test** reads every 2027 agreement of ALFA, BETA and GAMA schools with and without `contractMerge2` and reports the difference. A clean report is the gate to enable a brand.
 
 - **SKU** means stock-keeping unit and identifies an item or a kit. The merge compares SKUs on contract codes, before any kit is unpacked.
+
+- **Supplementary items** are learning boosters marked by Protheus `isSupplementary`. The supplementary flag decides whether the merge infers that value from placement or validates placement against it.
+
+- **v1 and v2 algorithm** name the original agreement logic and the new merge. The v2 algorithm runs from contract year 2027 when the request sends `contractMerge2=true` or the brand is enabled.
+
+- **Venda, Remessa and Bonificado** are the SALES, SHIPMENT and BONUS contracts of one B2C school and year. The Remessa lists what ships, and the Bonificado lists courtesy items.
 
 ## Evidence and working notes (not exhaustive)
 
