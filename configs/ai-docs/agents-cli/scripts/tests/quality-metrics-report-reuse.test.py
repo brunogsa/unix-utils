@@ -2,6 +2,9 @@ import json
 import shutil
 import sys
 import time
+from contextlib import redirect_stdout
+from functools import cache
+from io import StringIO
 from pathlib import Path
 
 import pytest
@@ -32,8 +35,7 @@ def private_json(path, data):
     return path
 
 
-@pytest.fixture
-def cli(tmp_path, monkeypatch, capsys):
+def make_review(tmp_path):
     repo, base = make_changed_repo(
         tmp_path, {
             "cart.py": "def total(a, b):\n    return a + b\n",
@@ -45,6 +47,11 @@ def cli(tmp_path, monkeypatch, capsys):
     )
     declaration = tmp_path / "quality-metrics.yaml"
     declaration.write_text(DECLARATION)
+    return repo, base, declaration
+
+
+def make_cli(review, monkeypatch):
+    repo, base, declaration = review
     script = load_measure_script()
     actual_measure = script.measure_files
     calls = []
@@ -66,14 +73,76 @@ def cli(tmp_path, monkeypatch, capsys):
     arguments = ["--diff", f"{base}...HEAD", "--declaration", str(declaration)]
 
     def run(*extra):
-        try:
-            code = script.main([*arguments, *map(str, extra)])
-        except SystemExit as error:
-            code = error.code
-        output = capsys.readouterr()
-        return code, json.loads(output.out) if output.out else None
+        output = StringIO()
+        with redirect_stdout(output):
+            try:
+                code = script.main([*arguments, *map(str, extra)])
+            except SystemExit as error:
+                code = error.code
+        return code, json.loads(output.getvalue()) if output.getvalue() else None
 
     return run, calls, repo, base, declaration, measurement_times, mutation_calls
+
+
+@pytest.fixture
+def cli(tmp_path, monkeypatch):
+    return make_cli(make_review(tmp_path), monkeypatch)
+
+
+@pytest.fixture(scope="module")
+def shared_review(tmp_path_factory):
+    return make_review(tmp_path_factory.mktemp("report-review"))
+
+
+@pytest.fixture
+def shared_cli(shared_review, monkeypatch):
+    return make_cli(shared_review, monkeypatch)
+
+
+def gate_decision_data(repo, base, risk):
+    return {
+        "base": base, "head": head_of(repo), "trusted": True,
+        "risk": risk, "assessment": "confirmed",
+        "checkout": str(repo.resolve()), "scope": "full",
+    }
+
+
+def mutation_ranking_data(repo, base):
+    return {
+        "base": base, "head": head_of(repo), "files": [
+            {"file": "cart.py", "reason": "calculates the customer total"},
+            {"file": "stock.py", "reason": "updates warehouse inventory"},
+        ],
+    }
+
+
+@pytest.fixture(scope="module")
+def baseline_reports(shared_review, tmp_path_factory):
+    repo, base, _ = shared_review
+
+    @cache
+    def measure(risk=None):
+        directory = tmp_path_factory.mktemp("baseline-report")
+        arguments = []
+        if risk is not None:
+            decision = private_json(directory / "decision.json", gate_decision_data(repo, base, risk))
+            arguments = ["--mutation", "--gate-decision", decision]
+        if risk == "Medium":
+            ranking = private_json(directory / "ranking.json", mutation_ranking_data(repo, base))
+            arguments.extend(["--mutation-ranking", ranking, "--mutation-budget", "120"])
+        with pytest.MonkeyPatch.context() as monkeypatch:
+            run, calls, *_, mutation_calls = make_cli(shared_review, monkeypatch)
+            code, original = run(*arguments)
+        assert code == 0
+        assert calls == ["measurement"]
+        if risk == "Medium":
+            assert len(mutation_calls) == 1
+        return json.dumps(original)
+
+    def report_for(risk=None):
+        return json.loads(measure(risk))
+
+    return report_for
 
 
 def test_should_return_a_matching_private_report_without_repeating_measurements(cli, tmp_path):
@@ -111,12 +180,18 @@ def test_should_repeat_measurements_when_the_review_inputs_change(cli, tmp_path,
 
 
 @pytest.mark.parametrize("invalid", ["missing", "malformed", "missing-inputs", "repo", "public", "symlink"])
-def test_should_measure_fresh_instead_of_using_an_unusable_saved_report(cli, tmp_path, invalid):
-    run, calls, repo, *_ = cli
-    original_code, original = run()
-    assert original_code == 0
+def test_should_measure_fresh_instead_of_using_an_unusable_saved_report(request, tmp_path, invalid):
+    if invalid == "repo":
+        run, calls, repo, *_ = request.getfixturevalue("cli")
+        original_code, original = run()
+        assert original_code == 0
+        assert calls == ["measurement"]
+        calls.clear()
+    else:
+        run, calls, repo, *_ = request.getfixturevalue("shared_cli")
+        original = request.getfixturevalue("baseline_reports")()
     valid = private_json(tmp_path / "valid-report.json", original)
-    assert run("--reuse-report", valid) == (original_code, original)
+    assert run("--reuse-report", valid) == (0, original)
     saved = tmp_path / "report.json"
     if invalid == "malformed":
         saved.write_text("{not valid json")
@@ -132,9 +207,9 @@ def test_should_measure_fresh_instead_of_using_an_unusable_saved_report(cli, tmp
 
     code, refreshed = run("--reuse-report", saved)
 
-    assert code == original_code
+    assert code == 0
     assert refreshed["report_inputs"] == original["report_inputs"]
-    assert calls == ["measurement", "measurement"]
+    assert calls == ["measurement"]
 
 
 def test_should_revalidate_the_gate_decision_even_when_a_report_exists(cli, tmp_path):
@@ -164,18 +239,13 @@ def test_should_revalidate_the_gate_decision_even_when_a_report_exists(cli, tmp_
     ("scope", "source-only"),
 ])
 def test_should_refuse_gate_decisions_with_missing_or_mismatched_review_context_before_reuse_or_measurement(
-    cli, tmp_path, field, replacement,
+    shared_cli, baseline_reports, tmp_path, field, replacement,
 ):
-    run, calls, repo, base, *_ = cli
-    decision_data = {
-        "base": base, "head": head_of(repo), "trusted": True,
-        "risk": "Low", "assessment": "confirmed",
-        "checkout": str(repo.resolve()), "scope": "full",
-    }
+    run, calls, repo, base, *_ = shared_cli
+    decision_data = gate_decision_data(repo, base, "Low")
     decision = private_json(tmp_path / "decision.json", decision_data)
     arguments = ["--mutation", "--gate-decision", decision]
-    code, original = run(*arguments)
-    assert code == 0
+    original = baseline_reports("Low")
     saved = private_json(tmp_path / "report.json", original)
     assert run(*arguments, "--reuse-report", saved) == (0, original)
     if replacement is None:
@@ -186,7 +256,7 @@ def test_should_refuse_gate_decisions_with_missing_or_mismatched_review_context_
 
     assert run(*arguments, "--reuse-report", saved) == (2, None)
     assert run(*arguments) == (2, None)
-    assert calls == ["measurement"]
+    assert calls == []
 
 
 def test_should_measure_fresh_when_another_checkout_has_the_same_reviewed_commits(cli, tmp_path, monkeypatch):
@@ -208,24 +278,14 @@ def test_should_measure_fresh_when_another_checkout_has_the_same_reviewed_commit
 
 
 @pytest.mark.parametrize("change", ["risk", "trust", "ranking-order", "ranking-reason", "budget"])
-def test_should_measure_fresh_when_the_mutation_gate_inputs_change(cli, tmp_path, change):
-    run, calls, repo, base, _, measurement_times, mutation_calls = cli
-    decision_data = {
-        "base": base, "head": head_of(repo), "trusted": True,
-        "risk": "Medium", "assessment": "confirmed",
-        "checkout": str(repo.resolve()), "scope": "full",
-    }
-    ranking_data = {
-        "base": base, "head": head_of(repo), "files": [
-            {"file": "cart.py", "reason": "calculates the customer total"},
-            {"file": "stock.py", "reason": "updates warehouse inventory"},
-        ],
-    }
+def test_should_measure_fresh_when_the_mutation_gate_inputs_change(shared_cli, baseline_reports, tmp_path, change):
+    run, calls, repo, base, _, measurement_times, mutation_calls = shared_cli
+    decision_data = gate_decision_data(repo, base, "Medium")
+    ranking_data = mutation_ranking_data(repo, base)
     decision = private_json(tmp_path / "decision.json", decision_data)
     ranking = private_json(tmp_path / "ranking.json", ranking_data)
     arguments = ["--mutation", "--gate-decision", decision, "--mutation-ranking", ranking]
-    code, original = run(*arguments, "--mutation-budget", "120")
-    assert code == 0
+    original = baseline_reports("Medium")
     saved = private_json(tmp_path / "report.json", original)
     budget = "120"
     assert run(*arguments, "--mutation-budget", budget, "--reuse-report", saved) == (0, original)
@@ -246,9 +306,9 @@ def test_should_measure_fresh_when_the_mutation_gate_inputs_change(cli, tmp_path
 
     assert code == 0
     assert refreshed["report_inputs"] != original["report_inputs"]
-    assert calls == ["measurement", "measurement"]
+    assert calls == ["measurement"]
     if change != "trust":
-        assert len(mutation_calls) == 2
+        assert len(mutation_calls) == 1
         assert mutation_calls[-1][1] <= measurement_times[-1] + float(budget)
 
 
