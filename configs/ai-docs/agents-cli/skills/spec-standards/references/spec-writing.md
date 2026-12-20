@@ -30,7 +30,7 @@ When a section is over its cap, rank its items by usefulness to the reader, most
 
 ## Reading order and prose
 
-Write the spec top-down, the way a human technical writer would: Executive Summary, then scope (Background, Goals), then behavior (User Stories, requirements), then the Testable Acceptance Criteria.
+Follow the template's reading order: Executive Summary, Glossary, scope (Background, Goals), Context Diagram, behavior (User Stories, requirements), then Testable Acceptance Criteria. Apply the explanatory section limits in `doc-sections-standards` throughout.
 
 - Keep every paragraph to 5 lines or fewer. Write a list of three or more items as bullets, and same-shape items as a table.
 
