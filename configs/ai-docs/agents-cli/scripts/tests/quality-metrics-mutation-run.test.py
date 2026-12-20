@@ -480,13 +480,34 @@ class RankingInput(NamedTuple):
     overrides: dict | None = None
 
 
+class CheckoutInput(NamedTuple):
+    alias_name: str | None = None
+    empty: bool = False
+
+
+def write_decision(decision_path, decision_document, decision, repo):
+    for field in decision.missing_fields:
+        del decision_document[field]
+    decision_path.write_text(json.dumps(decision_document))
+    decision_path.chmod(0o600)
+    if decision.location == "public":
+        decision_path.chmod(0o644)
+    elif decision.location == "checkout":
+        decision_path = decision_path.rename(repo / "decision.json")
+    elif decision.location == "symlink":
+        link = decision_path.with_name("decision-link.json")
+        link.symlink_to(decision_path)
+        decision_path = link
+    return decision_path
+
+
 @pytest.fixture
 def source_only_mutation_run(tmp_path, monkeypatch, capsys, measure_cli):
     """Runs the measuring CLI with `arguments` on a committed
     change to cart.py, with a recording mutmut stand-in; returns
     the exit code, the stand-in and the JSON report, or None
     when the run printed none."""
-    def run(*arguments, alias_name=None, empty=False, decision=DecisionInput(), ranking=RankingInput(),
+    def run(*arguments, checkout=CheckoutInput(), decision=DecisionInput(), ranking=RankingInput(),
             forecast_calls=None):
         measure = RecordingMeasure()
         files = {"cart.py": CART_MODULE}
@@ -500,10 +521,10 @@ def source_only_mutation_run(tmp_path, monkeypatch, capsys, measure_cli):
                 return MutationEstimate(test_seconds=120, mutants=5, mutant_source="test forecast")
 
             monkeypatch.setattr(mutation_python, "estimate_python_file", estimate)
-        links = ((alias_name, "cart.py"),) if alias_name is not None else ()
+        links = ((checkout.alias_name, "cart.py"),) if checkout.alias_name is not None else ()
         repo, base = make_changed_repo(
             tmp_path, files,
-            {"README.md": "Cart totals\n"} if empty else
+            {"README.md": "Cart totals\n"} if checkout.empty else
             {"cart.py": CART_MODULE + "\n\ndef count(items):\n    return len(items)\n"},
             "add count", links=links,
         )
@@ -511,24 +532,12 @@ def source_only_mutation_run(tmp_path, monkeypatch, capsys, measure_cli):
         declaration = tmp_path / "quality-metrics.yaml"
         declaration.write_text(PYTHON_MUTATION_DECLARATION)
         head = head_of(repo)
-        decision_path = tmp_path / "decision.json"
         decision_document = {
             "base": base, "head": head, "trusted": True, "risk": "Medium",
             "checkout": str(repo.resolve()), "scope": "source-only" if "--source-only" in arguments else "full",
             "assessment": "confirmed", **(decision.overrides or {}),
         }
-        for field in decision.missing_fields:
-            del decision_document[field]
-        decision_path.write_text(json.dumps(decision_document))
-        decision_path.chmod(0o600)
-        if decision.location == "public":
-            decision_path.chmod(0o644)
-        elif decision.location == "checkout":
-            decision_path = decision_path.rename(repo / "decision.json")
-        elif decision.location == "symlink":
-            link = tmp_path / "decision-link.json"
-            link.symlink_to(decision_path)
-            decision_path = link
+        decision_path = write_decision(tmp_path / "decision.json", decision_document, decision, repo)
         ranking_path = tmp_path / "ranking.json"
         ranking_path.write_text(json.dumps({
             "base": base, "head": head,
@@ -550,6 +559,20 @@ def source_only_mutation_run(tmp_path, monkeypatch, capsys, measure_cli):
         return code, measure, json.loads(captured.out) if captured.out.strip() else None
 
     return run
+
+
+@pytest.fixture
+def saved_report_lookup(tmp_path, monkeypatch, measure_cli):
+    lookup_calls = []
+    saved_report = tmp_path / "saved-report.json"
+    saved_report.write_text("{}")
+    saved_report.chmod(0o600)
+
+    def lookup(*arguments):
+        lookup_calls.append(arguments)
+
+    monkeypatch.setattr(measure_cli, "matching_report", lookup)
+    return saved_report, lookup_calls
 
 
 class TestMutationOnTheCommandLine:
@@ -576,7 +599,9 @@ class TestMutationOnTheCommandLine:
                 for entry in report["mutation_estimates"]] == [("cart.py", 600, False)]
 
     def test_mutates_changed_source_lines_without_mutating_added_symbolic_links(self, source_only_mutation_run):
-        code, measure, _ = source_only_mutation_run("--source-only", "--mutation", alias_name="cart_alias.py")
+        code, measure, _ = source_only_mutation_run(
+            "--source-only", "--mutation", checkout=CheckoutInput(alias_name="cart_alias.py"),
+        )
 
         assert code == 0
         assert measure.changed == {"cart.py": [(3, 6)]}
@@ -645,17 +670,10 @@ class TestMutationOnTheCommandLine:
 
     @pytest.mark.parametrize("assessment", ["failed", "timed-out"])
     def test_rejects_unconfirmed_high_risk_before_report_lookup_or_forecast(
-        self, source_only_mutation_run, measure_cli, monkeypatch, tmp_path, assessment,
+        self, source_only_mutation_run, saved_report_lookup, assessment,
     ):
-        lookup_calls, forecast_calls = [], []
-        saved_report = tmp_path / "saved-report.json"
-        saved_report.write_text("{}")
-        saved_report.chmod(0o600)
-
-        def lookup(*arguments):
-            lookup_calls.append(arguments)
-
-        monkeypatch.setattr(measure_cli, "matching_report", lookup)
+        saved_report, lookup_calls = saved_report_lookup
+        forecast_calls = []
 
         code, measure, report = source_only_mutation_run(
             "--source-only", "--mutation", "--reuse-report", str(saved_report),
@@ -678,7 +696,7 @@ class TestMutationOnTheCommandLine:
 
     def test_lists_exact_changed_mutation_candidates_without_running_tools(self, source_only_mutation_run):
         code, measure, report = source_only_mutation_run(
-            "--mutation-candidates", alias_name="cart_alias.py",
+            "--mutation-candidates", checkout=CheckoutInput(alias_name="cart_alias.py"),
             decision=DecisionInput(enabled=False), ranking=RankingInput(enabled=False),
         )
 
@@ -688,7 +706,7 @@ class TestMutationOnTheCommandLine:
 
     def test_empty_eligible_changes_require_no_ranking(self, source_only_mutation_run):
         code, measure, report = source_only_mutation_run(
-            "--source-only", "--mutation", empty=True, ranking=RankingInput(enabled=False),
+            "--source-only", "--mutation", checkout=CheckoutInput(empty=True), ranking=RankingInput(enabled=False),
         )
 
         assert (code, measure.options) == (0, None)
