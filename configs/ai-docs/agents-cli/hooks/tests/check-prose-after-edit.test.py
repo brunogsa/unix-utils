@@ -208,7 +208,7 @@ def in_process_box(tmp_path, private_home):
 @pytest.fixture(scope="module")
 def report_box(tmp_path_factory):
     home = Path(tempfile.mkdtemp(dir=Path.home(), prefix=".prose-hook-test-")).resolve()
-    yield Box(tmp_path_factory.mktemp("reports"), home)
+    yield Box(tmp_path_factory.mktemp("reports"), home, runner=run_hook_in_process)
     shutil.rmtree(home, ignore_errors=True)
 
 
@@ -250,10 +250,10 @@ def private_tmp():
 
 
 class TestWriteReports:
-    def test_should_stay_silent_on_a_clean_markdown_write(self, box):
-        repo = box.repo()
+    def test_should_stay_silent_on_a_clean_markdown_write(self, in_process_box):
+        repo = in_process_box.repo()
         write(repo / "clean.md", "Small clean paragraph.\n\nAnother small one.\n")
-        assert box.write(repo / "clean.md") == (0, "")
+        assert in_process_box.write(repo / "clean.md") == (0, "")
 
     def test_should_report_a_wall_of_text_markdown_write(self, box):
         repo = box.repo()
@@ -271,10 +271,10 @@ class TestWriteReports:
         assert ran.code == 2
         assert "NOTES.MD" in ran.out
 
-    def test_should_skip_a_wall_of_text_in_a_file_named_tasklist_md(self, box):
-        repo = box.repo()
+    def test_should_skip_a_wall_of_text_in_a_file_named_tasklist_md(self, in_process_box):
+        repo = in_process_box.repo()
         write_walls(repo / "tasklist.md")
-        assert box.write(repo / "tasklist.md") == (0, "")
+        assert in_process_box.write(repo / "tasklist.md") == (0, "")
 
     def test_should_still_report_a_wall_of_text_in_a_file_that_only_ends_in_tasklist_md(self, in_process_box):
         repo = in_process_box.repo()
@@ -304,26 +304,26 @@ class TestWriteReports:
         assert has_row(ran.out, "L1")
         assert "tools/doc-format/check-density.py" not in ran.out
 
-    def test_should_stay_silent_on_a_shell_write_with_an_over_width_comment(self, box):
-        repo = box.repo()
+    def test_should_stay_silent_on_a_shell_write_with_an_over_width_comment(self, in_process_box):
+        repo = in_process_box.repo()
         write(repo / "wide.sh", f"#!/bin/bash\n# {'word ' * 30}\necho hi\n")
-        assert box.write(repo / "wide.sh") == (0, "")
+        assert in_process_box.write(repo / "wide.sh") == (0, "")
 
-    def test_should_stay_silent_on_a_python_edit_that_adds_an_over_width_comment(self, box):
-        repo = box.repo()
+    def test_should_stay_silent_on_a_python_edit_that_adds_an_over_width_comment(self, in_process_box):
+        repo = in_process_box.repo()
         long_comment = f"# {'word ' * 30}"
         write(repo / "wide.py", f"{long_comment}\nx = 1\n")
-        assert box.edit(repo / "wide.py", "# short", long_comment) == (0, "")
+        assert in_process_box.edit(repo / "wide.py", "# short", long_comment) == (0, "")
 
-    def test_should_stay_silent_on_an_unknown_extension(self, box):
-        repo = box.repo()
+    def test_should_stay_silent_on_an_unknown_extension(self, in_process_box):
+        repo = in_process_box.repo()
         write(repo / "data.json", '{"a": 1}')
-        assert box.write(repo / "data.json") == (0, "")
+        assert in_process_box.write(repo / "data.json") == (0, "")
 
-    def test_should_report_a_markdown_wall_of_text_outside_a_git_repo(self, box):
-        plain = box.plain_dir()
+    def test_should_report_a_markdown_wall_of_text_outside_a_git_repo(self, in_process_box):
+        plain = in_process_box.plain_dir()
         write(plain / "wall.md", f"{WALL}\n")
-        ran = box.write(plain / "wall.md")
+        ran = in_process_box.write(plain / "wall.md")
         assert ran.code == 2
         assert "prose-format: wall.md" in ran.out
         assert has_row(ran.out, "L1")
@@ -356,10 +356,10 @@ class TestWriteReports:
 class TestEditScope:
     CLEAN_TAIL = "Old tail.\n\nA fresh short clean line."
 
-    def test_should_not_report_pre_existing_violations_in_an_untracked_file_after_a_clean_edit(self, box):
-        repo = box.repo()
+    def test_should_not_report_pre_existing_violations_in_an_untracked_file_after_a_clean_edit(self, in_process_box):
+        repo = in_process_box.repo()
         write_notes_with_three_long_lines(repo / "notes.md", self.CLEAN_TAIL)
-        assert box.edit(repo / "notes.md", "Old tail.", self.CLEAN_TAIL) == (0, "")
+        assert in_process_box.edit(repo / "notes.md", "Old tail.", self.CLEAN_TAIL) == (0, "")
 
     def test_should_not_report_pre_existing_violations_in_a_staged_new_file_after_a_clean_edit(self, in_process_box):
         repo = in_process_box.repo()
@@ -561,21 +561,21 @@ class TestPrintedCommands:
         ran = run_printed_command(command)
         assert (ran.returncode, ran.stdout.startswith("== "), ran.stderr) == (1, True, "")
 
-    def test_should_run_correctly_when_the_path_has_a_space(self, box):
-        repo = box.repo()
+    def test_should_run_correctly_when_the_path_has_a_space(self, in_process_box):
+        repo = in_process_box.repo()
         write_walls(repo / "probe dir" / "wall.md", 15)
-        ran = box.write(repo / "probe dir" / "wall.md")
+        ran = in_process_box.write(repo / "probe dir" / "wall.md")
         assert ran.code == 2
         command = pointer_line(ran.out)
         assert command is not None
         ran = run_printed_command(command)
         assert (ran.returncode, ran.stdout.startswith("== "), ran.stderr) == (1, True, "")
 
-    def test_should_produce_an_inert_command_for_a_shell_metacharacter_path(self, box):
-        repo = box.repo()
+    def test_should_produce_an_inert_command_for_a_shell_metacharacter_path(self, in_process_box):
+        repo = in_process_box.repo()
         injected_name = "wall; touch PWNED-marker.md #.md"
         write_walls(repo / injected_name, 15)
-        ran = box.write(repo / injected_name)
+        ran = in_process_box.write(repo / injected_name)
         assert ran.code == 2
         command = pointer_line(ran.out)
         assert command is not None
@@ -583,14 +583,14 @@ class TestPrintedCommands:
         assert (ran.returncode, ran.stdout.startswith("== "), ran.stderr) == (1, True, "")
         assert not (repo / "PWNED-marker.md").exists()
 
-    def test_should_treat_a_leading_dash_filename_as_a_path_not_a_flag(self, box):
+    def test_should_treat_a_leading_dash_filename_as_a_path_not_a_flag(self, in_process_box):
         # The leading-dash risk is real only when file_path
         # starts with "-": a relative path with no directory
         # part, run from its own directory.
-        repo = box.repo()
+        repo = in_process_box.repo()
         write_walls(repo / "-danger.md", 15)
         before = (repo / "-danger.md").read_text(encoding="utf-8")
-        ran = box.write("-danger.md", cwd=repo)
+        ran = in_process_box.write("-danger.md", cwd=repo)
         assert ran.code == 2
         command = pointer_line(ran.out)
         assert command is not None
@@ -600,21 +600,21 @@ class TestPrintedCommands:
 
 
 class TestFailOpen:
-    def test_should_fail_open_on_a_missing_file(self, box):
-        assert box.write(box.tmpdir / "does-not-exist-xyz.md") == (0, "")
+    def test_should_fail_open_on_a_missing_file(self, in_process_box):
+        assert in_process_box.write(in_process_box.tmpdir / "does-not-exist-xyz.md") == (0, "")
 
-    def test_should_fail_open_on_a_non_write_edit_payload(self, box):
-        repo = box.repo()
+    def test_should_fail_open_on_a_non_write_edit_payload(self, in_process_box):
+        repo = in_process_box.repo()
         write(repo / "clean.md", "Small clean paragraph.\n")
-        assert box.run("Read", {"file_path": str(repo / "clean.md")}) == (0, "")
+        assert in_process_box.run("Read", {"file_path": str(repo / "clean.md")}) == (0, "")
 
-    def test_should_stay_silent_on_a_bash_payload_even_when_the_work_tree_holds_a_fresh_wall_of_text(self, box):
+    def test_should_stay_silent_on_a_bash_payload_even_when_the_work_tree_holds_a_fresh_wall_of_text(self, in_process_box):
         # A read-only Bash call must never be blocked by someone
         # else's markdown: only Write and Edit name their file.
-        repo = box.repo()
+        repo = in_process_box.repo()
         write_walls(repo / "wall.md")
         payload = {"tool_name": "Bash", "cwd": str(repo), "tool_input": {"command": "grep -r word ."}}
-        assert box.run_raw(json.dumps(payload), cwd=repo) == (0, "")
+        assert in_process_box.run_raw(json.dumps(payload), cwd=repo) == (0, "")
 
     @pytest.mark.parametrize(
         "stdin_text",
@@ -625,8 +625,8 @@ class TestFailOpen:
             pytest.param('{"tool_name": "Write", "tool_input": {"file_path": ""}}', id="empty-file-path"),
         ],
     )
-    def test_should_fail_open_on_a_payload_that_names_no_file(self, box, stdin_text):
-        assert box.run_raw(stdin_text) == (0, "")
+    def test_should_fail_open_on_a_payload_that_names_no_file(self, in_process_box, stdin_text):
+        assert in_process_box.run_raw(stdin_text) == (0, "")
 
 
 class TestFindsTheProseChecker:

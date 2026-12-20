@@ -104,7 +104,33 @@ def run_check(target, home):
     )
 
 
-def run_contract_cli(command, **kwargs):
+def run_density_cli(command, **kwargs):
+    script = Path(command[0])
+    expected = AGENTS_CLI_DIR / "scripts" / "check-doc-format.py"
+    checker = AGENTS_CLI_DIR / "tools" / "doc-format" / "check-density.py"
+    if script != Path.home() / ".claude" / "scripts" / expected.name or not script.is_symlink():
+        return subprocess.run(command, **kwargs)
+    if script.resolve() != expected or not os.access(script, os.R_OK | os.X_OK):
+        return subprocess.run(command, **kwargs)
+    if not os.access(checker, os.R_OK | os.X_OK):
+        return subprocess.run(command, **kwargs)
+
+    def run_checker(path, arguments):
+        assert Path(path) == checker
+        assert arguments == [str(checker), *command[2:]]
+        result = run_python_cli(checker, *arguments[1:])
+        sys.stdout.write(result.stdout)
+        sys.stderr.write(result.stderr)
+        raise SystemExit(result.returncode)
+
+    with patch.object(os, "execv", run_checker):
+        result = run_python_cli(script, *command[1:])
+    return subprocess.CompletedProcess(command, result.returncode, result.stdout.encode(), result.stderr.encode())
+
+
+def run_helper_cli(command, **kwargs):
+    if command[1:2] == ["density"] and kwargs == {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE}:
+        return run_density_cli(command, **kwargs)
     script = Path(command[0])
     expected = AGENTS_CLI_DIR / "scripts" / "check-agent-contract.py"
     if len(command) != 2 or kwargs != {"stdout": subprocess.PIPE, "stderr": subprocess.STDOUT}:
@@ -116,7 +142,7 @@ def run_contract_cli(command, **kwargs):
 
 
 def run_check_in_process(target, home):
-    boundary = SimpleNamespace(run=run_contract_cli, PIPE=subprocess.PIPE, STDOUT=subprocess.STDOUT)
+    boundary = SimpleNamespace(run=run_helper_cli, PIPE=subprocess.PIPE, STDOUT=subprocess.STDOUT)
     with patch.object(sys, "path", [str(CHECK_SCRIPT.parent), *sys.path]):
         external_checks = importlib.import_module("perf_check.external_checks")
         with patch.object(external_checks, "subprocess", boundary):

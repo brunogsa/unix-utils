@@ -122,9 +122,12 @@ def prefixed_stderr_lines(result, checker):
 @pytest.fixture(scope="module")
 def unreadable_run(tmp_path_factory):
     @lru_cache(maxsize=None)
-    def observe(checker, make_input):
+    def observe(checker, mode_args, make_input):
         path = make_input(tmp_path_factory.mktemp("unreadable"))
-        return path, run(checker, str(path))
+        before = path.read_bytes() if make_input is write_non_utf8_fixture else None
+        result = run(checker, *mode_args, str(path))
+        after = path.read_bytes() if make_input is write_non_utf8_fixture else None
+        return path, result, before, after
 
     return observe
 
@@ -148,7 +151,7 @@ def later_unreadable_run(tmp_path_factory):
 def test_exits_2_naming_itself_and_the_file_when_the_file_cannot_be_read(
     unreadable_run, checker, make_input
 ):
-    path, result = unreadable_run(checker, make_input)
+    path, result, _, _ = unreadable_run(checker, (), make_input)
 
     stderr_lines = result.stderr.decode("utf-8", errors="replace").splitlines()
     assert result.returncode == 2
@@ -172,7 +175,7 @@ def test_exits_2_naming_itself_and_the_file_when_the_file_cannot_be_read(
 def test_names_the_unreadable_path_exactly_once_on_its_stderr_line(
     unreadable_run, checker, make_input
 ):
-    path, result = unreadable_run(checker, make_input)
+    path, result, _, _ = unreadable_run(checker, (), make_input)
 
     naming_lines = [line for line in prefixed_stderr_lines(result, checker) if str(path) in line]
     assert [line.count(str(path)) for line in naming_lines] == [1], naming_lines
@@ -180,13 +183,11 @@ def test_names_the_unreadable_path_exactly_once_on_its_stderr_line(
 
 @pytest.mark.parametrize("mode_args", CHECK_AND_FIX_MODES)
 @pytest.mark.parametrize("checker", CHECKERS)
-def test_leaves_a_non_utf8_file_byte_for_byte_unchanged(tmp_path, checker, mode_args):
-    path = write_non_utf8_fixture(tmp_path)
-    before = path.read_bytes()
+def test_leaves_a_non_utf8_file_byte_for_byte_unchanged(unreadable_run, checker, mode_args):
+    _, _, before, after = unreadable_run(checker, tuple(mode_args), write_non_utf8_fixture)
 
-    run(checker, *mode_args, str(path))
-
-    assert path.read_bytes() == before
+    assert before == build_fixture_bytes(b"\xe9")
+    assert after == before
 
 
 # Findings already printed for an earlier file would read as a
@@ -218,11 +219,9 @@ def test_leaves_an_earlier_violating_file_unchanged_when_a_later_file_cannot_be_
 # as well as naming the file.
 @pytest.mark.parametrize("checker", CHECKERS)
 def test_exits_2_naming_itself_and_the_file_or_flag_when_asked_to_fix_a_non_utf8_file(
-    tmp_path, checker
+    unreadable_run, checker
 ):
-    path = write_non_utf8_fixture(tmp_path)
-
-    result = run(checker, "--fix", str(path))
+    path, result, _, _ = unreadable_run(checker, ("--fix",), write_non_utf8_fixture)
 
     named_lines = prefixed_stderr_lines(result, checker)
     assert result.returncode == 2

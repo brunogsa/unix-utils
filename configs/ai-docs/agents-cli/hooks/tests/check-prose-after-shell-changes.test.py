@@ -23,6 +23,7 @@ import time
 from collections import namedtuple
 from functools import cache
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from child_process_env import with_coverage_collector_variables
@@ -114,7 +115,25 @@ class Fixture:
         return Ran(result.returncode, result.stdout, result.stderr)
 
     def aftercheck(self, cwd, tool_use_id, env_set=None, script=SCRIPT):
-        return self.run_hook(cwd, {"tool_name": "Bash", "tool_use_id": tool_use_id}, script, env_set=env_set)
+        payload = {"tool_name": "Bash", "tool_use_id": tool_use_id}
+        if script != SCRIPT or env_set is not None:
+            return self.run_hook(cwd, payload, script, env_set=env_set)
+
+        checker = HOOKS_DIR.parent / "scripts" / "check-prose-file.py"
+        real_run = subprocess.run
+
+        def run_checker(command, **kwargs):
+            is_checker_call = command[0] == str(checker) and kwargs == {"check": False}
+            if not is_checker_call or not os.access(checker, os.X_OK):
+                return real_run(command, **kwargs)
+            result = run_python_cli(checker, *map(os.fsdecode, command[1:]))
+            sys.stdout.write(result.stdout)
+            sys.stderr.write(result.stderr)
+            return result
+
+        with patch.object(subprocess, "run", run_checker):
+            result = run_python_cli(script, stdin=json.dumps(payload), cwd=cwd, env=self.env())
+        return Ran(result.returncode, result.stdout, result.stderr)
 
     def run_command_with_hooks(self, cwd, command, script=SCRIPT):
         """Mark, run the command, then run the after-check, all
