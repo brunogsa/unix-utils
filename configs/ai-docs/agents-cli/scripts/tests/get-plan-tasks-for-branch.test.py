@@ -12,6 +12,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).parent.parent / "get-plan-tasks-for-branch.py"
 sys.path.insert(0, str(SCRIPT.parent / "tests"))
 run_python_cli = importlib.import_module("python_cli").run_python_cli
@@ -222,35 +224,16 @@ class TestFailures:
         assert "PR-9. Rho child and fork" in completed.stderr
         assert "PR-25. contractMerge2 on v2 SKU routes" in completed.stderr
 
-    def test_should_fail_naming_the_pr_heading_when_the_matching_entry_has_no_tasks_line(
-        self, tmp_path
-    ):
-        plan = _write_plan(
-            tmp_path,
-            _plan_with_breakdown(
-                _pr_entry(
-                    "PR-6. [Done] Controller wiring for Omicron",
-                    "",
-                    f"**Branch**: `{BRANCH_PR9}`",
-                ),
-            ),
-        )
-
-        completed = run_python_cli(SCRIPT, plan, BRANCH_PR9)
-
-        assert completed.returncode != 0
-        assert completed.stdout == ""
-        assert "PR-6. [Done] Controller wiring for Omicron" in completed.stderr
-
+    @pytest.mark.parametrize("tasks_line", ["", "**Tasks**:"], ids=["missing", "empty"])
     def test_should_fail_naming_the_pr_heading_when_the_matching_entry_lists_no_task_ids(
-        self, tmp_path
+        self, tmp_path, tasks_line
     ):
         plan = _write_plan(
             tmp_path,
             _plan_with_breakdown(
                 _pr_entry(
                     "PR-6. [Done] Controller wiring for Omicron",
-                    "**Tasks**:",
+                    tasks_line,
                     f"**Branch**: `{BRANCH_PR9}`",
                 ),
             ),
