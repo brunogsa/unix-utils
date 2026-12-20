@@ -19,6 +19,7 @@ from unittest.mock import Mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_support import SCRIPTS_DIR
+from shell_stub import write_shell_stub
 
 sys.path.insert(0, str(SCRIPTS_DIR))
 
@@ -278,7 +279,7 @@ class TestStrykerReport:
 # Stands in for the repo's installed jest: logs its real cwd,
 # its arguments and TZ, then lists the specs RELATED_SPECS_FILE
 # names.
-JEST_LISTING_STUB = """#!/bin/bash
+JEST_LISTING_STUB = """#!/bin/sh
 { pwd -P; printf '%s\\t' "$@"; echo; echo "TZ=$TZ"; } >> "$JEST_CALLS_LOG"
 cat "$RELATED_SPECS_FILE"
 """
@@ -303,10 +304,7 @@ def workspace_tree(tmp_path, monkeypatch):
     node_modules/.bin, with PATH holding no jest; returns the
     tree, the jest calls log and the related-specs file."""
     tree = write_tree(tmp_path / "tree", WORKSPACE_FILES)
-    stub = tree / "node_modules/.bin/jest"
-    stub.parent.mkdir(parents=True)
-    stub.write_text(JEST_LISTING_STUB)
-    stub.chmod(0o755)
+    install_stub(tree, "jest", JEST_LISTING_STUB)
     calls_log, related_specs_file = tmp_path / "jest-calls.log", tmp_path / "related-specs.txt"
     related_specs_file.write_text("")
     monkeypatch.setenv("PATH", "/usr/bin:/bin")
@@ -620,8 +618,7 @@ exit 0
 def install_stub(tree, name, script):
     stub = tree / "node_modules/.bin" / name
     stub.parent.mkdir(parents=True, exist_ok=True)
-    stub.write_text(script)
-    stub.chmod(0o755)
+    write_shell_stub(stub, script)
 
 
 def vitest_listing(specs):
