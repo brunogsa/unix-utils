@@ -167,7 +167,7 @@ Examples:
   extract-md-sections.py spec_sge.md "Background / Context" \
     "Testable Acceptance Criteria" > slice.md
 
-  extract-md-sections.py plan_sge.md "Technical Facts" \
+  extract-md-sections.py plan_sge.md "AS-IS" \
     "Technical Decisions"
 
 List the file's sections first:  grep -n '^## ' <file>""", file=stream)
