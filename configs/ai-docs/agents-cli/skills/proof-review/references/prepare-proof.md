@@ -6,6 +6,8 @@ The coordinator completes this phase before starting review workers. Use the pin
 
 Discover the repo's declared checks and proof for this change from its docs, task definitions, CI configuration, and declared test runner. Include the proof required for the [risk tier](review-proof.md#tier-required-proof). For each check record its purpose, working directory, exact command arguments, scope, and nonsecret fixture or service identity.
 
+For each in-scope plan proof, copy the artifact description, Planned Evidence Score with its method, Required Score with its category, and any review question or after-deploy commitment. Cite the plan location. If no plan is available, derive the required items and scores from the [catalog](../../proof-standards/references/catalog.md) and risk tier. Record that no planned score is available. Preserve the target scores for the reviewer even when the corresponding evidence is missing.
+
 Use one inventory row for multiple consumers of the same execution. For example, attach test results and coverage from one command to both consumers. Consult metrics requirements before scheduling a check. A checker run with base configuration has different inputs from a checker run with reviewed configuration.
 
 Record absent checks and unavailable inputs with their reasons. Finish `<RUN_DIR>/validation-inventory.md` with the result and full receipt and log paths for each entry, or the reason proof is unavailable. Hand that inventory to every worker, including retries and repeated reviews.

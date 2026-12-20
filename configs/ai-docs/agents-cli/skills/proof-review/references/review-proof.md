@@ -10,6 +10,10 @@ Match receipts to the repository, commit, command, working directory, scope, and
 
 - Raise one Important finding for a declared checker whose proof is missing, stale, or unavailable.
 
+For every agreed proof item, assign its Actual Evidence Score on the seven-point scale in proof-standards from evidence you have inspected. Cite the artifact or run, execution SHA, and the observation that proves the claimed behavior. Check relevance, freshness, and any required baseline comparison. A plan, a claim, a CI badge, or a count of tests alone cannot establish an actual score for a proof item. Record `Actual Evidence Score: unassessed` when evidence is missing, stale, or insufficient to judge its level, with the reason.
+
+Compare the actual score with both the planned and required scores. Explain any shortfall against the plan even when the required score is met. Keep `PENDING AFTER DEPLOY` distinct for an agreed production verification with its owner and timing. For other items below the required score or with an unassessed actual score, raise one Important `NOT PROVEN` finding per item and identify the missing observation.
+
 ## 2. Compare red checks with baseline evidence
 
 Read the coordinator's baseline evidence at the pinned merge base. For PRs, prefer matching CI evidence. Use a targeted local baseline receipt only when the inventory confirms the same command, test scope and fixture. Use the supplied CI log when CI is red and a local check passed.
@@ -34,4 +38,4 @@ Raise an Important finding when a tier-required real run lacks an end-to-end har
 
 ## 3. Return findings and evidence
 
-Write `<RUN_DIR>/proof-review_<run-id>.md` with findings or a no-findings result. Write `<RUN_DIR>/evidence-section_<run-id>.md` with the reviewed SHA and the verbatim outputs for available reviewed and baseline runs. Include unavailable reasons. Pass both paths to the coordinator.
+Write `<RUN_DIR>/proof-review_<run-id>.md` with findings or a no-findings result. Write `<RUN_DIR>/evidence-section_<run-id>.md` with the reviewed SHA and the verbatim outputs for available reviewed and baseline runs. For every proof item, including successes, record the Actual Evidence Score (N/7 or unassessed), the planned score when available, the required score and category, and the evidence and shortfall reasoning above. Include unavailable reasons. Pass both paths to the coordinator.

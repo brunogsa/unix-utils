@@ -28,6 +28,7 @@ The GitHub adapter passes `Prepared PR snapshot: <snapshot.json>` and `Prepared 
    assessment, including a fallback High tier, cannot authorize mutation.
 
 3. Complete the inventory, receipts and baseline reproductions through [proof-review](../../proof-review/SKILL.md).
+   Pass the available plan scoped to the reviewed changes and each in-scope proof item's planned and required scores. If the plan is unavailable, record that and use the proof catalog and risk tier to establish requirements.
    For PRs prefer the pinned CI bundle and fill eligible gaps through the [targeted local fallback](../../pr-review/SKILL.md).
 
    Complete the coordinator preparation in [metrics-review](../../metrics-review/SKILL.md) once, passing the private decision path, including the full PR file count and coupling. Both local gates and PRs use source-only measurement. For PRs, pass coverage receipts from proof preparation into metrics without rerunning tests.

@@ -31,7 +31,7 @@ Use the PR merge base and the full snapshot SHA to classify tests.
 
 - Name each relevant gap and its consequence. Distinguish absent tests, unverified execution, and missing real-system proof.
 
-- Translate legacy proof statuses into the achieved and required levels. Keep the agreed proof targets when the risk changes.
+- Copy proof-review's actual, planned (when available), and required scores for each proof item, including successes. Keep the agreed proof targets when the risk changes. Do not assign actual scores from badges, claims, plans, or counts. Link the reviewed evidence and its execution SHA.
 
 ## Markdown contract
 
@@ -69,11 +69,11 @@ Commit: `0123456789abcdef0123456789abcdef01234567`
 
 #### Antes do merge
 
-- Recusa pelo provedor · Nível 2 (inspeção de código) / Nível 6 (execução em QA) · Enviar a cotação vencida ao provedor em QA.
+- Recusa pelo provedor · Nível real 2/7 (inspeção de código) / Nível planejado 6/7 / Nível exigido 6/7 · Enviar a cotação vencida ao provedor em QA.
 
 ### Nível de risco
 
-**Categoria de entrega** Backend e integrações · Nível 2 (inspeção de código) / Nível 6 (execução com o provedor real)
+**Recusa pelo provedor** Nível real 2/7 (inspeção de código) / Nível planejado 6/7 / Nível exigido 6/7 (Backend e integrações)
 
 **Falta para o nível exigido** Falta executar o fluxo com o provedor real.
 
@@ -94,13 +94,13 @@ Uma resposta fora do prazo pode atrasar a finalização da compra. Reverter a ve
 </details>
 ```
 
-- Give each catalog target one line. Use `Nível <alcançado> (<evidência>) / Nível <exigido> (<verificação>)` even when the target is met.
+- Give each proof item one line. Use `Nível real <N>/7 (<evidência>) / Nível planejado <M>/7 / Nível exigido <R>/7 (<categoria>)` even when the target is met. Omit the planned level when unavailable.
 
-- Use `Nível não aferido` in place of the achieved level when the receipts cannot establish it.
+- Use `Nível real não aferido` in place of the achieved level when the receipts cannot establish it.
 
 - Explain applicable levels in PT-BR using the [proof scale](../../proof-standards/SKILL.md).
 
-- For a shortfall or no assigned level, put `**Falta para o nível exigido** <lacuna específica>` in its own paragraph directly below that category.
+- For a required shortfall or unassessed actual level, put `**Falta para o nível exigido** <lacuna específica>` directly below that item. Translate the proof-review `NOT PROVEN` finding and keep its severity. Explain a planned shortfall even when the required level is met. Keep `PENDING AFTER DEPLOY` as `Pendente após o deploy` with its owner and timing.
 
 - Show only populated gap subsections, in before-merge then after-deploy order. Use `- Nenhum.` directly below the heading if both are empty.
 
