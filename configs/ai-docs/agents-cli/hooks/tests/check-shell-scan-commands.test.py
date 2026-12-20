@@ -1,3 +1,4 @@
+import importlib
 import json
 import os
 import subprocess
@@ -8,6 +9,8 @@ import pytest
 from child_process_env import with_coverage_collector_variables
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HOOKS_DIR.parent / "scripts/tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 GUARD = HOOKS_DIR / "check-shell-scan-commands.py"
 ALLOWED = 0
 BLOCKED = 2
@@ -47,7 +50,9 @@ def bash_payload(command, *, codex=False):
     return json.dumps(payload)
 
 
-def run_raw(stdin, cwd, home, argv=None):
+def run_raw(stdin, cwd, home, argv=None, *, real_process=False):
+    if not (real_process or argv):
+        return run_python_cli(GUARD, stdin=stdin, cwd=cwd, env=private_env(home))
     return subprocess.run(
         argv or [sys.executable, str(GUARD)],
         input=stdin,
@@ -68,8 +73,8 @@ def home(tmp_path):
 
 @pytest.fixture
 def guard(tmp_path, home):
-    def run(command, **kwargs):
-        return run_raw(bash_payload(command, **kwargs), tmp_path, home)
+    def run(command, *, real_process=False, **kwargs):
+        return run_raw(bash_payload(command, **kwargs), tmp_path, home, real_process=real_process)
 
     return run
 
@@ -94,10 +99,10 @@ class TestUnboundedProducerPipedIntoAFilter:
         assert guard(command).returncode == BLOCKED
 
     def test_blocks_strings_into_grep_in_a_later_statement_of_a_chain(self, guard):
-        assert guard("cd /srv/app && strings -a app.bin | grep x").returncode == BLOCKED
+        assert guard("cd /srv/app && strings -a app.bin | grep x", real_process=True).returncode == BLOCKED
 
     def test_names_the_producer_and_filter_pair_and_the_redirect_alternative(self, guard):
-        result = guard("strings -a bin | grep -c foo")
+        result = guard("strings -a bin | grep -c foo", real_process=True)
 
         assert "strings -> grep" in result.stderr
         assert "redirect" in result.stderr
@@ -167,7 +172,7 @@ class TestCommandsTheGuardCannotJudge:
         assert guard(r"grep -E '.{0,30}x.{0,40} app.log").returncode == ALLOWED
 
     def test_allows_a_command_naming_no_scan_tool(self, guard):
-        assert guard("ls -la /srv/app").returncode == ALLOWED
+        assert guard("ls -la /srv/app", real_process=True).returncode == ALLOWED
 
 
 class TestPayloadShapes:

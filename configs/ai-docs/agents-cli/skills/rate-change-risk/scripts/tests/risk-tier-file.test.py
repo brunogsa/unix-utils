@@ -4,18 +4,19 @@ Usage:
   ./run-tests.py <this file>
 """
 
-import io
+import importlib
 import json
 import os
-import runpy
 import subprocess
 import sys
-from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).parent.parent / "risk-tier-file.py"
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
+
+SCRIPT = Path(__file__).resolve().parent.parent / "risk-tier-file.py"
 
 FULL_SHA = "0123456789abcdef0123456789abcdef01234567"
 
@@ -37,7 +38,7 @@ CONCERN = "touches invoice totals"
     ],
 )
 def test_scores_failure_likelihood_and_recovery_consequence(likelihood, consequence, tier):
-    result = _run_in_process("score", "--likelihood", str(likelihood), "--consequence", str(consequence))
+    result = run_python_cli(SCRIPT, "score", "--likelihood", str(likelihood), "--consequence", str(consequence))
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == tier
 
@@ -69,20 +70,6 @@ def _run(*args):
     )
 
 
-def _run_in_process(*args):
-    command = [str(SCRIPT), *args]
-    stdout, stderr = io.StringIO(), io.StringIO()
-    original_argv, original_path = sys.argv, sys.path[:]
-    try:
-        sys.argv = command.copy()
-        with redirect_stdout(stdout), redirect_stderr(stderr), pytest.raises(SystemExit) as exit_info:
-            runpy.run_path(str(SCRIPT), run_name="__main__")
-    finally:
-        sys.argv = original_argv
-        sys.path[:] = original_path
-    return subprocess.CompletedProcess(command, exit_info.value.code, stdout.getvalue(), stderr.getvalue())
-
-
 def _write(path, concern=CONCERN):
     return _run(
         "write",
@@ -96,7 +83,7 @@ def _write(path, concern=CONCERN):
 
 
 def _check(risk_file, sha=FULL_SHA, concern=CONCERN):
-    return _run_in_process("check", "--file", str(risk_file), "--sha", sha, "--concern", concern)
+    return run_python_cli(SCRIPT, "check", "--file", str(risk_file), "--sha", sha, "--concern", concern)
 
 
 def _read_back(path):

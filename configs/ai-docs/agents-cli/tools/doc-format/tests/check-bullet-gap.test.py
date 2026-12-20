@@ -22,6 +22,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from document_checker_support import script_paths
 
 LOADED_SCRIPT, SCRIPT = script_paths("check-bullet-gap.py")
+sys.path.insert(0, str(SCRIPT.parents[2] / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 SUB_BULLET_VIOLATION = (
     "- Parent bullet with a nested child right below it.\n"
@@ -236,7 +238,7 @@ class TestFixMode:
         path = tmp_path / "over-80pct.md"
         path.write_text(f"{long_bullet}\n{sibling}", encoding="utf-8")
 
-        result = _cli("--fix", str(path))
+        result = run_python_cli(SCRIPT, "--fix", str(path))
 
         assert result.returncode == 0
         assert path.read_text(encoding="utf-8") == f"{long_bullet}\n\n{sibling}"
@@ -249,9 +251,9 @@ class TestFixMode:
         )
         path = tmp_path / "over-80pct.md"
         path.write_text(f"{long_bullet}\n- Sibling bullet flush against the long one above (no gap).\n", encoding="utf-8")
-        _cli("--fix", str(path))
+        run_python_cli(SCRIPT, "--fix", str(path))
 
-        result = _cli(str(path))
+        result = run_python_cli(SCRIPT, str(path))
 
         assert result.returncode == 0
 
@@ -259,7 +261,7 @@ class TestFixMode:
         path = tmp_path / "no-fix.md"
         path.write_text(SUB_BULLET_VIOLATION, encoding="utf-8")
 
-        _cli(str(path))
+        run_python_cli(SCRIPT, str(path))
 
         assert path.read_text(encoding="utf-8") == SUB_BULLET_VIOLATION
 
@@ -267,7 +269,7 @@ class TestFixMode:
         path = tmp_path / "no-fix.md"
         path.write_text(SUB_BULLET_VIOLATION, encoding="utf-8")
 
-        result = _cli(str(path))
+        result = run_python_cli(SCRIPT, str(path))
 
         assert result.returncode == 1
 

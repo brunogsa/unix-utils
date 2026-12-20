@@ -1,15 +1,11 @@
 """Blackbox tests for check-agent-contract.py.
 
-Each test writes agent files into a private tmp_path directory
-and runs the real checker as a child process with an
-allowlisted environment, then reads its exit code and the
-`== <file>` / `  - <reason>` report rows from stdout.
-
 Usage:
   ./run-tests.py configs/ai-docs/agents-cli/scripts/tests/\
 check-agent-contract.test.py
 """
 
+import importlib
 import os
 import subprocess
 import sys
@@ -17,6 +13,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 CHECKER = Path(__file__).resolve().parents[1] / "check-agent-contract.py"
 MAX_DESC_CHARS = 250
@@ -45,14 +44,18 @@ class Result:
 def run_checker(child_process_env):
     env = child_process_env({"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LC_ALL": "C.UTF-8"})
 
-    def run(*args):
-        completed = subprocess.run(
-            [sys.executable, str(CHECKER), *map(str, args)],
-            capture_output=True,
-            text=True,
-            env=env,
-            check=False,
-        )
+    def run(*args, child_process=False):
+        args = tuple(map(str, args))
+        if child_process:
+            completed = subprocess.run(
+                [sys.executable, str(CHECKER), *args],
+                capture_output=True,
+                text=True,
+                env=env,
+                check=False,
+            )
+        else:
+            completed = run_python_cli(CHECKER, *args, env=env)
         return Result(completed.returncode, completed.stdout, completed.stderr)
 
     return run
@@ -91,7 +94,7 @@ def swapped(sections, first, second):
 class TestPassingAgents:
     def test_accepts_all_six_headings_in_order_with_content(self, tmp_path, run_checker):
         write_agent(tmp_path, "sample-agent.md", agent_text("sample-agent"))
-        result = run_checker(tmp_path)
+        result = run_checker(tmp_path, child_process=True)
         assert (result.code, result.out) == (0, "")
 
     def test_accepts_a_shadow_file_with_only_a_filled_shadows_heading_and_no_model_or_effort(self, tmp_path, run_checker):
@@ -275,14 +278,14 @@ class TestDirectoryReport:
         write_agent(tmp_path, "b-agent.md", agent_text("b-agent", omitted_keys=("effort",)))
         write_agent(tmp_path, "a-agent.md", agent_text("a-agent", omitted_keys=("model",)))
         write_agent(tmp_path, "c-agent.md", agent_text("c-agent"))
-        result = run_checker(tmp_path)
+        result = run_checker(tmp_path, child_process=True)
         expected = report("a-agent.md", "frontmatter model: key is missing") + report("b-agent.md", "frontmatter effort: key is missing")
         assert (result.code, result.out) == (1, expected)
 
 
 class TestUsageErrors:
     def test_prints_its_usage_and_exit_codes_on_help(self, run_checker):
-        result = run_checker("--help")
+        result = run_checker("--help", child_process=True)
         assert (result.code, result.out.partition("\n")[0], "exit:" in result.out, result.err) == (
             0,
             "check-agent-contract.py - validate agent files against the agent-authoring contract",
@@ -292,10 +295,10 @@ class TestUsageErrors:
 
     @pytest.mark.parametrize("args", [(), ("one", "two")], ids=["no-argument", "two-arguments"])
     def test_rejects_any_argument_count_other_than_one_directory(self, args, run_checker):
-        result = run_checker(*args)
+        result = run_checker(*args, child_process=True)
         assert (result.code, result.out, result.err) == (2, "", "usage: check-agent-contract.py <agents-directory>\n")
 
     def test_rejects_a_directory_that_does_not_exist(self, tmp_path, run_checker):
         missing = tmp_path / "nowhere"
-        result = run_checker(missing)
+        result = run_checker(missing, child_process=True)
         assert (result.code, result.out, result.err) == (2, "", f"error: directory not found: {missing}\n")

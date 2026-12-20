@@ -7,22 +7,19 @@ Usage:
   ./run-tests.py <this file>
 """
 
-import io
+import importlib
 import json
-import os
-import runpy
 import shutil
 import subprocess
 import sys
-from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ab_eval_test_support
 
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 environment = ab_eval_test_support.git_environment
 
 SCRIPT = Path(__file__).resolve().parent.parent / "build-ab-eval-pack.py"
@@ -109,11 +106,7 @@ def run_pack(repo, environment, out_dir, spec_path, extra_args=DEFAULT_SEED_ARGS
 
 def run_pack_in_process(repo, environment, out_dir, spec_path, extra_args=DEFAULT_SEED_ARGS):
     args = pack_args(repo, environment, out_dir, spec_path, extra_args)
-    main = runpy.run_path(str(SCRIPT))["main"]
-    stdout, stderr = io.StringIO(), io.StringIO()
-    with patch.dict(os.environ, environment, clear=True), redirect_stdout(stdout), redirect_stderr(stderr):
-        returncode = main(args)
-    return subprocess.CompletedProcess(args, returncode, stdout.getvalue(), stderr.getvalue())
+    return run_python_cli(SCRIPT, *args, env=environment)
 
 
 def read_key(out_dir):

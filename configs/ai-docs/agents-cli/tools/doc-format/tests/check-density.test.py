@@ -9,18 +9,18 @@ Usage:
   ./run-tests.py <this file>
 """
 
-import importlib.util
-import io
+import importlib
 import os
 import subprocess
 import sys
-from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 import pytest
 
 SCRIPT = Path(__file__).resolve().parent.parent / "check-density.py"
 PROGRAM = "check-density.py"
+sys.path.insert(0, str(SCRIPT.parents[2] / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 # The 3-byte UTF-8 character the multibyte fixtures use.
 EM_DASH = chr(0x2014)
@@ -102,19 +102,8 @@ def check_text(tmp_path, name, content, *flags, locale=None):
     fixture.write_text(content.rstrip("\n"), encoding="utf-8")
     if locale is not None:
         return run_density(*flags, str(fixture), locale=locale)
-    args = [*flags, str(fixture)]
-    spec = importlib.util.spec_from_file_location("check-density", SCRIPT)
-    assert spec is not None and spec.loader is not None
-    checker = importlib.util.module_from_spec(spec)
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(sys, "argv", [str(SCRIPT), *args])
-        patch.delenv("DOC_STANDARDS_EDITED_LINES", raising=False)
-        with redirect_stdout(io.StringIO()) as stdout, redirect_stderr(io.StringIO()) as stderr:
-            spec.loader.exec_module(checker)
-            status = checker.main(args)
-    return subprocess.CompletedProcess(
-        [sys.executable, str(SCRIPT), *args], status, stdout.getvalue(), stderr.getvalue()
-    )
+    env = {k: v for k, v in os.environ.items() if k != "DOC_STANDARDS_EDITED_LINES"}
+    return run_python_cli(SCRIPT, *flags, str(fixture), env=env)
 
 
 def fixture_of(result):

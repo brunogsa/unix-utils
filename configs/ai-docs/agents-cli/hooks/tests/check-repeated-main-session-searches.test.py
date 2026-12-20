@@ -1,3 +1,4 @@
+import importlib
 import json
 import os
 import subprocess
@@ -9,6 +10,8 @@ import pytest
 from child_process_env import with_coverage_collector_variables
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HOOKS_DIR.parent / "scripts/tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 GUARD = HOOKS_DIR / "check-repeated-main-session-searches.py"
 ALLOWED = 0
 BLOCKED = 2
@@ -35,13 +38,15 @@ def sandbox(tmp_path):
 
 @pytest.fixture
 def hook(sandbox):
-    def run(stdin, args=(), argv=None, tmpdir=None):
+    def run(stdin, args=(), argv=None, tmpdir=None, *, real_process=False):
         env = with_coverage_collector_variables({
             "PATH": os.environ["PATH"],
             "HOME": str(sandbox["home"]),
             "LANG": "C.UTF-8",
             "TMPDIR": str(tmpdir or sandbox["tmpdir"]),
         })
+        if not (real_process or args or argv or tmpdir):
+            return run_python_cli(GUARD, stdin=stdin, cwd=sandbox["tmpdir"], env=env)
         return subprocess.run(
             [*(argv or [sys.executable, str(GUARD)]), *args],
             input=stdin,
@@ -65,7 +70,7 @@ def fill_to_limit(hook, session_id, **fields):
 
 class TestSearchBudget:
     def test_allows_the_first_search_of_a_session(self, hook):
-        assert search(hook, "first-search") == ALLOWED
+        assert hook(search_payload("first-search"), real_process=True).returncode == ALLOWED
 
     def test_allows_every_search_up_to_the_limit(self, hook):
         assert fill_to_limit(hook, "up-to-limit") == [ALLOWED] * SEARCH_LIMIT
@@ -73,7 +78,7 @@ class TestSearchBudget:
     def test_denies_the_search_past_the_limit_naming_the_count_and_the_explore_dispatch(self, hook):
         fill_to_limit(hook, "past-limit")
 
-        result = hook(search_payload("past-limit"))
+        result = hook(search_payload("past-limit"), real_process=True)
 
         assert result.returncode == BLOCKED
         assert f"Explore mandate: {SEARCH_LIMIT + 1} Grep/Glob calls" in result.stderr

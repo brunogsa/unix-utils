@@ -6,6 +6,7 @@ under pytest's tmp_path. `over_cap_pair` is the two-
 sentence prose line most split tests are built from.
 """
 
+import importlib
 import subprocess
 import sys
 from pathlib import Path
@@ -15,6 +16,8 @@ import pytest
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 FIX_SCRIPT = SCRIPTS_DIR / "fix-density.py"
 DENSITY_SCRIPT = SCRIPTS_DIR / "check-density.py"
+sys.path.insert(0, str(SCRIPTS_DIR.parents[1] / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 
 class Fixer:
@@ -30,9 +33,8 @@ class Fixer:
         return path
 
     def run(self, target, *flags, cwd=None):
-        """fix-density.py as a subprocess, stderr folded into
-        stdout so a residue row or an error line is one
-        string away."""
+        if cwd is None and not flags:
+            return run_python_cli(FIX_SCRIPT, str(target), merge_stderr=True)
         return subprocess.run(
             [sys.executable, str(FIX_SCRIPT), *flags, str(target)],
             cwd=cwd,
