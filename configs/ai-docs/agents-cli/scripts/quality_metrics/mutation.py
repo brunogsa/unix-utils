@@ -26,9 +26,12 @@ from quality_metrics.mutation_budget import (
 )
 from quality_metrics.node_tools_install import NODE_TOOLS_BIN
 from quality_metrics.sourcing import (
-    declared_ignore_patterns, jest_env, jest_workspace_of, related_specs, specs_exercising, without_ignored_specs,
+    declared_ignore_patterns, jest_env, related_specs, specs_exercising, without_ignored_specs,
 )
 from quality_metrics.tools import ToolError
+from quality_metrics.vitest_workspace import (
+    is_vitest_workspace, runner_workspace_of, vite_config_file, vitest_related_specs,
+)
 
 STRYKER = NODE_TOOLS_BIN / "stryker"
 
@@ -59,13 +62,24 @@ class BatchResult:
 
 
 def related_tests(tree, path):
-    """The test files exercising `path`, picked as the coverage
-    run picks them, by the repo's jest run from the file's jest
-    workspace, minus the specs its `test` script ignores; real
-    paths, as jest names its test files."""
-    run_dir = Path(tree) / jest_workspace_of(tree, path)
-    list_related_specs = partial(related_specs, flags=[], cwd=run_dir, env=jest_env(tree, run_dir), timeout=None)
-    specs = specs_exercising(str(Path(tree) / path), specs_by_stem(run_dir, []), list_related_specs)
+    """The test files exercising `path`, as real paths.
+
+    - In a vitest workspace, the specs the repo's vitest relates
+      to the file, run from that workspace.
+
+    - Else picked as the coverage run picks them, by the repo's
+      jest run from the file's workspace, minus the specs its
+      `test` script ignores.
+    """
+    run_dir = Path(tree) / runner_workspace_of(tree, path)
+    env = jest_env(tree, run_dir)
+    source = str(Path(tree) / path)
+    if is_vitest_workspace(run_dir):
+        list_vitest_specs = partial(vitest_related_specs, repo=tree, cwd=run_dir, env=env, timeout=None)
+        vitest_specs = specs_exercising(source, specs_by_stem(run_dir, []), list_vitest_specs)
+        return [os.path.realpath(spec) for spec in vitest_specs]
+    list_related_specs = partial(related_specs, flags=[], cwd=run_dir, env=env, timeout=None)
+    specs = specs_exercising(source, specs_by_stem(run_dir, []), list_related_specs)
     run_specs = without_ignored_specs(specs, declared_ignore_patterns(run_dir), run_dir)
     return [os.path.realpath(spec) for spec in run_specs]
 
@@ -108,7 +122,7 @@ def jest_runner_options(tests, config_file):
 
 def stryker_config(path, ranges, jest_options, report_path, minutes_left):
     """The temp Stryker config for one file, `path` relative to
-    the jest workspace Stryker runs from.
+    the workspace Stryker runs from.
 
     `inPlace` keeps the workspace config able to require files
     above it; the tree is a throwaway copy.
@@ -182,17 +196,29 @@ def _report_keyed_by_repo_path(report, workspace):
     return {**report, "files": {str(Path(workspace) / name): data for name, data in files_by_run_path.items()}}
 
 
+def _on_vitest_runner(config, config_file):
+    # A None configFile leaves the vitest runner to its default
+    # lookup (https://stryker-mutator.io/docs/stryker-js/vitest-runner/).
+    vitest_options = {} if config_file is None else {"configFile": config_file}
+    without_jest = {name: value for name, value in config.items() if name != "jest"}
+    return {**without_jest, "testRunner": "vitest", "vitest": vitest_options}
+
+
 def _stryker_config_for_changed_ranges(tree, path, ranges, deadline, tests):
-    workspace = jest_workspace_of(tree, path)
-    return stryker_config(
+    workspace = runner_workspace_of(tree, path)
+    run_dir = Path(tree) / workspace
+    config = stryker_config(
         path=str(Path(path).relative_to(workspace)), ranges=ranges,
-        jest_options=jest_runner_options(tests=tests, config_file=_jest_config_file(Path(tree) / workspace)),
+        jest_options=jest_runner_options(tests=tests, config_file=_jest_config_file(run_dir)),
         report_path=Path("report.json"), minutes_left=(deadline - time.monotonic()) / SECONDS_PER_MINUTE,
     )
+    if is_vitest_workspace(run_dir):
+        return _on_vitest_runner(config, vite_config_file(run_dir))
+    return config
 
 
 def _write_config_and_run_stryker(tree, path, config, deadline, run):
-    run_dir = Path(tree) / jest_workspace_of(tree, path)
+    run_dir = Path(tree) / runner_workspace_of(tree, path)
     config_path = Path(config["jsonReporter"]["fileName"]).parent / "stryker.config.json"
     config_path.write_text(json.dumps(config))
     return run([str(STRYKER), "run", str(config_path)], deadline, run_dir, jest_env(tree, run_dir))
@@ -203,13 +229,13 @@ def _reporting_to(config, report_path):
 
 
 def run_stryker_batch(tree, path, ranges, deadline, tools=StrykerTools()):
-    """Mutate one file's changed ranges from its jest workspace;
-    None when the deadline killed Stryker, a ToolError when it
-    crashed."""
+    """Mutate one file's changed ranges from its jest or vitest
+    workspace; None when the deadline killed Stryker, a
+    ToolError when it crashed."""
     tests = tools.list_tests(tree, path)
     if not tests:
         return _no_related_test_result(path, ranges)
-    workspace = jest_workspace_of(tree, path)
+    workspace = runner_workspace_of(tree, path)
     with tempfile.TemporaryDirectory() as work_dir:
         report_path = Path(work_dir) / "report.json"
         config = _reporting_to(_stryker_config_for_changed_ranges(tree, path, ranges, deadline, tests), report_path)

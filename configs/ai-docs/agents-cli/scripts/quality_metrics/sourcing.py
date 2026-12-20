@@ -277,7 +277,7 @@ def _workspace_config_flags(repo, workspace, base_ref):
             copy.unlink(missing_ok=True)
 
 
-def _declares_jest_config(directory):
+def declares_jest_config(directory):
     """Whether the directory holds its own jest config file, or
     a package.json with a `jest` key."""
     if any((directory / name).is_file() for name in config_names("jest")):
@@ -298,7 +298,7 @@ def jest_workspace_of(repo, changed_path):
     for ancestor in Path(changed_path).parents:
         if ancestor == Path(ROOT_WORKSPACE):
             break
-        if _declares_jest_config(Path(repo) / ancestor):
+        if declares_jest_config(Path(repo) / ancestor):
             return str(ancestor)
     return ROOT_WORKSPACE
 
