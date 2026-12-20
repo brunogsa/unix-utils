@@ -443,8 +443,6 @@ fi
 # it is already present.
 pipx inject pytest pyyaml
 
-# pytest-xdist: pytest.ini's addopts runs the suite with -n 3,
-# and pytest fails on an unknown -n without the plugin.
 pipx inject pytest pytest-xdist
 
 # pyrightconfig.json - point the type checker at the pipx

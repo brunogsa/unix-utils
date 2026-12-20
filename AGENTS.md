@@ -70,6 +70,12 @@ Run affected suites by suite file path through the repository runner. It refuses
 
 - Reserve a full `./run-tests.py` run for the end of a batch or changes to shared test infrastructure, subject to the global limits for slow runs.
 
+- Test runs under the same user share an xdist worker budget of 75% of available logical CPUs, rounded down with a minimum of one, to leave headroom for interactive work.
+
+- Only when the user explicitly says they are stepping away, run `UNIX_UTILS_AWAY=1 ./run-tests.py` with the usual arguments. This leaves one logical CPU for the OS, with a minimum of one worker. The headroom check still applies.
+
+- Keep the setting local to each command so it cannot persist after the user returns. Use the default whenever their absence is uncertain.
+
 - Treat exit 1 as a failed run and exit 2 as a headroom refusal. On exit 2, check machine load before retrying.
 
 - After editing an agent definition, refresh generated Codex agents with `configs/ai-docs/agents-cli/scripts/render-codex-agents.py` if the Codex render hook has not updated them.
