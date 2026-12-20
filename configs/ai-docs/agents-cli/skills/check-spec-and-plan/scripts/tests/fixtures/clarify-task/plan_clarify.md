@@ -21,12 +21,16 @@ Source: `spec_widget.md`, Background and Context.
 
 ## TO-BE
 
-### Architecture & Interfaces
+### Architecture
 
 ```mermaid
 flowchart LR
     Widgets[(Widgets table)] --> Export[CSV exporter] --> Response[HTTP response]
 ```
+
+### Interfaces & Boundaries
+
+The HTTP response streams CSV using the existing export permission.
 
 ### General Flow
 
@@ -226,7 +230,10 @@ N/A - export is read-only, reuses the existing export permission.
 <details>
 <summary><strong>DECISION:</strong> row cap at 10k</summary>
 
-- **DECISION:** __Chose__ `10k row cap`, __because__ `matches the spec's KPI`
+- Large exports can fail. The row cap bounds the batch size.
+
+- **DECISION:** __Chose__ `10k row cap`, __because__ `matches the spec's KPI`. Batches above the configured cap return 413.
+
   - __Discarded__ **`unbounded`**: `unbounded memory risk`
 
 </details>

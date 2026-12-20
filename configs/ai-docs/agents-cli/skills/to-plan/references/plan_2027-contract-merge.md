@@ -19,7 +19,8 @@ LLD (PT-BR, owns structure, contracts, error codes, flows and phases): `docs/des
 - [Glossary](#glossary)
 - [AS-IS](#as-is)
 - [TO-BE](#to-be)
-  - [Architecture & Interfaces](#architecture--interfaces)
+  - [Architecture](#architecture)
+  - [Interfaces & Boundaries](#interfaces--boundaries)
   - [General Flow](#general-flow)
 - [Testable Acceptance Criteria](#testable-acceptance-criteria)
 - [PR Breakdown](#pr-breakdown)
@@ -76,7 +77,7 @@ The integrator-middleware validates requests against OpenAPI before the controll
 ---
 ## TO-BE
 
-### Architecture & Interfaces
+### Architecture
 
 ```mermaid
 flowchart TD
@@ -110,226 +111,30 @@ flowchart TD
   ctrl --> snap
 ```
 
-The controller accepts literal `contractMerge2=true`, and the gateway includes it in the cache key to keep cached v1 and v2 answers separate. Each brand is also enabled by a code constant in its own deploy.
+The base use case owns the pure pipeline, with one child per brand that fetches and maps contracts. The v1 algorithm handles legacy requests.
 
-| Approach | Interface and operation path | Trade-off |
-| --- | --- | --- |
-| Separate v2 base (chosen) | `listAgreements(schoolDocNumber: string, filters: AgreementFilters): Promise<AgreementListResult>` calls the brand's `fetchContracts`, maps to `ContractInput` and runs the shared pipeline. | Both algorithms can evolve independently. Retirement deletes the fork. |
-| Branch inside the existing use cases | The same listing signature belongs to the existing brand use case, which selects a merge or legacy path with `if (v2)`. | The existing use cases own both algorithms. Edits risk changing 2026 behavior and retirement requires removing branches. |
+### Interfaces & Boundaries
 
-Callers need the brand and existing listing or SKU parameters, plus opt-in when required. The brand children fetch and map external contracts to the base, which validates required fields and classification once before merging. Pure functions take domain types and booleans, while the base reads configuration and logs warnings.
+The controller accepts literal `contractMerge2=true`, and the gateway includes it in the cache key. Each brand is enabled by a code constant in its own deploy. Callers supply the brand and existing listing or SKU parameters.
 
-The v1 GET routes, events and orders reject the whole agreement through `SalesAgreementRejectedError` (422, non-retryable) with one callback classifier. On the v2 SKU routes, an agreement-level code answers 422 and a SKU-level code drops only its SKU.
-
-The snapshot table stores the previously published SKUs. The new `isSupplementary` field changes every SKU hash, so one UPDATE wave follows the first sync of each agreement. The decision accepts this wave without a migration.
+The brand children map external contracts to `ContractInput`. Pure functions take domain types and booleans, while the base reads configuration and logs warnings. The snapshot table stores previously published SKUs, and the new `isSupplementary` field changes every SKU hash, causing one UPDATE wave on the first sync.
 
 ### General Flow
 
 ```mermaid
 flowchart TD
-  read["Route the request and read contracts"]
-  merge["Merge contract inputs and return the outcome"]
-  legacy["v1 algorithm"]
-  read -->|"Not opted in or contract predates 2027"| legacy
-  read -->|"2027+ inputs ready"| merge
+  read["Route request"] -->|"Not opted in or before 2027"| legacy["v1 algorithm"]
+  read -->|"2027+ and opted in or enabled"| fetch["Fetch and map contracts"]
+  fetch --> validate["Validate required fields and contract set"]
+  validate -->|"Valid"| merge["Merge B2C or translate B2B"]
+  validate -->|"Invalid"| reject["Reject agreement"]
+  merge --> output["Project agreement or SKU output"]
+  merge -->|"Agreement violation"| reject
 ```
 
-#### Route the request and read contracts
+The v1 GET routes, events and orders reject the whole agreement through `SalesAgreementRejectedError` (422, non-retryable) with one callback classifier. On the v2 SKU routes, an agreement-level code answers 422 and a SKU-level code drops only its SKU.
 
-```mermaid
-sequenceDiagram
-  autonumber
-  participant C as Caller (BKO, Store, order flow, consumer)
-  participant K as Controller or consumer
-  participant U as BaseProtheusMergedAgreementUseCase (brand child)
-  participant P as Protheus or hub
-  C->>K: GET with contractMerge2=true, or event for an enabled brand
-  K->>U: year 2027+ and opted in or enabled
-  U->>P: fetchContracts: read Venda, then related contracts
-  P-->>U: contract payloads
-```
-
-#### Merge contract inputs and return the outcome
-
-```mermaid
-sequenceDiagram
-  autonumber
-  participant C as Caller (BKO, Store, order flow, consumer)
-  participant U as BaseProtheusMergedAgreementUseCase (brand child)
-  participant M as Pure pipeline functions
-  U->>M: ContractInput list, plus the supplementary validation flag as a boolean
-  alt accepted
-    M-->>U: MergedSalesAgreement
-    U-->>C: 200 or events
-  else rejected
-    M-->>U: violations
-    U-->>C: 422, errors entry, or error callback and deleted message
-  end
-```
-
-Technical failures while reading related contracts follow a different path: the listing reports the ERP error code with no retry, and the sync consumers retry then send the message to the DLQ with no callback.
-
-#### Code design: the v2 algorithm pipeline
-
-The base use case owns the whole pipeline; each brand child only fetches its contracts and maps them to `ContractInput`. Every box marked « pure » is a function in `core/src/modules/sales-agreements/shared/merge-contracts/`, one per file, with no I/O, logger or config read.
-
-- Violations accumulate inside each stop and are thrown together, so on the v1 routes, events and orders one 422 names every problem found so far.
-
-- The mandatory-field check runs first and short-circuits, because the later stops cannot reason about a contract with no id or a line with no SKU code.
-  - It also rejects a blank or out-of-range `targetUser`, because the repeated-line merge and the B2C merge both branch on it.
-
-- On B2C, every check runs before the merge, over one index of the contract set's lines by kit-level SKU code. The merge then only folds input already known to be valid.
-
-- The merged agreement, nothing unpacked yet, feeds two SKU branches.
-  - v1 routes, product sync and orders: `validateSkuShrinkStatus`, `unpackSalesAgreementKits` and `stripShrinkStatus` under the brand unpacking flags or `forceProductUnpacking`, unchanged.
-
-  - v2 routes (`/v2/.../skus` and `/v2/.../skus/{sku}`): the merged SKUs become a `SkuOfferSources`, which the unchanged `buildSkuOffersV2` explodes into offers. The v2 base on `origin/main` runs no `validateSkuBonification`, so this branch skips it.
-
-##### Pipeline overview
-
-```mermaid
-flowchart TD
-  prepare["Fetch and validate contract inputs"]
-  merge["Build the agreement by business model"]
-  output["Project the caller-specific output"]
-  reject["SalesAgreementRejectedError"]
-  prepare -->|"Inputs valid"| merge
-  prepare -->|"Required fields or contract set invalid"| reject
-  merge -->|"Agreement accepted"| output
-  merge -->|"SKU violations reject agreement on v1 routes, events and orders"| reject
-
-```
-
-##### Fetch and validate contract inputs
-
-```mermaid
-flowchart TD
-  entry(["BaseProtheusMergedAgreementUseCase<br/>listAgreements, listSkus or getSku"])
-  fetch["fetchContracts + toContractInput<br/>One implementation per brand"]
-  mandatory["validateMandatoryFields"]
-  repeated["mergeRepeatedSkuLines<br/>Once per contract"]
-  contractSet["validateContractSet"]
-  build["Build the agreement by business model"]
-  reject["SalesAgreementRejectedError"]
-  entry --> fetch --> mandatory
-  mandatory -->|"Required fields missing or invalid targetUser rejects the request"| reject
-  mandatory -->|"Validation can continue"| repeated --> contractSet
-  contractSet -->|"Collected violations"| reject
-  contractSet -->|"Valid contract set"| build
-
-```
-
-- ALFA and BETA fetch from Protheus by CNPJ, year and business model. GAMA lists contracts via the hub by CNPJ and uses
-  `enrichChildSkusWithShrinkStatus`. Kit children are fetched for SKU paths only.
-
-- `validateMandatoryFields` checks the contract ID, line list and each line's SKU code, quantities and price
-  (`AGREEMENT_PROTHEUS_MANDATORY_FIELD_MISSING`). It accepts STUDENT, TEACHER, COORDINATOR or OTHER as `targetUser`
-  (`AGREEMENT_INVALID_TARGET_USER`). On v2 SKU routes, an invalid target user drops the affected SKU before repeated lines are merged.
-
-- `mergeRepeatedSkuLines` sums sold and bonified quantities separately. A divergent match field becomes a line-conflict violation.
-
-- `validateContractSet` checks for blank classifications, the agreement year and B2B BONUS or SHIPMENT contract types.
-  For B2C it also checks the Venda and Remessa pair, duplicate types, a requested Remessa or Bonificado ID and a B2B contract
-  offered to the B2C merge.
-
-##### Build the agreement by business model
-
-```mermaid
-flowchart TD
-  model{"Venda modeloNegocio"}
-  index["indexContractSetBySku<br/>Group lines by kit-level SKU and source contract"]
-  supplementary["classifySupplementary"]
-  sku["validateSkuLines"]
-  rejected["SalesAgreementRejectedError"]
-  mergeB2C["mergeB2CContracts<br/>Keep the Venda ID and header"]
-  translateB2B["translateB2BContract<br/>Translate the Venda alone"]
-  merged["MergedSalesAgreement<br/>Kit-level and standalone SKUs"]
-  model -->|"B2C"| index --> supplementary --> sku
-  sku -->|"Violations on v1 routes, events or orders"| rejected
-  sku -->|"Valid SKUs, with violations reported per SKU on v2 routes"| mergeB2C --> merged
-  model -->|"B2B"| translateB2B --> merged
-```
-
-- `classifySupplementary` assigns `isSupplementary` per line. With
-  `FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED` off, it uses where the SKU is bonified. With the flag on,
-  it uses the value sent by Protheus.
-
-- `validateSkuLines` checks Remessa coverage and quantity at kit level, staff placement and Venda or Bonificado line
-  conflicts. With the supplementary flag on, it also checks for misplaced supplementary items.
-
-##### Project the caller-specific output
-
-```mermaid
-flowchart TD
-  merged["MergedSalesAgreement"]
-  grades["deriveContractedSegmentsAndGrades<br/>Kit-level and standalone SKUs only"]
-  bonification["validateSkuBonification"]
-  unpack["validateSkuShrinkStatus<br/>unpackSalesAgreementKits<br/>stripShrinkStatus"]
-  offerSources["SkuOfferSources<br/>Merged SKU and nested kit child details"]
-  offers["buildSkuOffersV2<br/>Explode kits into offers"]
-  merged -->|"listAgreements"| grades
-  merged -->|"v1 listSkus, getSku, product sync or orders"| bonification --> unpack
-  merged -->|"v2 SKU listing or detail"| offerSources --> offers
-```
-
-- Agreement listing emits one entry per grade code and includes bonified counts for all four target users.
-
-- `SkuOfferSources` retains `isShrinked` and `nestedChildSkusByKit`. Its `salesContractLegacyId` is the Venda ID
-  and its `skuViolations` holds one entry per dropped SKU.
-
-Signatures the tasks below build. The existing unpack helpers (`validateSkuBonification`, `validateSkuShrinkStatus`, `unpackSalesAgreementKits`, `stripShrinkStatus`) are reused as they are.
-
-```ts
-// core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts
-export abstract class BaseProtheusMergedAgreementUseCase<TRawContract> {
-  listAgreements(schoolDocNumber: string, filters: AgreementFilters): Promise<AgreementListResult>;
-  listSkus(agreementId: string, schoolDocNumber: string, options: SkuListOptions): Promise<Sku[]>; // throws SalesAgreementRejectedError
-  getSku(agreementId: string, schoolDocNumber: string, skuId: string, options: SkuListOptions): Promise<Sku>;
-  protected abstract fetchContracts(query: ContractQuery): Promise<FetchedContracts<TRawContract>>;
-  protected abstract toContractInput(rawContract: TRawContract): ContractInput;
-  protected abstract isProductUnpackingEnabled(forceProductUnpacking: boolean): boolean;
-}
-// @Injectable children, one per brand:
-//   ProtheusAlfaMergedAgreementUseCase extends BaseProtheusMergedAgreementUseCase<AlfaProtheusContract>
-//   ProtheusBetaMergedAgreementUseCase extends BaseProtheusMergedAgreementUseCase<BetaProtheusContract>
-//   ProtheusGamaMergedAgreementUseCase  extends BaseProtheusMergedAgreementUseCase<GamaHubContract>
-
-// core/src/modules/sales-agreements/shared/merge-contracts/types.ts
-// Raw fields stay nullable: validateMandatoryFields and validateContractSet are the steps that reject a missing or blank one.
-// Field names reuse the existing ones: sku, targetUser (BaseSalesAgreementItemsProtheus), contractType, sellableQuantity, bonusedQuantity (base-get-skus-from-sales-agreement-protheus.use-case.ts), agreementYear (SalesAgreementBase), fullPrice (Sku).
-// fullPrice is the undiscounted catalog price, filled from Protheus storePrice; discountValue is the absolute discount, from Protheus storeDiscount.
-// Not storePrice: on the Protheus input it is the catalog price, but on the Integrator's Sku it is the discounted price, so the middle layer would read either way.
-// The existing base use-case still computes the output Sku.storePrice as fullPrice minus discountValue.
-type ContractInput = { legacyId: string | null; contractType: SalesAgreementType | null; businessModel: BusinessModel | null; agreementYear: number | null; lines: ContractLineInput[] | null };
-type ContractLineInput = { sku: string | null; targetUser: string | null; sellableQuantity: number | null; bonusedQuantity: number | null; fullPrice: number | null; discountValue?: number /* Protheus storeDiscount is optional; absent counts as 0 */; isSupplementary?: boolean; /* match fields; kit children ride along untouched */ };
-type AgreementViolation = { errorCode: string; sku?: string; message: string };
-// One entry per kit-level SKU code of a B2C contract set; a contract may hold a sold and a bonified line of one SKU.
-type SkuContractLines = { sku: string; salesLines: ContractLineInput[]; shipmentLines: ContractLineInput[]; bonusLines: ContractLineInput[] };
-type MergedSku = { sku: string; targetUser: TargetUser; sellableQuantity: number; bonusedQuantity: number; fullPrice: number; discountValue: number; isSupplementary: boolean; /* match fields and kit children; no source-contract lines */ };
-type MergedSalesAgreement = { legacyId: string; /* the Venda's */ businessModel: BusinessModel; header: AgreementHeader; skus: MergedSku[] };
-
-// core/src/modules/sales-agreements/shared/merge-contracts/<one file per function>.ts
-function validateMandatoryFields(contracts: ContractInput[]): AgreementViolation[]; // also a blank or out-of-range targetUser, as AGREEMENT_INVALID_TARGET_USER
-function mergeRepeatedSkuLines(contract: ContractInput): { contract: ContractInput; violations: AgreementViolation[] };
-function validateContractSet(contracts: ContractInput[], requestedAgreementId: string): ContractSetResult;
-type ContractSetResult =
-  | { isValid: true; businessModel: BusinessModel.B2C; salesContract: ContractInput; shipmentContract: ContractInput; bonusContract: ContractInput | null }
-  | { isValid: true; businessModel: BusinessModel.B2B; salesContract: ContractInput }
-  | { isValid: false; violations: AgreementViolation[] };
-type B2CContractSet = Extract<ContractSetResult, { businessModel: BusinessModel.B2C }>;
-// B2C only, in this order; the merge runs only when validateSkuLines returns no violation.
-function indexContractSetBySku(contractSet: B2CContractSet): SkuContractLines[];
-function classifySupplementary(skuLines: SkuContractLines, options: { isSupplementaryValidationFeatureFlagOn: boolean }): SkuContractLines; // sets isSupplementary on every line
-function validateSkuLines(skuIndex: SkuContractLines[], options: { isSupplementaryValidationFeatureFlagOn: boolean }): AgreementViolation[];
-function mergeB2CContracts(contractSet: B2CContractSet, skuIndex: SkuContractLines[]): MergedSalesAgreement; // throws MergeInputNotB2CError (500, terminal) on any B2B contract
-// B2B only:
-function translateB2BContract(salesContract: ContractInput): { agreement: MergedSalesAgreement; warnings: string[] }; // the base logs the warnings
-// B2C and B2B:
-function deriveContractedSegmentsAndGrades(skus: MergedSku[]): SalesAgreementSegment[];
-```
-
-Error messages state the rule in plain language: an agreement query fails with "Sales agreement {id} is invalid: {violations}", and a SKU query with "Its agreement is invalid: {violations}". The duplicate-contract violation says the Venda cannot be matched to its Remessa or Bonificado.
-
+Technical failures while reading related contracts report the ERP error code with no retry on the listing. Sync consumers retry and then send the message to the DLQ with no callback. See the [pipeline implementation details](#pipeline-implementation-details) for signatures and per-step behavior.
 
 ---
 ## Testable Acceptance Criteria
@@ -1869,6 +1674,209 @@ The base reads `FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED` thro
 - `core/test/modules/sales-agreements/shared/use-cases/protheus-alfa-merged-agreement.use-case.spec.ts`
 
 **Commits (sketch, minimum)**: `integrator` - `feat(sales-agreements): add the merged-agreement base use case and its ALFA child`
+
+#### Pipeline implementation details
+
+<details>
+<summary>Routing, pipeline stages and interfaces</summary>
+
+##### Route the request and read contracts
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant C as Caller (BKO, Store, order flow, consumer)
+  participant K as Controller or consumer
+  participant U as BaseProtheusMergedAgreementUseCase (brand child)
+  participant P as Protheus or hub
+  C->>K: GET with contractMerge2=true, or event for an enabled brand
+  K->>U: year 2027+ and opted in or enabled
+  U->>P: fetchContracts: read Venda, then related contracts
+  P-->>U: contract payloads
+```
+
+##### Merge contract inputs and return the outcome
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant C as Caller (BKO, Store, order flow, consumer)
+  participant U as BaseProtheusMergedAgreementUseCase (brand child)
+  participant M as Pure pipeline functions
+  U->>M: ContractInput list, plus the supplementary validation flag as a boolean
+  alt accepted
+    M-->>U: MergedSalesAgreement
+    U-->>C: 200 or events
+  else rejected
+    M-->>U: violations
+    U-->>C: 422, errors entry, or error callback and deleted message
+  end
+```
+
+Technical failures while reading related contracts follow a different path: the listing reports the ERP error code with no retry, and the sync consumers retry then send the message to the DLQ with no callback.
+
+##### Code design: the v2 algorithm pipeline
+
+The base use case owns the whole pipeline; each brand child only fetches its contracts and maps them to `ContractInput`. Every box marked « pure » is a function in `core/src/modules/sales-agreements/shared/merge-contracts/`, one per file, with no I/O, logger or config read.
+
+- Violations accumulate inside each stop and are thrown together, so on the v1 routes, events and orders one 422 names every problem found so far.
+
+- The mandatory-field check runs first and short-circuits, because the later stops cannot reason about a contract with no id or a line with no SKU code.
+  - It also rejects a blank or out-of-range `targetUser`, because the repeated-line merge and the B2C merge both branch on it.
+
+- On B2C, every check runs before the merge, over one index of the contract set's lines by kit-level SKU code. The merge then only folds input already known to be valid.
+
+- The merged agreement, nothing unpacked yet, feeds two SKU branches.
+  - v1 routes, product sync and orders: `validateSkuShrinkStatus`, `unpackSalesAgreementKits` and `stripShrinkStatus` under the brand unpacking flags or `forceProductUnpacking`, unchanged.
+
+  - v2 routes (`/v2/.../skus` and `/v2/.../skus/{sku}`): the merged SKUs become a `SkuOfferSources`, which the unchanged `buildSkuOffersV2` explodes into offers. The v2 base on `origin/main` runs no `validateSkuBonification`, so this branch skips it.
+
+###### Pipeline overview
+
+```mermaid
+flowchart TD
+  prepare["Fetch and validate contract inputs"]
+  merge["Build the agreement by business model"]
+  output["Project the caller-specific output"]
+  reject["SalesAgreementRejectedError"]
+  prepare -->|"Inputs valid"| merge
+  prepare -->|"Required fields or contract set invalid"| reject
+  merge -->|"Agreement accepted"| output
+  merge -->|"SKU violations reject agreement on v1 routes, events and orders"| reject
+
+```
+
+###### Fetch and validate contract inputs
+
+```mermaid
+flowchart TD
+  entry(["BaseProtheusMergedAgreementUseCase<br/>listAgreements, listSkus or getSku"])
+  fetch["fetchContracts + toContractInput<br/>One implementation per brand"]
+  mandatory["validateMandatoryFields"]
+  repeated["mergeRepeatedSkuLines<br/>Once per contract"]
+  contractSet["validateContractSet"]
+  build["Build the agreement by business model"]
+  reject["SalesAgreementRejectedError"]
+  entry --> fetch --> mandatory
+  mandatory -->|"Required fields missing or invalid targetUser rejects the request"| reject
+  mandatory -->|"Validation can continue"| repeated --> contractSet
+  contractSet -->|"Collected violations"| reject
+  contractSet -->|"Valid contract set"| build
+
+```
+
+- ALFA and BETA fetch from Protheus by CNPJ, year and business model. GAMA lists contracts via the hub by CNPJ and uses
+  `enrichChildSkusWithShrinkStatus`. Kit children are fetched for SKU paths only.
+
+- `validateMandatoryFields` checks the contract ID, line list and each line's SKU code, quantities and price
+  (`AGREEMENT_PROTHEUS_MANDATORY_FIELD_MISSING`). It accepts STUDENT, TEACHER, COORDINATOR or OTHER as `targetUser`
+  (`AGREEMENT_INVALID_TARGET_USER`). On v2 SKU routes, an invalid target user drops the affected SKU before repeated lines are merged.
+
+- `mergeRepeatedSkuLines` sums sold and bonified quantities separately. A divergent match field becomes a line-conflict violation.
+
+- `validateContractSet` checks for blank classifications, the agreement year and B2B BONUS or SHIPMENT contract types.
+  For B2C it also checks the Venda and Remessa pair, duplicate types, a requested Remessa or Bonificado ID and a B2B contract
+  offered to the B2C merge.
+
+###### Build the agreement by business model
+
+```mermaid
+flowchart TD
+  model{"Venda modeloNegocio"}
+  index["indexContractSetBySku<br/>Group lines by kit-level SKU and source contract"]
+  supplementary["classifySupplementary"]
+  sku["validateSkuLines"]
+  rejected["SalesAgreementRejectedError"]
+  mergeB2C["mergeB2CContracts<br/>Keep the Venda ID and header"]
+  translateB2B["translateB2BContract<br/>Translate the Venda alone"]
+  merged["MergedSalesAgreement<br/>Kit-level and standalone SKUs"]
+  model -->|"B2C"| index --> supplementary --> sku
+  sku -->|"Violations on v1 routes, events or orders"| rejected
+  sku -->|"Valid SKUs, with violations reported per SKU on v2 routes"| mergeB2C --> merged
+  model -->|"B2B"| translateB2B --> merged
+```
+
+- `classifySupplementary` assigns `isSupplementary` per line. With
+  `FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED` off, it uses where the SKU is bonified. With the flag on,
+  it uses the value sent by Protheus.
+
+- `validateSkuLines` checks Remessa coverage and quantity at kit level, staff placement and Venda or Bonificado line
+  conflicts. With the supplementary flag on, it also checks for misplaced supplementary items.
+
+###### Project the caller-specific output
+
+```mermaid
+flowchart TD
+  merged["MergedSalesAgreement"]
+  grades["deriveContractedSegmentsAndGrades<br/>Kit-level and standalone SKUs only"]
+  bonification["validateSkuBonification"]
+  unpack["validateSkuShrinkStatus<br/>unpackSalesAgreementKits<br/>stripShrinkStatus"]
+  offerSources["SkuOfferSources<br/>Merged SKU and nested kit child details"]
+  offers["buildSkuOffersV2<br/>Explode kits into offers"]
+  merged -->|"listAgreements"| grades
+  merged -->|"v1 listSkus, getSku, product sync or orders"| bonification --> unpack
+  merged -->|"v2 SKU listing or detail"| offerSources --> offers
+```
+
+- Agreement listing emits one entry per grade code and includes bonified counts for all four target users.
+
+- `SkuOfferSources` retains `isShrinked` and `nestedChildSkusByKit`. Its `salesContractLegacyId` is the Venda ID
+  and its `skuViolations` holds one entry per dropped SKU.
+
+Signatures the tasks below build. The existing unpack helpers (`validateSkuBonification`, `validateSkuShrinkStatus`, `unpackSalesAgreementKits`, `stripShrinkStatus`) are reused as they are.
+
+```ts
+// core/src/modules/sales-agreements/shared/use-cases/base-protheus-merged-agreement.use-case.ts
+export abstract class BaseProtheusMergedAgreementUseCase<TRawContract> {
+  listAgreements(schoolDocNumber: string, filters: AgreementFilters): Promise<AgreementListResult>;
+  listSkus(agreementId: string, schoolDocNumber: string, options: SkuListOptions): Promise<Sku[]>; // throws SalesAgreementRejectedError
+  getSku(agreementId: string, schoolDocNumber: string, skuId: string, options: SkuListOptions): Promise<Sku>;
+  protected abstract fetchContracts(query: ContractQuery): Promise<FetchedContracts<TRawContract>>;
+  protected abstract toContractInput(rawContract: TRawContract): ContractInput;
+  protected abstract isProductUnpackingEnabled(forceProductUnpacking: boolean): boolean;
+}
+// @Injectable children, one per brand:
+//   ProtheusAlfaMergedAgreementUseCase extends BaseProtheusMergedAgreementUseCase<AlfaProtheusContract>
+//   ProtheusBetaMergedAgreementUseCase extends BaseProtheusMergedAgreementUseCase<BetaProtheusContract>
+//   ProtheusGamaMergedAgreementUseCase  extends BaseProtheusMergedAgreementUseCase<GamaHubContract>
+
+// core/src/modules/sales-agreements/shared/merge-contracts/types.ts
+// Raw fields stay nullable: validateMandatoryFields and validateContractSet are the steps that reject a missing or blank one.
+// Field names reuse the existing ones: sku, targetUser (BaseSalesAgreementItemsProtheus), contractType, sellableQuantity, bonusedQuantity (base-get-skus-from-sales-agreement-protheus.use-case.ts), agreementYear (SalesAgreementBase), fullPrice (Sku).
+// fullPrice is the undiscounted catalog price, filled from Protheus storePrice; discountValue is the absolute discount, from Protheus storeDiscount.
+// Not storePrice: on the Protheus input it is the catalog price, but on the Integrator's Sku it is the discounted price, so the middle layer would read either way.
+// The existing base use-case still computes the output Sku.storePrice as fullPrice minus discountValue.
+type ContractInput = { legacyId: string | null; contractType: SalesAgreementType | null; businessModel: BusinessModel | null; agreementYear: number | null; lines: ContractLineInput[] | null };
+type ContractLineInput = { sku: string | null; targetUser: string | null; sellableQuantity: number | null; bonusedQuantity: number | null; fullPrice: number | null; discountValue?: number /* Protheus storeDiscount is optional; absent counts as 0 */; isSupplementary?: boolean; /* match fields; kit children ride along untouched */ };
+type AgreementViolation = { errorCode: string; sku?: string; message: string };
+// One entry per kit-level SKU code of a B2C contract set; a contract may hold a sold and a bonified line of one SKU.
+type SkuContractLines = { sku: string; salesLines: ContractLineInput[]; shipmentLines: ContractLineInput[]; bonusLines: ContractLineInput[] };
+type MergedSku = { sku: string; targetUser: TargetUser; sellableQuantity: number; bonusedQuantity: number; fullPrice: number; discountValue: number; isSupplementary: boolean; /* match fields and kit children; no source-contract lines */ };
+type MergedSalesAgreement = { legacyId: string; /* the Venda's */ businessModel: BusinessModel; header: AgreementHeader; skus: MergedSku[] };
+
+// core/src/modules/sales-agreements/shared/merge-contracts/<one file per function>.ts
+function validateMandatoryFields(contracts: ContractInput[]): AgreementViolation[]; // also a blank or out-of-range targetUser, as AGREEMENT_INVALID_TARGET_USER
+function mergeRepeatedSkuLines(contract: ContractInput): { contract: ContractInput; violations: AgreementViolation[] };
+function validateContractSet(contracts: ContractInput[], requestedAgreementId: string): ContractSetResult;
+type ContractSetResult =
+  | { isValid: true; businessModel: BusinessModel.B2C; salesContract: ContractInput; shipmentContract: ContractInput; bonusContract: ContractInput | null }
+  | { isValid: true; businessModel: BusinessModel.B2B; salesContract: ContractInput }
+  | { isValid: false; violations: AgreementViolation[] };
+type B2CContractSet = Extract<ContractSetResult, { businessModel: BusinessModel.B2C }>;
+// B2C only, in this order; the merge runs only when validateSkuLines returns no violation.
+function indexContractSetBySku(contractSet: B2CContractSet): SkuContractLines[];
+function classifySupplementary(skuLines: SkuContractLines, options: { isSupplementaryValidationFeatureFlagOn: boolean }): SkuContractLines; // sets isSupplementary on every line
+function validateSkuLines(skuIndex: SkuContractLines[], options: { isSupplementaryValidationFeatureFlagOn: boolean }): AgreementViolation[];
+function mergeB2CContracts(contractSet: B2CContractSet, skuIndex: SkuContractLines[]): MergedSalesAgreement; // throws MergeInputNotB2CError (500, terminal) on any B2B contract
+// B2B only:
+function translateB2BContract(salesContract: ContractInput): { agreement: MergedSalesAgreement; warnings: string[] }; // the base logs the warnings
+// B2C and B2B:
+function deriveContractedSegmentsAndGrades(skus: MergedSku[]): SalesAgreementSegment[];
+```
+
+Error messages state the rule in plain language: an agreement query fails with "Sales agreement {id} is invalid: {violations}", and a SKU query with "Its agreement is invalid: {violations}". The duplicate-contract violation says the Venda cannot be matched to its Remessa or Bonificado.
+
+</details>
 
 ### 8. [Done] Controller fork, SKU query params and cache guard (ALFA)
 
