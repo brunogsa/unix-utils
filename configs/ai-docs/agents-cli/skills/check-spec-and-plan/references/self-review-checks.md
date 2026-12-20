@@ -1,6 +1,6 @@
-# Self-review checks - what each one means and what blocks
+# Self-review checks
 
-Read before human review. Plans can stand alone, so an absent spec is allowed.
+Read before human review. Specs are optional.
 
 ## The two buckets
 
@@ -83,17 +83,13 @@ Every UTAC and DTAC entry in the plan's `## Testable Acceptance Criteria` is pro
 
 ## Every template section is written
 
-`scripts/check-sections.py <doc> <template>` asserts every `## ` heading the template defines is present; exit 1 blocks, listing each absent one.
+Use `scripts/check-sections.py <doc> <template>` instead of a visual check. It lists missing `## ` headings and blocks approval with exit 1.
 
-Never judge a missing section by eye.
-
-The runner obtains each document’s canonical template through the public `get-authoring-template.py` command.
-
-An `N/A - <reason>` body satisfies heading presence, and an author-added section never fails.
+The runner calls `get-authoring-template.py` for each canonical template. Extra sections and `N/A - <reason>` bodies pass.
 
 For plans, the architecture and General Flow sections must also open with a visible Mermaid diagram (optional subheadings may precede it), or contain only `N/A - <reason>`.
 
-The plan editor fixes missing or misplaced leading diagrams; `check-mermaid-renders.py` checks whether the diagrams render.
+The plan editor fixes diagram placement and omissions. `check-mermaid-renders.py` verifies rendering.
 
 ## Every test has a task
 
