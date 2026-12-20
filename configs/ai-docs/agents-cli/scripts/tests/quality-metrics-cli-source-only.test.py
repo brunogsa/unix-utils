@@ -14,6 +14,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_dependencies_support import (
@@ -25,6 +27,7 @@ from quality_metrics_dependencies_support import (
 )
 from quality_metrics_duplication_support import COSTING, PRICING
 from quality_metrics_support import (
+    SCRIPTS_DIR,
     commit_all,
     head_of,
     install_stub_tool,
@@ -82,6 +85,53 @@ def measure_branch(repo, declaration_path, base, *extra):
         env=stubbed_env(),
     )
     return result, json.loads(result.stdout or "{}")
+
+
+@pytest.mark.parametrize("base_revision", ["full SHA", "HEAD~1"])
+def test_should_pin_the_diff_and_measure_touched_source_when_launched_from_a_subdirectory(
+    tmp_path, base_revision,
+):
+    repo, base = make_changed_repo(
+        tmp_path, {"src/cart.py": ONE_PARAMETER_PYTHON},
+        {"src/cart.py": SIX_PARAMETER_PYTHON}, "add discount parameters",
+    )
+    launch_dir = repo / "src"
+    declaration_path = write_declaration(launch_dir, PYTHON_DECLARATION.format(metrics="parameters"))
+    revision = base if base_revision == "full SHA" else base_revision
+
+    result, report = measure_branch(launch_dir, declaration_path.name, revision)
+
+    assert result.returncode == EXIT_VIOLATION, result.stderr
+    assert report["report_inputs"]["base"] == base
+    assert report["report_inputs"]["head"] == head_of(repo)
+    assert report["report_inputs"]["checkout"] == str(repo.resolve())
+    assert [(item["metric"], item["file"], item["value"]) for item in report["measurements"]] == [
+        ("parameters", "src/cart.py", 6)
+    ]
+
+
+def test_should_report_the_failed_revision_lookup_for_an_unknown_head_commit(tmp_path):
+    repo = make_repo(tmp_path, {"src/cart.py": ONE_PARAMETER_PYTHON})
+    declaration_path = write_declaration(tmp_path, PYTHON_DECLARATION.format(metrics="parameters"))
+    unknown_head = "0" * 40
+
+    result = run_measure_in_process(
+        repo, declaration_path, "--diff", f"{head_of(repo)}...{unknown_head}",
+        "--source-only", env=stubbed_env(),
+    )
+
+    assert result.returncode == 2, result.stderr
+    assert f"git rev-parse --verify --end-of-options {unknown_head}^{{commit}} failed:" in result.stderr
+
+
+@pytest.mark.parametrize("commit_lines", ["a" * 40, "a" * 40 + "\ninvalid"])
+def test_should_reject_incomplete_or_invalid_git_revision_output(monkeypatch, commit_lines):
+    monkeypatch.syspath_prepend(str(SCRIPTS_DIR))
+    from quality_metrics import touched
+
+    monkeypatch.setattr(touched, "_git", lambda *args: f"{Path.cwd()}\n{commit_lines}\n")
+
+    assert touched.repo_root_and_pinned_refs(("HEAD", "HEAD")) is None
 
 
 def test_should_measure_every_declared_metric_of_the_pinned_head_but_coverage_crap_and_mutation_without_lcov(

@@ -78,6 +78,7 @@ from quality_metrics.touched import (
     GitError,
     merge_base,
     repo_root,
+    repo_root_and_pinned_refs,
     reuse_pinned_file_texts,
     touched_files_between,
     touched_files_since,
@@ -95,10 +96,10 @@ EXIT_CLEAN, EXIT_VIOLATION, EXIT_UNMEASURED = 0, 1, 2
 def main(arguments):
     options = _parse_arguments(arguments)
     try:
-        _anchor_at_repo_root(options)
+        anchored_refs = _anchor_at_repo_root(options)
         options.requested_head_ref = range_ends(options.diff)[1] if options.diff else None
         if options.diff:
-            options.pinned_refs = pinned_refs(range_ends(options.diff))
+            options.pinned_refs = anchored_refs or pinned_refs(range_ends(options.diff))
             options.diff = f"{options.pinned_refs['base']}...{options.pinned_refs['head']}"
         head_ref = range_ends(options.diff)[1] if options.diff else None
         checkout = (
@@ -281,8 +282,9 @@ def _anchor_at_repo_root(options):
     run stays where it started.
     """
     launch_dir = Path.cwd()
+    resolved = repo_root_and_pinned_refs(range_ends(options.diff)) if options.diff else None
     try:
-        root = repo_root()
+        root, refs = resolved if resolved is not None else (repo_root(), None)
     except GitError:
         return
     if options.files:
@@ -292,6 +294,7 @@ def _anchor_at_repo_root(options):
         options.layers = launch_dir / options.layers
     options.map_dir = launch_dir / options.map_dir
     os.chdir(root)
+    return refs
 
 
 def _print_report(measurements, found, coverage_run, delta):

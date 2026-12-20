@@ -21,6 +21,7 @@ HUNK_HEADER = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@")
 NEW_FILE_HEADER = "+++ b/"
 DELETED_FILE_HEADER = "+++ /dev/null"
 GIT_SYMLINK_MODE = "120000"
+FULL_COMMIT_ID = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 PinnedReader = tuple[Path, frozenset[str], Callable[[str, str], str]]
 _PINNED_FILE_TEXTS: ContextVar[Optional[PinnedReader]] = ContextVar("pinned_file_texts", default=None)
 
@@ -75,6 +76,23 @@ def repo_root():
     """The repo's top-level directory, whatever the working
     directory."""
     return Path(_git("rev-parse", "--show-toplevel").strip())
+
+
+def repo_root_and_pinned_refs(revisions):
+    if not all(ref == "HEAD" or FULL_COMMIT_ID.fullmatch(ref) for ref in revisions):
+        return None
+    base_ref, head_ref = revisions
+    try:
+        output = _git("rev-parse", "--show-toplevel", "--revs-only", "--end-of-options",
+                      f"{base_ref}^{{commit}}", f"{head_ref}^{{commit}}", "--")
+        root, base, head = output.splitlines()
+    except (GitError, ValueError):
+        return None
+    if Path(root) != Path.cwd() or root != root.strip():
+        return None
+    if not all(FULL_COMMIT_ID.fullmatch(ref) for ref in (base, head)):
+        return None
+    return Path(root), {"base": base, "head": head}
 
 
 def touched_files_since(base_ref):
@@ -167,7 +185,7 @@ def file_text_at(ref, path):
 @contextmanager
 def reuse_pinned_file_texts(refs):
     read_text = lru_cache(_read_file_text_at)
-    pinned_refs = frozenset(ref for ref in refs if re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", ref))
+    pinned_refs = frozenset(ref for ref in refs if FULL_COMMIT_ID.fullmatch(ref))
     token = _PINNED_FILE_TEXTS.set((Path.cwd(), pinned_refs, read_text))
     try:
         yield
