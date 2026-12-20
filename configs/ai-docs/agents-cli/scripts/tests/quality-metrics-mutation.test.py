@@ -738,6 +738,7 @@ class TestDiscoveryDeadline:
             estimate_javascript_file(tree, path, [(2, 3)], started + 1, tools=StrykerTools(run=stryker))
 
         assert time.monotonic() - started < 3
+        assert pid_file.exists(), "Discovery never started its child process"
         assert process_is_gone(int(pid_file.read_text()))
         stryker.assert_not_called()
 
@@ -750,6 +751,7 @@ class TestDiscoveryDeadline:
 
         assert result is None
         assert time.monotonic() - started < 3
+        assert pid_file.exists(), "Discovery never started its child process"
         assert process_is_gone(int(pid_file.read_text()))
         stryker.assert_not_called()
 
