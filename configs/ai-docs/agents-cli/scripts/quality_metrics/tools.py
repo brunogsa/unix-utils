@@ -7,6 +7,16 @@ import os
 import signal
 import subprocess
 
+PYTHON_MODULE_COMMAND = [
+    "python", "-c",
+    "import sys\n"
+    "if sys.path[:1] == ['']:\n"
+    "    del sys.path[0]\n"
+    "import runpy\n"
+    "sys.argv.pop(0)\n"
+    "runpy.run_module(sys.argv[0], run_name='__main__')\n",
+]
+
 # Columns of `shellmetrics --csv`. Its `<main>` row measures the
 # script's top-level code, while `<begin>` and `<end>` carry no
 # code.

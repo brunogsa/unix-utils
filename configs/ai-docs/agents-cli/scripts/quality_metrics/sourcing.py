@@ -41,7 +41,7 @@ from quality_metrics.related_e2e_specs import (
 )
 from quality_metrics.repo_paths import repo_relative_hits
 from quality_metrics.tool_map import LazyToolMap
-from quality_metrics.tools import ToolError, run_command, run_tool
+from quality_metrics.tools import PYTHON_MODULE_COMMAND, ToolError, run_command, run_tool
 
 # How a repo tool exited, read from its output, in check order.
 PASSED, UNCLASSIFIED = "passed", "unclassified"
@@ -144,13 +144,15 @@ MAX_RELATED_SPECS_PER_SOURCE = 50
 # The repo's own pytest under pytest-cov, which uv adds with no
 # install step. Flags are documented at
 # pytest-cov.readthedocs.io/en/latest/config.html
-PYTEST_COV_COMMAND = ["uv", "run", "--with", "pytest-cov", "--", "pytest", "--cov"]
+PYTEST_COV_COMMAND = ["uv", "run", "--with", "pytest-cov", "--", *PYTHON_MODULE_COMMAND, "pytest", "--cov"]
 
 # uv's stderr, in uv 0.13.10's words, when it could not reach
 # the package index or found no pytest-cov there. A host with
 # no network can still run pytest-cov from uv's cache.
 UV_PYTEST_COV_UNAVAILABLE = re.compile(r"Failed to fetch: |No solution found when resolving `--with` dependencies")
-PYTEST_COV_OFFLINE_COMMAND = ["uv", "run", "--offline", "--with", "pytest-cov", "--", "pytest", "--cov"]
+PYTEST_COV_OFFLINE_COMMAND = [
+    "uv", "run", "--offline", "--with", "pytest-cov", "--", *PYTHON_MODULE_COMMAND, "pytest", "--cov",
+]
 
 # coverage.py settings a caller measuring itself exports. The
 # repo pytest-cov must not inherit them: it would then write to

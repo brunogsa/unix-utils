@@ -15,7 +15,7 @@ from quality_metrics.coverage_result import (
 )
 from quality_metrics.python_test_deps import declared_test_dependency_args
 from quality_metrics.sourcing import PYTEST_NO_TESTS_EXIT
-from quality_metrics.tools import run_command
+from quality_metrics.tools import PYTHON_MODULE_COMMAND, run_command
 
 # pytest joins the ephemeral environment: `coverage run -m
 # pytest` fails without it when the repo manages no environment.
@@ -29,7 +29,7 @@ from quality_metrics.tools import run_command
 PYTHON_COVERAGE_WITH = [
     "uv", "run", "--with", "coverage", "--with", "pytest", "--with", "pyyaml",
     "--with", "pytest-xdist", "--",
-    "coverage",
+    *PYTHON_MODULE_COMMAND, "coverage",
 ]
 PYTHON_TEST_COMMAND = [*PYTHON_COVERAGE_WITH, "run", "-m", "pytest"]
 PYTHON_COMBINE_COMMAND = [*PYTHON_COVERAGE_WITH, "combine"]

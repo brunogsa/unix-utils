@@ -709,7 +709,7 @@ def fake_coverage_steps(failing_step, returncode, stderr, stdout=""):
     succeeds except `failing_step`; the pytest step is `run`."""
 
     def fake_run_command(command, **_):
-        step = command[command.index("--") + 2]
+        step = command[command.index("coverage", command.index("--") + 1) + 1]
         if step == failing_step:
             return CoverageStepDone(returncode, stdout, stderr)
         return CoverageStepDone(0, "", "")
