@@ -12,6 +12,9 @@ USAGE = "usage: check-sections.py <doc-path> <template-path>"
 SECTION_PREFIX = "## "
 APPENDIX_LINE = re.compile(r"# Appendix[ \t]*")
 PLAN_DIAGRAM_SECTIONS = {"## Technical Approach & High Level Architecture", "## General Flow"}
+AS_IS, TO_BE = "## AS-IS", "## TO-BE"
+ARCHITECTURE, GENERAL_FLOW = "### Architecture & Interfaces", "### General Flow"
+PLAN_SHAPE_HEADINGS = (AS_IS, TO_BE, ARCHITECTURE, GENERAL_FLOW)
 
 
 class CheckError(Exception):
@@ -69,8 +72,36 @@ def check_sections(*, doc, template):
     if has_appendix_line(template_lines):
         check_appendix_sides(doc_lines=doc_lines, template_lines=template_lines, names=(doc_name, template_name))
     if any(line == "# Plan" or line.startswith("# Plan:") for line in template_lines):
-        check_plan_diagrams(scanned_lines=doc_scanned, required=template_sections & PLAN_DIAGRAM_SECTIONS)
+        check_plan(doc_lines, doc_scanned, template_lines)
     return len(template_sections)
+
+
+def check_plan(doc_lines, doc_scanned, template_lines):
+    if set(PLAN_SHAPE_HEADINGS).issubset(template_lines):
+        check_plan_shape(doc_lines)
+        check_plan_diagrams(scanned_lines=doc_scanned, required={AS_IS})
+        check_plan_diagrams(scanned_lines=doc_scanned, required={ARCHITECTURE, GENERAL_FLOW}, depth=3)
+    else:
+        check_plan_diagrams(scanned_lines=doc_scanned, required=PLAN_DIAGRAM_SECTIONS.intersection(template_lines))
+
+
+def check_plan_shape(doc_lines):
+    for heading in PLAN_SHAPE_HEADINGS:
+        if doc_lines.count(heading) != 1:
+            raise CheckError(1, [f"FAIL: {heading} must occur exactly once."])
+    check_heading_order(doc_lines, AS_IS, TO_BE)
+    check_heading_order(doc_lines, ARCHITECTURE, GENERAL_FLOW)
+    parent = None
+    for line in doc_lines:
+        if line.startswith(("# ", SECTION_PREFIX)):
+            parent = line
+        if line in (ARCHITECTURE, GENERAL_FLOW) and parent != TO_BE:
+            raise CheckError(1, [f"FAIL: {line} must be under {TO_BE}."])
+
+
+def check_heading_order(lines, first, second):
+    if lines.index(first) > lines.index(second):
+        raise CheckError(1, [f"FAIL: {first} must precede {second}."])
 
 
 def check_appendix_sides(*, doc_lines, template_lines, names):
@@ -120,11 +151,12 @@ def prose_lines(scanned_lines):
     return [line for line, event in scanned_lines if not event.in_fence and event.event != "close"]
 
 
-def section_bodies(scanned_lines):
+def section_bodies(scanned_lines, depth):
+    heading_prefixes = tuple("#" * level + " " for level in range(1, depth + 1))
     heading = None
     body = []
     for line, event in scanned_lines:
-        if not event.in_fence and not event.event and line.startswith(("# ", SECTION_PREFIX)):
+        if not event.in_fence and not event.event and line.startswith(heading_prefixes):
             yield heading, body
             heading, body = line, []
         else:
@@ -150,9 +182,9 @@ def leading_mermaid(body):
     return False
 
 
-def check_plan_diagrams(*, scanned_lines, required):
+def check_plan_diagrams(*, scanned_lines, required, depth=2):
     invalid = {
-        heading for heading, body in section_bodies(scanned_lines)
+        heading for heading, body in section_bodies(scanned_lines, depth)
         if heading in required and not standalone_na(body) and not leading_mermaid(body)
     }
     if invalid:
@@ -190,8 +222,10 @@ Checks that a doc keeps every '## ' section its template defines. When
 the template has a '# Appendix' line, the doc must have one too, and
 each shared section must sit on the same side of it as in the template.
 Headings inside code fences are ignored.
-Plan templates also require a leading nonempty Mermaid diagram or a standalone
-N/A reason in the declared architecture and general flow sections.
+Plan templates declaring AS-IS and TO-BE require them in that order, with
+Architecture & Interfaces followed by General Flow under TO-BE. AS-IS and
+both subsections must open with a nonempty Mermaid diagram or a standalone
+N/A reason. Legacy plans keep their declared architecture and flow checks.
 
 stdin: unused
 stdout: an OK line naming the template section count
