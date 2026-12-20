@@ -17,6 +17,7 @@ Usage:
 check-agent-contracts-before-stop.test.py
 """
 
+import importlib
 import importlib.util
 import json
 import os
@@ -29,6 +30,8 @@ from pathlib import Path
 import pytest
 
 AGENTS_CLI = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(AGENTS_CLI / "scripts" / "tests"))
+run_with_fresh_package = importlib.import_module("python_cli").run_with_fresh_package
 HOOK_SOURCE = AGENTS_CLI / "hooks" / "check-agent-contracts-before-stop.py"
 CANONICAL_HEADINGS = ("## Inputs", "## Sources and tools", "## Procedure", "## Boundaries", "## Report format")
 FIX_COMMAND = "check-agent-contract.py <agents-directory>"
@@ -94,16 +97,20 @@ def stop_event(transcript, is_active=False):
     return json.dumps({"session_id": "s", "stop_hook_active": is_active, "transcript_path": str(transcript)})
 
 
-def run_hook(fixture, stdin, hook=None, extra_env=None):
+def run_hook(fixture, stdin, hook=None, extra_env=None, *, in_subprocess=False):
     env = {**fixture.env, **(extra_env or {})}
-    completed = subprocess.run(
-        [sys.executable, str(hook or fixture.hook)],
-        input=stdin,
-        capture_output=True,
-        text=True,
-        env=env,
-        check=False,
-    )
+    script = hook or fixture.hook
+    if in_subprocess:
+        completed = subprocess.run(
+            [sys.executable, str(script)],
+            input=stdin,
+            capture_output=True,
+            text=True,
+            env=env,
+            check=False,
+        )
+    else:
+        completed = run_with_fresh_package("lib", script, stdin=stdin, env=env)
     return Outcome(completed.returncode, completed.stdout)
 
 
@@ -155,7 +162,7 @@ class TestBlocking:
             "Agent files you edited this session are off the agent-standards contract - "
             f"{agent} ({reasons}). Fix them, then confirm with: {FIX_COMMAND} (exit 0 = clean)."
         )
-        assert run_hook(fixture, stop_event(transcript)).reason() == expected
+        assert run_hook(fixture, stop_event(transcript), in_subprocess=True).reason() == expected
 
     def test_joins_two_offending_files_from_two_agent_directories(self, fixture):
         first = write_agent(fixture.repo / "one" / "agents", "first", is_valid=False)
@@ -240,4 +247,4 @@ class TestFailOpen:
         agent = write_agent(outside / "agents", "touched", is_valid=False)
         transcript = write_transcript(fixture.root / "t.jsonl", agent)
         ceiling = {"GIT_CEILING_DIRECTORIES": str(fixture.root)}
-        assert run_hook(fixture, stop_event(transcript), hook=hook, extra_env=ceiling) == Outcome(0, "")
+        assert run_hook(fixture, stop_event(transcript), hook=hook, extra_env=ceiling, in_subprocess=True) == Outcome(0, "")

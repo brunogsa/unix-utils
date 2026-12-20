@@ -14,7 +14,7 @@ def write_plan(tmp_path, name, body):
 
 
 def run_script(tmp_path, plan_path):
-    return support.run_cli(tmp_path, "check-tasks-dag.py", plan_path)
+    return support.run_cli_in_process(tmp_path, "check-tasks-dag.py", plan_path)
 
 
 @pytest.fixture
@@ -46,7 +46,7 @@ class TestValidGraphs:
 - Task 1
 - Task 2""")
 
-        assert run_script(tmp_path, plan).returncode == 0
+        assert support.run_cli(tmp_path, "check-tasks-dag.py", plan).returncode == 0
 
     def test_should_pass_when_no_task_declares_a_dependency(self, tmp_path):
         plan = write_plan(tmp_path, "independent", """\
@@ -91,7 +91,7 @@ class TestValidGraphs:
         )
         plan = write_plan(tmp_path, "long-breakdown", (head + rest).rstrip("\n"))
 
-        assert run_script(tmp_path, plan).returncode == 0
+        assert support.run_cli(tmp_path, "check-tasks-dag.py", plan).returncode == 0
 
 
 class TestMalformedDependsOn:

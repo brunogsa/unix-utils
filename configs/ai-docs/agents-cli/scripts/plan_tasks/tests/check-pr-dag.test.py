@@ -19,7 +19,7 @@ def write_plan(tmp_path, name, body):
 
 
 def run_script(tmp_path, plan_path):
-    return support.run_cli(tmp_path, "check-pr-dag.py", plan_path)
+    return support.run_cli_in_process(tmp_path, "check-pr-dag.py", plan_path)
 
 
 @pytest.fixture
@@ -41,7 +41,7 @@ class TestValidGraphs:
 3. **PR-3** - Core loop. Tasks: 5, 6. Depends on: PR-1, PR-2.
 4. **PR-4** - Diamond merge. Tasks: 7. Depends on: PR-3.""")
 
-        assert run_script(tmp_path, plan).returncode == 0
+        assert support.run_cli(tmp_path, "check-pr-dag.py", plan).returncode == 0
 
     def test_should_pass_when_every_pr_is_independent(self, tmp_path):
         plan = write_plan(tmp_path, "independent", """\

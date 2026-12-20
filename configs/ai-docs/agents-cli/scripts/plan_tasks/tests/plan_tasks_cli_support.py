@@ -8,6 +8,8 @@ from child_process_env import with_coverage_collector_variables
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 CHECKOUT_SCRIPTS = SCRIPTS_DIR.parent if SCRIPTS_DIR.name == "mutants" else SCRIPTS_DIR
+sys.path.insert(0, str(CHECKOUT_SCRIPTS.parent / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 
 def load_cli_module(spec, monkeypatch):
@@ -43,13 +45,20 @@ def write_plan(tmp_path, name, section, body):
     return path
 
 
-def run_cli(tmp_path, script_name, *args):
+def cli_environment(tmp_path):
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
-    env = with_coverage_collector_variables({"PATH": os.environ["PATH"], "LC_ALL": "C", "HOME": str(home)})
+    return with_coverage_collector_variables({"PATH": os.environ["PATH"], "LC_ALL": "C", "HOME": str(home)})
+
+
+def run_cli_in_process(tmp_path, script_name, *args):
+    return run_python_cli(CHECKOUT_SCRIPTS / script_name, *args, env=cli_environment(tmp_path))
+
+
+def run_cli(tmp_path, script_name, *args):
     return subprocess.run(
         [str(CHECKOUT_SCRIPTS / script_name), *map(str, args)],
         capture_output=True,
         text=True,
-        env=env,
+        env=cli_environment(tmp_path),
     )

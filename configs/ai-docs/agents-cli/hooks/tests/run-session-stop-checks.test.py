@@ -14,6 +14,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 copy_stop_libraries = importlib.import_module("stop_hook_test_support").copy_stop_libraries
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(HOOKS_DIR.parent / "scripts" / "tests"))
+run_with_fresh_package = importlib.import_module("python_cli").run_with_fresh_package
 ORCHESTRATOR = HOOKS_DIR / "run-session-stop-checks.py"
 IMPLEMENT_GATE = HOOKS_DIR / "check-unfinished-implement-units.py"
 SETTINGS = HOOKS_DIR.parent / "settings.json"
@@ -80,13 +82,17 @@ def orchestrate(hooks, tmp_path):
     home = tmp_path / "home"
     home.mkdir()
 
-    def run(payload, blocking=(), entry=None):
+    def run(payload, blocking=(), entry=None, *, in_subprocess=False):
         stdin = payload if isinstance(payload, str) else json.dumps(payload)
         env = with_coverage_collector_variables({"PATH": os.environ["PATH"], "HOME": str(home), "LANG": "C.UTF-8"})
         env.update({variable: "1" for variable in blocking})
-        argv = ["bash", str(entry)] if entry else [sys.executable, str(hooks / ORCHESTRATOR.name)]
-        result = subprocess.run(argv, input=stdin, capture_output=True, text=True, timeout=60,
-                                cwd=str(tmp_path), env=env)
+        script = hooks / ORCHESTRATOR.name
+        if entry or in_subprocess:
+            argv = ["bash", str(entry)] if entry else [sys.executable, str(script)]
+            result = subprocess.run(argv, input=stdin, capture_output=True, text=True, timeout=60,
+                                    cwd=str(tmp_path), env=env)
+        else:
+            result = run_with_fresh_package("lib", script, stdin=stdin, cwd=tmp_path, env=env)
         return Run(result, entry.parent if entry else hooks)
 
     return run
@@ -142,7 +148,7 @@ class TestGateBlocks:
         assert run.notified == ""
 
     def test_drops_every_gates_stderr(self, orchestrate, session_id):
-        run = orchestrate(stop(session_id), blocking=["STUB_RENAME_GUARD_BLOCKS"])
+        run = orchestrate(stop(session_id), blocking=["STUB_RENAME_GUARD_BLOCKS"], in_subprocess=True)
 
         assert run.result.stderr == ""
 
@@ -175,7 +181,7 @@ class TestDoneNotification:
     def test_notifies_done_with_the_stop_payload_when_nothing_blocks(self, orchestrate, session_id):
         payload = json.dumps(stop(session_id))
 
-        run = orchestrate(payload)
+        run = orchestrate(payload, in_subprocess=True)
 
         assert_notified_done(run)
         assert run.notify_stdin == payload
@@ -222,7 +228,7 @@ class TestDoneNotification:
     def test_keeps_going_to_the_notification_when_a_gate_crashes(self, orchestrate, hooks, session_id):
         (hooks / "check-spec-and-plan-coverage.py").write_text("raise SystemExit(3)\n", encoding="utf-8")
 
-        assert_notified_done(orchestrate(stop(session_id)))
+        assert_notified_done(orchestrate(stop(session_id), in_subprocess=True))
 
     def test_skips_every_missing_child_and_exits_cleanly(self, orchestrate, hooks, session_id):
         for child in [*STUB_GATES, IMPLEMENT_GATE.name, "post-tmux-attention-notification.py"]:

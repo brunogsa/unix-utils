@@ -1,6 +1,6 @@
 """Blackbox CLI tests for run-tasklist-merged-write.py.
 
-Each test runs the script as a subprocess against a tasklist
+Each test runs the CLI against a tasklist
 file under tmp_path, with the snapshot state folder redirected
 there too.
 
@@ -9,12 +9,15 @@ Usage:
 run-tasklist-merged-write.test.py
 """
 
+import importlib
 import os
 import subprocess
 import sys
 from pathlib import Path
 
 SCRIPT = Path(__file__).parent.parent / "run-tasklist-merged-write.py"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 ORIGINAL = "1. [Task] first entry\n2. [Task] second entry\n3. [Task] third entry\n"
 
@@ -22,6 +25,11 @@ SWEPT = "1. [Task] first entry\n2. [Task] third entry\n"
 
 
 def _run(tmp_path, *args, stdin=""):
+    env = {**os.environ, "TASKLIST_WRITE_STATE_DIR": str(tmp_path / "state")}
+    return run_python_cli(SCRIPT, *args, stdin=stdin, env=env)
+
+
+def _run_subprocess(tmp_path, *args, stdin=""):
     env = {**os.environ, "TASKLIST_WRITE_STATE_DIR": str(tmp_path / "state")}
     return subprocess.run(
         [sys.executable, str(SCRIPT), *args],
@@ -41,8 +49,8 @@ def _tasklist(tmp_path, content=ORIGINAL):
 def test_writes_swept_content_when_file_unchanged_since_snapshot(tmp_path):
     path = _tasklist(tmp_path)
 
-    snapshot = _run(tmp_path, "--snapshot", str(path))
-    write = _run(tmp_path, "--write", str(path), stdin=SWEPT)
+    snapshot = _run_subprocess(tmp_path, "--snapshot", str(path))
+    write = _run_subprocess(tmp_path, "--write", str(path), stdin=SWEPT)
 
     assert snapshot.returncode == 0
     assert snapshot.stdout == ORIGINAL
@@ -68,7 +76,7 @@ def test_exits_non_zero_naming_file_when_line_inside_snapshot_changed(tmp_path):
 
     _run(tmp_path, "--snapshot", str(path))
     path.write_text(ORIGINAL.replace("second", "edited"))
-    write = _run(tmp_path, "--write", str(path), stdin=SWEPT)
+    write = _run_subprocess(tmp_path, "--write", str(path), stdin=SWEPT)
 
     assert write.returncode != 0
     assert str(path) in write.stderr
@@ -79,7 +87,7 @@ def test_exits_non_zero_naming_file_when_file_shrank_since_snapshot(tmp_path):
 
     _run(tmp_path, "--snapshot", str(path))
     path.write_text("1. [Task] first entry\n")
-    write = _run(tmp_path, "--write", str(path), stdin=SWEPT)
+    write = _run_subprocess(tmp_path, "--write", str(path), stdin=SWEPT)
 
     assert write.returncode != 0
     assert str(path) in write.stderr
@@ -99,7 +107,7 @@ def test_leaves_file_unchanged_when_file_shrank_since_snapshot(tmp_path):
 def test_exits_non_zero_naming_state_file_when_write_finds_no_snapshot(tmp_path):
     path = _tasklist(tmp_path)
 
-    write = _run(tmp_path, "--write", str(path), stdin=SWEPT)
+    write = _run_subprocess(tmp_path, "--write", str(path), stdin=SWEPT)
 
     assert write.returncode != 0
     assert "Traceback" not in write.stderr

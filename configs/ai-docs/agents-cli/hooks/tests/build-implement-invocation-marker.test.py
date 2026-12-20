@@ -1,3 +1,4 @@
+import importlib
 import json
 import os
 import subprocess
@@ -9,19 +10,33 @@ from child_process_env import with_coverage_collector_variables
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 HOOK = HOOKS_DIR / "build-implement-invocation-marker.py"
+sys.path.insert(0, str(HOOKS_DIR.parent / "scripts" / "tests"))
+run_with_fresh_package = importlib.import_module("python_cli").run_with_fresh_package
 
 
 @pytest.fixture
-def hook(tmp_path):
+def hook_environment(tmp_path):
     home = tmp_path / "home"
     home.mkdir()
+    return with_coverage_collector_variables({"PATH": os.environ["PATH"], "HOME": str(home), "LANG": "C.UTF-8"})
 
-    def run(stdin, argv=None):
+
+@pytest.fixture
+def hook(tmp_path, hook_environment):
+    def run(stdin):
+        return run_with_fresh_package("lib", HOOK, stdin=stdin, cwd=tmp_path, env=hook_environment)
+
+    return run
+
+
+@pytest.fixture
+def subprocess_hook(tmp_path, hook_environment):
+    def run(stdin):
         return subprocess.run(
-            argv or [sys.executable, str(HOOK)],
+            [sys.executable, str(HOOK)],
             input=stdin, capture_output=True, text=True, timeout=30,
             cwd=str(tmp_path),
-            env=with_coverage_collector_variables({"PATH": os.environ["PATH"], "HOME": str(home), "LANG": "C.UTF-8"}),
+            env=hook_environment,
         )
 
     return run
@@ -63,11 +78,11 @@ class TestArmingTheMarker:
             f"must write /tmp/implement_{session_id}.json\n"
         )
 
-    def test_rearms_the_marker_when_the_same_session_invokes_implement_twice(self, hook, session_id):
-        hook(prompt_payload(session_id, "/implement 5"))
+    def test_rearms_the_marker_when_the_same_session_invokes_implement_twice(self, subprocess_hook, session_id):
+        subprocess_hook(prompt_payload(session_id, "/implement 5"))
         marker_path(session_id).unlink()
 
-        result = hook(prompt_payload(session_id, "/implement 6"))
+        result = subprocess_hook(prompt_payload(session_id, "/implement 6"))
 
         assert_inert(result)
         assert marker_path(session_id).is_file()
@@ -93,14 +108,14 @@ class TestPromptsThatDoNotArm:
 
 
 class TestFailingOpen:
-    def test_stays_inert_when_the_payload_carries_no_session_id(self, hook):
-        assert_inert(hook(prompt_payload(None, "/implement 5")))
+    def test_stays_inert_when_the_payload_carries_no_session_id(self, subprocess_hook):
+        assert_inert(subprocess_hook(prompt_payload(None, "/implement 5")))
 
     @pytest.mark.parametrize("stdin", ["{not json at all", "", "[1, 2]"], ids=["malformed", "empty", "not an object"])
-    def test_stays_inert_when_stdin_is_no_json_object(self, hook, stdin):
-        assert_inert(hook(stdin))
+    def test_stays_inert_when_stdin_is_no_json_object(self, subprocess_hook, stdin):
+        assert_inert(subprocess_hook(stdin))
 
-    def test_stays_inert_when_a_directory_occupies_the_marker_path(self, hook, session_id):
+    def test_stays_inert_when_a_directory_occupies_the_marker_path(self, subprocess_hook, session_id):
         marker_path(session_id).mkdir()
 
-        assert_inert(hook(prompt_payload(session_id, "/implement 5")))
+        assert_inert(subprocess_hook(prompt_payload(session_id, "/implement 5")))

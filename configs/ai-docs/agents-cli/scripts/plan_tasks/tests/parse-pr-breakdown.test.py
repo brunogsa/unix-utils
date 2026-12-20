@@ -30,7 +30,7 @@ def write_raw(tmp_path, name, text):
 
 
 def run_script(tmp_path, *args):
-    return support.run_cli(tmp_path, "parse-pr-breakdown.py", *args)
+    return support.run_cli_in_process(tmp_path, "parse-pr-breakdown.py", *args)
 
 
 def run_reader(tmp_path, plan_path):
@@ -93,7 +93,7 @@ class TestNumberedList:
 2. **PR-2** - Worktree hygiene. Tasks: 4. Depends on: none.
 3. **PR-3** - Core loop. Tasks: 5, 6, 7. Depends on: PR-1, PR-2.""")
 
-        result = run_script(tmp_path, plan)
+        result = support.run_cli(tmp_path, "parse-pr-breakdown.py", plan)
 
         assert result.returncode == 0
         assert rows(result) == "PR-1\t1, 2, 3\t\t\nPR-2\t4\t\t\nPR-3\t5, 6, 7\tPR-1,PR-2\t"
@@ -423,10 +423,10 @@ class TestNothingToParse:
 
 class TestUsage:
     def test_should_exit_2_when_called_with_no_arguments(self, tmp_path):
-        assert run_script(tmp_path).returncode == 2
+        assert support.run_cli(tmp_path, "parse-pr-breakdown.py").returncode == 2
 
     def test_should_exit_2_when_called_with_two_plan_files(self, tmp_path):
-        assert run_script(tmp_path, tmp_path / "dummy1.md", tmp_path / "dummy2.md").returncode == 2
+        assert support.run_cli(tmp_path, "parse-pr-breakdown.py", tmp_path / "dummy1.md", tmp_path / "dummy2.md").returncode == 2
 
     def test_should_exit_2_when_the_plan_file_does_not_exist(self, tmp_path):
-        assert run_script(tmp_path, tmp_path / "does-not-exist.md").returncode == 2
+        assert support.run_cli(tmp_path, "parse-pr-breakdown.py", tmp_path / "does-not-exist.md").returncode == 2

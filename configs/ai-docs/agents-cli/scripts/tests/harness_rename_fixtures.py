@@ -21,6 +21,8 @@ import tempfile
 from functools import cache
 from pathlib import Path
 
+from python_cli import run_python_cli
+
 SCRIPT_SOURCE = Path(__file__).parent.parent / "run-harness-folder-rename.py"
 OLD_FOLDER = "configs/ai-docs/" + "claude"
 NEW_FOLDER = "configs/ai-docs/agents-cli"
@@ -95,14 +97,17 @@ def run_rename(repo, tmp_path, install_text=STUB_INSTALL,
                process_list=QUIET_PROCESS_LIST, ps_cmd=None):
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
+    check_process_tree = ps_cmd is not None or process_list != QUIET_PROCESS_LIST
     if ps_cmd is None:
         ps_cmd = shell_command(tmp_path / "fake-ps.sh", 'printf "%s" "$PROCESS_LIST"\n')
     install_cmd = shell_command(tmp_path / "stub-install.sh", install_text)
-    result = subprocess.run(
-        [sys.executable, str(repo / SCRIPT_RELATIVE),
-         "--install-cmd", install_cmd,
-         "--ps-cmd", ps_cmd],
-        cwd=repo, capture_output=True, text=True,
-        env={**os.environ, **GIT_ENV, "HOME": str(home), "PROCESS_LIST": process_list},
-    )
+    script = repo / SCRIPT_RELATIVE
+    args = ["--install-cmd", install_cmd, "--ps-cmd", ps_cmd]
+    env = {**os.environ, **GIT_ENV, "HOME": str(home), "PROCESS_LIST": process_list}
+    if check_process_tree:
+        result = subprocess.run(
+            [sys.executable, str(script), *args], cwd=repo, capture_output=True, text=True, env=env,
+        )
+    else:
+        result = run_python_cli(script, *args, cwd=repo, env=env)
     return result, home
