@@ -1,24 +1,13 @@
-"""Prove check-subagent-scratchpad-writes keeps subagents off
-the main session's notes file.
-
-Each test drives the real
-hooks/check-subagent-scratchpad-writes.py as a subprocess with a
-PreToolUse JSON payload on stdin, the way Claude Code does. A
-subagent call is one whose payload carries agent_id, the field
-the hooks docs mark as present only inside a subagent
-(https://code.claude.com/docs/en/hooks).
-"""
-
 import json
 import os
 import re
-import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from hook_cli import launch_hook_with_raw_stdin, run_hook_in_process
 from crashing_adapter import (
     CRASH_MESSAGE,
     run_hook_with_crashing_adapter,
@@ -42,17 +31,6 @@ MAIN_SESSION_NOTES = (
 )
 SUBAGENT_ID = "a3f9c2e17b04d5e6"
 SUBAGENT_TYPE = "reviewer"
-
-
-def run_hook(payload=None, raw=None):
-    stdin_text = raw if raw is not None else json.dumps(payload)
-    return subprocess.run(
-        [sys.executable, str(HOOK)],
-        input=stdin_text,
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
 
 
 def write_call(file_path, agent_id=None, agent_type=None):
@@ -81,12 +59,12 @@ def edit_call(file_path, agent_id=None, agent_type=None):
 
 class SubagentNotesGuardTestCase(unittest.TestCase):
     def assert_left_to_normal_flow(self, payload=None, raw=None):
-        result = run_hook(payload, raw)
+        result = launch_hook_with_raw_stdin(HOOK, raw) if raw is not None else run_hook_in_process(HOOK, payload)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "")
 
     def assert_denied(self, payload):
-        result = run_hook(payload)
+        result = run_hook_in_process(HOOK, payload)
         self.assertEqual(result.returncode, 0, result.stderr)
         assert result.stdout.strip(), "expected a deny decision"
         decision = json.loads(result.stdout)["hookSpecificOutput"]

@@ -1,20 +1,11 @@
-"""Prove check-new-en-and-em-dashes denies net-new em/en dashes
-and lets everything else through.
-
-Each test drives the real hooks/check-new-en-and-em-dashes.py as
-a subprocess with a PreToolUse JSON payload on stdin, the way
-Claude Code does. The dash characters are written as escapes so
-this file never trips the guard itself.
-"""
-
 import json
-import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from hook_cli import launch_hook_with_raw_stdin, run_hook_in_process
 from crashing_adapter import (
     CRASH_MESSAGE,
     run_hook_with_crashing_adapter,
@@ -28,18 +19,6 @@ LINEAR_CREATE_ISSUE = "mcp__plugin_linear_linear__CreateIssue"
 LINEAR_POST_COMMENT = "mcp__plugin_linear_linear__PostComment"
 LINEAR_UPDATE_PROJECT = "mcp__plugin_linear_linear__UpdateProject"
 LINEAR_LIST_ISSUES = "mcp__plugin_linear_linear__ListIssues"
-
-
-def run_hook(payload=None, raw=None):
-    stdin_text = raw if raw is not None else json.dumps(payload)
-    result = subprocess.run(
-        [sys.executable, str(HOOK)],
-        input=stdin_text,
-        capture_output=True,
-        text=True,
-        timeout=30,
-    )
-    return result
 
 
 def decision(result):
@@ -58,12 +37,12 @@ class DashGuardTestCase(unittest.TestCase):
         self.tmp = Path(self._tmp.name)
 
     def assert_allowed(self, payload=None, raw=None):
-        result = run_hook(payload, raw)
+        result = launch_hook_with_raw_stdin(HOOK, raw) if raw is not None else run_hook_in_process(HOOK, payload)
         self.assertEqual(result.returncode, 0)
         self.assertEqual(result.stdout.strip(), "")
 
     def assert_denied(self, payload):
-        out = decision(run_hook(payload))
+        out = decision(run_hook_in_process(HOOK, payload))
         assert out is not None, "expected a deny decision"
         self.assertEqual(out["hookEventName"], "PreToolUse")
         self.assertEqual(out["permissionDecision"], "deny")
