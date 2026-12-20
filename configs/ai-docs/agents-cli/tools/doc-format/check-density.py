@@ -198,7 +198,7 @@ def read_utf8_lines(path):
 
 def changed_line_numbers(path):
     try:
-        return set(get_changed_lines.changed_lines(path))
+        return get_changed_lines.read_only_changed_lines(str(path), globals().get("changed_line_scope"))
     except get_changed_lines.ChangedLinesError as error:
         raise ExitWith(f"{PROGRAM}: cannot scope {path}: {error}") from None
 

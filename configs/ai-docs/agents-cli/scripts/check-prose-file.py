@@ -84,7 +84,7 @@ def temp_roots():
     return [root for root in roots if root and root != "/"]
 
 
-def is_ephemeral_temp_file(file_path, scope):
+def is_ephemeral_temp_file(file_path, scope, inside_work_tree):
     """True for a file under a temp directory and outside every
     git work tree: throwaway scratch the standards skip. A
     candidate copy into the checkout needs verifying before its
@@ -92,7 +92,7 @@ def is_ephemeral_temp_file(file_path, scope):
     if scope == "--candidate" or os.environ.get("CLAUDE_PROSE_FORMAT_CHECK_SCRATCH") == "1":
         return False
     file_dir = os.path.dirname(file_path) or "."
-    if in_work_tree(file_dir):
+    if inside_work_tree:
         return False
     physical_dir = physical_directory(file_dir)
     if physical_dir is None:
@@ -158,7 +158,7 @@ def set_edited_lines(value):
         os.environ[EDITED_LINES_VARIABLE] = value
 
 
-def run_python_checker(arguments, env):
+def run_python_checker(arguments, env, changed_line_scope=None):
     original_argv = sys.argv
     original_edited_lines = os.environ.get(EDITED_LINES_VARIABLE)
     output = io.StringIO()
@@ -166,19 +166,23 @@ def run_python_checker(arguments, env):
         sys.argv = arguments
         set_edited_lines(env.get(EDITED_LINES_VARIABLE))
         with redirect_stdout(output), redirect_stderr(io.StringIO()):
-            runpy.run_path(arguments[0], run_name="__main__")
+            runpy.run_path(arguments[0], run_name="__main__", init_globals={"changed_line_scope": changed_line_scope})
             status = 0
     except SystemExit as error:
         status = error.code
     except Exception:
         status = 1
+        if changed_line_scope is not None:
+            changed_line_scope.clear()
     finally:
         sys.argv = original_argv
         set_edited_lines(original_edited_lines)
+    if status not in (0, 1) and changed_line_scope is not None:
+        changed_line_scope.clear()
     return output.getvalue() if status == 1 else None
 
 
-def run_checker(checker, scope_flag, file_path, env):
+def run_checker(checker, scope_flag, file_path, env, changed_line_scope=None):
     arguments = [str(checker)]
     if scope_flag:
         arguments.append(scope_flag)
@@ -186,7 +190,9 @@ def run_checker(checker, scope_flag, file_path, env):
         arguments.append("--")
     arguments.append(file_path)
     if is_python_checker(checker):
-        return run_python_checker(arguments, env)
+        return run_python_checker(arguments, env, changed_line_scope)
+    if changed_line_scope is not None:
+        changed_line_scope.clear()
     result = subprocess.run(
         arguments,
         stdout=subprocess.PIPE,
@@ -202,11 +208,12 @@ def run_checker(checker, scope_flag, file_path, env):
 def collect_rows(doc_scripts_dir, scope_flag, file_path, env):
     rows = []
     hit_checkers = []
+    changed_line_scope = {} if scope_flag == "--changed-only" else None
     for name in CHECKER_NAMES:
         checker = doc_scripts_dir / name
         if not os.access(checker, os.X_OK):
             continue
-        output = run_checker(checker, scope_flag, file_path, env)
+        output = run_checker(checker, scope_flag, file_path, env, changed_line_scope)
         if output is None:
             continue
         rows.extend(rows_from_output(ROW_BUILDERS[name], output))
@@ -262,7 +269,10 @@ def build_report(file_path, rows, hit_checkers, scope_flag):
 
 
 def check_file(file_path, scope, doc_scripts_dir, env):
-    if not os.path.isfile(file_path) or is_ephemeral_temp_file(file_path, scope):
+    if not os.path.isfile(file_path):
+        return 0
+    inside_work_tree = in_work_tree(os.path.dirname(file_path) or ".")
+    if is_ephemeral_temp_file(file_path, scope, inside_work_tree):
         return 0
 
     # tasklist.md bodies are TaskGet text kept verbatim by the
@@ -274,7 +284,7 @@ def check_file(file_path, scope, doc_scripts_dir, env):
     # is this write's own and the whole file is the honest
     # scope.
     scope_flag = "" if scope == "--candidate" else "--changed-only"
-    if not in_work_tree(os.path.dirname(file_path) or "."):
+    if not inside_work_tree:
         scope_flag = ""
     rows, hit_checkers = collect_rows(doc_scripts_dir, scope_flag, file_path, env)
     if not rows:

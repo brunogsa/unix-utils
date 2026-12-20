@@ -272,7 +272,7 @@ def check(path, changed_only):
 
     hits = find_hits(lines)
     if changed_only:
-        changed = bullet_gap.get_changed_line_set(path)
+        changed = bullet_gap.get_changed_line_set(path, globals().get("changed_line_scope"))
         hits = [hit for hit in hits if hit[2] & changed]
 
     if hits:

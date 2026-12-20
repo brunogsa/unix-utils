@@ -140,6 +140,14 @@ def changed_lines(file, environ=None):
     return sorted(set.intersection(*new_against_each))
 
 
+def read_only_changed_lines(file, scope=None):
+    if scope is None:
+        return set(changed_lines(file))
+    if file not in scope:
+        scope[file] = set(changed_lines(file))
+    return scope[file]
+
+
 def print_help():
     print(f"""{PROGRAM} - print a file's lines that are new in git
 

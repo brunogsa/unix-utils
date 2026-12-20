@@ -297,7 +297,7 @@ def get_changed_line_numbers(path):
     ChangedLinesError on a failure rather than treating it as
     clean or as whole-file-in-scope."""
     try:
-        return set(get_changed_lines.changed_lines(str(path)))
+        return get_changed_lines.read_only_changed_lines(str(path), globals().get("changed_line_scope"))
     except get_changed_lines.ChangedLinesError as error:
         raise ChangedLinesError(path) from error
 

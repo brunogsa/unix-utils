@@ -200,7 +200,7 @@ def find_hits(lines, max_chars, max_words):
     return hits
 
 
-def get_changed_line_set(path):
+def get_changed_line_set(path, scope=None):
     """Line numbers `path` changed vs HEAD, per
     get-changed-lines.py's own contract: every line for an
     untracked file, only `git diff -U0 HEAD`'s added lines for a
@@ -217,18 +217,18 @@ def get_changed_line_set(path):
     tree, missing file) - the caller must treat that as a hard
     failure, never as "clean" or "whole file in scope"."""
     try:
-        return set(get_changed_lines.changed_lines(str(path)))
+        return get_changed_lines.read_only_changed_lines(str(path), scope)
     except get_changed_lines.ChangedLinesError as error:
         raise RuntimeError(f"get-changed-lines.py failed for {path}: {error}") from error
 
 
-def in_scope_hits(hits, path, changed_only):
+def in_scope_hits(hits, path, changed_only, scope=None):
     """`hits` filtered to get-changed-lines.py's changed-line
     set for `path`, or `hits` unchanged when --changed-only
     wasn't requested."""
     if not changed_only:
         return hits
-    changed = get_changed_line_set(path)
+    changed = get_changed_line_set(path, scope)
     return [hit for hit in hits if hit[0] in changed]
 
 
@@ -236,7 +236,7 @@ def check(path, max_chars, max_words, changed_only):
     with open(path, encoding="utf-8") as fh:
         lines = fh.read().splitlines()
 
-    hits = in_scope_hits(find_hits(lines, max_chars, max_words), path, changed_only)
+    hits = in_scope_hits(find_hits(lines, max_chars, max_words), path, changed_only, globals().get("changed_line_scope"))
 
     if hits:
         print(f"== {path}")
