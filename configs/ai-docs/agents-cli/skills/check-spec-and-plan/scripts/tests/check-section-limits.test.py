@@ -308,6 +308,87 @@ def test_as_is_section_has_a_limit_of_256_rendered_words(tmp_path, words, expect
     assert (f"AS-IS: {words} words, at most 256 allowed" in result.stdout) == bool(expected_exit)
 
 
+PLAN_PROSE_SECTIONS = ("AS-IS", "Architecture & Interfaces", "General Flow")
+
+
+def plan_prose_doc(section_name=None, blocks=()):
+    contents = {
+        name: (sentences(4),) * 4 for name in PLAN_PROSE_SECTIONS
+    }
+    if section_name is not None:
+        contents[section_name] = blocks
+    return (
+        "# Plan: Merged offers\n\n"
+        + section("AS-IS", *contents["AS-IS"])
+        + "## TO-BE\n\n"
+        + "".join(
+            f"### {name}\n\n" + "\n\n".join(contents[name]) + "\n\n"
+            for name in PLAN_PROSE_SECTIONS[1:]
+        )
+    )
+
+
+def test_accepts_four_paragraphs_of_four_sentences_in_each_plan_section_independently(tmp_path):
+    result = run_gate(tmp_path, plan_prose_doc())
+
+    assert result.returncode == 0, result.stdout
+    for name in PLAN_PROSE_SECTIONS:
+        assert f"{name}: 4 paragraphs, sentences per paragraph 4, 4, 4, 4" in result.stdout.splitlines()
+
+
+@pytest.mark.parametrize("name", PLAN_PROSE_SECTIONS)
+def test_rejects_five_paragraphs_in_any_plan_design_section(tmp_path, name):
+    result = run_gate(tmp_path, plan_prose_doc(name, tuple(FOUR_PARAGRAPHS) + ("One more offer.",)))
+
+    assert result.returncode == 1, result.stdout
+    assert f"{name}: 5 paragraphs, at most 4 allowed" in result.stdout
+
+
+@pytest.mark.parametrize("name", PLAN_PROSE_SECTIONS)
+def test_rejects_five_sentences_in_a_single_plan_design_paragraph(tmp_path, name):
+    result = run_gate(tmp_path, plan_prose_doc(name, (sentences(5),)))
+
+    assert result.returncode == 1, result.stdout
+    assert f"{name}: 5 sentences in one entry, at most 4 allowed" in result.stdout
+
+
+@pytest.mark.parametrize("name", PLAN_PROSE_SECTIONS)
+def test_excludes_diagrams_code_tables_and_reference_definitions_from_plan_prose_limits(tmp_path, name):
+    diagram = "```mermaid\nflowchart TD\n    Input --> Validation\n```"
+    example = "```markdown\n### General Flow\n## AS-IS\n" + sentences(5) + "\n```"
+    table = "| Option | Meaning |\n|---|---|\n| Merge | " + sentences(5) + " |"
+    references = "[Task 1]: #merge-offers\n[Task 2]: #verify-merge"
+    blocks = (diagram, *FOUR_PARAGRAPHS, example, table, references)
+    result = run_gate(tmp_path, plan_prose_doc(name, blocks))
+
+    assert result.returncode == 0, result.stdout
+    assert f"{name}: 4 paragraphs, sentences per paragraph 1, 1, 1, 1" in result.stdout.splitlines()
+
+
+def test_accepts_a_plan_design_with_only_diagrams(tmp_path):
+    diagram = "```mermaid\nflowchart TD\n    Input --> Validation\n```"
+    plan = (
+        "# Plan: Merged offers\n\n"
+        + section("AS-IS", diagram)
+        + "## TO-BE\n\n"
+        + f"### Architecture & Interfaces\n\n{diagram}\n\n"
+        + f"### General Flow\n\n{diagram}\n"
+    )
+    result = run_gate(tmp_path, plan)
+
+    assert result.returncode == 0, result.stdout
+    for name in PLAN_PROSE_SECTIONS:
+        assert f"{name}: 0 paragraphs" in result.stdout
+
+
+def test_ignores_appendix_subsections_named_like_to_be_design_sections(tmp_path):
+    extra = "\n## Appendix\n\n### General Flow\n\n" + "\n\n".join([sentences(5)] * 5)
+    result = run_gate(tmp_path, plan_prose_doc() + extra)
+
+    assert result.returncode == 0, result.stdout
+    assert "General Flow: 4 paragraphs, sentences per paragraph 4, 4, 4, 4" in result.stdout.splitlines()
+
+
 def test_should_exit_2_on_a_missing_document(tmp_path):
     result = subprocess.run(
         [sys.executable, str(CLI_SCRIPT), str(tmp_path / "absent.md")], capture_output=True, text=True
