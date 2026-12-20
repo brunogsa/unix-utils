@@ -192,7 +192,9 @@ When the change touches a retry, migration, queue, timeout, idempotency or persi
 
 - Write the plan in English regardless of the spec's language, per `SKILL.md`.
 
-- Carry every spec criterion into the plan with its original group, UTAC ID, inventory IDs and coverage. Extend the inventories for delivery risks. Associate executable tests with the criterion they prove and record direct review in the proof tree for prose-only criteria.
+- Carry every spec criterion into the plan with its original group, UTAC ID, inventory IDs and coverage. Extend the inventories for delivery risks.
+
+- Associate executable tests with the criterion they prove. Record direct review in the proof tree for prose-only criteria.
 
 - Never modify the spec file - a spec-shaped gap goes in Open Questions; the caller fixes the spec.
 
