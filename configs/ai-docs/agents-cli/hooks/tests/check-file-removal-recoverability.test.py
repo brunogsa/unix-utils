@@ -56,7 +56,8 @@ def git(repo, *args):
 
 def init_repo(repo):
     repo.mkdir(parents=True, exist_ok=True)
-    git(repo, "init", "-q")
+    git(repo, "init", "-q", "--template=")
+    (repo / ".git" / "hooks").mkdir()
     git(repo, "config", "user.email", "ana.souza@example.com")
     git(repo, "config", "user.name", "Ana Souza")
 
@@ -108,11 +109,12 @@ def guard(sandbox, home, capsys):
     return run
 
 
-@pytest.fixture
-def cross(tmp_path):
+@pytest.fixture(scope="module")
+def cross(tmp_path_factory):
     """Repo A as the session cwd, repo B and a no-repo dir
     beside it, and symlinks tracked in repo A that lead into the
     others."""
+    tmp_path = tmp_path_factory.mktemp("cross-repos")
     repo_a, repo_b, no_repo = tmp_path / "repo-a", tmp_path / "repo-b", tmp_path / "no-repo"
     init_repo(repo_a)
     init_repo(repo_b)

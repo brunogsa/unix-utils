@@ -157,7 +157,8 @@ def repo_template(tmp_path_factory):
         "build/settings.json": '{"cache": "old-dir"}\n',
         "docs/wrapped.md": HARD_WRAPPED_PROSE,
     })
-    git(repo, "init", "-q")
+    git(repo, "init", "-q", "--template=")
+    (repo / ".git" / "hooks").mkdir()
     return repo
 
 

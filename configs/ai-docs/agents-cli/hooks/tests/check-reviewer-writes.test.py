@@ -96,7 +96,8 @@ def git(repo, *args):
 
 
 def init_repo(repo):
-    git(repo, "init", "-q")
+    git(repo, "init", "-q", "--template=")
+    (repo / ".git" / "hooks").mkdir()
     git(repo, "config", "user.name", "Ana Souza")
     git(repo, "config", "user.email", "ana.souza@example.com")
     git(repo, "config", "commit.gpgsign", "false")
@@ -192,8 +193,7 @@ def is_under_hook_scratch_roots(path):
     return any(str(candidate).startswith(HOOK_SCRATCH_ROOTS) for candidate in (path, path.resolve()))
 
 
-@pytest.fixture
-def repo_base(tmp_path):
+def scratch_free_base(tmp_path):
     if not is_under_hook_scratch_roots(tmp_path):
         yield tmp_path
         return
@@ -207,24 +207,34 @@ def repo_base(tmp_path):
 
 
 @pytest.fixture
-def repos(repo_base):
+def repo_base(tmp_path):
+    yield from scratch_free_base(tmp_path)
+
+
+@pytest.fixture(scope="module")
+def repos_base(tmp_path_factory):
+    yield from scratch_free_base(tmp_path_factory.mktemp("reviewer-writes-repos"))
+
+
+@pytest.fixture(scope="module")
+def repos(repos_base):
     """A repo with a linked sibling worktree, an unrelated repo
     and a plain directory. Each sits under its own mktemp-style
     dir, whose unresolved /var path on macOS checks that
     directories are compared physically."""
-    repo = repo_base / "repo"
+    repo = repos_base / "repo"
     (repo / "sub" / "dir").mkdir(parents=True)
     (repo / "other").mkdir()
     init_repo(repo)
     git(repo, "commit", "-q", "--allow-empty", "-m", "fixture base")
-    sibling = repo_base / "worktrees" / "sibling"
+    sibling = repos_base / "worktrees" / "sibling"
     sibling.parent.mkdir()
     git(repo, "worktree", "add", "-q", str(sibling))
     (sibling / "core").mkdir()
-    unrelated = repo_base / "unrelated"
+    unrelated = repos_base / "unrelated"
     unrelated.mkdir()
     init_repo(unrelated)
-    plain = repo_base / "plain"
+    plain = repos_base / "plain"
     (plain / "sub").mkdir(parents=True)
     return {"repo": repo, "sibling": sibling, "unrelated": unrelated, "plain": plain}
 

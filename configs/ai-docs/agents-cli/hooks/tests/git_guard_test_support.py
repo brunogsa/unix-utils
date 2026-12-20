@@ -23,7 +23,8 @@ HUNK_CHAIN = f"{DIFF_CHECK} && git-hunk stage a1b2c3 d4e5f6 && {COMMIT}"
 @pytest.fixture(scope="session")
 def repo_template(tmp_path_factory):
     template = tmp_path_factory.mktemp("git-guard-repo")
-    subprocess.run(["git", "init", "-q", str(template)], check=True)
+    subprocess.run(["git", "init", "-q", "--template=", str(template)], check=True)
+    (template / ".git" / "hooks").mkdir()
     for key, value in (("user.name", "Ada Lovelace"), ("user.email", "ada@example.com")):
         subprocess.run(["git", "-C", str(template), "config", key, value], check=True)
     (template / "notes.txt").write_text("first draft\n", encoding="utf-8")
