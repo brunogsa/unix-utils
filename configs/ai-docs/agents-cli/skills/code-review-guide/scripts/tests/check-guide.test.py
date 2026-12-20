@@ -80,7 +80,7 @@ def check_text(tmp_path, fake_mermaid_check, monkeypatch, capsys):
     assert spec is not None and spec.loader is not None
     check = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(check)
-    check.MERMAID_CHECK = fake_mermaid_check
+    monkeypatch.setattr(check, "MERMAID_CHECK", fake_mermaid_check)
 
     def run(text, mermaid_exit=0, mermaid_message=""):
         guide_path = tmp_path / "guide.md"

@@ -25,8 +25,9 @@ def run_main(script):
     return 0
 
 
-def run_python_cli(script, *args, stdin="", env=None, cwd=None, merge_stderr=False):
-    command = [str(script), *map(str, args)]
+def run_python_cli(*argv, stdin="", env=None, cwd=None, merge_stderr=False):
+    script = argv[0]
+    command = list(map(str, argv))
     environment = os.environ.copy() if env is None else env
     with (
         pytest.MonkeyPatch.context() as scope,

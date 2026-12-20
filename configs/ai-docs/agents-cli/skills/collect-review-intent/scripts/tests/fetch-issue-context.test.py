@@ -9,6 +9,7 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib
 import json
 import os
 import signal
@@ -21,7 +22,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts/tests"))
 
-from shell_stub import write_shell_stub
+write_shell_stub = importlib.import_module("shell_stub").write_shell_stub
 
 SCRIPT = Path(__file__).parent.parent / "fetch-issue-context.py"
 CHECKER = Path(__file__).resolve().parents[4] / "scripts/review-verdict/check-finding-bodies.py"

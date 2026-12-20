@@ -8,17 +8,17 @@ Named without a `.test.py` or `test_` marker, so pytest
 imports it and never collects it.
 """
 
+import importlib
 import json
-import runpy
 import subprocess
 import sys
-from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import dataclass
-from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
 
 SCRIPT = Path(__file__).resolve().parent.parent / "check-finding-bodies.py"
+sys.path.insert(0, str(SCRIPT.parents[1] / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 SUMMARY = "Fees come out 100x too high because the rate unit is wrong."
 SUGGESTION_TEXT = "Divide the percentage by 100 before multiplying the invoice total."
@@ -141,26 +141,11 @@ def run_script(*args):
 
 def check_text(tmp_path, text):
     path = write_file(tmp_path, text)
-    arguments = [str(SCRIPT), str(path)]
-    stdout, stderr = StringIO(), StringIO()
-    status = 0
-    with (
-        patch.object(sys, "argv", arguments[:]),
-        patch.object(sys, "path", [str(SCRIPT.parent), *sys.path]),
-        patch.dict(sys.modules),
-        redirect_stdout(stdout),
-        redirect_stderr(stderr),
-    ):
+    with patch.dict(sys.modules):
         for name in tuple(sys.modules):
             if name.split(".")[0] == "finding_bodies":
                 del sys.modules[name]
-        try:
-            runpy.run_path(str(SCRIPT), run_name="__main__")
-        except SystemExit as error:
-            status = error.code
-    return subprocess.CompletedProcess(
-        [sys.executable, *arguments], status, stdout.getvalue(), stderr.getvalue(),
-    )
+        return run_python_cli(SCRIPT, path)
 
 
 def violations_of(result):
