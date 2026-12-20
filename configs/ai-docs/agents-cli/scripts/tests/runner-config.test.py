@@ -20,7 +20,9 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
+from contextlib import contextmanager
 from pathlib import Path
 
 # This file sits at configs/ai-docs/agents-cli/scripts/tests/,
@@ -52,6 +54,87 @@ def run_fixture_pytest(tmp_path, *extra_args, auto_workers=1):
     )
 
 
+def prepare_worker_probe(checkout):
+    checkout.mkdir()
+    (checkout / "pytest.ini").write_text(PYTEST_INI.read_text())
+    (checkout / "conftest.py").write_text((REPO_ROOT / "conftest.py").read_text())
+    helper = Path("configs/ai-docs/agents-cli/scripts/git_ignored.py")
+    (checkout / helper).parent.mkdir(parents=True)
+    (checkout / helper).write_text((REPO_ROOT / helper).read_text())
+    (checkout / "sample-check.test.py").write_text(FIXTURE_PY_BODY)
+    (checkout / "worker_probe.py").write_text(
+        "import os\n"
+        "import sys\n"
+        "from pathlib import Path\n"
+        "import pytest\n"
+        "Path('probe-started').touch()\n"
+        "\n"
+        "@pytest.hookimpl(tryfirst=True)\n"
+        "def pytest_sessionstart(session):\n"
+        "    config = session.config\n"
+        "    workers = len(config.getoption('tx'))\n"
+        "    print(f'workers: {workers}', flush=True)\n"
+        "    print(f'scheduler: {config.getoption(\"dist\")}', flush=True)\n"
+        "    if config.option.collectonly:\n"
+        "        return\n"
+        "    if os.environ.get('HOLD_WORKERS') == '1':\n"
+        "        Path('workers-ready.tmp').write_text(str(workers))\n"
+        "        Path('workers-ready.tmp').rename('workers-ready')\n"
+        "        sys.stdin.readline()\n"
+        "    pytest.exit('worker allocation observed', returncode=0)\n"
+    )
+
+
+def worker_probe_command(checkout, home, cores, *args, away=None, hold=False):
+    env = {**os.environ, "HOME": str(home), "XDG_CACHE_HOME": str(home / "cache"),
+           "XDG_STATE_HOME": str(home / "state"), "PYTEST_XDIST_AUTO_NUM_WORKERS": str(cores)}
+    for name in ("PYTEST_ADDOPTS", "UNIX_UTILS_AWAY", "HOLD_WORKERS",
+                 "PYTEST_XDIST_WORKER", "PYTEST_XDIST_WORKER_COUNT", "PYTEST_XDIST_TESTRUNUID"):
+        env.pop(name, None)
+    if away is not None:
+        env["UNIX_UTILS_AWAY"] = away
+    if hold:
+        env["HOLD_WORKERS"] = "1"
+    command = [
+        sys.executable, "-c",
+        "import os, sys; cores = int(sys.argv[1]); "
+        "os.cpu_count = lambda: cores; os.process_cpu_count = lambda: cores; "
+        "os.sched_getaffinity = lambda pid: set(range(cores)); "
+        "import pytest; sys.exit(pytest.main(sys.argv[2:]))",
+        str(cores), "-p", "worker_probe", "-q", "-s", *args,
+    ]
+    return command, dict(cwd=checkout, env=env, text=True)
+
+
+def run_worker_probe(checkout, home, cores, *args, away=None):
+    command, kwargs = worker_probe_command(checkout, home, cores, *args, away=away)
+    return subprocess.run(command, capture_output=True, timeout=15, **kwargs)
+
+
+@contextmanager
+def hold_worker_probe(checkout, home, cores, *args):
+    command, kwargs = worker_probe_command(checkout, home, cores, *args, hold=True)
+    with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, **kwargs) as holder:
+        try:
+            deadline = time.monotonic() + 10
+            ready = checkout / "workers-ready"
+            while not ready.exists() and holder.poll() is None and time.monotonic() < deadline:
+                time.sleep(0.02)
+            if not ready.exists():
+                raise AssertionError("first pytest process failed to allocate workers")
+            yield ready.read_text()
+        finally:
+            try:
+                stdout, _ = holder.communicate(input="\n", timeout=15)
+            except subprocess.TimeoutExpired:
+                holder.kill()
+                holder.communicate()
+                raise
+            if holder.returncode != 0:
+                raise AssertionError(stdout)
+
+
 class TestRunnerConfigHappy(unittest.TestCase):
     def test_should_collect_and_run_a_hyphenated_stem_test_file_under_the_configured_python_files_pattern(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -66,27 +149,119 @@ class TestRunnerConfigHappy(unittest.TestCase):
                 msg=f"hyphenated-stem fixture did not pass:\n{result.stdout}{result.stderr}")
             self.assertIn("1 passed", result.stdout)
 
-    def test_should_cap_automatically_selected_workers_at_four(self):
+    def test_should_allocate_the_floor_of_three_quarters_of_logical_cpus_by_default(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
-            (tmp_path / "pytest.ini").write_text(PYTEST_INI.read_text())
-            (tmp_path / "sample-check.test.py").write_text(FIXTURE_PY_BODY)
-            (tmp_path / "conftest.py").write_text(
-                "def pytest_configure(config):\n"
-                "    print('workers:', len(config.getoption('tx')))\n"
-                "    print('scheduler:', config.getoption('dist'))\n"
-            )
+            checkout = tmp_path / "checkout"
+            home = tmp_path / "home"
+            home.mkdir()
+            prepare_worker_probe(checkout)
 
-            for detected_cpus, expected_workers in ((2, 2), (32, 4)):
-                with self.subTest(detected_cpus=detected_cpus):
-                    result = run_fixture_pytest(
-                        tmp_path, "--collect-only", "-s", auto_workers=detected_cpus,
-                    )
+            for cores, away, expected_workers in ((11, None, 8), (1, None, 1), (11, "true", 8)):
+                with self.subTest(cores=cores, away=away):
+                    result = run_worker_probe(checkout, home, cores, away=away)
 
                     self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-                    self.assertIn(f"workers: {expected_workers}\n", result.stdout)
+                    self.assertIn(f"workers: {expected_workers}\n", result.stdout, result.stdout + result.stderr)
                     self.assertIn("scheduler: worksteal\n", result.stdout)
-                    self.assertIn("sample-check.test.py::test_fixture_passes", result.stdout)
+
+    def test_should_reserve_only_one_logical_cpu_when_away_mode_is_enabled(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            checkout = tmp_path / "checkout"
+            home = tmp_path / "home"
+            home.mkdir()
+            prepare_worker_probe(checkout)
+
+            for cores, expected_workers in ((11, 10), (1, 1)):
+                with self.subTest(cores=cores):
+                    result = run_worker_probe(checkout, home, cores, away="1")
+
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertIn(f"workers: {expected_workers}\n", result.stdout, result.stdout + result.stderr)
+
+    def test_should_respect_an_explicit_worker_count_up_to_the_shared_budget(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            checkout = tmp_path / "checkout"
+            home = tmp_path / "home"
+            home.mkdir()
+            prepare_worker_probe(checkout)
+
+            for requested, expected in ((9, 8), (3, 3), (0, 0)):
+                with self.subTest(requested=requested):
+                    result = run_worker_probe(checkout, home, 11, "-n", str(requested))
+
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                    self.assertIn(f"workers: {expected}\n", result.stdout, result.stdout + result.stderr)
+
+    def test_should_share_available_workers_across_checkouts_and_release_them_on_exit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            first = tmp_path / "first"
+            second = tmp_path / "second"
+            home = tmp_path / "home"
+            home.mkdir()
+            prepare_worker_probe(first)
+            prepare_worker_probe(second)
+            with hold_worker_probe(first, home, 11, "-n", "3") as allocated:
+                self.assertEqual(allocated, "3")
+
+                concurrent = run_worker_probe(second, home, 11)
+                self.assertEqual(concurrent.returncode, 0, concurrent.stdout + concurrent.stderr)
+                self.assertIn("workers: 5\n", concurrent.stdout, concurrent.stdout + concurrent.stderr)
+
+            released = run_worker_probe(second, home, 11)
+            self.assertEqual(released.returncode, 0, released.stdout + released.stderr)
+            self.assertIn("workers: 8\n", released.stdout, released.stdout + released.stderr)
+
+    def test_should_discover_tests_while_all_worker_slots_are_occupied(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            first = tmp_path / "first"
+            second = tmp_path / "second"
+            home = tmp_path / "home"
+            home.mkdir()
+            prepare_worker_probe(first)
+            prepare_worker_probe(second)
+            with hold_worker_probe(first, home, 1) as allocated:
+                self.assertEqual(allocated, "1")
+
+                result = run_worker_probe(second, home, 1, "--collect-only")
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("sample-check.test.py::test_fixture_passes", result.stdout)
+
+    def test_should_wait_for_a_slot_when_all_workers_are_occupied(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            first = tmp_path / "first"
+            second = tmp_path / "second"
+            home = tmp_path / "home"
+            home.mkdir()
+            prepare_worker_probe(first)
+            prepare_worker_probe(second)
+            waiter = None
+
+            try:
+                with hold_worker_probe(first, home, 1) as allocated:
+                    self.assertEqual(allocated, "1")
+                    command, kwargs = worker_probe_command(second, home, 1)
+                    waiter = subprocess.Popen(command, stdout=subprocess.PIPE,
+                                              stderr=subprocess.STDOUT, **kwargs)
+                    deadline = time.monotonic() + 10
+                    while not (second / "probe-started").exists() and waiter.poll() is None and time.monotonic() < deadline:
+                        time.sleep(0.02)
+                    self.assertTrue((second / "probe-started").exists())
+                    with self.assertRaises(subprocess.TimeoutExpired):
+                        waiter.wait(timeout=0.5)
+
+                stdout, _ = waiter.communicate(timeout=15)
+                self.assertEqual(waiter.returncode, 0, stdout)
+                self.assertIn("workers: 1\n", stdout)
+            finally:
+                if waiter is not None and waiter.poll() is None:
+                    waiter.kill()
+                    waiter.communicate()
 
     def test_should_collect_and_run_a_suffix_named_test_file_under_the_configured_python_files_pattern(self):
         with tempfile.TemporaryDirectory() as tmp:
