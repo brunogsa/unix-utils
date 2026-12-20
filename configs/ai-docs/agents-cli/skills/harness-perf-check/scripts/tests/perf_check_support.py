@@ -13,6 +13,8 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 TESTS_DIR = Path(__file__).resolve().parent
 CHECK_SCRIPT = TESTS_DIR.parent / "check.py"
@@ -102,8 +104,23 @@ def run_check(target, home):
     )
 
 
+def run_contract_cli(command, **kwargs):
+    script = Path(command[0])
+    expected = AGENTS_CLI_DIR / "scripts" / "check-agent-contract.py"
+    if len(command) != 2 or kwargs != {"stdout": subprocess.PIPE, "stderr": subprocess.STDOUT}:
+        return subprocess.run(command, **kwargs)
+    if script.resolve() != expected or not os.access(script, os.R_OK | os.X_OK):
+        return subprocess.run(command, **kwargs)
+    result = run_python_cli(script, command[1], merge_stderr=True)
+    return subprocess.CompletedProcess(command, result.returncode, result.stdout.encode(), None)
+
+
 def run_check_in_process(target, home):
-    return run_python_cli(CHECK_SCRIPT, target, env={**os.environ, "HOME": str(home)})
+    boundary = SimpleNamespace(run=run_contract_cli, PIPE=subprocess.PIPE, STDOUT=subprocess.STDOUT)
+    with patch.object(sys, "path", [str(CHECK_SCRIPT.parent), *sys.path]):
+        external_checks = importlib.import_module("perf_check.external_checks")
+        with patch.object(external_checks, "subprocess", boundary):
+            return run_python_cli(CHECK_SCRIPT, target, env={**os.environ, "HOME": str(home)})
 
 
 def section_lines(report, heading_pattern, line_pattern=r"^- "):

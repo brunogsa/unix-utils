@@ -344,7 +344,7 @@ def _write_codex_only_agent(home, file_stem, toml_text):
     (agents_dir / f"{file_stem}.toml").write_text(toml_text, encoding="utf-8")
 
 
-def _run_codex_guard(tool_input, home, script=None, *, caller_agent_type=None, tool_name="spawn_agent"):
+def _codex_payload(tool_input, caller_agent_type, tool_name):
     # turn_id is the field that marks a payload as Codex's.
     payload = {
         "hook_event_name": "PreToolUse",
@@ -354,11 +354,18 @@ def _run_codex_guard(tool_input, home, script=None, *, caller_agent_type=None, t
     }
     if caller_agent_type is not None:
         payload["agent_type"] = caller_agent_type
-    if script is None:
-        return run_python_cli(SCRIPT, stdin=json.dumps(payload), env={**os.environ, "HOME": str(home)})
+    return json.dumps(payload)
+
+
+def _run_codex_guard(tool_input, home, script=SCRIPT, *, caller_agent_type=None, tool_name="spawn_agent"):
+    return run_python_cli(script, stdin=_codex_payload(tool_input, caller_agent_type, tool_name),
+                          env={**os.environ, "HOME": str(home)})
+
+
+def _run_codex_guard_process(tool_input, home, script=SCRIPT, *, caller_agent_type=None, tool_name="spawn_agent"):
     return subprocess.run(
         [sys.executable, str(script)],
-        input=json.dumps(payload),
+        input=_codex_payload(tool_input, caller_agent_type, tool_name),
         capture_output=True,
         text=True,
         env={**os.environ, "HOME": str(home)},
@@ -367,7 +374,7 @@ def _run_codex_guard(tool_input, home, script=None, *, caller_agent_type=None, t
 
 class TestCodexHappyPath:
     def test_should_allow_a_codex_worker_to_spawn_the_advisor_with_the_namespaced_tool(self, tmp_path, enabled_advisor_guard):
-        result = _run_codex_guard(
+        result = _run_codex_guard_process(
             {"agent_type": "custom-advisor", "fork_turns": "none"}, tmp_path,
             enabled_advisor_guard, caller_agent_type="worker", tool_name="collaborationspawn_agent",
         )
@@ -377,7 +384,7 @@ class TestCodexHappyPath:
     def test_should_allow_a_codex_spawn_of_a_sonnet_pinned_agent_given_the_openai_model_its_sonnet_tier_maps_to(self, tmp_path):
         _write_agent(tmp_path, "spec-writer", SONNET_ONLY_AGENT)
 
-        result = _run_codex_guard({"agent_type": "spec-writer", "model": CODEX_MODEL_MAP["sonnet"]}, tmp_path, script=SCRIPT)
+        result = _run_codex_guard_process({"agent_type": "spec-writer", "model": CODEX_MODEL_MAP["sonnet"]}, tmp_path)
 
         assert _decision(result) == "allow"
 
@@ -419,7 +426,7 @@ class TestCodexHappyPath:
     def test_should_allow_a_legacy_codex_advisor_started_without_parent_history(self, tmp_path, enabled_advisor_guard):
         _write_codex_only_agent(tmp_path, "custom-advisor", CUSTOM_ADVISOR_CODEX_AGENT)
 
-        result = _run_codex_guard({"agent_type": "custom-advisor", "fork_context": False}, tmp_path, enabled_advisor_guard)
+        result = _run_codex_guard_process({"agent_type": "custom-advisor", "fork_context": False}, tmp_path, enabled_advisor_guard)
 
         assert _decision(result) == "allow"
 
@@ -464,7 +471,7 @@ class TestCodexFailureScenarios:
     def test_should_deny_a_codex_spawn_of_a_sonnet_pinned_agent_given_the_opus_openai_model_when_no_override_is_declared(self, tmp_path):
         _write_agent(tmp_path, "spec-writer", SONNET_ONLY_AGENT)
 
-        result = _run_codex_guard({"agent_type": "spec-writer", "model": CODEX_MODEL_MAP["opus"]}, tmp_path, script=SCRIPT)
+        result = _run_codex_guard_process({"agent_type": "spec-writer", "model": CODEX_MODEL_MAP["opus"]}, tmp_path)
 
         assert _decision(result) == "deny"
 
@@ -560,7 +567,7 @@ def _run_advisor_dispatch(home, script, tool_name, caller_agent_type):
             caller_agent_type=caller_agent_type,
         )
     _write_codex_only_agent(home, "custom-advisor", CUSTOM_ADVISOR_CODEX_AGENT)
-    return _run_codex_guard(
+    return _run_codex_guard_process(
         {"agent_type": "custom-advisor", "fork_turns": "none"}, home, script,
         caller_agent_type=caller_agent_type, tool_name=tool_name,
     )
@@ -593,7 +600,7 @@ class TestAdvisorAvailability:
         if tool_name == "Agent":
             other = _run_guard({"subagent_type": "tdd-green-coder"}, tmp_path, script)
         else:
-            other = _run_codex_guard({"agent_type": "tdd-green-coder"}, tmp_path, script, tool_name=tool_name)
+            other = _run_codex_guard_process({"agent_type": "tdd-green-coder"}, tmp_path, script, tool_name=tool_name)
 
         assert advisor.returncode == other.returncode == 0, (advisor.stderr, other.stderr)
         assert _decision(advisor) == "deny"
@@ -616,7 +623,7 @@ class TestUnloadableDependency:
         _write_agent(tmp_path, "spec-writer", SONNET_ONLY_AGENT)
         script = _install_guard_copy(tmp_path / "install", with_adapter=False, with_renderer=True)
 
-        result = _run_codex_guard({"agent_type": "spec-writer"}, tmp_path, script=script)
+        result = _run_codex_guard_process({"agent_type": "spec-writer"}, tmp_path, script=script)
 
         assert _decision(result) == "deny"
         assert VENDOR_ADAPTER_NAME in _deny_reason(result)
@@ -626,7 +633,7 @@ class TestUnloadableDependency:
         _write_agent(tmp_path, "spec-writer", SONNET_ONLY_AGENT)
         script = _install_guard_copy(tmp_path / "install", with_adapter=True, with_renderer=False)
 
-        result = _run_codex_guard({"agent_type": "spec-writer"}, tmp_path, script=script)
+        result = _run_codex_guard_process({"agent_type": "spec-writer"}, tmp_path, script=script)
 
         assert _decision(result) == "deny"
         assert CODEX_AGENT_RENDERER_NAME in _deny_reason(result)
