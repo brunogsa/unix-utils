@@ -231,13 +231,12 @@ def _anchor_at_repo_root(options):
 
 
 def _print_report(measurements, found, coverage_run, delta):
-    """Print the JSON report and return the exit code
-    it earns.
+    report = _build_report(measurements, found, coverage_run, delta)
+    print(json.dumps(report, indent=2))
+    return _report_exit_code(report)
 
-    `found` holds the report keys gate_input_violations,
-    not_applicable, resolved and unclaimed_files.
-    """
-    gate_input_violations = found["gate_input_violations"]
+
+def _build_report(measurements, found, coverage_run, delta):
     over_limit = [item for item in measurements if is_over_limit(item)]
     soft = {key: [] for key in declaring.SOFT_METRIC_KEYS.values()}
     violations = []
@@ -245,7 +244,7 @@ def _print_report(measurements, found, coverage_run, delta):
         key = declaring.SOFT_METRIC_KEYS.get(item["metric"])
         (soft[key] if key else violations).append(item)
     candidates = [item for items in soft.values() for item in items]
-    report = {
+    return {
         "measurements": measurements,
         "violations": violations,
         **soft,
@@ -259,21 +258,27 @@ def _print_report(measurements, found, coverage_run, delta):
         "asks": coverage_run.asks,
         "leaked_processes": coverage_run.leaked_processes,
     }
-    print(json.dumps(report, indent=2))
+
+
+def _report_exit_code(report):
 
     # An ask comes with pessimistic records; exiting 1 on it
     # too keeps unmeasured coverage from reading clean.
     #
     # A pessimistic candidate stands in for a failed tool, such
     # as jscpd, so it exits 1 even when no ask was raised.
-    has_deferred_candidate = any(item.get("pessimistic") for item in candidates)
+    has_deferred_candidate = any(
+        item.get("pessimistic")
+        for key in declaring.SOFT_METRIC_KEYS.values()
+        for item in report[key]
+    )
     has_unexpected_mutation_skip = any(
-        not is_budget_skip(item.get("label", "")) for item in found.get("mutants_not_run", [])
+        not is_budget_skip(item.get("label", "")) for item in report.get("mutants_not_run", [])
     )
     has_violation = (
-        violations or gate_input_violations or coverage_run.asks
+        report["violations"] or report["gate_input_violations"] or report["asks"]
         or has_deferred_candidate or has_unexpected_mutation_skip
-        or found.get("unmeasured_coverage_files")
+        or report.get("unmeasured_coverage_files")
     )
     return EXIT_VIOLATION if has_violation else EXIT_CLEAN
 
