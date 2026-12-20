@@ -15,6 +15,26 @@ A standalone run creates a scratch run directory and resolves the base with `res
 
 A caller supplies the absolute run directory, repository, base, reviewed SHA, prepared diff and execution policy. Use the supplied snapshot. Standalone full measurement uses the session ID for its tool map.
 
+## Agreed mutation policy (pending runner implementation)
+
+The target policy limits mutation latency and concentrates it on plausible delivery failures. The collector still uses a flat 300-second default and has no LLM file-ranking input. This design requires runner changes before it can govern execution.
+
+- Run mutation only within a trusted quality-gate metrics leg. Standalone reviews and Low-risk changes omit it by policy.
+
+- Use one shared deadline including forecasts and mutation execution, 240 seconds for Medium and 480 seconds for High.
+
+- Reuse the gate's pinned full-diff LLM assessment from [rate-change-risk](../rate-change-risk/SKILL.md), respecting repository risk rules. Metrics review performs no new risk assessment.
+
+- Require the gate to obtain missing valid risk or ranking inputs before mutation, or return a gate error. Ranking is required only when eligible candidates exist.
+
+- Rank eligible changed source paths across languages by LLM judgment of plausible failure and consequence. Use verified coverage, CRAP, relative churn and test scope. Favor unique E2E evidence of consequential interactions.
+
+- Prefer cheaper files among equally consequential candidates.
+
+- Let the runner try the next ranked file that fits the remaining deadline, so estimation errors need not waste the budget.
+
+- Report policy omissions separately from advisory budget skips, execution failures and surviving mutants. Each outcome has a different implication for review completeness.
+
 ## Prepare a full PR file count
 
 Use the pinned merge base and reviewed SHA. For a standalone review, resolve
