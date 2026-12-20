@@ -12,7 +12,6 @@ from .lexing import JS_SPACE_CLASS, JS_WHITESPACE
 from .rules import CommentReport, check_comments, filter_changed_lines
 
 
-CHANGED_LINES_SCRIPT = Path(__file__).resolve().parents[1] / "get-changed-lines.py"
 COMMENT_MARKER = re.compile(rf"^{JS_SPACE_CLASS}*(?:/\*\*|\*/|//|/\*|#|\*){JS_SPACE_CLASS}?")
 BACKTICK_SPAN = re.compile(r"`[^`]*`")
 PROSE_SPACE = re.compile(rf"{JS_SPACE_CLASS}+")
@@ -33,28 +32,22 @@ def _target_directory(file: str) -> str:
 
 def changed_lines(file: str) -> set[int]:
     heading = f"{PROGRAM}: could not determine changed lines for {file}"
+    if os.path.basename(file) in ("--help", "-h"):
+        raise CommandError(f"{heading}\nExpected one line number per row.")
     try:
-        result = subprocess.run(
-            [sys.executable, str(CHANGED_LINES_SCRIPT), os.path.basename(file)],
-            cwd=_target_directory(file),
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            check=False,
-        )
-    except OSError as error:
-        raise CommandError(heading) from error
+        from sibling_module_loader import load_sibling_module
 
-    if result.stderr:
-        # Preserve the child stderr forwarded by the Node CLI.
-        sys.stderr.buffer.write(result.stderr)
-        sys.stderr.buffer.flush()
-    if result.returncode:
-        detail = result.stderr.decode("utf-8", errors="replace").strip(JS_WHITESPACE)
-        raise CommandError(f"{heading}\n{detail}" if detail else heading)
-    try:
-        return {int(line) for line in result.stdout.splitlines() if line.strip()}
-    except ValueError as error:
-        raise CommandError(f"{heading}\nExpected one line number per row.") from error
+        helper = load_sibling_module(
+            Path(__file__).resolve().parents[1] / PROGRAM, "get-changed-lines.py"
+        )
+        return set(helper.changed_lines(os.path.abspath(file)))
+    except SystemExit as error:
+        raise CommandError(heading) from error
+    except Exception as error:
+        if str(error):
+            print(error, file=sys.stderr)
+        detail = str(error).strip(JS_WHITESPACE)
+        raise CommandError(f"{heading}\n{detail}" if detail else heading) from error
 
 
 def comment_language(file: str, text: str, override: str | None) -> Language:

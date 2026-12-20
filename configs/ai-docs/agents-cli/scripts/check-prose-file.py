@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 import importlib.util
+import io
 import os
+import runpy
 import shlex
 import subprocess
 import sys
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 VIOLATION_THRESHOLD = 10
 SCOPES = ("--worktree", "--candidate")
+EDITED_LINES_VARIABLE = "DOC_STANDARDS_EDITED_LINES"
 CHECKER_NAMES = (
     "check-density.py",
     "check-hard-wrap.py",
@@ -137,6 +141,41 @@ def rows_from_output(builder, output):
     return rows
 
 
+def is_python_checker(checker):
+    try:
+        with checker.open("rb") as source:
+            return source.readline() == b"#!/usr/bin/env python3\n"
+    except OSError:
+        return False
+
+
+def set_edited_lines(value):
+    if value is None:
+        os.environ.pop(EDITED_LINES_VARIABLE, None)
+    else:
+        os.environ[EDITED_LINES_VARIABLE] = value
+
+
+def run_python_checker(arguments, env):
+    original_argv = sys.argv
+    original_edited_lines = os.environ.get(EDITED_LINES_VARIABLE)
+    output = io.StringIO()
+    try:
+        sys.argv = arguments
+        set_edited_lines(env.get(EDITED_LINES_VARIABLE))
+        with redirect_stdout(output), redirect_stderr(io.StringIO()):
+            runpy.run_path(arguments[0], run_name="__main__")
+            status = 0
+    except SystemExit as error:
+        status = error.code
+    except Exception:
+        status = 1
+    finally:
+        sys.argv = original_argv
+        set_edited_lines(original_edited_lines)
+    return output.getvalue() if status == 1 else None
+
+
 def run_checker(checker, scope_flag, file_path, env):
     arguments = [str(checker)]
     if scope_flag:
@@ -144,6 +183,8 @@ def run_checker(checker, scope_flag, file_path, env):
     if file_path.startswith("-"):
         arguments.append("--")
     arguments.append(file_path)
+    if is_python_checker(checker):
+        return run_python_checker(arguments, env)
     result = subprocess.run(
         arguments,
         stdout=subprocess.PIPE,
@@ -267,9 +308,9 @@ def main(argv):
         sys.stderr.write(USAGE)
         return 2
     scope, file_path = argv[0], argv[1]
-    env = {key: value for key, value in os.environ.items() if key != "DOC_STANDARDS_EDITED_LINES"}
+    env = {key: value for key, value in os.environ.items() if key != EDITED_LINES_VARIABLE}
     if len(argv) == 3 and argv[2]:
-        env["DOC_STANDARDS_EDITED_LINES"] = argv[2]
+        env[EDITED_LINES_VARIABLE] = argv[2]
     script_dir = Path(__file__).resolve().parent
     extensions = markdown_extensions(script_dir.parent / "hooks" / "lib")
     if not has_markdown_extension(file_path, extensions):
