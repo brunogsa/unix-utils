@@ -55,6 +55,8 @@ Invoke [interview-for-decisions](../interview-for-decisions/SKILL.md) with the s
 
 Ask only how questions: architecture, approach and alternatives, risks and their mitigations, and failure modes. Ground every question in the user's own conventions, read from their `AGENTS.md`, skills and code, and never import outside ones.
 
+For consequential design choices, discuss concrete alternatives with the user using the design comparison in [plan-standards](../plan-standards/SKILL.md). Revisit recurring workarounds as evidence that the existing boundaries deserve reconsideration. For large or contested designs, obtain independent competing proposals before comparing them with the user. Record which decisions the user accepts and which remain open.
+
 The WHAT this skill asks for is the delivery criteria: what the system must do for the approach to count as delivered, each written as a plan DTAC (`### DTAC-n`). In a plan-only run with no spec, also ask for the user criteria (UTACs), since no `brainstorm-why` asked for them.
 
 Why the split: `brainstorm-why` owns the user criteria, so asking for them again after a spec reopens a settled decision.

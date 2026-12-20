@@ -70,7 +70,11 @@ Plans written before 2026-12-19 carry a `Linear: \`<URL>\`` line instead. Reader
 
 Every section keeps its heading even when it doesn't apply - write `N/A - <reason>` as the body instead of deleting the section.
 
-- Technical Approach & High Level Architecture, General Flow: for a trivial or no-flow change.
+- AS-IS: when there is genuinely no prior affected system.
+
+- Architecture & Interfaces: for a trivial change.
+
+- General Flow: for a trivial or no-flow change.
 
 - Threat Model: no trust boundary crossed.
 
@@ -84,11 +88,11 @@ Every section keeps its heading even when it doesn't apply - write `N/A - <reaso
 
 Write the plan the way a human technical writer would: one story, facts first, then the solution built from them.
 
-- **Technical Facts** says where the code stands today, opening with a newcomer's map of the pieces involved. It states facts only, never a design choice.
+- **AS-IS** opens with a Mermaid map of the affected systems as they exist today, within a 256-word section. It states facts only, never a design choice.
   - List what already exists, the constraints, and the contracts the change must honor.
   - Give each fact its `file:line` or doc URL as evidence.
 
-- **Technical Approach & High Level Architecture** shows what we change and how the pieces relate, with prose for the rationale and other context.
+- **TO-BE** contains **Architecture & Interfaces** followed by **General Flow**. Architecture & Interfaces shows what we change and how the pieces relate, including their contracts.
 
 - **General Flow** shows the steps and branches when someone runs it.
 
@@ -115,23 +119,33 @@ Name the proof artifact a reviewer opens, such as a test path, evidence section 
 
 ## Diagram conventions
 
-Follow `mermaid-diagrams`; lead Technical Approach and General Flow each with a diagram - faster to scan than prose.
+Follow `mermaid-diagrams`. Lead AS-IS, Architecture & Interfaces and General Flow each with a Mermaid diagram.
 
-- **Technical Approach**: simple flowchart or C4L1 diagram showing the pieces and their relationships.
+- **AS-IS**: map the affected systems, existing interfaces and dependencies.
+
+- **Architecture & Interfaces**: simple flowchart or C4L1 diagram showing proposed pieces and their relationships.
 
 - **General Flow**: sequence diagram or flowchart showing execution start, data carried, module order and branches. Keep it legible without codebase knowledge, with no code.
 
-In both sections, use prose for context the diagram cannot convey clearly, including why a choice was made, trade-offs, exceptions, and non-obvious limits or consequences.
+In all three sections, use prose for context the diagram cannot convey clearly, including evidence, why a choice was made, trade-offs, exceptions, and non-obvious limits or consequences.
 
 Omit prose recaps and numbered walkthroughs of information already clear in the diagram. If there is no additional context, the diagram alone is enough.
 
 Keep diagrams legible by leaving explanatory prose outside them.
 
+## Design comparison
+
+For a nontrivial design, let the user evaluate the implementation before coding. In Architecture & Interfaces, sketch two viable alternatives with concrete module boundaries, proposed types and interface signatures, the owner of a representative state, and one operation traced through the modules. Say what each caller must know, compare the trade-offs and recommend an option. Carry the accepted decisions from the design interview and label remaining decisions as open.
+
+For each alternative, trace every raw input to its adapter, validation, type narrowing, error mapping and typed domain interface. Keep framework types and repeated input guards outside domain logic. Keep I/O adapters thin and business rules pure. Ask whether each guard protects a fresh boundary crossing and whether the rule can run without I/O. This exposes designs where callers must repeat validation or understand transport details.
+
+Adapted from [architect](https://github.com/cursor/plugins/blob/main/pstack/skills/architect/SKILL.md) and [principle-boundary-discipline](https://github.com/cursor/plugins/blob/main/pstack/skills/principle-boundary-discipline/SKILL.md).
+
 ## Threat Model
 
 Place this section between Files to Create or Modify and Technical Decisions in the appendix. Collapse the checklist under a `Security checklist` summary because the executing agent consults it. Keep the section heading outside the details block.
 
-The five checkbox lines already in the template, plus trust boundaries marked as dashed subgraphs on the Technical Approach diagram - never a second diagram:
+The five checkbox lines already in the template, plus trust boundaries marked as dashed subgraphs on the Architecture & Interfaces diagram - never a second diagram:
 
 ```
 subgraph trust_public["trust: public internet"]

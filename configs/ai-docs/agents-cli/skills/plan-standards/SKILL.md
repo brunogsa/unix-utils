@@ -11,7 +11,7 @@ Accept the objective, feature slug and optional spec. Return the [plan template]
 
 The writer or editor owns the checkout document.
 
-In Technical Approach and General Flow, let diagrams show relationships, steps and branches. Use prose only for what the diagram leaves unclear, such as a trade-off or an exception. Cut any recap that makes readers follow the same steps twice.
+In AS-IS, Architecture & Interfaces and General Flow, let diagrams show relationships, steps and branches. Use prose only for what the diagram leaves unclear, such as a trade-off or an exception. Cut any recap that makes readers follow the same steps twice.
 
 Use the [design-docs](../design-docs/SKILL.md) living-document conventions for location, language, naming, appendix structure and lifetime.
 
