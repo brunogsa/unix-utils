@@ -21,6 +21,8 @@ USER_STORIES = "User Stories"
 REQUIREMENTS = "Non-Functional and Technical Requirements"
 TECHNICAL_FACTS = "Technical Facts"
 AS_IS = "AS-IS"
+TO_BE = "TO-BE"
+TO_BE_PROSE_SECTIONS = ("Architecture & Interfaces", "General Flow")
 
 PARAGRAPH_COUNT = 4
 SENTENCE_LIMIT = 4
@@ -32,6 +34,9 @@ BULLETS_ONLY_SECTIONS = (USER_STORIES, REQUIREMENTS)
 
 SECTION_HEADING = re.compile(r"^## (?P<name>.*?)[ \t]*$")
 ANY_TOP_HEADING = re.compile(r"^#{1,2} ")
+SUBSECTION_HEADING = re.compile(r"^### (?P<name>.*?)[ \t]*$")
+ANY_SUBSECTION_HEADING = re.compile(r"^#{1,3} ")
+NON_PROSE_BLOCK = re.compile(r"^\s*(?:#{1,6} |[-*+] |\d+[.)] |\||\[[^\]]+\]:|<!--)")
 FENCE = re.compile(r"^(```|~~~)")
 HTML_COMMENT_LINE = re.compile(r"^[ \t]*<!--.*-->[ \t]*$")
 SEPARATOR_LINE = re.compile(r"^---[ \t]*$")
@@ -64,7 +69,9 @@ bullets, Glossary at most 8, User Stories at most 8 and Non-Functional
 and Technical Requirements at most 8; every Goals and Glossary bullet at
 most 4 sentences; no sub-bullets under Glossary or requirements bullets;
 User Stories and requirements written as bullets only. A plan keeps
-AS-IS (or legacy Technical Facts) at most 256 words. A section the document lacks is
+AS-IS (or legacy Technical Facts) at most 256 words, and each AS-IS,
+Architecture & Interfaces and General Flow at most 4 prose paragraphs of
+at most 4 sentences each. A section the document lacks is
 skipped.
 
 stdout: one line per measured section with its count, then one
@@ -83,20 +90,17 @@ def check_document_sections(path, text, kind):
     return 1 if problems else 0
 
 
-def read_sections(text):
-    """Return each `## ` section's lines by heading name,
-    ending a section at the next `# ` or `## ` heading outside
-    a fence."""
+def read_sections(text, heading_pattern=SECTION_HEADING, boundary_pattern=ANY_TOP_HEADING):
     sections = {}
     current = None
     is_in_fence = False
     for line in text.splitlines():
         if FENCE.match(line):
             is_in_fence = not is_in_fence
-        heading = None if is_in_fence else SECTION_HEADING.match(line)
+        heading = None if is_in_fence else heading_pattern.match(line)
         if heading:
             current = sections.setdefault(heading.group("name"), [])
-        elif not is_in_fence and ANY_TOP_HEADING.match(line):
+        elif not is_in_fence and boundary_pattern.match(line):
             current = None
         elif current is not None:
             current.append(line)
@@ -108,7 +112,10 @@ def measure_sections(sections, doc_kind):
     sections the document has; a missing section is left to
     the sections gate."""
     if doc_kind == "Plan":
+        subsections = read_sections("\n".join(sections.get(TO_BE, [])), SUBSECTION_HEADING, ANY_SUBSECTION_HEADING)
+        sections = {**sections, **{name: subsections[name] for name in TO_BE_PROSE_SECTIONS if name in subsections}}
         checks = [(AS_IS, check_word_limit), (TECHNICAL_FACTS, check_word_limit)]
+        checks += [(name, check_plan_prose) for name in (AS_IS, *TO_BE_PROSE_SECTIONS)]
     else:
         checks = [(EXECUTIVE_SUMMARY, check_executive_summary), (BACKGROUND, check_word_limit)]
         checks += [(name, check_bullets) for name in BULLET_LIMITS]
@@ -140,6 +147,17 @@ def check_word_limit(name, lines):
     if words > WORD_LIMITS[name]:
         problems.append(f"{name}: {words} words, at most {WORD_LIMITS[name]} allowed")
     return f"{name}: {words} words", problems
+
+
+def check_plan_prose(name, lines):
+    paragraphs = [" ".join(block) for block in list_blocks(lines) if not NON_PROSE_BLOCK.match(block[0])]
+    sentence_counts = [count_sentences(paragraph) for paragraph in paragraphs]
+    measured = f"{name}: {len(paragraphs)} paragraphs, sentences per paragraph {', '.join(map(str, sentence_counts))}"
+    problems = []
+    if len(paragraphs) > PARAGRAPH_COUNT:
+        problems.append(f"{name}: {len(paragraphs)} paragraphs, at most {PARAGRAPH_COUNT} allowed")
+    problems += list_long_entry_problems(name, sentence_counts)
+    return measured, problems
 
 
 def check_bullets(name, lines):
