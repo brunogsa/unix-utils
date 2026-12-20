@@ -22,7 +22,7 @@ from quality_metrics.failures import (
     unclaimed_file_records,
     unrunnable_tool_records,
 )
-from quality_metrics.functions import FunctionToolError, PinnedTarget, measure_functions
+from quality_metrics.functions import FunctionToolError, PinnedTarget
 from quality_metrics.resolved import resolved_measurements
 from quality_metrics.static_run import StaticRun
 from quality_metrics.tools import ToolError, run_command
@@ -373,10 +373,12 @@ def _function_names_in(declaration, head_ref, policy, path):
         return set()
     with tempfile.TemporaryDirectory() as directory:
         head_copy = _copy_at(head_ref, path, directory)
-        return {
-            function.name
-            for function in measure_functions(head_copy, language, policy)
-        }
+        target = PinnedTarget(
+            head_copy, language, WHOLE_FILE, repo_path=path,
+            nesting_reader=declaring.nesting_reader_for(declaration, language),
+            tool_policy=policy,
+        )
+        return {function.name for function in target.functions}
 
 
 def _language_or_none(declaration, path):

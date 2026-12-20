@@ -47,7 +47,7 @@ from quality_metrics.debt import debt_score, measured_nloc
 from quality_metrics.debt_delta import branch_debt_delta
 from quality_metrics.dependency_trees import clean_checkout_of
 from quality_metrics.failures import holds_commit
-from quality_metrics.functions import is_over_limit
+from quality_metrics.functions import is_over_limit, reuse_pinned_functions
 from quality_metrics.leaked_processes import reclaim_leaked_processes
 from quality_metrics.measuring import (
     COVERAGE_MODULE,
@@ -135,7 +135,8 @@ def _measure(options, head_ref, user_checkout):
     returns the exit code."""
     judged_against = _judged_against_ref(options)
     cache = reuse_pinned_file_texts((judged_against, head_ref)) if options.diff else nullcontext()
-    with cache:
+    functions_cache = reuse_pinned_functions() if options.diff else nullcontext()
+    with cache, functions_cache:
         return _measure_against(options, head_ref, user_checkout, judged_against)
 
 

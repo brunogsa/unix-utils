@@ -14,6 +14,8 @@ left unmeasured.
 import csv
 import io
 import json
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_DOWN
 from functools import cached_property
@@ -48,6 +50,10 @@ COGNITIVE_COMPLEXITY_LIMIT = 14
 DISPLAY_STEP = Decimal("0.01")
 
 BASH = "bash"
+
+_CACHEABLE_LIZARD_SUFFIXES = frozenset({
+    ".py", ".go", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx",
+})
 
 # Columns of `lizard --csv -E nd -E ns -E cognitive`; an
 # extension's column follows the order the -E flags name them
@@ -96,6 +102,12 @@ class FunctionMeasure:
         return any(target.touches(line, line) for line in self.lines)
 
 
+PinnedFunctionKey = tuple[str, Optional[str], str, str, bool, bytes]
+_PINNED_FUNCTIONS: ContextVar[Optional[dict[PinnedFunctionKey, tuple[FunctionMeasure, ...]]]] = ContextVar(
+    "pinned_functions", default=None,
+)
+
+
 class FunctionToolError(ToolError):
     """A global function tool is missing, crashed or timed out
     twice."""
@@ -136,11 +148,45 @@ def _target_functions(target):
     )
 
 
+@contextmanager
+def reuse_pinned_functions():
+    token = _PINNED_FUNCTIONS.set({})
+    try:
+        yield
+    finally:
+        _PINNED_FUNCTIONS.reset(token)
+
+
+def _pinned_function_key(target):
+    suffix = target.path.suffix
+    if target.language == BASH or suffix not in _CACHEABLE_LIZARD_SUFFIXES:
+        return None
+    if not target.repo_path or Path(target.repo_path).suffix != suffix:
+        return None
+    is_typescript_declaration = target.path.name.lower().endswith(".d.ts")
+    try:
+        contents = target.path.read_bytes()
+    except OSError:
+        return None
+    return (
+        target.repo_path, target.language, suffix, target.nesting_reader,
+        is_typescript_declaration, contents,
+    )
+
+
 @dataclass(frozen=True)
 class PinnedTarget(Target):
     @cached_property
     def functions(self):
-        return tuple(_target_functions(self))
+        cache = _PINNED_FUNCTIONS.get()
+        if cache is None:
+            return tuple(_target_functions(self))
+        key = _pinned_function_key(self)
+        if key is None:
+            return tuple(_target_functions(self))
+        if key not in cache:
+            cache[key] = tuple(_target_functions(self))
+        return cache[key]
 
 
 def touched_functions(target):
