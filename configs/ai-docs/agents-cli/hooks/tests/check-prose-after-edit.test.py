@@ -1,8 +1,5 @@
 """Blackbox tests for hooks/check-prose-after-edit.py.
 
-Each case pipes a PostToolUse payload into the hook and
-asserts what it prints and exits with. The hook runs in a
-private HOME and TMPDIR, so no case sees the real ones.
 Fixture repos live under pytest's tmp_path. A plain
 directory, which is neither a git work tree nor system temp,
 lives under the private HOME.
@@ -24,6 +21,7 @@ import sys
 import tempfile
 from collections import namedtuple
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
@@ -32,6 +30,7 @@ SCRIPT = HOOKS_DIR / "check-prose-after-edit.py"
 sys.path.insert(0, str(HOOKS_DIR.parent / "scripts" / "tests"))
 document_git = importlib.import_module("document_git_support")
 git, new_repo = document_git.git, document_git.new_repo
+python_cli = importlib.import_module("python_cli")
 LAUNCHER = [sys.executable]
 SETTINGS = HOOKS_DIR.parent / "settings.json"
 EDIT_COMMAND = "python3 ~/.claude/hooks/check-prose-after-edit.py"
@@ -113,6 +112,31 @@ def run_printed_command(command, cwd=None):
     )
 
 
+def run_hook_in_process(*, script, stdin_text, cwd, env):
+    def run_checker(path, arguments):
+        assert Path(path) == HOOKS_DIR.parent / "scripts" / "check-prose-file.py"
+        assert arguments[0] == str(path)
+        result = python_cli.run_python_cli(Path(path), *arguments[1:], merge_stderr=True)
+        sys.stdout.write(result.stdout)
+        raise SystemExit(result.returncode)
+
+    with patch.object(os, "execv", run_checker):
+        return python_cli.run_python_cli(script, stdin=stdin_text, cwd=cwd, env=env, merge_stderr=True)
+
+
+def launch_hook(*, script, stdin_text, cwd, env):
+    return subprocess.run(
+        [*LAUNCHER, str(script)],
+        input=stdin_text,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        cwd=cwd,
+        env=env,
+        check=False,
+    )
+
+
 class Box:
     """A private HOME and TMPDIR plus hook runners."""
 
@@ -145,17 +169,8 @@ class Box:
                 env[key] = value
         return env
 
-    def run_raw(self, stdin_text, script=SCRIPT, cwd=None, env=None):
-        result = subprocess.run(
-            [*LAUNCHER, str(script)],
-            input=stdin_text,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            cwd=cwd or self.tmp_path,
-            env=self.env(env),
-            check=False,
-        )
+    def run_raw(self, stdin_text, script=SCRIPT, cwd=None, env=None, runner=launch_hook):
+        result = runner(script=script, stdin_text=stdin_text, cwd=cwd or self.tmp_path, env=self.env(env))
         return Ran(result.returncode, result.stdout)
 
     def run(self, tool_name, tool_input, **kwargs):
@@ -164,10 +179,11 @@ class Box:
     def write(self, file_path, **kwargs):
         return self.run("Write", {"file_path": str(file_path)}, **kwargs)
 
-    def edit(self, file_path, old, new, replace_all=False):
+    def edit(self, file_path, old, new, replace_all=False, **kwargs):
         return self.run(
             "Edit",
             {"file_path": str(file_path), "old_string": old, "new_string": new, "replace_all": replace_all},
+            **kwargs,
         )
 
 
@@ -241,7 +257,7 @@ class TestWriteReports:
     def test_should_report_a_wall_of_text_write_with_an_uppercase_extension(self, box):
         repo = box.repo()
         write_walls(repo / "NOTES.MD")
-        ran = box.write(repo / "NOTES.MD")
+        ran = box.write(repo / "NOTES.MD", runner=run_hook_in_process)
         assert ran.code == 2
         assert "NOTES.MD" in ran.out
 
@@ -253,7 +269,7 @@ class TestWriteReports:
     def test_should_still_report_a_wall_of_text_in_a_file_that_only_ends_in_tasklist_md(self, box):
         repo = box.repo()
         write_walls(repo / "my-tasklist.md")
-        ran = box.write(repo / "my-tasklist.md")
+        ran = box.write(repo / "my-tasklist.md", runner=run_hook_in_process)
         assert ran.code == 2
         assert "my-tasklist.md" in ran.out
 
@@ -268,7 +284,7 @@ class TestWriteReports:
         repo = Path(tempfile.mkdtemp(dir=box.tmp_path, prefix="tmpL2")).resolve()
         git(repo, "init", "-q", ".")
         write_walls(repo / "big.md", 15)
-        ran = box.write(repo / "big.md")
+        ran = box.write(repo / "big.md", runner=run_hook_in_process)
         assert ran.code == 2
         assert not has_any_row(ran.out)
 
@@ -309,7 +325,7 @@ class TestWriteReports:
         git(repo, "commit", "-q", "-m", "seed")
         with open(repo / "old.md", "a", encoding="utf-8") as handle:
             handle.write("\nA new short clean paragraph.\n")
-        assert box.write(repo / "old.md") == (0, "")
+        assert box.write(repo / "old.md", runner=run_hook_in_process) == (0, "")
 
     def test_should_fail_open_on_a_non_utf8_file_outside_a_git_repo(self, box):
         plain = box.plain_dir()
@@ -319,7 +335,7 @@ class TestWriteReports:
     def test_should_cap_the_output_over_the_threshold_outside_a_git_repo(self, box):
         plain = box.plain_dir()
         write_walls(plain / "big.md", 15)
-        ran = box.write(plain / "big.md")
+        ran = box.write(plain / "big.md", runner=run_hook_in_process)
         assert ran.code == 2
         assert "15 violations" in ran.out
         assert not has_any_row(ran.out)
@@ -345,7 +361,7 @@ class TestEditScope:
         git(repo, "commit", "-q", "-m", "base")
         write_notes_with_three_long_lines(repo / "notes.md", self.CLEAN_TAIL)
         git(repo, "add", "notes.md")
-        assert box.edit(repo / "notes.md", "Old tail.", self.CLEAN_TAIL) == (0, "")
+        assert box.edit(repo / "notes.md", "Old tail.", self.CLEAN_TAIL, runner=run_hook_in_process) == (0, "")
 
     def test_should_report_only_the_over_cap_line_an_edit_wrote_to_an_untracked_file(self, box):
         repo = box.repo()
@@ -362,7 +378,7 @@ class TestEditScope:
         write_notes_with_three_long_lines(repo / "notes.md", delta_line)
         with open(repo / "notes.md", "a", encoding="utf-8") as handle:
             handle.write(f"\n{delta_line}\n")
-        ran = box.edit(repo / "notes.md", "TODO.", delta_line, replace_all=True)
+        ran = box.edit(repo / "notes.md", "TODO.", delta_line, replace_all=True, runner=run_hook_in_process)
         assert ran.code == 2
         assert "notes.md - 2 violations" in ran.out
 
@@ -373,20 +389,21 @@ class TestEditScope:
             repo / "notes.md",
             "Intro.\n\n",
             "Intro.\n\nA fresh short clean line.\n\n",
+            runner=run_hook_in_process,
         )
         assert ran == (0, "")
 
     def test_should_check_the_whole_untracked_file_when_the_edit_text_is_not_in_it(self, box):
         repo = box.repo()
         write_notes_with_three_long_lines(repo / "notes.md", "Old tail.")
-        ran = box.edit(repo / "notes.md", "Old tail.", "A line a later write already replaced.")
+        ran = box.edit(repo / "notes.md", "Old tail.", "A line a later write already replaced.", runner=run_hook_in_process)
         assert ran.code == 2
         assert "notes.md - 3 violations" in ran.out
 
     def test_should_check_the_whole_untracked_file_when_the_edit_deleted_text(self, box):
         repo = box.repo()
         write_notes_with_three_long_lines(repo / "notes.md", "Kept tail.")
-        ran = box.edit(repo / "notes.md", "\n\nA deleted line.", "")
+        ran = box.edit(repo / "notes.md", "\n\nA deleted line.", "", runner=run_hook_in_process)
         assert ran.code == 2
         assert "notes.md - 3 violations" in ran.out
 
@@ -462,7 +479,7 @@ class TestReportShape:
         # check-density.py and check-hard-wrap.py: two script
         # names of different length, over the threshold.
         write(repo / "mixed.md", "".join(f"{bullet}\ncontinuation line {i}\n\n" for i in range(12)))
-        ran = box.write(repo / "mixed.md")
+        ran = box.write(repo / "mixed.md", runner=run_hook_in_process)
         assert ran.code == 2
         columns = [line.index("--changed-only") for line in ran.out.splitlines() if "--changed-only" in line]
         assert len(columns) >= 2
@@ -471,7 +488,7 @@ class TestReportShape:
     def test_should_carry_density_char_word_counts_under_the_threshold(self, box):
         repo = box.repo()
         write(repo / "small.md", f"{WALL}\n\n{WALL}\n")
-        ran = box.write(repo / "small.md")
+        ran = box.write(repo / "small.md", runner=run_hook_in_process)
         assert ran.code == 2
         assert "L1 " in ran.out
         assert re.search(r"^  density.*[0-9]+c/[0-9]+w.*,.*[0-9]+c/[0-9]+w", ran.out, re.MULTILINE)
@@ -479,7 +496,7 @@ class TestReportShape:
     def test_should_keep_hard_wrap_rows_bare_under_the_threshold(self, box):
         repo = box.repo()
         write(repo / "hardwrap.md", "One sentence here.\nAnd a second physical line\nfor the same paragraph.\n")
-        out = box.write(repo / "hardwrap.md").out
+        out = box.write(repo / "hardwrap.md", runner=run_hook_in_process).out
         hard_wrap_rows = [line for line in out.splitlines() if line.startswith("  hard-wrap")]
         assert len(hard_wrap_rows) == 1
         assert not re.search(r"c/[0-9]+w", hard_wrap_rows[0])
@@ -494,7 +511,7 @@ class TestReportShape:
             "  - Level two of the chain.\n"
             "    - Level three of the chain.\n",
         )
-        ran = box.write(repo / "structure.md")
+        ran = box.write(repo / "structure.md", runner=run_hook_in_process)
         assert ran.code == 2
         assert has_row(ran.out, "L1")
         assert "dangling-colon" in ran.out
@@ -509,7 +526,7 @@ class TestReportShape:
             f"- Either flag marks a run with nobody standing by {EM_DASH}\n"
             "- the same premise the other step uses, so a prompt here stalls the run.\n",
         )
-        ran = box.write(repo / "dash.md")
+        ran = box.write(repo / "dash.md", runner=run_hook_in_process)
         assert has_row(ran.out, "L1")
         assert "rewrite the pair as two full sentences" in ran.out
 
@@ -521,7 +538,7 @@ class TestReportShape:
             + f"- Either flag marks a run with nobody standing by {EM_DASH}\n"
             "- the same premise the other step uses, so a prompt here stalls the run.\n",
         )
-        out = box.write(repo / "dash.md").out
+        out = box.write(repo / "dash.md", runner=run_hook_in_process).out
         assert "dangling-dash" in out
         assert "bullet ends in a dash and the next bullet continues its sentence" in out
 
