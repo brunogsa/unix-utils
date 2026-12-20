@@ -341,8 +341,9 @@ def resolve_token(token: str, source_file: Path, shell_variables: dict,
 def scan_source(source_file: Path, severity: str, context: ScanContext, findings):
     text = source_file.read_text(encoding="utf-8", errors="replace")
     shell_variables = get_shell_variables(text)
-    for match in TOKEN_RE.finditer(text):
-        result = resolve_token(match.group(0), source_file, shell_variables, context)
+    unique_tokens = set(TOKEN_RE.findall(text))
+    for token in unique_tokens:
+        result = resolve_token(token, source_file, shell_variables, context)
         if result is None:
             continue
         key, exists = result
