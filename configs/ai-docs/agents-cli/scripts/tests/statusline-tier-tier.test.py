@@ -5,6 +5,7 @@ import os
 import sys
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -59,7 +60,16 @@ def file_env(home, **overrides):
 
 
 def scan_for_marker(directory, marker):
-    return any(marker in path.read_text(errors="replace") for path in directory.rglob("*") if path.is_file())
+    for path in directory.rglob("*"):
+        if not path.is_file():
+            continue
+        try:
+            contents = path.read_text(errors="replace")
+        except FileNotFoundError:
+            continue
+        if marker in contents:
+            return True
+    return False
 
 
 def test_detects_a_marker_in_a_surviving_file_when_the_first_scanned_file_disappears(tmp_path, monkeypatch):
@@ -177,11 +187,13 @@ class TestTierFailure:
                 observed.append(scan_for_marker(scoped_tmp, marker))
                 time.sleep(0.01)
 
-        watcher = threading.Thread(target=watch)
-        watcher.start()
-        result = run_script(["tier"], keychain_env(home, TMPDIR=scoped_tmp, STATUSLINE_TIER_CACHE=scoped_tmp / "cache"))
-        done.set()
-        watcher.join()
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            watcher = executor.submit(watch)
+            try:
+                result = run_script(["tier"], keychain_env(home, TMPDIR=scoped_tmp, STATUSLINE_TIER_CACHE=scoped_tmp / "cache"))
+            finally:
+                done.set()
+            watcher.result()
 
         leaks = (any(observed), marker in result.out + result.err, scan_for_marker(scoped_tmp, marker))
         assert (result.out, leaks) == ("Max\n", (False, False, False))
