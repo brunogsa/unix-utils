@@ -39,7 +39,10 @@ def git(repo, *args):
     """One git command in `repo`; stderr is dropped because a
     merge fixture stops on a conflict by design."""
     return subprocess.run(
-        ["git", "-C", str(repo), *args],
+        [
+            "git", "-C", str(repo), "-c", "user.email=test@example.com", "-c", "user.name=test",
+            "-c", "maintenance.auto=false", *args,
+        ],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
         check=False,
@@ -53,9 +56,7 @@ def new_repo(tmp_path, name):
     /var is a link to /private/var."""
     repo = (tmp_path / name).resolve()
     repo.mkdir()
-    git(repo, "init", "-q", ".")
-    git(repo, "config", "user.email", "test@example.com")
-    git(repo, "config", "user.name", "test")
+    git(repo, "init", "-q", "--template=", ".")
     return repo
 
 

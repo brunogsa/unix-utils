@@ -13,6 +13,7 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib
 import os
 import re
 import shlex
@@ -25,6 +26,8 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).resolve().parent.parent / "check-prose-file.py"
+sys.path.insert(0, str(SCRIPT.parent / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 LAUNCHER = [sys.executable]
 
 DOC_FORMAT_DIR = "~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format"
@@ -67,12 +70,11 @@ ONE_EACH = (
 
 
 def run_prose(*args, cwd=None, env_set=None, env_drop=(), script=SCRIPT):
-    """check-prose-file.py as a subprocess with only PATH, HOME,
-    LANG and TMPDIR passed through, so the ambient shell never
-    changes a run."""
     env = {key: os.environ[key] for key in ("PATH", "HOME", "TMPDIR") if key in os.environ and key not in env_drop}
     env["LANG"] = "C.UTF-8"
     env.update(env_set or {})
+    if script == SCRIPT and len(args) == 2 and not (env_set or env_drop or cwd) and args[0] == "--candidate":
+        return run_python_cli(script, *args, env=env)
     return subprocess.run(
         [*LAUNCHER, str(script), *args],
         cwd=cwd,
@@ -84,7 +86,10 @@ def run_prose(*args, cwd=None, env_set=None, env_drop=(), script=SCRIPT):
 
 def git(repo, *args):
     return subprocess.run(
-        ["git", "-C", str(repo), "-c", "user.email=test@example.com", "-c", "user.name=test", *args],
+        [
+            "git", "-C", str(repo), "-c", "user.email=test@example.com", "-c", "user.name=test",
+            "-c", "maintenance.auto=false", *args,
+        ],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
         check=False,
@@ -96,7 +101,7 @@ def new_repo(tmp_path, name="repo"):
     /var links to /private/var."""
     repo = (tmp_path / name).resolve()
     repo.mkdir()
-    git(repo, "init", "-q", ".")
+    git(repo, "init", "--template=", "-q", ".")
     return repo
 
 

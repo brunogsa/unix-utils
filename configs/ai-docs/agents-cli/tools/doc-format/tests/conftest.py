@@ -68,18 +68,16 @@ class Fixer:
         git config."""
         repo = self.tmp_path / name
         repo.mkdir()
-        for args in (
-            ["init", "-q", "."],
-            ["config", "user.email", "test@example.com"],
-            ["config", "user.name", "test"],
-        ):
-            subprocess.run(["git", "-C", str(repo), *args], check=True)
+        subprocess.run(["git", "-C", str(repo), "init", "-q", "--template=", "."], check=True)
         return repo
 
     def commit_all(self, repo):
         subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
         subprocess.run(
-            ["git", "-C", str(repo), "commit", "-q", "-m", "base"],
+            [
+                "git", "-C", str(repo), "-c", "user.email=test@example.com", "-c", "user.name=test",
+                "-c", "maintenance.auto=false", "commit", "-q", "-m", "base",
+            ],
             check=True,
         )
 

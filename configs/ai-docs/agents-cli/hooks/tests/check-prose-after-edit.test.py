@@ -57,7 +57,10 @@ BASH_ADVICE = (
 
 def git(repo, *args):
     return subprocess.run(
-        ["git", "-C", str(repo), "-c", "user.email=test@example.com", "-c", "user.name=test", *args],
+        [
+            "git", "-C", str(repo), "-c", "user.email=test@example.com", "-c", "user.name=test",
+            "-c", "maintenance.auto=false", *args,
+        ],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
         check=False,
@@ -132,7 +135,7 @@ class Box:
         self.repos += 1
         repo = (self.tmp_path / (name or f"repo{self.repos}")).resolve()
         repo.mkdir()
-        git(repo, "init", "-q", ".")
+        git(repo, "init", "--template=", "-q", ".")
         return repo
 
     def plain_dir(self):

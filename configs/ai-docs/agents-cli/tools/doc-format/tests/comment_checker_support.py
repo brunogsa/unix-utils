@@ -46,7 +46,7 @@ def commit_all(repo):
     git(repo, "add", "-A")
     git(
         repo, "-c", "user.email=test@example.com", "-c", "user.name=test",
-        "commit", "-q", "-m", "base",
+        "-c", "maintenance.auto=false", "commit", "-q", "-m", "base",
     )
 
 

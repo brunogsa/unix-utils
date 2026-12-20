@@ -78,14 +78,13 @@ def _git(repo, *args):
 def _git_init(repo):
     """Throwaway repo with a local identity, so no test depends
     on the machine's global git config."""
-    _git(repo, "init", "-q", ".")
-    _git(repo, "config", "user.email", "test@example.com")
-    _git(repo, "config", "user.name", "test")
+    _git(repo, "init", "-q", "--template=", ".")
 
 
 def _commit_all(repo):
     _git(repo, "add", "-A")
-    _git(repo, "commit", "-q", "-m", "fixture")
+    _git(repo, "-c", "user.email=test@example.com", "-c", "user.name=test",
+         "-c", "maintenance.auto=false", "commit", "-q", "-m", "fixture")
 
 
 def _rows(result):
