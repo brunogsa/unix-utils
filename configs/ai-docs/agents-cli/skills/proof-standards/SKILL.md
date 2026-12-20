@@ -15,7 +15,24 @@ For manual proof discovery, run `python3 scripts/get-manual-evidence.py <checkou
 
 Turning a manual check into an automated test follows the manual-verification checklist rule in `test-standards`.
 
-Principles for what counts as proof that a delivery works. Open [`references/catalog.md`](references/catalog.md) when you propose, check, or report proof for a delivery type.
+## Required scores by category
+
+Use these minimums before merge. The plan checker reads each category and score here. The [catalog](references/catalog.md) gives examples and explains what falls short.
+
+| Delivery type | Required score |
+|---|---|
+| Backend & integrations | 6 |
+| Frontend & design | 5 |
+| Bug fix | 5 |
+| Infra | 6 |
+| Observability | 6 |
+| Harness, skills & docs | 2 |
+| Design docs (ADR/RFC/HLD/LLD) | 2 |
+| Learning new software | 2 |
+| Data exploration | 6 |
+| Refactor | 4 |
+| CI tooling | 4 |
+| Chore script | 4 |
 
 ## The proof scale
 
@@ -49,7 +66,7 @@ Start Testable Acceptance Criteria with the collapsed scale from the template. F
   - **Planned Evidence Score** - 5/7. Run the CLI against a controlled project.
   - **Required Score for category 'CI tooling'** - 4/7.
 
-Use the [catalog](references/catalog.md) for the category minimum. Explain the planned method after its score. If that method falls short, flag the gap before approval. Keep the agreed scores intact during implementation.
+Use the category minimum above. Explain the planned method after its score. If that method falls short, flag the gap before approval. Keep the agreed scores intact during implementation.
 
 For prose, start with `Review check` and keep the task tag, named questions and `**Answer**` slot after the scores. For production, start with `After deploy:`, name the owner and timing, and plan for 7/7.
 

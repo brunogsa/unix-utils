@@ -12,7 +12,7 @@ USAGE = "usage: check-tac-shape.py <doc>"
 
 FIRST_SCORE, LAST_SCORE = 1, 7
 AFTER_DEPLOY_SCORE = 7
-PROOF_CATALOG = Path(__file__).resolve().parents[2] / "proof-standards/references/catalog.md"
+PROOF_CATALOG = Path(__file__).resolve().parents[2] / "proof-standards/SKILL.md"
 PLAN_ONLY_HEADER = re.compile(r"^Spec:[ \t]*N/A\b", re.MULTILINE)
 CRITERION_CAP = 64
 SCENARIO_WORDS = ("given", "when", "then")
@@ -142,7 +142,7 @@ def section_order_problem(marker, section):
 
 
 def read_required_scores():
-    rows = re.findall(r"^\|\s*([^|]+?)\s*\|.*\|\s*([1-7])\s*\|$", PROOF_CATALOG.read_text(), re.MULTILINE)
+    rows = re.findall(r"^\|\s*([^|]+?)\s*\|\s*([1-7])\s*\|$", PROOF_CATALOG.read_text(), re.MULTILINE)
     return {category: int(score) for category, score in rows}
 
 
