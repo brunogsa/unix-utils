@@ -11,7 +11,11 @@ Accept the objective, feature slug and optional spec. Return the [plan template]
 
 The writer or editor owns the checkout document.
 
+Use peer headings `## AS-IS` and `## TO-BE`. Under TO-BE, use `### Architecture & Interfaces` followed by `### General Flow`.
+
 In AS-IS, Architecture & Interfaces and General Flow, let diagrams show relationships, steps and branches. Use prose only for what the diagram leaves unclear, such as a trade-off or an exception. Cut any recap that makes readers follow the same steps twice.
+
+Use the [design comparison](references/plan-writing.md#design-comparison) to evaluate alternatives and boundary discipline before plan approval.
 
 Use the [design-docs](../design-docs/SKILL.md) living-document conventions for location, language, naming, appendix structure and lifetime.
 

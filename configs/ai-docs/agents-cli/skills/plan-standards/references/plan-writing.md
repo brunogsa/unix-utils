@@ -135,9 +135,17 @@ Keep diagrams legible by leaving explanatory prose outside them.
 
 ## Design comparison
 
-For a nontrivial design, let the user evaluate the implementation before coding. In Architecture & Interfaces, sketch two viable alternatives with concrete module boundaries, proposed types and interface signatures, the owner of a representative state, and one operation traced through the modules. Say what each caller must know, compare the trade-offs and recommend an option. Carry the accepted decisions from the design interview and label remaining decisions as open.
+For a nontrivial design, let the user evaluate the implementation before coding. In Architecture & Interfaces, sketch two viable alternatives with concrete module boundaries, proposed types and interface signatures.
 
-For each alternative, trace every raw input to its adapter, validation, type narrowing, error mapping and typed domain interface. Keep framework types and repeated input guards outside domain logic. Keep I/O adapters thin and business rules pure. Ask whether each guard protects a fresh boundary crossing and whether the rule can run without I/O. This exposes designs where callers must repeat validation or understand transport details.
+Judge whether each piece of state has one owner and each operation has one way to be performed. Trace one operation through the modules. Compare how little each caller needs to know to perform it.
+
+Compare trade-offs and recommend an option. Revisit repeated workarounds as evidence of a potentially misplaced boundary. Carry accepted decisions from the design interview and label remaining decisions as open.
+
+For each alternative, trace every raw input to its adapter, validation, type narrowing, error mapping and typed domain interface.
+
+Keep framework types outside domain logic. Validate fresh boundary crossings and avoid duplicate guards within trusted domain logic. Ask which crossing each guard protects.
+
+Keep I/O adapters thin and business rules pure. Ask whether each rule could run without I/O. This exposes designs where callers must repeat validation or understand transport details.
 
 Adapted from [architect](https://github.com/cursor/plugins/blob/main/pstack/skills/architect/SKILL.md) and [principle-boundary-discipline](https://github.com/cursor/plugins/blob/main/pstack/skills/principle-boundary-discipline/SKILL.md).
 
