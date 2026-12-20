@@ -427,6 +427,268 @@ class TestStrykerInJestWorkspace:
             ("core/src/price.ts", 2, "survived"),
         ]
 
+    def test_keeps_the_jest_runner_config_unchanged_for_a_jest_workspace(self, stryker_in_workspace):
+        tree, fake, _ = stryker_in_workspace
+        spec = str(tree / "core/test/price.spec.ts")
+
+        config = {name: value for name, value in fake.config.items() if name != "jsonReporter"}
+
+        assert config == {
+            "testRunner": "jest",
+            "jest": {
+                "projectType": "custom",
+                "enableFindRelatedTests": True,
+                "config": {"testMatch": None, "testRegex": [f"^{re.escape(spec)}$"], "workerIdleMemoryLimit": None},
+                "configFile": "jest.config.js",
+            },
+            "inPlace": True,
+            "allowEmpty": True,
+            "mutate": ["src/price.ts:2-3"],
+            "coverageAnalysis": "perTest",
+            "reporters": ["json"],
+            "concurrency": 2,
+            "dryRunTimeoutMinutes": 1,
+        }
+
+
+VITEST_PACKAGE_JSON = json.dumps({"scripts": {"test": "TZ=UTC vitest run"}, "devDependencies": {"vitest": "3.2.4"}})
+
+VITEST_WORKSPACE_FILES = {
+    "widget/package.json": VITEST_PACKAGE_JSON,
+    "widget/src/price.ts": PRICE_SOURCE,
+}
+
+VITEST_CONFIG = "import { defineConfig } from 'vitest/config';\nexport default defineConfig({});\n"
+VITE_CONFIG = "import { defineConfig } from 'vite';\nexport default defineConfig({});\n"
+
+
+def stryker_config_in_workspace(tmp_path, files):
+    """The config a fake Stryker receives for one batch over
+    widget/src/price.ts lines 2-3 in a tree holding `files`,
+    with the related tests given; returns the tree and the
+    fake."""
+    tree = write_tree(tmp_path / "tree", files)
+    fake = FakeStryker()
+    tools = StrykerTools(list_tests=lambda tree, path: [str(tree / "widget/test/checkout.spec.ts")], run=fake)
+    run_stryker_batch(tree, "widget/src/price.ts", [(2, 3)], time.monotonic() + 60, tools=tools)
+    return tree, fake
+
+
+class TestStrykerInVitestWorkspace:
+    @pytest.mark.parametrize("dependency_kind", ["dependencies", "devDependencies"])
+    def test_runs_stryker_with_the_vitest_runner_options_instead_of_the_jest_ones_when_the_workspace_depends_on_vitest(
+        self, tmp_path, dependency_kind,
+    ):
+        package_json = json.dumps({"scripts": {"test": "vitest run"}, dependency_kind: {"vitest": "3.2.4"}})
+        files = {**VITEST_WORKSPACE_FILES, "widget/package.json": package_json}
+
+        _, fake = stryker_config_in_workspace(tmp_path, files)
+
+        assert fake.config["testRunner"] == "vitest"
+        assert "jest" not in fake.config
+        assert isinstance(fake.config.get("vitest"), dict)
+
+    def test_runs_stryker_with_the_vitest_runner_when_the_workspace_holds_a_vitest_config_but_no_vitest_dependency(
+        self, tmp_path,
+    ):
+        files = {
+            "widget/package.json": json.dumps({"scripts": {"test": "vitest run"}}),
+            "widget/vitest.config.mts": VITEST_CONFIG,
+            "widget/src/price.ts": PRICE_SOURCE,
+        }
+
+        _, fake = stryker_config_in_workspace(tmp_path, files)
+
+        assert fake.config["testRunner"] == "vitest"
+
+    def test_runs_stryker_from_the_changed_files_vitest_workspace(self, tmp_path):
+        tree, fake = stryker_config_in_workspace(tmp_path, VITEST_WORKSPACE_FILES)
+
+        assert Path(fake.cwd) == tree / "widget"
+
+    def test_mutates_the_changed_ranges_by_their_vitest_workspace_relative_path(self, tmp_path):
+        _, fake = stryker_config_in_workspace(tmp_path, VITEST_WORKSPACE_FILES)
+
+        assert fake.config["mutate"] == ["src/price.ts:2-3"]
+
+    def test_points_the_vitest_runner_at_the_workspace_vitest_config_file(self, tmp_path):
+        files = {**VITEST_WORKSPACE_FILES, "widget/vitest.config.mts": VITEST_CONFIG}
+
+        _, fake = stryker_config_in_workspace(tmp_path, files)
+
+        assert fake.config.get("vitest", {}).get("configFile") == "vitest.config.mts"
+
+    def test_points_the_vitest_runner_at_the_vitest_config_rather_than_the_vite_config_when_the_workspace_holds_both(
+        self, tmp_path,
+    ):
+        files = {
+            **VITEST_WORKSPACE_FILES, "widget/vite.config.ts": VITE_CONFIG, "widget/vitest.config.ts": VITEST_CONFIG,
+        }
+
+        _, fake = stryker_config_in_workspace(tmp_path, files)
+
+        assert fake.config.get("vitest", {}).get("configFile") == "vitest.config.ts"
+
+    def test_points_the_vitest_runner_at_the_vite_config_when_the_workspace_holds_no_vitest_config(self, tmp_path):
+        files = {**VITEST_WORKSPACE_FILES, "widget/vite.config.ts": VITE_CONFIG}
+
+        _, fake = stryker_config_in_workspace(tmp_path, files)
+
+        assert fake.config.get("vitest", {}).get("configFile") == "vite.config.ts"
+
+    def test_leaves_the_config_file_to_the_vitest_runner_default_when_the_workspace_holds_no_vitest_or_vite_config(
+        self, tmp_path,
+    ):
+        _, fake = stryker_config_in_workspace(tmp_path, VITEST_WORKSPACE_FILES)
+
+        assert fake.config["testRunner"] == "vitest"
+        assert "configFile" not in fake.config["vitest"]
+
+
+class TestStrykerInWorkspaceWithJestAndVitest:
+    @pytest.mark.parametrize("files", [
+        pytest.param(
+            {**VITEST_WORKSPACE_FILES, "widget/jest.config.js": "module.exports = {};\n"},
+            id="jest config file beside a vitest dependency",
+        ),
+        pytest.param(
+            {
+                **VITEST_WORKSPACE_FILES,
+                "widget/package.json": json.dumps({"devDependencies": {"jest": "29.7.0", "vitest": "3.2.4"}}),
+            },
+            id="jest and vitest both listed as dependencies",
+        ),
+        pytest.param(
+            {
+                **VITEST_WORKSPACE_FILES,
+                "widget/jest.config.js": "module.exports = {};\n",
+                "widget/vitest.config.ts": VITEST_CONFIG,
+            },
+            id="jest config file beside a vitest config file",
+        ),
+    ])
+    def test_keeps_the_jest_runner_for_a_workspace_declaring_both_jest_and_vitest(self, tmp_path, files):
+        _, fake = stryker_config_in_workspace(tmp_path, files)
+
+        assert fake.config["testRunner"] == "jest"
+        assert "vitest" not in fake.config
+
+
+# Stand in for the repo's installed jest and vitest: each logs
+# its real cwd and arguments; jest lists the spec in
+# JEST_LISTING_FILE, vitest prints VITEST_LISTING_FILE, a
+# jest-compatible JSON report.
+JEST_STUB_FOR_VITEST_TREE = """#!/bin/sh
+{ pwd -P; printf '%s\\t' "$@"; echo; } >> "$JEST_CALLS_LOG"
+cat "$JEST_LISTING_FILE"
+"""
+
+VITEST_LISTING_STUB = """#!/bin/sh
+{ pwd -P; printf '%s\\t' "$@"; echo; } >> "$VITEST_CALLS_LOG"
+cat "$VITEST_LISTING_FILE"
+"""
+
+
+def install_stub(tree, name, script):
+    stub = tree / "node_modules/.bin" / name
+    stub.parent.mkdir(parents=True, exist_ok=True)
+    stub.write_text(script)
+    stub.chmod(0o755)
+
+
+def vitest_listing(specs):
+    return json.dumps({"testResults": [{"name": spec, "status": "passed"} for spec in specs]})
+
+
+@pytest.fixture
+def vitest_workspace_tree(tmp_path, monkeypatch):
+    """A monorepo tree whose widget/ workspace runs vitest, with
+    jest and vitest only in the repo's node_modules/.bin; jest,
+    if asked, would list widget/test/legacy.spec.ts. Returns
+    the tree, the jest and vitest calls logs, the vitest listing
+    file and the real path of widget/test/checkout.spec.ts."""
+    tree = write_tree(tmp_path / "tree", {
+        **VITEST_WORKSPACE_FILES,
+        "widget/test/checkout.spec.ts": "import '../src/price';\n",
+        "widget/test/legacy.spec.ts": "import '../src/price';\n",
+    })
+    spec = os.path.realpath(tree / "widget/test/checkout.spec.ts")
+    install_stub(tree, "jest", JEST_STUB_FOR_VITEST_TREE)
+    install_stub(tree, "vitest", VITEST_LISTING_STUB)
+    jest_calls, vitest_calls = tmp_path / "jest-calls.log", tmp_path / "vitest-calls.log"
+    jest_listing, vitest_listing_file = tmp_path / "jest-listing.txt", tmp_path / "vitest-listing.json"
+    jest_listing.write_text(f"{os.path.realpath(tree / 'widget/test/legacy.spec.ts')}\n")
+    vitest_listing_file.write_text(vitest_listing([]))
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    monkeypatch.setenv("JEST_CALLS_LOG", str(jest_calls))
+    monkeypatch.setenv("JEST_LISTING_FILE", str(jest_listing))
+    monkeypatch.setenv("VITEST_CALLS_LOG", str(vitest_calls))
+    monkeypatch.setenv("VITEST_LISTING_FILE", str(vitest_listing_file))
+    return SimpleNamespace(
+        tree=tree, jest_calls=jest_calls, vitest_calls=vitest_calls, vitest_listing_file=vitest_listing_file, spec=spec,
+    )
+
+
+class TestRelatedTestsInVitestWorkspace:
+    def test_never_runs_jest_to_list_the_related_tests_of_a_file_in_a_vitest_workspace(self, vitest_workspace_tree):
+        related_tests(vitest_workspace_tree.tree, "widget/src/price.ts")
+
+        assert not vitest_workspace_tree.jest_calls.exists()
+
+    def test_asks_the_repo_vitest_from_the_changed_files_workspace_about_the_changed_file(self, vitest_workspace_tree):
+        tree = vitest_workspace_tree.tree
+
+        related_tests(tree, "widget/src/price.ts")
+
+        assert vitest_workspace_tree.vitest_calls.exists(), "the repo vitest was never run"
+        run_dir, arguments = vitest_workspace_tree.vitest_calls.read_text().splitlines()[:2]
+        assert run_dir == os.path.realpath(tree / "widget")
+        source = os.path.realpath(tree / "widget/src/price.ts")
+        named_paths = [os.path.realpath(Path(run_dir) / argument) for argument in arguments.split("\t") if argument]
+        assert source in named_paths
+
+    def test_returns_the_spec_files_vitest_relates_to_the_changed_file(self, vitest_workspace_tree):
+        vitest_workspace_tree.vitest_listing_file.write_text(vitest_listing([vitest_workspace_tree.spec]))
+
+        assert related_tests(vitest_workspace_tree.tree, "widget/src/price.ts") == [vitest_workspace_tree.spec]
+
+    def test_lists_no_related_test_and_never_starts_stryker_when_vitest_relates_no_spec_to_the_file(
+        self, vitest_workspace_tree,
+    ):
+        def never_run(*arguments, **keywords):
+            raise AssertionError("Stryker must not start")
+
+        result = run_stryker_batch(
+            vitest_workspace_tree.tree, "widget/src/price.ts", [(2, 3)], time.monotonic() + 60,
+            tools=StrykerTools(run=never_run),
+        )
+
+        assert [(s["file"], s["line"], s["status"]) for s in result.survivors] == [
+            ("widget/src/price.ts", 2, "no related test"),
+        ]
+
+    def test_starts_stryker_with_the_vitest_runner_when_vitest_relates_a_spec_to_the_file(self, vitest_workspace_tree):
+        vitest_workspace_tree.vitest_listing_file.write_text(vitest_listing([vitest_workspace_tree.spec]))
+        fake = FakeStryker()
+
+        run_stryker_batch(
+            vitest_workspace_tree.tree, "widget/src/price.ts", [(2, 3)], time.monotonic() + 60,
+            tools=StrykerTools(run=fake),
+        )
+
+        assert fake.config is not None
+        assert fake.config["testRunner"] == "vitest"
+
+
+NODE_TOOLS_PACKAGE_JSON = SCRIPTS_DIR / "quality_metrics/node_tools/package.json"
+
+
+class TestPinnedStrykerRunners:
+    def test_pins_the_stryker_vitest_runner_at_the_stryker_core_version(self):
+        dependencies = json.loads(NODE_TOOLS_PACKAGE_JSON.read_text())["dependencies"]
+
+        assert dependencies.get("@stryker-mutator/vitest-runner") == dependencies["@stryker-mutator/core"]
+
 
 class TestStrykerJestConfigOverride:
     def test_rounds_a_positive_subminute_budget_to_one_minute(self, tmp_path):
