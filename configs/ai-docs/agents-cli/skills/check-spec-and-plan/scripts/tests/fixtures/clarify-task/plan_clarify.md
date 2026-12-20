@@ -42,6 +42,21 @@ sequenceDiagram
 
 ## Testable Acceptance Criteria
 
+<details>
+<summary>How evidence is scored</summary>
+
+| Score | What we have |
+|---|---|
+| 1/7 | Someone says it works. |
+| 2/7 | We can point to the code or documentation supporting the claim. |
+| 3/7 | We can walk through exactly how the behavior occurs. |
+| 4/7 | A test calls the implementation directly and checks the result. |
+| 5/7 | We use the product as a caller would, with external dependencies simulated or controlled. |
+| 6/7 | We exercise the behavior against real external systems outside production. |
+| 7/7 | We verify the behavior in production after deployment. |
+
+</details>
+
 ### UTAC-1: When the operator requests an export, the system shall stream the file
 <details>
 <summary>Scenario in Gherkin</summary>
@@ -63,7 +78,9 @@ sequenceDiagram
 <details>
 <summary>Proofs</summary>
 
-- The test above (step 4 of 7): the use case is called directly.
+- Export test result showing a streamed CSV with the widget rows.
+  - **Planned Evidence Score** - 4/7. Call the export directly with a batch of widgets.
+  - **Required Score for category 'Backend & integrations'** - 6/7.
 
 </details>
 
@@ -88,7 +105,9 @@ sequenceDiagram
 <details>
 <summary>Proofs</summary>
 
-- The test above (step 4 of 7): the use case is called directly.
+- Empty-batch test result showing a CSV containing only the column headers.
+  - **Planned Evidence Score** - 4/7. Call the export directly with an empty batch.
+  - **Required Score for category 'Backend & integrations'** - 6/7.
 
 </details>
 
@@ -113,7 +132,9 @@ sequenceDiagram
 <details>
 <summary>Proofs</summary>
 
-- The test above (step 4 of 7): the use case is called directly.
+- Row-cap test result showing HTTP 413 for a batch above the cap.
+  - **Planned Evidence Score** - 4/7. Call the export directly with a batch above the row cap.
+  - **Required Score for category 'Backend & integrations'** - 6/7.
 
 </details>
 
