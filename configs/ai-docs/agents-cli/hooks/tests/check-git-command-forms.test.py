@@ -1,4 +1,5 @@
 import shlex
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -202,15 +203,21 @@ def test_keeps_unsafe_clone_options_and_unrelated_config_overrides_blocked(repo,
 LOCAL_CLONE_FORM = "git clone [--bare] <absolute local repo> <absolute directory>"
 
 
+@pytest.fixture(scope="module")
+def ab_eval_template(tmp_path_factory):
+    template = tmp_path_factory.mktemp("ab-eval-template")
+    fixture_repo = template / "fixture-repo"
+    origin = template / "ab-eval" / "checkout-fixture" / "origin.git"
+    subprocess.run(["git", "init", "-q", "--template=", str(fixture_repo)], check=True)
+    subprocess.run(["git", "init", "-q", "--template=", "--bare", str(origin)], check=True)
+    return template
+
+
 @pytest.fixture
-def ab_eval(tmp_path):
-    """An A/B evaluation workspace: a fixture repository and
-    the bare origin cloned from it, both real directories on
-    disk."""
+def ab_eval(tmp_path, ab_eval_template):
+    shutil.copytree(ab_eval_template, tmp_path, dirs_exist_ok=True)
     fixture_repo = tmp_path / "fixture-repo"
     origin = tmp_path / "ab-eval" / "checkout-fixture" / "origin.git"
-    subprocess.run(["git", "init", "-q", str(fixture_repo)], check=True)
-    subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True)
     return {"fixture_repo": fixture_repo, "origin": origin, "runs": origin.parent}
 
 

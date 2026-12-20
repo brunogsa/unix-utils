@@ -750,7 +750,8 @@ def oracle_repo_template(tmp_path_factory):
     (repo / "other.txt").write_text("first draft\n")
     _git(repo, env, "add", "notes.txt", "other.txt")
     _git(repo, env, "-c", "maintenance.auto=false", "commit", "-q", "-m", "init")
-    return repo
+    head = _git(repo, env, "rev-parse", "HEAD").removesuffix("\n")
+    return repo, head
 
 
 class TestRealGitOracle:
@@ -761,15 +762,15 @@ class TestRealGitOracle:
     )
     def test_should_match_the_subject_real_git_records(self, tmp_path, command, expected_subjects, oracle_repo_template):
         repo = tmp_path / "repo"
-        shutil.copytree(oracle_repo_template, repo)
+        template, head_before = oracle_repo_template
+        shutil.copytree(template, repo)
         env = _git_env(tmp_path)
         (repo / "notes.txt").write_text("second draft\n")
         (repo / "other.txt").write_text("second draft\n")
-        head_before = _git(repo, env, "rev-parse", "HEAD")
-
         run = subprocess.run(["bash", "-c", command], cwd=repo, env=env, capture_output=True, check=False)
 
         assert run.returncode == 0, run.stderr.decode("utf-8", "replace")
-        assert _git(repo, env, "rev-parse", "HEAD") != head_before
-        recorded_subject = _git(repo, env, "log", "-1", "--format=%s").removesuffix("\n")
+        recorded_commit = _git(repo, env, "log", "-1", "--format=%H%x00%s").removesuffix("\n")
+        head_after, recorded_subject = recorded_commit.split("\x00", 1)
+        assert head_after != head_before
         assert checker.compute_subjects(command)[-1:] == [recorded_subject]

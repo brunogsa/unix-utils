@@ -184,8 +184,9 @@ FEATURE_REFSPEC = f"{FEATURE_REF}:{FEATURE_REF}"
 COMMIT_OID = "a07eb314" * 5
 
 
-@pytest.fixture
-def push_repo(tmp_path):
+@pytest.fixture(scope="module")
+def push_repo(tmp_path_factory):
+    tmp_path = tmp_path_factory.mktemp("sha1-push-repo")
     run(["git", "init", "-q", "--object-format=sha1", str(tmp_path)], check=True)
     return str(tmp_path)
 
