@@ -9,6 +9,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_support import (
@@ -32,15 +34,22 @@ def records_for(report, metric):
     return [item for item in report["measurements"] if item["metric"] == metric]
 
 
-def test_should_exit_1_and_print_a_fix_now_or_defer_ask_when_the_global_coverage_tool_passes_but_writes_no_data(
-    tmp_path, monkeypatch
-):
-    result = measure_cart_where_global_c8_writes_no_data(
-        tmp_path, monkeypatch, {}, COVERAGE_AND_CRAP_DECLARATION_TEXT
-    )
+@pytest.fixture(scope="module")
+def missing_coverage_result(tmp_path_factory):
+    tmp_path = tmp_path_factory.mktemp("missing-coverage")
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        result = measure_cart_where_global_c8_writes_no_data(
+            tmp_path, monkeypatch, {}, COVERAGE_AND_CRAP_DECLARATION_TEXT
+        )
+    return result.returncode, result.stdout
 
-    report = json.loads(result.stdout)
-    assert result.returncode == 1
+
+def test_should_exit_1_and_print_a_fix_now_or_defer_ask_when_the_global_coverage_tool_passes_but_writes_no_data(
+    missing_coverage_result
+):
+    returncode, stdout = missing_coverage_result
+    report = json.loads(stdout)
+    assert returncode == 1
     (ask,) = report["asks"]
     assert ask["tool"] == "c8"
     assert ask["metric"] == "coverage"
@@ -48,13 +57,10 @@ def test_should_exit_1_and_print_a_fix_now_or_defer_ask_when_the_global_coverage
 
 
 def test_should_score_coverage_and_crap_at_their_worst_case_when_the_coverage_tool_asked(
-    tmp_path, monkeypatch
+    missing_coverage_result
 ):
-    result = measure_cart_where_global_c8_writes_no_data(
-        tmp_path, monkeypatch, {}, COVERAGE_AND_CRAP_DECLARATION_TEXT
-    )
-
-    report = json.loads(result.stdout)
+    _, stdout = missing_coverage_result
+    report = json.loads(stdout)
     (coverage,) = records_for(report, "coverage")
     (crap,) = records_for(report, "crap")
     assert coverage["value"] == 0
@@ -68,13 +74,10 @@ def test_should_score_coverage_and_crap_at_their_worst_case_when_the_coverage_to
 
 
 def test_should_list_the_global_coverage_tool_and_the_repo_gap_as_the_source_when_the_repo_has_no_coverage_tool(
-    tmp_path, monkeypatch
+    missing_coverage_result
 ):
-    result = measure_cart_where_global_c8_writes_no_data(
-        tmp_path, monkeypatch, {}, COVERAGE_AND_CRAP_DECLARATION_TEXT
-    )
-
-    (source,) = json.loads(result.stdout)["sources"]
+    _, stdout = missing_coverage_result
+    (source,) = json.loads(stdout)["sources"]
     assert source["metric"] == "coverage"
     assert source["language"] == "js"
     assert source["source"] == {"kind": "global", "tool": "c8"}
