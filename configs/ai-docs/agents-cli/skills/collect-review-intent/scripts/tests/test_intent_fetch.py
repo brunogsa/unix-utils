@@ -147,6 +147,19 @@ def test_phase_deadline_stops_a_child_missed_by_the_first_group_signal(intent_fe
         intent_fetch.ABORT.clear()
 
 
+def test_unexpected_tracker_failure_blocks_later_fetches(intent_fetch):
+    def broken_tracker():
+        raise OSError("tracker unavailable")
+
+    try:
+        with pytest.raises(OSError, match="tracker unavailable"):
+            intent_fetch.run_phase({"EX-123": broken_tracker}, time.monotonic() + 5, [])
+
+        assert intent_fetch.run_fetcher_full(["unreachable-tracker"], 5) == (None, False, "aborted")
+    finally:
+        intent_fetch.ABORT.clear()
+
+
 def test_fetch_preserves_output_written_in_separate_reads(intent_fetch):
     command = [
         sys.executable, "-c",
