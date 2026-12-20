@@ -1,18 +1,5 @@
 """criterion_grammar.py - read spec and plan criterion entries.
 
-One entry starts with a `### UTAC-<n>:` (user) or
-`### DTAC-<n>:` (delivery) heading followed by:
-  - a collapsed Given/When/Then scenario with bullets like
-    `- **Given** ...`
-  - an `**Automated tests**` tree: a test file per top-level
-    bullet and each test title a sub-bullet ending in a task
-    tag like `// T4`
-  - a `**Proofs**` tree: one top-level bullet per leaf, naming
-    "(step N of 7)", an optional `after deploy` marker right
-    after it, then a colon and the why. A leaf starting with
-    "Review check" holds named questions and an `**Answer**`
-    slot as sub-bullets.
-
 A legacy acceptance-criterion heading has kind "legacy"
 instead of "user". Code fences are skipped.
 

@@ -2,17 +2,6 @@
 """check-ac-task-consistency.py - assert every test leaf's
 criterion is declared by the task its `// T<n>` tag names.
 
-A plan's `## Testable Acceptance Criteria` entries each hold an
-`**Automated tests**` tree whose leaves end with the task that
-writes them (`it("title"); // T14`). Each task's `### <n>.`
-entry under the appendix `## Task Breakdown` lists the criteria
-it covers in its `**Testable Acceptance criteria**` field, as
-`- Covers <ids> through ...` bullets. Nothing else joins the
-two, so a leaf can cite a task whose entry never claims its
-criterion. check-ac-coverage.py does not cover this: it runs
-completeness against the spec only, and never reads the
-task-side field.
-
 Every section scan is fence-aware: a `### <n>.` heading shown as
 sample markup inside a ``` or ~~~ fenced block is never
 mistaken for a real one.
