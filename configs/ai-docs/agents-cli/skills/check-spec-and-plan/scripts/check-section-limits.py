@@ -20,10 +20,11 @@ GLOSSARY = "Glossary"
 USER_STORIES = "User Stories"
 REQUIREMENTS = "Non-Functional and Technical Requirements"
 TECHNICAL_FACTS = "Technical Facts"
+AS_IS = "AS-IS"
 
 PARAGRAPH_COUNT = 4
 SENTENCE_LIMIT = 4
-WORD_LIMITS = {BACKGROUND: 512, TECHNICAL_FACTS: 256}
+WORD_LIMITS = {BACKGROUND: 512, AS_IS: 256, TECHNICAL_FACTS: 256}
 BULLET_LIMITS = {GOALS: 4, GLOSSARY: 8, USER_STORIES: 8, REQUIREMENTS: 8}
 SENTENCE_LIMITED_BULLET_SECTIONS = (GOALS, GLOSSARY)
 NO_SUB_BULLET_SECTIONS = (GLOSSARY, REQUIREMENTS)
@@ -63,7 +64,7 @@ bullets, Glossary at most 8, User Stories at most 8 and Non-Functional
 and Technical Requirements at most 8; every Goals and Glossary bullet at
 most 4 sentences; no sub-bullets under Glossary or requirements bullets;
 User Stories and requirements written as bullets only. A plan keeps
-Technical Facts at most 256 words. A section the document lacks is
+AS-IS (or legacy Technical Facts) at most 256 words. A section the document lacks is
 skipped.
 
 stdout: one line per measured section with its count, then one
@@ -107,7 +108,7 @@ def measure_sections(sections, doc_kind):
     sections the document has; a missing section is left to
     the sections gate."""
     if doc_kind == "Plan":
-        checks = [(TECHNICAL_FACTS, check_word_limit)]
+        checks = [(AS_IS, check_word_limit), (TECHNICAL_FACTS, check_word_limit)]
     else:
         checks = [(EXECUTIVE_SUMMARY, check_executive_summary), (BACKGROUND, check_word_limit)]
         checks += [(name, check_bullets) for name in BULLET_LIMITS]
