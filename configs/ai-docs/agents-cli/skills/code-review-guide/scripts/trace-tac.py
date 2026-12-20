@@ -45,8 +45,8 @@ class TestTitle(TypedDict):
 def print_help():
     print("""trace-tac.py - trace each Testable Acceptance Criterion to its PR, tasks and tests
 
-A user criterion is a spec `### UTAC-<n>: <title>` heading; a delivery
-criterion is a plan `### DTAC-<n>: <title>` heading. Leave the spec out
+A user criterion is a spec `#### UTAC-<n>: <title>` heading; a delivery
+criterion is a plan `#### DTAC-<n>: <title>` heading. Leave the spec out
 for a plan-only plan: every criterion then comes from the plan. The plan
 maps a criterion to tasks through the `**Testable Acceptance criteria**`
 field of each task entry in the appendix `## Task Breakdown`, and to a PR
