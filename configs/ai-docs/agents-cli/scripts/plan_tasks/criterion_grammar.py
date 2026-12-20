@@ -52,8 +52,9 @@ TEST_TITLE_LEAF = re.compile(
 )
 TOP_BULLET = re.compile(r"^- (?P<text>.*?)[ \t]*$")
 SUB_BULLET = re.compile(r"^[ \t]+- (?P<text>.*?)[ \t]*$")
-PROOF_STEP = re.compile(r"\(step (?P<step>\d+) of 7\)")
-AFTER_DEPLOY_MARKER = re.compile(r"^[ \t,]*after[ -]deploy\b", re.IGNORECASE)
+PLANNED_SCORE = re.compile(r"\*\*Planned Evidence Score\*\* - (?P<score>\d+)/7\.(?:\s+(?P<method>.+))?")
+REQUIRED_SCORE = re.compile(r"\*\*Required Score for category '(?P<category>[^']+)'\*\* - (?P<score>\d+)/7\.")
+AFTER_DEPLOY_MARKER = "After deploy:"
 ANSWER_SLOT = "**Answer**"
 REVIEW_CHECK_PREFIX = "Review check"
 
@@ -75,12 +76,15 @@ class PlannedTest:
 @dataclass
 class ProofLeaf:
     text: str
-    step: object
+    planned_score: int | None
+    required_score: int | None
+    category: str | None
     why: str
     after_deploy: bool
     review_check: bool
     questions: list = field(default_factory=list)
     answer_slot: object = None
+    invalid_fields: bool = False
 
 
 @dataclass
@@ -104,6 +108,8 @@ def read_entries(text, section=None):
     reader = None
     for line_number, line in _unfenced_lines(text, section):
         heading = CRITERION_HEADING.match(line)
+        if reader and (heading or ANY_HEADING.match(line)):
+            reader.finish_proof()
         if heading:
             reader = _EntryReader(heading, line_number)
             entries.append(reader.entry)
@@ -111,6 +117,8 @@ def read_entries(text, section=None):
             reader = None
         elif reader:
             reader.read_line(line)
+    if reader:
+        reader.finish_proof()
     return entries
 
 
@@ -174,12 +182,16 @@ class _EntryReader:
         self.mode = "scenario"
         self.scenario_words = None
         self.test_file = None
+        self.proof_lines = []
+        self.proof_invalid_fields = False
 
     def read_line(self, line):
         stripped = line.strip()
         if stripped in SECTION_MODES:
+            self.finish_proof()
             self.mode = SECTION_MODES[stripped]
         elif stripped == "</details>":
+            self.finish_proof()
             self.mode = None
         elif self.mode == "scenario":
             self._read_scenario_line(line)
@@ -212,35 +224,59 @@ class _EntryReader:
     def _read_proof_line(self, line):
         top = TOP_BULLET.match(line)
         if top:
-            self.entry.proofs.append(_read_proof_leaf(top.group("text")))
+            self.finish_proof()
+            self.proof_lines.append(top.group("text"))
             return
         sub = SUB_BULLET.match(line)
-        if sub and self.entry.proofs:
-            _add_review_line(self.entry.proofs[-1], sub.group("text"))
+        if sub and self.proof_lines:
+            self.proof_lines.append(sub.group("text"))
+        elif self._is_proof_continuation(line):
+            self.proof_lines[-1] += " " + line.strip()
+        elif line.strip() and line.strip() != "---":
+            self.proof_invalid_fields = True
+            if not self.proof_lines:
+                self.proof_lines.append("")
+
+    def _is_proof_continuation(self, line):
+        indentation = 2 if len(self.proof_lines) == 1 else 4
+        return (
+            self.proof_lines and line.startswith(" " * indentation)
+            and line.strip() and not re.match(r"\*\*[^*]*[Ss]core", line.strip())
+        )
+
+    def finish_proof(self):
+        if self.proof_lines:
+            leaf = _read_proof_leaf(self.proof_lines)
+            leaf.invalid_fields |= self.proof_invalid_fields
+            self.entry.proofs.append(leaf)
+            self.proof_lines = []
+            self.proof_invalid_fields = False
 
 
-def _read_proof_leaf(text):
-    step_match = PROOF_STEP.search(text)
-    if step_match:
-        step = int(step_match.group("step"))
-        rest = text[step_match.end():]
-    else:
-        step = None
-        rest = text.partition(":")[2]
-    marker = AFTER_DEPLOY_MARKER.match(rest)
-    if marker:
-        rest = rest[marker.end():]
-    return ProofLeaf(
+def _read_proof_leaf(lines):
+    text, *fields = lines
+    planned = PLANNED_SCORE.fullmatch(fields[0]) if fields else None
+    required = REQUIRED_SCORE.fullmatch(fields[1]) if len(fields) > 1 else None
+    leaf = ProofLeaf(
         text=text,
-        step=step,
-        why=rest.lstrip(" \t:").strip(),
-        after_deploy=bool(marker),
+        planned_score=int(planned.group("score")) if planned else None,
+        required_score=int(required.group("score")) if required else None,
+        category=required.group("category") if required else None,
+        why=(planned.group("method") or "").strip() if planned else "",
+        after_deploy=text.startswith(AFTER_DEPLOY_MARKER),
         review_check=text.startswith(REVIEW_CHECK_PREFIX),
     )
+    for extra in fields[2:]:
+        _add_review_line(leaf, extra)
+    return leaf
 
 
 def _add_review_line(leaf, text):
-    if text.startswith(ANSWER_SLOT):
+    if not leaf.review_check or leaf.answer_slot is not None:
+        leaf.invalid_fields = True
+    elif text.startswith(ANSWER_SLOT):
         leaf.answer_slot = text
-    else:
+    elif text.endswith("?") and not text.startswith("**"):
         leaf.questions.append(text)
+    else:
+        leaf.invalid_fields = True

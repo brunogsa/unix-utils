@@ -10,8 +10,9 @@ from document_checks import run_document_check
 
 USAGE = "usage: check-tac-shape.py <doc>"
 
-FIRST_STEP, LAST_STEP = 1, 7
-AFTER_DEPLOY_STEP = 7
+FIRST_SCORE, LAST_SCORE = 1, 7
+AFTER_DEPLOY_SCORE = 7
+PROOF_CATALOG = Path(__file__).resolve().parents[2] / "proof-standards/references/catalog.md"
 PLAN_ONLY_HEADER = re.compile(r"^Spec:[ \t]*N/A\b", re.MULTILINE)
 CRITERION_CAP = 64
 SCENARIO_WORDS = ("given", "when", "then")
@@ -31,9 +32,11 @@ Usage:
 Each UTAC or DTAC entry needs an EARS title holding the word "shall",
 and separate closed details blocks in this order: Scenario in Gherkin,
 Automated tests (plans only), and Proofs. Each block must be nonempty.
-The scenario holds Given, When and Then, and every Proofs leaf names
-a step from 1 to 7 and a why. Review-only plans may explain N/A in Automated tests.
-An after-deploy leaf sits at step 7 and names who checks and when.
+The scenario holds Given, When and Then, and every Proofs leaf names an
+artifact, a planned score from 1 to 7 with its method, and the required
+category score from the proof catalog. Review-only plans may explain N/A
+in Automated tests. An after-deploy leaf has planned score 7 and names
+who checks and when.
 A spec declares no DTAC, and no criterion number is declared twice.
 A document holds at most 64 criteria: a spec counts its UTACs, a plan
 whose Spec line reads N/A counts UTACs and DTACs together, and any other
@@ -57,8 +60,9 @@ def list_problems(path, text, doc_kind):
     entries = [entry for entry in criterion_grammar.read_entries(text) if entry.kind != "legacy"]
     problems = []
     declared_ids = set()
+    required_scores = read_required_scores()
     for entry in entries:
-        found = list_entry_problems(entry, entry_block(lines, entry), doc_kind)
+        found = list_entry_problems(entry, entry_block(lines, entry), doc_kind, required_scores)
         if entry.id in declared_ids:
             found.append("declared twice")
         declared_ids.add(entry.id)
@@ -91,7 +95,7 @@ def entry_block(lines, entry):
     return block
 
 
-def list_entry_problems(entry, block, doc_kind):
+def list_entry_problems(entry, block, doc_kind, required_scores):
     problems = []
     if doc_kind == "spec" and entry.kind == "delivery":
         problems.append("a spec declares no delivery criterion")
@@ -104,7 +108,7 @@ def list_entry_problems(entry, block, doc_kind):
     if not entry.proofs:
         problems.append("lacks its Proofs tree")
     for leaf in entry.proofs:
-        problems += list_leaf_problems(leaf)
+        problems += list_leaf_problems(leaf, required_scores)
     return problems
 
 
@@ -137,24 +141,41 @@ def section_order_problem(marker, section):
     return f"expected one closed {label} details block in section order; found {found}"
 
 
-def list_leaf_problems(leaf):
+def read_required_scores():
+    rows = re.findall(r"^\|\s*([^|]+?)\s*\|.*\|\s*([1-7])\s*\|$", PROOF_CATALOG.read_text(), re.MULTILINE)
+    return {category: int(score) for category, score in rows}
+
+
+def list_leaf_problems(leaf, required_scores):
     problems = []
-    if leaf.step is None:
-        problems.append(f"Proofs leaf names no step on the {FIRST_STEP} to {LAST_STEP} proof scale: {leaf.text}")
-    elif not FIRST_STEP <= leaf.step <= LAST_STEP:
-        problems.append(f"Proofs leaf step {leaf.step} is outside {FIRST_STEP} to {LAST_STEP}: {leaf.text}")
+    if not leaf.text or re.search(r"\(step \d+ of 7\)", leaf.text):
+        problems.append(f"Proofs leaf must name an artifact without legacy step syntax: {leaf.text}")
+    problems += list_score_problems("planned", leaf.planned_score, leaf.text)
+    problems += list_score_problems("required", leaf.required_score, leaf.text)
+    if not leaf.why:
+        problems.append(f"Proofs leaf gives no planned method: {leaf.text}")
+    if leaf.category not in required_scores or leaf.required_score != required_scores[leaf.category]:
+        problems.append(f"Proofs leaf required score must match the catalog category: {leaf.text}")
+    if leaf.invalid_fields:
+        problems.append(f"Proofs leaf has unexpected fields: {leaf.text}")
     if leaf.after_deploy:
         problems += list_after_deploy_problems(leaf)
-    elif not leaf.why:
-        problems.append(f"Proofs leaf gives no why: {leaf.text}")
     return problems
+
+
+def list_score_problems(label, score, text):
+    if score is None:
+        return [f"Proofs leaf lacks its {label} score in the required order: {text}"]
+    if not FIRST_SCORE <= score <= LAST_SCORE:
+        return [f"Proofs leaf {label} score {score} is outside {FIRST_SCORE} to {LAST_SCORE}: {text}"]
+    return []
 
 
 def list_after_deploy_problems(leaf):
     problems = []
-    if leaf.step != AFTER_DEPLOY_STEP:
-        problems.append(f"after-deploy leaf sits at step {AFTER_DEPLOY_STEP}, not step {leaf.step}: {leaf.text}")
-    if not leaf.why:
+    if leaf.planned_score != AFTER_DEPLOY_SCORE:
+        problems.append(f"after-deploy leaf requires planned score {AFTER_DEPLOY_SCORE}: {leaf.text}")
+    if not leaf.text.removeprefix(criterion_grammar.AFTER_DEPLOY_MARKER).strip():
         problems.append(f"after-deploy leaf names no who and when: {leaf.text}")
     return problems
 
