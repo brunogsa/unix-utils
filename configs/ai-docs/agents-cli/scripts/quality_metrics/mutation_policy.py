@@ -75,11 +75,14 @@ def _risk_budget(decision, override):
 
 
 def gate_policy(options, checkout, refs, candidates):
-    inputs = {**refs, "scope": "source-only" if options.source_only else "full",
+    inputs = {**refs, "checkout": str(checkout.resolve()),
+              "scope": "source-only" if options.source_only else "full",
               "decision": None, "ranking": [], "budget_seconds": None}
     if not options.gate_decision:
         return inputs, "no gate decision", None
     decision = read_private_json(options.gate_decision, checkout, refs)
+    if decision.get("checkout") != inputs["checkout"] or decision.get("scope") != inputs["scope"]:
+        raise ToolError("gate decision checkout and scope must match the original checkout and measurement scope")
     if type(decision.get("trusted")) is not bool:
         raise ToolError("gate decision trusted must be a boolean")
     inputs["decision"] = {key: decision.get(key) for key in ("trusted", "risk", "assessment")}
