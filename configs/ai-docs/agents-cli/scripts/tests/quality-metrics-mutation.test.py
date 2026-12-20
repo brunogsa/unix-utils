@@ -483,6 +483,7 @@ class TestStrykerInVitestWorkspace:
         files = {**VITEST_WORKSPACE_FILES, "widget/package.json": package_json}
 
         _, fake = stryker_config_in_workspace(tmp_path, files)
+        assert fake.config is not None
 
         assert fake.config["testRunner"] == "vitest"
         assert "jest" not in fake.config
@@ -498,16 +499,19 @@ class TestStrykerInVitestWorkspace:
         }
 
         _, fake = stryker_config_in_workspace(tmp_path, files)
+        assert fake.config is not None
 
         assert fake.config["testRunner"] == "vitest"
 
     def test_runs_stryker_from_the_changed_files_vitest_workspace(self, tmp_path):
         tree, fake = stryker_config_in_workspace(tmp_path, VITEST_WORKSPACE_FILES)
+        assert fake.cwd is not None
 
         assert Path(fake.cwd) == tree / "widget"
 
     def test_mutates_the_changed_ranges_by_their_vitest_workspace_relative_path(self, tmp_path):
         _, fake = stryker_config_in_workspace(tmp_path, VITEST_WORKSPACE_FILES)
+        assert fake.config is not None
 
         assert fake.config["mutate"] == ["src/price.ts:2-3"]
 
@@ -515,6 +519,7 @@ class TestStrykerInVitestWorkspace:
         files = {**VITEST_WORKSPACE_FILES, "widget/vitest.config.mts": VITEST_CONFIG}
 
         _, fake = stryker_config_in_workspace(tmp_path, files)
+        assert fake.config is not None
 
         assert fake.config.get("vitest", {}).get("configFile") == "vitest.config.mts"
 
@@ -526,6 +531,7 @@ class TestStrykerInVitestWorkspace:
         }
 
         _, fake = stryker_config_in_workspace(tmp_path, files)
+        assert fake.config is not None
 
         assert fake.config.get("vitest", {}).get("configFile") == "vitest.config.ts"
 
@@ -533,6 +539,7 @@ class TestStrykerInVitestWorkspace:
         files = {**VITEST_WORKSPACE_FILES, "widget/vite.config.ts": VITE_CONFIG}
 
         _, fake = stryker_config_in_workspace(tmp_path, files)
+        assert fake.config is not None
 
         assert fake.config.get("vitest", {}).get("configFile") == "vite.config.ts"
 
@@ -540,6 +547,7 @@ class TestStrykerInVitestWorkspace:
         self, tmp_path,
     ):
         _, fake = stryker_config_in_workspace(tmp_path, VITEST_WORKSPACE_FILES)
+        assert fake.config is not None
 
         assert fake.config["testRunner"] == "vitest"
         assert "configFile" not in fake.config["vitest"]
@@ -569,6 +577,7 @@ class TestStrykerInWorkspaceWithJestAndVitest:
     ])
     def test_keeps_the_jest_runner_for_a_workspace_declaring_both_jest_and_vitest(self, tmp_path, files):
         _, fake = stryker_config_in_workspace(tmp_path, files)
+        assert fake.config is not None
 
         assert fake.config["testRunner"] == "jest"
         assert "vitest" not in fake.config
@@ -679,6 +688,7 @@ class TestRelatedTestsInVitestWorkspace:
             tools=StrykerTools(run=never_run),
         )
 
+        assert result is not None
         assert [(s["file"], s["line"], s["status"]) for s in result.survivors] == [
             ("widget/src/price.ts", 2, "no related test"),
         ]
