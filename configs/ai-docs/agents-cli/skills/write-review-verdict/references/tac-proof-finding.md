@@ -3,7 +3,7 @@
 Use this shape when a review of another person's PR finds a gap in the proof of a Testable Acceptance Criterion (TAC), a `#### UTAC-<n>` heading in the spec or plan, or a `#### DTAC-<n>` heading in the plan. The PR author owns the proof choice, so the finding states the gap and the user decides whether to raise it.
 
 ```markdown
-### N. [Important] NOT PROVEN - <TAC title>
+### N. 🔴 [Important] NOT PROVEN - <TAC title>
 
 - **TAC:** > <the TAC text, quoted in full>
 
@@ -23,7 +23,7 @@ Use this shape when a review of another person's PR finds a gap in the proof of 
 - Copy the actual score and its evidence from proof-review. Use `unassessed` when proof-review cannot establish it.
   - Use the Important `NOT PROVEN` heading for items below the required score or with an unassessed actual score, regardless of whether the author chooses to add proof.
 
-  - Use `### N. [Recommended] Proof below plan - <TAC title>` when the actual score meets the requirement but falls short of the plan.
+  - Use `### N. 🟡 [Recommended] Proof below plan - <TAC title>` when the actual score meets the requirement but falls short of the plan.
     - Keep agreed `PENDING AFTER DEPLOY` items distinct with their owner and timing.
 
 - Never phrase the finding as a demand. Both options stay open until the user picks one, because accepting a lower score can be a valid trade-off only the user can weigh.
