@@ -108,8 +108,13 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 
   - [Example] Bad: "Effort: small", "Risk: low", "Prior: fix, cheap." Good: "Effort: 1 file, 12 lines", "Risk: no caller outside `sync/`", "Prior: fix - 1 file, 12 lines."
 
-- [Instruction] **Say it the plainest way that still carries the rule** -- no clever, compressed, or packed phrasing, in rules, task subjects, or chat.
-  - [Why] Compressed wording makes the reader decode it, and a rule they decode is a rule they apply wrong.
+- [Instruction] All writers, including subagents, must apply [unslop](skills/unslop/SKILL.md) to human-facing artifacts before final checks and delivery. This includes chat-only plans and excludes commit messages and routine chat.
+  - [Why] Readers use plans to make decisions even when the plan never leaves the chat.
+  - [Example] Claude Code and Codex Plan Mode drafts, specs, PR titles and bodies, review comments, findings, verdicts, reports, tickets, and documentation.
+
+- [Instruction] When editing prose, preserve the reader's language, technical meaning, uncertainty, and required content.
+  - [Why] The plan checker misses a task's acceptance criteria if you move the `- Covers DTAC-N` prefix.
+  - [Example] Keep `- Covers DTAC-1` at the start of its bullet. Leave evidence, quotes, links, code, commands, diagrams, template fields, and parser tokens intact.
 
 - [Instruction] Don't repeat in chat what a commit, scratchpad, or verification `.md` already records - say the outcome and what went differently, then point at the file.
   - [Why] The evidence is already saved, so a chat copy adds nothing, goes stale, and buries the outcome the reader came for.

@@ -1,7 +1,6 @@
 ---
 name: unslop
-description: Cut AI tells from any writing.
-disable-model-invocation: true
+description: Edit human-facing drafts for clear prose before delivery, including plans shown only in chat. Skip commit messages and routine chat unless asked.
 ---
 
 # Unslop
