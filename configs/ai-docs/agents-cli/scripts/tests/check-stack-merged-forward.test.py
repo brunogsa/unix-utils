@@ -14,13 +14,18 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 SCRIPT = Path(__file__).resolve().parent.parent / "check-stack-merged-forward.py"
 
@@ -78,7 +83,7 @@ else:
 
 def _git(repo, *args):
     subprocess.run(
-        ["git", "-C", str(repo), *args],
+        ["git", "-c", "maintenance.auto=false", "-C", str(repo), *args],
         check=True,
         capture_output=True,
         text=True,
@@ -145,9 +150,14 @@ def origin_missing_two_middle_changes(tmp_path_factory):
     return _publish_seed(tmp_path_factory.mktemp("missing-two-middle-changes"), build)
 
 
+@pytest.fixture(scope="module")
+def clone_missing_two_middle_template(tmp_path_factory, origin_missing_two_middle_changes):
+    return _clone_origin(tmp_path_factory.mktemp("missing-two-middle-clone"), origin_missing_two_middle_changes)
+
+
 @pytest.fixture
-def clone_missing_two_middle_changes(tmp_path, origin_missing_two_middle_changes):
-    return _clone_origin(tmp_path, origin_missing_two_middle_changes)
+def clone_missing_two_middle_changes(tmp_path, clone_missing_two_middle_template):
+    return Path(shutil.copytree(clone_missing_two_middle_template, tmp_path / "clone"))
 
 
 def _clone_of_stack_missing_one_root_change(tmp_path):
@@ -167,9 +177,14 @@ def fully_merged_origin(tmp_path_factory):
     return _publish_seed(tmp_path_factory.mktemp("fully-merged-stack"), _branch_the_three_level_cart_stack)
 
 
+@pytest.fixture(scope="module")
+def fully_merged_clone_template(tmp_path_factory, fully_merged_origin):
+    return _clone_origin(tmp_path_factory.mktemp("fully-merged-clone"), fully_merged_origin)
+
+
 @pytest.fixture
-def fully_merged_clone(tmp_path, fully_merged_origin):
-    return _clone_origin(tmp_path, fully_merged_origin)
+def fully_merged_clone(tmp_path, fully_merged_clone_template):
+    return Path(shutil.copytree(fully_merged_clone_template, tmp_path / "clone"))
 
 
 @pytest.fixture(scope="module")
@@ -195,8 +210,10 @@ def _fake_gh_bin(tmp_path, gh_fails=False, stack=STACK):
     return bin_dir
 
 
-def _run(cwd, bin_dir, *args):
+def _run(cwd, bin_dir, *args, subprocess_cli=False):
     env = {**GIT_ENV, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"}
+    if not subprocess_cli:
+        return run_python_cli(SCRIPT, *args, cwd=cwd, env=env)
     return subprocess.run(
         [sys.executable, str(SCRIPT), *args],
         cwd=cwd,
@@ -210,7 +227,7 @@ def test_unmerged_pair_in_a_two_level_stack_fails_with_its_missing_commit_count(
     clone = clone_missing_two_middle_changes
     bin_dir = _fake_gh_bin(tmp_path)
 
-    result = _run(clone, bin_dir, str(ROOT_PR), "--repo", "acme/shop")
+    result = _run(clone, bin_dir, str(ROOT_PR), "--repo", "acme/shop", subprocess_cli=True)
 
     assert result.returncode == 1, result.stderr
     assert result.stdout.splitlines() == [
@@ -295,7 +312,7 @@ def test_github_lookup_failure_never_reads_as_merged(tmp_path, clone_missing_two
     clone = clone_missing_two_middle_changes
     bin_dir = _fake_gh_bin(tmp_path, gh_fails=True)
 
-    result = _run(clone, bin_dir, str(ROOT_PR), "--repo", "acme/shop")
+    result = _run(clone, bin_dir, str(ROOT_PR), "--repo", "acme/shop", subprocess_cli=True)
 
     assert result.returncode == 2
     assert "merged" not in result.stdout
@@ -312,7 +329,7 @@ def test_child_branch_missing_from_origin_fails_as_a_git_error_never_as_merged(t
     }
     bin_dir = _fake_gh_bin(tmp_path, stack=stack)
 
-    result = _run(clone, bin_dir, str(ROOT_PR))
+    result = _run(clone, bin_dir, str(ROOT_PR), subprocess_cli=True)
 
     assert result.returncode == 2
     assert result.stdout == ""
@@ -336,7 +353,7 @@ def test_stack_deeper_than_ten_levels_fails_without_a_verdict(tmp_path):
     }
     bin_dir = _fake_gh_bin(tmp_path, stack=stack)
 
-    result = _run(clone, bin_dir, "100")
+    result = _run(clone, bin_dir, "100", subprocess_cli=True)
 
     assert result.returncode == 2
     assert result.stdout == ""

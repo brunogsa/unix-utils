@@ -10,9 +10,12 @@ Usage:
 """
 
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 SCRIPT = Path(__file__).parent.parent / "find-change-coupling.py"
 
@@ -35,7 +38,7 @@ GIT_ENV = {
 
 def _git(repo, *args):
     result = subprocess.run(
-        ["git", "-C", str(repo), *args],
+        ["git", "-c", "maintenance.auto=false", "-C", str(repo), *args],
         env=GIT_ENV, capture_output=True, text=True,
     )
     assert result.returncode == 0, result.stderr
@@ -53,18 +56,24 @@ def _commit(repo, paths, revision):
 
 def _init_repo(path):
     path.mkdir()
-    _git(path, "init", "-q", "-b", "main")
+    _git(path, "init", "--template=", "-q", "-b", "main")
     return path
 
 
-def _repo_with_co_changed_pair(tmp_path):
+@pytest.fixture(scope="module")
+def co_changed_pair_template(tmp_path_factory):
     """Pair co-changed in 3 of the 4 commits touching it."""
-    repo = _init_repo(tmp_path / "repo")
+    repo = _init_repo(tmp_path_factory.mktemp("co-changed-pair") / "repo")
     _commit(repo, [PRICES, PRICES_SCHEMA, README], 1)
     _commit(repo, [PRICES, PRICES_SCHEMA], 2)
     _commit(repo, [PRICES], 3)
     _commit(repo, [PRICES, PRICES_SCHEMA], 4)
     return repo
+
+
+@pytest.fixture
+def repo_with_co_changed_pair(tmp_path, co_changed_pair_template):
+    return Path(shutil.copytree(co_changed_pair_template, tmp_path / "repo"))
 
 
 def _run(repo, base, head="HEAD"):
@@ -75,8 +84,8 @@ def _run(repo, base, head="HEAD"):
     )
 
 
-def test_should_raise_a_finding_when_only_one_file_of_a_historically_co_changed_pair_changes(tmp_path):
-    repo = _repo_with_co_changed_pair(tmp_path)
+def test_should_raise_a_finding_when_only_one_file_of_a_historically_co_changed_pair_changes(repo_with_co_changed_pair):
+    repo = repo_with_co_changed_pair
     base = _git(repo, "rev-parse", "HEAD")
     _commit(repo, [PRICES], 5)
 
@@ -91,8 +100,8 @@ def test_should_raise_a_finding_when_only_one_file_of_a_historically_co_changed_
     assert PRICES in finding_lines[0]
 
 
-def test_should_raise_no_finding_for_that_pair_when_both_files_of_a_historically_co_changed_pair_change(tmp_path):
-    repo = _repo_with_co_changed_pair(tmp_path)
+def test_should_raise_no_finding_for_that_pair_when_both_files_of_a_historically_co_changed_pair_change(repo_with_co_changed_pair):
+    repo = repo_with_co_changed_pair
     base = _git(repo, "rev-parse", "HEAD")
     _commit(repo, [PRICES, PRICES_SCHEMA], 5)
 
@@ -103,8 +112,8 @@ def test_should_raise_no_finding_for_that_pair_when_both_files_of_a_historically
     assert "no findings" in result.stdout
 
 
-def test_should_say_so_in_its_output_and_never_pass_silently_if_the_repo_has_no_usable_git_history(tmp_path):
-    source = _repo_with_co_changed_pair(tmp_path)
+def test_should_say_so_in_its_output_and_never_pass_silently_if_the_repo_has_no_usable_git_history(tmp_path, repo_with_co_changed_pair):
+    source = repo_with_co_changed_pair
     clone = tmp_path / "shallow-clone"
     subprocess.run(
         ["git", "clone", "-q", "--depth", "1", f"file://{source}", str(clone)],
@@ -119,8 +128,8 @@ def test_should_say_so_in_its_output_and_never_pass_silently_if_the_repo_has_no_
     assert "no usable git history" in result.stdout
 
 
-def test_should_raise_a_finding_for_a_partner_the_base_branch_changed_after_this_branch_forked_from_it(tmp_path):
-    repo = _repo_with_co_changed_pair(tmp_path)
+def test_should_raise_a_finding_for_a_partner_the_base_branch_changed_after_this_branch_forked_from_it(repo_with_co_changed_pair):
+    repo = repo_with_co_changed_pair
     _git(repo, "checkout", "-q", "-b", "feature")
     _commit(repo, [PRICES], 5)
     _git(repo, "checkout", "-q", "main")
@@ -137,8 +146,8 @@ def test_should_raise_a_finding_for_a_partner_the_base_branch_changed_after_this
     assert PRICES in finding_lines[0]
 
 
-def test_should_raise_no_finding_for_a_partner_that_was_deleted_before_the_base(tmp_path):
-    repo = _repo_with_co_changed_pair(tmp_path)
+def test_should_raise_no_finding_for_a_partner_that_was_deleted_before_the_base(repo_with_co_changed_pair):
+    repo = repo_with_co_changed_pair
     _git(repo, "rm", "-q", "--", PRICES_SCHEMA)
     _git(repo, "commit", "-q", "-m", "delete the prices schema")
     base = _git(repo, "rev-parse", "HEAD")
@@ -151,8 +160,8 @@ def test_should_raise_no_finding_for_a_partner_that_was_deleted_before_the_base(
     assert "no findings" in result.stdout
 
 
-def test_should_fail_with_the_git_error_when_the_base_ref_does_not_exist(tmp_path):
-    repo = _repo_with_co_changed_pair(tmp_path)
+def test_should_fail_with_the_git_error_when_the_base_ref_does_not_exist(repo_with_co_changed_pair):
+    repo = repo_with_co_changed_pair
 
     result = _run(repo, "no-such-ref")
 

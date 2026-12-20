@@ -1,11 +1,15 @@
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
@@ -59,7 +63,7 @@ PLAN_BODY = """# Plan
 
 def _git(repo, *args):
     return subprocess.run(
-        ["git", "-C", str(repo), *args],
+        ["git", "-c", "maintenance.auto=false", "-C", str(repo), *args],
         check=True,
         capture_output=True,
         text=True,
@@ -96,7 +100,7 @@ def _init_repo(tmp_path, base_files=None):
     SHA the branch diffs against)."""
     repo = tmp_path / "repo"
     repo.mkdir()
-    _git(repo, "init", "-q")
+    _git(repo, "init", "--template=", "-q")
     _write(repo, "README.md", "fixture\n")
     for relative_path, content in (base_files or {}).items():
         _write(repo, relative_path, content)
@@ -114,6 +118,24 @@ def _run(repo, plan, base, *args):
     )
 
 
+@pytest.fixture(scope="module")
+def seed_repo(tmp_path_factory):
+    return _init_repo(tmp_path_factory.mktemp("unplanned-seed"))
+
+
+@pytest.fixture
+def init_repo(tmp_path, seed_repo):
+    def build(base_files=None):
+        if base_files:
+            return _init_repo(tmp_path, base_files)
+        source, base = seed_repo
+        repo = tmp_path / "repo"
+        shutil.copytree(source, repo)
+        return repo, base
+
+    return build
+
+
 def _plan(tmp_path, body=PLAN_BODY):
     plan = tmp_path / "plan_fixture.md"
     plan.write_text(body, encoding="utf-8")
@@ -121,7 +143,7 @@ def _plan(tmp_path, body=PLAN_BODY):
 
 
 def _listed(repo, plan, base):
-    completed = _run(repo, plan, base)
+    completed = run_python_cli(SCRIPT, plan, "--base", base, cwd=repo)
     assert completed.returncode == 0, completed.stderr
     return json.loads(completed.stdout)
 
@@ -187,10 +209,10 @@ diff --git a/tests/other dir/read.test.ts b/tests/other dir/read.test.ts
 
 
 class TestUnplannedTests:
-    def test_should_use_prepared_diff_and_a_pinned_reviewed_commit(self, tmp_path):
+    def test_should_use_prepared_diff_and_a_pinned_reviewed_commit(self, tmp_path, init_repo):
         path = "tests/parse.test.ts"
         before = 'it("keeps the header");\n// fixture\n'
-        repo, base = _init_repo(tmp_path, {path: before})
+        repo, base = init_repo({path: before})
         _write(repo, path, before + 'it("rejects empty rows");\n')
         _commit(repo, "test: reject empty rows", GATE_TRAILER)
         reviewed = _git(repo, "rev-parse", "HEAD")
@@ -209,9 +231,9 @@ class TestUnplannedTests:
         ]
 
     def test_should_list_added_tests_matching_no_planned_title_by_path_line_and_title(
-        self, tmp_path
+        self, tmp_path, init_repo
     ):
-        repo, base = _init_repo(tmp_path)
+        repo, base = init_repo()
         _write(
             repo,
             "tests/parse.test.ts",
@@ -234,9 +256,9 @@ class TestUnplannedTests:
         }
 
     def test_should_name_the_gate_from_the_adding_commits_trailer_else_gate_unknown(
-        self, tmp_path
+        self, tmp_path, init_repo
     ):
-        repo, base = _init_repo(tmp_path)
+        repo, base = init_repo()
         _write(
             repo,
             "tests/parse.test.ts",
@@ -259,10 +281,9 @@ class TestUnplannedTests:
         }
 
     def test_should_skip_base_ref_tests_and_tests_matching_a_planned_title_outside_the_narrowed_tasks(
-        self, tmp_path
+        self, tmp_path, init_repo
     ):
-        repo, base = _init_repo(
-            tmp_path,
+        repo, base = init_repo(
             {"tests/legacy.test.ts": _it_lines_at(3, "keeps legacy rows")},
         )
         _write(
@@ -283,9 +304,9 @@ class TestUnplannedTests:
         assert [row["title"] for row in listed] == ["rejects an empty row"]
 
     def test_should_emit_nothing_when_every_added_test_matches_a_planned_title(
-        self, tmp_path
+        self, tmp_path, init_repo
     ):
-        repo, base = _init_repo(tmp_path)
+        repo, base = init_repo()
         _write(
             repo,
             "tests/parse.test.ts",
@@ -303,9 +324,9 @@ class TestUnplannedTests:
         assert listed == []
 
     def test_should_ignore_it_calls_inside_string_literals_of_a_python_test_file(
-        self, tmp_path
+        self, tmp_path, init_repo
     ):
-        repo, base = _init_repo(tmp_path)
+        repo, base = init_repo()
         _write(
             repo,
             "tests/test_fixtures.py",
@@ -323,9 +344,9 @@ class TestUnplannedTests:
         ]
 
     def test_should_match_a_planned_title_with_an_apostrophe_to_a_python_name_without_it(
-        self, tmp_path
+        self, tmp_path, init_repo
     ):
-        repo, base = _init_repo(tmp_path)
+        repo, base = init_repo()
         _write(
             repo,
             "tests/test_gate.py",
@@ -371,10 +392,9 @@ class TestUnplannedTests:
         assert listed == []
 
     def test_should_not_list_a_test_the_base_branch_deleted_after_the_fork(
-        self, tmp_path
+        self, tmp_path, init_repo
     ):
-        repo, _ = _init_repo(
-            tmp_path,
+        repo, _ = init_repo(
             {"tests/legacy.test.ts": _it_lines_at(3, "keeps legacy rows")},
         )
         _git(repo, "branch", "feature")
@@ -390,10 +410,9 @@ class TestUnplannedTests:
         assert listed == []
 
     def test_should_not_list_tests_of_a_renamed_test_file_that_gains_no_new_test(
-        self, tmp_path
+        self, tmp_path, init_repo
     ):
-        repo, base = _init_repo(
-            tmp_path,
+        repo, base = init_repo(
             {"tests/legacy.test.ts": _it_lines_at(3, "keeps legacy rows")},
         )
         _git(repo, "mv", "tests/legacy.test.ts", "tests/archive.test.ts")
@@ -404,9 +423,9 @@ class TestUnplannedTests:
         assert listed == []
 
     def test_should_list_an_unplanned_test_when_git_is_configured_to_omit_diff_path_prefixes(
-        self, tmp_path
+        self, tmp_path, init_repo
     ):
-        repo, base = _init_repo(tmp_path)
+        repo, base = init_repo()
         _git(repo, "config", "diff.noprefix", "true")
         _write(
             repo,
@@ -422,9 +441,9 @@ class TestUnplannedTests:
         ]
 
     def test_should_list_an_unplanned_test_in_a_file_whose_directory_name_holds_a_space(
-        self, tmp_path
+        self, tmp_path, init_repo
     ):
-        repo, base = _init_repo(tmp_path)
+        repo, base = init_repo()
         _write(
             repo,
             "my dir/parse.test.ts",
@@ -439,10 +458,9 @@ class TestUnplannedTests:
         ]
 
     def test_should_not_list_an_existing_test_whose_declaration_line_was_edited(
-        self, tmp_path
+        self, tmp_path, init_repo
     ):
-        repo, base = _init_repo(
-            tmp_path,
+        repo, base = init_repo(
             {
                 "tests/test_rows.py": "def test_should_reject_an_empty_row(self):\n"
                 "    pass\n"
@@ -461,9 +479,9 @@ class TestUnplannedTests:
         assert listed == []
 
     def test_should_name_the_gate_of_the_commit_that_added_a_test_not_a_later_edit(
-        self, tmp_path
+        self, tmp_path, init_repo
     ):
-        repo, base = _init_repo(tmp_path)
+        repo, base = init_repo()
         _write(
             repo,
             "tests/parse.test.ts",
@@ -484,9 +502,9 @@ class TestUnplannedTests:
         ]
 
     def test_should_not_list_a_regex_test_method_call_as_a_test_declaration(
-        self, tmp_path
+        self, tmp_path, init_repo
     ):
-        repo, base = _init_repo(tmp_path)
+        repo, base = init_repo()
         _write(
             repo,
             "src/matcher.js",
@@ -499,9 +517,9 @@ class TestUnplannedTests:
         assert listed == []
 
     def test_should_list_tests_declared_through_only_skip_and_each_modifiers(
-        self, tmp_path
+        self, tmp_path, init_repo
     ):
-        repo, base = _init_repo(tmp_path)
+        repo, base = init_repo()
         _write(
             repo,
             "tests/modifiers.test.js",
@@ -520,9 +538,9 @@ class TestUnplannedTests:
         }
 
     def test_should_list_an_added_test_whose_line_holds_a_latin_1_byte(
-        self, tmp_path
+        self, tmp_path, init_repo
     ):
-        repo, base = _init_repo(tmp_path)
+        repo, base = init_repo()
         legacy_file = repo / "tests" / "legacy.test.ts"
         legacy_file.parent.mkdir()
         legacy_file.write_bytes(b'it("caf\xe9 au lait", () => {});\n')
@@ -538,9 +556,9 @@ class TestUnplannedTests:
 
 class TestUnresolvableInputsExitTwo:
     def test_should_exit_2_naming_the_base_ref_on_stderr_when_the_base_ref_does_not_resolve(
-        self, tmp_path
+        self, tmp_path, init_repo
     ):
-        repo, _ = _init_repo(tmp_path)
+        repo, _ = init_repo()
 
         completed = _run(repo, _plan(tmp_path), "no-such-branch-2026")
 
@@ -549,9 +567,9 @@ class TestUnresolvableInputsExitTwo:
         assert completed.stdout == ""
 
     def test_should_exit_2_with_empty_stdout_when_the_plan_names_no_test_titles(
-        self, tmp_path
+        self, tmp_path, init_repo
     ):
-        repo, base = _init_repo(tmp_path)
+        repo, base = init_repo()
         plan = _plan(tmp_path, "# Plan\n\n## Tasks\n\n- build it\n")
 
         completed = _run(repo, plan, base)

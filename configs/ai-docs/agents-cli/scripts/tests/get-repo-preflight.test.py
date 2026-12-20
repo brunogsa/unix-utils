@@ -2,11 +2,15 @@
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 CHECKOUT_SCRIPTS = SCRIPTS.parent if SCRIPTS.name == "mutants" else SCRIPTS
@@ -39,7 +43,8 @@ preflight = load_preflight_module()
 
 def run_git(repo, *args):
     subprocess.run(
-        ["git", *args], cwd=repo, env=ISOLATED_GIT_ENV, check=True, capture_output=True
+        ["git", "-c", "maintenance.auto=false", *args],
+        cwd=repo, env=ISOLATED_GIT_ENV, check=True, capture_output=True
     )
 
 
@@ -49,7 +54,9 @@ def commit_file(repo, filename, content, message):
     run_git(repo, "commit", "-m", message)
 
 
-def get_report(cwd, *args):
+def get_report(cwd, *args, subprocess_cli=False):
+    if not subprocess_cli and not args:
+        return run_python_cli(CHECKOUT_SCRIPTS / SCRIPT_PATH.name, cwd=cwd, env=ISOLATED_GIT_ENV)
     return subprocess.run(
         [sys.executable, str(CHECKOUT_SCRIPTS / SCRIPT_PATH.name), *args],
         cwd=cwd,
@@ -91,14 +98,21 @@ def get_log_subjects(report):
     return [line.split(" ", 1)[1] for line in get_section(report, "log")]
 
 
-@pytest.fixture
-def repo(tmp_path):
+@pytest.fixture(scope="module")
+def seed_repo(tmp_path_factory):
     """A git repo on branch `main` carrying a single seed
     commit."""
-    run_git(tmp_path, "init", "-b", "main")
-    run_git(tmp_path, "config", "user.email", "suite@example.test")
-    run_git(tmp_path, "config", "user.name", "Preflight Suite")
-    commit_file(tmp_path, "README.md", "# Fixture\n", "docs: seed the fixture repo")
+    repo = tmp_path_factory.mktemp("preflight-seed")
+    run_git(repo, "init", "--template=", "-b", "main")
+    run_git(repo, "config", "user.email", "suite@example.test")
+    run_git(repo, "config", "user.name", "Preflight Suite")
+    commit_file(repo, "README.md", "# Fixture\n", "docs: seed the fixture repo")
+    return repo
+
+
+@pytest.fixture
+def repo(tmp_path, seed_repo):
+    shutil.copytree(seed_repo, tmp_path, dirs_exist_ok=True)
     return tmp_path
 
 
@@ -106,7 +120,7 @@ class TestRepoIdentityAndState:
     def test_should_report_the_repo_root_the_current_branch_and_the_head_subject(
         self, repo
     ):
-        result = get_report(repo)
+        result = get_report(repo, subprocess_cli=True)
 
         assert result.returncode == 0
         repo_lines = get_section(result.stdout, "repo")
@@ -137,7 +151,7 @@ class TestRepoIdentityAndState:
         assert "branch: (detached)" in get_section(get_report(repo).stdout, "repo")
 
     def test_should_report_the_branch_of_a_repo_that_has_no_commits_yet(self, tmp_path):
-        run_git(tmp_path, "init", "-b", "main")
+        run_git(tmp_path, "init", "--template=", "-b", "main")
 
         result = get_report(tmp_path)
 
@@ -382,7 +396,7 @@ class TestFailureScenarios:
         outside = tmp_path / "plain-directory"
         outside.mkdir()
 
-        result = get_report(outside)
+        result = get_report(outside, subprocess_cli=True)
 
         assert result.returncode == 1
         assert "not a git work tree" in result.stderr
@@ -395,12 +409,12 @@ class TestFailureScenarios:
         # somewhere else.
         real_repo = tmp_path / "dotfiles-repo"
         (real_repo / "configs" / "scripts").mkdir(parents=True)
-        run_git(real_repo, "init", "-b", "main")
+        run_git(real_repo, "init", "--template=", "-b", "main")
         links = tmp_path / "home-config"
         links.mkdir()
         (links / "scripts").symlink_to(real_repo / "configs" / "scripts")
 
-        result = get_report(links)
+        result = get_report(links, subprocess_cli=True)
 
         assert result.returncode == 1
         assert "not a git work tree" in result.stderr
