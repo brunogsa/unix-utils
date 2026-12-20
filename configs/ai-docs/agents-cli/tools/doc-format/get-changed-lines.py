@@ -48,10 +48,10 @@ def locate_in_repository(file):
         raise ChangedLinesError(f"{PROGRAM}: no such file: {file}")
     file_dir = os.path.realpath(os.path.dirname(file) or ".")
     abs_file = os.path.join(file_dir, os.path.basename(file))
-    if git(file_dir, "rev-parse", "--is-inside-work-tree").returncode != 0:
-        raise ChangedLinesError(f"{PROGRAM}: not inside a git work tree")
     top_level = git(file_dir, "rev-parse", "--show-toplevel")
     if top_level.returncode != 0:
+        if git(file_dir, "rev-parse", "--is-inside-work-tree").returncode != 0:
+            raise ChangedLinesError(f"{PROGRAM}: not inside a git work tree")
         raise ChangedLinesError(os.fsdecode(top_level.stderr).strip(), top_level.returncode)
     repo_root = os.fsdecode(top_level.stdout).rstrip("\n")
     prefix = repo_root + "/"

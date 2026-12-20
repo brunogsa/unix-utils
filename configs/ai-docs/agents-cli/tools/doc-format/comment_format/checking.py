@@ -57,12 +57,13 @@ def comment_language(file: str, text: str, override: str | None) -> Language:
     return language
 
 
-def check_file(file: str, options: Options) -> CommentReport:
+def check_file(file: str, options: Options, preflight_lines: set[int] | None = None) -> CommentReport:
     text = read_utf8(file)
     language = comment_language(file, text, options.language)
     report = check_comments(text, file, language, options.max_chars, options.max_lines)
     if options.changed_only:
-        return filter_changed_lines(report, changed_lines(file), fix=options.fix)
+        scope = changed_lines(file) if preflight_lines is None else preflight_lines
+        return filter_changed_lines(report, scope, fix=options.fix)
     return report
 
 

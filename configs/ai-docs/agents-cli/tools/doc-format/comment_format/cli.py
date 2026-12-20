@@ -61,12 +61,13 @@ def _repair_file(file: str, options: Options) -> None:
         )
 
 
-def _file_rows(file: str, options: Options) -> list[str]:
+def _file_rows(file: str, options: Options, preflight_lines: set[int] | None) -> list[str]:
     if options.content_loss:
         return [f"CONTENT-LOSS {word}" for word in lost_comment_words(file, options.language)]
     if options.fix:
         _repair_file(file, options)
-    return _report_rows(check_file(file, options))
+        preflight_lines = None
+    return _report_rows(check_file(file, options, preflight_lines))
 
 
 def _drop_markdown(options: Options) -> None:
@@ -79,13 +80,14 @@ def _drop_markdown(options: Options) -> None:
 def _check_targets(options: Options) -> int:
     _drop_markdown(options)
     targets = _target_files(options)
-    if options.changed_only:
-        for file in targets:
-            changed_lines(file)
+    scoped_targets = [
+        (file, changed_lines(file) if options.changed_only else None)
+        for file in targets
+    ]
 
     has_findings = False
-    for file in targets:
-        rows = _file_rows(file, options)
+    for file, preflight_lines in scoped_targets:
+        rows = _file_rows(file, options, preflight_lines)
         if rows:
             print(f"== {file}")
             print("\n".join(rows))
