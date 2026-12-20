@@ -50,7 +50,7 @@ The run used `--permission-mode bypassPermissions` on the user's machine, so no 
 
 All are the user's decision:
 
-1. Accept or reject the retire recommendation. If accepted, removing `tdd-mode: top-down` from implement and its plan template is a separate change.
+1. Decided 2026-12-19: the user accepted the retire recommendation. Removing `tdd-mode: top-down` from implement and its plan template is a separate change.
 
 2. Before any more headless evals, run them inside an isolated sandbox or container, not under the user's home with `bypassPermissions`.
 

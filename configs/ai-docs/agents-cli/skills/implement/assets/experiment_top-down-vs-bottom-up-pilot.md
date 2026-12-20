@@ -10,7 +10,9 @@ Only 3 of the 4 planned pairs finished: the pilot's last run deleted the eval's 
 
 Top-down cost more in every comparison: $15.29 against $10.87 mean per run on `widget` (41% more), and $116.72 against $69.78 on `one-pr-flow` (67% more).
 
-On this incomplete data, the rule's outcome is **retire top-down**, and this report recommends it, pending the user's review. The recommendation is provisional because `one-pr-flow` has 1 run per mode instead of 2, so its spreads are unmeasured. Removing the mode, or rerunning the missing pair first, is the user's decision.
+On this incomplete data, the rule's outcome is **retire top-down**, and this report recommended it. The outcome is provisional because `one-pr-flow` has 1 run per mode instead of 2, so its spreads are unmeasured.
+
+**Decision (user, 2026-12-19): retire top-down**, to keep implement simple, without rerunning the missing pair. Removing the mode from implement is a separate change.
 
 ## Results
 
@@ -58,7 +60,9 @@ The outcome is provisional for 2 reasons:
 
 - The reader-token tiebreak treats the spread between readers as the spread for that measure. The protocol does not say which spread applies there; that is this report's reading.
 
-Recommendation: retire top-down as an implement mode. The cost evidence alone is strong: 41% and 67% more per run, with nothing in quality bought for it. The mode stays in the skill until the user decides.
+Recommendation: retire top-down as an implement mode. The cost evidence alone is strong: 41% and 67% more per run, with nothing in quality bought for it.
+
+Decision: on 2026-12-19 the user reviewed this report and decided to retire top-down, to keep implement simple. They accepted the provisional outcome rather than rerunning `one-pr-flow-p2` first.
 
 ## Supporting evidence
 
