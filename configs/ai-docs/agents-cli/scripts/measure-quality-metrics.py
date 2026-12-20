@@ -334,6 +334,7 @@ def _parse_arguments(arguments):
                         help="lower the gate's mutation budget (Medium 240 seconds, High 480 seconds)")
     parser.add_argument("--gate-decision", metavar="FILE", help="private gate decision for the reviewed commits")
     parser.add_argument("--mutation-ranking", metavar="FILE", help="private JSON file with ordered paths and reasons")
+    parser.add_argument("--reuse-report", metavar="FILE", help="private report for the same reviewed inputs")
     parser.add_argument("--mutation-candidates", action="store_true", help="list eligible files and ranges without running tools")
     parser.add_argument("--source-only", action="store_true",
                         help="measure every declared metric but mutation, unless --mutation is given, "
