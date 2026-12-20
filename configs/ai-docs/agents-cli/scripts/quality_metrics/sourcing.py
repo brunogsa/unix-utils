@@ -14,6 +14,7 @@ import subprocess
 import tempfile
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
+from functools import cache
 from pathlib import Path
 
 from quality_metrics.crap import parse_lcov
@@ -291,14 +292,14 @@ def declares_jest_config(directory):
         return False
 
 
-def jest_workspace_of(repo, changed_path):
+def jest_workspace_of(repo, changed_path, *, declares_config=declares_jest_config):
     """The repo-relative directory jest must run from for the
     file: its nearest ancestor below the root holding its own
     jest config, else the root."""
     for ancestor in Path(changed_path).parents:
         if ancestor == Path(ROOT_WORKSPACE):
             break
-        if declares_jest_config(Path(repo) / ancestor):
+        if declares_config(Path(repo) / ancestor):
             return str(ancestor)
     return ROOT_WORKSPACE
 
@@ -307,7 +308,8 @@ def jest_workspaces_for(repo, changed_paths):
     """The directories jest runs from, one per workspace a
     changed file lives in; only the root when no file is
     given."""
-    workspaces = {jest_workspace_of(repo, path) for path in changed_paths}
+    declares_config = cache(declares_jest_config)
+    workspaces = {jest_workspace_of(repo, path, declares_config=declares_config) for path in changed_paths}
     return sorted(workspaces) or [ROOT_WORKSPACE]
 
 
