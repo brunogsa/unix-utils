@@ -57,13 +57,15 @@ Exit codes:
       be parsed).
 """
 import re
+import runpy
 import subprocess
 import sys
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 PLAN_SECTION = SCRIPT_DIR / "plan-section.py"
-PARSE_TASK_DEPENDENCIES = SCRIPT_DIR / "parse-task-dependencies.py"
+TASK_DEPENDENCIES = runpy.run_path(str(SCRIPT_DIR / "parse-task-dependencies.py"))
+PlanSectionError = TASK_DEPENDENCIES["PlanSectionError"]
 
 PR_HEADING_SPLIT_RE = re.compile(r"^###[ \t]+[^\n]*?PR-(\d+)", re.M)
 PR_BOLD_SPAN_SPLIT_RE = re.compile(r"\*\*[^*]*PR-(\d+)[^*]*\*\*")
@@ -135,17 +137,14 @@ def parse_task_entries(plan_file: Path) -> dict[str, list[str]]:
     parser. Any failure there ends this script with the
     parser's own exit code and diagnostic: 1 for a plan
     defect, 2 for a usage error."""
-    result = subprocess.run(
-        [str(PARSE_TASK_DEPENDENCIES), str(plan_file)],
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
-        sys.stderr.write(result.stderr)
-        sys.exit(result.returncode)
+    try:
+        edges = TASK_DEPENDENCIES["read_task_edges"](plan_file)
+    except PlanSectionError as error:
+        if error.message:
+            TASK_DEPENDENCIES["PLAN_SECTION"]["write_error"](error.message)
+        sys.exit(error.status)
     task_deps: dict[str, list[str]] = {}
-    for line in result.stdout.splitlines():
-        label, _, deps = line.partition("\t")
+    for label, deps in edges:
         task_deps[label.removeprefix("Task ")] = [
             dep.removeprefix("Task ") for dep in deps.split(",") if dep
         ]
