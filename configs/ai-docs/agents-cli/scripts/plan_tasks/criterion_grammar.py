@@ -48,8 +48,16 @@ ENTRY_PARTS = ("title", "scenario", "automated_tests", "proofs")
 SECTION_HEADING = re.compile(r"^## (?P<name>.*?)[ \t]*$")
 ANY_HEADING = re.compile(r"^#{1,6} ")
 FENCE = re.compile(r"^[ \t]*(```|~~~)")
-TESTS_MARKER = "**Automated tests**"
-PROOFS_MARKER = "**Proofs**"
+TESTS_MARKER = "<summary>Automated tests</summary>"
+PROOFS_MARKER = "<summary>Proofs</summary>"
+SECTION_MODES = {
+    "<summary>Scenario in Gherkin</summary>": "scenario",
+    "<summary>Scenario</summary>": "scenario",
+    TESTS_MARKER: "tests",
+    "**Automated tests**": "tests",
+    PROOFS_MARKER: "proofs",
+    "**Proofs**": "proofs",
+}
 SCENARIO_LINE = re.compile(r"^- \*\*(?P<word>Given|When|Then|And)\*\*[ \t]*(?P<text>.*?)[ \t]*$")
 TEST_FILE_LEAF = re.compile(r"^- `(?P<file>[^`]+)`[ \t]*$")
 TEST_TITLE_LEAF = re.compile(
@@ -182,15 +190,15 @@ class _EntryReader:
 
     def read_line(self, line):
         stripped = line.strip()
-        if stripped == TESTS_MARKER:
-            self.mode = "tests"
-        elif stripped == PROOFS_MARKER:
-            self.mode = "proofs"
+        if stripped in SECTION_MODES:
+            self.mode = SECTION_MODES[stripped]
+        elif stripped == "</details>":
+            self.mode = None
         elif self.mode == "scenario":
             self._read_scenario_line(line)
         elif self.mode == "tests":
             self._read_test_line(line)
-        else:
+        elif self.mode == "proofs":
             self._read_proof_line(line)
 
     def _read_scenario_line(self, line):
