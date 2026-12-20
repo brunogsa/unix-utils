@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from decimal import Decimal, ROUND_DOWN
 from functools import cached_property
 from pathlib import Path
-from typing import FrozenSet, Optional
+from typing import Callable, FrozenSet, Optional
 
 from quality_metrics.tools import (
     SHELLMETRICS_CODELESS_ROWS,
@@ -102,12 +102,6 @@ class FunctionMeasure:
         return any(target.touches(line, line) for line in self.lines)
 
 
-PinnedFunctionKey = tuple[str, Optional[str], str, str, bool, bytes]
-_PINNED_FUNCTIONS: ContextVar[Optional[dict[PinnedFunctionKey, tuple[FunctionMeasure, ...]]]] = ContextVar(
-    "pinned_functions", default=None,
-)
-
-
 class FunctionToolError(ToolError):
     """A global function tool is missing, crashed or timed out
     twice."""
@@ -148,9 +142,29 @@ def _target_functions(target):
     )
 
 
+def _immutable_target_functions(target):
+    return tuple(_target_functions(target))
+
+
+PinnedFunctionKey = tuple[str, Optional[str], str, str, bool, bytes]
+_PINNED_FUNCTIONS: ContextVar[Callable[[Target], tuple[FunctionMeasure, ...]]] = ContextVar(
+    "pinned_functions", default=_immutable_target_functions,
+)
+
+
 @contextmanager
 def reuse_pinned_functions():
-    token = _PINNED_FUNCTIONS.set({})
+    cache: dict[PinnedFunctionKey, tuple[FunctionMeasure, ...]] = {}
+
+    def cached_functions(target):
+        key = _pinned_function_key(target)
+        if key is None:
+            return _immutable_target_functions(target)
+        if key not in cache:
+            cache[key] = _immutable_target_functions(target)
+        return cache[key]
+
+    token = _PINNED_FUNCTIONS.set(cached_functions)
     try:
         yield
     finally:
@@ -178,15 +192,7 @@ def _pinned_function_key(target):
 class PinnedTarget(Target):
     @cached_property
     def functions(self):
-        cache = _PINNED_FUNCTIONS.get()
-        if cache is None:
-            return tuple(_target_functions(self))
-        key = _pinned_function_key(self)
-        if key is None:
-            return tuple(_target_functions(self))
-        if key not in cache:
-            cache[key] = tuple(_target_functions(self))
-        return cache[key]
+        return _PINNED_FUNCTIONS.get()(self)
 
 
 def touched_functions(target):

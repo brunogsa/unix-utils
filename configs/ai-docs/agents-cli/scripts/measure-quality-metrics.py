@@ -96,12 +96,17 @@ EXIT_CLEAN, EXIT_VIOLATION, EXIT_UNMEASURED = 0, 1, 2
 def main(arguments):
     options = _parse_arguments(arguments)
     try:
-        anchored_refs = _anchor_at_repo_root(options)
-        options.requested_head_ref = range_ends(options.diff)[1] if options.diff else None
+        options.requested_head_ref = None
+        head_ref = None
         if options.diff:
-            options.pinned_refs = anchored_refs or pinned_refs(range_ends(options.diff))
-            options.diff = f"{options.pinned_refs['base']}...{options.pinned_refs['head']}"
-        head_ref = range_ends(options.diff)[1] if options.diff else None
+            requested_refs = range_ends(options.diff)
+            options.requested_head_ref = requested_refs[1]
+            anchored_refs = _anchor_at_repo_root(options, requested_refs)
+            options.pinned_refs = anchored_refs or pinned_refs(requested_refs)
+            head_ref = options.pinned_refs["head"]
+            options.diff = f"{options.pinned_refs['base']}...{head_ref}"
+        else:
+            _anchor_at_repo_root(options, None)
         checkout = (
             nullcontext(Path.cwd()) if options.source_only and not options.diff
             else _inside_clean_checkout_of(head_ref)
@@ -135,9 +140,9 @@ def _measure(options, head_ref, user_checkout):
     """Measure from the current directory and print the report;
     returns the exit code."""
     judged_against = _judged_against_ref(options)
-    cache = reuse_pinned_file_texts((judged_against, head_ref)) if options.diff else nullcontext()
-    functions_cache = reuse_pinned_functions() if options.diff else nullcontext()
-    with cache, functions_cache:
+    if not options.diff:
+        return _measure_against(options, head_ref, user_checkout, judged_against)
+    with reuse_pinned_file_texts((judged_against, head_ref)), reuse_pinned_functions():
         return _measure_against(options, head_ref, user_checkout, judged_against)
 
 
@@ -272,7 +277,7 @@ def _dependency_run_for(options, declaration, refs):
     return dependencies.DependencyRun(Path.cwd(), refs, declaration.excluded_paths, layer_map)
 
 
-def _anchor_at_repo_root(options):
+def _anchor_at_repo_root(options, requested_refs):
     """Run from the repo root, where the touched-file paths are
     relative to.
 
@@ -282,7 +287,7 @@ def _anchor_at_repo_root(options):
     run stays where it started.
     """
     launch_dir = Path.cwd()
-    resolved = repo_root_and_pinned_refs(range_ends(options.diff)) if options.diff else None
+    resolved = repo_root_and_pinned_refs(requested_refs) if requested_refs is not None else None
     try:
         root, refs = resolved if resolved is not None else (repo_root(), None)
     except GitError:

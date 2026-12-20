@@ -41,16 +41,18 @@ def is_clean_checkout_of(repo_dir, head_ref, paths):
     is_clean = _pinned_checkout_is_clean(repo_dir, head_ref, paths)
     if is_clean is not None:
         return is_clean
-    checkout_commit = run_command(["git", "-C", str(repo_dir), "rev-parse", "--verify", "HEAD^{commit}"])
-    if checkout_commit.returncode != 0:
+    checkout_sha = _commit_sha(repo_dir=repo_dir, ref="HEAD")
+    if checkout_sha is None:
         return False
-    checkout_sha = checkout_commit.stdout.strip()
-    if head_ref != checkout_sha:
-        head_commit = run_command(["git", "-C", str(repo_dir), "rev-parse", "--verify", f"{head_ref}^{{commit}}"])
-        if head_commit.returncode != 0 or head_commit.stdout.strip() != checkout_sha:
-            return False
+    if head_ref != checkout_sha and _commit_sha(repo_dir=repo_dir, ref=head_ref) != checkout_sha:
+        return False
     status = run_command(["git", "-C", str(repo_dir), "status", "--porcelain", "--", *paths])
     return status.returncode == 0 and not status.stdout.strip()
+
+
+def _commit_sha(*, repo_dir, ref) -> str | None:
+    commit = run_command(["git", "-C", str(repo_dir), "rev-parse", "--verify", f"{ref}^{{commit}}"])
+    return commit.stdout.strip() if commit.returncode == 0 else None
 
 
 def _pinned_checkout_is_clean(repo_dir, head_ref, paths) -> bool | None:
@@ -104,12 +106,12 @@ def clean_checkout_of(repo_dir, head_ref):
 def add_detached_worktree(repo_dir, head_ref, worktree):
     """Whether a detached worktree of the head ref's commit was
     made at `worktree`."""
-    commit = run_command(["git", "-C", str(repo_dir), "rev-parse", "--verify", f"{head_ref}^{{commit}}"])
-    if commit.returncode != 0:
+    commit_sha = _commit_sha(repo_dir=repo_dir, ref=head_ref)
+    if commit_sha is None:
         return False
     added = run_command([
         "git", "-C", str(repo_dir), "worktree", "add", "--quiet", "--detach",
-        str(worktree), commit.stdout.strip(),
+        str(worktree), commit_sha,
     ])
     return added.returncode == 0
 
