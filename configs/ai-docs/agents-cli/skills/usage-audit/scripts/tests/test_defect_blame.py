@@ -7,6 +7,7 @@ repo's history.
 
 import importlib
 import json
+import shutil
 import subprocess
 import sys
 from collections import Counter
@@ -40,13 +41,16 @@ def isolated_git(monkeypatch):
 
 def git(repo, *args):
     return subprocess.run(
-        ["git", *args], cwd=repo, check=True,
+        ["git", "-c", "maintenance.auto=false", *args], cwd=repo, check=True,
         capture_output=True, text=True).stdout.strip()
 
 
 def make_repo(path):
-    path.mkdir()
-    git(path, "init", "-q")
+    template = path.parent.parent / "defect-blame-empty-repo"
+    if not template.exists():
+        template.mkdir()
+        git(template, "init", "-q", "--template=")
+    shutil.copytree(template, path)
     return path
 
 
@@ -58,10 +62,12 @@ def commit_file(repo, name, lines, subject, run=None):
     """Write the whole file and commit it, carrying the run's
     trailer when a run is given. Returns the commit sha."""
     target = repo / name
+    is_new_file = not target.exists()
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text("\n".join(lines) + "\n")
-    git(repo, "add", name)
-    git(repo, "commit", "-q", "-m", subject + trailer(run))
+    if is_new_file:
+        git(repo, "add", name)
+    git(repo, "commit", "-q", "-m", subject + trailer(run), "--", name)
     return git(repo, "rev-parse", "HEAD")
 
 
@@ -189,9 +195,8 @@ def test_should_count_the_defect_in_the_no_skill_run_bucket_never_against_a_skil
     by_hand = numbered("hand", 1, 20)
     commit_file(repo, "src/cli-args.ts", by_hand, "parse args by hand")
     by_claude = by_hand + numbered("claude", 21, 30)
-    commit_file(repo, "src/cli-args.ts", by_claude, "add flags")
-    git(repo, "commit", "-q", "--amend", "-m",
-        "add flags\n\nCo-Authored-By: Claude <noreply@anthropic.com>")
+    commit_file(repo, "src/cli-args.ts", by_claude,
+                "add flags\n\nCo-Authored-By: Claude <noreply@anthropic.com>")
     first_fix = by_claude.copy()
     first_fix[17] = "hand line 18 fixed;"
     first = commit_file(repo, "src/cli-args.ts", first_fix, "fix flag")
