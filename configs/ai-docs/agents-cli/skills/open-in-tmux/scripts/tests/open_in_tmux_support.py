@@ -14,9 +14,9 @@ from pathlib import Path
 
 from child_process_env import with_coverage_collector_variables
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts/tests"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts"))
 
-from shell_stub import link_executable
+from tests.shell_stub import link_executable
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 OPEN_IN_TMUX = SCRIPTS_DIR / "open-in-tmux.py"

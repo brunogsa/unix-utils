@@ -12,9 +12,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts/tests"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts"))
 
-from shell_stub import link_executable
+from tests.shell_stub import link_executable
 
 SKILL_DIR = Path(__file__).resolve().parent.parent.parent
 LATERAL_SESSION = SKILL_DIR / "scripts" / "lateral-session.py"
