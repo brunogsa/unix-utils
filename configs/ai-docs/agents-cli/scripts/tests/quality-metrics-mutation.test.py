@@ -24,7 +24,7 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 
 import pytest
 
-from quality_metrics import deadline, mutation_budget
+from quality_metrics import deadline, mutation, mutation_budget
 from quality_metrics.cannot_run import cannot_run_ask
 from quality_metrics.deadline import DeadlineResult, run_until
 from quality_metrics.deferred import DEFERRED_LABEL
@@ -240,7 +240,7 @@ class TestStrykerReport:
         assert config["dryRunTimeoutMinutes"] == 5
 
     def test_returns_nothing_for_a_stryker_killed_at_the_deadline(self, tmp_path):
-        killed_run = lambda *a, **k: type("R", (), {"killed": True})()
+        killed_run = Mock(return_value=DeadlineResult(killed=True))
 
         result = run_stryker_batch(
             tmp_path, "src/price.js", [(1, 2)], time.monotonic() + 60,
@@ -250,7 +250,7 @@ class TestStrykerReport:
         assert result is None
 
     def test_raises_a_tool_error_when_stryker_crashes_without_a_report(self, tmp_path):
-        crashed = lambda *a, **k: type("R", (), {"killed": False, "returncode": 1, "stdout": "", "stderr": "boom"})()
+        crashed = Mock(return_value=DeadlineResult(killed=False, returncode=1, stderr="boom"))
 
         with pytest.raises(ToolError, match="boom"):
             run_stryker_batch(
@@ -261,7 +261,7 @@ class TestStrykerReport:
     # With allowEmpty, a dry run that runs no test ends Stryker
     # with exit 0 and no report, so nothing measured the file.
     def test_reports_a_file_whose_related_tests_ran_nothing_as_having_no_related_test(self, tmp_path):
-        ran_nothing = lambda *a, **k: type("R", (), {"killed": False, "returncode": 0, "stderr": ""})()
+        ran_nothing = Mock(return_value=DeadlineResult(killed=False, returncode=0))
 
         result = run_stryker_batch(
             tmp_path, "src/types.ts", [(1, 40)], time.monotonic() + 60,
@@ -776,6 +776,44 @@ class TestDiscoveryDeadline:
         assert not calls_log.exists()
         stryker.assert_not_called()
 
+    def test_does_not_launch_the_test_runner_when_scanning_spec_files_exhausts_the_deadline(
+        self, discovery_workspace, monkeypatch,
+    ):
+        tree, path, calls_log, _, _ = discovery_workspace
+        clock = SimpleNamespace(now=0.0)
+        monkeypatch.setattr(mutation, "time", SimpleNamespace(monotonic=lambda: clock.now))
+        scan_specs = mutation.specs_by_stem
+
+        def scan_until_deadline(*args, **kwargs):
+            specs = scan_specs(*args, **kwargs)
+            clock.now = 10.0
+            return specs
+
+        monkeypatch.setattr(mutation, "specs_by_stem", scan_until_deadline)
+        stryker = Mock()
+
+        result = run_stryker_batch(tree, path, [(2, 3)], 10.0, tools=StrykerTools(run=stryker))
+
+        assert result is None
+        assert not calls_log.exists()
+        stryker.assert_not_called()
+
+    def test_rejects_the_baseline_when_discovery_returns_after_the_deadline(self, tmp_path, monkeypatch):
+        clock = SimpleNamespace(now=0.0)
+        monkeypatch.setattr(mutation, "time", SimpleNamespace(monotonic=lambda: clock.now))
+        stryker = Mock()
+
+        def list_tests(tree, path):
+            clock.now = 11.0
+            return [str(tree / "src/price.test.js")]
+
+        with pytest.raises(BaselineDeadlineExceeded, match="Related test discovery"):
+            estimate_javascript_file(
+                tmp_path, "src/price.js", [(2, 3)], 10.0, tools=StrykerTools(list_tests=list_tests, run=stryker),
+            )
+
+        stryker.assert_not_called()
+
     @pytest.mark.parametrize("operation", [estimate_javascript_file, run_stryker_batch])
     def test_propagates_discovery_failures_other_than_deadline_expiry(self, discovery_workspace, operation):
         tree, path, _, runner, _ = discovery_workspace
@@ -892,9 +930,7 @@ STRYKER_STDOUT = (
 
 def ask_for_failed_run(stdout, stderr):
     """The ask raised by a Stryker run that exits 1."""
-    failed = lambda *a, **k: type(
-        "R", (), {"killed": False, "returncode": 1, "stdout": stdout, "stderr": stderr},
-    )()
+    failed = Mock(return_value=DeadlineResult(killed=False, returncode=1, stdout=stdout, stderr=stderr))
     tools = StrykerTools(list_tests=lambda tree, path: ["/t.test.js"], run=failed)
     result = measure_javascript_mutation(
         Path("/tree"), {"a.js": [(3, 4)]}, time.monotonic() + 60,
@@ -1292,6 +1328,40 @@ def estimate_in_workspace(tmp_path):
 
 
 class TestStrykerEstimate:
+    def test_estimates_zero_mutants_and_test_time_when_no_tests_reach_the_file(self, tmp_path):
+        stryker = Mock()
+
+        estimate = estimate_javascript_file(
+            tmp_path, "src/orphan.js", [(2, 3)], time.monotonic() + 60,
+            tools=StrykerTools(list_tests=lambda tree, path: [], run=stryker),
+        )
+
+        assert estimate == MutationEstimate(
+            test_seconds=0.0, mutants=0, mutant_source="no related test", test_time_source=TEST_TIME_SOURCE,
+        )
+        stryker.assert_not_called()
+
+    def test_rejects_the_baseline_without_launching_stryker_when_the_deadline_expires_before_launch(
+        self, tmp_path, monkeypatch,
+    ):
+        clock = SimpleNamespace(now=0.0)
+        monkeypatch.setattr(mutation, "time", SimpleNamespace(monotonic=lambda: clock.now))
+        stryker = Mock()
+
+        def before_dry_run():
+            clock.now = 10.0
+            return clock.now
+
+        with pytest.raises(BaselineDeadlineExceeded, match="Stryker dry run"):
+            estimate_javascript_file(
+                tmp_path, "src/price.js", [(2, 3)], 10.0,
+                tools=StrykerTools(
+                    list_tests=lambda tree, path: [str(tree / "src/price.test.js")], run=stryker, clock=before_dry_run,
+                ),
+            )
+
+        stryker.assert_not_called()
+
     def test_runs_stryker_as_a_dry_run_that_mutates_only_the_changed_lines(self, estimate_in_workspace):
         fake, _ = estimate_in_workspace(INSTRUMENTED_LOG)
 
