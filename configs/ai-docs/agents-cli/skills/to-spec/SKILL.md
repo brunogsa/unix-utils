@@ -117,11 +117,11 @@ Why one pass, then ask: a second reorganize only trims content the user agreed o
 
 Then dispatch `agent(subAgent=spec-reviewer, effort=high, title=Fresh-eyes review of spec)` in the background, pointed at the spec file alone, with four jobs:
 
-- **Always - "How would this break?"**: every boundary and failure-category row instantiated or opted out, and every criterion carrying a surfaced failure mode.
+- **Always - "How would this break?"**: challenge omissions and any unjustified `None` against the boundary and failure-category checklists. Check Happy Path, Failure Scenarios and Corner Cases in template order, with coverage of every listed failure and edge case or an explicit N/A reason.
 
 - **Always - SMART Goals**: every Goal worded specific, measurable, achievable, relevant and time-bound, which the limits gate leaves unchecked.
 
-- **Always - EARS titles**: every `### UTAC-n:` title an EARS sentence per [EARS titles](../spec-standards/SKILL.md): fitting pattern, concrete system, whole-body summary.
+- **Always - EARS titles**: every `#### UTAC-n:` title an EARS sentence per [EARS titles](../spec-standards/SKILL.md): fitting pattern, concrete system, whole-body summary.
 
 - **Only when `qualitative_pass` is true**, read back from `<scratchpad>/sdd_<session_id>.json`: placeholders, contradictions, ambiguity, completeness, human-reviewable. Exclude PR-size, plan-contradiction and Scope.
 

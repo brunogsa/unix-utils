@@ -73,8 +73,11 @@ For a trivial or no-flow change, write only `N/A - <reason>`.
 <!-- A UTAC copied from the spec keeps its title and scenario verbatim and gains the Automated tests tree. `proof-standards` holds the proof catalog. -->
 
 Every entry holds a visible title and three separate, closed blocks in the order shown.
+Keep copied UTACs in their spec groups. Replace an empty group's body with the single line `None`. At least one group must contain criteria.
 
-### DTAC-1: When <trigger>, the system shall <response>
+### Happy Path
+
+#### DTAC-1: When <trigger>, the system shall <response>
 <details>
 <summary>Scenario in Gherkin</summary>
 
@@ -97,6 +100,72 @@ Every entry holds a visible title and three separate, closed blocks in the order
 
 - Request and response logs showing the API returned the requested record.
   - **Planned Evidence Score** - 6/7. Call the API in staging and check the saved record.
+  - **Required Score for category 'Backend & integrations'** - 6/7.
+
+</details>
+
+### Failure Scenarios
+
+- **F1:** <failure>
+
+#### DTAC-2: If <failure>, then the system shall <response>
+**Covers:** F1
+
+<details>
+<summary>Scenario in Gherkin</summary>
+
+- **Given**
+- **When**
+- **Then**
+
+</details>
+
+<details>
+<summary>Automated tests</summary>
+
+- `path/to/file.test`
+  - `it("rejects invalid input without saving"); // T2`
+
+</details>
+
+<details>
+<summary>Proofs</summary>
+
+- Error response and database query showing no saved record.
+  - **Planned Evidence Score** - 6/7. Send invalid input to the staging API and read back the database.
+  - **Required Score for category 'Backend & integrations'** - 6/7.
+
+</details>
+
+### Corner Cases
+
+- **E1:** <edge input or state>
+
+#### DTAC-3: When <edge input or state>, the system shall <response>
+**Covers:** E1
+
+<details>
+<summary>Scenario in Gherkin</summary>
+
+- **Given**
+- **When**
+- **Then**
+
+</details>
+
+<details>
+<summary>Automated tests</summary>
+
+- `path/to/file.test`
+  - `it("returns an empty result for an empty batch"); // T3`
+
+</details>
+
+<details>
+<summary>Proofs</summary>
+
+- Response body showing an empty result for an empty batch.
+  - **Planned Evidence Score** - 6/7. Call the staging API with an empty batch.
   - **Required Score for category 'Backend & integrations'** - 6/7.
 
 </details>

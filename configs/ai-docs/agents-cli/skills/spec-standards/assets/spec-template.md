@@ -62,9 +62,11 @@ Lead with a Mermaid diagram from the user's perspective, or `N/A - <reason>` for
 <!-- Limit: at most 64 UTACs. Every entry holds a visible title and separate, closed Scenario in Gherkin and Proofs blocks.
 Give each artifact its planned method and both scores. `proof-standards` holds the proof catalog. -->
 
-#### Happy path
+Replace an empty group's body with the single line `None`. At least one group must contain criteria.
 
-### UTAC-1: When <trigger>, the system shall <response>
+### Happy Path
+
+#### UTAC-1: When <trigger>, the system shall <response>
 <details>
 <summary>Scenario in Gherkin</summary>
 
@@ -83,39 +85,11 @@ Give each artifact its planned method and both scores. `proof-standards` holds t
 
 </details>
 
-#### Corner cases
+### Failure Scenarios
 
-**Edge inputs and states**
+- **F1:** <failure>
 
-- **E1:**
-
-### UTAC-2: When <edge input or state>, the system shall <response>
-**Covers:** E1
-<details>
-<summary>Scenario in Gherkin</summary>
-
-- **Given**
-- **When**
-- **Then**
-
-</details>
-
-<details>
-<summary>Proofs</summary>
-
-- The response body showing an empty result for an empty batch.
-  - **Planned Evidence Score** - 6/7. Call the staging API with an empty batch.
-  - **Required Score for category 'Backend & integrations'** - 6/7.
-
-</details>
-
-#### Failure modes
-
-**What can go wrong in the happy path**
-
-- **F1:**
-
-### UTAC-3: If <failure>, then the system shall <response>
+#### UTAC-2: If <failure>, then the system shall <response>
 **Covers:** F1
 <details>
 <summary>Scenario in Gherkin</summary>
@@ -131,6 +105,30 @@ Give each artifact its planned method and both scores. `proof-standards` holds t
 
 - The error response and database query showing a failed request saved nothing.
   - **Planned Evidence Score** - 6/7. Send invalid input to the staging API and read back the database.
+  - **Required Score for category 'Backend & integrations'** - 6/7.
+
+</details>
+
+### Corner Cases
+
+- **E1:** <edge input or state>
+
+#### UTAC-3: When <edge input or state>, the system shall <response>
+**Covers:** E1
+<details>
+<summary>Scenario in Gherkin</summary>
+
+- **Given**
+- **When**
+- **Then**
+
+</details>
+
+<details>
+<summary>Proofs</summary>
+
+- The response body showing an empty result for an empty batch.
+  - **Planned Evidence Score** - 6/7. Call the staging API with an empty batch.
   - **Required Score for category 'Backend & integrations'** - 6/7.
 
 </details>

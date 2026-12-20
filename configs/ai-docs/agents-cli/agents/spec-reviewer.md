@@ -66,7 +66,9 @@ Keep a follow-up turn for what a batch's own output revealed - a file a grep hit
 
    Apply [glossary standards](../skills/doc-sections-standards/SKILL.md#glossary). Challenge avoidable technical terms and abstractions, and judge whether plain wording or an explanation at first use suffices. Check that essential definitions and any necessary Extended Glossary let a reader without project context understand the diagrams, decisions and acceptance criteria.
 
-   Judge whether each `### UTAC-n:` title is an EARS sentence per [EARS titles](../skills/spec-standards/references/spec-acceptance-criteria.md#ears-titles): the pattern fits the criterion, the system named is the concrete unit under test, and the title summarizes the whole Given/When/Then body including its outcome. The shape gate only proves the word "shall" is present.
+   Challenge missing happy paths, failures and edge cases, including any unjustified `None` in the three criterion groups. Judge the reasons for each N/A and whether each Covers reference actually addresses the listed failure or edge case.
+
+   Judge whether each `#### UTAC-n:` title is an EARS sentence per [EARS titles](../skills/spec-standards/references/spec-acceptance-criteria.md#ears-titles): the pattern fits the criterion, the system named is the concrete unit under test, and the title summarizes the whole Given/When/Then body including its outcome. The shape gate only proves the word "shall" is present.
 
    Don't drift into an unrelated critique they didn't request.
 

@@ -71,7 +71,7 @@ With no recorded proof list, propose items yourself and ask the user to confirm 
 
 Pass the confirmed result to `plan-writer` in step 4, to land each agreed proof as a leaf in its criterion's Proofs tree and the prod-check answer in the Executive Summary's `Prod check after deploy: yes|no` line.
 
-Then interview the user on how each Testable Acceptance Criterion (TAC, a `### UTAC-n` entry in the spec) will be verified. Skip this when no spec exists.
+Then interview the user on how each Testable Acceptance Criterion (TAC, a `#### UTAC-n` entry in the spec) will be verified. Skip this when no spec exists.
 
 - Ask with the ask-me tool, one bundled round per up to 4 TACs.
 
@@ -114,7 +114,7 @@ Offer nothing, not `plan-to-issue-tracker` and not a retry, and never present th
 
 Check the file on disk, never the agent's "done" message alone.
 
-Then check the written plan: every machine-facing section body sits inside a collapsed `<details>` block with its `##` heading outside it, fixing each miss through `plan-editor`.
+Then check the written plan against the template: Happy Path, Failure Scenarios and Corner Cases each appear once in order. Challenge unjustified `None` and uncovered listed failures or edge cases. Check that every machine-facing section body sits inside a collapsed `<details>` block with its `##` heading outside it, fixing each miss through `plan-editor`.
 
 ### 4. Interview the user on every open question
 
