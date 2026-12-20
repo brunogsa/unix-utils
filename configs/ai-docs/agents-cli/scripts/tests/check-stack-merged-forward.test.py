@@ -20,6 +20,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).resolve().parent.parent / "check-stack-merged-forward.py"
 
 # Isolated identity and no global/system config, so a fixture
@@ -88,28 +90,36 @@ def _add_change(repo, message):
     _git(repo, "commit", "-q", "--allow-empty", "-m", message)
 
 
-def _clone_of_published_seed(tmp_path, build_seed):
-    """Clone of an origin holding every branch build_seed made
+def _publish_seed(tmp_path, build_seed):
+    """Origin holding every branch build_seed made
     in a seed repo whose main already has one change."""
     origin = tmp_path / "origin.git"
     seed = tmp_path / "seed"
-    clone = tmp_path / "clone"
     subprocess.run(
-        ["git", "init", "-q", "--bare", "--initial-branch=main", str(origin)],
+        ["git", "init", "-q", "--template=", "--bare", "--initial-branch=main", str(origin)],
         check=True, capture_output=True, env=GIT_ENV,
     )
     subprocess.run(
-        ["git", "init", "-q", "--initial-branch=main", str(seed)],
+        ["git", "init", "-q", "--template=", "--initial-branch=main", str(seed)],
         check=True, capture_output=True, env=GIT_ENV,
     )
     _add_change(seed, "base")
     build_seed(seed)
     _git(seed, "push", "-q", str(origin), "--all")
+    return origin
+
+
+def _clone_origin(tmp_path, origin):
+    clone = tmp_path / "clone"
     subprocess.run(
-        ["git", "clone", "-q", str(origin), str(clone)],
+        ["git", "clone", "-q", "--template=", str(origin), str(clone)],
         check=True, capture_output=True, env=GIT_ENV,
     )
     return clone
+
+
+def _clone_of_published_seed(tmp_path, build_seed):
+    return _clone_origin(tmp_path, _publish_seed(tmp_path, build_seed))
 
 
 def _branch_the_three_level_cart_stack(seed):
@@ -121,8 +131,9 @@ def _branch_the_three_level_cart_stack(seed):
     _add_change(seed, "add the cart checkout")
 
 
-def _clone_of_stack_missing_two_middle_changes(tmp_path):
-    """Clone of an origin where pr1 is merged into pr2, but pr2
+@pytest.fixture(scope="module")
+def origin_missing_two_middle_changes(tmp_path_factory):
+    """Origin where pr1 is merged into pr2, but pr2
     gained two changes after pr3 branched off it."""
 
     def build(seed):
@@ -131,7 +142,12 @@ def _clone_of_stack_missing_two_middle_changes(tmp_path):
         _add_change(seed, "fix the discount rounding from review")
         _add_change(seed, "rename the discount field from review")
 
-    return _clone_of_published_seed(tmp_path, build)
+    return _publish_seed(tmp_path_factory.mktemp("missing-two-middle-changes"), build)
+
+
+@pytest.fixture
+def clone_missing_two_middle_changes(tmp_path, origin_missing_two_middle_changes):
+    return _clone_origin(tmp_path, origin_missing_two_middle_changes)
 
 
 def _clone_of_stack_missing_one_root_change(tmp_path):
@@ -146,8 +162,14 @@ def _clone_of_stack_missing_one_root_change(tmp_path):
     return _clone_of_published_seed(tmp_path, build)
 
 
-def _clone_of_fully_merged_stack(tmp_path):
-    return _clone_of_published_seed(tmp_path, _branch_the_three_level_cart_stack)
+@pytest.fixture(scope="module")
+def fully_merged_origin(tmp_path_factory):
+    return _publish_seed(tmp_path_factory.mktemp("fully-merged-stack"), _branch_the_three_level_cart_stack)
+
+
+@pytest.fixture
+def fully_merged_clone(tmp_path, fully_merged_origin):
+    return _clone_origin(tmp_path, fully_merged_origin)
 
 
 def _fake_gh_bin(tmp_path, gh_fails=False, stack=STACK):
@@ -173,8 +195,8 @@ def _run(cwd, bin_dir, *args):
     )
 
 
-def test_unmerged_pair_in_a_two_level_stack_fails_with_its_missing_commit_count(tmp_path):
-    clone = _clone_of_stack_missing_two_middle_changes(tmp_path)
+def test_unmerged_pair_in_a_two_level_stack_fails_with_its_missing_commit_count(tmp_path, clone_missing_two_middle_changes):
+    clone = clone_missing_two_middle_changes
     bin_dir = _fake_gh_bin(tmp_path)
 
     result = _run(clone, bin_dir, str(ROOT_PR), "--repo", "acme/shop")
@@ -186,8 +208,8 @@ def test_unmerged_pair_in_a_two_level_stack_fails_with_its_missing_commit_count(
     ]
 
 
-def test_every_pair_merged_passes(tmp_path):
-    clone = _clone_of_fully_merged_stack(tmp_path)
+def test_every_pair_merged_passes(tmp_path, fully_merged_clone):
+    clone = fully_merged_clone
     bin_dir = _fake_gh_bin(tmp_path)
 
     result = _run(clone, bin_dir, str(ROOT_PR))
@@ -199,8 +221,8 @@ def test_every_pair_merged_passes(tmp_path):
     ]
 
 
-def test_pr_with_no_open_child_prs_passes_and_says_so(tmp_path):
-    clone = _clone_of_stack_missing_two_middle_changes(tmp_path)
+def test_pr_with_no_open_child_prs_passes_and_says_so(tmp_path, clone_missing_two_middle_changes):
+    clone = clone_missing_two_middle_changes
     bin_dir = _fake_gh_bin(tmp_path)
 
     result = _run(clone, bin_dir, "43")
@@ -224,8 +246,8 @@ def test_merge_order_lists_every_child_below_an_unmerged_parent_top_of_stack_fir
     ]
 
 
-def test_merge_order_leaves_out_a_merged_pair_above_the_first_unmerged_one(tmp_path):
-    clone = _clone_of_stack_missing_two_middle_changes(tmp_path)
+def test_merge_order_leaves_out_a_merged_pair_above_the_first_unmerged_one(tmp_path, clone_missing_two_middle_changes):
+    clone = clone_missing_two_middle_changes
     bin_dir = _fake_gh_bin(tmp_path)
 
     result = _run(clone, bin_dir, str(ROOT_PR), "--json")
@@ -236,8 +258,8 @@ def test_merge_order_leaves_out_a_merged_pair_above_the_first_unmerged_one(tmp_p
     ]
 
 
-def test_json_report_carries_every_pair_with_its_merge_status(tmp_path):
-    clone = _clone_of_stack_missing_two_middle_changes(tmp_path)
+def test_json_report_carries_every_pair_with_its_merge_status(tmp_path, clone_missing_two_middle_changes):
+    clone = clone_missing_two_middle_changes
     bin_dir = _fake_gh_bin(tmp_path)
 
     result = _run(clone, bin_dir, str(ROOT_PR), "--json")
@@ -248,8 +270,8 @@ def test_json_report_carries_every_pair_with_its_merge_status(tmp_path):
     ]
 
 
-def test_fully_merged_stack_has_an_empty_merge_order_and_passes(tmp_path):
-    clone = _clone_of_fully_merged_stack(tmp_path)
+def test_fully_merged_stack_has_an_empty_merge_order_and_passes(tmp_path, fully_merged_clone):
+    clone = fully_merged_clone
     bin_dir = _fake_gh_bin(tmp_path)
 
     result = _run(clone, bin_dir, str(ROOT_PR), "--json")
@@ -258,8 +280,8 @@ def test_fully_merged_stack_has_an_empty_merge_order_and_passes(tmp_path):
     assert json.loads(result.stdout)["merge_order"] == []
 
 
-def test_github_lookup_failure_never_reads_as_merged(tmp_path):
-    clone = _clone_of_stack_missing_two_middle_changes(tmp_path)
+def test_github_lookup_failure_never_reads_as_merged(tmp_path, clone_missing_two_middle_changes):
+    clone = clone_missing_two_middle_changes
     bin_dir = _fake_gh_bin(tmp_path, gh_fails=True)
 
     result = _run(clone, bin_dir, str(ROOT_PR), "--repo", "acme/shop")
@@ -269,10 +291,10 @@ def test_github_lookup_failure_never_reads_as_merged(tmp_path):
     assert "502" in result.stderr
 
 
-def test_child_branch_missing_from_origin_fails_as_a_git_error_never_as_merged(tmp_path):
+def test_child_branch_missing_from_origin_fails_as_a_git_error_never_as_merged(tmp_path, clone_missing_two_middle_changes):
     # The child PR's branch was deleted on origin, so the fetch
     # of it fails before any ancestry check can run.
-    clone = _clone_of_stack_missing_two_middle_changes(tmp_path)
+    clone = clone_missing_two_middle_changes
     stack = {
         "heads": {str(ROOT_PR): ROOT_HEAD},
         "children": {ROOT_HEAD: [{"number": 44, "headRefName": "feat/cart/deleted"}]},

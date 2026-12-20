@@ -15,6 +15,7 @@ import fcntl
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -59,15 +60,22 @@ def git(repo, *args):
     return result.stdout.strip()
 
 
-@pytest.fixture
-def repo(tmp_path):
+@pytest.fixture(scope="module")
+def repo_template(tmp_path_factory):
     """A git repo on branch fix-retry with one commit."""
-    repo_dir = tmp_path / "work-repo"
+    repo_dir = tmp_path_factory.mktemp("learning-repo-template") / "work-repo"
     repo_dir.mkdir()
-    git(repo_dir, "init", "-q", "-b", "fix-retry")
+    git(repo_dir, "init", "-q", "--template=", "-b", "fix-retry")
     (repo_dir / "retry.py").write_text("attempts = 3\n")
     git(repo_dir, "add", "retry.py")
-    git(repo_dir, "commit", "-q", "-m", "add retry")
+    git(repo_dir, "-c", "maintenance.auto=false", "commit", "-q", "-m", "add retry")
+    return repo_dir
+
+
+@pytest.fixture
+def repo(tmp_path, repo_template):
+    repo_dir = tmp_path / "work-repo"
+    shutil.copytree(repo_template, repo_dir)
     return repo_dir
 
 

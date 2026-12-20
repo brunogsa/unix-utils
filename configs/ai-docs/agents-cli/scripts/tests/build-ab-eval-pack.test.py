@@ -56,10 +56,10 @@ def repo_template(tmp_path_factory):
     environment = ab_eval_test_support.private_git_environment(template_root)
     path = template_root / "repo"
     path.mkdir()
-    run_git(path, environment, "init", "-q", "-b", "main")
+    run_git(path, environment, "init", "-q", "--template=", "-b", "main")
     (path / "README.md").write_text("widget service\n")
     run_git(path, environment, "add", "-A")
-    run_git(path, environment, "commit", "-q", "-m", "base")
+    run_git(path, environment, "-c", "maintenance.auto=false", "commit", "-q", "-m", "base")
     write_files_on_branch(path, environment, TOP_DOWN_BRANCH, {
         "src/export.py": "def export_widgets(rows):\n    return 'top-down stream'\n",
         "tests/e2e/test_export_e2e.py": "def test_streams_the_file():\n    assert True\n",
