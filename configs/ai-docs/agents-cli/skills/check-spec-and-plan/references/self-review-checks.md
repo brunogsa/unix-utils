@@ -81,7 +81,7 @@ Use `scripts/check-sections.py <doc> <template>` instead of a visual check. It l
 
 The runner calls `get-authoring-template.py` for each canonical template. Extra sections and `N/A - <reason>` bodies pass.
 
-For plans, `## AS-IS` and TO-BE's `### Architecture` and `### General Flow` must open with a visible Mermaid diagram or contain only `N/A - <reason>`. The intervening `### Interfaces & Boundaries` has an optional diagram. Apply plan-standards' section limits and Technical Decisions rules.
+For plans, `## AS-IS`, `### Architecture` and `### General Flow` open with visible Mermaid or contain only `N/A - <reason>`. Diagram optional for `### Interfaces & Boundaries`. Follow plan-standards' limits and Technical Decisions rules.
 
 For specs, `## Context Diagram` must open with a visible Mermaid diagram or contain only `N/A - <reason>`.
 
