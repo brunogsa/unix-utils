@@ -1,13 +1,18 @@
 import io
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from contextlib import redirect_stderr, redirect_stdout
+from functools import lru_cache
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+
+from document_checker_support import empty_repo_template
 
 
 SCRIPT = os.environ.get("CHECK_COMMENT_FORMAT_SCRIPT") or str(
@@ -48,6 +53,22 @@ def commit_all(repo):
         repo, "-c", "user.email=test@example.com", "-c", "user.name=test",
         "-c", "maintenance.auto=false", "commit", "-q", "-m", "base",
     )
+
+
+def initialize_repo(repo):
+    git(repo, "init", "-q", "--template=", ".")
+
+
+@lru_cache(maxsize=None)
+def committed_repo_template(root, file, before):
+    directory = Path(tempfile.mkdtemp(prefix="committed-comment-repo-", dir=root))
+    repo = directory / "repo"
+    shutil.copytree(empty_repo_template(root, initialize_repo), repo, symlinks=True)
+    target = repo / file
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(before.encode())
+    commit_all(repo)
+    return repo
 
 
 def comment_words(file):
@@ -132,14 +153,17 @@ class CommentChecker:
 
     def new_repo(self, name):
         repo = self.directory / name
-        repo.mkdir()
-        git(repo, "init", "-q", "--template=", ".")
+        shutil.copytree(
+            empty_repo_template(self.directory.parent, initialize_repo), repo, symlinks=True
+        )
         return repo
 
     def committed(self, name, file, before, after=None):
-        repo = self.new_repo(name)
-        target = self.put(Path(name) / file, before)
-        commit_all(repo)
+        repo = self.directory / name
+        shutil.copytree(
+            committed_repo_template(self.directory.parent, file, before), repo, symlinks=True
+        )
+        target = repo / file
         if after is not None:
             target.write_bytes(after.encode())
         return SimpleNamespace(repo=repo, file=target)

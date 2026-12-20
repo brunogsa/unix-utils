@@ -1,8 +1,17 @@
 import importlib.util
 import io
 import subprocess
+import tempfile
 from contextlib import redirect_stderr, redirect_stdout
+from functools import lru_cache
 from pathlib import Path
+
+
+@lru_cache(maxsize=None)
+def empty_repo_template(root, initialize):
+    repo = Path(tempfile.mkdtemp(prefix="empty-git-repo-", dir=root))
+    initialize(repo)
+    return repo
 
 
 def commit_base(repo, *options):

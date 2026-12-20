@@ -12,12 +12,15 @@ new checker is held to the contract the moment it lands.
 """
 
 import os
+import shutil
 import subprocess
 import sys
 from functools import lru_cache
 from pathlib import Path
 
 import pytest
+
+from document_checker_support import empty_repo_template
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 
@@ -265,13 +268,16 @@ CHANGED_ONLY_MODES = [
 ]
 
 
+def initialize_repo(repo):
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+
+
 # The earlier file sits in a fresh repo, untracked, so every
 # line of it is in scope; the later file sits outside any work
 # tree, so its changed lines cannot be determined.
 def write_scoped_then_unscopable_fixtures(tmp_path):
     repo = tmp_path / "repo"
-    repo.mkdir()
-    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    shutil.copytree(empty_repo_template(tmp_path.parent, initialize_repo), repo, symlinks=True)
     outside = tmp_path / "outside"
     outside.mkdir()
     env = {**C_LOCALE_ENV, "GIT_CEILING_DIRECTORIES": str(tmp_path)}
