@@ -5,7 +5,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_support import (
-    commit_all, head_of, load_measure_script, make_repo, measure_report, run_measure,
+    load_measure_script, make_changed_repo, make_repo, measure_report, run_measure,
 )
 from quality_metrics_duplication_support import (
     COSTING, DECLARATION, PRICING, measure_uncommitted_changes,
@@ -69,10 +69,9 @@ def range_with_pricing_edited_after_its_commit(tmp_path, later_pricing):
     """A repo whose last commit adds the pricing module, then
     rewrites it uncommitted; returns the repo, the base commit
     and the declaration path."""
-    repo = make_repo(tmp_path, {"src/pricing.py": "x = 1\n"})
-    base = head_of(repo)
-    (repo / "src/pricing.py").write_text(PRICING)
-    commit_all(repo, "add pricing")
+    repo, base = make_changed_repo(
+        tmp_path, {"src/pricing.py": "x = 1\n"}, {"src/pricing.py": PRICING}, "add pricing",
+    )
     (repo / "src/pricing.py").write_text(later_pricing)
     declaration_path = tmp_path / "quality-metrics.yaml"
     declaration_path.write_text(DECLARATION)

@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from quality_metrics_support import SCRIPTS_DIR, commit_all, head_of, make_repo, run_measure
+from quality_metrics_support import SCRIPTS_DIR, commit_all, head_of, make_changed_repo, make_repo, run_measure
 
 sys.path.insert(0, str(SCRIPTS_DIR))
 from quality_metrics.collection import CoverageRun
@@ -64,12 +64,11 @@ def test_source_only_import_maps_workspace_relative_coverage(tmp_path):
 
 @pytest.mark.parametrize(('hits', 'expected', 'exit_code'), [(0, 0, 1), (1, 100, 0), (None, None, 1)])
 def test_source_only_reports_coverage_for_changed_code_but_not_link_text(tmp_path, hits, expected, exit_code):
-    repo = make_repo(tmp_path, {'cart.py': 'def total(items):\n    amount = sum(items)\n    return 0\n'})
-    base = head_of(repo)
-    cart = repo / 'cart.py'
-    cart.write_text(cart.read_text().replace('return 0', 'return amount'))
-    (repo / 'alias.py').symlink_to('cart.py')
-    commit_all(repo, 'change returned value and add alias')
+    source = 'def total(items):\n    amount = sum(items)\n    return 0\n'
+    repo, base = make_changed_repo(
+        tmp_path, {'cart.py': source}, {'cart.py': source.replace('return 0', 'return amount')},
+        'change returned value and add alias', links=(('alias.py', 'cart.py'),),
+    )
     head = head_of(repo)
     declaration = tmp_path / 'declaration.yaml'
     declaration.write_text(
@@ -121,9 +120,10 @@ def python_declaration(tmp_path, metrics):
 @pytest.mark.parametrize('pinned', [False, True])
 @pytest.mark.parametrize('metrics', [('size', 'coverage'), ('coverage', 'size')])
 def test_symlink_coverage_does_not_drop_other_measurements(tmp_path, monkeypatch, pinned, metrics):
-    repo = make_repo(tmp_path, {'cart.py': 'amount = 1\n'})
-    (repo / 'alias.py').symlink_to('cart.py')
-    commit_all(repo, 'add symbolic link')
+    repo, _ = make_changed_repo(
+        tmp_path, {'cart.py': 'amount = 1\n'}, {}, 'add symbolic link',
+        links=(('alias.py', 'cart.py'),),
+    )
     monkeypatch.chdir(repo)
     setup = MeasureSetup(
         python_declaration(tmp_path, metrics), 'batch-end', CoverageRun(repo), None,

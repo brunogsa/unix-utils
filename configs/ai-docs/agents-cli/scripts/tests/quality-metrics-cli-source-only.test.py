@@ -28,6 +28,7 @@ from quality_metrics_support import (
     commit_all,
     head_of,
     install_stub_tool,
+    make_changed_repo,
     make_repo,
     run_measure,
     stubbed_env,
@@ -134,13 +135,11 @@ def test_should_flag_a_domain_to_infra_import_against_the_layer_map_passed_with_
 def touch_the_order_module(tmp_path):
     """A JS repo whose branch edits one order module that sits
     in no import cycle; returns the repo and its base."""
-    repo = make_repo(tmp_path, {
-        "domain/order.js": DOMAIN_ORDER_WITHOUT_DB, "infra/db.js": INFRA_DB,
-    })
-    base = head_of(repo)
-    (repo / "domain/order.js").write_text(DOMAIN_ORDER_WITHOUT_DB + "\nmodule.exports.RETRY_LIMIT = 3;\n")
-    commit_all(repo, "add a retry limit to the order")
-    return repo, base
+    return make_changed_repo(
+        tmp_path, {"domain/order.js": DOMAIN_ORDER_WITHOUT_DB, "infra/db.js": INFRA_DB},
+        {"domain/order.js": DOMAIN_ORDER_WITHOUT_DB + "\nmodule.exports.RETRY_LIMIT = 3;\n"},
+        "add a retry limit to the order",
+    )
 
 
 def test_should_list_dependency_direction_as_measured_clean_for_a_changed_file_in_no_cycle_without_a_layer_map(
