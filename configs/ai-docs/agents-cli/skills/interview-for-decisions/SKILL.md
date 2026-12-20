@@ -27,7 +27,9 @@ Why: a question asked before its prerequisite is settled gets answered against a
 
 ## Group independent numbered questions
 
-Before opening the question picker, explain the current implementation, its gap and why the gap matters in chat. Cite the relevant primary sources when professional practice informs the decision.
+Before opening the question picker, explain the current implementation's observable behavior, its gap and why the gap matters in plain language in chat. Define unfamiliar technical terms before asking the decision.
+
+Cite the relevant primary sources when professional practice informs the decision.
 
 Number each question. Group open decisions whose prerequisites are settled up to the ask-me tool's limit. Present genuine alternatives with the cost and benefit of each.
 
