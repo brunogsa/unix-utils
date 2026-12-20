@@ -19,6 +19,8 @@ import pytest
 SCRIPT = Path(__file__).resolve().parent.parent / "get-changed-lines.py"
 sys.path.insert(0, str(SCRIPT.parents[2] / "scripts" / "tests"))
 run_python_cli = importlib.import_module("python_cli").run_python_cli
+document_git = importlib.import_module("document_git_support")
+git, new_repo = document_git.git, document_git.new_repo
 
 EIGHT_LINES = "alpha\nbravo\ncharlie\ndelta\necho\nfoxtrot\ngolf\nhotel\n"
 
@@ -35,31 +37,6 @@ def run_cli(*args, cwd, edited_lines=None):
         capture_output=True,
         text=True,
     )
-
-
-def git(repo, *args):
-    """One git command in `repo`; stderr is dropped because a
-    merge fixture stops on a conflict by design."""
-    return subprocess.run(
-        [
-            "git", "-C", str(repo), "-c", "user.email=test@example.com", "-c", "user.name=test",
-            "-c", "maintenance.auto=false", *args,
-        ],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        check=False,
-    )
-
-
-def new_repo(tmp_path, name):
-    """An empty repo with a local identity, so the fixture
-    commit never depends on the machine's global git config.
-    resolve() matches the physical path git reports: on macOS
-    /var is a link to /private/var."""
-    repo = (tmp_path / name).resolve()
-    repo.mkdir()
-    git(repo, "init", "-q", "--template=", ".")
-    return repo
 
 
 def commit_file(repo, name, content):

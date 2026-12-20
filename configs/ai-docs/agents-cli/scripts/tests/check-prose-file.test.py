@@ -29,6 +29,8 @@ import pytest
 SCRIPT = Path(__file__).resolve().parent.parent / "check-prose-file.py"
 sys.path.insert(0, str(SCRIPT.parent / "tests"))
 run_python_cli = importlib.import_module("python_cli").run_python_cli
+document_git = importlib.import_module("document_git_support")
+git, new_repo = document_git.git, document_git.new_repo
 LAUNCHER = [sys.executable]
 
 DOC_FORMAT_DIR = "~/unix-utils/configs/ai-docs/agents-cli/tools/doc-format"
@@ -83,27 +85,6 @@ def run_prose(*args, cwd=None, env_set=None, env_drop=(), script=SCRIPT):
         capture_output=True,
         text=True,
     )
-
-
-def git(repo, *args):
-    return subprocess.run(
-        [
-            "git", "-C", str(repo), "-c", "user.email=test@example.com", "-c", "user.name=test",
-            "-c", "maintenance.auto=false", *args,
-        ],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        check=False,
-    )
-
-
-def new_repo(tmp_path, name="repo"):
-    """resolve() matches the physical path git reports: on macOS
-    /var links to /private/var."""
-    repo = (tmp_path / name).resolve()
-    repo.mkdir()
-    git(repo, "init", "--template=", "-q", ".")
-    return repo
 
 
 def commit_all(repo, *names):

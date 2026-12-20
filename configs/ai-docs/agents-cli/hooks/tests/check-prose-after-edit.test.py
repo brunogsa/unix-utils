@@ -14,6 +14,7 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib
 import json
 import os
 import re
@@ -28,6 +29,9 @@ import pytest
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 SCRIPT = HOOKS_DIR / "check-prose-after-edit.py"
+sys.path.insert(0, str(HOOKS_DIR.parent / "scripts" / "tests"))
+document_git = importlib.import_module("document_git_support")
+git, new_repo = document_git.git, document_git.new_repo
 LAUNCHER = [sys.executable]
 SETTINGS = HOOKS_DIR.parent / "settings.json"
 EDIT_COMMAND = "python3 ~/.claude/hooks/check-prose-after-edit.py"
@@ -53,18 +57,6 @@ BASH_ADVICE = (
     "Fix these by re-issuing Write/Edit with the corrected text. Never bypass this hook"
     " by writing or editing the file through Bash (sed, heredoc, redirect, tee, scripts)."
 )
-
-
-def git(repo, *args):
-    return subprocess.run(
-        [
-            "git", "-C", str(repo), "-c", "user.email=test@example.com", "-c", "user.name=test",
-            "-c", "maintenance.auto=false", *args,
-        ],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        check=False,
-    )
 
 
 def write(path, content):
@@ -133,10 +125,7 @@ class Box:
 
     def repo(self, name=None):
         self.repos += 1
-        repo = (self.tmp_path / (name or f"repo{self.repos}")).resolve()
-        repo.mkdir()
-        git(repo, "init", "--template=", "-q", ".")
-        return repo
+        return new_repo(self.tmp_path, name or f"repo{self.repos}")
 
     def plain_dir(self):
         return Path(tempfile.mkdtemp(dir=self.home, prefix="dir")).resolve()

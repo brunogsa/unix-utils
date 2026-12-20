@@ -21,6 +21,8 @@ SCRIPT = Path(__file__).resolve().parent.parent / "check-density.py"
 PROGRAM = "check-density.py"
 sys.path.insert(0, str(SCRIPT.parents[2] / "scripts" / "tests"))
 run_python_cli = importlib.import_module("python_cli").run_python_cli
+document_git = importlib.import_module("document_git_support")
+git, new_repo = document_git.git, document_git.new_repo
 sys.path.insert(0, str(SCRIPT.parent / "tests"))
 commit_base = importlib.import_module("document_checker_support").commit_base
 
@@ -116,26 +118,6 @@ def flagged(result, rows):
     """The stdout of a one-file run with hits: a header, then
     one <line>:<chars>:<words> row per violation."""
     return "".join([f"== {fixture_of(result)}\n", *(f"{row}\n" for row in rows)])
-
-
-def new_repo(tmp_path, name):
-    """An empty repo with a local identity, so the fixture
-    commit never depends on the machine's global git config.
-    resolve() matches the physical path git reports: on macOS
-    /var links to /private/var."""
-    repo = (tmp_path / name).resolve()
-    repo.mkdir()
-    git(repo, "init", "-q", "--template=", ".")
-    return repo
-
-
-def git(repo, *args):
-    return subprocess.run(
-        ["git", "-C", str(repo), *args],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        check=False,
-    )
 
 
 def commit_all(repo, *names):
