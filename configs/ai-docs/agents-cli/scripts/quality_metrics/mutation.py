@@ -9,6 +9,7 @@ import json
 import math
 import os
 import re
+import subprocess
 import tempfile
 import time
 from dataclasses import dataclass
@@ -17,7 +18,7 @@ from pathlib import Path
 from typing import Callable, NamedTuple
 
 from quality_metrics.cannot_run import MUTATION_LIMIT, cannot_run_ask, cannot_run_record
-from quality_metrics.deadline import run_until
+from quality_metrics.deadline import DeadlineResult, run_until
 from quality_metrics.gate_inputs import config_names
 from quality_metrics.jest_specs import specs_by_stem
 from quality_metrics.mutation_budget import (
@@ -61,7 +62,7 @@ class BatchResult:
     survivors: list
 
 
-def related_tests(tree, path):
+def related_tests(tree, path, *, deadline=math.inf):
     """The test files exercising `path`, as real paths.
 
     - In a vitest workspace, the specs the repo's vitest relates
@@ -75,13 +76,24 @@ def related_tests(tree, path):
     env = jest_env(tree, run_dir)
     source = str(Path(tree) / path)
     if is_vitest_workspace(run_dir):
-        list_vitest_specs = partial(vitest_related_specs, repo=tree, cwd=run_dir, env=env, timeout=None)
+        list_vitest_specs = partial(vitest_related_specs, repo=tree, cwd=run_dir, env=env)
+        list_vitest_specs = partial(_discover_before_deadline, list_vitest_specs, deadline)
         vitest_specs = specs_exercising(source, specs_by_stem(run_dir, []), list_vitest_specs)
         return [os.path.realpath(spec) for spec in vitest_specs]
-    list_related_specs = partial(related_specs, flags=[], cwd=run_dir, env=env, timeout=None)
+    list_related_specs = partial(related_specs, flags=[], cwd=run_dir, env=env)
+    list_related_specs = partial(_discover_before_deadline, list_related_specs, deadline)
     specs = specs_exercising(source, specs_by_stem(run_dir, []), list_related_specs)
     run_specs = without_ignored_specs(specs, declared_ignore_patterns(run_dir), run_dir)
     return [os.path.realpath(spec) for spec in run_specs]
+
+
+def _discover_before_deadline(discover, deadline, sources):
+    if deadline == math.inf:
+        return discover(sources, timeout=None)
+    timeout = deadline - time.monotonic()
+    if timeout <= 0:
+        raise subprocess.TimeoutExpired("related test discovery", timeout)
+    return discover(sources, timeout=timeout)
 
 
 class StrykerTools(NamedTuple):
@@ -91,6 +103,22 @@ class StrykerTools(NamedTuple):
     list_tests: Callable = related_tests
     run: Callable = run_until
     clock: Callable = time.monotonic
+
+
+def _related_tests_before_deadline(tree, path, deadline, list_tests):
+    message = f"Related test discovery on {path} exceeded the mutation deadline"
+    if time.monotonic() >= deadline:
+        raise BaselineDeadlineExceeded(message)
+    try:
+        if list_tests is related_tests:
+            tests = list_tests(tree, path, deadline=deadline)
+        else:
+            tests = list_tests(tree, path)
+    except subprocess.TimeoutExpired as error:
+        raise BaselineDeadlineExceeded(message) from error
+    if time.monotonic() >= deadline:
+        raise BaselineDeadlineExceeded(message)
+    return tests
 
 
 def jest_runner_options(tests, config_file):
@@ -222,6 +250,8 @@ def _write_config_and_run_stryker(tree, path, config, deadline, run):
     run_dir = Path(tree) / runner_workspace_of(tree, path)
     config_path = Path(config["jsonReporter"]["fileName"]).parent / "stryker.config.json"
     config_path.write_text(json.dumps(config))
+    if time.monotonic() >= deadline:
+        return DeadlineResult(killed=True)
     return run([str(STRYKER), "run", str(config_path)], deadline, run_dir, jest_env(tree, run_dir))
 
 
@@ -233,7 +263,10 @@ def run_stryker_batch(tree, path, ranges, deadline, tools=StrykerTools()):
     """Mutate one file's changed ranges from its jest or vitest
     workspace; None when the deadline killed Stryker, a
     ToolError when it crashed."""
-    tests = tools.list_tests(tree, path)
+    try:
+        tests = _related_tests_before_deadline(tree, path, deadline, tools.list_tests)
+    except BaselineDeadlineExceeded:
+        return None
     if not tests:
         return _no_related_test_result(path, ranges)
     workspace = runner_workspace_of(tree, path)
@@ -268,7 +301,7 @@ def estimate_javascript_file(tree, path, ranges, deadline, tools=StrykerTools())
     Raises a ToolError when the dry run failed. A file with no
     related test runs no mutant, so its estimate is zero.
     """
-    tests = tools.list_tests(tree, path)
+    tests = _related_tests_before_deadline(tree, path, deadline, tools.list_tests)
     if not tests:
         return MutationEstimate(test_seconds=0.0, mutants=0, mutant_source=NO_RELATED_TEST, test_time_source=TEST_TIME_SOURCE)
     with tempfile.TemporaryDirectory() as work_dir:
