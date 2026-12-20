@@ -101,11 +101,12 @@ class TestWorkingTreeDifferingFromHeadRef:
         )
         monkeypatch.chdir(repo)
 
-        exit_code = load_measure_script().main([
-            "--diff", f"{base}...HEAD", "--declaration", str(declaration_path),
-        ])
+        for head_ref in ("main", "HEAD"):
+            exit_code = load_measure_script().main([
+                "--diff", f"{base}...{head_ref}", "--declaration", str(declaration_path),
+            ])
 
-        output = capsys.readouterr()
-        assert exit_code == 2
-        assert output.out == ""
-        assert "HEAD" in output.err
+            output = capsys.readouterr()
+            assert exit_code == 2
+            assert output.out == ""
+            assert f"differs from {head_ref};" in output.err
