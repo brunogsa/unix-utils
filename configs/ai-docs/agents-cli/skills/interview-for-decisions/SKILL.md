@@ -27,9 +27,11 @@ Why: a question asked before its prerequisite is settled gets answered against a
 
 ## Group independent numbered questions
 
-Number each question. Group open decisions whose prerequisites are settled up to the ask-me tool's limit, recommended answer first.
+Before opening the question picker, explain the current implementation, its gap and why the gap matters in chat. Cite the relevant primary sources when professional practice informs the decision.
 
-Give the reasoning for the recommendation in one line, so the user confirms or overrides instead of writing an essay.
+Number each question. Group open decisions whose prerequisites are settled up to the ask-me tool's limit. Present genuine alternatives with the cost and benefit of each.
+
+Put the recommended option first and explain why its trade-offs fit the objective. Follow AGENTS.md's question-tool rules and keep free-text answers available for options the user wishes to challenge or add.
 
 Fall back to free-text chat only when a question cannot be shaped into options.
 
