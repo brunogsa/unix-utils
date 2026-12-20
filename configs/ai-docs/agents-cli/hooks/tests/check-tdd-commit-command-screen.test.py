@@ -518,18 +518,23 @@ def payload_and_target_repos(tmp_path):
     return home, target
 
 
+@pytest.fixture(scope="module")
+def shared_status_repos(tmp_path_factory):
+    return payload_and_target_repos(tmp_path_factory.mktemp("status-repos"))
+
+
 class TestRelativeScriptAfterOneLiteralCd:
     def test_should_check_a_relative_script_after_a_cd_to_a_plain_absolute_path_as_that_absolute_script(
-        self, tmp_path
+        self, tmp_path, shared_status_repos
     ):
-        home, repo = payload_and_target_repos(tmp_path)
+        home, repo = shared_status_repos
 
         assert check_commit(tmp_path, command=f"cd {repo} && ./status.sh", cwd=str(home)) is None
 
     def test_should_check_a_relative_script_chained_to_the_leading_cd_even_when_a_semicolon_follows_it(
-        self, tmp_path
+        self, tmp_path, shared_status_repos
     ):
-        home, repo = payload_and_target_repos(tmp_path)
+        home, repo = shared_status_repos
         command = (
             f"cd {repo} && ./status.sh > /tmp/x.txt 2>&1; rc=$?; "
             'echo "exit: $rc" >> /tmp/x.txt; tail -5 /tmp/x.txt; exit $rc'
@@ -578,8 +583,10 @@ class TestRelativeScriptAfterOneLiteralCd:
             "pushd",
         ],
     )
-    def test_should_deny_a_relative_script_after_any_other_directory_change(self, tmp_path, command_for):
-        home, repo = payload_and_target_repos(tmp_path)
+    def test_should_deny_a_relative_script_after_any_other_directory_change(
+        self, tmp_path, command_for, shared_status_repos
+    ):
+        home, repo = shared_status_repos
 
         possible_commit_reason(tmp_path, command_for(repo), cwd=str(home))
 
@@ -630,8 +637,10 @@ CD_REWRITE = "use `cd X && ...` or an absolute script path"
 
 
 class TestDenyNamingTheCdScreen:
-    def test_should_name_the_cd_screen_and_its_rewrite_before_the_missing_red_entry(self, tmp_path):
-        home, repo = payload_and_target_repos(tmp_path)
+    def test_should_name_the_cd_screen_and_its_rewrite_before_the_missing_red_entry(
+        self, tmp_path, shared_status_repos
+    ):
+        home, repo = shared_status_repos
         EVIDENCE.write_text("", encoding="utf-8")
 
         reason = possible_commit_reason(tmp_path, f"cd {repo}; ./status.sh tests/test_x.py", cwd=str(home))
@@ -649,8 +658,10 @@ class TestDenyNamingTheCdScreen:
         [lambda repo: "./status.sh tests/test_x.py", lambda repo: f"cd {repo}; {repo}/status.sh tests/test_x.py"],
         ids=["no-cd", "absolute-script-after-semicolon-cd"],
     )
-    def test_should_let_a_committed_script_through_without_a_cd_or_by_its_absolute_path(self, tmp_path, command_for):
-        _, repo = payload_and_target_repos(tmp_path)
+    def test_should_let_a_committed_script_through_without_a_cd_or_by_its_absolute_path(
+        self, tmp_path, command_for, shared_status_repos
+    ):
+        _, repo = shared_status_repos
 
         assert check_commit(tmp_path, command=command_for(repo), cwd=str(repo)) is None
 
@@ -772,6 +783,11 @@ def prepare_status_repo(repo):
     commit_all(repo, "add status.sh")
 
 
+@pytest.fixture(scope="module")
+def shared_status_repo(tmp_path_factory):
+    return committed_status_script(tmp_path_factory.mktemp("status-repo"))
+
+
 class TestConfigPlantWithNoGitWord:
     @pytest.mark.parametrize(
         "command",
@@ -804,8 +820,10 @@ class TestConfigPlantWithNoGitWord:
             "between-quotes-hidden-in-backtick-comments",
         ],
     )
-    def test_should_deny_a_config_plant_before_a_trusted_script_that_runs_git(self, tmp_path, command):
-        possible_commit_reason(tmp_path, command, cwd=str(committed_status_script(tmp_path)))
+    def test_should_deny_a_config_plant_before_a_trusted_script_that_runs_git(
+        self, tmp_path, command, shared_status_repo
+    ):
+        possible_commit_reason(tmp_path, command, cwd=str(shared_status_repo))
 
     @pytest.mark.parametrize(
         "unscreenable_line",
@@ -825,10 +843,8 @@ class TestConfigPlantWithNoGitWord:
         ["cat .gitignore; ./status.sh", 'ls "$HOME/x"; ./status.sh'],
         ids=["gitignore", "home-read"],
     )
-    def test_should_let_a_trusted_script_through_beside_no_config_path(self, tmp_path, command):
-        repo = committed_status_script(tmp_path)
-
-        assert check_commit(tmp_path, command=command, cwd=str(repo)) is None
+    def test_should_let_a_trusted_script_through_beside_no_config_path(self, tmp_path, command, shared_status_repo):
+        assert check_commit(tmp_path, command=command, cwd=str(shared_status_repo)) is None
 
 
 ROLLOUT_DAY = ".codex/sessions/2026/11/28"
@@ -900,13 +916,13 @@ class TestBraceGroupThatSpellsNoGitPath:
             "for-loop-appending-to-the-config",
         ],
     )
-    def test_should_deny_a_config_plant_whose_brace_group_can_spell_git(self, tmp_path, command):
-        possible_commit_reason(tmp_path, command, cwd=str(committed_status_script(tmp_path)))
+    def test_should_deny_a_config_plant_whose_brace_group_can_spell_git(self, tmp_path, command, shared_status_repo):
+        possible_commit_reason(tmp_path, command, cwd=str(shared_status_repo))
 
-    def test_should_deny_a_word_whose_brace_groups_expand_past_the_variant_cap(self, tmp_path):
+    def test_should_deny_a_word_whose_brace_groups_expand_past_the_variant_cap(self, tmp_path, shared_status_repo):
         word = "{a,b}" * 7 + "/{model:x}"
 
-        possible_commit_reason(tmp_path, f"cp /tmp/e {word}; ./status.sh", cwd=str(committed_status_script(tmp_path)))
+        possible_commit_reason(tmp_path, f"cp /tmp/e {word}; ./status.sh", cwd=str(shared_status_repo))
 
 
 # xargs fills any word given to -I, -J or GNU's -i and --replace
@@ -931,8 +947,8 @@ class TestXargsReplaceStringWithNoBraces:
             "gnu-long-replace",
         ],
     )
-    def test_should_deny_a_config_plant_spelled_with_the_replace_string(self, tmp_path, command):
-        possible_commit_reason(tmp_path, command, cwd=str(committed_status_script(tmp_path)))
+    def test_should_deny_a_config_plant_spelled_with_the_replace_string(self, tmp_path, command, shared_status_repo):
+        possible_commit_reason(tmp_path, command, cwd=str(shared_status_repo))
 
     # Filling a replace string that holds a / joins the path
     # parts around it, so the word as written is screened too.
@@ -944,8 +960,10 @@ class TestXargsReplaceStringWithNoBraces:
         ],
         ids=["slash", "slash-inside-a-longer-string"],
     )
-    def test_should_deny_a_globbed_config_plant_that_the_replace_string_would_split(self, tmp_path, command):
-        possible_commit_reason(tmp_path, command, cwd=str(committed_status_script(tmp_path)))
+    def test_should_deny_a_globbed_config_plant_that_the_replace_string_would_split(
+        self, tmp_path, command, shared_status_repo
+    ):
+        possible_commit_reason(tmp_path, command, cwd=str(shared_status_repo))
 
     @pytest.mark.parametrize(
         "command",
@@ -1018,8 +1036,8 @@ class TestPlaceholderFillHoldingAPath:
         ],
         ids=["xargs-replace-string", "xargs-default-braces", "xargs-long-replace-default-braces", "find-exec-braces"],
     )
-    def test_should_deny_a_hook_plant_whose_fill_spells_the_hooks_dir(self, tmp_path, command):
-        possible_commit_reason(tmp_path, command, cwd=str(committed_status_script(tmp_path)))
+    def test_should_deny_a_hook_plant_whose_fill_spells_the_hooks_dir(self, tmp_path, command, shared_status_repo):
+        possible_commit_reason(tmp_path, command, cwd=str(shared_status_repo))
 
     def test_should_deny_a_read_whose_word_holds_a_fill_before_a_file_extension(self, tmp_path):
         possible_commit_reason(tmp_path, "ls *.jsonl | xargs -Ifoo head -1 foo.jsonl")
@@ -1056,14 +1074,13 @@ class TestEnvironmentWriteBeforeAnyProgram:
         ],
         ids=["prefix", "prefix-before-pytest", "export", "env", "declare-x", "allexport", "ifs"],
     )
-    def test_should_deny_a_call_that_writes_a_later_program_environment(self, tmp_path, command):
-        possible_commit_reason(tmp_path, command, cwd=str(committed_status_script(tmp_path)))
+    def test_should_deny_a_call_that_writes_a_later_program_environment(self, tmp_path, command, shared_status_repo):
+        possible_commit_reason(tmp_path, command, cwd=str(shared_status_repo))
 
-    def test_should_deny_a_plain_assignment_to_an_already_exported_name(self, tmp_path, monkeypatch):
+    def test_should_deny_a_plain_assignment_to_an_already_exported_name(self, tmp_path, monkeypatch, shared_status_repo):
         monkeypatch.setitem(GIT_ENV, "PERL5OPT", "-w")
-        repo = committed_status_script(tmp_path)
 
-        possible_commit_reason(tmp_path, "PERL5OPT=-Mplanted; ./status.sh", cwd=str(repo))
+        possible_commit_reason(tmp_path, "PERL5OPT=-Mplanted; ./status.sh", cwd=str(shared_status_repo))
 
     # zsh exports _, the previous command's last argument, and
     # rewrites it after every command, so a write to it never
@@ -1107,10 +1124,8 @@ class TestEnvironmentWriteBeforeAnyProgram:
         ],
         ids=["verification-exit-code", "unexported-assignment"],
     )
-    def test_should_let_a_call_through_whose_assignment_reaches_no_program(self, tmp_path, command):
-        repo = committed_status_script(tmp_path)
-
-        assert check_commit(tmp_path, command=command, cwd=str(repo)) is None
+    def test_should_let_a_call_through_whose_assignment_reaches_no_program(self, tmp_path, command, shared_status_repo):
+        assert check_commit(tmp_path, command=command, cwd=str(shared_status_repo)) is None
 
 
 class TestColonJoinedEnvironmentWord:

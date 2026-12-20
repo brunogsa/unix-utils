@@ -750,6 +750,11 @@ def prose_repo(tmp_path):
     return repo
 
 
+@pytest.fixture(scope="module")
+def read_only_prose_repo(tmp_path_factory):
+    return prose_repo(tmp_path_factory.mktemp("read-only-prose"))
+
+
 class TestProseOnlyCommitWithNoEvidence:
     @pytest.mark.parametrize(
         "command",
@@ -763,9 +768,9 @@ class TestProseOnlyCommitWithNoEvidence:
         ids=["chain-one-prose", "chain-new-and-edited-prose", "chain-long-options", "add-new-prose", "add-two-prose"],
     )
     def test_should_let_the_guard_chain_or_an_add_through_without_evidence_when_every_staged_path_is_prose(
-        self, tmp_path, command
+        self, tmp_path, command, read_only_prose_repo
     ):
-        assert check_commit(tmp_path, command=command, cwd=str(prose_repo(tmp_path))) is None
+        assert check_commit(tmp_path, command=command, cwd=str(read_only_prose_repo)) is None
 
     @pytest.mark.parametrize(
         "command",
@@ -826,8 +831,10 @@ class TestProseOnlyCommitWithNoEvidence:
             "add-code",
         ],
     )
-    def test_should_still_deny_a_commit_or_add_that_can_reach_a_non_prose_file(self, tmp_path, command):
-        possible_commit_reason(tmp_path, command, cwd=str(prose_repo(tmp_path)))
+    def test_should_still_deny_a_commit_or_add_that_can_reach_a_non_prose_file(
+        self, tmp_path, command, read_only_prose_repo
+    ):
+        possible_commit_reason(tmp_path, command, cwd=str(read_only_prose_repo))
 
     @pytest.mark.parametrize(
         "key",
@@ -874,8 +881,10 @@ class TestProseOnlyCommitWithNoEvidence:
             "attached-short-message",
         ],
     )
-    def test_should_deny_a_prose_only_commit_in_a_form_the_git_guard_blocks(self, tmp_path, command):
-        possible_commit_reason(tmp_path, command, cwd=str(prose_repo(tmp_path)))
+    def test_should_deny_a_prose_only_commit_in_a_form_the_git_guard_blocks(
+        self, tmp_path, command, read_only_prose_repo
+    ):
+        possible_commit_reason(tmp_path, command, cwd=str(read_only_prose_repo))
 
 
 def prose_directory_chain(directories, paths):
@@ -904,15 +913,14 @@ class TestProseOnlyCommitRunInAnotherDir:
         ids=["guard-chain", "lone-add"],
     )
     def test_should_let_a_call_through_without_evidence_when_it_stages_only_prose_in_the_dash_c_repo(
-        self, tmp_path, command_form
+        self, tmp_path, command_form, read_only_prose_repo
     ):
-        repo = prose_repo(tmp_path)
+        assert check_commit(tmp_path, command=command_form(read_only_prose_repo), cwd=str(tmp_path)) is None
 
-        assert check_commit(tmp_path, command=command_form(repo), cwd=str(tmp_path)) is None
-
-    def test_should_deny_a_dir_named_like_prose_that_exists_only_in_the_dash_c_repo(self, tmp_path):
-        repo = prose_repo(tmp_path)
-
+    def test_should_deny_a_dir_named_like_prose_that_exists_only_in_the_dash_c_repo(
+        self, tmp_path, read_only_prose_repo
+    ):
+        repo = read_only_prose_repo
         possible_commit_reason(tmp_path, prose_directory_chain((repo, repo, repo), "guide.md"), cwd=str(tmp_path))
 
     def test_should_deny_a_prose_only_commit_when_the_dash_c_repo_config_runs_a_program(self, tmp_path):
@@ -938,8 +946,10 @@ class TestProseOnlyCommitRunInAnotherDir:
         [("{repo}", "{other}", "{repo}"), ("{repo}", "{repo}", "{other}")],
         ids=["add-in-another-dir", "commit-in-another-dir"],
     )
-    def test_should_deny_a_prose_only_chain_whose_git_steps_run_in_different_dirs(self, tmp_path, directories):
-        repo = str(prose_repo(tmp_path))
+    def test_should_deny_a_prose_only_chain_whose_git_steps_run_in_different_dirs(
+        self, tmp_path, directories, read_only_prose_repo
+    ):
+        repo = str(read_only_prose_repo)
         other = str(clean_repo(tmp_path))
         filled = tuple(directory.format(repo=repo, other=other) for directory in directories)
 
