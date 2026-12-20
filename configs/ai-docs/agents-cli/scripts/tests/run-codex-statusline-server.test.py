@@ -890,7 +890,7 @@ def child_usage_records(model, *, input_tokens, cached_tokens, output_tokens):
     ]
 
 
-def fast_astra_usage_records():
+def fast_astra_usage_records(model="gpt-6.2-astra"):
     turn_id = "fast-astra-turn"
     return [
         {
@@ -898,7 +898,7 @@ def fast_astra_usage_records():
             "type": "turn_context",
             "payload": {
                 "turn_id": turn_id,
-                "model": "gpt-6.2-astra",
+                "model": model,
                 "service_tier": "priority",
                 "prompt_cache_retention": "30m",
             },
@@ -1565,25 +1565,45 @@ def test_should_show_agents_n_a_when_the_session_rollout_cannot_be_found(
     assert text.split("\n")[1] == f"{LINE_TWO} · ◐ agents n/a"
 
 
-def test_should_prefix_an_estimated_cost_with_a_tilde_and_color_it_green(tmp_path):
-    leaves = colored_leaves(render(tmp_path, subscription_state()))
+@pytest.mark.parametrize("model", ["gpt-6.2-astra", "gpt-6.3-astra"])
+def test_should_prefix_an_estimated_cost_with_a_tilde_and_color_it_green(tmp_path, model):
+    state = subscription_state()
+    state["thread"]["model"]["id"] = model
+    leaves = colored_leaves(render(tmp_path, state))
 
     assert ("~$7.44", "green") in leaves
 
 
-def test_should_estimate_session_cost_at_the_rates_of_each_model_used(tmp_path):
+@pytest.mark.parametrize(
+    ("astra_model", "include_sol", "session_cost"),
+    [
+        ("gpt-6.2-astra", True, "~$2.44"),
+        ("gpt-6.3-astra", True, "~$2.44"),
+        ("gpt-6.3-astra", False, "~$2.31"),
+    ],
+)
+def test_should_estimate_session_and_subagent_costs_at_the_rates_of_each_model_used(
+    tmp_path, astra_model, include_sol, session_cost,
+):
     server = load_server_with_fixed_clock(tmp_path)
     rollout = server.codex_subagents.find_thread_rollout(server.CODEX_SESSIONS_ROOT, THREAD_ID)
     standard_sol = child_usage_records(
         "gpt-6.2-sol", input_tokens=90_000, cached_tokens=31_000, output_tokens=850,
     )
     with rollout.open("a") as stream:
-        for record in [*standard_sol, *fast_astra_usage_records()]:
+        parent_usage = standard_sol if include_sol else []
+        for record in [*parent_usage, *fast_astra_usage_records(astra_model)]:
             stream.write(json.dumps(record) + "\n")
+    write_child_rollout(
+        server.CODEX_SESSIONS_ROOT, "019b3c52-7e1a-7d44-8f0b-000000000001",
+        "task_complete", usage_records=standard_sol,
+    )
+    state = subscription_state()
+    state["thread"]["model"]["id"] = astra_model
 
-    leaves = colored_leaves(server.build_widget_tree(subscription_state()))
+    first_line = flatten_text(server.build_widget_tree(state)).splitlines()[0]
 
-    assert ("~$2.44", "green") in leaves
+    assert f" · {session_cost} + ~$0.13 · " in first_line
 
 
 def test_should_exclude_copied_usage_when_the_hud_belongs_to_a_forked_subagent(tmp_path):
