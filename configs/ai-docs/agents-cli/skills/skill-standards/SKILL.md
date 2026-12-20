@@ -118,10 +118,16 @@ Use `--show-data` to inspect historical and fixture references separately. Revie
 - [Instruction] Extract an independently needed job into a skill when existing public entry points cannot deliver it.
   - [Why] A caller that only needs validation would otherwise repeat a complete review or reach into its implementation.
 
-- [Instruction] Keep a job with one indirect caller and no independent invocation in that caller's private reference or script.
+- [Instruction] Keep a job with one skill owner and no independent invocation in that skill's private reference or `scripts/` directory.
   - [Why] A public entry point adds a routing decision and an interface no other caller needs.
 
-  - [Example] Count an agent, hook, or direct human invocation with its own use as an operational consumer. Mentions in diagrams and examples do not count.
+  - [Example] Trace imports and operational calls, including agents, hooks and direct human or CLI invocations. Mentions in diagrams and examples do not count.
+
+- [Instruction] Put code with independent consumers in a named shared package.
+  - [Why] Shared code must survive changes to any one consumer's private implementation.
+
+- [Instruction] Keep harness-wide public CLI entry points in `agents-cli/scripts/`.
+  - [Why] Independent callers need a stable command path outside skill internals.
 
 - [Instruction] Define the accepted inputs, returned result and write effects as the public contract for each operation.
   - [Why] A workflow can pass prepared inputs and use the result without reopening the provider's implementation.
