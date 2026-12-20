@@ -14,8 +14,10 @@ Usage:
 
 import importlib
 import os
+import shutil
 import subprocess
 import sys
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -50,11 +52,27 @@ def _git(repo, *args):
     )
 
 
-def _fresh_repo(tmp_path):
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    _git(repo, "init", "-q")
-    return repo
+@pytest.fixture(scope="module")
+def repo_template(tmp_path_factory):
+    @cache
+    def template_for(branch):
+        repo = tmp_path_factory.mktemp(branch)
+        _git(repo, "init", "-q", "--template=", f"--initial-branch={branch}")
+        _git(
+            repo, "-c", "maintenance.auto=false",
+            "commit", "-q", "--allow-empty", "-m", f"commit on {branch}",
+        )
+        return repo
+
+    return template_for
+
+
+@pytest.fixture
+def repo_on_branch(tmp_path, repo_template):
+    def copy_repo(branch):
+        return shutil.copytree(repo_template(branch), tmp_path / "repo")
+
+    return copy_repo
 
 
 def _commit_on(repo, branch):
@@ -141,10 +159,9 @@ def _resolve_subprocess(repo):
 
 class TestResolveBaseRefHappy:
     def test_should_print_origin_head_remote_tracking_branch_when_it_is_set(
-        self, tmp_path
+        self, repo_on_branch
     ):
-        repo = _fresh_repo(tmp_path)
-        _commit_on(repo, "trunk")
+        repo = repo_on_branch("trunk")
         _set_fake_origin_head(repo, "trunk")
 
         # main also exists, so origin/HEAD must win over it.
@@ -161,9 +178,8 @@ class TestResolveBaseRefHappy:
 
 
 class TestResolveBaseRefFallback:
-    def test_resolves_the_local_main_branch_when_a_tag_shares_its_name(self, tmp_path):
-        repo = _fresh_repo(tmp_path)
-        _commit_on(repo, "trunk")
+    def test_resolves_the_local_main_branch_when_a_tag_shares_its_name(self, repo_on_branch):
+        repo = repo_on_branch("trunk")
         _git(repo, "tag", "main")
         _commit_on(repo, "main")
 
@@ -177,40 +193,35 @@ class TestResolveBaseRefFallback:
             "refs/heads/main\n"
         )
 
-    def test_uses_main_when_origin_head_points_to_a_local_branch(self, tmp_path):
-        repo = _fresh_repo(tmp_path)
-        _commit_on(repo, "main")
+    def test_uses_main_when_origin_head_points_to_a_local_branch(self, repo_on_branch):
+        repo = repo_on_branch("main")
         _commit_on(repo, "trunk")
         _git(repo, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/heads/trunk")
 
         assert _resolve(repo) == ("main", 0)
 
     def test_should_print_local_main_when_origin_head_points_at_a_remote_branch_that_no_longer_exists(
-        self, tmp_path
+        self, repo_on_branch
     ):
-        repo = _fresh_repo(tmp_path)
-        _commit_on(repo, "main")
+        repo = repo_on_branch("main")
         _set_dangling_origin_head(repo, "trunk")
 
         assert _resolve(repo) == ("main", 0)
 
-    def test_should_print_local_main_when_origin_head_is_unset(self, tmp_path):
-        repo = _fresh_repo(tmp_path)
-        _commit_on(repo, "main")
+    def test_should_print_local_main_when_origin_head_is_unset(self, repo_on_branch):
+        repo = repo_on_branch("main")
 
         assert _resolve(repo) == ("main", 0)
 
     def test_should_print_local_master_when_origin_head_and_main_are_both_absent(
-        self, tmp_path
+        self, repo_on_branch
     ):
-        repo = _fresh_repo(tmp_path)
-        _commit_on(repo, "master")
+        repo = repo_on_branch("master")
 
         assert _resolve(repo) == ("master", 0)
 
-    def test_should_prefer_main_over_master_when_both_exist(self, tmp_path):
-        repo = _fresh_repo(tmp_path)
-        _commit_on(repo, "master")
+    def test_should_prefer_main_over_master_when_both_exist(self, repo_on_branch):
+        repo = repo_on_branch("master")
         _commit_on(repo, "main")
 
         assert _resolve(repo) == ("main", 0)
@@ -221,7 +232,8 @@ class TestResolveBaseRefFailure:
         self, tmp_path
     ):
         # A repo with no commits has no resolvable ref at all.
-        repo = _fresh_repo(tmp_path)
+        repo = tmp_path / "repo"
+        _git(tmp_path, "init", "-q", str(repo))
 
         assert _resolve_subprocess(repo) == ("", 1)
 
@@ -237,10 +249,8 @@ def _resolve_cli(repo, *args, path=GIT_ENV["PATH"]):
 
 
 @pytest.fixture
-def repo_with_main(tmp_path):
-    repo = _fresh_repo(tmp_path)
-    _commit_on(repo, "main")
-    return repo
+def repo_with_main(repo_on_branch):
+    return repo_on_branch("main")
 
 
 class TestResolveBaseRefCli:

@@ -1,13 +1,21 @@
+import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+from child_process_env import with_coverage_collector_variables
 
 SCRIPT = Path(__file__).resolve().parent.parent / "get-pr-branch-name.py"
 
 GIT_IDENTITY = ["-c", "user.name=Test Runner", "-c", "user.email=test@example.com"]
+GIT_ENV = with_coverage_collector_variables({
+    "PATH": os.environ["PATH"],
+    "GIT_CONFIG_GLOBAL": os.devnull,
+    "GIT_CONFIG_NOSYSTEM": "1",
+    "GIT_ALLOW_PROTOCOL": "file",
+})
 
 
 def git(repo, *args, check=False):
@@ -17,14 +25,15 @@ def git(repo, *args, check=False):
         capture_output=True,
         text=True,
         check=check,
+        env=GIT_ENV,
     )
 
 
 def make_pushed_repo(tmp_path, branch):
     origin = tmp_path / "origin.git"
     repo = tmp_path / "repo"
-    subprocess.run(["git", "init", "--quiet", "--bare", str(origin)], check=True)
-    subprocess.run(["git", "init", "--quiet", str(repo)], check=True)
+    git(tmp_path, "init", "--quiet", "--bare", str(origin), check=True)
+    git(tmp_path, "init", "--quiet", str(repo), check=True)
     git(origin, "config", "receive.autogc", "false", check=True)
     git(repo, "checkout", "--quiet", "-b", branch, check=True)
     git(repo, "commit", "--quiet", "--allow-empty", "-m", "Root PR work", check=True)
@@ -52,6 +61,7 @@ def run_script(repo, *args):
         cwd=repo,
         capture_output=True,
         text=True,
+        env=GIT_ENV,
     )
 
 
