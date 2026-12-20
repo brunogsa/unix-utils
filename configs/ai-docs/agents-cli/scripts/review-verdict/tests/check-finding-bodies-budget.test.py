@@ -19,12 +19,12 @@ from finding_bodies_support import (
     NON_IMPORTANT_CAP,
     SEVERITY_FAROL,
     assert_passes,
+    check_script,
     check_text,
     make_body,
     make_finding,
     make_verdict,
     padded_body,
-    run_script,
     violations_of,
     write_file,
 )
@@ -40,7 +40,7 @@ class TestLengthBudget:
     def test_non_important_body_at_513_chars_is_flagged_with_measure_and_cap(self, tmp_path):
         body = padded_body(NON_IMPORTANT_CAP + 1, "Recommended")
         path = write_file(tmp_path, make_verdict(make_finding(prefix="🟡 [Recommended]", body=body)))
-        lines = violations_of(run_script(path))
+        lines = violations_of(check_script(path))
         assert len(lines) == 1
         assert lines[0].startswith(f"{path}: finding 1: ")
         assert "513" in lines[0] and "512" in lines[0]
@@ -109,7 +109,7 @@ class TestFindingBoundaries:
             make_finding(number=2, body=make_body(tradeoff_label=None)),
         )
         path = write_file(tmp_path, text)
-        lines = violations_of(run_script(path))
+        lines = violations_of(check_script(path))
         assert len(lines) == 1
         assert lines[0].startswith(f"{path}: finding 2: ")
 
@@ -121,7 +121,7 @@ class TestNumberedHeadingLevel:
     ):
         finding = make_finding().replace("###", hashes, 1)
         path = write_file(tmp_path, "# Refactor review\n\n## Findings\n\n" + finding)
-        lines = violations_of(run_script(path))
+        lines = violations_of(check_script(path))
         assert lines == [f"{path}: line 5: numbered finding heading must be '### N.'"]
 
     def test_numbered_heading_inside_a_code_block_is_not_flagged(self, tmp_path):
@@ -236,7 +236,7 @@ class TestTestSddLensExemption:
         assert len(self.UNPLANNED_BULLETS) > NON_IMPORTANT_CAP
         text = "# Merged\n\n" + self._unplanned_finding() + "\n" + self._auto_review_finding(False)
         path = write_file(tmp_path, text)
-        lines = violations_of(run_script(path))
+        lines = violations_of(check_script(path))
         assert lines
         assert all(line.startswith(f"{path}: finding 2: ") for line in lines)
 

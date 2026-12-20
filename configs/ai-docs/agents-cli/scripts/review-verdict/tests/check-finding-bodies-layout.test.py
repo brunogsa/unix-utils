@@ -30,6 +30,7 @@ from finding_bodies_support import (
     TRADEOFF_TEXT,
     anchor_line,
     assert_passes,
+    check_script,
     check_text,
     make_body,
     make_finding,
@@ -176,7 +177,7 @@ class TestSeverityTagLine:
     def test_finding_opening_with_prose_before_the_tag_is_flagged(self, tmp_path):
         body = make_body(before_tag="**CONFIRMED.** The rate is applied twice.")
         path = write_file(tmp_path, make_verdict(make_finding(body=body)))
-        lines = violations_of(run_script(path))
+        lines = violations_of(check_script(path))
         assert len(lines) == 1
         assert lines[0].startswith(f"{path}: finding 1: ")
         assert "severity tag" in lines[0]
@@ -184,7 +185,7 @@ class TestSeverityTagLine:
     def test_tag_outside_the_allowed_set_is_flagged(self, tmp_path):
         body = make_body(raw_tag_line="**[CRITICAL]**")
         path = write_file(tmp_path, make_verdict(make_finding(body=body)))
-        lines = violations_of(run_script(path))
+        lines = violations_of(check_script(path))
         assert any(
             line.startswith(f"{path}: finding 1: ") and "severity tag" in line
             for line in lines
@@ -207,7 +208,7 @@ class TestSeverityTagLine:
 class TestHeadingOrdinal:
     def test_ordinal_contradicting_the_tag_is_flagged(self, tmp_path):
         path = write_file(tmp_path, make_verdict(make_finding(prefix="[Recommended]")))
-        lines = violations_of(run_script(path))
+        lines = violations_of(check_script(path))
         assert len(lines) == 1
         assert lines[0].startswith(f"{path}: finding 1: ")
         assert "[Recommended]" in lines[0] and "[Important]" in lines[0]
@@ -253,7 +254,7 @@ class TestSuggestionSection:
         body = make_body(tag="Recommended", suggestion_label=None)
         finding = make_finding(prefix="[Recommended]", body=body)
         path = write_file(tmp_path, make_verdict(finding))
-        lines = violations_of(run_script(path))
+        lines = violations_of(check_script(path))
         assert len(lines) == 1
         assert lines[0].startswith(f"{path}: finding 1: ")
         assert "Suggestion" in lines[0]
@@ -270,7 +271,7 @@ class TestTradeOffSection:
         body = make_body(tradeoff_label=None)
         finding = make_finding(body=body)
         path = write_file(tmp_path, make_verdict(finding))
-        lines = violations_of(run_script(path))
+        lines = violations_of(check_script(path))
         assert len(lines) == 1
         assert lines[0].startswith(f"{path}: finding 1: ")
         assert "Trade-off" in lines[0]
@@ -318,7 +319,7 @@ class TestEveryFailingCheckIsReported:
         ])
         finding = make_finding(number=7, prefix="[Recommended]", body=body)
         path = write_file(tmp_path, make_verdict(finding))
-        lines = violations_of(run_script(path))
+        lines = violations_of(check_script(path))
         assert len(lines) == 4
         assert all(line.startswith(f"{path}: finding 7: ") for line in lines)
         joined = "\n".join(lines)
@@ -404,7 +405,7 @@ ANCHOR_SHAPE = "<40-hex SHA> <path>:<start>-<end> <LEFT|RIGHT>"
 
 
 def _check_on(tmp_path, today, *findings, flags=()):
-    return run_script(*flags, "--today", today, write_file(tmp_path, make_verdict(*findings)))
+    return check_script(*flags, "--today", today, write_file(tmp_path, make_verdict(*findings)))
 
 
 def _merged_finding(number, prefix, anchor):
