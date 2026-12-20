@@ -63,7 +63,7 @@ Add `contract-merge` and run each cell 3 times for 18 total runs, including the 
 
 ## Fixtures
 
-The pilot specs live with their fixtures. Find the `contract-merge` spec by name with `find ~/unix-utils -name <file>`:
+Find the `contract-merge` spec with `find ~/unix-utils -name <file>`:
 
 | Fixture | Spec file | Test cases | Repo shape | Phase |
 |---|---|---|---|---|
@@ -79,28 +79,7 @@ Each fixture gets two plans, one per mode:
 
 ### Answer key
 
-Write each fixture's answer key when the fixture is set up, before its first run.
-
-Store it with the fixture at `~/ab-eval/<fixture>/answer-key.md`. It holds 10 to 15 questions about the spec, of two kinds:
-
-- **Behavior questions**, whose answer the spec fixes, such as what the code returns or raises for a given input. The key states the expected answer.
-
-- **Location questions**, such as "where would you change the retry limit?". The key states only what the change is.
-  - The right place differs per run, so the comprehension judge grades each answer against that label's diff.
-
-Write each question as one block, numbered `Q1` to `Qn` with no gap or repeat: a `### Q<n> (behavior)` or `### Q<n> (location)` heading, the question text, then exactly one answer line. A behavior question's line starts with `Answer:`, a location question's with `Change:`.
-
-```markdown
-### Q1 (behavior)
-What does `merge_contracts` return when both inputs are empty?
-Answer: an empty list.
-
-### Q2 (location)
-Where would you change the retry limit?
-Change: the constant or argument that caps retries.
-```
-
-The packer refuses a malformed key and then writes no pack. Never edit the key after a fixture's first run.
+Before a fixture's first run, write its answer key to `~/ab-eval/<fixture>/answer-key.md` in the [answer-key format](top-down-ab-eval-answer-key.md). Never edit the key after that run.
 
 ## Running one cell
 
@@ -135,9 +114,6 @@ Before launching each session, verify [execution isolation](#execution-isolation
 Then, from inside that clone, start a fresh headless session with `claude -p --settings ~/unix-utils/configs/ai-docs/agents-cli/sandbox/headless-strict.settings.json`, run `/implement plan_<slug>.md`, and write the session id into the eval log. Implement pushes to the bare `origin.git`, never to the real remote.
 
 A plain `claude` launch is not enough, because the global settings make `bypassPermissions` the default mode. The strict settings file turns on the OS sandbox, which confines every program a Bash command starts, and the headless-launch guard hook refuses any other headless launch.
-
-A fresh clone separates each run's branches, stashes and local config.
-
 After both arms of a pair finish, [pack and score the pair](top-down-ab-eval-scoring.md).
 
 ## Not measured

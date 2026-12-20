@@ -23,7 +23,7 @@ Read this before designing or running an eval that compares two variants of a sk
   - [Why] Parallel sessions edit the live tree, so arms run minutes apart would otherwise read different files.
 
 - [Instruction] Launch every headless arm with `claude -p --settings ~/unix-utils/configs/ai-docs/agents-cli/sandbox/headless-strict.settings.json`, which turns on the strict OS sandbox.
-  - [Why] A worktree pins files but leaves the filesystem open: on 2026-12-19 an eval test ran `$(rm -rf ~)` and deleted most of the home folder.
+  - [Why] A worktree pins files but not the filesystem: on 2026-12-19 an eval's `$(rm -rf ~)` deleted most of the home folder.
 
 - [Instruction] Write the hypothesis and the decision rule, threshold and inconclusive outcome included, into the experiment plan before the first run.
   - [Why] A rule picked after seeing the numbers bends to fit whichever arm you already prefer.
