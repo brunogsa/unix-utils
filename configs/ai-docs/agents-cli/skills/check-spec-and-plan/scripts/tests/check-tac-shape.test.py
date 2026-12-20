@@ -407,12 +407,18 @@ def test_reports_the_document_path_and_heading_line_for_each_malformed_criterion
         TEST_LEAF.replace(PLANNED_SCORE, "  - **Planned Evidence Score** - 6/7."),
         TEST_LEAF.replace("Backend & integrations", "Unknown delivery type"),
         TEST_LEAF.replace(REQUIRED_SCORE, REQUIRED_SCORE.replace("6/7", "5/7")),
+        TEST_LEAF.replace("\n  - **", "\n**"),
+        TEST_LEAF.replace(PLANNED_SCORE, PLANNED_SCORE.replace("  - ", "  ", 1)),
+        "  - **Actual Evidence Score** - 6/7.\n" + TEST_LEAF,
+        TEST_LEAF.replace(PLANNED_SCORE, PLANNED_SCORE + "\n    **Actual Evidence Score** - 6/7."),
     ],
     ids=[
         "legacy step", "missing planned", "missing required", "duplicate planned", "duplicate required",
         "reversed scores", "malformed planned", "malformed required", "extra score", "extra field", "empty artifact",
         "planned zero", "planned eight", "required zero", "required eight", "planned wrong denominator",
         "required wrong denominator", "missing method", "unknown category", "catalog mismatch",
+        "unbulleted unindented scores", "unbulleted indented planned score", "extra score before artifact",
+        "extra score in method continuation",
     ],
 )
 def test_should_reject_a_proof_with_invalid_artifact_or_score_fields(run_gate, leaf):
