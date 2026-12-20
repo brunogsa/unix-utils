@@ -292,6 +292,22 @@ def test_should_fail_a_plan_whose_technical_facts_section_holds_257_words_printi
     assert "Technical Facts: 257 words, at most 256 allowed" in result.stdout
 
 
+@pytest.mark.parametrize("words,expected_exit", [(256, 0), (257, 1)])
+def test_as_is_section_has_a_limit_of_256_rendered_words(tmp_path, words, expected_exit):
+    diagram = "```mermaid\nflowchart TD\n    Input --> Validation\n```"
+    prose = " ".join(["offer"] * (words - 12))
+    plan = (
+        "# Plan: Merged offers\n\n"
+        + section("AS-IS", diagram, "<!-- This hidden comment must not count. -->", prose)
+        + section("TO-BE", "Proposed merge.")
+    )
+    result = run_gate(tmp_path, plan)
+
+    assert result.returncode == expected_exit, result.stdout
+    assert f"AS-IS: {words} words" in result.stdout.splitlines()
+    assert (f"AS-IS: {words} words, at most 256 allowed" in result.stdout) == bool(expected_exit)
+
+
 def test_should_exit_2_on_a_missing_document(tmp_path):
     result = subprocess.run(
         [sys.executable, str(CLI_SCRIPT), str(tmp_path / "absent.md")], capture_output=True, text=True

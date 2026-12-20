@@ -297,6 +297,125 @@ def test_plan_does_not_require_diagrams_in_sections_omitted_from_the_template(tm
     assert result.returncode == 0, result.stderr
 
 
+AS_IS = "## AS-IS"
+TO_BE = "## TO-BE"
+INTERFACES = "### Architecture & Interfaces"
+FLOW = "### General Flow"
+PLAN_SHAPE_TEMPLATE = f"# Plan: [Title]\n\n{AS_IS}\n\n{TO_BE}\n\n{INTERFACES}\n\n{FLOW}"
+
+
+def check_plan_shape(tmp_path, run_checker_subprocess, *blocks):
+    template = write_fixture(tmp_path, "template", PLAN_SHAPE_TEMPLATE)
+    doc = write_fixture(tmp_path, "doc", "\n\n".join(("# Plan: Parallel sessions", *blocks)))
+    return run_checker_subprocess(SCRIPT, doc, template)
+
+
+@pytest.mark.parametrize(
+    "blocks,invalid_heading",
+    [
+        pytest.param((TO_BE, INTERFACES, DIAGRAM, FLOW, DIAGRAM, AS_IS, DIAGRAM), AS_IS,
+                     id="as_is_after_to_be"),
+        pytest.param((AS_IS, DIAGRAM, TO_BE, FLOW, DIAGRAM, INTERFACES, DIAGRAM), FLOW,
+                     id="general_flow_before_architecture"),
+        pytest.param((TO_BE, INTERFACES, DIAGRAM, FLOW, DIAGRAM), AS_IS,
+                     id="missing_as_is"),
+        pytest.param((AS_IS, DIAGRAM, INTERFACES, DIAGRAM, FLOW, DIAGRAM), TO_BE,
+                     id="missing_to_be"),
+        pytest.param((AS_IS, DIAGRAM, TO_BE, FLOW, DIAGRAM), INTERFACES,
+                     id="missing_architecture"),
+        pytest.param((AS_IS, DIAGRAM, TO_BE, INTERFACES, DIAGRAM), FLOW,
+                     id="missing_general_flow"),
+        pytest.param((AS_IS, DIAGRAM, AS_IS, DIAGRAM, TO_BE, INTERFACES, DIAGRAM, FLOW, DIAGRAM), AS_IS,
+                     id="duplicated_as_is"),
+        pytest.param((AS_IS, DIAGRAM, TO_BE, TO_BE, INTERFACES, DIAGRAM, FLOW, DIAGRAM), TO_BE,
+                     id="duplicated_to_be"),
+        pytest.param((AS_IS, DIAGRAM, TO_BE, INTERFACES, DIAGRAM, INTERFACES, DIAGRAM, FLOW, DIAGRAM), INTERFACES,
+                     id="duplicated_architecture"),
+        pytest.param((AS_IS, DIAGRAM, TO_BE, INTERFACES, DIAGRAM, FLOW, DIAGRAM, FLOW, DIAGRAM), FLOW,
+                     id="duplicated_general_flow"),
+        pytest.param((AS_IS, DIAGRAM, INTERFACES, DIAGRAM, TO_BE, FLOW, DIAGRAM), INTERFACES,
+                     id="architecture_under_as_is"),
+        pytest.param((AS_IS, DIAGRAM, TO_BE, INTERFACES, DIAGRAM, "## Risks", FLOW, DIAGRAM), FLOW,
+                     id="general_flow_under_risks"),
+        pytest.param((AS_IS, DIAGRAM, TO_BE, "#### Architecture & Interfaces", DIAGRAM, FLOW, DIAGRAM), INTERFACES,
+                     id="architecture_at_heading_level_four"),
+        pytest.param((AS_IS, DIAGRAM, TO_BE, INTERFACES, DIAGRAM, "## General Flow", DIAGRAM), FLOW,
+                     id="general_flow_at_heading_level_two"),
+        pytest.param((AS_IS, DIAGRAM, TO_BE, f"````markdown\n{INTERFACES}\n{DIAGRAM}\n````", FLOW, DIAGRAM), INTERFACES,
+                     id="architecture_only_inside_fenced_example"),
+        pytest.param((AS_IS, DIAGRAM, TO_BE, INTERFACES, DIAGRAM, "# Appendix", FLOW, DIAGRAM), FLOW,
+                     id="general_flow_after_appendix_boundary"),
+    ],
+)
+def test_rejects_invalid_as_is_and_to_be_structure(tmp_path, run_checker_subprocess, blocks, invalid_heading):
+    result = check_plan_shape(tmp_path, run_checker_subprocess, *blocks)
+
+    assert result.returncode == 1, result.stderr
+    assert invalid_heading.lstrip("# ") in result.stderr
+
+
+def test_accepts_ordered_plan_sections_with_other_headings_and_a_flow_overview(tmp_path, run_checker_subprocess):
+    result = check_plan_shape(
+        tmp_path, run_checker_subprocess,
+        "## Glossary", "### Terms", AS_IS, DIAGRAM, "## Constraints", TO_BE,
+        INTERFACES, DIAGRAM, FLOW, "#### Overview", DIAGRAM, "#### Error paths", "Retry once.",
+        "## Risks", "### Mitigations", f"````markdown\n{AS_IS}\n{FLOW}\n````",
+    )
+
+    assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("heading", [AS_IS, INTERFACES, FLOW], ids=["as_is", "architecture", "general_flow"])
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param("Prose only.", id="no_diagram"),
+        pytest.param(f"Prose first.\n\n{DIAGRAM}", id="late_diagram"),
+        pytest.param("```mermaid\n  \n```", id="empty_diagram"),
+        pytest.param(f"````markdown\n{DIAGRAM}\n````", id="quoted_diagram"),
+        pytest.param("N/A -   ", id="na_without_reason"),
+        pytest.param("N/A - No affected system.\n\nAdditional prose.", id="na_with_prose"),
+    ],
+)
+def test_each_plan_section_requires_its_own_leading_nonempty_diagram_or_standalone_na(
+    tmp_path, run_checker_subprocess, heading, body,
+):
+    bodies = {section: body if section == heading else DIAGRAM for section in (AS_IS, INTERFACES, FLOW)}
+    result = check_plan_shape(
+        tmp_path, run_checker_subprocess, AS_IS, bodies[AS_IS], TO_BE,
+        INTERFACES, bodies[INTERFACES], FLOW, bodies[FLOW],
+    )
+
+    assert result.returncode == 1, result.stderr
+    for section in bodies:
+        assert (section in result.stderr) == (section == heading), result.stderr
+
+
+@pytest.mark.parametrize("heading", [AS_IS, INTERFACES, FLOW], ids=["as_is", "architecture", "general_flow"])
+def test_allows_standalone_na_independently_in_each_plan_section(tmp_path, run_checker_subprocess, heading):
+    bodies = {
+        section: "N/A - No affected system." if section == heading else DIAGRAM
+        for section in (AS_IS, INTERFACES, FLOW)
+    }
+    result = check_plan_shape(
+        tmp_path, run_checker_subprocess, AS_IS, bodies[AS_IS], TO_BE,
+        INTERFACES, bodies[INTERFACES], FLOW, bodies[FLOW],
+    )
+
+    assert result.returncode == 0, result.stderr
+
+
+def test_spec_with_as_is_and_to_be_headings_does_not_require_plan_diagrams(tmp_path, run_checker_subprocess):
+    template = write_fixture(tmp_path, "template", PLAN_SHAPE_TEMPLATE.replace("# Plan:", "# Spec:"))
+    doc = write_fixture(
+        tmp_path, "doc", f"# Spec: Parallel sessions\n\n{AS_IS}\n\nExisting system.\n\n"
+        f"{TO_BE}\n\n{INTERFACES}\n\nNew interface.\n\n{FLOW}\n\nNew flow.",
+    )
+    result = run_checker_subprocess(SCRIPT, doc, template)
+
+    assert result.returncode == 0, result.stderr
+
+
 def test_should_report_a_usage_error_on_the_wrong_argument_count(tmp_path, run_checker_subprocess):
     template = write_fixture(tmp_path, "template", TEMPLATE_BODY)
     result = run_checker_subprocess(SCRIPT, template)
