@@ -9,8 +9,11 @@ check-self-print-line-ranges.test.py
 """
 
 import ast
+import shutil
 import subprocess
 import sys
+import tempfile
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -40,16 +43,22 @@ def _git(repo, *args):
     )
 
 
+@cache
+def _repo_seed(tmp_root):
+    repo = Path(tempfile.mkdtemp(prefix="self-print-line-ranges-repo-", dir=tmp_root))
+    _git(repo, "init", "-q")
+    _git(repo, "config", "user.email", "test@example.com")
+    _git(repo, "config", "user.name", "Test")
+    _commit(repo, "configs/tools/greet.sh", CLEAN_SCRIPT)
+    return repo
+
+
 def _make_repo(tmp_path):
     """Return a fresh git repo holding one committed clean
     script under configs/, so a test only has to add its own
     case's file."""
     repo = tmp_path / "repo"
-    repo.mkdir()
-    _git(repo, "init", "-q")
-    _git(repo, "config", "user.email", "test@example.com")
-    _git(repo, "config", "user.name", "Test")
-    _commit(repo, "configs/tools/greet.sh", CLEAN_SCRIPT)
+    shutil.copytree(_repo_seed(tmp_path.parent), repo, symlinks=True)
     return repo
 
 
@@ -58,7 +67,7 @@ def _commit(repo, relpath, content):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content, encoding="utf-8")
     _git(repo, "add", relpath)
-    _git(repo, "commit", "-qm", f"add {relpath}")
+    _git(repo, "-c", "maintenance.auto=false", "commit", "-qm", f"add {relpath}")
     return path
 
 

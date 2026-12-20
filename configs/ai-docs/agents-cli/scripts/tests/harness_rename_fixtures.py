@@ -17,6 +17,8 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
+from functools import cache
 from pathlib import Path
 
 SCRIPT_SOURCE = Path(__file__).parent.parent / "run-harness-folder-rename.py"
@@ -59,9 +61,9 @@ def write_file(path, content):
     path.write_text(content, encoding="utf-8")
 
 
-def make_repo(tmp_path):
-    repo = tmp_path / "repo"
-    repo.mkdir()
+@cache
+def _repo_seed(tmp_root):
+    repo = Path(tempfile.mkdtemp(prefix="harness-rename-repo-", dir=tmp_root))
     run_git(repo, "init", "-q")
     write_file(repo / OLD_FOLDER / "CLAUDE.md", "# Global instructions\n")
     write_file(repo / OLD_FOLDER / "settings.json",
@@ -74,7 +76,13 @@ def make_repo(tmp_path):
     (repo / SCRIPT_RELATIVE).parent.mkdir(parents=True, exist_ok=True)
     shutil.copy(SCRIPT_SOURCE, repo / SCRIPT_RELATIVE)
     run_git(repo, "add", "-A")
-    run_git(repo, "commit", "-q", "-m", "fixture")
+    run_git(repo, "-c", "maintenance.auto=false", "commit", "-q", "-m", "fixture").check_returncode()
+    return repo
+
+
+def make_repo(tmp_path):
+    repo = tmp_path / "repo"
+    shutil.copytree(_repo_seed(tmp_path.parent), repo, symlinks=True)
     return repo
 
 

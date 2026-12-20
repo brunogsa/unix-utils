@@ -18,8 +18,10 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from collections import namedtuple
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -52,6 +54,21 @@ def git(repo, *args):
     )
 
 
+@cache
+def _repo_seed(tmp_root):
+    repo = Path(tempfile.mkdtemp(prefix="prose-after-check-repo-", dir=tmp_root))
+    (repo / "docs").mkdir()
+    (repo / "build").mkdir()
+    git(repo, "init", "-q", ".")
+    git(repo, "config", "user.email", "test@example.com")
+    git(repo, "config", "user.name", "Test")
+    (repo / "README.md").write_text("# Readme\n", encoding="utf-8")
+    (repo / ".gitignore").write_text("build/\n", encoding="utf-8")
+    git(repo, "add", "README.md", ".gitignore")
+    git(repo, "-c", "maintenance.auto=false", "commit", "-q", "-m", "init")
+    return repo
+
+
 class Fixture:
     """A repo with one committed README.md, an ignored build/
     and an empty docs/, plus a scratch directory outside it
@@ -64,15 +81,9 @@ class Fixture:
         self.repo = base / "repo"
         self.scratch = base / "scratch"
         self.calls = 0
-        for directory in (self.home, self.tmpdir, self.repo / "docs", self.repo / "build", self.scratch):
+        for directory in (self.home, self.tmpdir, self.scratch):
             directory.mkdir(parents=True)
-        git(self.repo, "init", "-q", ".")
-        git(self.repo, "config", "user.email", "test@example.com")
-        git(self.repo, "config", "user.name", "Test")
-        (self.repo / "README.md").write_text("# Readme\n", encoding="utf-8")
-        (self.repo / ".gitignore").write_text("build/\n", encoding="utf-8")
-        git(self.repo, "add", "README.md", ".gitignore")
-        git(self.repo, "commit", "-q", "-m", "init")
+        shutil.copytree(_repo_seed(base.parent), self.repo, symlinks=True)
         (self.scratch / "a.md").write_text(HARD_WRAPPED_PROSE, encoding="utf-8")
 
     def marker(self, tool_use_id):
