@@ -15,6 +15,8 @@ from quality_metrics_functions_support import (
 from quality_metrics_support import commit_all, git, head_of, make_repo, measure_report
 
 functions = importlib.import_module("quality_metrics.functions")
+TOTAL_SOURCE = "function total() { return 1; }\n"
+TOTAL_MEASUREMENTS = (functions.FunctionMeasure("total", 1, 1, 1, 1, 0, 0),)
 
 
 def private_copy(tmp_path, directory, source, filename="report.ts"):
@@ -24,29 +26,37 @@ def private_copy(tmp_path, directory, source, filename="report.ts"):
     return functions.PinnedTarget(path, "ts", None, repo_path="src/report.ts")
 
 
+def identical_private_copies(tmp_path):
+    return (
+        private_copy(tmp_path, "head", TOTAL_SOURCE),
+        private_copy(tmp_path, "second", TOTAL_SOURCE),
+    )
+
+
+def assert_measurements_in_one_report(first, second, expected_call_count):
+    with patch.object(functions, "measure_functions", return_value=list(TOTAL_MEASUREMENTS)) as measure:
+        with functions.reuse_pinned_functions():
+            assert first.functions == TOTAL_MEASUREMENTS
+            assert second.functions == TOTAL_MEASUREMENTS
+
+    assert measure.call_count == expected_call_count
+
+
 class TestPinnedFunctionMeasurements:
     def test_should_reuse_immutable_measurements_across_private_copies_in_one_report(self, tmp_path):
-        source = "function total() { return 1; }\n"
-        first = private_copy(tmp_path, "head", source)
-        second = private_copy(tmp_path, "resolved", source)
-        expected = (functions.FunctionMeasure("total", 1, 1, 1, 1, 0, 0),)
+        first, second = identical_private_copies(tmp_path)
 
-        with patch.object(functions, "measure_functions", return_value=list(expected)) as measure:
-            with functions.reuse_pinned_functions():
-                assert first.functions == expected
-                assert second.functions == expected
-
-        assert measure.call_count == 1
+        assert_measurements_in_one_report(first, second, 1)
 
     def test_should_measure_different_contents_at_the_same_repository_path(self, tmp_path):
-        first = private_copy(tmp_path, "base", "function total() { return 1; }\n")
+        first = private_copy(tmp_path, "base", TOTAL_SOURCE)
         second = private_copy(tmp_path, "head", "function total() { if (ready) return 1; }\n")
-        before = functions.FunctionMeasure("total", 1, 1, 1, 1, 0, 0)
         after = functions.FunctionMeasure("total", 1, 1, 1, 2, 1, 0)
 
-        with patch.object(functions, "measure_functions", side_effect=[[before], [after]]) as measure:
+        results = [list(TOTAL_MEASUREMENTS), [after]]
+        with patch.object(functions, "measure_functions", side_effect=results) as measure:
             with functions.reuse_pinned_functions():
-                assert first.functions == (before,)
+                assert first.functions == TOTAL_MEASUREMENTS
                 assert second.functions == (after,)
 
         assert measure.call_count == 2
@@ -55,40 +65,35 @@ class TestPinnedFunctionMeasurements:
         source = "declare function total(): number;\n"
         declaration = private_copy(tmp_path, "declarations", source, "report.d.ts")
         implementation = private_copy(tmp_path, "head", source)
-        expected = functions.FunctionMeasure("total", 1, 1, 1, 1, 0, 0)
 
-        with patch.object(functions, "measure_functions", side_effect=[[], [expected]]) as measure:
+        results = [[], list(TOTAL_MEASUREMENTS)]
+        with patch.object(functions, "measure_functions", side_effect=results) as measure:
             with functions.reuse_pinned_functions():
                 assert declaration.functions == ()
-                assert implementation.functions == (expected,)
+                assert implementation.functions == TOTAL_MEASUREMENTS
 
         assert measure.call_count == 2
 
     def test_should_retry_a_failed_measurement_for_another_copy_in_the_same_report(self, tmp_path):
-        source = "function total() { return 1; }\n"
-        first = private_copy(tmp_path, "head", source)
-        second = private_copy(tmp_path, "resolved", source)
-        expected = functions.FunctionMeasure("total", 1, 1, 1, 1, 0, 0)
+        first, second = identical_private_copies(tmp_path)
         error = functions.FunctionToolError("lizard", "timed out")
 
-        with patch.object(functions, "measure_functions", side_effect=[error, [expected]]) as measure:
+        results = [error, list(TOTAL_MEASUREMENTS)]
+        with patch.object(functions, "measure_functions", side_effect=results) as measure:
             with functions.reuse_pinned_functions():
                 with pytest.raises(functions.FunctionToolError, match="timed out"):
                     _ = first.functions
-                assert second.functions == (expected,)
+                assert second.functions == TOTAL_MEASUREMENTS
 
         assert measure.call_count == 2
 
     def test_should_remeasure_private_copies_after_the_report_ends(self, tmp_path):
-        source = "function total() { return 1; }\n"
-        first = private_copy(tmp_path, "head", source)
-        second = private_copy(tmp_path, "next_report", source)
-        expected = (functions.FunctionMeasure("total", 1, 1, 1, 1, 0, 0),)
+        first, second = identical_private_copies(tmp_path)
 
-        with patch.object(functions, "measure_functions", return_value=list(expected)) as measure:
+        with patch.object(functions, "measure_functions", return_value=list(TOTAL_MEASUREMENTS)) as measure:
             with functions.reuse_pinned_functions():
-                assert first.functions == expected
-            assert second.functions == expected
+                assert first.functions == TOTAL_MEASUREMENTS
+            assert second.functions == TOTAL_MEASUREMENTS
 
         assert measure.call_count == 2
 
@@ -110,14 +115,8 @@ class TestPinnedFunctionMeasurements:
             path.write_text(source)
         first = functions.PinnedTarget(path, language, None, repo_path=repo_path)
         second = functions.PinnedTarget(path, language, None, repo_path=repo_path)
-        expected = (functions.FunctionMeasure("total", 1, 1, 1, 1, 0, 0),)
 
-        with patch.object(functions, "measure_functions", return_value=list(expected)) as measure:
-            with functions.reuse_pinned_functions():
-                assert first.functions == expected
-                assert second.functions == expected
-
-        assert measure.call_count == 2
+        assert_measurements_in_one_report(first, second, 2)
 
 
 def nesting_review_report(tmp_path, repo, revision_range):
