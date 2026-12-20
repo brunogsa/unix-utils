@@ -1,4 +1,5 @@
 import sys
+from functools import cache
 
 from .checking import changed_lines, check_file, lost_comment_words, read_utf8
 from .cli_args import PROGRAM, CommandError, Options, parse_options, print_help
@@ -33,7 +34,12 @@ def _report_rows(report: CommentReport) -> list[str]:
 
 
 def _repair_file(file: str, options: Options) -> None:
+    @cache
+    def current_report() -> CommentReport:
+        return check_file(file, options)
+
     def write_utf8(text: str) -> None:
+        current_report.cache_clear()
         try:
             with open(file, "w", encoding="utf-8", newline="") as destination:
                 destination.write(text)
@@ -44,7 +50,7 @@ def _repair_file(file: str, options: Options) -> None:
     converged = fix_comments(
         lambda: read_utf8(file),
         write_utf8,
-        lambda: check_file(file, options),
+        current_report,
         options.max_chars,
         options.max_lines,
     )
