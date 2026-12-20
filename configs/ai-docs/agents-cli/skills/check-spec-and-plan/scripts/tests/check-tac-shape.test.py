@@ -26,6 +26,12 @@ SCENARIO_LINES = {
 }
 TEST_LEAF = "- Sync run over two contracts (step 4 of 7): the real merge runs end to end."
 DEFAULT_TITLE = "When two contracts overlap, the system shall list one merged offer"
+TESTS_BLOCK = (
+    "<details>\n<summary>Automated tests</summary>\n\n"
+    "- `skills/offers/tests/merge.test.ts`\n"
+    '  - `it("the system shall list one merged offer"); // T2`\n\n'
+    "</details>\n"
+)
 
 
 def criterion(
@@ -35,19 +41,24 @@ def criterion(
     missing=None,
     is_collapsed=True,
     proofs=(TEST_LEAF,),
+    plan=False,
+    tests_block=TESTS_BLOCK,
 ):
     """Render one criterion entry, leaving out the part named
     by `missing`."""
     lines = [f"### {criterion_id}: {title}"]
     if is_collapsed:
-        lines += ["<details>", "<summary>Scenario</summary>", ""]
+        lines += ["<details>", "<summary>Scenario in Gherkin</summary>", ""]
     lines += [text for word, text in SCENARIO_LINES.items() if word != missing]
     if is_collapsed:
         lines += ["", "</details>"]
+    if plan and missing != "Automated tests":
+        lines += ["", tests_block.rstrip()]
     if missing != "Proofs tree":
-        lines += ["", "**Proofs**", ""]
+        lines += ["", "<details>", "<summary>Proofs</summary>", ""]
         for leaf in proofs:
             lines += [leaf, ""]
+        lines += ["</details>"]
     return "\n".join(lines) + "\n"
 
 
@@ -105,7 +116,7 @@ def test_should_read_the_document_kind_after_a_leading_frontmatter_block_of_comm
 
 
 def test_should_pass_a_plan_only_plan_holding_user_and_delivery_criteria(run_gate):
-    result = run_gate(plan_doc(criterion("UTAC-1"), criterion("DTAC-1")))
+    result = run_gate(plan_doc(criterion("UTAC-1", plan=True), criterion("DTAC-1", plan=True)))
 
     assert (result.returncode, result.stdout) == (0, "")
 
@@ -117,7 +128,8 @@ def test_should_pass_a_proofs_leaf_that_names_a_review_check_in_place_of_a_test_
         "\n"
         "  - **Answer** (at most 2 small paragraphs, quoting at least one snippet): pending."
     )
-    result = run_gate(plan_doc(criterion("DTAC-1", proofs=(review_leaf,))))
+    tests_block = "<details>\n<summary>Automated tests</summary>\n\nN/A - prose deliverable, no automated test.\n\n</details>"
+    result = run_gate(plan_doc(criterion("DTAC-1", proofs=(review_leaf,), plan=True, tests_block=tests_block)))
 
     assert (result.returncode, result.stdout) == (0, "")
 
@@ -181,20 +193,15 @@ NOT_EARS = 'title is not an EARS sentence (no "shall")'
 def test_should_fail_naming_the_criterion_and_the_ears_rule_when_its_title_lacks_the_whole_lowercase_word_shall(
     run_gate, criterion_id, doc, title
 ):
-    result = run_gate(doc(criterion(criterion_id, title=title)))
+    result = run_gate(doc(criterion(criterion_id, title=title, plan=doc == plan_doc)))
 
     assert_fails_naming(result, criterion_id, NOT_EARS, EARS_RULE_POINTER, "EARS titles")
 
 
 def test_should_fail_a_title_without_shall_even_when_its_automated_tests_and_proofs_say_shall(run_gate):
-    tests_block = (
-        "**Automated tests**\n\n"
-        "- `skills/offers/tests/merge.test.ts`\n"
-        '  - `it("the system shall list one merged offer")`\n'
-    )
     proof = "- Sync run over two contracts (step 4 of 7): the system shall merge them end to end."
-    entry = criterion("UTAC-3", title="Merged offer listing", proofs=(proof,))
-    result = run_gate(spec_doc(entry.replace("**Proofs**", tests_block + "\n**Proofs**")))
+    entry = criterion("UTAC-3", title="Merged offer listing", proofs=(proof,), plan=True)
+    result = run_gate(plan_doc(entry))
 
     assert_fails_naming(result, "UTAC-3", NOT_EARS)
 
@@ -220,6 +227,114 @@ def test_should_not_read_a_criterion_heading_inside_a_code_fence_as_a_title(run_
     result = run_gate(spec_doc(criterion("UTAC-1"), fenced))
 
     assert (result.returncode, result.stdout) == (0, "")
+
+
+def test_should_ignore_fenced_section_examples_and_a_separator_between_criteria(run_gate):
+    example = "```markdown\n<details open>\n<summary>Proofs</summary>\n### UTAC-9: Example\n```"
+    entry = criterion("UTAC-1").replace(SCENARIO_LINES["Then"], SCENARIO_LINES["Then"] + "\n\n" + example)
+    result = run_gate(spec_doc(entry, "---\n", criterion("UTAC-2")))
+
+    assert (result.returncode, result.stdout) == (0, "")
+
+
+def test_should_accept_covers_before_the_scenario_and_headings_grouping_plan_criteria(run_gate):
+    entry = criterion("DTAC-1", plan=True).replace("<details>", "\n**Covers:** UTAC-1\n\n<details>", 1)
+    result = run_gate(plan_doc(criterion("UTAC-1", plan=True), "## Delivery criteria\n", entry))
+
+    assert (result.returncode, result.stdout) == (0, "")
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ("<summary>Scenario in Gherkin</summary>", "<summary>Scenario</summary>"),
+        ("<summary>Proofs</summary>", "<summary>proofs</summary>"),
+        ("<summary>Proofs</summary>\n", ""),
+        ("<details>\n<summary>Scenario", "<details open>\n<summary>Scenario"),
+        ("<details>\n<summary>Proofs", "<details open>\n<summary>Proofs"),
+        ("</details>\n\n<details>\n<summary>Proofs", "<details>\n<summary>Proofs"),
+        (f"{TEST_LEAF}\n\n</details>", TEST_LEAF),
+        (f"{TEST_LEAF}\n\n</details>", f"</details>\n\n{TEST_LEAF}"),
+        (f"{TEST_LEAF}\n\n</details>", f"{TEST_LEAF}\n\n</details>\n\n- Another sync (step 4 of 7): verifies an overlapping contract."),
+        (f"{SCENARIO_LINES['Then']}\n\n</details>", f"</details>\n\n{SCENARIO_LINES['Then']}"),
+        (f"{SCENARIO_LINES['Then']}\n\n</details>", f"{SCENARIO_LINES['Then']}\n\n</details>\n\n- **And** the merged offer remains listed"),
+        (f"{TEST_LEAF}\n\n</details>", f"{TEST_LEAF}\n\n</details>\n\n<details>\n<summary>Proofs</summary>\n\n{TEST_LEAF}\n\n</details>"),
+        (TEST_LEAF, ""),
+    ],
+    ids=[
+        "historical scenario label", "wrong proof label", "missing summary", "open scenario", "open proofs", "nested proofs",
+        "unclosed proofs", "proof outside its block", "extra proof outside its block", "Then outside its block",
+        "extra scenario line outside its block", "duplicate proofs", "empty proofs",
+    ],
+)
+def test_should_reject_malformed_spec_sections(run_gate, before, after):
+    entry = criterion("UTAC-2").replace(before, after)
+    result = run_gate(spec_doc(criterion("UTAC-1"), entry))
+
+    assert_fails_naming(result, "UTAC-2")
+    assert "UTAC-1" not in result.stdout
+
+
+def test_should_reject_historical_bold_proofs_in_an_authored_spec(run_gate):
+    entry = criterion("UTAC-1").replace(
+        f"<details>\n<summary>Proofs</summary>\n\n{TEST_LEAF}\n\n</details>",
+        f"**Proofs**\n\n{TEST_LEAF}",
+    )
+    result = run_gate(spec_doc(entry))
+
+    assert_fails_naming(result, "UTAC-1")
+
+
+def test_should_reject_automated_tests_in_a_spec(run_gate):
+    result = run_gate(spec_doc(criterion("UTAC-1", plan=True)))
+
+    assert_fails_naming(result, "UTAC-1", "Automated tests")
+
+
+def test_should_reject_a_plan_criterion_missing_automated_tests(run_gate):
+    result = run_gate(plan_doc(criterion("DTAC-1", plan=True, missing="Automated tests")))
+
+    assert_fails_naming(result, "DTAC-1", "Automated tests")
+
+
+@pytest.mark.parametrize(
+    "replacement",
+    [
+        "<details>\n<summary>Automated tests</summary>\n\n</details>\n",
+        "<details open>" + TESTS_BLOCK.removeprefix("<details>"),
+        TESTS_BLOCK.replace("<summary>Automated tests</summary>", "<summary>Tests</summary>"),
+        TESTS_BLOCK.replace("</details>\n", "</details>\n" + TESTS_BLOCK),
+    ],
+    ids=["empty tests", "open tests", "wrong test label", "duplicate tests"],
+)
+def test_should_reject_malformed_plan_automated_tests_sections(run_gate, replacement):
+    entry = criterion("DTAC-1", plan=True).replace(TESTS_BLOCK, replacement)
+    result = run_gate(plan_doc(entry))
+
+    assert_fails_naming(result, "DTAC-1")
+
+
+def test_should_reject_an_automated_test_outside_its_section_even_when_another_test_is_inside(run_gate):
+    escaped = '  - `it("merges duplicate offers"); // T3`\n'
+    entry = criterion("DTAC-1", plan=True, tests_block=TESTS_BLOCK + "\n" + escaped)
+    result = run_gate(plan_doc(entry))
+
+    assert_fails_naming(result, "DTAC-1")
+
+
+def test_should_reject_a_plan_with_automated_tests_after_proofs(run_gate):
+    entry = criterion("DTAC-1", plan=True).replace(TESTS_BLOCK, "") + "\n" + TESTS_BLOCK
+    result = run_gate(plan_doc(entry))
+
+    assert_fails_naming(result, "DTAC-1")
+
+
+def test_should_reject_a_spec_with_the_proofs_section_before_the_scenario(run_gate):
+    entry = criterion("UTAC-1")
+    heading, scenario, proofs = entry.split("<details>")
+    result = run_gate(spec_doc(heading + "<details>" + proofs + "\n<details>" + scenario))
+
+    assert_fails_naming(result, "UTAC-1")
 
 
 def test_should_fail_naming_the_criterion_when_its_scenario_is_not_collapsed(run_gate):
@@ -301,12 +416,12 @@ def test_should_fail_a_criterion_number_declared_twice(run_gate):
 # The 64-criterion cap
 
 
-def user_criteria(count, first=1):
-    return [criterion(f"UTAC-{number}") for number in range(first, first + count)]
+def user_criteria(count, first=1, *, plan=False):
+    return [criterion(f"UTAC-{number}", plan=plan) for number in range(first, first + count)]
 
 
 def delivery_criteria(count, first=1):
-    return [criterion(f"DTAC-{number}") for number in range(first, first + count)]
+    return [criterion(f"DTAC-{number}", plan=True) for number in range(first, first + count)]
 
 
 COPIED_FROM_SPEC = "spec_merged-offers.md"
@@ -316,8 +431,8 @@ COPIED_FROM_SPEC = "spec_merged-offers.md"
     "build",
     [
         lambda: spec_doc(*user_criteria(65)),
-        lambda: plan_doc(*delivery_criteria(65), *user_criteria(10), spec_line=COPIED_FROM_SPEC),
-        lambda: plan_doc(*user_criteria(40), *delivery_criteria(25)),
+        lambda: plan_doc(*delivery_criteria(65), *user_criteria(10, plan=True), spec_line=COPIED_FROM_SPEC),
+        lambda: plan_doc(*user_criteria(40, plan=True), *delivery_criteria(25)),
     ],
     ids=[
         "a spec with 65 user criteria",
@@ -332,7 +447,7 @@ def test_should_fail_a_document_over_the_cap_and_print_the_count_it_measured_65(
 
 
 def test_should_pass_a_full_run_plan_with_64_delivery_criteria_and_10_user_criteria_copied_from_its_spec(run_gate):
-    body = plan_doc(*delivery_criteria(64), *user_criteria(10), spec_line=COPIED_FROM_SPEC)
+    body = plan_doc(*delivery_criteria(64), *user_criteria(10, plan=True), spec_line=COPIED_FROM_SPEC)
     result = run_gate(body)
 
     assert (result.returncode, result.stdout) == (0, "")
