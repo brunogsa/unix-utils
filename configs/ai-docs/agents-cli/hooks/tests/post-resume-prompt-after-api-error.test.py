@@ -133,23 +133,26 @@ class Harness:
         )
         return self.result
 
-    def run_in_process(self, payload, launch=HookLaunch()):
+    def run_in_process(self, payload, *args, launch=HookLaunch(), **stub_env):
         self.tmux_log.write_text("")
-        self.result = run_python_cli(HOOK, stdin=payload, env=self.env(launch, {}))
+        self.result = run_python_cli(HOOK, *args, stdin=payload, env=self.env(launch, stub_env))
         return self.result
 
-    def replay(self, delayed_command, **stub_env):
+    def replay(self, delayed_command, *, in_process=False, **stub_env):
         argv = shlex.split(delayed_command)
         assert argv[:3] == [sys.executable, str(HOOK), "--send"], argv
         assert len(argv) == 7, argv
         assert re.fullmatch(r"%[0-9]+", argv[3]) and argv[4] in ("1", "2", "3"), argv
         assert re.fullmatch(r"[a-f0-9]{64}", argv[5]), argv
         assert re.fullmatch(r"[a-f0-9]{32}", argv[6]), argv
+        launch = HookLaunch(tmux=None, pane=None)
+        if in_process:
+            return self.run_in_process("", *argv[2:], launch=launch, **stub_env)
         self.tmux_log.write_text("")
         self.result = subprocess.run(
             argv,
             input="",
-            env=self.env(HookLaunch(tmux=None, pane=None), stub_env),
+            env=self.env(launch, stub_env),
             capture_output=True,
             text=True,
             timeout=30,
@@ -219,7 +222,7 @@ class TestHappyPath:
         session_id = "4b1f2c6e-backoff"
         delays = []
         for _ in range(3):
-            hook.run(server_error_payload(session_id))
+            hook.run_in_process(server_error_payload(session_id))
             delays.append(hook.scheduled_delay())
 
         assert delays == ["15", "60", "180"]
@@ -292,21 +295,21 @@ class TestResumeBudget:
     def test_schedules_nothing_on_the_fourth_consecutive_failure(self, hook):
         session_id = "4b1f2c6e-budget"
         for _ in range(3):
-            hook.run(server_error_payload(session_id))
+            hook.run_in_process(server_error_payload(session_id))
         previous_state = hook.retry_state(session_id)
 
-        hook.run(server_error_payload(session_id))
+        hook.run_in_process(server_error_payload(session_id))
 
         hook.assert_skip(session_id, previous_state)
 
     def test_starts_the_budget_over_at_the_first_backoff_after_a_clean_stop(self, hook):
         session_id = "4b1f2c6e-reset"
-        hook.run(server_error_payload(session_id))
-        hook.run(server_error_payload(session_id))
-        hook.run(stop_payload(session_id), "--reset")
+        hook.run_in_process(server_error_payload(session_id))
+        hook.run_in_process(server_error_payload(session_id))
+        hook.run_in_process(stop_payload(session_id), "--reset")
 
         assert not hook.state_file(session_id).exists()
-        hook.run(server_error_payload(session_id))
+        hook.run_in_process(server_error_payload(session_id))
         assert hook.scheduled_delay() == "15"
 
     def test_keeps_an_aged_exhausted_budget_capped_until_a_clean_stop(self, hook):
@@ -319,7 +322,7 @@ class TestResumeBudget:
         hook.run_in_process(server_error_payload(session_id))
         hook.assert_skip(session_id, previous_state)
 
-        hook.run(stop_payload(session_id), "--reset")
+        hook.run_in_process(stop_payload(session_id), "--reset")
         hook.run_in_process(server_error_payload(session_id))
         assert hook.scheduled_delay() == "15"
 
@@ -328,14 +331,14 @@ class TestPrivateReservationState:
     def test_keeps_one_session_budget_per_private_home(self, hook, tmp_path):
         session_id = "4b1f2c6e-home"
         other_home = private_dir(tmp_path / "other-home")
-        hook.run(server_error_payload(session_id))
+        hook.run_in_process(server_error_payload(session_id))
         assert hook.state_file(session_id).is_file()
 
-        hook.run(server_error_payload(session_id), launch=HookLaunch(home=other_home))
+        hook.run_in_process(server_error_payload(session_id), launch=HookLaunch(home=other_home))
         assert hook.scheduled_delay() == "15"
 
-        hook.run(stop_payload(session_id), "--reset", launch=HookLaunch(home=other_home))
-        hook.run(server_error_payload(session_id))
+        hook.run_in_process(stop_payload(session_id), "--reset", launch=HookLaunch(home=other_home))
+        hook.run_in_process(server_error_payload(session_id))
         assert hook.scheduled_delay() == "60"
 
     def test_gives_session_ids_that_differ_only_in_punctuation_separate_budgets(self, hook):
@@ -433,7 +436,7 @@ class TestGuardingKeystrokes:
         session_id = "4b1f2c6e-shell"
         hook.run_in_process(server_error_payload(session_id))
 
-        hook.replay(hook.scheduled_command(), STUB_PANE_COMMAND=shell)
+        hook.replay(hook.scheduled_command(), in_process=True, STUB_PANE_COMMAND=shell)
 
         assert hook.result.returncode == 0, hook.result.stderr
         assert hook.tmux_calls() == [["display-message", "-t", DEFAULT_PANE, "-p", "#{pane_current_command}"]]
