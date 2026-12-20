@@ -1,6 +1,8 @@
 # Top-down vs bottom-up A/B eval
 
-Run each spec unchanged through `implement` in both modes. The [top-down arm](top-down-tdd-dispatch.md) uses `tdd-mode: top-down`.
+Historical protocol. Reproduce this experiment using harness revision `aa5e75c8d` from the pilot rerun or another verified dual-mode revision.
+
+Run each spec unchanged through `implement` in both modes. The top-down arm uses `tdd-mode: top-down`.
 
 Bottom-up runs the [TDD chain](../../test-driven-development/SKILL.md) inside out: `tdd-test-writer`, `tdd-red-verifier`, then `tdd-green-coder`.
 

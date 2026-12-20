@@ -16,7 +16,7 @@ Why three contexts: one agent writing a test, judging its RED, and writing the c
 
 The caller groups units by layer and lists the layers innermost first. Work with no layer grouping runs as one layer.
 
-Run the layers breadth-first: every unit of layer 1 goes through all three steps before any unit of layer 2 starts. Innermost-first (bottom-up) is the default order. Top-down mode reorders the layers outside-in and keeps its own file in the `implement` skill.
+Run the layers breadth-first: every unit of layer 1 goes through all three steps before any unit of layer 2 starts.
 
 ## The three dispatches, one layer at a time
 
