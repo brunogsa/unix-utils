@@ -9,6 +9,7 @@ check-self-print-line-ranges.test.py
 """
 
 import ast
+import importlib
 import shutil
 import subprocess
 import sys
@@ -19,6 +20,8 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).parent.parent / "check-self-print-line-ranges.py"
+sys.path.insert(0, str(SCRIPT.parent / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 SHEBANG = "#!/usr/bin/env bash\n"
 
@@ -77,14 +80,6 @@ def _script_with_usage_line(usage_line):
     return f"{SHEBANG}{HEADER}usage() {{ {usage_line}; }}\n"
 
 
-def _run(repo):
-    return subprocess.run(
-        [sys.executable, str(SCRIPT), "--repo-root", str(repo)],
-        capture_output=True,
-        text=True,
-    )
-
-
 class TestFlagsFixedRangeSelfPrinters:
     @pytest.mark.parametrize(
         "usage_line",
@@ -110,7 +105,7 @@ class TestFlagsFixedRangeSelfPrinters:
             "configs/tools/stale-help.sh",
             _script_with_usage_line(usage_line),
         )
-        result = _run(repo)
+        result = run_python_cli(SCRIPT, "--repo-root", repo)
 
         assert result.returncode == 1
         assert result.stdout.splitlines() == ["configs/tools/stale-help.sh:5"]
@@ -133,7 +128,7 @@ class TestFlagsFixedRangeSelfPrinters:
             "configs/tools/stale-help.sh",
             _script_with_usage_line(usage_line),
         )
-        result = _run(repo)
+        result = run_python_cli(SCRIPT, "--repo-root", repo)
 
         assert result.returncode == 1
         assert result.stdout.splitlines() == ["configs/tools/stale-help.sh:5"]
@@ -147,7 +142,11 @@ class TestFlagsFixedRangeSelfPrinters:
             "configs/bin/stale-help",
             _script_with_usage_line("sed -n '2,14p' \"$0\""),
         )
-        result = _run(repo)
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "--repo-root", str(repo)],
+            capture_output=True,
+            text=True,
+        )
 
         assert result.returncode == 1
         assert result.stdout.splitlines() == ["configs/bin/stale-help:5"]
@@ -156,7 +155,7 @@ class TestFlagsFixedRangeSelfPrinters:
 class TestLeavesOtherPrintersAlone:
     def test_awk_leading_comment_block_printer_is_not_flagged(self, tmp_path):
         repo = _make_repo(tmp_path)
-        result = _run(repo)
+        result = run_python_cli(SCRIPT, "--repo-root", repo)
 
         assert result.returncode == 0
         assert result.stdout == ""
@@ -168,7 +167,7 @@ class TestLeavesOtherPrintersAlone:
             "configs/tools/excerpt.sh",
             _script_with_usage_line("sed -n '2,14p' some-other-file"),
         )
-        result = _run(repo)
+        result = run_python_cli(SCRIPT, "--repo-root", repo)
 
         assert result.returncode == 0
         assert result.stdout == ""
@@ -185,7 +184,7 @@ class TestLeavesOtherPrintersAlone:
             "configs/tools/excerpt.sh",
             _script_with_usage_line("awk 'NR<=14 { print $0 }' notes.txt"),
         )
-        result = _run(repo)
+        result = run_python_cli(SCRIPT, "--repo-root", repo)
 
         assert result.returncode == 0
         assert result.stdout == ""
@@ -197,7 +196,7 @@ class TestLeavesOtherPrintersAlone:
             "scratch/stale-help.sh",
             _script_with_usage_line("sed -n '2,14p' \"$0\""),
         )
-        result = _run(repo)
+        result = run_python_cli(SCRIPT, "--repo-root", repo)
 
         assert result.returncode == 0
         assert result.stdout == ""

@@ -4,6 +4,7 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib
 import os
 import shutil
 import subprocess
@@ -12,6 +13,9 @@ from pathlib import Path
 
 import pytest
 from child_process_env import with_coverage_collector_variables
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 SCRIPT = Path(__file__).resolve().parent.parent / "get-fix-anchor-range.py"
 
@@ -83,16 +87,20 @@ def _lines_with(replacements, dropped=()):
     return "".join(kept)
 
 
-def _run(repo, *args):
+def _run_subprocess_cli(script, *args, cwd, env):
     return subprocess.run(
-        [sys.executable, str(SCRIPT), *args],
-        capture_output=True, text=True, cwd=repo,
-        env=with_coverage_collector_variables(_git_env(repo.parent)),
+        [sys.executable, str(script), *args],
+        capture_output=True, text=True, cwd=cwd,
+        env=env,
     )
 
 
-def _range_of(repo, fix_sha, path=FEES):
-    completed = _run(repo, fix_sha, path)
+def _run(repo, *args, runner=run_python_cli):
+    return runner(SCRIPT, *args, cwd=repo, env=with_coverage_collector_variables(_git_env(repo.parent)))
+
+
+def _range_of(repo, fix_sha, path=FEES, *, runner=run_python_cli):
+    completed = _run(repo, fix_sha, path, runner=runner)
     assert completed.returncode == 0, completed.stderr
     return completed.stdout
 
@@ -101,7 +109,7 @@ class TestChangedLineRange:
     def test_fix_changing_one_block_anchors_exactly_its_changed_lines(self, repo):
         _write(repo, FEES, _lines_with({4: "fee = rate / 100", 5: "total += fee"}))
         fix_sha = _snapshot(repo, "fix the rate unit")
-        assert _range_of(repo, fix_sha) == "4-5\n"
+        assert _range_of(repo, fix_sha, runner=_run_subprocess_cli) == "4-5\n"
 
     def test_fix_changing_two_separate_blocks_spans_the_first_to_the_last_changed_line(self, repo):
         _write(repo, FEES, _lines_with({2: "import decimal", 9: "return round(total, 2)"}))
@@ -147,12 +155,12 @@ class TestUnusableInput:
         assert "no line" in completed.stderr
 
     def test_unknown_commit_exits_two_with_gits_reason_on_stderr(self, repo):
-        completed = _run(repo, "0" * 40, FEES)
+        completed = _run(repo, "0" * 40, FEES, runner=_run_subprocess_cli)
         assert completed.returncode == 2
         assert completed.stdout == ""
         assert completed.stderr.strip()
 
     def test_missing_path_argument_exits_two_with_usage_on_stderr(self, repo):
-        completed = _run(repo, "HEAD")
+        completed = _run(repo, "HEAD", runner=_run_subprocess_cli)
         assert completed.returncode == 2
         assert "usage" in completed.stderr.lower()

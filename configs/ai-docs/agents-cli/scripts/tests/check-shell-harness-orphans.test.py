@@ -13,6 +13,7 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib
 import json
 import subprocess
 import sys
@@ -21,6 +22,8 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).parent.parent / "check-shell-harness-orphans.py"
+sys.path.insert(0, str(SCRIPT.parent / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 
 def _run(*args):
@@ -65,7 +68,7 @@ class TestCheckShellHarnessOrphansFailure:
         _write(tmp_path / "scripts" / f"check-density{converted_extension}")
         harness = _write(tmp_path / "scripts" / "tests" / "test-check-density.sh")
 
-        result = _run("--tree", str(tmp_path))
+        result = run_python_cli(SCRIPT, "--tree", tmp_path)
 
         assert result.returncode == 1, result.stdout + result.stderr
         assert "FAIL" in result.stdout
@@ -98,7 +101,7 @@ class TestCheckShellHarnessOrphansFailure:
             / "test-check-bullet-gap-fix.sh"
         )
 
-        result = _run("--tree", str(tmp_path))
+        result = run_python_cli(SCRIPT, "--tree", tmp_path)
 
         assert result.returncode == 1, result.stdout + result.stderr
         assert str(harness) in result.stdout
@@ -135,7 +138,7 @@ class TestCheckShellHarnessOrphansCorner:
         rel_key = str(harness.relative_to(tmp_path))
         overrides = _write_overrides(tmp_path, {rel_key: None})
 
-        result = _run("--tree", str(tmp_path), "--overrides", str(overrides))
+        result = run_python_cli(SCRIPT, "--tree", tmp_path, "--overrides", overrides)
 
         assert result.returncode == 0, result.stdout + result.stderr
         assert str(harness) in result.stdout
@@ -164,7 +167,7 @@ class TestCheckShellHarnessOrphansCorner:
             tmp_path, {rel_key: "skills/perf/scripts/check.sh"}
         )
 
-        result = _run("--tree", str(tmp_path), "--overrides", str(overrides))
+        result = run_python_cli(SCRIPT, "--tree", tmp_path, "--overrides", overrides)
 
         assert result.returncode == 0, result.stdout + result.stderr
         assert "OK" in result.stdout
@@ -183,7 +186,7 @@ class TestCheckShellHarnessOrphansCorner:
         repo = tmp_path / "worktrees" / "stacked-prs-pr2" / "myrepo"
         _write(repo / "scripts" / "tests" / "test-check-density.sh")
 
-        result = _run("--tree", str(repo))
+        result = run_python_cli(SCRIPT, "--tree", repo)
 
         assert result.returncode == 0, result.stdout + result.stderr
         assert result.stdout.strip() == ""

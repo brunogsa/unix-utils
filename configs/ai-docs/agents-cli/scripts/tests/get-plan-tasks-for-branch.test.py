@@ -7,11 +7,14 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib
 import subprocess
 import sys
 from pathlib import Path
 
 SCRIPT = Path(__file__).parent.parent / "get-plan-tasks-for-branch.py"
+sys.path.insert(0, str(SCRIPT.parent / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 BRANCH_PR1 = "feat/abc-791-2027-merge/pr1"
 BRANCH_PR9 = "feat/abc-791-2027-merge/pr9"
@@ -109,7 +112,7 @@ class TestTaskIdsPrintedForTheBranch:
             ),
         )
 
-        completed = _run(plan, BRANCH_PR1)
+        completed = run_python_cli(SCRIPT, plan, BRANCH_PR1)
 
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout == "14\n"
@@ -138,7 +141,7 @@ class TestTaskIdsPrintedForTheBranch:
             ),
         )
 
-        completed = _run(plan, BRANCH_PR9)
+        completed = run_python_cli(SCRIPT, plan, BRANCH_PR9)
 
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout == "10,11\n"
@@ -160,7 +163,7 @@ class TestFallbackToEveryTask:
             ),
         )
 
-        completed = _run(plan, "feat/nope")
+        completed = run_python_cli(SCRIPT, plan, "feat/nope")
 
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout == ""
@@ -176,7 +179,7 @@ class TestFallbackToEveryTask:
             ),
         )
 
-        completed = _run(plan, "")
+        completed = run_python_cli(SCRIPT, plan, "")
 
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout == ""
@@ -186,7 +189,7 @@ class TestFallbackToEveryTask:
     ):
         plan = _write_plan(tmp_path, PLAN_INTRO)
 
-        completed = _run(plan, BRANCH_PR1)
+        completed = run_python_cli(SCRIPT, plan, BRANCH_PR1)
 
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout == ""
@@ -212,7 +215,7 @@ class TestFailures:
             ),
         )
 
-        completed = _run(plan, BRANCH_PR9)
+        completed = run_python_cli(SCRIPT, plan, BRANCH_PR9)
 
         assert completed.returncode != 0
         assert completed.stdout == ""
@@ -233,7 +236,7 @@ class TestFailures:
             ),
         )
 
-        completed = _run(plan, BRANCH_PR9)
+        completed = run_python_cli(SCRIPT, plan, BRANCH_PR9)
 
         assert completed.returncode != 0
         assert completed.stdout == ""
@@ -253,7 +256,7 @@ class TestFailures:
             ),
         )
 
-        completed = _run(plan, BRANCH_PR9)
+        completed = run_python_cli(SCRIPT, plan, BRANCH_PR9)
 
         assert completed.returncode != 0
         assert completed.stdout == ""

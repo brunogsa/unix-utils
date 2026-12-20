@@ -1,7 +1,11 @@
 """Tests for stamp-reading-time.py (fills {EST1} and {EST2})."""
+import importlib
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 SCRIPT = Path(__file__).resolve().parent.parent / (
     "stamp-reading-time.py"
@@ -62,6 +66,10 @@ def build_guide(layer_1_filler_words, layer_2_filler_words):
 
 
 def run_stamp(guide_path):
+    return run_python_cli(SCRIPT, str(guide_path))
+
+
+def run_stamp_subprocess(guide_path):
     return subprocess.run(
         [sys.executable, str(SCRIPT), str(guide_path)],
         capture_output=True,
@@ -82,7 +90,7 @@ def test_stamps_each_layer_with_rounded_up_minutes(tmp_path):
     # plus 2 diagrams = 5.
     guide_path = write_guide(tmp_path, build_guide(190, 391))
 
-    result = run_stamp(guide_path)
+    result = run_stamp_subprocess(guide_path)
 
     stamped = guide_path.read_text(encoding="utf-8")
     assert result.returncode == 0
@@ -139,7 +147,7 @@ def test_fails_when_the_layer_1_placeholder_is_missing(tmp_path):
     guide = build_guide(190, 391).replace("{EST1}", "(~3 min)")
     guide_path = write_guide(tmp_path, guide)
 
-    result = run_stamp(guide_path)
+    result = run_stamp_subprocess(guide_path)
 
     assert result.returncode == 1
     assert "{EST1}" in result.stderr
@@ -167,7 +175,7 @@ def test_leaves_the_file_unchanged_when_a_placeholder_is_missing(
 
 
 def test_fails_when_the_guide_file_does_not_exist(tmp_path):
-    result = run_stamp(tmp_path / "missing.md")
+    result = run_stamp_subprocess(tmp_path / "missing.md")
 
     assert result.returncode == 1
     assert "missing.md" in result.stderr
