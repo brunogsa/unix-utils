@@ -47,13 +47,13 @@ Prod check after deploy: no
 
 - **Base merge use case** is `BaseProtheusMergedAgreementUseCase`. It runs the shared pipeline to validate, classify and merge mapped contracts.
 
-- **BKO** is the Backoffice caller that reads agreements.
+- **BKO** is the Backoffice application that reads school agreements for administrative operations.
 
 - **`ContractInput`** is the common contract shape that each brand implementation produces from its ERP data.
 
 - **DLQ** is the dead-letter queue where messages wait for investigation after technical read failures exhaust their retries.
 
-- **Integrator** serves agreement reads and processes agreement sync events.
+- **Integrator** is the service that reads school agreements from the brands' contract systems and publishes changes to downstream systems.
 
 - **`MergedSalesAgreement`** is the pipeline's agreement output with kit-level and standalone SKUs.
 
@@ -124,14 +124,14 @@ flowchart TD
   ctrl --> snap
 ```
 
-The controller accepts literal `contractMerge2=true`. The gateway includes it in the cache key to keep cached v1 and v2 answers separate. Each brand is also enabled by a code constant in its own deploy. Scripts use a separate API key from BKO's.
+The controller accepts literal `contractMerge2=true`, and the gateway includes it in the cache key to keep cached v1 and v2 answers separate. Each brand is also enabled by a code constant in its own deploy.
 
 | Approach | Interface and operation path | Trade-off |
 | --- | --- | --- |
 | Separate v2 base (chosen) | `listAgreements(schoolDocNumber: string, filters: AgreementFilters): Promise<AgreementListResult>` calls the brand's `fetchContracts`, maps to `ContractInput` and runs the shared pipeline. | Both algorithms can evolve independently. Retirement deletes the fork. |
 | Branch inside the existing use cases | The same listing signature belongs to the existing brand use case, which selects a merge or legacy path with `if (v2)`. | The existing use cases own both algorithms. Edits risk changing 2026 behavior and retirement requires removing branches. |
 
-Callers need the brand and existing listing or SKU parameters, plus opt-in when required. The new base owns the merge pipeline. Brand children fetch and map external contracts. The middleware validates HTTP input. The base validates required fields and contract classification once before later merge rules use the inputs. Pure functions take domain types and booleans, while the base reads configuration and logs warnings.
+Callers need the brand and existing listing or SKU parameters, plus opt-in when required. The brand children fetch and map external contracts to the base, which validates required fields and classification once before merging. Pure functions take domain types and booleans, while the base reads configuration and logs warnings.
 
 The v1 GET routes, events and orders reject the whole agreement through `SalesAgreementRejectedError` (422, non-retryable) with one callback classifier. On the v2 SKU routes, an agreement-level code answers 422 and a SKU-level code drops only its SKU.
 
@@ -203,7 +203,7 @@ The base use case owns the whole pipeline; each brand child only fetches its con
 
 ```mermaid
 flowchart TD
-  prepare["Fetch and validate contract inputs"]:::start
+  prepare["Fetch and validate contract inputs"]
   merge["Build the agreement by business model"]
   output["Project the caller-specific output"]
   reject["SalesAgreementRejectedError"]
@@ -212,14 +212,13 @@ flowchart TD
   merge -->|"Agreement accepted"| output
   merge -->|"SKU violations reject agreement on v1 routes, events and orders"| reject
 
-  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
 ```
 
 ##### Fetch and validate contract inputs
 
 ```mermaid
 flowchart TD
-  entry(["BaseProtheusMergedAgreementUseCase<br/>listAgreements, listSkus or getSku"]):::start
+  entry(["BaseProtheusMergedAgreementUseCase<br/>listAgreements, listSkus or getSku"])
   fetch["fetchContracts + toContractInput<br/>One implementation per brand"]
   mandatory["validateMandatoryFields"]
   repeated["mergeRepeatedSkuLines<br/>Once per contract"]
@@ -232,7 +231,6 @@ flowchart TD
   contractSet -->|"Collected violations"| reject
   contractSet -->|"Valid contract set"| build
 
-  classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
 ```
 
 - ALFA and BETA fetch from Protheus by CNPJ, year and business model. GAMA lists contracts via the hub by CNPJ and uses

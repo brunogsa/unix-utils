@@ -14,12 +14,12 @@ Prod check after deploy: yes|no
 ---
 ## Glossary
 
-Use [doc-sections-standards](../../doc-sections-standards/SKILL.md) to select and order terms. Give each retained term one bullet with what it means and why readers need it. Write "None." when this plan adds no new term.
+Use [doc-sections-standards](../../doc-sections-standards/SKILL.md) to select and order terms. Assume readers have no prior knowledge of the project. Define the terms that unlock the diagrams, design choices and acceptance criteria. Write "None." when no definitions are needed.
 
 ---
 ## AS-IS
 
-Lead with a visible Mermaid map of existing systems and relationships. Add prose only for facts the diagram cannot convey. Cite code or other evidence for the facts. Keep the section to at most 256 words, ranked most useful first.
+Lead with a visible Mermaid map of existing systems and relationships. Add a compact visible legend for any custom markers used. Cite code or other evidence for facts the diagram cannot convey. Keep the section to at most 256 words and four short paragraphs of at most four sentences each.
 
 If there is no current system, write only `N/A - <reason>`.
 
@@ -28,7 +28,7 @@ If there is no current system, write only `N/A - <reason>`.
 
 ### Architecture & Interfaces
 
-Lead with a visible Mermaid diagram showing the architecture and relationships. Add prose only for context the diagram cannot convey clearly, such as design rationale or trade-offs. The diagram alone is enough when no context is needed.
+Lead with a visible Mermaid diagram showing the architecture and relationships, with a compact visible legend for any custom markers used. Complement it with at most four short paragraphs of at most four sentences each. Move further implementation details to the relevant appendix tasks. The diagram alone is enough when no context is needed.
 
 For a nontrivial design, compare two viable approaches with proposed signatures or types, boundaries, state ownership, one operation path and the knowledge each caller needs. Recommend one and explain the trade-offs.
 
@@ -38,7 +38,7 @@ For a trivial change, write only `N/A - <reason>`.
 
 ### General Flow
 
-Lead with a visible Mermaid diagram showing the steps and branches of the execution flow. Add prose only for context the diagram cannot convey clearly, such as non-obvious exceptions or limits. The diagram alone is enough when no context is needed.
+Lead with a visible Mermaid diagram showing the steps and branches of the execution flow, with a compact visible legend for any custom markers used. Use at most four short paragraphs of at most four sentences each for exceptions or limits the diagram cannot convey. Move further implementation details to the relevant appendix tasks. The diagram alone is enough when no context is needed.
 
 For a trivial or no-flow change, write only `N/A - <reason>`.
 
