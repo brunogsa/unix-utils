@@ -22,9 +22,7 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 - [Instruction] **Teach the *why*, not just the *what*** -- pair every directive with **decision-shaping** reasoning in rules, skills and commit messages; a code comment's why must be a doc-standards keep-list kind.
   - [Why] Anthropic research: reasoning in alignment training cut misalignment ~5× (15% → 3%) vs. demonstrations alone.
 
-## Communication & Feedback
-
-### Directness & clarification
+## Communication and clarification
 
 - [Instruction] Lead every assistant message shown in the chat with the literal canary `(_')>` - every message, including preambles before tool calls, not only a response's final turn.
   - [Why] Healthy models emit it, drifted ones drop it, so a missing canary flags degradation; CRITICAL would mask that.
@@ -119,9 +117,7 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 - [Instruction] In an evidence, verification, or reproduction artifact, paste payloads, commands, and outputs in full - the brevity rules above do not apply there.
   - [Why] A truncated payload destroys that artifact's only job: being checkable against reality later.
 
-## Task Approach
-
-### Understand & simplify first
+## Understanding and simplifying tasks
 
 - [Instruction] **CRITICAL: Push for simplicity - surface the simpler alternative** -- challenge decisions and name simpler paths.
   - [Why] The simpler path is usually invisible from inside the complex one, so only deliberate questioning surfaces it.
@@ -229,9 +225,7 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 - [Instruction] Hold the code files a review lists for the human to the `code-review-guide` read-list cap.
   - [Why] The human's review time then goes to the proof, not to re-reading every changed file.
 
-## Tool Use
-
-### Running tool (Claude Code or Codex)
+## Using Claude Code and Codex
 
 - [Instruction] Name the running tool from your session context, with no tool call.
   - [Why] The shared text names Claude Code throughout, so a Codex model can wrongly answer "Claude Code".
@@ -371,9 +365,7 @@ Every list-bullet carries one marker for deterministic counting via `grep` - no 
 
 - [Instruction] Route each addition a step made beyond the approved plan by its kind, using `implement` to classify unplanned additions - never one task per addition.
   - [Why] One task per addition left 95 open finding tasks after one run, burying the few that needed me.
-  - [Example] Wrong in-goal behavior → `[Scout][Important]`; unproven test, wrong doc → `[Harness][Recommended]`; small in-place fix → Drift.
-
-  - [Example] Working unplanned test → learning-store record; process slips → dropped; the rest → that PR's batch-end package.
+  - [Example] In-scope bug → `[Scout][Important]`, unproven test or wrong doc → `[Harness][Recommended]`, small fix → Drift, working unplanned test → learning-store record, process slip → drop, rest → PR batch-end package.
 
 - [Instruction] **CRITICAL: Make every gate that measures your own work AI-gaming-proof** -- never judge or retune it; a skipped, softened, redefined or missing measurement must score no better than failing.
   - [Why] The agent profits from every path around a gate, so any outcome softer than a fail is the path it drifts to.
