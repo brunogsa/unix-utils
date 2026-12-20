@@ -51,17 +51,9 @@ N/A - no new external integration.
 
 </details>
 
-**Edge inputs and states**
+### Happy Path
 
-- **E1:** an empty batch
-
-**What can go wrong in the happy path**
-
-- **F1:** a batch above the row cap
-
-#### Happy path
-
-### UTAC-1: When the operator requests an export, the system shall stream the file
+#### UTAC-1: When the operator requests an export, the system shall stream the file
 <details>
 <summary>Scenario in Gherkin</summary>
 
@@ -80,31 +72,11 @@ N/A - no new external integration.
 
 </details>
 
-#### Corner cases
+### Failure Scenarios
 
-### UTAC-2: When the batch is empty, the system shall return an empty file
-**Covers:** E1
-<details>
-<summary>Scenario in Gherkin</summary>
+- **F1:** a batch above the row cap
 
-- **Given** an empty batch
-- **When** the operator clicks export
-- **Then** the system returns a header-only CSV
-
-</details>
-
-<details>
-<summary>Proofs</summary>
-
-- Empty-batch test result showing a CSV containing only the column headers.
-  - **Planned Evidence Score** - 4/7. Call the export directly with an empty batch.
-  - **Required Score for category 'Backend & integrations'** - 6/7.
-
-</details>
-
-#### Failure modes
-
-### UTAC-3: If the batch exceeds the row cap, then the system shall reject the export
+#### UTAC-3: If the batch exceeds the row cap, then the system shall reject the export
 **Covers:** F1
 <details>
 <summary>Scenario in Gherkin</summary>
@@ -120,6 +92,30 @@ N/A - no new external integration.
 
 - Row-cap test result showing HTTP 413 for a batch above the cap.
   - **Planned Evidence Score** - 4/7. Call the export directly with a batch above the row cap.
+  - **Required Score for category 'Backend & integrations'** - 6/7.
+
+</details>
+
+### Corner Cases
+
+- **E1:** an empty batch
+
+#### UTAC-2: When the batch is empty, the system shall return an empty file
+**Covers:** E1
+<details>
+<summary>Scenario in Gherkin</summary>
+
+- **Given** an empty batch
+- **When** the operator clicks export
+- **Then** the system returns a header-only CSV
+
+</details>
+
+<details>
+<summary>Proofs</summary>
+
+- Empty-batch test result showing a CSV containing only the column headers.
+  - **Planned Evidence Score** - 4/7. Call the export directly with an empty batch.
   - **Required Score for category 'Backend & integrations'** - 6/7.
 
 </details>

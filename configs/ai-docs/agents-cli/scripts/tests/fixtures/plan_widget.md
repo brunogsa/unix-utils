@@ -50,7 +50,9 @@ sequenceDiagram
 
 </details>
 
-### UTAC-1: When the operator requests an export, the system shall stream the file
+### Happy Path
+
+#### UTAC-1: When the operator requests an export, the system shall stream the file
 <details>
 <summary>Scenario in Gherkin</summary>
 
@@ -77,34 +79,12 @@ sequenceDiagram
 
 </details>
 
-### UTAC-2: When the batch is empty, the system shall return an empty file
-<details>
-<summary>Scenario in Gherkin</summary>
+### Failure Scenarios
 
-- **Given** an empty batch
-- **When** the operator clicks export
-- **Then** the system returns a header-only CSV
+- **F1:** a batch above the row cap
 
-</details>
-
-<details>
-<summary>Automated tests</summary>
-
-- `src/widget-export/stream.test.ts`
-  - `it("should return a header-only CSV when the batch is empty"); // T1`
-
-</details>
-
-<details>
-<summary>Proofs</summary>
-
-- Empty-batch test result showing a CSV containing only the column headers.
-  - **Planned Evidence Score** - 4/7. Call the export directly with an empty batch.
-  - **Required Score for category 'Backend & integrations'** - 6/7.
-
-</details>
-
-### UTAC-3: If the batch exceeds the row cap, then the system shall reject the export
+#### UTAC-3: If the batch exceeds the row cap, then the system shall reject the export
+**Covers:** F1
 <details>
 <summary>Scenario in Gherkin</summary>
 
@@ -127,6 +107,38 @@ sequenceDiagram
 
 - Row-cap test result showing HTTP 413 for a batch above the cap.
   - **Planned Evidence Score** - 4/7. Call the export directly with a batch above the row cap.
+  - **Required Score for category 'Backend & integrations'** - 6/7.
+
+</details>
+
+### Corner Cases
+
+- **E1:** an empty batch
+
+#### UTAC-2: When the batch is empty, the system shall return an empty file
+**Covers:** E1
+<details>
+<summary>Scenario in Gherkin</summary>
+
+- **Given** an empty batch
+- **When** the operator clicks export
+- **Then** the system returns a header-only CSV
+
+</details>
+
+<details>
+<summary>Automated tests</summary>
+
+- `src/widget-export/stream.test.ts`
+  - `it("should return a header-only CSV when the batch is empty"); // T1`
+
+</details>
+
+<details>
+<summary>Proofs</summary>
+
+- Empty-batch test result showing a CSV containing only the column headers.
+  - **Planned Evidence Score** - 4/7. Call the export directly with an empty batch.
   - **Required Score for category 'Backend & integrations'** - 6/7.
 
 </details>
