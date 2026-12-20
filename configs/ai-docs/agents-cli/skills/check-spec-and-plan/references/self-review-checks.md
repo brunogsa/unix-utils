@@ -89,7 +89,11 @@ Never judge a missing section by eye.
 
 The runner obtains each document’s canonical template through the public `get-authoring-template.py` command.
 
-Heading presence only - an `N/A - <reason>` body satisfies it, a dropped heading does not, an author-added section never fails.
+An `N/A - <reason>` body satisfies heading presence, and an author-added section never fails.
+
+For plans, the architecture and General Flow sections must also open with a visible Mermaid diagram (optional subheadings may precede it), or contain only `N/A - <reason>`.
+
+The plan editor fixes missing or misplaced leading diagrams; `check-mermaid-renders.py` checks whether the diagrams render.
 
 ## Every test has a task
 

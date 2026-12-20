@@ -24,7 +24,9 @@ Where the code stands today, newcomer's map first, at most 256 words, ranked mos
 ---
 ## Technical Approach & High Level Architecture
 
-What we change and why, plain words, a senior engineer explaining to a colleague.
+Lead with a visible Mermaid diagram of the architecture, followed by what we change and why.
+
+For a trivial or no-flow change, write only `N/A - <reason>`.
 
 ---
 ## Threat Model
@@ -38,7 +40,9 @@ What we change and why, plain words, a senior engineer explaining to a colleague
 ---
 ## General Flow
 
-What happens when it runs, step by step, no code.
+Lead with a visible Mermaid diagram of the execution flow, followed by any needed prose.
+
+For a trivial or no-flow change, write only `N/A - <reason>`.
 
 ---
 ## Testable Acceptance Criteria

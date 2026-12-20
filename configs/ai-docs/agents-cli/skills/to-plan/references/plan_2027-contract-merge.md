@@ -90,20 +90,6 @@ Prod check after deploy: no
 ---
 ## Technical Approach & High Level Architecture
 
-The Integrator returns one SALES agreement per 2027 B2C school by merging its Venda, Remessa and optional Bonificado contracts. The controller and the sync consumers fork by brand between the v1 algorithm (today's code, renamed) and the v2 algorithm (contract merge).
-
-- The v2 algorithm is one shared base use case, `BaseProtheusMergedAgreementUseCase`, with one child per brand (ALFA, BETA, GAMA) that only fetches its contracts and maps them to the merge input.
-  - The base runs a pipeline of pure, brand-agnostic functions, detailed ahead.
-
-  - Most rules apply only to B2C agreements; the rules shared with B2B are named in each function below.
-
-- The v1 algorithm stays byte-for-byte today's behavior, so 2026 traffic carries no regression risk and retirement means deleting the fork.
-
-- The v2 algorithm opts in per request with `contractMerge2=true` (literal `true` only), or per brand by a code constant shipped in its own deploy.
-
-- On the v1 GET routes, events and orders, any violation rejects the whole agreement through one `SalesAgreementRejectedError` (422, non-retryable) with one callback classifier.
-  - The v2 SKU routes are the exception (Tasks 29 and 31): an agreement-level code answers 422, while a SKU-level code drops only its SKU.
-
 ```mermaid
 flowchart TD
   subgraph trust_public["trust: public internet"]
@@ -135,6 +121,20 @@ flowchart TD
   v2 --> pureFunctions
   ctrl --> snap
 ```
+
+The Integrator returns one SALES agreement per 2027 B2C school by merging its Venda, Remessa and optional Bonificado contracts. The controller and the sync consumers fork by brand between the v1 algorithm (today's code, renamed) and the v2 algorithm (contract merge).
+
+- The v2 algorithm is one shared base use case, `BaseProtheusMergedAgreementUseCase`, with one child per brand (ALFA, BETA, GAMA) that only fetches its contracts and maps them to the merge input.
+  - The base runs a pipeline of pure, brand-agnostic functions, detailed ahead.
+
+  - Most rules apply only to B2C agreements; the rules shared with B2B are named in each function below.
+
+- The v1 algorithm stays byte-for-byte today's behavior, so 2026 traffic carries no regression risk and retirement means deleting the fork.
+
+- The v2 algorithm opts in per request with `contractMerge2=true` (literal `true` only), or per brand by a code constant shipped in its own deploy.
+
+- On the v1 GET routes, events and orders, any violation rejects the whole agreement through one `SalesAgreementRejectedError` (422, non-retryable) with one callback classifier.
+  - The v2 SKU routes are the exception (Tasks 29 and 31): an agreement-level code answers 422, while a SKU-level code drops only its SKU.
 
 Trade-offs the diagram cannot show:
 
