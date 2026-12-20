@@ -1,5 +1,8 @@
 import sys
 from pathlib import Path
+from types import MappingProxyType
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -51,22 +54,29 @@ def test_should_measure_coverage_of_a_repo_whose_pytest_config_runs_tests_with_n
     assert result.hits_by_file["pricing.py"][2] > 0
 
 
-def test_should_name_exit_code_1_in_the_source_record_when_a_repo_test_fails(tmp_path):
+@pytest.fixture(scope="module")
+def failed_pytest_source(tmp_path_factory):
+    tmp_path = tmp_path_factory.mktemp("failed-pytest-source")
     repo = write_repo(tmp_path, {"pricing.py": MODULE_SOURCE, "test_pricing.py": FAILING_TEST})
-
     result, source = python_source_record(repo)
+    hits_by_file = MappingProxyType({
+        path: MappingProxyType(hits) for path, hits in result.hits_by_file.items()
+    })
+    return result.has_failed_tests, hits_by_file, source["exit_class"]
 
-    assert result.has_failed_tests
-    assert result.hits_by_file == {}
-    assert source["exit_class"].startswith("pytest exited 1: ")
+
+def test_should_name_exit_code_1_in_the_source_record_when_a_repo_test_fails(failed_pytest_source):
+    has_failed_tests, hits_by_file, exit_class = failed_pytest_source
+
+    assert has_failed_tests
+    assert hits_by_file == {}
+    assert exit_class.startswith("pytest exited 1: ")
 
 
-def test_should_name_the_failing_test_in_the_source_record_when_a_repo_test_fails(tmp_path):
-    repo = write_repo(tmp_path, {"pricing.py": MODULE_SOURCE, "test_pricing.py": FAILING_TEST})
+def test_should_name_the_failing_test_in_the_source_record_when_a_repo_test_fails(failed_pytest_source):
+    _, _, exit_class = failed_pytest_source
 
-    _, source = python_source_record(repo)
-
-    assert "test_pricing.py::test_doubles_a_price" in source["exit_class"]
+    assert "test_pricing.py::test_doubles_a_price" in exit_class
 
 
 def test_should_name_exit_code_4_and_the_usage_error_in_the_source_record_when_pytest_rejects_its_arguments(tmp_path):

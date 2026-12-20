@@ -593,39 +593,15 @@ def write_repo(tmp_path, files):
     return repo
 
 
-def test_should_measure_the_coverage_of_a_repo_test_that_imports_yaml(tmp_path):
-    from quality_metrics.collection import collect_python
-
-    repo = write_repo(tmp_path, YAML_REPO_FILES)
-
-    result = collect_python(repo)
-
-    assert not result.has_failed_tests
-    assert result.hits_by_file["settings_reader.py"][5] > 0
-
-
 @pytest.fixture(scope="module")
-def subprocess_coverage(tmp_path_factory):
+def python_coverage(tmp_path_factory):
     from quality_metrics.collection import collect_python
 
-    tmp_path = tmp_path_factory.mktemp("subprocess-coverage")
-    repo = write_repo(tmp_path, SUBPROCESS_REPO_FILES)
-    files_before = files_under(repo)
-    result = collect_python(repo)
-    return MappingProxyType(result.hits_by_file["tool.py"]), frozenset(files_under(repo) - files_before)
-
-
-def test_should_count_lines_of_a_script_run_as_a_subprocess_by_a_test_as_covered(subprocess_coverage):
-    hits, _ = subprocess_coverage
-    assert hits[1] > 0
-
-
-def test_should_report_coverage_for_a_wrapper_and_its_replacement_process(tmp_path):
-    from quality_metrics.collection import collect_python
-
+    tmp_path = tmp_path_factory.mktemp("python-coverage")
     repo = write_repo(tmp_path, {
+        **YAML_REPO_FILES,
         **SUBPROCESS_REPO_FILES,
-        "tool.py": (
+        "wrapper.py": (
             "import os\n"
             "import sys\n"
             "if len(sys.argv) > 1:\n"
@@ -633,13 +609,38 @@ def test_should_report_coverage_for_a_wrapper_and_its_replacement_process(tmp_pa
             "os.execv(sys.executable, [sys.executable, 'destination.py'])\n"
         ),
         "destination.py": "print('tool ran')\n",
+        "test_wrapper.py": (
+            "import subprocess\nimport sys\nfrom pathlib import Path\n\n"
+            "def test_runs_the_wrapper_as_a_subprocess():\n"
+            "    script = Path(__file__).parent / 'wrapper.py'\n"
+            "    done = subprocess.run([sys.executable, str(script)], capture_output=True, text=True)\n"
+            "    assert done.stdout == 'tool ran\\n'\n"
+        ),
     })
-
+    files_before = files_under(repo)
     result = collect_python(repo)
+    hits_by_file = MappingProxyType({
+        path: MappingProxyType(hits) for path, hits in result.hits_by_file.items()
+    })
+    return result.has_failed_tests, hits_by_file, frozenset(files_under(repo) - files_before)
 
-    assert result.hits_by_file["destination.py"][1] > 0
-    assert result.hits_by_file.get("tool.py", {}).get(5) == 1
-    assert result.hits_by_file["tool.py"][4] == 0
+
+def test_should_measure_the_coverage_of_a_repo_test_that_imports_yaml(python_coverage):
+    has_failed_tests, hits_by_file, _ = python_coverage
+    assert not has_failed_tests
+    assert hits_by_file["settings_reader.py"][5] > 0
+
+
+def test_should_count_lines_of_a_script_run_as_a_subprocess_by_a_test_as_covered(python_coverage):
+    _, hits_by_file, _ = python_coverage
+    assert hits_by_file["tool.py"][1] > 0
+
+
+def test_should_report_coverage_for_a_wrapper_and_its_replacement_process(python_coverage):
+    _, hits_by_file, _ = python_coverage
+    assert hits_by_file["destination.py"][1] > 0
+    assert hits_by_file.get("wrapper.py", {}).get(5) == 1
+    assert hits_by_file["wrapper.py"][4] == 0
 
 
 def test_should_honour_the_omit_in_a_repo_pyproject_coverage_section(tmp_path):
@@ -685,8 +686,8 @@ def test_should_still_measure_a_subprocess_when_the_repo_pyproject_has_no_covera
     assert result.hits_by_file["tool.py"][1] > 0
 
 
-def test_should_add_no_new_file_to_the_repo_after_a_python_coverage_run(subprocess_coverage):
-    _, added_files = subprocess_coverage
+def test_should_add_no_new_file_to_the_repo_after_a_python_coverage_run(python_coverage):
+    _, _, added_files = python_coverage
     assert added_files == set()
 
 
