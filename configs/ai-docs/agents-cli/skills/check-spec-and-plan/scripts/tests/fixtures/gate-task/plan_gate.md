@@ -12,7 +12,12 @@ None.
 
 ## AS-IS
 
-N/A - fixture for the projection check.
+```mermaid
+flowchart TD
+    Button["Widget export button"] -->|"Large batch"| Failure["Export fails"]
+```
+
+Source: `spec_widget.md`, Background and Context.
 
 ## TO-BE
 
@@ -23,8 +28,6 @@ flowchart LR
     Widgets[(Widgets table)] --> Export[CSV exporter] --> Response[HTTP response]
 ```
 
-Stream a CSV from the widgets table.
-
 ### General Flow
 
 ```mermaid
@@ -32,8 +35,6 @@ sequenceDiagram
     Operator->>Server: Request export
     Server-->>Operator: Stream CSV
 ```
-
-Operator clicks export -> server streams CSV.
 
 ## Testable Acceptance Criteria
 

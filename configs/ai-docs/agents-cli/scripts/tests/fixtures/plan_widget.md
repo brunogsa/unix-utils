@@ -4,7 +4,12 @@ Spec: spec_widget.md
 
 ## AS-IS
 
-N/A - fixture for the projection check.
+```mermaid
+flowchart TD
+    Button["Widget export button"] -->|"Large batch"| Failure["Export fails"]
+```
+
+Source: [widget spec](../../../skills/check-spec-and-plan/scripts/tests/fixtures/gate-task/spec_widget.md#background-and-context).
 
 ## TO-BE
 
@@ -16,8 +21,6 @@ flowchart LR
     Export --> Response["HTTP response"]
 ```
 
-Stream a CSV from the widgets table.
-
 ### General Flow
 
 ```mermaid
@@ -25,8 +28,6 @@ sequenceDiagram
     Operator->>Server: Request export
     Server-->>Operator: Stream CSV
 ```
-
-Operator clicks export -> server streams CSV.
 
 ## Testable Acceptance Criteria
 
