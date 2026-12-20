@@ -83,12 +83,9 @@ class Fixture:
         env.update(env_set or {})
         return env
 
-    def run_hook(self, cwd, payload, *args, env_set=None, script=SCRIPT):
-        if args == ("--mark",) and script == SCRIPT and env_set is None:
-            result = run_python_cli(script, *args, stdin=json.dumps(payload), cwd=cwd, env=self.env())
-            return Ran(result.returncode, result.stdout, result.stderr)
+    def run_hook(self, cwd, payload, *command, env_set=None):
         result = subprocess.run(
-            [*LAUNCHER, str(script), *args],
+            [*LAUNCHER, *command],
             input=json.dumps(payload),
             capture_output=True,
             text=True,
@@ -99,10 +96,14 @@ class Fixture:
         return Ran(result.returncode, result.stdout, result.stderr)
 
     def mark(self, cwd, tool_use_id, script=SCRIPT):
-        return self.run_hook(cwd, {"tool_name": "Bash", "tool_use_id": tool_use_id}, "--mark", script=script)
+        payload = {"tool_name": "Bash", "tool_use_id": tool_use_id}
+        if script != SCRIPT:
+            return self.run_hook(cwd, payload, script, "--mark")
+        result = run_python_cli(script, "--mark", stdin=json.dumps(payload), cwd=cwd, env=self.env())
+        return Ran(result.returncode, result.stdout, result.stderr)
 
     def aftercheck(self, cwd, tool_use_id, env_set=None, script=SCRIPT):
-        return self.run_hook(cwd, {"tool_name": "Bash", "tool_use_id": tool_use_id}, env_set=env_set, script=script)
+        return self.run_hook(cwd, {"tool_name": "Bash", "tool_use_id": tool_use_id}, script, env_set=env_set)
 
     def run_command_with_hooks(self, cwd, command, script=SCRIPT):
         """Mark, run the command, then run the after-check, all
@@ -182,7 +183,7 @@ class TestReportsWhatABashCommandLanded:
             "error": "Exit code 1",
             "is_interrupt": False,
         }
-        ran = fixture.run_hook(fixture.repo, payload)
+        ran = fixture.run_hook(fixture.repo, payload, SCRIPT)
         assert ran.code == 2
         assert "x.md" in ran.stderr
         assert not fixture.marker(tool_use_id).exists()

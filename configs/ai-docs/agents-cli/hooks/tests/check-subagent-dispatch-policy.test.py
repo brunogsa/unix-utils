@@ -344,7 +344,7 @@ def _write_codex_only_agent(home, file_stem, toml_text):
     (agents_dir / f"{file_stem}.toml").write_text(toml_text, encoding="utf-8")
 
 
-def _run_codex_guard(tool_input, home, script=SCRIPT, *, caller_agent_type=None, tool_name="spawn_agent", real_process=False):
+def _run_codex_guard(tool_input, home, script=None, *, caller_agent_type=None, tool_name="spawn_agent"):
     # turn_id is the field that marks a payload as Codex's.
     payload = {
         "hook_event_name": "PreToolUse",
@@ -354,8 +354,8 @@ def _run_codex_guard(tool_input, home, script=SCRIPT, *, caller_agent_type=None,
     }
     if caller_agent_type is not None:
         payload["agent_type"] = caller_agent_type
-    if script == SCRIPT and not real_process:
-        return run_python_cli(script, stdin=json.dumps(payload), env={**os.environ, "HOME": str(home)})
+    if script is None:
+        return run_python_cli(SCRIPT, stdin=json.dumps(payload), env={**os.environ, "HOME": str(home)})
     return subprocess.run(
         [sys.executable, str(script)],
         input=json.dumps(payload),
@@ -377,7 +377,7 @@ class TestCodexHappyPath:
     def test_should_allow_a_codex_spawn_of_a_sonnet_pinned_agent_given_the_openai_model_its_sonnet_tier_maps_to(self, tmp_path):
         _write_agent(tmp_path, "spec-writer", SONNET_ONLY_AGENT)
 
-        result = _run_codex_guard({"agent_type": "spec-writer", "model": CODEX_MODEL_MAP["sonnet"]}, tmp_path, real_process=True)
+        result = _run_codex_guard({"agent_type": "spec-writer", "model": CODEX_MODEL_MAP["sonnet"]}, tmp_path, script=SCRIPT)
 
         assert _decision(result) == "allow"
 
@@ -464,7 +464,7 @@ class TestCodexFailureScenarios:
     def test_should_deny_a_codex_spawn_of_a_sonnet_pinned_agent_given_the_opus_openai_model_when_no_override_is_declared(self, tmp_path):
         _write_agent(tmp_path, "spec-writer", SONNET_ONLY_AGENT)
 
-        result = _run_codex_guard({"agent_type": "spec-writer", "model": CODEX_MODEL_MAP["opus"]}, tmp_path, real_process=True)
+        result = _run_codex_guard({"agent_type": "spec-writer", "model": CODEX_MODEL_MAP["opus"]}, tmp_path, script=SCRIPT)
 
         assert _decision(result) == "deny"
 
