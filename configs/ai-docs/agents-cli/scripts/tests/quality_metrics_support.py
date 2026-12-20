@@ -256,7 +256,38 @@ def commit_all(repo, message):
     git(repo, "commit", "--quiet", "-m", message)
 
 
+def loose_main_commit(repo):
+    git_dir = Path(repo) / ".git"
+    head = git_dir / "HEAD"
+    main_ref = git_dir / "refs" / "heads" / "main"
+    try:
+        has_git_override = any(
+            name in GIT_ENV for name in ("GIT_DIR", "GIT_COMMON_DIR", "GIT_NAMESPACE", "GIT_WORK_TREE")
+        )
+        has_special_layout = any(
+            path.is_symlink() or path.exists()
+            for path in (git_dir / "commondir", git_dir / "packed-refs")
+        )
+        has_symlink = any(
+            path.is_symlink()
+            for path in (git_dir, head, git_dir / "refs", main_ref.parent, main_ref)
+        )
+        if has_git_override or has_special_layout or has_symlink:
+            return None
+        if not head.is_file() or not main_ref.is_file() or head.read_bytes() != b"ref: refs/heads/main\n":
+            return None
+        commit = main_ref.read_bytes()
+        if re.fullmatch(rb"(?:[0-9a-f]{40}|[0-9a-f]{64})\n", commit):
+            return commit[:-1].decode("ascii")
+    except OSError:
+        return None
+    return None
+
+
 def head_of(repo):
+    commit = loose_main_commit(repo)
+    if commit:
+        return commit
     return subprocess.run(
         ["git", "rev-parse", "HEAD"], cwd=repo, env=GIT_ENV, check=True, capture_output=True, text=True
     ).stdout.strip()
