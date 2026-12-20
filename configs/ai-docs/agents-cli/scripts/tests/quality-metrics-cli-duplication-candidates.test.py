@@ -13,7 +13,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_duplication_support import COSTING, DECLARATION, PRICING
-from quality_metrics_support import make_repo, run_measure
+from quality_metrics_support import make_repo, measure_report, run_measure
 
 CLONE_PAIR_MINUTES = 2 * 60
 
@@ -64,6 +64,6 @@ class TestDuplicationCandidates:
         declaration_path = tmp_path / "quality-metrics.yaml"
         declaration_path.write_text(DECLARATION)
 
-        result = run_measure(repo, declaration_path, "--files", "src/pricing.py")
+        report = measure_report(repo, declaration_path, "--files", "src/pricing.py")
 
-        assert json.loads(result.stdout)["duplication_candidates"] == []
+        assert report["duplication_candidates"] == []

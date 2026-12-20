@@ -6,7 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_support import (
-    commit_all, head_of, install_global_collector, load_measure_script, make_repo, run_measure,
+    commit_all, head_of, install_global_collector, load_measure_script, make_repo, measure_report,
 )
 from quality_metrics_crap_coverage_support import (
     DECLARATION_TEXT,
@@ -174,13 +174,20 @@ class TestRemovedFunctionScoredAtBase:
         declaration_path = tmp_path / "quality-metrics.yaml"
         declaration_path.write_text(DECLARATION_TEXT)
 
-        result = run_measure(repo, declaration_path, "--diff", f"{base}...HEAD")
+        report = measure_report(repo, declaration_path, "--diff", f"{base}...HEAD")
 
-        report = json.loads(result.stdout)
         assert [
             (item["file"], item["function"], item["metric"], item["value"])
             for item in report["resolved"]
         ] == [("legacy.py", "legacy_parse", "crap", 31)]
+
+
+def measure_head_coverage(tmp_path, repo, base):
+    declaration_path = tmp_path / "quality-metrics.yaml"
+    declaration_path.write_text(RUN_DECLARATION_TEXT)
+    report = measure_report(repo, declaration_path, "--diff", f"{base}...HEAD")
+    (coverage_record,) = [item for item in report["measurements"] if item["metric"] == "coverage"]
+    return coverage_record
 
 
 class TestDiffCoverageOnHeadRefExport:
@@ -195,14 +202,8 @@ class TestDiffCoverageOnHeadRefExport:
         (repo / "invoice_totals.py").write_text(SOURCE_CHANGED)
         commit_all(repo, "discount a positive rate")
         (repo / "test_untracked_draft.py").write_text("def broken(:\n")
-        declaration_path = tmp_path / "quality-metrics.yaml"
-        declaration_path.write_text(RUN_DECLARATION_TEXT)
 
-        result = run_measure(
-            repo, declaration_path, "--diff", f"{base}...HEAD"
-        )
-
-        (coverage_record,) = records_for(result, "coverage")
+        coverage_record = measure_head_coverage(tmp_path, repo, base)
         assert coverage_record["value"] == 100
         assert "pessimistic" not in coverage_record
 
@@ -219,14 +220,8 @@ class TestWorkingTreeDifferingFromHeadRef:
         (repo / "invoice_totals.py").write_text(
             SOURCE_CHANGED + "\n\ndef later_edit():\n    return 1\n"
         )
-        declaration_path = tmp_path / "quality-metrics.yaml"
-        declaration_path.write_text(RUN_DECLARATION_TEXT)
 
-        result = run_measure(
-            repo, declaration_path, "--diff", f"{base}...HEAD"
-        )
-
-        (coverage_record,) = records_for(result, "coverage")
+        coverage_record = measure_head_coverage(tmp_path, repo, base)
         assert coverage_record["value"] == 100
         assert "pessimistic" not in coverage_record
 
