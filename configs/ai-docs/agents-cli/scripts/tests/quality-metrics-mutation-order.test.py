@@ -21,7 +21,7 @@ PYTHON = "permission.py"
 LARGE = "a_large.ts"
 SMALL = "z_small.ts"
 FILES = {LARGE: "ts", SMALL: "ts", PYTHON: "python"}
-SOURCE = "export function total(n: number) {\n  return n + 1;\n}\n"
+SOURCE = "export const fee = 1;\nexport function total(n: number) {\n  return n + fee;\n}\n"
 MEASURE_PYTHON = mutation_python.measure_python_mutation
 
 
@@ -174,13 +174,43 @@ def test_execution_expiry_marks_the_interrupted_and_untouched_files_unmeasured(p
     assert result.get("mutation_order") == [PYTHON, LARGE]
 
 
-def test_adjacent_python_files_reuse_import_root_forecast_configuration_before_javascript(tmp_path, monkeypatch):
+def test_timeout_preserves_measured_disjoint_ranges_and_marks_every_unfinished_range_once(phase, monkeypatch):
+    def batch(tree, path, ranges, deadline):
+        if path == LARGE:
+            phase.clock.now = deadline
+            return None
+        assert ranges == [(1, 1), (3, 3)]
+        survivors = [{"file": SMALL, "line": line, "status": "survived"} for line in (1, 3)]
+        return BatchResult(killed=0, survivors=survivors)
+
+    monkeypatch.setattr(mutation, "measure_javascript_mutation", partial(mutation.measure_javascript_mutation, run_batch=batch))
+    phase.costs[LARGE] = 1
+
+    result = run_mutation(phase.setup, {SMALL: {1, 3}, LARGE: {1, 3}, PYTHON: {2}}, FILES, 8,
+                          order=(SMALL, LARGE, PYTHON), deadline=18)
+
+    assert [(row["file"], row["line"]) for row in result["surviving_mutants"]] == [(SMALL, 1), (SMALL, 3)]
+    assert sorted((row["file"], row["lines"]) for row in result["mutants_not_run"]) == [
+        (LARGE, "1-1"), (LARGE, "3-3"), (PYTHON, "2-2"),
+    ]
+    assert all(is_budget_skip(row["label"]) for row in result["mutants_not_run"])
+    assert result["mutation_summary"] == {"killed": 0, "survived": 2, "not_run_ranges": 3}
+    assert result["mutation_incomplete"] is True
+
+
+def build_python_forecast_phase(tmp_path, monkeypatch, tax_root):
     phase = build_phase(write_sources(tmp_path), monkeypatch)
     root = phase.setup.static_run.tree()
     (root / "tests").mkdir()
-    (root / "tests/test_pricing.py").write_text("from price import total\nfrom tax import total\n")
-    for name in ("price", "tax"):
-        (root / f"{name}.py").write_text("def total(n):\n    return n + 1\n")
+    (root / tax_root / "tests").mkdir(parents=True, exist_ok=True)
+    if tax_root == Path("."):
+        (root / "tests/test_pricing.py").write_text("from price import total\nfrom tax import total\n")
+    else:
+        (root / "tests/test_pricing.py").write_text("from price import total\n")
+        (root / tax_root / "tests/test_tax.py").write_text("from tax import total\n")
+    tax_path = (tax_root / "tax.py").as_posix()
+    for path in ("price.py", tax_path):
+        (root / path).write_text("def total(n):\n    return n + 1\n")
     sources_seen = []
 
     def run(command, deadline, cwd, env):
@@ -188,12 +218,13 @@ def test_adjacent_python_files_reuse_import_root_forecast_configuration_before_j
         if args[:2] == ["python", "-c"]:
             config = configparser.ConfigParser()
             config.read(Path(cwd) / "setup.cfg")
-            sources_seen.append(config["mutmut"]["source_paths"].split())
+            sources_seen.append(sorted((Path(cwd) / path).relative_to(root).as_posix()
+                                       for path in config["mutmut"]["source_paths"].split()))
             rows = []
             for pattern in json.loads(args[-1]):
                 name = pattern.split(".")[0]
                 path = f"{name}.py"
-                phase.events.append(("forecast", path, deadline))
+                phase.events.append(("forecast", (Path(cwd) / path).relative_to(root).as_posix(), deadline))
                 rows.append({"mutant": f"{name}.x_total__mutmut_1", "test_seconds": 1, "path": path,
                              "diff": f"--- {path}\n+++ {path}\n@@ -2 +2 @@\n-    return n + 1\n+    return n - 1"})
             return DeadlineResult(killed=False, returncode=0, stdout=json.dumps(rows))
@@ -206,6 +237,11 @@ def test_adjacent_python_files_reuse_import_root_forecast_configuration_before_j
 
     tools = mutation_python.MutmutTools(run=run, read=read, clock=lambda: phase.clock.now)
     monkeypatch.setattr(mutation_python, "measure_python_mutation", partial(MEASURE_PYTHON, tools=tools))
+    return phase, sources_seen
+
+
+def test_adjacent_python_files_reuse_import_root_forecast_configuration_before_javascript(tmp_path, monkeypatch):
+    phase, sources_seen = build_python_forecast_phase(tmp_path, monkeypatch, Path("."))
     changed = {"price.py": "python", "tax.py": "python", SMALL: "ts"}
 
     run_mutation(phase.setup, dict.fromkeys(changed, {2}), changed, 100,
@@ -213,3 +249,29 @@ def test_adjacent_python_files_reuse_import_root_forecast_configuration_before_j
 
     assert phase.events[0][:2] == ("forecast", "price.py")
     assert [sorted(sources) for sources in sources_seen] == [["price.py", "tax.py"]]
+
+
+def test_python_files_with_same_import_root_forecast_separately_when_typescript_intervenes(tmp_path, monkeypatch):
+    phase, sources_seen = build_python_forecast_phase(tmp_path, monkeypatch, Path("."))
+    changed = {"price.py": "python", SMALL: "ts", "tax.py": "python"}
+
+    run_mutation(phase.setup, dict.fromkeys(changed, {2}), changed, 100,
+                 order=("price.py", SMALL, "tax.py"), deadline=50)
+
+    assert sources_seen == [["price.py"], ["tax.py"]]
+    assert [(action, path) for action, path, _ in phase.events] == [
+        ("forecast", "price.py"), ("estimate", SMALL), ("test", SMALL), ("forecast", "tax.py"),
+    ]
+
+
+def test_adjacent_python_files_with_different_import_roots_forecast_separately(tmp_path, monkeypatch):
+    phase, sources_seen = build_python_forecast_phase(tmp_path, monkeypatch, Path("billing"))
+    changed = {"price.py": "python", "billing/tax.py": "python"}
+
+    run_mutation(phase.setup, dict.fromkeys(changed, {2}), changed, 100,
+                 order=("price.py", "billing/tax.py"), deadline=50)
+
+    assert sources_seen == [["price.py"], ["billing/tax.py"]]
+    assert [(action, path) for action, path, _ in phase.events] == [
+        ("forecast", "price.py"), ("forecast", "billing/tax.py"),
+    ]
