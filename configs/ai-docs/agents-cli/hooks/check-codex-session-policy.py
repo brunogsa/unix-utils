@@ -32,7 +32,7 @@ DEFAULT_MARKER_DIR = "/tmp/agent-cli/session-start"
 DEFAULT_REQUIREMENTS = "/etc/codex/requirements.toml"
 FULL_ACCESS_SANDBOX = "danger-full-access"
 NO_PROMPT_APPROVAL = "never"
-ASTRA_MODEL = "gpt-6.2-astra"
+ASTRA_MODEL = "gpt-6.3-astra"
 LISTED_VISIBILITY = "list"
 REPO_CONFIG = Path(".codex") / "config.toml"
 OVERRIDE_KEYS = ("approval_policy", "sandbox_mode")
@@ -111,16 +111,9 @@ def is_full_access_blocked():
 
 
 def is_astra_unavailable():
-    """Detect a gpt-6.2-astra the account cannot pick.
-
-    Observable: ~/.codex/models_cache.json, which Codex fills
-    with the models the login may use, lists it with
-    visibility "list".
-
-    Not observable, so never guessed: a missing or unreadable
-    cache (a fresh install has none before the first model
-    fetch), and the stdin model field, which names only the
-    running model.
+    """A fresh install has no model cache until the first
+    fetch. The session payload names only the running model,
+    so it cannot establish which others are available.
     """
     cache = read_json_object(codex_home() / "models_cache.json")
     if cache is None:

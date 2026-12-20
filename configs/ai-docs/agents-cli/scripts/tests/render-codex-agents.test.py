@@ -31,8 +31,8 @@ REPO_ROOT = HARNESS.parent.parent.parent
 ADVISOR_DISPATCH = 'spawn_agent with agent_type="custom-advisor"'
 FRESH_ADVISOR_DISPATCH = f'{ADVISOR_DISPATCH} and fork_turns="none"'
 EXPECTED_CODEX_MODELS = {
-    "fable": "gpt-6.2-astra",
-    "opus": "gpt-6.2-astra",
+    "fable": "gpt-6.3-astra",
+    "opus": "gpt-6.3-astra",
     "sonnet": "gpt-6.2-sol",
     "haiku": "gpt-6.1-terra",
 }
@@ -499,5 +499,5 @@ def test_renders_the_advisor_agent_from_its_codex_only_source_with_no_effort_of_
 
     assert result.returncode == 0, result.stderr
     advisor = tomllib.loads((out / "custom-advisor.toml").read_text())
-    assert advisor["model"] == "gpt-6.2-astra"
+    assert advisor["model"] == "gpt-6.3-astra"
     assert "model_reasoning_effort" not in advisor

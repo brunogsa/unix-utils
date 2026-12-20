@@ -21,7 +21,7 @@ HOOK = Path(__file__).resolve().parent.parent / "check-codex-session-policy.py"
 HOOKS_JSON = Path(__file__).resolve().parents[2] / "codex" / "hooks.json"
 HOOK_COMMAND = "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/check-codex-session-policy.py"
 DEFAULT_MARKER_DIR = Path("/tmp/agent-cli/session-start")
-ASTRA = "gpt-6.2-astra"
+ASTRA = "gpt-6.3-astra"
 
 
 def run_hook(tmp_path, payload, marker_dir=None, requirements=None, models=None):
@@ -180,7 +180,7 @@ def test_should_name_both_blocked_features_in_one_system_message(tmp_path):
     requirements = 'allowed_sandbox_modes = ["read-only"]\n'
 
     result = run_hook(
-        tmp_path, start_payload(), requirements=requirements, models=[listed("gpt-6.2-sol")]
+        tmp_path, start_payload(), requirements=requirements, models=[listed("gpt-6.2-astra")]
     )
 
     assert len(result.stdout.strip().splitlines()) == 1

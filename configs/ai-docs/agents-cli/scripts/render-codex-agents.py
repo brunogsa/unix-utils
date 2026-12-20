@@ -69,8 +69,8 @@ def split_frontmatter(text, source):
 # score (https://www.vals.ai/benchmarks/terminal-bench-4).
 # Luna scores far below Haiku, so no Claude tier maps to it.
 MODEL_MAP = {
-    "fable": "gpt-6.2-astra",
-    "opus": "gpt-6.2-astra",
+    "fable": "gpt-6.3-astra",
+    "opus": "gpt-6.3-astra",
     "sonnet": "gpt-6.2-sol",
     "haiku": "gpt-6.1-terra",
 }
