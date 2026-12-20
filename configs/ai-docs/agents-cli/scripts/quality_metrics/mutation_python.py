@@ -5,7 +5,6 @@ import re
 import time
 import tokenize
 import tomllib
-from collections import defaultdict
 from configparser import ConfigParser
 from configparser import Error as ConfigParserError
 from contextlib import contextmanager, nullcontext
@@ -21,6 +20,7 @@ from quality_metrics.mutation_budget import (
     NOT_RUN_LABEL, TEST_TIME_SOURCE, BaselineDeadlineExceeded, MutationBudget, MutationEstimate, RankedMutationBudget, expired_budget_split,
     line_estimate, split_by_budget,
 )
+from quality_metrics.mutation_python_groups import MutmutRun, import_root_relative_path, ranked_import_runs, runs_by_import_root, test_imports
 from quality_metrics.mutation_workload import (
     KILLED_STATUSES, MUTMUT_COMMAND, MUTMUT_READBACK as MUTMUT_READBACK, MUTMUT_VARIANT_SEPARATOR,
     SURVIVED_STATUSES, NativeFile, combined_readback, native_estimator, read_saved_mutants, readback_command,
@@ -391,35 +391,10 @@ def _mutation_config_section(paths, test_files):
     return "\n".join(lines) + "\n"
 
 
-@dataclass(frozen=True)
-class _MutmutRun:
-    folder: Path
-    changed: dict
-    tests_by_path: dict | None
-    locations: dict = field(default_factory=dict)
-
-
-def _local_path(tree, folder, path):
-    return (tree / path).relative_to(folder).as_posix()
-
-
-def _runs_by_import_root(tree, changed, imported_by_path):
-    paths_by_root, tests_by_root = defaultdict(dict), defaultdict(dict)
-    for path, ranges in changed.items():
-        imported = imported_by_path[path]
-        root = imported.import_root
-        paths_by_root[root][path] = ranges
-        tests_by_root[root][path] = [_local_path(tree, tree / root, test) for test in imported.tests]
-    return [
-        _MutmutRun(tree / root, root_paths, tests_by_root[root])
-        for root, root_paths in sorted(paths_by_root.items())
-    ]
-
-
 def _configured_mutation_run(tree, run):
     if run.tests_by_path is None:
         return nullcontext()
-    local_paths = [_local_path(tree, run.folder, path) for path in sorted(run.changed)]
+    local_paths = [import_root_relative_path(tree, run.folder, path) for path in sorted(run.changed)]
     tests = {test for path in run.changed for test in run.tests_by_path[path]}
     return _run_only_mutmut_config(run.folder, local_paths, sorted(tests))
 
@@ -468,7 +443,7 @@ def estimate_python_file(tree, path, ranges, deadline, tools=MutmutTools()):
         return MutationEstimate(0, 0, "no function overlaps the changed lines")
     imported = imported_file(path, python_test_texts(tree))
     folder = tree / imported.import_root if imported else tree
-    tests = sorted(_local_path(tree, folder, test) for test in imported.tests) if imported else []
+    tests = sorted(import_root_relative_path(tree, folder, test) for test in imported.tests) if imported else []
     pytest_options = () if _declares_mutmut(tree) else NO_XDIST_PYTEST_ARGS
     command = [*MUTMUT_COMMAND[:-1], "python", "-m", "pytest", *pytest_options, *tests]
     started = tools.clock()
@@ -505,7 +480,7 @@ def measure_python_mutation(tree, changed, deadline, tools=DEFAULT_MUTMUT_TOOLS,
     tree_path = Path(tree)
     runs, untested = python_mutation_runs(tree_path, changed)
     if isinstance(budget, RankedMutationBudget):
-        runs = _ranked_import_runs(runs, changed)
+        runs = ranked_import_runs(runs, changed)
     survivors, not_run, killed, failed_paths, last_error, estimates = _measure_runs(
         tree_path, runs, deadline, tools, budget,
     )
@@ -520,36 +495,11 @@ def measure_python_mutation(tree, changed, deadline, tools=DEFAULT_MUTMUT_TOOLS,
 
 def python_mutation_runs(tree, changed):
     if _declares_mutmut(tree):
-        return [_MutmutRun(tree, changed, None)], []
-    imported_by_path = _test_imports(tree, changed)
+        return [MutmutRun(tree, changed, None)], []
+    imported_by_path = test_imports(tree, changed)
     candidates = {path: changed[path] for path in imported_by_path}
     untested = sorted(changed.keys() - candidates.keys())
-    return _runs_by_import_root(tree, candidates, imported_by_path), untested
-
-
-def _test_imports(tree, changed):
-    test_texts = python_test_texts(tree)
-    imports = {}
-    for path in changed:
-        imported = imported_file(path, test_texts)
-        if imported is not None:
-            imports[path] = imported
-    return imports
-
-
-def _ranked_import_runs(runs, changed):
-    by_path = {path: run for run in runs for path in run.changed}
-    current, selected = None, {}
-    for path in changed:
-        run = by_path.get(path)
-        if run is not current and selected:
-            yield replace(current, changed=selected)
-            selected = {}
-        current = run
-        if run is not None:
-            selected[path] = changed[path]
-    if selected:
-        yield replace(current, changed=selected)
+    return runs_by_import_root(tree, candidates, imported_by_path), untested
 
 
 def _measure_runs(tree, runs, deadline, tools, budget):
@@ -640,7 +590,7 @@ def _native_files(tree, run):
             errors[path] = ToolError(f"could not find Mutmut targets in {path}: {error}")
             continue
         if functions:
-            local_path = _local_path(tree, run.folder, path)
+            local_path = import_root_relative_path(tree, run.folder, path)
             patterns = _mutation_patterns(module_name(local_path), functions)
             files[path] = NativeFile(local_path, ranges, functions, patterns)
     return files, errors
@@ -705,7 +655,7 @@ def _individual_file_batches(tree, run, paths, deadline, tools):
             if path in run.locations:
                 batch = _run_target(run.folder, _file_target(tree, run, path), deadline, tools)
             else:
-                local_path = _local_path(tree, run.folder, path)
+                local_path = import_root_relative_path(tree, run.folder, path)
                 batch = run_mutmut_batch(run.folder, local_path, ranges, deadline, tools)
         except ToolError as error:
             yield path, error
@@ -715,7 +665,7 @@ def _individual_file_batches(tree, run, paths, deadline, tools):
 
 
 def _file_target(tree, run, path):
-    local_path = _local_path(tree, run.folder, path)
+    local_path = import_root_relative_path(tree, run.folder, path)
     return _source_target(run.folder, local_path, run.changed[path], run.locations.get(path))
 
 
