@@ -73,8 +73,8 @@ def run_prose(*args, cwd=None, env_set=None, env_drop=(), script=SCRIPT):
     env = {key: os.environ[key] for key in ("PATH", "HOME", "TMPDIR") if key in os.environ and key not in env_drop}
     env["LANG"] = "C.UTF-8"
     env.update(env_set or {})
-    if script == SCRIPT and len(args) == 2 and not (env_set or env_drop or cwd) and args[0] == "--candidate":
-        return run_python_cli(script, *args, env=env)
+    if script == SCRIPT and not (env_set or env_drop):
+        return run_python_cli(script, *args, env=env, cwd=cwd)
     return subprocess.run(
         [*LAUNCHER, str(script), *args],
         cwd=cwd,

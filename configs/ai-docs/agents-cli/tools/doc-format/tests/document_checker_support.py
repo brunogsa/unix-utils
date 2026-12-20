@@ -5,6 +5,14 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 
+def commit_base(repo, *options):
+    subprocess.run(
+        ["git", "-c", "user.email=test@example.com", "-c", "user.name=test",
+         "-c", "maintenance.auto=false", "commit", "-q", *options, "-m", "base"],
+        cwd=repo, check=True,
+    )
+
+
 def script_paths(filename):
     scripts_dir = Path(__file__).resolve().parent.parent
     checkout_dir = scripts_dir.parent if scripts_dir.name == "mutants" else scripts_dir

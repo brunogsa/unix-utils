@@ -18,6 +18,8 @@ FIX_SCRIPT = SCRIPTS_DIR / "fix-density.py"
 DENSITY_SCRIPT = SCRIPTS_DIR / "check-density.py"
 sys.path.insert(0, str(SCRIPTS_DIR.parents[1] / "scripts" / "tests"))
 run_python_cli = importlib.import_module("python_cli").run_python_cli
+sys.path.insert(0, str(SCRIPTS_DIR / "tests"))
+commit_base = importlib.import_module("document_checker_support").commit_base
 
 
 class Fixer:
@@ -56,11 +58,7 @@ class Fixer:
         """check-density.py run directly - the same tool a
         human would run - not fix-density.py's opinion of
         its own result."""
-        return subprocess.run(
-            [str(DENSITY_SCRIPT), str(target)],
-            cwd=cwd,
-            capture_output=True,
-        ).returncode
+        return run_python_cli(DENSITY_SCRIPT, target, cwd=cwd).returncode
 
     def new_repo(self, name):
         """An empty git repo with a local identity, so the
@@ -73,13 +71,7 @@ class Fixer:
 
     def commit_all(self, repo):
         subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
-        subprocess.run(
-            [
-                "git", "-C", str(repo), "-c", "user.email=test@example.com", "-c", "user.name=test",
-                "-c", "maintenance.auto=false", "commit", "-q", "-m", "base",
-            ],
-            check=True,
-        )
+        commit_base(repo)
 
 
 @pytest.fixture

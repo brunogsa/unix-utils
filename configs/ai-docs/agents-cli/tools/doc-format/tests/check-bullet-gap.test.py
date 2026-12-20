@@ -19,7 +19,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from document_checker_support import script_paths
+from document_checker_support import commit_base, script_paths
 
 LOADED_SCRIPT, SCRIPT = script_paths("check-bullet-gap.py")
 sys.path.insert(0, str(SCRIPT.parents[2] / "scripts" / "tests"))
@@ -175,6 +175,8 @@ def test_reports_an_earlier_files_gap_when_the_last_file_has_no_gap(tmp_path):
 
 
 def _cli(*args, cwd=None):
+    if cwd is not None:
+        return run_python_cli(SCRIPT, *args, cwd=cwd)
     return subprocess.run(
         [sys.executable, str(SCRIPT), *args],
         capture_output=True,
@@ -188,15 +190,13 @@ def _new_repo(tmp_path, name):
     # git rev-parse --show-toplevel reports.
     repo = tmp_path.resolve() / name
     repo.mkdir()
-    subprocess.run(["git", "init", "-q", "."], cwd=repo, check=True)
-    subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=repo, check=True)
-    subprocess.run(["git", "config", "user.name", "test"], cwd=repo, check=True)
+    subprocess.run(["git", "init", "-q", "--template=", "."], cwd=repo, check=True)
     return repo
 
 
 def _commit_all(repo):
     subprocess.run(["git", "add", "."], cwd=repo, check=True)
-    subprocess.run(["git", "commit", "-q", "-m", "base"], cwd=repo, check=True)
+    commit_base(repo)
 
 
 def _violation_section(letter):
@@ -355,7 +355,7 @@ class TestChangedOnly:
 
     def test_should_fix_every_hit_in_a_never_added_file_same_as_a_full_scan(self, tmp_path):
         repo = _new_repo(tmp_path, "untracked-scope")
-        subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "base"], cwd=repo, check=True)
+        commit_base(repo, "--allow-empty")
         (repo / "untracked.md").write_text(SUB_BULLET_VIOLATION, encoding="utf-8")
 
         result = _cli("--fix", "--changed-only", "untracked.md", cwd=repo)
@@ -365,7 +365,7 @@ class TestChangedOnly:
 
     def test_should_pass_the_plain_check_after_fixing_a_never_added_file(self, tmp_path):
         repo = _new_repo(tmp_path, "untracked-scope")
-        subprocess.run(["git", "commit", "-q", "--allow-empty", "-m", "base"], cwd=repo, check=True)
+        commit_base(repo, "--allow-empty")
         (repo / "untracked.md").write_text(SUB_BULLET_VIOLATION, encoding="utf-8")
         _cli("--fix", "--changed-only", "untracked.md", cwd=repo)
 

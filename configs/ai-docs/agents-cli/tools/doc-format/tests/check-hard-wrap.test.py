@@ -21,7 +21,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from document_checker_support import check_document, script_paths
+from document_checker_support import check_document, commit_base, script_paths
 
 LOADED_SCRIPT, SCRIPT = script_paths("check-hard-wrap.py")
 
@@ -528,17 +528,13 @@ def init_repo(tmp_path, name):
     """
     repo = tmp_path / name
     repo.mkdir()
-    subprocess.run(["git", "init", "-q", "."], cwd=repo, check=True)
-    subprocess.run(
-        ["git", "config", "user.email", "test@example.com"], cwd=repo, check=True
-    )
-    subprocess.run(["git", "config", "user.name", "test"], cwd=repo, check=True)
+    subprocess.run(["git", "init", "-q", "--template=", "."], cwd=repo, check=True)
     return repo
 
 
-def commit_all(repo, message="base"):
+def commit_all(repo):
     subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
-    subprocess.run(["git", "commit", "-q", "-m", message], cwd=repo, check=True)
+    commit_base(repo)
 
 
 def run_changed_only(repo, *filenames):
@@ -694,9 +690,7 @@ def test_changed_only_on_an_untracked_file_matches_the_full_scan(tmp_path):
     to a plain full-file scan - no special-casing needed in this
     script for that shape."""
     repo = init_repo(tmp_path, "repo")
-    subprocess.run(
-        ["git", "commit", "-q", "--allow-empty", "-m", "base"], cwd=repo, check=True
-    )
+    commit_base(repo, "--allow-empty")
     doc = repo / "new.md"
     doc.write_text(
         "A brand new file never added to git,\n"

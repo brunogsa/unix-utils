@@ -21,6 +21,8 @@ SCRIPT = Path(__file__).resolve().parent.parent / "check-density.py"
 PROGRAM = "check-density.py"
 sys.path.insert(0, str(SCRIPT.parents[2] / "scripts" / "tests"))
 run_python_cli = importlib.import_module("python_cli").run_python_cli
+sys.path.insert(0, str(SCRIPT.parent / "tests"))
+commit_base = importlib.import_module("document_checker_support").commit_base
 
 # The 3-byte UTF-8 character the multibyte fixtures use.
 EM_DASH = chr(0x2014)
@@ -74,10 +76,9 @@ def record_keys(count):
 
 
 def run_density(*args, cwd=None, locale=None):
-    """check-density.py as a subprocess;
-    DOC_STANDARDS_EDITED_LINES is dropped so the ambient shell
-    never changes a scope."""
     env = {k: v for k, v in os.environ.items() if k != "DOC_STANDARDS_EDITED_LINES"}
+    if locale is None and cwd is not None:
+        return run_python_cli(SCRIPT, *args, cwd=cwd, env=env)
     if locale is not None:
         env["LC_ALL"] = locale
     return subprocess.run(
@@ -125,9 +126,7 @@ def new_repo(tmp_path, name):
     /var links to /private/var."""
     repo = (tmp_path / name).resolve()
     repo.mkdir()
-    git(repo, "init", "-q", ".")
-    git(repo, "config", "user.email", "test@example.com")
-    git(repo, "config", "user.name", "test")
+    git(repo, "init", "-q", "--template=", ".")
     return repo
 
 
@@ -142,7 +141,7 @@ def git(repo, *args):
 
 def commit_all(repo, *names):
     git(repo, "add", *names)
-    git(repo, "commit", "-q", "-m", "base")
+    commit_base(repo)
 
 
 class TestCleanFile:
