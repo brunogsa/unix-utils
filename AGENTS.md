@@ -44,6 +44,16 @@ Prefer OS-independent paths. If a tool requires literal home paths, cover both `
 
 - When editing repository instruction files, use [agents-md-standards](configs/ai-docs/agents-cli/skills/agents-md-standards/SKILL.md). For reviews, use [agents-md-review](configs/ai-docs/agents-cli/skills/agents-md-review/SKILL.md).
 
+## Delivery risk
+
+For [rate-change-risk](configs/ai-docs/agents-cli/skills/rate-change-risk/SKILL.md), rate changes to this repository Low by default and cap the tier at Medium.
+Most workstation changes are reversible through Git. Use Medium when a plausible failure leaves lasting harm that a Git revert cannot repair.
+Examples include loss of local or untracked data, disclosure of secrets, destructive operations, and weakened safeguards that permit those outcomes.
+
+Standalone tmux, Neovim, and Ghostty configuration changes are always Low. In mixed changes, assess the other changes against the Medium criteria.
+An installer deleting existing CopyQ files can lose local data, whereas changing a reversible keybinding is Low.
+The risk tier does not waive existing safety or verification requirements.
+
 ## Testing
 
 Run affected suites by suite file path through the repository runner. It refuses a directory.
