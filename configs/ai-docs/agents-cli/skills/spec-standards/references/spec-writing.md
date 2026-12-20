@@ -46,8 +46,8 @@ What we want to achieve (outcomes, not implementation).
 
 ## Glossary
 
-- Write the Glossary before the first diagram. Select and order terms using [doc-sections-standards](../../doc-sections-standards/SKILL.md).
-  - Why: the glossary gives the developer the terms needed to read the diagrams.
+- Write the Glossary before the first diagram. Use [doc-sections-standards](../../doc-sections-standards/SKILL.md) to simplify terms first, select up to eight essential terms and link to an optional Extended Glossary in the Appendix.
+  - Why: a reader unfamiliar with the project needs the terms to understand diagrams and acceptance criteria.
 
 ## User Stories
 

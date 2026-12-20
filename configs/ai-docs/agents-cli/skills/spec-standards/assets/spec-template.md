@@ -24,7 +24,7 @@ Prod check after deploy: yes|no
 
 <!-- Limit: at most 8 bullets, each at most 4 sentences, with no sub-bullets. -->
 
-Use [doc-sections-standards](../../doc-sections-standards/SKILL.md) to select and order terms. Give each retained term one bullet with what it means and why readers need it. Write "None." when this spec adds no new term.
+Use [doc-sections-standards](../../doc-sections-standards/SKILL.md) to simplify language and select up to eight terms. Link to an optional Extended Glossary in the Appendix only when further definitions are necessary. Write "None." when no definitions are needed.
 
 ---
 ## Context Diagram

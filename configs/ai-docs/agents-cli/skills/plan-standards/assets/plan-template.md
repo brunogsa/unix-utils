@@ -14,7 +14,7 @@ Prod check after deploy: yes|no
 ---
 ## Glossary
 
-Use [doc-sections-standards](../../doc-sections-standards/SKILL.md) to select and order terms. Assume readers have no prior knowledge of the project. Define the terms that unlock the diagrams, design choices and acceptance criteria. Write "None." when no definitions are needed.
+Use [doc-sections-standards](../../doc-sections-standards/SKILL.md) to simplify language and select up to eight terms. Assume readers have no prior project knowledge. Link to an optional Extended Glossary in the Appendix only when further definitions are necessary. Write "None." when no definitions are needed.
 
 ---
 ## AS-IS

@@ -2,7 +2,7 @@
 name: doc-sections-standards
 description: "Use when adding, editing or reviewing a glossary, an executive summary or an appendix, or sizing a doc's length, in any .md doc: eval records, research, reports, design docs, specs, plans, flowcharts."
 user-invocable: false
-instructions-budget: 18
+instructions-budget: 20
 ---
 
 # Doc sections standards
@@ -17,13 +17,20 @@ Given the artifact and its candidate terms, return the selected glossary entries
   - [Why] Unexplained terms force readers to reconstruct relationships before evaluating the design.
   - [Example] Include unfamiliar component names from diagrams and workflows, domain concepts from acceptance criteria, and terms that distinguish possible outcomes.
 
-- [Instruction] For each glossary, select up to 16 distinct terms by their importance to reading diagrams, following workflows, or making decisions.
-  - [Why] Short lists are easier to scan, and readers can learn secondary terms in context.
+- [Instruction] Prefer everyday language and explanations at first use before giving a concept its own glossary entry.
+  - [Why] A reader should not need to memorize an abstraction that ordinary words can express.
+
+- [Instruction] Select at most eight distinct recurring terms for the main Glossary by their importance to reading diagrams, following workflows, or making decisions.
+  - [Why] Eight is a ceiling, and unnecessary definitions slow readers down.
+
+- [Instruction] Put further necessary definitions in an alphabetized `## Extended Glossary` under `# Appendix`.
+  - [Example] End the main Glossary with the standalone line "See the [Extended Glossary](#extended-glossary) for additional definitions."
+  - [Why] Readers can find secondary terms without expanding the main glossary.
 
 - [Instruction] Display retained terms alphabetically by their visible names, ignoring case, accents, and punctuation at the start or end.
   - [Why] Readers know the name they are looking for and can find it without knowing the order of the workflow.
 
-- [Instruction] Give each retained term its own name and definition.
+- [Instruction] Give each retained term one name and definition across both glossaries.
   - [Why] Bundling unrelated terms hides them from readers scanning for one name.
 
 For example, a flowchart can say "Wait for enough memory" in a node and reserve its glossary for workflow-specific terms.
