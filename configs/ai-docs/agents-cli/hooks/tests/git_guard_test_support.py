@@ -6,10 +6,14 @@ import subprocess
 import sys
 from functools import lru_cache
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
+from hook_cli import run_python_cli
+
 HOOK = Path(__file__).resolve().parent.parent / "check-git-commands.py"
+COMMIT_CHECKER = HOOK.parent / "lib" / "check-commit-subject-length.py"
 BLOCK_FOOTER = "See the commit-standards skill."
 ATTRIBUTION = "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 TRAILER = f'-m "{ATTRIBUTION}"'
@@ -62,6 +66,14 @@ def run_hook(command, cwd, extra_payload=None, env=None):
     )
 
 
+def run_guard_subprocess(command, **options):
+    is_commit_check = command[:2] == [sys.executable, str(COMMIT_CHECKER)]
+    text_capture = {"env": options.get("env"), "capture_output": True, "text": True}
+    if is_commit_check and options == text_capture:
+        return run_python_cli(COMMIT_CHECKER, *command[2:], env=options["env"])
+    return subprocess.run(command, **options)
+
+
 def run_hook_in_process(payload, cwd):
     guard = load_guard()
     stdout, stderr = io.StringIO(), io.StringIO()
@@ -70,6 +82,7 @@ def run_hook_in_process(payload, cwd):
         patch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
         patch.setattr(sys, "stdout", stdout)
         patch.setattr(sys, "stderr", stderr)
+        patch.setattr(guard, "subprocess", SimpleNamespace(run=run_guard_subprocess))
         code = guard.main()
     return subprocess.CompletedProcess([sys.executable, str(HOOK)], code, stdout.getvalue(), stderr.getvalue())
 

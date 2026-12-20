@@ -697,7 +697,7 @@ def test_block_message_says_the_chain_takes_several_staging_steps(repo):
 
 
 def test_blocks_commit_without_attribution_trailer(repo):
-    result = run_hook(f'git commit -m "{SUBJECT}"', repo)
+    result = run_hook(f'git commit -m "{SUBJECT}"', repo, env=os.environ.copy())
     assert_blocked(result)
     assert "Co-Authored-By" in result.stderr
 
@@ -718,7 +718,7 @@ OPENAI_ATTRIBUTION = "Co-Authored-By: Codex Sol 6.2 <noreply@openai.com>"
 )
 def test_accepts_versioned_model_attribution(repo, vendor_payload, coauthor):
     command = f'git commit -m "{SUBJECT}" -m "Co-Authored-By: {coauthor}"'
-    assert_allowed(run_hook(command, repo, vendor_payload))
+    assert_allowed(run_hook(command, repo, vendor_payload, env=os.environ.copy()))
 
 
 @pytest.mark.parametrize(
@@ -746,13 +746,13 @@ def test_blocks_attribution_without_the_calling_harness_model_and_version(repo, 
 
 def test_blocks_the_openai_noreply_trailer_on_a_claude_code_commit(repo):
     command = f'git commit -m "{SUBJECT}" -m "{OPENAI_ATTRIBUTION}"'
-    result = run_hook(command, repo)
+    result = run_hook(command, repo, env=os.environ.copy())
     assert_blocked(result)
     assert "Co-Authored-By" in result.stderr
 
 
 def test_blocks_the_anthropic_noreply_trailer_on_a_codex_commit(repo):
-    result = run_hook(COMMIT, repo, CODEX_PAYLOAD)
+    result = run_hook(COMMIT, repo, CODEX_PAYLOAD, env=os.environ.copy())
     assert_blocked(result)
     assert "Co-Authored-By" in result.stderr
 
@@ -797,7 +797,7 @@ def test_blocks_attribution_glued_onto_a_body_line(repo):
 
 def test_allows_message_file_whose_last_paragraph_is_the_trailer(repo):
     (repo / "msg.txt").write_text(f"{SUBJECT}\n\nExplain the change.\n\n{ATTRIBUTION}\n", encoding="utf-8")
-    assert_allowed(run_hook("git commit -F msg.txt", repo))
+    assert_allowed(run_hook("git commit -F msg.txt", repo, env=os.environ.copy()))
 
 
 @pytest.mark.parametrize(
@@ -825,7 +825,7 @@ def test_allows_subject_of_exactly_64_characters(repo):
 
 def test_blocks_subject_over_64_characters_with_the_lib_reason(repo):
     long_subject = "fix(git-guard): stop a commit whose subject is longer than a cap."
-    result = run_hook(f'git commit -m "{long_subject}" {TRAILER}', repo)
+    result = run_hook(f'git commit -m "{long_subject}" {TRAILER}', repo, env=os.environ.copy())
     assert_blocked(result)
     assert "over the 64-character cap" in result.stderr
 
