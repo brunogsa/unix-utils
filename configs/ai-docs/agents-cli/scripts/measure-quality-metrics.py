@@ -307,6 +307,9 @@ def _parse_arguments(arguments):
     parser.add_argument("--mutation-budget", type=float, metavar="SECONDS",
                         help=f"with --mutation, the seconds the estimates must fit "
                              f"(default {DEFAULT_BUDGET_SECONDS or 'disabled'}; configured {BUDGET_SECONDS:g})")
+    parser.add_argument("--gate-decision", metavar="FILE")
+    parser.add_argument("--mutation-ranking", metavar="FILE")
+    parser.add_argument("--mutation-candidates", action="store_true")
     parser.add_argument("--source-only", action="store_true",
                         help="measure every declared metric but mutation, unless --mutation is given, "
                              "from the head ref, without the repo's test or coverage run; "

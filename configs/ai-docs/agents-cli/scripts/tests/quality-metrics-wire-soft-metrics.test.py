@@ -193,11 +193,32 @@ class TestDiffWithMutation:
         )
         monkeypatch.chdir(repo)
         declaration = write_declaration(tmp_path, MUTATION_DECLARATION)
+        head = head_of(repo)
+        decision = tmp_path / "decision.json"
+        decision.write_text(json.dumps({
+            "base": base, "head": head, "trusted": True, "risk": "High", "assessment": "confirmed",
+        }))
+        decision.chmod(0o600)
+        ranking = tmp_path / "ranking.json"
+        ranking.write_text(json.dumps({
+            "base": base, "head": head,
+            "files": [
+                {"file": "cart.js", "reason": "checkout logic"},
+                {"file": "cart.py", "reason": "cart totals"},
+            ],
+        }))
+        ranking.chmod(0o600)
         started = time.monotonic()
-        code = load_measure_script().main(
-            ["--diff", f"{base}...HEAD", "--mutation", "--declaration", str(declaration), *options]
-        )
-        return code, json.loads(capsys.readouterr().out), repo, started
+        try:
+            code = load_measure_script().main(
+                ["--diff", f"{base}...HEAD", "--mutation", "--declaration", str(declaration),
+                 "--gate-decision", str(decision), "--mutation-ranking", str(ranking), *options]
+            )
+        except SystemExit as stopped:
+            code = stopped.code
+        captured = capsys.readouterr()
+        assert captured.out.strip(), (code, captured.err)
+        return code, json.loads(captured.out), repo, started
 
     def test_should_fill_survivors_not_run_ranges_and_a_summary_from_both_languages(
         self, tmp_path, monkeypatch, capsys
@@ -211,6 +232,7 @@ class TestDiffWithMutation:
         assert report["mutation_summary"] == {"killed": 6, "survived": 2, "not_run_ranges": 1}
         assert report["violations"] == []
         assert report["holds_commit"] is False
+        assert "report_inputs" in report
 
     @pytest.mark.parametrize("label", [
         NOT_RUN_LABEL,
