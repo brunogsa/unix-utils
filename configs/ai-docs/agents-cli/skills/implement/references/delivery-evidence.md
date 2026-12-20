@@ -18,9 +18,9 @@ Copy its linked proof files into the delivery checkout and update the copied lin
 
   - The copy's stamp describes the checkout at copy time. The entry describes the earlier failing run.
 
-- If the confirmed entry was lost before copy, record `NOT PROVEN: RED entry - reached step <N>, needs step <M> - lost before copy`.
+- If the confirmed entry was lost before copy, record `NOT PROVEN: RED entry - lost before copy`.
 
-  - Use the agreed proof list for the required step and the strongest surviving proof for the reached step.
+  - Preserve the agreed Required Score and pass the surviving evidence to `proof-review` for independent assessment.
 
   - For `NEVER-RED`, record why no failing run was available.
 
@@ -50,9 +50,11 @@ Copy its linked proof files into the delivery checkout and update the copied lin
 
   - Start with `## Changelog` and one `<path:line> - <behavior change> - proof: <link or pending line>` bullet per change.
 
-  - A prose-only change with unchanged flow can cite its changed `path:line` as step 2 proof.
+  - A prose-only change with unchanged flow can cite its changed `path:line` as evidence for score 2/7.
 
-- Below the changelog, give each agreed proof item its result, reached and required steps, commit stamp and a relative link to its full capture in `proofs/`.
+- Below the changelog, give each agreed proof item its result, Planned Evidence Score, Required Score, Actual Evidence Score, commit stamp and a relative link to its full capture in `proofs/`.
+
+  - Pass each item and its collected evidence to `proof-review`. Copy its independently assessed Actual Evidence Score. If unavailable, record `unassessed`. A score below the required score or an unavailable assessment remains `NOT PROVEN`.
 
   - A TDD item links the RED entry and cites its GREEN commit.
 
@@ -64,7 +66,7 @@ Copy its linked proof files into the delivery checkout and update the copied lin
 
   - For RED proof, reproduce the failure before the fix in isolation and verify the test passes at final HEAD. Record both contexts and stamp the final verification.
 
-  - If a re-run is unavailable, use `NOT PROVEN: <item> - reached step <N>, needs step <M> - stale, ran against <commit>` and state why.
+  - If a re-run is unavailable, use `NOT PROVEN: <item> - Actual Evidence Score unassessed - stale, ran against <commit>` and state why.
 
   - Resolve or record other checker findings before publishing the report.
 
@@ -72,4 +74,4 @@ Copy its linked proof files into the delivery checkout and update the copied lin
 
   - Run the checker again after cleanup. Replace every occurrence of each dead link, including its changelog entry.
 
-  - Use `NOT PROVEN: <item> - reached step <N>, needs step <M> - evidence link dead after cleanup`.
+  - Use `NOT PROVEN: <item> - Actual Evidence Score unassessed - evidence link dead after cleanup`.

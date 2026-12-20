@@ -67,7 +67,7 @@ Use `proof-standards` to select the proof rows to cite.
 
 Build the proof list from the Proofs tree of every criterion, each UTAC and each DTAC. Reuse the final-user verification, those proofs and the prod-check intent from the spec's Proofs trees and `Prod check after deploy` line or from `<scratchpad>/brainstorm-how-brief.md`, and ask only for what neither records, once.
 
-With no recorded proof list, propose items yourself, each citing the closest catalog row by its delivery-type name, and ask the user to confirm them in one ask-me call, recommended answer first. Include final-user verification and `Prod check after deploy: yes|no` in that call only for the choices still missing.
+With no recorded proof list, propose items yourself and ask the user to confirm them in one ask-me call, recommended answer first. Include final-user verification and `Prod check after deploy: yes|no` only for choices still missing.
 
 Pass the confirmed result to `plan-writer` in step 4, to land each agreed proof as a leaf in its criterion's Proofs tree and the prod-check answer in the Executive Summary's `Prod check after deploy: yes|no` line.
 
@@ -75,11 +75,11 @@ Then interview the user on how each Testable Acceptance Criterion (TAC, a `### U
 
 - Ask with the ask-me tool, one bundled round per up to 4 TACs.
 
-- For each TAC, quote its title and suggest a level from the `proof-standards` proof scale with its proof artifact, recommended option first.
+- For each TAC, quote its title. Name each concrete proof artifact and what to look for, its Planned Evidence Score out of 7 and method, and its Required Score from the applicable catalog category. Recommend an option first and surface any score shortfall.
 
 - Always offer `not verified`, which asks the user for the reason.
 
-- The user decides what will and will not be done. Pass every answer, including each `not verified` reason, to `plan-writer` as Proofs-tree leaves.
+- The user decides what will and will not be done. Pass every answer, including each `not verified` reason, to `plan-writer` as Proofs-tree leaves. Record only planned and required scores in the plan.
 
 Why ask per TAC: the user owns the cost of each proof, and a level picked silently hides which criteria ship with weak proof.
 

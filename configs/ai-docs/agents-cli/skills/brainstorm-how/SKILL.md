@@ -75,7 +75,7 @@ Build the proof list from the Proofs tree of every criterion: each spec UTAC and
 
 - **The final-user verification:** what the end user observes that proves the delivery succeeded, read from the UTAC Proofs trees.
 
-- **The proof list:** for each criterion whose Proofs tree is empty, propose items citing the closest catalog rows by name, and ask the user to confirm them.
+- **The proof list:** propose each missing item as a concrete artifact and what to look for in it. Give its Planned Evidence Score out of 7, the planned method, and its Required Score from the applicable category in the proof catalog. Ask the user to confirm them.
 
 - **The prod-check intent:** `Prod check after deploy: yes|no`, read from the spec's Executive Summary line when present, else asked on every tier.
 

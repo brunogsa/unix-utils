@@ -16,7 +16,7 @@ Read before human review. Specs are optional.
 
 **Judged checks** go to the blocked document's reviewer. Use `spec-reviewer` for specs and `plan-reviewer` for plans. The latter judges test design, task decomposition, and criterion tracing.
 
-- Members: the qualitative pass, the semantic half of "every criterion has a test", "how would this break?", and the two toggled checks.
+- Members: the qualitative pass, the semantic half of "every criterion has a test", "proofs are readable and sufficient", "how would this break?", and the two toggled checks.
 - Toggled checks: read `references/self-review-toggle-checks.md` only when that toggle is on.
 - Dispatch each at `effort=high`, matching its pin - `xhigh` and `max` buy latency, not accuracy.
 
@@ -74,6 +74,14 @@ Every UTAC and DTAC entry in the plan's `## Testable Acceptance Criteria` is pro
   - Dispatch `agent(subAgent=plan-reviewer, title=Judge criterion-to-test coverage)` to judge whether each test leaf *proves* its criterion.
 
 - Output: uncovered criteria + test leaves that do not prove their criterion (empty = pass); block approval if non-empty.
+
+## Proofs are readable and sufficient
+
+Dispatch the document's reviewer. Check for the exact collapsed scoring legend from the authoring template immediately after `## Testable Acceptance Criteria`, before any criterion.
+
+Review each proof bullet independently with `bro` and `unslop`. It must name one concrete artifact and what the reader should see in at most two short sentences. Check that the method supports the planned score, the required score matches the catalog, and no actual score appears in the document. Report every shortfall where planned is below required. Never lower the required score to match the plan.
+
+Return failed items to the editor and re-check them before approval.
 
 ## Every template section is written
 

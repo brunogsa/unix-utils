@@ -6,7 +6,7 @@ Use the delivery's plan and report. Skip implement's task execution, gates and p
 
 1. Match the PR, merge commit, plan and report to the delivery. If several fit or an identifier is missing, ask for it before running a check.
 
-   - Read the after-deploy leaves, each "(step 7 of 7)", of the plan's criterion `Proofs` trees on every tier. Use the report to find leaves still pending. End if none remain.
+   - Read the `After deploy: ` items of the plan's criterion `Proofs` trees on every tier. Use the report to find leaves still pending. End if none remain.
 
    - Load `proof-standards`.
 
@@ -20,7 +20,7 @@ Use the delivery's plan and report. Skip implement's task execution, gates and p
 
    - If the deploy failed or is unfinished, record the run or user-reported outcome and keep the affected checks open. Go to the decision below.
 
-     Add a dated line with actual proof steps, `NOT PROVEN: post-deploy check - reached step <N>, needs step <M> - deploy failed|not finished`.
+     Add a dated line, `NOT PROVEN: post-deploy check - Actual Evidence Score unassessed - deploy failed|not finished`.
 
 3. Once the relevant deploy succeeds and prerequisites are met, run the pending AI-owned checks that can be performed read-only.
 
@@ -30,7 +30,7 @@ Use the delivery's plan and report. Skip implement's task execution, gates and p
 
    - Record the deployed commit and environment. Update the local report with each result and evidence link.
 
-   - Record a failing check as a failed proof with its reached and required steps. Keep unrun checks open with their reasons.
+   - Pass the evidence and planned item to `proof-review`. Record its independent Actual Evidence Score, or `unassessed` if unavailable. Record the Required Score and keep shortfalls `NOT PROVEN`. Keep unrun checks open with their reasons.
 
 ## Wait for the user's decision
 
