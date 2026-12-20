@@ -154,6 +154,16 @@ SHARED_SCRIPTS_DIR = Path(__file__).resolve().parent / "configs/ai-docs/agents-c
 SHARED_TEST_SUPPORT_DIR = Path(__file__).resolve().parent / "tests/support"
 sys.path.insert(0, str(SHARED_TEST_SUPPORT_DIR))
 IGNORED_DIRECTORIES = pytest.StashKey[dict[Path, bool]]()
+EXPLICIT_FILES_ONLY = pytest.StashKey[bool]()
+
+
+def is_explicit_file_run(config):
+    if EXPLICIT_FILES_ONLY not in config.stash:
+        directory = config.invocation_params.dir
+        paths = [directory / arg.partition("::")[0] for arg in config.args]
+        has_file_paths = bool(paths) and all(path.is_file() for path in paths)
+        config.stash[EXPLICIT_FILES_ONLY] = not config.option.pyargs and has_file_paths
+    return config.stash[EXPLICIT_FILES_ONLY]
 
 
 @functools.lru_cache(maxsize=None)
@@ -191,6 +201,8 @@ def pytest_ignore_collect(collection_path, config):
         return None
     if str(SHARED_SCRIPTS_DIR) not in sys.path:
         sys.path.insert(0, str(SHARED_SCRIPTS_DIR))
+    if is_explicit_file_run(config):
+        return True
     from git_ignored import drop_ignored, find_worktree_root
 
     worktree = find_rootdir_worktree(config.rootpath, find_worktree_root)
