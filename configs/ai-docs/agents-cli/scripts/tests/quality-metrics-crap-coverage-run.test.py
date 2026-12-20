@@ -6,7 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_support import (
-    commit_all, head_of, install_global_collector, load_measure_script, make_repo, measure_report,
+    commit_all, head_of, install_global_collector, load_measure_script, make_changed_repo, make_repo, measure_report,
 )
 from quality_metrics_crap_coverage_support import (
     DECLARATION_TEXT,
@@ -190,17 +190,16 @@ def measure_head_coverage(tmp_path, repo, base):
     return coverage_record
 
 
+def committed_discount_repo(tmp_path):
+    files = {"invoice_totals.py": SOURCE_BASE, TEST_FILE_NAME: TEST_FILE_TEXT.format(expected=90.0)}
+    return make_changed_repo(tmp_path, files, {"invoice_totals.py": SOURCE_CHANGED}, "discount a positive rate")
+
+
 class TestDiffCoverageOnHeadRefExport:
     def test_should_read_the_head_ref_coverage_when_an_uncommitted_test_file_breaks_pytest_collection(
         self, tmp_path
     ):
-        repo = make_repo(tmp_path, {
-            "invoice_totals.py": SOURCE_BASE,
-            TEST_FILE_NAME: TEST_FILE_TEXT.format(expected=90.0),
-        })
-        base = head_of(repo)
-        (repo / "invoice_totals.py").write_text(SOURCE_CHANGED)
-        commit_all(repo, "discount a positive rate")
+        repo, base = committed_discount_repo(tmp_path)
         (repo / "test_untracked_draft.py").write_text("def broken(:\n")
 
         coverage_record = measure_head_coverage(tmp_path, repo, base)
@@ -212,11 +211,7 @@ class TestWorkingTreeDifferingFromHeadRef:
     def test_should_read_the_head_commit_coverage_when_a_touched_file_was_edited_after_the_head_commit(
         self, tmp_path
     ):
-        repo = make_fixture_repo(tmp_path, {
-            TEST_FILE_NAME: TEST_FILE_TEXT.format(expected=90.0),
-        })
-        base = head_of(repo)
-        commit_all(repo, "change the invoice totals")
+        repo, base = committed_discount_repo(tmp_path)
         (repo / "invoice_totals.py").write_text(
             SOURCE_CHANGED + "\n\ndef later_edit():\n    return 1\n"
         )
