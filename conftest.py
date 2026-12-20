@@ -78,6 +78,7 @@ sys.meta_path.append(DottedTestStemFinder())
 SHARED_SCRIPTS_DIR = Path(__file__).resolve().parent / "configs/ai-docs/agents-cli/scripts"
 SHARED_TEST_SUPPORT_DIR = Path(__file__).resolve().parent / "tests/support"
 sys.path.insert(0, str(SHARED_TEST_SUPPORT_DIR))
+IGNORED_DIRECTORIES = pytest.StashKey[dict[Path, bool]]()
 
 
 @functools.lru_cache(maxsize=None)
@@ -85,6 +86,26 @@ def find_rootdir_worktree(rootdir, find_worktree_root):
     """The git work tree holding the rootdir, asked once per
     run, not once per folder."""
     return find_worktree_root(rootdir)
+
+
+def is_gitignored_directory(collection_path, config, worktree, drop_ignored):
+    ignored = config.stash.setdefault(IGNORED_DIRECTORIES, {})
+    if collection_path in ignored:
+        return ignored[collection_path]
+    siblings = [collection_path]
+    if collection_path.parent.is_relative_to(config.rootpath):
+        try:
+            siblings = [path for path in collection_path.parent.iterdir() if path.is_dir()]
+        except OSError:
+            pass
+    try:
+        kept = set(drop_ignored(siblings, worktree))
+    except UnicodeError:
+        return not drop_ignored([collection_path], worktree)
+    ignored.update((path, path not in kept) for path in siblings)
+    if collection_path not in ignored:
+        return not drop_ignored([collection_path], worktree)
+    return ignored[collection_path]
 
 
 def pytest_ignore_collect(collection_path, config):
@@ -100,7 +121,7 @@ def pytest_ignore_collect(collection_path, config):
     worktree = find_rootdir_worktree(config.rootpath, find_worktree_root)
     if worktree is None:
         return None
-    return True if not drop_ignored([collection_path], worktree) else None
+    return True if is_gitignored_directory(collection_path, config, worktree, drop_ignored) else None
 
 
 @pytest.fixture
