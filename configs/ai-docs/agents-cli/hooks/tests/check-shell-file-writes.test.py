@@ -117,8 +117,9 @@ def write_files(root, files):
         path.write_text(text, encoding="utf-8")
 
 
-@pytest.fixture
-def scratch_free_base(tmp_path):
+@pytest.fixture(scope="module")
+def scratch_free_base(tmp_path_factory):
+    tmp_path = tmp_path_factory.mktemp("shell-file-writes")
     if not is_under_hook_scratch_roots(tmp_path):
         yield tmp_path.resolve()
         return
@@ -131,7 +132,7 @@ def scratch_free_base(tmp_path):
     shutil.rmtree(base, ignore_errors=True)
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def scratch_dir():
     path = Path(tempfile.mkdtemp(prefix="check-shell-file-writes-scratch.", dir="/tmp"))
     write_files(path, {
@@ -146,9 +147,9 @@ def scratch_dir():
     shutil.rmtree(path, ignore_errors=True)
 
 
-@pytest.fixture(scope="session")
-def repo_template(tmp_path_factory):
-    repo = tmp_path_factory.mktemp("shell-writes-template") / "repo"
+@pytest.fixture(scope="module")
+def sandbox_base(scratch_free_base):
+    repo = scratch_free_base / "repo"
     write_files(repo, {
         "src/index.ts": "export const x = 1;\n",
         ".gitignore": "build/\n",
@@ -159,20 +160,18 @@ def repo_template(tmp_path_factory):
     })
     git(repo, "init", "-q", "--template=")
     (repo / ".git" / "hooks").mkdir()
-    return repo
-
-
-@pytest.fixture
-def sandbox(scratch_free_base, scratch_dir, repo_template, capsys):
-    box = Sandbox(scratch_free_base, scratch_dir, capsys)
-    box.home.mkdir()
-    shutil.copytree(repo_template, box.repo)
-    write_files(box.plain, {
+    (scratch_free_base / "home").mkdir()
+    write_files(scratch_free_base / "plain", {
         "batch.md": CLEAN_BATCH,
         "config.json": CONFIG_JSON,
         "existing.ts": "const a = 1;\n",
     })
-    return box
+    return scratch_free_base
+
+
+@pytest.fixture
+def sandbox(sandbox_base, scratch_dir, capsys):
+    return Sandbox(sandbox_base, scratch_dir, capsys)
 
 
 class TestRedirectsTeeAndInPlaceEdits:
@@ -504,8 +503,8 @@ class TestCdTracking:
         assert result.stderr == guarded_paths_message(sandbox.repo / "notes.md")
 
 
-def install_guard_copy_with_lib_and_prose_checker(sandbox):
-    copy = sandbox.base / "hooks-copy"
+def install_guard_copy_with_lib_and_prose_checker(tmp_path):
+    copy = tmp_path / "hooks-copy"
     (copy / "scripts").mkdir(parents=True)
     shutil.copytree(HOOKS_DIR / "lib", copy / "hooks" / "lib", ignore=shutil.ignore_patterns("tests", "__pycache__"))
     shutil.copy2(GUARD, copy / "hooks" / GUARD.name)
@@ -515,8 +514,8 @@ def install_guard_copy_with_lib_and_prose_checker(sandbox):
 
 class TestMissingExtensionList:
     @pytest.fixture
-    def broken_guard(self, sandbox):
-        hooks = install_guard_copy_with_lib_and_prose_checker(sandbox)
+    def broken_guard(self, tmp_path):
+        hooks = install_guard_copy_with_lib_and_prose_checker(tmp_path)
         (hooks / "lib" / EXTENSION_LIST_NAME).unlink()
         return hooks
 
@@ -537,8 +536,8 @@ class TestMissingExtensionList:
 
 
 class TestUnrunnableProseChecker:
-    def test_blocks_a_markdown_copy_and_reports_the_checker_error(self, sandbox):
-        hooks = install_guard_copy_with_lib_and_prose_checker(sandbox)
+    def test_blocks_a_markdown_copy_and_reports_the_checker_error(self, sandbox, tmp_path):
+        hooks = install_guard_copy_with_lib_and_prose_checker(tmp_path)
         checker = hooks.parent / "scripts" / "check-prose-file.py"
         checker.chmod(0o644)
 

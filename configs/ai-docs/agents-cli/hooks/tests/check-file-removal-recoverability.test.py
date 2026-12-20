@@ -12,7 +12,6 @@ Usage:
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -80,7 +79,7 @@ def home(tmp_path):
 
 
 @pytest.fixture(scope="session")
-def sandbox_template(tmp_path_factory):
+def sandbox(tmp_path_factory):
     """One repo with a tracked source file, an ignored build log
     and an untracked draft: the draft has exactly one copy."""
     repo = tmp_path_factory.mktemp("sandbox-template") / "sandbox"
@@ -92,11 +91,6 @@ def sandbox_template(tmp_path_factory):
     write(repo / "build.log", "webpack 5.91.0 compiled in 4213 ms\n")
     write(repo / "node_modules" / "left-pad" / "index.js", "module.exports = 1;\n")
     return repo
-
-
-@pytest.fixture
-def sandbox(tmp_path, sandbox_template):
-    return shutil.copytree(sandbox_template, tmp_path / "sandbox", symlinks=True)
 
 
 @pytest.fixture
