@@ -19,7 +19,7 @@ Use [doc-sections-standards](../../doc-sections-standards/SKILL.md). Simplify la
 ---
 ## AS-IS
 
-Lead with one visible Mermaid map of existing systems and relationships. Include a compact visible custom-marker legend if needed. Cite code or other evidence for facts beyond the diagram. Limit all formats combined, including Mermaid, to 256 rendered words and the summary's paragraph and sentence caps.
+Lead with one visible Mermaid map of existing systems and relationships. Give all custom markers a compact, visible legend. Cite code or other evidence for facts beyond the diagram. Limit all formats combined, including Mermaid, to 256 rendered words and the summary's paragraph and sentence caps.
 
 Without a current system, write only `N/A - <reason>`.
 
@@ -38,7 +38,7 @@ For trivial changes, write only `N/A - <reason>`.
 
 ### Interfaces & Boundaries
 
-Describe chosen contracts, signatures or types, state ownership, operation path and needed caller knowledge. Lead with Mermaid if it clarifies relationships.
+Describe chosen contracts, signatures or types, state ownership, operation path and what each caller needs to know. Lead with Mermaid if it clarifies relationships.
 
 Locate external input validation, typed conversion and error handling. Describe separation of pure rules from thin I/O. Avoid repeated trusted-domain validation and keep framework types outside it.
 
