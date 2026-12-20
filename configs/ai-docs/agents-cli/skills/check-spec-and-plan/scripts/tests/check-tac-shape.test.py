@@ -385,32 +385,32 @@ def test_reports_the_document_path_and_heading_line_for_each_malformed_criterion
 
 
 @pytest.mark.parametrize(
-    "leaf",
+    ("leaf", "diagnostic"),
     [
-        "- Sync output (step 6 of 7): run the staging sync.",
-        "\n".join((ARTIFACT, REQUIRED_SCORE)),
-        "\n".join((ARTIFACT, PLANNED_SCORE)),
-        "\n".join((ARTIFACT, PLANNED_SCORE, PLANNED_SCORE, REQUIRED_SCORE)),
-        "\n".join((ARTIFACT, PLANNED_SCORE, REQUIRED_SCORE, REQUIRED_SCORE)),
-        "\n".join((ARTIFACT, REQUIRED_SCORE, PLANNED_SCORE)),
-        TEST_LEAF.replace("**Planned Evidence Score**", "**Planned Score**"),
-        TEST_LEAF.replace("**Required Score for category", "**Required Evidence Score for category"),
-        TEST_LEAF + "\n  - **Actual Evidence Score** - 6/7.",
-        TEST_LEAF + "\n  - Record a second result.",
-        TEST_LEAF.replace(ARTIFACT, "- "),
-        TEST_LEAF.replace(PLANNED_SCORE, PLANNED_SCORE.replace("6/7", "0/7")),
-        TEST_LEAF.replace(PLANNED_SCORE, PLANNED_SCORE.replace("6/7", "8/7")),
-        TEST_LEAF.replace(REQUIRED_SCORE, REQUIRED_SCORE.replace("6/7", "0/7")),
-        TEST_LEAF.replace(REQUIRED_SCORE, REQUIRED_SCORE.replace("6/7", "8/7")),
-        TEST_LEAF.replace(PLANNED_SCORE, PLANNED_SCORE.replace("6/7", "6/8")),
-        TEST_LEAF.replace(REQUIRED_SCORE, REQUIRED_SCORE.replace("6/7", "6/8")),
-        TEST_LEAF.replace(PLANNED_SCORE, "  - **Planned Evidence Score** - 6/7."),
-        TEST_LEAF.replace("Backend & integrations", "Unknown delivery type"),
-        TEST_LEAF.replace(REQUIRED_SCORE, REQUIRED_SCORE.replace("6/7", "5/7")),
-        TEST_LEAF.replace("\n  - **", "\n**"),
-        TEST_LEAF.replace(PLANNED_SCORE, PLANNED_SCORE.replace("  - ", "  ", 1)),
-        "  - **Actual Evidence Score** - 6/7.\n" + TEST_LEAF,
-        TEST_LEAF.replace(PLANNED_SCORE, PLANNED_SCORE + "\n    **Actual Evidence Score** - 6/7."),
+        ("- Sync output (step 6 of 7): run the staging sync.", "must name an artifact without legacy step syntax"),
+        ("\n".join((ARTIFACT, REQUIRED_SCORE)), "lacks its planned score in the required order"),
+        ("\n".join((ARTIFACT, PLANNED_SCORE)), "lacks its required score in the required order"),
+        ("\n".join((ARTIFACT, PLANNED_SCORE, PLANNED_SCORE, REQUIRED_SCORE)), "lacks its required score"),
+        ("\n".join((ARTIFACT, PLANNED_SCORE, REQUIRED_SCORE, REQUIRED_SCORE)), "has unexpected fields"),
+        ("\n".join((ARTIFACT, REQUIRED_SCORE, PLANNED_SCORE)), "lacks its planned score"),
+        (TEST_LEAF.replace("**Planned Evidence Score**", "**Planned Score**"), "lacks its planned score"),
+        (TEST_LEAF.replace("**Required Score for category", "**Required Evidence Score for category"), "lacks its required score"),
+        (TEST_LEAF + "\n  - **Actual Evidence Score** - 6/7.", "has unexpected fields"),
+        (TEST_LEAF + "\n  - Record a second result.", "has unexpected fields"),
+        (TEST_LEAF.replace(ARTIFACT, "- "), "must name an artifact"),
+        (TEST_LEAF.replace(PLANNED_SCORE, PLANNED_SCORE.replace("6/7", "0/7")), "planned score 0 is outside 1 to 7"),
+        (TEST_LEAF.replace(PLANNED_SCORE, PLANNED_SCORE.replace("6/7", "8/7")), "planned score 8 is outside 1 to 7"),
+        (TEST_LEAF.replace(REQUIRED_SCORE, REQUIRED_SCORE.replace("6/7", "0/7")), "required score 0 is outside 1 to 7"),
+        (TEST_LEAF.replace(REQUIRED_SCORE, REQUIRED_SCORE.replace("6/7", "8/7")), "required score 8 is outside 1 to 7"),
+        (TEST_LEAF.replace(PLANNED_SCORE, PLANNED_SCORE.replace("6/7", "6/8")), "lacks its planned score"),
+        (TEST_LEAF.replace(REQUIRED_SCORE, REQUIRED_SCORE.replace("6/7", "6/8")), "lacks its required score"),
+        (TEST_LEAF.replace(PLANNED_SCORE, "  - **Planned Evidence Score** - 6/7."), "gives no planned method"),
+        (TEST_LEAF.replace("Backend & integrations", "Unknown delivery type"), "required score must match the catalog category"),
+        (TEST_LEAF.replace(REQUIRED_SCORE, REQUIRED_SCORE.replace("6/7", "5/7")), "required score must match the catalog category"),
+        (TEST_LEAF.replace("\n  - **", "\n**"), "has unexpected fields"),
+        (TEST_LEAF.replace(PLANNED_SCORE, PLANNED_SCORE.replace("  - ", "  ", 1)), "lacks its planned score"),
+        ("  - **Actual Evidence Score** - 6/7.\n" + TEST_LEAF, "has unexpected fields"),
+        (TEST_LEAF.replace(PLANNED_SCORE, PLANNED_SCORE + "\n    **Actual Evidence Score** - 6/7."), "has unexpected fields"),
     ],
     ids=[
         "legacy step", "missing planned", "missing required", "duplicate planned", "duplicate required",
@@ -421,11 +421,11 @@ def test_reports_the_document_path_and_heading_line_for_each_malformed_criterion
         "extra score in method continuation",
     ],
 )
-def test_should_reject_a_proof_with_invalid_artifact_or_score_fields(run_gate, leaf):
+def test_should_reject_a_proof_with_invalid_artifact_or_score_fields(run_gate, leaf, diagnostic):
     criterion_id = user_criterion_id(5)
     result = run_gate(spec_doc(criterion(criterion_id, proofs=(leaf,))))
 
-    assert_fails_naming(result, criterion_id)
+    assert_fails_naming(result, criterion_id, diagnostic)
 
 
 @pytest.mark.parametrize(
@@ -449,7 +449,8 @@ def test_reports_both_score_range_and_after_deploy_errors_at_eight(run_gate):
     result = run_gate(spec_doc(criterion(criterion_id, proofs=(leaf,))))
 
     assert_fails_naming(
-        result, criterion_id, "outside 1 to 7", "after-deploy"
+        result, f"{criterion_id}: Proofs leaf planned score 8 is outside 1 to 7",
+        f"{criterion_id}: after-deploy leaf requires planned score 7",
     )
 
 
