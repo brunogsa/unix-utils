@@ -21,7 +21,7 @@ The caller gives you:
 
 ## Sources and tools
 
-1. The plan-only rules of `plan-standards` - read this only when the edit touches a light-write plan (no `Spec:` line), to keep the light-write deltas intact while editing.
+1. Use `plan-standards` when an edit touches the design sections or a light-write plan (no `Spec:` line), to preserve their authoring rules.
 
 2. The `design-docs` skill (Skill tool), once, when an edit touches the body's length, the Appendix, the Glossary or the Executive Summary.
 
@@ -37,16 +37,16 @@ Read only the existing plan and the caller's instructions otherwise. When the ca
 1. Read the existing plan in full.
 2. Apply only the exact changes the caller named - leave every other line verbatim.
 
-   When editing Technical Approach or General Flow, follow the [diagram conventions](../skills/plan-standards/references/plan-writing.md#diagram-conventions) on the affected text. Preserve unique context and avoid introducing prose that repeats the diagram.
+   When editing AS-IS or TO-BE's Architecture & Interfaces or General Flow, follow plan-standards' diagram conventions on the affected text. Preserve unique context and keep prose complementary to the diagram.
 
 3. Closing a question: resolve the `**QUESTION:**` entry with the answer given, and leave Open Questions reading `None` once every entry is closed.
 4. Adding a plan task writes BOTH its body `### PR-n.` entry's `[Task N]` link and definition, and its `### N.` entry under the appendix `## Task Breakdown`.
 
-5. Adding or changing a criterion keeps the DTAC-n entry shape of the plan template (grammar in `~/unix-utils/configs/ai-docs/agents-cli/scripts/plan_tasks/criterion_grammar.py`), and Technical Facts stay at most 256 words.
+5. Adding or changing a criterion keeps the DTAC-n entry shape of the plan template (grammar in `~/unix-utils/configs/ai-docs/agents-cli/scripts/plan_tasks/criterion_grammar.py`), and AS-IS stays at most 256 words.
 
 6. Adding a decision appends a new `<details>` entry below the execution divider, inside `## Technical Decisions` in the appendix.
 
-7. Keep content on its existing side of the literal H1 `# Appendix` by default. Move a section across that heading only when the caller requests the relocation and the plan template requires the section on the other side.
+7. Keep content on its current side of the H1 `# Appendix`. Move a section across it only when the caller requests the move and the plan template requires it.
    - Why: plan validation checks section placement against the template.
 
 8. Before reporting, run `check-doc-format.py` for density, hard wrap, bullet gaps and bullet structure on the plan.
