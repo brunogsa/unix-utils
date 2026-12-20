@@ -2,6 +2,7 @@ import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
+from typing import NamedTuple
 
 import pytest
 
@@ -9,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from comment_checker_support import (
     AGGREGATOR,
+    CommentChecker,
     SCRIPT,
     SHEBANG,
     checker as checker,
@@ -358,6 +360,39 @@ def orphan_loss(checker):
     )
 
 
+class TypescriptReflowResult(NamedTuple):
+    status: int
+    words_before: str
+    words_after: str
+    contents: str
+
+
+class ContentLossResult(NamedTuple):
+    file: Path
+    status: int
+    out: str
+    before: str
+    after: str
+
+
+@pytest.fixture(scope="module")
+def reworded_content_loss(tmp_path_factory):
+    checker = CommentChecker(tmp_path_factory.mktemp("reworded-content-loss"))
+    file = reword_loss(checker).file
+    before = read(file)
+    result = checker.loss_of(file)
+    return ContentLossResult(file, result.status, result.out, before, read(file))
+
+
+@pytest.fixture(scope="module")
+def repaired_typescript(tmp_path_factory):
+    checker = CommentChecker(tmp_path_factory.mktemp("typescript-reflow"))
+    file = typescript_reflow(checker)
+    before = comment_words(file)
+    result = checker.fix(file)
+    return TypescriptReflowResult(result.status, before, comment_words(file), read(file))
+
+
 def test_exit_0_once_every_python_violation_is_repaired(checker):
     file = python_reflow(checker)
     assert checker.fix(file).status == 0
@@ -414,28 +449,20 @@ def test_leave_the_repaired_shell_file_syntactically_valid(checker):
     assert parsed.returncode == 0
 
 
-def test_exit_0_once_every_typescript_violation_is_repaired(checker):
-    file = typescript_reflow(checker)
-    assert checker.fix(file).status == 0
+def test_exit_0_once_every_typescript_violation_is_repaired(repaired_typescript):
+    assert repaired_typescript.status == 0
 
 
-def test_preserve_every_comment_word_through_a_jsdoc_re_flow(checker):
-    file = typescript_reflow(checker)
-    before = comment_words(file)
-    checker.fix(file)
-    assert comment_words(file) == before
+def test_preserve_every_comment_word_through_a_jsdoc_re_flow(repaired_typescript):
+    assert repaired_typescript.words_after == repaired_typescript.words_before
 
 
-def test_leave_the_jsdoc_opening_delimiter_intact(checker):
-    file = typescript_reflow(checker)
-    checker.fix(file)
-    assert "/**" in read(file)
+def test_leave_the_jsdoc_opening_delimiter_intact(repaired_typescript):
+    assert "/**" in repaired_typescript.contents
 
 
-def test_leave_the_jsdoc_closing_delimiter_intact(checker):
-    file = typescript_reflow(checker)
-    checker.fix(file)
-    assert " */" in read(file)
+def test_leave_the_jsdoc_closing_delimiter_intact(repaired_typescript):
+    assert " */" in repaired_typescript.contents
 
 
 def test_never_place_a_paragraph_break_mid_sentence(checker):
@@ -554,24 +581,20 @@ def test_hide_the_unmodified_files_pre_existing_violation(checker):
     assert f"== {b}" not in checker.run(["--changed-only", a, b]).out
 
 
-def test_report_each_content_word_a_reworded_comment_dropped(checker):
-    file = reword_loss(checker).file
-    assert "CONTENT-LOSS integration" in checker.loss_of(file).out
+def test_report_each_content_word_a_reworded_comment_dropped(reworded_content_loss):
+    assert "CONTENT-LOSS integration" in reworded_content_loss.out
 
 
-def test_report_a_later_dropped_word_from_the_same_enumeration(checker):
-    file = reword_loss(checker).file
-    assert "CONTENT-LOSS smoke" in checker.loss_of(file).out
+def test_report_a_later_dropped_word_from_the_same_enumeration(reworded_content_loss):
+    assert "CONTENT-LOSS smoke" in reworded_content_loss.out
 
 
-def test_name_the_file_whose_comment_lost_content(checker):
-    file = reword_loss(checker).file
-    assert f"== {file}" in checker.loss_of(file).out
+def test_name_the_file_whose_comment_lost_content(reworded_content_loss):
+    assert f"== {reworded_content_loss.file}" in reworded_content_loss.out
 
 
-def test_keep_quiet_about_a_word_the_reword_kept(checker):
-    file = reword_loss(checker).file
-    assert "CONTENT-LOSS gate" not in checker.loss_of(file).out
+def test_keep_quiet_about_a_word_the_reword_kept(reworded_content_loss):
+    assert "CONTENT-LOSS gate" not in reworded_content_loss.out
 
 
 def test_exit_0_when_a_re_flow_preserved_every_comment_word(checker):
@@ -934,16 +957,12 @@ def test_exit_1_when_only_one_of_two_files_has_an_in_scope_violation(checker):
     assert checker.run(["--changed-only", a, b]).status == 1
 
 
-def test_exit_1_when_a_reword_dropped_content_words(checker):
-    file = reword_loss(checker).file
-    assert checker.loss_of(file).status == 1
+def test_exit_1_when_a_reword_dropped_content_words(reworded_content_loss):
+    assert reworded_content_loss.status == 1
 
 
-def test_never_mutate_the_file_it_reports_content_loss_on(checker):
-    file = reword_loss(checker).file
-    before = read(file)
-    checker.loss_of(file)
-    assert read(file) == before
+def test_never_mutate_the_file_it_reports_content_loss_on(reworded_content_loss):
+    assert reworded_content_loss.after == reworded_content_loss.before
 
 
 def test_report_the_leading_word_of_a_comment_deleted_wholesale(checker):

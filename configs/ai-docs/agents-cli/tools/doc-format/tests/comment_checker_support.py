@@ -44,7 +44,10 @@ def git(directory, *args):
 
 def commit_all(repo):
     git(repo, "add", "-A")
-    git(repo, "commit", "-q", "-m", "base")
+    git(
+        repo, "-c", "user.email=test@example.com", "-c", "user.name=test",
+        "commit", "-q", "-m", "base",
+    )
 
 
 def comment_words(file):
@@ -130,9 +133,7 @@ class CommentChecker:
     def new_repo(self, name):
         repo = self.directory / name
         repo.mkdir()
-        git(repo, "init", "-q", ".")
-        git(repo, "config", "user.email", "test@example.com")
-        git(repo, "config", "user.name", "test")
+        git(repo, "init", "-q", "--template=", ".")
         return repo
 
     def committed(self, name, file, before, after=None):
