@@ -113,15 +113,6 @@ class Change:
     new_path: Optional[str]
 
 
-def changes_between(base_ref, head_ref):
-    """List the files the range modified, renamed or deleted,
-    as base-side paths."""
-    return [
-        change for change in changes_in_range(base_ref, head_ref)
-        if change.old_path is not None
-    ]
-
-
 def changes_in_range(base_ref, head_ref):
     return _name_status_changes(f"{base_ref}...{head_ref}")
 

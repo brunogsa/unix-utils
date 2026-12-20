@@ -27,7 +27,7 @@ from quality_metrics.resolved import resolved_measurements
 from quality_metrics.static_run import StaticRun
 from quality_metrics.tools import ToolError, run_command
 from quality_metrics.touched import (
-    changes_between,
+    changes_in_range,
     file_text_at,
     merge_base,
     symbolic_links_at,
@@ -338,14 +338,15 @@ def resolved_since(declaration, mode, diff_range, policy=None, *, source_only=Fa
     # The three-dot range diffs from the merge base, so the
     # base-side text is read there, not at the tip of a base
     # branch that has moved on.
-    changes = changes_between(base_ref, head_ref)
+    changes = changes_in_range(base_ref, head_ref)
     refs = dependencies.RefRange(merge_base(base_ref, head_ref), head_ref)
     return resolved_for_changes(base_setup, changes, refs, policy)
 
 
 def resolved_for_changes(base_setup, changes, refs, policy):
+    previous = [change for change in changes if change.old_path is not None]
     return resolved_measurements(
-        changes,
+        previous,
         refs.base_ref,
         partial(_measure_at_base, base_setup, policy),
         partial(_function_names_in, base_setup.declaration, refs.head_ref, policy),

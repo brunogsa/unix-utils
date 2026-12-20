@@ -201,8 +201,7 @@ def _resolved_and_debt_changes(options, setup, refs):
         return resolved, None
     changes = changes_in_range(refs.base_ref, refs.head_ref)
     base_setup = MeasureSetup(setup.declaration, setup.mode, None, None, source_only=options.source_only)
-    previous = [change for change in changes if change.old_path is not None]
-    return resolved_for_changes(base_setup, previous, refs, policy), changes
+    return resolved_for_changes(base_setup, changes, refs, policy), changes
 
 
 def _report_metadata(report_inputs, skip_reason):
