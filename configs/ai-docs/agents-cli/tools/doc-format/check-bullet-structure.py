@@ -322,7 +322,7 @@ def main(argv):
 
     # Every input's scope is resolved before any is reported, so
     # a later file with no scope exits 2 first.
-    if changed_only:
+    if changed_only and len(files) > 1:
         try:
             for path in files:
                 bullet_gap.get_changed_line_set(path)
