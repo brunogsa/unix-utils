@@ -204,7 +204,7 @@ Covers the 2026 and non-opted-in behavior that stays unchanged, the switch to th
 ### UTAC-1: While a request has no `contractMerge2` (before enablement), has `contractMerge2=false`, or concerns a 2026 agreement, the GET endpoints, events and orders shall behave exactly as today, except for the changes that ship regardless of opt-in
 **Covers:** E1
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** a brand not yet enabled, or a 2026 agreement of any brand
 - **When** any of the 3 GETs is called without the querystring, or events and orders run
@@ -221,14 +221,17 @@ Covers the 2026 and non-opted-in behavior that stays unchanged, the switch to th
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - The existing v1 algorithm specs, run unchanged (step 4 of 7): the existing v1 algorithm specs call the renamed use cases directly.
 - The fork tests verify that events and orders stay on v1 while the enablement constant is false (step 4 of 7). The renamed v1 specs still run unchanged.
 
+</details>
+
 ### UTAC-2: When a brand has been enabled by deploy, a 2027 GET without the querystring shall return the v2 algorithm result and 2026 shall stay on the v1 algorithm
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** the ALFA enablement deploy is live and the cache TTL has passed
 - **When** a 2027 ALFA GET is called without `contractMerge2`, and a 2026 GET likewise
@@ -236,14 +239,17 @@ Covers the 2026 and non-opted-in behavior that stays unchanged, the switch to th
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
+</details>
 
 ### UTAC-3: When a rejected agreement was served from cache, the GET endpoint shall keep serving that rejection until the cache TTL expires
 **Covers:** F1
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** a rejected agreement cached (prod TTL 900 s, stage 300 s) and the data then fixed in Protheus
 - **When** the same GET is repeated before the TTL ends
@@ -251,9 +257,12 @@ Covers the 2026 and non-opted-in behavior that stays unchanged, the switch to th
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
+</details>
 
 #### Which contracts form the B2C agreement
 
@@ -261,7 +270,7 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 
 ### UTAC-4: When a 2027 B2C school with a Venda and a Remessa (and optionally a Bonificado) is listed with `contractMerge2=true`, the listing endpoint shall return 1 SALES agreement with the Venda's id, header from the Venda and grades from the merged SKUs
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** an ALFA 2027 B2C school with 1 Venda, 1 Remessa and 1 Bonificado
 - **When** `GET /v1/schools/{CNPJ}/sales-agreements?contractMerge2=true`
@@ -270,14 +279,17 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
+</details>
 
 ### UTAC-5: Where a B2C school has no Bonificado, the listing endpoint shall compose the agreement from the Venda and the Remessa without an error
 **Covers:** E2
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** a 2027 B2C school with 1 Venda and 1 Remessa only
 - **When** listed with `contractMerge2=true`
@@ -285,13 +297,16 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
+</details>
+
 ### UTAC-6: If a B2B BONUS or SHIPMENT contract is queried, or a B2C BONUS or SHIPMENT is queried directly by its own legacy id, then the endpoint shall return a data-quality error
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** a B2B Remessa, and separately a B2C Bonificado
 - **When** each is queried by its own legacy id with `contractMerge2=true` on `GET /v1/schools/:docNumber/sales-agreements/:id/skus` (and `/skus/:sku`)
@@ -299,14 +314,17 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the tests call the rule directly.
+
+</details>
 
 ### UTAC-7: If a 2027 contract has a blank (null, empty or whitespace-only) `modeloNegocio` or `tipoContrato`, then the listing shall reject the school-year B2C agreement with `AGREEMENT_BLANK_CONTRACT_CLASSIFICATION`
 **Covers:** E3
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** an BETA Cortesia contract with empty `modeloNegocio` (today silently dropped by the B2C filter)
 - **And** a contract whose `tipoContrato` holds only spaces
@@ -317,14 +335,17 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
+</details>
 
 ### UTAC-8: If a B2C school lacks its Venda or its Remessa, then the listing shall reject the agreement with `AGREEMENT_B2C_MISSING_SALES_OR_SHIPMENT`
 **Covers:** F2
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** a 2027 B2C school with a Remessa but no Venda, then one with a Venda but no Remessa
 - **When** listed with `contractMerge2=true&dataQualityErrors=true`
@@ -332,13 +353,16 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
+</details>
+
 ### UTAC-9: If a B2C school has two contracts of one type for the same year and business model, then the listing shall reject the agreement with `AGREEMENT_B2C_DUPLICATE_CONTRACT_TYPE_SAME_YEAR`
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** 2 Vendas for one 2027 B2C CNPJ (for GAMA, two B2C SALES contracts)
 - **When** listed with `contractMerge2=true&dataQualityErrors=true`
@@ -348,13 +372,16 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
+</details>
+
 ### UTAC-10: If a contract has a missing or malformed `anoCompetencia`, then the listing shall reject the agreement with `AGREEMENT_INVALID_YEAR`
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** a contract with a blank `anoCompetencia`
 - **When** it is listed with `contractMerge2=true&dataQualityErrors=true`
@@ -363,9 +390,12 @@ Covers how a B2C school's Venda, Remessa and optional Bonificado are linked into
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
+</details>
 
 #### Which contract each SKU comes from, and quantities
 
@@ -373,7 +403,7 @@ Covers how each SKU is classified as sold or bonified, which contract it may com
 
 ### UTAC-11: When a standard student SKU is sold in the Venda and bonified in the Bonificado, the merge shall return 1 SKU with separate sold and bonified quantities, the sold price and `isBonification=false`
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** standard SKU X with 79 sold in the Venda and 10 bonified in the Bonificado, and in the Remessa with 79 or more
 - **When** the SKUs are fetched with `contractMerge2=true`
@@ -381,13 +411,16 @@ Covers how each SKU is classified as sold or bonified, which contract it may com
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
+</details>
+
 ### UTAC-12: When a supplementary SKU is bonified in the Venda, or a standard SKU is bonified in the Bonificado, the merge shall accept it and set `isBonification=true` when all its items are bonified
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** SKU B fully bonified in the Venda, and SKU S fully bonified in the Bonificado
 - **And** both are in the Remessa with enough quantity
@@ -398,13 +431,16 @@ Covers how each SKU is classified as sold or bonified, which contract it may com
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
+</details>
+
 ### UTAC-13: When a student SKU appears only in the Remessa, the merge shall leave it out of the agreement without rejecting it
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** a student SKU in the Remessa that is in neither the Venda nor the Bonificado
 - **When** the SKUs are fetched with `contractMerge2=true`
@@ -412,13 +448,16 @@ Covers how each SKU is classified as sold or bonified, which contract it may com
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
+</details>
+
 ### UTAC-14: When the Remessa holds a bonified teacher, coordinator or other SKU, the merge shall include it with its `targetUser`
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** a Remessa with a bonified TEACHER kit and a COORDINATOR kit, an otherwise valid agreement
 - **When** the SKUs are fetched with `contractMerge2=true`
@@ -427,14 +466,17 @@ Covers how each SKU is classified as sold or bonified, which contract it may com
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the tests call the rule directly.
+
+</details>
 
 ### UTAC-15: When a SKU is repeated in one contract with identical match fields, the merge shall sum quantities, sold with sold and bonified with bonified
 **Covers:** E4
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** a 2027 Venda (B2C or B2B) with SKU Y sold 5, sold 3 and bonified 2 on three lines, other fields equal
 - **When** fetched with `contractMerge2=true`
@@ -442,14 +484,17 @@ Covers how each SKU is classified as sold or bonified, which contract it may com
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/merge-repeated-sku-lines.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the tests call the rule directly.
+
+</details>
 
 ### UTAC-16: Where the Remessa student quantity equals or exceeds the Venda quantity, the merge shall leave sold and bonified quantities unchanged
 **Covers:** E5
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** SKU with Venda 79, Remessa 79, Bonificado 10
 - **And** separately: the same SKU with Remessa 85
@@ -458,13 +503,16 @@ Covers how each SKU is classified as sold or bonified, which contract it may com
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
+</details>
+
 ### UTAC-17: If a Venda student SKU, sold or bonified, is absent from the Remessa on contract codes, or its Remessa quantity is below its Venda quantity, then the agreement shall be rejected
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** a Venda student SKU Z not in the Remessa (compared before kit unpacking)
 - **And** separately: a Venda student SKU Y with Venda quantity 79 and Remessa quantity 78
@@ -473,13 +521,16 @@ Covers how each SKU is classified as sold or bonified, which contract it may com
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
+</details>
+
 ### UTAC-18: If the flag is on and a bonified student SKU is placed outside "supplementary in the Venda, standard in the Bonificado", then the agreement shall be rejected
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** the flag is on
 - **And** separately: a supplementary SKU bonified in the Bonificado; a standard SKU bonified in the Venda
@@ -489,13 +540,16 @@ Covers how each SKU is classified as sold or bonified, which contract it may com
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/classify-supplementary.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
+</details>
+
 ### UTAC-19: If a B2C Venda or Bonificado holds a teacher, coordinator or other SKU, then the agreement shall be rejected
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** separately: a sold TEACHER SKU in the Venda; a bonified COORDINATOR SKU in the Venda; a TEACHER SKU in the Bonificado
 - **When** each is fetched with `contractMerge2=true`
@@ -503,13 +557,16 @@ Covers how each SKU is classified as sold or bonified, which contract it may com
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
+</details>
+
 ### UTAC-20: If a SKU's `targetUser` is outside STUDENT, TEACHER, COORDINATOR, OTHER or is blank, then the agreement shall be rejected on the v1 routes, events and orders, in B2C and B2B 2027
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** a SKU with `targetUser` "ADMIN" in one B2C and one B2B 2027 agreement, a blank one, and a whitespace-only one
 - **When** fetched with `contractMerge2=true` on the listing or a v1 SKU route
@@ -518,13 +575,16 @@ Covers how each SKU is classified as sold or bonified, which contract it may com
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/validate-mandatory-fields.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the tests call the rule directly.
 
+</details>
+
 ### UTAC-21: If a SKU repeated in one contract differs in price, discount, targetUser, grade, discipline, volume, usage period, type or digital field, then the agreement shall be rejected, in B2C and B2B 2027
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** SKU Y twice in one Venda with different prices
 - **When** fetched with `contractMerge2=true`
@@ -532,9 +592,12 @@ Covers how each SKU is classified as sold or bonified, which contract it may com
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/merge-repeated-sku-lines.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
+</details>
 
 #### SKU fields and grades
 
@@ -542,7 +605,7 @@ Covers the SKU fields every brand outputs and the grades derived from the merged
 
 ### UTAC-22: The SKU endpoints shall expose `isSupplementary` for ALFA, BETA and GAMA exactly as Protheus sent it, on every contract year and with or without `contractMerge2`, and output `false` when Protheus sent none, except on the v2 algorithm's B2C 2027+ path with the flag off
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** SKUs with `isSupplementary` true, false and absent in the Protheus payload
 - **When** fetched for a 2026 and a 2027 contract, with and without `contractMerge2=true`, and with the flag on
@@ -554,13 +617,16 @@ Covers the SKU fields every brand outputs and the grades derived from the merged
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the tests call the rule directly.
 
+</details>
+
 ### UTAC-23: An GAMA SKU shall have `isBonification` true only when all of its units are bonified, otherwise false, for every contract year and with or without `contractMerge2`
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** an GAMA agreement whose Hub SKU has sold units and bonified units
 - **When** `/skus` or `/skus/{sku}` is called
@@ -569,14 +635,17 @@ Covers the SKU fields every brand outputs and the grades derived from the merged
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
+</details>
 
 ### UTAC-24: When a grade has only teacher, coordinator or other SKUs, the listing endpoint shall return it with `estimatedStudentCount` 0 and pass OpenAPI validation
 **Covers:** E6
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** a merged agreement with a grade holding only teacher, coordinator and other SKUs, and OpenAPI validation on (stage)
 - **When** listed with `contractMerge2=true`
@@ -584,9 +653,12 @@ Covers the SKU fields every brand outputs and the grades derived from the merged
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts`, `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
+</details>
 
 #### B2B
 
@@ -594,7 +666,7 @@ Covers B2B Vendas, which are translated one by one and never merged.
 
 ### UTAC-25: When a B2B school has Vendas, the listing endpoint shall return each Venda as its own SALES agreement
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** a B2B school with 2 Vendas, one of them 100% bonified
 - **When** listed with `contractMerge2=true`
@@ -602,13 +674,16 @@ Covers B2B Vendas, which are translated one by one and never merged.
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
+</details>
+
 ### UTAC-26: Where a B2B Venda holds a sold teacher, coordinator or other SKU, the agreement shall be accepted and a warning logged
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** a 2027 B2B Venda with sold teacher items
 - **When** fetched with `contractMerge2=true`
@@ -616,9 +691,12 @@ Covers B2B Vendas, which are translated one by one and never merged.
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the tests call the rule directly.
+
+</details>
 
 #### Rejection in the API responses
 
@@ -626,7 +704,7 @@ Covers how the listing and the SKU GETs report a rejected agreement, a fetch fai
 
 ### UTAC-27: When an agreement is rejected and `dataQualityErrors=true`, the listing shall omit it from `successes`, give 1 `errors` entry with the Venda's id, one `errorCode` per broken rule and a `solutionMsg` listing every SKU and rule, and count it in `totalErrors`
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** an agreement broken by 2 SKUs on 2 different rules
 - **When** listed with `contractMerge2=true&dataQualityErrors=true`
@@ -635,13 +713,16 @@ Covers how the listing and the SKU GETs report a rejected agreement, a fetch fai
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
+</details>
+
 ### UTAC-28: If `dataQualityErrors` is not sent and an agreement is rejected, then the listing shall answer 200 with the brand in `X-Failed-Brands` and its agreements missing
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** a rejected agreement of brand ALFA
 - **When** listed with `contractMerge2=true`, no `dataQualityErrors`
@@ -649,13 +730,16 @@ Covers how the listing and the SKU GETs report a rejected agreement, a fetch fai
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
+</details>
+
 ### UTAC-29: If the v1 `/skus` or `/skus/{sku}` is called on a rejected agreement, then the endpoint shall return 422 listing every violation
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** a rejected agreement with 2 violations
 - **When** `GET /v1/.../sales-agreements/{id}/skus` and `.../skus/{sku}` with `contractMerge2=true`
@@ -664,14 +748,17 @@ Covers how the listing and the SKU GETs report a rejected agreement, a fetch fai
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts`, `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
+</details>
 
 ### UTAC-30: If a related-contract fetch times out or fails on the listing, then the endpoint shall not retry and shall report `ERP_TIMEOUT_ERROR` or `ERP_SERVER_INTERNAL_ERROR` (or `AGREEMENT_B2C_RELATED_CONTRACT_FETCH_FAILED` for other causes) on the Venda's id
 **Covers:** F3
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** the Remessa fetch times out
 - **When** listed with `contractMerge2=true&dataQualityErrors=true`
@@ -684,14 +771,17 @@ Covers how the listing and the SKU GETs report a rejected agreement, a fetch fai
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
+</details>
 
 ### UTAC-31: If a fetched 2027+ contract lacks a mandatory field, then the agreement shall be rejected on the v1 routes, events and orders with `AGREEMENT_PROTHEUS_MANDATORY_FIELD_MISSING` before any later rule runs
 **Covers:** F5
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** a 2027 B2C school whose Remessa has a line with no SKU code
 - **When** listed with `contractMerge2=true&dataQualityErrors=true`
@@ -703,9 +793,12 @@ Covers how the listing and the SKU GETs report a rejected agreement, a fetch fai
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/validate-mandatory-fields.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` (step 4 of 7): the tests call the rule directly.
+
+</details>
 
 #### Events, syncs and orders
 
@@ -714,7 +807,7 @@ Covers what the sync consumers and order flows publish for a rejected agreement 
 ### UTAC-32: If an agreement that was published OK is later rejected, then the sync consumer shall publish no Upserted and no ProductChanged and raise an error callback, leaving downstream state as last published
 **Covers:** F4
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** ALFA enabled and a webhook for a Bonificado that now holds a coordinator SKU
 - **When** the consumer processes it
@@ -722,13 +815,16 @@ Covers what the sync consumers and order flows publish for a rejected agreement 
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
+</details>
+
 ### UTAC-33: If a sync consumer hits this initiative's technical error (the related-contract fetch failure), then it shall retry and send the message to the DLQ without an error callback
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** a Protheus timeout while fetching the Remessa, after enablement
 - **When** the consumer processes the message
@@ -736,13 +832,16 @@ Covers what the sync consumers and order flows publish for a rejected agreement 
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
+</details>
+
 ### UTAC-34: If an Vela order reads a business-rejected agreement, then the order flow shall publish an error callback, skip the DLQ and keep the payload persisted for a future reprocess
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** an Vela ALFA B2C order for a rejected 2027 agreement, after enablement
 - **When** the order flow runs
@@ -752,9 +851,12 @@ Covers what the sync consumers and order flows publish for a rejected agreement 
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
+</details>
 
 #### Scripts and shadow test
 
@@ -762,7 +864,7 @@ Covers the scripts that read every school's agreements and the shadow test repor
 
 ### UTAC-35: When the fake webhook upsert script runs without the post flag, it shall print the exact webhook requests and post nothing
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** a brand, a CNPJ, a `collectionYear` and the Venda's contract number
 - **When** the script runs without the post flag
@@ -770,13 +872,16 @@ Covers the scripts that read every school's agreements and the shadow test repor
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `scripts/sales-agreement-contract-merge/**/*.spec.ts` (step 4 of 7): the script test runs the script against stubbed services.
 
+</details>
+
 ### UTAC-36: When the shadow test runs, it shall produce a per-agreement report with the success or rejection code, the ADD/UPDATE/REMOVE counts against the stored snapshot, and each call's HTTP status and duration
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** every CRM Account whose ContractedBrands includes ALFA, BETA or GAMA
 - **When** the shadow test reads their 2027 agreements via the GET with `contractMerge2=true&dataQualityErrors=true`, and without `contractMerge2` for the diff base
@@ -787,14 +892,17 @@ Covers the scripts that read every school's agreements and the shadow test repor
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `scripts/sales-agreement-contract-merge/**/*.spec.ts` (step 4 of 7): the script test runs the script against stubbed services.
+
+</details>
 
 ### UTAC-37: If the GET for one CNPJ times out or returns 5xx, then agreements by CNPJ shall report it, continue with the rest and exit non-zero
 **Covers:** F6
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** a list of CNPJs, and the GET for one CNPJ times out (or returns 5xx)
 - **When** agreements by CNPJ runs
@@ -802,9 +910,12 @@ Covers the scripts that read every school's agreements and the shadow test repor
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `scripts/sales-agreement-contract-merge/**/*.spec.ts` (step 4 of 7): the script test runs the script against stubbed services.
+
+</details>
 
 #### The `isSupplementary` flag
 
@@ -812,7 +923,7 @@ Covers how the merge classifies bonified student SKUs while the supplementary fl
 
 ### UTAC-38: While the flag is off, the v2 algorithm's B2C 2027+ merge shall infer `isSupplementary` from where the student SKU is bonused, output that value and skip the misplaced-SKU validation
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** the flag is off (the default), and a 2027 B2C agreement with student SKUs, all in the Remessa with enough quantity
 - **And** SKU A bonused only in the Venda, sent with `isSupplementary=false`
@@ -825,13 +936,16 @@ Covers how the merge classifies bonified student SKUs while the supplementary fl
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/classify-supplementary.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
 
+</details>
+
 ### UTAC-39: While the flag is off, if a student SKU is bonused in both the Venda and the Bonificado, then the agreement shall be rejected with `AGREEMENT_SKU_LINES_CONFLICT`
 <details>
-<summary>Scenario</summary>
+<summary>Scenario in Gherkin</summary>
 
 - **Given** the flag is off and a 2027 B2C agreement with a student SKU bonused in both the Venda and the Bonificado
 - **When** listed with `contractMerge2=true&dataQualityErrors=true`
@@ -840,9 +954,12 @@ Covers how the merge classifies bonified student SKUs while the supplementary fl
 
 </details>
 
-**Proofs**
+<details>
+<summary>Proofs</summary>
 
 - `core/test/modules/sales-agreements/shared/merge-contracts/classify-supplementary.spec.ts`, `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts` (step 4 of 7): the rule lives in code the test calls directly.
+
+</details>
 
 ---
 ## Open Questions
