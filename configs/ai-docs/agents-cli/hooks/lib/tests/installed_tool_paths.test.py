@@ -1,4 +1,5 @@
 import importlib.util
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -31,18 +32,25 @@ def install(folder):
     (folder / ".bin" / "eslint").write_text("#!/bin/sh\nexit 0\n")
 
 
-@pytest.fixture
-def main_checkout_and_tracked_only_worktree(tmp_path):
-    main = (tmp_path / "unix-utils").resolve()
+@pytest.fixture(scope="module")
+def main_checkout_template(tmp_path_factory):
+    main = (tmp_path_factory.mktemp("main-checkout") / "unix-utils").resolve()
     (main / TOOL_DIR).mkdir(parents=True)
     (main / TOOL_DIR / "package.json").write_text('{"name": "linter"}\n')
     (main / ".gitignore").write_text("node_modules/\n")
-    git(main, "init", "-q")
+    git(main, "init", "--template=", "-q")
     git(main, "config", "user.email", "ana.souza@example.com")
     git(main, "config", "user.name", "Ana Souza")
     git(main, "add", ".")
     git(main, "commit", "-q", "-m", "linter package")
     install(main / INSTALLED)
+    return main
+
+
+@pytest.fixture
+def main_checkout_and_tracked_only_worktree(tmp_path, main_checkout_template):
+    main = (tmp_path / "unix-utils").resolve()
+    shutil.copytree(main_checkout_template, main)
     worktree = (tmp_path / "harness-worktree").resolve()
     git(main, "worktree", "add", "-q", "--detach", str(worktree))
     return main, worktree

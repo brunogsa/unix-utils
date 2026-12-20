@@ -12,15 +12,18 @@ Usage:
   python3 scripts/tests/test_delivered_work_ledger.py
 """
 
+import atexit
 import contextlib
 import importlib.util
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from functools import cache
 from pathlib import Path
 from unittest import mock
 
@@ -49,12 +52,20 @@ def _git(repo, *args, env=None):
                    capture_output=True, text=True, env=env)
 
 
-def _init_repo(root, name="work-repo"):
+@cache
+def _repo_template():
+    tmp = tempfile.TemporaryDirectory()
+    atexit.register(tmp.cleanup)
+    repo_template = Path(tmp.name)
+    _git(repo_template, "init", "--template=", "--quiet", "-b", "main")
+    _git(repo_template, "config", "user.name", OWNER)
+    _git(repo_template, "config", "user.email", f"{OWNER}@example.com")
+    return repo_template
+
+
+def _copy_repo(root, name="work-repo"):
     repo = Path(root, name)
-    repo.mkdir(parents=True)
-    _git(repo, "init", "--quiet", "-b", "main")
-    _git(repo, "config", "user.name", OWNER)
-    _git(repo, "config", "user.email", f"{OWNER}@example.com")
+    shutil.copytree(_repo_template(), repo)
     return repo
 
 
@@ -140,7 +151,7 @@ class TestShippedCommits(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.repo = _init_repo(self.tmp.name)
+        self.repo = _copy_repo(self.tmp.name)
         self.addCleanup(self.tmp.cleanup)
 
     def test_attributes_a_commit_to_the_day_it_was_written(self):
@@ -499,7 +510,7 @@ class TestPseudonymizeWorkRepositories(unittest.TestCase):
     def _checkout(self, remote, *parts):
         """A local clone with one shipped commit on
         origin/main."""
-        repo = _init_repo(self.root, os.path.join(*parts))
+        repo = _copy_repo(self.root, os.path.join(*parts))
         _commit(repo, "Ship the retry budget", authored_on="2026-07-15")
         _git(repo, "remote", "add", "origin", remote)
         _git(repo, "update-ref", "refs/remotes/origin/main", "HEAD")

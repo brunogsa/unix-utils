@@ -5,7 +5,6 @@ The stub sits first on PATH and only appends its argv to a log,
 so no test can reach a real tmux server or a live session.
 """
 
-import json
 import os
 import shutil
 import subprocess
@@ -27,14 +26,12 @@ PANE_OPENED_REMINDER = (
     " If they signal they edited the file, re-read it and diff-summarize the changes.\n"
 )
 
-TMUX_STUB = f"""#!{sys.executable}
-import json, os, sys
-with open(os.environ["TMUX_STUB_LOG"], "a", encoding="utf-8", errors="surrogateescape") as log:
-    log.write(json.dumps(sys.argv[1:]) + "\\n")
-failure = os.environ.get("TMUX_STUB_FAILURE")
-if failure:
-    sys.stderr.write(failure + "\\n")
-    sys.exit(int(os.environ.get("TMUX_STUB_EXIT", "1")))
+TMUX_STUB = r"""#!/bin/sh
+printf '%s\000' "$#" "$@" >> "$TMUX_STUB_LOG" || exit 1
+if [ -n "${TMUX_STUB_FAILURE:-}" ]; then
+    printf '%s\n' "$TMUX_STUB_FAILURE" >&2
+    exit "${TMUX_STUB_EXIT-1}"
+fi
 """
 
 
@@ -44,15 +41,15 @@ class TmuxStub:
     def __init__(self, root):
         self.bin_dir = root / "bin"
         self.bin_dir.mkdir()
-        self.log = root / "tmux-calls.jsonl"
+        self.log = root / "tmux-calls.log"
         executable = self.bin_dir / "tmux"
         link_executable(executable, TMUX_STUB)
 
     def calls(self):
         if not self.log.exists():
             return []
-        lines = self.log.read_text(encoding="utf-8").splitlines()
-        return [json.loads(line) for line in lines]
+        fields = iter(self.log.read_bytes().split(b"\0")[:-1])
+        return [[os.fsdecode(next(fields)) for _ in range(int(count))] for count in fields]
 
 
 def child_env(*, home, stub, socket_dir):

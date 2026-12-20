@@ -49,19 +49,24 @@ def _git(repo, *args):
     )
 
 
-def _make_repo(tmp_path):
+@pytest.fixture(scope="module")
+def repo_template(tmp_path_factory):
     """Return a fresh git repo with one committed clean shell
     script, so a test only has to add whatever file its own case
     is about."""
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    _git(repo, "init", "-q")
+    repo = tmp_path_factory.mktemp("repo-template")
+    _git(repo, "init", "--template=", "-q")
     _git(repo, "config", "user.email", "test@example.com")
     _git(repo, "config", "user.name", "Test")
     (repo / "clean.sh").write_text(CLEAN_SCRIPT, encoding="utf-8")
     _git(repo, "add", "clean.sh")
     _git(repo, "commit", "-qm", "seed")
     return repo
+
+
+@pytest.fixture
+def repo(tmp_path, repo_template):
+    return shutil.copytree(repo_template, tmp_path / "repo")
 
 
 def _commit(repo, relpath, content):
@@ -82,8 +87,7 @@ def _run(repo, *, env=None):
     )
 
 
-def test_violation_in_a_file_fails_the_gate(tmp_path):
-    repo = _make_repo(tmp_path)
+def test_violation_in_a_file_fails_the_gate(repo):
     _commit(repo, "regressed.sh", f"#!/usr/bin/env bash\n{OVERWIDE_COMMENT}")
     result = _run(repo)
 
@@ -91,12 +95,11 @@ def test_violation_in_a_file_fails_the_gate(tmp_path):
     assert "regressed.sh" in result.stdout
 
 
-def test_untracked_new_file_is_scanned_by_the_gate(tmp_path):
+def test_untracked_new_file_is_scanned_by_the_gate(repo):
     """A brand-new file is where a regression most often
     arrives, and it is untracked right up to the commit that
     ships it - so leaving untracked files out of enumeration
     would blind the gate exactly when it matters most."""
-    repo = _make_repo(tmp_path)
     (repo / "arrival.sh").write_text(
         f"#!/usr/bin/env bash\n{OVERWIDE_COMMENT}", encoding="utf-8"
     )
@@ -106,11 +109,10 @@ def test_untracked_new_file_is_scanned_by_the_gate(tmp_path):
     assert "arrival.sh" in result.stdout
 
 
-def test_untracked_yml_file_is_scanned_by_the_gate(tmp_path):
+def test_untracked_yml_file_is_scanned_by_the_gate(repo):
     """The checker lexes yaml, so the gate must find a .yml file
     too; a glob list frozen at the original four extensions
     never hands it one."""
-    repo = _make_repo(tmp_path)
     (repo / "arrival.yml").write_text(
         f"{OVERWIDE_COMMENT}key: value\n", encoding="utf-8"
     )
@@ -120,8 +122,7 @@ def test_untracked_yml_file_is_scanned_by_the_gate(tmp_path):
     assert "arrival.yml" in result.stdout
 
 
-def test_reports_shell_comment_violations_without_node(tmp_path):
-    repo = _make_repo(tmp_path)
+def test_reports_shell_comment_violations_without_node(tmp_path, repo):
     (repo / "overwide.sh").write_text(
         f"#!/usr/bin/env bash\n{OVERWIDE_COMMENT}", encoding="utf-8",
     )
@@ -173,13 +174,12 @@ def test_unlistable_checker_extensions_abort_instead_of_scanning_nothing(
     assert "--list-extensions" in capsys.readouterr().err
 
 
-def test_tracked_file_deleted_from_the_worktree_is_skipped(tmp_path):
+def test_tracked_file_deleted_from_the_worktree_is_skipped(repo):
     """git still lists a deleted-but-not-yet-committed file as
     tracked, and handing that path to the checker makes it
     exit 2 - an environment error dressed up as a violation.
     Mid-deletion is a normal working-tree state, so it must
     stay green."""
-    repo = _make_repo(tmp_path)
     (repo / "clean.sh").unlink()
     result = _run(repo)
 

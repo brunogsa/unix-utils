@@ -37,25 +37,32 @@ def git(repo, *args):
     return subprocess.run(
         ["git", "-C", str(repo), *args],
         stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        check=False,
+        stderr=subprocess.PIPE,
+        check=True,
     )
 
 
+@pytest.fixture(scope="module")
+def repo_template(tmp_path_factory):
+    repo = tmp_path_factory.mktemp("cp-prose-repo")
+    (repo / "src").mkdir()
+    (repo / "docs").mkdir()
+    git(repo, "init", "--template=", "-q", ".")
+    git(repo, "config", "user.email", "test@example.com")
+    git(repo, "config", "user.name", "Test")
+    (repo / "README.md").write_text("# Readme\n", encoding="utf-8")
+    (repo / "src" / "settings.py").write_text("x = 1\n", encoding="utf-8")
+    git(repo, "add", "README.md", "src/settings.py")
+    git(repo, "commit", "-q", "-m", "init")
+    return repo
+
+
 class Sandbox:
-    def __init__(self, base, scratch):
+    def __init__(self, base, scratch, repo_template):
         self.base = base
         self.scratch = scratch
         self.repo = base / "repo"
-        (self.repo / "src").mkdir(parents=True)
-        (self.repo / "docs").mkdir()
-        git(self.repo, "init", "-q", ".")
-        git(self.repo, "config", "user.email", "test@example.com")
-        git(self.repo, "config", "user.name", "Test")
-        (self.repo / "README.md").write_text("# Readme\n", encoding="utf-8")
-        (self.repo / "src" / "settings.py").write_text("x = 1\n", encoding="utf-8")
-        git(self.repo, "add", "README.md", "src/settings.py")
-        git(self.repo, "commit", "-q", "-m", "init")
+        shutil.copytree(repo_template, self.repo)
 
         # Scratch under /tmp, which a Bash write never guards,
         # holding text that breaks each format checker.
@@ -99,10 +106,10 @@ def make_scratch_free_base():
 
 
 @pytest.fixture
-def sandbox():
+def sandbox(repo_template):
     base = make_scratch_free_base()
     scratch = Path(tempfile.mkdtemp(dir="/tmp", prefix="check-shell-file-writes-cp-prose-scratch."))
-    yield Sandbox(base, scratch)
+    yield Sandbox(base, scratch, repo_template)
     shutil.rmtree(base, ignore_errors=True)
     shutil.rmtree(scratch, ignore_errors=True)
 

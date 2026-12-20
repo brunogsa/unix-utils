@@ -2,6 +2,7 @@ import importlib.util
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -27,14 +28,18 @@ def git(repo, *args):
     ).strip()
 
 
-@pytest.fixture
-def checkout(tmp_path):
-    repo = tmp_path / "checkout"
-    repo.mkdir()
-    git(repo, "init", "-q")
+@pytest.fixture(scope="module")
+def checkout_template(tmp_path_factory):
+    repo = tmp_path_factory.mktemp("checkout-template")
+    git(repo, "init", "--template=", "-q")
     git(repo, "-c", "user.name=Tester", "-c", "user.email=test@example.com",
         "commit", "--allow-empty", "--no-gpg-sign", "-m", "first")
     return repo
+
+
+@pytest.fixture
+def checkout(tmp_path, checkout_template):
+    return shutil.copytree(checkout_template, tmp_path / "checkout")
 
 
 def request(checkout, *, command=None, revision=None, scope="unit", environment="local"):
