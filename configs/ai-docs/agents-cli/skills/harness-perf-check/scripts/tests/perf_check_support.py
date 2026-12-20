@@ -10,6 +10,7 @@ gives each test a private HOME instead.
 import importlib
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -21,6 +22,7 @@ CHECK_SCRIPT = TESTS_DIR.parent / "check.py"
 AGENTS_CLI_DIR = TESTS_DIR.parents[3]
 sys.path.insert(0, str(AGENTS_CLI_DIR / "scripts" / "tests"))
 run_python_cli = importlib.import_module("python_cli").run_python_cli
+ORIGINAL_PATH = os.environ.get("PATH")
 HELPER_SCRIPTS = (
     "check-agent-contract.py",
     "check-doc-format.py",
@@ -128,7 +130,29 @@ def run_density_cli(command, **kwargs):
     return subprocess.CompletedProcess(command, result.returncode, result.stdout.encode(), result.stderr.encode())
 
 
+def run_boundaries_cli(command):
+    script = Path(command[1])
+    expected = AGENTS_CLI_DIR / "scripts" / "check-skill-boundaries.py"
+    if script != Path.home() / ".claude" / "scripts" / expected.name or not script.is_symlink():
+        return subprocess.run(command)
+    if script.resolve() != expected or not os.access(script, os.R_OK):
+        return subprocess.run(command)
+    if os.environ.get("PATH") != ORIGINAL_PATH or shutil.which("python3") is None:
+        return subprocess.run(command)
+    skills_dir = Path(command[2])
+    if not skills_dir.is_dir() or any(skills_dir.rglob("*.py")):
+        return subprocess.run(command)
+    result = run_python_cli(script, command[2])
+    with open(1, "wb", closefd=False) as stdout, open(2, "wb", closefd=False) as stderr:
+        stdout.write(result.stdout.encode())
+        stdout.flush()
+        stderr.write(result.stderr.encode())
+    return subprocess.CompletedProcess(command, result.returncode)
+
+
 def run_helper_cli(command, **kwargs):
+    if len(command) == 3 and command[0] == "python3" and not kwargs:
+        return run_boundaries_cli(command)
     if command[1:2] == ["density"] and kwargs == {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE}:
         return run_density_cli(command, **kwargs)
     script = Path(command[0])

@@ -16,6 +16,7 @@ copy_stop_libraries = importlib.import_module("stop_hook_test_support").copy_sto
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HOOKS_DIR.parent / "scripts" / "tests"))
 run_with_fresh_package = importlib.import_module("python_cli").run_with_fresh_package
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 ORCHESTRATOR = HOOKS_DIR / "run-session-stop-checks.py"
 IMPLEMENT_GATE = HOOKS_DIR / "check-unfinished-implement-units.py"
 SETTINGS = HOOKS_DIR.parent / "settings.json"
@@ -81,6 +82,19 @@ class Run:
 def orchestrate(hooks, tmp_path):
     home = tmp_path / "home"
     home.mkdir()
+    run_subprocess = subprocess.run
+    stub_commands = {(sys.executable, str(hooks / name)) for name in [*STUB_GATES, "post-tmux-attention-notification.py"]}
+
+    def run_stub_subprocess(command, **options):
+        expected = {"input": options.get("input"), "stdout": options.get("stdout"), "stderr": subprocess.DEVNULL, "check": False}
+        if tuple(command[:2]) not in stub_commands or options != expected or options["stdout"] not in (None, subprocess.PIPE):
+            return run_subprocess(command, **options)
+        result = run_python_cli(Path(command[1]), *command[2:], stdin=options["input"].decode("utf-8"))
+        stdout = result.stdout.encode("utf-8")
+        if options["stdout"] is None:
+            sys.stdout.buffer.write(stdout)
+            stdout = None
+        return subprocess.CompletedProcess(command, result.returncode, stdout, None)
 
     def run(payload, blocking=(), entry=None, *, in_subprocess=False):
         stdin = payload if isinstance(payload, str) else json.dumps(payload)
@@ -92,7 +106,9 @@ def orchestrate(hooks, tmp_path):
             result = subprocess.run(argv, input=stdin, capture_output=True, text=True, timeout=60,
                                     cwd=str(tmp_path), env=env)
         else:
-            result = run_with_fresh_package("lib", script, stdin=stdin, cwd=tmp_path, env=env)
+            with pytest.MonkeyPatch.context() as patch:
+                patch.setattr(subprocess, "run", run_stub_subprocess)
+                result = run_with_fresh_package("lib", script, stdin=stdin, cwd=tmp_path, env=env)
         return Run(result, entry.parent if entry else hooks)
 
     return run
