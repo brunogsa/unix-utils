@@ -12,7 +12,7 @@ Use the PR merge base and the full snapshot SHA to classify tests.
   Copy titles verbatim and expand parameters when their titles are known.
   Use commit permalinks, with an unambiguous short SHA in comment URLs.
 
-- A title read in source is step 2. Claim execution only when the result
+- A title read in source supports source inspection. Claim execution only when the result
   names that test or confirms the identified suite ran in full, with no
   relevant skips. Link the result and cite its execution SHA. A CI badge
   can substantiate its own check, but proves no individual test result by
@@ -20,8 +20,8 @@ Use the PR merge base and the full snapshot SHA to classify tests.
 
 - Stamp every item or a group of items at the same commit. Never infer an
   execution SHA from the inspected head or advance a stamp after a push.
-  Record missing execution as a gap. An unsubstantiated manual claim is
-  step 1 and uses `Commit: desconhecido` when no SHA can be traced.
+  Record missing execution as a gap. Use `Nível real não aferido` for an
+  unsupported claim and `Commit: desconhecido` when no execution SHA can be traced.
 
 - Preserve dated, redacted manual artifacts, their scenario anchors in authored bodies, and the existing staleness and RED/GREEN rules. Organize manual runs by flow, riskiest first, and then in execution order.
 
@@ -37,7 +37,8 @@ Use the PR merge base and the full snapshot SHA to classify tests.
 
 Use exactly the following order and labels. Use `- Nenhum.` for empty
 categories. Stamp a test file group or its individual entries, using
-`Commit: \`<40-character SHA>\``. Each entry carries `Nível N`.
+`Commit: \`<40-character SHA>\`` or `Commit: desconhecido`. Each entry carries
+`Nível real <N>/7` or `Nível real não aferido`.
 
 ```markdown
 ## Evidências
@@ -53,7 +54,7 @@ categories. Stamp a test file group or its individual entries, using
 
 Commit: `0123456789abcdef0123456789abcdef01234567`
 
-- `rejects an expired quote` (Nível 2, encontrado no código)
+- `rejects an expired quote` (Nível real 2/7, encontrado no código)
 
 #### Novos ou alterados
 
@@ -110,8 +111,9 @@ Uma resposta fora do prazo pode atrasar a finalização da compra. Reverter a ve
 
 - In the manual block each claim is a stamped bullet. Each captured run
   is a nested collapsed `Scenario N - <fluxo>: <verificação>` with its
-  anchor when linked from the body. Put `Commit: \`<sha>\` · Nível N` on
-  its own line inside the block before the artifact. Checker-output blocks
+  anchor when linked from the body. Put `Commit: \`<sha>\` · Nível real <N>/7` on
+  its own line inside the block before the artifact. Use `Commit: desconhecido`
+  and `Nível real não aferido` when appropriate. Checker-output blocks
   use the same stamp and level.
 
 - Use the stored tier and explain likelihood, impact, recovery and the

@@ -3,7 +3,7 @@
 Use this shape when a review of another person's PR finds a gap in the proof of a Testable Acceptance Criterion (TAC), a `### UTAC-<n>` heading in the spec or plan, or a `### DTAC-<n>` heading in the plan. The PR author owns the proof choice, so the finding states the gap and the user decides whether to raise it.
 
 ```markdown
-### N. 🟡 [Recommended] Proof below plan - <TAC title>
+### N. [Important] NOT PROVEN - <TAC title>
 
 - **TAC:** > <the TAC text, quoted in full>
 
@@ -18,8 +18,8 @@ Use this shape when a review of another person's PR finds a gap in the proof of 
 
 - Quote the TAC rather than naming it by its `UTAC-<n>` or `DTAC-<n>` id, because the reader of a posted comment may not have the spec open.
 
-- Cite the scale step from the [proof-standards](../../proof-standards/SKILL.md) proof scale, so both levels read on the same 7-step scale.
+- Cite the [proof-standards](../../proof-standards/SKILL.md) scale for each score. Omit the Planned Evidence Score line when no plan is available.
 
-- Copy the actual score and its evidence from proof-review. Use `unassessed` when proof-review cannot establish it. Below-required or unassessed required items are Important `NOT PROVEN` findings, regardless of whether the author chooses to add proof. Keep agreed `PENDING AFTER DEPLOY` items distinct. Explain shortfalls against the plan even when the requirement is met.
+- Copy the actual score and its evidence from proof-review. Use `unassessed` when proof-review cannot establish it. Use the Important `NOT PROVEN` heading for items below the required score or with an unassessed actual score, regardless of whether the author chooses to add proof. Use `### N. [Recommended] Proof below plan - <TAC title>` when the actual score meets the requirement but falls short of the plan. Keep agreed `PENDING AFTER DEPLOY` items distinct with their owner and timing.
 
-- Never phrase the finding as a demand. Both options stay open until the user picks one, because accepting a lower step can be a valid trade-off only the user can weigh.
+- Never phrase the finding as a demand. Both options stay open until the user picks one, because accepting a lower score can be a valid trade-off only the user can weigh.
