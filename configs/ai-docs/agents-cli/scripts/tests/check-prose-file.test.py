@@ -84,7 +84,7 @@ def run_prose(*args, cwd=None, env_set=None, env_drop=(), script=SCRIPT):
 
 def git(repo, *args):
     return subprocess.run(
-        ["git", "-C", str(repo), *args],
+        ["git", "-C", str(repo), "-c", "user.email=test@example.com", "-c", "user.name=test", *args],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
         check=False,
@@ -92,15 +92,11 @@ def git(repo, *args):
 
 
 def new_repo(tmp_path, name="repo"):
-    """An empty repo with a local identity, so the fixture
-    commit never depends on the machine's global git config.
-    resolve() matches the physical path git reports: on macOS
+    """resolve() matches the physical path git reports: on macOS
     /var links to /private/var."""
     repo = (tmp_path / name).resolve()
     repo.mkdir()
     git(repo, "init", "-q", ".")
-    git(repo, "config", "user.email", "test@example.com")
-    git(repo, "config", "user.name", "test")
     return repo
 
 

@@ -14,6 +14,7 @@ new checker is held to the contract the moment it lands.
 import os
 import subprocess
 import sys
+from functools import lru_cache
 from pathlib import Path
 
 import pytest
@@ -115,14 +116,36 @@ def prefixed_stderr_lines(result, checker):
     return [line for line in stderr_lines if line.startswith(f"{checker.name}: ")]
 
 
+@pytest.fixture(scope="module")
+def unreadable_run(tmp_path_factory):
+    @lru_cache(maxsize=None)
+    def observe(checker, make_input):
+        path = make_input(tmp_path_factory.mktemp("unreadable"))
+        return path, run(checker, str(path))
+
+    return observe
+
+
+@pytest.fixture(scope="module")
+def later_unreadable_run(tmp_path_factory):
+    @lru_cache(maxsize=None)
+    def observe(checker, mode_args, make_unreadable):
+        directory = tmp_path_factory.mktemp("later-unreadable")
+        violating = write_violating_fixture(directory)
+        before = violating.read_bytes()
+        unreadable = make_unreadable(directory)
+        result = run(checker, *mode_args, str(violating), str(unreadable))
+        return result, before, violating.read_bytes()
+
+    return observe
+
+
 @pytest.mark.parametrize("make_input", UNREADABLE_INPUTS)
 @pytest.mark.parametrize("checker", CHECKERS)
 def test_exits_2_naming_itself_and_the_file_when_the_file_cannot_be_read(
-    tmp_path, checker, make_input
+    unreadable_run, checker, make_input
 ):
-    path = make_input(tmp_path)
-
-    result = run(checker, str(path))
+    path, result = unreadable_run(checker, make_input)
 
     stderr_lines = result.stderr.decode("utf-8", errors="replace").splitlines()
     assert result.returncode == 2
@@ -144,11 +167,9 @@ def test_exits_2_naming_itself_and_the_file_when_the_file_cannot_be_read(
 )
 @pytest.mark.parametrize("checker", CHECKERS)
 def test_names_the_unreadable_path_exactly_once_on_its_stderr_line(
-    tmp_path, checker, make_input
+    unreadable_run, checker, make_input
 ):
-    path = make_input(tmp_path)
-
-    result = run(checker, str(path))
+    path, result = unreadable_run(checker, make_input)
 
     naming_lines = [line for line in prefixed_stderr_lines(result, checker) if str(path) in line]
     assert [line.count(str(path)) for line in naming_lines] == [1], naming_lines
@@ -171,12 +192,9 @@ def test_leaves_a_non_utf8_file_byte_for_byte_unchanged(tmp_path, checker, mode_
 @pytest.mark.parametrize("mode_args", CHECK_AND_FIX_MODES)
 @pytest.mark.parametrize("checker", CHECKERS)
 def test_exits_2_with_nothing_on_stdout_when_a_later_file_cannot_be_read(
-    tmp_path, checker, mode_args, make_unreadable
+    later_unreadable_run, checker, mode_args, make_unreadable
 ):
-    violating = write_violating_fixture(tmp_path)
-    unreadable = make_unreadable(tmp_path)
-
-    result = run(checker, *mode_args, str(violating), str(unreadable))
+    result, _, _ = later_unreadable_run(checker, tuple(mode_args), make_unreadable)
 
     assert result.returncode == 2
     assert result.stdout == b""
@@ -186,15 +204,10 @@ def test_exits_2_with_nothing_on_stdout_when_a_later_file_cannot_be_read(
 @pytest.mark.parametrize("mode_args", CHECK_AND_FIX_MODES)
 @pytest.mark.parametrize("checker", CHECKERS)
 def test_leaves_an_earlier_violating_file_unchanged_when_a_later_file_cannot_be_read(
-    tmp_path, checker, mode_args, make_unreadable
+    later_unreadable_run, checker, mode_args, make_unreadable
 ):
-    violating = write_violating_fixture(tmp_path)
-    before = violating.read_bytes()
-    unreadable = make_unreadable(tmp_path)
-
-    run(checker, *mode_args, str(violating), str(unreadable))
-
-    assert violating.read_bytes() == before
+    _, before, after = later_unreadable_run(checker, tuple(mode_args), make_unreadable)
+    assert after == before
 
 
 # A checker with no --fix mode refuses the flag through its
@@ -265,14 +278,25 @@ def write_scoped_then_unscopable_fixtures(tmp_path):
     return write_violating_fixture(repo), write_plain_fixture(outside), env
 
 
+@pytest.fixture(scope="module")
+def later_unscopable_run(tmp_path_factory):
+    @lru_cache(maxsize=None)
+    def observe(checker, mode_args):
+        directory = tmp_path_factory.mktemp("later-unscopable")
+        violating, unscopable, env = write_scoped_then_unscopable_fixtures(directory)
+        before = violating.read_bytes()
+        result = run(checker, *mode_args, str(violating), str(unscopable), env=env)
+        return result, before, violating.read_bytes()
+
+    return observe
+
+
 @pytest.mark.parametrize("mode_args", CHANGED_ONLY_MODES)
 @pytest.mark.parametrize("checker", CHECKERS)
 def test_exits_2_with_nothing_on_stdout_when_a_later_files_changed_lines_cannot_be_determined(
-    tmp_path, checker, mode_args
+    later_unscopable_run, checker, mode_args
 ):
-    violating, unscopable, env = write_scoped_then_unscopable_fixtures(tmp_path)
-
-    result = run(checker, *mode_args, str(violating), str(unscopable), env=env)
+    result, _, _ = later_unscopable_run(checker, tuple(mode_args))
 
     assert result.returncode == 2
     assert result.stdout == b""
@@ -281,11 +305,7 @@ def test_exits_2_with_nothing_on_stdout_when_a_later_files_changed_lines_cannot_
 @pytest.mark.parametrize("mode_args", CHANGED_ONLY_MODES)
 @pytest.mark.parametrize("checker", CHECKERS)
 def test_leaves_an_earlier_violating_file_unchanged_when_a_later_files_changed_lines_cannot_be_determined(
-    tmp_path, checker, mode_args
+    later_unscopable_run, checker, mode_args
 ):
-    violating, unscopable, env = write_scoped_then_unscopable_fixtures(tmp_path)
-    before = violating.read_bytes()
-
-    run(checker, *mode_args, str(violating), str(unscopable), env=env)
-
-    assert violating.read_bytes() == before
+    _, before, after = later_unscopable_run(checker, tuple(mode_args))
+    assert after == before

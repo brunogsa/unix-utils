@@ -57,7 +57,7 @@ BASH_ADVICE = (
 
 def git(repo, *args):
     return subprocess.run(
-        ["git", "-C", str(repo), *args],
+        ["git", "-C", str(repo), "-c", "user.email=test@example.com", "-c", "user.name=test", *args],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
         check=False,
@@ -129,14 +129,10 @@ class Box:
         self.repos = 0
 
     def repo(self, name=None):
-        """An empty repo with a local identity, so a fixture
-        commit never needs the machine's git config."""
         self.repos += 1
         repo = (self.tmp_path / (name or f"repo{self.repos}")).resolve()
         repo.mkdir()
         git(repo, "init", "-q", ".")
-        git(repo, "config", "user.email", "test@example.com")
-        git(repo, "config", "user.name", "test")
         return repo
 
     def plain_dir(self):
