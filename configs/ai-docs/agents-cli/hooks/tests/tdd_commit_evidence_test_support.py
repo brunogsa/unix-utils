@@ -101,8 +101,12 @@ def with_log_digest(entry, output=ASSERTION_FAILURE_OUTPUT):
 RED_ENTRY = with_log_digest(RED_ENTRY_WITHOUT_LOG_DIGEST)
 
 
+_capture_home = None
+
+
 @pytest.fixture(autouse=True)
-def remove_evidence_files():
+def remove_evidence_files(tmp_path_factory, monkeypatch):
+    monkeypatch.setattr(sys.modules[__name__], "_capture_home", tmp_path_factory.getbasetemp() / "evidence-default-home")
     yield
     EVIDENCE.unlink(missing_ok=True)
     OTHER_EVIDENCE.unlink(missing_ok=True)
@@ -204,17 +208,42 @@ def default_hook():
     return fresh_hook()
 
 
+@cache
+def default_capture_install(home):
+    home.mkdir()
+    paths = committed_capture_install(home / ".claude", script_contents=CAPTURE_SCRIPT.read_bytes())
+    return home, {path.resolve(): path.read_bytes() for path in paths}
+
+
+@cache
+def check_default_capture_file(check, path):
+    return check(path)
+
+
 def run_hook_in_process(stdin_text):
+    default_env = GIT_ENV == DEFAULT_HOOK_ENV
+    env = GIT_ENV.copy()
+    capture_files = {}
+    if default_env and _capture_home is not None:
+        home, capture_files = default_capture_install(_capture_home)
+        env["HOME"] = str(home)
     with (
-        patch.dict(os.environ, GIT_ENV, clear=True),
+        patch.dict(os.environ, env, clear=True),
         patch.object(sys, "stdin", StringIO(stdin_text)),
         redirect_stdout(StringIO()) as stdout,
         redirect_stderr(StringIO()) as stderr,
     ):
-        hook = default_hook() if GIT_ENV == DEFAULT_HOOK_ENV else fresh_hook()
+        hook = default_hook() if capture_files else fresh_hook()
         hook.git_reads.runs_configured_program.cache_clear()
         hook.git_reads.fires_program_in_repo.cache_clear()
-        check_installed_file = cache(hook.capture_calls.is_committed_unchanged)
+        check = hook.capture_calls.is_committed_unchanged
+
+        @cache
+        def check_installed_file(path):
+            if path in capture_files and path.is_file() and path.read_bytes() == capture_files[path]:
+                return check_default_capture_file(check, path)
+            return check(path)
+
         with patch.object(hook.capture_calls, "is_committed_unchanged", check_installed_file):
             status = hook.main()
     return subprocess.CompletedProcess([str(HOOK)], status, stdout.getvalue(), stderr.getvalue())
@@ -401,12 +430,12 @@ def capture_run_records(tool_use_id, kind, test_command):
 RUN_RECORDS_START = default_run_records()
 
 
-def committed_capture_install(root):
+def committed_capture_install(root, *, script_contents=b"print('appended the entry')\n"):
     script = root / "scripts" / "capture-tdd-evidence.py"
     stamp_source = root / "hooks" / "lib" / "tdd_evidence_stamp.py"
     script.parent.mkdir(parents=True)
     stamp_source.parent.mkdir(parents=True)
-    script.write_text("print('appended the entry')\n", encoding="utf-8")
+    script.write_bytes(script_contents)
     stamp_source.write_text(STAMP_LIB_PATH.read_text(encoding="utf-8"), encoding="utf-8")
     git(root, "init", "-q", "--template=")
     git(root, "add", "scripts", "hooks")
