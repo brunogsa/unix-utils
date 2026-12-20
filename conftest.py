@@ -14,10 +14,14 @@ This finder matches the last dotted part of the module name
 and hands that file to pytest's own rewrite hook.
 """
 
+import errno
+import fcntl
 import functools
 import importlib.util
 import os
 import sys
+import time
+from contextlib import ExitStack
 from pathlib import Path
 
 import pytest
@@ -74,6 +78,77 @@ class DottedTestStemFinder:
 
 
 sys.meta_path.append(DottedTestStemFinder())
+
+WORKER_SLOT_WAIT_SECONDS = 300
+
+
+def worker_budget():
+    if hasattr(os, "process_cpu_count"):
+        cores = os.process_cpu_count() or 1
+    elif hasattr(os, "sched_getaffinity"):
+        cores = len(os.sched_getaffinity(0)) or 1
+    else:
+        cores = os.cpu_count() or 1
+    if os.environ.get("UNIX_UTILS_AWAY") == "1":
+        return max(1, cores - 1)
+    return max(1, cores * 3 // 4)
+
+
+def requested_workers(*, requested, maximum, budget):
+    if requested in ("auto", "logical"):
+        try:
+            requested = max(1, int(os.environ["PYTEST_XDIST_AUTO_NUM_WORKERS"]))
+        except (KeyError, ValueError):
+            requested = budget
+    return min(requested, maximum or budget, budget)
+
+
+def lock_worker_slot(path):
+    slot = path.open("a")
+    try:
+        fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as error:
+        slot.close()
+        if error.errno in (errno.EACCES, errno.EAGAIN):
+            return None
+        raise
+    return slot
+
+
+def reserve_workers(*, count, budget, locks):
+    directory = Path.home() / ".unix-utils-pytest-slots"
+    directory.mkdir(mode=0o700, exist_ok=True)
+    deadline = time.monotonic() + WORKER_SLOT_WAIT_SECONDS
+    while True:
+        allocated = 0
+        for index in range(budget):
+            slot = lock_worker_slot(directory / str(index))
+            if slot is not None:
+                locks.enter_context(slot)
+                allocated += 1
+            if allocated == count:
+                break
+        if allocated:
+            return allocated
+        if time.monotonic() >= deadline:
+            raise pytest.UsageError("No shared pytest worker slots became available within 300 seconds")
+        time.sleep(0.2)
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_cmdline_main(config):
+    requested = config.getoption("numprocesses", None)
+    should_reserve = bool(requested) and not config.option.collectonly and not config.option.usepdb
+    if not should_reserve or hasattr(config, "workerinput"):
+        return (yield)
+
+    budget = worker_budget()
+    count = requested_workers(requested=requested, maximum=config.option.maxprocesses, budget=budget)
+    if count <= 0:
+        return (yield)
+    with ExitStack() as locks:
+        config.option.numprocesses = reserve_workers(count=count, budget=budget, locks=locks)
+        return (yield)
 
 SHARED_SCRIPTS_DIR = Path(__file__).resolve().parent / "configs/ai-docs/agents-cli/scripts"
 SHARED_TEST_SUPPORT_DIR = Path(__file__).resolve().parent / "tests/support"
