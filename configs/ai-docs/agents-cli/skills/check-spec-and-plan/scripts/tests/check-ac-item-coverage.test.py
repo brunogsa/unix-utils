@@ -10,6 +10,7 @@ Usage:
   pytest scripts/tests/check-ac-item-coverage.test.py
 """
 
+import importlib.util
 import subprocess
 import sys
 from pathlib import Path
@@ -51,7 +52,13 @@ def write_spec(tmp_path, text):
     return spec
 
 
-def run_checker(*paths):
+@pytest.fixture
+def run_checker(checker_from_spec):
+    spec = importlib.util.spec_from_file_location("check-ac-item-coverage", SCRIPT)
+    return checker_from_spec(spec)
+
+
+def run_checker_cli(*paths):
     return subprocess.run([sys.executable, str(SCRIPT), *map(str, paths)], capture_output=True, text=True)
 
 
@@ -70,11 +77,11 @@ def test_should_pass_when_every_edge_and_failure_item_is_cited_by_an_acceptance_
             failure("- **F1:** the row cap is exceeded\n- **F2:** the disk is full\n", ac(3, "F1, F2")),
         ),
     )
-    result = run_checker(spec)
+    result = run_checker_cli(spec)
     assert (result.returncode, result.stdout) == (0, ""), result.stderr
 
 
-def test_should_pass_an_item_no_criterion_cites_when_it_is_marked_not_applicable_with_a_reason(tmp_path):
+def test_should_pass_an_item_no_criterion_cites_when_it_is_marked_not_applicable_with_a_reason(tmp_path, run_checker):
     spec = write_spec(
         tmp_path,
         spec_text(
@@ -86,7 +93,7 @@ def test_should_pass_an_item_no_criterion_cites_when_it_is_marked_not_applicable
     assert (result.returncode, result.stdout) == (0, ""), result.stderr
 
 
-def test_should_ignore_item_and_covers_shapes_inside_a_fenced_block(tmp_path):
+def test_should_ignore_item_and_covers_shapes_inside_a_fenced_block(tmp_path, run_checker):
     fenced = "```\n- **F9:** quoted example item\n```\n\n"
     spec = write_spec(
         tmp_path,
@@ -107,13 +114,13 @@ def test_should_fail_naming_a_failure_item_that_no_criterion_cites_and_is_not_ma
             failure("- **F1:** the row cap is exceeded\n- **F2:** the disk is full\n", ac(3, "F1")),
         ),
     )
-    result = run_checker(spec)
+    result = run_checker_cli(spec)
     assert result.returncode == 1
     assert "F2" in result.stdout
     assert "F1" not in result.stdout
 
 
-def test_should_fail_an_item_marked_not_applicable_without_a_reason(tmp_path):
+def test_should_fail_an_item_marked_not_applicable_without_a_reason(tmp_path, run_checker):
     spec = write_spec(
         tmp_path,
         spec_text(
@@ -126,7 +133,7 @@ def test_should_fail_an_item_marked_not_applicable_without_a_reason(tmp_path):
     assert "E2" in result.stdout
 
 
-def test_should_read_corner_and_failure_user_criteria_with_their_covers_lines(tmp_path):
+def test_should_read_corner_and_failure_user_criteria_with_their_covers_lines(tmp_path, run_checker):
     spec = write_spec(
         tmp_path,
         spec_text(
@@ -142,7 +149,7 @@ def test_should_read_corner_and_failure_user_criteria_with_their_covers_lines(tm
     assert "UTAC-3" not in result.stdout
 
 
-def test_should_fail_a_corner_case_criterion_with_no_covers_line(tmp_path):
+def test_should_fail_a_corner_case_criterion_with_no_covers_line(tmp_path, run_checker):
     spec = write_spec(
         tmp_path,
         spec_text(
@@ -155,7 +162,7 @@ def test_should_fail_a_corner_case_criterion_with_no_covers_line(tmp_path):
     assert "UTAC-4" in result.stdout
 
 
-def test_should_fail_a_failure_mode_criterion_that_cites_only_an_edge_item(tmp_path):
+def test_should_fail_a_failure_mode_criterion_that_cites_only_an_edge_item(tmp_path, run_checker):
     spec = write_spec(
         tmp_path,
         spec_text(
@@ -168,7 +175,7 @@ def test_should_fail_a_failure_mode_criterion_that_cites_only_an_edge_item(tmp_p
     assert "UTAC-5" in result.stdout
 
 
-def test_should_fail_a_covers_line_citing_an_item_no_list_defines(tmp_path):
+def test_should_fail_a_covers_line_citing_an_item_no_list_defines(tmp_path, run_checker):
     spec = write_spec(
         tmp_path,
         spec_text(
@@ -181,14 +188,14 @@ def test_should_fail_a_covers_line_citing_an_item_no_list_defines(tmp_path):
     assert "F7" in result.stdout
 
 
-def test_should_fail_a_spec_whose_failure_modes_list_no_item(tmp_path):
+def test_should_fail_a_spec_whose_failure_modes_list_no_item(tmp_path, run_checker):
     spec = write_spec(tmp_path, spec_text(corner(EDGE_ITEMS, EDGE_ACS), failure("", ac(3))))
     result = run_checker(spec)
     assert result.returncode == 1
     assert "F<n>" in result.stdout
 
 
-def test_should_fail_a_spec_with_no_testable_acceptance_criteria_section(tmp_path):
+def test_should_fail_a_spec_with_no_testable_acceptance_criteria_section(tmp_path, run_checker):
     spec = write_spec(tmp_path, "# Spec\n\n## Background\n\n- **E1:** an empty batch\n")
     result = run_checker(spec)
     assert result.returncode == 1
@@ -196,20 +203,20 @@ def test_should_fail_a_spec_with_no_testable_acceptance_criteria_section(tmp_pat
 
 
 def test_should_exit_2_with_usage_when_given_no_file():
-    result = run_checker()
+    result = run_checker_cli()
     assert result.returncode == 2
     assert "usage:" in result.stderr
 
 
 def test_should_exit_2_naming_the_file_when_the_spec_is_missing(tmp_path):
     missing = tmp_path / "absent.md"
-    result = run_checker(missing)
+    result = run_checker_cli(missing)
     assert result.returncode == 2
     assert str(missing) in result.stderr
 
 
 @pytest.fixture(params=["spec", "plan"])
-def grouped_document(tmp_path, request):
+def grouped_document(tmp_path, request, run_checker):
     kind = request.param
     prefix = "DTAC" if kind == "plan" else "UTAC"
     path = tmp_path / f"{kind}_export.md"
