@@ -12,6 +12,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts/tests"))
+
+from shell_stub import link_executable
+
 SKILL_DIR = Path(__file__).resolve().parent.parent.parent
 LATERAL_SESSION = SKILL_DIR / "scripts" / "lateral-session.py"
 REFUSAL_PREFIX = "lateral-session: refused"
@@ -48,11 +52,6 @@ printf '%s\\0' "$@" > "$record.argv"
 """
 
 
-def write_executable(path, text):
-    path.write_text(text)
-    path.chmod(0o755)
-
-
 class Fakes:
     """The tmux, claude and codex stubs, plus where they
     record."""
@@ -63,9 +62,9 @@ class Fakes:
         self.bin_dir.mkdir()
         self.agent_dir.mkdir()
         self.tmux_log = root / "tmux-calls.jsonl"
-        write_executable(self.bin_dir / "tmux", TMUX_STUB)
-        write_executable(self.bin_dir / "claude", AGENT_STUB)
-        write_executable(self.bin_dir / "codex", AGENT_STUB)
+        link_executable(self.bin_dir / "tmux", TMUX_STUB)
+        link_executable(self.bin_dir / "claude", AGENT_STUB)
+        link_executable(self.bin_dir / "codex", AGENT_STUB)
 
     def tmux_calls(self):
         if not self.tmux_log.exists():

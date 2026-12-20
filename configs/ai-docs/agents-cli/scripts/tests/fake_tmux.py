@@ -271,10 +271,14 @@ def install_stub(bin_dir, state_path, log_path):
     """Write a `tmux` executable into `bin_dir` that serves
     calls from the JSON state at `state_path`; return the env
     entries a child process needs to reach it."""
+    scripts_tests = str(Path(__file__).resolve().parent)
+    if scripts_tests not in sys.path:
+        sys.path.insert(0, scripts_tests)
+    from shell_stub import link_executable
+
     bin_dir.mkdir(parents=True, exist_ok=True)
     stub = bin_dir / "tmux"
-    stub.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{Path(__file__).resolve()}" "$@"\n')
-    stub.chmod(0o755)
+    link_executable(stub, f'#!/bin/sh\nexec "{sys.executable}" "{Path(__file__).resolve()}" "$@"\n')
     return {"FAKE_TMUX_STATE": str(state_path), "FAKE_TMUX_LOG": str(log_path)}
 
 

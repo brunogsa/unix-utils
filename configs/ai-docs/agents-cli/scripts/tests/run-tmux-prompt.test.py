@@ -17,6 +17,10 @@ from pathlib import Path
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from shell_stub import link_executable
+
 SCRIPT = Path(__file__).resolve().parent.parent / "run-tmux-prompt.py"
 PANE_TARGET = "codex-probe:0.0"
 PROMPT = "Summarize 'README.md'; then run `ls -la` and reply DONE-4471"
@@ -49,8 +53,7 @@ def fake_tmux(tmp_path):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     stub = bin_dir / "tmux"
-    stub.write_text(FAKE_TMUX)
-    stub.chmod(0o755)
+    link_executable(stub, FAKE_TMUX)
     state = tmp_path / "state"
     state.mkdir()
 

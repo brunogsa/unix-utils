@@ -14,6 +14,10 @@ from pathlib import Path
 
 from child_process_env import with_coverage_collector_variables
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "scripts/tests"))
+
+from shell_stub import link_executable
+
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 OPEN_IN_TMUX = SCRIPTS_DIR / "open-in-tmux.py"
 DIFFVIEW_IN_TMUX = SCRIPTS_DIR / "diffview-in-tmux.py"
@@ -42,8 +46,7 @@ class TmuxStub:
         self.bin_dir.mkdir()
         self.log = root / "tmux-calls.jsonl"
         executable = self.bin_dir / "tmux"
-        executable.write_text(TMUX_STUB)
-        executable.chmod(0o755)
+        link_executable(executable, TMUX_STUB)
 
     def calls(self):
         if not self.log.exists():
