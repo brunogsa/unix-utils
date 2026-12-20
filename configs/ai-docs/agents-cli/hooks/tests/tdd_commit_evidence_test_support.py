@@ -335,7 +335,12 @@ HUSKY_HOOK_NAMES = (
 
 
 def husky_repo(tmp_path, extra_hooks=()):
-    repo = git_repo(tmp_path)
+    template = tmp_path.parent / "-".join(("husky-repo", *extra_hooks))
+    return copy_repo_template(tmp_path / "repo", template, lambda repo: prepare_husky_repo(repo, extra_hooks))
+
+
+def prepare_husky_repo(repo, extra_hooks):
+    init_repo(repo)
     hooks = repo / ".husky" / "_"
     hooks.mkdir(parents=True)
     for name in (*HUSKY_HOOK_NAMES, *extra_hooks):
@@ -343,7 +348,6 @@ def husky_repo(tmp_path, extra_hooks=()):
         hook.write_text('#!/usr/bin/env sh\n. "$(dirname "$0")/h"\n', encoding="utf-8")
         hook.chmod(0o755)
     git(repo, "config", "core.hooksPath", ".husky/_")
-    return repo
 
 
 def commit_all(repo, message):

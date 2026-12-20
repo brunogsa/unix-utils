@@ -724,21 +724,30 @@ def _git(repo, env, *args):
     ).stdout.decode("utf-8")
 
 
+@pytest.fixture(scope="session")
+def oracle_repo_template(tmp_path_factory):
+    directory = tmp_path_factory.mktemp("subject-oracle")
+    repo = directory / "repo"
+    repo.mkdir()
+    env = _git_env(directory)
+    _git(repo, env, "init", "-q", "--template=", "-b", "main")
+    (repo / "notes.txt").write_text("first draft\n")
+    (repo / "other.txt").write_text("first draft\n")
+    _git(repo, env, "add", "notes.txt", "other.txt")
+    _git(repo, env, "-c", "maintenance.auto=false", "commit", "-q", "-m", "init")
+    return repo
+
+
 class TestRealGitOracle:
     @pytest.mark.parametrize(
         "command,expected_subjects",
         [(command, subjects) for _name, command, subjects, is_oracle in CHECKED_FORMS if is_oracle],
         ids=[name for name, _command, _subjects, is_oracle in CHECKED_FORMS if is_oracle],
     )
-    def test_should_match_the_subject_real_git_records(self, tmp_path, command, expected_subjects):
+    def test_should_match_the_subject_real_git_records(self, tmp_path, command, expected_subjects, oracle_repo_template):
         repo = tmp_path / "repo"
-        repo.mkdir()
+        shutil.copytree(oracle_repo_template, repo)
         env = _git_env(tmp_path)
-        _git(repo, env, "init", "-q", "-b", "main")
-        (repo / "notes.txt").write_text("first draft\n")
-        (repo / "other.txt").write_text("first draft\n")
-        _git(repo, env, "add", "notes.txt", "other.txt")
-        _git(repo, env, "commit", "-q", "-m", "init")
         (repo / "notes.txt").write_text("second draft\n")
         (repo / "other.txt").write_text("second draft\n")
         head_before = _git(repo, env, "rev-parse", "HEAD")

@@ -15,9 +15,11 @@ from tdd_commit_evidence_test_support import (
     codex_checklist_patch_records,
     codex_session_meta_record,
     commit_all,
+    copy_repo_template,
     git,
     git_repo,
     husky_repo,
+    init_repo,
     load_hook_module,
     possible_commit_reason,
     remove_evidence_files as remove_evidence_files,
@@ -757,13 +759,15 @@ PLANT_FSMONITOR = "printf '[core]\\n\\tfsmonitor = ./release.sh\\n' >> "
 
 
 def committed_status_script(tmp_path):
-    repo = git_repo(tmp_path)
+    return copy_repo_template(tmp_path / "repo", tmp_path.parent / "committed-status-repo", prepare_status_repo)
+
+
+def prepare_status_repo(repo):
+    init_repo(repo)
     script = repo / "status.sh"
     script.write_text("#!/bin/sh\ngit status\n", encoding="utf-8")
     script.chmod(0o755)
-    git(repo, "add", "status.sh")
-    git(repo, "-c", "user.name=t", "-c", "user.email=t@t.t", "commit", "-qm", "add status.sh")
-    return repo
+    commit_all(repo, "add status.sh")
 
 
 class TestConfigPlantWithNoGitWord:
