@@ -14,6 +14,7 @@ Usage:
 """
 
 import importlib
+import importlib.util
 import os
 import re
 import shlex
@@ -702,3 +703,71 @@ class TestSilentSkipsInACopiedInstall:
             "prose-format: both.md - 1 violation",
             ["  hard-wrap   L4"],
         )
+
+
+class TestCheckerExecution:
+    @pytest.fixture
+    def prose_checker(self):
+        spec = importlib.util.spec_from_file_location("prose_checker", SCRIPT)
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    @pytest.mark.parametrize(
+        "termination, expected",
+        [("", None), ("raise RuntimeError('checker failed')", "7:600:120\n")],
+        ids=["normal-return", "exception-after-finding"],
+    )
+    def test_should_keep_findings_only_on_python_checker_failure(
+        self, tmp_path, prose_checker, termination, expected
+    ):
+        checker = write(
+            tmp_path, "checker.py",
+            f"#!/usr/bin/env python3\nprint('7:600:120')\n{termination}\n",
+        )
+        assert prose_checker.run_checker(checker, "", "notes.md", {}) == expected
+
+    def test_should_restore_arguments_and_the_edited_line_scope_after_a_python_checker_crashes(
+        self, tmp_path, monkeypatch, prose_checker
+    ):
+        checker = write(
+            tmp_path, "checker.py",
+            "#!/usr/bin/env python3\nimport os\nimport sys\n"
+            "print(sys.argv[1], os.environ['DOC_STANDARDS_EDITED_LINES'])\n"
+            "raise RuntimeError('checker failed')\n",
+        )
+        monkeypatch.setattr(sys, "argv", ["parent", "--keep"])
+        monkeypatch.setenv("DOC_STANDARDS_EDITED_LINES", "19")
+
+        output = prose_checker.run_checker(
+            checker, "--changed-only", "notes.md", {"DOC_STANDARDS_EDITED_LINES": "7"}
+        )
+
+        assert output == "--changed-only 7\n"
+        assert sys.argv == ["parent", "--keep"]
+        assert os.environ["DOC_STANDARDS_EDITED_LINES"] == "19"
+
+    @pytest.mark.parametrize("status, expected", [(1, "7:600:120\n"), (2, None)])
+    def test_should_accept_shell_checker_output_only_for_findings(
+        self, tmp_path, prose_checker, status, expected
+    ):
+        checker = write(tmp_path, "checker.sh", f"#!/bin/sh\nprintf '7:600:120\\n'\nexit {status}\n")
+        checker.chmod(0o755)
+
+        assert prose_checker.run_checker(checker, "", "notes.md", dict(os.environ)) == expected
+
+    def test_should_collect_valid_findings_when_other_checkers_are_absent_or_emit_incomplete_rows(
+        self, tmp_path, prose_checker
+    ):
+        for name, output in (
+            ("check-density.py", "== notes.md\n7:600:120\n8:600"),
+            ("check-hard-wrap.py", "\n9"),
+            ("check-bullet-gap.py", "11\n12:missing blank line"),
+        ):
+            checker = write(tmp_path, name, f"#!/usr/bin/env python3\nprint({output!r})\nraise SystemExit(1)\n")
+            checker.chmod(0o755)
+
+        rows, _ = prose_checker.collect_rows(tmp_path, "", "notes.md", {})
+
+        assert rows == [("density", "7", "600c/120w"), ("hard-wrap", "9", ""), ("bullet-gap", "12", "")]

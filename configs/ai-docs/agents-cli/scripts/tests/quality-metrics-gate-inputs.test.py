@@ -407,3 +407,56 @@ class TestHappyPath:
         assert gate_inputs.added_coverage_excludes(repo, base, "HEAD") == [
             {"kind": "coverage_exclude", "file": "jest.config.js", "value": "src/report.ts"}
         ]
+
+
+class TestBaseCoverageConfig:
+    @pytest.mark.parametrize(
+        "configs, expected_name, expected_text",
+        [
+            ({".coveragerc": "[run]\nbranch = True\n", "setup.cfg": "[coverage:run]\nbranch = False\n"},
+             ".coveragerc", "[run]\nbranch = True\n"),
+            ({"setup.cfg": "[metadata]\nname = example\n", "tox.ini": "[coverage:run]\nbranch = True\n"},
+             "tox.ini", "[coverage:run]\nbranch = True\n"),
+            ({"setup.cfg": "[coverage:run]\nbranch = True\n", "tox.ini": "[coverage:run]\nbranch = False\n"},
+             "setup.cfg", "[coverage:run]\nbranch = True\n"),
+            ({"pyproject.toml": "[tool.coverage.run]\nbranch = true\n"},
+             "pyproject.toml", "[tool.coverage.run]\nbranch = true\n"),
+            ({"setup.cfg": "[metadata]\nname = example\n"}, ".coveragerc", ""),
+        ],
+        ids=["coveragerc-first", "skip-unrelated-setup", "setup-before-tox", "toml", "no-coverage-config"],
+    )
+    def test_should_copy_the_first_coverage_config_in_precedence_order_from_the_base_commit(
+        self, tmp_path, configs, expected_name, expected_text
+    ):
+        repo = make_repo(tmp_path, configs)
+        base = head_of(repo)
+        for name in {*configs, ".coveragerc"}:
+            (repo / name).write_text("[run]\nomit = *\n")
+        destination = tmp_path / "base-configs"
+        destination.mkdir()
+
+        copied = gate_inputs.write_base_ref_coverage_config(repo, base, destination)
+
+        assert copied == destination / expected_name
+        assert copied.read_text() == expected_text
+
+
+class TestBaseWorkspaceJestConfig:
+    def test_should_copy_the_committed_workspace_config_beside_its_original(self, tmp_path):
+        repo = make_repo(tmp_path, {"packages/app/jest.config.js": JEST_CONFIG_WITHOUT_EXCLUDES})
+        base = head_of(repo)
+        config = repo / "packages/app/jest.config.js"
+        config.write_text(JEST_CONFIG_EXCLUDING_REPORT)
+
+        copied = gate_inputs.write_base_ref_workspace_config(repo, base, "packages/app")
+
+        assert copied.parent == config.parent
+        assert copied != config
+        assert copied.read_text() == JEST_CONFIG_WITHOUT_EXCLUDES
+
+    def test_should_return_no_workspace_config_when_it_was_added_after_the_base_commit(self, tmp_path):
+        repo = make_repo(tmp_path, {"packages/app/src/report.ts": REPORT_SOURCE})
+        base = head_of(repo)
+        (repo / "packages/app/jest.config.js").write_text(JEST_CONFIG_EXCLUDING_REPORT)
+
+        assert gate_inputs.write_base_ref_workspace_config(repo, base, "packages/app") is None
