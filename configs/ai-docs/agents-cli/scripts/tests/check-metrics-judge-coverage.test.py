@@ -18,6 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_report_support import report
+from python_cli import run_python_cli
 
 SCRIPT = Path(__file__).resolve().parent.parent / "check-metrics-judge-coverage.py"
 
@@ -104,16 +105,17 @@ def _judge(findings=(), dismissals=()):
     )
 
 
-def _run(tmp_path, judge_text, report_body=None, *flags):
+def _run(tmp_path, judge_text, report_body=None, *flags, should_spawn_process=False):
     report_path = tmp_path / "metrics-report.json"
     report_path.write_text(json.dumps(report_body or _report()), encoding="utf-8")
     judge_path = tmp_path / "metrics-judge_2026-11-17_1201.md"
     judge_path.write_text(judge_text, encoding="utf-8")
-    return subprocess.run(
-        [sys.executable, str(SCRIPT), "--report", str(report_path),
-         "--judge", str(judge_path), *flags],
-        capture_output=True, text=True,
-    )
+    args = ["--report", str(report_path), "--judge", str(judge_path), *flags]
+    if should_spawn_process:
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), *args], capture_output=True, text=True,
+        )
+    return run_python_cli(SCRIPT, *args)
 
 
 def _every_key_but(*left_out):
@@ -135,7 +137,7 @@ class TestEveryRecordRuledOnce:
             dismissals=[_dismissal(FIXTURE_CLONE_KEY)],
         )
 
-        completed = _run(tmp_path, judge)
+        completed = _run(tmp_path, judge, should_spawn_process=True)
 
         assert completed.returncode == 0, completed.stdout + completed.stderr
         assert completed.stdout == ""
@@ -260,7 +262,7 @@ class TestExceptionClaims:
         claims_path = self._claim(tmp_path, rejected=False)
         judge = _judge(findings=[_finding(1, *_every_key_but(LONG_TEST_BODY_KEY, LONGER_TEST_BODY_KEY))])
 
-        completed = _run(tmp_path, judge, None, "--exceptions", str(claims_path))
+        completed = _run(tmp_path, judge, None, "--exceptions", str(claims_path), should_spawn_process=True)
 
         assert completed.returncode == 0, completed.stdout + completed.stderr
 

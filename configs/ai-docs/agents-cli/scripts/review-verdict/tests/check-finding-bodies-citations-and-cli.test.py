@@ -24,6 +24,7 @@ from finding_bodies_support import (
     SCRIPT,
     anchor_line,
     assert_passes,
+    check_findings_json,
     check_text,
     make_body,
     make_finding,
@@ -104,12 +105,13 @@ def _with_outcome(*lines):
 
 
 def _check_on(tmp_path, today, finding):
-    return run_script("--today", today, write_file(tmp_path, make_verdict(finding)))
+    return check_text(tmp_path, make_verdict(finding), "--today", today)
 
 
 class TestFixAnchor:
     def test_applied_finding_with_a_fix_anchor_passes(self, tmp_path):
-        assert_passes(_check_on(tmp_path, "2026-12-26", _with_outcome(APPLIED_LINE, FIX_ANCHOR)))
+        path = write_file(tmp_path, make_verdict(_with_outcome(APPLIED_LINE, FIX_ANCHOR)))
+        assert_passes(run_script("--today", "2026-12-26", path))
 
     @pytest.mark.parametrize("outcome", [
         [], ["SKIPPED (the rate is already a fraction upstream)"], ["INVALID (the rate is stored as a fraction)"],
@@ -257,19 +259,19 @@ class TestFindingsJsonMode:
     def test_pre_existing_marker_in_the_severity_line_passes(self, tmp_path):
         body = make_body(tag="Recommended", is_pre_existing=True, summary=PT_SUMMARY)
         finding = make_json_finding(body=body)
-        assert_passes(run_findings_json(write_json_file(tmp_path, [finding])))
+        assert_passes(check_findings_json(write_json_file(tmp_path, [finding])))
 
     def test_pre_existing_marker_in_the_problem_paragraph_is_rejected(self, tmp_path):
         body = make_body(tag="Recommended", summary=f"{PRE_EXISTING_TAG} {PT_SUMMARY}")
         path = write_json_file(tmp_path, [make_json_finding(body=body)])
-        lines = violations_of(run_findings_json(path))
+        lines = violations_of(check_findings_json(path))
         assert len(lines) == 1
         assert f"{PRE_EXISTING_TAG} must appear immediately after the severity tag" in lines[0]
 
     def test_problem_paragraph_can_quote_the_marker_as_code(self, tmp_path):
         body = make_body(tag="Recommended", summary=f"O código retorna `{PRE_EXISTING_TAG}`.")
         finding = make_json_finding(body=body)
-        assert_passes(run_findings_json(write_json_file(tmp_path, [finding])))
+        assert_passes(check_findings_json(write_json_file(tmp_path, [finding])))
 
     def test_body_over_the_512_char_cap_is_flagged_with_its_index_path_and_line(self, tmp_path):
         long_body = padded_body(NON_IMPORTANT_CAP + 1, "Recommended")
@@ -278,7 +280,7 @@ class TestFindingsJsonMode:
             make_json_finding(body=long_body, path="src/orders/validate.py", line=18),
         ]
         path = write_json_file(tmp_path, findings)
-        lines = violations_of(run_findings_json(path))
+        lines = violations_of(check_findings_json(path))
         assert len(lines) == 1
         assert lines[0].startswith(f"{path}: finding 2 (src/orders/validate.py:18): ")
         assert "513" in lines[0] and "512" in lines[0]
@@ -288,7 +290,7 @@ class TestFindingsJsonMode:
             tag="Recommended", suggestion_label=None, tradeoff_label=None,
         )
         path = write_json_file(tmp_path, [make_json_finding(body=body)])
-        joined = "\n".join(violations_of(run_findings_json(path)))
+        joined = "\n".join(violations_of(check_findings_json(path)))
         assert "severity tag" in joined
         assert "Sugestão" in joined
         assert "Trade-off" in joined
@@ -307,7 +309,7 @@ class TestFindingsJsonMode:
             suggestion_label=PT_SUGGESTION, tradeoff_label=PT_TRADEOFF,
         )
         finding = make_json_finding(body=body, severity=wire_severity)
-        assert_passes(run_findings_json(write_json_file(tmp_path, [finding])))
+        assert_passes(check_findings_json(write_json_file(tmp_path, [finding])))
 
     def test_portuguese_body_led_by_the_portuguese_important_tag_is_flagged(self, tmp_path):
         body = make_body(
@@ -315,7 +317,7 @@ class TestFindingsJsonMode:
             suggestion_label=PT_SUGGESTION, tradeoff_label=PT_TRADEOFF,
         )
         path = write_json_file(tmp_path, [make_json_finding(body=body)])
-        joined = "\n".join(violations_of(run_findings_json(path)))
+        joined = "\n".join(violations_of(check_findings_json(path)))
         assert "severity tag" in joined
 
     def test_body_citing_an_internal_rule_source_is_flagged(self, tmp_path):
@@ -331,14 +333,14 @@ class TestFindingsJsonMode:
             body=make_pt_body(PT_CITING_SUMMARY),
             path="configs/ai-docs/agents-cli/skills/code-standards/SKILL.md",
         )
-        assert_passes(run_findings_json(write_json_file(tmp_path, [finding])))
+        assert_passes(check_findings_json(write_json_file(tmp_path, [finding])))
 
     def test_heading_checks_do_not_apply_since_a_json_finding_has_no_heading(self, tmp_path):
         path = write_json_file(tmp_path, [make_json_finding(severity="low")])
-        assert_passes(run_findings_json(path))
+        assert_passes(check_findings_json(path))
 
     def test_empty_array_passes(self, tmp_path):
-        assert_passes(run_findings_json(write_json_file(tmp_path, [])))
+        assert_passes(check_findings_json(write_json_file(tmp_path, [])))
 
 
 class TestFindingsJsonModeErrors:

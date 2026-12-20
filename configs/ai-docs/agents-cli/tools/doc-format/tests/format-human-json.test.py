@@ -1,3 +1,4 @@
+import importlib
 import json
 import runpy
 import subprocess
@@ -8,12 +9,16 @@ import pytest
 
 
 FORMATTER = Path(__file__).resolve().parents[1] / "format-human-json.py"
+sys.path.insert(0, str(FORMATTER.parents[2] / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 
-def run_formatter(path, *options):
-    return subprocess.run(
-        [sys.executable, FORMATTER, *options, path], capture_output=True, text=True,
-    )
+def run_formatter(path, *options, should_spawn_process=False):
+    if should_spawn_process:
+        return subprocess.run(
+            [sys.executable, FORMATTER, *options, path], capture_output=True, text=True,
+        )
+    return run_python_cli(FORMATTER, *options, path)
 
 
 @pytest.mark.parametrize("width", [127, 128, 129])
@@ -23,7 +28,7 @@ def test_formats_json_at_the_character_limit_without_editing_the_input(tmp_path,
     compact = '{"x":"' + value + '"}'
     path.write_text(compact, encoding="utf-8")
 
-    output = run_formatter(path)
+    output = run_formatter(path, should_spawn_process=True)
 
     assert output.returncode == 0, output.stderr
     pretty = '{\n  "x": "' + value + '"\n}'
@@ -120,7 +125,7 @@ def test_reports_malformed_json_with_its_fence_line_and_emits_no_partial_documen
     path = tmp_path / "example.md"
     path.write_text('Intro.\n\n```json\n{ "invalid": NaN }\n```\n')
 
-    output = run_formatter(path)
+    output = run_formatter(path, should_spawn_process=True)
 
     assert output.returncode == 2
     assert output.stdout == ""
@@ -145,8 +150,8 @@ def test_check_against_an_original_validates_only_changed_json_fences(tmp_path):
     original.write_text(preserved)
     draft.write_text("New description.\n\n" + preserved)
 
-    assert run_formatter(draft, "--check").returncode == 1
-    clean = run_formatter(draft, "--check", "--against", original)
+    assert run_formatter(draft, "--check", should_spawn_process=True).returncode == 1
+    clean = run_formatter(draft, "--check", "--against", original, should_spawn_process=True)
     assert clean.returncode == 0, clean.stderr
 
     draft.write_text(preserved + '\n```json\n{\n  "authored": 2\n}\n```\n')

@@ -139,13 +139,16 @@ def run_script(*args):
     )
 
 
-def check_text(tmp_path, text):
-    path = write_file(tmp_path, text)
+def check_script(*args):
     with patch.dict(sys.modules):
         for name in tuple(sys.modules):
             if name.split(".")[0] == "finding_bodies":
                 del sys.modules[name]
-        return run_python_cli(SCRIPT, path)
+        return run_python_cli(SCRIPT, *args)
+
+
+def check_text(tmp_path, text, *options):
+    return check_script(*options, write_file(tmp_path, text))
 
 
 def violations_of(result):
@@ -178,3 +181,7 @@ def write_json_file(tmp_path, findings):
 
 def run_findings_json(path):
     return run_script("--findings-json", path)
+
+
+def check_findings_json(path):
+    return check_script("--findings-json", path)
