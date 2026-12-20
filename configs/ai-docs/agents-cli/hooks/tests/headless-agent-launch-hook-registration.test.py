@@ -1,6 +1,7 @@
 """Tests that the versioned Claude Code settings.json and Codex
-hooks.json both run the headless-agent launch guard on every Bash
-call, with the fail-closed command form the sibling Bash guards use.
+hooks.json both run the headless-agent launch guard on every
+Bash call, with the fail-closed command form the sibling Bash
+guards use.
 
 Usage:
   ./run-tests.py <this file>

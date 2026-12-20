@@ -585,10 +585,13 @@ class TestStrykerInWorkspaceWithJestAndVitest:
 
 # Stand in for the repo's installed jest and vitest: each logs
 # its real cwd and arguments; jest lists the spec in
-# JEST_LISTING_FILE. Vitest copies VITEST_LISTING_FILE, a
-# jest-compatible JSON report, only to the path its
-# --outputFile names and prints non-JSON progress to stdout,
-# because vitest 5 writes no JSON report to stdout
+# JEST_LISTING_FILE.
+#
+# Vitest copies VITEST_LISTING_FILE, a jest-compatible JSON
+# report, only to the path its --outputFile names and prints
+# non-JSON progress to stdout.
+#
+# Vitest 5 writes no JSON report to stdout
 # (https://vitest.dev/guide/migration) while --outputFile
 # writes it on vitest 3, 4 and 5 (https://vitest.dev/guide/cli).
 JEST_STUB_FOR_VITEST_TREE = """#!/bin/sh

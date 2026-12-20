@@ -5,8 +5,8 @@ sandbox.
 A PreToolUse hook sees only the Bash command text, so a headless
 agent's own child processes are confined only by the OS sandbox:
 https://code.claude.com/docs/en/sandboxing
-The sandbox escape hatch allowUnsandboxedCommands defaults to true,
-so strict mode must be set explicitly:
+The sandbox escape hatch allowUnsandboxedCommands defaults
+to true, so strict mode must be set explicitly:
 https://code.claude.com/docs/en/settings-reference
 
 Usage:
@@ -47,8 +47,9 @@ def project(tmp_path):
 
 @pytest.fixture
 def run_guard(guard, monkeypatch, capsys, project):
-    """Return the hook's PreToolUse answer for a Bash command run
-    from the project directory, or None when it lets the call run."""
+    """Return the hook's PreToolUse answer for a Bash
+    command run from the project directory, or None when
+    it lets the call run."""
 
     def answer_for(command):
         payload = {

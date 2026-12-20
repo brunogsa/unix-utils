@@ -198,7 +198,8 @@ def _report_keyed_by_repo_path(report, workspace):
 
 def _on_vitest_runner(config, config_file):
     # A None configFile leaves the vitest runner to its default
-    # lookup (https://stryker-mutator.io/docs/stryker-js/vitest-runner/).
+    # lookup.
+    # https://stryker-mutator.io/docs/stryker-js/vitest-runner/
     vitest_options = {} if config_file is None else {"configFile": config_file}
     without_jest = {name: value for name, value in config.items() if name != "jest"}
     return {**without_jest, "testRunner": "vitest", "vitest": vitest_options}
