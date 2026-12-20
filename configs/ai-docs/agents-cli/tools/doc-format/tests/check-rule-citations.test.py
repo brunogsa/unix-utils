@@ -387,21 +387,21 @@ def _new_citation_repo(tmp_path, name, filename="pr-template.md"):
 
 
 class TestChangedOnly:
-    @staticmethod
     @pytest.fixture(scope="class")
+    @staticmethod
     def untracked_result(tmp_path_factory):
         _, citing = _new_citation_repo(tmp_path_factory.mktemp("citation"), "changed-only-untracked")
         return _cli("--changed-only", citing)
 
-    @staticmethod
     @pytest.fixture(scope="class")
+    @staticmethod
     def unmodified_result(tmp_path_factory):
         repo, citing = _new_citation_repo(tmp_path_factory.mktemp("citation"), "changed-only-unmodified")
         _commit_all(repo)
         return _cli("--changed-only", citing)
 
-    @staticmethod
     @pytest.fixture(scope="class")
+    @staticmethod
     def appended_citation_file(tmp_path_factory):
         repo, citing = _new_citation_repo(tmp_path_factory.mktemp("citation"), "changed-only-modified")
         _commit_all(repo)
@@ -409,8 +409,8 @@ class TestChangedOnly:
             handle.write('Keep the changelog flat, per the "Another missing" rule in writing-style.md.\n')
         return citing
 
-    @staticmethod
     @pytest.fixture(scope="class")
+    @staticmethod
     def mixed_citation_files(tmp_path_factory):
         config_root, tracked = _new_citation_repo(
             tmp_path_factory.mktemp("citation"), "changed-only-multi", "pr-template-tracked.md",
@@ -456,15 +456,15 @@ class TestChangedOnly:
 class TestUnreadableInput:
     INVALID_UTF8 = b"- caf\xe9 item\n- next\n"
 
-    @staticmethod
     @pytest.fixture(scope="class")
+    @staticmethod
     def invalid_input(tmp_path_factory):
         path = tmp_path_factory.mktemp("citation") / "latin1.md"
         path.write_bytes(TestUnreadableInput.INVALID_UTF8)
         return path, _cli(path)
 
-    @staticmethod
     @pytest.fixture(scope="class")
+    @staticmethod
     def missing_input(tmp_path_factory):
         path = tmp_path_factory.mktemp("citation") / "missing.md"
         return path, _cli(path)
@@ -524,15 +524,15 @@ def _write_citing_pair(tmp_path, name):
 
 
 class TestUnreadableCitedFile:
-    @staticmethod
     @pytest.fixture(scope="class")
+    @staticmethod
     def invalid_utf8(tmp_path_factory):
         earlier, later, target = _write_citing_pair(tmp_path_factory.mktemp("citation"), "cited-latin1")
         target.write_bytes(b"# Writing style\n\n- **Bullets** caf\xe9 rule\n")
         return earlier, later, target
 
-    @staticmethod
     @pytest.fixture(scope="class")
+    @staticmethod
     def inaccessible_file(tmp_path_factory):
         earlier, later, target = _write_citing_pair(tmp_path_factory.mktemp("citation"), "cited-unopenable")
         target.write_text("# Writing style\n\n- **Bullets** rule\n", encoding="utf-8")

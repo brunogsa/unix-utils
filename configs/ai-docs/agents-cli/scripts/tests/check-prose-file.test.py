@@ -160,8 +160,8 @@ class TestArguments:
         pytest.param(["a.md", "--candidate"], id="scope-after-file"),
     ]
 
-    @staticmethod
     @pytest.fixture(scope="class", params=BAD_ARGUMENTS)
+    @staticmethod
     def bad_argument_result(request):
         return run_prose(*request.param)
 
@@ -249,20 +249,20 @@ class TestCleanFile:
 
 
 class TestReportUnderTheThreshold:
-    @staticmethod
     @pytest.fixture(scope="class")
+    @staticmethod
     def single_density(tmp_path_factory):
         document = write(tmp_path_factory.mktemp("single-density"), "wall.md", WALL + "\n")
         return run_prose("--candidate", str(document))
 
-    @staticmethod
     @pytest.fixture(scope="class")
+    @staticmethod
     def two_density(tmp_path_factory):
         document = write(tmp_path_factory.mktemp("two-density"), "walls.md", f"{WALL}\n\n{WALL}\n")
         return run_prose("--candidate", str(document))
 
-    @staticmethod
     @pytest.fixture(scope="class")
+    @staticmethod
     def all_labels(tmp_path_factory):
         document = write(tmp_path_factory.mktemp("all-labels"), "mix.md", ONE_EACH)
         return run_prose("--candidate", str(document))
@@ -344,14 +344,14 @@ class TestReportUnderTheThreshold:
 
 
 class TestReportOverTheThreshold:
-    @staticmethod
     @pytest.fixture(scope="class")
+    @staticmethod
     def counts(tmp_path_factory):
         document = write(tmp_path_factory.mktemp("counts"), "big.md", "\n\n".join([WALL] * 11) + "\n")
         return run_prose("--candidate", str(document)), document
 
-    @staticmethod
     @pytest.fixture(scope="class")
+    @staticmethod
     def mixed_counts(tmp_path_factory):
         document = write(
             tmp_path_factory.mktemp("mixed-counts"),
