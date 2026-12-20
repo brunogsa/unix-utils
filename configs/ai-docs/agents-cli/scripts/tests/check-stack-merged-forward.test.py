@@ -59,7 +59,7 @@ import json
 import sys
 from pathlib import Path
 
-here = Path(__file__).resolve().parent
+here = Path(sys.argv[0]).parent
 if (here / "gh-fails").exists():
     print("HTTP 502: Bad Gateway (https://api.github.com/graphql)", file=sys.stderr)
     sys.exit(1)
@@ -172,12 +172,23 @@ def fully_merged_clone(tmp_path, fully_merged_origin):
     return _clone_origin(tmp_path, fully_merged_origin)
 
 
-def _fake_gh_bin(tmp_path, gh_fails=False, stack=STACK):
+@pytest.fixture(scope="module")
+def fake_gh(tmp_path_factory):
+    gh = tmp_path_factory.mktemp("fake-gh") / "gh"
+    gh.write_text(f"#!{sys.executable}\n{FAKE_GH}")
+    gh.chmod(0o555)
+    return gh
+
+
+@pytest.fixture(autouse=True)
+def fake_gh_link(tmp_path, fake_gh):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    gh = bin_dir / "gh"
-    gh.write_text(f"#!{sys.executable}\n{FAKE_GH}")
-    gh.chmod(0o755)
+    (bin_dir / "gh").symlink_to(fake_gh)
+
+
+def _fake_gh_bin(tmp_path, gh_fails=False, stack=STACK):
+    bin_dir = tmp_path / "bin"
     (bin_dir / "stack.json").write_text(json.dumps(stack))
     if gh_fails:
         (bin_dir / "gh-fails").write_text("")

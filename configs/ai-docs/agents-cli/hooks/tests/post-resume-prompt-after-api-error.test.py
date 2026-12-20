@@ -102,15 +102,13 @@ class HookLaunch:
 
 
 class Harness:
-    def __init__(self, tmp_path):
+    def __init__(self, tmp_path, stub_tmux):
         self.tmp_path = tmp_path
         self.home = private_dir(tmp_path / "home")
         self.tmux_log = tmp_path / "tmux.jsonl"
         stub_bin = tmp_path / "bin"
         stub_bin.mkdir()
-        stub = stub_bin / "tmux"
-        stub.write_text(STUB_TMUX.format(python=sys.executable))
-        stub.chmod(0o755)
+        (stub_bin / "tmux").symlink_to(stub_tmux)
         self.path = f"{stub_bin}{os.pathsep}{os.environ.get('PATH', '')}"
         self.result = None
 
@@ -186,9 +184,17 @@ class Harness:
         assert self.retry_state(session_id) == previous_state
 
 
+@pytest.fixture(scope="module")
+def stub_tmux(tmp_path_factory):
+    stub = tmp_path_factory.mktemp("stub-tmux") / "tmux"
+    stub.write_text(STUB_TMUX.format(python=sys.executable))
+    stub.chmod(0o555)
+    return stub
+
+
 @pytest.fixture
-def hook(tmp_path):
-    return Harness(tmp_path)
+def hook(tmp_path, stub_tmux):
+    return Harness(tmp_path, stub_tmux)
 
 
 class TestHappyPath:
