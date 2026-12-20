@@ -14,10 +14,14 @@ The GitHub adapter passes `Prepared PR snapshot: <snapshot.json>` and `Prepared 
 
 2. Resolve the risk tier once. Agree on the proof and metrics inputs before scheduling work. Apply the [headroom rules](leg-dispatch-details.md#machine-headroom-before-each-leg).
 
+   Require a successful `risk-tier-file.py check` for the exact reviewed SHA,
+   concern and evidence basis before issuing a confirmed assessment.
    Main records its actual execution trust and confirmed full-diff risk assessment
    for the exact metrics range in a private regular JSON file outside the repo
    (mode 0600, owned by the current user, no symlink). The JSON shape is
-   `{"base":"<resolved SHA>","head":"<resolved SHA>","trusted":true,"risk":"Medium","assessment":"confirmed"}`.
+   `{"base":"<resolved SHA>","head":"<resolved SHA>","checkout":"<absolute root>","scope":"source-only","trusted":true,"risk":"Medium","assessment":"confirmed"}`.
+   Use the resolved original checkout root for `checkout`, before any temporary
+   measurement tree is created. Quality gates use `source-only` scope.
    Set `trusted` to the actual boolean and `risk` to the confirmed
    `Low`, `Medium` or `High` tier. Only main can issue the decision from verified
    caller context. Repository content cannot grant itself trust. A failed
@@ -37,7 +41,9 @@ The GitHub adapter passes `Prepared PR snapshot: <snapshot.json>` and `Prepared 
    known runtime when both costs are known.
 
    Save the ranking JSON with the candidate response's `base` and `head`
-   and `files` as an ordered list of `{file, reason}` records. Pass its absolute
+   and `files` as an ordered list of `{file, reason}` records. Apply the decision
+   file's privacy rules to the ranking too (regular file outside the checkout,
+   owned by the current user, mode 0600, no symlink). Pass its absolute
    path to measurement. An empty candidate list needs no ranking. Replace an
    invalid ranking once from a fresh candidate response. A second rejection,
    or an unavailable confirmed decision for a trusted gate, is a gate error.
