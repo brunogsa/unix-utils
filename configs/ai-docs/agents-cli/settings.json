@@ -165,6 +165,10 @@
           },
           {
             "type": "command",
+            "command": "python3 ~/.claude/hooks/check-headless-agent-launch.py || exit 2"
+          },
+          {
+            "type": "command",
             "command": "python3 ~/.claude/hooks/check-file-removal-recoverability.py || exit 2"
           },
           {

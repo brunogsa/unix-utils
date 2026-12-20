@@ -15,6 +15,10 @@
           },
           {
             "type": "command",
+            "command": "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/check-headless-agent-launch.py || exit 2"
+          },
+          {
+            "type": "command",
             "command": "python3 ~/unix-utils/configs/ai-docs/agents-cli/hooks/check-shell-secret-paths.py || exit 2"
           },
           {
