@@ -143,7 +143,7 @@ def mutation_after_repo_test_run(tmp_path, monkeypatch):
     """Runs the mutation phase on one changed TS source after a
     repo test run that always times out under `policy`; returns
     the files handed to Stryker and the phase's result."""
-    def run(policy):
+    def run(policy, **schedule):
         handed_to_stryker = []
 
         def record_stryker_run(tree, changed, deadline):
@@ -171,7 +171,7 @@ def mutation_after_repo_test_run(tmp_path, monkeypatch):
             static_run=SimpleNamespace(tree=lambda: repo),
             coverage_run=coverage_run,
         )
-        result = run_mutation(setup, {"src/discount.ts": None}, {"src/discount.ts": "ts"})
+        result = run_mutation(setup, {"src/discount.ts": None}, {"src/discount.ts": "ts"}, **schedule)
         return handed_to_stryker, result
 
     return run
@@ -196,6 +196,20 @@ class TestRepoTestRunTimeout:
         _, result = mutation_after_repo_test_run(HEADROOM_GO_POLICY)
 
         assert result["mutation_opted_out"] is True
+
+    def test_marks_ranked_mutations_as_opted_out_when_the_repo_test_run_timed_out(
+        self, mutation_after_repo_test_run,
+    ):
+        handed_to_stryker, result = mutation_after_repo_test_run(HEADROOM_GO_POLICY, order=("src/discount.ts",))
+
+        assert handed_to_stryker == []
+        assert result["mutation_order"] == []
+        assert result["mutation_opted_out"] is True
+        assert result["mutants_not_run"] == [{
+            "file": "src/discount.ts",
+            "lines": "1-3",
+            "label": "not run (opted out: the repo test run timed out at 240s)",
+        }]
 
 
 class TestRepoTestRunNeverStarted:

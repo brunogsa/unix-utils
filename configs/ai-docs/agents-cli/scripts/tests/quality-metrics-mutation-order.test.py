@@ -15,6 +15,7 @@ from quality_metrics.deadline import DeadlineResult
 from quality_metrics.mutation import BatchResult
 from quality_metrics.mutation_budget import BaselineDeadlineExceeded, MutationEstimate, is_budget_skip
 from quality_metrics.mutation_run import run_mutation
+from quality_metrics.tools import ToolError
 
 PYTHON = "permission.py"
 LARGE = "a_large.ts"
@@ -43,7 +44,7 @@ def phase(shared_sources, monkeypatch):
 
 def build_phase(root, monkeypatch):
     monkeypatch.setattr(mutation_run, "_with_gitignored_files", mutation_run._as_built)
-    clock = SimpleNamespace(now=10.0, stop_path=None)
+    clock = SimpleNamespace(now=10.0, stop_path=None, fail_path=None)
     time = SimpleNamespace(monotonic=lambda: clock.now)
     for module in (mutation_run, mutation, mutation_budget, mutation_python):
         monkeypatch.setattr(module, "time", time)
@@ -67,6 +68,8 @@ def build_phase(root, monkeypatch):
 
     def batch(tree, path, ranges, deadline):
         events.append(("test", path, deadline))
+        if path == clock.fail_path:
+            raise ToolError("Stryker failed to start")
         if path == clock.stop_path:
             clock.now = deadline
             return None
@@ -90,6 +93,28 @@ def test_ranked_python_permission_change_runs_before_cheaper_typescript(phase):
 
     assert [path for action, path, _ in phase.events if action == "test"] == [PYTHON, SMALL, LARGE]
     assert result.get("mutation_order") == [PYTHON, SMALL, LARGE]
+
+
+def test_ignores_ranked_source_files_that_are_no_longer_changed(phase):
+    changed = {SMALL: "ts", PYTHON: "python"}
+
+    result = run_mutation(phase.setup, dict.fromkeys(changed, {2}), changed, 100,
+                          order=(LARGE, PYTHON, SMALL), deadline=50)
+
+    assert [path for action, path, _ in phase.events if action == "test"] == [PYTHON, SMALL]
+    assert result["mutation_order"] == [PYTHON, SMALL]
+
+
+def test_language_batches_forward_the_failed_mutation_tools_repair_ask(phase):
+    phase.clock.fail_path = SMALL
+    phase.setup.coverage_run.asks = []
+
+    run_mutation(phase.setup, dict.fromkeys(FILES, {2}), FILES, 100)
+
+    [ask] = phase.setup.coverage_run.asks
+    assert (ask["tool"], ask["metric"], ask["failed_paths"]) == ("stryker", "mutation", [SMALL])
+    assert ask["choices"] == ["fix now", "defer"]
+    assert "Stryker failed to start" in ask["reason"]
 
 
 def test_oversized_file_leaves_budget_to_try_the_next_ranked_file(phase):
