@@ -792,6 +792,25 @@ class TestCheckerExecution:
 
         assert prose_checker.run_checker(checker, "", "notes.md", dict(os.environ)) == expected
 
+    @pytest.mark.parametrize(
+        "script",
+        [
+            pytest.param("#!/usr/bin/env python3\nraise RuntimeError('checker failed')\n", id="python-crash"),
+            pytest.param("#!/usr/bin/env python3\nraise SystemExit(2)\n", id="python-exit-2"),
+            pytest.param("#!/bin/sh\nexit 0\n", id="shell-success"),
+        ],
+    )
+    def test_should_discard_cached_line_numbers_after_a_python_error_or_shell_check(
+        self, tmp_path, prose_checker, script
+    ):
+        checker = write(tmp_path, "checker", script)
+        checker.chmod(0o755)
+        changed_line_scope = {"notes.md": {7, 19}}
+
+        prose_checker.run_checker(checker, "--changed-only", "notes.md", dict(os.environ), changed_line_scope)
+
+        assert changed_line_scope == {}
+
     def test_should_collect_valid_findings_when_other_checkers_are_absent_or_emit_incomplete_rows(
         self, tmp_path, prose_checker
     ):
