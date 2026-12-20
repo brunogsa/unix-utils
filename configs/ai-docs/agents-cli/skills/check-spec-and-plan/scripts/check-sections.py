@@ -15,6 +15,8 @@ PLAN_DIAGRAM_SECTIONS = {"## Technical Approach & High Level Architecture", "## 
 AS_IS, TO_BE = "## AS-IS", "## TO-BE"
 ARCHITECTURE, GENERAL_FLOW = "### Architecture & Interfaces", "### General Flow"
 PLAN_SHAPE_HEADINGS = (AS_IS, TO_BE, ARCHITECTURE, GENERAL_FLOW)
+EXECUTIVE_SUMMARY, GLOSSARY = "## Executive Summary", "## Glossary"
+CONTEXT_DIAGRAM = "## Context Diagram"
 
 
 class CheckError(Exception):
@@ -71,18 +73,29 @@ def check_sections(*, doc, template):
         )
     if has_appendix_line(template_lines):
         check_appendix_sides(doc_lines=doc_lines, template_lines=template_lines, names=(doc_name, template_name))
+    if {EXECUTIVE_SUMMARY, GLOSSARY}.issubset(template_sections):
+        check_glossary_order(doc_lines)
     if any(line == "# Plan" or line.startswith("# Plan:") for line in template_lines):
         check_plan(doc_lines, doc_scanned, template_lines)
+    if CONTEXT_DIAGRAM in template_sections:
+        check_leading_diagrams(scanned_lines=doc_scanned, required={CONTEXT_DIAGRAM})
     return len(template_sections)
+
+
+def check_glossary_order(doc_lines):
+    headings = [line for line in doc_lines if line.startswith(SECTION_PREFIX)]
+    after_summary = headings.index(EXECUTIVE_SUMMARY) + 1
+    if headings[after_summary:after_summary + 1] != [GLOSSARY]:
+        raise CheckError(1, ["FAIL: ## Glossary must immediately follow ## Executive Summary."])
 
 
 def check_plan(doc_lines, doc_scanned, template_lines):
     if set(PLAN_SHAPE_HEADINGS).issubset(template_lines):
         check_plan_shape(doc_lines)
-        check_plan_diagrams(scanned_lines=doc_scanned, required={AS_IS})
-        check_plan_diagrams(scanned_lines=doc_scanned, required={ARCHITECTURE, GENERAL_FLOW}, depth=3)
+        check_leading_diagrams(scanned_lines=doc_scanned, required={AS_IS})
+        check_leading_diagrams(scanned_lines=doc_scanned, required={ARCHITECTURE, GENERAL_FLOW}, depth=3)
     else:
-        check_plan_diagrams(scanned_lines=doc_scanned, required=PLAN_DIAGRAM_SECTIONS.intersection(template_lines))
+        check_leading_diagrams(scanned_lines=doc_scanned, required=PLAN_DIAGRAM_SECTIONS.intersection(template_lines))
 
 
 def check_plan_shape(doc_lines):
@@ -182,14 +195,14 @@ def leading_mermaid(body):
     return False
 
 
-def check_plan_diagrams(*, scanned_lines, required, depth=2):
+def check_leading_diagrams(*, scanned_lines, required, depth=2):
     invalid = {
         heading for heading, body in section_bodies(scanned_lines, depth)
         if heading in required and not standalone_na(body) and not leading_mermaid(body)
     }
     if invalid:
         raise CheckError(1, [
-            "FAIL: plan sections must open with a nonempty Mermaid diagram:",
+            "FAIL: sections must open with a nonempty Mermaid diagram:",
             *(f"  - {heading}" for heading in sorted(invalid)),
             "Place a Mermaid code block before the prose, or use a standalone 'N/A - <reason>' body.",
         ])
@@ -222,6 +235,9 @@ Checks that a doc keeps every '## ' section its template defines. When
 the template has a '# Appendix' line, the doc must have one too, and
 each shared section must sit on the same side of it as in the template.
 Headings inside code fences are ignored.
+Templates with Executive Summary and Glossary require Glossary as the next
+H2 after Executive Summary. A declared Context Diagram must open with a
+nonempty Mermaid diagram or a standalone N/A reason.
 Plan templates declaring AS-IS and TO-BE require them in that order, with
 Architecture & Interfaces followed by General Flow under TO-BE. AS-IS and
 both subsections must open with a nonempty Mermaid diagram or a standalone
