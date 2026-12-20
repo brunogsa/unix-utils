@@ -280,8 +280,29 @@ def split_line(line, max_chars, max_words):
     return [first, "", second]
 
 
+def checker_exit_status(script):
+    try:
+        runpy.run_path(str(script), run_name="__main__")
+    except SystemExit as error:
+        if error.code is None:
+            return 0
+        if isinstance(error.code, int):
+            return error.code
+        print(error.code, file=sys.stderr)
+        return 1
+    return 0
+
+
 def run_checker(command, *, script_index):
     script = Path(command[script_index])
+    is_shipped_checker = (
+        script.parent == SCRIPT_DIR
+        and script.name in {"check-density.py", "check-bullet-gap.py"}
+        and not script.is_symlink()
+    )
+    if not is_shipped_checker:
+        return subprocess.run(command, capture_output=True, text=True)
+
     try:
         with script.open("rb") as source:
             python_script = source.readline() == b"#!/usr/bin/env python3\n"
@@ -294,11 +315,7 @@ def run_checker(command, *, script_index):
     try:
         sys.argv = command[script_index:]
         with redirect_stdout(StringIO()) as stdout, redirect_stderr(StringIO()) as stderr:
-            try:
-                runpy.run_path(str(script), run_name="__main__")
-                status = 0
-            except SystemExit as error:
-                status = error.code or 0
+            status = checker_exit_status(script)
         return subprocess.CompletedProcess(
             command, status, stdout.getvalue(), stderr.getvalue()
         )
