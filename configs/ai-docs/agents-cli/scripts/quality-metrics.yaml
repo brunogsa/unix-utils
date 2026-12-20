@@ -31,6 +31,7 @@ excluded_paths:
   # A file name, so this claims the repo-root .gitignore and
   # every nested a/.gitignore alike.
   - .gitignore
+  - LICENSE
 
 # Non-code extensions, ignored with no language entry asked.
 ignored_extensions: [.md, .txt, .json, .yaml, .yml, .toml, .params, .example, .graphql]
