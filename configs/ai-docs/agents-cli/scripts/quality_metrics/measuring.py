@@ -109,7 +109,9 @@ def range_ends(diff_range):
 def measure_files(setup, touched_by_file, head_ref=None):
     """Measure each file; with `head_ref`, measure its text
     at that ref."""
-    if head_ref:
+    if setup.source_only and setup.imported_coverage is None:
+        symbolic_links = frozenset()
+    elif head_ref:
         symbolic_links = symbolic_links_at(head_ref)
     else:
         symbolic_links = frozenset(
@@ -336,11 +338,17 @@ def resolved_since(declaration, mode, diff_range, policy=None, *, source_only=Fa
     # The three-dot range diffs from the merge base, so the
     # base-side text is read there, not at the tip of a base
     # branch that has moved on.
+    changes = changes_between(base_ref, head_ref)
+    refs = dependencies.RefRange(merge_base(base_ref, head_ref), head_ref)
+    return resolved_for_changes(base_setup, changes, refs, policy)
+
+
+def resolved_for_changes(base_setup, changes, refs, policy):
     return resolved_measurements(
-        changes_between(base_ref, head_ref),
-        merge_base(base_ref, head_ref),
+        changes,
+        refs.base_ref,
         partial(_measure_at_base, base_setup, policy),
-        partial(_function_names_in, declaration, head_ref, policy),
+        partial(_function_names_in, base_setup.declaration, refs.head_ref, policy),
     )
 
 

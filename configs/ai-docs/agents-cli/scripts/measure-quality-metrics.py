@@ -57,6 +57,7 @@ from quality_metrics.measuring import (
     measure_files,
     range_ends,
     require_clean_working_tree,
+    resolved_for_changes,
     resolved_since,
 )
 from quality_metrics.mutation_run import run_mutation
@@ -73,6 +74,7 @@ from quality_metrics.tool_map import (
 )
 from quality_metrics.tools import ToolError
 from quality_metrics.touched import (
+    changes_in_range,
     GitError,
     merge_base,
     repo_root,
@@ -174,21 +176,33 @@ def _measure_against(options, head_ref, user_checkout, judged_against):
     measurements = with_churn(measurements)
     if mutated:
         measurements += mutated.pop("surviving_mutants")
+    gate_input_violations = _gate_input_violations(options, judged_against, head_ref)
+    resolved, changes = _resolved_and_debt_changes(options, setup, refs)
     found = {
         **(mutated or {}),
         "not_applicable": setup.dependency_run.not_applicable_files if setup.dependency_run else [],
-        "gate_input_violations": _gate_input_violations(options, judged_against, head_ref),
-        "resolved": resolved_since(
-            declaration, mode, options.diff, setup.coverage_run.policy,
-            source_only=options.source_only,
-        ),
+        "gate_input_violations": gate_input_violations,
+        "resolved": resolved,
         "unclaimed_files": unclaimed,
     }
     if options.source_only:
         found.update(_omitted_metrics_of_source_only(setup, measurements, should_mutate))
     found.update(_report_metadata(report_inputs, skip_reason if options.mutation else None))
-    delta = branch_debt_delta(judged_against, head_ref or "HEAD", declaration)
+    delta = branch_debt_delta(judged_against, head_ref or "HEAD", declaration, changes=changes)
     return _print_report(measurements, found, setup.coverage_run, delta)
+
+
+def _resolved_and_debt_changes(options, setup, refs):
+    policy = setup.coverage_run.policy
+    if not options.diff or options.pinned_refs["base"] != refs.base_ref:
+        resolved = resolved_since(
+            setup.declaration, setup.mode, options.diff, policy, source_only=options.source_only,
+        )
+        return resolved, None
+    changes = changes_in_range(refs.base_ref, refs.head_ref)
+    base_setup = MeasureSetup(setup.declaration, setup.mode, None, None, source_only=options.source_only)
+    previous = [change for change in changes if change.old_path is not None]
+    return resolved_for_changes(base_setup, previous, refs, policy), changes
 
 
 def _report_metadata(report_inputs, skip_reason):

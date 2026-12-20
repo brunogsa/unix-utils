@@ -116,24 +116,25 @@ class Change:
 def changes_between(base_ref, head_ref):
     """List the files the range modified, renamed or deleted,
     as base-side paths."""
-    output = _git(*DIFF_COMMAND, "--name-status", "-M", f"{base_ref}...{head_ref}")
-    changes = []
-    for line in output.splitlines():
-        status, *paths = line.split("\t")
-        if status.startswith("A"):
-            continue
-        if status.startswith("D"):
-            changes.append(Change(paths[0], None))
-        else:
-            changes.append(Change(paths[0], paths[-1]))
-    return changes
+    return [
+        change for change in changes_in_range(base_ref, head_ref)
+        if change.old_path is not None
+    ]
+
+
+def changes_in_range(base_ref, head_ref):
+    return _name_status_changes(f"{base_ref}...{head_ref}")
 
 
 def all_changes_between(base_ref, head_ref):
     """List every file `head_ref` changed against `base_ref`,
     an added one with no base-side path and a deleted one with
     no head-side path; git pairs renames."""
-    output = _git(*DIFF_COMMAND, "--name-status", "-M", base_ref, head_ref)
+    return _name_status_changes(base_ref, head_ref)
+
+
+def _name_status_changes(*revisions):
+    output = _git(*DIFF_COMMAND, "--name-status", "-M", *revisions)
     changes = []
     for line in output.splitlines():
         status, *paths = line.split("\t")

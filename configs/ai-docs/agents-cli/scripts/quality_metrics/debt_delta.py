@@ -39,7 +39,7 @@ FUNCTION_METRICS = ("nesting", "parameters", "cognitive_complexity")
 STATIC_METRICS = ("size", *FUNCTION_METRICS)
 
 
-def branch_debt_delta(base_ref, head_ref, declaration):
+def branch_debt_delta(base_ref, head_ref, declaration, *, changes=None):
     """Per-file and total debt delta, base ref to head ref.
 
     Not computable, with the reason, when the base ref is
@@ -48,8 +48,10 @@ def branch_debt_delta(base_ref, head_ref, declaration):
     try:
         if not ref_exists(base_ref):
             return _not_computable(NO_BASE_REF)
+        if changes is None:
+            changes = all_changes_between(base_ref, head_ref)
         files = [
-            entry for change in all_changes_between(base_ref, head_ref)
+            entry for change in changes
             if (entry := _file_entry(change, base_ref, head_ref, declaration))
         ]
     except (GitError, ToolError) as error:
