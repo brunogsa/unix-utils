@@ -25,6 +25,7 @@ from finding_bodies_support import (
     anchor_line,
     assert_passes,
     check_findings_json,
+    check_script,
     check_text,
     make_body,
     make_finding,
@@ -111,7 +112,7 @@ def _check_on(tmp_path, today, finding):
 class TestFixAnchor:
     def test_applied_finding_with_a_fix_anchor_passes(self, tmp_path):
         path = write_file(tmp_path, make_verdict(_with_outcome(APPLIED_LINE, FIX_ANCHOR)))
-        assert_passes(run_script("--today", "2026-12-26", path))
+        assert_passes(check_script("--today", "2026-12-26", path))
 
     @pytest.mark.parametrize("outcome", [
         [], ["SKIPPED (the rate is already a fraction upstream)"], ["INVALID (the rate is stored as a fraction)"],
@@ -143,7 +144,7 @@ class TestInternalRuleCitations:
     ):
         body = make_pt_body(PT_CITING_SUMMARY)
         path = write_file(tmp_path, make_verdict(make_finding(body=body)))
-        lines = violations_of(run_script(path))
+        lines = violations_of(check_script(path))
         assert len(lines) == 1
         assert lines[0].startswith(f"{path}: finding 1: ")
         assert '"code-standards"' in lines[0]
@@ -355,7 +356,7 @@ class TestFindingsJsonModeErrors:
         self, tmp_path, content, expected,
     ):
         path = write_file(tmp_path, content, "wave4-findings.json")
-        result = run_findings_json(path)
+        result = check_findings_json(path)
         assert result.returncode == 2, (result.stdout, result.stderr)
         assert expected in result.stderr
         assert str(path) in result.stderr

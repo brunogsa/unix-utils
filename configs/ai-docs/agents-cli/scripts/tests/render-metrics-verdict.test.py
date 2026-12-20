@@ -15,6 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_support import GIT_ENV, SCRIPTS_DIR, make_repo
+from python_cli import run_with_fresh_package
 
 RENDER_SCRIPT = SCRIPTS_DIR / "render-metrics-verdict.py"
 
@@ -52,6 +53,10 @@ def _render(cwd, *arguments, env=None):
     )
 
 
+def _check_render(cwd, *arguments):
+    return run_with_fresh_package("quality_metrics", RENDER_SCRIPT, *arguments, cwd=cwd, env=GIT_ENV)
+
+
 def _outside_git_env(tmp_path):
     """An environment where no repo encloses tmp_path, whatever
     lies above it."""
@@ -62,7 +67,7 @@ def _assert_report_rejected(tmp_path, report_path):
     out_dir = tmp_path / "out"
     out_dir.mkdir()
 
-    completed = _render(tmp_path, "--report", str(report_path), "--out-dir", str(out_dir))
+    completed = _check_render(tmp_path, "--report", str(report_path), "--out-dir", str(out_dir))
 
     assert completed.returncode == 2
     assert str(report_path) in completed.stderr
@@ -77,7 +82,7 @@ def _render_rejecting_exceptions(tmp_path, exceptions):
     out_dir = tmp_path / "out"
     out_dir.mkdir()
 
-    completed = _render(
+    completed = _check_render(
         tmp_path, "--report", str(report_path),
         "--exceptions", str(exceptions_path), "--out-dir", str(out_dir),
     )
@@ -139,7 +144,7 @@ class TestToolingOnlyVerdict:
         out_dir = tmp_path / "out"
         out_dir.mkdir()
 
-        completed = _render(repo, "--report", str(report_path), "--out-dir", str(out_dir))
+        completed = _check_render(repo, "--report", str(report_path), "--out-dir", str(out_dir))
 
         assert completed.returncode == 0, completed.stderr
         [full] = out_dir.glob("verdict_metrics_*.md")
@@ -158,7 +163,7 @@ class TestToolingOnlyVerdict:
         out_dir = tmp_path / "out"
         out_dir.mkdir()
 
-        completed = _render(repo, "--report", str(report_path), "--out-dir", str(out_dir))
+        completed = _check_render(repo, "--report", str(report_path), "--out-dir", str(out_dir))
 
         assert completed.returncode == 0, completed.stderr
         [tooling] = out_dir.glob("tooling_metrics_*.md")
@@ -207,7 +212,7 @@ class TestBadInputWritesNoVerdict:
         report_path = _write_json(tmp_path / "report.json", _report(OVER_LIMIT_FUNCTION))
         missing_dir = tmp_path / "no-such-dir"
 
-        completed = _render(tmp_path, "--report", str(report_path), "--out-dir", str(missing_dir))
+        completed = _check_render(tmp_path, "--report", str(report_path), "--out-dir", str(missing_dir))
 
         assert completed.returncode == 2
         assert str(missing_dir) in completed.stderr

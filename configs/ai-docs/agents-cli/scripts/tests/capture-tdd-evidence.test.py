@@ -2,10 +2,6 @@
 tdd-green-coder runs its Verification through so the evidence
 entry is written by the run itself, never typed by hand.
 
-Each test runs the script in a subprocess with a label unique to
-this test run, so its evidence file under /tmp is its own, and
-removes that file afterwards.
-
 Usage:
   ./run-tests.py <this file>
 """
@@ -19,6 +15,10 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from python_cli import run_python_cli
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 SCRIPT = SCRIPTS_DIR / "capture-tdd-evidence.py"
@@ -38,17 +38,17 @@ def remove_evidence_file():
 
 
 def capture(kind, command, *options):
-    return subprocess.run(
-        [sys.executable, str(SCRIPT), "--label", LABEL, "--kind", kind, *options, "--", command],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    return run_python_cli(SCRIPT, "--label", LABEL, "--kind", kind, *options, "--", command)
 
 
 class TestEntryWrittenByTheRun:
     def test_should_append_a_red_entry_holding_the_command_its_real_exit_code_and_output_tail(self):
-        result = capture("RED", FAILING_RUN)
+        result = subprocess.run(
+            [sys.executable, str(SCRIPT), "--label", LABEL, "--kind", "RED", "--", FAILING_RUN],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
 
         assert EVIDENCE.read_text(encoding="utf-8").splitlines()[1:] == [
             f"command: {FAILING_RUN}",
@@ -223,7 +223,7 @@ class TestBadUsage:
         ids=["no-command", "unknown-kind", "label-with-a-path", "never-red-without-a-reason"],
     )
     def test_should_exit_2_with_its_usage_and_write_no_entry(self, arguments):
-        result = subprocess.run([sys.executable, str(SCRIPT), *arguments], capture_output=True, text=True, check=False)
+        result = run_python_cli(SCRIPT, *arguments)
 
         assert (result.returncode, "usage: capture-tdd-evidence.py" in result.stderr) == (2, True)
         assert not EVIDENCE.exists()

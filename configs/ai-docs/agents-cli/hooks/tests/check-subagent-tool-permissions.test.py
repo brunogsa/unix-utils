@@ -8,6 +8,7 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib
 import json
 import os
 import subprocess
@@ -18,6 +19,8 @@ import pytest
 
 SCRIPT = Path(__file__).parent.parent / "check-subagent-tool-permissions.py"
 AGENTS_DIR = SCRIPT.parent.parent / "agents"
+sys.path.insert(0, str(SCRIPT.resolve().parent.parent / "scripts/tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 
 def _write_agent(home, agent_name, frontmatter):
@@ -27,6 +30,10 @@ def _write_agent(home, agent_name, frontmatter):
 
 
 def _run_guard(payload, home):
+    return run_python_cli(SCRIPT, stdin=json.dumps(payload), env={**os.environ, "HOME": str(home)})
+
+
+def _launch_guard(payload, home):
     return subprocess.run(
         [sys.executable, str(SCRIPT)],
         input=json.dumps(payload),
@@ -70,7 +77,7 @@ class TestHappyPath:
     def test_should_deny_dispatching_the_agent_tool_when_the_calling_agents_frontmatter_disallows_it(self, tmp_path):
         _write_agent(tmp_path, "guard-fixture-disallows", AGENT_AND_WORKFLOW_DISALLOWED)
 
-        result = _run_guard({"tool_name": "Agent", "agent_type": "guard-fixture-disallows"}, tmp_path)
+        result = _launch_guard({"tool_name": "Agent", "agent_type": "guard-fixture-disallows"}, tmp_path)
 
         assert _decision(result) == "deny"
 

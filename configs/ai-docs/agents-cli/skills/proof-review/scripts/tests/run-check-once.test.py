@@ -114,14 +114,14 @@ def test_should_reuse_a_success_for_the_same_inputs_and_rerun_changed_inputs(che
     assert secret not in Path(read_receipt(outcomes[-1])[0]["receipt"]).read_text()
 
 
-def test_should_require_fresh_proof_after_the_reviewed_commit_changes(checkout):
+def test_should_require_fresh_proof_after_the_reviewed_commit_changes(checkout, run_in_process):
     previous = request(checkout)
-    assert run(previous).returncode == 0
+    assert run_in_process(previous).returncode == 0
     git(checkout, "-c", "user.name=Tester", "-c", "user.email=test@example.com",
         "commit", "--allow-empty", "--no-gpg-sign", "-m", "next")
 
-    stale = run(previous)
-    fresh = run(request(checkout))
+    stale = run_in_process(previous)
+    fresh = run_in_process(request(checkout))
 
     assert stale.returncode == 125
     assert "HEAD" in stale.stderr
@@ -188,7 +188,7 @@ def test_refuses_to_reproduce_a_failed_check_in_an_unrelated_repository(checkout
     assert not (baseline / "invocations").exists()
 
 
-def test_should_skip_baseline_reproduction_for_a_green_local_check(checkout):
+def test_should_skip_baseline_reproduction_for_a_green_local_check(checkout, run_in_process):
     args = request(checkout)
     command_index = args.index("--")
     args[command_index:command_index] = [
@@ -196,45 +196,45 @@ def test_should_skip_baseline_reproduction_for_a_green_local_check(checkout):
         "--base-commit", "unused",
     ]
 
-    result = run(args)
+    result = run_in_process(args)
 
     assert result.returncode == 0
     reply, _ = read_receipt(result)
     assert "baseline" not in reply
 
 
-def test_should_refuse_to_credit_a_receipt_whose_log_is_missing(checkout):
+def test_should_refuse_to_credit_a_receipt_whose_log_is_missing(checkout, run_in_process):
     args = request(checkout)
-    result = run(args)
+    result = run_in_process(args)
     assert result.returncode == 0
     _, receipt = read_receipt(result)
     Path(receipt["log"]).unlink()
 
-    retry = run(args)
+    retry = run_in_process(args)
 
     assert retry.returncode == 125
     assert "log" in retry.stderr
     assert (checkout / "invocations").read_text() == "ran\n"
 
 
-def test_should_report_a_corrupt_receipt_without_rerunning_the_check(checkout):
+def test_should_report_a_corrupt_receipt_without_rerunning_the_check(checkout, run_in_process):
     args = request(checkout)
-    result = run(args)
+    result = run_in_process(args)
     assert result.returncode == 0
     reply, _ = read_receipt(result)
     Path(reply["receipt"]).write_text("[]")
 
-    retry = run(args)
+    retry = run_in_process(args)
 
     assert retry.returncode == 125
     assert "receipt" in retry.stderr
     assert (checkout / "invocations").read_text() == "ran\n"
 
 
-def test_should_record_unavailable_checks_and_reuse_the_unavailable_result(checkout):
+def test_should_record_unavailable_checks_and_reuse_the_unavailable_result(checkout, run_in_process):
     args = request(checkout, command=[str(checkout / "unavailable-command")])
-    result = run(args)
-    retry = run(args)
+    result = run_in_process(args)
+    retry = run_in_process(args)
 
     assert result.returncode == retry.returncode == 125
     reply, receipt = read_receipt(result)

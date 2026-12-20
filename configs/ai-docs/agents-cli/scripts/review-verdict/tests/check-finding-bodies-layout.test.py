@@ -30,13 +30,13 @@ from finding_bodies_support import (
     TRADEOFF_TEXT,
     anchor_line,
     assert_passes,
+    check_findings_json,
     check_script,
     check_text,
     make_body,
     make_finding,
     make_json_finding,
     make_verdict,
-    run_findings_json,
     run_script,
     violations_of,
     write_file,
@@ -169,7 +169,7 @@ class TestFindingProse:
     @staticmethod
     def check_body(tmp_path, input_kind, body):
         if input_kind == "routed JSON":
-            return run_findings_json(write_json_file(tmp_path, [make_json_finding(body=body)]))
+            return check_findings_json(write_json_file(tmp_path, [make_json_finding(body=body)]))
         return check_text(tmp_path, make_verdict(make_finding(body=body)))
 
 

@@ -77,7 +77,7 @@ from tdd_commit_evidence_test_support import (
     red_commit_repo,
     red_entry,
     remove_evidence_files as remove_evidence_files,
-    run_hook,
+    run_hook_in_process,
     with_log_digest,
     write_agent_transcript,
     write_dated_file,
@@ -1865,7 +1865,7 @@ def file_edit_reason(tmp_path, tool_name, file_path, cwd=None, agent_type="tdd-g
         tool_name=tool_name,
         tool_input=file_edit_input(tool_name, file_path),
     )
-    return deny_reason(run_hook(json.dumps(call)))
+    return deny_reason(run_hook_in_process(json.dumps(call)))
 
 
 class TestFileEditIntoTheRedPinStore:
@@ -1923,7 +1923,7 @@ def codex_patch_reason(tmp_path, patch):
         turn_id=CODEX_TURN_ID,
         tool_name="apply_patch",
     )
-    return deny_reason(run_hook(json.dumps(call)))
+    return deny_reason(run_hook_in_process(json.dumps(call)))
 
 
 class TestCodexApplyPatchIntoTheRedPinStore:

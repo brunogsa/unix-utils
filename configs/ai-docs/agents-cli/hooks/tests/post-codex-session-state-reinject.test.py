@@ -71,12 +71,7 @@ def session_start(source, session_id):
 
 
 def run_tasklist(tasklist, *args):
-    completed = subprocess.run(
-        [sys.executable, str(RUN_TASKLIST), "--file", str(tasklist), *args],
-        capture_output=True,
-        text=True,
-        env=codex_env(),
-    )
+    completed = run_python_cli(RUN_TASKLIST, "--file", str(tasklist), *args, env=codex_env())
     assert completed.returncode == 0, completed.stderr
 
 
@@ -265,7 +260,11 @@ def test_should_reinject_the_durable_tasklist_with_no_temporary_session(
     monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
     monkeypatch.setattr(reinject_hook.scratchpad_path, "__defaults__", (tmp_path / "temporary",))
     tasklist = Path.home() / ".codex" / "tasks" / session_id / "tasklist.md"
-    run_tasklist(tasklist, "add", "--category", "Task", "--title", "Review the metrics")
+    subprocess.run(
+        [sys.executable, str(RUN_TASKLIST), "--file", str(tasklist), "add",
+         "--category", "Task", "--title", "Review the metrics"],
+        capture_output=True, text=True, env=codex_env(), check=True,
+    )
 
     exit_code = reinject_hook.main(io.StringIO(json.dumps(session_start("resume", session_id))), {})
 

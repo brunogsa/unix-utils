@@ -7,6 +7,7 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib
 import json
 import subprocess
 import sys
@@ -15,7 +16,9 @@ import time
 import unittest
 from pathlib import Path
 
-SCRIPT = Path(__file__).parent.parent / "lock-task.py"
+SCRIPT = Path(__file__).resolve().parent.parent / "lock-task.py"
+sys.path.insert(0, str(SCRIPT.parents[3] / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 # Seconds-since-epoch the cases pin as "now", so heartbeat age
 # is exact and no case depends on the wall clock.
@@ -49,11 +52,7 @@ def lock_args(verb, store, item, owner, now=NOW):
 
 
 def run_lock(verb, store, item, owner, now=NOW):
-    return subprocess.run(
-        [sys.executable, str(SCRIPT), *lock_args(verb, store, item, owner, now)],
-        capture_output=True,
-        text=True,
-    )
+    return run_python_cli(SCRIPT, *lock_args(verb, store, item, owner, now))
 
 
 class LockTaskTest(unittest.TestCase):
