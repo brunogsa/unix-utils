@@ -7,6 +7,7 @@ each case reads back what the real tint script would have been
 told.
 """
 
+import importlib
 import json
 import shutil
 import stat
@@ -18,6 +19,8 @@ import pytest
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 HOOK_SOURCE = HOOKS_DIR / "post-codex-tmux-attention-state.py"
+sys.path.insert(0, str(HOOKS_DIR.parent / "scripts/tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 SYSTEM_PATH = "/usr/bin:/bin"
 
 FAKE_SCRIPT = """import os, sys
@@ -50,8 +53,7 @@ exit 2
 """
 
 
-def run_hook(tmp_path, payload, in_tmux=True, fake_script=FAKE_SCRIPT,
-             pane=KNOWN_PANE):
+def run_hook(tmp_path, payload, in_tmux=True, fake_script=FAKE_SCRIPT, pane=KNOWN_PANE):
     """Run the hook; a str payload is sent as raw stdin text."""
     hook = tmp_path / "post-codex-tmux-attention-state.py"
     shutil.copy(HOOK_SOURCE, hook)
@@ -71,13 +73,12 @@ def run_hook(tmp_path, payload, in_tmux=True, fake_script=FAKE_SCRIPT,
         fake_tmux.write_text(FAKE_TMUX)
         fake_tmux.chmod(fake_tmux.stat().st_mode | stat.S_IXUSR)
         env["PATH"] = f"{bin_dir}:{SYSTEM_PATH}"
-    result = subprocess.run(
-        [sys.executable, str(hook)],
-        input=payload if isinstance(payload, str) else json.dumps(payload),
-        capture_output=True,
-        text=True,
-        env=env,
-    )
+    if isinstance(payload, str):
+        result = subprocess.run(
+            [sys.executable, str(hook)], input=payload, capture_output=True, text=True, env=env,
+        )
+    else:
+        result = run_python_cli(hook, stdin=json.dumps(payload), env=env)
     calls = log.read_text().split() if log.exists() else []
     return result, calls
 
@@ -120,7 +121,7 @@ def test_should_exit_0_with_no_output_when_the_session_is_not_inside_tmux(tmp_pa
 
 def test_should_exit_1_never_2_when_the_tmux_script_fails(tmp_path):
     result, calls = run_hook(
-        tmp_path, stop_payload("All done."), fake_script=FAILING_FAKE_SCRIPT
+        tmp_path, json.dumps(stop_payload("All done.")), fake_script=FAILING_FAKE_SCRIPT
     )
 
     assert calls == ["done"]
@@ -184,7 +185,7 @@ def test_should_skip_the_tint_and_exit_0_with_a_note_when_the_pane_is_unknown_to
 
 def test_should_tint_the_window_when_the_pane_is_known_to_tmux(tmp_path):
     result, calls = run_hook(
-        tmp_path, stop_payload("All done."), pane=KNOWN_PANE
+        tmp_path, json.dumps(stop_payload("All done.")), pane=KNOWN_PANE
     )
 
     assert result.returncode == 0

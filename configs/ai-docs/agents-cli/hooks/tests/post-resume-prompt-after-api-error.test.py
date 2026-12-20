@@ -1,20 +1,12 @@
 """Blackbox tests for post-resume-prompt-after-api-error.py.
 
-Each test runs the real hook as a subprocess with a stub `tmux`
-first on PATH. The stub logs every call as a JSON argv line and
-answers `display-message` from STUB_PANE_COMMAND.
-
-A test thus sees both halves without a tmux server: what the
-hook scheduled, and what the delayed handler typed into the
-pane. HOME is a private directory under tmp_path, so retry
-state never touches the real account.
-
 Usage:
   ./run-tests.py configs/ai-docs/agents-cli/hooks/tests/\
 post-resume-prompt-after-api-error.test.py
 """
 
 import hashlib
+import importlib
 import json
 import os
 import re
@@ -29,6 +21,8 @@ from pathlib import Path
 import pytest
 
 HOOK = (Path(__file__).resolve().parents[1] / "post-resume-prompt-after-api-error.py").resolve()
+sys.path.insert(0, str(HOOK.parent.parent / "scripts/tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 STATE_DIR_NAME = ".claude-stopfailure-resume"
 DEFAULT_PANE = "%9"
 OTHER_PANE = "%27"
@@ -139,6 +133,11 @@ class Harness:
         )
         return self.result
 
+    def run_in_process(self, payload, launch=HookLaunch()):
+        self.tmux_log.write_text("")
+        self.result = run_python_cli(HOOK, stdin=payload, env=self.env(launch, {}))
+        return self.result
+
     def replay(self, delayed_command, **stub_env):
         argv = shlex.split(delayed_command)
         assert argv[:3] == [sys.executable, str(HOOK), "--send"], argv
@@ -212,7 +211,7 @@ class TestHappyPath:
 
     @pytest.mark.parametrize("kind", ["server_error", "timeout", "overloaded_error", "Overloaded"])
     def test_schedules_a_resume_for_each_transient_error_kind(self, hook, kind):
-        hook.run(json.dumps({"session_id": "4b1f2c6e-kind", "error": kind}))
+        hook.run_in_process(json.dumps({"session_id": "4b1f2c6e-kind", "error": kind}))
 
         assert hook.scheduled_delay() == "15"
 
@@ -269,13 +268,13 @@ class TestSkippedFailures:
     )
     def test_skips_a_failure_another_turn_cannot_fix_or_a_live_main_turn_will_retry(self, hook, event):
         session_id = "4b1f2c6e-skip"
-        hook.run(json.dumps({"session_id": session_id, **event}))
+        hook.run_in_process(json.dumps({"session_id": session_id, **event}))
 
         hook.assert_skip(session_id, "absent")
 
     def test_skips_a_server_error_outside_tmux(self, hook):
         session_id = "4b1f2c6e-no-tmux"
-        hook.run(server_error_payload(session_id), launch=HookLaunch(tmux="", pane=""))
+        hook.run_in_process(server_error_payload(session_id), launch=HookLaunch(tmux="", pane=""))
 
         hook.assert_skip(session_id, "absent")
 
@@ -284,7 +283,7 @@ class TestSkippedFailures:
         hook.run(server_error_payload(session_id))
         previous_state = hook.retry_state(session_id)
 
-        hook.run(json.dumps({"session_id": session_id, "error_details": {"error": "some_new_error_class"}}))
+        hook.run_in_process(json.dumps({"session_id": session_id, "error_details": {"error": "some_new_error_class"}}))
 
         hook.assert_skip(session_id, previous_state)
 
@@ -447,7 +446,7 @@ class TestTranscriptClassification:
         return transcript
 
     def run_with_transcript(self, hook, session_id, transcript, **event):
-        hook.run(json.dumps({"session_id": session_id, "transcript_path": str(transcript), **event}))
+        hook.run_in_process(json.dumps({"session_id": session_id, "transcript_path": str(transcript), **event}))
 
     def test_resumes_from_the_transcript_server_error_when_the_event_omits_the_error_kind(self, hook):
         transcript = self.write_transcript(

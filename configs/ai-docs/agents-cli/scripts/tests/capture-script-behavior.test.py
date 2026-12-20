@@ -433,8 +433,8 @@ class TestCaptureScriptBehaviorCorner(_TempDirTestCase):
 
         first_out = self.tmp_path / "first.json"
         second_out = self.tmp_path / "second.json"
-        first = _run("capture", "--script", str(script), "--table", str(table), "--json-out", str(first_out))
-        second = _run("capture", "--script", str(script), "--table", str(table), "--json-out", str(second_out))
+        first = _run_in_process("capture", "--script", str(script), "--table", str(table), "--json-out", str(first_out))
+        second = _run_in_process("capture", "--script", str(script), "--table", str(table), "--json-out", str(second_out))
 
         self.assertEqual(first.returncode, 0, msg=first.stderr)
         self.assertEqual(second.returncode, 0, msg=second.stderr)
@@ -550,7 +550,7 @@ class TestCaptureScriptBehaviorFailure(_TempDirTestCase):
             "post_state": None,
         }))
 
-        result = _run("compare", "--expected", str(expected), "--actual", str(actual))
+        result = _run_in_process("compare", "--expected", str(expected), "--actual", str(actual))
 
         self.assertEqual(result.returncode, 1)
         payload = json.loads(result.stdout)
