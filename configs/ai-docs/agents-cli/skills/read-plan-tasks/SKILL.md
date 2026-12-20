@@ -15,7 +15,7 @@ Keep paths as separate shell arguments so a plan name can contain spaces.
 | `pr-tasks PLAN PR-N` | Task IDs belonging to the selected PR. |
 | `task-dependencies PLAN` | Directed task dependency rows. |
 | `planned-tests PLAN N` | Tests assigned to task N using the plan's test design. |
-| `design-tests [--pairs\|--annotations] PLAN` | Test titles, or the corresponding annotated rows. |
+| `design-tests PLAN` | Tab-separated test title, file, criterion ID, and task tag. |
 | `section PLAN MARKER HEADING-PATTERN` | Matching Markdown section, respecting fenced code blocks. |
 | `validate PLAN` | Validate the task graph, PR graph, and projection of task dependencies onto PRs. |
 | `validate-tasks PLAN`, `validate-prs PLAN`, `validate-projection PLAN` | Run only the requested structural check. |
