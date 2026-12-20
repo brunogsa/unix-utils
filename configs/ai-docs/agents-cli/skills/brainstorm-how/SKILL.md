@@ -61,7 +61,9 @@ Revisit recurring workarounds as evidence that existing boundaries deserve recon
 
 Record the context, actual options and trade-offs, accepted choice, rationale and consequences in the brief for the Technical Decisions appendix. Record which decisions remain open.
 
-The WHAT this skill asks for is the delivery criteria: what the system must do for the approach to count as delivered, each written as a plan DTAC (`### DTAC-n`). In a plan-only run with no spec, also ask for the user criteria (UTACs), since no `brainstorm-why` asked for them.
+Inventory technical failure scenarios and corner cases before drafting delivery criteria. Record these risks, IDs and covered outcomes in the brief using the [spec-standards](../spec-standards/SKILL.md) criterion groups. Reuse the spec's IDs and coverage, and ask only material unresolved decisions.
+
+The WHAT this skill asks for is the delivery criteria: what the system must do for the approach to count as delivered, each written as a plan DTAC (`#### DTAC-n`). In a plan-only run, inventory user-visible failure scenarios and corner cases before drafting UTACs.
 
 Why the split: `brainstorm-why` owns the user criteria, so asking for them again after a spec reopens a settled decision.
 

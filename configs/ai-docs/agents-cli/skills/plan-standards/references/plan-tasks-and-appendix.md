@@ -12,6 +12,8 @@ Read alongside `plan-writing.md` when writing criterion tests, Task Breakdown, P
 
 Title each DTAC as one EARS sentence, the same as a spec's UTAC, per [EARS titles](../../spec-standards/SKILL.md).
 
+Use the shared criterion groups defined by [spec-standards](../../spec-standards/SKILL.md) for every plan.
+
 Test titles designed before implementation - bodies come during each RED-GREEN cycle. Review before coding starts.
 
 Titles follow `test-standards`' title rules - domain language, no class, constant or field names - since implementation copies them verbatim.

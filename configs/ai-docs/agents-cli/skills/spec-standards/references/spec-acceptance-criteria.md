@@ -26,19 +26,21 @@ Never use subjective language like "works correctly", "behaves as expected", or 
 
 Self-review rejects any AC whose `Then` isn't independently checkable without asking the author what they meant.
 
-Coverage rule: every spec needs happy path + corner cases + failure modes. The two checklists in the Appendix enforce it - a spec with only happy-path ACs is incomplete.
+## Criterion groups (specs and plans)
 
-Group ACs by category for scannability - Happy path / Corner cases / Failure modes - each its own subheading.
+After the collapsed evidence legend, use exactly these three headings, once each and in this order: `### Happy Path`, `### Failure Scenarios`, `### Corner Cases`.
 
-## Item lists before corner and failure ACs
+Write criteria beneath them as `#### UTAC-n: title` or `#### DTAC-n: title`, as appropriate. An empty group contains only `None`. At least one group must contain criteria. Historical third-level criterion headings are readable for extraction only.
 
-Open the Corner cases subheading with an **Edge inputs and states** list, and the Failure modes subheading with a **What can go wrong in the happy path** list.
+Begin each nonempty Failure Scenarios or Corner Cases group with its inventory, before the criteria.
 
-- Number each item with its own token: `**E1:**`, `**E2:**` for edge items, `**F1:**`, `**F2:**` for failure items. Each item is one line naming the input, state, or fault.
+- Use one bullet per item: `- **F1:** description` for failures and `- **E1:** description` for corner cases. Assign unique IDs within each inventory.
 
 - Give every corner and failure AC a `**Covers:** <tokens>` line directly under its title, citing at least one item of its own list.
 
-- Cover every item with at least one AC, or mark the item `N/A - <reason>` on its own line.
+- Cover every item with at least one AC, or mark the item `N/A - <reason>` on its own line. Cite only defined IDs in the criterion's own group.
+
+Ignore fenced examples when checking the groups.
 
 Why: the reader spots an omission by comparing the short list against the ACs, without reading every scenario body.
 

@@ -46,6 +46,8 @@ Invoke [interview-for-decisions](../interview-for-decisions/SKILL.md) with the p
 
 Ask only why/what questions: problem, goal and success metrics, who benefits, constraints, the user criteria the end user would observe, and their failure modes.
 
+Inventory user-visible failure scenarios and corner cases before drafting UTACs. Record the inventory, IDs and covered outcomes in the brief using the [spec-standards](../spec-standards/SKILL.md) criterion groups. Ask only material unresolved decisions.
+
 When the user or your own draft raises a HOW question (a solution, design, layout or tool choice), name it a HOW in one line, park it under `## Open questions` in `notes.md` so the brief carries it, and ask the open WHY.
 
 Why park it: `to-spec` routes a parked HOW into the spec's `### Deferred to brainstorm-how`, so `brainstorm-how` settles it after the problem is settled.
