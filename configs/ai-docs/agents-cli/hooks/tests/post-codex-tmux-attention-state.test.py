@@ -53,7 +53,7 @@ exit 2
 """
 
 
-def run_hook(tmp_path, payload, in_tmux=True, fake_script=FAKE_SCRIPT, pane=KNOWN_PANE):
+def run_hook(tmp_path, payload, in_tmux=True, fake_script=FAKE_SCRIPT, pane: str | None = KNOWN_PANE):
     """Run the hook; a str payload is sent as raw stdin text."""
     hook = tmp_path / "post-codex-tmux-attention-state.py"
     shutil.copy(HOOK_SOURCE, hook)

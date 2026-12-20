@@ -6,19 +6,15 @@ import sys
 from pathlib import Path
 
 import pytest
-from child_process_env import with_coverage_collector_variables
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from implement_cli_support import isolated_env
 
 SCRIPT = Path(__file__).resolve().parent.parent / "check-plan-id-leaks.py"
 sys.path.insert(0, str(SCRIPT.parents[3] / "scripts" / "tests"))
 run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 GIT_IDENTITY = ["-c", "user.name=Test Runner", "-c", "user.email=test@example.com"]
-GIT_ENV = with_coverage_collector_variables({
-    "PATH": os.environ["PATH"],
-    "GIT_CONFIG_GLOBAL": os.devnull,
-    "GIT_CONFIG_NOSYSTEM": "1",
-    "GIT_ALLOW_PROTOCOL": "file",
-})
 
 SPEC_PATH = "core/test/foo.spec.ts"
 
@@ -36,6 +32,10 @@ BASE_SPEC = (
 )
 
 
+def git_env(repo):
+    return {**isolated_env(repo.parent), "GIT_CONFIG_GLOBAL": os.devnull, "GIT_ALLOW_PROTOCOL": "file"}
+
+
 def git(repo, *args):
     return subprocess.run(
         ["git", *GIT_IDENTITY, *args],
@@ -43,7 +43,7 @@ def git(repo, *args):
         capture_output=True,
         text=True,
         check=True,
-        env=GIT_ENV,
+        env=git_env(repo),
     )
 
 
@@ -80,7 +80,7 @@ def repo(tmp_path, seed_repo):
 
 
 def run_script(repo, *args):
-    env = {**GIT_ENV, "HOME": str(repo.parent)}
+    env = git_env(repo)
     if args:
         return run_python_cli(SCRIPT, *args, cwd=repo, env=env)
     return subprocess.run(
