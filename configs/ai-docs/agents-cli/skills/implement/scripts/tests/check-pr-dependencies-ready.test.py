@@ -1,6 +1,10 @@
+import shutil
 import subprocess
 import sys
+from functools import cache
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -10,16 +14,19 @@ GIT_IDENTITY = ["-c", "user.name=Test", "-c", "user.email=test@example.com"]
 
 
 class Repo:
-    def __init__(self, tmp_path, slug):
+    def __init__(self, tmp_path, slug, *, seed=None):
         self.tmp_path = tmp_path
         self.path = tmp_path / f"{slug}-worktree"
+        if seed is not None:
+            shutil.copytree(seed, self.path)
+            return
         self.path.mkdir()
-        self.git("init", "-q", "-b", "main")
+        self.git("init", "-q", "--template=", "-b", "main")
         self.commit("root.txt", "root commit")
 
     def git(self, *args):
         subprocess.run(
-            ["git", *GIT_IDENTITY, "-C", str(self.path), *args],
+            ["git", *GIT_IDENTITY, "-c", "maintenance.auto=false", "-C", str(self.path), *args],
             check=True, capture_output=True, env=support.isolated_env(self.tmp_path),
         )
 
@@ -32,16 +39,29 @@ class Repo:
         self.git("checkout", "-q", "-b", name, *([start_point] if start_point else []))
 
 
-def repo_with_ancestor_branch(tmp_path, slug, parent_branch):
-    repo = Repo(tmp_path, slug)
-    repo.branch(parent_branch)
-    repo.commit("parent.txt", "parent PR commit")
-    repo.branch("current-pr-branch")
-    return repo
+@pytest.fixture(scope="module")
+def seed_repo(tmp_path_factory):
+    return Repo(tmp_path_factory.mktemp("pr-dependencies"), "root").path
 
 
-def repo_with_sibling_branch(tmp_path, slug, parent_branch):
-    repo = Repo(tmp_path, slug)
+@pytest.fixture(scope="module")
+def repo_with_ancestor_branch(tmp_path_factory, seed_repo):
+    @cache
+    def ancestor_template(parent_branch):
+        repo = Repo(tmp_path_factory.mktemp("pr-ancestor"), "ancestor", seed=seed_repo)
+        repo.branch(parent_branch)
+        repo.commit("parent.txt", "parent PR commit")
+        repo.branch("current-pr-branch")
+        return repo.path
+
+    def build(tmp_path, slug, parent_branch):
+        return Repo(tmp_path, slug, seed=ancestor_template(parent_branch))
+
+    return build
+
+
+def repo_with_sibling_branch(tmp_path, slug, parent_branch, *, seed):
+    repo = Repo(tmp_path, slug, seed=seed)
     repo.branch(parent_branch)
     repo.commit("parent.txt", "parent PR commit")
     repo.git("checkout", "-q", "main")
@@ -65,7 +85,9 @@ PR_2_ON_PR_1 = "2. **PR-2** - Core loop. Tasks: 3. Depends on: PR-1."
 
 
 class TestReady:
-    def test_should_pass_when_every_parent_pr_is_done_and_head_descends_from_each_parents_branch_tip(self, tmp_path):
+    def test_should_pass_when_every_parent_pr_is_done_and_head_descends_from_each_parents_branch_tip(
+        self, tmp_path, repo_with_ancestor_branch,
+    ):
         repo = repo_with_ancestor_branch(tmp_path, "happy-ready", "feat-foo/pr1")
         plan = write_plan(tmp_path, "happy-ready", """\
 ### 1. [Done] Naming and validators
@@ -84,7 +106,9 @@ class TestReady:
 
         assert run_script(tmp_path, plan, "PR-1", worktree).returncode == 0
 
-    def test_should_pass_when_head_is_the_merge_of_every_parent_of_a_diamond_pr(self, tmp_path):
+    def test_should_pass_when_head_is_the_merge_of_every_parent_of_a_diamond_pr(
+        self, tmp_path, repo_with_ancestor_branch,
+    ):
         repo = repo_with_ancestor_branch(tmp_path, "happy-diamond-merge", "feat-foo-pr1")
         repo.branch("feat-foo-pr2", "main")
         repo.commit("parent2.txt", "parent PR-2 commit")
@@ -102,7 +126,9 @@ class TestReady:
 
 
 class TestBlocked:
-    def test_should_block_and_name_the_outstanding_task_when_a_parent_pr_has_a_task_not_done(self, tmp_path):
+    def test_should_block_and_name_the_outstanding_task_when_a_parent_pr_has_a_task_not_done(
+        self, tmp_path, repo_with_ancestor_branch,
+    ):
         repo = repo_with_ancestor_branch(tmp_path, "failure-outstanding-task", "feat-foo/pr1")
         plan = write_plan(tmp_path, "failure-outstanding-task", """\
 ### 1. [Done] Naming and validators
@@ -115,8 +141,10 @@ class TestBlocked:
         assert result.returncode == 1
         assert "2" in result.stderr
 
-    def test_should_block_and_name_the_branch_when_head_does_not_descend_from_a_done_parents_branch_tip(self, tmp_path):
-        repo = repo_with_sibling_branch(tmp_path, "failure-ancestry-mismatch", "feat-foo/pr1")
+    def test_should_block_and_name_the_branch_when_head_does_not_descend_from_a_done_parents_branch_tip(
+        self, tmp_path, seed_repo,
+    ):
+        repo = repo_with_sibling_branch(tmp_path, "failure-ancestry-mismatch", "feat-foo/pr1", seed=seed_repo)
         plan = write_plan(tmp_path, "failure-ancestry-mismatch", """\
 ### 1. [Done] Naming and validators
 ### 2. [Done] Core loop""", """\
@@ -128,8 +156,8 @@ class TestBlocked:
         assert result.returncode == 1
         assert "feat-foo/pr1" in result.stderr
 
-    def test_should_block_on_ancestry_alone_when_head_sits_behind_the_parents_branch_tip(self, tmp_path):
-        repo = Repo(tmp_path, "failure-head-behind-parent")
+    def test_should_block_on_ancestry_alone_when_head_sits_behind_the_parents_branch_tip(self, tmp_path, seed_repo):
+        repo = Repo(tmp_path, "failure-head-behind-parent", seed=seed_repo)
         repo.branch("feat-foo/pr1")
         repo.commit("parent.txt", "parent PR commit")
         repo.branch("current-pr-branch", "main")
@@ -144,8 +172,10 @@ class TestBlocked:
         assert result.returncode == 1
         assert "does not descend from PR-1's recorded branch: feat-foo/pr1" in result.stderr
 
-    def test_should_block_naming_the_second_parent_when_only_the_second_of_two_parents_has_a_task_not_done(self, tmp_path):
-        repo = Repo(tmp_path, "failure-multi-parent")
+    def test_should_block_naming_the_second_parent_when_only_the_second_of_two_parents_has_a_task_not_done(
+        self, tmp_path, seed_repo,
+    ):
+        repo = Repo(tmp_path, "failure-multi-parent", seed=seed_repo)
         repo.branch("feat-foo/pr1")
         repo.commit("parent1.txt", "parent PR-1 commit")
         repo.branch("feat-foo/pr2", "main")
@@ -165,7 +195,9 @@ class TestBlocked:
         assert result.returncode == 1
         assert "PR-2" in result.stderr
 
-    def test_should_block_when_a_done_parent_pr_has_no_branch_clause_because_it_never_pushed(self, tmp_path):
+    def test_should_block_when_a_done_parent_pr_has_no_branch_clause_because_it_never_pushed(
+        self, tmp_path, repo_with_ancestor_branch,
+    ):
         repo = repo_with_ancestor_branch(tmp_path, "failure-parent-never-pushed", "feat-foo/pr1")
         plan = write_plan(tmp_path, "failure-parent-never-pushed", """\
 ### 1. [Done] Naming and validators
@@ -180,7 +212,9 @@ class TestBlocked:
 
 
 class TestStrayCommits:
-    def test_should_block_when_head_carries_a_commit_from_a_pr_the_dependent_pr_does_not_depend_on(self, tmp_path):
+    def test_should_block_when_head_carries_a_commit_from_a_pr_the_dependent_pr_does_not_depend_on(
+        self, tmp_path, repo_with_ancestor_branch,
+    ):
         repo = repo_with_ancestor_branch(tmp_path, "failure-stray-sibling-commit", "feat-foo-pr1")
         repo.branch("feat-foo-pr2", "feat-foo-pr1")
         repo.commit("sibling.txt", "add PR-2 order export")
@@ -200,7 +234,9 @@ class TestStrayCommits:
 
 
 class TestFences:
-    def test_should_read_a_task_heading_that_follows_a_fenced_line_starting_with_a_heading_marker(self, tmp_path):
+    def test_should_read_a_task_heading_that_follows_a_fenced_line_starting_with_a_heading_marker(
+        self, tmp_path, repo_with_ancestor_branch,
+    ):
         repo = repo_with_ancestor_branch(tmp_path, "fenced-task-heading", "feat-foo/pr1")
         plan = write_plan(tmp_path, "fenced-task-heading", """\
 ### 1. [Done] Naming and validators
@@ -214,7 +250,9 @@ Example shown as sample markup:
 
         assert run_script(tmp_path, plan, "PR-2", repo.path).returncode == 0
 
-    def test_should_report_pr_ready_when_a_completed_parent_task_follows_nested_backtick_fences(self, tmp_path):
+    def test_should_report_pr_ready_when_a_completed_parent_task_follows_nested_backtick_fences(
+        self, tmp_path, repo_with_ancestor_branch,
+    ):
         repo = repo_with_ancestor_branch(tmp_path, "nested-longer-fence-heading", "feat-foo/pr1")
         plan = write_plan(tmp_path, "nested-longer-fence-heading", """\
 ### 1. [Done] Naming and validators
@@ -236,7 +274,9 @@ Example shown as sample markup:
         )
         assert result.stderr == ""
 
-    def test_should_ignore_a_blocked_task_heading_quoted_inside_a_nested_fenced_sample(self, tmp_path):
+    def test_should_ignore_a_blocked_task_heading_quoted_inside_a_nested_fenced_sample(
+        self, tmp_path, repo_with_ancestor_branch,
+    ):
         repo = repo_with_ancestor_branch(tmp_path, "nested-longer-fence-phantom", "feat-foo/pr1")
         plan = write_plan(tmp_path, "nested-longer-fence-phantom", """\
 ### 1. [Done] Naming and validators

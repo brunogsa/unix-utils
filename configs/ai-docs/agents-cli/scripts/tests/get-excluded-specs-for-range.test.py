@@ -33,7 +33,7 @@ GIT_IDENTITY_ENV = {
 
 def _git(repo, *args):
     subprocess.run(
-        ["git", "-C", str(repo), *args],
+        ["git", "-C", str(repo), "-c", "maintenance.auto=false", *args],
         check=True,
         capture_output=True,
         text=True,
@@ -59,7 +59,7 @@ def _run(repo, *args):
 def _init_incident_shaped_repo(repo):
     """Commit the baseline the range will diff against: the
     tsconfig with its alias, two use cases, and no specs yet."""
-    _git(repo, "init", "-q")
+    _git(repo, "init", "-q", "--template=")
     _write(
         repo,
         "core/tsconfig.json",
@@ -84,7 +84,7 @@ def _commit_all(repo, message):
 
 def _change_use_case(repo, relative_path):
     _write(repo, relative_path, "export class Changed { constructor(dep: unknown) {} }\n")
-    _commit_all(repo, "change a use case")
+    _git(repo, "commit", "-qam", "change a use case")
 
 
 class TestFinderListsSpecsReferencingAChangedFile:

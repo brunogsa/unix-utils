@@ -11,6 +11,7 @@ Usage:
 """
 
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -22,15 +23,23 @@ SCRIPT = Path(__file__).parent.parent / "prep-refactor-context.py"
 OUTPUT_FILES = ("diff", "changed-files.txt", "untracked-files.txt", "commit-messages.txt")
 
 
+def private_env(home):
+    return with_coverage_collector_variables({"PATH": os.environ["PATH"], "LC_ALL": "C", "HOME": str(home)})
+
+
 @pytest.fixture
 def env(tmp_path):
     home = tmp_path / "home"
     home.mkdir()
-    return with_coverage_collector_variables({"PATH": os.environ["PATH"], "LC_ALL": "C", "HOME": str(home)})
+    return private_env(home)
 
 
 def git(repo, *args, env):
-    subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, env=env)
+    command = [
+        "git", "-C", str(repo), "-c", "user.email=test@example.com", "-c", "user.name=Test User",
+        "-c", "maintenance.auto=false", *args,
+    ]
+    subprocess.run(command, check=True, capture_output=True, env=env)
 
 
 def commit(repo, path, text, message, env):
@@ -43,17 +52,21 @@ def commit(repo, path, text, message, env):
 
 def init_repo(repo, env):
     repo.mkdir()
-    git(repo, "init", "-q", "-b", "master", env=env)
-    git(repo, "config", "user.email", "test@example.com", env=env)
-    git(repo, "config", "user.name", "Test User", env=env)
+    git(repo, "init", "-q", "--template=", "-b", "master", env=env)
+    return repo
+
+
+@pytest.fixture(scope="module")
+def scratch_template(tmp_path_factory):
+    env = private_env(tmp_path_factory.mktemp("scratch-home"))
+    repo = init_repo(tmp_path_factory.mktemp("scratch-template") / "repo", env)
+    commit(repo, "tracked.txt", "tracked line 1\n", "initial commit", env)
     return repo
 
 
 @pytest.fixture
-def scratch_repo(tmp_path, env):
-    repo = init_repo(tmp_path / "repo", env)
-    commit(repo, "tracked.txt", "tracked line 1\n", "initial commit", env)
-    return repo
+def scratch_repo(tmp_path, scratch_template):
+    return shutil.copytree(scratch_template, tmp_path / "repo", symlinks=True)
 
 
 @pytest.fixture
@@ -71,16 +84,22 @@ def diverged_repo(tmp_path, env):
     return repo
 
 
-@pytest.fixture
-def tracking_repo(scratch_repo, env):
+@pytest.fixture(scope="module")
+def tracking_template(tmp_path_factory, scratch_template):
     """master C0 -> develop C1 (develop-only.txt) -> feature C2
     (feature-only.txt), with feature tracking develop."""
-    repo = scratch_repo
+    env = private_env(tmp_path_factory.mktemp("tracking-home"))
+    repo = shutil.copytree(scratch_template, tmp_path_factory.mktemp("tracking-template") / "repo", symlinks=True)
     git(repo, "checkout", "-q", "-b", "develop", env=env)
     commit(repo, "develop-only.txt", "develop\n", "develop-only commit", env)
     git(repo, "checkout", "-q", "-b", "feature", "--track", "develop", env=env)
     commit(repo, "feature-only.txt", "feature\n", "feature-only commit", env)
     return repo
+
+
+@pytest.fixture
+def tracking_repo(tmp_path, tracking_template):
+    return shutil.copytree(tracking_template, tmp_path / "repo", symlinks=True)
 
 
 def run_script(cwd, *args, env):

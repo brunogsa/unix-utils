@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -16,7 +17,11 @@ SPEC.loader.exec_module(prepare_review_context)
 
 
 def git(repo, *arguments):
-    return subprocess.check_output(["git", "-C", str(repo), *arguments], text=True).strip()
+    command = [
+        "git", "-C", str(repo), "-c", "user.name=Review tests", "-c", "user.email=review@example.test",
+        "-c", "commit.gpgsign=false", "-c", "maintenance.auto=false", *arguments,
+    ]
+    return subprocess.check_output(command, text=True).strip()
 
 
 def commit(repo, message):
@@ -31,15 +36,16 @@ def write(repo, name, content):
     path.write_text(content, encoding="utf-8")
 
 
-@pytest.fixture
-def repository(tmp_path):
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    git(repo, "init")
-    git(repo, "config", "user.name", "Review tests")
-    git(repo, "config", "user.email", "review@example.test")
-    git(repo, "config", "commit.gpgsign", "false")
+@pytest.fixture(scope="module")
+def repo_template(tmp_path_factory):
+    repo = tmp_path_factory.mktemp("review-repo")
+    git(repo, "init", "--template=")
     return repo
+
+
+@pytest.fixture
+def repository(tmp_path, repo_template):
+    return shutil.copytree(repo_template, tmp_path / "repo", symlinks=True)
 
 
 @pytest.fixture
