@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics import declaration
 from quality_metrics_support import (
-    SHIPPED_DECLARATION, make_repo, measure_report, run_measure,
+    SHIPPED_DECLARATION, make_repo, measure_report, run_measure_in_process,
 )
 
 COGNITIVE_LIMIT = 14
@@ -117,7 +117,7 @@ class TestShippedDeclaration:
         (repo / "run.sh").write_text("#!/bin/bash\nrun() {\n  echo 1\n}\n")
         declaration_path = write_declaration(tmp_path, "cognitive_complexity")
 
-        result = run_measure(repo, declaration_path, "--per-unit")
+        result = run_measure_in_process(repo, declaration_path, "--per-unit")
 
         assert result.returncode == 2
         assert "cannot measure cognitive_complexity" in result.stderr

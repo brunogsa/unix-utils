@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from quality_metrics_support import (
     load_script,
     make_repo,
-    run_measure,
+    run_measure_in_process,
 )
 
 declaring = importlib.import_module("quality_metrics.declaration")
@@ -103,7 +103,7 @@ class TestPerUnitDeclaration:
         declaration_path = tmp_path / "quality-metrics.yaml"
         declaration_path.write_text(DECLARATION.format(per_unit=metric))
 
-        result = run_measure(repo, declaration_path, "--files", "src/pricing.py")
+        result = run_measure_in_process(repo, declaration_path, "--files", "src/pricing.py")
 
         assert result.returncode == EXIT_UNMEASURED
         assert metric in result.stderr

@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_support import (
     SCRIPTS_DIR, SHIPPED_DECLARATION, commit_all, head_of,
-    make_repo, run_measure,
+    make_repo, run_measure_in_process,
 )
 
 sys.path.insert(0, str(SCRIPTS_DIR))
@@ -35,7 +35,7 @@ def run_diff_with_metrics(tmp_path, metrics):
     commit_all(repo, "add a function")
     declaration_path = tmp_path / "quality-metrics.yaml"
     declaration_path.write_text(DECLARATION.format(metrics=metrics))
-    return run_measure(repo, declaration_path, "--diff", f"{base}...HEAD")
+    return run_measure_in_process(repo, declaration_path, "--diff", f"{base}...HEAD")
 
 
 class TestDeclaredMetricsWithoutAModule:

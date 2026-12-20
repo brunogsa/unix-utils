@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from quality_metrics_support import SCRIPTS_DIR, make_repo, run_measure
+from quality_metrics_support import SCRIPTS_DIR, make_repo, run_measure_in_process
 
 sys.path.insert(0, str(SCRIPTS_DIR))
 
@@ -116,7 +116,7 @@ def make_fixture_repo(tmp_path, extra_files=None):
 def measure_repo(tmp_path, repo):
     declaration_path = tmp_path / "quality-metrics.yaml"
     declaration_path.write_text(RUN_DECLARATION_TEXT)
-    return run_measure(repo, declaration_path, "--batch-end")
+    return run_measure_in_process(repo, declaration_path, "--batch-end")
 
 
 def records_for(result, metric):
