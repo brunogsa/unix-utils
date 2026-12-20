@@ -309,8 +309,7 @@ The 39 criteria are copied from the spec and cover rollout, agreement validation
 
 - Test results showing one SALES agreement has the Venda's id, header and merged grades.
 
-  - **Planned Evidence Score** - 4/7. Run `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`,
-    `core/test/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.spec.ts` and check the result.
+  - **Planned Evidence Score** - 4/7. Run `validate-contract-set.spec.ts` and `index-contract-set-by-sku.spec.ts` in `core/test/modules/sales-agreements/shared/merge-contracts/`.
 
   - **Required Score for category 'Backend & integrations'** - 6/7.
 
@@ -345,8 +344,7 @@ The 39 criteria are copied from the spec and cover rollout, agreement validation
 
 - Test results showing Venda and Remessa yield one SALES agreement without errors when Bonificado is absent.
 
-  - **Planned Evidence Score** - 4/7. Run `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`,
-    `core/test/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.spec.ts` and check the result.
+  - **Planned Evidence Score** - 4/7. Run `validate-contract-set.spec.ts` and `index-contract-set-by-sku.spec.ts` in `core/test/modules/sales-agreements/shared/merge-contracts/`.
 
   - **Required Score for category 'Backend & integrations'** - 6/7.
 
@@ -379,8 +377,7 @@ The 39 criteria are copied from the spec and cover rollout, agreement validation
 
 - Test results showing direct BONUS and SHIPMENT requests are rejected as data-quality errors.
 
-  - **Planned Evidence Score** - 4/7. Run `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`,
-    `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` and check the result.
+  - **Planned Evidence Score** - 4/7. Run `validate-contract-set.spec.ts` and `derive-contracted-segments-and-grades.spec.ts` in `core/test/modules/sales-agreements/shared/merge-contracts/`.
 
   - **Required Score for category 'Backend & integrations'** - 6/7.
 
@@ -537,8 +534,7 @@ The 39 criteria are copied from the spec and cover rollout, agreement validation
 
 - Test results showing a repeated student SKU has sold 79, bonified 10, the sold price and isBonification=false.
 
-  - **Planned Evidence Score** - 4/7. Run `core/test/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.spec.ts`,
-    `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts` and check the result.
+  - **Planned Evidence Score** - 4/7. Run `index-contract-set-by-sku.spec.ts` and `merge-b2c-contracts.spec.ts` in `core/test/modules/sales-agreements/shared/merge-contracts/`.
 
   - **Required Score for category 'Backend & integrations'** - 6/7.
 
@@ -575,8 +571,7 @@ The 39 criteria are copied from the spec and cover rollout, agreement validation
 
 - Test results showing all-bonified SKUs retain source prices and isBonification=true under either flag state.
 
-  - **Planned Evidence Score** - 4/7. Run `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts`,
-    `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts` and check the result.
+  - **Planned Evidence Score** - 4/7. Run `validate-sku-lines.spec.ts` and `merge-b2c-contracts.spec.ts` in `core/test/modules/sales-agreements/shared/merge-contracts/`.
 
   - **Required Score for category 'Backend & integrations'** - 6/7.
 
@@ -607,8 +602,7 @@ The 39 criteria are copied from the spec and cover rollout, agreement validation
 
 - Test results showing a Remessa-only student SKU is omitted without rejecting the agreement.
 
-  - **Planned Evidence Score** - 4/7. Run `core/test/modules/sales-agreements/shared/merge-contracts/index-contract-set-by-sku.spec.ts`,
-    `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts` and check the result.
+  - **Planned Evidence Score** - 4/7. Run `index-contract-set-by-sku.spec.ts` and `merge-b2c-contracts.spec.ts` in `core/test/modules/sales-agreements/shared/merge-contracts/`.
 
   - **Required Score for category 'Backend & integrations'** - 6/7.
 
@@ -640,8 +634,7 @@ The 39 criteria are copied from the spec and cover rollout, agreement validation
 
 - Test results showing bonified Remessa staff SKUs retain targetUser and are counted in grade bonused[].
 
-  - **Planned Evidence Score** - 4/7. Run `core/test/modules/sales-agreements/shared/merge-contracts/merge-b2c-contracts.spec.ts`,
-    `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` and check the result.
+  - **Planned Evidence Score** - 4/7. Run `merge-b2c-contracts.spec.ts` and `derive-contracted-segments-and-grades.spec.ts` in `core/test/modules/sales-agreements/shared/merge-contracts/`.
 
   - **Required Score for category 'Backend & integrations'** - 6/7.
 
@@ -674,8 +667,7 @@ The 39 criteria are copied from the spec and cover rollout, agreement validation
 
 - Test results showing repeated SKU quantities total sold 8 and bonified 2 separately.
 
-  - **Planned Evidence Score** - 4/7. Run `core/test/modules/sales-agreements/shared/merge-contracts/merge-repeated-sku-lines.spec.ts`,
-    `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` and check the result.
+  - **Planned Evidence Score** - 4/7. Run `merge-repeated-sku-lines.spec.ts` and `derive-contracted-segments-and-grades.spec.ts` in `core/test/modules/sales-agreements/shared/merge-contracts/`.
 
   - **Required Score for category 'Backend & integrations'** - 6/7.
 
@@ -772,8 +764,7 @@ The 39 criteria are copied from the spec and cover rollout, agreement validation
 
 - Test results showing misplaced bonified student SKUs return AGREEMENT_B2C_STUDENT_BONUSED_SKU_MISPLACED with the SKU and rule.
 
-  - **Planned Evidence Score** - 4/7. Run `core/test/modules/sales-agreements/shared/merge-contracts/classify-supplementary.spec.ts`,
-    `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts` and check the result.
+  - **Planned Evidence Score** - 4/7. Run `classify-supplementary.spec.ts` and `validate-sku-lines.spec.ts` in `core/test/modules/sales-agreements/shared/merge-contracts/`.
 
   - **Required Score for category 'Backend & integrations'** - 6/7.
 
@@ -836,8 +827,7 @@ The 39 criteria are copied from the spec and cover rollout, agreement validation
 
 - Test results showing blank or unrecognized targetUser rejects all four agreement cases with the SKU.
 
-  - **Planned Evidence Score** - 4/7. Run `core/test/modules/sales-agreements/shared/merge-contracts/validate-mandatory-fields.spec.ts`,
-    `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` and check the result.
+  - **Planned Evidence Score** - 4/7. Run `validate-mandatory-fields.spec.ts` and `derive-contracted-segments-and-grades.spec.ts` in `core/test/modules/sales-agreements/shared/merge-contracts/`.
 
   - **Required Score for category 'Backend & integrations'** - 6/7.
 
@@ -910,8 +900,7 @@ The 39 criteria are copied from the spec and cover rollout, agreement validation
 
 - Test results showing isSupplementary matches Protheus or defaults to false outside the flag-off B2C exception.
 
-  - **Planned Evidence Score** - 4/7. Run `core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts`,
-    `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` and check the result.
+  - **Planned Evidence Score** - 4/7. Run `translate-b2b-contract.spec.ts` and `derive-contracted-segments-and-grades.spec.ts` in `core/test/modules/sales-agreements/shared/merge-contracts/`.
 
   - **Required Score for category 'Backend & integrations'** - 6/7.
 
@@ -973,8 +962,7 @@ The 39 criteria are copied from the spec and cover rollout, agreement validation
 
 - Test results showing a staff-only grade has estimatedStudentCount 0 and passes OpenAPI validation.
 
-  - **Planned Evidence Score** - 4/7. Run `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts`,
-    `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` and check the result.
+  - **Planned Evidence Score** - 4/7. Run `merge-contracts/derive-contracted-segments-and-grades.spec.ts` and `controller.e2e.spec.ts` in `core/test/modules/sales-agreements/shared/`.
 
   - **Required Score for category 'Backend & integrations'** - 6/7.
 
@@ -1009,8 +997,7 @@ The 39 criteria are copied from the spec and cover rollout, agreement validation
 
 - Test results showing each B2B Venda yields its own SALES agreement and legacy id.
 
-  - **Planned Evidence Score** - 4/7. Run `core/test/modules/sales-agreements/shared/merge-contracts/validate-contract-set.spec.ts`,
-    `core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts` and check the result.
+  - **Planned Evidence Score** - 4/7. Run `validate-contract-set.spec.ts` and `translate-b2b-contract.spec.ts` in `core/test/modules/sales-agreements/shared/merge-contracts/`.
 
   - **Required Score for category 'Backend & integrations'** - 6/7.
 
@@ -1042,8 +1029,7 @@ The 39 criteria are copied from the spec and cover rollout, agreement validation
 
 - Test results showing sold B2B staff SKUs are accepted with a warning naming the SKU.
 
-  - **Planned Evidence Score** - 4/7. Run `core/test/modules/sales-agreements/shared/merge-contracts/translate-b2b-contract.spec.ts`,
-    `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` and check the result.
+  - **Planned Evidence Score** - 4/7. Run `translate-b2b-contract.spec.ts` and `derive-contracted-segments-and-grades.spec.ts` in `core/test/modules/sales-agreements/shared/merge-contracts/`.
 
   - **Required Score for category 'Backend & integrations'** - 6/7.
 
@@ -1140,8 +1126,7 @@ The 39 criteria are copied from the spec and cover rollout, agreement validation
 
 - Test results showing both rejected-agreement SKU endpoints return 422 listing both violations.
 
-  - **Planned Evidence Score** - 4/7. Run `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts`,
-    `core/test/modules/sales-agreements/shared/controller.e2e.spec.ts` and check the result.
+  - **Planned Evidence Score** - 4/7. Run `merge-contracts/derive-contracted-segments-and-grades.spec.ts` and `controller.e2e.spec.ts` in `core/test/modules/sales-agreements/shared/`.
 
   - **Required Score for category 'Backend & integrations'** - 6/7.
 
@@ -1223,8 +1208,7 @@ The 39 criteria are copied from the spec and cover rollout, agreement validation
 
 - Test results showing missing mandatory fields trigger AGREEMENT_PROTHEUS_MANDATORY_FIELD_MISSING before later rules, naming the contract and field.
 
-  - **Planned Evidence Score** - 4/7. Run `core/test/modules/sales-agreements/shared/merge-contracts/validate-mandatory-fields.spec.ts`,
-    `core/test/modules/sales-agreements/shared/merge-contracts/derive-contracted-segments-and-grades.spec.ts` and check the result.
+  - **Planned Evidence Score** - 4/7. Run `validate-mandatory-fields.spec.ts` and `derive-contracted-segments-and-grades.spec.ts` in `core/test/modules/sales-agreements/shared/merge-contracts/`.
 
   - **Required Score for category 'Backend & integrations'** - 6/7.
 
@@ -1468,8 +1452,7 @@ The 39 criteria are copied from the spec and cover rollout, agreement validation
 
 - Test results showing flag-off supplementary values are true for A, false for B and true for C without placement rejection.
 
-  - **Planned Evidence Score** - 4/7. Run `core/test/modules/sales-agreements/shared/merge-contracts/classify-supplementary.spec.ts`,
-    `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts` and check the result.
+  - **Planned Evidence Score** - 4/7. Run `classify-supplementary.spec.ts` and `validate-sku-lines.spec.ts` in `core/test/modules/sales-agreements/shared/merge-contracts/`.
 
   - **Required Score for category 'Backend & integrations'** - 6/7.
 
@@ -1503,8 +1486,7 @@ The 39 criteria are copied from the spec and cover rollout, agreement validation
 
 - Test results showing a SKU bonified in both contracts returns AGREEMENT_SKU_LINES_CONFLICT naming the SKU and both contracts.
 
-  - **Planned Evidence Score** - 4/7. Run `core/test/modules/sales-agreements/shared/merge-contracts/classify-supplementary.spec.ts`,
-    `core/test/modules/sales-agreements/shared/merge-contracts/validate-sku-lines.spec.ts` and check the result.
+  - **Planned Evidence Score** - 4/7. Run `classify-supplementary.spec.ts` and `validate-sku-lines.spec.ts` in `core/test/modules/sales-agreements/shared/merge-contracts/`.
 
   - **Required Score for category 'Backend & integrations'** - 6/7.
 
