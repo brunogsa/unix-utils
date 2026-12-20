@@ -30,7 +30,7 @@ run_split = support.run_split
 
 
 @pytest.fixture(scope="module")
-def seed_with_behavior(tmp_path_factory):
+def seed_with_behavior(tmp_path_factory, build_feature_repo):
     with pytest.MonkeyPatch.context() as monkeypatch:
         for name, value in support.GIT_ENV.items():
             monkeypatch.setenv(name, value)
@@ -48,7 +48,7 @@ def repo_with_behavior(tmp_path, seed_with_behavior):
 
 
 def test_should_print_the_json_report_and_exit_0_when_run_as_a_command(
-    tmp_path,
+    tmp_path, build_feature_repo,
 ):
     repo, base = build_feature_repo(tmp_path, [
         ("refactor: split parser", {"parser.py": 51}, "metrics"),
@@ -102,7 +102,7 @@ def test_should_rebase_the_behavior_commits_onto_the_pr_branch_name_plus_b_leavi
 
 
 def test_should_continue_the_letters_with_c_and_d_when_the_b_branch_is_split_again(
-    tmp_path, run_split,
+    tmp_path, run_split, build_feature_repo,
 ):
     repo, base = build_feature_repo(tmp_path, [
         ("refactor: split parser", {"parser.py": 65}, "metrics"),
@@ -130,7 +130,7 @@ def test_should_continue_the_letters_with_c_and_d_when_the_b_branch_is_split_aga
 
 
 def test_should_sum_three_40_line_forced_refactors_to_120_lines_and_move_them(
-    tmp_path, run_split,
+    tmp_path, run_split, build_feature_repo,
 ):
     repo, base = build_feature_repo(tmp_path, [
         ("refactor: split parser", {"parser.py": 40}, "metrics"),
@@ -148,7 +148,7 @@ def test_should_sum_three_40_line_forced_refactors_to_120_lines_and_move_them(
 
 
 def test_should_move_3_files_of_30_changed_lines_because_only_the_file_limit_is_exceeded(
-    tmp_path, run_split,
+    tmp_path, run_split, build_feature_repo,
 ):
     repo, base = build_feature_repo(tmp_path, [
         (
@@ -166,7 +166,7 @@ def test_should_move_3_files_of_30_changed_lines_because_only_the_file_limit_is_
 
 
 def test_should_move_1_file_of_65_changed_lines_because_only_the_line_limit_is_exceeded(
-    tmp_path, run_split,
+    tmp_path, run_split, build_feature_repo,
 ):
     repo, base = build_feature_repo(tmp_path, [
         ("refactor: rewrite parser", {"parser.py": 65}, "metrics"),
@@ -180,7 +180,7 @@ def test_should_move_1_file_of_65_changed_lines_because_only_the_line_limit_is_e
 
 
 def test_should_keep_exactly_2_files_and_64_changed_lines_in_the_feature_pr(
-    tmp_path, run_split,
+    tmp_path, run_split, build_feature_repo,
 ):
     repo, base = build_feature_repo(tmp_path, [
         (
@@ -202,7 +202,7 @@ def test_should_keep_exactly_2_files_and_64_changed_lines_in_the_feature_pr(
 
 
 def test_should_sum_only_gate_metrics_refactor_commits_leaving_gate_forced_test_commits_out(
-    tmp_path, run_split,
+    tmp_path, run_split, build_feature_repo,
 ):
     repo, base = build_feature_repo(tmp_path, [
         ("refactor: split parser", {"parser.py": 30}, "metrics"),

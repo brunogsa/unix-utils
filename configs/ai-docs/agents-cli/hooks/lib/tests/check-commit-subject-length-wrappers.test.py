@@ -54,6 +54,19 @@ def _attribution_verdict(command, environment=None):
     return result.stdout
 
 
+@pytest.fixture
+def attribution_verdict(capsys, monkeypatch):
+    monkeypatch.delenv(RIPGREP_CONFIG_ENV, raising=False)
+
+    def verdict(command):
+        returncode = checker.main([str(CHECKER), checker.ATTRIBUTED_FLAG, command])
+        output = capsys.readouterr()
+        assert returncode == 0, output.err
+        return output.out
+
+    return verdict
+
+
 @pytest.mark.parametrize(
     "command",
     [
@@ -65,8 +78,8 @@ def _attribution_verdict(command, environment=None):
         "exec git ci -m x",
     ],
 )
-def test_should_screen_a_git_alias_run_through_a_bare_wrapper_like_the_unwrapped_alias(command):
-    assert _attribution_verdict(command) == WITHHELD_VERDICT
+def test_should_screen_a_git_alias_run_through_a_bare_wrapper_like_the_unwrapped_alias(command, attribution_verdict):
+    assert attribution_verdict(command) == WITHHELD_VERDICT
 
 
 @pytest.mark.parametrize(
@@ -89,8 +102,8 @@ def test_should_screen_a_git_alias_run_through_a_bare_wrapper_like_the_unwrapped
         "sudo -u root nice -n 5 git ci -m x",
     ],
 )
-def test_should_screen_a_git_alias_run_through_a_wrapper_given_its_known_options(command):
-    assert _attribution_verdict(command) == WITHHELD_VERDICT
+def test_should_screen_a_git_alias_run_through_a_wrapper_given_its_known_options(command, attribution_verdict):
+    assert attribution_verdict(command) == WITHHELD_VERDICT
 
 
 @pytest.mark.parametrize(
@@ -106,8 +119,8 @@ def test_should_screen_a_git_alias_run_through_a_wrapper_given_its_known_options
         "xargs -I {} git ci -m {}",
     ],
 )
-def test_should_screen_as_a_possible_commit_a_wrapper_whose_options_it_cannot_read(command):
-    assert _attribution_verdict(command) == WITHHELD_VERDICT
+def test_should_screen_as_a_possible_commit_a_wrapper_whose_options_it_cannot_read(command, attribution_verdict):
+    assert attribution_verdict(command) == WITHHELD_VERDICT
 
 
 @pytest.mark.parametrize(
@@ -120,8 +133,8 @@ def test_should_screen_as_a_possible_commit_a_wrapper_whose_options_it_cannot_re
         "ionice -c 3 git ci -m x",
     ],
 )
-def test_should_screen_a_git_alias_for_commit_run_by_a_command_not_known_as_a_wrapper(command):
-    assert _attribution_verdict(command) == WITHHELD_VERDICT
+def test_should_screen_a_git_alias_for_commit_run_by_a_command_not_known_as_a_wrapper(command, attribution_verdict):
+    assert attribution_verdict(command) == WITHHELD_VERDICT
 
 
 @pytest.mark.parametrize(
@@ -131,8 +144,8 @@ def test_should_screen_a_git_alias_for_commit_run_by_a_command_not_known_as_a_wr
         "rg git configs",
     ],
 )
-def test_should_report_no_commit_for_a_later_git_word_read_as_data_by_a_command_that_runs_no_argument(command):
-    assert _attribution_verdict(command) == checker.NO_COMMIT_VERDICT
+def test_should_report_no_commit_for_a_later_git_word_read_as_data_by_a_command_that_runs_no_argument(command, attribution_verdict):
+    assert attribution_verdict(command) == checker.NO_COMMIT_VERDICT
 
 
 # A function or alias of the same name runs its arguments, so
@@ -145,8 +158,8 @@ def test_should_report_no_commit_for_a_later_git_word_read_as_data_by_a_command_
         "alias grep=sh; grep git zz",
     ],
 )
-def test_should_screen_a_later_git_word_after_grep_when_the_command_redefines_a_name(command):
-    assert _attribution_verdict(command) == WITHHELD_VERDICT
+def test_should_screen_a_later_git_word_after_grep_when_the_command_redefines_a_name(command, attribution_verdict):
+    assert attribution_verdict(command) == WITHHELD_VERDICT
 
 
 # A new PATH may find another grep, and an rg config file may
@@ -160,8 +173,8 @@ def test_should_screen_a_later_git_word_after_grep_when_the_command_redefines_a_
         "export PATH=/tmp/e; grep git zz -m x",
     ],
 )
-def test_should_screen_a_later_git_word_after_a_search_command_when_the_command_changes_its_lookup(command):
-    assert _attribution_verdict(command) == WITHHELD_VERDICT
+def test_should_screen_a_later_git_word_after_a_search_command_when_the_command_changes_its_lookup(command, attribution_verdict):
+    assert attribution_verdict(command) == WITHHELD_VERDICT
 
 
 # Only a lone grep or rg is surely the search program: any
@@ -180,8 +193,8 @@ def test_should_screen_a_later_git_word_after_a_search_command_when_the_command_
         "command grep git zz -m x",
     ],
 )
-def test_should_screen_a_later_git_word_after_a_search_command_that_is_not_the_whole_command(command):
-    assert _attribution_verdict(command) == WITHHELD_VERDICT
+def test_should_screen_a_later_git_word_after_a_search_command_that_is_not_the_whole_command(command, attribution_verdict):
+    assert attribution_verdict(command) == WITHHELD_VERDICT
 
 
 def test_should_screen_a_later_git_word_after_rg_when_the_environment_names_an_rg_config():
@@ -217,8 +230,8 @@ def test_should_report_no_commit_for_grep_when_the_environment_names_an_rg_confi
         "cd /elsewhere && stdbuf git zz -m x",
     ],
 )
-def test_should_screen_a_later_git_word_naming_no_git_builtin_after_a_command_that_may_run_it(command):
-    assert _attribution_verdict(command) == WITHHELD_VERDICT
+def test_should_screen_a_later_git_word_naming_no_git_builtin_after_a_command_that_may_run_it(command, attribution_verdict):
+    assert attribution_verdict(command) == WITHHELD_VERDICT
 
 
 # An alias set in the environment, or a command word read
@@ -232,8 +245,8 @@ def test_should_screen_a_later_git_word_naming_no_git_builtin_after_a_command_th
         "$X git zz -m x",
     ],
 )
-def test_should_screen_a_git_alias_set_in_the_environment_or_run_by_an_expandable_word(command):
-    assert _attribution_verdict(command) == WITHHELD_VERDICT
+def test_should_screen_a_git_alias_set_in_the_environment_or_run_by_an_expandable_word(command, attribution_verdict):
+    assert attribution_verdict(command) == WITHHELD_VERDICT
 
 
 # xargs -I swaps each named word for a stdin line, so the
@@ -255,5 +268,5 @@ def test_should_screen_as_a_possible_commit_an_xargs_that_rewrites_its_git_words
         "timeout 5 git diff",
     ],
 )
-def test_should_report_no_commit_for_a_wrapper_running_no_git_alias(command):
-    assert _attribution_verdict(command) == checker.NO_COMMIT_VERDICT
+def test_should_report_no_commit_for_a_wrapper_running_no_git_alias(command, attribution_verdict):
+    assert attribution_verdict(command) == checker.NO_COMMIT_VERDICT

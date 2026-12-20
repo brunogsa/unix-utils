@@ -7,6 +7,7 @@ imports it and never collects it.
 
 import importlib.machinery
 import json
+import shutil
 import subprocess
 import types
 from pathlib import Path
@@ -59,22 +60,13 @@ def commit_files(repo, subject, line_counts, gate=None):
     for name, count in line_counts.items():
         body = "".join(f"{name} line {n}\n" for n in range(count))
         (repo / name).write_text(body)
-        git(repo, "add", name)
+    if line_counts:
+        git(repo, "add", "--", *line_counts)
     message = subject if gate is None else f"{subject}\n\nGate: {gate}"
     git(repo, "-c", "maintenance.auto=false", "commit", "-m", message)
 
 
-def build_feature_repo(tmp_path, commits, base_files=None):
-    """A repo with a base commit, then `commits` on the feature
-    branch.
-
-    Each commit is (subject, {file name: line count}, gate
-    trailer or None).
-    `base_files` ({file name: line count}) joins README.md in
-    the base.
-    Returns the repo path and the base commit's SHA.
-    """
-    repo = tmp_path / "repo"
+def build_base_repo(repo, base_files):
     repo.mkdir()
     git(repo, "init", "--template=", "-b", "master")
     for name in base_files or {}:
@@ -82,9 +74,29 @@ def build_feature_repo(tmp_path, commits, base_files=None):
     commit_files(repo, "chore: base", {"README.md": 1, **(base_files or {})})
     base = git(repo, "rev-parse", "HEAD")
     git(repo, "checkout", "-b", FEATURE_BRANCH)
-    for subject, line_counts, gate in commits:
-        commit_files(repo, subject, line_counts, gate)
-    return repo, base
+    return base
+
+
+@pytest.fixture(scope="session")
+def build_feature_repo(tmp_path_factory):
+    seed = tmp_path_factory.mktemp("forced-refactors-base") / "repo"
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        for name, value in GIT_ENV.items():
+            monkeypatch.setenv(name, value)
+        seed_base = build_base_repo(seed, None)
+
+    def build(tmp_path, commits, base_files=None):
+        repo = tmp_path / "repo"
+        if base_files:
+            base = build_base_repo(repo, base_files)
+        else:
+            shutil.copytree(seed, repo)
+            base = seed_base
+        for subject, line_counts, gate in commits:
+            commit_files(repo, subject, line_counts, gate)
+        return repo, base
+
+    return build
 
 
 def get_split_arguments(

@@ -45,7 +45,7 @@ def get_pr_entry(plan_text, label):
 
 
 def test_should_append_the_refactor_prs_entry_and_make_the_feature_pr_depend_on_it(
-    tmp_path, run_split,
+    tmp_path, run_split, build_feature_repo,
 ):
     repo, base = build_feature_repo(tmp_path, [
         ("refactor: split parser", {"parser.py": 51}, "metrics"),
@@ -79,7 +79,7 @@ def test_should_append_the_refactor_prs_entry_and_make_the_feature_pr_depend_on_
     ids=["issue-field-plan", "legacy-linear-field-plan"],
 )
 def test_should_give_the_refactor_pr_an_empty_tracker_neutral_issue_field_for_the_export_to_fill(
-    tmp_path, run_split, plan_fixture,
+    tmp_path, run_split, plan_fixture, build_feature_repo,
 ):
     repo, base = build_feature_repo(tmp_path, [
         ("refactor: split parser", {"parser.py": 51}, "metrics"),
@@ -97,7 +97,7 @@ def test_should_give_the_refactor_pr_an_empty_tracker_neutral_issue_field_for_th
 
 
 def test_should_point_the_feature_prs_plan_entry_at_the_b_branch_that_now_holds_its_behavior(
-    tmp_path, run_split,
+    tmp_path, run_split, build_feature_repo,
 ):
     repo, base = build_feature_repo(tmp_path, [
         ("refactor: rewrite parser", {"parser.py": 65}, "metrics"),
@@ -112,7 +112,7 @@ def test_should_point_the_feature_prs_plan_entry_at_the_b_branch_that_now_holds_
 
 
 def test_should_exit_2_and_leave_the_repo_untouched_when_the_plan_has_no_pr_breakdown(
-    tmp_path,
+    tmp_path, build_feature_repo,
 ):
     repo, base = build_feature_repo(tmp_path, [
         ("refactor: rewrite parser", {"parser.py": 101}, "metrics"),

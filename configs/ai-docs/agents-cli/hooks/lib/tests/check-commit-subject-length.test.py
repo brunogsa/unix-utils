@@ -324,6 +324,20 @@ def _run_checker(command, checker_path=CHECKER, cwd=None):
     )
 
 
+@pytest.fixture
+def run_checker(capsys, monkeypatch):
+    def run(command, cwd=None):
+        monkeypatch.delenv(COMMIT_CWD_ENV, raising=False)
+        if cwd is not None:
+            monkeypatch.setenv(COMMIT_CWD_ENV, str(cwd))
+        argv = [str(CHECKER), command]
+        returncode = checker.main(argv)
+        output = capsys.readouterr()
+        return subprocess.CompletedProcess(argv, returncode, output.out, output.err)
+
+    return run
+
+
 def test_subject_constants_sit_on_either_side_of_the_cap():
     assert len(SUBJECT_AT_CAP) == 64
     assert len(SUBJECT_OVER_CAP) == 65
@@ -382,10 +396,10 @@ class TestCheckedForms:
         [(command, subjects) for _name, command, subjects, _oracle in CHECKED_FORMS],
         ids=[name for name, _command, _subjects, _oracle in CHECKED_FORMS],
     )
-    def test_should_deny_from_the_cli_exactly_when_a_subject_runs_past_the_cap(self, command, expected_subjects):
+    def test_should_deny_from_the_cli_exactly_when_a_subject_runs_past_the_cap(self, command, expected_subjects, run_checker):
         over_cap = [subject for subject in expected_subjects if len(subject) > 64]
 
-        result = _run_checker(command)
+        result = run_checker(command)
 
         assert result.returncode == 0
         assert (result.stdout != "") == bool(over_cap)
@@ -399,8 +413,8 @@ class TestFailOpen:
         [command for _name, command in FAIL_OPEN_FORMS],
         ids=[name for name, _command in FAIL_OPEN_FORMS],
     )
-    def test_should_allow_with_no_output_when_it_cannot_be_sure(self, command):
-        result = _run_checker(command)
+    def test_should_allow_with_no_output_when_it_cannot_be_sure(self, command, run_checker):
+        result = run_checker(command)
 
         assert (result.returncode, result.stdout) == (0, "")
 
@@ -453,10 +467,10 @@ class TestMessageFile:
             "a quoted path after an add",
         ],
     )
-    def test_should_deny_a_message_file_whose_subject_runs_past_the_cap(self, tmp_path, template):
+    def test_should_deny_a_message_file_whose_subject_runs_past_the_cap(self, tmp_path, template, run_checker):
         path = _write_message_file(tmp_path, SUBJECT_OVER_CAP)
 
-        result = _run_checker(template.format(path=path))
+        result = run_checker(template.format(path=path))
 
         _assert_denied(result, SUBJECT_OVER_CAP)
 
@@ -547,10 +561,10 @@ class TestMessageFileInAssignedVariable:
             "the staged-check chain with a trailer",
         ],
     )
-    def test_should_deny_when_the_path_comes_from_a_literal_assignment(self, tmp_path, template):
+    def test_should_deny_when_the_path_comes_from_a_literal_assignment(self, tmp_path, template, run_checker):
         _write_message_file(tmp_path, SUBJECT_OVER_CAP)
 
-        result = _run_checker(template.format(dir=tmp_path))
+        result = run_checker(template.format(dir=tmp_path))
 
         _assert_denied(result, SUBJECT_OVER_CAP)
 
@@ -600,10 +614,10 @@ class TestMessageFileInAssignedVariable:
             "an assignment prefixing the commit itself",
         ],
     )
-    def test_should_allow_when_the_path_cannot_be_resolved_for_sure(self, tmp_path, template):
+    def test_should_allow_when_the_path_cannot_be_resolved_for_sure(self, tmp_path, template, run_checker):
         _write_message_file(tmp_path, SUBJECT_OVER_CAP)
 
-        result = _run_checker(template.format(dir=tmp_path), cwd=tmp_path)
+        result = run_checker(template.format(dir=tmp_path), cwd=tmp_path)
 
         assert (result.returncode, result.stdout) == (0, "")
 
@@ -677,10 +691,11 @@ class TestAttributionAcrossSeveralCommits:
             pytest.param(f'git --config-env=alias.ci=GIT_ALIAS ci -m "{SHORT_SUBJECT}"', id="alias-from-config-env"),
         ],
     )
-    def test_should_withhold_the_verdict_when_any_commit_cannot_be_read(self, unreadable_commit):
-        result = _run_attribution_check(f"{unreadable_commit} && {ATTRIBUTED_COMMIT}")
+    def test_should_withhold_the_verdict_when_any_commit_cannot_be_read(self, unreadable_commit, capsys):
+        returncode = checker.main([str(CHECKER), checker.ATTRIBUTED_FLAG, f"{unreadable_commit} && {ATTRIBUTED_COMMIT}"])
+        output = capsys.readouterr()
 
-        assert (result.returncode, result.stdout) == (0, "")
+        assert (returncode, output.out) == (0, "")
 
     def test_should_still_attribute_when_only_a_non_commit_stage_expands(self):
         result = _run_attribution_check(f'echo "$HOME" && {ATTRIBUTED_COMMIT}')

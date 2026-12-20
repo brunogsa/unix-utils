@@ -40,7 +40,7 @@ def run_split_expecting_conflict(run_split, tmp_path, repo, base):
     return report, plan, finding
 
 
-def build_cherry_pick_conflict_repo(tmp_path):
+def build_cherry_pick_conflict_repo(tmp_path, build_feature_repo):
     # The refactor rewrites parser.py, made by a feature commit,
     # so the base has no parser.py: a modify/delete conflict.
     return build_feature_repo(tmp_path, [
@@ -49,8 +49,8 @@ def build_cherry_pick_conflict_repo(tmp_path):
     ])
 
 
-def split_cherry_pick_conflict(run_split, tmp_path):
-    repo, base = build_cherry_pick_conflict_repo(tmp_path)
+def split_cherry_pick_conflict(run_split, tmp_path, build_feature_repo):
+    repo, base = build_cherry_pick_conflict_repo(tmp_path, build_feature_repo)
     original_head = git(repo, "rev-parse", "HEAD")
     report, plan, finding = run_split_expecting_conflict(
         run_split, tmp_path, repo, base
@@ -94,10 +94,10 @@ def assert_conflict_kept_the_commits_in_the_feature_pr(
 
 
 def test_should_keep_the_forced_refactors_in_the_feature_pr_with_a_metrics_finding_when_the_cherry_pick_conflicts(
-    tmp_path, run_split,
+    tmp_path, run_split, build_feature_repo,
 ):
     repo, original_head, report, plan, finding = (
-        split_cherry_pick_conflict(run_split, tmp_path)
+        split_cherry_pick_conflict(run_split, tmp_path, build_feature_repo)
     )
 
     assert_conflict_kept_the_commits_in_the_feature_pr(
@@ -107,9 +107,9 @@ def test_should_keep_the_forced_refactors_in_the_feature_pr_with_a_metrics_findi
 
 
 def test_should_restore_the_detached_head_at_the_starting_commit_when_the_cherry_pick_conflicts(
-    tmp_path, run_split,
+    tmp_path, run_split, build_feature_repo,
 ):
-    repo, base = build_cherry_pick_conflict_repo(tmp_path)
+    repo, base = build_cherry_pick_conflict_repo(tmp_path, build_feature_repo)
     original_head = git(repo, "rev-parse", "HEAD")
     git(repo, "checkout", "--detach", original_head)
 
@@ -124,7 +124,7 @@ def test_should_restore_the_detached_head_at_the_starting_commit_when_the_cherry
 
 
 def test_should_keep_the_forced_refactors_in_the_feature_pr_with_a_metrics_finding_when_the_rebase_conflicts(
-    tmp_path, run_split,
+    tmp_path, run_split, build_feature_repo,
 ):
     # The cherry-pick works: the refactor moves pkg/parser.py
     # to core/ and adds loader.py. The rebase then replays the
@@ -153,10 +153,10 @@ def test_should_keep_the_forced_refactors_in_the_feature_pr_with_a_metrics_findi
 
 
 def test_should_report_the_same_conflict_again_on_a_rerun_after_a_cherry_pick_conflict(
-    tmp_path, run_split,
+    tmp_path, run_split, build_feature_repo,
 ):
     repo, original_head, first_report, _, _ = (
-        split_cherry_pick_conflict(run_split, tmp_path)
+        split_cherry_pick_conflict(run_split, tmp_path, build_feature_repo)
     )
     base = git(repo, "rev-parse", "master")
 
