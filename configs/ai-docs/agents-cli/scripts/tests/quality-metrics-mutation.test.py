@@ -723,8 +723,13 @@ def stalled_discovery(discovery_workspace, tmp_path, monkeypatch):
     tree, path, _, runner, listing_stub = discovery_workspace
     pid_file = tmp_path / "discovery-child.pid"
     monkeypatch.setenv("DISCOVERY_CHILD_PID", str(pid_file))
-    stall = '#!/bin/sh\nsleep 4 &\necho $! > "$DISCOVERY_CHILD_PID"\nwait\n'
+    stall = (
+        '#!/bin/sh\n'
+        'if [ "$1" = "--warm-up" ]; then exit 0; fi\n'
+        'sleep 4 &\necho $! > "$DISCOVERY_CHILD_PID"\nwait\n'
+    )
     install_stub(tree, runner, stall + listing_stub.split("\n", 1)[1])
+    subprocess.run([tree / "node_modules/.bin" / runner, "--warm-up"], check=True)
     return tree, path, pid_file
 
 
