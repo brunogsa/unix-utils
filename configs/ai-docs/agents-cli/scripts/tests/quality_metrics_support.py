@@ -194,7 +194,7 @@ def git(repo, *args):
 def make_repo(tmp_path, files):
     repo = tmp_path / "repo"
     repo.mkdir()
-    git(repo, "init", "--quiet", "--initial-branch=main")
+    git(repo, "init", "--quiet", "--initial-branch=main", "--template=")
     for name, text in files.items():
         (repo / name).parent.mkdir(parents=True, exist_ok=True)
         (repo / name).write_text(text)

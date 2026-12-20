@@ -1,6 +1,7 @@
 import sys
 from collections import namedtuple
 from pathlib import Path
+from types import MappingProxyType
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -251,13 +252,21 @@ def test_should_ask_about_the_repo_jest_run_only_once_it_times_out_a_second_time
     }]
 
 
+@pytest.fixture(scope="module")
+def timed_out_many_specs(tmp_path_factory):
+    tmp_path = tmp_path_factory.mktemp("timed-out-many-specs")
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        (coverage_run,) = time_out_a_jest_run_of_changed_specs(tmp_path, monkeypatch, 100)
+        return tuple(attempt_timeouts_in(tmp_path)), coverage_run.sources[0]["side_pr_candidate"]
+
+
 def test_should_give_a_repo_jest_run_of_many_specs_a_budget_scaled_to_their_count_per_worker(
-    tmp_path, monkeypatch
+    timed_out_many_specs
 ):
-    time_out_a_jest_run_of_changed_specs(tmp_path, monkeypatch, 100)
+    timeouts, _ = timed_out_many_specs
 
     # 100 specs over jest's default 2 workers, at 9 s per spec.
-    assert attempt_timeouts_in(tmp_path) == [450]
+    assert timeouts == (450,)
 
 
 def test_should_keep_the_4_minute_budget_for_a_repo_jest_run_of_few_specs(tmp_path, monkeypatch):
@@ -266,10 +275,9 @@ def test_should_keep_the_4_minute_budget_for_a_repo_jest_run_of_few_specs(tmp_pa
     assert attempt_timeouts_in(tmp_path) == [240]
 
 
-def test_should_name_the_scaled_budget_when_a_repo_jest_run_of_many_specs_times_out(tmp_path, monkeypatch):
-    (coverage_run,) = time_out_a_jest_run_of_changed_specs(tmp_path, monkeypatch, 100)
-
-    assert coverage_run.sources[0]["side_pr_candidate"] == "repo jest timed out at 450s"
+def test_should_name_the_scaled_budget_when_a_repo_jest_run_of_many_specs_times_out(timed_out_many_specs):
+    _, side_pr_candidate = timed_out_many_specs
+    assert side_pr_candidate == "repo jest timed out at 450s"
 
 
 def test_should_wait_for_headroom_before_starting_the_repo_test_run(tmp_path, monkeypatch):
@@ -412,28 +420,36 @@ def test_should_name_the_first_failing_test_in_the_source_when_the_repo_jest_rep
     )
 
 
-def test_should_classify_a_repo_jest_whose_suites_never_loaded_as_a_red_build_apart_from_failed_tests(
-    tmp_path, monkeypatch
-):
-    coverage_run, records, global_calls = measure_js_with_jest_stub(
-        tmp_path, monkeypatch, JEST_UNLOADED_SUITES_STUB
-    )
+@pytest.fixture(scope="module")
+def unloaded_jest_suites(tmp_path_factory):
+    tmp_path = tmp_path_factory.mktemp("unloaded-jest-suites")
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        coverage_run, records, global_calls = measure_js_with_jest_stub(
+            tmp_path, monkeypatch, JEST_UNLOADED_SUITES_STUB
+        )
+        (source,) = coverage_run.sources
+        return (
+            source["exit_class"],
+            source["error"],
+            tuple((record["value"], record["pessimistic"]) for record in records),
+            tuple(global_calls),
+        )
 
-    (source,) = coverage_run.sources
-    assert source["exit_class"] == "unloaded_suites"
-    assert [(record["value"], record["pessimistic"]) for record in records] == [(0, True)]
-    assert global_calls == []
+
+def test_should_classify_a_repo_jest_whose_suites_never_loaded_as_a_red_build_apart_from_failed_tests(
+    unloaded_jest_suites
+):
+    exit_class, _, records, global_calls = unloaded_jest_suites
+    assert exit_class == "unloaded_suites"
+    assert records == ((0, True),)
+    assert global_calls == ()
 
 
 def test_should_name_the_first_module_jest_could_not_find_in_the_source_when_its_suites_never_loaded(
-    tmp_path, monkeypatch
+    unloaded_jest_suites
 ):
-    coverage_run, _, _ = measure_js_with_jest_stub(
-        tmp_path, monkeypatch, JEST_UNLOADED_SUITES_STUB
-    )
-
-    (source,) = coverage_run.sources
-    assert source["error"] == "Cannot find module '@shop-lib/pricing-client' from 'test/cart.spec.ts'"
+    _, error, _, _ = unloaded_jest_suites
+    assert error == "Cannot find module '@shop-lib/pricing-client' from 'test/cart.spec.ts'"
 
 
 def test_should_cut_the_error_named_in_the_source_to_300_characters_when_jest_prints_a_longer_one(
@@ -588,14 +604,20 @@ def test_should_measure_the_coverage_of_a_repo_test_that_imports_yaml(tmp_path):
     assert result.hits_by_file["settings_reader.py"][5] > 0
 
 
-def test_should_count_lines_of_a_script_run_as_a_subprocess_by_a_test_as_covered(tmp_path):
+@pytest.fixture(scope="module")
+def subprocess_coverage(tmp_path_factory):
     from quality_metrics.collection import collect_python
 
+    tmp_path = tmp_path_factory.mktemp("subprocess-coverage")
     repo = write_repo(tmp_path, SUBPROCESS_REPO_FILES)
-
+    files_before = files_under(repo)
     result = collect_python(repo)
+    return MappingProxyType(result.hits_by_file["tool.py"]), frozenset(files_under(repo) - files_before)
 
-    assert result.hits_by_file["tool.py"][1] > 0
+
+def test_should_count_lines_of_a_script_run_as_a_subprocess_by_a_test_as_covered(subprocess_coverage):
+    hits, _ = subprocess_coverage
+    assert hits[1] > 0
 
 
 def test_should_report_coverage_for_a_wrapper_and_its_replacement_process(tmp_path):
@@ -663,15 +685,9 @@ def test_should_still_measure_a_subprocess_when_the_repo_pyproject_has_no_covera
     assert result.hits_by_file["tool.py"][1] > 0
 
 
-def test_should_add_no_new_file_to_the_repo_after_a_python_coverage_run(tmp_path):
-    from quality_metrics.collection import collect_python
-
-    repo = write_repo(tmp_path, SUBPROCESS_REPO_FILES)
-    files_before = files_under(repo)
-
-    collect_python(repo)
-
-    assert files_under(repo) - files_before == set()
+def test_should_add_no_new_file_to_the_repo_after_a_python_coverage_run(subprocess_coverage):
+    _, added_files = subprocess_coverage
+    assert added_files == set()
 
 
 VANISHING_SUBPROCESS_REPO_FILES = {

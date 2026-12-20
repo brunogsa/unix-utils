@@ -12,6 +12,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from types import MappingProxyType
 
 import pytest
 
@@ -139,10 +140,6 @@ class JestCalls:
     def coverage_runs(self):
         return [call for call in self.calls if "--coverage" in call]
 
-    def e2e_coverage_run(self):
-        (e2e_run,) = [call for call in self.coverage_runs() if any(".e2e." in argument for argument in call)]
-        return e2e_run
-
 
 @pytest.fixture
 def jest_stub(tmp_path, monkeypatch):
@@ -150,32 +147,77 @@ def jest_stub(tmp_path, monkeypatch):
     `e2e_fails` makes each e2e spec fail."""
 
     def install(e2e_fails=False):
-        calls_log = tmp_path / "calls.log"
-        calls_log.touch()
-        unit_lcov, e2e_lcov = tmp_path / "unit.lcov", tmp_path / "e2e.lcov"
-        unit_lcov.write_text(UNIT_LCOV)
-        e2e_lcov.write_text(E2E_LCOV)
-        monkeypatch.setenv("CALLS_LOG", str(calls_log))
-        monkeypatch.setenv("UNIT_LCOV", str(unit_lcov))
-        monkeypatch.setenv("E2E_LCOV", str(e2e_lcov))
-        if e2e_fails:
-            monkeypatch.setenv("E2E_FAILS", "1")
-        install_stub_tool(tmp_path, monkeypatch, "jest", JEST_STUB)
-        return lambda: JestCalls(calls_log)
+        return install_fees_jest(tmp_path, monkeypatch, e2e_fails=e2e_fails)
 
     return install
 
 
+def install_fees_jest(tmp_path, monkeypatch, *, e2e_fails=False):
+    calls_log = tmp_path / "calls.log"
+    calls_log.touch()
+    unit_lcov, e2e_lcov = tmp_path / "unit.lcov", tmp_path / "e2e.lcov"
+    unit_lcov.write_text(UNIT_LCOV)
+    e2e_lcov.write_text(E2E_LCOV)
+    monkeypatch.setenv("CALLS_LOG", str(calls_log))
+    monkeypatch.setenv("UNIT_LCOV", str(unit_lcov))
+    monkeypatch.setenv("E2E_LCOV", str(e2e_lcov))
+    if e2e_fails:
+        monkeypatch.setenv("E2E_FAILS", "1")
+    install_stub_tool(tmp_path, monkeypatch, "jest", JEST_STUB)
+    return lambda: JestCalls(calls_log)
+
+
+@pytest.fixture(scope="class")
+def passing_fees_jest_run(tmp_path_factory):
+    tmp_path = tmp_path_factory.mktemp("passing-fees-jest")
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        repo = make_repo(tmp_path, fees_workspace("pkg/"))
+        calls = install_fees_jest(tmp_path, monkeypatch)
+        run = run_repo_jest(repo, changed_paths=["pkg/src/fees.js"])
+        return (
+            repo,
+            MappingProxyType(run["hits_by_file"]["pkg/src/fees.js"]),
+            tuple(tuple(call) for call in calls().coverage_runs()),
+        )
+
+
+@pytest.fixture(scope="class")
+def failing_fees_jest_run(tmp_path_factory):
+    tmp_path = tmp_path_factory.mktemp("failing-fees-jest")
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        repo = make_repo(tmp_path, fees_workspace("pkg/"))
+        install_fees_jest(tmp_path, monkeypatch, e2e_fails=True)
+        run = run_repo_jest(repo, changed_paths=["pkg/src/fees.js"])
+        return (
+            MappingProxyType(run["hits_by_file"]["pkg/src/fees.js"]),
+            run["exit_class"],
+            tuple(MappingProxyType(spec) for spec in run["failed_related_specs"]),
+        )
+
+
+@pytest.fixture(scope="class")
+def failed_e2e_coverage(tmp_path_factory):
+    tmp_path = tmp_path_factory.mktemp("failed-e2e-coverage")
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        repo = make_repo(tmp_path, fees_workspace(""))
+        install_fees_jest(tmp_path, monkeypatch, e2e_fails=True)
+        coverage_run = coverage_run_for(repo, tmp_path, changed_files={"src/fees.js": "js"})
+        target = Target(repo / "src/fees.js", "js", None, repo_path="src/fees.js")
+        records = coverage_records_of(tmp_path, target, coverage_run)
+        (ask,) = coverage_run.asks
+        return (
+            ask["tool"], ask["metric"], ask["reason"],
+            tuple(MappingProxyType(spec) for spec in ask["failed_specs"]),
+            tuple((record["value"], record.get("label")) for record in records),
+        )
+
+
 class TestE2eSpecsImportingAChangedSource:
     def test_should_count_the_lines_an_e2e_spec_importing_the_changed_source_runs_beside_the_unit_spec_lines(
-        self, tmp_path, jest_stub
+        self, passing_fees_jest_run
     ):
-        repo = make_repo(tmp_path, fees_workspace("pkg/"))
-        jest_stub()
-
-        run = run_repo_jest(repo, changed_paths=["pkg/src/fees.js"])
-
-        assert run["hits_by_file"]["pkg/src/fees.js"] == {1: 1, 2: 4, 3: 0}
+        _, hits, _ = passing_fees_jest_run
+        assert hits == {1: 1, 2: 4, 3: 0}
 
     def test_should_count_an_e2e_spec_that_is_the_only_spec_importing_the_changed_source(
         self, tmp_path, jest_stub
@@ -188,50 +230,35 @@ class TestE2eSpecsImportingAChangedSource:
         assert run["hits_by_file"]["pkg/src/fees.js"] == {1: 0, 2: 4, 3: 0}
 
     def test_should_never_run_an_e2e_or_integration_spec_that_imports_no_changed_source(
-        self, tmp_path, jest_stub
+        self, passing_fees_jest_run
     ):
-        repo = make_repo(tmp_path, fees_workspace("pkg/"))
-        calls = jest_stub()
-
-        run_repo_jest(repo, changed_paths=["pkg/src/fees.js"])
-
-        ran_paths = [argument for call in calls().coverage_runs() for argument in call]
+        repo, _, coverage_runs = passing_fees_jest_run
+        ran_paths = [argument for call in coverage_runs for argument in call]
         assert str(repo / "pkg/test/checkout.e2e.spec.js") in ran_paths
         assert str(repo / "pkg/test/cart.integration.spec.js") not in ran_paths
 
     def test_should_run_the_e2e_specs_one_at_a_time_since_they_share_one_test_database(
-        self, tmp_path, jest_stub
+        self, passing_fees_jest_run
     ):
-        repo = make_repo(tmp_path, fees_workspace("pkg/"))
-        calls = jest_stub()
-
-        run_repo_jest(repo, changed_paths=["pkg/src/fees.js"])
-
-        assert "--runInBand" in calls().e2e_coverage_run()
+        _, _, coverage_runs = passing_fees_jest_run
+        (e2e_run,) = [call for call in coverage_runs if any(".e2e." in argument for argument in call)]
+        assert "--runInBand" in e2e_run
 
 
 class TestE2eSpecsThatFailOrCannotRun:
     def test_should_keep_the_unit_spec_coverage_when_an_e2e_spec_importing_the_changed_source_fails(
-        self, tmp_path, jest_stub
+        self, failing_fees_jest_run
     ):
-        repo = make_repo(tmp_path, fees_workspace("pkg/"))
-        jest_stub(e2e_fails=True)
+        hits, exit_class, _ = failing_fees_jest_run
+        assert hits == UNIT_HITS
+        assert exit_class == "passed"
 
-        run = run_repo_jest(repo, changed_paths=["pkg/src/fees.js"])
-
-        assert run["hits_by_file"]["pkg/src/fees.js"] == UNIT_HITS
-        assert run["exit_class"] == "passed"
-
-    def test_should_name_the_failed_e2e_spec_and_the_line_saying_why_it_failed(self, tmp_path, jest_stub):
-        repo = make_repo(tmp_path, fees_workspace("pkg/"))
-        jest_stub(e2e_fails=True)
-
-        run = run_repo_jest(repo, changed_paths=["pkg/src/fees.js"])
-
-        assert run["failed_related_specs"] == [{
+    def test_should_name_the_failed_e2e_spec_and_the_line_saying_why_it_failed(self, failing_fees_jest_run):
+        _, _, failed_specs = failing_fees_jest_run
+        assert failed_specs == ({
             "spec": "pkg/test/checkout.e2e.spec.js",
             "reason": "PrismaClientInitializationError: Can't reach database server at localhost:5433",
-        }]
+        },)
 
     def test_should_keep_the_unit_spec_coverage_and_name_every_e2e_spec_when_the_e2e_run_times_out(
         self, tmp_path, monkeypatch, jest_stub
@@ -251,34 +278,21 @@ class TestE2eSpecsThatFailOrCannotRun:
         assert "timed out" in failed["reason"]
 
     def test_should_raise_one_tooling_ask_naming_the_failed_e2e_spec_while_jest_is_not_deferred(
-        self, tmp_path, jest_stub
+        self, failed_e2e_coverage
     ):
-        repo = make_repo(tmp_path, fees_workspace(""))
-        jest_stub(e2e_fails=True)
-        coverage_run = coverage_run_for(repo, tmp_path, changed_files={"src/fees.js": "js"})
-        target = Target(repo / "src/fees.js", "js", None, repo_path="src/fees.js")
-
-        coverage_records_of(tmp_path, target, coverage_run)
-
-        (ask,) = coverage_run.asks
-        assert (ask["tool"], ask["metric"]) == ("jest", "coverage")
-        assert ask["failed_specs"] == [{
+        tool, metric, reason, failed_specs, _ = failed_e2e_coverage
+        assert (tool, metric) == ("jest", "coverage")
+        assert failed_specs == ({
             "spec": "test/checkout.e2e.spec.js",
             "reason": "PrismaClientInitializationError: Can't reach database server at localhost:5433",
-        }]
-        assert ask["reason"].startswith("1 e2e or integration spec importing a changed file")
+        },)
+        assert reason.startswith("1 e2e or integration spec importing a changed file")
 
     def test_should_score_the_coverage_as_deferred_rather_than_the_unit_spec_figure_while_the_failed_e2e_spec_ask_is_open(
-        self, tmp_path, jest_stub
+        self, failed_e2e_coverage
     ):
-        repo = make_repo(tmp_path, fees_workspace(""))
-        jest_stub(e2e_fails=True)
-        coverage_run = coverage_run_for(repo, tmp_path, changed_files={"src/fees.js": "js"})
-        target = Target(repo / "src/fees.js", "js", None, repo_path="src/fees.js")
-
-        records = coverage_records_of(tmp_path, target, coverage_run)
-
-        assert [(record["value"], record.get("label")) for record in records] == [(0, DEFERRED_LABEL)]
+        _, _, _, _, records = failed_e2e_coverage
+        assert records == ((0, DEFERRED_LABEL),)
 
     def test_should_score_the_coverage_as_deferred_rather_than_the_unit_spec_figure_once_jest_is_deferred_in_the_batch(
         self, tmp_path, jest_stub
@@ -486,6 +500,20 @@ def timed_e2e_runs(monkeypatch, spec_that_hangs=None):
     monkeypatch.setattr("quality_metrics.sourcing.run_command", run_command)
 
 
+@pytest.fixture(scope="class")
+def timed_out_refunds_spec(tmp_path_factory):
+    tmp_path = tmp_path_factory.mktemp("timed-out-refunds-spec")
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        repo = make_repo(tmp_path, fees_workspace_with_three_e2e_specs())
+        install_fees_jest(tmp_path, monkeypatch)
+        timed_e2e_runs(monkeypatch, spec_that_hangs="refunds.e2e.spec.js")
+        run = run_repo_jest(repo, timeout_seconds=E2E_RUN_BUDGET_SECONDS, changed_paths=["pkg/src/fees.js"])
+        return (
+            tuple(MappingProxyType(spec) for spec in run["failed_related_specs"]),
+            MappingProxyType(run["hits_by_file"]["pkg/src/fees.js"]),
+        )
+
+
 class TestE2eSpecsEachUnderItsOwnTimeBudget:
     def test_should_count_every_e2e_spec_that_fits_the_budget_alone_though_together_they_exceed_it(
         self, tmp_path, monkeypatch, jest_stub
@@ -499,28 +527,18 @@ class TestE2eSpecsEachUnderItsOwnTimeBudget:
         assert run["failed_related_specs"] == []
         assert run["hits_by_file"]["pkg/src/fees.js"] == {1: 1, 2: 7, 3: 0}
 
-    def test_should_name_only_the_e2e_spec_that_ran_out_of_time(self, tmp_path, monkeypatch, jest_stub):
-        repo = make_repo(tmp_path, fees_workspace_with_three_e2e_specs())
-        jest_stub()
-        timed_e2e_runs(monkeypatch, spec_that_hangs="refunds.e2e.spec.js")
-
-        run = run_repo_jest(repo, timeout_seconds=E2E_RUN_BUDGET_SECONDS, changed_paths=["pkg/src/fees.js"])
-
-        assert run["failed_related_specs"] == [{
+    def test_should_name_only_the_e2e_spec_that_ran_out_of_time(self, timed_out_refunds_spec):
+        failed_specs, _ = timed_out_refunds_spec
+        assert failed_specs == ({
             "spec": "pkg/test/refunds.e2e.spec.js",
             "reason": f"jest timed out at {E2E_RUN_BUDGET_SECONDS}s",
-        }]
+        },)
 
     def test_should_count_no_e2e_spec_lines_when_one_e2e_spec_ran_out_of_time_while_the_others_passed(
-        self, tmp_path, monkeypatch, jest_stub
+        self, timed_out_refunds_spec
     ):
-        repo = make_repo(tmp_path, fees_workspace_with_three_e2e_specs())
-        jest_stub()
-        timed_e2e_runs(monkeypatch, spec_that_hangs="refunds.e2e.spec.js")
-
-        run = run_repo_jest(repo, timeout_seconds=E2E_RUN_BUDGET_SECONDS, changed_paths=["pkg/src/fees.js"])
-
-        assert run["hits_by_file"]["pkg/src/fees.js"] == UNIT_HITS
+        _, hits = timed_out_refunds_spec
+        assert hits == UNIT_HITS
 
 
 @pytest.fixture

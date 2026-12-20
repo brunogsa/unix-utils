@@ -9,6 +9,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from types import MappingProxyType
 
 import pytest
 
@@ -238,17 +239,33 @@ def test_full_measurement_covers_source_changes_without_scoring_link_text(
     assert exit_code == 0
 
 
-class TestDirtyCheckoutMeasuredInCleanWorktree:
-    def test_should_hand_the_global_collector_a_clean_checkout_of_the_head_commit_holding_the_installed_node_tools(
-        self, tmp_path, monkeypatch
-    ):
+@pytest.fixture(scope="class")
+def dirty_checkout_measurement(tmp_path_factory):
+    tmp_path = tmp_path_factory.mktemp("dirty-checkout-measurement")
+    with pytest.MonkeyPatch.context() as monkeypatch:
         repo, base = dirty_checkout_of_a_range(tmp_path, monkeypatch)
         seen = []
         install_inspecting_collector(monkeypatch, seen)
+        status_before = checkout_status(repo)
 
         measure_range(repo, base, tmp_path, monkeypatch)
 
         (collector_run,) = seen
+        return (
+            repo,
+            MappingProxyType(collector_run),
+            collector_run["dir"].exists(),
+            tuple(worktrees_of(repo)),
+            status_before,
+            checkout_status(repo),
+        )
+
+
+class TestDirtyCheckoutMeasuredInCleanWorktree:
+    def test_should_hand_the_global_collector_a_clean_checkout_of_the_head_commit_holding_the_installed_node_tools(
+        self, dirty_checkout_measurement
+    ):
+        repo, collector_run, _, _, _, _ = dirty_checkout_measurement
         assert collector_run["dir"] != repo
         assert collector_run["status"] == CLEAN_CHECKOUT_STATUS
         assert collector_run["holds_node_tool"] is True
@@ -280,17 +297,11 @@ class TestDirtyCheckoutMeasuredInCleanWorktree:
         assert collector_run["status"] == CLEAN_CHECKOUT_STATUS
         assert collector_run["holds_node_tool"] is False
 
-    def test_should_remove_the_clean_checkout_once_the_run_ends(self, tmp_path, monkeypatch):
-        repo, base = dirty_checkout_of_a_range(tmp_path, monkeypatch)
-        seen = []
-        install_inspecting_collector(monkeypatch, seen)
-
-        measure_range(repo, base, tmp_path, monkeypatch)
-
-        (collector_run,) = seen
+    def test_should_remove_the_clean_checkout_once_the_run_ends(self, dirty_checkout_measurement):
+        repo, collector_run, checkout_exists, worktrees, _, _ = dirty_checkout_measurement
         assert collector_run["status"] == CLEAN_CHECKOUT_STATUS
-        assert not collector_run["dir"].exists()
-        assert worktrees_of(repo) == [repo.resolve()]
+        assert not checkout_exists
+        assert worktrees == (repo.resolve(),)
 
     def test_should_remove_the_clean_checkout_when_the_run_raises(self, tmp_path, monkeypatch):
         repo, base = dirty_checkout_of_a_range(tmp_path, monkeypatch)
@@ -306,19 +317,12 @@ class TestDirtyCheckoutMeasuredInCleanWorktree:
         assert worktrees_of(repo) == [repo.resolve()]
 
     def test_should_leave_the_user_checkout_status_unchanged_by_a_run_in_a_clean_checkout(
-        self, tmp_path, monkeypatch
+        self, dirty_checkout_measurement
     ):
-        repo, base = dirty_checkout_of_a_range(tmp_path, monkeypatch)
-        seen = []
-        install_inspecting_collector(monkeypatch, seen)
-        status_before = checkout_status(repo)
-
-        measure_range(repo, base, tmp_path, monkeypatch)
-
-        (collector_run,) = seen
+        _, collector_run, _, _, status_before, status_after = dirty_checkout_measurement
         assert collector_run["status"] == CLEAN_CHECKOUT_STATUS
         assert status_before == "?? test_untracked_draft.py\n"
-        assert checkout_status(repo) == status_before
+        assert status_after == status_before
 
 
 class TestCheckoutLeftAsFound:
