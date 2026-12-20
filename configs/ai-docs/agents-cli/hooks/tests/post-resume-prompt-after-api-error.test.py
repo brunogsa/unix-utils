@@ -280,7 +280,7 @@ class TestSkippedFailures:
 
     def test_skips_an_unrecognized_error_and_keeps_the_pending_reservation(self, hook):
         session_id = "4b1f2c6e-unknown"
-        hook.run(server_error_payload(session_id))
+        hook.run_in_process(server_error_payload(session_id))
         previous_state = hook.retry_state(session_id)
 
         hook.run_in_process(json.dumps({"session_id": session_id, "error_details": {"error": "some_new_error_class"}}))
@@ -312,15 +312,15 @@ class TestResumeBudget:
     def test_keeps_an_aged_exhausted_budget_capped_until_a_clean_stop(self, hook):
         session_id = "4b1f2c6e-aged"
         for _ in range(3):
-            hook.run(server_error_payload(session_id))
+            hook.run_in_process(server_error_payload(session_id))
         previous_state = hook.retry_state(session_id)
         os.utime(hook.state_file(session_id), (946684800, 946684800))
 
-        hook.run(server_error_payload(session_id))
+        hook.run_in_process(server_error_payload(session_id))
         hook.assert_skip(session_id, previous_state)
 
         hook.run(stop_payload(session_id), "--reset")
-        hook.run(server_error_payload(session_id))
+        hook.run_in_process(server_error_payload(session_id))
         assert hook.scheduled_delay() == "15"
 
 
@@ -339,10 +339,10 @@ class TestPrivateReservationState:
         assert hook.scheduled_delay() == "60"
 
     def test_gives_session_ids_that_differ_only_in_punctuation_separate_budgets(self, hook):
-        hook.run(server_error_payload("4b1f2c6e-a.b"))
+        hook.run_in_process(server_error_payload("4b1f2c6e-a.b"))
         assert hook.scheduled_delay() == "15"
 
-        hook.run(server_error_payload("4b1f2c6e-a@b"))
+        hook.run_in_process(server_error_payload("4b1f2c6e-a@b"))
         assert hook.scheduled_delay() == "15"
 
     def test_skips_without_creating_state_when_the_home_is_world_writable(self, hook, tmp_path):
@@ -431,7 +431,7 @@ class TestGuardingKeystrokes:
     @pytest.mark.parametrize("shell", ["bash", "zsh", "sh", "fish", "dash", "ksh"])
     def test_inspects_the_pane_but_types_nothing_when_claude_code_has_exited_to_a_shell(self, hook, shell):
         session_id = "4b1f2c6e-shell"
-        hook.run(server_error_payload(session_id))
+        hook.run_in_process(server_error_payload(session_id))
 
         hook.replay(hook.scheduled_command(), STUB_PANE_COMMAND=shell)
 
