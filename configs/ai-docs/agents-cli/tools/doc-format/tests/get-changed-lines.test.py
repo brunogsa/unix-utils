@@ -8,6 +8,7 @@ Usage:
   ./run-tests.py <this file>
 """
 
+import importlib
 import os
 import subprocess
 import sys
@@ -16,16 +17,17 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).resolve().parent.parent / "get-changed-lines.py"
+sys.path.insert(0, str(SCRIPT.parents[2] / "scripts" / "tests"))
+run_python_cli = importlib.import_module("python_cli").run_python_cli
 
 EIGHT_LINES = "alpha\nbravo\ncharlie\ndelta\necho\nfoxtrot\ngolf\nhotel\n"
 
 
 def run_cli(*args, cwd, edited_lines=None):
-    """get-changed-lines.py as a subprocess, with
-    DOC_STANDARDS_EDITED_LINES unset unless a test names it."""
     env = {k: v for k, v in os.environ.items() if k != "DOC_STANDARDS_EDITED_LINES"}
-    if edited_lines is not None:
-        env["DOC_STANDARDS_EDITED_LINES"] = edited_lines
+    if edited_lines is None:
+        return run_python_cli(SCRIPT, *args, cwd=cwd, env=env)
+    env["DOC_STANDARDS_EDITED_LINES"] = edited_lines
     return subprocess.run(
         [sys.executable, str(SCRIPT), *args],
         cwd=cwd,
