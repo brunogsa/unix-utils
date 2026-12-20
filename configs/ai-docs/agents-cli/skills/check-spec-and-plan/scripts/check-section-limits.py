@@ -15,6 +15,7 @@ USAGE = "usage: check-section-limits.py <doc>"
 
 EXECUTIVE_SUMMARY = "Executive Summary"
 BACKGROUND = "Background and Context"
+CONTEXT_DIAGRAM = "Context Diagram"
 GOALS = "Goals and Success Metrics / KPIs"
 GLOSSARY = "Glossary"
 EXTENDED_GLOSSARY = "Extended Glossary"
@@ -66,8 +67,10 @@ def print_help():
 Usage:
   check-section-limits.py <doc>
 
-A spec keeps: Executive Summary at exactly 4 paragraphs of at most 4
-sentences, not counting a line that starts `Prod check after deploy:`; Background and Context at most 512 words; Goals at most 4
+Both plans and specs keep Executive Summary at most 4 prose paragraphs of
+at most 4 sentences, excluding `Prod check after deploy:` lines. A spec
+also applies that prose limit to Background and Context and Context Diagram.
+Background and Context keeps at most 512 words; Goals at most 4
 bullets, Glossary at most 8, User Stories at most 8 and Non-Functional
 and Technical Requirements at most 8; every Goals and Glossary bullet at
 most 4 sentences; no sub-bullets under Glossary or requirements bullets;
@@ -149,10 +152,12 @@ def measure_sections(sections, doc_kind):
         sections = {**sections, **{name: subsections[name] for name in TO_BE_PROSE_SECTIONS if name in subsections}}
         checks = [(AS_IS, check_word_limit), (TECHNICAL_FACTS, check_word_limit)]
         checks.append((GLOSSARY, check_bullets))
-        checks += [(name, check_plan_prose) for name in (AS_IS, *TO_BE_PROSE_SECTIONS)]
+        prose_sections = (AS_IS, *TO_BE_PROSE_SECTIONS)
     else:
-        checks = [(EXECUTIVE_SUMMARY, check_executive_summary), (BACKGROUND, check_word_limit)]
+        checks = [(BACKGROUND, check_word_limit)]
         checks += [(name, check_bullets) for name in BULLET_LIMITS]
+        prose_sections = (BACKGROUND, CONTEXT_DIAGRAM)
+    checks += [(name, check_prose) for name in (EXECUTIVE_SUMMARY, *prose_sections)]
     measured = []
     problems = []
     for name, check in checks:
@@ -160,18 +165,6 @@ def measure_sections(sections, doc_kind):
             section_measured, section_problems = check(name, sections[name])
             measured.append(section_measured)
             problems += section_problems
-    return measured, problems
-
-
-def check_executive_summary(name, lines):
-    summary_lines = [line for line in lines if not PROD_CHECK_LINE.match(line)]
-    paragraphs = list_paragraphs(summary_lines)
-    sentence_counts = [count_sentences(paragraph) for paragraph in paragraphs]
-    measured = f"{name}: {len(paragraphs)} paragraphs, sentences per paragraph {', '.join(map(str, sentence_counts))}"
-    problems = []
-    if len(paragraphs) != PARAGRAPH_COUNT:
-        problems.append(f"{name}: {len(paragraphs)} paragraphs, must be exactly {PARAGRAPH_COUNT}")
-    problems += list_long_entry_problems(name, sentence_counts)
     return measured, problems
 
 
@@ -183,7 +176,9 @@ def check_word_limit(name, lines):
     return f"{name}: {words} words", problems
 
 
-def check_plan_prose(name, lines):
+def check_prose(name, lines):
+    if name == EXECUTIVE_SUMMARY:
+        lines = [line for line in lines if not PROD_CHECK_LINE.match(line)]
     paragraphs = [" ".join(block) for block in list_blocks(lines) if not NON_PROSE_BLOCK.match(block[0])]
     sentence_counts = [count_sentences(paragraph) for paragraph in paragraphs]
     measured = f"{name}: {len(paragraphs)} paragraphs, sentences per paragraph {', '.join(map(str, sentence_counts))}"
@@ -252,10 +247,6 @@ def list_blocks(lines):
     if current:
         blocks.append(current)
     return blocks
-
-
-def list_paragraphs(lines):
-    return [" ".join(line.strip() for line in block) for block in list_blocks(lines)]
 
 
 def count_prose_blocks(lines):
