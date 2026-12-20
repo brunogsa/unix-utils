@@ -24,11 +24,24 @@ SOURCE = "export function total(n: number) {\n  return n + 1;\n}\n"
 MEASURE_PYTHON = mutation_python.measure_python_mutation
 
 
-@pytest.fixture
-def phase(tmp_path, monkeypatch):
-    (tmp_path / PYTHON).write_text("def permitted(user):\n    return user.active\n")
+def write_sources(root):
+    (root / PYTHON).write_text("def permitted(user):\n    return user.active\n")
     for path in (LARGE, SMALL):
-        (tmp_path / path).write_text(SOURCE)
+        (root / path).write_text(SOURCE)
+    return root
+
+
+@pytest.fixture(scope="module")
+def shared_sources(tmp_path_factory):
+    return write_sources(tmp_path_factory.mktemp("mutation-sources"))
+
+
+@pytest.fixture
+def phase(shared_sources, monkeypatch):
+    return build_phase(shared_sources, monkeypatch)
+
+
+def build_phase(root, monkeypatch):
     monkeypatch.setattr(mutation_run, "_with_gitignored_files", mutation_run._as_built)
     clock = SimpleNamespace(now=10.0, stop_path=None)
     time = SimpleNamespace(monotonic=lambda: clock.now)
@@ -42,7 +55,7 @@ def phase(tmp_path, monkeypatch):
         excluded_paths=(), ignored_extensions=(), per_unit=(),
     )
     setup = SimpleNamespace(declaration=declaration,
-                            static_run=SimpleNamespace(tree=lambda: tmp_path, repo_dir=tmp_path),
+                            static_run=SimpleNamespace(tree=lambda: root, repo_dir=root),
                             coverage_run=SimpleNamespace())
 
     def estimate(tree, path, ranges, deadline):
@@ -136,7 +149,8 @@ def test_execution_expiry_marks_the_interrupted_and_untouched_files_unmeasured(p
     assert result.get("mutation_order") == [PYTHON, LARGE]
 
 
-def test_adjacent_python_files_reuse_import_root_forecast_configuration_before_javascript(phase, monkeypatch):
+def test_adjacent_python_files_reuse_import_root_forecast_configuration_before_javascript(tmp_path, monkeypatch):
+    phase = build_phase(write_sources(tmp_path), monkeypatch)
     root = phase.setup.static_run.tree()
     (root / "tests").mkdir()
     (root / "tests/test_pricing.py").write_text("from price import total\nfrom tax import total\n")
