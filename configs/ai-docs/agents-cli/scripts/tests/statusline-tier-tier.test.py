@@ -81,7 +81,7 @@ def test_detects_a_marker_in_a_surviving_file_when_the_first_scanned_file_disapp
 
     def read_after_disappearance(path, *args, **kwargs):
         nonlocal disappeared
-        if not disappeared:
+        if not disappeared and path in {tmp_path / "first-cache", tmp_path / "second-cache"}:
             path.unlink()
             disappeared = True
         return read_text(path, *args, **kwargs)
