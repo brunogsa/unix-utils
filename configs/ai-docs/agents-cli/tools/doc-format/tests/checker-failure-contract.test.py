@@ -11,6 +11,7 @@ Checkers are discovered by glob rather than listed by hand, so a
 new checker is held to the contract the moment it lands.
 """
 
+import importlib
 import os
 import shutil
 import subprocess
@@ -21,9 +22,10 @@ from pathlib import Path
 import pytest
 
 from document_checker_support import empty_repo_template
-from python_cli import run_python_cli_bytes
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SCRIPTS_DIR.parents[1] / "scripts" / "tests"))
+run_python_cli_bytes = importlib.import_module("python_cli").run_python_cli_bytes
 
 INTERPRETERS = {".py": sys.executable, ".sh": "bash", ".js": "node"}
 
