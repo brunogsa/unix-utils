@@ -62,7 +62,9 @@ Keep a follow-up turn for what a batch's own output revealed - a file a grep hit
 
    Judge whether each Goal is worded SMART - specific, measurable, achievable, relevant and time-bound - since the limits gate counts Goals but never reads their wording.
 
-   In full reviews and relevant focused reviews, apply [glossary standards](../skills/doc-sections-standards/SKILL.md#glossary). Challenge avoidable technical terms and abstractions, and judge whether plain wording or an explanation at first use suffices. Check that essential definitions and any necessary Extended Glossary let a reader without project context understand the diagrams, decisions and acceptance criteria.
+   In full reviews and relevant focused reviews, apply the shared [prose limits](../skills/doc-sections-standards/SKILL.md) to Executive Summary, Background and Context, and Context Diagram independently. Follow spec-standards for diagram conventions. Flag prose that repeats diagrams and custom markers without visible legends.
+
+   Apply [glossary standards](../skills/doc-sections-standards/SKILL.md#glossary). Challenge avoidable technical terms and abstractions, and judge whether plain wording or an explanation at first use suffices. Check that essential definitions and any necessary Extended Glossary let a reader without project context understand the diagrams, decisions and acceptance criteria.
 
    Judge whether each `### UTAC-n:` title is an EARS sentence per [EARS titles](../skills/spec-standards/references/spec-acceptance-criteria.md#ears-titles): the pattern fits the criterion, the system named is the concrete unit under test, and the title summarizes the whole Given/When/Then body including its outcome. The shape gate only proves the word "shall" is present.
 

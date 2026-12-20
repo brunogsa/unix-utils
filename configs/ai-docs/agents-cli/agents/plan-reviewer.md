@@ -64,7 +64,7 @@ Keep a follow-up turn for what a batch's own output revealed - a file a grep hit
 
    Check each criterion against the entry shape in the plan template and `~/unix-utils/configs/ai-docs/agents-cli/scripts/plan_tasks/criterion_grammar.py`, and AS-IS against its 256-word limit.
 
-   In full reviews and relevant focused reviews, apply the plan-standards prose limits and diagram conventions to AS-IS, Architecture & Interfaces and General Flow independently.
+   In full reviews and relevant focused reviews, apply the shared [prose limits](../skills/doc-sections-standards/SKILL.md) to Executive Summary, AS-IS, Architecture & Interfaces and General Flow independently. Follow plan-standards for diagram conventions.
 
    Flag prose that repeats diagram content and identify unique detail to retain. Check that custom diagram markers have visible legends.
 

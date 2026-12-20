@@ -29,7 +29,7 @@ The caller gives you:
    The template carries the UTAC-n entries, Proofs trees, the `Prod check after deploy: yes|no` line and the section limits. The criterion grammar lives in `~/unix-utils/configs/ai-docs/agents-cli/scripts/plan_tasks/criterion_grammar.py`.
 
 4. The `design-docs` skill (Skill tool) - ownership + altitude rules that keep the spec from re-deriving durable ADR/HLD/LLD content. Load once, on a write call only.
-   - It owns glossary placement. Use [doc-sections-standards](../skills/doc-sections-standards/SKILL.md) for page targets, Appendix and Executive Summary rules, and glossary terms.
+   - It owns glossary placement. Use [doc-sections-standards](../skills/doc-sections-standards/SKILL.md) for page targets, shared prose limits, Appendix rules, and glossary placement and terms. Follow spec-standards for the Context Diagram and its complementary prose.
 
    - In the Appendix, never repeat a detail another section already carries.
 
