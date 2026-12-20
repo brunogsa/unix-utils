@@ -24,7 +24,7 @@ skill-name/
 ## Optional cap keys
 
 - [Instruction] Declare a cap in the optional keys `cap-usd`, `cap-developer-minutes` and `cap-harness-minutes` only where its measure is reliable.
-  - [Why] A cap on a noisy measure flags runs that are fine, so audits learn to ignore it and a real overrun slips by.
+  - [Why] Noisy caps flag acceptable runs, so auditors ignore them and miss real overruns.
 
 - [Instruction] Write each cap key's value as a positive number with no unit sign.
   - [Why] The cap checker rejects malformed values before an audit compares them.
