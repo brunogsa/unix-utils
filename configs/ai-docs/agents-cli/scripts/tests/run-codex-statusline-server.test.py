@@ -1601,9 +1601,11 @@ def test_should_estimate_session_and_subagent_costs_at_the_rates_of_each_model_u
     state = subscription_state()
     state["thread"]["model"]["id"] = astra_model
 
-    first_line = flatten_text(server.build_widget_tree(state)).splitlines()[0]
+    tree = server.build_widget_tree(state)
+    first_line = flatten_text(tree).splitlines()[0]
 
     assert f" · {session_cost} + ~$0.13 · " in first_line
+    assert (session_cost, "green") in colored_leaves(tree)
 
 
 def test_should_exclude_copied_usage_when_the_hud_belongs_to_a_forked_subagent(tmp_path):
