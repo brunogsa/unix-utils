@@ -1,4 +1,5 @@
 import importlib.util
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -8,6 +9,7 @@ import pytest
 READERS = Path(__file__).resolve().parents[1]
 CHECKOUT_READERS = READERS.parent if READERS.name == "mutants" else READERS
 SCRIPT = CHECKOUT_READERS / "check-pr-task-projection.py"
+PLAN_SECTION = CHECKOUT_READERS / "plan-section.py"
 
 sys.path.insert(0, str(CHECKOUT_READERS.parent / "tests"))
 run_python_cli = importlib.import_module("python_cli").run_python_cli
@@ -27,12 +29,36 @@ def _write_plan(tmp_path, *, task_body, pr_body):
     return path
 
 
+def _patch_plan_section(monkeypatch):
+    native_run = subprocess.run
+
+    def run(*args, **kwargs):
+        command = args[0] if len(args) == 1 else None
+        if (
+            isinstance(command, list)
+            and len(command) == 4
+            and command[0] == str(PLAN_SECTION)
+            and all(isinstance(argument, str) for argument in command)
+            and kwargs == {"capture_output": True, "text": True, "check": True}
+            and os.access(PLAN_SECTION, os.X_OK)
+        ):
+            result = run_python_cli(PLAN_SECTION, *command[1:])
+            result.check_returncode()
+            return result
+        return native_run(*args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", run)
+
+
 def _run(plan_path):
-    return run_python_cli(SCRIPT, plan_path)
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        _patch_plan_section(monkeypatch)
+        return run_python_cli(SCRIPT, plan_path)
 
 
 @pytest.fixture
 def check_projection(monkeypatch, capsys):
+    _patch_plan_section(monkeypatch)
     spec = importlib.util.spec_from_file_location("check-pr-task-projection", READERS / SCRIPT.name)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
