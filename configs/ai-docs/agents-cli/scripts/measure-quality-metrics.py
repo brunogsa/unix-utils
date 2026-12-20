@@ -93,6 +93,7 @@ def main(arguments):
     options = _parse_arguments(arguments)
     try:
         _anchor_at_repo_root(options)
+        options.requested_head_ref = range_ends(options.diff)[1] if options.diff else None
         if options.diff:
             options.pinned_refs = pinned_refs(range_ends(options.diff))
             options.diff = f"{options.pinned_refs['base']}...{options.pinned_refs['head']}"
@@ -148,7 +149,10 @@ def _measure(options, head_ref, user_checkout):
     if options.source_only:
         setup = _source_only_setup(options, declaration, refs, changed_files)
     else:
-        require_clean_working_tree(declaration, mode, touched_by_file, head_ref)
+        require_clean_working_tree(
+            declaration, mode, touched_by_file, head_ref,
+            requested_ref=options.requested_head_ref,
+        )
         setup = _full_measurement_setup(options, declaration, refs, changed_files, user_checkout)
     try:
         measurements, unclaimed = measure_files(setup, touched_by_file, head_ref)

@@ -161,7 +161,7 @@ def _source_path(path, head_ref, directory):
     return _copy_at(head_ref, path, directory)
 
 
-def require_clean_working_tree(declaration, mode, touched_by_file, head_ref):
+def require_clean_working_tree(declaration, mode, touched_by_file, head_ref, *, requested_ref):
     """Fail closed before any tool runs: each file whose
     coverage or duplication reads the working tree must
     match `head_ref`.
@@ -174,7 +174,7 @@ def require_clean_working_tree(declaration, mode, touched_by_file, head_ref):
     for path in touched_by_file:
         language = _language_or_none(declaration, path)
         if language is not None and _reads_working_tree(declaration, mode, language, path):
-            _require_worktree_at(head_ref, path)
+            _require_worktree_at(head_ref, path, requested_ref=requested_ref)
 
 
 def _reads_working_tree(declaration, mode, language, path):
@@ -183,14 +183,14 @@ def _reads_working_tree(declaration, mode, language, path):
     return COVERAGE_MODULE in modules or DUPLICATION_MODULE in modules
 
 
-def _require_worktree_at(ref, path):
+def _require_worktree_at(ref, path, *, requested_ref):
     """Fail closed: lcov and duplication peers come from the
     working tree, not `ref`."""
     same_text = run_command(["git", "diff", "--quiet", ref, "--", path])
     if same_text.returncode != 0:
         raise ToolError(
-            f"{path} in the working tree differs from {ref}; "
-            f"check out {ref} clean to measure its coverage "
+            f"{path} in the working tree differs from {requested_ref}; "
+            f"check out {requested_ref} clean to measure its coverage "
             f"or duplication"
         )
 
