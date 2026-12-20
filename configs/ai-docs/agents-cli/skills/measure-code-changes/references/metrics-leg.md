@@ -17,9 +17,10 @@ and High runs share one deadline covering forecasts, tests and cleanup (240 and
 480 seconds respectively). An explicit `--mutation-budget` can only lower
 the limit. The runner tries ranked files whose workload fits the remaining time.
 
-Pass any prior report as `--reuse-report <ABS_JSON>`
-with current arguments. The metrics command validates reuse and measures afresh
-on mismatch. Save stdout to a different file.
+Keep saved reports private outside the checkout (mode 0600). Pass a prior
+report as `--reuse-report <ABS_JSON>` with current arguments. The metrics
+command validates reuse and measures afresh on mismatch. Save stdout to a
+different private file.
 
 An exit 2 for invalid gate input fails the gate before ordinary unavailable-metric
 handling. Return stderr to the coordinator for input correction.

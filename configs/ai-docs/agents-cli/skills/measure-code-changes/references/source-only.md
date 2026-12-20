@@ -6,11 +6,16 @@ Use the gate mutation and reuse arguments from [measurement preparation](metrics
 when supplied. Policy exemptions and advisory budget skips leave mutation
 unmeasured. Required coverage and tool failures still fail the gate.
 
-A missing, crashed or timed-out tool yields a failing pessimistic record, never a skip, so a broken tool cannot pass the gate.
+A missing, crashed or independently timed-out tool yields a failing pessimistic
+record. Expiry of the shared mutation deadline leaves unfinished ranges as
+advisory budget skips.
 
 A knip run that crashes in one package fails only that package's changed files, so the other packages keep their real dead-code findings. Their reason names the package and knip's error as a work-repo harness gap to report, not a defect in those files.
 
-Resolve trusted parsers outside the clone and disable Git system and global configuration for PRs. Reject analysis paths outside the checkout. Skip tool discovery and test execution.
+Resolve trusted parsers outside the clone and disable Git system and global
+configuration for PRs. Reject analysis paths outside the checkout. Skip tool
+discovery and full-suite execution. Eligible trusted gates may run selected
+covering tests for mutation within the shared deadline.
 
 Pass `--layers <map>` when a layer map exists, so dependency direction is judged against it.
 
