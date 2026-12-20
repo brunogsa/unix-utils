@@ -67,7 +67,7 @@ def test_python_file_without_type_errors_reads_zero(tmp_path):
     assert records[0]["errors"] == []
 
 
-TS_CONFIG = '{"compilerOptions": {"strict": true, "noEmit": true}, "include": ["src"]}\n'
+TS_CONFIG = '{"compilerOptions": {"strict": true, "noEmit": true, "lib": ["ES5"]}, "include": ["src"]}\n'
 
 
 def test_typescript_error_in_a_changed_file_gives_a_record(tmp_path):
@@ -85,7 +85,7 @@ def test_typescript_error_in_a_changed_file_gives_a_record(tmp_path):
 
 
 SRC_ONLY_TS_CONFIG = (
-    '{"compilerOptions": {"strict": true, "noEmit": true}, "include": ["src/**/*"]}\n'
+    '{"compilerOptions": {"strict": true, "noEmit": true, "lib": ["ES5"]}, "include": ["src/**/*"]}\n'
 )
 TS_TYPE_ERROR = 'export const count: number = "seven";\n'
 

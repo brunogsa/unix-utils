@@ -487,7 +487,7 @@ def test_batch_end_config_under_a_directory_linked_outside_is_refused(tmp_path):
 def test_linked_node_modules_lets_real_tsc_resolve_a_package_type(tmp_path):
     repo = make_repo(tmp_path, {
         ".gitignore": "node_modules\n",
-        "tsconfig.json": '{"compilerOptions": {"noEmit": true, "strict": true}, "include": ["src"]}\n',
+        "tsconfig.json": '{"compilerOptions": {"noEmit": true, "strict": true, "lib": ["ES5"]}, "include": ["src"]}\n',
         "src/use.ts": 'import { label } from "dep";\nexport const count: number = label;\n',
     })
     package = repo / "node_modules/dep"
