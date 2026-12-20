@@ -124,6 +124,7 @@ def list_gates(docs):
             [script("check-ac-coverage.py"), plan, *([spec] if spec else [])],
         ),
         doc_gate(GATE, "spec", "check-coverage-checklists.py", spec, [script("check-coverage-checklists.py"), spec]),
+        doc_gate(GATE, "plan", "check-ac-item-coverage.py", plan, [script("check-ac-item-coverage.py"), plan]),
         doc_gate(GATE, "spec", "check-ac-item-coverage.py", spec, [script("check-ac-item-coverage.py"), spec]),
         doc_gate(GATE, "plan", "check-ac-references.py", plan, [script("check-ac-references.py"), plan]),
         doc_gate(GATE, "spec", "check-ac-references.py", spec, [script("check-ac-references.py"), spec]),

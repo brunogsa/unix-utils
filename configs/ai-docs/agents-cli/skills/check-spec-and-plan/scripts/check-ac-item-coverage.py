@@ -1,33 +1,4 @@
 #!/usr/bin/env python3
-"""check-ac-item-coverage.py - check that a spec's edge and
-failure item lists and its corner and failure acceptance
-criteria cite each other.
-
-Reads the spec template's shape under `## Testable Acceptance
-Criteria`:
-  - `- **E<n>:** <item>` edge items, under `#### Corner cases`
-  - `- **F<n>:** <item>` failure items, under
-    `#### Failure modes`
-  - `**Covers:** E1, F2` under each `### UTAC-<n>:` title; a
-    legacy acceptance-criterion heading fails, naming the
-    rename-criterion-ids.py command
-
-Fails when:
-  - the section is missing, or lists no E item or no F item
-  - an item is cited by no Covers line and its text is not
-    `N/A - <reason>`
-  - a corner or failure AC has no Covers line, or cites no item
-    of its own list (E for corner, F for failure)
-  - a Covers line cites an item no list defines
-
-Usage:
-  check-ac-item-coverage.py <spec>
-
-stdout: one `<file>[:<line>]: <finding>` per finding
-stderr: a diagnostic on a usage error or an unreadable file
-exit: 0 no finding; 1 at least one finding; 2 usage error, or
-      the file missing, unreadable or not valid UTF-8
-"""
 
 import importlib
 import importlib.util
@@ -36,20 +7,24 @@ import sys
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
-USAGE = "usage: check-ac-item-coverage.py <spec>"
+USAGE = """usage: check-ac-item-coverage.py <spec-or-plan>
+Validate the Happy Path, Failure Scenarios and Corner Cases groups under
+Testable Acceptance Criteria. Each group contains #### criterion headings
+or literal None. Failure and corner criteria cite their own inventory items
+on a Covers line immediately below the criterion heading.
+exit: 0 valid, 1 findings, 2 usage or read error"""
 
 TAC_HEADING = re.compile(r"^## Testable Acceptance Criteria[ \t]*$")
 SECTION_END = re.compile(r"^#{1,2} ")
-CATEGORY_HEADING = re.compile(r"^#### (.+?)[ \t]*$")
+CATEGORY_HEADING = re.compile(r"^### (.+?)[ \t]*$")
 ITEM = re.compile(r"^[ \t]*- \*\*([EF]\d+):\*\*[ \t]*(.*)$")
 COVERS = re.compile(r"^\*\*Covers:\*\*(.*)$")
 ITEM_TOKEN = re.compile(r"\b[EF]\d+\b")
 NOT_APPLICABLE = re.compile(r"^N/A - \S")
 
 # Each category names the item list its criteria must cite.
-CATEGORY_PREFIXES = {"corner cases": "E", "failure modes": "F"}
+CATEGORY_PREFIXES = {"Happy Path": None, "Failure Scenarios": "F", "Corner Cases": "E"}
 CATEGORY_NAMES = {"E": "corner case", "F": "failure mode"}
-LIST_NAMES = {"E": "edge item under Corner cases", "F": "failure item under Failure modes"}
 
 PARSE_FENCES = SCRIPT_DIR.parents[2] / "scripts" / "parse-fences.py"
 _spec = importlib.util.spec_from_file_location("parse_fences", PARSE_FENCES)
@@ -80,6 +55,7 @@ class Section:
         self.items = {}
         self.criteria = []
         self.legacy_lines = []
+        self.findings = []
 
 
 def read_section_lines(lines):
@@ -104,38 +80,109 @@ def read_section_lines(lines):
     return section_lines if found else None
 
 
+def split_groups(section_lines, section):
+    groups = []
+    for number, text in section_lines:
+        heading = criterion_grammar.CRITERION_HEADING.match(text)
+        category = CATEGORY_HEADING.match(text)
+        if category and not heading:
+            groups.append((number, category.group(1), []))
+        elif groups:
+            groups[-1][2].append((number, text))
+        elif heading or ITEM.match(text) or COVERS.match(text):
+            section.findings.append((number, "place criteria and inventory inside the ### Happy Path, Failure Scenarios or Corner Cases groups"))
+            if heading and criterion_grammar.KIND_BY_PREFIX[heading.group("prefix")] == "legacy":
+                section.legacy_lines.append(number)
+    return groups
+
+
+def check_group_order(groups, section):
+    expected = list(CATEGORY_PREFIXES)
+    actual = [name for _, name, _ in groups]
+    if actual == expected:
+        return
+    line = groups[0][0] if groups else 1
+    section.findings.append((line, "expected exactly ### Happy Path, ### Failure Scenarios, ### Corner Cases in that order"))
+
+
+def record_item(section, number, item, prefix, has_criterion):
+    token, description = item.groups()
+    if token[0] != prefix or has_criterion or not description.strip():
+        section.findings.append((number, f"{token}: put a nonempty inventory item before criteria in its own group"))
+        return
+    if token in section.items:
+        section.findings.append((number, f"{token}: define each inventory item once"))
+        return
+    section.items[token] = (number, description.strip())
+
+
+def record_criterion(section, number, text, heading, prefix):
+    if criterion_grammar.KIND_BY_PREFIX[heading.group("prefix")] == "legacy":
+        section.legacy_lines.append(number)
+    if not text.startswith("#### "):
+        section.findings.append((number, "use a #### criterion heading within its group"))
+    criterion = Criterion(name=heading.group("id"), line=number, prefix=prefix)
+    section.criteria.append(criterion)
+    return criterion
+
+
+def record_covers(section, number, covers, criterion):
+    if criterion is None or number != criterion.line + 1:
+        section.findings.append((number, "place **Covers:** directly under its criterion heading"))
+        return
+    tokens = ITEM_TOKEN.findall(covers.group(1))
+    if not tokens or not re.fullmatch(r"\s*[EF]\d+(?:\s*,\s*[EF]\d+)*\s*", covers.group(1)):
+        section.findings.append((number, "**Covers:** must contain a comma-separated list of inventory IDs"))
+    criterion.covers = tokens
+
+
+def read_group_entries(lines, section, prefix):
+    criterion = None
+    for number, text in lines:
+        heading = criterion_grammar.CRITERION_HEADING.match(text)
+        item = ITEM.match(text)
+        covers = COVERS.match(text)
+        if heading:
+            criterion = record_criterion(section, number, text, heading, prefix)
+        elif item:
+            record_item(section, number, item, prefix, criterion is not None)
+        elif covers:
+            record_covers(section, number, covers, criterion)
+    return criterion is not None
+
+
+def check_group(group, section):
+    number, name, lines = group
+    if name not in CATEGORY_PREFIXES:
+        return
+    contents = [(line, text.strip()) for line, text in lines if text.strip()]
+    if contents and contents[-1][1] == "---":
+        contents.pop()
+    if [text for _, text in contents] == ["None"]:
+        return
+    if any(text in ("None", "None.") for _, text in contents):
+        section.findings.append((number, f"{name}: use literal None alone for an empty group"))
+    prefix = CATEGORY_PREFIXES[name]
+    if prefix and (not contents or not ITEM.match(contents[0][1])):
+        section.findings.append((number, f"{name}: start with a **{prefix}<n>:** inventory item before criteria"))
+    item_count = len(section.items)
+    has_criterion = read_group_entries(lines, section, prefix)
+    if not has_criterion:
+        section.findings.append((number, f"{name}: add a #### criterion or literal None"))
+    if prefix and len(section.items) == item_count:
+        section.findings.append((number, f"{name}: list a **{prefix}<n>:** item before criteria, or use literal None"))
+
+
 def parse_section(section_lines):
     section = Section()
-    prefix = None
-    for number, text in section_lines:
-        category = CATEGORY_HEADING.match(text)
-        if category:
-            prefix = CATEGORY_PREFIXES.get(category.group(1).lower())
-            continue
-        heading = criterion_grammar.CRITERION_HEADING.match(text)
-        if heading and criterion_grammar.KIND_BY_PREFIX[heading.group("prefix")] == "legacy":
-            section.legacy_lines.append(number)
-            continue
-        if heading:
-            section.criteria.append(Criterion(name=heading.group("id"), line=number, prefix=prefix))
-            continue
-        item = ITEM.match(text)
-        if item:
-            section.items[item.group(1)] = (number, item.group(2).strip())
-            continue
-        covers = COVERS.match(text)
-        if covers and section.criteria:
-            section.criteria[-1].covers = ITEM_TOKEN.findall(covers.group(1))
+    groups = split_groups(section_lines, section)
+    check_group_order(groups, section)
+    for group in groups:
+        check_group(group, section)
+    if not section.criteria:
+        line = groups[0][0] if groups else 1
+        section.findings.append((line, "at least one acceptance criterion is required; all groups cannot be None"))
     return section
-
-
-def find_list_gaps(section):
-    present = {token[0] for token in section.items}
-    return [
-        f"lists no **{prefix}<n>:** {LIST_NAMES[prefix]}; list one, or one marked N/A - <reason>"
-        for prefix in ("E", "F")
-        if prefix not in present
-    ]
 
 
 def find_uncited_items(section):
@@ -156,6 +203,11 @@ def find_criterion_findings(section):
             for token in covers
             if token not in section.items
         )
+        findings.extend(
+            (criterion.line, f"{criterion.name} cites {token}; **Covers:** must cite its own group")
+            for token in covers
+            if not criterion.prefix or not token.startswith(criterion.prefix)
+        )
         if criterion.prefix is None:
             continue
         kind = f"{criterion.name} ({CATEGORY_NAMES[criterion.prefix]})"
@@ -172,11 +224,10 @@ def find_findings(path, lines):
     if section_lines is None:
         return [f"{path}: has no ## Testable Acceptance Criteria section"]
     section = parse_section(section_lines)
-    located = sorted(find_uncited_items(section) + find_criterion_findings(section))
+    located = sorted(section.findings + find_uncited_items(section) + find_criterion_findings(section))
     legacy = [criterion_grammar.legacy_failure(path, line, "heading") for line in section.legacy_lines]
     return (
         legacy
-        + [f"{path}: {gap}" for gap in find_list_gaps(section)]
         + [f"{path}:{line}: {message}" for line, message in located]
     )
 

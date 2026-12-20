@@ -58,7 +58,7 @@ FIELD_MARKER = re.compile(r"^\*\*[^*]+\*\*:")
 # Each pattern matches only the anchor, so the rest of the line
 # is still scanned.
 LINE_ANCHORS = (
-    re.compile(r"^### (?:UTAC|DTAC)-\d+:"),
+    re.compile(r"^#{3,4} (?:UTAC|DTAC)-\d+:"),
     re.compile(r"^### Retired: (?:UTAC|DTAC)-\d+"),
     re.compile(r"^[ \t]*- \*\*(?:UTAC|DTAC)-\d+\*\*"),
 )

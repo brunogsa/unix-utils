@@ -26,7 +26,7 @@ CRITERION_ID = re.compile(r"\b(?:UTAC|DTAC)-\d+\b")
 LEGACY_ID = re.compile(rf"\b{LEGACY_PREFIX_SPLIT_FOR_ID_SWEEP}-(\d+)\b")
 
 CRITERION_HEADING = re.compile(
-    rf"^### (?P<id>(?P<prefix>UTAC|DTAC|{LEGACY_PREFIX_SPLIT_FOR_ID_SWEEP})-(?P<number>\d+)):[ \t]*(?P<title>.*?)[ \t]*$"
+    rf"^#{{3,4}} (?P<id>(?P<prefix>UTAC|DTAC|{LEGACY_PREFIX_SPLIT_FOR_ID_SWEEP})-(?P<number>\d+)):[ \t]*(?P<title>.*?)[ \t]*$"
 )
 KIND_BY_PREFIX = {"UTAC": "user", "DTAC": "delivery", LEGACY_PREFIX_SPLIT_FOR_ID_SWEEP: "legacy"}
 

@@ -26,7 +26,7 @@ SECTION_END = re.compile(r"^#{1,2} ")
 TASK_ENTRY = re.compile(r"^### (\d+)\.")
 AC_FIELD = re.compile(r"\*\*Testable Acceptance criteria\*\*")
 AC_TOKEN = criterion_grammar.CRITERION_ID
-SPEC_CRITERION = re.compile(r"^### (UTAC-\d+):")
+SPEC_CRITERION = re.compile(r"^#{3,4} (UTAC-\d+):")
 
 # The criteria field ends at the entry's next field marker or
 # its next heading, never at a blank line: doc-standards'
