@@ -49,7 +49,7 @@ The formal checks run in sequence:
 |---|---|---|---|
 | Every diagram renders | `check-mermaid-renders.py` | a diagram `mmdc` cannot parse | Always on |
 | Every template section is written | `check-sections.py` | a dropped heading, misplaced Glossary or missing leading Mermaid diagram in the design sections or Context Diagram (unless N/A applies) | Always on |
-| Every criterion entry is well formed | `check-tac-shape.py` | a `### UTAC-<n>:` or `### DTAC-<n>:` entry missing its title, collapsed Given/When/Then or Proofs tree, a Proofs leaf with no why or a step outside 1-7, a reused number, or more than 64 criteria | Always on |
+| Every criterion entry is well formed | `check-tac-shape.py` | a `### UTAC-<n>:` or `### DTAC-<n>:` entry missing its title or default-closed sibling blocks ordered Scenario in Gherkin, Automated tests (plans only), Proofs; a Proofs leaf with no why or a step outside 1-7, a reused number, or more than 64 criteria | Always on |
 | Every section stays within its limits | `check-section-limits.py` | a section over its limits, a Glossary over eight entries, or an invalid Extended Glossary link or section | Always on |
 | Every criterion has a test | `check-ac-coverage.py`, then `plan-reviewer` | a plan criterion entry with no Automated tests leaf and no review check in its Proofs tree, or a spec UTAC the plan does not copy verbatim | Always on |
 | Every cited criterion is its task's | `check-ac-task-consistency.py` | a test leaf whose `// T<n>` task never declares its criterion, or a PR coverage list that differs from its tasks' test leaves | Always on |
