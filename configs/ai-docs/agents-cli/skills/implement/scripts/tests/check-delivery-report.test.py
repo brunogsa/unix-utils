@@ -1,5 +1,6 @@
 import importlib.util
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -29,18 +30,24 @@ def commit_file(repo, relative_path, content="changed\n"):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content)
     git(repo, "add", relative_path)
-    git(repo, "commit", "--quiet", "-m", f"Touch {relative_path}")
+    git(repo, "-c", "maintenance.auto=false", "commit", "--quiet", "-m", f"Touch {relative_path}")
     return git(repo, "rev-parse", "HEAD").stdout.strip()[:7]
 
 
-def make_repo(tmp_path):
+@pytest.fixture(scope="module")
+def seed_repo(tmp_path_factory):
     """A repo on `main` with one source file; returns the repo
     and the 7-char commit a proof would be stamped with."""
-    repo = tmp_path / "repo"
-    repo.mkdir()
-    git(repo, "init", "--quiet", "--initial-branch", "main")
+    repo = tmp_path_factory.mktemp("delivery-report-repo")
+    git(repo, "init", "--quiet", "--template=", "--initial-branch", "main")
     stamp = commit_file(repo, "src/app.py", "print('v1')\n")
     return repo, stamp
+
+
+@pytest.fixture
+def repo_with_stamp(tmp_path, seed_repo):
+    source, stamp = seed_repo
+    return shutil.copytree(source, tmp_path / "repo"), stamp
 
 
 def add_proof(repo, name, folder="proofs"):
@@ -84,8 +91,8 @@ def delivery_checker():
     return checker
 
 
-def test_checker_reports_missing_and_current_proof_in_process(tmp_path, monkeypatch, capsys, delivery_checker):
-    repo, stamp = make_repo(tmp_path)
+def test_checker_reports_missing_and_current_proof_in_process(repo_with_stamp, monkeypatch, capsys, delivery_checker):
+    repo, stamp = repo_with_stamp
     monkeypatch.chdir(repo)
     proof = add_proof(repo, proof_name(stamp))
     write_report(repo, f"Added retry - proof: {proof}")
@@ -99,8 +106,8 @@ def test_checker_reports_missing_and_current_proof_in_process(tmp_path, monkeypa
     assert captured.err == ""
 
 
-def test_unproven_claim_lists_all_accepted_evidence_forms(tmp_path, monkeypatch, capsys, delivery_checker):
-    repo, _ = make_repo(tmp_path)
+def test_unproven_claim_lists_all_accepted_evidence_forms(repo_with_stamp, monkeypatch, capsys, delivery_checker):
+    repo, _ = repo_with_stamp
     monkeypatch.chdir(repo)
     claim = "Raised the retry limit from 3 to 5 - proof:"
     write_report(repo, claim)
@@ -123,16 +130,16 @@ def check_proof_after(repo, stamp, name=None):
 
 
 class TestStalenessPathRule:
-    def test_should_keep_a_proof_current_when_no_commit_landed_after_its_stamped_commit(self, tmp_path):
-        repo, stamp = make_repo(tmp_path)
+    def test_should_keep_a_proof_current_when_no_commit_landed_after_its_stamped_commit(self, repo_with_stamp):
+        repo, stamp = repo_with_stamp
 
         result = check_proof_after(repo, stamp)
 
         assert result.returncode == 0, result.stdout + result.stderr
         assert result.stdout == ""
 
-    def test_should_keep_a_proof_current_when_later_commits_touch_only_tests_or_docs(self, tmp_path):
-        repo, stamp = make_repo(tmp_path)
+    def test_should_keep_a_proof_current_when_later_commits_touch_only_tests_or_docs(self, repo_with_stamp):
+        repo, stamp = repo_with_stamp
         commit_file(repo, "configs/tool/tests/check-sync.test.py")
         commit_file(repo, "docs/guide.md")
         commit_file(repo, "NOTES.md")
@@ -148,9 +155,9 @@ class TestStalenessPathRule:
         ["agents/reviewer.md", "skills/foo/references/guide.md", "CLAUDE.md"],
     )
     def test_should_count_a_skill_agent_reference_agents_md_or_claude_md_edit_as_a_non_doc_commit(
-        self, tmp_path, code_path
+        self, repo_with_stamp, code_path
     ):
-        repo, stamp = make_repo(tmp_path)
+        repo, stamp = repo_with_stamp
         commit_file(repo, code_path)
 
         result = check_proof_after(repo, stamp)
@@ -158,8 +165,8 @@ class TestStalenessPathRule:
         assert result.returncode == 1
         assert "stale" in result.stdout
 
-    def test_should_count_a_commit_touching_the_repo_root_agents_md_as_code(self, tmp_path):
-        repo, stamp = make_repo(tmp_path)
+    def test_should_count_a_commit_touching_the_repo_root_agents_md_as_code(self, repo_with_stamp):
+        repo, stamp = repo_with_stamp
         commit_file(repo, "AGENTS.md")
 
         result = check_proof_after(repo, stamp)
@@ -167,8 +174,8 @@ class TestStalenessPathRule:
         assert result.returncode == 1
         assert "stale" in result.stdout
 
-    def test_should_count_a_commit_touching_only_a_test_py_file_as_test_only(self, tmp_path):
-        repo, stamp = make_repo(tmp_path)
+    def test_should_count_a_commit_touching_only_a_test_py_file_as_test_only(self, repo_with_stamp):
+        repo, stamp = repo_with_stamp
         commit_file(repo, "scripts/test_parser.py")
         commit_file(repo, "scripts/parser_test.py")
 
@@ -176,8 +183,8 @@ class TestStalenessPathRule:
 
         assert result.returncode == 0, result.stdout + result.stderr
 
-    def test_should_not_count_a_nested_skill_md_as_a_repo_root_doc(self, tmp_path):
-        repo, stamp = make_repo(tmp_path)
+    def test_should_not_count_a_nested_skill_md_as_a_repo_root_doc(self, repo_with_stamp):
+        repo, stamp = repo_with_stamp
         commit_file(repo, "skills/implement/SKILL.md")
 
         result = check_proof_after(repo, stamp)
@@ -185,8 +192,8 @@ class TestStalenessPathRule:
         assert result.returncode == 1
         assert "stale" in result.stdout
 
-    def test_should_flag_a_proof_as_stale_once_a_later_commit_touches_a_non_test_non_doc_file(self, tmp_path):
-        repo, stamp = make_repo(tmp_path)
+    def test_should_flag_a_proof_as_stale_once_a_later_commit_touches_a_non_test_non_doc_file(self, repo_with_stamp):
+        repo, stamp = repo_with_stamp
         commit_file(repo, "tests/test_app.py")
         commit_file(repo, "src/app.py", "print('v2')\n")
 
@@ -197,9 +204,9 @@ class TestStalenessPathRule:
         assert proof_name(stamp) in result.stdout
 
     def test_should_keep_a_proof_current_after_a_doc_edit_with_a_tab_in_its_filename(
-        self, tmp_path
+        self, repo_with_stamp
     ):
-        repo, stamp = make_repo(tmp_path)
+        repo, stamp = repo_with_stamp
         commit_file(repo, "docs/retry\tguide.md")
 
         result = check_proof_after(repo, stamp)
@@ -207,9 +214,9 @@ class TestStalenessPathRule:
         assert result.returncode == 0, result.stdout + result.stderr
 
     def test_should_flag_a_proof_as_stale_when_a_merge_introduces_a_source_change(
-        self, tmp_path
+        self, repo_with_stamp
     ):
-        repo, stamp = make_repo(tmp_path)
+        repo, stamp = repo_with_stamp
         git(repo, "switch", "-c", "retry-docs")
         commit_file(repo, "docs/retry.md")
         git(repo, "switch", "main")
@@ -224,9 +231,9 @@ class TestStalenessPathRule:
 
 class TestFlags:
     def test_should_flag_a_proof_as_stale_when_its_file_name_marks_a_capture_taken_on_uncommitted_changes(
-        self, tmp_path
+        self, repo_with_stamp
     ):
-        repo, stamp = make_repo(tmp_path)
+        repo, stamp = repo_with_stamp
 
         result = check_proof_after(repo, stamp, proof_name(stamp, dirty=True))
 
@@ -234,8 +241,8 @@ class TestFlags:
         assert "stale" in result.stdout
         assert "dirty" in result.stdout
 
-    def test_should_flag_a_proof_as_stale_when_its_stamped_commit_is_not_an_ancestor_of_head(self, tmp_path):
-        repo, _ = make_repo(tmp_path)
+    def test_should_flag_a_proof_as_stale_when_its_stamped_commit_is_not_an_ancestor_of_head(self, repo_with_stamp):
+        repo, _ = repo_with_stamp
         git(repo, "checkout", "--quiet", "-b", "side")
         side_stamp = commit_file(repo, "src/side.py")
         git(repo, "checkout", "--quiet", "main")
@@ -246,8 +253,8 @@ class TestFlags:
         assert "stale" in result.stdout
         assert "not an ancestor" in result.stdout
 
-    def test_should_report_a_proof_whose_stamped_commit_git_cannot_find_as_unknown(self, tmp_path):
-        repo, _ = make_repo(tmp_path)
+    def test_should_report_a_proof_whose_stamped_commit_git_cannot_find_as_unknown(self, repo_with_stamp):
+        repo, _ = repo_with_stamp
 
         result = check_proof_after(repo, "deadbee")
 
@@ -255,8 +262,8 @@ class TestFlags:
         assert "unknown" in result.stdout
         assert "stale" not in result.stdout
 
-    def test_should_flag_an_evidence_link_whose_file_is_missing_as_dead(self, tmp_path):
-        repo, stamp = make_repo(tmp_path)
+    def test_should_flag_an_evidence_link_whose_file_is_missing_as_dead(self, repo_with_stamp):
+        repo, stamp = repo_with_stamp
         link = f"proofs/demo/{proof_name(stamp)}"
         write_report(repo, f"Added retry to the sync - proof: {link}")
 
@@ -266,8 +273,8 @@ class TestFlags:
         assert "dead" in result.stdout
         assert link in result.stdout
 
-    def test_should_flag_an_evidence_link_whose_file_name_carries_no_commit_stamp(self, tmp_path):
-        repo, _ = make_repo(tmp_path)
+    def test_should_flag_an_evidence_link_whose_file_name_carries_no_commit_stamp(self, repo_with_stamp):
+        repo, _ = repo_with_stamp
 
         result = check_proof_after(repo, "unused", "api-call.json")
 
@@ -275,8 +282,8 @@ class TestFlags:
         assert "unstamped" in result.stdout
         assert "proofs/demo/api-call.json" in result.stdout
 
-    def test_should_flag_a_delivery_report_claim_that_carries_no_proof_link(self, tmp_path):
-        repo, _ = make_repo(tmp_path)
+    def test_should_flag_a_delivery_report_claim_that_carries_no_proof_link(self, repo_with_stamp):
+        repo, _ = repo_with_stamp
         write_report(repo, "Raised the retry limit from 3 to 5 - proof:")
 
         result = run_script(repo, REPORT_NAME)
@@ -286,9 +293,9 @@ class TestFlags:
         assert "Raised the retry limit from 3 to 5" in result.stdout
 
     def test_should_pass_a_prose_change_claim_that_carries_a_path_line_citation_and_no_evidence_link(
-        self, tmp_path
+        self, repo_with_stamp
     ):
-        repo, _ = make_repo(tmp_path)
+        repo, _ = repo_with_stamp
         write_report(
             repo,
             "Reworded the retry rule - proof: skills/implement/SKILL.md:42",
@@ -300,8 +307,8 @@ class TestFlags:
 
         assert result.returncode == 0, result.stdout + result.stderr
 
-    def test_should_pass_a_report_whose_every_evidence_link_resolves(self, tmp_path):
-        repo, stamp = make_repo(tmp_path)
+    def test_should_pass_a_report_whose_every_evidence_link_resolves(self, repo_with_stamp):
+        repo, stamp = repo_with_stamp
         commit_file(repo, "docs/guide.md")
         first = add_proof(repo, proof_name(stamp, "api-call"))
         second = add_proof(repo, proof_name(stamp, "screen-capture"))
@@ -317,8 +324,8 @@ class TestFlags:
         assert result.returncode == 0, result.stdout + result.stderr
         assert result.stdout == ""
 
-    def test_should_pass_a_legacy_evidences_link_from_a_checkout_made_before_the_proofs_rename(self, tmp_path):
-        repo, stamp = make_repo(tmp_path)
+    def test_should_pass_a_legacy_evidences_link_from_a_checkout_made_before_the_proofs_rename(self, repo_with_stamp):
+        repo, stamp = repo_with_stamp
         legacy = add_proof(repo, proof_name(stamp), folder="evidences")
         write_report(repo, f"Added retry to the sync - proof: {legacy}")
 
@@ -329,8 +336,8 @@ class TestFlags:
 
 
 class TestExitCodes:
-    def test_should_exit_with_a_usage_error_when_the_delivery_report_does_not_exist(self, tmp_path):
-        repo, _ = make_repo(tmp_path)
+    def test_should_exit_with_a_usage_error_when_the_delivery_report_does_not_exist(self, repo_with_stamp):
+        repo, _ = repo_with_stamp
 
         result = run_script(repo, "delivery-report_missing.md")
 

@@ -61,7 +61,7 @@ def commit_files(repo, subject, line_counts, gate=None):
         (repo / name).write_text(body)
         git(repo, "add", name)
     message = subject if gate is None else f"{subject}\n\nGate: {gate}"
-    git(repo, "commit", "-m", message)
+    git(repo, "-c", "maintenance.auto=false", "commit", "-m", message)
 
 
 def build_feature_repo(tmp_path, commits, base_files=None):
@@ -76,7 +76,7 @@ def build_feature_repo(tmp_path, commits, base_files=None):
     """
     repo = tmp_path / "repo"
     repo.mkdir()
-    git(repo, "init", "-b", "master")
+    git(repo, "init", "--template=", "-b", "master")
     for name in base_files or {}:
         (repo / name).parent.mkdir(parents=True, exist_ok=True)
     commit_files(repo, "chore: base", {"README.md": 1, **(base_files or {})})
