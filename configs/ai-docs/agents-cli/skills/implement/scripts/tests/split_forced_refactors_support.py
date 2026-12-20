@@ -52,7 +52,7 @@ def isolated_git_env(monkeypatch):
 
 def git(repo, *args):
     result = subprocess.run(
-        ["git", "-c", "commit.gpgsign=false", *args],
+        ["git", "-c", "maintenance.auto=false", "-c", "commit.gpgsign=false", *args],
         cwd=repo, check=True, capture_output=True, text=True,
     )
     return result.stdout.strip()

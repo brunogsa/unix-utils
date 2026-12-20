@@ -24,7 +24,8 @@ CHECK = [
 
 def git(repo, *args):
     return subprocess.check_output(
-        ["git", "-C", str(repo), *args], text=True, stderr=subprocess.PIPE
+        ["git", "-c", "maintenance.auto=false", "-C", str(repo), *args],
+        text=True, stderr=subprocess.PIPE,
     ).strip()
 
 

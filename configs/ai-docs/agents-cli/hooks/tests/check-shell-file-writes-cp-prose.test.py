@@ -35,7 +35,7 @@ Ran = namedtuple("Ran", ["code", "stderr"])
 
 def git(repo, *args):
     return subprocess.run(
-        ["git", "-C", str(repo), *args],
+        ["git", "-c", "maintenance.auto=false", "-C", str(repo), *args],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
         check=True,

@@ -42,7 +42,7 @@ CLEAN_SCRIPT = "#!/usr/bin/env bash\n# short comment, well under the limit\necho
 
 def _git(repo, *args):
     subprocess.run(
-        ["git", "-C", str(repo), *args],
+        ["git", "-c", "maintenance.auto=false", "-C", str(repo), *args],
         check=True,
         capture_output=True,
         text=True,

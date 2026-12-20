@@ -24,7 +24,10 @@ INSTALLED = TOOL_DIR / "node_modules"
 
 
 def git(repo, *args):
-    subprocess.run(["git", *args], cwd=str(repo), check=True, capture_output=True, text=True)
+    subprocess.run(
+        ["git", "-c", "maintenance.auto=false", *args],
+        cwd=str(repo), check=True, capture_output=True, text=True,
+    )
 
 
 def install(folder):
