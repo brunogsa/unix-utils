@@ -472,6 +472,7 @@ class DecisionInput(NamedTuple):
     enabled: bool = True
     overrides: dict | None = None
     location: str = "private"
+    missing_fields: tuple = ()
 
 
 class RankingInput(NamedTuple):
@@ -485,12 +486,23 @@ def source_only_mutation_run(tmp_path, monkeypatch, capsys, measure_cli):
     change to cart.py, with a recording mutmut stand-in; returns
     the exit code, the stand-in and the JSON report, or None
     when the run printed none."""
-    def run(*arguments, alias_name=None, empty=False, decision=DecisionInput(), ranking=RankingInput()):
+    def run(*arguments, alias_name=None, empty=False, decision=DecisionInput(), ranking=RankingInput(),
+            forecast_calls=None):
         measure = RecordingMeasure()
-        monkeypatch.setattr(mutation_python, "measure_python_mutation", measure)
+        files = {"cart.py": CART_MODULE}
+        if forecast_calls is None:
+            monkeypatch.setattr(mutation_python, "measure_python_mutation", measure)
+        else:
+            files["pyproject.toml"] = "[tool.mutmut]\nsource_paths = ['cart.py']\n"
+
+            def estimate(tree, path, ranges, deadline, tools):
+                forecast_calls.append((path, ranges))
+                return MutationEstimate(test_seconds=120, mutants=5, mutant_source="test forecast")
+
+            monkeypatch.setattr(mutation_python, "estimate_python_file", estimate)
         links = ((alias_name, "cart.py"),) if alias_name is not None else ()
         repo, base = make_changed_repo(
-            tmp_path, {"cart.py": CART_MODULE},
+            tmp_path, files,
             {"README.md": "Cart totals\n"} if empty else
             {"cart.py": CART_MODULE + "\n\ndef count(items):\n    return len(items)\n"},
             "add count", links=links,
@@ -500,11 +512,14 @@ def source_only_mutation_run(tmp_path, monkeypatch, capsys, measure_cli):
         declaration.write_text(PYTHON_MUTATION_DECLARATION)
         head = head_of(repo)
         decision_path = tmp_path / "decision.json"
-        decision_path.write_text(json.dumps({
+        decision_document = {
             "base": base, "head": head, "trusted": True, "risk": "Medium",
             "checkout": str(repo.resolve()), "scope": "source-only" if "--source-only" in arguments else "full",
             "assessment": "confirmed", **(decision.overrides or {}),
-        }))
+        }
+        for field in decision.missing_fields:
+            del decision_document[field]
+        decision_path.write_text(json.dumps(decision_document))
         decision_path.chmod(0o600)
         if decision.location == "public":
             decision_path.chmod(0o644)
@@ -547,6 +562,18 @@ class TestMutationOnTheCommandLine:
         assert code == 0
         assert start + budget <= measure.deadline <= time.monotonic() + budget
         assert budget - (time.monotonic() - start) <= measure.options["budget"].seconds <= budget
+
+    def test_forecasts_changed_source_for_a_confirmed_high_risk_gate(self, source_only_mutation_run):
+        forecast_calls = []
+        code, _, report = source_only_mutation_run(
+            "--source-only", "--mutation", decision=DecisionInput(overrides={"risk": "High"}),
+            forecast_calls=forecast_calls,
+        )
+
+        assert code == 0
+        assert forecast_calls == [("cart.py", [(3, 6)])]
+        assert [(entry["file"], entry["estimate_seconds"], entry["ran"])
+                for entry in report["mutation_estimates"]] == [("cart.py", 600, False)]
 
     def test_mutates_changed_source_lines_without_mutating_added_symbolic_links(self, source_only_mutation_run):
         code, measure, _ = source_only_mutation_run("--source-only", "--mutation", alias_name="cart_alias.py")
@@ -592,6 +619,7 @@ class TestMutationOnTheCommandLine:
     @pytest.mark.parametrize("decision_options", [
         {"decision": DecisionInput(overrides={"assessment": "failed"})},
         {"decision": DecisionInput(overrides={"assessment": "timed-out"})},
+        {"decision": DecisionInput(missing_fields=("risk",))},
         {"decision": DecisionInput(overrides={"risk": "Unknown"})},
         {"decision": DecisionInput(overrides={"head": "0" * 40})},
         {"decision": DecisionInput(overrides={"checkout": "/different-checkout"})},
@@ -614,6 +642,30 @@ class TestMutationOnTheCommandLine:
 
         assert (code, measure.options, report) == (2, None, None)
         assert "unrecognized arguments" not in measure.error
+
+    @pytest.mark.parametrize("assessment", ["failed", "timed-out"])
+    def test_rejects_unconfirmed_high_risk_before_report_lookup_or_forecast(
+        self, source_only_mutation_run, measure_cli, monkeypatch, tmp_path, assessment,
+    ):
+        lookup_calls, forecast_calls = [], []
+        saved_report = tmp_path / "saved-report.json"
+        saved_report.write_text("{}")
+        saved_report.chmod(0o600)
+
+        def lookup(*arguments):
+            lookup_calls.append(arguments)
+
+        monkeypatch.setattr(measure_cli, "matching_report", lookup)
+
+        code, measure, report = source_only_mutation_run(
+            "--source-only", "--mutation", "--reuse-report", str(saved_report),
+            decision=DecisionInput(overrides={"risk": "High", "assessment": assessment}),
+            forecast_calls=forecast_calls,
+        )
+
+        assert (code, report) == (2, None)
+        assert "confirmed assessment" in measure.error
+        assert lookup_calls == forecast_calls == []
 
     @pytest.mark.parametrize("budget", ["0", "-1", "nan", "inf", "241"])
     def test_rejects_a_budget_that_is_not_positive_finite_or_within_the_risk_limit(

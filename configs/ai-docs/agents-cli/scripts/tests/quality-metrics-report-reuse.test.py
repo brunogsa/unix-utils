@@ -1,11 +1,12 @@
 import json
 import shutil
 import sys
-import time
 from contextlib import redirect_stdout
 from functools import cache
 from io import StringIO
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import DEFAULT, Mock
 
 import pytest
 
@@ -16,6 +17,7 @@ from quality_metrics_support import (
     commit_all, head_of, load_measure_script, make_changed_repo, verdict_section,
 )
 from quality_metrics.cannot_run import cannot_run_record
+from quality_metrics import mutation_policy, report_reuse
 
 
 DECLARATION = """\
@@ -55,12 +57,11 @@ def make_cli(review, monkeypatch):
     script = load_measure_script()
     actual_measure = script.measure_files
     calls = []
-    measurement_times = []
+    report_reads = Mock(wraps=report_reuse.read_private_json)
     mutation_calls = []
 
     def measure(*args, **kwargs):
         calls.append("measurement")
-        measurement_times.append(time.monotonic())
         return actual_measure(*args, **kwargs)
 
     def mutation(*args, order=None, deadline=None, **kwargs):
@@ -69,6 +70,7 @@ def make_cli(review, monkeypatch):
 
     monkeypatch.setattr(script, "measure_files", measure)
     monkeypatch.setattr(script, "run_mutation", mutation)
+    monkeypatch.setattr(report_reuse, "read_private_json", report_reads)
     monkeypatch.chdir(repo)
     arguments = ["--diff", f"{base}...HEAD", "--declaration", str(declaration)]
 
@@ -81,7 +83,7 @@ def make_cli(review, monkeypatch):
                 code = error.code
         return code, json.loads(output.getvalue()) if output.getvalue() else None
 
-    return run, calls, repo, base, declaration, measurement_times, mutation_calls
+    return run, calls, repo, base, declaration, report_reads, mutation_calls
 
 
 @pytest.fixture
@@ -145,8 +147,8 @@ def baseline_reports(shared_review, tmp_path_factory):
     return report_for
 
 
-def test_should_return_a_matching_private_report_without_repeating_measurements(cli, tmp_path):
-    run, calls, *_ = cli
+def test_should_return_a_matching_private_report_after_one_lookup_without_repeating_measurements(cli, tmp_path):
+    run, calls, *_, report_reads, _mutation_calls = cli
     original_code, original = run()
     assert original_code == 0
     saved = private_json(tmp_path / "report.json", original)
@@ -154,6 +156,7 @@ def test_should_return_a_matching_private_report_without_repeating_measurements(
 
     assert (code, reused) == (original_code, original)
     assert calls == ["measurement"]
+    assert report_reads.call_count == 1
 
 
 @pytest.mark.parametrize("change", ["declaration", "revision", "source-only"])
@@ -212,8 +215,8 @@ def test_should_measure_fresh_instead_of_using_an_unusable_saved_report(request,
     assert calls == ["measurement"]
 
 
-def test_should_revalidate_the_gate_decision_even_when_a_report_exists(cli, tmp_path):
-    run, calls, repo, base, *_ = cli
+def test_should_reject_an_invalid_gate_decision_before_reading_the_saved_report(cli, tmp_path):
+    run, calls, repo, base, _, report_reads, _ = cli
     decision = private_json(tmp_path / "decision.json", {
         "base": base, "head": head_of(repo), "trusted": True,
         "risk": "Low", "assessment": "confirmed",
@@ -223,6 +226,7 @@ def test_should_revalidate_the_gate_decision_even_when_a_report_exists(cli, tmp_
     assert code == 0
     saved = private_json(tmp_path / "report.json", original)
     assert run("--mutation", "--gate-decision", decision, "--reuse-report", saved) == (0, original)
+    report_reads.reset_mock()
     decision.write_text("{}")
 
     code, reused = run("--mutation", "--gate-decision", decision, "--reuse-report", saved)
@@ -230,6 +234,7 @@ def test_should_revalidate_the_gate_decision_even_when_a_report_exists(cli, tmp_
     assert code == 2
     assert reused is None
     assert calls == ["measurement"]
+    report_reads.assert_not_called()
 
 
 @pytest.mark.parametrize(("field", "replacement"), [
@@ -278,8 +283,10 @@ def test_should_measure_fresh_when_another_checkout_has_the_same_reviewed_commit
 
 
 @pytest.mark.parametrize("change", ["risk", "trust", "ranking-order", "ranking-reason", "budget"])
-def test_should_measure_fresh_when_the_mutation_gate_inputs_change(shared_cli, baseline_reports, tmp_path, change):
-    run, calls, repo, base, _, measurement_times, mutation_calls = shared_cli
+def test_should_measure_fresh_when_the_mutation_gate_inputs_change(
+    shared_cli, baseline_reports, tmp_path, change, monkeypatch,
+):
+    run, calls, repo, base, _, report_reads, mutation_calls = shared_cli
     decision_data = gate_decision_data(repo, base, "Medium")
     ranking_data = mutation_ranking_data(repo, base)
     decision = private_json(tmp_path / "decision.json", decision_data)
@@ -302,14 +309,29 @@ def test_should_measure_fresh_when_the_mutation_gate_inputs_change(shared_cli, b
     else:
         budget = "60"
 
+    report_reads.reset_mock()
+    clock = 1200
+
+    def spend_comparison_time(*args, **kwargs):
+        nonlocal clock
+        clock += 37
+        return DEFAULT
+
+    monkeypatch.setattr(mutation_policy, "time", SimpleNamespace(monotonic=lambda: clock))
+    report_reads.side_effect = spend_comparison_time
+
     code, refreshed = run(*arguments, "--mutation-budget", budget, "--reuse-report", saved)
 
     assert code == 0
     assert refreshed["report_inputs"] != original["report_inputs"]
     assert calls == ["measurement"]
+    assert report_reads.call_count == 1
     if change != "trust":
         assert len(mutation_calls) == 1
-        assert mutation_calls[-1][1] <= measurement_times[-1] + float(budget)
+        order, deadline = mutation_calls[0]
+        expected_order = ("stock.py", "cart.py") if change == "ranking-order" else ("cart.py", "stock.py")
+        assert order == expected_order
+        assert deadline - clock == float(budget) - 37
 
 
 def test_should_keep_a_failed_review_failed_when_reusing_its_report(cli, tmp_path):
