@@ -207,11 +207,6 @@ def get_changed_line_set(path, scope=None):
     tracked and modified one, empty for a tracked and unmodified
     one.
 
-    Called fresh on every invocation - no caching - so a caller
-    re-running --fix in a convergence loop always scopes against
-    the file's current diff, not a stale one from an earlier
-    pass.
-
     Raises RuntimeError, naming `path`, when
     get-changed-lines.py cannot scope the file (not a git work
     tree, missing file) - the caller must treat that as a hard
@@ -278,9 +273,6 @@ def fix(path, max_chars, max_words, changed_only):
     #
     # A real remainder here is a correctness bug worth
     # surfacing loudly rather than reporting a false "clean".
-    #
-    # Scope is recomputed against the file just written, per
-    # get_changed_line_set's own fresh-per-call contract.
     remaining = find_hits(lines, max_chars, max_words)
     return len(in_scope_hits(remaining, path, changed_only))
 
