@@ -37,7 +37,9 @@ Read only the existing plan and the caller's instructions otherwise. When the ca
 1. Read the existing plan in full.
 2. Apply only the exact changes the caller named - leave every other line verbatim.
 
-   When editing AS-IS or TO-BE's Architecture & Interfaces or General Flow, follow plan-standards' diagram conventions on the affected text. Preserve unique context and keep prose complementary to the diagram.
+   When editing AS-IS or TO-BE's Architecture & Interfaces or General Flow, follow plan-standards' prose limits and diagram conventions, including visible legends. Preserve unique context and keep prose complementary to the diagram.
+
+   When editing the Glossary, use plan-standards to keep it understandable for a reader without project context.
 
 3. Closing a question: resolve the `**QUESTION:**` entry with the answer given, and leave Open Questions reading `None` once every entry is closed.
 4. Adding a plan task writes BOTH its body `### PR-n.` entry's `[Task N]` link and definition, and its `### N.` entry under the appendix `## Task Breakdown`.

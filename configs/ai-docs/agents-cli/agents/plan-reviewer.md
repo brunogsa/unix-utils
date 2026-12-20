@@ -64,7 +64,9 @@ Keep a follow-up turn for what a batch's own output revealed - a file a grep hit
 
    Check each criterion against the entry shape in the plan template and `~/unix-utils/configs/ai-docs/agents-cli/scripts/plan_tasks/criterion_grammar.py`, and AS-IS against its 256-word limit.
 
-   In full reviews and relevant focused reviews, use plan-standards to judge the AS-IS, Architecture & Interfaces and General Flow diagrams. Flag prose that repeats their content and identify any unique detail to retain.
+   In full reviews and relevant focused reviews, apply the plan-standards prose limits and diagram conventions to AS-IS, Architecture & Interfaces and General Flow independently.
+
+   Flag prose that repeats diagram content and identify unique detail to retain. Check that custom diagram markers have visible legends. Judge whether the Glossary lets a reader without project context follow the diagrams, workflow and acceptance criteria.
 
    For nontrivial designs in those reviews, check that the plan compares two feasible module, type or signature options and explains the choice. Judge whether the chosen design gives each responsibility one owner, one implementation path and an interface that requires minimal caller knowledge.
 

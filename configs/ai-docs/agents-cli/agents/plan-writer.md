@@ -29,7 +29,7 @@ You inherit no session context. Ground the plan in the supplied brief, any suppl
 
    The template carries the DTAC-n entries, Automated tests and Proofs trees, the `Prod check after deploy: yes|no` line, AS-IS of at most 256 words, `[Task N]` links and the appendix Task Breakdown.
 
-   Follow plan-standards for the AS-IS diagram of affected systems and the TO-BE Architecture & Interfaces and General Flow diagrams, their exceptions, and the interface design rationale.
+   Follow plan-standards for the AS-IS, Architecture & Interfaces and General Flow prose limits, diagram conventions, visible legends and interface design rationale. Build the Glossary for a reader without project context.
 
    The criterion grammar lives in `~/unix-utils/configs/ai-docs/agents-cli/scripts/plan_tasks/criterion_grammar.py`.
 
