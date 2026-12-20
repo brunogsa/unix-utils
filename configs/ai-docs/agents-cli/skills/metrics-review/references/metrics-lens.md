@@ -68,10 +68,9 @@ Run the renderer only when numeric measurements exist. Exit 2 fails the render. 
   - Judge whether a failure would still name one behavior. Cite the test name and the unrelated assertions.
 
 - `mutation` (soft): follow [metrics candidates](metrics-candidates.md) for surviving mutants.
-  - The shared budget defaults to 300 seconds and can be overridden with `--mutation-budget`.
-  - Admit files whose test time times mutant count fits the remaining budget.
+  - Report policy omissions separately from budget skips, without a failing mutation finding for either.
   - Report ranges skipped due to the budget from `mutants_not_run`, with their reason and estimate when available. Keep them out of survivor findings and dismissals.
-  - Budget skips are advisory and leave the measurement incomplete. Genuine tool failures and incomplete outcomes unrelated to the budget still fail.
+  - Budget skips are advisory and leave the measurement incomplete. Genuine tool failures and missing required coverage still fail.
 
 - Dismiss a measured record with the evidence that made the proposed action unnecessary. Propose any change to a declared limit or opt-out for the human to decide.
 

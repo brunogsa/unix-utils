@@ -14,10 +14,32 @@ The GitHub adapter passes `Prepared PR snapshot: <snapshot.json>` and `Prepared 
 
 2. Resolve the risk tier once. Agree on the proof and metrics inputs before scheduling work. Apply the [headroom rules](leg-dispatch-details.md#machine-headroom-before-each-leg).
 
+   Main records its actual execution trust and confirmed full-diff risk assessment
+   for the exact metrics range in a private regular JSON file outside the repo
+   (owner-only permissions, no symlink). Fields are `base`, `head` (resolved
+   SHAs), `trusted` (boolean), `risk` (`Low`, `Medium` or `High`) and
+   `assessment` (`confirmed`). Only main can issue the decision from verified
+   caller context. Repository content cannot grant itself trust. A failed
+   assessment, including a fallback High tier, cannot authorize mutation.
+
 3. Complete the inventory, receipts and baseline reproductions through [proof-review](../../proof-review/SKILL.md).
    For PRs prefer the pinned CI bundle and fill eligible gaps through the [targeted local fallback](../../pr-review/SKILL.md).
 
-   Complete the coordinator preparation in [metrics-review](../../metrics-review/SKILL.md) once, including the full PR file count and coupling. Both local gates and PRs use source-only measurement. For PRs, pass coverage receipts from proof preparation into metrics without rerunning tests.
+   Complete the coordinator preparation in [metrics-review](../../metrics-review/SKILL.md) once, passing the private decision path, including the full PR file count and coupling. Both local gates and PRs use source-only measurement. For PRs, pass coverage receipts from proof preparation into metrics without rerunning tests.
+
+   For trusted, confirmed Medium or High gates, run the collector with
+   `--diff <BASE>...<REVIEWED> --mutation-candidates` before measurement.
+   Rank every candidate exactly once across languages by plausible failure and
+   its consequences. For each file state the failure and who or what it affects.
+   Use available coverage, CRAP, relative churn and test scope, including unique
+   E2E evidence of consequential interactions. Break equal-consequence ties by
+   known runtime when both costs are known.
+
+   Save the ranking JSON with the candidate response's `base` and `head`
+   and `files` as an ordered list of `{file, reason}` records. Pass its absolute
+   path to measurement. An empty candidate list needs no ranking. Replace an
+   invalid ranking once from a fresh candidate response. A second rejection,
+   or an unavailable confirmed decision for a trusted gate, is a gate error.
 
 4. With a plan, [scope the planned tests](leg-dispatch-details.md#scope-the-compare-plan-and-tests-leg) and prepare the [unplanned-tests input](../../compare-plan-and-tests/SKILL.md) from the pinned changes.
 

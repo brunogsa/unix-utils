@@ -2,11 +2,9 @@
 
 Measure every declared metric on the files the pinned range changes. Coverage and CRAP read only imported LCOV, because source-only runs no repo test run.
 
-Add `--mutation` in trusted runs. It times each file's related tests and multiplies that by the file's mutant count on the changed lines. The shared budget defaults to 300 seconds and can be overridden with `--mutation-budget`. Only files whose estimate fits the remaining budget run.
-
-Report budget-excluded ranges in `mutants_not_run`, with their reason and estimate when available. Budget skips are advisory and leave the measurement incomplete. Genuine tool failures and incomplete outcomes unrelated to the budget still fail.
-
-An untrusted PR omits `--mutation`, so its JSON lists mutation in `omitted_measurements`, and that counts as a failing finding.
+Use the gate mutation and reuse arguments from [measurement preparation](metrics-leg.md)
+when supplied. Policy exemptions and advisory budget skips leave mutation
+unmeasured. Required coverage and tool failures still fail the gate.
 
 A missing, crashed or timed-out tool yields a failing pessimistic record, never a skip, so a broken tool cannot pass the gate.
 

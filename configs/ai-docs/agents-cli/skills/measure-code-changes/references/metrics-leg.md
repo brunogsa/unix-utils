@@ -4,16 +4,29 @@ The coordinator prepares these inputs before dispatch. The review worker follows
 
 ## 1. Choose measurement scope
 
-For PRs or explicit `--source-only`, follow the
-[source-only execution contract](source-only.md).
+For source-only runs, follow [source-only execution](source-only.md).
 
-For a local quality gate, run `measure-quality-metrics.py --diff <BASE>...<REVIEWED> --source-only --mutation` once with the shared heavy-command lock. Save JSON to `<RUN_DIR>/metrics-report.json`. This measures every declared metric, with coverage and CRAP only from imported LCOV.
+For a quality gate, run `measure-quality-metrics.py --diff <BASE>...<REVIEWED> --source-only`
+with the shared heavy-command lock. Save JSON to `<RUN_DIR>/metrics-report.json`.
+Coverage and CRAP read imported LCOV.
 
-The shared mutation budget defaults to 300 seconds and can be overridden with `--mutation-budget`. Mutation admits files whose estimate (test time x mutant count) fits the remaining budget.
+For a gate add `--mutation --gate-decision <ABS_JSON>`, using the coordinator's
+private decision file, and `--mutation-ranking <ABS_JSON>` when supplied.
+Standalone, untrusted and Low-risk runs skip mutation by policy. Trusted Medium
+and High runs share one deadline covering forecasts, tests and cleanup (240 and
+480 seconds respectively). An explicit `--mutation-budget` can only lower
+the limit. The runner tries ranked files whose workload fits the remaining time.
 
-Report budget-excluded ranges in `mutants_not_run`, with their reason and estimate when available. Budget skips are advisory and leave the measurement incomplete. Genuine tool failures and incomplete outcomes unrelated to the budget still fail.
+Pass any prior report as `--reuse-report <ABS_JSON>`
+with current arguments. The collector validates reuse and measures afresh
+on mismatch. Save stdout to a different file.
 
-Report the script's `omitted_measurements` separately from its findings. [Proof review](../../proof-review/SKILL.md) owns test, lint and build execution. Skip the inspector and test setup.
+Report policy skips from `mutation_skip_reason` separately from budget-excluded
+ranges in `mutants_not_run`, with their reason and estimate when available.
+Budget skips are advisory and leave measurement incomplete. Preserve survivors,
+tool failures and required coverage failures as separate outcomes.
+
+Report `omitted_measurements` separately from findings. [Proof review](../../proof-review/SKILL.md) owns test, lint and build execution. Skip the inspector and test setup.
 
 ## 1a. Inspect standalone tools
 
@@ -39,7 +52,7 @@ Run the shipped measurement script against the real checkout. It can preserve gi
   --session-id <SESSION_ID> > <RUN_DIR>/metrics-report.json
 ```
 
-Omit unavailable optional arguments. In trusted Git runs add `--mutation`. Outside Git use `--files FILE...` and omit `--diff`.
+Omit unavailable optional arguments. Outside Git use `--files FILE...` and omit `--diff`.
 
 Take the shared heavy-command lock while measuring. Exit 0 or 1 yields JSON for the judge. Exit 2 means unmeasured. Retain stderr and the failure status in either numeric mode.
 
