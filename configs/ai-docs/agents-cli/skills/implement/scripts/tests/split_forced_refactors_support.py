@@ -65,12 +65,13 @@ def commit_files(repo, subject, line_counts, gate=None):
     if line_counts:
         git(repo, "add", "--", *line_counts)
     message = subject if gate is None else f"{subject}\n\nGate: {gate}"
-    git(repo, "-c", "maintenance.auto=false", "commit", "-m", message)
+    git(repo, "commit", "-m", message)
 
 
 def build_base_repo(repo, base_files):
     repo.mkdir()
     git(repo, "init", "--template=", "-b", "master")
+    git(repo, "config", "--local", "maintenance.auto", "false")
     for name in base_files or {}:
         (repo / name).parent.mkdir(parents=True, exist_ok=True)
     commit_files(repo, "chore: base", {"README.md": 1, **(base_files or {})})
