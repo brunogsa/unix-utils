@@ -81,14 +81,6 @@ Then interview the user on how each Testable Acceptance Criterion (TAC, a `### U
 
 - The user decides what will and will not be done. Pass every answer, including each `not verified` reason, to `plan-writer` as Proofs-tree leaves.
 
-In the same ask-me call as the first TAC round, ask the TDD mode, recommending `bottom-up` until the A/B eval decides:
-
-- **`bottom-up`** - each task runs the three-step chain, layers innermost first.
-
-- **`top-down`** - each TAC opens with a RED black-box e2e test, then layers go RED then GREEN from the entry point inward, and the e2e goes green only at PR end.
-
-Pass the answer to `plan-writer`, which records it as the plan's `tdd-mode:` line and, for top-down, infers each slice's layers.
-
 Why ask per TAC: the user owns the cost of each proof, and a level picked silently hides which criteria ship with weak proof.
 
 Why once: a question already answered upstream makes the user repeat a decision they already gave.

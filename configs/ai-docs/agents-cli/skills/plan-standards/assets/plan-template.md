@@ -4,8 +4,6 @@ Spec:
 
 Issues:
 
-tdd-mode: bottom-up|top-down
-
 ---
 ## Executive Summary
 
