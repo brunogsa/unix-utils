@@ -9,7 +9,12 @@ import pytest
 @pytest.fixture
 def git_reads(monkeypatch):
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1]))
-    return import_module("lib.tdd_commit_evidence.git_reads")
+    module = import_module("lib.tdd_commit_evidence.git_reads")
+    module.runs_configured_program.cache_clear()
+    module.fires_program_in_repo.cache_clear()
+    yield module
+    module.runs_configured_program.cache_clear()
+    module.fires_program_in_repo.cache_clear()
 
 
 def test_requires_an_absolute_directory_for_a_leading_cd(git_reads, tmp_path):

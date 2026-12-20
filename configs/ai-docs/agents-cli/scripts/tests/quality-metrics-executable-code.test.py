@@ -38,6 +38,13 @@ RE_EXPORT_SOURCE = "import './register';\nexport * from './b';\nexport { c } fro
 EXECUTABLE_SOURCE = "export const grade = 'EF1';\n"
 
 
+@pytest.fixture(autouse=True)
+def isolate_executable_code_cache():
+    has_no_executable_code.cache_clear()
+    yield
+    has_no_executable_code.cache_clear()
+
+
 def probe(tmp_path, name, text):
     source = tmp_path / name
     source.write_text(text)
