@@ -1,6 +1,6 @@
 # TAC proof finding
 
-Use this shape when a review of another person's PR finds a gap in the proof of a Testable Acceptance Criterion (TAC), a `### UTAC-<n>` heading in the spec or plan, or a `### DTAC-<n>` heading in the plan. The PR author owns the proof choice, so the finding states the gap and the user decides whether to raise it.
+Use this shape when a review of another person's PR finds a gap in the proof of a Testable Acceptance Criterion (TAC), a `#### UTAC-<n>` heading in the spec or plan, or a `#### DTAC-<n>` heading in the plan. The PR author owns the proof choice, so the finding states the gap and the user decides whether to raise it.
 
 ```markdown
 ### N. [Important] NOT PROVEN - <TAC title>

@@ -7,6 +7,7 @@ Read before human review. Specs are optional.
 **Deterministic checks** run in scripts or renderers.
 
 - Members: `scripts/check-mermaid-renders.py`, the density checks, `check-hard-wrap.py`, `scripts/check-sections.py`, `scripts/check-test-distribution.py`.
+  - `scripts/check-ac-item-coverage.py` validates the shared criterion groups and inventory coverage in each supplied spec and plan. An invalid group or coverage reference blocks approval.
   - `/read-plan-tasks validate-prs`, `/read-plan-tasks validate-tasks`, `/read-plan-tasks validate-projection`, `scripts/check-files-union.py`, `check-ac-task-consistency.py`, `check-ac-references.py`.
   - With a spec: `check-ac-coverage.py`, `check-coverage-checklists.py`, `check-ac-references.py` on the spec.
 
@@ -120,6 +121,8 @@ Dispatch the routed judge (`title=Judge failure-mode coverage`) on the docs. Nev
 With a spec, `scripts/check-coverage-checklists.py <spec>` checks that its appendix's `## Coverage Checklists` are instantiated. Exit 1 blocks.
 
 Then ask, for every criterion, "how would this break in production?" - flag any with no surfaced failure mode. Fail-closed; no toggle removes it.
+
+Challenge every omitted failure or corner case and every `None` group against the user's outcomes (spec) or technical risks (plan). Flag unsupported exclusions and gaps in the agreed inventory, including items marked `N/A` without a sound reason.
 
 With no spec, skip that script; the plan's own UTAC and DTAC entries are the criterion set.
 

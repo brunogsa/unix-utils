@@ -18,7 +18,7 @@ The JSON order is the review order. Uncovered TACs come first, then the rest by 
 
 For the current TAC, show these four parts in this order.
 
-- The TAC text: its `### UTAC-<n>` or `### DTAC-<n>` heading and scenario, quoted from the spec or plan.
+- The TAC text: its `#### UTAC-<n>` or `#### DTAC-<n>` heading and scenario, quoted from the spec or plan.
 
 - Its trace row: PR, tasks, status, and each test as `file:line` plus its name.
 
