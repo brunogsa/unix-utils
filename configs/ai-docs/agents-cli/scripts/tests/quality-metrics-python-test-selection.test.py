@@ -261,6 +261,38 @@ def test_mirroring_preserves_existing_regular_files_and_dangling_links(tmp_path)
     assert (mirror / "extra.txt").readlink() == Path("missing.txt")
 
 
+@pytest.mark.parametrize("selected_path", [
+    pytest.param("tax.py", id="file"),
+    pytest.param("billing/tax.py", id="directory"),
+    pytest.param("billing/local/tax.py", id="ancestor"),
+])
+def test_later_mutation_isolates_a_previously_mirrored_source(tmp_path, selected_path):
+    (tmp_path / "price.py").write_text("PRICE = 100\n")
+    source = tmp_path / selected_path
+    source.parent.mkdir(parents=True, exist_ok=True)
+    source.write_text("RATE = 7\n")
+    support = tmp_path / "config.txt"
+    support.write_text("currency=BRL\n")
+    mirror = tmp_path / "mutants"
+    copied = mirror / selected_path
+
+    copy_into_mutants(tmp_path, ["price.py"])
+    assert copied.samefile(source)
+    assert (mirror / support.name).is_symlink()
+
+    try:
+        copy_into_mutants(tmp_path, [selected_path])
+    except shutil.Error as error:
+        raise AssertionError(f"Could not isolate the newly selected source: {error}") from error
+
+    assert copied.read_text() == "RATE = 7\n"
+    assert not copied.samefile(source)
+    copied.write_text("RATE = 8\n")
+    assert source.read_text() == "RATE = 7\n"
+    assert (mirror / support.name).is_symlink()
+    assert (mirror / support.name).samefile(support)
+
+
 def test_mirroring_preserves_the_link_to_a_shared_pytest_configuration(tmp_path):
     source = tmp_path / "pkg" / "main.py"
     source.parent.mkdir()
