@@ -22,7 +22,7 @@ from quality_metrics.failures import (
     unclaimed_file_records,
     unrunnable_tool_records,
 )
-from quality_metrics.functions import FunctionToolError, measure_functions
+from quality_metrics.functions import FunctionToolError, PinnedTarget, measure_functions
 from quality_metrics.resolved import resolved_measurements
 from quality_metrics.static_run import StaticRun
 from quality_metrics.tools import ToolError, run_command
@@ -141,7 +141,8 @@ def _measure_file(setup, path, touched_lines, head_ref, directory):
     if language is None:
         return []
     source = _source_path(path, head_ref, directory)
-    target = Target(
+    target_type = PinnedTarget if head_ref else Target
+    target = target_type(
         source, language, touched_lines, repo_path=path,
         tool_policy=setup.coverage_run.policy,
         nesting_reader=declaring.nesting_reader_for(setup.declaration, language),
@@ -349,7 +350,7 @@ def _measure_at_base(setup, policy, copy_path, original_path):
         return []
     return measure_target(
         setup,
-        Target(
+        PinnedTarget(
             copy_path, language, WHOLE_FILE, repo_path=original_path,
             nesting_reader=declaring.nesting_reader_for(setup.declaration, language),
             tool_policy=policy,

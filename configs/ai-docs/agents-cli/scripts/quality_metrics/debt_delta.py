@@ -24,11 +24,10 @@ from quality_metrics.declaration import (
     metrics_for_file,
     nesting_reader_for,
 )
-from quality_metrics.functions import is_over_limit
+from quality_metrics.functions import PinnedTarget, is_over_limit
 from quality_metrics.tools import ToolError
 from quality_metrics.touched import (
     GitError,
-    Target,
     all_changes_between,
     file_text_at,
     ref_exists,
@@ -105,7 +104,7 @@ def _measured_minutes(text, path, language, metrics, declaration):
     with tempfile.TemporaryDirectory() as directory:
         copy = Path(directory) / f"measured{Path(path).suffix}"
         copy.write_text(text)
-        target = Target(
+        target = PinnedTarget(
             path=copy, language=language, touched_lines=None, repo_path=path,
             nesting_reader=nesting_reader_for(declaration, language),
         )

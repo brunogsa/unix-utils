@@ -16,6 +16,7 @@ import io
 import json
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_DOWN
+from functools import cached_property
 from pathlib import Path
 from typing import FrozenSet, Optional
 
@@ -30,6 +31,7 @@ from quality_metrics.tools import (
     run_tool,
     shellmetrics_rows,
 )
+from quality_metrics.touched import Target
 
 NESTING_LIMIT = 3
 PARAMETER_LIMIT = 5
@@ -128,10 +130,21 @@ def measure_functions(path, language, policy=None, nesting_reader="nd"):
     return _measure_functions_with_lizard(path, policy, nesting_reader)
 
 
-def touched_functions(target):
-    functions = measure_functions(
+def _target_functions(target):
+    return measure_functions(
         target.path, target.language, target.tool_policy, target.nesting_reader
     )
+
+
+@dataclass(frozen=True)
+class PinnedTarget(Target):
+    @cached_property
+    def functions(self):
+        return tuple(_target_functions(self))
+
+
+def touched_functions(target):
+    functions = target.functions if isinstance(target, PinnedTarget) else _target_functions(target)
     return [function for function in functions if function.is_touched_by(target)]
 
 
