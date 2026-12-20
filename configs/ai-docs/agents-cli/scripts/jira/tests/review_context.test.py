@@ -23,7 +23,7 @@ RENDERED_DESCRIPTION = (
 
 @pytest.mark.parametrize("args", [[], [""], ["--help"], ["-h"]], ids=["none", "empty", "--help", "-h"])
 def test_prints_usage_to_stdout_with_exit_zero_without_an_issue(env, jira, args):
-    result = run_jira(env, "fetch-jira-review-context", *args)
+    result = run_jira_in_process(env, "fetch-jira-review-context", *args)
 
     assert result.returncode == 0
     assert result.stdout == HELP
@@ -71,7 +71,7 @@ def test_takes_the_key_from_a_browse_url_and_renders_only_the_title_without_pare
 
 
 def test_rejects_a_lowercase_key_with_the_expected_format(env, jira):
-    result = run_jira(env, "fetch-jira-review-context", "proj-123")
+    result = run_jira_in_process(env, "fetch-jira-review-context", "proj-123")
 
     assert result.returncode == 1
     assert result.stderr == "Error: Could not parse issue key from: proj-123\n" + KEY_ERROR
@@ -81,7 +81,7 @@ def test_rejects_a_lowercase_key_with_the_expected_format(env, jira):
 def test_rejects_a_url_without_an_issue_key_with_the_expected_format(env, jira):
     url = "https://acme.atlassian.net/jira/software/projects/PROJ/boards/7"
 
-    result = run_jira(env, "fetch-jira-review-context", url)
+    result = run_jira_in_process(env, "fetch-jira-review-context", url)
 
     assert result.returncode == 1
     assert result.stderr == f"Error: Could not parse issue key from: {url}\n" + KEY_ERROR

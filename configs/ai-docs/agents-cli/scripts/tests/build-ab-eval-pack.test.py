@@ -251,7 +251,7 @@ class TestCostFields:
         top_down_usage = write_usage_report(tmp_path / "td.json", total=41.37, session_hours=2.3, compactions=2)
         out_dir = tmp_path / "pack"
 
-        run_pack(repo, environment, out_dir, spec_path, extra_args=(
+        run_pack_in_process(repo, environment, out_dir, spec_path, extra_args=(
             *DEFAULT_SEED_ARGS, "--usage-top-down", str(top_down_usage),
         ))
 
@@ -412,7 +412,7 @@ class TestReadersQuestionsFile:
         answer_key = write_answer_key(tmp_path / "answer-key.md", build_answer_key_text(15))
         out_dir = tmp_path / "pack"
 
-        result = run_pack(repo, environment, out_dir, spec_path, extra_args=(
+        result = run_pack_in_process(repo, environment, out_dir, spec_path, extra_args=(
             *DEFAULT_SEED_ARGS, "--answer-key", str(answer_key),
         ))
 
@@ -451,16 +451,6 @@ class TestReadersQuestionsFile:
 
 
 @pytest.fixture
-def run_pack_with_answer_key(repo, environment, spec_path):
-    def build_pack(out_dir, answer_key):
-        return run_pack(repo, environment, out_dir, spec_path, extra_args=(
-            *DEFAULT_SEED_ARGS, "--answer-key", str(answer_key),
-        ))
-
-    return build_pack
-
-
-@pytest.fixture
 def run_pack_with_answer_key_in_process(repo, environment, spec_path):
     def build_pack(out_dir, answer_key):
         return run_pack_in_process(repo, environment, out_dir, spec_path, extra_args=(
@@ -485,11 +475,11 @@ class TestAnswerKeyRefusals:
 
     @pytest.mark.parametrize("question_count", [9, 16], ids=["nine questions", "sixteen questions"])
     def test_refuses_a_key_outside_the_ten_to_fifteen_question_range(
-            self, tmp_path, run_pack_with_answer_key, question_count):
+            self, tmp_path, run_pack_with_answer_key_in_process, question_count):
         answer_key = write_answer_key(tmp_path / "answer-key.md", build_answer_key_text(question_count))
         out_dir = tmp_path / "pack"
 
-        result = run_pack_with_answer_key(out_dir, answer_key)
+        result = run_pack_with_answer_key_in_process(out_dir, answer_key)
 
         assert result.returncode == 1
         assert not (out_dir / "questions.md").exists()

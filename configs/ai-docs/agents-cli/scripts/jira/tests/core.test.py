@@ -1,6 +1,6 @@
 import base64
 
-from jira_support import FAKE_EMAIL, FAKE_TOKEN, FakeJira, closed_port_url, run_jira
+from jira_support import FAKE_EMAIL, FAKE_TOKEN, FakeJira, closed_port_url, run_jira, run_jira_in_process
 
 URL_LINES = (
     "Error: JIRA_URL environment variable is not set.\n"
@@ -74,7 +74,7 @@ class TestApiRequest:
     def test_passes_an_http_error_body_through_with_exit_zero_as_curl_did_without_fail(self, env, jira):
         jira.reply("GET", ISSUE_PATH, 400, '{"errorMessages":["Bad request"]}')
 
-        result = run_jira(env, "jira-api-request", "GET", ISSUE_PATH)
+        result = run_jira_in_process(env, "jira-api-request", "GET", ISSUE_PATH)
 
         assert result.returncode == 0
         assert result.stdout == '{"errorMessages":["Bad request"]}'
@@ -93,7 +93,7 @@ class TestApiRequest:
             other_host.stop()
 
     def test_prints_usage_when_the_endpoint_is_missing(self, env, jira):
-        result = run_jira(env, "jira-api-request", "GET")
+        result = run_jira_in_process(env, "jira-api-request", "GET")
 
         assert result.returncode == 1
         assert result.stderr == "Usage: jira-api-request <method> <endpoint> [json-body]\n"
@@ -111,7 +111,7 @@ class TestApiRequest:
     def test_fails_with_the_request_error_prefix_when_jira_refuses_the_connection(self, env):
         env["JIRA_URL"] = closed_port_url()
 
-        result = run_jira(env, "jira-api-request", "GET", ISSUE_PATH)
+        result = run_jira_in_process(env, "jira-api-request", "GET", ISSUE_PATH)
 
         assert result.returncode == 1
         assert result.stdout == ""
@@ -135,7 +135,7 @@ class TestCheckError:
         )
 
     def test_prints_only_the_field_errors_block_when_only_fields_failed(self, env):
-        result = run_jira(env, "jira-check-error", stdin='{"errorMessages":[],"errors":{"duedate":"Due date is required."}}')
+        result = run_jira_in_process(env, "jira-check-error", stdin='{"errorMessages":[],"errors":{"duedate":"Due date is required."}}')
 
         assert result.returncode == 1
         assert result.stderr == "Error: Jira API returned field errors:\nduedate: Due date is required.\n"
@@ -147,7 +147,7 @@ class TestCheckError:
         assert result.stdout == '{"key":"PROJ-1","errorMessages":[],"errors":{}}'
 
     def test_passes_a_non_json_response_through_as_no_error(self, env):
-        result = run_jira(env, "jira-check-error", stdin="<html>502 Bad Gateway</html>")
+        result = run_jira_in_process(env, "jira-check-error", stdin="<html>502 Bad Gateway</html>")
 
         assert result.returncode == 0
         assert result.stdout == "<html>502 Bad Gateway</html>"

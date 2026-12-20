@@ -1,6 +1,6 @@
 import json
 
-from jira_support import run_jira
+from jira_support import run_jira, run_jira_in_process
 
 MARKDOWN = "## Rollout\n\nShip **today**.\n"
 ADF = {"type": "doc", "version": 1, "content": [
@@ -37,14 +37,14 @@ class TestMdToAdf:
     def test_names_a_missing_markdown_file_and_exits_one(self, env, tmp_path):
         missing = tmp_path / "missing.md"
 
-        result = run_jira(env, "md-to-adf", str(missing))
+        result = run_jira_in_process(env, "md-to-adf", str(missing))
 
         assert result.returncode == 1
         assert result.stdout == ""
         assert result.stderr == f"Markdown file not found: {missing}\n"
 
     def test_prints_usage_without_a_source(self, env):
-        result = run_jira(env, "md-to-adf")
+        result = run_jira_in_process(env, "md-to-adf")
 
         assert result.returncode == 1
         assert result.stderr == "Usage: md-to-adf <markdown-file> | -\n"
@@ -69,7 +69,7 @@ class TestCreateJiraIssueFromMd:
     def test_sends_nothing_and_exits_one_when_the_markdown_file_is_missing(self, env, jira, tmp_path):
         missing = tmp_path / "missing.md"
 
-        result = run_jira(env, "create-jira-issue-from-md", "PROJ", "Task", "Roll out retries", str(missing))
+        result = run_jira_in_process(env, "create-jira-issue-from-md", "PROJ", "Task", "Roll out retries", str(missing))
 
         assert result.returncode == 1
         assert result.stderr == f"Markdown file not found: {missing}\n"
@@ -80,14 +80,14 @@ class TestCreateJiraIssueFromMd:
     ):
         jira.reply("POST", "/rest/api/3/issue", 500, HTML_500)
 
-        result = run_jira(env, "create-jira-issue-from-md", "PROJ", "Task", "Roll out retries", str(_markdown_file(tmp_path)))
+        result = run_jira_in_process(env, "create-jira-issue-from-md", "PROJ", "Task", "Roll out retries", str(_markdown_file(tmp_path)))
 
         assert result.returncode == 1
         assert result.stdout == ""
         assert result.stderr == "Error: Jira API returned HTTP 500\n"
 
     def test_prints_usage_without_a_markdown_file(self, env):
-        result = run_jira(env, "create-jira-issue-from-md", "PROJ", "Task", "Roll out retries")
+        result = run_jira_in_process(env, "create-jira-issue-from-md", "PROJ", "Task", "Roll out retries")
 
         assert result.returncode == 1
         assert result.stderr == (
@@ -106,7 +106,7 @@ class TestUpdateJiraIssueFromMd:
         assert jira.bodies("PUT", "/rest/api/3/issue/PROJ-123") == [{"fields": {"description": ADF}}]
 
     def test_prints_usage_without_a_markdown_file(self, env):
-        result = run_jira(env, "update-jira-issue-from-md", "PROJ-123")
+        result = run_jira_in_process(env, "update-jira-issue-from-md", "PROJ-123")
 
         assert result.returncode == 1
         assert result.stderr == "Usage: update-jira-issue-from-md <issue-key> <md-file> [extra-fields-json]\n"
