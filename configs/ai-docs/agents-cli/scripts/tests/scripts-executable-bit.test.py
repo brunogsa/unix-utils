@@ -101,22 +101,29 @@ def _starts_with_shebang(path):
         return handle.read(len(SHEBANG)) == SHEBANG
 
 
-def _git_recorded_mode(relative_path):
+def _index_modes():
+    staged = subprocess.run(
+        ["git", "-C", str(REPO_ROOT), "ls-files", "--stage", "-z"],
+        capture_output=True,
+        check=True,
+    )
+    modes = {}
+    for entry in os.fsdecode(staged.stdout).split("\0"):
+        if entry:
+            metadata, path = entry.split("\t", 1)
+            modes.setdefault(path, metadata.split()[0])
+    return modes
+
+
+def _git_recorded_mode(relative_path, modes):
     """The mode git records for the file that runs: a tracked
     symlink (mode 120000) runs its target, so the target's
     recorded mode is the one that must be executable."""
     link = REPO_ROOT / relative_path
     if link.is_symlink():
         target = Path(os.path.normpath(link.parent / os.readlink(link)))
-        return _git_recorded_mode(str(target.relative_to(REPO_ROOT)))
-
-    staged = subprocess.run(
-        ["git", "-C", str(REPO_ROOT), "ls-files", "-s", "--", relative_path],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    return staged.stdout.split()[0]
+        return _git_recorded_mode(str(target.relative_to(REPO_ROOT)), modes)
+    return modes[relative_path]
 
 
 class TestClaudeScriptsExecutableBit(unittest.TestCase):
@@ -132,10 +139,11 @@ class TestClaudeScriptsExecutableBit(unittest.TestCase):
         # about the directory.
         self.assertGreater(len(names), 1, "no runnable scripts discovered")
 
+        modes = _index_modes()
         non_executable = [
             name
             for name in names
-            if _git_recorded_mode(str((SCRIPTS_DIR / name).relative_to(REPO_ROOT))) != GIT_EXECUTABLE_MODE
+            if _git_recorded_mode(str((SCRIPTS_DIR / name).relative_to(REPO_ROOT)), modes) != GIT_EXECUTABLE_MODE
         ]
         self.assertEqual(non_executable, [])
 
@@ -147,7 +155,8 @@ class TestClaudeScriptsExecutableBit(unittest.TestCase):
         # about the skills' scripts directories.
         self.assertGreater(len(paths), 1, "no runnable skill scripts discovered")
 
+        modes = _index_modes()
         non_executable = [
-            path for path in paths if _git_recorded_mode(path) != GIT_EXECUTABLE_MODE
+            path for path in paths if _git_recorded_mode(path, modes) != GIT_EXECUTABLE_MODE
         ]
         self.assertEqual(non_executable, [])
