@@ -239,6 +239,7 @@ def test_should_run_every_member_in_the_reference_order_and_pass_when_given_a_pl
             f"check-ac-task-consistency.py {plan}",
             f"check-ac-coverage.py {plan} {spec}",
             f"check-coverage-checklists.py {spec}",
+            f"check-ac-item-coverage.py {plan}",
             f"check-ac-item-coverage.py {spec}",
             f"check-ac-references.py {plan}",
             f"check-ac-references.py {spec}",
@@ -248,7 +249,7 @@ def test_should_run_every_member_in_the_reference_order_and_pass_when_given_a_pl
             f"check-section-limits.py {spec}",
         ]
     )
-    assert count_prefix(result.stdout, "PASS ") == 27
+    assert count_prefix(result.stdout, "PASS ") == 28
     assert "PASS exit=0 check-ac-coverage.py (plan+spec)" in result.stdout.splitlines()
 
 
@@ -315,6 +316,19 @@ def test_runs_the_coverage_gate_on_a_plan_with_no_spec(tree, run_checker):
     assert f"check-ac-coverage.py {tree.plan}" in tree.calls().split("\n")
     assert "PASS exit=0 check-ac-coverage.py (plan)" in result.stdout.splitlines()
     assert "SKIP exit=- check-ac-coverage.py" not in result.stdout
+
+
+def test_should_block_a_standalone_plan_when_its_acceptance_criterion_groups_are_invalid(tree, run_checker):
+    valid = run_checker(tree.plan)
+    assert valid.returncode == 0
+    assert f"check-ac-item-coverage.py {tree.plan}" in tree.calls().splitlines()
+    tree.stub(tree.skill_gate("check-ac-item-coverage.py"), 1, "missing Happy Path")
+
+    invalid = run_checker(tree.plan)
+
+    assert invalid.returncode == 1
+    assert "FAIL exit=1 check-ac-item-coverage.py (plan)" in invalid.stdout
+    assert "missing Happy Path" in invalid.stdout
 
 
 def test_should_keep_running_after_a_failing_gate_show_its_output_and_exit_non_zero(tree, run_checker):

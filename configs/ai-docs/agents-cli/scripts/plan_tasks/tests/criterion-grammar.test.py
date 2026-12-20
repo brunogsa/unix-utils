@@ -96,8 +96,9 @@ def read_one(entry_text):
     return entries[0]
 
 
-def test_should_read_a_user_criterion_heading_with_its_number_and_title():
-    entry = read_one("### UTAC-12: A legacy id fails loudly\n")
+@pytest.mark.parametrize("heading", ["###", "####"])
+def test_should_read_a_user_criterion_heading_with_its_number_and_title(heading):
+    entry = read_one(f"{heading} UTAC-{12}: A legacy id fails loudly\n")
 
     assert (entry.kind, entry.number, entry.id, entry.title) == (
         "user",
@@ -107,8 +108,9 @@ def test_should_read_a_user_criterion_heading_with_its_number_and_title():
     )
 
 
-def test_should_read_a_delivery_criterion_heading_with_its_number_and_title():
-    entry = read_one("### DTAC-9: The templates share one entry shape\n")
+@pytest.mark.parametrize("heading", ["###", "####"])
+def test_should_read_a_delivery_criterion_heading_with_its_number_and_title(heading):
+    entry = read_one(f"{heading} DTAC-{9}: The templates share one entry shape\n")
 
     assert (entry.kind, entry.number, entry.id, entry.title) == (
         "delivery",
@@ -164,6 +166,24 @@ def test_should_read_user_and_delivery_criteria_in_document_order_from_a_plan_on
     entries = grammar.read_entries(plan, section="Testable Acceptance Criteria")
 
     assert [(e.id, e.kind) for e in entries] == [("UTAC-1", "user"), ("DTAC-1", "delivery")]
+
+
+def test_should_extract_grouped_criteria_with_their_scenarios_tests_and_proofs():
+    user = ENTRY_UTAC_1.replace("### ", "#### ", 1)
+    delivery = ENTRY_DTAC_1.replace("### ", "#### ", 1)
+    grouped = (
+        "## Testable Acceptance Criteria\n\n### Happy Path\n\n" + user
+        + "\n### Failure Scenarios\n\n- **F1:** failed validation\n\n" + delivery
+        + "\n### Corner Cases\n\nNone\n\n"
+        + f"```markdown\n#### UTAC-{77}: Example criterion\n```\n"
+    )
+    entries = grammar.read_entries(grouped, section="Testable Acceptance Criteria")
+
+    assert len(entries) == 2
+    for actual, historical in zip(entries, [read_one(ENTRY_UTAC_1), read_one(ENTRY_DTAC_1)]):
+        assert (actual.id, actual.title, actual.scenario, actual.tests, actual.proofs) == (
+            historical.id, historical.title, historical.scenario, historical.tests, historical.proofs
+        )
 
 
 def test_should_read_a_criterion_entrys_title_and_its_collapsed_given_when_and_then():

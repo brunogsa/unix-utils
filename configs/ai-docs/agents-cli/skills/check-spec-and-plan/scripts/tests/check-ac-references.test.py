@@ -65,8 +65,10 @@ def write_doc(tmp_path, body, name="doc.md"):
 # Happy cases - every anchor shape passes
 
 
-def test_should_pass_the_spec_definition_heading_of_an_acceptance_criterion(tmp_path):
-    doc = write_doc(tmp_path, "## Testable Acceptance Criteria\n\n### UTAC-12: When a CNPJ has no account, the lookup shall return none\n")
+@pytest.mark.parametrize("heading", ["###", "####"])
+@pytest.mark.parametrize("prefix", ["UTAC", "DTAC"])
+def test_should_pass_the_spec_definition_heading_of_an_acceptance_criterion(tmp_path, heading, prefix):
+    doc = write_doc(tmp_path, f"## Testable Acceptance Criteria\n\n{heading} {prefix}-{12}: When a CNPJ has no account, the lookup shall return none\n")
     result = run_checker_cli(doc)
     assert (result.returncode, result.stdout) == (0, "")
 
@@ -273,8 +275,9 @@ def test_should_flag_a_criterion_cited_in_a_prose_comment_inside_test_design(tmp
     assert result.stdout == f"{doc}:2: {line}\n"
 
 
-def test_should_flag_a_second_criterion_cited_after_an_anchor_on_the_same_line(tmp_path, run_checker):
-    line = "### UTAC-37: The write-back shall retry, unlike UTAC-4"
+@pytest.mark.parametrize("heading", ["###", "####"])
+def test_should_flag_a_second_criterion_cited_after_an_anchor_on_the_same_line(tmp_path, run_checker, heading):
+    line = f"{heading} UTAC-{37}: The write-back shall retry, unlike UTAC-{4}"
     doc = write_doc(tmp_path, f"{line}\n")
     result = run_checker(doc)
     assert result.returncode == 1
