@@ -446,8 +446,8 @@ def test_blocks_pinned_pushes_outside_the_single_fast_forward_form(repo, argumen
         "git worktree prune --dry-run",
     ],
 )
-def test_allows_each_listed_form(repo, command):
-    assert_allowed(run_hook(command, repo))
+def test_allows_each_listed_form(repo_template, command):
+    assert_allowed(run_hook(command, repo_template))
 
 
 @pytest.mark.parametrize(
@@ -524,8 +524,8 @@ def test_allows_each_listed_form(repo, command):
         "git worktree lock ../wt",
     ],
 )
-def test_blocks_each_unlisted_form(repo, command):
-    assert_blocked(run_hook(command, repo))
+def test_blocks_each_unlisted_form(repo_template, command):
+    assert_blocked(run_hook(command, repo_template))
 
 
 @pytest.mark.parametrize(

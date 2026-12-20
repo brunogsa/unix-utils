@@ -78,8 +78,8 @@ MEASURE_METRICS_COMMAND = (
         "bash -c 'git push --force origin main'",
     ],
 )
-def test_leaves_non_git_command_positions_alone(repo, vendor_payload, command):
-    result = run_hook(command, repo, vendor_payload)
+def test_leaves_non_git_command_positions_alone(repo_template, vendor_payload, command):
+    result = run_hook(command, repo_template, vendor_payload)
     assert_allowed(result)
     assert result.stderr == ""
 
@@ -111,8 +111,8 @@ def test_blocks_an_ordinary_git_invocation_if_shfmt_is_missing(repo, vendor_payl
         "git push origin feature-x",
     ],
 )
-def test_rejects_explicit_git_invocations_outside_the_listed_forms(repo, vendor_payload, command):
-    assert_blocked(run_hook(command, repo, vendor_payload))
+def test_rejects_explicit_git_invocations_outside_the_listed_forms(repo_template, vendor_payload, command):
+    assert_blocked(run_hook(command, repo_template, vendor_payload))
 
 
 # Fast path and parsing
@@ -145,8 +145,8 @@ def test_rejects_explicit_git_invocations_outside_the_listed_forms(repo, vendor_
         pytest.param("wc -w <<< 'git commit -m x'", id="herestring that mentions git commit"),
     ],
 )
-def test_allows_commands_that_run_no_guarded_git(repo, command):
-    assert_allowed(run_hook(command, repo))
+def test_allows_commands_that_run_no_guarded_git(repo_template, command):
+    assert_allowed(run_hook(command, repo_template))
 
 
 def test_blocks_unbalanced_quote_beside_a_git_push(repo):
@@ -180,8 +180,8 @@ def test_allows_payload_without_a_readable_command(repo, stdin_text):
         ),
     ],
 )
-def test_allows_the_sanctioned_shapes(repo, command):
-    assert_allowed(run_hook(command, repo))
+def test_allows_the_sanctioned_shapes(repo_template, command):
+    assert_allowed(run_hook(command, repo_template))
 
 
 @pytest.mark.parametrize(
@@ -211,8 +211,8 @@ def test_allows_the_sanctioned_shapes(repo, command):
         pytest.param("/usr/bin/git push --force origin feature-x", id="git called by absolute path"),
     ],
 )
-def test_blocks_any_other_shape(repo, command):
-    assert_blocked(run_hook(command, repo))
+def test_blocks_any_other_shape(repo_template, command):
+    assert_blocked(run_hook(command, repo_template))
 
 
 # Commit of named paths only: git commit -- <paths> commits
@@ -236,8 +236,8 @@ COMMIT_POSITIONAL_RULE = "git commit takes no pathspecs"
         ),
     ],
 )
-def test_allows_a_standalone_commit_of_only_the_named_paths(repo, command):
-    assert_allowed(run_hook(command, repo))
+def test_allows_a_standalone_commit_of_only_the_named_paths(repo_template, command):
+    assert_allowed(run_hook(command, repo_template))
 
 
 def test_allows_a_commit_of_named_paths_in_another_repository_named_with_C(repo, tmp_path_factory):
@@ -912,8 +912,8 @@ def test_blocks_subject_over_64_characters_with_the_lib_reason(repo):
         pytest.param(f'git --work-tree=/tmp/other commit -m "{SUBJECT}" {TRAILER}', id="--work-tree global option"),
     ],
 )
-def test_blocks_each_way_around_the_guard(repo, command):
-    assert_blocked(run_hook(command, repo))
+def test_blocks_each_way_around_the_guard(repo_template, command):
+    assert_blocked(run_hook(command, repo_template))
 
 
 def test_blocks_a_prefixed_git_and_prints_the_allowed_forms(repo):
@@ -1514,8 +1514,8 @@ VARIABLE_RULE = "the paths are hidden in a variable"
         pytest.param(["notes.txt", "a$B"], VARIABLE_RULE, id="variable inside a named word"),
     ],
 )
-def test_should_give_the_reason_for_an_add_that_stages_more_than_named_paths(guard, repo, args, reason):
-    assert reason in guard.get_broad_add_reason(args, str(repo))
+def test_should_give_the_reason_for_an_add_that_stages_more_than_named_paths(guard, repo_template, args, reason):
+    assert reason in guard.get_broad_add_reason(args, str(repo_template))
 
 
 @pytest.mark.parametrize(
@@ -1532,13 +1532,13 @@ def test_should_give_the_reason_for_an_add_that_stages_more_than_named_paths(gua
         pytest.param("../../outside.txt", id="path climbing out of the repository"),
     ],
 )
-def test_should_give_a_reason_for_a_path_that_stages_the_whole_tree_or_a_glob(guard, repo, path):
-    assert guard.get_broad_add_reason([path], str(repo)) is not None
+def test_should_give_a_reason_for_a_path_that_stages_the_whole_tree_or_a_glob(guard, repo_template, path):
+    assert guard.get_broad_add_reason([path], str(repo_template)) is not None
 
 
 @pytest.mark.parametrize("path", [":(top)", ":/*", ":!x", ":(exclude)x"])
-def test_should_name_a_magic_pathspec_as_the_reason_to_refuse_a_path_starting_with_a_colon(guard, repo, path):
-    assert "magic pathspec" in guard.get_broad_add_reason([path], str(repo))
+def test_should_name_a_magic_pathspec_as_the_reason_to_refuse_a_path_starting_with_a_colon(guard, repo_template, path):
+    assert "magic pathspec" in guard.get_broad_add_reason([path], str(repo_template))
 
 
 def test_should_give_a_reason_for_a_path_that_climbs_back_to_its_own_subfolder(guard, repo):
