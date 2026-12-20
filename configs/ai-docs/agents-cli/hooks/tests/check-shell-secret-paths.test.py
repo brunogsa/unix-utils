@@ -29,7 +29,7 @@ import pytest
 
 HOOKS_DIR = Path(__file__).resolve().parent.parent
 GUARD = HOOKS_DIR / "check-shell-secret-paths.py"
-FAKE_HOME = "/home/someone"
+FAKE_HOME = "/Users/someone" if sys.platform == "darwin" else "/home/someone"
 DENY_LIST = [
     "Read(~/.ssh/**)",
     "Read(~/.git-credentials)",
@@ -149,6 +149,7 @@ def test_denies_a_protected_path_named_without_its_home_prefix_or_split_by_quote
     [
         "cat ./.ssh/id_rsa",
         "cat /Users/another-user/.ssh/id_rsa",
+        "cat /home/another-user/.ssh/id_rsa",
         "cat ~/\\.ssh/id_rsa",
         "cat ~/.s\\sh/id_rsa",
         "cat ~/./.ssh/id_rsa",
