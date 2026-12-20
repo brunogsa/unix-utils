@@ -526,8 +526,8 @@ def _write_manifest(tmp_path, manifest):
     return path
 
 
-def _intent_run(tmp_path, env, manifest, intent_dir=None, *extra, runner=_run):
-    intent_dir = intent_dir or tmp_path / "work" / "intent"
+def _intent_run(tmp_path, env, manifest, *extra, runner=_run):
+    intent_dir = tmp_path / "work" / "intent"
     manifest_path = _write_manifest(tmp_path, manifest)
     result = runner("", env, "--intent-dir", str(intent_dir), "--manifest", str(manifest_path), *extra)
     return result, intent_dir
@@ -584,7 +584,7 @@ def test_intent_step_exits_nonzero_naming_the_file_when_an_intent_write_fails(tm
     env = _make_intent_stubs(tmp_path, STACKED_TICKETS)
     blocker = tmp_path / "work"
     blocker.write_text("a file where the work dir should be", encoding="utf-8")
-    result, _ = _intent_run(tmp_path, env, STACKED_MANIFEST, intent_dir=blocker / "intent")
+    result, _ = _intent_run(tmp_path, env, STACKED_MANIFEST)
     assert result.returncode != 0
     assert str(blocker) in result.stderr
     assert "intent-fetch failed" in result.stderr
@@ -592,8 +592,11 @@ def test_intent_step_exits_nonzero_naming_the_file_when_an_intent_write_fails(tm
 
 def test_intent_step_runs_into_any_work_dir_and_writes_the_same_files(tmp_path):
     env = _make_intent_stubs(tmp_path, STACKED_TICKETS)
-    first, first_dir = _intent_run(tmp_path, env, STACKED_MANIFEST, intent_dir=tmp_path / "a" / "intent")
-    second, second_dir = _intent_run(tmp_path, env, STACKED_MANIFEST, intent_dir=tmp_path / "b" / "deeper" / "intent")
+    manifest = _write_manifest(tmp_path, STACKED_MANIFEST)
+    first_dir = tmp_path / "a" / "intent"
+    second_dir = tmp_path / "b" / "deeper" / "intent"
+    first = _run("", env, "--intent-dir", str(first_dir), "--manifest", str(manifest))
+    second = _run("", env, "--intent-dir", str(second_dir), "--manifest", str(manifest))
     assert first.returncode == second.returncode == 0
     assert sorted(p.name for p in first_dir.glob("*.md")) == sorted(p.name for p in second_dir.glob("*.md"))
     assert _all_intent_text(first_dir) == _all_intent_text(second_dir)
@@ -608,7 +611,7 @@ def test_intent_step_exits_nonzero_naming_the_ticket_and_the_error_when_a_ref_ti
     # that waited for it still fails the bound.
     for timeout_seconds in (1, 2, 4):
         started = time.monotonic()
-        result, _ = _intent_run(tmp_path, env, STACKED_MANIFEST, None, "--timeout", str(timeout_seconds))
+        result, _ = _intent_run(tmp_path, env, STACKED_MANIFEST, "--timeout", str(timeout_seconds))
         elapsed = time.monotonic() - started
         assert result.returncode != 0
         assert LINEAR_TICKET in result.stderr
@@ -782,7 +785,7 @@ def test_intent_step_reports_partial_context_when_linear_misses_and_jira_times_o
     env = _make_intent_stubs(tmp_path, {}, delays={"ABC-12": 5})
     linear = tmp_path / "bin" / "linear"
     write_shell_stub(linear, '#!/bin/bash\necho "Issue ABC-12 not found" >&2\nexit 1\n')
-    result, _ = _intent_run(tmp_path, env, _manifest_of([["unknown", "ABC-12"]]), None, "--timeout", "0.5")
+    result, _ = _intent_run(tmp_path, env, _manifest_of([["unknown", "ABC-12"]]), "--timeout", "0.5")
     assert result.returncode == PARTIAL_INTENT_EXIT
     assert "ABC-12" in result.stderr
     assert "timed out" in result.stderr
@@ -797,7 +800,7 @@ def test_intent_step_counts_a_linked_ref_that_a_tracker_answers_not_found_for_as
     commentable = tmp_path / "commentable-lines.txt"
     commentable.write_text("src/app.py:3\nsrc/app.py:4\n", encoding="utf-8")
     manifest = _manifest_of([["linear", LINEAR_TICKET], ["jira", "PAY-99"]])
-    result, intent_dir = _intent_run(tmp_path, env, manifest, None, "--commentable-lines", str(commentable))
+    result, intent_dir = _intent_run(tmp_path, env, manifest, "--commentable-lines", str(commentable))
     assert result.returncode == 0, result.stderr
     assert (intent_dir / f"ticket-{LINEAR_TICKET}.md").exists()
     assert not (intent_dir / "ticket-PAY-99.md").exists()
@@ -919,7 +922,7 @@ def linked_ticket_deadline_run(tmp_path_factory):
     env = _make_intent_stubs(tmp_path, tickets, delays={"ABC-2": SLOW_FETCH_SECONDS})
     started = time.monotonic()
     result, intent_dir = _intent_run(
-        tmp_path, env, _manifest_of([["linear", "ABC-1"], ["linear", "ABC-2"]]), None,
+        tmp_path, env, _manifest_of([["linear", "ABC-1"], ["linear", "ABC-2"]]),
         "--deadline", SELF_DEADLINE_SECONDS,
     )
     elapsed = time.monotonic() - started
@@ -996,7 +999,7 @@ def test_intent_step_exits_four_and_records_the_stack_parent_when_only_its_ticke
     tickets = {LINEAR_TICKET: _linear_ticket(LINEAR_TICKET), JIRA_PARENT_TICKET: _linear_ticket(JIRA_PARENT_TICKET)}
     env = _make_intent_stubs(tmp_path, tickets, delays={JIRA_PARENT_TICKET: SLOW_FETCH_SECONDS})
     result, intent_dir = _intent_run(
-        tmp_path, env, _stack_parent_manifest(LINEAR_TICKET, JIRA_PARENT_TICKET), None,
+        tmp_path, env, _stack_parent_manifest(LINEAR_TICKET, JIRA_PARENT_TICKET),
         "--deadline", SELF_DEADLINE_SECONDS,
     )
     assert result.returncode == PARTIAL_INTENT_EXIT, result.stderr
