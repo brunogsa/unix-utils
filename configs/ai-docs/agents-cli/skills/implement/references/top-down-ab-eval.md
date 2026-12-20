@@ -126,7 +126,9 @@ cp <plan for mode> <spec> ~/ab-eval/<fixture>/<mode>-run<k>/
 
 Before launching each session, verify [execution isolation](#execution-isolation) again and stop if it cannot be confirmed.
 
-Then start a fresh `claude` session in that clone with normal permission checks, run `/implement plan_<slug>.md`, and write the session id into the eval log. Implement pushes to the bare `origin.git`, never to the real remote.
+Then, from inside that clone, start a fresh headless session with `claude -p --settings ~/unix-utils/configs/ai-docs/agents-cli/sandbox/headless-strict.settings.json`, run `/implement plan_<slug>.md`, and write the session id into the eval log. Implement pushes to the bare `origin.git`, never to the real remote.
+
+A plain `claude` launch is not enough, because the global settings make `bypassPermissions` the default mode. The strict settings file turns on the OS sandbox, which confines every program a Bash command starts, and the headless-launch guard hook refuses any other headless launch.
 
 A fresh clone separates each run's branches, stashes and local config.
 
