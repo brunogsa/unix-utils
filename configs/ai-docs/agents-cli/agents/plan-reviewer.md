@@ -62,9 +62,15 @@ Keep a follow-up turn for what a batch's own output revealed - a file a grep hit
 
    Also whether every line traces to a criterion, and whether the design is the simplest that meets every criterion.
 
-   Check each criterion against the entry shape in the plan template and `~/unix-utils/configs/ai-docs/agents-cli/scripts/plan_tasks/criterion_grammar.py`, and Technical Facts against its 256-word limit.
+   Check each criterion against the entry shape in the plan template and `~/unix-utils/configs/ai-docs/agents-cli/scripts/plan_tasks/criterion_grammar.py`, and AS-IS against its 256-word limit.
 
-   In full reviews, flag prose that repeats information clear in the Technical Approach or General Flow diagrams. Identify any unique detail in that prose to retain. In focused reviews, apply this check only within the requested scope.
+   In full reviews and relevant focused reviews, use plan-standards to judge the AS-IS, Architecture & Interfaces and General Flow diagrams. Flag prose that repeats their content and identify any unique detail to retain.
+
+   For nontrivial designs in those reviews, check that the plan compares two feasible module, type or signature options and explains the choice. Judge whether the chosen design gives each responsibility one owner, one implementation path and an interface that requires minimal caller knowledge.
+
+   Follow a raw input through the proposed typed interface into pure logic. Identify where parsing, narrowing and errors belong.
+
+   Flag redundant guards without a new boundary crossing, framework leakage into domain logic, and domain rules mixed with I/O. For each finding, cite the specific plan location and propose a concrete correction.
 
    Judge whether each `### DTAC-n:` title is an EARS sentence per [EARS titles](../skills/spec-standards/references/spec-acceptance-criteria.md#ears-titles): the pattern fits the criterion, the system named is the concrete unit under test, and the title summarizes the whole Given/When/Then body including its outcome. The shape gate only proves the word "shall" is present.
 

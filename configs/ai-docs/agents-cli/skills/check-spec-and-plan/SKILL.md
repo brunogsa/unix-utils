@@ -48,9 +48,9 @@ The formal checks run in sequence:
 | Check | Run by | Catches | Toggle? |
 |---|---|---|---|
 | Every diagram renders | `check-mermaid-renders.py` | a diagram `mmdc` cannot parse | Always on |
-| Every template section is written | `check-sections.py` | a dropped heading in either doc, or a missing or late leading Mermaid diagram in the plan's architecture or General Flow | Always on |
+| Every template section is written | `check-sections.py` | a dropped heading, or a missing or late leading Mermaid diagram in AS-IS, Architecture & Interfaces or General Flow | Always on |
 | Every criterion entry is well formed | `check-tac-shape.py` | a `### UTAC-<n>:` or `### DTAC-<n>:` entry missing its title, collapsed Given/When/Then or Proofs tree, a Proofs leaf with no why or a step outside 1-7, a reused number, or more than 64 criteria | Always on |
-| Every section stays within its limits | `check-section-limits.py` | a spec section over its paragraph, sentence, word or bullet limit, or a plan Technical Facts over 256 words | Always on |
+| Every section stays within its limits | `check-section-limits.py` | a spec section over its paragraph, sentence, word or bullet limit, or plan AS-IS over 256 words | Always on |
 | Every criterion has a test | `check-ac-coverage.py`, then `plan-reviewer` | a plan criterion entry with no Automated tests leaf and no review check in its Proofs tree, or a spec UTAC the plan does not copy verbatim | Always on |
 | Every cited criterion is its task's | `check-ac-task-consistency.py` | a test leaf whose `// T<n>` task never declares its criterion, or a PR coverage list that differs from its tasks' test leaves | Always on |
 | Every test has a task | `check-test-distribution.py` | an Automated tests leaf whose `// T<n>` tag names no Task Breakdown task | Always on |

@@ -87,7 +87,9 @@ Use `scripts/check-sections.py <doc> <template>` instead of a visual check. It l
 
 The runner calls `get-authoring-template.py` for each canonical template. Extra sections and `N/A - <reason>` bodies pass.
 
-For plans, the architecture and General Flow sections must also open with a visible Mermaid diagram (optional subheadings may precede it), or contain only `N/A - <reason>`.
+For plans, `## AS-IS`, `### Architecture & Interfaces` and `### General Flow` must open with a visible Mermaid diagram or contain only `N/A - <reason>`.
+
+Use plan-standards for diagram content and when the exception applies.
 
 The plan editor fixes diagram placement and omissions. `check-mermaid-renders.py` verifies rendering.
 
