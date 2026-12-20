@@ -14,8 +14,8 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests"))
-from python_cli import run_with_fresh_package
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tests.python_cli import run_with_fresh_package
 
 JIRA_PY = Path(__file__).resolve().parent.parent / "jira.py"
 
