@@ -227,6 +227,29 @@ def make_repo(tmp_path, files):
     return repo
 
 
+@cache
+def _changed_repo_seed(tmp_root, files, changes, message, links):
+    repo = Path(tempfile.mkdtemp(prefix="quality-metrics-changed-", dir=tmp_root))
+    shutil.copytree(_committed_repo_seed(tmp_root, files), repo, dirs_exist_ok=True)
+    base = head_of(repo)
+    for name, text in changes:
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
+        (repo / name).write_text(text)
+    for name, target in links:
+        (repo / name).symlink_to(target)
+    commit_all(repo, message)
+    return repo, base
+
+
+def make_changed_repo(tmp_path, files, changes, message, *, links=()):
+    repo = tmp_path / "repo"
+    seed, base = _changed_repo_seed(
+        tmp_path.parent, tuple(files.items()), tuple(changes.items()), message, tuple(links),
+    )
+    shutil.copytree(seed, repo, symlinks=True)
+    return repo, base
+
+
 def commit_all(repo, message):
     git(repo, "add", "--all")
     git(repo, "commit", "--quiet", "-m", message)

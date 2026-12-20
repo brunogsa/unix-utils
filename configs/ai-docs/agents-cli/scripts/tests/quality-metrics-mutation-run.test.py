@@ -18,13 +18,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_support import (
     SCRIPTS_DIR,
-    commit_all,
     coverage_records_of,
     coverage_run_for,
     git,
     head_of,
     install_global_collector,
     install_repo_tool_that_always_times_out,
+    make_changed_repo,
     make_repo,
 )
 
@@ -461,12 +461,12 @@ def source_only_mutation_run(tmp_path, monkeypatch, capsys, measure_cli):
     def run(*arguments, alias_name=None, default_budget=None):
         measure = RecordingMeasure()
         monkeypatch.setattr(mutation_python, "measure_python_mutation", measure)
-        repo = make_repo(tmp_path, {"cart.py": CART_MODULE})
-        base = head_of(repo)
-        (repo / "cart.py").write_text(CART_MODULE + "\n\ndef count(items):\n    return len(items)\n")
-        if alias_name is not None:
-            (repo / alias_name).symlink_to("cart.py")
-        commit_all(repo, "add count")
+        links = ((alias_name, "cart.py"),) if alias_name is not None else ()
+        repo, base = make_changed_repo(
+            tmp_path, {"cart.py": CART_MODULE},
+            {"cart.py": CART_MODULE + "\n\ndef count(items):\n    return len(items)\n"},
+            "add count", links=links,
+        )
         monkeypatch.chdir(repo)
         declaration = tmp_path / "quality-metrics.yaml"
         declaration.write_text(PYTHON_MUTATION_DECLARATION)

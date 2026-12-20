@@ -24,6 +24,7 @@ from quality_metrics_support import (
     head_of,
     install_global_collector,
     load_measure_script,
+    make_changed_repo,
     make_repo,
 )
 
@@ -145,16 +146,16 @@ def dirty_checkout_of_a_range(tmp_path, monkeypatch, node_tools_installed=True):
     repo and the range's base commit."""
     from quality_metrics import dependency_trees
 
-    repo = make_repo(tmp_path, NODE_TOOLS_REPO_FILES)
+    repo, base = make_changed_repo(
+        tmp_path, NODE_TOOLS_REPO_FILES, {"invoice.py": ROUNDED_TOTAL_SOURCE},
+        "round the invoice total",
+    )
     if node_tools_installed:
         (repo / INSTALLED_NODE_TOOL).parent.mkdir(parents=True)
         (repo / INSTALLED_NODE_TOOL).write_text("module.exports = {};\n")
     monkeypatch.setattr(
         dependency_trees, "NODE_MODULES_DIR", repo / "tools" / "node_modules", raising=False,
     )
-    base = head_of(repo)
-    (repo / "invoice.py").write_text(ROUNDED_TOTAL_SOURCE)
-    commit_all(repo, "round the invoice total")
     (repo / "test_untracked_draft.py").write_text("def broken(:\n")
     return repo, base
 
@@ -211,11 +212,10 @@ CLEAN_CHECKOUT_STATUS = (0, "")
 def test_full_measurement_covers_source_changes_without_scoring_link_text(
     tmp_path, monkeypatch, capsys, range_option
 ):
-    repo = make_repo(tmp_path, INVOICE_REPO_FILES)
-    base = head_of(repo)
-    (repo / "invoice.py").write_text(ROUNDED_TOTAL_SOURCE)
-    (repo / "invoice_alias.py").symlink_to("invoice.py")
-    commit_all(repo, "round total and add an import alias")
+    repo, base = make_changed_repo(
+        tmp_path, INVOICE_REPO_FILES, {"invoice.py": ROUNDED_TOTAL_SOURCE},
+        "round total and add an import alias", links=(("invoice_alias.py", "invoice.py"),),
+    )
     install_global_collector(monkeypatch, [], {"invoice.py": {1: 1, 2: 1}, "invoice_alias.py": {1: 1, 2: 1}})
 
     declaration_path = tmp_path / "coverage-declaration.yaml"

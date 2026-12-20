@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quality_metrics_support import (
     SHIPPED_DECLARATION, SCRIPTS_DIR, commit_all, head_of, load_measure_script,
-    make_repo, run_measure,
+    make_changed_repo, make_repo, run_measure,
 )
 
 sys.path.insert(0, str(SCRIPTS_DIR))
@@ -186,11 +186,11 @@ class TestDiffWithMutation:
     def run_diff(tmp_path, monkeypatch, capsys, fakes, *options):
         monkeypatch.setattr(mutation, "measure_javascript_mutation", fakes.javascript)
         monkeypatch.setattr(mutation_python, "measure_python_mutation", fakes.python)
-        repo = make_repo(tmp_path, {"cart.py": LIVE_MODULE, "cart.js": CART_JS})
-        base = head_of(repo)
-        (repo / "cart.py").write_text(LIVE_MODULE + "\ndef other():\n    return 2\n")
-        (repo / "cart.js").write_text(CART_JS_CHANGED)
-        commit_all(repo, "change both languages")
+        repo, base = make_changed_repo(
+            tmp_path, {"cart.py": LIVE_MODULE, "cart.js": CART_JS},
+            {"cart.py": LIVE_MODULE + "\ndef other():\n    return 2\n", "cart.js": CART_JS_CHANGED},
+            "change both languages",
+        )
         monkeypatch.chdir(repo)
         declaration = write_declaration(tmp_path, MUTATION_DECLARATION)
         started = time.monotonic()
