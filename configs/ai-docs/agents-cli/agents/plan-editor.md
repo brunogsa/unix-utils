@@ -30,7 +30,7 @@ The caller gives you:
 
 3. The `proof-standards` skill (Skill tool), once, when an edit touches a Proofs tree.
 
-Read only the existing plan and the caller's instructions otherwise - an edit works from what's already on the page, so it needs neither the template nor a re-read of the spec or brief that a from-scratch write does.
+Read only the existing plan and the caller's instructions otherwise. When the caller asks to relocate a section across `# Appendix`, consult the [plan template](../skills/plan-standards/assets/plan-template.md) to check its required placement.
 
 ## Procedure
 
@@ -46,7 +46,8 @@ Read only the existing plan and the caller's instructions otherwise - an edit wo
 
 6. Adding a decision appends a new `<details>` entry below the execution divider, inside `## Technical Decisions` in the appendix.
 
-7. Nothing moves across the literal H1 `# Appendix` line: an edit to body content stays in the body, an edit to appendix content stays in the appendix.
+7. Keep content on its existing side of the literal H1 `# Appendix` by default. Move a section across that heading only when the caller requests the relocation and the plan template requires the section on the other side.
+   - Why: plan validation checks section placement against the template.
 
 8. Before reporting, run `check-doc-format.py` for density, hard wrap, bullet gaps and bullet structure on the plan.
    - Fix every violation on the lines you wrote or changed this run, reflowing without dropping information.
