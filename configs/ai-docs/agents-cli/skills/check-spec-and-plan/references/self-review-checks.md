@@ -14,63 +14,67 @@ Read before human review. Specs are optional.
 
 - Let the Mermaid fixer use its pinned model. `check-subagent-dispatch-policy.py` rejects overrides.
 
-**Judged checks** go to the blocked document's reviewer. Use `spec-reviewer` for specs and `plan-reviewer` for plans. The latter judges test design, task decomposition, and criterion tracing.
+**Judged checks** go to the blocked document's reviewer: `spec-reviewer` for specs, `plan-reviewer` for plans (including test design, task decomposition and criterion tracing).
 
 - Members: the qualitative pass, the semantic half of "every criterion has a test", "proofs are readable and sufficient", "how would this break?", and the two toggled checks.
-- Toggled checks: read `references/self-review-toggle-checks.md` only when that toggle is on.
-- Dispatch each at `effort=high`, matching its pin - `xhigh` and `max` buy latency, not accuracy.
 
-Finish the deterministic recovery loop in SKILL.md before dispatching judges so they receive documents that pass the scripts.
+- Toggled checks: read `references/self-review-toggle-checks.md` only when that toggle is on.
+- Dispatch each at pinned `effort=high`. `xhigh` and `max` increase latency without improving accuracy.
+
+Finish SKILL.md's deterministic recovery loop before judges receive the passing docs.
 
 ## Qualitative pass
 
 Dispatch the routed judge (`title=Qualitative review of spec and plan`) over both docs; only the PR-size item blocks.
 
-**Skip this checklist when `qualitative_pass` is false** (SKILL.md's toggles) - state it was skipped; the dispatch still runs with this file's always-on checks.
+**Skip and report this checklist when `qualitative_pass` is false** (SKILL.md toggles). Dispatch the always-on checks.
 
-- **Placeholders**: any TBD, TODO, XXX or vague requirements lingering?
-- **Contradictions**: do sections within one doc disagree, or does the plan contradict the spec?
-- **Scope**: is this still single-spec-sized, or did the interview reveal hidden decomposition?
-  - If decomposable, hand it back to the caller, who owns how sub-projects are recorded.
-  - A caller that probed decomposition before the spec was written skips this item.
+- **Placeholders**: any TBD, TODO, XXX or vague requirements?
 
-- **PR size**: does the work fit one reviewable PR, or stage into several per `plan-tasks-and-appendix.md`'s splitting rules?
+- **Contradictions**: within either doc or between them?
+
+- **Scope**: does the interview reveal work beyond a single spec?
+  - Return decomposable work to the caller, who owns sub-project recording.
+  - Skip if the caller probed decomposition before writing the spec.
+
+- **PR size**: one reviewable PR or several per `plan-tasks-and-appendix.md`'s splitting rules?
   - An oversized PR blocks approval unless the user waives it.
 
-- **Ambiguity**: could any requirement be read two ways? Pick one and make it explicit, or leave a `**QUESTION:**` marker.
-- **Completeness**: does the Testable Acceptance Criteria section cover every Goal, Success Metric/KPI, User Story and Non-Functional/Technical Requirement in the spec - plus every corner case and failure mode?
+- **Ambiguity**: clarify any requirement with multiple interpretations or leave a `**QUESTION:**` marker.
 
-- **Blast radius**: for every field, table or contract the change adds, drops, or moves, does the doc list every reader and writer?
-  - Find them by grep in the repo, never from the doc's own claim.
-  - Why: a reader the doc misses keeps reading a field that is gone, and no criterion or test ever points at it.
+- **Completeness**: do Testable Acceptance Criteria cover every spec Goal, Success Metric/KPI, User Story, Non-Functional/Technical Requirement, corner case and failure mode?
 
-- **Human-Reviewable**: judge the body above `# Appendix`, against the 1-6 page guideline - could a novice succeed with just this plan and repo?
+- **Blast radius**: does the doc list every reader and writer of added, dropped or moved fields, tables and contracts?
+  - Find them by grepping the repo independently of the doc's claims.
+  - Why: omitted readers can keep reading deleted fields without any criterion or test detecting them.
+
+- **Human-Reviewable**: can a novice succeed with the plan body above `# Appendix` (1-6 pages) and the repo alone?
 
 ## Mechanical defects - one repaired, one reported
 
-Both measure rather than judge - never inline.
+Run both measurements outside the reviewer's inline judgment.
 
 - **Artifacts Valid**: `scripts/check-mermaid-renders.py` on each resolved doc path; a failure routes to `agent(subAgent=mermaid-fixer, title=Fix spec/plan diagram)`.
 
 - **Density**: use `check-doc-format.py` for density, bullet gaps and structure, and hard wraps on the resolved docs.
-  - Runs after mermaid validation: repairing a diagram adds lines density must measure.
+  - Run after mermaid validation because diagram repairs add lines to measure.
 
-  - On any violation, name the file and the off-standard lines in the self-review output - never file a `[Scout]` for it.
+  - Report violating files and lines in self-review output. Never file a `[Scout]`.
 
-  - Why: the writer and editor agents fix density as they write, so a residue is reported once, never queued as later work.
+  - Why: writers and editors fix density during editing, so report residue once without queuing work.
 
-**No toggle switches either off, but only the mermaid failure repairs itself.**
+**Both are always on. Repair only Mermaid failures.**
 
 Why: an unrenderable diagram is broken outright; reflowing prose is a judgment call that has split bullets.
 
 ## Every criterion has a test
 
-Every UTAC and DTAC entry in the plan's `## Testable Acceptance Criteria` is proven by ≥1 leaf in its `Automated tests` details block, or by a review check in its `Proofs` details block (mechanics: `plan-tasks-and-appendix.md`).
+Every plan UTAC and DTAC in `## Testable Acceptance Criteria` needs ≥1 `Automated tests` details leaf or a `Proofs` details review check (`plan-tasks-and-appendix.md`).
 
-- Mechanical half - `scripts/check-ac-coverage.py <plan> [<spec>]` checks that every entry has a test leaf or a review check; exit 1 blocks.
-  - With a spec, it also checks every spec UTAC is copied into the plan verbatim.
+- Mechanical half: `scripts/check-ac-coverage.py <plan> [<spec>]` checks each entry's test leaf or review check. Exit 1 blocks.
+  - With a spec, check every spec UTAC appears verbatim in the plan.
 
-- Semantic half - runs after the mechanical half passes, never in parallel.
+- Semantic half runs only after the mechanical half passes.
   - Dispatch `agent(subAgent=plan-reviewer, title=Judge criterion-to-test coverage)` to judge whether each test leaf *proves* its criterion.
 
 - Output: uncovered criteria + test leaves that do not prove their criterion (empty = pass); block approval if non-empty.
@@ -79,13 +83,17 @@ Every UTAC and DTAC entry in the plan's `## Testable Acceptance Criteria` is pro
 
 Dispatch the document's reviewer. Check for the exact collapsed scoring legend from the authoring template immediately after `## Testable Acceptance Criteria`, before any criterion.
 
-Review each proof bullet independently with `bro` and `unslop`. It must name one concrete artifact and what the reader should see in at most two short sentences. Check that the method supports the planned score, the required score matches the catalog, and no actual score appears in the document. Report every shortfall where planned is below required. Never lower the required score to match the plan.
+Review each proof bullet independently with `bro` and `unslop`. Each must name one concrete artifact and what the reader should see in at most two short sentences.
+
+Check that the method supports the planned score, the required score matches the catalog, and the document omits actual scores.
+
+Report every planned score below required. Never lower required scores to match the plan.
 
 Return failed items to the editor and re-check them before approval.
 
 ## Every template section is written
 
-Use `scripts/check-sections.py <doc> <template>` instead of a visual check. It lists missing `## ` headings and blocks approval with exit 1.
+Use `scripts/check-sections.py <doc> <template>` to list missing `## ` headings. Exit 1 blocks approval.
 
 The runner calls `get-authoring-template.py` for each canonical template. Extra sections and `N/A - <reason>` bodies pass.
 
@@ -95,7 +103,7 @@ For specs, `## Context Diagram` must open with a visible Mermaid diagram or cont
 
 Use the applicable spec-standards or plan-standards for diagram content and when the exception applies.
 
-The spec or plan editor fixes diagram placement and omissions in its document. `check-mermaid-renders.py` verifies rendering. The mermaid fixer repairs render failures.
+The document's editor fixes diagram placement and omissions. `check-mermaid-renders.py` verifies rendering. The Mermaid fixer repairs render failures.
 
 ## Every test has a task
 
@@ -107,9 +115,9 @@ It reads the leaves through `/read-plan-tasks design-tests`, never by hand.
 
 ## How would this break?
 
-Dispatch the routed judge (`title=Judge failure-mode coverage`) on the docs - never sweep inline; a listed failure mode's realness is a blind spot its author can't see.
+Dispatch the routed judge (`title=Judge failure-mode coverage`) on the docs. Never sweep inline because authors can miss unrealistic failure modes.
 
-With a spec, `scripts/check-coverage-checklists.py <spec>` settles whether the spec appendix's `## Coverage Checklists` are instantiated; exit 1 blocks.
+With a spec, `scripts/check-coverage-checklists.py <spec>` checks that its appendix's `## Coverage Checklists` are instantiated. Exit 1 blocks.
 
 Then ask, for every criterion, "how would this break in production?" - flag any with no surfaced failure mode. Fail-closed; no toggle removes it.
 
