@@ -16,6 +16,7 @@ from quality_metrics_support import (
     GIT_ENV, commit_all, head_of, make_repo, measure_report,
     path_without_tool,
 )
+from shell_stub import write_shell_stub
 
 
 def declaration_for(language, extension):
@@ -186,11 +187,6 @@ def write_layers(tmp_path, text):
     return str(layers_path)
 
 
-def write_executable(path, text):
-    path.write_text(text)
-    path.chmod(0o755)
-
-
 def env_with_stub_tools(tmp_path, dir_name, scripts, base_env=GIT_ENV):
     """`base_env` with a new directory of executable stubs, one
     per `scripts` entry of tool name to script, first on
@@ -198,7 +194,7 @@ def env_with_stub_tools(tmp_path, dir_name, scripts, base_env=GIT_ENV):
     stub_dir = tmp_path / dir_name
     stub_dir.mkdir()
     for tool_name, script in scripts.items():
-        write_executable(stub_dir / tool_name, script)
+        write_shell_stub(stub_dir / tool_name, script)
     return {**base_env, "PATH": f"{stub_dir}{os.pathsep}{base_env['PATH']}"}
 
 
