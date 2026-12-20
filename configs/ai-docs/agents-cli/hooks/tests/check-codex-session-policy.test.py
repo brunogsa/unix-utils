@@ -1,15 +1,3 @@
-"""Blackbox tests for the check-codex-session-policy.py hook.
-
-Each hook invocation uses a Codex
-SessionStart JSON payload on stdin. The marker folder, the Codex
-home and the requirements file are pointed at temp dirs through
-env vars, so no test leaves a marker behind or reads the real
-~/.codex.
-
-Usage:
-  ./run-tests.py <this file>
-"""
-
 import importlib
 import json
 import os

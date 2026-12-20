@@ -96,8 +96,6 @@ def _add_change(repo, message):
 
 
 def _publish_seed(tmp_path, build_seed):
-    """Origin holding every branch build_seed made
-    in a seed repo whose main already has one change."""
     origin = tmp_path / "origin.git"
     seed = tmp_path / "seed"
     subprocess.run(
@@ -138,8 +136,6 @@ def _branch_the_three_level_cart_stack(seed):
 
 @pytest.fixture(scope="module")
 def origin_missing_two_middle_changes(tmp_path_factory):
-    """Origin where pr1 is merged into pr2, but pr2
-    gained two changes after pr3 branched off it."""
 
     def build(seed):
         _branch_the_three_level_cart_stack(seed)

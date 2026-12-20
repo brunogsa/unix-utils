@@ -1,14 +1,3 @@
-"""Blackbox CLI tests for run-tasklist-merged-write.py.
-
-Each test runs the CLI against a tasklist
-file under tmp_path, with the snapshot state folder redirected
-there too.
-
-Usage:
-  pytest configs/ai-docs/agents-cli/scripts/tests/\
-run-tasklist-merged-write.test.py
-"""
-
 import importlib
 import os
 import subprocess
