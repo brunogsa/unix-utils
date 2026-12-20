@@ -24,7 +24,10 @@ SCENARIO_LINES = {
     "When": "- **When** the sync runs",
     "Then": "- **Then** one merged offer is listed",
 }
-TEST_LEAF = "- Sync run over two contracts (step 4 of 7): the real merge runs end to end."
+PLANNED_SCORE = "  - **Planned Evidence Score** - 6/7. Run the sync against the staging ERP."
+REQUIRED_SCORE = "  - **Required Score for category 'Backend & integrations'** - 6/7."
+ARTIFACT = "- Sync output over two contracts showing one merged offer."
+TEST_LEAF = "\n".join((ARTIFACT, PLANNED_SCORE, REQUIRED_SCORE))
 DEFAULT_TITLE = "When two contracts overlap, the system shall list one merged offer"
 
 
@@ -138,7 +141,9 @@ def test_should_pass_a_plan_only_plan_holding_user_and_delivery_criteria(run_gat
 
 def test_should_pass_a_proofs_leaf_that_names_a_review_check_in_place_of_a_test_file(run_gate):
     review_leaf = (
-        '- Review check "reader wording" (T11), on `skills/to-spec/SKILL.md` (step 2 of 7): only a reader can judge prose.\n'
+        f'- Review check "reader wording" (T{11}) on `skills/to-spec/SKILL.md`.\n'
+        "  - **Planned Evidence Score** - 2/7. A reader reviews the skill prose.\n"
+        "  - **Required Score for category 'Harness, skills & docs'** - 2/7.\n"
         "  - Does the step ask the user before splitting?\n"
         "\n"
         "  - **Answer** (at most 2 small paragraphs, quoting at least one snippet): pending."
@@ -149,22 +154,26 @@ def test_should_pass_a_proofs_leaf_that_names_a_review_check_in_place_of_a_test_
     assert (result.returncode, result.stdout) == (0, "")
 
 
-def test_should_pass_an_after_deploy_proofs_leaf_at_step_7_naming_who_checks_and_when(run_gate):
-    leaf = "- Prod smoke on the live gate (step 7 of 7) after deploy: the owner runs validate on the first merged plan."
+def test_should_pass_an_after_deploy_proof_scored_seven_naming_who_checks_and_when(run_gate):
+    leaf = (
+        "- After deploy: the owner runs validate on the first merged plan and records its output.\n"
+        "  - **Planned Evidence Score** - 7/7. Run validate on the live gate.\n"
+        + REQUIRED_SCORE
+    )
     result = run_gate(spec_doc(criterion("UTAC-1", proofs=(TEST_LEAF, leaf))))
 
     assert (result.returncode, result.stdout) == (0, "")
 
 
-def test_accepts_step_one_for_proof_that_requires_no_deployment(run_gate):
-    leaf = "- State how the offer is merged (step 1 of 7): identifies the expected result."
+def test_accepts_a_planned_score_of_one_even_when_the_category_requires_more(run_gate):
+    leaf = TEST_LEAF.replace(PLANNED_SCORE, "  - **Planned Evidence Score** - 1/7. State how the offer is merged.")
     result = run_gate(spec_doc(criterion("UTAC-1", proofs=(leaf,))))
 
     assert (result.returncode, result.stdout) == (0, "")
 
 
 def test_should_pass_entries_below_a_proofs_leaf_that_holds_a_unicode_line_separator(run_gate):
-    leaf = "- Sync run over two contracts (step 4 of 7): the real merge runs end to end."
+    leaf = TEST_LEAF.replace("Run the sync against", "Run the sync against")
     result = run_gate(spec_doc(criterion("UTAC-1", proofs=(leaf,)), criterion("UTAC-2")))
 
     assert (result.returncode, result.stdout) == (0, "")
@@ -214,7 +223,7 @@ def test_should_fail_naming_the_criterion_and_the_ears_rule_when_its_title_lacks
 
 
 def test_should_fail_a_title_without_shall_even_when_its_automated_tests_and_proofs_say_shall(run_gate):
-    proof = "- Sync run over two contracts (step 4 of 7): the system shall merge them end to end."
+    proof = TEST_LEAF.replace(ARTIFACT, "- Sync output showing the system shall merge the contracts.")
     entry = criterion(user_criterion_id(3), title="Merged offer listing", proofs=(proof,), tests_block=TESTS_BLOCK)
     result = run_gate(plan_doc(entry))
 
@@ -272,7 +281,7 @@ def test_should_accept_covers_before_the_scenario_and_headings_grouping_plan_cri
         ("</details>\n\n<details>\n<summary>Proofs", "<details>\n<summary>Proofs"),
         (f"{TEST_LEAF}\n\n</details>", TEST_LEAF),
         (f"{TEST_LEAF}\n\n</details>", f"</details>\n\n{TEST_LEAF}"),
-        (f"{TEST_LEAF}\n\n</details>", f"{TEST_LEAF}\n\n</details>\n\n- Another sync (step 4 of 7): verifies an overlapping contract."),
+        (f"{TEST_LEAF}\n\n</details>", f"{TEST_LEAF}\n\n</details>\n\n{TEST_LEAF}"),
         (f"{SCENARIO_LINES['Then']}\n\n</details>", f"</details>\n\n{SCENARIO_LINES['Then']}"),
         (f"{SCENARIO_LINES['Then']}\n\n</details>", f"{SCENARIO_LINES['Then']}\n\n</details>\n\n- **And** the merged offer remains listed"),
         (f"{TEST_LEAF}\n\n</details>", f"{TEST_LEAF}\n\n</details>\n\n<details>\n<summary>Proofs</summary>\n\n{TEST_LEAF}\n\n</details>"),
@@ -375,46 +384,66 @@ def test_reports_the_document_path_and_heading_line_for_each_malformed_criterion
     ]
 
 
-@pytest.mark.parametrize("step", [0, 8])
-def test_should_fail_a_proofs_leaf_whose_proof_scale_step_is_outside_1_to_7(run_gate, step):
-    leaf = f"- Sync run over two contracts (step {step} of 7): the real merge runs."
-    result = run_gate(spec_doc(criterion("UTAC-5", proofs=(leaf,))))
+@pytest.mark.parametrize(
+    "leaf",
+    [
+        "- Sync output (step 6 of 7): run the staging sync.",
+        "\n".join((ARTIFACT, REQUIRED_SCORE)),
+        "\n".join((ARTIFACT, PLANNED_SCORE)),
+        "\n".join((ARTIFACT, PLANNED_SCORE, PLANNED_SCORE, REQUIRED_SCORE)),
+        "\n".join((ARTIFACT, PLANNED_SCORE, REQUIRED_SCORE, REQUIRED_SCORE)),
+        "\n".join((ARTIFACT, REQUIRED_SCORE, PLANNED_SCORE)),
+        TEST_LEAF.replace("**Planned Evidence Score**", "**Planned Score**"),
+        TEST_LEAF.replace("**Required Score for category", "**Required Evidence Score for category"),
+        TEST_LEAF + "\n  - **Actual Evidence Score** - 6/7.",
+        TEST_LEAF + "\n  - Record a second result.",
+        TEST_LEAF.replace(ARTIFACT, "- "),
+        TEST_LEAF.replace(PLANNED_SCORE, PLANNED_SCORE.replace("6/7", "0/7")),
+        TEST_LEAF.replace(PLANNED_SCORE, PLANNED_SCORE.replace("6/7", "8/7")),
+        TEST_LEAF.replace(REQUIRED_SCORE, REQUIRED_SCORE.replace("6/7", "0/7")),
+        TEST_LEAF.replace(REQUIRED_SCORE, REQUIRED_SCORE.replace("6/7", "8/7")),
+        TEST_LEAF.replace(PLANNED_SCORE, PLANNED_SCORE.replace("6/7", "6/8")),
+        TEST_LEAF.replace(REQUIRED_SCORE, REQUIRED_SCORE.replace("6/7", "6/8")),
+        TEST_LEAF.replace(PLANNED_SCORE, "  - **Planned Evidence Score** - 6/7."),
+        TEST_LEAF.replace("Backend & integrations", "Unknown delivery type"),
+        TEST_LEAF.replace(REQUIRED_SCORE, REQUIRED_SCORE.replace("6/7", "5/7")),
+    ],
+    ids=[
+        "legacy step", "missing planned", "missing required", "duplicate planned", "duplicate required",
+        "reversed scores", "malformed planned", "malformed required", "extra score", "extra field", "empty artifact",
+        "planned zero", "planned eight", "required zero", "required eight", "planned wrong denominator",
+        "required wrong denominator", "missing method", "unknown category", "catalog mismatch",
+    ],
+)
+def test_should_reject_a_proof_with_invalid_artifact_or_score_fields(run_gate, leaf):
+    criterion_id = user_criterion_id(5)
+    result = run_gate(spec_doc(criterion(criterion_id, proofs=(leaf,))))
 
-    assert_fails_naming(result, "UTAC-5", f"step {step}", "outside 1 to 7")
-
-
-def test_should_fail_a_proofs_leaf_that_names_no_proof_scale_step(run_gate):
-    result = run_gate(spec_doc(criterion("UTAC-6", proofs=("- None: the outcome is skill prose.",))))
-
-    assert_fails_naming(result, "UTAC-6", "names no step")
-
-
-def test_should_fail_a_proofs_leaf_that_gives_no_why(run_gate):
-    result = run_gate(spec_doc(criterion("UTAC-7", proofs=("- Sync run over two contracts (step 4 of 7)",))))
-
-    assert_fails_naming(result, "UTAC-7", "gives no why")
+    assert_fails_naming(result, criterion_id)
 
 
 @pytest.mark.parametrize(
     "leaf",
     [
-        "- Prod smoke on the live gate (step 4 of 7) after deploy: the owner runs validate on the first merged plan.",
-        "- Prod smoke on the live gate (step 7 of 7) after deploy",
+        "\n".join(("- After deploy: the owner records live gate output on the first merged plan.", PLANNED_SCORE, REQUIRED_SCORE)),
+        "\n".join(("- After deploy:", PLANNED_SCORE.replace("6/7", "7/7"), REQUIRED_SCORE)),
     ],
-    ids=["not at step 7", "names no who and when"],
+    ids=["planned below seven", "names no who and when"],
 )
-def test_should_fail_an_after_deploy_proofs_leaf_not_at_step_7_or_naming_no_who_and_when(run_gate, leaf):
-    result = run_gate(spec_doc(criterion("UTAC-8", proofs=(leaf,))))
+def test_should_fail_an_after_deploy_proof_scored_below_seven_or_naming_no_who_and_when(run_gate, leaf):
+    criterion_id = user_criterion_id(8)
+    result = run_gate(spec_doc(criterion(criterion_id, proofs=(leaf,))))
 
-    assert_fails_naming(result, "UTAC-8", "after-deploy")
+    assert_fails_naming(result, criterion_id, "after-deploy")
 
 
-def test_reports_both_proof_scale_and_after_deploy_errors_at_step_eight(run_gate):
-    leaf = "- Prod smoke (step 8 of 7) after deploy: the owner validates the first merged plan."
-    result = run_gate(spec_doc(criterion("UTAC-8", proofs=(leaf,))))
+def test_reports_both_score_range_and_after_deploy_errors_at_eight(run_gate):
+    leaf = "\n".join(("- After deploy: the owner records live gate output on the first merged plan.", PLANNED_SCORE.replace("6/7", "8/7"), REQUIRED_SCORE))
+    criterion_id = user_criterion_id(8)
+    result = run_gate(spec_doc(criterion(criterion_id, proofs=(leaf,))))
 
     assert_fails_naming(
-        result, "UTAC-8: Proofs leaf step 8 is outside 1 to 7", "UTAC-8: after-deploy leaf sits at step 7, not step 8"
+        result, criterion_id, "outside 1 to 7", "after-deploy"
     )
 
 

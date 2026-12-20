@@ -34,9 +34,13 @@ ENTRY_UTAC_1 = """\
 
 **Proofs**
 
-- The T2 and T4 tests above, each with a failing-variant fixture (step 4 of 7): whitebox tests call the real id readers.
+- The id reader tests above, each with a failing-variant fixture.
+  - **Planned Evidence Score** - 4/7. Whitebox tests call the real id readers.
+  - **Required Score for category 'Harness, skills & docs'** - 2/7.
 
-- Prod smoke on the live gate (step 7 of 7) after deploy: the owner runs validate on the first merged plan.
+- After deploy: the owner runs validate on the first merged plan and records its output.
+  - **Planned Evidence Score** - 7/7. Run validate on the live gate.
+  - **Required Score for category 'Harness, skills & docs'** - 2/7.
 """
 
 ENTRY_DTAC_1 = """\
@@ -57,9 +61,9 @@ ENTRY_DTAC_1 = """\
 
 **Proofs**
 
-- None: the outcome is skill prose, so the review check below proves it.
-
-- Review check "reader wording" (T11), on `skills/to-spec/SKILL.md` (step 2 of 7): only a reader can judge prose.
+- Review check "reader wording" on `skills/to-spec/SKILL.md`.
+  - **Planned Evidence Score** - 2/7. A reader reviews the skill prose.
+  - **Required Score for category 'Harness, skills & docs'** - 2/7.
   - Does the step send a spec over its limits to the editor exactly once?
 
   - Does it ask the user before splitting?
@@ -230,38 +234,44 @@ def test_should_return_the_entry_shape_listing_the_parts_a_criterion_entry_holds
     assert grammar.entry_shape(heading_only) == ("title",)
 
 
-def test_should_read_each_proofs_leaf_with_its_proof_scale_step_its_why_and_its_after_deploy_marker():
+def test_should_read_each_proof_artifact_with_its_scores_category_method_and_deployment_marker():
     entry = read_one(ENTRY_UTAC_1)
 
-    assert [(p.step, p.why, p.after_deploy) for p in entry.proofs] == [
-        (4, "whitebox tests call the real id readers.", False),
-        (7, "the owner runs validate on the first merged plan.", True),
+    assert [
+        (p.text, getattr(p, "planned_score", None), getattr(p, "required_score", None),
+         getattr(p, "category", None), p.why, p.after_deploy)
+        for p in entry.proofs
+    ] == [
+        ("The id reader tests above, each with a failing-variant fixture.", 4, 2,
+         "Harness, skills & docs", "Whitebox tests call the real id readers.", False),
+        ("After deploy: the owner runs validate on the first merged plan and records its output.", 7, 2,
+         "Harness, skills & docs", "Run validate on the live gate.", True),
     ]
+    assert all(not hasattr(p, "step") for p in entry.proofs)
 
 
 def test_should_end_a_criterion_entry_at_a_level_four_heading_so_the_list_below_it_is_not_read_as_that_entrys_proofs():
     text = (
         ENTRY_UTAC_1
         + "\n#### Edge inputs and states\n\n"
-        + "- An empty spec file (step 3 of 7): the reader returns no entries.\n"
+        + "- An empty spec file.\n"
     )
 
     entry = read_one(text)
 
     assert [p.why for p in entry.proofs] == [
-        "whitebox tests call the real id readers.",
-        "the owner runs validate on the first merged plan.",
+        "Whitebox tests call the real id readers.",
+        "Run validate on the live gate.",
     ]
 
 
 def test_should_read_a_review_check_leaf_with_its_named_questions_and_its_answer_slot():
     entry = read_one(ENTRY_DTAC_1)
 
-    none_leaf, review = entry.proofs
-    assert none_leaf.step is None
-    assert none_leaf.review_check is False
+    [review] = entry.proofs
     assert review.review_check is True
-    assert review.step == 2
+    assert getattr(review, "planned_score", None) == 2
+    assert getattr(review, "required_score", None) == 2
     assert review.questions == [
         "Does the step send a spec over its limits to the editor exactly once?",
         "Does it ask the user before splitting?",
@@ -272,8 +282,10 @@ def test_should_read_a_review_check_leaf_with_its_named_questions_and_its_answer
 
 def test_should_report_no_answer_slot_for_a_review_check_that_holds_none():
     text = (
-        "### DTAC-2: No slot\n\n**Proofs**\n\n"
-        '- Review check "x" (T1), on a file (step 2 of 7): why.\n'
+        f"### DTAC-{2}: No slot\n\n**Proofs**\n\n"
+        '- Review check "reader wording" on a skill file.\n'
+        "  - **Planned Evidence Score** - 2/7. Inspect the skill wording.\n"
+        "  - **Required Score for category 'Harness, skills & docs'** - 2/7.\n"
         "  - Does it hold?\n"
     )
 
@@ -325,13 +337,15 @@ def test_should_read_only_content_inside_its_own_collapsed_section():
 <details>
 <summary>Proofs</summary>
 
-- Running the sync (step 4 of 7): confirms the merge.
+- Sync output showing the merged offer.
+  - **Planned Evidence Score** - 4/7. Run the sync to confirm the merge.
+  - **Required Score for category 'Backend & integrations'** - 6/7.
 
 </details>
 
-- Unrelated smoke (step 7 of 7): it exercises another criterion.
+- Unrelated smoke output.
 """)
 
     assert entry.scenario.then == ["one offer is listed"]
     assert [(test.title, test.task_tag) for test in entry.tests] == [("merges offers", f"T{merge_task_number}")]
-    assert [proof.why for proof in entry.proofs] == ["confirms the merge."]
+    assert [proof.why for proof in entry.proofs] == ["Run the sync to confirm the merge."]
