@@ -48,6 +48,8 @@ def markdown_extensions(hooks_lib_dir):
     unreadable."""
     list_path = hooks_lib_dir / "prose_format_extensions.py"
     spec = importlib.util.spec_from_file_location("prose_format_extensions", list_path)
+    if spec is None or spec.loader is None:
+        return set()
     module = importlib.util.module_from_spec(spec)
     try:
         spec.loader.exec_module(module)

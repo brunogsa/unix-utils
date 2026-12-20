@@ -170,11 +170,13 @@ def section_bodies(scanned_lines, depth):
     body = []
     for line, event in scanned_lines:
         if not event.in_fence and not event.event and line.startswith(heading_prefixes):
-            yield heading, body
+            if heading is not None:
+                yield heading, body
             heading, body = line, []
         else:
             body.append((line, event))
-    yield heading, body
+    if heading is not None:
+        yield heading, body
 
 
 def standalone_na(body):
