@@ -229,6 +229,74 @@ def test_check_sections(tmp_path, case, run_checker_subprocess):
         assert needle in result.stderr
 
 
+ARCHITECTURE = "Technical Approach & High Level Architecture"
+GENERAL_FLOW = "General Flow"
+DIAGRAM = "```mermaid\nflowchart TD\n    Input --> Validation\n```"
+DIAGRAM_TEMPLATE = (
+    f"# Plan: [Title]\n\n## {ARCHITECTURE}\n\n## {GENERAL_FLOW}\n\n# Appendix\n\n## Task Details"
+)
+
+
+@pytest.mark.parametrize(
+    "architecture,flow,missing_sections",
+    [
+        pytest.param("Architecture prose.", "Flow prose.", (ARCHITECTURE, GENERAL_FLOW),
+                     id="rejects_both_missing_diagrams_even_with_an_appendix_diagram"),
+        pytest.param(DIAGRAM, "Flow prose.", (GENERAL_FLOW,),
+                     id="rejects_only_the_missing_general_flow_diagram"),
+        pytest.param(f"Architecture prose.\n\n{DIAGRAM}", DIAGRAM, (ARCHITECTURE,),
+                     id="rejects_a_diagram_after_architecture_prose"),
+        pytest.param(DIAGRAM, f"````markdown\n{DIAGRAM}\n````", (GENERAL_FLOW,),
+                     id="rejects_a_mermaid_example_inside_another_fence"),
+        pytest.param("```python\nvalidate(input)\n```", DIAGRAM, (ARCHITECTURE,),
+                     id="rejects_an_unrelated_code_fence"),
+        pytest.param(DIAGRAM, "```mermaid\n  \n```", (GENERAL_FLOW,),
+                     id="rejects_an_empty_mermaid_diagram"),
+        pytest.param("N/A -   ", DIAGRAM, (ARCHITECTURE,),
+                     id="rejects_na_without_a_reason"),
+        pytest.param(DIAGRAM, "N/A", (GENERAL_FLOW,),
+                     id="rejects_bare_na"),
+        pytest.param(DIAGRAM, "N/A - No workflow change.\n\nAdditional prose.", (GENERAL_FLOW,),
+                     id="rejects_na_mixed_with_prose"),
+        pytest.param(f"### Overview\n\n{DIAGRAM}", DIAGRAM.replace("```", "~~~"), (),
+                     id="accepts_leading_diagrams_after_overview_or_blank_lines"),
+        pytest.param("N/A - No architecture change.\n\n---", DIAGRAM, (),
+                     id="accepts_architecture_na_with_a_trailing_separator"),
+        pytest.param(DIAGRAM, "N/A - No workflow change.", (),
+                     id="accepts_general_flow_na_independently"),
+    ],
+)
+def test_plan_requires_leading_diagrams(tmp_path, run_checker_subprocess, architecture, flow, missing_sections):
+    template = write_fixture(tmp_path, "template", DIAGRAM_TEMPLATE)
+    doc = write_fixture(
+        tmp_path, "doc",
+        f"# Plan: Parallel sessions\n\n## {ARCHITECTURE}\n\n{architecture}\n\n"
+        f"## {GENERAL_FLOW}\n\n{flow}\n\n# Appendix\n\n## Task Details\n\n{DIAGRAM}",
+    )
+    result = run_checker_subprocess(SCRIPT, doc, template)
+    assert result.returncode == (1 if missing_sections else 0), result.stderr
+    for section in (ARCHITECTURE, GENERAL_FLOW):
+        assert (section in result.stderr) == (section in missing_sections), result.stderr
+
+
+@pytest.mark.parametrize("title", ["# Spec: [Title]", "# Document"])
+def test_non_plan_templates_allow_prose_in_the_diagram_sections(tmp_path, run_checker_subprocess, title):
+    template = write_fixture(tmp_path, "template", f"{title}\n\n## {ARCHITECTURE}\n\n## {GENERAL_FLOW}")
+    doc = write_fixture(tmp_path, "doc", f"{title}\n\n## {ARCHITECTURE}\n\nProse.\n\n## {GENERAL_FLOW}\n\nProse.")
+    result = run_checker_subprocess(SCRIPT, doc, template)
+    assert result.returncode == 0, result.stderr
+
+
+def test_plan_does_not_require_diagrams_in_sections_omitted_from_the_template(tmp_path, run_checker_subprocess):
+    template = write_fixture(tmp_path, "template", f"# Plan: [Title]\n\n## {ARCHITECTURE}")
+    doc = write_fixture(
+        tmp_path, "doc",
+        f"# Plan: Parallel sessions\n\n## {ARCHITECTURE}\n\n{DIAGRAM}\n\n## {GENERAL_FLOW}\n\nFlow prose.",
+    )
+    result = run_checker_subprocess(SCRIPT, doc, template)
+    assert result.returncode == 0, result.stderr
+
+
 def test_should_report_a_usage_error_on_the_wrong_argument_count(tmp_path, run_checker_subprocess):
     template = write_fixture(tmp_path, "template", TEMPLATE_BODY)
     result = run_checker_subprocess(SCRIPT, template)
