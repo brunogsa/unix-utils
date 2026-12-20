@@ -73,11 +73,12 @@ def _make_linear(
         if slow_first_start else ""
     )
     hit_exit = 1 if fail_after_output else 0
+    delay = f"sleep {sleep_seconds}\n" if sleep_seconds else ""
     script.write_text(
         "#!/bin/bash\n"
         f"{stall}"
         f'echo "$@" >> "{tmp_path}/argv.log"\n'
-        f"sleep {sleep_seconds}\n"
+        f"{delay}"
         f"{child}"
         f'if [ "$3" = "{LINEAR_KEY}" ]; then\n'
         f"  printf '%s\\n' '{LINEAR_BLOCK}'\n"
@@ -417,12 +418,14 @@ def _in_flight_probe(tmp_path):
     barrier = tmp_path / "in-flight-barrier"
     in_flight = tmp_path / "in-flight"
     started_log = tmp_path / "started.log"
-    count = f'$(( $(ls "{in_flight}" | wc -l) ))'
+    count = '$(count_in_flight)'
     record = f'echo "{count}" >> "{tmp_path}/in-flight.log"\n'
     before = (
         f'if [ -e "{barrier}" ]; then\n'
+        "shopt -s nullglob\n"
+        f'count_in_flight() {{ local active=("{in_flight}"/*); echo "${{#active[@]}}"; }}\n'
         f'read -r at_once total < "{barrier}"\n'
-        f'touch "{in_flight}/$$"\necho "$$" >> "{started_log}"\n'
+        f': > "{in_flight}/$$"\necho "$$" >> "{started_log}"\n'
         "waited=0\n"
         f'while [ "{count}" -lt "$at_once" ] '
         f'&& [ "$(( $(wc -l < "{started_log}") ))" -lt "$total" ] '
@@ -478,13 +481,14 @@ def _make_intent_stubs(tmp_path, tickets, delays=None, errors=None, jira_errors=
         'key="$3"\n'
         f'echo "$@" >> "{tmp_path}/linear-called.log"\n'
         f"{probe_before}"
-        f'[ -e "{data}/$key.slow" ] && sleep "$(cat "{data}/$key.slow")"\n'
+        f'[ -e "{data}/$key.slow" ] && sleep "$(< "{data}/$key.slow")"\n'
         f"{probe_after}"
         f'[ -e "{data}/$key.err" ] && {{ cat "{data}/$key.err" >&2; exit 1; }}\n'
         f'[ -e "{data}/$key.jira" ] && {{ echo "Issue $key not found" >&2; exit 1; }}\n'
         'ext=md; for a in "$@"; do [ "$a" = "--json" ] && ext=json; done\n'
         f'[ -e "{data}/$key.$ext" ] || {{ echo "Issue $key not found" >&2; exit 1; }}\n'
-        f'cat "{data}/$key.$ext"\n',
+        f'IFS= read -r -d "" payload < "{data}/$key.$ext"\n'
+        "printf '%s' \"$payload\"\n",
         encoding="utf-8",
     )
     linear.chmod(0o755)
@@ -495,11 +499,12 @@ def _make_intent_stubs(tmp_path, tickets, delays=None, errors=None, jira_errors=
         home,
         'key="$2"\n'
         f'echo "$key" >> "{tmp_path}/jira-called.log"\n'
-        f'[ -e "{data}/$key.slow" ] && sleep "$(cat "{data}/$key.slow")"\n'
+        f'[ -e "{data}/$key.slow" ] && sleep "$(< "{data}/$key.slow")"\n'
         f'[ -e "{data}/$key.err" ] && {{ cat "{data}/$key.err" >&2; exit 1; }}\n'
         f'[ -e "{data}/$key.jira-err" ] && {{ cat "{data}/$key.jira-err" >&2; exit 1; }}\n'
         f'[ -e "{data}/$key.md" ] || {{ echo "Issue $key not found" >&2; exit 1; }}\n'
-        f'cat "{data}/$key.md"\n',
+        f'IFS= read -r -d "" payload < "{data}/$key.md"\n'
+        "printf '%s' \"$payload\"\n",
     )
     env = dict(os.environ)
     env["HOME"] = str(home)
