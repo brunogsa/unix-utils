@@ -28,7 +28,9 @@ If there is no current system, write only `N/A - <reason>`.
 
 ### Architecture
 
-Lead with one visible Mermaid diagram showing the chosen architecture and relationships, with a compact visible legend for any custom markers used. Each TO-BE subsection has an independent limit of 256 rendered words across all formats combined, excluding Mermaid, and four short paragraphs of at most four sentences each. Move further implementation details to the relevant appendix tasks. The diagram alone is enough when no context is needed.
+Lead with one visible Mermaid diagram showing the chosen architecture and relationships, with a compact visible legend for any custom markers used.
+
+Each TO-BE subsection has an independent limit of 256 rendered words across all formats combined, excluding Mermaid, and four short paragraphs of at most four sentences each. Move further implementation details to the relevant appendix tasks. The diagram alone is enough when no context is needed.
 
 Link consequential choices to the collapsed Technical Decisions appendix.
 
