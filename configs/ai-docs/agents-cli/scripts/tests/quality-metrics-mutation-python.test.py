@@ -26,7 +26,9 @@ from quality_metrics import mutation_budget, mutation_python
 from quality_metrics.deadline import DeadlineResult
 from quality_metrics.deferred import DEFERRED_LABEL
 from quality_metrics.mutation import NOT_RUN_LABEL
-from quality_metrics.mutation_budget import ASSUMED_MUTANTS_PER_LINE, NO_TIME_TO_ESTIMATE, MutationBudget, MutationEstimate
+from quality_metrics.mutation_budget import (
+    ASSUMED_MUTANTS_PER_LINE, NO_TIME_TO_ESTIMATE, MutationBudget, MutationEstimate, RankedMutationBudget,
+)
 from quality_metrics.mutation_python import (
     MutmutTools,
     estimate_python_file,
@@ -544,6 +546,32 @@ class TestRunOnlyMutmutConfig:
         measure_python_mutation(str(tree), {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES, tools)
 
         assert files_during_run == [[own_config_file], own_config]
+
+    @pytest.mark.parametrize("config_file, malformed_config", [
+        ("setup.cfg", "source_paths=pkg/\n"),
+        ("pyproject.toml", "[tool.mutmut\n"),
+    ])
+    def test_preserves_malformed_repo_configuration_for_mutmut_to_report(self, tmp_path, config_file, malformed_config):
+        tree = unconfigured_tree(tmp_path, {"price.py": PRICE_SOURCE})
+        config = tree / config_file
+        config.write_text(malformed_config)
+        diagnostic = f"invalid configuration in {config_file}"
+
+        def run(command, deadline, cwd, env):
+            assert cwd == tree
+            assert config.read_text() == malformed_config
+            assert sorted(path.name for path in tree.glob("*.*")) == [config_file]
+            return DeadlineResult(killed=False, returncode=1, stderr=diagnostic)
+
+        result = measure_python_mutation(
+            tree, {"pkg/price.py": [(2, 3)]}, time.monotonic() + FIVE_MINUTES,
+            MutmutTools(run=run, read=no_mutmut_read),
+        )
+
+        [ask] = result["asks"]
+        assert ask["failed_paths"] == ["pkg/price.py"]
+        assert diagnostic in ask["reason"]
+        assert config.read_text() == malformed_config
 
 
 class TestDeadlineKill:
@@ -1119,7 +1147,7 @@ def native_mutation_budget(tmp_path, monkeypatch):
     monkeypatch.setattr(mutation_budget, "time", clock)
     calls = []
 
-    def measure(seconds, forecast, readback=None, *, changed=None, mutation_result=None):
+    def measure(seconds, forecast, readback=None, *, changed=None, mutation_result=None, ranked=False):
         def run(command, deadline, cwd, env):
             args = command[command.index("--") + 1:]
             folder = Path(cwd)
@@ -1140,13 +1168,46 @@ def native_mutation_budget(tmp_path, monkeypatch):
         return measure_python_mutation(
             tmp_path, changed, deadline,
             MutmutTools(run=run, clock=clock.monotonic, read=read),
-            budget=MutationBudget(seconds, None),
+            budget=(RankedMutationBudget if ranked else MutationBudget)(seconds, None),
         )
 
     return root, measure, calls
 
 
 class TestNativeMutmutBudget:
+    def test_ranked_native_run_skips_changes_outside_mutable_functions(self, native_mutation_budget, discount_forecast):
+        root, measure, calls = native_mutation_budget
+        (root / "tax.py").write_text("TAX_RATE = 2\n\n" + TAX_SOURCE)
+        (root / "tests/test_tax.py").write_text("from tax import TAX_RATE\n")
+        readback = discount_readback([
+            ("price.x_discount__mutmut_1", "killed", "        return total + 10"),
+            ("price.x_discount__mutmut_2", "killed", "        return total - 11"),
+        ])
+
+        result = measure(
+            6, discount_forecast, readback, ranked=True,
+            changed={"checkout/tax.py": [(1, 1)], "checkout/price.py": [(3, 3)]},
+        )
+
+        assert len(calls) == 2
+        assert all(sources == ["price.py"] for _, _, _, sources, _ in calls)
+        assert [entry["file"] for entry in result["mutation_estimates"]] == ["checkout/price.py"]
+        assert result["mutation_summary"] == {"killed": 2, "survived": 0, "not_run_ranges": 0}
+        assert result["asks"] == []
+
+    def test_ranked_native_run_reports_expired_budget_before_launch(self, native_mutation_budget, discount_forecast):
+        root, measure, calls = native_mutation_budget
+
+        result = measure(0, discount_forecast, ranked=True)
+
+        assert calls == []
+        assert result["mutants_not_run"] == [{
+            "file": "checkout/price.py", "lines": "3-3", "label": NO_TIME_TO_ESTIMATE,
+        }]
+        assert result["mutation_summary"] == {"killed": 0, "survived": 0, "not_run_ranges": 1}
+        assert result["mutation_estimates"] == result["asks"] == []
+        assert not (root / "mutants").exists()
+
     def test_keeps_the_native_range_unfinished_if_run_times_out_and_readback_raises(
         self, native_mutation_budget, discount_forecast,
     ):
@@ -1418,6 +1479,36 @@ class TestNativeMutmutBudget:
 
 
 class TestMutmutBudget:
+    def test_ranked_declared_configuration_dispatches_higher_ranked_file_first(self, tmp_path, monkeypatch):
+        tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE, "tax.py": TAX_SOURCE}, WEAK_TEST)
+        elapsed = 0
+        clock = SimpleNamespace(monotonic=lambda: elapsed)
+        monkeypatch.setattr(mutation_python, "time", clock)
+        monkeypatch.setattr(mutation_budget, "time", clock)
+        runs = []
+
+        def run(command, deadline, cwd, env):
+            nonlocal elapsed
+            runs.append(command[-1])
+            elapsed += 25
+            return DeadlineResult(killed=False, returncode=0)
+
+        result = measure_python_mutation(
+            tree, {"pkg/tax.py": [(2, 2)], "pkg/price.py": [(3, 3)]}, 40,
+            MutmutTools(run=run, read=no_mutmut_read),
+            budget=RankedMutationBudget(40, fixed_python_estimate(4, 5)),
+        )
+
+        assert runs == ["pkg.tax.x_tax__mutmut_*"]
+        assert [(entry["file"], entry["ran"]) for entry in result["mutation_estimates"]] == [
+            ("pkg/tax.py", True), ("pkg/price.py", False),
+        ]
+        assert result["mutants_not_run"] == [{
+            "file": "pkg/price.py", "lines": "3-3",
+            "label": "mutation: not run, estimate 0.3 min (test time 4.0 s x 5 mutants)",
+        }]
+        assert result["asks"] == []
+
     def test_declared_configuration_estimates_with_the_supplied_runner_and_budget(self, tmp_path, monkeypatch):
         tree = write_tree(tmp_path, {"price.py": PRICE_SOURCE}, WEAK_TEST)
         runner = FakePytestRun()
