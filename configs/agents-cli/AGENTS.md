@@ -85,8 +85,7 @@ AI!: The instruction below feels like a lazy loadable thing, that could be out o
 
 AI!: The bullet below does not belong here. Probably on harness-perf-check or similar.
 
-- [Instruction] Before applying an item, word or length limit, rank candidates by usefulness. Cut the least useful first, regardless of arrival or writing order.
-  - [Why] Cutting the last item can remove the one the reader needs most.
+
 
 AI!: The why of the bullet below is also incomplete. Avoiding weasel words in favor of actual numbers, allow me to better grasp the real importance of the things, and to make better decisions.
 

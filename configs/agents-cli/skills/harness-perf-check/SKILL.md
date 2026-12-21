@@ -196,6 +196,8 @@ Without `--auto`, main prints the menu before asking the user to choose. Include
 
 ### Trim hierarchy (preference order)
 
+Before applying an item, word or length limit, rank candidates by usefulness. Cut the least useful first, regardless of where they appear.
+
 Apply top to bottom, each step less destructive than the next. On an instruction-count overage, steps 1-4 are the four instruction-count moves above.
 
 1. **Drop redundant content** such as repeated rules, decorative examples, or details already recorded elsewhere.
