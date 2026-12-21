@@ -50,7 +50,9 @@ A **light write** takes the same inputs except the spec path. Derive any missing
 
    - Previous plans included a wrapper helper, a name with a vague verb, silent degradation and an unrestricted string type.
 
-7. Use the Skill tool to load `design-docs` once for glossary placement. Follow [doc-sections-standards](../skills/doc-sections-standards/SKILL.md) for page targets, shared prose limits, Appendix rules, and glossary placement and terms.
+7. Use the Skill tool to load `design-docs` once for glossary placement.
+
+   Follow [doc-standards](../skills/doc-standards/SKILL.md) for page limits. Use [doc-sections-standards](../skills/doc-sections-standards/SKILL.md) for prose limits, appendix rules and glossary placement and terms.
 
 8. When writing Proofs trees, use the Skill tool to load `proof-standards` once and follow its catalog.
 

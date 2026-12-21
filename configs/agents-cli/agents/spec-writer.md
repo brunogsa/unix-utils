@@ -29,7 +29,7 @@ The caller supplies the following inputs.
    Follow [testable-acceptance-criteria](../skills/testable-acceptance-criteria/SKILL.md) for titles, scenarios and proof entries.
 
 4. Use the Skill tool to load `design-docs` once, only when writing. Follow its ownership and detail rules to avoid recreating durable ADR/HLD/LLD content.
-   - Use [doc-sections-standards](../skills/doc-sections-standards/SKILL.md) for page targets, shared prose limits, Appendix rules, and glossary placement and terms.
+   - Use [doc-standards](../skills/doc-standards/SKILL.md) for page limits. Use [doc-sections-standards](../skills/doc-sections-standards/SKILL.md) for prose limits, appendix rules and glossary placement and terms.
 
    - Follow spec-standards for the Context Diagram and its complementary prose.
 

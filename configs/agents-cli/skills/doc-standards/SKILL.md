@@ -1,6 +1,6 @@
 ---
 name: doc-standards
-description: Use before writing, editing or reviewing documents, including Markdown, design docs, ADRs, README files and agent instructions. Apply the citation rules when referring readers to a source.
+description: Use before writing, editing or reviewing documents, including Markdown, design docs, ADRs, README files and agent instructions. Use for page limits, counting pages and citing sources.
 user-invocable: false
 instructions-budget: 15
 ---
@@ -65,7 +65,15 @@ AI!: The link below should be in the start of the document. All links together a
 
 AI!: I dont know, I feel that page length should live here. And maybe a general recommendation about using executive summary, glossary and appendix too, even though the details lives in this other skill.
 
-Use [doc-sections-standards](../doc-sections-standards/SKILL.md) for the glossary, executive summary, appendix and page length.
+Open with an executive summary. Define recurring terms in a glossary when readers need them. Put supporting detail in an appendix so readers can follow the main argument without it.
+
+For paged documents, count rendered pages. For Markdown, count 500 words per page.
+
+- [Instruction] **CRITICAL: Aim for one page of core content. Never exceed six pages of core content.**
+  - [Why] The longer the main text, the harder it is to find the decision and its supporting evidence.
+
+- [Instruction] Keep the entire document, including the appendix, within 16 pages.
+  - [Why] Readers also need to find supporting details without searching a long appendix.
 
 - [Instruction] Start the document and each section with the conclusion. Follow it with the evidence.
   - [Why] Nielsen Norman Group eye-tracking studies show that readers often scan in an F-pattern and stop before the conclusion.

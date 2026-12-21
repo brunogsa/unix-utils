@@ -8,7 +8,7 @@ user-invocable: false
 
 Load the companion skills that apply to the document.
 
-- **`doc-standards`** for prose and density checks.
+- [doc-standards](../doc-standards/SKILL.md) for page limits, prose and formatting checks.
 
 - **`code-comment-standards`** for comments and docstrings in code examples.
 
@@ -163,7 +163,7 @@ flowchart TD
 
 ## Templates and worked examples - start here to write one
 
-Copy the matching `assets/` template and read its `references/` example. Follow [doc-sections-standards](../doc-sections-standards/SKILL.md) for page length and common sections.
+Copy the matching `assets/` template and read its `references/` example. Follow [doc-sections-standards](../doc-sections-standards/SKILL.md) for the executive summary, glossary and appendix.
 
 The examples passed diagram validation with `mermaid-diagrams`. Load it before pasting your own diagrams.
 

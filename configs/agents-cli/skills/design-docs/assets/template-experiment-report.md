@@ -28,7 +28,7 @@ Best practices
 
 - Readers cannot check the numbers if cleanup removes the only copy of the data in /tmp, a scratchpad or a session transcript.
 
-- Follow doc-sections-standards for the executive summary, glossary, length and appendix.
+- Use `doc-standards` for page limits and `doc-sections-standards` for the executive summary, glossary and appendix.
 
 Sources
 

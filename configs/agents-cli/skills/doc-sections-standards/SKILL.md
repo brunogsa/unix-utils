@@ -1,13 +1,13 @@
 ---
 name: doc-sections-standards
-description: "Use when adding, editing or reviewing a glossary, an executive summary or an appendix, or sizing a doc's length, in any .md doc: eval records, research, reports, design docs, specs, plans, flowcharts."
+description: Use when writing or reviewing a glossary, executive summary, appendix or explanatory section. Covers design documents, specs, plans, reports, evaluations and flowcharts.
 user-invocable: false
 instructions-budget: 20
 ---
 
 # Doc sections standards
 
-Return the rules for the requested section and the document as a whole.
+Use [doc-standards](../doc-standards/SKILL.md) for page limits and counting pages.
 
 Follow the [global instructions](../../AGENTS.md) to replace vague judgments with specific facts and measurements.
 
@@ -99,15 +99,7 @@ For plans, [plan-standards](../plan-standards/SKILL.md) sets additional word lim
 
 Place the Glossary immediately after the Executive Summary in specs and plans.
 
-## Length and appendix
-
-For paged documents, count rendered pages, as in a Google Doc's PDF export. For Markdown, count 500 words per page.
-
-- [Instruction] **CRITICAL: Keep a doc's core content to 1 page, or at most 6 pages.**
-  - [Why] Readers stop before the end, so a long core buries what they came for.
-
-- [Instruction] Keep the whole doc, appendix included, within 16 pages.
-  - [Why] One trial document reached 17 pages. Beyond that length readers stop searching even the appendix.
+## Appendix
 
 - [Instruction] Move details readers need only for reference, including proof, into an appendix marked as optional reading.
   - [Why] Readers cannot collapse content on a printed page. The appendix keeps details available without extending the core.

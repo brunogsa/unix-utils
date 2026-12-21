@@ -49,7 +49,7 @@ Assign both documents to the reviewer (`title=Qualitative review of spec and pla
   - Verify this independently with grep.
   - Criteria and tests can miss code that still reads a deleted field.
 
-- **Human-Reviewable**. Can a newcomer do the work using only the repository and the plan above `# Appendix` (1-6 pages)?
+- **Human review.** Can a newcomer do the work using only the repository and the plan above `# Appendix`? Does that core fit the [page limits](../../doc-standards/SKILL.md)?
 
 ## Mechanical defects - one repaired, one reported
 
