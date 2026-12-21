@@ -70,8 +70,8 @@ AI!: I am actually not sure about the bullet anymore, being gonest. These emulat
 
 AI!: The rule below might actually even be useful on proof-standards, in the sense that a good evidence is generally something the human would gather/check to verify
 
-- [Instruction] **Before writing tests, ask "if I had to verify this change by hand, what steps would I take?" Automate that list and each manual check you run unless too costly.**
-  - [Why] Line coverage misses what a tester would notice, and a manual check verifies only one run.
+- [Instruction] **Before writing tests, list the steps and results you would check by hand.** Automate those checks and any others you perform manually unless the cost is prohibitive.
+  - [Why] A person checking a payment would look for the resulting balance. Executing the payment code alone proves little.
 
 AI!: I dont know, it feels to me that this coverage taxonomy is a reusable checklist that is useful when designing, doing tests etc. It might even be repeated in the harness, to some extent. Let's check this.
 

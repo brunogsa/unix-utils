@@ -127,7 +127,7 @@ For infrastructure only, `terraform plan` against the real account can support 6
 
 | Check | What a reviewer verifies |
 |---|---|
-| User path | Did the check use the actual interface a user calls, without internal setters or test-only endpoints? |
+| User path | Did the check use the interface a user actually calls and show what a person would inspect by hand, without internal setters or test-only endpoints? |
 | Action and result | Does the record show both the action and the resulting state? A final screen alone omits the action. |
 | Side effects | Did the check cover visible results and side effects such as files, database rows or messages? |
 | Dry runs | For a dry run or test mode, did the observer verify which file, network and Git operations it skipped? |
