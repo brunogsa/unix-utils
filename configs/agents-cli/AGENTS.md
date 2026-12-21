@@ -238,9 +238,7 @@ AI!: The instruction below should be clear in the skill description itself, not 
 
 AI!: This should live in commit-standards I guess, not here
 
-- [Instruction] Commit each change you make as soon as its checks pass, without asking. This overrides the default of committing only on request.
-  - [Why] Other sessions sharing the tree can accidentally commit pending work.
-  - [Example] Instead of "tell me once the other session commits and I'll commit", run the stage-and-commit chain as soon as the guard allows it.
+
 
 - [Instruction] **Prefer the least-destructive action that accomplishes the change.**
   - [Why] Of two authorized actions, one may preserve context the other discards.

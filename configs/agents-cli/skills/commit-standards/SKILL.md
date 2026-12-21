@@ -1,6 +1,6 @@
 ---
 name: commit-standards
-description: "USE PROACTIVELY when planning commit boundaries, drafting a message, running git commit/push/checkout, or after the git guard blocks a git command. Conventional format, one logical change per commit."
+description: "Use when a change passes checks and is ready to commit, when planning or drafting commits, running Git commit, push or checkout, or responding to a Git guard rejection."
 user-invocable: false
 instructions-budget: 14
 ---
@@ -81,7 +81,7 @@ when the message contains shell metacharacters or you are considering a message 
 - [Instruction] Before any operation that reads and then acts on the index, confirm you own its current state or abort.
   - [Why] Sessions share the index, so another session can change it between the read and the action.
 
-- [Instruction] Stage and commit in one uninterrupted chain, including any `git-hunk stage <id>` steps. Never split staging and committing across tool calls.
+- [Instruction] As soon as checks pass, commit without asking in one uninterrupted stage-and-commit chain, including any `git-hunk stage <id>` steps.
   - [Why] Another session could commit your staged files between calls.
 
 - [Example]
