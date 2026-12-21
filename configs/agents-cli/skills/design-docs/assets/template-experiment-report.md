@@ -4,29 +4,29 @@ Authoring notes for this experiment report. Read them, then delete this comment 
 
 Purpose:
 
-- Answer one question with evidence from a run: an eval, an A/B comparison, a spike or a benchmark.
+- Answer one question with evidence from an eval, an A/B comparison, a spike or a benchmark.
 
 - Record the decision the evidence supports, so an ADR or a change can cite it.
 
-- Let a reader months later rerun the experiment and check the numbers.
+- Give readers enough detail to rerun the experiment and check the numbers months later.
 
 When not to use it:
 
-- A survey of sources with no run of your own. A notes file with a summary and a sources list fits better.
+- If you only surveyed sources, use a notes file with a summary and a list of sources.
 
 Best practices:
 
 - Write the question and the decision rule before the first run, and never edit them after seeing results.
 
-- A rule chosen after the data fits that data, so the experiment proves nothing.
+- If you choose a rule to fit the results, the run cannot test that rule independently.
 
-- If a later round changes the method, add it to Method and Results and rewrite Conclusions, so every conclusion covers every round.
+- If a later round changes the method, document that round in Method and Results. Rewrite Conclusions to account for all rounds.
 
 - Report every number with its count, as in "63% (19 of 30)".
 
-- Keep the report self-contained: its raw data sits inline in the appendix or in a committed file it links.
+- Include raw data in the appendix or link to a committed file that contains it.
 
-- Data left only in /tmp, a scratchpad or a session transcript is gone when they are cleaned, so no reader can recheck the numbers.
+- Readers cannot check the numbers if cleanup removes the only copy of the data in /tmp, a scratchpad or a session transcript.
 
 - Follow doc-sections-standards for the executive summary, glossary, length and appendix.
 
@@ -42,7 +42,8 @@ Sources:
 
 ## Executive summary
 
-TODO: At most four short paragraphs of at most four sentences each, written last. Say what was tested and why it mattered, then the decision and the numbers behind it. Explain each term on first use.
+TODO: Write this section last. Use at most four short paragraphs of at most four sentences each.
+Say what you tested and why it mattered, then give the decision and the numbers behind it. Explain each term on first use.
 
 ## Glossary
 
@@ -78,7 +79,7 @@ TODO: the cause behind the result, if the data shows one.
 
 ## Limitations
 
-TODO: what this experiment cannot tell you: sample size, inputs it did not cover, and judge bias.
+TODO: explain how sample size, untested inputs and judge bias limit the conclusions.
 
 ## Next steps
 

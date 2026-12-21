@@ -1,15 +1,15 @@
 # Degraded section of the review package
 
-Read by `batch-end-review.md` §8.4 when it composes the package.
+Use this section when preparing the §8.4 package in `batch-end-review.md`.
 
-Besides §3.4's tracker issue claim, `implement` calls no module itself; this section collects what its **task subagents** report.
+`implement` calls a module directly only to claim tracker issues (§3.4). Collect the remaining module failures from task subagent reports.
 
-A subagent whose own opt-in module failed mid-task falls back to the user's own path and says so in its report.
+When an opt-in module fails mid-task, the subagent follows the user's fallback procedure and reports the failure.
 
-Give the package a dedicated **Degraded** section naming, per report:
+For each report, include these details in the package's **Degraded** section.
 
-- **Which module vanished.**
-- **At which task.**
-- **Which non-module path took over.**
+- Name the failed module.
+- Identify the affected task.
+- Describe the fallback procedure used without the module.
 
 When no subagent reported a degradation, the section reads `N/A - no module was in play`.

@@ -2,14 +2,16 @@
 
 Read this only when setting up a fixture's answer key for the [top-down A/B eval](top-down-ab-eval.md).
 
-Store it with the fixture at `~/ab-eval/<fixture>/answer-key.md`. It holds 10 to 15 questions about the spec, of two kinds:
+Save 10 to 15 questions about the spec in `~/ab-eval/<fixture>/answer-key.md` alongside the fixture. Use two kinds of questions.
 
-- **Behavior questions**, whose answer the spec fixes, such as what the code returns or raises for a given input. The key states the expected answer.
+- **Behavior questions** ask what the spec requires, such as the return value or exception for a given input. Include the expected answer.
 
 - **Location questions**, such as "where would you change the retry limit?". The key states only what the change is.
   - The right place differs per run, so the comprehension judge grades each answer against that label's diff.
 
-Write each question as one block, numbered `Q1` to `Qn` with no gap or repeat: a `### Q<n> (behavior)` or `### Q<n> (location)` heading, the question text, then exactly one answer line. A behavior question's line starts with `Answer:`, a location question's with `Change:`.
+Write one block per question. Number them consecutively from `Q1` to `Qn`, without gaps or duplicates.
+Start with `### Q<n> (behavior)` or `### Q<n> (location)`, then write the question and exactly one answer line.
+Prefix behavior answers with `Answer:` and location answers with `Change:`.
 
 ```markdown
 ### Q1 (behavior)

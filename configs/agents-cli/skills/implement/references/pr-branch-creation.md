@@ -4,7 +4,7 @@ When `need-git-checkout.py` prints `yes`, create or adopt the PR branch below. [
 
 ## Resolving the branch name, and adopting one that already exists
 
-**Prints `yes`** → resolve this PR's branch name, `<pr_branch>`, before dispatching:
+On `yes`, resolve `<pr_branch>` before dispatch.
 
 ```bash
 ~/.claude/skills/implement/scripts/get-pr-branch-name.py <PR-N>
@@ -12,31 +12,27 @@ When `need-git-checkout.py` prints `yes`, create or adopt the PR branch below. [
 
 - It prints `<feat_branch>-pr<N>`, where `<feat_branch>` is the current branch stripped of a trailing `-t<digits>`, then of a trailing `-pr<digits>` or `/pr<digits>`.
 
-  - The `-t<digits>` strip resolves a later PR on a stacked run ([`stacked-by-task.md`](stacked-by-task.md)), where HEAD sits on the previous PR's topmost layer.
+  - Removing `-t<digits>` handles stacked runs where HEAD points to the previous PR's topmost layer per [`stacked-by-task.md`](stacked-by-task.md).
 
 - The `-` separator, never `/`, keeps a later PR's branch from nesting under `<feat_branch>`.
 
   - Git refuses `refs/heads/<feat_branch>/pr<N>` while `refs/heads/<feat_branch>` exists, locally and on the remote, and a root PR that took the `no` path pushed `<feat_branch>` itself.
 
-- **Existing-branch check, first**: `git rev-parse --verify --quiet <pr_branch>`.
+- **Check for an existing branch first** with `git rev-parse --verify --quiet <pr_branch>`.
 
-  - A branch can legitimately already exist here: an earlier run halted (§5.5) with this PR's branch already created, and there is no resume path.
+  - An earlier run may have halted at §5.5 after creating this branch. Clearing the halt requires a fresh `/implement` invocation of the same PR.
 
-  - Clearing that halt means a fresh `/implement` re-invocation of this same PR.
+  - If the branch exists, run `git checkout <pr_branch>` without `-b` and skip all steps below.
 
-  - Branch already exists → `git checkout <pr_branch>` (plain, no `-b`) and skip every step below.
-
-  - The guard already passed when the branch was first created, so re-running it on an adopted branch is redundant.
-
-  - This holds for an adopted diamond branch too: its guard already validated ancestry against every parent.
+  - The guard already passed at creation. For a diamond branch it validated ancestry against every parent.
 
 ## Creating the branch - zero, one, or many parents
 
-- For a new branch, count its parents in the PR Breakdown’s `Depends on:` field.
+- For a new branch, count the parents in the PR Breakdown's `Depends on:` field.
 
   - **Zero parents** (a second independent root reached after an earlier PR's batch already ran) → branch explicitly from §1.2's base branch: `git checkout -b <pr_branch> <base-branch>`.
 
-    - Never from current HEAD - HEAD may sit at an unrelated PR's tip.
+    - Never use current HEAD. It may point to an unrelated PR's tip.
 
     - The confirmed base is often the remote-tracking ref `origin/main`, and git then makes it the new branch's upstream.
 
@@ -48,29 +44,30 @@ When `need-git-checkout.py` prints `yes`, create or adopt the PR branch below. [
 
     - `git checkout -b <pr_branch> <parent-branch>` - explicit base ref, same as the "Zero parents" bullet, never bare HEAD.
 
-    - Never from current HEAD - HEAD may sit at a sibling PR's tip that still descends from the parent.
+    - HEAD may point to a sibling PR's tip that still descends from the parent.
 
-      - A plan chain PR-1 → PR-2 run in order leaves HEAD on PR-2's tip, so a PR depending only on PR-1 cut from HEAD would carry PR-2's commits.
+      - After PR-1 and then PR-2, HEAD points to PR-2. A PR depending only on PR-1 would inherit PR-2's commits if branched from HEAD.
 
-    - Then the dependency guard, against the new branch's HEAD:
+    - Run the dependency guard against the new branch's HEAD.
 
       ```bash
       ~/.claude/skills/implement/scripts/check-pr-dependencies-ready.py <plan-file> <PR-N> <worktree-path>
       ```
 
-    The guard hard-requires the parent's PR Breakdown entry to already carry a `Branch:` field - no fallback ancestry source, absence is always a hard block. That precondition always holds here.
+    The guard blocks dispatch if the parent's PR Breakdown entry lacks `Branch:`. It accepts no alternative ancestry source.
 
-    The stop predicate ([`pr-awareness.md`](pr-awareness.md)'s "The per-PR loop and fail-fast") starts this PR only after the parent's whole batch completed. That batch's §8 push is the sole writer of the parent's `Branch:` clause ([`batch-end-pr-branch-record.md`](batch-end-pr-branch-record.md)).
+    Under "The per-PR loop and fail-fast" in [`pr-awareness.md`](pr-awareness.md), this PR starts only after its parent completes the entire batch.
+    Only the parent's §8 push writes its `Branch:` clause per [`batch-end-pr-branch-record.md`](batch-end-pr-branch-record.md).
 
-    The guard also blocks when HEAD carries a non-merge commit from none of the parent branches, so a branch cut from the wrong base never passes.
+    The guard also rejects a wrong base when HEAD includes a non-merge commit absent from every parent branch.
 
-    Exit 1 surfaces the script's own stderr diagnostic verbatim and stops before dispatching any of this PR's tasks; do not retry.
+    On exit 1, report stderr verbatim and stop before dispatching tasks for this PR. Never retry.
 
-    Discard the half-built branch before stopping: `git checkout <parent-branch>` then `git branch -d <pr_branch>`, for the same reason as the diamond case below.
+    Before stopping, discard the half-built branch as in the diamond case below. Run `git checkout <parent-branch>` then `git branch -d <pr_branch>`.
 
     When `-d` refuses an unmerged branch, ask the user, since the guard blocks `-D`. Under `--auto`, stop with an error naming that question (`discard the half-built branch`) and ask nothing.
 
-    Exit 2 (usage/parse error) surfaces the same way, discarding the branch identically.
+    On exit 2 (usage or parse error), report the diagnostic and discard the branch the same way.
 
     Exit 0 → dispatch this PR's tasks.
 
@@ -82,13 +79,13 @@ When `need-git-checkout.py` prints `yes`, create or adopt the PR branch below. [
 
     - Then, for each remaining parent in listed order: `git merge <parent-branch> -m "Merge <parent-label> into <PR-N>"`.
 
-      - A conflict here is resolved by `/implement` itself, never surfaced to the user.
+      - `/implement` must resolve any conflict without involving the user.
 
       - Read the conflict markers, reconcile the intent behind both sides, then `git add` the resolved paths.
 
       - Close out the merge with `git commit -q -m "Merge <parent-label> into <PR-N>" -m "Co-Authored-By: <model> <noreply@anthropic.com>"`, never a bare `git commit`.
 
-      - A bare `git commit` opens `$EDITOR` on the pending `MERGE_MSG`, and this run has no TTY - it would hang or error.
+      - A bare `git commit` opens `$EDITOR` on `MERGE_MSG`. This run lacks a TTY, so the command would hang or fail.
 
       - The guard also refuses `--no-edit`, so the message goes in `-m`.
 
@@ -96,16 +93,18 @@ When `need-git-checkout.py` prints `yes`, create or adopt the PR branch below. [
 
       - Both branches are `/implement`-authored PRs from the same plan, so no independent human work is at risk.
 
-    - Only once every parent is merged in, call the dependency guard exactly once, against the now-merged HEAD:
+    - After merging every parent, run the dependency guard exactly once against the merged HEAD.
 
       ```bash
       ~/.claude/skills/implement/scripts/check-pr-dependencies-ready.py <plan-file> <PR-N> <worktree-path>
       ```
 
-      Its ancestry check (`git merge-base --is-ancestor <parent_branch> HEAD`) cannot pass for the second and later parents until their commits land via merge. Calling it earlier would always fail, even when every parent is Done.
+      The ancestry check (`git merge-base --is-ancestor <parent_branch> HEAD`) cannot pass for later parents before you merge their commits, even if every parent is Done.
 
-      Exit 1 surfaces the script's own stderr diagnostic verbatim and stops before dispatching any of this PR's tasks. Discard the half-built branch before stopping: `git checkout <first-listed-parent-branch>` then `git branch -d <pr_branch>` (when `-d` refuses an unmerged branch, ask the user, since the guard blocks `-D`; under `--auto`, stop with an error naming that question and ask nothing).
+      On exit 1, report stderr verbatim and stop before dispatching tasks for this PR.
+      Before stopping, run `git checkout <first-listed-parent-branch>` then `git branch -d <pr_branch>` to discard the half-built branch.
+      If `-d` refuses an unmerged branch, ask the user because the guard blocks `-D`. Under `--auto`, stop with an error naming that question without asking.
 
-      A left-over branch would let a later re-invocation's existing-branch check adopt it - silently dispatching tasks on a parent that never actually passed. Nothing is lost: a re-run redoes the same checkout, merges, and conflict resolution.
+      A later run could adopt a leftover branch and dispatch tasks against a parent that failed validation. A rerun repeats checkout, merges and conflict resolution.
 
-      Exit 2 (usage/parse error) surfaces the same way, discarding the branch identically. Exit 0 → dispatch this PR's tasks, same as any other PR.
+      On exit 2 (usage or parse error), report the diagnostic and discard the branch the same way. On exit 0, dispatch this PR's tasks.

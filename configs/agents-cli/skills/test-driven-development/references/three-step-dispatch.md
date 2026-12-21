@@ -1,8 +1,9 @@
 # Three-step TDD dispatch
 
-Read this when you dispatch RED-GREEN work to subagents, whoever the caller is (`implement`, `address-verdicts`, a `quality-gate` harness fix, a `[Harness]` task). The chain is three fresh contexts per layer: `tdd-test-writer`, then `tdd-red-verifier`, then `tdd-green-coder`.
+Read this for every RED-GREEN dispatch to subagents, including `implement`, `address-verdicts`, a `quality-gate` harness fix or a `[Harness]` task.
+Use three fresh contexts per layer. Dispatch `tdd-test-writer`, then `tdd-red-verifier`, then `tdd-green-coder`.
 
-Why three contexts: one agent writing a test, judging its RED, and writing the code is the agent most likely to accept a wrong RED. The chain splits those three jobs so each judge never reviews its own work.
+An agent that writes both the test and the implementation can mistake an unrelated failure for the expected RED. Separate the three jobs so nobody judges their own work.
 
 ## What the caller supplies
 
@@ -10,13 +11,13 @@ Why three contexts: one agent writing a test, judging its RED, and writing the c
 
 - A `run-label` such as `<task-id>-layer<i>`, passed to every step of that layer.
 
-- Optionally a model override, such as `opus` for a `[Harness]` task. It goes to all three dispatches, not only the last. Each of the three agents allows `opus` through `allowedModelOverrides`.
+- An optional model override, such as `opus` for a `[Harness]` task. Apply it to all three dispatches. Each agent permits `opus` through `allowedModelOverrides`.
 
 ## Layers
 
 The caller groups units by layer and lists the layers innermost first. Work with no layer grouping runs as one layer.
 
-Run the layers breadth-first: every unit of layer 1 goes through all three steps before any unit of layer 2 starts.
+Run the layers breadth-first. Finish all three steps for every unit of layer 1 before starting any unit of layer 2.
 
 ## The three dispatches, one layer at a time
 
@@ -33,19 +34,21 @@ Run the layers breadth-first: every unit of layer 1 goes through all three steps
 
 ## What the orchestrator checks
 
-The orchestrator only dispatches and relays. It never reads test output, never opens the RED log, and never judges whether a failure is the intended one - the verifier owns that judgment and the commit hook enforces it.
+The orchestrator only dispatches agents and relays reports. Never read test output, open the RED log or judge whether the failure was expected.
+The verifier makes that judgment. The commit hook enforces it.
 
 - Accept each report by resolving its commit SHA and nothing else: the verifier's RED commit after step 2, the coder's GREEN commit after step 3.
 
 - Route a `blocked` writer or verifier report to the caller's failure path, like any task failure.
   - A verifier block re-dispatches `tdd-test-writer` with the verifier's quoted reason, because the verifier cannot fix a test.
 
-- Record each step's commit SHA and the RED log path where the caller keeps evidence, so the later evidence preservation finds them.
+- Store each step's commit SHA and the RED log path with the caller's evidence so the caller can preserve them later.
 
 - After each GREEN commit, the verifier step runs `scripts/check-green-revert.py` with `--repo`, `--red`, `--green` and the RED log's test command.
 
   - It proves the tests pass at GREEN and fail by assertion with GREEN reverted.
 
-  - It fails a run that outruns `--timeout` (default 300 s) and refuses a command naming an absolute path inside the real repo, since that command would run outside the throwaway worktree.
+  - The check fails if the run exceeds `--timeout`, which defaults to 300 s.
+    It refuses commands with absolute paths inside the real repo because they would run outside the temporary worktree.
 
   - A non-zero exit goes to the caller's failure path like any task failure.

@@ -1,6 +1,6 @@
 # Issue start - assign a task's issue to the user and set it In Progress
 
-One caller loads this: §3.4, as a task becomes active, only when the task's PR entry carries an issue with no outcome recorded in `notes.md` yet and the tracker passes the access gate below.
+Only §3.4 loads this when a task becomes active. Require an issue in the task's PR entry, no recorded outcome in `notes.md` and access per the gate below.
 
 Every tracker call goes through the [issue-tracker](../../issue-tracker/SKILL.md) skill, naming the tracker this file resolves.
 
@@ -10,21 +10,22 @@ Every tracker call goes through the [issue-tracker](../../issue-tracker/SKILL.md
 
 - A plan written before 2026-12-19 carries a legacy `Linear: \`<URL>\`` line instead, which means tracker `linear`. Accept it until 2027-03-19.
 
-- The issue is the `**Issue**:` field of the `### PR-N.` entry whose `**Tasks**:` lists the task - `plan-to-issue-tracker` writes one issue per PR.
+- Find the `### PR-N.` entry listing this task in `**Tasks**:` and read its `**Issue**:` field. `plan-to-issue-tracker` writes one issue per PR.
 
 - Read a legacy `**Linear**:` field the same way until 2027-03-19.
 
 - Pass the backtick-wrapped URL to issue-tracker as the issue id. A field holding no URL is a `failed: unparseable field` outcome.
 
-- A task listed under no PR - a `Single PR.` plan, or a `[Clarify]` task - has no issue to claim. Skip it without a note.
+- Skip tasks outside any PR without a note. A `Single PR.` plan or `[Clarify]` task has no PR issue to claim.
 
-- Never claim the plan's document-level `Issues:` or `Linear:` line - it names a container, not an issue.
+- Never claim the plan's document-level `Issues:` or `Linear:` line. It identifies a container.
 
 - A plan with neither line names no tracker. Record `failed: no tracker named` and claim nothing.
 
 - Never guess the tracker from the issue key, since `ACME-123` looks the same on Linear and Jira.
 
-Why at task activation, not at run start: a `<task-ids>` run spanning PR-1 and PR-2 would otherwise mark PR-2's issue In Progress before any of its tasks began, or for work a chain-abort then cancels.
+Wait for task activation. Claiming all issues at the start of a `<task-ids>` run spanning PR-1 and PR-2 would mark PR-2 In Progress before work starts.
+A chain-abort could cancel that work entirely.
 
 ## Access gate, once per run
 
@@ -36,7 +37,7 @@ Without access, claim nothing and record `skipped: <missing prerequisite>` once 
 
 ## The write, decided by the issue's current status
 
-Read the issue with issue-tracker's Read issue: status, assignee and URL.
+Use issue-tracker's Read issue to get the status, assignee and URL.
 
 - **Not started** → one Update fields call setting the assignee to the user and the status to `In Progress`.
 
@@ -48,21 +49,20 @@ Read the issue with issue-tracker's Read issue: status, assignee and URL.
 
 - **No `In Progress` status on the tracker** (plain GitHub Issues has only open and closed) → still assign the issue and record `flagged: no In Progress status`.
 
-Reassign an issue a teammate holds - the user decided that, so a claimed issue is always theirs. Record the previous assignee's name so the package can say whose issue moved.
+If a teammate holds the issue, reassign it to the user as requested. Record the previous assignee's name so the package identifies whose issue moved.
 
-Match the status named `In Progress` in any case, never "the first started status". Why: status order is not documented on every tracker, so picking by position could land the issue in In Review.
+Match `In Progress` case-insensitively. Never choose "the first started status". Some trackers do not document status order, so a positional choice could select In Review.
 
-The claim is idempotent: a re-run finds the issue In Progress and assigned to the user, and writes nothing.
+On rerun, write nothing if the issue is already In Progress and assigned to the user.
 
 ## Failures never block the run
 
-A failed issue-tracker call - tracker down, issue not found, no permission - records the error for that issue and the task's dispatch goes ahead.
-
-Why: the plan is complete without the tracker, so a tracker outage costs the issue's status, never the batch.
+If a tracker call fails because of an outage, missing issue or permission error, record the error for that issue and dispatch the task.
+The plan contains enough information to continue without the tracker.
 
 ## Reporting
 
-Write each issue's outcome to `notes.md` under `## Artifacts` the moment it lands, so the batch-end package survives a compaction and later tasks see the issue as already claimed.
+Record outcomes immediately under `## Artifacts` in `notes.md`. Later tasks can see which issues were claimed, and the batch-end package can recover the outcomes after compaction.
 
 The package's **Tracker issues** line lists, per issue, its URL and one outcome:
 

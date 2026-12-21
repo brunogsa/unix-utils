@@ -1,6 +1,6 @@
 # Jira adapter
 
-Transport is the [jira-cli skill](../../jira-cli/SKILL.md). Call its subcommands as that skill documents them, and never call its scripts by path from here.
+Use the [jira-cli skill](../../jira-cli/SKILL.md) and its documented subcommands. Never call its scripts by path from here.
 
 ## Before any call
 
@@ -46,10 +46,10 @@ Run `jira-validate-env` first to confirm the required environment variables are 
 
 - Rich-text fields need ADF. The jira-cli skill converts Markdown to ADF through its `-from-md` subcommands and `md-to-adf`.
 
-- Moving status is a transition, not a field update: list the transitions, then pick the id whose target is the wanted status.
+- Change status through a transition. List transitions and choose the ID that leads to the desired status. A field update cannot change status.
 
 - `fixVersions` is a list, and setting it replaces the list. Read the existing versions first and send them back with the change when they must stay.
 
-- A project description is plain text, not ADF, and writing it needs the Administer Projects permission. A rejected write is reported, never retried silently.
+- Project descriptions require plain text instead of ADF and the Administer Projects permission. Report rejected writes and never retry silently.
 
 - Atlassian's docs leave the `Blocks` link direction ambiguous. Read the link back with `get-jira-links` and check the blocked issue shows "is blocked by" before trusting it.

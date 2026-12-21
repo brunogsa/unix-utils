@@ -1,10 +1,10 @@
 # Stacked PRs
 
-A stack is a chain of branches, each cut from the previous one, with each PR based on its **parent branch** - so every PR's diff shows only its own delta.
+Each branch in a stack starts from its predecessor. Each PR targets its **parent branch** so reviewers see only that PR's changes.
 
-Reach for a stack when a change is too big for one review but later work depends on earlier work.
+Use a stack when a change is too large for one review and later work depends on earlier work.
 
-Keep stacks to 4 PRs at most - ship and merge that part, then stack the rest: every extra level adds one more branch to sync on every change below it. `/implement` warns past 4.
+Keep stacks to 4 PRs. Merge them before stacking the rest. Each extra level adds a branch to sync whenever a lower PR changes. `/implement` warns past 4.
 
 ## Build the chain (bottom-up)
 
@@ -22,15 +22,15 @@ gh pr create --head feat-part2 --base feat-part1 ...   # base = PARENT branch
 
 Create PRs bottom-up, so each parent PR exists before its child points at it.
 
-Basing a child on the default branch instead of its parent makes reviewers re-review the parent's commits inside the child's diff - the base choice is what makes the stack a stack.
+A child targeting the default branch would include the parent's commits in its diff and make reviewers check them twice.
 
 Cross-link the chain in each PR body (e.g. `Stack: #10 ← #11 ← #12 (this PR)`), so reviewers see position and merge order without opening the others.
 
 ## Propagate changes by merging parent into child
 
-Merge forward only when the developer asks, and then into the direct child only, never down the whole stack: each merge re-validates the child, and the work goes to merging the lowest PR next.
+Merge forward only on explicit developer request and only into the direct child. Each merge requires validating that child again. Prioritize merging the lowest PR next.
 
-When asked, the commits propagate with a plain merge, parent into child:
+When asked, merge the parent into its child.
 
 ```bash
 git checkout feat-part2
@@ -38,19 +38,17 @@ git merge feat-part1
 git push origin refs/heads/feat-part2:refs/heads/feat-part2
 ```
 
-Merge, not rebase, is the default here: history stays append-only, so every push is plain and the server rejects any push that would drop someone else's commits.
+Use a merge by default to preserve append-only history. This permits ordinary pushes and lets the server reject a push that would discard someone else's commits.
 
 Run each command as its own call and push one branch per call, because the git guard accepts `origin` plus a single branch name and only a lone `git` command.
 
-No branch ref ever moves out from under another worktree or agent.
+This keeps branch refs stable for other worktrees and agents.
 
-Merge-commit noise in the branches is the accepted cost; a squash or merge at PR-land time is what reviewers and history actually keep.
+The branches gain merge commits. Reviewers and history retain the final squash or merge when the PR lands.
 
-A branch with several children (a fork in the stack) is no special case: each child merges the same shared parent.
+For a parent with several children, each requested merge uses that same parent. Shared ancestry avoids duplicating or orphaning commits.
 
-The shared commits stay shared by ancestry - nothing is ever duplicated or orphaned.
-
-A child that missed a sync round is merely behind; the next merge catches it up. There is no diverged-copy state to repair.
+A child that missed a sync catches up on the next merge without reconciling divergent copies.
 
 ## Merge bottom-up
 
@@ -58,7 +56,7 @@ One PR at a time, starting at the bottom of the stack:
 
 1. Merge the bottom PR into the default branch and delete its head branch.
 
-2. Deleting the head branch makes GitHub retarget that branch's direct children onto the default branch automatically. Verify rather than trust it:
+2. GitHub automatically retargets direct children to the default branch after head branch deletion. Verify each child's base.
 
 ```bash
 gh pr view <child> --json baseRefName
@@ -66,11 +64,11 @@ gh pr view <child> --json baseRefName
 gh api -X PATCH repos/{owner}/{repo}/pulls/<child> -F base=master
 ```
 
-Retarget via REST, not `gh pr edit --base` - the same `gh pr edit` deprecation hazard the `gh-cli-usage` skill authors.
+Retarget through REST. Avoid `gh pr edit --base` because of the `gh pr edit` deprecation risk described in `gh-cli-usage`.
 
-3. Sync each remaining child with the new base - what it costs depends on how the repo merges:
+3. Sync each remaining child with the new base according to the repo's merge method.
 
-   - **Merge-commit repos**: nothing to do - the parent's commits are now in the default branch, so each child's diff is already clean.
+   - **Merge-commit repos** need no further sync. The default branch now contains the parent's commits, so they disappear from child diffs.
    - **Squash-merge repos**: the child's diff shows the parent's original commits until you `git merge master` into it. Both sides carry textually identical changes, so the merge normally auto-resolves.
 
 ```bash
@@ -80,7 +78,7 @@ git merge origin/master
 git push origin refs/heads/feat-part2:refs/heads/feat-part2
 ```
 
-4. Repeat for the next PR up until the stack is drained.
+4. Repeat for each remaining PR in order.
 
 ## Inspect a stack
 
@@ -95,18 +93,19 @@ gh pr list --state open --json number,headRefName,baseRefName   # map the chain
 Read `rewrite-stack-history.md` only for an explicit history rewrite.
 ## Native mode: GitHub's native stacked PRs (public preview)
 
-`Mode: native` on a plan's PR Breakdown (decided at §1.5 - see `pr-awareness.md`) hands every sync above to GitHub.
+When §1.5 selects `Mode: native` in the plan's PR Breakdown per `pr-awareness.md`, GitHub handles every sync above.
 
-That buys: server-side cascading restacks, automatic retarget-and-rebase when a parent merges, one-click merge of a layer plus everything below it, and a stack map on every PR.
+GitHub restacks descendants on the server, retargets and rebases after a parent merges, and shows a stack map on each PR.
+One click merges a layer and everything below it.
 
-Eligibility: linear chains only, with the `gh-stack` extension installed - a diamond stays `merge` forever, and a linked stack never mixes the two modes.
+Native mode requires a linear chain and the `gh-stack` extension. Diamonds always use `merge`. Never mix modes in a linked stack.
 
-The native rulebook inverts two habits from the merge sections above:
+Follow these rules in native mode.
 
-- **Never merge one stack branch into another** - a merge commit breaks the linearity the feature requires, and GitHub then demands a stack-wide rebase.
+- **Never merge one stack branch into another**. A merge commit breaks linear history and forces a stack-wide rebase.
 
-- **Run `gh stack sync` before touching any stack branch** - GitHub force-pushes rebased children after any change below them, so an unsynced local copy is diverged, not merely behind.
-  - Plain `git pull` is the wrong reconciliation there: it merges the rewritten branch into its own stale copy, duplicating history and breaking linearity.
+- **Run `gh stack sync` before touching any stack branch**. GitHub force-pushes rebased children after changes below them, so local copies diverge.
+  - Avoid plain `git pull`. It merges the rewritten branch into its stale copy, duplicating history and breaking linearity.
   - Sync also fast-forwards trunk, prunes local branches for merged PRs, and stops to ask when local and remote stacks truly diverged.
 
-Server-side rebase commits are unsigned - a repo requiring signed commits restacks locally via the `gh stack` CLI instead of the web button.
+Server-side rebases produce unsigned commits. If the repo requires signed commits, restack locally with the `gh stack` CLI. Avoid the web button.

@@ -1,8 +1,9 @@
 # Linear adapter
 
-Calls for each operation in `../SKILL.md`, using the Linear MCP plugin (`mcp__plugin_linear_linear__*`). Load the tools first with ToolSearch `select:<tool names>`.
+Use the Linear MCP plugin (`mcp__plugin_linear_linear__*`) for the operations in `../SKILL.md`. Load the tools first with ToolSearch `select:<tool names>`.
 
-The names below are the plugin's live tool names, read from its ToolSearch schemas on 2026-12-19. The plugin dropped its old snake_case tools (`get_issue`, `save_issue`, `list_comments`, `save_comment`), so never call those.
+The tool names below come from the plugin's ToolSearch schemas on 2026-12-19.
+Never call the removed snake_case tools (`get_issue`, `save_issue`, `list_comments`, `save_comment`).
 
 Write tools take UUIDs. Resolve an identifier like `ABC-399` or a URL to its UUID with `RetrieveEntities` first.
 
@@ -20,7 +21,7 @@ Run ToolSearch `select:mcp__plugin_linear_linear__RetrieveEntities`. When it ret
 
 - Labels: `ListIssueLabels` with `view: {type: "Team", team: {id}}` and `includeGroups: true`, so each label carries its group, such as `Application` or `Issue Type`.
 
-- Every list returns at most 50 per call: page with `skip` until a page comes back short.
+- Each call returns at most 50 items. Page with `skip` until a page contains fewer items than requested.
 
 ## Read
 
@@ -66,4 +67,5 @@ Run ToolSearch `select:mcp__plugin_linear_linear__RetrieveEntities`. When it ret
 
 ## Verify
 
-Re-fetch with `RetrieveEntities`, selecting the fields the write changed (`comments`, `relations` or `content` included). Trust the re-fetch, not the write response: on 5 of 58 writes (2026-10-14) the response echoed the old priority although the write had landed.
+Re-fetch the changed fields with `RetrieveEntities`, including `comments`, `relations` or `content` as applicable. Trust the fresh read.
+On 2026-10-14, 5 of 58 writes returned the old priority even though the changes took effect.

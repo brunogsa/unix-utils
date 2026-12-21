@@ -1,22 +1,22 @@
 # Issue Write Rules
 
-Read before the first tracker write of an export. It covers what each issue body holds, how a re-run finds an existing issue, and what to do with work already in flight.
+Before the first tracker write, check how to format issue bodies, match existing issues and protect work in progress.
 
 ## Issue body
 
-- Title: the PR's own title from the plan.
+- Use the PR's title from the plan.
 
-- Body: the plan's task entries for the tasks the PR's `**Tasks**:` field lists, copied in the plan's own shape.
+- For the body, copy the plan entries for the tasks listed in the PR's `**Tasks**:` field. Preserve their structure.
 
 - Never paste in the plan's decision log, dependency graph or appendix. A tracker cannot carry them and the plan keeps them.
 
 - Never substitute a body Acme's skills would suggest.
 
-- A `[Clarify]` task's issue: the body is that task's own body entry, and the title is its heading text after `### N. `, keeping the `[Clarify]` tag.
+- For a `[Clarify]` issue, use the task's body entry and the heading text after `### N. ` as its title. Keep the `[Clarify]` tag.
 
 ## Idempotent re-run
 
-Decide per PR, in this order, before any create:
+Before creating an issue, check each PR in this order.
 
 - **The PR has an `**Issue**:` field, or a legacy `**Linear**:` field until 2027-03-19.** Read that issue by the URL and treat it as the match. Never create a second one.
 
@@ -32,7 +32,7 @@ Decide per PR, in this order, before any create:
 
 A clarify issue matches in the same order, using the task's own `**Issue**:` field first, then a title search.
 
-Why field first: a title can be edited in the tracker, but the URL the plan recorded still points at the right issue.
+A tracker title can change. The URL in the plan still identifies the issue.
 
 ## Matched issue status
 
@@ -44,6 +44,6 @@ Read the matched issue's status before touching it.
 
 - **Handing it back.** Flag the issue to the user with its URL and status, and write nothing to it.
 
-Why: someone has started on that issue, and an overwrite from the plan would erase work the plan never saw.
+Updating an issue from the plan can erase work that someone added in the tracker.
 
 An unknown status counts as in flight. Hand it back.

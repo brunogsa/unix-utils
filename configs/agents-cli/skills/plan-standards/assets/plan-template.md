@@ -14,12 +14,14 @@ Prod check after deploy: yes|no
 ---
 ## Glossary
 
-Use [doc-sections-standards](../../doc-sections-standards/SKILL.md). Simplify language, define up to eight terms, assume no project knowledge. Link to an optional Appendix Extended Glossary only for necessary additional definitions. Write "None." if definitions are unnecessary.
+Use [doc-sections-standards](../../doc-sections-standards/SKILL.md). Simplify wording and define up to eight terms for newcomers.
+Link to the Appendix Extended Glossary only for essential extra terms. Write "None." if definitions are unnecessary.
 
 ---
 ## AS-IS
 
-Lead with one visible Mermaid map of existing systems and relationships. Give all custom markers a compact, visible legend. Cite code or other evidence for facts beyond the diagram. Limit all formats combined, including Mermaid, to 256 rendered words and the summary's paragraph and sentence caps.
+Start with one visible Mermaid map of existing systems and relationships. Include a compact, visible legend for custom markers. Cite evidence for facts beyond the diagram.
+Limit all formats combined, including Mermaid, to 256 rendered words. Apply the summary's paragraph and sentence limits.
 
 Without a current system, write only `N/A - <reason>`.
 
@@ -30,7 +32,7 @@ Without a current system, write only `N/A - <reason>`.
 
 Lead with one visible Mermaid diagram of chosen architecture and relationships. Follow the AS-IS legend rule.
 
-Per TO-BE subsection, apply AS-IS limits excluding Mermaid words. Put further implementation details in relevant appendix tasks. Use diagrams alone when sufficient.
+Apply AS-IS limits per TO-BE subsection, excluding Mermaid words. Put implementation details in the relevant appendix tasks. Use diagrams alone when sufficient.
 
 Link consequential choices to the collapsed Technical Decisions appendix.
 
@@ -40,7 +42,7 @@ For trivial changes, write only `N/A - <reason>`.
 
 Describe chosen contracts, signatures or types, state ownership, operation path and what each caller needs to know. Lead with Mermaid if it clarifies relationships.
 
-Locate external input validation, typed conversion and error handling. Describe separation of pure rules from thin I/O. Avoid repeated trusted-domain validation and keep framework types outside it.
+Locate external input validation, type conversion and error handling. Separate pure rules from thin I/O adapters. Avoid revalidating trusted domain data. Keep framework types outside domain logic.
 
 Without interface or boundary changes, write only `N/A - <reason>`.
 

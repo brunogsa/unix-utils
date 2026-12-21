@@ -1,15 +1,14 @@
 # Contract merge dependency diagrams
 
-[Contract merge plan](plan_2027-contract-merge.md) supplies the full descriptions of each numbered task and pull request.
+The [contract merge plan](plan_2027-contract-merge.md) describes each numbered task and pull request in full.
 
 ## Glossary
 
-- **Algorithm wiring**. The OpenAPI contract, merge pipeline, and controller, consumer or order integrations needed
-  to serve the new agreement result.
+- **Algorithm wiring** covers the OpenAPI contract, merge pipeline, and controller, consumer or order integrations needed to return the new agreement result.
 
-- **Enablement and follow-ups** cover rollout by brand and the SKU output changes that land after the last brand.
+- **Enablement and follow-ups** cover rollout by brand and the SKU output changes that follow the last brand's rollout.
 
-- **Rollout preparation**. Shadow testing compares original and merged outputs, and the fake webhook upsert resends agreement upserts.
+- **Rollout preparation** includes shadow testing to compare original and merged outputs and a fake webhook to resend agreement upserts.
 
 - **Task and pull request dependencies** point from prerequisites to the tasks or pull requests that need them. Overview edges group shared prerequisites.
 
@@ -18,8 +17,7 @@
 ### Task dependency overview
 
 Each arrow means the destination depends on the source. `TN` identifies [the task numbered N in the plan](plan_2027-contract-merge.md#task-breakdown).
-The overview shows dependencies between groups. Each detail shows all prerequisites for its own tasks, including
-any prerequisite from another group.
+The overview shows dependencies between groups. Each group's diagram shows all prerequisites for its tasks, including those in other groups.
 
 ```mermaid
 flowchart TD
@@ -99,8 +97,7 @@ flowchart TD
 ### Pull request dependency overview
 
 Each arrow means the destination depends on the source. `PRN` identifies [pull request N in the plan](plan_2027-contract-merge.md#pr-breakdown).
-The overview shows dependencies between groups. Each detail shows all prerequisites for its own pull requests, including
-any prerequisite from another group.
+The overview shows dependencies between groups. Each group's diagram shows all prerequisites for its pull requests, including those in other groups.
 
 ```mermaid
 flowchart TD

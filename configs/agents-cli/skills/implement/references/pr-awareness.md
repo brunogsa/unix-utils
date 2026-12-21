@@ -1,90 +1,89 @@
 # PR-label input, label resolution, per-PR loop, and branch recording
 
-Detail for `/implement`'s pre-flight when the invocation arg is a `PR-N` label or list, instead of `<task-ids>`.
+Use these `/implement` pre-flight steps only for a `PR-N` label or list. Plain `<task-ids>` runs follow the standard procedure.
 
-Every mechanic below is additive, gated on that arg shape, so a plain `<task-ids>` run is unaffected.
-
-A "Single PR." plan (the PR Breakdown's literal backward-compat escape string) never receives a PR-label arg, so it takes none of these branches.
+Plans using the literal "Single PR." compatibility marker never receive PR-label arguments.
 
 ## Recognizing a PR-label arg
 
-Anything that isn't `PR-N` or a comma-list of them (bare numbers, a numeric comma-list) stays `<task-ids>` mode; §1.1-§8 run exactly as documented.
+Unless the argument is `PR-N` or a comma-separated list of such labels, use `<task-ids>` mode (§1.1-§8). This includes bare numbers and numeric lists.
 
-SKILL.md §1.3 ran both DAG checkers once for the whole invocation before §2 seeded anything, so label resolution below never re-checks the DAG.
+SKILL.md §1.3 already ran both DAG checkers before §2. Never repeat those checks when resolving labels.
 
 ## Resolving each PR-N label
 
-For each `PR-N` in the arg, in order, resolve its task-id list:
+Resolve each `PR-N` to its task IDs in argument order.
 
 ```bash
 ~/unix-utils/configs/agents-cli/scripts/read-plan-tasks.py pr-tasks <plan-file> <PR-N>
 ```
 
-Exit 0 prints the comma-space task-id list in `<task-ids>` format - feed it straight into §3.3's exact-match loop. Exit 1 (label not found) or exit 2 (usage/parse error) surfaces the diagnostic and stops before dispatching anything for that PR.
+On exit 0, pass the comma-space list in `<task-ids>` format directly to §3.3's exact-match loop.
+On exit 1 (unknown label) or exit 2 (usage or parse error), report the diagnostic and stop before dispatching tasks for that PR.
 
 ## Stack mode: merge or native (decided once, at §1.5)
 
-A PR-label run syncs its stack in one of two modes, decided once, right after label resolution:
+Choose how to sync the stack once, immediately after resolving the labels.
 
-- **`merge`** - the default: branches stay append-only, synced by merging parent into child ([`stacked-prs.md`](stacked-prs.md)).
-- **`native`** - GitHub's native stacked PRs (public preview): GitHub owns restacks and retargeting, server-side, by rebase.
+- **`merge`** is the default. Merge parent branches into children to preserve append-only history per [`stacked-prs.md`](stacked-prs.md).
+- **`native`** uses GitHub's public preview of stacked PRs. GitHub restacks and retargets branches by rebasing on the server.
 
-Decide by shape first, availability second - both must pass for `native`:
+Check the graph first, then the extension. Both must support `native`.
 
-- Any PR with 2+ parents in its `Depends on:` clause (a diamond, unrepresentable in a linear-only native stack) → `merge`.
-- Linear chain AND `gh stack --help` exits 0 (the `gh-stack` extension is installed) → `native`. Extension missing → `merge`.
+- Choose `merge` if any PR lists two or more parents in `Depends on:`. Native stacks require a linear chain and cannot represent a diamond.
+- For a linear chain, choose `native` if `gh stack --help` exits 0, confirming the `gh-stack` extension is installed. Otherwise choose `merge`.
 
-**This decision reads the PR graph, separate from §1.2's stacked-by-task gates** ([`stacked-by-task.md`](stacked-by-task.md)), which read the *task* graph inside one PR. The two are independent: a `Mode: merge` plan can still ship each of its PRs as a linear stack of per-task layers, and vice versa.
+**This decision uses the PR graph.** §1.2's gates in [`stacked-by-task.md`](stacked-by-task.md) independently check the task graph within each PR.
+A `Mode: merge` plan can deliver each PR as a linear stack of per-task layers. A native stack can omit per-task layers.
 
-Record the decision as a `Mode: <merge|native>` line under the plan's `## PR Breakdown` heading - same inline edit style as a `Branch:` clause, idempotent on re-runs.
+Write `Mode: <merge|native>` under `## PR Breakdown` in the plan. Edit inline as for `Branch:` and avoid duplicate lines on reruns.
 
-The mode is sticky for the stack's whole life; later sessions (review fixes, post-merge sync) read it for their rulebook in [`stacked-prs.md`](stacked-prs.md):
+Keep the same mode throughout the stack's lifetime. Later review fixes and post-merge syncs use this setting to follow [`stacked-prs.md`](stacked-prs.md).
 
-- `merge` branches must never be linked into a native stack - their merge commits already made the history non-linear.
-- `native` branches must never be manually merged into - one merge commit breaks the linearity the feature requires.
+- Never link `merge` branches into a native stack. Their merge commits make the history nonlinear.
+- Never merge manually into `native` branches. A single merge commit breaks the required linear history.
 
-Everything else here is mode-independent: branch creation, `Branch:` recording, the per-PR loop, and fail-fast run identically. The only `native` addition is one link step at the final PR's batch end - see [`batch-end-pr-native-link.md`](batch-end-pr-native-link.md).
+Both modes use the same branch creation, `Branch:` recording, per-PR loop and fail-fast checks.
+Only `native` adds a link step at the last PR's batch end per [`batch-end-pr-native-link.md`](batch-end-pr-native-link.md).
 
 ## State-file keying (§2.3 widened)
 
-Each PR gets its **own** state file, keyed on both `slug` and this PR's own `pr_label` - never the whole list, never `slug` alone.
+Use a separate state file per PR, keyed by `slug` and that PR's `pr_label`. Never use the entire label list or `slug` alone.
 
-That keying stops two worktrees running different PRs of the same plan from adopting each other's file, and lets a multi-PR list's per-PR loop tell its PRs' files apart.
+The pair distinguishes PRs of the same plan within a run and across worktrees.
 
-Creating them all now (SKILL.md §2.3), not lazily, is what lets a halt on PR-2 still leave PR-3's file on disk with every task `pending`.
-
-That leftover file is a visible record of work that never started.
+Create every file upfront in SKILL.md §2.3. If PR-2 halts, PR-3's file still shows every task as `pending`, recording that work never started.
 
 ## Branch creation (only when a checkout is needed)
 
-`need-git-checkout.py` (SKILL.md §3.1) answers from the plan alone: this PR's `Depends on:` field, plus whether any PR entry already carries a `Branch:` field from an earlier batch's push.
+`need-git-checkout.py` (SKILL.md §3.1) reads only the plan. It checks this PR's `Depends on:` and whether any PR has a `Branch:` field from an earlier batch's push.
 
-On `no`, the PR's commits land on the current branch, `<feat_branch>`, and its `Branch:` clause isn't written here - see "Branch recording", below.
+On `no`, commit on the current branch, `<feat_branch>`. Defer writing `Branch:` until "Branch recording" below.
 
 A later PR then branches as `<feat_branch>-pr<N>`, never `<feat_branch>/pr<N>`, which git refuses while `<feat_branch>` exists.
 
-On `yes`, [`pr-branch-creation.md`](pr-branch-creation.md) owns resolving and creating this PR's branch; a `no` run never reads it.
+On `yes`, follow [`pr-branch-creation.md`](pr-branch-creation.md) to resolve and create the branch. Skip that file on `no`.
 
 ## Branch recording (the plan's `Branch:` clause)
 
-Every PR - checkout-needed or not - records its branch once, in its own PR Breakdown entry, at its own batch-end push, never at branch creation.
+Record every PR's branch once in its PR Breakdown entry at its batch-end push, whether checkout was necessary or not. Never record it at creation.
 
-The field's grammar, the guarantee that this is its only writer, and the idempotence rule all live with the step that performs the write: [`batch-end-pr-branch-record.md`](batch-end-pr-branch-record.md), read at §8.1.
-
-Nothing here needs them earlier.
+Read [`batch-end-pr-branch-record.md`](batch-end-pr-branch-record.md) only at §8.1 for the field format, sole writer and rerun rules.
 
 ## The per-PR loop and fail-fast
 
 Each PR's own §3-§8 run scopes that PR's repo-green gate, quality-gate tail, and diff to only its own commits.
 
-Label resolution and the checkout decision above run fresh per PR; the DAG re-check `implement/SKILL.md` §1.3 owns does not.
+Resolve labels and decide checkout separately for each PR. Never repeat `implement/SKILL.md` §1.3's DAG check.
 
-§2 seeds **every** PR's entries upfront - each PR's tasks followed by that PR's batch-end reminders, §2.2's computed N of them - so the list reads as the whole run's timeline. A fail-fast stop simply leaves the later PRs' entries `pending`.
+§2 creates entries for every PR upfront. Each PR's tasks precede its `N` batch-end reminders as calculated in §2.2.
+A fail-fast stop leaves later PR entries `pending`.
 
-**Stop predicate, checked after each PR's own §8 completes:** Proceed to the next PR only if every one of its tasks reached `[Done]` (none terminal-without-`[Done]`) and its whole batch end completed.
+**Check after each PR's §8.** Proceed only if every task in the current PR reached `[Done]` and the entire batch end finished.
 
-Both batch-end gates count as "completed" only when §1.2 left them on - a gate turned off never ran, so requiring it to have passed would block every PR after the first.
+Require completion only for gates enabled in §1.2. Requiring a disabled gate to pass would block all later PRs.
 
-Otherwise stop: create no next PR's branch, dispatch none of its tasks, and report the batch as it stands - the remaining PRs stay untouched.
+Otherwise stop and report the batch's current state. Leave later PRs untouched. Create no branches and dispatch no tasks for them.
 
-This mirrors §5.3's task-level chain-abort at the PR level: a task failure already chain-aborts that PR's own dependents, and this predicate also keeps a failed PR from starting the *next* one. A chain-aborted dependent (`reason: "blocked-upstream"`) is terminal-without-`[Done]` too, so it fails this PR's every-task-`[Done]` check and halts here.
+§5.3 prevents failed tasks from starting dependent tasks. This check also prevents a failed PR from starting the next PR.
+A dependent with `reason: "blocked-upstream"` is terminal without `[Done]`, so it also halts the run here.

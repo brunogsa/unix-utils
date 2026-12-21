@@ -5,21 +5,25 @@ description: "Export a plan_[slug].md to Linear, Jira or GitHub, one issue per p
 
 # Plan To Issue Tracker
 
-Export `plan_<slug>.md` to an issue tracker as one issue per plan PR, filled with the user's own taxonomy and content.
+Export one issue per PR in `plan_<slug>.md` using the user's taxonomy and content.
 
-The direction is plan to tracker only. Nothing re-derives the plan from the tracker, because the plan stays the source of truth for what a tracker cannot carry: decision log, dependency graph, planned tests.
+Export only from the plan to the tracker. Never reconstruct the plan from the tracker.
+The plan preserves the decision log, dependency graph and planned tests that the tracker cannot represent.
 
 Make every tracker call through the [issue-tracker](../issue-tracker/SKILL.md) skill's operations, naming the tracker each time. Never call a tracker's tools directly, and never delegate to `core:to-issue` or `sdd:export-linear`.
 
-Why: issue-tracker owns each tracker's exact calls, and both refused skills impose a verbose body and their own structure where the user wants the plan's task content carried across unchanged.
+The issue-tracker skill defines the calls for each tracker. Both other skills replace the plan's task structure with their own longer issue bodies.
 
-A container is where the issues land: a Linear initiative or project, a Jira project or epic, a GitHub repo or Projects v2 project.
+A container can be a Linear initiative or project, a Jira project or epic, or a GitHub repo or Projects v2 project.
 
 ## Usage
 
-`/plan-to-issue-tracker [path] [--auto]` - the path to `plan_<slug>.md`. With none given, use the plan `to-plan` just wrote, else ask for the path.
+Run `/plan-to-issue-tracker [path] [--auto]` with the path to `plan_<slug>.md`.
+If the path is missing, use the plan `to-plan` just wrote. Ask for the path if neither is available.
 
-`--auto` takes the invocation as the export approval and asks nothing. A missing tracker or container stops the run with an error naming the input (`tracker` or `container`). An AI judge settles every other choice, per each step below.
+With `--auto`, the invocation counts as export approval. Ask no questions.
+If the tracker or container is missing, stop with an error naming the input (`tracker` or `container`).
+An AI judge settles every other choice as described below.
 
 ## Process
 
@@ -35,13 +39,15 @@ Check the tracker's access before any other tracker call:
 
 - `jira` or `github`: run issue-tracker's Check access. It returns `ok` or the missing prerequisite.
 
-A tracker without access gets no question about exporting at all. Say which prerequisite is missing and stop, with zero tracker calls.
+If access fails, name the missing prerequisite and stop. Do not ask about exporting or make any tracker calls.
 
-Why ask only when present: a question about a tracker the machine cannot reach offers a choice that cannot be taken.
+The user cannot export to a tracker this machine cannot reach.
 
-With access to a tracker the plan named, ask once in an ask-me call (the glossary's "ask me"), recommended answer first, whether to export the plan to that tracker. Keep a free-text "something else" option open. `--auto` skips this question.
+If the plan names a tracker and access succeeds, ask once whether to export to it. Use the glossary's "ask me" tool.
+Put the recommended answer first and include a free-text "something else" option. `--auto` skips this question.
 
-When the plan names no tracker, ask once in one ask-me call for the tracker, the container and the team, with a "do not export" option that replaces the export question. Take container and team as a URL or name, since the taxonomy cannot be read before the tracker is known. Then run the access check on the answered tracker.
+If the plan names no tracker, request the tracker, container and team in one ask-me call. Include "do not export" in place of a separate export question.
+Accept a URL or name for the container and team because reading the taxonomy requires a known tracker. Then check access to the selected tracker.
 
 Under `--auto`, a plan with no tracker stops the run with an error naming `tracker`.
 
@@ -49,41 +55,45 @@ A declined answer means no tracker call anywhere in the run.
 
 ### 2. Read the plan and count its PRs
 
-Request the PR breakdown from [read-plan-tasks](../read-plan-tasks/SKILL.md) using the approved plan path. Use the returned task IDs and branches to select the corresponding plan text and its `**Issue**:` fields, or legacy `**Linear**:` fields until 2027-03-19. Stop on a parser error before any tracker write.
+Request the PR breakdown from [read-plan-tasks](../read-plan-tasks/SKILL.md) using the approved plan path.
+Use the returned task IDs and branches to select the corresponding plan text and its `**Issue**:` fields, or legacy `**Linear**:` fields until 2027-03-19.
+Stop on a parser error before any tracker write.
 
-A PR Breakdown holding zero PRs produces zero tracker writes. Say so and stop, never inventing a catch-all issue.
+If the PR Breakdown lists zero PRs, report zero tracker writes and stop. Never invent a catch-all issue.
 
-Why: an invented issue maps to no PR, so the one-issue-per-PR link the reader relies on breaks.
+A catch-all issue would break the one-to-one mapping between issues and PRs.
 
 ### 3. Read the live taxonomy
 
-Read the tracker with issue-tracker's Read taxonomy before any write: teams, containers, labels, and milestones for the chosen container.
+Before writing, use issue-tracker's Read taxonomy to get the teams, containers, labels and milestones for the chosen container.
 
-A kind the tracker returns `unsupported` for, such as teams on Jira and GitHub, is skipped and never asked about.
+Skip anything the tracker marks `unsupported`, such as teams on Jira and GitHub. Never ask about it.
 
-Never hardcode a label value. Derive the candidate values from what Read taxonomy returns.
+Get candidate label values from Read taxonomy. Never hardcode them.
 
-Why: label values change in the tracker, and a value this file named would go stale silently.
+The tracker can change label values without warning.
 
-Ask the user once, in one ask-me call with a recommended answer first, for the container and the team, unless the plan's `Issues:` line or step 1's answer already names the container. Resolve a container or team answered as a name against the taxonomy, and ask again only when it matches none or several.
+Unless the plan's `Issues:` line or step 1's answer names the container, ask for the container and team in one ask-me call. Put the recommended answer first.
+Match container or team names against the taxonomy. Ask again only if a name has zero or multiple matches.
 
 Under `--auto`, a missing container stops the run with an error naming `container`.
 
 ### 4. Resolve each PR's labels
 
-Apply this step only when the tracker's live labels hold the `Application` and `Issue Type` groups. Jira and GitHub labels are flat, so there a PR gets no label rather than a guessed one, and the report says so.
+Apply this step only when the tracker's live labels include the `Application` and `Issue Type` groups.
+Jira and GitHub use flat labels. Leave the PR unlabeled there and report why.
 
-Each group is single-select, so exactly one value of each lands per issue:
+Choose exactly one value per issue for each single-select group.
 
 - `Application`.
 
 - `Issue Type`.
 
-Derive each PR's value from the tasks that roll into it.
+Derive each value from the PR's tasks.
 
 Never set `Issue Origin`. Acme's own plugins and skills own that field.
 
-Milestone: set one only where the PR is a feature and the tracker has milestones. Leave it empty for a non-feature PR.
+Set a milestone only for feature PRs on trackers that support milestones. Leave it empty for other PRs.
 
 **Ask per ambiguous PR.** Ask when the PR's tasks span two or more `Application` values, or no `Issue Type` value clearly applies.
 
@@ -91,7 +101,7 @@ Milestone: set one only where the PR is a feature and the tracker has milestones
 
 - Write that PR's issue only once answered.
 
-- Keep going with the other PRs meanwhile, so the unambiguous ones still land in the same run.
+- Continue with other PRs while waiting so the run still exports those with clear labels.
 
 - Never question a PR whose labels resolve unambiguously.
 
@@ -99,51 +109,54 @@ Why: writing both values would violate the single-select group, and aborting the
 
 ### 5. Write one issue per PR
 
-Read [`references/issue-write-rules.md`](references/issue-write-rules.md) before the first write. It holds the body shape, the idempotent re-run match, and the status check.
+Before the first write, read [`references/issue-write-rules.md`](references/issue-write-rules.md) for the issue format, how to match existing issues on repeat runs, and which statuses allow updates.
 
-Create exactly one issue per PR, in the plan's order, through issue-tracker's Create issue or Update fields. Never collapse several PRs into one issue and never add an extra one, with one exception: a `[Clarify]` task gets its own issue besides the PRs'.
+Create exactly one issue per PR in plan order through issue-tracker's Create issue or Update fields.
+Never combine PRs. The only extra issues are for `[Clarify]` tasks, one per task.
 
-Why: a clarify task sits in no PR, so without its own issue nothing in the tracker could block the PRs that wait on the answer.
+A clarify task belongs to no PR. It needs its own issue to block the PRs waiting for an answer.
 
 Export a clarify issue by these rules:
 
-- Title is the heading text after `### N. `, keeping the `[Clarify]` tag, so a re-run's title search finds the title it wrote. Body is the task's body entry.
+- Use the heading text after `### N. ` as the title. Keep `[Clarify]` so later title searches match. Use the task's body entry as the issue body.
 
 - Derive `Application` and `Issue Type` from the live taxonomy like a PR's, and ask per ambiguous case as in step 4. Never invent a value.
 
 - Set no milestone.
 
-- After create, write its URL into the task's own `**Issue**:` field, wrapped in backticks.
+- After creating the issue, write its URL in backticks in the task's own `**Issue**:` field.
 
 Set the container, the team where the tracker has teams, the labels from step 4, and the milestone where the PR is a feature.
 
-The body carries the tasks that roll into that PR, in the user's own content shape, never Acme's suggested body.
+Use the PR's tasks in the user's format for the body. Never substitute Acme's suggested body.
 
-Write every issue in PT-BR. For a non-PT-BR plan entry, settle the translated title and body before export and use that same title for lookup and creation. Preserve tags, identifiers and task structure.
+Write every issue in PT-BR. For a plan entry in another language, finalize the translated title and body before export.
+Use the same translated title for lookup and creation. Preserve tags, identifiers and task structure.
 
-After each successful create, write that issue's URL into the plan's `**Issue**:` field for that PR, wrapped in backticks. Where the entry still holds a legacy `**Linear**:` field, rename it to `**Issue**:` in the same write.
+After creating each issue, write its URL in backticks in the PR's `**Issue**:` field in the plan.
+If the entry still uses `**Linear**:`, rename it to `**Issue**:` in the same write.
 
-Why backticks: the plan parser's field reader ends a value at the first period, so a bare `https://linear.app/...` truncates at `https://linear`.
+Without backticks, the parser stops at the first period and reads `https://linear.app/...` as `https://linear`.
 
-After the run's first issue lands, write the plan's document-level line as `Issues: <tracker> \`<container URL>\``, replacing a legacy `Linear:` line.
+After writing the first issue, set the plan's document-level line to `Issues: <tracker> \`<container URL>\``, replacing a legacy `Linear:` line.
 
 A run that writes zero issues writes no `Issues:` line, matching the zero-PR rule.
 
-Once every issue this run creates exists, mirror the plan's dependency graph: for writable targets only, write each PR's `Depends on` through issue-tracker's Link blocked-by on that PR's issue.
+Once all issues exist, use issue-tracker's Link blocked-by to copy each PR's `Depends on` relations to its issue. Write only to writable targets.
 
-Also, on each writable PR issue holding at least 1 task whose `**Depends on**:` lists a clarify task, link it blocked by that clarify task's issue.
+If any task in a writable PR issue lists a clarify task in `**Depends on**:`, also mark the PR issue as blocked by that clarify issue.
 
 Write relations only after all the issues exist, because a relation needs both endpoints.
 
-Read each relation back with issue-tracker's Read blocked-by to verify it landed.
+Verify each relation with issue-tracker's Read blocked-by.
 
 Use the validate operation of [read-plan-tasks](../read-plan-tasks/SKILL.md) before export. Its success confirms the plan's PR graph, task graph and projection agree.
 
-Why: trackers document no cycle detection and no depth limit on blocked-by links, so rejecting cyclic or inconsistent graphs locally keeps an uncheckable cycle out of the tracker.
+Trackers document neither cycle detection nor depth limits for blocked-by links. Local validation catches cycles and inconsistent graphs before export.
 
 Once the issues exist, skip handed-back issues and write each writable PR's decisions as one issue-tracker Comment on that PR's issue.
 
-The comment carries the decisions recorded in the tasks that roll into that PR, and the alternatives each one discarded.
+Include the decisions recorded in the PR's tasks and the alternatives each decision ruled out.
 
 Pass a mermaid block inside a decision through unchanged. Linear and GitHub render a `mermaid` fenced block.
 
@@ -153,11 +166,12 @@ Then set the container description from `spec_<slug>.md` when it sits beside the
 
 Take its `## Background / Context` and `## Functional Decisions` sections.
 
-Read the current description first. Where it is non-empty and no previous run of this export wrote it, hand it back to the user with the container URL and write nothing, the same rule as an in-flight issue.
+Read the current description first. If it contains text that no previous export wrote, return it to the user with the container URL.
+Leave it unchanged, as you would an in-flight issue.
 
-Where no spec exists, the export still runs and the description stays as the user set it, never overwritten with plan-derived filler. Where the tracker returns `unsupported`, skip the description and report it.
+If there is no spec, continue the export without changing the description. If the tracker returns `unsupported`, skip the description and report it.
 
-Why: a colleague opening any one issue reaches the reasoning behind the whole project without the plan file.
+The description lets colleagues read the project's rationale from any issue without opening the plan.
 
 Write the comments and the container description in PT-BR, the same rule as the issues.
 
@@ -175,21 +189,22 @@ Write the comments and the container description in PT-BR, the same rule as the 
 
 - Never report a clean export over a partial one.
 
-- Record a rejected comment or container-description write and continue the remaining eligible operations.
+- If the tracker rejects a comment or container description, record the failure and continue the remaining eligible operations.
+  Identify the comment by its PR or name the description that failed.
 
-- Name the specific comment, by its PR, or the description that did not land, and finish the rest of the export.
+**If the tracker is unavailable before any write is possible, continue with the plan alone.**
+This covers a disconnected tool, a timeout or no response, a 5xx, and an authentication or permission rejection.
 
-**A tracker failure degrades, never aborts.** This covers a disconnected tool, a call that times out or never responds, a 5xx, and an auth or permission rejection.
+If an issue create or update fails, the stop-and-report rule above takes precedence.
+Continue without a tracker only if it was unreachable or rejected the run before the first write was possible.
 
-A failure on a call that would have written, an issue create or update, is a write failure first, so the stop-and-report rule above wins. Degrade only when no write was ever possible: the tracker is unreachable, or it rejected the run before its first write.
+- Use the plan file alone.
 
-- Degrade to the user's own path without a tracker: the plan file alone, which is complete without one.
-
-- Report the degradation loudly, naming the failed call.
+- Tell the user which call failed and that the run will continue without the tracker.
 
 - Continue the run. Never abort and never fail closed.
 
-Why: the plan works identically with no tracker at all, so losing it costs a projection, never the work.
+The plan contains all the work even when the tracker cannot display it.
 
 ### 7. Report the tree
 
@@ -199,10 +214,10 @@ Flag separately each issue handed back for being In Progress, In Review or Done,
 
 Also list each blocked-by link left unwritten, naming both ends (two PRs, or a PR and a clarify task), so a partial tree is never read as clean.
 
-Name too each rejected comment or container-description write, each step skipped as `unsupported`, and each label choice `--auto` made, for the same reason.
+List each rejected comment or container description, each step skipped as `unsupported`, and each label choice `--auto` made.
 
-Why: the reader walks from plan to tracker without opening it.
+The reader can check the export against the plan without opening the tracker.
 
 ## Flowchart (human-facing)
 
-[`assets/flowchart.md`](assets/flowchart.md) diagrams this skill's flow for the human. Don't load it - non-authoritative, the steps above win; regenerate it whenever the flow changes.
+[`assets/flowchart.md`](assets/flowchart.md) shows the workflow for human readers. Do not load it. Follow the steps above and regenerate the diagram whenever the flow changes.

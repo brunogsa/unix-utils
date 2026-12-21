@@ -1,14 +1,15 @@
 # Decompose scope into sub-projects
 
-Fires only when the request looks decomposable into independent sub-projects during the interview, and the user agrees to split it.
+Use this during the interview when the request appears to contain independent sub-projects. Split the work only if the user agrees.
 
-- Name the candidate sub-projects, ask the user how they relate and which one ships first.
-- Brainstorm only the first sub-project here - each remaining piece ideally gets its own spec→plan cycle.
-- If the user declines, brainstorm the whole original idea instead - no implicit narrowing to a first sub-project.
+- Name the candidate sub-projects. Ask the user how they relate and which one ships first.
+- If the user agrees, brainstorm only the first sub-project. Prefer a separate spec and plan for each remaining sub-project.
+- If the user declines, brainstorm the whole original idea.
 
-**If the user agrees to decompose**: record every sub-project as a `[Side]` tasklist entry, including the one being brainstormed now.
+If the user agrees to split the work, record every sub-project as a `[Side]` tasklist entry, including the one under discussion.
 
 Give each entry a one-sentence purpose, plus the id of the sub-project it depends on where one exists.
 
-Why the tasklist: a stale session loses the decomposition map, but an entry survives both the session and a compaction.
-The next `/brainstorm-why` run then picks up the queue instead of re-deriving the split.
+The tasklist preserves the split across sessions and compactions.
+
+The next `/brainstorm-why` run can resume from those entries.

@@ -4,9 +4,15 @@ Keep proof at the delivery checkout root so it survives cleanup and later sessio
 
 ## Preserve returned manual evidence
 
-On each worker return, resolve any reported `proof_<slug>.md` relative to the worker checkout. Until 2027-03-18, also resolve the legacy `evidence_<slug>.md`, `manual-tests-evidences.md` and `evidences/` names that older checkouts still hold. For a separate checkout, copy the report to the delivery checkout before cleanup or retry. Use `proof_<unit>-<task>-<attempt>.md` when the original name is legacy or already used for different content. Reuse identical copies on retry.
+When a worker returns, resolve each reported `proof_<slug>.md` relative to its checkout.
+Until 2027-03-18, also resolve the legacy names `evidence_<slug>.md`, `manual-tests-evidences.md` and `evidences/` in older checkouts.
 
-Copy its linked proof files into the delivery checkout and update the copied links to resolve there. Preserve the original execution SHA, date and outcome. Record the destination in the delivery report. If a source or link cannot be verified, retain the worker checkout and report the proof gap. A worker using the delivery checkout can return its existing path directly.
+If the worker used a separate checkout, copy the report to the delivery checkout before cleanup or retry.
+Use `proof_<unit>-<task>-<attempt>.md` for legacy names or names already used for different content. Reuse identical copies on retry.
+
+Copy linked proof files into the delivery checkout and update the copied links to resolve there. Preserve the original execution SHA, date and outcome.
+Record the destination in the delivery report. If you cannot verify a source or link, keep the worker checkout and report the proof gap.
+A worker using the delivery checkout can return its existing path directly.
 
 ## Preserve RED on return
 
@@ -14,7 +20,7 @@ Copy its linked proof files into the delivery checkout and update the copied lin
 
   - Read the current attempt's confirmed `=== RED ... ===` entry in `/tmp/tdd-green-coder_evidences_<run-label>.txt`.
 
-- Capture the command, `exit:` line and failing test output using the rules below. Preserve the RED run date and cite the corresponding GREEN commit from **Commits** when it lands.
+- Capture the command, `exit:` line and failing test output as described below. Keep the RED run date and cite the corresponding GREEN commit from **Commits** once available.
 
   - The copy's stamp describes the checkout at copy time. The entry describes the earlier failing run.
 

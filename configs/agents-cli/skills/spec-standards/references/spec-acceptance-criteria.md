@@ -4,33 +4,34 @@ Read alongside `spec-writing.md` while filling in the Testable Acceptance Criter
 
 ## Scenario format
 
-Use BDD-style scenarios (Given / When / Then) - one scenario per criterion, each with a short title.
+Write one BDD-style Given / When / Then scenario per criterion. Give each scenario a short title.
 
 - **When** `<action / request>`
 - **Then** `<observable outcome>`
-- **And** `<additional assertion, if any>` - optional, only when a second assertion doesn't fit in `Then`.
+- **And** `<additional assertion, if any>` is optional. Use it only if a second assertion does not fit in `Then`.
 
-`Given` is optional too - see "Given/When/Then" below for when to include it.
+See "Given/When/Then" below for when to include the optional `Given`.
 
 ## Given/When/Then
 
-Include `Given` only when omitting it would make the scenario ambiguous (e.g., DB seeded with specific state, feature flag value, prior request).
+Include `Given` only when the scenario depends on a precondition, such as seeded database records, a feature flag value or a prior request.
 
-Use `Given` when load-bearing - the state it carries is what makes the title's `While` clause load-bearing too; a title claiming a precondition with no `Given` backing it is unverifiable.
+State the precondition behind the title's `While` clause in `Given`. Without it, the reader cannot verify the claim.
 
-Skip it for simple input → output assertions on stateless endpoints.
+Skip `Given` for simple input and output assertions on stateless endpoints.
 
-`Then` must be a concrete, checkable assertion - a return value, status code, state change, or emitted event.
+Make `Then` a checkable assertion about a return value, status code, state change or emitted event.
 
-Never use subjective language like "works correctly", "behaves as expected", or "handles it properly" - a vague `Then` can't be proven false, so it can't drive a test.
+Never use subjective phrases like "works correctly", "behaves as expected", or "handles it properly". A test cannot disprove those claims.
 
-Self-review rejects any AC whose `Then` isn't independently checkable without asking the author what they meant.
+Self-review rejects any AC whose `Then` requires the author to explain it before someone else can check it.
 
 ## Criterion groups (specs and plans)
 
 After the collapsed evidence legend, use exactly these three headings, once each and in this order: `### Happy Path`, `### Failure Scenarios`, `### Corner Cases`.
 
-Write criteria beneath them as `#### UTAC-n: title` or `#### DTAC-n: title`, as appropriate. An empty group contains only `None`. At least one group must contain criteria. Historical third-level criterion headings are readable for extraction only.
+Write criteria beneath them as `#### UTAC-n: title` or `#### DTAC-n: title`, as appropriate. An empty group contains only `None`. At least one group must contain criteria.
+Use historical third-level criterion headings for extraction only.
 
 Begin each nonempty Failure Scenarios or Corner Cases group with its inventory, before the criteria.
 
@@ -42,12 +43,13 @@ Begin each nonempty Failure Scenarios or Corner Cases group with its inventory, 
 
 Ignore fenced examples when checking the groups.
 
-Why: the reader spots an omission by comparing the short list against the ACs, without reading every scenario body.
+Readers can spot omissions by comparing the short lists with the ACs without opening every scenario.
 
 ## Collapsed AC body
 
 Keep each UTAC entry's EARS title visible. Under it, place separate sibling `<details>` blocks with summaries `Scenario in Gherkin` and `Proofs`, in that order.
-Each opening tag, summary tag and closing tag occupies its own line. Omit `open` so both blocks are closed by default, and leave blank lines around their Markdown contents. Readers can scan the titles and expand each scenario or proof independently.
+Put each opening tag, summary tag and closing tag on its own line. Omit `open` so both blocks start closed. Leave blank lines around their Markdown contents.
+Readers can scan the titles and expand each scenario or proof independently.
 
 Follow [proof-standards](../../proof-standards/SKILL.md) for the legend and each proof. The template examples show the shape. Replace their content and scores with the agreed checks.
 
@@ -56,11 +58,11 @@ The [shared criterion parser](../../../scripts/plan_tasks/criterion_grammar.py) 
 
 ## EARS titles
 
-Write each UTAC or DTAC title as one EARS (Easy Approach to Requirements Syntax, <https://alistairmavin.com/ears/>) sentence summarizing the entire Given/When/Then body - not just naming the scenario.
+Write each UTAC or DTAC title as one [EARS](https://alistairmavin.com/ears/) sentence summarizing the entire Given/When/Then body. EARS stands for Easy Approach to Requirements Syntax.
 
-Readers scan titles only and open the body when they need detail, so a title that omits the outcome loses exactly what a scan-only read needs.
+Include the outcome so readers can see what must happen without expanding the scenario.
 
-Only the title is EARS - the Given/When/Then body keeps the concrete example values, which EARS has no slot for.
+Use EARS only for the title. Keep concrete example values in the Given/When/Then body because EARS has no place for them.
 
 A plan's DTAC title follows the same patterns below, with the delivered check, gate or artifact as `<system>`.
 
@@ -74,7 +76,7 @@ A plan's DTAC title follows the same patterns below, with the delivered check, g
 
 Combine when both apply: `While <precondition>, when <trigger>, the <system> shall <response>`.
 
-`<system>` is the concrete unit under test - the sync job, the `POST /agreements` handler, the retry wrapper - never a bare "the system".
+Name the concrete unit under test as `<system>`, such as the sync job, the `POST /agreements` handler, or the retry wrapper. Never use a bare "the system".
 
 - Bad: `UTAC-3: Expired token` - names a scenario, states no outcome, and hides whether this is the happy path or a failure.
 - Good: `UTAC-3: If the stored token is expired, then the sync job shall refresh it once before retrying` - trigger, actor, and outcome, and `If` marks it as unwanted behaviour.
@@ -83,12 +85,14 @@ Combine when both apply: `While <precondition>, when <trigger>, the <system> sha
 
 ## Coverage checklists
 
-Both the boundary checklist (corner cases) and the failure-category checklist (failure modes) live in the Appendix, under Coverage Checklists, and share one rule, stated once here instead of twice in the template.
+Put the boundary and failure-category checklists under Coverage Checklists in the Appendix. Use the canonical coverage taxonomy in `test-standards` for both.
 
-Instantiate one row per item in the corner-cases list (boundary checklist) or the failure-modes list (failure-category checklist) of the canonical coverage taxonomy from `test-standards` - e.g. empty/single/many/max-size/overflow, null/undefined/missing, boundary numbers for the boundary checklist; validation error (4xx), downstream timeout/5xx, partial failure for the failure-category checklist.
+Give each corner case one boundary checklist row. Examples include empty/single/many/max-size/overflow, null/undefined/missing and boundary numbers.
+
+Give each failure mode one failure-category checklist row. Examples include validation errors (4xx), downstream timeouts or 5xx responses, and partial failures.
 
 Mark each row either `covered (<recap of the covering AC>)` or `N/A - <one-word reason>`.
 
-An unevaluated or partially-instantiated checklist fails self-review.
+Self-review fails if either checklist has missing or unevaluated rows.
 
-Opt-out: replace either checklist with `**DECISION:** Skip <boundary|failure-category> checklist because <reason>` when the spec is trivially scoped (e.g., one-line config change) or N/A applies wholesale.
+For a trivial change such as a one-line config edit, or when a whole checklist is inapplicable, you may replace it with `**DECISION:** Skip <boundary|failure-category> checklist because <reason>`.

@@ -1,6 +1,8 @@
 # A/B eval reader prompt
 
-Read this only when dispatching a comprehension reader for one label of the [top-down A/B eval](top-down-ab-eval.md). Dispatch a fresh-context agent with Read, Grep and Glob only. Paste the prompt below verbatim, replacing `<copy>` with the label's neutral review copy, `~/ab-eval/review/<fixture>-p<k>/<label>`, and `<questions>` with the contents of `<pack>/questions.md`, which the packer writes with every expected answer removed.
+Read this only when dispatching a comprehension reader for one [top-down A/B eval](top-down-ab-eval.md) label. Give the fresh-context agent only Read, Grep and Glob.
+Paste the prompt verbatim. Replace `<copy>` with the label's neutral review copy at `~/ab-eval/review/<fixture>-p<k>/<label>`.
+Replace `<questions>` with the contents of `<pack>/questions.md`. The packer removes every expected answer from that file.
 
 ## Prompt
 

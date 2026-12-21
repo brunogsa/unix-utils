@@ -56,7 +56,7 @@ flowchart TD
 
 ### Filter eligible tasks
 
-The lowest task ID wins a file overlap. Carry the survivors to [Create and dispatch the wave](#create-and-dispatch-the-wave).
+If tasks share a file, keep the lowest task ID. Continue with the remaining candidates in [Create and dispatch the wave](#create-and-dispatch-the-wave).
 
 ```mermaid
 flowchart TD
@@ -130,7 +130,7 @@ flowchart TD
 
 ## Pseudo-code
 
-Function names represent orchestrator actions and serve as non-runnable examples.
+The pseudo-code illustrates what the orchestrator does. It does not run.
 
 ```python
 # 1 · Caller owns candidate selection and supplies the common base commit.

@@ -1,23 +1,24 @@
 <!--
-Authoring notes for this LLD - read, then delete this comment block before publishing.
+Read these LLD authoring notes, then delete this comment block before publishing.
 
 Purpose of an LLD:
-- The implementation blueprint for ONE component / integration (one LLD per component).
-- Detailed enough that another engineer could implement it without guessing.
-- Focused on the TO-BE; AS-IS only for the part you are changing.
+- Write one LLD per component or integration.
+- Give another engineer enough detail to implement it without guessing.
+- Focus on the TO-BE. Describe the AS-IS only for the part that changes.
 
-How an LLD complements its HLD(s) (do NOT repeat them - an LLD may reference one or more HLDs):
-- HLDs decide WHAT and WHY for the whole epic: scope, architecture ADRs, alternatives, consensus. Audience: stakeholders + all engineers.
-- LLD details HOW EXACTLY to build one component: code design, data model, contracts, mappings, error/concurrency, observability. Audience: the implementer + reviewer + tester.
-- Rule of thumb: if a detail would change WHICH approach we picked → it belongs in an HLD. If it changes the CODE but not the decision → it belongs here.
+How an LLD complements one or more HLDs
+- Link to the relevant HLDs without repeating them.
+- HLDs explain what stakeholders and engineers agreed to build for the epic and why. They cover scope, architecture ADRs and alternatives.
+- The LLD tells implementers, reviewers and testers how to build one component. Detail the code design, data model, contracts, mappings, error handling, concurrency and observability.
+- If a detail changes the choice of approach, put it in an HLD. If it changes only the code, put it here.
 
-- Do not rewrite the HLDs' architecture ADRs here. Link to them, and record only local, tactical Design Records (DRs).
+- Link to the HLDs' architecture ADRs. Include only local, tactical Design Records (DRs) here.
 
 Keep it simple:
 - Delete any section that does not apply (e.g. mockups for a backend-only change, AS-IS for greenfield).
 - A section is worth keeping only if it removes ambiguity for the implementer.
-- Keep the knowns-first section order (premises → decisions → risks → open questions → detailed design): sections may reference only earlier sections.
-- Only the appendix may be referenced from anywhere (rule in the design-docs skill).
+- Keep the knowns-first section order of premises, decisions, risks, open questions and detailed design. Refer only to earlier sections.
+- The design-docs skill allows references to the appendix from any section.
 -->
 
 # LLD - TODO (título - componente / integração)
@@ -34,17 +35,18 @@ TODO
 
 ### 1.2. Escopo deste LLD
 
-TODO - em um parágrafo, o que este componente faz e as restrições que precisa honrar (recapitule dos docs relacionados, sem reescrevê-los). O que será detalhado/definido aqui, e o que fica fora.
+TODO - Em um parágrafo, resuma o que o componente faz e quais restrições deve respeitar, sem repetir os documentos relacionados.
+Indique o que este LLD detalha ou define e o que fica fora do escopo.
 
 ## 2. Requisitos / Critérios de Aceite (testáveis)
 
 ### 2.1. Funcionais
 
-TODO - requisitos funcionais em alto nível. Critérios de aceite concretos e testáveis vivem no spec (recap + link).
+TODO - Descreva os requisitos funcionais em alto nível. Resuma os critérios de aceite concretos e testáveis e inclua um link para o spec.
 
 ### 2.2. Não-Funcionais (técnicos)
 
-TODO - metas/restrições a atingir (ex.: latência, throughput, disponibilidade). O design que as atende fica nas seções de erros, observabilidade e configuração, adiante.
+TODO - Liste metas e restrições de latência, throughput e disponibilidade, entre outras. Detalhe como atendê-las nas seções de erros, observabilidade e configuração, adiante.
 
 ## 3. AS-IS - apenas o que muda
 
@@ -68,7 +70,7 @@ TODO
 
 ### 4.2. Decisões de design (DRs)
 
-TODO - decisões táticas locais; ADRs de arquitetura ficam no HLD (referencie-os).
+TODO - Registre as decisões táticas locais e inclua links para os ADRs de arquitetura do HLD.
 
 #### D-01 - <resumo escaneável da decisão>
 
@@ -95,7 +97,7 @@ TODO
 
 ### 4.5. Design de código (componentes, classes, responsabilidades, interfaces)
 
-TODO - inclua um diagrama mermaid de componentes (quem chama quem, o que cada um faz); uma tabela sozinha não basta.
+TODO - Inclua um diagrama Mermaid de componentes que mostre quem chama quem e o que cada componente faz. Uma tabela sozinha não basta.
 
 ### 4.6. Modelo de dados (DER, tabelas, chaves, índices, TTL, migrações)
 
@@ -127,11 +129,14 @@ TODO
 
 ### 4.13. Estratégia de testes e UAT (alto nível, p/ alinhamento)
 
-TODO - abordagem de testes/UAT em alto nível. Títulos de teste concretos vivem no plan (recap + link); casos de borda/falha são cobertos via diagramas/prose nas seções de diagramas e de erros.
+TODO - Descreva a estratégia de testes e UAT em alto nível. Resuma os testes e inclua um link para os títulos no plan.
+Mostre os casos de borda e de falha em texto ou diagramas nas seções de diagramas e de erros.
 
 ### 4.14. Task breakdown (títulos), dependências e estratégia de launch
 
-TODO - breakdown em títulos p/ estimativas, paralelização e dependências entre times; estratégia de launch (FF, rollout incremental, decisão de migração/backfill). Tarefas commit-sized, caminhos de arquivo e passos concretos vivem no plan.
+TODO - Liste os títulos das tarefas para estimar o esforço, planejar o trabalho em paralelo e identificar dependências entre times.
+Descreva a estratégia de launch, incluindo FF, rollout incremental e a decisão sobre migração e backfill.
+Deixe as tarefas por commit, os caminhos de arquivos e os passos de execução no plan.
 
 ## 5. Apêndice
 

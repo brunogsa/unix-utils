@@ -9,61 +9,57 @@ For `example <section>`, return the requested section from the [finished spec ex
 
 Write `spec_<slug>.md` from context that already exists, self-review it, and offer `brainstorm-how`.
 
-This skill consumes context and never builds it.
+Use existing context. Do not interview the user to gather more. Ask about missing end-user proof before drafting, then settle the open questions in the written spec.
 
-It builds no context through an interview - it asks about missing end-user proof before drafting and settles remaining open questions in the written spec - writes no findings of its own, and appends nothing to any brief or to `notes.md`.
-
-Why: the skill that produced a finding owns persisting it, so a `to-spec` that had to append would be repairing an upstream skill's omission.
+Write no findings and append nothing to any brief or to `notes.md`. Each skill must save its own findings so `to-spec` never has to reconstruct them.
 
 Use [spec-standards](../spec-standards/SKILL.md) for the document template and writing rules. Use [check-spec-and-plan](../check-spec-and-plan/SKILL.md) to review the written document.
 
 ## Usage
 
-`/to-spec` - no arguments. It is model-invoked too, so a session that just finished `brainstorm-why` can reach it without the user typing the command.
+`/to-spec` takes no arguments. The model can also invoke it after `brainstorm-why` without waiting for the user to type the command.
 
 ## Skills to load
 
-- `proof-standards`: load it before asking the success question, so the answer names proof the end user can observe.
+- Load `proof-standards` before asking the success question so the answer names proof the end user can observe.
 
 ## Process
 
 ### 1. Ground from what already exists
 
-Read, and nothing else:
+Read only these three sources.
 
 - The live session context.
 - `<scratchpad>/notes.md`, in the harness scratchpad directory named in this session's own system prompt.
 - `<scratchpad>/brainstorm-why-brief.md`, which carries the verbatim original request, every finding with its `file:line` evidence, and every decision with the alternatives it discarded.
 
-Why these three only: they are where `brainstorm-why` persisted its findings, including any `sdd:sdd-grill` output, so nothing else needs re-deriving.
+`brainstorm-why` saves its findings here, including any `sdd:sdd-grill` output. There is no need to repeat that work.
 
 **No brief at that path means stop.** Tell the user `brainstorm-why` has not run, and offer it. Never reconstruct the brief from the conversation, since that is building context.
 
-**An absent or empty `sdd-grill` section is not a gap.** Dispatch anyway, never ask the user to supply it.
+**Dispatch even if the `sdd-grill` section is missing or empty.** `brainstorm-why` runs `sdd-grill` only on request. Never ask the user to supply its output.
 
-Why: `sdd-grill` is opt-in at `brainstorm-why`, so a scratchpad without its output is a normal run.
-
-If the brief and invocation omit what the end user observes to prove success, include that question in step 2’s pre-dispatch call.
+If neither the brief nor the invocation says how the end user can verify success, ask in step 2 before dispatch.
 
 A "tests pass" answer is valid only for a refactor. For any other delivery, re-ask once, then pass the question to `spec-writer` as an open question.
 
-Pass the answer to `spec-writer` to land as leaves in the Proofs trees of the criteria it covers, since the spec has no separate verification section.
+Ask `spec-writer` to add the answer as leaves in the Proofs trees of the relevant criteria. The spec has no separate verification section.
 
-Parked HOW items in the brief need no step here: `spec-writer` routes each to `### Deferred to brainstorm-how` as a `**HOW:**` entry.
+Leave deferred HOW items to `spec-writer`. It puts each one under `### Deferred to brainstorm-how` as a `**HOW:**` entry.
 
 ### 2. Settle the rigor toggle
 
-Use one ask-me call before dispatch for the unresolved rigor choice and any outstanding final-user verification question, recommended answers first:
+Before dispatch, use one ask-me call for the unresolved rigor choice and any remaining end-user verification question. Put recommended answers first.
 
-- **"Qualitative pass?"** - `qualitative_pass`, default yes.
+- **"Qualitative pass?"** sets `qualitative_pass`, which defaults to yes.
 
 Persist the answer to `<scratchpad>/sdd_<session_id>.json` as a boolean under exactly that field name, keeping any other field already in the file.
 
-Answer it fresh each run, and never write them into the spec or any committed file.
+Ask again on each run. Never write the answer into the spec or any committed file.
 
-A no on `qualitative_pass` drops the qualitative checklist and nothing else; the fail-closed judged checks run regardless.
+A no on `qualitative_pass` skips only the qualitative checklist. The fail-closed judged checks always run.
 
-Why ask here: the toggles gate the document, not the interview, so the interview skills never need to know about self-review mode.
+Ask here because the toggle controls document review. Interview skills need no information about the review mode.
 
 ### 3. Dispatch `spec-writer`
 
@@ -79,69 +75,76 @@ Dispatch `agent(subAgent=spec-writer, title=Write the spec)` in the background a
 
 **A failed dispatch ends the run.** When the dispatch errors, or returns and `spec_<slug>.md` does not exist on disk, report the failure with the agent's error and stop.
 
-Offer nothing, not `brainstorm-how` and not a retry, and never present the failed write as a finished spec.
+Offer no next step or retry, including `brainstorm-how`. Never present a failed write as a finished spec.
 
 Check the file on disk, never the agent's "done" message alone.
 
 ### 4. Interview the user on every open question
 
-Give the spec’s open entries to [interview-for-decisions](../interview-for-decisions/SKILL.md) in document-question mode. Exclude every entry under `### Deferred to brainstorm-how` because those design choices belong to the next interview.
+Give the spec's open entries to [interview-for-decisions](../interview-for-decisions/SKILL.md) in document-question mode. Exclude every entry under `### Deferred to brainstorm-how` because those design choices belong to the next interview.
 
 For an external dependency, recommend keeping the linked question open with the premise the spec proceeds on.
 
-Before this interview, make the first gate run of step 5, baseline copy included. Then send the returned decisions, rationale and cited sources to `spec-editor` in one call together with those gate misses.
+Before the interview, save the baseline copy and run the first checks in step 5. Send `spec-editor` the decisions, rationale, cited sources and gate failures in one call.
 
-Why one call: a separate editor run for the answers re-reads the whole spec for work the gate-fix call could carry.
+A separate call for the answers would make the editor read the whole spec twice.
 
 ### 5. Self-review the spec once, with fresh eyes
 
 Use the self-review operation of [check-spec-and-plan](../check-spec-and-plan/SKILL.md) for the gates below. Every round here follows the Review loops rules in [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md).
 
-Before the first gate run, copy the spec file to the session scratchpad. The spec is untracked in git, so `git diff` shows nothing, and the copy is the only baseline.
+Copy the spec to the session scratchpad before the first gate run. The copy is the only baseline because `git diff` omits the untracked spec.
 
-Run the deterministic gates with `/check-spec-and-plan validate --spec-only <spec>`. The first run happens before the step-4 interview, and its misses ride in the interview's `spec-editor` call. Re-run the same gates after every `spec-editor` call in this step.
+Run `/check-spec-and-plan validate --spec-only <spec>` before the step-4 interview. Include any failures in the interview's `spec-editor` call. Repeat the checks after every `spec-editor` call in this step.
 
-Every `spec-editor` call carries all the work of its round in one dispatch: the accepted findings plus every current gate miss, never one call per finding or per miss.
+Send all accepted findings and current gate failures to `spec-editor` in one call per round.
 
-Run at most 2 gate-fix calls, counting the interview call as the first. When gates still miss after the second, report the remaining misses to the user and stop the step. A section-limit or criterion-cap miss is the exception and gets the single reorganize pass below.
+Allow at most 2 gate-fix calls, counting the interview call as the first. If any failures remain after the second, report them and stop the step.
+Section limits and the criterion cap qualify for the single reorganization pass below.
 
-A runner exit of 1 is a finding to fix. For exit 2 or a `FAIL exit=2` line, inspect the diagnostic. Route a malformed spec, including an unclosed fence, to the appropriate editor and revalidate. Report usage, missing dependencies or unavailable templates as gate failures and keep the spec ungated.
+Treat exit 1 as a finding to fix. For exit 2 or a `FAIL exit=2` line, inspect the diagnostic.
+Send a malformed spec, including one with an unclosed fence, to the appropriate editor and revalidate.
+Report usage errors, missing dependencies or unavailable templates as gate failures and keep the spec ungated.
 
 **A spec over its section limits, or holding more than 64 user criteria, gets one reorganize pass.** Dispatch `spec-editor` exactly once to reorganize it within the limits the template carries.
 
-Tell it to rank each list most useful first before cutting it to its cap, so the cut drops the least useful items, never the last written.
+Tell the editor to rank each list by usefulness before trimming it. Keep the most useful items regardless of when the author wrote them.
 
-When the re-run gates still fail on a limit or the criterion cap, stop the step. Propose independently shippable specs and explain their dependencies. Recommend shipping the highest-value scope first while respecting those dependencies, and ask the user before splitting.
+If the rerun still fails a section limit or the criterion cap, stop the step. Propose independently shippable specs and explain their dependencies.
+Recommend shipping the highest-value scope first while respecting those dependencies. Ask the user before splitting.
 
-Why one pass, then ask: a second reorganize only trims content the user agreed on, and only the user can decide that the work should become two specs.
+A second pass would cut content the user approved. Only the user can decide whether to split the work.
 
 Then dispatch `agent(subAgent=spec-reviewer, effort=high, title=Fresh-eyes review of spec)` in the background, pointed at the spec file alone, with four jobs:
 
-- **Always - "How would this break?"**: challenge omissions and unjustified `None` against the boundary and failure-category checklists.
+- Always ask **"How would this break?"** Use the boundary and failure-category checklists to challenge omissions and unjustified `None` entries.
 
   Check Happy Path, Failure Scenarios and Corner Cases in template order. Require coverage or an explicit N/A reason for every listed failure and edge case.
 
-- **Always - SMART Goals**: every Goal worded specific, measurable, achievable, relevant and time-bound, which the limits gate leaves unchecked.
+- Always check that every Goal meets the SMART standard. It must be specific, measurable, achievable, relevant and time-bound. The limits gate skips this check.
 
-- **Always - EARS titles**: every `#### UTAC-n:` title an EARS sentence per [EARS titles](../spec-standards/SKILL.md): fitting pattern, concrete system, whole-body summary.
+- Always check [EARS titles](../spec-standards/SKILL.md). Each `#### UTAC-n:` title must use a fitting EARS pattern, name a concrete system and summarize the entire body.
 
-- **Only when `qualitative_pass` is true**, read back from `<scratchpad>/sdd_<session_id>.json`: placeholders, contradictions, ambiguity, completeness, human-reviewable. Exclude PR-size, plan-contradiction and Scope.
+- Read `qualitative_pass` from `<scratchpad>/sdd_<session_id>.json`. Only when true, check for placeholders, contradictions, ambiguity, completeness and ease of human review. Exclude PR-size, plan-contradiction and Scope.
 
 Decide each finding yourself and dispatch `spec-editor` once with every finding you accept plus the current gate misses.
 
-After the last `spec-editor` batch and its gate re-run, run `diff -u <copy> <spec>` and dispatch `agent(subAgent=spec-reviewer, effort=high, title=Fresh-eyes review of spec edits)` in the background, pointed at that diff and the spec path. It judges only the changed lines, plus enough context to read them.
+After that batch and its gate re-run, run `diff -u <copy> <spec>`.
+Dispatch `agent(subAgent=spec-reviewer, effort=high, title=Fresh-eyes review of spec edits)` in the background with the diff and spec path.
+The reviewer judges only the changed lines, with enough context to understand them.
 
-Decide each of that review's findings yourself, the same way, and dispatch one last `spec-editor` call with every one you accept plus the current gate misses. Report any gate miss left after it to the user. No review follows that batch, so there is no loop.
+Decide each finding yourself. Send every accepted finding and current gate failure to `spec-editor` in one final call. Report any remaining gate failures to the user.
 
-Why apply them now: a confirmed defect left for a later step reaches the human unfixed, and asking the user what to do with the findings hands back a judgment this session already holds.
+Apply confirmed fixes now so the user need not judge those findings again or review a spec with known defects.
 
-Report every finding to the user in one block, applied or skipped with the reason, naming any check skipped by toggle. Include the post-apply review's findings in that same block, each applied or skipped with the reason, and say that no review read the last batch's edits.
+Report all findings from both reviews in one block. For each, say whether you applied or skipped it and why.
+Name any checks the toggle disabled and disclose that no reviewer read the final batch of edits.
 
-The full review runs once per spec, never twice over the same text. The post-apply review reads only the editor's diff and runs once. The batch that applies its findings gets the gates, never another review.
+Run the full review once per spec and the post-apply review once on the editor's diff. Run the gates after the final batch without another review.
 
-Why fresh eyes: this session never wrote the spec, but it holds the interview and would read the spec as complete from memory.
+The interview can make this session fill in missing details from memory. A fresh reviewer sees only what the spec explains.
 
-Why the post-apply review: a `spec-editor` applying findings can break a gate or add a defect, and nothing downstream reads the spec again before the human does.
+The post-apply review checks for defects or gate failures the editor introduced before the user reads the spec.
 
 ### 6. Offer `brainstorm-how`
 
@@ -149,4 +152,4 @@ Give the user the spec's path and offer `brainstorm-how`. Do not run it in this 
 
 ## Flowchart (human-facing)
 
-[`assets/flowchart.md`](assets/flowchart.md) diagrams this skill's flow for the human. Don't load it - non-authoritative, the steps above win; regenerate it whenever the flow changes.
+Skip the [flowchart](assets/flowchart.md) during a run. It helps human readers follow the steps above, which take precedence. Regenerate it whenever the flow changes.

@@ -1,24 +1,24 @@
 # Direct-coder lane - §4.0's non-TDD dispatch
 
-Loaded whenever §4.0's extractor call returns empty stdout for a task: no test to write, so `direct-coder` replaces `tdd-green-coder` as this task's subagent.
+When §4.0's extractor returns empty stdout, switch from `tdd-green-coder` to `direct-coder` because the task has no test to write.
 
 ## Context contract
 
-**Push** - embed a `Change`/`Files`/`Verification`/`Optional` block verbatim, using `direct-coder.md`'s Inputs field names; the subagent pulls nothing from CWD.
+Embed the `Change`/`Files`/`Verification`/`Optional` block verbatim using the Inputs field names in `direct-coder.md`. The subagent reads no inputs from CWD.
 
-- **Change**: the task's heading, description, and acceptance criteria, in the plan's own words - enough detail to apply with no test to write against.
+- **Change**. Copy the task's heading, description and acceptance criteria verbatim. Include enough detail to apply the change without a test.
 - **Files**: the task's **Files (logical order)** list, same starting-set rule as §4.1.
-- **Verification**: same rule as §4.1 - task-scoped commands only, when the plan names any; omit when it names none.
+- **Verification**. Include only task-scoped commands per §4.1. Omit this field if the plan names none.
 - Read Files, Verification, and acceptance criteria from the task's `### N.` entry under the appendix `## Task Breakdown`, same as §4.1.
 - **Optional**: the same `references:` / `base:` / `<run-label>` fields as §4.1.
-- State in the dispatch prompt when a code task's planned tests are N/A and no test runner exists for its files, so `direct-coder` can apply its no-runner exception instead of bouncing.
-  - The batch-end package lists the stand-in verification it reports under Deviations.
+- If planned tests are N/A for a code task and its files lack a test runner, say so in the prompt so `direct-coder` can apply its no-runner exception.
+  - The batch-end package lists the alternative verification the coder reports under Deviations.
 
-Everything else is baked into `direct-coder.md`. Don't re-push any of it.
+Leave all other instructions in `direct-coder.md`. Never repeat them in the prompt.
 
 ## Report back
 
-`~/.claude/agents/direct-coder.md` authors the report's full shape - `Status`, `Commits`, `Changes`, `Verification`, `Needs-TDD`, `Deviations`, `Scouts`, `Blocked on`.
+`~/.claude/agents/direct-coder.md` defines the report fields `Status`, `Commits`, `Changes`, `Verification`, `Needs-TDD`, `Deviations`, `Scouts` and `Blocked on`.
 
-A report carrying **Needs-TDD** re-dispatches that named part through §4.1's tdd-green-coder lane, same task, same `<run-label>`. `direct-coder.md`'s Boundaries carve non-code artifacts out of the bounce entirely, so a
-`Needs-TDD` here always names a genuine, code-only falsifiable input the extractor's empty stdout missed - not a doc, spec, or plan edit.
+When the report includes **Needs-TDD**, re-dispatch the named part through §4.1's tdd-green-coder lane. Keep the same task and `<run-label>`.
+The Boundaries in `direct-coder.md` exclude non-code edits, including docs, specs and plans. `Needs-TDD` identifies a falsifiable code input that the extractor missed.

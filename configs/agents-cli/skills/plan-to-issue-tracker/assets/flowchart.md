@@ -5,37 +5,37 @@ lines-budget: off
 
 # Export a plan to an issue tracker
 
-Project an approved plan into Linear, Jira or GitHub issues and record their links in the plan. The [owning skill](../SKILL.md) defines the procedure and wins on conflict.
+Export an approved plan to Linear, Jira or GitHub issues and record their links in the plan. Follow the [owning skill](../SKILL.md) if the two disagree.
 
-Every tracker call runs through the [issue-tracker](../../issue-tracker/SKILL.md) skill. Numbered comments link the pseudo-code steps to their diagram nodes, so a node id with no matching comment is drift.
+Every tracker call runs through the [issue-tracker](../../issue-tracker/SKILL.md) skill. Each diagram node needs a matching numbered comment in the pseudo-code.
 
 ## Glossary
 
-- **`--auto`** - Unattended mode. The invocation counts as export approval, a missing tracker or container is an error, and the recommended label wins.
+- **`--auto`** runs unattended. The invocation approves the export. A missing tracker or container stops the run. The skill chooses the recommended label.
 
-- **Blocked-by link** - A dependency pointing to an existing PR or Clarify issue. All three plan dependency checks must accept the graph before it is copied.
+- A **Blocked-by link** points to an existing PR or Clarify issue. Copy the graph only after all three plan dependency checks pass.
 
-- **Check access** - The gate before any tracker call: `linear=` from `get-enabled-modules.py` for Linear, issue-tracker's Check access for Jira and GitHub.
+- **Check access** runs before any tracker call. Use `linear=` from `get-enabled-modules.py` for Linear and issue-tracker's Check access for Jira and GitHub.
 
-- **`[Clarify]`** - A task outside the PR Breakdown that gets a separate issue and can block PRs.
+- A **`[Clarify]`** task sits outside the PR Breakdown. Its separate issue can block PRs.
 
-- **Container** - Where the issues land: a Linear initiative or project, a Jira project or epic, a GitHub repo or Projects v2 project.
+- A **Container** holds issues in a Linear initiative or project, a Jira project or epic, or a GitHub repo or Projects v2 project.
 
 - **Handback** gives the user the issue or container URL when the skill cannot safely change an existing record.
 
-- **In-flight issue** - In Progress, In Review, Done, or an unknown status. Hand it back to the user without changing it.
+- An **In-flight issue** has status In Progress, In Review, Done, or an unknown status. Return it to the user unchanged.
 
-- **`Issues:` line** - The plan's `Issues: <tracker> \`<container URL>\`` line. A legacy `Linear:` line reads as tracker `linear` until 2027-03-19.
+- The **`Issues:` line** identifies the tracker and container with `Issues: <tracker> \`<container URL>\``. A legacy `Linear:` line means tracker `linear` until 2027-03-19.
 
-- **PR** - Pull request. Each PR heading in the plan's PR Breakdown maps to one issue.
+- **PR** means pull request. Each PR heading in the plan's PR Breakdown maps to one issue.
 
-- **PT-BR** - Brazilian Portuguese. Use it for exported issue text, comments, and the container description.
+- **PT-BR** means Brazilian Portuguese. Use it for exported issue text, comments, and the container description.
 
-- **Recorded issue URL** identifies a previous export: the `**Issue**:` field, or a legacy `**Linear**:` field. Without one, the skill looks for a title match.
+- The **Recorded issue URL** in `**Issue**:` or the legacy `**Linear**:` field identifies a previous export. Without a URL, the skill looks for a title match.
 
-- **Taxonomy** - The tracker's live teams, containers, labels, and milestones. Application and Issue Type each take one value where those label groups exist.
+- **Taxonomy** covers the tracker's live teams, containers, labels, and milestones. Application and Issue Type each take one value where those label groups exist.
 
-- **`unsupported`** - What issue-tracker returns for a concept the tracker lacks, such as teams on Jira and GitHub. The step is skipped and reported.
+- **`unsupported`** means the tracker lacks a concept, such as teams on Jira and GitHub. Skip the step and report it.
 
 ## Flowchart
 

@@ -79,7 +79,8 @@ flowchart TD
 
 ### Interview on the solution and agree on proof
 
-Use the interview-for-decisions for architecture, alternatives, risks, and failure modes. Bring each deferred HOW question from the spec into the agenda. The engine records notes in the session scratchpad and controls when the interview closes.
+Use `interview-for-decisions` for architecture, alternatives, risks and failure modes. Include each deferred HOW question from the spec.
+The skill records notes in the session scratchpad and decides when to close the interview.
 
 ```mermaid
 flowchart TD
@@ -105,7 +106,7 @@ flowchart TD
 
 ## Pseudo-code
 
-These function names describe workflow actions. This pseudo-code is illustrative.
+The function names describe workflow actions. The pseudo-code does not run.
 
 ```python
 

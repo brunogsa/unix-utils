@@ -1,41 +1,37 @@
 # Schema as JSONC - Formatting Rules
 
-When a doc shows a request/response/event payload, render it as one annotated JSONC object, not a field table; copy `references/example-good-schema.jsonc`.
+Show each request, response or event payload as one annotated JSONC object. Copy `references/example-good-schema.jsonc`. Skip field tables.
 
-"Schema as jsonc" means that file's style: real values, each field tagged `type | required|optional | constraints [| description]`, optional fields shown, nested objects in full, quirks inline.
+For "Schema as jsonc", use real values and tag each field with `type | required|optional | constraints [| description]`.
+Include optional fields, show nested objects in full and explain exceptions inline.
 
-Keep every line ≤80 chars: short annotations stay inline.
+Limit each line to 80 characters. Keep short annotations inline.
 
 - The comment formatter reads `.jsonc` files and applies the 64-character source-comment cap. Schemas rendered in Markdown follow the 80-character guidance.
 
-- When a full annotation would push the field line past 80, move the comment above the field (wrapped, multi-line), preceded by a blank line so it hugs its field.
+- If the annotation would take the line past 80 characters, wrap it above the field. Put a blank line before the comment so readers can see which field it describes.
 
-- The only allowed shorthand for a nested object is "same shape as X", for a sub-object whose schema is shown elsewhere; never drop a field to shorten.
-  - Wrap a long `/* ... */` placeholder inside its braces; it is a value, not a trailing annotation, so it is not moved above.
+- Use "same shape as X" only for a nested object whose schema appears elsewhere. Allow no other shorthand. Never omit a field to save space.
+  - Wrap a long `/* ... */` placeholder inside its braces. It represents the value, so keep it inside the object.
 
-- List every enum value inline; when the enum is huge (~60), say so and give the rule instead.
+- List every enum value inline. For an enum with about 60 values, state its size and give the rule instead.
 
-- When the *value* is long (two origin paths in one de/para value), keep the leaf field in the value and move the container path up into the comment - never truncate.
+- For a long value, such as two origin paths in one de/para value, keep the leaf field and move the container path into the comment. Never truncate the value.
 
 - When an enum has several long or multi-word values, list one value per line (`// enum:` header, then `//   - value` per line).
   - This avoids wrapping inline `enum [a, b, c]` mid-value across lines.
 
-- Never leave an orphaned continuation fragment (a lone trailing word) when wrapping.
-  - Either fit the whole clause on one line.
-  - Or split at a real idea boundary (e.g. a semicolon joining two clauses) so every resulting line stands complete on its own.
+- Never wrap a lone trailing word onto a new line.
+  - Fit the clause on one line or split it where the idea changes, such as at a semicolon between clauses. Each line should make sense on its own.
 
-- Measure before wrapping (`wc -c` on the line).
-  - A line that looks long by eye often already fits within 80 chars.
-  - Needless splitting adds noise.
+- Measure the line with `wc -c` before wrapping it. A line that looks long may already fit within 80 characters.
 
-**The description segment is optional** - include it only when it adds real information beyond the name and type; otherwise omit it rather than forcing one.
+**The description is optional.** Include it only if it adds information beyond the name and type.
 
-- A phrase that just unpacks the identifier is not a description: `"modular"` → `// indica se é de modelo modular`, `"dataFimVigencia"` → `// data de término da vigência`.
-  - Both examples above restate the name and teach the reader nothing new.
+- Omit descriptions that restate the field name, such as `"modular"` → `// indica se é de modelo modular` and `"dataFimVigencia"` → `// data de término da vigência`.
 
-- A description earns its place when it decodes a magic value/enum, states a unit, or names a business rule/quirk: `"tipoEndereco": 1  // fixo 1 = Faturamento conforme doc`.
+- Explain a constant or enum, give a unit or state a business rule or exception, as in `"tipoEndereco": 1  // fixo 1 = Faturamento conforme doc`.
 
-- When a description does earn its place, keep it one short clause - never a paragraph.
-  - This is a content rule, distinct from the ≤80-char line cap above: a description can fit inside the cap and still be over-elaborate.
-  - "Every field needs a description" is license to cover more fields, never to write more per field.
-  - The fix for a useless description is to delete or tighten it, not expand it.
+- Limit each description to one short clause, even if a longer description fits within 80 characters.
+  - "Every field needs a description" changes how many fields to describe. The one-clause limit still applies.
+  - Delete or shorten an unhelpful description. Never expand it.

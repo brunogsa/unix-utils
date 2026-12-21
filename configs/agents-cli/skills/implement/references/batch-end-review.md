@@ -9,41 +9,42 @@ words-budget: 2048
 ---
 # Batch-end - push, PR, quality gate, repo-green & package
 
-SKILL.md's `§8.1 → §8.2 → §8.3 → §8.4` is the running order and the only place it's written down; this file expands each step without restating it.
+Follow the `§8.1 → §8.2 → §8.3 → §8.4` order defined only in SKILL.md. This file explains each step.
 
 ## Push & branch record (§8.1)
 
-**Entry: unconditional - batch end's first step, before either gate.**
+**Start every batch end here, before either gate.**
 
-Delivered work reaches the remote before anything that can stall gets a turn - two audited batches once stalled unpushed for ~40 hours.
+Push before later steps can stall. Two audited batches went about 40 hours without a push.
 
 1. **Push the branch on every batch end, regardless of `pr.wanted`.**
    - Use the [commit-standards](../../commit-standards/SKILL.md) with `-u`
      and the literal name printed by `git branch --show-current`.
-   - **`~/.claude/skills/implement/scripts/get-push-route.py` printing `by-hand` (main/master, which `hooks/check-git-commands.py` blocks) skips every §8 push, never halting.**
+   - **If `~/.claude/skills/implement/scripts/get-push-route.py` prints `by-hand`, skip every §8 push and continue.** `hooks/check-git-commands.py` blocks pushes to main/master.
      - The package prints `git rev-list --count @{u}..HEAD` (`<BATCH_BASE_SHA>..HEAD` when `@{u}` does not resolve) and `git push -u origin HEAD`.
 
    - A pushed branch with no PR is an ordinary outcome.
    - **On a stacked run**, [`stacked-by-task-batch-end.md`](stacked-by-task-batch-end.md) replaces this step.
-   - **Any push failure is a [`failure-and-halt.md`](failure-and-halt.md) §5.5 halt** - no remote, a rejected non-fast-forward, missing credentials.
+   - **Halt on any push failure** per [`failure-and-halt.md`](failure-and-halt.md) §5.5. This includes a missing remote, a rejected non-fast-forward or missing credentials.
      - Name the failure, keep the state file, print nothing further.
 
-1a. **Run `~/.claude/skills/implement/scripts/check-plan-id-leaks.py --base <BATCH_BASE_SHA>` until it exits 0** - right after the push and before either gate, committing and re-pushing a fix for each line it prints.
-   - The rule is owned by [`../SKILL.md`](../SKILL.md) §8.
+1a. **Run `~/.claude/skills/implement/scripts/check-plan-id-leaks.py --base <BATCH_BASE_SHA>` until it exits 0** immediately after pushing and before either gate. Commit and re-push a fix for each reported line.
+   - See [`../SKILL.md`](../SKILL.md) §8 for the rule.
 
-2. **Record the branch** - mechanics in [`batch-end-pr-branch-record.md`](batch-end-pr-branch-record.md).
-   - The `Branch:` clause and PR-level `[Done]` marker land on a PR-label run.
-   - **Any failure there is a §5.5 halt too**, per that file's own closing rule.
+2. **Record the branch** per [`batch-end-pr-branch-record.md`](batch-end-pr-branch-record.md).
+   - On PR-label runs, write the `Branch:` clause and PR-level `[Done]` marker.
+   - **Halt at §5.5 on any failure here.**
 
-No PR opens here: Finalize opens it after both gates, so its description carries the final evidence.
+Wait until Finalize to open the PR so its description includes evidence from both gates.
 
-`phase` stays `gates` throughout: `hooks/check-unfinished-implement-units.py` blocks on `gates`, so pushing early never ends the run.
+Keep `phase` at `gates`. The `hooks/check-unfinished-implement-units.py` hook blocks on `gates` so an early push cannot end the run.
 
 ## The quality-gate tail (§8.2)
 
-**Entry: only when `quality_gate.wanted: true` (§1.2).** Otherwise skip to the repo-green gate (§8.3); the package then says exactly: "hard metrics not run (quality gate skipped by request)". No retroactive re-run; invoke `/quality-gate` manually later.
+**Run only when `quality_gate.wanted: true` (§1.2).** Otherwise skip to §8.3 and include "hard metrics not run (quality gate skipped by request)" verbatim in the package.
+A later run requires a manual `/quality-gate` invocation.
 
-This runs before §8.3's repo-green gate so that gate gets the last word, measuring a tree that already carries the `compare-plan-and-tests` leg's written tests.
+Run this before §8.3 so the repo-green gate includes any tests `compare-plan-and-tests` writes.
 
 Always pass `--auto` to prevent setup prompts. Add `--report-only` when §1.2's auto-fix answer was no.
 
@@ -55,59 +56,60 @@ Invoke the skill in this session with the paths §1.1 resolved. Pass `--spec non
               --auto [--report-only]
 ```
 
-`--base-ref` stops it resolving `origin/HEAD` and reviewing a range this batch never touched.
+Pass `--base-ref` to prevent a review against `origin/HEAD` that includes unrelated changes.
 
-It runs here, not in a subagent, for two reasons:
+Run the skill in the main session for two reasons.
 
-- Its `compare-plan-and-tests` leg's write-permission prompt only renders in the main session.
-- Its review agents already use fresh context, and the metrics leg runs in main. Wrapping the call would spend a nesting level.
+- Only the main session displays the `compare-plan-and-tests` write-permission prompt.
+- Review agents already use fresh context and metrics run in the main session. An extra dispatch would add a nesting level.
 
-`--tasks` scopes only the planned-test leg to **this** unit's task-ids - on a PR-label run, keeping PR-2's tail from reporting PR-3's unwritten tests as misses.
+`--tasks` limits only the planned-test check to this unit's task IDs. This keeps PR-2's review from flagging tests due in PR-3.
 
-Quality-gate owns the verdict files, triage, the `/address-verdicts` handoff, and the closing report.
+Quality-gate handles verdict files, triage, the `/address-verdicts` handoff and the closing report.
 
-What this skill does with the result:
+Process the result as follows.
 
 - Record each verdict file **path** into `.quality_gate.reports`, never its content.
-- Carry its closing report into the package (§8.4), showing which findings landed, skipped, and why.
+- Include the closing report in §8.4's package. Identify applied and skipped findings and explain why.
 - Save its `Publication gate` result to `.quality_gate.publication_gate` before advancing.
 
-  On `held` or a missing result, use §5.5 after recording the reports. Link the failed verification or missing proof and verdict. Name any local commit SHAs and leave those commits in place. A repo-green result cannot clear this hold.
-- Never file a finding it left unapplied as a `[Scout]` - it stays in its verdict file, which the package names by path.
-  - The human reviews the verdict files directly, so a `[Scout]` per finding only copies them into the tasklist, and one 11-PR series once filed 85 such copies.
+  For `held` or a missing result, record the reports and halt at §5.5. Link the failed verification or missing proof and the verdict.
+  List local commit SHAs and leave the commits in place. Repo-green cannot clear this hold.
+- Never create a `[Scout]` for an unapplied finding. The package links its verdict file.
+  - The human reviews the file directly. Creating a `[Scout]` per finding once produced 85 duplicate tasklist entries in an 11-PR series.
 
-With the tail behind it and its publication gate clear, set `phase: "tails"`. The Stop hook blocks on `tails` so the run reaches Finalize.
+After the tail completes and the publication gate clears, set `phase: "tails"`. The Stop hook blocks on `tails` until Finalize.
 
-The `Batch-end` reminder §2.2 seeded (only when `quality_gate.wanted`) tracks this step - flip that one entry. `/quality-gate` seeds its own per-finding entries underneath; don't duplicate them.
+Update only the `Batch-end` reminder §2.2 created when `quality_gate.wanted` was true. `/quality-gate` creates its own per-finding entries. Never duplicate them.
 
 ## Repo-green GATE, run by the repo-green-runner agent (§8.3)
 
-**Entry: only when `repo_green_gate.wanted: true` (§1.2).** Otherwise skip to Finalize (§8.4) and give the reason in the package, whether the local full-suite policy ruled out the run or the developer opted out.
+**Run only when `repo_green_gate.wanted: true` (§1.2).** Otherwise skip to Finalize (§8.4). Record whether local full-suite policy or the developer's choice prevented the run.
 
-Dispatch ONE fresh-context `agent(subAgent=repo-green-runner, title=Repo-green gate)`, handing it `mode: gate`, the repo's full lint + full test commands repo-wide, and the state file's `baseline.failures` + `baseline.log_path` + `baseline.inventory`.
+Dispatch one fresh-context `agent(subAgent=repo-green-runner, title=Repo-green gate)` with `mode: gate` and the repo's full lint and test commands.
+Include `baseline.failures`, `baseline.log_path` and `baseline.inventory` from the state file.
 
-Same contract as §4 - background, its 30-minute `Monitor` cap, its `TaskStop`-on-expiry timeout path - with model omitted so the agent file's own pin applies.
+Follow §4. Dispatch in the background with a 30-minute `Monitor` timeout. Call `TaskStop` on expiry. Omit the model to use the agent file's pin.
 
-That dispatch increments `gate_dispatches`, never `attempts[]` - those entries are task-keyed, and a repo-green failure has no task id.
+Increment `gate_dispatches` only. Each `attempts[]` entry requires a task ID, which repo-green failures lack.
 
-`~/.claude/agents/repo-green-runner.md` owns the gate's internals - classifying red, the per-failure fix loop and its 3-cycle budget, and the rule that pre-existing red is reported and never fixed.
+`~/.claude/agents/repo-green-runner.md` defines failure classification and the three-cycle fix budget per failure. The runner reports pre-existing failures without fixing them.
 
-Never hand-fix a failure the runner handed back.
+Never fix a failure the runner returns.
 
-**A gate run needs §1.6's baseline.** §1.2's single repo-green gate choice makes a gate-without-baseline unreachable by construction - yes runs both, no runs neither.
+**The gate requires §1.6's baseline.** §1.2 enables or disables both together. Check for missing baseline data even when enabled.
+A halted or timed-out baseline dispatch can leave both keys empty.
 
-This still guards a baseline dispatch that halted or timed out, leaving both keys empty despite a yes gate choice.
+**Follow the runner's verdict.**
 
-**What this section does with the verdict it gets back:**
+- `GREEN` proceeds to Finalize (§8.4).
+- `GREEN-WITH-EXCEPTIONS` proceeds to §8.4. Include both Scout and Unclassifiable lists so the package identifies every unfixed or unclassified failure.
 
-- `GREEN` - proceed to Finalize (§8.4).
-- `GREEN-WITH-EXCEPTIONS` - proceed to §8.4, carrying the runner's Scout list AND its Unclassifiable list into the package, so nothing it declined to fix, or couldn't classify, disappears.
+- `HALT` stops the run per [`failure-and-halt.md`](failure-and-halt.md) §5.5. Name every remaining failure. Only the human can clear this halt.
 
-- `HALT` - [`failure-and-halt.md`](failure-and-halt.md)'s §5.5, halt, with the runner's surviving red set named. The human clears it, not this run.
+Then call `implement-loop-state.py --budget <state-file>`. Halt at §5.5 on `exhausted: true` unless the verdict is `GREEN` or `GREEN-WITH-EXCEPTIONS`.
 
-Then call `implement-loop-state.py --budget <state-file>`: `exhausted: true` on any verdict but `GREEN`/`GREEN-WITH-EXCEPTIONS` is a §5.5 halt too.
-
-That budget is the outer bound over the whole run; the runner's own 3-cycle-per-signature budget is an inner one and never replaces it.
+This budget covers the entire run. The runner must also meet its three-cycle limit per signature.
 
 ## The review package (§8.4)
 
@@ -128,17 +130,17 @@ The human reviews this package once every task is `[Done]`. Unfinished units hal
 
   - Include the outcome, the commit SHA if any, and the reason or proof needed to retry if skipped, invalid or unresolved.
 
-- **Missing planned tests** - the `compare-plan-and-tests` leg's misses, called out on their own line, not buried in the finding list; the gap this batch exists to close, attempted every run.
+- **Missing planned tests**. On each run, list tests `compare-plan-and-tests` found missing on a separate line outside the finding list.
 
-- **Every recorded `[Scout]` note**, pre-existing issues surfaced along the way (§4.3, §8.3) - report off-goal findings as open and in-goal findings with the gate’s recorded disposition.
-  - Off-goal ones stay in the tasklist for the human; the gate's scout leg turns an in-goal one into a `[scout]` finding.
-  - Find it in the merged verdict by its `**Scout task**: #<id>` line; the gate may apply it and delete the task.
+- **Every recorded `[Scout]` note** for pre-existing issues (§4.3, §8.3). Mark off-goal findings open. For in-goal findings, include the gate's recorded decision.
+  - Leave off-goal items in the tasklist for the human. The gate converts each in-goal item to a `[scout]` finding.
+  - Locate the finding by `**Scout task**: #<id>` in the merged verdict. The gate may apply it and delete the task.
 
 - **The literal diff range** - print `git diff BATCH_BASE_SHA..HEAD` with the SHA substituted.
 - **"Unexpected extras"** - §8.3's runner's Fixed list: each commit it produced to reach green, with the failure that commit closed.
 - **Repo-green result** - carries §8.3's verdict, its log path, and final pass/fail counts into the package.
   - Its Scout list of failures left unfixed because the batch didn't cause them.
-  - Its Unclassifiable list of failures whose suite inventory changed since baseline, reported on its own line, distinct from Scout, so a false green never hides inside a pre-existing-red count.
+  - List Unclassifiable failures separately when the suite inventory changed since baseline. Counting these as pre-existing could conceal a regression.
 
   - When §8.3 was skipped, state plainly that no repo-green pass ran this batch.
 
@@ -153,7 +155,7 @@ Compose the package's **Degraded** section from [`batch-end-degraded.md`](batch-
 
 ## The review notification - the package's closing block
 
-Printed last, after every other package section - the pointer to the work, not a second summary of it: no findings, no counts beyond the commit count.
+Print this last to direct the reader to the work. Omit findings and all counts except the commit count.
 
 Print, in this order:
 
@@ -168,7 +170,7 @@ PR-2 - branch `feat/parser/pr2` - 4 commits to review - https://github.com/<owne
 ```
 
 - The label is this unit's `<this-PR-label>`, or `this batch` on a plain `<task-ids>` run that has none.
-- The count comes from `git rev-list --count <BATCH_BASE_SHA>..HEAD` - run it, never estimate it from the per-task outcomes.
+- Run `git rev-list --count <BATCH_BASE_SHA>..HEAD` for the count. Never estimate it from task outcomes.
 - The URL appears only when Finalize's opt-in PR step opened a PR.
   - A run with no PR ends the line at the commit count.
 
@@ -186,7 +188,7 @@ When quality-gate ran, require `.quality_gate.publication_gate` to be `clear` be
 
 4. **Open the PR - only when `pr.wanted: true`.** Follow [`batch-end-pr.md`](batch-end-pr.md), which lists gate commits under **"Unexpected extras"**.
    - **Any failure there is a §5.5 halt**, per that file's own closing rule.
-   - `pr.wanted: false` is not a failure - the package reports no PR.
+   - For `pr.wanted: false`, report no PR in the package and continue.
 
 5. **Check the authored PR evidence when step 4 opened a PR.** Confirm the shared evidence section in the description reflects the final snapshot.
 
@@ -194,8 +196,8 @@ When quality-gate ran, require `.quality_gate.publication_gate` to be `clear` be
 
 7. **Finalize the phase.**
    - Set `phase: "presented"`, then dispose of the state file with `trash <state-file>`, never `rm`.
-   - It lives in `/tmp`, outside any git repo, the unrecoverable case `check-file-removal-recoverability.py` blocks `rm` on.
-   - With the last state file, `trash /tmp/implement_<session_id>.expected` if present; left armed, it blocks this Stop.
-   - The Stop hook releases on this phase; a presented batch is never resumed.
-   - **`presented` is written here and nowhere earlier.**
-   - Written before the gates, it would let a run stop with its gates unrun and its branch already pushed - the state §8.1's early push otherwise makes reachable.
+   - `check-file-removal-recoverability.py` blocks `rm` because Git cannot recover the file in `/tmp`.
+   - When removing the last state file, also run `trash /tmp/implement_<session_id>.expected` if present. Leaving that marker blocks Stop.
+   - The Stop hook releases at this phase. Never resume a presented batch.
+   - **Write `presented` only here.**
+   - An earlier write could let the run stop after §8.1's push without running the gates.

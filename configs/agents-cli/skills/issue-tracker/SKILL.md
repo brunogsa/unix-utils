@@ -5,11 +5,11 @@ description: Read, create, update, comment on or link issues in a named tracker 
 
 # Issue tracker
 
-One operation contract over three trackers. Each tracker has an adapter file with the exact calls.
+All three trackers use the same operations. Each adapter lists the calls for its tracker.
 
 ## Choose the tracker
 
-The caller always names the tracker: `linear`, `jira` or `github`. Never guess it from the key shape, because `ACME-3160` on Jira and `ABC-399` on Linear look the same.
+The caller must specify `linear`, `jira` or `github`. Never infer the tracker from the key. Jira's `ACME-3160` and Linear's `ABC-399` follow the same pattern.
 
 When the tracker is not named, ask the user. Under `--auto`, stop with an error naming the missing input (`tracker`).
 
@@ -32,15 +32,16 @@ When the tracker is not named, ask the user. Under `--auto`, stop with an error 
 | Update container description | tracker, container id, Markdown body | the re-read description | replaces the whole description |
 | Verify | tracker, issue or container id, expected values | match or the differing fields | none |
 
-A container groups issues: a Linear initiative or project, a Jira project or epic, a GitHub repo or Projects v2 project. A milestone is a Linear project milestone, a Jira fix version or a GitHub milestone.
+A container groups issues in a Linear initiative or project, a Jira project or epic, or a GitHub repo or Projects v2 project.
+A milestone is a Linear project milestone, a Jira fix version or a GitHub milestone.
 
 Where an adapter marks a concept unsupported for its tracker, the operation returns `unsupported` and writes nothing. The caller skips that step and reports it, never inventing a substitute.
 
-Verify means re-reading after every write, including a relation and a container description, and trusting the re-read, never the write response. A write response can echo stale values although the write landed.
+Verify every write by reading the result again, including relations and container descriptions. Trust that read because even a successful write can return stale values.
 
 ## Adapters
 
-Read only the adapter file for the named tracker, never the others.
+Read only the adapter for the named tracker.
 
 - Linear: [references/linear.md](references/linear.md)
 

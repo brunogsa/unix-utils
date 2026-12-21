@@ -1,30 +1,31 @@
 
 ### 4.1. Context contract - tdd-green-coder lane
 
-Push a `Context`/`Units`/`Verification`/`Optional` block verbatim, using `tdd-green-coder.md`'s Inputs field names; the subagent pulls nothing from CWD.
+Supply a `Context`/`Units`/`Verification`/`Optional` block verbatim using the Inputs field names from `tdd-green-coder.md`. The subagent reads no inputs from CWD.
 
-Build one block per layer, scoped to that layer's units, from the plan's per-task layer grouping (innermost layer first; a task with no grouping is one layer). Push that block to each of the chain's three steps - `tdd-test-writer`, `tdd-red-verifier`, then `tdd-green-coder` - with the same `<run-label>` suffixed `-layer<i>`.
+Build one block per layer using only that layer's units. Follow the plan's task grouping, innermost layer first. Treat an ungrouped task as one layer.
+Send the same block and `<run-label>` suffixed `-layer<i>` to `tdd-test-writer`, `tdd-red-verifier`, then `tdd-green-coder`.
 
 Read Units, Verification, and Files from the task's `### N.` entry under the appendix `## Task Breakdown`, and its planned-test titles from the criterion entries' Automated tests leaves tagged `// T<N>`.
 
 - **Context**: the task's heading and brief description, plan's own words.
 - **Units**: the task's acceptance criteria and planned-test titles, one unit per forcing case, in the plan slice's order.
-  - Cap one dispatch at **3 units**; a bigger task splits into ≤3-unit dispatches, each its own `<run-label>`. `tdd-green-coder.md` forbids self-splitting; enforce it here.
-  - Even a single-unit dispatch has auto-compacted before, so keep the pushed prompt small.
-  - Chunks of one task run **sequentially**, never in parallel - same branch, same git index. Cross-task parallelism stays with `run-tasks-in-worktrees` (§5.4).
-  - Give a later chunk's **Context** a one-line summary of earlier chunks' landing, plus `base:`, so it can `git log` the *why*.
-  - A test and the change it covers are **one unit, never two**. The test lands in the RED commit, the change in the GREEN commit.
+  - Limit each dispatch to **3 units**. Split larger tasks into chunks of at most 3 units with distinct `<run-label>` values. `tdd-green-coder.md` forbids the coder from splitting its own task.
+  - Keep prompts short. Even a single-unit dispatch has triggered automatic compaction.
+  - Run chunks of one task **sequentially** because they share a branch and Git index. Use `run-tasks-in-worktrees` (§5.4) for parallel tasks.
+  - In each later chunk's **Context**, summarize previous commits in one line and include `base:` so the coder can read the rationale with `git log`.
+  - Count a test and its change as **one unit**. Commit the test in RED and the change in GREEN.
 
 - **Verification**: the task's **task-scoped verification commands only**, when the plan names any.
-  - Strip any repo-wide/full-suite command (e.g. `test:agentic`, `yarn lint`) before pushing - a subagent verifies only its own change.
-  - A stripped requirement isn't dropped: §8.3's gate re-covers it when on; §8.4's package names it when off.
-  - When the plan names none, **omit the field**; `tdd-green-coder.md` derives one, and [`derived-verification.md`](derived-verification.md) says how to check it.
+  - Remove repo-wide and full-suite commands such as `test:agentic` and `yarn lint` before dispatch. A subagent verifies only its own change.
+  - The §8.3 gate checks removed requirements when enabled. Otherwise, list them in §8.4's package.
+  - If the plan names no task-scoped commands, **omit the field**. `tdd-green-coder.md` derives a command. Check it per [`derived-verification.md`](derived-verification.md).
 
 - **Optional**:
   - `files:` - the task's **Files (logical order)** list as the **starting set** - touch more when needed, per §4.3.
   - `references:` - `plan_<slug>.md`, plus `spec_<slug>.md` when one exists.
   - `base:` - `BATCH_BASE_SHA` and the base branch.
-  - `worktree:` - left unset: a single-worktree run sits inside that worktree via CWD (§1.4); a per-task worktree routes through `run-tasks-in-worktrees`'s four-input contract (§5.4).
+  - Leave `worktree:` unset. A single-worktree run uses CWD (§1.4). Per-task worktrees use the four inputs of `run-tasks-in-worktrees` (§5.4).
   - `<run-label>` - this task's number.
 
-Everything else is baked into `tdd-green-coder.md`. Don't re-push any of it.
+Leave all other instructions in `tdd-green-coder.md`. Never repeat them in the prompt.

@@ -11,7 +11,8 @@ Spec: the companion contract-merge example in [to-spec](../../to-spec/SKILL.md)
 
 Linear: `https://linear.example/acme/project/contract-merge`
 
-LLD (PT-BR, owns structure, contracts, error codes, flows and phases): `docs/designs/sales-agreements_2027-contract-merge_lld.md` in the implementation repository. This plan recaps it. The code design below (the base use case and the pure pipeline functions) refines the LLD's single merge function, and the LLD follows in its own update.
+LLD (PT-BR): `docs/designs/sales-agreements_2027-contract-merge_lld.md` in the implementation repository defines the structure, contracts, error codes, flows and phases summarized here.
+This plan splits the LLD's single merge function into a base use case and pure pipeline functions. A separate update will reflect that design in the LLD.
 
 ## Contents
 
@@ -34,11 +35,13 @@ LLD (PT-BR, owns structure, contracts, error codes, flows and phases): `docs/des
 
 ## Executive Summary
 
-The Integrator will return one merged SALES agreement per 2027 B2C school, by merging its Venda, Remessa and optional Bonificado contracts, for ALFA, BETA and GAMA. The delivery is 20 tasks in 17 pull requests.
+The Integrator will merge each 2027 B2C school's Venda, Remessa and optional Bonificado into one SALES agreement for ALFA, BETA and GAMA. Delivery takes 20 tasks across 17 PRs.
 
-Rename today's use cases to the v1 algorithm to preserve 2026 behavior. The v2 algorithm is one base use case, `BaseProtheusMergedAgreementUseCase`, with one child per brand over a pipeline of pure functions. A request opts in with `contractMerge2=true`, or a brand is enabled by a code constant shipped in its own deploy.
+Rename the existing use cases to the v1 algorithm to preserve 2026 behavior.
+The v2 algorithm uses `BaseProtheusMergedAgreementUseCase` with one child per brand and a shared pipeline of pure functions.
+Requests opt in with `contractMerge2=true`. A separate deployment for each brand enables v2 through a code constant.
 
-Any violation rejects the whole agreement through one `SalesAgreementRejectedError` (422, non-retryable). A shadow test proves each brand before its enablement deploy, in the order ALFA, BETA, GAMA.
+Any violation rejects the whole agreement through one non-retryable `SalesAgreementRejectedError` (422). Run a shadow test before enabling each brand, in the order ALFA, BETA, GAMA.
 
 Prod check after deploy: no
 
@@ -72,9 +75,8 @@ flowchart TD
   current --> hub["GAMA hub"]
 ```
 
-The original use cases and their callers are listed in [the v1 algorithm rename task](#2-done-rename-todays-use-cases-to-the-v1-algorithm-structure-only), with paths under `core/src/modules/sales-agreements/` and `core/src/modules/orders/`. The GAMA SKU use case does not extend the shared Protheus bases.
-
-The integrator-middleware validates requests against OpenAPI before the controller runs.
+The [v1 algorithm rename task](#2-done-rename-todays-use-cases-to-the-v1-algorithm-structure-only) lists the original use cases and callers under `core/src/modules/sales-agreements/` and `core/src/modules/orders/`.
+The GAMA SKU use case does not extend the shared Protheus bases. The integrator-middleware validates requests against OpenAPI before the controller runs.
 
 ---
 ## TO-BE
@@ -117,9 +119,10 @@ The base use case owns the pure pipeline, with one child per brand that fetches 
 
 ### Interfaces & Boundaries
 
-The controller accepts literal `contractMerge2=true`, and the gateway includes it in the cache key. Each brand is enabled by a code constant in its own deploy. Callers supply the brand and existing listing or SKU parameters.
+Callers supply the brand and existing listing or SKU parameters. The controller accepts literal `contractMerge2=true`. The gateway includes it in the cache key. Separate deployments enable each brand by code constant.
 
-The brand children map external contracts to `ContractInput`. Pure functions take domain types and booleans, while the base reads configuration and logs warnings. The snapshot table stores previously published SKUs, and the new `isSupplementary` field changes every SKU hash, causing one UPDATE wave on the first sync.
+Each brand's child class maps external contracts to `ContractInput`. Pure functions take domain types and booleans. The base reads configuration and logs warnings.
+The snapshot table stores previously published SKUs. Adding `isSupplementary` changes every SKU hash, so the first sync sends one UPDATE per SKU.
 
 ### General Flow
 
@@ -134,9 +137,10 @@ flowchart TD
   merge -->|"Agreement violation"| reject
 ```
 
-The v1 GET routes, events and orders reject the whole agreement through `SalesAgreementRejectedError` (422, non-retryable) with one callback classifier. On the v2 SKU routes, an agreement-level code answers 422 and a SKU-level code drops only its SKU.
+On v1 GETs, events and orders, `SalesAgreementRejectedError` (422, non-retryable) rejects the agreement with one callback classifier. V2 SKU routes return 422 for agreement-level codes and omit only affected SKUs for SKU-level codes.
 
-Technical failures while reading related contracts report the ERP error code with no retry on the listing. Sync consumers retry and then send the message to the DLQ with no callback. See the [pipeline implementation details](#pipeline-implementation-details) for signatures and per-step behavior.
+If a related contract read fails for technical reasons, the listing reports the ERP error code without retrying.
+Sync consumers retry and then send the message to the DLQ without a callback. See the [pipeline implementation details](#pipeline-implementation-details) for signatures and per-step behavior.
 
 ---
 ## Testable Acceptance Criteria
@@ -365,7 +369,7 @@ Technical failures while reading related contracts report the ERP error code wit
 - **And** the SKU with no value outputs `false`
 - **And** a 2026 or B2B contract, or a request served by v1, shows Protheus's value under either flag state
 - **And** v2's B2C 2027+ path with flag off is covered by the flag-off inference AC below
-- **And** an DELTA SKU is unchanged and carries no `isSupplementary`
+- **And** a DELTA SKU is unchanged and carries no `isSupplementary`
 
 </details>
 
@@ -403,10 +407,10 @@ Technical failures while reading related contracts report the ERP error code wit
 <details>
 <summary>Scenario in Gherkin</summary>
 
-- **Given** an GAMA agreement whose Hub SKU has sold units and bonified units
+- **Given** a GAMA agreement whose Hub SKU has sold units and bonified units
 - **When** `/skus` or `/skus/{sku}` is called
 - **Then** the SKU has `isBonification=false`, whatever `isSellable` the Hub sends
-- **And** an GAMA SKU with bonified units only has `isBonification=true`, whatever `isSellable` the Hub sends
+- **And** a GAMA SKU with bonified units only has `isBonification=true`, whatever `isSellable` the Hub sends
 
 </details>
 
@@ -597,7 +601,7 @@ Technical failures while reading related contracts report the ERP error code wit
 
 - **Given** a rejected agreement cached (prod TTL 900 s, stage 300 s) and the data then fixed in Protheus
 - **When** that GET is repeated before TTL expiry
-- **Then** the rejection persists; after TTL the merged agreement is returned
+- **Then** the rejection persists until the TTL expires. The next GET returns the merged agreement
 
 </details>
 
@@ -627,7 +631,7 @@ Technical failures while reading related contracts report the ERP error code wit
 
 - **Given** a B2B Remessa, and separately a B2C Bonificado
 - **When** each is queried by its legacy id with `contractMerge2=true` on `GET /v1/schools/:docNumber/sales-agreements/:id/skus` (and `/skus/:sku`)
-- **Then** the B2B contract returns 422 with a data-quality message, and B2C one is rejected for data quality; 2.0 consumers query by Venda's id
+- **Then** the B2B request returns 422 with a data-quality message and the B2C request fails for data quality. 2.0 consumers query by Venda's id
 
 </details>
 
@@ -663,7 +667,7 @@ Technical failures while reading related contracts report the ERP error code wit
 
 - **Given** a 2027 B2C school with a Remessa but no Venda, then one with a Venda but no Remessa
 - **When** listed with `contractMerge2=true&dataQualityErrors=true`
-- **Then** the no-Venda case has 1 entry per orphan contract; the no-Remessa case has 1 entry for Venda's id
+- **Then** the no-Venda case has 1 entry per orphan contract and the no-Remessa case has 1 entry for Venda's id
 
 </details>
 
@@ -694,7 +698,7 @@ Technical failures while reading related contracts report the ERP error code wit
 
 - **Given** 2 Vendas for one 2027 B2C CNPJ (for GAMA, two B2C SALES contracts)
 - **When** listed with `contractMerge2=true&dataQualityErrors=true`
-- **Then** `errors` has 1 entry per Venda with `AGREEMENT_B2C_DUPLICATE_CONTRACT_TYPE_SAME_YEAR`; nothing is merged
+- **Then** `errors` has 1 entry per Venda with `AGREEMENT_B2C_DUPLICATE_CONTRACT_TYPE_SAME_YEAR` and nothing is merged
 - **And** a school with 2 Remessas gets 1 entry under Venda's id with `AGREEMENT_B2C_DUPLICATE_CONTRACT_TYPE_SAME_YEAR`
 - **And** a school with 2 Bonificados gets 1 entry under Venda's id with `AGREEMENT_B2C_DUPLICATE_CONTRACT_TYPE_SAME_YEAR`
 
@@ -1033,7 +1037,7 @@ Technical failures while reading related contracts report the ERP error code wit
 - **When** listed with `contractMerge2=true&dataQualityErrors=true`
 - **Then** exactly 1 attempt is made and `errors` has an `ERP_TIMEOUT_ERROR` entry under Venda's id
 - **And** a 5xx gives an `ERP_SERVER_INTERNAL_ERROR` entry under Venda's id
-- **And** a failure  neither a timeout nor a 5xx (for example a 404 on Remessa's items read) gives `AGREEMENT_B2C_RELATED_CONTRACT_FETCH_FAILED`
+- **And** a failure other than a timeout or 5xx, such as a 404 when reading Remessa's items, gives `AGREEMENT_B2C_RELATED_CONTRACT_FETCH_FAILED`
 - **And** a 404 or empty Remessa read means Protheus has no Remessa. Reject Venda with `AGREEMENT_B2C_MISSING_SALES_OR_SHIPMENT` instead of returning a fetch error.
 
 - **And** when Venda's own items read fails with neither a timeout nor a 5xx, the entry is `AGREEMENT_CONTRACT_ITEMS_FETCH_FAILED`, and only that year's B2C entry (or that B2B Venda) carries it
@@ -1180,11 +1184,11 @@ Technical failures while reading related contracts report the ERP error code wit
 <details>
 <summary>Scenario in Gherkin</summary>
 
-- **Given** an Vela ALFA B2C order for a rejected 2027 agreement, after enablement
+- **Given** a Vela ALFA B2C order for a rejected 2027 agreement, after enablement
 - **When** the order flow runs
 - **Then** an error callback is published, the message is deleted and not in the DLQ
-- **And** the error row keeps the payload; other order errors keep today's routing
-- **And** if publishing the business-error callback fails, the flow logs and swallows it, and the message is still deleted
+- **And** the error row keeps the payload and other order errors retain their existing routing
+- **And** if publishing the business-error callback fails, the flow logs the failure without propagating it and still deletes the message
 
 </details>
 
@@ -1397,7 +1401,7 @@ Technical failures while reading related contracts report the ERP error code wit
 <details>
 <summary>Scenario in Gherkin</summary>
 
-- **Given** an BETA Cortesia contract with empty `modeloNegocio` (today silently dropped by the B2C filter)
+- **Given** a BETA Cortesia contract with empty `modeloNegocio` that the existing B2C filter silently drops
 - **And** a contract whose `tipoContrato` holds only spaces
 - **When** listed with `contractMerge2=true&dataQualityErrors=true`
 - **Then** `errors` has an entry for `AGREEMENT_BLANK_CONTRACT_CLASSIFICATION` naming the contract
@@ -1430,7 +1434,7 @@ Technical failures while reading related contracts report the ERP error code wit
 <details>
 <summary>Scenario in Gherkin</summary>
 
-- **Given** a student SKU in Remessa  in neither Venda nor Bonificado
+- **Given** a student SKU in Remessa that appears in neither Venda nor Bonificado
 - **When** fetching SKUs with `contractMerge2=true`
 - **Then** the SKU is not in output and the agreement passes
 
@@ -1505,7 +1509,7 @@ Technical failures while reading related contracts report the ERP error code wit
 - **Given** SKU with Venda 79, Remessa 79, Bonificado 10
 - **And** separately, the same SKU with Remessa 85
 - **When** fetched with `contractMerge2=true`
-- **Then** in both, sold is 79 and bonified is 10; Remessa quantity alters neither
+- **Then** both cases return 79 sold and 10 bonified regardless of the Remessa quantity
 
 </details>
 
@@ -1602,7 +1606,7 @@ Mode: merge
 
 [Pull request dependency overview and phase diagrams](contract-merge-dependency-diagrams.md#pull-request-dependencies)
 
-Every PR targets `main`; one stacks on its predecessor's branch only while that predecessor is in review.
+Every PR targets `main`. Stack a PR on its predecessor's branch only while that predecessor is in review.
 
 ### PR-2. [Done] OpenAPI contract
 
@@ -2539,9 +2543,9 @@ Each flow picks the v1 or v2 algorithm by the enablement constant Task 8 creates
 **Depends on**:
 - Task 8
 
-**Brief Description**: Read each school's agreements through the Integrator GET with concurrency and rate parameters. A CNPJ with no 2027 B2C agreement is skipped and reported; a timeout or 5xx is reported, the rest continue, and the exit code is non-zero.
+**Brief Description**: Fetch each school's agreements via Integrator GET with concurrency and rate parameters. Report and skip CNPJs without 2027 B2C agreements. Report timeouts or 5xx, continue and exit non-zero.
 
-This task adds the jest setup of `scripts/sales-agreement-contract-merge/`, copied from the batch script folder, which has the same layout.
+Copy the Jest setup to `scripts/sales-agreement-contract-merge/` from the batch script folder, which has the same layout.
 
 **Testable Acceptance criteria**:
 - Covers UTAC-37 through the 1 test tagged T16.
@@ -2561,7 +2565,7 @@ This task adds the jest setup of `scripts/sales-agreement-contract-merge/`, copi
 **Depends on**:
 - Task 16
 
-**Brief Description**: Build a schema-valid webhook body from the GET listing (five routing fields real, the rest filler) and post it to the brand's webhook. Dry-run by default, post only with the post flag, with throttling.
+**Brief Description**: Build a schema-valid body using five GET listing routing fields and placeholders elsewhere. Default to dry-run. Throttle requests to the brand's webhook and require the post flag.
 
 **Testable Acceptance criteria**:
 - Covers UTAC-35 through the 1 test tagged T17.
@@ -2581,15 +2585,18 @@ This task adds the jest setup of `scripts/sales-agreement-contract-merge/`, copi
 - Task 8
 - Task 16
 
-**Brief Description**: Read 2027 agreements of ALFA, BETA and GAMA with and without `contractMerge2=true` and write a gitignored JSON and Markdown report with outcomes, ADD, UPDATE and REMOVE counts, HTTP status and duration, plus the 504 regression rule.
+**Brief Description**: Read 2027 agreements for ALFA, BETA and GAMA with and without `contractMerge2=true`.
+Write a gitignored JSON and Markdown report with outcomes, ADD, UPDATE and REMOVE counts, HTTP status and duration. Apply the 504 regression rule.
 
-The report also lists every SKU whose student `bonusedQuantity` changes and, with `FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED` on, every supplementary SKU found in a Bonificado. With that feature flag off, it lists the inferred class of each bonified student SKU, for the business team to check.
+List every SKU whose student `bonusedQuantity` changes. With `FEAT_FLAG_SALES_AGREEMENT_SUPPLEMENTARY_VALIDATION_ENABLED` on, also list every supplementary SKU in a Bonificado.
+With the flag off, list each bonified student SKU's inferred class for the business team to check.
 
-It lists the spec's known findings: GAMA CNPJ 11222333000181 (contracts 000101 and 000102) as a duplicate-contract rejection, and the 80 ALFA production contracts that arrive with a blank `tipoContrato` and a null `modeloNegocio`, any 2027 one of which rejects its school-year B2C agreement.
+Include both known findings from the spec. Report GAMA CNPJ 11222333000181, contracts 000101 and 000102, as a duplicate-contract rejection.
+List the 80 ALFA production contracts with blank `tipoContrato` and null `modeloNegocio`. Each affected 2027 contract causes rejection of its school-year B2C agreement.
 
 **Testable Acceptance criteria**:
 - Covers UTAC-36 through the 7 tests tagged T19.
-- UTAC-36: report carries outcome, ADD, UPDATE, REMOVE, status and duration; a 504 only with the merge marks the report not clean.
+- UTAC-36: the report includes outcome, ADD, UPDATE, REMOVE, status and duration. A 504 only with the merge marks the report not clean.
   - A 504 on both calls is listed as a timeout that exists without the merge.
   - The report also lists the items the Backoffice and Meu Acme B2C validate, and each remaining rejection with its named business owner.
 
@@ -2610,7 +2617,7 @@ It lists the spec's known findings: GAMA CNPJ 11222333000181 (contracts 000101 a
 - Task 13
 - Task 19
 
-**Brief Description**: Flip the ALFA enablement constant after its gate passes (shadow report clean, BKO validated on stage, Meu Acme B2C consulted). The PR carries the deploy-day steps from the LLD.
+**Brief Description**: Enable ALFA through its constant after a clean shadow report, BKO validation on stage and consultation with Meu Acme B2C. Include the LLD's deploy-day steps in the PR.
 
 **Testable Acceptance criteria**:
 - Covers UTAC-2 through the 1 test tagged T20.
@@ -2630,7 +2637,7 @@ It lists the spec's known findings: GAMA CNPJ 11222333000181 (contracts 000101 a
 - Task 9
 - Task 20
 
-**Brief Description**: Flip the BETA enablement constant after its own gate passes.
+**Brief Description**: Enable BETA through its constant after its own gate passes.
 
 **Testable Acceptance criteria**:
 - Covers UTAC-2 through the 1 test tagged T21.
@@ -2650,7 +2657,7 @@ It lists the spec's known findings: GAMA CNPJ 11222333000181 (contracts 000101 a
 - Task 11
 - Task 21
 
-**Brief Description**: Flip the GAMA enablement constant after its gate passes, which also needs the hub to list the Remessa.
+**Brief Description**: Enable GAMA through its constant after its gate passes. The gate also requires the hub to list the Remessa.
 
 **Testable Acceptance criteria**:
 - Covers UTAC-2 through the 1 test tagged T22.
@@ -2670,9 +2677,10 @@ It lists the spec's known findings: GAMA CNPJ 11222333000181 (contracts 000101 a
 - Task 11
 - Task 22
 
-**Brief Description**: Output `isSupplementary` from the v1 algorithm mappers of ALFA, BETA and GAMA on every year, so 2026 and older too; Task 1 already declares it in the schema. Expect one UPDATE wave from the changed hashes and note it in the PR with a post-deploy log check.
+**Brief Description**: Return `isSupplementary` from the v1 algorithm mappers for ALFA, BETA and GAMA for every year, including 2026 and earlier.
+Task 1 already declares the field in the schema. Document the expected UPDATE wave from the changed hashes and the post-deploy log check in the PR.
 
-Tasks 23 and 25 each change every SKU hash in the product snapshot (new `isSupplementary` field, GAMA `isBonification`). Landing one before the last brand is enabled makes the UPDATE counts diverge from the shadow report, so both wait for Task 22.
+Tasks 23 and 25 change every snapshot SKU hash through `isSupplementary` and GAMA `isBonification`. Both wait for Task 22's final brand enablement to keep UPDATE counts consistent with the shadow report.
 
 **Testable Acceptance criteria**:
 - Covers UTAC-22 through the 1 test tagged T23.
@@ -2706,7 +2714,7 @@ It waits for Task 22 for the reason stated in Task 23.
 
 **Commits (sketch, minimum)**: `integrator` - `fix(sales-agreements): compute GAMA isBonification from all items`
 
-**Follow-up (out of this plan)**: feeding `SalesAgreementProductChangedV2` from the merged ALFA, BETA and GAMA sync consumers waits on Linear PROJ-1157, the v2 product sync, which is not built yet. It gets its own Linear ticket and blocks nothing in this plan.
+**Follow-up (out of this plan)**: Track merged ALFA, BETA and GAMA sync consumers publishing `SalesAgreementProductChangedV2` separately in Linear. This awaits PROJ-1157, unfinished v2 product sync, and blocks nothing here.
 
 ## Files to Create or Modify
 
@@ -2852,8 +2860,7 @@ It waits for Task 22 for the reason stated in Task 23.
 <summary>Security checklist</summary>
 
 - [x] untrusted input enters (user input, webhooks, files, LLM output): the `contractMerge2` value and the fake webhook bodies.
-  - Mitigated by comparing the raw value to the literal `true` and declaring it in OpenAPI so the middleware validates it.
-  - Webhook bodies are built to pass the same OpenAPI check.
+  - Compare the raw value to literal `true` and declare it in OpenAPI for middleware validation. Build webhook bodies to pass the same check.
 
 - [x] permissions change (who can see/do what): BKO moves from the shared `uat_test` key to its own key.
   - Mitigated by a dedicated key whose usage plan gets a throttle in the last phase.
@@ -2862,8 +2869,7 @@ It waits for Task 22 for the reason stated in Task 23.
   - Mitigated by logging only CNPJ and ids as the repo already does, and by writing reports to a gitignored path.
 
 - [x] a secret/credential is read, written, or could be logged: the BKO key and the scripts' own API key.
-  - Mitigated by handing the BKO key's value to the BKO team outside the repo and reading script credentials from environment variables only.
-  - Dry-run never prints them.
+  - Give the BKO team its key outside the repo. Read script credentials only from environment variables. Never print them in dry-run mode.
 
 - [ ] code, shell, or SQL is built from input (injection)
 

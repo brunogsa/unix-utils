@@ -1,10 +1,8 @@
 # Unplanned-addition routing
 
-How the orchestrator routes each item a coder report returns beyond the plan: its Scouts, its Deviations, and any unplanned test or extra file.
+Classify each Scout, Deviation, unplanned test or extra file in the coder report using the table below. Never create one task per item.
 
-Route each item by its kind, using the table below - never open one task per item.
-
-Why: one task per item once left 95 open finding tasks after a single run, and the few that needed the human were buried among them.
+One run left 95 finding tasks open. The human had to search them for the few that needed a decision.
 
 ## Routing table
 
@@ -22,18 +20,16 @@ For a working unplanned test, pipe this JSON object on stdin to `~/unix-utils/co
 
 `{"kind":"unplanned_test","finding_id":"unplanned-test:<path>::<title>","catch_position":"unplanned-test","test_path":"<path>","test_title":"<title>","target_phases":["to-spec","to-plan"],"written_by":"implement","captured_at":"<ISO time>","session_id":"<id>"}`
 
-`<path>` carries no `:line`, so a test that moves within its file keeps one `finding_id`, and `compare-plan-and-tests` writing the same path and title yields the same one, so the later batch learning run counts it once.
+Omit `:line` from `<path>` so a test keeps its `finding_id` when it moves within a file.
+`compare-plan-and-tests` produces the same ID for that path and title, so batch learning counts the test once.
 
-The record has no severity and no developer note, because the batch learning run reads each unplanned test from the store record alone and queues one learning aimed at the to-spec and to-plan phases.
+Omit severity and the developer note. Batch learning reads only the stored test record and queues one learning for the to-spec and to-plan phases.
 
-A failed append (exit 1 or 2) is reported in the run's summary and the run keeps going.
+On append failure (exit 1 or 2), report the error in the run summary and continue.
 
-Any other unplanned addition a chunk made goes into that PR's batch-end package, for the human to close there - never into its own task.
-
-Why the package: the human reviews the PR's additions in one pass at batch end, while a separate task per addition is a status the human must flip one at a time.
+Include other additions from each chunk in that PR's batch-end package. The human can resolve them in one review without updating separate tasks.
 
 ## What stays with the coder
 
-The coder agent files own how a Drift or Scout is decided mid-task (`~/.claude/agents/tdd-green-coder.md`, `~/.claude/agents/direct-coder.md`).
-
-This file decides only what the orchestrator does with the report.
+`~/.claude/agents/tdd-green-coder.md` and `~/.claude/agents/direct-coder.md` define how coders identify Drift and Scouts during a task.
+These routing rules apply only to the orchestrator handling their reports.

@@ -15,15 +15,14 @@ Prazo Fase 1: 06/Jul/2026
 
 ## 0. Sobre este documento
 
-**Objetivo**: HLD (High Level Design) do Sync de Acordos PIC Acme → ERPs 1.0 (Fase 1).
+Este HLD (High Level Design) define a Fase 1 do Sync de Acordos PIC Acme → ERPs 1.0.
+Descreve o contexto, o escopo, as premissas, as decisões (ADRs) e os riscos.
 
-Captura contexto, escopo, premissas, decisões (ADRs) e riscos.
-
-Não substitui o LLD (Low Level Design) por ERP 1.0 - cada um terá o seu, detalhando contrato HTTP, mapeamento de campos e especificidades.
+Cada ERP 1.0 terá um LLD (Low Level Design) com o contrato HTTP, o mapeamento de campos e as regras específicas da integração.
 
 **Como ler**:
-- **Corpo (seções #1-#5)**: leitura linear cobrindo contexto, escopo, AS-IS, premissas, decisões, TO-BE, riscos etc.
-- **Apêndice (#6)**: leitura opcional - terminologia, schemas etc.
+- Leia as **seções #1-#5** em ordem para entender o contexto, o escopo, o AS-IS, as premissas, as decisões, o TO-BE e os riscos.
+- Consulte o **apêndice (#6)** quando precisar da terminologia ou dos schemas.
 
 ---
 
@@ -31,31 +30,28 @@ Não substitui o LLD (Low Level Design) por ERP 1.0 - cada um terá o seu, detal
 
 O Programa de Integração de Contratos (PIC) Acme é o sistema interno para cadastro/atualização de Acordos de Vendas (contrato comercial entre Acme e Cliente).
 
-É a versão evoluída do PIC 1.0 (sistema original), também chamada de PIC 1.9.
-
-Tem UI mais amigável e validações que reduzem erro humano.
+Também chamado de PIC 1.9, o PIC Acme é uma evolução do PIC 1.0. A interface é mais fácil de usar e as validações reduzem erros de preenchimento.
 
 Hoje, integra **diretamente e de forma síncrona** com 3 ERPs 1.0: ERP legado A, B e C.
 
 As outras marcas (ASD B2B/B2C, Zeta, Eta, Theta, Iota, Kappa, Lambda, Mu / Nu) usam outros ERPs 1.0 legados: SGE, Oracle EBS, SAPB1, Raízes.
 
-Nesses, Acordos são cadastrados manualmente em UIs com uma UX confusa (SAPB1 é o pior exemplo).
-
-Resultado: alta margem de erro humano, entregas em endereço errado, divergências entre sistemas, retrabalho.
+Nesses ERPs, os operadores cadastram os Acordos manualmente em interfaces difíceis de usar, sobretudo no SAPB1.
+Erros de cadastro podem causar entregas no endereço errado, divergências entre sistemas e retrabalho.
 
 O PIC 2.0 (sistema 2.0 final para Acordos) está sendo construído, mas **não estará pronto a tempo do V1 Excelente (Agosto/2027)**.
 
-A estratégia acordada: evoluir o PIC 1.0 → PIC 1.9 para atender todas as marcas que faltam, fazendo o sync para os ERPs 1.0 via Conector de Integração.
+Para atender às marcas restantes, decidimos evoluir o PIC 1.0 para o PIC 1.9 e sincronizar os Acordos com os ERPs 1.0 pelo Conector de Integração.
 
-Quando o PIC 2.0 lançar, **a maior parte do esforço feito aqui é reaproveitável**.
+Quando lançarmos o PIC 2.0, poderemos reaproveitar a maior parte dessa implementação.
 
 ### 1.1. O Conector de Integração como ponte 1.0 ↔ 2.0 (e por que isso molda este Sync)
 
 O Conector de Integração é o **facade strangler-fig** e a **camada anticorrupção** entre o ecossistema 1.0 (ERPs legados) e o 2.0 (CRM, PIC 2.0, Sistema de Pedidos, Loja Online 2.0 etc).
 
-Para a migração acontecer de forma faseada, ele sincroniza dados nos **dois sentidos**, em diferentes fluxos.
+Para migrar por etapas, o Conector de Integração sincroniza dados nos **dois sentidos**.
 
-Escreve 2.0 → 1.0 para manter o legado funcionando, e lê 1.0 → 2.0 o dado que ainda só existe no legado.
+Ele grava dados do 2.0 no 1.0 para manter o legado em operação e lê para o 2.0 os dados que só existem no legado.
 
 ```mermaid
 flowchart LR
@@ -83,10 +79,10 @@ Além disso, o Conector de Integração **lê de volta** (read-back) campos de C
 
 Duas consequências imediatas:
 
-1. **Fonte da verdade dos endereços precisa ser o Acordo**, não o cadastro de Cliente - o Sync de Clientes não pode sobrescrever o endereço que o Acordo gravou.
+1. **O Acordo é a fonte da verdade dos endereços.** O Sync de Clientes não pode sobrescrever o endereço que o Acordo gravou.
 
-2. **Os campos que 2.0 precisa do Acordo, hoje vindo dos ERPs 1.0 via Conector de Integração, são mandatórios no Sync de Acordos.**
-  - Se 2.0 lê um campo, o Sync de Acordos tem de garantir que ele foi gravado, caso contrário o read-back devolve incompleto.
+2. **O Sync de Acordos deve gravar todos os campos que o 2.0 lê dos ERPs 1.0 pelo Conector de Integração.**
+  - Se faltar um desses campos no ERP, o read-back devolve dados incompletos.
 
 ---
 
@@ -179,9 +175,9 @@ Itens [SHOULD] e [COULD] viram tarefas separadas no fim do backlog do épico - f
     - Idade > 30min (handle quickly, keep SLA)
     - Idade > 10 dias (avoid expiration).
 
-  - [SHOULD] Persistência do estado corrente de cada `(contrato, versão)` - consultar em que estado cada versão de Acordo está no fluxo - debugability
+  - [SHOULD] Persistir o estado atual de cada `(contrato, versão)` para consultar em que etapa do fluxo está cada versão do Acordo durante a investigação de falhas.
 
-  - [COULD] Persistência das transições de estado (timeline) de cada `(contrato, versão)` - debugability.
+  - [COULD] Persistir o histórico das transições de estado de cada `(contrato, versão)` para investigar falhas.
 
   - [SHOULD] Dashboard agregado por ERP 1.0 para o fluxo:
     - Volume corrente (fila + DLQ) over time
@@ -207,7 +203,7 @@ Itens [SHOULD] e [COULD] viram tarefas separadas no fim do backlog do épico - f
   - Métrica de Sucesso: Latência da Notificação de Erro < 30 min por ERP 1.0.
 
 6. **Reusabilidade**:
-  - [SHOULD] Maximizar a reusabilidade para que o PIC 2.0 reaproveite ao máximo.
+  - [SHOULD] Permitir que o PIC 2.0 reutilize o máximo possível da implementação do Sync de Acordos.
 
 7. **Anti-OLD e anti-DUPLICADO**:
   - [MUST][CRITICAL] Nunca criar/atualizar com versão/alteração anterior à já salva.
@@ -227,7 +223,7 @@ Itens [SHOULD] e [COULD] viram tarefas separadas no fim do backlog do épico - f
   - [MUST] Após sucesso registrado, o Conector de Integração nunca emite erro subsequente para o mesmo `(contrato, versão)`, exceto em atualização vindas do PIC.
 
 9. **Tratamento de erro**:
-  - [MUST] Toda falha gera callback ao PIC - operador nunca fica no escuro. Descarte (duplicado ou antigo) não é falha; acontece silenciosamente sem callback.
+  - [MUST] Toda falha gera callback ao PIC para informar o operador. O descarte de um evento duplicado ou antigo ocorre sem callback porque não é uma falha.
 
   - [SHOULD] Sem retry quando não há chance de sucesso (ex: payload malformado, cadastro errado no ERP etc).
 
@@ -263,7 +259,7 @@ Itens [SHOULD] e [COULD] viram tarefas separadas no fim do backlog do épico - f
 2. **Fase 2** migra os 3 ERPs legados (A/B/C) do sync direto PIC→ERP legado para PIC→Conector de Integração→ERP legado.
   - Habilita 100% de reuso no PIC 2.0
   - Unifica o fluxo entre todos os ERPs.
-  - Ganha robustez: async, controle de vazão, retry, observabilidade etc.
+  - Permite processamento assíncrono, controle de vazão, retry e observabilidade.
 
 3. **PIC 2.0 direto com CRM 2.0**:
   - Como ambos são 2.0, faz pouco sentido usar o Conector de Integração entre eles - comunicação direta.
@@ -292,7 +288,7 @@ Nenhuma.
 
 ### 5.3. Premissas
 
-Premissas que o design abaixo trata como verdade. Se alguma cair, este doc precisa ser revisitado.
+O design pressupõe que as condições abaixo sejam verdadeiras. Se alguma deixar de valer, revise este HLD.
 
 #### P-01 - `versaoId` é inteiro monotônico incremental por contrato (PIC contract, `versaoId.min: 1`).
 
@@ -301,7 +297,7 @@ Premissas que o design abaixo trata como verdade. Se alguma cair, este doc preci
 
 #### P-02 - No PIC 1.9, qualquer alteração no Acordo incrementa `versaoId`.
 
-- **Cai no futuro** por dois vetores: (a) Fulano - updates sem nova assinatura não incrementam versão; (b) PIC 2.0 - updates sem nova versão por design.
+- Essa premissa deixará de valer em dois casos. No cenário de Fulano, atualizar sem nova assinatura mantém a versão. O PIC 2.0 também prevê atualizações sem nova versão.
 
 - Em ambos, o evento chega com mesmo `versaoId` e `dataAlteracao` mais recente.
 
@@ -334,7 +330,7 @@ Premissas que o design abaixo trata como verdade. Se alguma cair, este doc preci
 #### P-07 - ERPs 1.0 são idempotentes em PUT por `agreementId` (`idContratoERP`)
 
 - Reenvio do mesmo Acordo após erro de rede não cria duplicata no ERP.
-- O Conector de Integração é incapaz de garantir integridade na base dos ERPs 1.0 em case de partição de rede.
+- Em caso de partição de rede, o Conector de Integração não garante a integridade dos dados nos ERPs 1.0.
 
 #### P-08 - `create` antes do `update`: se um `update` chegar sem que o `create` correspondente tenha efetivado, o Conector de Integração trata como upsert (cria).
 
@@ -387,7 +383,7 @@ Premissas que o design abaixo trata como verdade. Se alguma cair, este doc preci
 
 #### P-14 - Este design é baseado no contrato do PIC 1.9.
 
-- A migração para o PIC 2.0 potencialmente exigirá alguns ajustes: provavelmente nos endpoints de callback e roteamento (ajustes pequenos).
+- A migração para o PIC 2.0 pode exigir pequenos ajustes, sobretudo nos endpoints de callback e roteamento.
 
 #### P-15 - O PIC aceita qualquer transição de status nos callbacks para o mesmo `(versaoId, marca)` - alinhado com o time PIC.
 
@@ -405,13 +401,13 @@ Premissas que o design abaixo trata como verdade. Se alguma cair, este doc preci
 **Decisão**: Async + Callback HTTP do Conector de Integração → PIC Acme.
 
 **Por quê**:
-- Disponibilidade exige que o sync aconteça apesar de indisponibilidade dos ERPs 1.0. Síncrono falha quando o ERP está fora; async + retry resolve.
+- Se um ERP 1.0 estiver indisponível, o sync síncrono falha. O processamento assíncrono permite repetir a chamada quando o ERP voltar.
 - PIC tem requisito funcional de mostrar status na UI → callback supre isso.
-- Já existe a fundação disso no Conector de Integração, reutilizaremos.
+- Vamos reutilizar a implementação que o Conector de Integração já oferece para esse fluxo.
 
 **Descartado**:
 - Sync HTTP direto (como o PIC↔ERP legado hoje): falha no requisito de disponibilidade, não escala para 4+ ERPs.
-- Polling do PIC ao Conector de Integração por status (ao invés de callback): chato pro PIC implementar, mais latente, desperdiça chamadas.
+- O polling exigiria que o PIC implementasse consultas periódicas ao Conector de Integração. Isso aumentaria a latência e geraria chamadas mesmo sem mudança de status.
 
 #### D-02 - Anti-OLD usa `(versaoId, dataAlteracao)` do PIC, não timestamp do Conector de Integração
 
@@ -421,7 +417,7 @@ Apesar do Conector de Integração gerar um timestamp próprio no API Gateway ao
 
 
 **Por quê**:
-- **`versaoId` sozinho não basta no futuro**: Fulano citou cenários e PIC 2.0 podem gerar eventos legítimos com mesmo `versaoId` e `dataAlteracao` mais recente.
+- **O `versaoId` sozinho não basta.** Nos cenários citados por Fulano e no PIC 2.0, eventos legítimos podem ter o mesmo `versaoId` e uma `dataAlteracao` mais recente.
   - Comparar os dois já cobre esse caso desde o início.
 
 - **`dataAlteracao` representa "quando a versão foi alterada no PIC"**, não "quando o operador clicou em Sync na UI do PIC".
@@ -491,10 +487,10 @@ O dedup é reavaliado a cada consumo de fila (ingestão por ERP).
   - O dedup cuida disso.
 
 **Por quê**:
-- Não-técnico em DLQ é ruído (sistema não corrige sozinho).
-- Transitório em DLQ habilita reprocessamento sem fricção para o operador (engenheiro redriva após o ERP voltar).
-- Bug em DLQ é o caso clássico (fix nosso → redrive funciona).
-- Callback universal: única forma do operador saber o status; suprimir quebra o SLA de notificação.
+- O reprocessamento pela DLQ não corrige erros de cadastro.
+- Em falhas transitórias, o engenheiro pode reprocessar as mensagens da DLQ quando o ERP voltar, sem ação do operador.
+- Em caso de bug, o engenheiro pode reprocessar as mensagens da DLQ após a correção.
+- O callback é a única forma de informar o status ao operador. Omiti-lo viola o SLA de notificação.
 
 **Descartado**:
 - Não-técnico em DLQ: ruído sem ganho.
@@ -504,19 +500,19 @@ O dedup é reavaliado a cada consumo de fila (ingestão por ERP).
 
 **Decisão**: O **cliente HTTP** do callback ao PIC é dedicado, **não** reaproveita o cliente `errors-callback` genérico do Conector de Integração.
 
-A **tabela** `errors_callbacks` é usada para persistir erros do fluxo e produtizar o Painel de Erros - diferente do cliente HTTP.
+O fluxo ainda grava os erros na **tabela** `errors_callbacks` para exibi-los no Painel de Erros.
 
 **Por quê**:
 - Contrato do callback é específico do PIC (formato, autenticação, retry).
-- Acoplar criaria gambiarra na hora de evoluir qualquer um dos lados.
+- Compartilhar o cliente HTTP obrigaria a considerar o contrato do PIC a cada mudança no cliente genérico e vice-versa.
 
 #### D-06 - Modo Ativo (vs. Modo Hub)
 
 **Decisão**: Cada use case por ERP implementa o de/para no modo ativo (contrato customizado por legado).
 
 **Por quê**:
-- **Time pressure**: ao receber a iniciativa, já não havia janela para customizar endpoints padronizados (modo hub) nos legados.
-- Internalizar o esforço no Conector de Integração remove dependência externa de prazo.
+- Quando recebemos a iniciativa, já não havia tempo para adaptar os endpoints padronizados do modo hub nos legados.
+- Implementar o de/para no Conector de Integração elimina a dependência do prazo de outros times.
 
 **Descartado**:
 - Modo hub implementado nos ERPs: cronograma apertado, dependência externa adicional inviável.
@@ -549,9 +545,8 @@ A **tabela** `errors_callbacks` é usada para persistir erros do fluxo e produti
 **Decisão**: Cada use case por ERP traduz **direto do payload PIC 1.9 para o formato do ERP 1.0 de destino**, sem passar por um formato intermediário do Conector de Integração.
 
 **Por quê**:
-- **Time pressure / complexidade**: introduzir um formato intermediário é complexidade significativa para a janela atual.
-  - Exigiria absorver campos PIC-específicos na canônica `SalesAgreement` existente
-  - Risco alto para Fase 1.
+- Um formato intermediário exigiria incluir os campos específicos do PIC no modelo canônico `SalesAgreement`.
+  - Essa mudança põe em risco o prazo da Fase 1.
 
 - **Trade-off de reuso aceito**: quando o PIC 2.0 entrar, vamos ter um **esforço pequeno** para suportar a nova interface HTTP.
   - Pequeno comparado ao risco de cronograma de fazer o canônico agora.
@@ -626,7 +621,7 @@ Alguns ERPs 1.0 exigem 2+ requisições HTTP para sincronizar um Acordo por comp
 
 Em geral, persistir a entidade "cliente" e a entidade "acordo" em chamadas separadas; às vezes o header do Acordo numa requisição e os SKUs em outra.
 
-Nesses casos o Conector de Integração pode ter um **sucesso parcial**: parte das chamadas efetiva e outra falha. Aceitamos esse cenário como um risco conhecido e o registramos na seção de Riscos.
+O **sucesso parcial** ocorre quando o ERP conclui algumas chamadas e outra falha. Aceitamos esse risco e o registramos na seção de Riscos.
 
 **Decisão**: Não implementar o padrão SAGA (compensation requests) agora. Em vez disso, mitigar o sucesso parcial com 5 medidas combinadas.
 
@@ -648,9 +643,8 @@ Nesses casos o Conector de Integração pode ter um **sucesso parcial**: parte d
 5. **Sucesso parcial = erro do fluxo**: se qualquer chamada da série falha, o `last_success` no DynamoDB não é atualizado e o PIC recebe callback de erro.
   - Coerente com o tratamento de erro já definido antes, e habilita retries/redrives.
 
-As mitigações 3 e 5 se sustentam juntas: como o sucesso parcial não atualiza o `last_success`, o retry/redrive reprocessa o evento inteiro.
-
-A idempotência (3) é o que impede que as chamadas já efetivadas dupliquem registro nesse reprocessamento, ou deem erro que impeça a série de ter sucesso.
+Como o sucesso parcial mantém o `last_success` anterior, o retry ou redrive reprocessa o evento inteiro.
+Graças à idempotência, repetir as chamadas já concluídas não duplica registros nem gera erros que impeçam a conclusão da série.
 
 **Descartado**:
 - **SAGA com compensações**: complexidade alta e dependência de endpoints/docs do legado que ainda não existem; fora da janela da Fase 1.
@@ -946,7 +940,9 @@ sequenceDiagram
 
 ##### Registrar falha, notificar o PIC e destinar a mensagem
 
-Em erro de cadastro, o operador corrige os dados no PIC e retenta pela UI. Falhas transitórias vão para a DLQ ao esgotar retries. Bugs vão direto para a DLQ. Sucesso parcial segue a mesma regra conforme a classe do erro da chamada.
+Em erro de cadastro, o operador corrige os dados no PIC e tenta de novo pela UI.
+Falhas transitórias vão para a DLQ quando as tentativas se esgotam. Bugs vão direto para a DLQ.
+Em caso de sucesso parcial, a classe do erro determina qual dessas regras aplicar.
 
 ```mermaid
 sequenceDiagram
@@ -968,7 +964,9 @@ sequenceDiagram
 
 ##### Reentregar mensagem da DLQ
 
-Quando o ERP volta ou após corrigir o bug, o engenheiro redriva a DLQ. O evento recomeça pela aquisição do lease e pela checagem anti-OLD. Se a retentativa pela UI já sincronizou a mesma versão, o evento é descartado em silêncio.
+Quando o ERP volta ou após corrigir o bug, o engenheiro reenvia as mensagens da DLQ.
+O Orquestrador adquire o lease e verifica o anti-OLD novamente.
+Se a tentativa pela UI já sincronizou a mesma versão, o Orquestrador descarta o evento em silêncio.
 
 ```mermaid
 sequenceDiagram
@@ -1010,8 +1008,7 @@ sequenceDiagram
 
 - Ex.: persistir o cliente e o acordo separadamente, ou o header do acordo numa chamada e os SKUs em outra.
 - Isso abre espaço para **sucesso parcial**: parte das chamadas efetiva e outra falha.
-- *Mitigado*: optamos por não fazer SAGA na Fase 1 e endereçar o risco com 5 medidas combinadas.
-- *Como*, 5 medidas combinadas:
+- *Mitigação*. Na Fase 1, descartamos o padrão SAGA e combinamos cinco medidas para reduzir o risco.
   - Chamadas em série (menos combinações de falha).
   - Dado mais crítico (ex.: endereço de entrega) por último.
   - Idempotência obrigatória em todas as chamadas de cada Tradutor.
@@ -1036,7 +1033,7 @@ sequenceDiagram
 
 - *Risco aceito*: ajustável ao longo do tempo.
 - Pior caso: um Data Quality retenta desnecessariamente, ou um técnico transitório não chega à DLQ.
-- Mas, em qualquer classificação, o erro **sempre gera callback e aparece na UI do PIC** - o operador nunca fica no escuro.
+- Independentemente da classificação, o erro **sempre gera callback e aparece na UI do PIC** para o operador.
 
 ---
 

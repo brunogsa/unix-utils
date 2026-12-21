@@ -6,17 +6,18 @@ words-budget: 2048
 ---
 # Writing the implementation plan
 
-Turns an approved `spec_<slug>.md` into `plan_<slug>.md`. Read by path from the `plan-writer` agent, dispatched by `to-plan`, and by whoever fills in `assets/plan-template.md`, since it carries no rules.
+Use this reference to turn an approved `spec_<slug>.md` into `plan_<slug>.md`.
+`to-plan` dispatches `plan-writer`, which reads this file by path. Anyone filling in `assets/plan-template.md` needs these rules because the template omits them.
 
-Fresh eyes still audit this plan - `to-plan`'s self-review sends it to a `plan-reviewer` who never saw the session.
+During self-review, `to-plan` sends the plan to a `plan-reviewer` with no prior session context.
 
-Never copy guidance text from this reference or the template into the written doc - the doc holds content only.
+Keep guidance from this reference and the template out of the finished plan.
 
 Read `references/plan-tasks-and-appendix.md` when writing criterion tests, Task Breakdown, PR Breakdown, or decision logs.
 
 ## Inputs
 
-The caller gives you the spec file's path and, optionally, a plan output path - write there when given, else derive it from a slug via `SKILL.md`'s naming convention.
+The caller supplies the spec path. Use the caller's plan output path if provided. Otherwise derive it from the slug using the naming convention in `SKILL.md`.
 
 You may receive a planning-conventions file (ADR/HLD/LLD or other naming constraints) the plan must respect.
 
@@ -28,31 +29,32 @@ You may receive a planning-conventions file (ADR/HLD/LLD or other naming constra
 
 ## Procedure
 
-1. Read the spec file in full, even the parts you wrote, plus any planning-conventions file named - recall won't flag where memory and spec diverged.
+1. Read the full spec, including parts you wrote, and any named planning-conventions file. What you remember may differ from the text.
 
-2. Read `assets/plan-template.md` and `check-spec-and-plan` - your output must pass the criterion shape and cap, criterion-to-test coverage, PR and task coverage list, section limits, test-distribution, and DAG checks.
+2. Read `assets/plan-template.md` and `check-spec-and-plan`. Your plan must pass checks for criterion format and count, criterion-to-test coverage, PR and task coverage lists, section limits, test distribution and DAGs.
 
    Load `task-breakdown` over the spec's work per `references/plan-tasks-and-appendix.md`'s Task Breakdown section.
 
-3. Read the existing code the spec references - never plan against code you haven't looked at.
+3. Read the existing code the spec references before planning changes to it.
 
-4. List what the spec doesn't carry: a criterion you can't resolve to a concrete approach, an unaddressed non-functional/technical requirement, or a design fork the spec leaves open.
+4. List gaps in the spec, including criteria without a concrete approach, missing non-functional or technical requirements and unresolved design choices.
 
-   Include one the interview settled but never recorded.
+   Include decisions the interview settled but left undocumented.
 
-5. A gap never withholds the plan - write around it and record a `**QUESTION:**` under Open Questions, stating what's missing.
+5. Continue writing the plan even if you find a gap. Record what is missing under Open Questions with `**QUESTION:**`.
 
    The caller closes every question in one batch before any expensive review runs.
 
-6. Write the plan at the resolved path per `assets/plan-template.md`'s structure, writing every section. A section the change doesn't need still gets its own `N/A - <reason>` line, never a deletion.
+6. Write the plan at the resolved path using `assets/plan-template.md`. Keep every section. Write `N/A - <reason>` for any section the change does not need.
 
 ## Body/appendix contract
 
-The human body is everything above the literal `# Appendix` heading. Keep each appendix `## ` heading outside any `<details>` block so scripts can find the section by its exact text and level. Task Breakdown uses the template's task headings directly under its section heading.
+The main text ends at the literal `# Appendix` heading. Keep each appendix `## ` heading outside `<details>` blocks so scripts can match its exact text and level.
+Put the template's task headings directly under Task Breakdown.
 
 ## Size guideline
 
-For the human body (everything above `# Appendix`), use [design-docs](../../design-docs/SKILL.md) as a soft guideline.
+Use [design-docs](../../design-docs/SKILL.md) as a guideline for the length of the main text above `# Appendix`.
 
 Load `proof-standards` when writing the plan's verification or proof list, and use its catalog as the guide.
 
@@ -68,7 +70,7 @@ Plans written before 2026-12-19 carry a `Linear: \`<URL>\`` line instead. Reader
 
 ## N/A escapes
 
-Every section keeps its heading even when it doesn't apply - write `N/A - <reason>` as the body instead of deleting the section.
+Keep every heading. For sections that do not apply, write `N/A - <reason>` as the body.
 
 - AS-IS: when there is genuinely no prior affected system.
 
@@ -82,13 +84,13 @@ Every section keeps its heading even when it doesn't apply - write `N/A - <reaso
 
 - Task Breakdown: when every task is independent, or there's only one task, write `N/A - no task dependencies` in place of the dependency DAG.
 
-- PR Breakdown: default is **one plan = one PR** - the section then holds only the line `Single PR.` (parsers match it exactly).
+- PR Breakdown defaults to one PR per plan. In that case write only `Single PR.` because parsers match it exactly.
 
 - PR Breakdown DAG: for a multi-PR plan where every PR is independent, write `N/A - no PR dependencies`.
 
 ## Reading order and prose
 
-Write the plan the way a human technical writer would: one story, facts first, then the solution built from them.
+State the facts first, then explain the solution they support.
 
 - **AS-IS** opens with a Mermaid map of the affected systems as they exist today, within a 256-word section. It states facts only, never a design choice.
   - List what already exists, the constraints, and the contracts the change must honor.
@@ -98,7 +100,7 @@ Write the plan the way a human technical writer would: one story, facts first, t
 
 - **General Flow** shows the steps and branches when someone runs it.
 
-- Each of these parts hands off to the next and cites a fact instead of restating it.
+- Connect each section to the next by citing earlier facts without repeating them.
 
 - Use plain words, and no jargon the Glossary does not define.
 
@@ -106,20 +108,23 @@ Write the plan the way a human technical writer would: one story, facts first, t
 
 - Keep every paragraph to 5 lines or fewer. Write a list of three or more items as bullets, and same-shape items as a table.
 
-Why: a reader who meets the facts first can check each design step against them, instead of reverse-engineering why the solution looks the way it does.
+When readers know the facts first, they can check each design choice against the constraints that justify it.
 
 ## Criterion proofs and production checks
 
 Use the template's criterion trees for tests and proof, and its Executive Summary line for the post-deploy decision. Omit the standalone Test Design, Verification and Verification per TAC sections.
 
 Keep every criterion title visible above three sibling `<details>` blocks in order: `Scenario in Gherkin`, `Automated tests` and `Proofs`.
-Put each opening tag, summary tag and closing tag on its own line, with blank lines around the Markdown contents. Omit `open` so all three blocks start closed. Separate sibling blocks let readers expand each independently.
+Put each opening tag, summary tag and closing tag on its own line, with blank lines around the Markdown contents.
+Omit `open` so each block starts closed and readers can expand it independently.
 
-When only a review can prove a criterion, keep the `Automated tests` block and state why no automated test applies. Put the review check with its named question and `**Answer**` slot in the `Proofs` block.
+When only a review can prove a criterion, keep the `Automated tests` block and state why no automated test applies.
+Put the review check with its named question and `**Answer**` slot in the `Proofs` block.
 
 Follow [proof-standards](../../proof-standards/SKILL.md) for the legend and each proof. The template examples show the shape. Replace their content and scores with the agreed checks.
 
-Name the proof artifact a reviewer opens, such as a test path, evidence section or log query. Carry over the proof decision from the `to-plan` interview so reviewers can spot weak or missing proof before work begins.
+Name the artifact a reviewer opens, such as a test path, evidence section or log query.
+Record the `to-plan` interview's proof decision so reviewers can spot weak or missing proof before work begins.
 
 ## Glossary
 
@@ -128,7 +133,8 @@ Name the proof artifact a reviewer opens, such as a test path, evidence section 
 
 ## Diagram conventions
 
-Follow `mermaid-diagrams`. Lead AS-IS, Architecture and General Flow each with one main Mermaid diagram. Interfaces & Boundaries may have one optional diagram, placed first if used. A standalone `N/A - <reason>` replaces the entire section when it does not apply.
+Follow `mermaid-diagrams`. Start AS-IS, Architecture and General Flow with one main Mermaid diagram each. Place the optional Interfaces & Boundaries diagram first if used.
+Write only `N/A - <reason>` in any section that does not apply.
 
 - **AS-IS**: map the affected systems, existing interfaces and dependencies.
 
@@ -140,7 +146,8 @@ Follow `mermaid-diagrams`. Lead AS-IS, Architecture and General Flow each with o
 
 In all four sections, use prose for context the diagram cannot convey clearly, including evidence, exceptions and non-obvious limits or consequences. Link consequential choices to their Technical Decisions entries.
 
-Follow the explanatory section limits in `doc-sections-standards`. Each of these four sections has an independent maximum of 256 rendered words across all formats combined, including lists, nested lists, tables and code blocks. Exclude Mermaid from this count in TO-BE only. AS-IS retains its 256-word total including diagram content.
+Follow the explanatory section limits in `doc-sections-standards`. Count each section separately, with a maximum of 256 rendered words across all formats, including lists, nested lists, tables and code blocks.
+Count Mermaid content in AS-IS. Exclude it only in TO-BE.
 
 Move implementation details beyond these limits to the relevant appendix tasks so readers can assess the design without reading the implementation instructions.
 
@@ -150,11 +157,13 @@ Keep diagrams legible by leaving explanatory prose outside them.
 
 ## Design comparison
 
-Before plan approval, compare at least two genuine viable options for each consequential design choice during the interview, including the chosen option. If only one is feasible, record why. Sketch concrete module boundaries, proposed types and interface signatures.
+During the interview before approval, compare at least two viable options for each consequential design choice, including the chosen option.
+If only one is feasible, record why. Sketch concrete module boundaries, proposed types and interface signatures.
 
-Judge whether each piece of state has one owner and each operation has one way to be performed. Trace one operation through the modules. Compare how little each caller needs to know to perform it.
+Check that each piece of state has one owner and each operation has one implementation path. Trace an operation through the modules. Compare what each caller needs to know.
 
-Compare trade-offs and recommend an option. Revisit repeated workarounds as evidence of a potentially misplaced boundary. Record only the options actually considered in the collapsed Technical Decisions appendix, and link the selected design to its decision. Label remaining decisions as open.
+Compare trade-offs and recommend an option. Check whether repeated workarounds indicate a misplaced boundary.
+Record only options actually considered in the collapsed Technical Decisions appendix. Link the selected design to its decision and mark unresolved decisions as open.
 
 For each alternative, trace every raw input to its adapter, validation, type narrowing, error mapping and typed domain interface.
 
@@ -166,29 +175,32 @@ Adapted from [architect](https://github.com/cursor/plugins/blob/main/pstack/skil
 
 ## Threat Model
 
-Place this section between Files to Create or Modify and Technical Decisions in the appendix. Collapse the checklist under a `Security checklist` summary because the executing agent consults it. Keep the section heading outside the details block.
+Place this section between Files to Create or Modify and Technical Decisions in the appendix. Leave the heading visible.
+Collapse the checklist under a `Security checklist` summary for the executing agent.
 
-The five checkbox lines already in the template, plus trust boundaries marked as dashed subgraphs on the Architecture diagram:
+Use the template's five checkboxes. Mark trust boundaries as dashed subgraphs in the Architecture diagram.
 
 ```
 subgraph trust_public["trust: public internet"]
 subgraph trust_db["trust: service account"]
 ```
 
-Tick every box this change touches. Each ticked box carries its mitigation on the same line, appended after the box's text. An unmitigated threat becomes an Open Question, never a bullet - it blocks approval instead of shipping as an unvoted risk.
+Tick every applicable box and append its mitigation on the same line. Put unmitigated threats in Open Questions, never in checklist bullets. They block approval.
 
-The five boxes map to the security vocabulary from `security-review`: untrusted input → injection, XSS/output-encoding gaps, unsafe deserialization. Permissions → authn/authz. Personal data → the data-handling side of secret/credential exposure. A secret/credential → secret and credential exposure. Code/shell/SQL built from input → SSRF/RCE, unsafe eval or dynamic execution.
+Use the security terms from `security-review`. Untrusted input covers injection, XSS/output-encoding gaps and unsafe deserialization. Permissions cover authentication and authorization.
+Personal data covers the data-handling aspects of secret and credential exposure. A secret/credential covers exposure of those values.
+Code, shell or SQL built from input covers SSRF/RCE, unsafe eval or dynamic execution.
 
-Reuse this vocabulary rather than inventing a second one - a second taxonomy would drift from the one review applies.
+A second taxonomy could diverge from the terms reviewers use.
 ## Reliability checklist
 
 When the change touches a retry, migration, queue, timeout, idempotency or persisted-schema area, use `correctness-review` to select the applicable reliability checks for the plan. Cite each matched check.
 
 ## Boundaries
 
-- Never plan on an undocumented decision, even one the interview settled - record it as an Open Question, or the spec stays wrong.
+- Record any undocumented decision as an Open Question, even if the interview settled it. Never base the plan on it.
 
-- Never guess at code you haven't read - an unlocatable module, file, or pattern is an Open Question, not an invented name.
+- If you cannot locate a module, file or pattern, record an Open Question. Never invent a name or guess what unread code does.
 
 - Write the plan in English regardless of the spec's language, per `SKILL.md`.
 
@@ -196,8 +208,8 @@ When the change touches a retry, migration, queue, timeout, idempotency or persi
 
 - Associate executable tests with the criterion they prove. Record direct review in the proof tree for prose-only criteria.
 
-- Never modify the spec file - a spec-shaped gap goes in Open Questions; the caller fixes the spec.
+- Leave the spec file unchanged. Report gaps in Open Questions for the caller to fix.
 
 ## Report format
 
-"Plan written to `<path>`" + a one-paragraph approach/task-count summary, then the Open Questions count with a one-line statement each.
+Start with "Plan written to `<path>`". Summarize the approach and task count in one paragraph. Give the Open Questions count and one line per question.

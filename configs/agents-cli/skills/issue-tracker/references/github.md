@@ -1,6 +1,6 @@
 # GitHub adapter
 
-Transport is the `gh` CLI; see the [gh-cli-usage skill](../../gh-cli-usage/SKILL.md). Scope is GitHub Issues plus Projects v2, never Actions.
+Use the `gh` CLI as described in [gh-cli-usage](../../gh-cli-usage/SKILL.md). This adapter covers GitHub Issues and Projects v2. It excludes Actions.
 
 ## Prerequisite token scope
 
@@ -28,7 +28,8 @@ Manuals: https://cli.github.com/manual/gh_issue_create and https://cli.github.co
 
 ## Projects v2
 
-Status and priority live on the project as single-select fields, not on the issue. The caller names the project as owner plus number (for example owner `brunogsa`, number `1`); `--owner @me` works for the user's own.
+Status and priority are single-select fields on the project. The caller specifies its owner and number, for example owner `brunogsa`, number `1`.
+Use `--owner @me` for the user's own project.
 
 1. Project node id: `gh project view <n> --owner <o> --format json --jq .id`.
 
@@ -59,7 +60,7 @@ Manuals: https://cli.github.com/manual/gh_project_item-edit and https://cli.gith
 | Repo description | read with `gh repo view <o>/<r> --json description,url`; write with `gh repo edit <o>/<r> --description <text>` | [gh repo edit](https://cli.github.com/manual/gh_repo_edit) |
 | Project description | read with `gh project view <n> --owner <o> --format json --jq '{readme,shortDescription,url}'`; write the Markdown with `gh project edit <n> --owner <o> --readme <md>` | [gh project edit](https://cli.github.com/manual/gh_project_edit) |
 
-`issue_id` is the issue's numeric `id`, not its `number` and not its `node_id`. The dependency calls return 422 or 403 on a rejected write; report it, never retry silently.
+Use the issue's numeric `id` for `issue_id`. Both `number` and `node_id` are invalid here. Report a rejected dependency write (422 or 403). Never retry silently.
 
 A repo description is one plain line, so a Markdown container description belongs in a Projects v2 readme. With only a repo as container, return `unsupported` for a multi-line description.
 
@@ -69,4 +70,6 @@ Use the project's Priority single-select field when `field-list` shows one. Othe
 
 ## Verify
 
-After each write, re-read with `gh issue view`. Its `projectItems` field shows each project's `status`, so a Status change needs no extra call. For any other project field, such as Priority, use the item filter from step 6. After a relation or description write, re-read with the matching read call from the table above. Trust the re-read, not the write output.
+After each write, re-read with `gh issue view`. Its `projectItems` field shows each project's `status`, so a Status change needs no extra call.
+For other project fields such as Priority, use the item filter from step 6. After a relation or description write, use the matching read call above.
+Trust the fresh read because the write response may contain stale values.

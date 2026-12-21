@@ -1,86 +1,76 @@
 # Stacked-by-task delivery - one PR per task
 
-Read this only when the developer explicitly asked for stacked delivery - never on a default run, which never needs a word of it.
+Read this only when the developer explicitly requests stacked delivery. It defines the two gates that can override the request, layer order and changes to branch handling.
 
-It owns the two gates that can still overrule that request, the layer order, and everything the stacked branch changes.
-
-The mechanics of a stack once it exists - propagation, bottom-up merge, retarget, the native rulebook - stay in [`stacked-prs.md`](stacked-prs.md). This file only says how a unit becomes one.
+Once the stack exists, follow [`stacked-prs.md`](stacked-prs.md) for propagation, bottom-up merges, retargeting and native mode.
 
 ## The two delivery shapes
 
-The plan never decides this. Its Task Breakdown and PR Breakdown read identically either way; only §1.2's stacked choice differs.
+Both modes use the same Task Breakdown and PR Breakdown. Only the §1.2 choice determines delivery.
 
 | | What one PR is | What one task is |
 |---|---|---|
 | **Stacked** | one **task** | a layer of the stack |
 | **Not stacked** | one **unit** - a `PR-N` entry, or the whole `<task-ids>` run | a commit inside that PR |
 
-A unit is a stack.
+In stacked delivery, each unit forms one stack.
 
 A plan whose PR Breakdown reads `Single PR.` with four tasks delivers **one** stack of four PRs.
 
-A plan with `PR-1` and `PR-2` delivers **two** stacks, each registered separately, with the `PR-1 → PR-2` dependency additionally spelled out in `PR-2`'s first-layer body.
+A plan with `PR-1` and `PR-2` creates **two** separately registered stacks. Describe the `PR-1 → PR-2` dependency in `PR-2`'s first-layer body.
 
 ## §1.2's stacked choice, and the two gates that can overrule it
 
-§1.2 never asks it: the default is not stacked, and only an explicit developer request ("stack it", "one PR per task") turns it on.
+§1.2 defaults to non-stacked delivery without asking. Only an explicit request such as "stack it" or "one PR per task" enables stacking.
 
-It is opt-in because a stacked unit runs strictly sequentially ("Stacked mode is strictly sequential" below), and no run should pay that wall-clock unless the user asked for the stack.
+Stacking forces sequential execution for the entire unit. The developer must choose that trade-off. See "Stacked mode is strictly sequential" below.
 
-Run both gates the moment §1.2 reads the request, **before** composing the follow-up ask-me call - their outcome is what decides whether that call asks about the layer order at all.
+Run both gates immediately after the §1.2 request, **before** composing the follow-up ask-me call. Ask about layer order only after an explicit request passes both gates.
 
-This call may still ask, since it runs only on the developer's opt-in.
+If either gate rejects stacking, report which one and proceed with ordinary delivery.
 
-When either fires the unit is not stacked: report which one fired and continue with ordinary delivery.
-
-- **`gh stack` is not installed** - `gh stack --help` exits non-zero. Without it a stack can be built but never registered.
-- **A task in scope has two or more in-scope parents** - a true join:
+- **`gh stack` is unavailable** when `gh stack --help` exits non-zero. The run can build a stack without it but cannot register one.
+- **A task in scope has two or more in-scope parents**. Check for this join with the resolver.
 
   ```bash
   ~/.claude/skills/implement/scripts/resolve-task-order.py <plan-file> <task-ids>
   ```
 
-  Exit 1 names every offending task and its parents; surface that diagnostic verbatim. Exit 2 is a usage/parse error and stops the run like any other §1.3 failure.
+  Exit 1 names every offending task and its parents. Report the diagnostic verbatim. Exit 2 indicates a usage or parse error and stops the run per §1.3.
 
-**Neither gate is overridable.** A user who answers `yes` still gets a non-stacked run when one fired.
+**Neither gate allows overrides.** Even a `yes` answer requires ordinary delivery after a rejection. Report the downgrade and its cause.
 
-Report the downgrade and its cause.
-
-A join is refused by policy, not by impossibility.
-
-A chain *can* be built through one, but the layer that joins two parents would then appear to depend on whichever happened to be ordered second.
-
-No reviewer can tell that artificial edge from a real one.
+The policy rejects joins because a linear chain would make the joining layer appear to depend on whichever parent came second.
+Reviewers could not distinguish that apparent dependency from a real one.
 
 Forks and disconnected tasks are not joins and never block.
 
 ## The layer order is the user's to set
 
-Exit 0 prints a topological order - a task never precedes one it depends on, ties broken lowest-id-first. In interactive mode show that order and let the user reorder it. Under `--auto` use the verified supplied order, or the resolver's order by default.
+Exit 0 prints a topological order with dependencies first and ties broken by lowest ID. In interactive mode, show the order and let the user reorder tasks.
+Under `--auto`, use a verified supplied order or default to the resolver's order.
 
-Never judge a reordering by eye - put the user's candidate back through the same script:
+Always verify the user's proposed order with the same script.
 
 ```bash
 ~/.claude/skills/implement/scripts/resolve-task-order.py --verify <plan-file> <task-ids> <candidate-order>
 ```
 
-`<task-ids>` is this unit's scope, unchanged from the gate call above; `<candidate-order>` is what the user typed back.
+Keep `<task-ids>` identical to the gate call. Pass the user's reply as `<candidate-order>`.
 
-Passing both is what keeps a PR-label run working.
+A PR-label unit includes only its PR's tasks. Without the original scope, the resolver would flag every other PR's tasks as missing.
 
-A unit holds only its own PR's tasks, so scoping to the candidate alone would flag every task of every other PR as missing.
-
-Exit 0 accepts it. Exit 1 names every pair where a task landed before one of its in-scope parents; show that diagnostic and ask again.
+Exit 0 accepts the order. Exit 1 identifies each task placed before an in-scope parent. Show the diagnostic and ask again.
 
 Exit 2 means the candidate dropped or repeated an id.
 
-This is the only place a delivery-order preference can be expressed. The plan's task numbering is an authoring artifact, not a shipping order.
+Only this step accepts a delivery-order preference. Task numbers in the plan do not determine delivery order.
 
 A plan that numbered the library change before the contract change still ships contract-first if the user says so here.
 
 ## Layer branches
 
-**Layer 1 needs no new branch.** It is whatever branch §3.1 already left checked out - the current branch on a `<task-ids>` run, `<feat_branch>-pr<N>` on a PR-label run.
+**Layer 1 uses the branch checked out in §3.1.** This is the current branch for `<task-ids>` or `<feat_branch>-pr<N>` for a PR label.
 
 Every rule in [`pr-branch-creation.md`](pr-branch-creation.md) about resolving a unit's starting point still applies unchanged, diamond PR-level dependencies included.
 
@@ -90,28 +80,26 @@ Every rule in [`pr-branch-creation.md`](pr-branch-creation.md) about resolving a
 git checkout -b <layer-1-branch>-t<task-id>     # from the previous layer's tip, i.e. current HEAD
 ```
 
-The `-t<id>` suffix is a hyphen, never a slash: `refs/heads/<layer-1-branch>` already exists as a file, so a `<layer-1-branch>/t<id>` ref could not be created beside it.
+Use a hyphen in `-t<id>`. Git cannot create `<layer-1-branch>/t<id>` because `refs/heads/<layer-1-branch>` already exists as a file.
 
 Record each layer's branch in that task's `tasks[]` entry in the state file, as `branch`.
 
-Existing-branch check first, same reason and same shape as `pr-branch-creation.md`'s.
-
-An earlier halted run may have left the branch behind, and since there is no resume path, a fresh invocation must adopt it (`git checkout`, no `-b`) rather than fail.
+Check for existing branches first per `pr-branch-creation.md`. A halted run may have left a branch behind. A fresh invocation must adopt it using `git checkout` without `-b`.
 
 ## Stacked mode is strictly sequential
 
-§5.4's parallel dispatch is **off** for the whole unit: never load `run-tasks-in-worktrees`, and treat a multi-id `--eligible-set` as its lowest-ordered member alone.
+Disable §5.4's parallel dispatch for the whole unit. Never load `run-tasks-in-worktrees`. If `--eligible-set` returns multiple IDs, use only the first in layer order.
 
 Each layer's branch is cut from the previous layer's tip, so a task cannot start until the one before it has committed.
 
 Two tasks running in parallel worktrees have no single tip to stack the next layer on.
 
-This serialization is why §1.2 keeps stacking an explicit opt-in: a unit whose independent tasks could have run side by side gives that up for the whole run.
+That loss of parallelism for independent tasks is why §1.2 requires explicit opt-in.
 
 ## Batch end
 
-Not here - [`stacked-by-task-batch-end.md`](stacked-by-task-batch-end.md) owns the push, the one-PR-per-layer loop, the `gh stack link`, and both branch records.
+Follow [`stacked-by-task-batch-end.md`](stacked-by-task-batch-end.md) for pushing, opening a PR per layer, running `gh stack link` and recording branches per layer and per unit.
 
 Every layer's PR joins the run's watched set, so one watch covers the whole stack, per [`watch-after-push.md`](watch-after-push.md).
 
-Read it at §8.1, not now: a batch runs its whole §3-§8 pass in between, so anything loaded here is gone by the time it binds.
+Wait until §8.1 to load the batch-end instructions. Compaction during task execution may discard an earlier read.

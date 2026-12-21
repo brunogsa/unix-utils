@@ -1,12 +1,12 @@
 # Run pending checks after deploy
 
-Enter on the user's “merged” or “deployed” message, or on watch-pr's successful opt-in deploy handoff.
+Resume when the user says “merged” or “deployed”, or when `watch-pr` hands off a successful opt-in deployment.
 
 Use the delivery's plan and report. Skip implement's task execution, gates and publishing.
 
 1. Match the PR, merge commit, plan and report to the delivery. If several fit or an identifier is missing, ask for it before running a check.
 
-   - Read the `After deploy: ` items of the plan's criterion `Proofs` trees on every tier. Use the report to find leaves still pending. End if none remain.
+   - At every tier, read the `After deploy: ` items in each criterion's `Proofs` tree. Use the report to identify pending checks. Stop if none remain.
 
    - Load `proof-standards`.
 
@@ -22,7 +22,7 @@ Use the delivery's plan and report. Skip implement's task execution, gates and p
 
      Add a dated line, `NOT PROVEN: post-deploy check - actual <N>/7 or unassessed, required <M>/7 - deploy failed|not finished`. Use only an independently assessed score supported by surviving current evidence.
 
-3. Once the relevant deploy succeeds and prerequisites are met, run the pending AI-owned checks that can be performed read-only.
+3. Once the relevant deploy succeeds and prerequisites are met, run the pending read-only checks assigned to the AI.
 
    - Leave human-owned actions in Attention. If a check needs a human action or a remote write, record the prerequisite and leave the check pending.
 

@@ -1,32 +1,32 @@
 <!--
-Authoring notes for this HLD - read, then delete this comment block before publishing.
+Read these HLD authoring notes, then delete this comment block before publishing.
 
 Purpose:
-- Achieve consensus from 1~3 alternatives (decision document)
-- Focused on the TO-BE
-- Uncover the things that you don't know
-- Decrease uncertainty/risks in your project, by investing time
-- Not to have the best design, but a good enough design
-- Not a permanent record of the system (might be outdated)
+- Compare 1 to 3 alternatives and agree on a decision.
+- Focus on the TO-BE.
+- Identify what the team still needs to learn.
+- Spend time on design to reduce uncertainty and project risks.
+- Aim for a design that meets the project's needs.
+- Treat the HLD as a decision document. Its description of the system may go out of date.
 
 Traps:
-- Insufficient time for reviewing
-- Lack / Excess of context (focus on TO-BE, details on appendix)
-- Too many irrelevant details: keep energy for the "main course" section
+- Leaving too little time for review.
+- Giving too much or too little context. Focus on the TO-BE and put details in the appendix.
+- Spending time on irrelevant details at the expense of the "main course" section where readers decide which approach to take.
 
 Best practices:
-- Should decrease or eliminate ambiguity
-- Keep the knowns-first section order (premises → decisions → risks → open questions → solution): sections may reference only earlier sections.
-- Only the appendix may be referenced from anywhere (rule in the design-docs skill).
-- Have a section in your doc that states its goal and structure
-- Have an audience in mind
-- Fail fast: ask minor feedbacks along the journey
-- Have an appendix to throw extra info or details for some readers (AS-IS details generally go here)
+- Resolve ambiguities where possible.
+- Keep the knowns-first section order of premises, decisions, risks, open questions and solution. Refer only to earlier sections.
+- The design-docs skill allows references to the appendix from any section.
+- Include a section that explains the document's goal and structure.
+- Identify who will read the HLD.
+- Ask for feedback on individual points as you draft so you can correct mistakes early.
+- Put details that only some readers need in the appendix. These usually include AS-IS details.
 
 About the Alternatives:
-- Explicitly write the decisions you took, and why you discarded other alternatives
-- Do not waste space detailing an obvious bad solution. Be specific about efforts here
-- A Decision-matrix can be useful here to be explicit about your criteria
+- Record each decision and explain why you rejected the alternatives.
+- State the effort each option requires. Skip details of options that clearly fail.
+- A decision matrix can show which criteria you used.
 -->
 
 # HLD - TODO (título)

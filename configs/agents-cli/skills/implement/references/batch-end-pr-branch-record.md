@@ -1,16 +1,15 @@
 # Batch-end - branch record & PR-level status marker
 
-Read this only on a PR-label run (`pr_label` is not `""`) - skip entirely on a plain `<task-ids>` run.
+Read this only for PR-label runs where `pr_label` differs from `""`. Skip plain `<task-ids>` runs.
 
-A stacked run reaches here too, and both edits below still apply to the unit as a whole.
+Both edits apply to the entire unit, including stacked runs. For a stack, record the topmost branch here.
+In the same pass, record each task's layer per [`stacked-by-task-batch-end.md`](stacked-by-task-batch-end.md).
 
-Its *additional* per-task layer records are [`stacked-by-task-batch-end.md`](stacked-by-task-batch-end.md)'s, written in the same pass; on a stacked run the branch recorded here is the unit's topmost layer.
-
-**Dispatched from inside §8.1, right after its always-run push** (`batch-end-review.md`'s §8.1 step 2) - the separate opt-in PR step, run later at §8.4 after both gates, lives in [`batch-end-pr.md`](batch-end-pr.md).
+**Record the branch immediately after the §8.1 push** at step 2 of `batch-end-review.md`. Open the optional PR later, after both gates, per [`batch-end-pr.md`](batch-end-pr.md) at §8.4.
 
 ## Branch record & PR-level status marker
 
-Both edits land in this PR's own entry in the plan's PR Breakdown, in one pass:
+Make both edits in one pass in this PR's entry in the plan's PR Breakdown.
 
 ```
 ### PR-N. [Done] <theme>
@@ -22,26 +21,26 @@ Both edits land in this PR's own entry in the plan's PR Breakdown, in one pass:
 **Branch**: `<branch-name>`
 ```
 
-- **`Branch:` field** - record this PR's branch (`git branch --show-current` right now), once, regardless of whether step 2 succeeds.
+- **`Branch:` field**. Run `git branch --show-current` now and record the result once, regardless of whether step 2 succeeds.
 
-- **PR-level status marker** - set this PR's own heading to **`[Done]`**, mirroring §6's task-level marker convention one level up.
-  Reaching here means every task is `[Done]` - a unit that couldn't finish halted at §5.5.
-  The marker reflects the *code* being done: a PR that fails to open still halts the run (§5.5), but its work is finished.
+- **PR-level status marker**. Mark this PR's heading **`[Done]`** as in §6.
+  All tasks must already be `[Done]`. Unfinished units halt at §5.5.
+  The marker records completed code. Failure to open the PR still halts the run (§5.5).
 
-Write both inline, in a task-level marker's edit style - never scripted.
+Edit both fields inline as for task markers. Never script the edits.
 
 Each PR is its own `###` heading and each field its own line, per the plan authoring contract of `plan-standards`.
-A plan written before that grammar packs the same fields onto one numbered-list line; `/read-plan-tasks pr-breakdown` reads either, so edit whichever shape the plan already uses.
-The backticks are load-bearing: `/read-plan-tasks pr-breakdown` reads the name between them, so a branch containing periods survives.
+Older plans use a single numbered-list line for the same fields. `/read-plan-tasks pr-breakdown` accepts both formats. Preserve the existing one.
+Keep the backticks. `/read-plan-tasks pr-breakdown` reads the branch name between them, including periods.
 
 ## Why every PR records here, and only here
 
-Every PR - checkout-needed or not - records its branch at its own batch-end push, never at branch creation.
-A `no`-checkout PR's branch is `git branch --show-current`'s value from its own preflight; a checkout-needed PR's is whatever `checkout -b` (or the existing-branch check's plain `checkout`) resolved to.
+Record each PR's branch only at its batch-end push, even if checkout was unnecessary. Never record it at creation.
+For `no`, use the preflight result of `git branch --show-current`. Otherwise use the branch selected by `checkout -b` or plain `checkout` for an existing branch.
 
-This is the *only* write for a PR's clause - [`pr-branch-creation.md`](pr-branch-creation.md)'s guard writes nothing.
-So no earlier write can race it, even though a PR is both a later PR's recorded parent and the subject of its own batch-end write.
+Only this step writes the clause. The guard in [`pr-branch-creation.md`](pr-branch-creation.md) never writes it.
+This prevents conflicting writes when another PR records this PR as its parent.
 
-Re-writing the clause must stay idempotent across two separate runs reaching the *same* PR's batch-end - replace the existing clause rather than appending a second one.
-Example: an earlier run halted mid-§8 and a fresh `/implement` re-invocation reaches §8 again.
-It need not be idempotent across two different call sites.
+If a second run reaches the same PR's batch end, replace its existing clause. Never append a duplicate.
+This can happen when one run halts during §8 and a fresh `/implement` reaches §8 again.
+Idempotence across different call sites is unnecessary.

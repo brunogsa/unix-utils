@@ -22,9 +22,11 @@ Verify the isolation and permission settings before setup and stop if any requir
 
 Inside the isolated environment, run unix-utils' `./install.sh` from its clone before fixture setup, so uv, the pinned metric node tools and the metrics' Python packages exist there.
 
-Before the first run, confirm `~/unix-utils/configs/agents-cli/scripts/check-machine-headroom.py` prints `HEADROOM=GO` or `HEADROOM=NO-GO`, not `UNKNOWN`. Also confirm `~/unix-utils/configs/agents-cli/scripts/quality_metrics/node_tools/node_modules/.bin/` holds `stryker`, `knip`, `eslint` and `pyright`.
+Before the first run, verify that `~/unix-utils/configs/agents-cli/scripts/check-machine-headroom.py` prints `HEADROOM=GO` or `HEADROOM=NO-GO`. Reject `UNKNOWN`.
+Confirm `~/unix-utils/configs/agents-cli/scripts/quality_metrics/node_tools/node_modules/.bin/` contains `stryker`, `knip`, `eslint` and `pyright`.
 
-Stop if either check fails. A pinned home without these tools lost the headroom check and 3 metric tools in the 2026-12-18 pilot, and a metric the tools never measured cannot decide the eval.
+Stop if either check fails. In the 2026-12-18 pilot, a pinned home lacked the headroom check and 3 metric tools.
+An unmeasured metric cannot decide the eval.
 
 ## Decision rule
 
@@ -113,9 +115,11 @@ cp <plan for mode> <spec> ~/ab-eval/<fixture>/<mode>-run<k>/
 
 Before launching each session, verify [execution isolation](#execution-isolation) again and stop if it cannot be confirmed.
 
-Then, from inside that clone, start a fresh headless session with `claude -p --settings ~/unix-utils/configs/agents-cli/sandbox/headless-strict.settings.json`, run `/implement plan_<slug>.md`, and write the session id into the eval log. Implement pushes to the bare `origin.git`, never to the real remote.
+From the clone, start a fresh headless session with `claude -p --settings ~/unix-utils/configs/agents-cli/sandbox/headless-strict.settings.json`. Run `/implement plan_<slug>.md` and record the session ID in the eval log.
+Implement pushes only to the bare `origin.git`. Never push to the real remote.
 
-A plain `claude` launch is not enough, because the global settings make `bypassPermissions` the default mode. The strict settings file turns on the OS sandbox, which confines every program a Bash command starts, and the headless-launch guard hook refuses any other headless launch.
+A plain `claude` launch defaults to `bypassPermissions` under the global settings. The strict settings file enables the OS sandbox for every program a Bash command starts.
+The headless-launch guard hook refuses any other headless launch.
 
 After both arms of a pair finish, [pack and score the pair](top-down-ab-eval-scoring.md).
 

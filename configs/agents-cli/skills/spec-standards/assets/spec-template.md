@@ -5,7 +5,7 @@
 
 <!-- Limit: at most 4 short paragraphs, at most 4 sentences each. -->
 
-Follow `design-docs` for what this section holds and how long it runs.
+Follow `design-docs` for the content and length of this section.
 
 Prod check after deploy: yes|no
 
@@ -14,7 +14,8 @@ Prod check after deploy: yes|no
 
 <!-- Limit: at most 8 bullets, each at most 4 sentences, with no sub-bullets. -->
 
-Use [doc-sections-standards](../../doc-sections-standards/SKILL.md) to simplify language and select up to eight terms. Link to an optional Extended Glossary in the Appendix only when further definitions are necessary. Write "None." when no definitions are needed.
+Use [doc-sections-standards](../../doc-sections-standards/SKILL.md) to simplify language and select up to eight terms.
+Link to an Extended Glossary in the Appendix only if readers need more definitions. Write "None." when no definitions are needed.
 
 ---
 ## Background and Context
@@ -29,7 +30,8 @@ Use [doc-sections-standards](../../doc-sections-standards/SKILL.md) to simplify 
 ---
 ## Context Diagram
 
-Lead with a Mermaid diagram from the user's perspective, or `N/A - <reason>` for a trivial or no-flow change. Use visible legends for custom markers and add only complementary prose, within the shared section limits.
+Lead with a Mermaid diagram from the user's perspective, or `N/A - <reason>` for a trivial or no-flow change.
+Use visible legends for custom markers. Within the shared section limits, add only details the diagram cannot show.
 
 ---
 ## User Stories
@@ -138,7 +140,7 @@ Replace an empty group's body with the single line `None`. At least one group mu
 - **QUESTION:**
 
 ### Deferred to brainstorm-how (do not answer in to-spec, spec review, or to-plan)
-These are how-questions (solution, design, layout, tool choice) owned by `brainstorm-how`; no earlier stage may offer to answer them.
+Leave questions about solutions, design, layout and tool choice to `brainstorm-how`. No earlier stage may offer to answer them.
 - **HOW:**
 
 ---

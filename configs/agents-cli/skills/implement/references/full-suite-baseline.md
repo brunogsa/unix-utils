@@ -3,43 +3,40 @@ words-budget: 1024
 ---
 # Full-suite baseline (§1.6)
 
-Detail for /implement's optional pre-flight baseline capture. Load when §1.2's single repo-green gate choice is on - the same choice that also enables §8.3's batch-end gate.
+Load this when §1.2 enables the repo-green gate. That choice enables both pre-flight baseline capture and §8.3's batch-end gate.
 
-Run it after worktree setup (§1.4) settles - the tree being measured needs `node_modules` installed, or the baseline measures the wrong tree.
+Wait for worktree setup (§1.4) to finish. The baseline must measure the checkout with `node_modules` installed.
 
-Capture it at each PR's `batch_base_sha` (§3.2), before that PR's first dispatch - once per PR, not once per run.
+Capture a baseline at each PR's `batch_base_sha` (§3.2) before dispatching its first task.
 
 On a multi-PR run, refresh all three `baseline.*` keys for each later PR the same way.
 
-Why: commits from other sessions can land between PRs, so a baseline taken before the first PR would blame their red on a later PR.
+Other sessions can commit between PRs. Reusing the first PR's baseline could misattribute their failures to a later PR.
 
 ## What to dispatch
 
-Spawn one fresh-context `agent(subAgent=repo-green-runner, title=Repo-green baseline)`, handing it `mode: baseline` plus the repo's full lint + full test commands, repo-wide - the same commands §8.3's gate runs at batch end.
+Spawn one fresh-context `agent(subAgent=repo-green-runner, title=Repo-green baseline)` with `mode: baseline`. Supply the same repo-wide lint and test commands as §8.3.
 
-Same dispatch contract as §4: in the background, model omitted so the agent file's own pin applies, capped by a 30-minute `Monitor` timeout, and `TaskStop` plus §5.2's timeout path on expiry.
+Dispatch in the background per §4. Omit the model to use the agent file's pin. Set a 30-minute `Monitor` timeout. On expiry call `TaskStop` and follow §5.2.
 
-The runner fixes nothing in `baseline` mode - this run exists only to give §8.3's gate evidence to diff against.
-
-Fixing red here would erase the very signatures that evidence is made of.
+The runner makes no fixes in `baseline` mode. A fix would erase the failure signatures §8.3 needs for comparison.
 
 ## Where its report goes
 
-- Record the runner's **Log path** into the state file's `baseline.log_path` - never the log's content.
+- Save only the runner's **Log path** in `baseline.log_path`.
   - This follows the skill's general "record the path, not the content" convention (see `batch-end-review.md`'s verdict-file handling for the same pattern).
 
-- Record the runner's **Failure signatures** into `baseline.failures` as returned - short signatures (file + test name, or lint rule + file).
-  - This is the set §8.3 diffs its own final failures against to tell pre-existing red from batch-caused red without guessing.
+- Copy **Failure signatures** verbatim into `baseline.failures`. Each signature pairs a file with a test name or lint rule.
+  - §8.3 compares final failures against these signatures to identify failures the batch caused.
 
 - Record the runner's **Suite inventory** into `baseline.inventory` as returned.
-  - The complete set of suite entries (test files, lint targets) this run's commands reported on, whether they passed or failed.
-  - This is what §8.3's gate diffs its own inventory against.
-  - So an entry added or removed mid-batch reads as unmeasured rather than as a fix or a regression this batch never touched.
+  - Include every test file and lint target the commands reported, whether it passed or failed.
+  - §8.3 compares inventories to classify entries added or removed during the batch as unmeasured. Counting them as fixes or regressions would misstate the result.
 
 ## When skipped
 
-When §1.2's repo-green gate choice is off, skip this step entirely - `baseline.log_path`, `baseline.failures`, and `baseline.inventory` stay empty.
+Skip this step when §1.2 disables the repo-green gate. Leave `baseline.log_path`, `baseline.failures` and `baseline.inventory` empty.
 
-A dispatch that halts or times out leaves all three keys empty too, so treat it the same way from there.
+Treat a halted or timed-out dispatch the same way. It also leaves all three keys empty.
 
-Either way §8.3's gate then has nothing to classify against - see its own entry rules for what that costs, since the runner refuses to guess which red is pre-existing.
+Without a baseline, the runner cannot identify pre-existing failures. Follow §8.3's entry rules.

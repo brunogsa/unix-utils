@@ -7,41 +7,42 @@ description: "Check a spec, a plan, or a paired spec and plan before human revie
 
 Accept the caller's document paths and review toggles. Return diagnostics and failed checks. The caller chooses whether to edit the documents through their editors.
 
-Run the public harness command `~/unix-utils/configs/agents-cli/scripts/check-spec-and-plan.py` with one of these operations:
+Run `~/unix-utils/configs/agents-cli/scripts/check-spec-and-plan.py` with one of the following operations.
 
 - `validate PLAN [SPEC]` runs the deterministic gates. `validate --spec-only SPEC` checks a spec before a plan exists.
 - `coverage PLAN [SPEC]` checks test distribution and, when the caller supplies a spec, acceptance-criterion coverage.
   - Exit 0 means clean and 1 means drift, including drift alongside a failed check. Exit 2 means a check could not run and none found drift. Both checks emit diagnostics.
+
 - `check-ac-coverage PLAN SPEC` checks only the links between acceptance criteria and designed tests.
 
 ## Self-review gates
 
-Every plan passes every gate below before a human is asked to review it.
+Before asking a human to review a plan, make sure it passes every applicable gate below.
 
-The gates split into two buckets: **deterministic** - a script or a renderer returns the verdict - and **judged**, where a fresh-context reviewer decides.
+Scripts or renderers decide **deterministic** checks. A reviewer with fresh context decides **judged** checks.
 
-The judged bucket routes by artifact - `spec-reviewer` over a spec, `plan-reviewer` over a plan.
+Dispatch `spec-reviewer` for a spec and `plan-reviewer` for a plan.
 
-Run the deterministic bucket first with `scripts/check-deterministic-gates.py <plan> [<spec>]`, as often as needed; the judged bucket runs as few times as the caller accepts.
+Run `scripts/check-deterministic-gates.py <plan> [<spec>]` first. Repeat deterministic checks as needed. Run judged checks as few times as the caller accepts.
 
 **Read [`references/self-review-checks.md`](references/self-review-checks.md) when you run these.**
 
-It carries bucket membership, dispatch tiers, the qualitative-pass checklist, the artifact fixers, and what each check blocks.
+It lists the checks by type, dispatch tiers, qualitative checklist, artifact fixers and blocking conditions.
 
-Three toggles the caller resolves *before* the plan exists and persists to `<scratchpad>/sdd_<session_id>.json`.
+The caller resolves three toggles *before* writing the plan and saves the answers in `<scratchpad>/sdd_<session_id>.json`.
 
-Read the answers from that file when you reach the checks - never ask them here.
+Read the answers from that file when running checks. Never ask again here.
 
-A caller may also resolve none of them and run the deterministic bucket plus the two always-on judged checks.
+A caller may leave all toggles unset and run deterministic checks plus the two always-on judged checks.
 
 Treat all three as off in that case, and pass the runner no spec.
 
-Name the three fields exactly `traces_to_ac`, `right_sized`, and `qualitative_pass`, so writer and reader never have to guess the same key.
+Use the exact field names `traces_to_ac`, `right_sized`, and `qualitative_pass` so the writer and reader agree on the keys.
 
-- The first two switch off one formal check each - the last two rows of the table below.
-- `qualitative_pass` switches off the qualitative pass's checklist, and only that - the artifact fixers and every always-on check run regardless.
+- The first two control one formal check each, listed in the final two rows below.
+- `qualitative_pass` controls only the qualitative checklist. Always run the artifact fixers and every always-on check.
 
-Why: asking after the plan is written lets a check get waived because it failed, not because it never applied.
+Deciding before work begins prevents waiving an applicable check just because it failed.
 
 The formal checks run in sequence:
 
@@ -64,22 +65,22 @@ The formal checks run in sequence:
 | Every line traces to a criterion | `plan-reviewer` | machinery↔criterion traceability | Toggle |
 | Right-sized plan | `plan-reviewer` | scope vs. request, simplest design | Toggle |
 
-No toggle removes an always-on check or the Automated tests tree authoring requirement, including the two judged ones - "How would this break?" and the semantic half of "Every criterion has a test".
+Always require the Automated tests tree and every always-on check. These include "How would this break?" and the semantic half of "Every criterion has a test".
 
-A no-toggle run keeps both: it drops the qualitative pass and the two toggled checks, and runs those two over whatever the plan alone carries.
+Without toggles, run both judged checks on the plan alone. Skip the qualitative pass and both optional checks.
 
-A toggled-off check or pass is omitted; self-review's output states what was skipped, by request or by mode, so the reviewer never wonders why.
+Omit disabled checks and passes. Report which ones you skipped and whether the request or mode disabled them.
 
 ### Iteration rounds and drift (conditional - load only when they fire)
 
-- **Formal-check recovery loop** - on a blocking failure, fix the issue, then re-run only the check that failed.
+- **Formal-check recovery loop**. Fix each blocking failure and rerun only the failed check.
   - Route missing or misplaced diagrams to their document editor (spec or plan). Route render failures to the mermaid fixer.
-  - Never re-run the whole block from the top; the others already passed over text the fix didn't touch.
+  - Avoid restarting the whole sequence. The other checks already passed on unchanged text.
   - Send every failure of one run to the editor in one dispatch, and stop at the caller's round cap with the remaining failures reported, per the Review loops rules in [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md).
 
-- **Resolving spec/plan drift** - when the plan and the spec disagree, surface each conflict for the user before editing either doc.
-  - Load [`references/resolving-drift.md`](references/resolving-drift.md) the moment a conflict first surfaces - any check, qualitative or formal; there is no fixed slot.
+- **Resolving spec/plan drift**. Show the user each conflict between the plan and spec before editing either document.
+  - Load [`references/resolving-drift.md`](references/resolving-drift.md) as soon as any qualitative or formal check reveals a conflict.
 
 ## Flowchart (human-facing)
 
-[`assets/flowchart.md`](assets/flowchart.md) diagrams this skill's flow for the human. Don't load it: the steps above win; regenerate it when the flow changes.
+The steps above define the workflow. Regenerate [`assets/flowchart.md`](assets/flowchart.md) for human readers whenever the workflow changes. Skip loading it during execution.

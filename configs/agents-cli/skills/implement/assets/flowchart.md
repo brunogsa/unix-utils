@@ -5,7 +5,7 @@ lines-budget: off
 
 # Implement workflow
 
-The [implement skill](../SKILL.md) defines the workflow. The diagrams and pseudo-code show how a delivery moves from the plan to review. Numbered comments in the pseudo-code match the diagram node IDs.
+The [implement skill](../SKILL.md) defines the workflow. Its numbered steps take precedence over the diagrams and pseudo-code. Match numbered comments to diagram node IDs to check coverage.
 
 ## Glossary
 
@@ -33,7 +33,7 @@ The [implement skill](../SKILL.md) defines the workflow. The diagrams and pseudo
 
 - **Quality-gate publication hold** - An unresolved fix judgment or a missing or failed required check on the final commit. It stops branch splitting, re-push, and opening the pull request.
 
-- **Stack mode** - Native mode uses `gh-stack` for a linear cross-unit chain. Merge mode supports multiple parents and serves as the fallback.
+- **Stack mode**. Native mode uses `gh-stack` for a linear chain across units. Merge mode supports multiple parents and is the fallback.
 
 - **Stacked delivery** - Each task in a unit opens a PR in a serial branch chain. Cross-unit stack mode is a separate plan setting for PR-label runs.
 
@@ -135,11 +135,14 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
-Use a plan without a spec when the plan resolves on its own. Default to no worktree and one PR per unit. Open a PR after the gates unless the repository commits directly.
+Use a plan without a spec when the plan resolves on its own. Default to no worktree and one PR per unit.
+Open a PR after the gates unless the repository commits directly.
 
-Enable the quality gate and its auto-fixes. Enable the full-suite gate for eligible units. Continuous integration (CI) watch and its review-thread fixes default to enabled. Use `--no-watch` to skip the watch or `--no-watch-auto-solve` to watch without applying fixes to review threads.
+Enable the quality gate and its auto-fixes. Enable the full-suite gate for eligible units. By default, watch continuous integration (CI) and fix review threads.
+Use `--no-watch` to skip the watch or `--no-watch-auto-solve` to watch without applying review fixes.
 
-Resolve the base and ticket without prompting. Warn when the run would open more than four PRs. Explicit choices override defaults. With `--auto`, stop before dispatch if a required decision has no answer.
+Resolve the base and ticket without prompting. Warn when the run would open more than four PRs. Explicit choices override defaults.
+With `--auto`, stop before dispatch if a required decision has no answer.
 
 After stating defaults, [choose stacked or single-PR delivery](#choose-stacked-or-single-pr-delivery).
 
@@ -179,7 +182,8 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
-Verify a reordered list against the original in-scope task IDs. Exit 1 reports dependency violations. Exit 2 reports a missing or repeated ID. On acceptance or fallback, **Validate dependencies and prepare the checkout**.
+Verify a reordered list against the original in-scope task IDs. Exit 1 reports dependency violations. Exit 2 reports a missing or repeated ID.
+On acceptance or fallback, continue to **Validate dependencies and prepare the checkout**.
 
 ### Validate dependencies and prepare the checkout
 
@@ -251,7 +255,8 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
-Task entries carry status. Mark the first active and the rest pending. Seed three to five separate reminders per unit so progress survives compaction and each step can finish independently. Then **Start the unit and choose eligible tasks**.
+Task entries track status. Mark the first active and the rest pending. Create three to five reminders per unit so each step survives compaction and can finish independently.
+Then **Start the unit and choose eligible tasks**.
 
 ### Start the unit and choose a dispatch lane
 
@@ -299,7 +304,8 @@ A new unit starts at the checkout decision. Ask once for a PR-label checkout in 
 
 Capture a baseline before the unit's first dispatch. Save the suite inventory, log path, and failure signatures. A timed-out or failed capture leaves those fields empty.
 
-A next-task verdict returns to the stacked decision. Several eligible tasks go to **Run a parallel wave**. One activated task goes to **Dispatch and evaluate its report**. With no eligible tasks, use the state-script verdict, including `wait` if a sibling is still running.
+A next-task verdict returns to the stacked decision. For multiple eligible tasks, follow **Run a parallel wave**. For one active task, follow **Dispatch and evaluate its report**.
+If no task qualifies, use the state script's verdict, including `wait` if a sibling is still running.
 
 ### Run a parallel wave
 
@@ -327,7 +333,9 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
-Pass the lane's task IDs, file lists, the unit branch's current HEAD, and the plan slug. Mark tasks in flight in the unit state before spawning. A singleton goes to task activation. A malformed plan stops. Failed reports use **Record failures and advance**. A merge conflict goes to **Halt or close the invocation** and keeps the worktrees.
+Pass the lane's task IDs, file lists, the unit branch's current HEAD and the plan slug. Mark tasks in progress in the unit state before dispatch.
+Activate a single task directly. Stop on a malformed plan. For failed reports, follow **Record failures and advance**.
+On a merge conflict, retain the worktrees and follow **Halt or close the invocation**.
 
 Report the branch and path for each worktree kept because it contains `proofs/` or cleanup failed. Include the Git error for failed cleanup.
 
@@ -377,13 +385,15 @@ flowchart TD
 
 Before the first dispatch that needs metrics, load the metrics-check rules and relay the agent's tool requests.
 
-Every TDD task runs the three-step chain: layers run innermost first and breadth-first, and the orchestrator only dispatches and checks that each reported commit exists. `tdd-red-verifier` judges RED and makes the RED commit, and `tdd-green-coder` writes only the GREEN code.
+Run each TDD task's three-step chain in breadth-first order, innermost layer first. The orchestrator only dispatches and checks that each reported commit exists.
+`tdd-red-verifier` judges RED and makes the RED commit. `tdd-green-coder` writes only the GREEN code.
 
 Run a task's TDD chunks serially on the same branch and index. Give each chunk its own run label. Give later chunks the base and a summary of landed work.
 
 A timeout, blocked or partial report, or failed commit check goes to **Record failures and advance**. An accepted report enters at the advancement step.
 
-The task agent commits each task. In the TDD lane, `tdd-red-verifier` makes each layer's RED commit and `tdd-green-coder` its GREEN commit. A refactor is its own commit. Batch-wide reviews wait until the gates.
+The task agent commits each task. In the TDD lane, `tdd-red-verifier` commits RED and `tdd-green-coder` commits GREEN for each layer.
+Commit refactors separately. Wait until the gates for batch-wide reviews.
 
 ### Record failures and advance
 
@@ -411,7 +421,9 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
-Load the plan-status marker rules before editing markers. Retry the same task from lane selection after loading `debug-standards`. A runnable task goes back to task selection, a next chunk goes to lane selection, and a halt goes to **Halt or close the invocation**. Only the script's `gates` verdict starts **Push and record the branches**.
+Load the plan-status marker rules before editing markers. Load `debug-standards` before retrying the same task from lane selection.
+Return to task selection for a runnable task or lane selection for another chunk. For a halt, follow **Halt or close the invocation**.
+Only the script's `gates` verdict starts **Push and record the branches**.
 
 ### Push and record the branches
 
@@ -447,7 +459,8 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
-A failed remote push goes to **Halt or close the invocation**. The leak check runs even on the by-hand route and that route skips its re-push. Either delivery shape proceeds to **Run review and full-suite gates**; no pull request opens before the gates.
+If a remote push fails, follow **Halt or close the invocation**. The by-hand route runs the leak check but skips its re-push.
+Both delivery modes continue to **Run review and full-suite gates**. Wait until after the gates to open pull requests.
 
 ### Run review and full-suite gates
 
@@ -489,11 +502,13 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
-Pass the spec or `none`, plan, task IDs, batch base, and risk tier to `/quality-gate`. Use `--report-only` when auto-fix is off. Save its returned verdict paths and publication result. Leave unapplied findings in their verdict files.
+Pass the spec or `none`, plan, task IDs, batch base and risk tier to `/quality-gate`. Use `--report-only` when auto-fix is off.
+Save the returned verdict paths and publication result. Leave unapplied findings in their verdict files.
 
 The runner owns the repository-wide lint, test, and repair loop. Pass the baseline failures, inventory, and log path. Count this dispatch against the run budget.
 
-A green result, green with exceptions, or disabled suite proceeds to **Split refactors, re-push, and write proof**. A publication hold, missing baseline, remaining batch failures, or timeout goes to **Halt or close the invocation**.
+For a green result, green with exceptions or a disabled suite, continue to **Split refactors, re-push, and write proof**.
+For a publication hold, missing baseline, remaining batch failures or timeout, follow **Halt or close the invocation**.
 
 ### Split refactors, re-push, and write proof
 
@@ -526,7 +541,8 @@ When the split moves commits, push the refactor branch and the behavior branch. 
 
 Before resuming this phase, confirm a clear publication result when quality-gate ran. A held or missing result goes to **Halt or close the invocation** before any branch mutation or pull request.
 
-A kept outcome leaves the commits on the feature branch. A conflict leaves them in place and adds its finding to the package. Without a wanted pull request, report the skipped split in the package.
+A kept outcome leaves commits on the feature branch. A conflict leaves them in place and adds its finding to the package.
+If the run skips PR creation, report the skipped split in the package.
 
 A push failure goes to **Halt or close the invocation** without printing a package. Otherwise continue to **Open pull requests and print the package**.
 
@@ -574,13 +590,14 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ~~~
 
-The pull request opens after both gates, so its description is written once from the final diff and evidence. A stacked unit opens its layers in the same gate-then-PR order.
+Open each PR after both gates. Write the description once using the final diff and evidence. Follow the same order for every layer of a stacked unit.
 
 After each successful create, record its PR number under Artifacts in `notes.md` for the run's final watch.
 
 A failed pull request dispatch goes to **Halt or close the invocation**. A failed within-unit link is reported in the package. Start each remaining PR unit at branch checkout.
 
-Verify the guide in the authored description at the final commit. Set the watch phase before polling. Pass recorded PR numbers and the watch auto-solve setting to `/watch-pr`, then report its CI outcomes.
+Verify the guide in the authored description at the final commit. Set the watch phase before polling.
+Pass recorded PR numbers and the watch auto-solve setting to `/watch-pr`, then report its CI outcomes.
 
 ### Halt or close the invocation
 

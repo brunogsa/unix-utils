@@ -17,7 +17,7 @@ Numbered pseudo-code comments match the diagram node IDs.
 
 - **Deterministic gates** return 0 for pass, 1 for a finding, or 2 when a check cannot run. Judged checks still run when the qualitative toggle is off.
 
-- **Machine-facing sections** contain material intended for agents to consume. Their headings remain visible while their bodies are collapsed by default.
+- **Machine-facing sections** contain instructions or data for agents. Their headings remain visible while their bodies are collapsed by default.
 
 - **Plan writer, editor, and reviewer** are separate agents. The writer produces the plan, the editor applies accepted changes, and the reviewer checks the plan or its changed lines.
 
@@ -54,7 +54,7 @@ flowchart TD
 
 ### Ground the plan and write it
 
-A plan can proceed from the session and briefs alone. Continue to [Settle written questions](#settle-written-questions) after the writer produces it.
+The writer can use the session context and briefs without a spec. Once the writer produces the plan, continue to [Settle written questions](#settle-written-questions).
 
 ```mermaid
 flowchart TD
@@ -82,7 +82,7 @@ flowchart TD
 
 ### Settle written questions
 
-Both an empty list and a settled list proceed to [Run deterministic checks](#run-deterministic-checks).
+Continue to [Run deterministic checks](#run-deterministic-checks) after settling the questions or if the list is empty.
 
 ```mermaid
 flowchart TD
@@ -145,7 +145,7 @@ flowchart TD
 
 ## Pseudo-code
 
-Function names represent orchestrator actions and serve as non-runnable examples.
+The function names describe what the orchestrator does. The pseudo-code does not run.
 
 ```python
 # 1 · /to-plan or invocation after brainstorm-how

@@ -1,75 +1,72 @@
 # Decisions, Premises, Risks, Open Questions Structure
 
-The durable docs (HLD, LLD) carry numbered Decisions, Premises, Risks, and Open Questions.
+Number Decisions, Premises, Risks and Open Questions in HLDs and LLDs.
 
 ## Item shape and stable tokens
 
-- **One item, one sub-section - never a flat bullet list.** Give each Decision/Premise/Risk/Open-Question its own markdown heading, with the entry's body beneath it.
-  - **The heading title is a scannable summary.** A reader skims the outline and opens a body only for details - so the title must carry the gist, not just the token.
+- Give each decision, premise, risk and open question its own Markdown heading. Put the details beneath it. Never use a flat bullet list.
+  - Summarize the item in its heading so readers can skim the outline and open only the sections they need.
 
-  - Format: `### <TOKEN> - <summary>`, e.g. `### OQ-08 - Preço do item: unitário vs total`.
+  - Use `### <TOKEN> - <summary>`, as in `### OQ-08 - Preço do item: unitário vs total`.
   - Keep the stable `<TOKEN>` (OQ-/PR-/D-/R-N) in the heading as the cross-reference anchor.
-  - Cross-reference these items only by their stable `<TOKEN>`, never a `§N.M`-number.
-    - Items get added/removed and `§`-numbers churn, while the token is a named anchor that tracks the item.
+  - Cite items only by `<TOKEN>`. A `§N.M` reference can break when adding or removing an item changes the `§` numbers.
 
 ## Choosing which of the four sections an item belongs in
 
-- **Label by what you actually know.** A fact you've validated or assume true is a *Premise*; a genuine unknown is an *Open Question*.
-  - Don't dress an unknown as a Premise, nor prematurely close a question you can't yet answer - both directions matter.
+- Classify a fact you have validated or assume true as a *Premise* and a genuine unknown as an *Open Question*.
+  - Never treat an unknown as a settled premise or close a question before you can answer it.
 
-- **An unknown that would block execution becomes a provisional Premise + Risk, not an Open Question.**
-  - Assume the most reasonable default, write it as a Premise flagged provisional (e.g. "Provisória - confirmar com o time X").
-  - Register what breaks if the assumption is wrong as a Risk that cites the Premise back.
-  - This keeps the build moving on the assumed default while the real answer is chased in parallel - reserve Open Questions for unknowns that don't gate work already in flight.
+- If an unknown would block implementation, record a provisional Premise and a Risk.
+  - Choose the most reasonable default. Mark the Premise as provisional, as in "Provisória - confirmar com o time X".
+  - In the Risk, cite the Premise and describe what breaks if the assumption is wrong.
+  - The team can implement the default while seeking confirmation. Reserve Open Questions for unknowns that allow work to continue.
 
-- **A fact already stated in Context isn't a Premise**, even if later sections cite it often or in a specific way.
-  - Recap the Context fact inline instead of minting or reviving a registry token for it.
+- Keep facts already stated in Context out of Premises, even if later sections cite them often or for a specific purpose.
+  - Summarize the fact inline without creating or reusing a registry token.
 
 ## No duplicates, and Open Questions burn down to none
 
-- **Each fact lives once.** When a question is answered, move the answer to its appropriate home as described below; don't leave decided content embedded inside the *Open Question*.
-  - Drop any Open Question that a Premise already settles - no duplicate item across sections.
+- State each fact once. Remove any Open Question that a Premise already answers.
 
-- **Open Questions is a burn-down list - its goal is "Nenhuma".** It records only what is *still* unknown, not a history of what got resolved.
-  - When a question closes, **relocate** its content to the right home - a *Premise*, *Decision*, *Risk*, or embedded directly in the solution/mapping - and **remove** it from the Open Questions list.
+- Keep only unanswered questions in Open Questions. The goal is "Nenhuma".
+  - When you resolve a question, record the answer as a *Premise*, *Decision* or *Risk*, or include it in the solution or mapping. Remove the question.
 
-  - Never leave a "[RESOLVIDA]" / "resolved" stub sitting in the Open Questions section - that defeats the burn-down and clutters the list.
+  - Never leave an entry marked "[RESOLVIDA]" or "resolved". Readers need to see which questions remain open.
 
-  - When relocating, keep cross-references intact: repoint any `OQ-N` pointer to the item's new home (or state the fact inline), then grep the doc for dangling `OQ-/PR-/D-/R-` tokens before calling it done.
+  - Update every `OQ-N` reference to cite the answer's new location or state the fact inline. Then grep the document for dangling `OQ-/PR-/D-/R-` tokens.
 
 ## Every item earns its place
 
-The burn-down rule above covers Open Questions only. Premises, Risks, and discarded alternatives need the same pruning, or the registry grows into noise the reader must skim past.
+Review Premises, Risks and discarded alternatives too. Remove entries that no longer explain a decision or task.
 
 - **A verified premise becomes a plain fact.** State it inline where it matters, without a `PR-` token.
-- **A risk that was confirmed, or that changes no decision, is removed.** A confirmed risk is now a fact or a decision.
-- **An open question whose answer follows from an existing rule becomes a Decision.** Apply the rule; don't ask it.
-- **An item a reader wouldn't miss is removed, even when it is true.** Test: delete it and check whether any decision or task loses its reason.
+- Remove risks that change no decision. Record a confirmed risk as a fact or decision.
+- If an existing rule answers a question, apply the rule and record a Decision.
+- Try removing the item, even if it is true. Keep it only if a decision or task would lose its rationale.
 
-- **List a discarded alternative only when a reader would plausibly propose it.** A trivial or obviously worse option is noise.
-  - Its cost is a reason, never an authority: "o usuário decidiu" or "recusado pelo usuário" explains nothing to the next reader.
-  - Letter the alternatives A, B, C within their decision; never carry over letters from an earlier draft.
+- List a discarded alternative only if a reader might propose it.
+  - Explain the cost that ruled it out. Neither "o usuário decidiu" nor "recusado pelo usuário" explains that cost.
+  - Letter the alternatives A, B, C within each decision. Assign letters afresh in each draft.
 
 ## Granularity - what counts as one item
 
-- **One item, one idea - explode bundles.** An entry carrying two independently-falsifiable assumptions, two failure modes, or two decisions splits into one item per idea, each with its own token.
-  - Test: if a reader could confirm one half while refuting the other, it is two items.
-  - Smell: an entry opening with "two coupled risks" / "dois riscos acoplados" - that is two tokens, not one.
+- Give each independent assumption, failure mode or decision its own item and token.
+  - If a reader can confirm one part while refuting the other, split the item.
+  - An entry that starts with "two coupled risks" or "dois riscos acoplados" needs two tokens.
 
-- **Clustering means merging related fields into one item - not placing similar items next to each other.**
-  - When one assumption or rule covers several fields, write ONE item listing every field it spans; never mint one item per field.
+- If one assumption or rule covers several fields, list all the fields in one item. Placing separate entries next to each other still duplicates the rule.
 
-- **One logical decision, one Decision.** Consolidate; don't fragment a single choice across several `D-` items. Rejected options belong as *"discarded alternatives"* sub-bullets under the decision they lost to, not separate entries.
+- Use one `D-` item per choice. List rejected options as *"discarded alternatives"* under that decision.
 
-- **Trade-offs as sub-bullets, not a table.** For a decision's pros/cons, nest bullets under each option - more scannable and easier to keep inside the density cap than a markdown table.
+- Use nested bullets for each option's pros and cons. They are easier to scan and keep within the density cap than a Markdown table.
 
 ## Ordering the items and opening with a roadmap
 
-- **Group items by theme, then order the groups along one stable narrative.** Don't leave the four sections in the accidental order the tokens were minted.
-  - Pick a narrative the whole doc already follows and reuse it in every section - e.g. the payload/call flow (source-of-truth → header → items → response → read-back), or foundational-scope-first.
+- Group items by theme. Order the groups consistently across the four sections, regardless of when you assigned the tokens.
+  - Follow the document's order. For example, start with foundational scope or follow the call flow through the source of truth, header, items, response and read-back.
 
-  - Reorder freely: the stable `<TOKEN>` is a named anchor, so moving a `### OQ-08` block never breaks a `(OQ-08)` cross-reference elsewhere.
-  - **Never renumber a token to fit the new order** - that *does* break every reference.
+  - Moving a `### OQ-08` block preserves every `(OQ-08)` reference because the stable `<TOKEN>` identifies the item.
+  - **Never renumber a token to fit the new order.** Renumbering breaks every reference to it.
 
-  - Open the section with a **roadmap** naming each theme group and listing its tokens in reading order (one group per line), then order the `###` items to match.
-  - Prefer the roadmap over per-group headings - a heading with a single item under it violates the "never a one-item heading" rule, and singleton groups are common.
+  - Open the section with a **roadmap**. Name each group and list its tokens in reading order, one group per line. Match the order of the `###` items to the roadmap.
+  - Prefer a roadmap to group headings. Groups often contain a single item, which would violate the "never a one-item heading" rule.

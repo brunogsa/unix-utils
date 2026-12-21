@@ -8,35 +8,35 @@ words-budget: 2048
 
 ## Contexto
 
-No Sync de Acordos (PIC 1.9 → Integrador → ERPs 1.0), cada Acordo chega como eventos versionados (`versaoId` monotônico crescente por contrato).
+No Sync de Acordos (PIC 1.9 → Integrador → ERPs 1.0), cada Acordo chega em eventos versionados. O `versaoId` cresce de forma monotônica por contrato.
 
-Há um requisito crítico de anti-OLD: **nunca gravar no ERP uma versão anterior depois de uma posterior já ter sido gravada**.
+O anti-OLD exige que o Integrador **nunca grave no ERP uma versão anterior à que já gravou**.
 
-Além disso, processar no máximo 1 evento por `schoolDocNumber#brandSlug#agreementId` por vez, para garantir isso, evitando race condition.
+Para evitar uma condição de corrida, o Integrador deve processar no máximo 1 evento por `schoolDocNumber#brandSlug#agreementId` de cada vez.
 
-Três fatos do ambiente tornam isso não-trivial:
+Três características do ambiente influenciam essa decisão.
 
 - **A entrega é at-least-once e pode ser concorrente.**
   - A fila SQS FIFO com `MessageGroupId = schoolDocNumber#brandSlug#agreementId` mantém apenas 1 mensagem em voo por grupo **até a mensagem ser deletada ou o visibility timeout expirar**
 
-  - O consumer da fila estende a visibility por heartbeat enquanto está vivo.
-  - Mas se o processo morre ou crasha, a mensagem é entregue a outra réplica e duas podem processar o mesmo Acordo ao mesmo tempo.
+  - Enquanto está ativo, o consumer da fila usa um heartbeat para estender o visibility timeout.
+  - Se o processo parar ou falhar, a fila entrega a mensagem a outra réplica. Duas réplicas podem processar o mesmo Acordo ao mesmo tempo.
 
 - **O ERP aceita escrita antiga.**
-  - Os ERPs 1.0 são idempotentes por `agreementId`, mas **não** condicionais por versão - não rejeitam um PUT com versão menor (alguns nem possuem esse conceito de versão).
+  - Os ERPs 1.0 são idempotentes por `agreementId`, mas aceitam um PUT com versão menor. Alguns nem registram a versão.
 
-- **Já existe um padrão de dedup por chave no DynamoDB** (tabela `integrator-syncs-last-upsert-triage`), que compara a última data de modificação antes de aceitar um sync - há referência.
+- O **dedup por chave no DynamoDB** já compara a data da última modificação na tabela `integrator-syncs-last-upsert-triage` antes de aceitar um sync.
 
-A pergunta desta ADR: **como garantir o anti-OLD sob concorrência?**
+**Como garantir o anti-OLD sob concorrência?**
 
 ## Decisão
 
 Adotar **lease-lock no DynamoDB + re-check do anti-OLD dentro do lock** (Alternativa A).
 
 - A Fundação adquire um lock por `schoolDocNumber#brandSlug#agreementId` via conditional write antes da seção crítica.
-- Dentro do lock, re-lê o `last_success_version` e só aciona o Tradutor (chamada ao ERP) se o evento for mais novo.
-- O lease lock tem um atributo de timestamp (`leaseExpiresAt`) checado no acquire. Lease expirável evita deadlock se o holder morre.
-- O lock mora na própria linha de dedup (mesma chave): um conditional write adquire o lock e lê o `last_success`.
+- Com o lock, a Fundação relê `last_success_version` e só aciona o Tradutor para chamar o ERP se o evento for mais novo.
+- Ao adquirir o lock, a Fundação verifica o timestamp `leaseExpiresAt`. A expiração do lease evita deadlock se a instância que detém o lock parar.
+- A Fundação usa a mesma chave e a mesma linha do dedup para o lock. Um conditional write adquire o lock e lê `last_success`.
 
 ## Justificativa
 
@@ -72,7 +72,7 @@ A Alternativa C (notification + read-latest) foi descartada porque o PIC 1.9 nã
 
 ### A.) [Escolhida] Lease-lock pessimista + re-check
 
-Adquire um lock por chave, re-checa o anti-OLD dentro do lock, então escreve no ERP.
+A Fundação adquire um lock por chave e verifica o anti-OLD novamente com o lock ativo antes de acionar o Tradutor para escrever no ERP.
 
 O lock impede duas instâncias vivas de entrarem na seção crítica ao mesmo tempo.
 
@@ -144,18 +144,18 @@ sequenceDiagram
   C->>Q: delete message
 ```
 
-- [+] Menor risco de race condition entre os viáveis - duas instâncias vivas não entram juntas na seção crítica
-- [+] Lease expirável evita deadlock se o holder morre - outra instância assume após a expiração
+- [+] Entre as opções viáveis, esta tem o menor risco de condição de corrida. Duas instâncias ativas não entram juntas na seção crítica.
+- [+] Se a instância que detém o lock parar, outra pode assumir após a expiração do lease. Isso evita deadlock.
 - [-] Round-trips extras ao DynamoDB (acquire + release) por evento
 - [-] Mais estados e ramos no consumer (lock detido, lease expirado, release em erro)
-- [~] **Falha residual**: o ERP não rejeita escrita antiga, então um zumbi que retoma após o lease expirar pode gravar coisa antiga (raro).
-  - Mitigado pelo re-check antes do PUT e pelo lease > tempo de processamento; não eliminado.
+- [~] **Risco residual.** Em casos raros, uma instância que volta a executar após o lease expirar pode gravar uma versão antiga porque o ERP aceita essa escrita.
+  - O re-check antes do PUT e o lease maior que o tempo de processamento reduzem esse risco, mas não o eliminam.
 
 ### B.) Version guard otimista (conditional write)
 
-FIFO dá ordenação; **um** conditional write faz dedup + anti-OLD + state de uma vez (`set version=7 IF stored < 7`).
+A fila FIFO ordena os eventos. **Um** conditional write aplica o dedup e o anti-OLD e atualiza o estado (`set version=7 IF stored < 7`).
 
-Sem lock - detecta o conflito na hora da escrita, não previne a entrada concorrente.
+Sem lock, duas instâncias podem entrar na seção crítica ao mesmo tempo. A escrita condicional só detecta o conflito ao gravar.
 
 ```mermaid
 flowchart TD
@@ -219,16 +219,16 @@ sequenceDiagram
 
 - [+] Mais simples - um único conditional write cobre dedup + anti-OLD + atualização de estado
 - [+] Sem ciclo de lock (acquire/release), menos round-trips no caminho feliz
-- [-] **Falha**: duas instâncias vivas (após redelivery por visibility timeout) leem o mesmo `stored_version`, ambas passam no check e escrevem no ERP em ordem indefinida.
+- [-] Se o visibility timeout expirar e a fila reenviar a mensagem, duas instâncias podem ler o mesmo `stored_version`, passar na verificação e escrever no ERP em ordem indefinida.
   - A versão antiga pode ficar por último no ERP.
 
-- [-] O conditional write protege a linha do DynamoDB, mas **não** a ordem da escrita no ERP - janela de corrida maior que a do lock
+- [-] O conditional write protege a linha do DynamoDB, mas **não** garante a ordem das escritas no ERP. A janela de corrida é maior que a do lock.
 
 - [~] Janela menor na prática graças ao SQS FIFO, mas grande demais para um invariante crítico (acordo de vendas)
 
 ### C.) [Descartado] Notification + read-latest do PIC
 
-Trata o webhook como um sinal de "algo mudou"; busca o Acordo mais recente no PIC e aplica. Ordenação e Duplicação se tornam irrelevante por construção.
+O webhook sinaliza que "algo mudou". O Integrador busca no PIC a versão mais recente do Acordo e a aplica. A ordem e a duplicação das notificações deixam de importar.
 
 ```mermaid
 sequenceDiagram
@@ -250,23 +250,22 @@ sequenceDiagram
   Note over C,P: Stale and duplicate notifications all fetch the same latest, so they converge.
 ```
 
-- [+] Elimina o problema by design - sem lógica de anti-OLD, sem lock, eventos convergem para o mais novo
-- [+] Dedup e anti-OLD viram efeito colateral grátis do "buscar o mais recente"
-- [-] **Falha / bloqueio**: exige um endpoint GET-latest no PIC que **o PIC 1.9 não expõe** - inviável no escopo atual
+- [+] Os eventos convergem para a versão mais recente sem lock nem lógica de anti-OLD.
+- [+] A operação de "buscar o mais recente" já cobre dedup e anti-OLD.
+- [-] **O PIC 1.9 não expõe** o endpoint GET-latest necessário, o que inviabiliza a opção no escopo atual.
 - [-] Adiciona uma chamada de leitura por evento e acopla o processamento ao uptime do PIC
-- [~] Forte candidata para o rePIC (2.0), que pode nascer com esse GET - reavaliar no futuro
+- [~] Vale reavaliar essa opção para o rePIC (2.0), que pode oferecer esse GET desde o lançamento.
 
 ## Consequências
 
-Aceitamos dois trade-offs conscientes:
+Aceitamos o custo de mais chamadas ao DynamoDB e o risco de uma escrita antiga.
 
 - Round-trips extras ao DynamoDB (acquire/release) no caminho de cada evento.
 
-- Um **resíduo irredutível** - como os ERPs não rejeitam escrita antiga, nenhum lock fecha 100% a janela.
-  - Risco: sobrescrever o ERP 1.0 com uma versão antiga.
-  - Acontece se uma instância zumbi volta após o lease expirar, ou se o lock expira cedo demais enquanto algum fluxo ainda está sendo processado.
+- Como os ERPs aceitam escritas antigas, mesmo com lock uma versão antiga pode sobrescrever uma mais recente no ERP 1.0.
+  - Isso ocorre se uma instância retomar o processamento após o lease expirar ou se o lock expirar enquanto o processamento ainda estiver em curso.
 
-Mitigamos com o re-check imediatamente antes do PUT no ERP e com o lease dimensionado acima do tempo máximo de processamento (30min).
+Para reduzir o risco, verificamos o anti-OLD imediatamente antes do PUT no ERP e usamos um lease maior que o tempo máximo de processamento de 30 min.
 
 ## Referências
 

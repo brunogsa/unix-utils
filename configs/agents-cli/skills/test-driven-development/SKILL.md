@@ -6,9 +6,9 @@ user-invocable: false
 
 # Test-Driven Development
 
-Canonical TDD/BDD discipline for plan-driven work.
+Use this TDD/BDD cycle for plan-driven work.
 
-**Load `test-standards` before writing the first test** - it owns test patterns (titles, mock data, parametrized suites, anti-patterns) and test-type selection (integration vs unit vs e2e vs manual).
+**Load `test-standards` before writing the first test**. It covers titles, mock data, parametrized suites and anti-patterns. Use it to choose integration, unit, e2e or manual tests.
 
 **Bug fixes follow the same discipline**: start with a RED regression test that reproduces the bug.
 
@@ -20,31 +20,31 @@ Confirm it fails for the right reason, then fix until it goes GREEN. Load `debug
 
 Before writing any new test, confirm the existing suite and lint already pass.
 
-Starting on red conflates pre-existing failures with the regressions you're about to introduce - you can't tell whose fault each break is.
+If you start with a failing suite, you can mistake an existing failure for a regression.
 
-When the baseline is already red, isolate the pre-existing failure first - see `debug-standards` (stash-and-rerun) - before adding your own RED.
+If the baseline fails, isolate the failure with the stash-and-rerun procedure in `debug-standards` before adding your own RED.
 
 ---
 
 ## The cycle: RED → GREEN → REFACTOR, most forcing case first
 
-1. **Design test titles** for the integration layer up front - review with user before coding.
-   - Pre-known pure helpers (obvious normalizers, parsers, validators) can also be designed up front.
-   - Helpers pulled on demand get their tests at the moment of pull; designing them eagerly forces premature signatures.
+1. **Design integration test titles** and review them with the user before coding.
+   - You can also design tests for pure helpers you already know you need, such as normalizers, parsers and validators.
+   - Design tests for other helpers when you need them. Designing them earlier forces you to choose signatures too soon.
 
-2. **Pick the most forcing case** - the one that requires the most real logic. Trivial cases first lock in trivial implementations.
+2. **Pick the most forcing case** first. It requires the most real logic. Starting with trivial cases encourages an implementation that handles only those cases.
 
-3. **RED**: write the test, run it, confirm it fails for the **expected reason** - missing behavior, not a typo, missing import, or setup error.
+3. **RED**. Write the test and run it. Confirm that missing behavior caused the failure. Rule out typos, missing imports and setup errors.
 
 4. **GREEN**: implement just enough to pass. When a helper is needed, write its test first (RED for helper), then implement (GREEN for helper).
-   - Load `code-standards` before the production edit - catches magic values, premature abstractions, missing constants.
+   - Load `code-standards` before editing production code to check for magic values, premature abstractions and missing constants.
    - Load `doc-standards` if the change adds a comment, docstring, or log line.
 
 5. **Repeat** for the next case, building on what exists.
 
 6. **Backfill** integration test bodies once core logic is solid.
 
-7. **REFACTOR** in its own commit - load `commit-standards` for the message + decomposition rules; pair with `code-standards` for the cleanup itself.
+7. **REFACTOR** in a separate commit. Load `commit-standards` for the message and commit boundaries, and `code-standards` for the cleanup.
 
 A caller dispatching RED-GREEN work to subagents runs the three-step chain in [`references/three-step-dispatch.md`](references/three-step-dispatch.md).
 
@@ -52,47 +52,47 @@ A caller dispatching RED-GREEN work to subagents runs the three-step chain in [`
 
 ## Keep heavy fixtures up across red/green cycles
 
-Across multi-cycle TDD, keep Docker / DBs / LocalStack / browser sessions running between RED → fix → GREEN iterations. Tear down only after the task ships.
+Keep Docker, databases, LocalStack and browser sessions running across RED and GREEN iterations. Tear them down only after the task ships.
 
-- Re-spinning between cycles costs 1-7 minutes per iteration and breaks flow.
-- The harness's `pretest`/`posttest` hooks often do unnecessary `docker:clean` cycles you don't need mid-loop.
-- When the harness scripts insist on managing fixtures, bypass them: invoke `jest`/`vitest`/etc. directly with the fixture-up state intact.
+- Restarting fixtures costs 1 to 7 minutes per iteration.
+- The `pretest` and `posttest` hooks often run unnecessary `docker:clean` cycles.
+- If scripts manage fixtures automatically, run the test runner directly, such as `jest` or `vitest`, while the fixtures remain active.
 - Skip the `pretest:*`/`posttest:*` hooks for the inner loop.
 
 ---
 
 ## Rationalizations - catch drift before it commits
 
-Eight phrases bypass TDD while sounding like engineering judgement. Catch yourself thinking one and **stop and write the test**.
+If you catch yourself using any of these eight reasons to skip TDD, **stop and write the test**.
 
 - "I'll write the test after I see what works" / "I just need to see the API shape, then I'll test"
 - "this case is too simple to test first" / "this is glue code, no logic to test"
 - "the test passed immediately, that's fine" / "the test is a thin wrapper, the implementation is the real check"
 - "one quick manual check covers it" / "I'll add the regression test once I confirm the fix works"
 
-What each one actually means and what to do instead: [`references/rationalizations.md`](references/rationalizations.md).
+See [`references/rationalizations.md`](references/rationalizations.md) for the problem with each reason and how to respond.
 
-That table sits outside this file because this skill preloads into every `tdd-green-coder` dispatch, at full cost, every time.
+Every `tdd-green-coder` dispatch preloads this skill. Keeping the table separate avoids loading it on every dispatch.
 
-The eight triggers are what you need in-flight; the diagnosis is what you need only once you've caught one.
+Check the eight phrases during the work. Read the diagnosis only when one applies.
 
 ---
 
 ## The one verdict that is not a rationalization
 
-**A change earns TDD when you can name an input for which the pre-change and post-change versions behave differently** - output, exit code, side effect, or control flow.
+**Use TDD when you can name an input that produces different behavior before and after the change.** Compare output, exit code, side effects or control flow.
 
-- Name that input and the RED is already written for you. None of the eight phrases above survives it.
+- Use that input for the RED test. None of the eight reasons above justifies skipping it.
 
-- Fail to name one and there is no RED to write. A test manufactured anyway asserts the text you just typed, and passes on its first run by construction.
+- Without such an input, there is no RED to write. A test that checks only the text you just typed will pass on its first run.
 
-Changes that routinely have no such input: a comment or docstring, a rename, a file move, a config or frontmatter value, a section reorder in a `.md`, a deletion of dead code.
+Changes that often leave behavior unchanged include comments, docstrings, renames, file moves, config or frontmatter values, reordered Markdown sections and dead code removal.
 
-Those are finished work with no test owed. Route them to `direct-coder`, which edits and commits with no cycle, rather than inventing one.
+Send changes with no behavioral difference to `direct-coder`. It edits and commits without a test cycle.
 
-**The discriminator against the eight phrases**: each of them concedes a behavior exists and defers testing it.
+All eight phrases acknowledge a behavior and put off testing it.
 
-"Nothing to falsify" denies the behavior exists at all - and is wrong the instant you can name the distinguishing input.
+"Nothing to falsify" means there is no behavior change. A single input that shows a difference disproves that claim.
 
 **Exception**: the [dispatch rules](../dispatch-and-verify-agents/SKILL.md) exclude non-code artifacts from TDD, even with a nameable distinguishing input.
 

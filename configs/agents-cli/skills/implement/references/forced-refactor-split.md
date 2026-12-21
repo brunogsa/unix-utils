@@ -4,39 +4,40 @@ Read this only from the first step of `batch-end-review.md`'s Finalize section (
 
 ## When it runs
 
-Only when `pr.wanted: true`, because the split exists to give the refactors their own PR. It runs before Finalize opens any PR, so no PR has to be closed or retargeted.
+Run only when `pr.wanted: true`. Split refactors into their own PR before Finalize opens any PR so none needs closing or retargeting.
 
-- **Every run with no PR skips it**, which includes a default-branch run such as `unix-utils`, where forced refactors stay as commits in the batch and get no extra PR.
+- **Skip the split on every run without a PR**, including default-branch runs such as `unix-utils`. Keep forced refactors as commits in the batch.
 
-- **Say the skip in the package**, as the other skips do, so the human sees the split was not attempted.
+- **Report the skip in the package** so the human knows the split never ran.
 
 ## Why it runs first in §8.4
 
 - §8.2's metrics fixes can add `Gate: metrics` commits too, so the split must see the final tree.
 
-- It rewrites the feature branch, so it must come before the re-push that follows.
+- The split creates two branches and preserves the original feature branch. Run it before the re-push so Finalize can push the two new branches when the split succeeds.
 
 ## Invocation
 
 Run `scripts/split-forced-refactors.py` (next to this skill's `SKILL.md`) with these flags.
 
-- `--repo` the repo root, `--base` `origin/<base>` (the PR's base branch) after `git fetch origin`, since a stale local base recounts already-merged `Gate: metrics` commits, `--feature-branch` the unit's branch.
+- Pass the repo root as `--repo` and the unit's branch as `--feature-branch`. Run `git fetch origin` before using `--base` with `origin/<base>`, the PR's base branch.
+  A stale local base would count merged `Gate: metrics` commits again.
 
   - `<base>` is the bare branch name, so a confirmed base of `origin/main` passes `origin/main`, never `origin/origin/main`.
 
-- The script names the split branches itself: `<feature-branch>a` holds the refactors and `<feature-branch>b` the behavior, so `PR1` splits into `PR1a` and `PR1b`.
+- The script puts refactors on `<feature-branch>a` and behavior changes on `<feature-branch>b`. For example, `PR1` splits into `PR1a` and `PR1b`.
 
   - Splitting a `b` branch again continues the letters, so `PR1b` splits into `PR1c` (refactors) and `PR1d` (behavior).
 
   - The feature branch itself never moves, so no push needs a lease.
 
-- `--finding-out verdict_metrics-split_<branch>_<ts>.md` in CWD, with every `/` in `<branch>` replaced by `-` because a slash would name a missing subdirectory and crash the write, where a conflict writes its finding.
+- Use `--finding-out verdict_metrics-split_<branch>_<ts>.md` in CWD to record a conflict. Replace every `/` in `<branch>` with `-` so the write cannot fail on a missing subdirectory.
 
 - `--plan <plan-file> --feature-pr <PR-N>` only on a PR-label run, because only then does the plan have a PR Breakdown for the script to extend.
 
   - The script then appends the refactor PR's entry, adds the feature PR's dependency on it, and points the feature PR's `**Branch**:` at the `b` branch.
 
-The script does local git only and never pushes, so this run owns every push - permission prompts render only in the main session.
+The script runs only local Git commands. Push from the main session because only that session displays permission prompts.
 
 ## Outcomes
 
@@ -61,4 +62,4 @@ Read `outcome` in the JSON.
 
   - List the finding file in the package for the human, because the commits stay in the feature PR until someone resolves it.
 
-Any push failure is a §5.5 halt, on §8.1's terms, as the next step's push failure is.
+Halt at §5.5 on any push failure, as in §8.1 and the next step.

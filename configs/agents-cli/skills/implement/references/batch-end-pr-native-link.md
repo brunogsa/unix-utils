@@ -1,7 +1,7 @@
 # Batch-end - native mode: link the stack
 
-Only when the plan's PR Breakdown carries `Mode: native` (see "Stack mode" in [`pr-awareness.md`](pr-awareness.md)) AND this PR is the run's last label AND its PR was just created.
-Skip otherwise. Reached right after [`batch-end-pr.md`](batch-end-pr.md) opens that PR.
+Require `Mode: native` in the plan's PR Breakdown per "Stack mode" in [`pr-awareness.md`](pr-awareness.md).
+Run this step only when [`batch-end-pr.md`](batch-end-pr.md) just created the PR for the run's last label. Otherwise skip it.
 
 ## Register the whole chain as a GitHub native stack
 
@@ -9,13 +9,13 @@ Skip otherwise. Reached right after [`batch-end-pr.md`](batch-end-pr.md) opens t
 gh stack link
 ```
 
-Run it from this (topmost) branch; check `gh stack link --help` first - the extension is preview-stage and its flags still move.
-It reuses the already-created PRs (each already targets its parent) and only registers the stack with GitHub - no local tracking, no pushes.
+Check `gh stack link --help` first because the preview extension's flags may change. Run the command from the topmost branch.
+It registers the existing PRs with GitHub without local tracking or pushes. Each PR already targets its parent.
 
-Linking runs last on purpose: an unlinked chain is just classic PRs GitHub never touches, so no branch can be server-rebased while the run is still writing to it.
+Link last to prevent GitHub from rebasing a branch while the run still writes to it. GitHub leaves unlinked classic PRs alone.
 
-**A failed link is a downgrade, not a halt** - the one exemption from [`batch-end-pr.md`](batch-end-pr.md)'s halt rule for a failed PR dispatch.
-Flip the plan's line to `Mode: merge`, note it in the package, and continue.
-The PRs are already correctly based, so the stack simply stays classic. Common causes: the repo doesn't have the preview enabled, or the extension version drifted.
+**On link failure, downgrade and continue.** This is the only exception to [`batch-end-pr.md`](batch-end-pr.md)'s halt rule for a failed PR dispatch.
+Set `Mode: merge` in the plan and record the change in the package.
+The PRs already target the correct branches and remain a classic stack. Linking can fail if the repo lacks preview access or the extension version changed.
 
-Once linked, GitHub owns restacks - the native rulebook (sync-first, never merge stack branches) lives in [`stacked-prs.md`](stacked-prs.md).
+After linking, GitHub handles restacks. Follow [`stacked-prs.md`](stacked-prs.md) for native stacks. Sync first and never merge stack branches.

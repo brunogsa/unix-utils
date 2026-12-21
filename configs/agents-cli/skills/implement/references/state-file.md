@@ -1,6 +1,6 @@
 # State-file schema
 
-Read when SKILL.md §2.3 creates the per-unit JSON state file, and whenever a script or hook field needs its meaning.
+Read this when SKILL.md §2.3 creates each unit's JSON state file or when you need the definition of a field a script or hook uses.
 
 ## Shape
 
@@ -31,23 +31,24 @@ Each state file has exactly this shape:
 
 ## Field meanings
 
-- `start_sha` is `git rev-parse HEAD`, identical in every unit's file - the run's anchor.
-- `batch_base_sha` stays `""` until that unit starts (§3.2) - a dependent PR branches off its parent, so its base doesn't exist yet.
+- Set `start_sha` to the result of `git rev-parse HEAD` at run start. Use the same value for every unit.
+- Leave `batch_base_sha` at `""` until the unit starts (§3.2). A dependent PR's base does not exist until its parent is ready.
 
 - Seed `base.ref` with the Git ref chosen in §1.2 and `base.branch_override` with the exact explicit branch name, or `null` for resolver output.
 
   On resume, recover both choices from the original pre-flight record if the state file lacks `base`.
 
-- One `tasks[]` entry per task-id that unit resolved, flipped to `"in_progress"` at dispatch.
-  - `branch` is set for a stack layer or per-task worktree. Set `worktree_path` only for a per-task worktree; `worktree`, `pr`, `repo_green_gate.wanted`, and `quality_gate.wanted` come from §1.2's chosen values.
+- Create one `tasks[]` entry per resolved task ID in the unit. Set its status to `"in_progress"` at dispatch.
+  - Set `branch` for a stack layer or per-task worktree. Set `worktree_path` only for a per-task worktree.
+    Copy `worktree`, `pr`, `repo_green_gate.wanted` and `quality_gate.wanted` from §1.2.
   - `quality_gate.auto_fix` is §1.2's auto-fix choice, default true, read only when `wanted` is true.
 
 - Request `task-dependencies PLAN` from [read-plan-tasks](../../read-plan-tasks/SKILL.md) once per validated plan. Require one row per selected task and stop on parser failure.
 
   - Each row is `Task N<TAB>Task A,Task B`. Convert the second field to bare ids such as `["3", "5"]`, or `[]` for an empty field.
-  - `implement-loop-state.py` reads it to pick a DAG-eligible next task; unset, it degrades to lowest-id-first - seed it here.
+  - Set `depends_on` now. Without it, `implement-loop-state.py` selects the lowest ID first and cannot check dependencies.
 
-  - An id absent from this unit's `tasks[]` counts as satisfied: it belongs to an earlier PR that `pr-awareness.md`'s stop predicate requires `[Done]`.
+  - Count an ID missing from the unit's `tasks[]` as satisfied. It belongs to an earlier PR that `pr-awareness.md` requires to be `[Done]`.
 
 - `stack.order` is this unit's confirmed layer order (§1.2), which §3.4 advances through when `stack.wanted` is true, overriding the script's DAG-only ordering.
   - Keeps its default unless the developer explicitly asked for stacked delivery (§1.2).
@@ -56,8 +57,8 @@ Each state file has exactly this shape:
 
 - `pr_label` is `""` on a plain run, else the `PR-N` that file belongs to.
 - §5.2/§5.4 append `attempts[]` entries as `{ "task", "n", "result", "signature", "at" }`.
-- `watch.wanted` and `watch.auto_solve` are §1.2's two watch answers, both default true; `auto_solve` is read only when `wanted` is true.
-  - Phase `watching` is set on the run's last unit while the nested watch runs, between the package print and the `presented` write; `watch-after-push.md` owns it.
+- `watch.wanted` and `watch.auto_solve` store §1.2's watch choices. Both default to true. Read `auto_solve` only when `wanted` is true.
+  - Use phase `watching` for the last unit's nested watch after printing the package and before writing `presented`. See `watch-after-push.md`.
 
 - `baseline.log_path` and `baseline.failures` come from §1.6, empty when `repo_green_gate.wanted` is `false`.
-- `baseline.inventory` is the repo-green runner's **Suite inventory** from §1.6, recorded as returned, so §8.3's gate can diff its own inventory against it; empty when `repo_green_gate.wanted` is `false`.
+- Copy §1.6's **Suite inventory** verbatim into `baseline.inventory` for comparison at §8.3. Leave it empty when `repo_green_gate.wanted` is `false`.

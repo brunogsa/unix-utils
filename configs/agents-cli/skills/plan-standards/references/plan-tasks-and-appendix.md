@@ -14,17 +14,18 @@ Title each DTAC as one EARS sentence, the same as a spec's UTAC, per [EARS title
 
 Use the shared criterion groups defined by [spec-standards](../../spec-standards/SKILL.md) for every plan.
 
-Test titles designed before implementation - bodies come during each RED-GREEN cycle. Review before coding starts.
+Write and review test titles before coding. Write the bodies during each RED-GREEN cycle.
 
-Titles follow `test-standards`' title rules - domain language, no class, constant or field names - since implementation copies them verbatim.
+Follow `test-standards` for titles. Use domain language and omit class, constant and field names because implementation copies titles verbatim.
 
-**Integration tests (outer layer)** - the stable user-facing contract. Design all titles upfront, grouped by scenario class so a thin class is a visible gap:
+**Integration tests (outer layer)** cover the stable user-facing contract. Write all titles upfront and group them by scenario class to reveal gaps.
 
 - **Happy cases** - the expected success paths.
 - **Corner cases** - boundary/edge inputs handled deliberately (off-by-one, empty, single-vs-many, precision residue, optional field present/absent).
 - **Failure scenarios** - every way it fails: guard rejections, downstream errors, partial success, retry-vs-DLQ classification.
 
-Put each test under its criterion's automated-test tree, using the plan template's file and task tags. The enclosing criterion and task tag tell reviewers what behavior the test proves and who owns it.
+Put each test under its criterion's automated-test tree using the plan template's file and task tags.
+The criterion identifies the behavior and the task tag identifies who tests it.
 
 The [shared criterion parser](../../../scripts/plan_tasks/criterion_grammar.py) owns the syntax used by the format and coverage checks.
 
@@ -32,21 +33,24 @@ For prose criteria, record direct-coder diff review as proof. Test any executabl
 
 Plan unit tests for pure helpers only when they are already known, such as a normalizer, parser or validator the design needs.
 
-Tests for helpers pulled on demand during RED-GREEN are designed at the moment the caller first needs them (test-first at the point of pull) - designing them eagerly would force premature signatures.
+If a caller first needs a helper during RED-GREEN, design the test at that point, before implementing the helper. Earlier planning would force a premature signature.
 
 ## Task Breakdown section
 
-Load `task-breakdown` before authoring: it orders tasks (unblockers first, riskiest PoC next), extracts thin contract tasks, splits sub-steps, emits a scratchpad artifact.
+Load `task-breakdown` before writing. It orders tasks with unblockers first and the riskiest PoC next, extracts thin contract tasks, splits sub-steps and saves the breakdown in the scratchpad.
 
-Populate from it: order becomes the numbering (execution order), links become each `**Depends on**:` (`none`, a lone `- none` bullet, or one `- Task N` bullet per dependency; never `- none` mixed with `- Task N`), sub-steps become the title breadcrumb and commit sketch.
+Number tasks in execution order. Use the breakdown's links for `**Depends on**:` and its sub-steps for the title breadcrumb and commit sketch.
+Write `none`, a lone `- none` bullet or one `- Task N` bullet per dependency. Never mix `- none` with `- Task N`.
 
-Lead with a task-dependency DAG (mermaid, `mmdc`-validated) when a task names a real dependency; else `N/A - no task dependencies`.
+When any task has a real dependency, start with a Mermaid task-dependency DAG validated by `mmdc`. Otherwise write `N/A - no task dependencies`.
 
 Use one entry per task in the appendix, including its details. A single entry keeps dependencies, proof and files together for execution.
 
-Group each TDD task's units by layer, innermost first, in the entry's optional `**Layers (innermost first)**:` field, one line per layer naming its units. `implement` runs each layer through the three-step TDD chain, so a task with no grouping runs as one layer.
+Group each TDD task's units by layer in the optional `**Layers (innermost first)**:` field. List the innermost layer first and name each layer's units on one line.
+`implement` runs the three-step TDD chain once per layer and treats an ungrouped task as one layer.
 
-Each task produces, per layer, a RED commit holding the tests and then a GREEN commit holding the code and its IaC/docs. At execution, trivial drift belongs in the GREEN commit; other drift, refactor, Scout and review follow-ups get their own commits; a substantial addition becomes a new peer task. Refactors stay isolated tasks.
+For each layer, commit the tests in RED and the code, IaC and docs in GREEN. Include trivial drift in GREEN.
+Use separate commits for other drift, refactors, Scout findings and review follow-ups. Create a peer task for a substantial addition. Keep refactors in separate tasks.
 
 **Clarify task**: a question only an external party (another team, a vendor) can answer becomes `### N. [Clarify] <question to settle>`. It shares the no-base-commit exception with `[Gate]` tasks.
 
@@ -62,9 +66,10 @@ Each task produces, per layer, a RED commit holding the tests and then a GREEN c
 
 - Its acceptance criterion is "the answer is recorded in the plan's Technical Decisions log". Its Verification is "the tracker issue is closed with the answer".
 
-- The block is enforced in the issue tracker, not locally: `implement` treats a dependency outside the current PR as satisfied and never checks it.
+- The issue tracker enforces the dependency. `implement` treats dependencies outside the current PR as satisfied without checking them.
 
-**Gate task**: a task with no code - a Stage proof of concept, a read-only query, a team notice, a prod check - is the other exception to "Each task produces, per layer, a RED commit and then a GREEN commit".
+**Gate task**. A task without code is the other exception to "Each task produces, per layer, a RED commit and then a GREEN commit".
+Examples include a Stage proof of concept, a read-only query, a team notice and a prod check.
 
 - [Instruction] Head a gate task `### N. [Gate] <check to run>`, with `**Tests (planned)**: N/A - gate task, no code`.
   - [Why] Only a `[Gate]` or `[Clarify]` heading tag exempts a task from the missing-PR check.
@@ -72,41 +77,43 @@ Each task produces, per layer, a RED commit holding the tests and then a GREEN c
 - [Instruction] Name a gate task under the `**Gates**:` of each PR it guards, never under a PR's `**Tasks**:`.
   - [Why] It has no commit, so `/read-plan-tasks validate-projection` rejects it under `**Tasks**:`.
 
-Sub-step breadcrumb: optional, semicolon-separated parenthetical after the title - `### N. Title (sub-step; sub-step)`; keep ~4 items, else split the task.
+Optionally list sub-steps in parentheses after the title, separated by semicolons, as in `### N. Title (sub-step; sub-step)`. Split the task beyond ~4 items.
 
-**Brief Description**: a short paragraph of at most 4 sentences, or a bullet list of one sentence per bullet - never a longer prose block.
+Write `**Brief Description**:` as a paragraph of up to four sentences or a list with one sentence per bullet.
 
-Commit sketch line: `` `<repo>` - `type(scope): subject` `` - repo path, Conventional Commits subject. Add a second line only when the task naturally produces two commits (e.g. "introduce helper" + "replace callers"), else omit.
+Use `` `<repo>` - `type(scope): subject` `` for the repo path and Conventional Commits subject.
+Add a second line only when the task naturally produces two commits, such as "introduce helper" and "replace callers".
 
 Field placement, the `**Tests (planned)**` opt-outs and the `Commits (sketch, minimum)` floor live in [`plan-task-details-and-decisions.md`](plan-task-details-and-decisions.md).
 
 ## PR Breakdown section
 
-Split past one-plan-one-PR when the work is too large to review well in one sitting. Felt size (guide, not gate): defect-detection drops sharply past ~400 diff lines, falls off above ~600 (SmartBear/Cisco, Google). No code exists yet - estimate by feel, never a line number.
+Split a plan into multiple PRs if the work exceeds one review session. Before coding, estimate by judgment without predicting an exact line count.
+SmartBear/Cisco and Google suggest defect detection drops sharply past ~400 diff lines and further above ~600. Use those figures as guidance only.
 
 Splitting rules:
-- Vertical, never horizontal - each PR ships its own tests+code+docs+infra; never "PR-1 = tests, PR-2 = code."
+- Split vertically. Each PR ships its own tests, code, docs and infrastructure. Never split as "PR-1 = tests, PR-2 = code."
 - Sequence by `task-breakdown`'s priorities - unblockers and riskiest PoC first.
-- Don't over-split (~50-line floor) - catch one giant PR, not many tiny ones.
+- Avoid creating many tiny PRs. Use ~50 lines as a lower bound when splitting an oversized PR.
 
 PR slicing (set by the user on 2026-11-06; replaces the earlier "prefer independent PRs; a dependent sequence is fine" and "each PR independently reviewable/mergeable, in order if dependent" bullets). `plan-reviewer` checks each:
 
 - [Instruction] Make each PR one deliverable the author can explain to their team in one paragraph, stated as what changes for the team or the systems, not as code.
   - [Why] One PR mixed five deliverables. Regrouping yielded 13 PRs of equal or smaller size.
 
-- [Instruction] Add no code that has no caller until a later PR; ship a constant, type, or schema in the PR that first uses it.
+- [Instruction] Include code such as a constant, type or schema in the first PR that calls it. Never add it solely for a later PR.
   - [Why] PR-1 shipped constants and an OpenAPI schema before a caller existed to demonstrate their behavior.
 
   - [Example] Bad: PR-1 adds a constant and an OpenAPI schema, and PR-3 first calls them. Good: PR-3 adds the constant, the schema, and the call.
 
-- [Instruction] Make each PR deployable to prod by itself once its gate has run, and merge it into the main branch, never into a long-lived feature branch that ships at once.
+- [Instruction] Make each PR independently deployable to production after its gate runs. Merge it into the main branch. Never use long-lived feature branches that ship every PR together.
   - [Why] A single release branch makes all seven PRs wait when any one PR blocks.
 
-- [Instruction] Make a PR depend only on PRs whose code it calls; never chain PRs in sequence for ordering alone.
+- [Instruction] Only declare dependencies on PRs whose code this PR calls. Never chain PRs just to enforce order.
   - [Why] A PDP decision blocked every PR above PR-2. Regrouping cut the longest chain from eight to four.
 
-- [Instruction] If a PR's refactors total over 2 files or 64 lines (insertions plus deletions), give them their own PR ahead of the behavior PR; else they stay isolated commits there.
-  - [Why] A refactor inside a behavior PR hides the behavior change; a refactor-only PR reviews as "existing tests pass".
+- [Instruction] When refactors exceed 2 files or 64 lines (insertions plus deletions), give them a separate PR before the behavior PR. Otherwise isolate them in commits within the behavior PR.
+  - [Why] Separating changes keeps the behavior visible and lets reviewers check the refactor against "existing tests pass".
 
   - [Example] SmartBear's Cisco study: 200-400 lines per review, about 400 at most (https://smartbear.com/learn/code-review/best-practices-for-peer-code-review/).
 
@@ -133,7 +140,7 @@ Revert and flag rules, which `plan-reviewer` also checks:
   - [Why] Without a revert path, reviewers first discover rollback risk during PR review.
 
 - [Instruction] Give every PR entry a `**Flag or smaller first step**:` field holding the flag it ships behind, the smaller first step it could ship as, or why neither fits.
-  - [Why] Review poses this question for a Medium or High PR, so the answer written at planning time spares a finding later.
+  - [Why] Reviewers ask this for Medium and High PRs. Recording the answer early saves a review round.
 
 - [Instruction] Accept a PR that is not usable until a later PR only when it defines an integration contract between teams, so each team can code over mocks.
   - [Why] Each team can start on the contract at once, so holding it back until a consumer exists would serialize the teams.
@@ -150,11 +157,12 @@ Only the orchestrating agent writes two inline fields, absent until then:
 - `[<status>]` (`[Doing]`/`[Done]`/`[Blocked]`/`[Deferred]`/`[Dropped]`) after `PR-N.`, at batch-end.
 - Backtick-wrapped `**Branch**:`, once that PR's batch pushes - `/read-plan-tasks pr-breakdown` reads the branch name between backticks.
 
-Only `plan-to-issue-tracker` writes `**Issue**:`, at export time, its issue URL wrapped in backticks like `**Branch**:`. The awk parser's `field()` ends a value at the first period, so a bare `https://linear.app/...` truncates at `https://linear`.
+Only `plan-to-issue-tracker` writes `**Issue**:` at export. Wrap the URL in backticks like `**Branch**:`.
+The awk parser's `field()` stops at the first period, so it truncates a bare `https://linear.app/...` to `https://linear`.
 
 Plans exported before 2026-12-19 carry `**Linear**:` instead. Readers accept it as the same field until 2027-03-19.
 
-Each field is its own line; parsers read the first found per PR. Free prose after is for the reviewer.
+Put each field on its own line. Parsers read the first occurrence per PR. Reviewers can read any prose that follows.
 
 `**Tasks**:` shortcut links to the shipped tasks, such as `[Task 1]` and `[Task 2]`, so a reader can reach the appendix entries directly. `**Depends on**:` `none` or the PR numbers (`PR-1, PR-2`).
 
@@ -162,8 +170,8 @@ List the criteria delivered in the `**Covers**:` field from the template, and th
 
 `**Gates**:` the no-code `[Gate]` task numbers and the pre-merge or pre-deploy checks this PR waits on (`3`), else `none`.
 
-Lead the PR headings with a PR-dependency DAG (mermaid, `mmdc`-validated) when any PR names a real dependency; else `N/A - no PR dependencies`.
+When any PR has a real dependency, put a Mermaid PR-dependency DAG validated by `mmdc` before the PR headings. Otherwise write `N/A - no PR dependencies`.
 
 ## Decision logs
 
-The decision-log conventions live in [`plan-task-details-and-decisions.md`](plan-task-details-and-decisions.md); read it when writing or editing a log.
+Read [`plan-task-details-and-decisions.md`](plan-task-details-and-decisions.md) when writing or editing a decision log.

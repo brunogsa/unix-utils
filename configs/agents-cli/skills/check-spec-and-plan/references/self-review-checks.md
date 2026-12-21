@@ -1,6 +1,6 @@
 # Self-review checks
 
-Read before human review. Specs are optional.
+Read before human review. Specs optional.
 
 ## Who checks what
 
@@ -15,14 +15,14 @@ Read before human review. Specs are optional.
 
 - Let the Mermaid fixer use its pinned model. `check-subagent-dispatch-policy.py` rejects overrides.
 
-**Judged checks** go to the blocked document's reviewer: `spec-reviewer` for specs, `plan-reviewer` for plans (including test design, task decomposition and criterion tracing).
+Send **judged checks** to `spec-reviewer` for specs or `plan-reviewer` for plans, including test design, task decomposition and criterion tracing.
 
 - Members: qualitative pass, semantic half of "every criterion has a test", "proofs are readable and sufficient", "how would this break?", both toggled checks.
 
 - Toggled checks: read `references/self-review-toggle-checks.md` only for enabled toggles.
 - Dispatch each at pinned `effort=high`. `xhigh` and `max` increase latency without improving accuracy.
 
-Finish SKILL.md's deterministic recovery loop before judges receive the passing docs.
+Complete SKILL.md's deterministic recovery loop before dispatching reviewers.
 
 ## Qualitative pass
 
@@ -62,11 +62,11 @@ Run both measurements outside the reviewer's inline judgment.
 
   - Report violating files and lines in self-review output. Never file a `[Scout]`.
 
-  - Why: writers and editors fix density during editing, so report residue once without queuing work.
+  - Authors fix density during edits. Report remaining issues once without queuing work.
 
 **Both are always on. Repair only Mermaid failures.**
 
-Why: an unrenderable diagram is broken outright; reflowing prose is a judgment call that has split bullets.
+Broken diagrams prevent reading. Reflowing prose requires judgment and has split bullets.
 
 ## Every criterion has a test
 
@@ -78,7 +78,7 @@ Every plan UTAC and DTAC in `## Testable Acceptance Criteria` needs ≥1 `Automa
 - Semantic half runs only after the mechanical half passes.
   - Dispatch `agent(subAgent=plan-reviewer, title=Judge criterion-to-test coverage)` to judge whether each test leaf *proves* its criterion.
 
-- Output: uncovered criteria + test leaves that do not prove their criterion (empty = pass); block approval if non-empty.
+- List uncovered criteria and leaves that fail to prove their criterion. Any entry blocks approval.
 
 ## Proofs are readable and sufficient
 
@@ -98,7 +98,9 @@ Use `scripts/check-sections.py <doc> <template>` to list missing `## ` headings.
 
 The runner calls `get-authoring-template.py` per canonical template. Extra sections and `N/A - <reason>` bodies pass.
 
-For plans, `## AS-IS`, `### Architecture` and `### General Flow` open with visible Mermaid or contain only `N/A - <reason>`. Diagram optional for `### Interfaces & Boundaries`. Follow plan-standards' limits and Technical Decisions rules.
+For plans, `## AS-IS`, `### Architecture` and `### General Flow` must open with a visible Mermaid diagram or contain only `N/A - <reason>`.
+
+Diagrams are optional for `### Interfaces & Boundaries`. Follow plan-standards for limits and Technical Decisions.
 
 For specs, `## Context Diagram` must open with a visible Mermaid diagram or contain only `N/A - <reason>`.
 
@@ -110,9 +112,9 @@ The editor fixes diagram placement and omissions. `check-mermaid-renders.py` ver
 
 `scripts/check-test-distribution.py <plan>` asserts every leaf of the criteria's Automated tests trees carries a `// T<n>` tag naming a `### <n>.` task of the appendix Task Breakdown.
 
-Output: each leaf whose tag names no task; empty = pass, block otherwise.
+List leaves without matching tasks. Any entry blocks approval.
 
-It reads the leaves through `/read-plan-tasks design-tests`, never by hand.
+Read leaves only through `/read-plan-tasks design-tests`.
 
 ## How would this break?
 
@@ -120,9 +122,11 @@ Dispatch the routed judge (`title=Judge failure-mode coverage`) on the docs. Nev
 
 With a spec, `scripts/check-coverage-checklists.py <spec>` checks that its appendix's `## Coverage Checklists` are instantiated. Exit 1 blocks.
 
-Ask of every criterion, "how would this break in production?" Flag any without a surfaced failure mode. Fail-closed. No toggle removes it.
+For each criterion, ask "how would this break in production?" Flag any criterion without an identified failure mode. Fail closed. No toggle disables this check.
 
-Challenge every omitted failure or corner case and every `None` group against the user's outcomes (spec) or technical risks (plan). Flag unsupported exclusions and gaps in the agreed inventory, including items marked `N/A` without a sound reason.
+Check every omitted failure or corner case and every `None` group against the user's outcomes for specs or technical risks for plans.
+
+Flag unsupported exclusions and gaps in the agreed inventory, including items marked `N/A` without a sound reason.
 
 Without a spec, skip that script. The plan's UTAC and DTAC entries define the criterion set.
 

@@ -1,24 +1,24 @@
 # Watch CI after the last push
 
-Read at §1.2 when stating the watch defaults, at §8.4 step 4 once the package has printed, and at §2.3 when a leftover state file has phase `watching`.
+Read at §1.2 when stating the watch defaults, at §8.4 step 6 once the package has printed, and at §2.3 when a leftover state file has phase `watching`.
 
 ## The two questions and their flags
 
-Both are stated defaults in §1.2, never asked, and a developer's choice or a flag overrides them.
+State both defaults in §1.2 without asking. Explicit developer choices and flags override them.
 
-- **Watch CI after pushing**: yes. `--no-watch` answers no, `--watch` answers yes.
-- **Watch auto-solve** (address review threads during the watch): yes. `--no-watch-auto-solve` answers no, `--watch-auto-solve` answers yes.
-  - It is its own answer, independent of the quality-gate's auto-fix choice: auto-fix no with this one yes still runs the watch with auto-solve on.
-  - It is read only when the watch toggle is yes.
+- **Watch CI after pushing** by default. `--no-watch` disables it and `--watch` enables it.
+- **Watch auto-solve** addresses review threads during the watch by default. `--no-watch-auto-solve` disables it and `--watch-auto-solve` enables it.
+  - Auto-solve is independent of quality-gate auto-fix. Disabling auto-fix alone still allows auto-solve.
+  - Read this setting only when watching.
 
-- `--auto` takes both defaults, so a run with `--auto` and no watch flag runs the watch with auto-solve on and asks nothing.
+- With `--auto` and no watch flags, watch with auto-solve by default and ask nothing.
 
 ## When no watch starts
 
-- The developer answered no to the watch toggle.
-  - The run finishes with no watch and no CI outcome block, and writes phase `presented` at §8.4 step 5.
+- The developer disabled watching.
+  - The run finishes with no watch and no CI outcome block, and writes phase `presented` at §8.4 step 7.
 
-- `get-push-route.py` prints `by-hand`: no remote CI runs for that route.
+- `get-push-route.py` prints `by-hand`. This route runs no remote CI.
 
 - A unit with `pr.wanted: false` adds no PR to the watched set, even when its branch push starts CI.
   - Why: there is no PR to watch or report.
@@ -28,12 +28,12 @@ Both are stated defaults in §1.2, never asked, and a developer's choice or a fl
 ## What the watch covers and when it starts
 
 - Start one watch per run, after the run's last push and after the last unit's review package prints.
-  - Why: the developer reads the package while checks run, and a watch between two units would delay the next unit for nothing.
+  - The developer can read the package while checks run. Watching between units would delay the next unit.
 
-- The watched set is every PR the run opened or updated, across all units: each stacked layer's PR counts, and a PR-label run's earlier PRs count.
-  - Record each PR's number in `notes.md` under `## Artifacts` as §8.4 opens it, because an earlier unit's state file is already disposed of when the last unit finishes.
+- Watch every PR the run opened or updated, including each stacked layer and earlier units in PR-label runs.
+  - Record each PR number under `## Artifacts` in `notes.md` as §8.4 opens it. Earlier units' state files are gone by the end of the last unit.
 
-- This holds on every end path.
+- Apply this rule even if the run halts.
   - A run that halts at its second PR still watches the first PR, and starts the watch after the halt message prints.
   - A fix to a lower PR propagates up the stack, per `watch-pr`.
 
@@ -46,7 +46,7 @@ Both are stated defaults in §1.2, never asked, and a developer's choice or a fl
   - The Stop hook releases on any phase other than `tasks`, `gates` and `tails`, and a watch ends with its session anyway.
 
 - Write `presented` (or `halted`, on a halted run) only after `watch-pr` prints its CI outcome block.
-  - Then dispose of the state file as §8.4 step 5 does.
+  - Then dispose of the state file as §8.4 step 7 does.
 
 ## An interrupted watch
 
@@ -55,7 +55,7 @@ A leftover state file whose phase is `watching` means the session closed before 
 - The next `/implement` that finds it reports the watch as "interrupted", before anything else.
   - List every fix commit the watch pushed that its state does not list as reviewed (`reviewed_shas`), by SHA, as not yet reviewed.
 
-- Then write phase `presented` and dispose of the state file as §8.4 step 5 does.
-  - Push nothing, start no watch, and resume nothing: a developer who wants the PRs watched again runs `/watch-pr`.
+- Then write phase `presented` and dispose of the state file as §8.4 step 7 does.
+  - Never push, restart the watch or resume work. The developer can run `/watch-pr` to watch those PRs again.
 
 - A leftover state file in any other phase stays stale, per §2.3.

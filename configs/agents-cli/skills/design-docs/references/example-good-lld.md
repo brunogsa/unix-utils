@@ -26,9 +26,7 @@ Documentos relacionados:
 
 - Planilha [MAPPING_ACV_PIC_ERPs_v1_ex.xlsx](https://docs.google.com/spreadsheets/d/1YtFGk-jBa15K52V2DSLUafW8GHErf3uI/edit?gid=2057024638#gid=2057024638) - **estudo inicial de campos, NÃO é fonte da verdade** (conforme Borne, tech lead do 1.0); contém campos defasados, mas serve em algum grau.
 
-**O conteúdo central** deste doc são os **Mapeamentos de/para.**  
-
-Os schemas dos contratos PIC e SGE foram movidos para o apêndice como **leitura opcional** - consulte sob demanda.
+Este LLD detalha os **Mapeamentos de/para**. Consulte o apêndice quando precisar dos schemas dos contratos PIC e SGE.
 
 ---
 
@@ -36,15 +34,16 @@ Os schemas dos contratos PIC e SGE foram movidos para o apêndice como **leitura
 
 ### 1.1. Propósito deste LLD
 
-Este é o LLD (Low Level Design) de **um único componente**: o **Tradutor SGE**.
+Este LLD (Low Level Design) descreve apenas o **Tradutor SGE**.
 
-É a subclasse concreta do Orquestrador (Fundação) que implementa o par de hooks `translate` / `publish` para o ERP 1.0 **SGE**.
+Essa subclasse concreta do Orquestrador da Fundação implementa os hooks `translate` e `publish` para o ERP 1.0 SGE.
 
-O escopo deste documento é **exclusivamente o de/para (mapeamento campo a campo)**:
-- do payload PIC Acme 1.9, fornecido pelo orquestrador/fundação, para os contratos HTTP do ERP 1.0 SGE;
-- do retorno do ID do Contrato retornado do SGE, devolvido ao orquestrador/fundação para o callback PIC Acme.
+O de/para descreve dois mapeamentos campo a campo.
+- O Tradutor converte o payload PIC Acme 1.9 que recebe do Orquestrador para os contratos HTTP do ERP 1.0 SGE.
+- O Tradutor devolve ao Orquestrador o ID do Contrato que o SGE retorna. O Orquestrador usa esse ID no callback ao PIC Acme.
 
-Orquestração, lock, anti-OLD/dedup, máquina de estados, retry/DLQ, alarmes e o cliente de callback (`PicAcmeClient`) são **herdados da Fundação** e **não** são redefinidos aqui - apenas referenciados quando necessário.
+O Tradutor herda da Fundação a orquestração, o lock, o anti-OLD/dedup, a máquina de estados, o retry/DLQ, os alarmes e o cliente de callback (`PicAcmeClient`).
+Este LLD remete a essas definições quando necessário.
 
 ### 1.2. Escopo e a restrição que molda tudo: SGE é somente B2C
 
@@ -62,17 +61,17 @@ Consequências diretas para este de/para:
 
 ### 1.3. De onde os dados vem
 
-Há **três fontes** para o contrato de integração do SGE, em ordem de confiança:
+Em caso de divergência sobre o contrato de integração do SGE, usamos as três fontes na seguinte ordem de confiança.
 
-1. **Códigos fixos documentados** na tabela de campos do doc SGE (ex.: `entrega.tipoEndereco` = "Fixo 3 - Entrega") - **vale sobre tudo**; é entendido como regra, não como exemplo;
+1. Os **códigos fixos** da tabela de campos do SGE têm precedência sobre as demais fontes. Tratamos `entrega.tipoEndereco` = "Fixo 3 - Entrega" como regra.
 
-2. **Payloads reais** fornecidos mais recentemente - Evidência mais forte que o exemplo do doc, que pode estar incompleto/desatualizado;
+2. Os **payloads reais** mais recentes prevalecem sobre o exemplo da documentação, que pode estar incompleto ou desatualizado.
 
-3. **Exemplo JSON inicial do doc SGE** - vale sobre a prosa quando divergem; a prosa é frequentemente imprecisa (obrigatoriedade "a revisar", descrições genéricas etc).
+3. O **exemplo JSON inicial da documentação do SGE** prevalece sobre a prosa. O texto traz descrições genéricas e campos com obrigatoriedade "a revisar".
 
-Onde as fontes divergem, este LLD **as aponta explicitamente**, campo a campo nos blocos JSONC dos de/para (adiante) e dos schemas do apêndice.
+Os blocos JSONC dos mapeamentos e dos schemas do apêndice indicam as divergências em cada campo.
 
-Cada divergência resolvida vira uma Premissa ou Decisão (com o risco residual nos Riscos, quando houver).
+Registramos cada solução como Premissa ou Decisão e incluímos em Riscos o que ainda pode dar errado.
 
 ---
 
@@ -99,9 +98,9 @@ Cada divergência resolvida vira uma Premissa ou Decisão (com o risco residual 
 
 ### 2.2. Não-Funcionais (técnicos)
 
-Todos os herdados integralmente da Fundação (disponibilidade, SLA de callback ≤ 30 min, idempotência, observabilidade etc). Específicos do SGE:
+O Tradutor herda todos os requisitos da Fundação, incluindo disponibilidade, SLA de callback ≤ 30 min, idempotência e observabilidade.
 
-1. **Idempotência das chamadas** ao SGE - retry/redrive reprocessa o evento inteiro com sucesso, mesmo em caso de sucesso parcial, sem duplicação;
+1. **Idempotência das chamadas ao SGE.** O retry ou redrive deve reprocessar o evento inteiro com sucesso e sem duplicação, mesmo após um sucesso parcial.
 
 ---
 
@@ -164,11 +163,10 @@ O array plano de itens do SGE recebe **dois** níveis do PIC; o terceiro é desc
 
 ### PR-08 - Assumimos `marca`/`nivel`/`serie`/`status`/etc. válidos para todo kit/avulso, mesmo sendo campos só da coleção
 
-Assumimos que `marca`, `nivel`, `serie`, `status`, `listaPreco`, `digital` e demais campos de nível coleção, valem igualmente para **todo** kit/produto daquela coleção.
+Assumimos que todos os kits e produtos avulsos herdam da coleção os campos `marca`, `nivel`, `serie`, `status`, `listaPreco`, `digital` e os demais campos desse nível.
 
-No schema do PIC, esses campos pertencem ao objeto `material` (a coleção) - `composicaoAnual` (os kits e avulsos) fica aninhado *dentro* dele, não o contrário.
-
-Kits e Avulsos não tem esses campos, então assume que eles herdam-no da sua coleção-pai.
+No schema do PIC, esses campos pertencem ao objeto `material`, que representa a coleção.
+O objeto contém `composicaoAnual`, cujos kits e avulsos não têm campos próprios para esses valores.
 
 ### PR-09 - Preço do item: `valorUnitario` unitário-bruto + desconto
 
@@ -206,7 +204,7 @@ Este Tradutor não escreve catálogo - só envia `produtoGrafica` (`skuColecao`/
 Não há caminho que alimente o catálogo do SGE a partir do 2.0: o MDG (fonte da verdade de produtos) só propaga a Protheus (Omicron/Rho/Sigma), não ao SGE.
 
 - Se o `produtoGrafica` não existir no SGE, a chamada de itens retorna 4XX; o `publish` reclassifica esse `SgeRequestError` via `checkIfDataQualityError` como qualidade de dado - terminal (`shouldDeleteMessage: true`).
-  É qualidade de dado do Acordo, não indisponibilidade do ERP, então não deve ser retentado.
+  O Orquestrador não deve repetir a chamada porque essa falha indica um problema nos dados do Acordo.
 - Sob essa premissa o read-back 2.0 não fica incompleto: `discipline`/`usagePeriod`/etc. são lidos direto do master de produto do SGE (mesma fonte do catálogo), não deste sync.
 
 ### PR-13 - `sistema` (marca) do item/cabeçalho: enum fechado + de/para
@@ -229,7 +227,7 @@ Enquanto a tabela não chega, enviamos o valor bruto do PIC **sem tradução** (
 
 Provisória - risco de divergência com o cadastro do SGE registrado adiante.
 Sem fonte no PIC e ausente dos payloads reais; assumimos `false` para todo item.
-Indício (planilha de estudo) sugere que o SGE recupera esse valor do próprio cadastro do produto.
+A planilha de estudo sugere que o SGE recupera esse valor do próprio cadastro do produto.
 
 ### PR-16 - Itens: campos sem fonte PIC ficam de fora do payload
 
@@ -292,12 +290,10 @@ Provisória - a alinhar com o time SGE 1.0; risco registrado adiante caso o SGE 
 
 O Tradutor faz upsert da escola no SGE via Hub `PUT /v1/integrator-hub/schools` **sempre**, independentemente de ela já existir.
 
-Se foi implementado corretamente no ERP 1.0, o PUT é um upsert (cria/atualiza) e isso funciona.
+O PUT deve criar ou atualizar a escola. Se o ERP 1.0 implementar apenas a atualização, a chamada falhará com erro de negócio quando a escola ainda não existir.
+O Orquestrador lê o CRM. O Tradutor monta o DTO e faz o `PUT` (D-03).
 
-Se comportar-se erroneamente como um update, caso a escola não esteja pré-criada naquele ERP 1.0, isso gerará um erro de negócio.
-O CRM é lido pelo Orquestrador; o Tradutor monta o DTO e faz o `PUT` (D-03).
-
-A premissa antiga (escola pré-cadastrada pelo Sync de Escolas) **caiu**: o único caminho para gravar os endereços do Acordo no SGE é fazer upsert da entidade escola no Hub.
+Não podemos pressupor que o Sync de Escolas já cadastrou a escola. O upsert da escola no Hub é a única forma de gravar os endereços do Acordo no SGE.
 
 - Como o upsert é necessário de qualquer forma, é mais seguro sempre executá-lo do que checar existência antes.
 
@@ -318,14 +314,13 @@ O `/contratos-terceiro` só referencia endereço por CNPJ + `tipoEndereco`, ent�
 
 ### D-03 - Leitura do CRM: no Orquestrador (Fundação); o Tradutor recebe o `School` e faz o `PUT`
 
-A leitura do CRM (`GET`, read-only) vive **uma vez na camada compartilhada** (Fundação) - vários ERPs 1.0 têm a mesma lacuna; um só ponto de leitura do CRM.
+Vários ERPs 1.0 precisam dos mesmos dados que faltam no PIC. Por isso, a Fundação centraliza a consulta ao CRM (`GET`, somente leitura).
 
 O **Orquestrador** lê o CRM e passa o `School` já lido/validado ao `translate`; o **Tradutor** monta o DTO da escola a partir dele e executa o `PUT /schools` no `publish`.
 
-- **A favor (escolhido):** reutilizável por vários ERPs 1.0; um só ponto de leitura do CRM; a fronteira Orquestrador (I/O de leitura) / Tradutor (montagem + escrita) fica limpa.
+- **A favor (escolhido):** vários ERPs 1.0 reutilizam a consulta ao CRM. O Orquestrador cuida da leitura e o Tradutor monta e grava os dados.
 
-- **Contra / alternativa rejeitada (o Tradutor lê o CRM):** duplicaria a leitura do CRM em cada Tradutor e misturaria I/O de leitura com montagem dentro do `translate`.
-  O reúso e a fronteira limpa venceram.
+- **Contra / alternativa rejeitada (o Tradutor lê o CRM):** cada Tradutor teria de implementar a consulta ao CRM e misturar a leitura com a montagem dos dados no `translate`.
 
 ### D-04 - Montagem do `PUT`: base de CRM mas endereços do PIC sobrescrevem
 
@@ -369,13 +364,14 @@ O `/contratos-terceiro` referencia o endereço por CNPJ + `tipoEndereco`, então
 
 ### D-08 - Multimarca detectada pelo conjunto de marcas dos materiais
 
-O `tipoVenda` do SGE precisa saber se o Acordo é multimarca, mas cada POST carrega só uma marca no topo. A detecção olha o conjunto de marcas dos materiais do próprio Acordo:
+Para definir `tipoVenda` no SGE, o Tradutor precisa saber se o Acordo é multimarca.
+Como cada POST traz só uma marca na raiz, o Tradutor compara as marcas dos materiais do Acordo.
 
 - `distinct(pic.materiais[].marca)` com mais de uma marca ⇒ multimarca → `tipoVenda = "ESK"`.
 - Uma única marca distinta ⇒ mono-marca → `tipoVenda = "LNE"`.
 
 - **Alternativa descartada (campo novo no payload PIC ou agrupar por `pic.id` no Integrador):** exigiria mudar o contrato PIC ou manter estado extra.
-- O conjunto de marcas já viaja nos materiais do POST, basta lê-lo.
+- Os materiais do POST já contêm as marcas necessárias para a comparação.
 
 ### D-09 - Guarda de soma do rateio: reúso das funções puras de reconciliação
 
@@ -394,8 +390,8 @@ Se ainda não reconciliar, lança `SgeKitPriceIrreconcilableError`, **retryável
 
 - **Não é dado ruim:** o preço do kit é derivado por divisão nossa (PR-11), então um descasamento é bug/inconsistência de implementação (técnico, determinístico), não dado ruim do Acordo.
 
-- **Retryável → DLQ mesmo sendo determinístico:** o retry é fútil, mas o payload fica no DLQ para redrive após o fix e o erro permanece visível/alarmável.
-  - Preferível a descartar um bug silenciosamente.
+- **Retryável → DLQ mesmo sendo determinístico:** repetir a chamada não corrige o bug. A DLQ preserva o payload para redrive após a correção e permite monitorar o erro e gerar alarmes.
+  - Descartar o evento ocultaria o bug.
 
 - **Erro SGE-específico próprio, não o `KitPriceIrreconcilableError` do módulo orders:** propósito e contexto distintos (Omicron divide kit→avulsos; aqui coleção→kits), ainda que ambos sejam retryáveis.
 - Esta é a instância concreta da dívida técnica de classificação de erro (o caso "sem retry + DLQ" não é representável com o booleano único); registrada em `tech-debt_pic-erp-error-classification.md`.
@@ -454,17 +450,18 @@ Este design (PR-07) envia **coleção + kits** (`skuKIT`) como itens e descarta 
 
 ### R-05 - Rateio por divisão igual pode não refletir o preço real de cada kit
 
-O kit não tem preço no PIC; o valor deriva da coleção via `rateiov1..v4` (fatia por bimestre) dividida **igualmente** entre os kits do bimestre (PR-11) - o risco central deste design.
+O PIC não informa o preço do kit. O Tradutor usa `rateiov1..v4` para calcular a parcela da coleção por bimestre e a divide **igualmente** entre os kits do bimestre (PR-11).
 
-A divisão igual é melhor-esforço (premissa): pode não refletir o preço real de cada kit, distribuindo valor de forma diferente da que o SGE esperaria.
+O principal risco é que essa divisão, que adotamos como aproximação, produza preços diferentes dos valores reais que o SGE espera para cada kit.
 
-A precisão de ponto flutuante (soma das fatias ≠ total) é tratada pela guarda de reconciliação (D-09); o risco residual é a hipótese de divisão igual, não o arredondamento.
+A guarda de reconciliação (D-09) trata as diferenças de arredondamento na soma das parcelas, mas não confirma a hipótese de divisão igual.
 
 - *Mitigação candidata:* validar com o time SGE 1.0 se o SGE espera preço próprio por kit; se sim, obter a fonte real do preço em vez do rateio.
 
 ### R-06 - `modular` fixo em `false` pode contradizer o cadastro do produto no SGE (PR-15)
 
-A "pista" da planilha de estudo sugere que o SGE recupera `modular` do próprio cadastro do produto, não do PIC - nossa premissa (PR-15) assume `false` para todo item, ignorando esse cadastro.
+A "pista" da planilha de estudo sugere que o SGE recupera `modular` do próprio cadastro do produto.
+Em PR-15, assumimos `false` para todo item sem consultar esse cadastro.
 
 Se um produto for de fato modular no SGE, o envio de `false` pode sobrescrever ou contradizer essa informação silenciosamente.
 Este Tradutor não lê `modular` de volta, então a divergência não aparece no read-back.
@@ -526,12 +523,12 @@ Nenhuma - todas resolvidas (ver Premissas e Decisões).
 
 Os schemas completos de origem (PIC) e destino (SGE / Hub), com exemplos JSON reais, estão no apêndice de schemas (leitura opcional).
 
-Ordem desta seção: cobertura dos dados obrigatórios, sequência das chamadas e o de/para campo a campo de cada endpoint - Hub, cabeçalho, itens e callback.
+Primeiro verificamos a cobertura dos dados obrigatórios. Depois mostramos a sequência das chamadas e o de/para de cada campo no Hub, no cabeçalho, nos itens e no callback.
 
 As convenções a seguir (notação, formato JSONC, prioridades) valem para os blocos de/para dos quatro endpoints.
 
 **Notação (prefixo do sistema).**
-Para tornar a procedência inequívoca, todo campo é qualificado pelo sistema. Cada linha mapeia **destino ← origem**:
+O prefixo identifica o sistema de cada campo. Cada linha segue a ordem **destino ← origem**.
 
 - `pic.*` - campo do payload PIC Acme (**origem**). Ex.: `pic.escola.cpfCnpj`.
 - `sge.*` - campo da API de contrato do SGE (**destino**; e origem do `idContratoERP` no callback). Ex.: `sge.cliente`.
@@ -561,7 +558,8 @@ Cada endpoint de/para (Hub, cabeçalho, itens, callback) é descrito por blocos 
 
 **Status de cada campo (no comentário):** ✅ confirmado (doc SGE/premissa) · 🟡 proposta a confirmar com o time SGE 1.0 · ❓ sem fonte definida / remete a OQ.
 
-A matriz de cobertura - todos os obrigatórios de read-back × onde gravamos, mais os *required* das 3 chamadas (incluindo os sem campo nativo no SGE - R-10/R-11) - está a seguir.
+A matriz de cobertura mostra onde gravamos cada campo obrigatório de read-back.
+Também identifica os campos *required* das 3 chamadas, inclusive os que não têm campo nativo no SGE (R-10/R-11).
 
 ### 7.1. Cobertura dos dados obrigatórios - enviamos tudo?
 
@@ -623,7 +621,8 @@ Se o SKU não existir no SGE, a chamada de itens retorna 4XX, reclassificado com
 
 ### 7.2. Sequência de chamadas ao SGE (TO-BE)
 
-O Tradutor implementa o par `translate` (monta os payloads Hub/cabeçalho/itens) / `publish` (faz as 3 chamadas HTTP em série e devolve o `idContratoERP`). Criar vs. atualizar deriva da presença de `pic.idContratoERP` (PR-18).
+No Tradutor, `translate` monta os payloads do Hub, do cabeçalho e dos itens.
+O método `publish` faz as 3 chamadas HTTP em série e devolve o `idContratoERP`. A presença de `pic.idContratoERP` determina se o Tradutor cria ou atualiza o contrato (PR-18).
 
 Ordem **decidida** (D-07): escola primeiro (imposto pelo SGE), depois cabeçalho, depois itens; em série e idempotentes.
 
@@ -1613,7 +1612,7 @@ Resposta: 201 (criado) ou 200 (atualizado).
 
 O doc Integrador Hub (Escolas) também lista `institutionId` (string, opcional, ID de Instituição do CGI) no schema do Hub.
 
-Este de/para o popula a partir de `pic.escola.institutionId` - a mesma origem que alimenta o `institutionId` do cabeçalho SGE.
+O Tradutor usa `pic.escola.institutionId` para preencher esse campo e o `institutionId` do cabeçalho do SGE.
 
 #### 8.1.6. Origem - CRM (Salesforce `Account`)
 

@@ -5,17 +5,17 @@ description: "Interview the user on the why/what (business and product framing, 
 
 # Brainstorm Why
 
-Interview the user on the problem space: who needs what, why now, and what success looks like. Hand the settled result to `to-spec`.
+Ask who needs what, why now, and how the user will recognize success. Hand the agreed answers to `to-spec`.
 
-This skill interviews and writes no document: no `spec_<slug>.md`, no plan, and no writer, editor or reviewer agent is dispatched.
+Do not produce a document such as `spec_<slug>.md` or a plan. Do not dispatch a writer, editor, or reviewer.
 
-It plans and does not build: nothing in the working tree changes.
+Leave the working tree unchanged.
 
-Why the how is out of scope: solution choices belong to `brainstorm-how`, which starts from a settled problem (an approved spec when one exists), so asking them here settles them before their prerequisite exists.
+Leave solution choices to `brainstorm-how`. It needs an agreed problem definition and uses the approved spec when one exists.
 
 ## Usage
 
-`/brainstorm-why` - no arguments. A run always starts from an idea, never from a document.
+`/brainstorm-why` takes no arguments. Start with an idea, never a document.
 
 ## Skills to load
 
@@ -23,7 +23,7 @@ Why the how is out of scope: solution choices belong to `brainstorm-how`, which 
 
 ## Process
 
-Seed the tasklist per AGENTS.md's `[Reminder]` category with one entry per step below. Seeding is scaffolding only, never a go-ahead to run a step early.
+Add one `[Reminder]` per step to the tasklist as AGENTS.md specifies. Keep the order below even when all reminders are already present.
 
 ### 1. Pre-flight: detect the optional module
 
@@ -32,9 +32,9 @@ Run `~/unix-utils/configs/agents-cli/scripts/get-enabled-modules.py` through the
 - `arco=false`: never show the opt-in question at all, and skip to step 2 with no module selected.
 - `arco=true`: ask once in an ask-me call (the glossary's "ask me"), recommended answer first, whether to finish the interview with the `sdd:sdd-grill` module. Keep a free-text "something else" option open.
 
-Why ask only when present: a question about a module the machine lacks offers a choice that cannot be taken.
+Ask only when the module is installed so the user can choose an option the machine can run.
 
-A declined answer means no Arco call anywhere in the run.
+If the user declines, skip all Arco calls for this run.
 
 ### 2. Run the interview
 
@@ -48,9 +48,11 @@ Ask only why/what questions: problem, goal and success metrics, who benefits, co
 
 Inventory user-visible failure scenarios and corner cases before drafting UTACs. Record the inventory, IDs and covered outcomes in the brief using the [spec-standards](../spec-standards/SKILL.md) criterion groups. Ask only material unresolved decisions.
 
-When the user or your own draft raises a HOW question (a solution, design, layout or tool choice), name it a HOW in one line, park it under `## Open questions` in `notes.md` so the brief carries it, and ask the open WHY.
+If the user or your draft raises a solution, design, layout or tool choice, identify it as a HOW in one line.
 
-Why park it: `to-spec` routes a parked HOW into the spec's `### Deferred to brainstorm-how`, so `brainstorm-how` settles it after the problem is settled.
+Park it under `## Open questions` in `notes.md` for the brief, then ask the unresolved WHY.
+
+`to-spec` puts parked HOW questions under `### Deferred to brainstorm-how` so `brainstorm-how` can address them once the problem is clear.
 
 When the user answers a HOW now, record only the HOW as parked and ask the WHY again. When a draft mixes WHY and HOW, split off the HOW.
 
@@ -58,7 +60,7 @@ When success is settled, ask what the end user observes that proves it, and reco
 
 A "tests pass" answer is valid only for a refactor. For any other delivery, re-ask once for what the end user observes, then park the question per the interview close rule.
 
-Why: the spec lands that answer as leaves in its criteria's Proofs trees, and a test-suite answer proves the code, not the user's outcome.
+The answer supplies the leaves of the spec criteria's Proofs trees. Passing tests alone cannot establish the outcome for the end user.
 
 When the request looks decomposable, follow [`references/decompose-scope.md`](references/decompose-scope.md).
 
@@ -66,7 +68,9 @@ When the request looks decomposable, follow [`references/decompose-scope.md`](re
 
 With no module selected, go straight to step 4.
 
-With the module selected, `sdd:sdd-grill` is this skill's LAST ACT, because a nested skill load can return control to the main context instead of resuming this skill (Claude Code bug https://github.com/anthropics/claude-code/issues/17351). Nothing scheduled after the call may depend on this text still being loaded.
+If selected, call `sdd:sdd-grill` last. A nested skill can return control to the main context without resuming this skill (Claude Code bug https://github.com/anthropics/claude-code/issues/17351).
+
+Do not schedule anything after that call that depends on this text remaining loaded.
 
 The nested invocation experiment recorded in unix-utils commit `b0f41b385b4961ae1528d4b923e3a5830841397b` measured 0 losses in 19 runs on 2.1.285, using a trivial child in a headless session. The real module is long and interactive, so the pattern stays.
 
@@ -84,11 +88,11 @@ Before the call, in this order:
 
 3. Invoke `sdd:sdd-grill` (the glossary's "load a skill").
 
-Persisting belongs to this skill, never `to-spec`, because the skill that produced a finding owns writing it down. The Persist reminder is how that holds when control flow is lost.
+This skill must record its own findings. Never delegate this to `to-spec`. The Persist reminder covers a return to the main context.
 
-If the module is unavailable at the call (renamed or removed) or fails while connected (times out, never responds, 5xx, auth or permission rejection), never abort and never fail closed:
+Continue the interview if the module is unavailable or fails. This includes a rename, removal, timeout, no response, 5xx, authentication failure or permission denial.
 
-- Tell the user loudly that the module failed and why.
+- Tell the user explicitly that the module failed and why.
 - Run this skill's own interview path from step 2 to its close instead.
 - Complete the Persist and Offer reminders, then finish as in step 4.
 
@@ -98,8 +102,8 @@ With no module selected, ask in an ask-me call, recommended answer first: write 
 
 Do not run `to-spec` until the user picks it.
 
-Why no `/clear` hand-off: `to-spec` grounds from this session's context and scratchpad, so clearing first destroys what it reads.
+Skip `/clear` before the handoff. `to-spec` needs both this session's context and its scratchpad.
 
 ## Flowchart (human-facing)
 
-[`assets/flowchart.md`](assets/flowchart.md) diagrams this skill's flow for the human. Don't load it - non-authoritative, the steps above win; regenerate it whenever the flow changes.
+[`assets/flowchart.md`](assets/flowchart.md) is for human readers. Skip it during a run. Follow the steps above and regenerate the diagram whenever the flow changes.

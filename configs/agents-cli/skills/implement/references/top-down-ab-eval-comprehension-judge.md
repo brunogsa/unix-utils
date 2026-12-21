@@ -1,6 +1,7 @@
 # A/B eval comprehension judge prompt
 
-Read this only when dispatching the comprehension judge for one pack of the [top-down A/B eval](top-down-ab-eval.md), after all four readers replied. Paste the prompt below verbatim, replacing `<pack>` with the pack's absolute path and `<key>` with the fixture's `answer-key.md` path. Never give it `key.json`.
+Read this only after all four readers reply, when dispatching the comprehension judge for one [top-down A/B eval](top-down-ab-eval.md) pack.
+Paste the prompt verbatim. Replace `<pack>` with the pack's absolute path and `<key>` with the fixture's `answer-key.md` path. Never share `key.json` with the judge.
 
 ## Prompt
 
@@ -43,4 +44,5 @@ Y: <correct>/<total>
 
 ## Reading the grades
 
-Spot-check 2 rows per pack, at least one location question, against the key and the diff before accepting the accuracy. When a row and the accuracy disagree, re-dispatch a fresh judge for that pack. Never edit a grade by hand.
+Before accepting the accuracy, check 2 rows per pack against the key and diff. Include at least one location question.
+If a row and the accuracy disagree, dispatch a fresh judge for that pack. Never edit a grade by hand.

@@ -26,7 +26,7 @@ Open `key.json` only after `<pack>/scores.json` is written.
 
 ### Neutral review copy
 
-Branch names and commit messages can reveal the mode, so the findings and readability measures read a neutral copy per label.
+Use a neutral copy per label to assess findings and readability. Branch names and commit messages could reveal the mode.
 
 The packer's `--review-dir` builds them at `~/ab-eval/review/<fixture>-p<k>/X` and `.../Y`.
 
@@ -60,7 +60,7 @@ Give the judge only the prompt, four reader replies, the full answer key at `~/a
 
 Save its reply as `<pack>/comprehension.md`.
 
-The measure captures how well a fresh agent understands the code and has no human calibration.
+This measure tests a fresh agent's understanding of the code. No human calibration is available.
 
 **Cost and wall time.** The packer prints one line per mode with total, main and subagent dollars, `kpis.session_hours`, and compactions from the usage report.
 
