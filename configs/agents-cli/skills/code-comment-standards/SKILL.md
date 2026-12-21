@@ -44,8 +44,9 @@ const q = useQuery({}, { enabled: view === 'landing' });
 
 AI!: The point below is "make the code understandable over commenting it"
 
-- [Instruction] If our code surprises readers, make the intent clear in the code. Use clearer names, extract a helper, add a type or reorganize the code.
-  - [Why] A comment can go stale and leaves readers guessing when they encounter the same code elsewhere.
+- [Instruction] Make the code understandable before adding a comment. Prefer clearer names, types, extracted functions and simpler control flow.
+  - [Why] Readers see the intent wherever they use the code. A separate explanation can fall out of date.
+  - [Example] Rename `x` to `school_cnpj` instead of explaining what `x` holds.
 
 - [Instruction] Replace `do not remove` with a low-cost type, runtime, test or lint check. Otherwise keep a kind (v) link or delete the comment and report the unenforced constraint.
   - [Why] When only a comment describes a constraint, nothing warns you if the code breaks it.
