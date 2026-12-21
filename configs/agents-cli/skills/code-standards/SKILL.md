@@ -168,9 +168,12 @@ AI!: I feel that the bullet below embodies 2 principles. 1.) The name of a funct
 
 AI!: The bullet below is tricky, let's discuss about it. I guess the main point of it should be that flags makes code harder to understand in general, so it the flag must be easy to understand what it does, should probably live few places, and we probably want at most 1 flag per function/module UNLESS it as controller/handler (border layer). Even in border layer, we probably want to have at most 3 flags (which already offer 2ˆ3 forks in code). If more of that is required, that is probably a code smell/sympton that we should refactor/redesign.
 
-- [Instruction] Never use a boolean parameter to switch behavior. Split the function into two named functions or use a named option or enum for a genuine mode choice.
-  - [Why] A bare `true` at the call site says nothing, and the function hides two behaviors behind one name.
-  - [Example] Bad: `render(user, true)`. Good: `renderCompact(user)`.
+- [Instruction] Prefer separate named operations over behavior flags. Keep any necessary switch local to the decision and name it at the call site.
+  - [Why] A bare `true` hides which behavior the caller chose.
+  - [Example] Use `renderCompact(user)` instead of `render(user, true)`. A fact such as `isPaid` describes the order and does not count as a switch.
+
+- [Instruction] Discuss a redesign before keeping more than one behavior flag per function or module, or more than three per controller or handler. Count independent switches inside options objects too.
+  - [Why] Three independent flags allow eight combinations. An options object still permits all eight.
 
 - [Instruction] **CRITICAL: Give each function only the inputs it uses. Name them in the signature.**
   - [Why] Passing an entire order hides which fields affect the result and makes tests build unrelated data.
