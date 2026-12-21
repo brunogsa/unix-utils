@@ -197,8 +197,8 @@ AI!: Personally, I also feel that a too nested describe/it blocks can become har
 
 AI!: Another down side of NOT doing the bullet below, is that a non self-contained test cant be run alone
 
-- [Instruction] **Have each test set up and tear down its own state. Never share state between tests.**
-  - [Why] Shared state makes results depend on run order, so a rerun can hide the failure.
+- [Instruction] **Have each test set up and clean up its own state. Never share mutable state between tests.**
+  - [Why] A test that depends on another can fail alone, in a different order or in parallel.
   - [Example] Passing a shared fixture to a function that modifies it corrupts the next test’s input. Cloning the fixture first keeps the original intact.
 
 - [Instruction] Use fixed inputs for examples. Make generated failures replayable and keep a minimal failing case as a regression test.
