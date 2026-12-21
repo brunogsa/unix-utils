@@ -10,6 +10,12 @@ Use the session identity to resolve the scratchpad. For a location request, retu
 
 For a note or brief, write the supplied content to the appropriate file and return its path. Send actionable notes to [tasklist](../tasklist/SKILL.md).
 
+## File lifetime
+
+Keep temporary scripts, dumps and diff snapshots in the session scratchpad so they cannot enter a commit.
+
+Keep files the user reviews or needs for the worktree's lifetime untracked in the working directory. This includes specs, plans, delivery reports and the `proofs/` folder.
+
 ## Note-taking discipline
 
 - [Instruction] Keep two files in the scratchpad directory your system prompt names. Use `notes.md` for concise working notes and `<skill>-brief.md` for handoffs to readers without prior context.

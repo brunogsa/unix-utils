@@ -175,10 +175,7 @@ AI!: I think the bullet below should be more about colocality of related things,
 
 AI!: This instruction should probably live inside the scratchpad skill itself, I guess. But, the idea that temporary things might have 2 lifecycles (git worktree or tmp folders) is important. Not sure how to deal with this one.
 
-- [Instruction] Keep temporary files in the scratchpad, never in the repository or CWD. For files the user reviews or files needed throughout the worktree's lifetime, leave them untracked in CWD.
-  - [Why] Someone can commit unreviewed files by accident or leave them in the repository indefinitely.
 
-  - [Example] Review `to-spec` specs, `to-plan` plans and `delivery-report_<slug>.md` in CWD. The user cleans up `proofs/` in CWD after merge. Save dumps, one-off scripts and diff snapshots in the scratchpad.
 
 ### Verification
 
