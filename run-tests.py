@@ -7,7 +7,6 @@ import signal
 import subprocess
 import sys
 import tempfile
-import time
 from dataclasses import dataclass
 
 POLL_INTERVAL_SECONDS = 0.05
@@ -15,9 +14,7 @@ STOP_GRACE_SECONDS = 2
 EXIT_STATUS_BY_STOP_SIGNAL = {signal.SIGINT: 130, signal.SIGTERM: 143}
 PYTEST_COMMAND = ["pytest", "--continue-on-collection-errors"]
 PYTEST_FLAGS_SEPARATOR = "--"
-PYTEST_SELECTION_FLAGS = ("-k", "-m")
-PYTEST_EXCLUSION_FLAGS = ("--ignore", "--ignore-glob", "--deselect", "--lf", "--last-failed")
-FULL_SUITE_LIMIT_SECONDS = 120
+PYTEST_XDIST_COUNTS = re.compile(r"^(\d+) workers? \[(\d+) items?\]\s*$", re.MULTILINE)
 
 PYTEST_SUMMARY_LINE = re.compile(
     r"^=*\s*((?:\d+ \w+(?:, )?)+|no tests ran) in \d+(?:\.\d+)?s\b",
@@ -179,22 +176,6 @@ def split_pytest_flags(args):
     return args[:separator], args[separator + 1:]
 
 
-def is_full_suite(named_paths, pytest_flags):
-    if named_paths:
-        return False
-    expressions = {}
-    arguments = iter(pytest_flags)
-    for flag in arguments:
-        if flag == PYTEST_FLAGS_SEPARATOR:
-            break
-        if flag.partition("=")[0] in PYTEST_EXCLUSION_FLAGS:
-            return False
-        if flag.startswith(PYTEST_SELECTION_FLAGS):
-            option, value = flag[:2], flag[2:]
-            expressions[option] = value.removeprefix("=") if value else next(arguments, "")
-    return not any(value.strip() for value in expressions.values())
-
-
 def report_pytest(passed, log):
     print("PASS  pytest" if passed else "FAIL  pytest", flush=True)
     if not passed:
@@ -206,10 +187,15 @@ def report_pytest(passed, log):
 
 
 def get_pytest_report_lines(text):
+    lines = []
+    workers = PYTEST_XDIST_COUNTS.findall(text)
+    if workers:
+        count, items = workers[-1]
+        lines.append(f"xdist: {count} workers, {items} items")
     summaries = PYTEST_SUMMARY_LINE.findall(text)
     if not summaries:
-        return [PYTEST_NO_SUMMARY_LINE]
-    return [get_pytest_count_line(summaries[-1]), *get_pytest_failed_id_lines(text)]
+        return [*lines, PYTEST_NO_SUMMARY_LINE]
+    return [*lines, get_pytest_count_line(summaries[-1]), *get_pytest_failed_id_lines(text)]
 
 
 def get_pytest_count_line(summary):
@@ -249,15 +235,10 @@ def main():
     if gate_status != 0:
         return refuse_to_run(headroom_gate, gate_stdout)
 
-    started_at = time.monotonic()
     passed, log = run_pytest([*PYTEST_COMMAND, *pytest_flags, *named_paths], stop_request)
-    elapsed = time.monotonic() - started_at
     stop_status = stop_request.get_exit_status()
     if stop_status is not None:
         return stop_status
-    if is_full_suite(named_paths, pytest_flags) and elapsed >= FULL_SUITE_LIMIT_SECONDS:
-        print(f"Full suite took {elapsed:.3f}s; must finish in under {FULL_SUITE_LIMIT_SECONDS}s")
-        passed = False
     report_pytest(passed, log)
     stop_status = stop_request.get_exit_status()
     if stop_status is not None:

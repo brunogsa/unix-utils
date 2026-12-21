@@ -88,7 +88,6 @@ def run_report(targets):
     )
     if is_over:
         return 1
-    print("All budgets met ✓")
     return 0
 
 
