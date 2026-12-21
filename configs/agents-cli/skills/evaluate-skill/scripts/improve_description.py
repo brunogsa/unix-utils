@@ -14,7 +14,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from scripts.utils import parse_skill_md
+from scripts.utils import parse_skill_md, strict_sandbox_args
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 
@@ -185,7 +185,7 @@ def _rewrite_too_long(prompt: str, description: str, model: str) -> dict:
         f"the new description in <new_description> tags."
     )
     shorten_text = claude_cli.call_claude(
-        shorten_prompt, model, CLAUDE_TIMEOUT_SECONDS
+        shorten_prompt, model, CLAUDE_TIMEOUT_SECONDS, extra_args=strict_sandbox_args()
     )
     shortened = _extract_description(shorten_text)
     return {
@@ -211,7 +211,9 @@ def improve_description(
     """Call Claude to improve the description based on eval
     results."""
     prompt = _build_prompt(request)
-    text = claude_cli.call_claude(prompt, model, CLAUDE_TIMEOUT_SECONDS)
+    text = claude_cli.call_claude(
+        prompt, model, CLAUDE_TIMEOUT_SECONDS, extra_args=strict_sandbox_args()
+    )
     description = _extract_description(text)
 
     transcript: dict = {

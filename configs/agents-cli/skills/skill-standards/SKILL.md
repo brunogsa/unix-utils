@@ -1,25 +1,25 @@
 ---
 name: skill-standards
-description: "Creating, editing, packaging, or evaluating a skill, or writing a SKILL.md description, including a *-standards skill. For AGENTS.md or CLAUDE.md, use agents-md-standards instead."
+description: "Use when writing, editing, validating or packaging a skill, including its description and supporting files. For evaluations use evaluate-skill. For AGENTS.md or CLAUDE.md use agents-md-standards."
 user-invocable: false
 words-budget: 2048
 instructions-budget: 64
 ---
 
-# Skill Standards
+# Skill standards
 
 - [Instruction] Load [instruct-why-pairs](../instruct-why-pairs/SKILL.md) before editing a `*-standards` skill, but not an ordinary skill.
   - [Why] Those skills carry `[Instruction]`/`[Why]`/`[Example]`/`CRITICAL` markers ordinary prose lacks.
 
-For testing, grading and improvement, follow the [eval workflow](references/eval-workflow.md).
+For trigger tests, grading, comparisons or description optimization, use [evaluate-skill](../evaluate-skill/SKILL.md).
 
-Before comparing skill or agent variants, read [A/B evaluations](references/ab-eval.md).
-
-For maintenance, see the [helper modules](scripts/), [type checker settings](scripts/pyrightconfig.json) and [tests](scripts/tests/).
+For maintenance, see the [validator and packager](scripts/), [type checker settings](scripts/pyrightconfig.json) and [tests](scripts/tests/).
 
 For overages, follow [budget overrides and trimming](references/budget-overrides.md).
 
-Before distribution, [validate](scripts/quick_validate.py) the skill and [package it](scripts/package_skill.py). The eval workflow links grading and reporting tools.
+Before distribution, run [validation](scripts/quick_validate.py) with `python3 -m scripts.quick_validate <skill-path>` from this skill's directory. It accepts Claude Code frontmatter and local budget fields. Check the destination's requirements separately.
+
+To [package a skill](scripts/package_skill.py), run `python3 -m scripts.package_skill <skill-path> <output-directory>` from here. Choose an output directory outside the skill. The command validates the skill and writes a `.skill` zip without caches, dependencies in `node_modules` or the skill's top-level `evals/`.
 
 - [Instruction] Read [flowchart authoring](references/flowchart-authoring.md) before writing or regenerating a flowchart.
   - [Why] It defines node IDs, skill calls, and render checks so both views describe the same workflow.
@@ -62,8 +62,8 @@ Sessions load metadata, invocations load instructions and specific cases load re
 - [Instruction] Keep a skill's frontmatter, including its name and description, under ~100 words.
   - [Why] Frontmatter uses context even in sessions that never invoke the skill.
 
-- [Instruction] Keep the SKILL.md body under ~500 lines. If it grows longer, move a section into `references/` and explain when to read it.
-  - [Why] Beyond ~500 lines, each invocation loads material most runs never use.
+- [Instruction] Aim for fewer than 500 lines in SKILL.md. Trim repetition first. Only move material that meets the [optional reading rules](#optional-reading).
+  - [Why] A shorter file saves no context if every caller still needs the same text elsewhere.
 
 - [Instruction] Give any `references/` file over ~300 lines its own table of contents.
   - [Why] Readers can locate a section without loading the entire file.
@@ -83,18 +83,15 @@ cloud-deploy/
 - [Instruction] Keep SKILL.md tool-neutral. Put tool-specific steps in `references/claude-code.md` or `references/codex.md` and explain when to read each.
   - [Why] Each session needs instructions for just one tool.
 
-## Absorbed skill-creator tooling
+## Maintaining the local tools
 
-This skill includes local copies of Anthropic's `skill-creator` resources in `scripts/`, `agents/`, `references/schemas.md`, `eval-viewer/`, and `assets/`. It never loads the plugin at runtime.
+The validator and packager come from Anthropic's `skill-creator`. The [license](LICENSE.txt) covers the bundled code.
 
-- [Instruction] Never load `skill-creator` before authoring or editing a SKILL.md. This skill includes the relevant guidance.
-  - [Why] An update can overwrite the unversioned cache and undo fixes like the one for `run_eval.py`'s early return.
+- [Instruction] Use this skill directly when writing or editing SKILL.md. Never load `skill-creator` first.
+  - [Why] A plugin update can replace the cached instructions and tools without preserving local fixes.
 
-- [Instruction] Review changes to Anthropic's `skill-creator` for ideas. Never replace the entire local copy.
-  - [Why] Replacing the whole plugin would erase local fixes.
-
-- [Instruction] Use `scripts/run_loop.py` and `scripts/run_eval.py` with `--model claude-sonnet-5` to decide whether a skill passes.
-  - [Why] Opus and Fable trigger skills more reliably than Sonnet, so they can hide failures Sonnet users would see.
+- [Instruction] Review upstream changes individually. Never replace the entire local copy.
+  - [Why] A full replacement would erase changes such as support for this repo's budget fields.
 
 ## Before editing a skill
 
@@ -139,7 +136,7 @@ Use `--show-data` for history and fixtures. Manually check unresolved runtime pa
   - [Why] Callers can prepare inputs and use the result without reading the skill's private files.
 
 - [Instruction] State the skill's purpose and when to use it. Never list the topics it covers.
-  - [Why] Since 2.1.86, `/skills` uses only the first 250 characters to choose a skill. A list can push the trigger out.
+  - [Why] A client that reads only the first 250 characters can miss the trigger after a list.
 
 - [Instruction] Give specific phrases and situations that should trigger the skill, even unexpected ones. When in doubt, favor triggering it.
   - [Why] Models tend to miss valid uses when the description gives only an abstract goal.
@@ -169,13 +166,16 @@ ALWAYS use this exact template:
 - [Instruction] Link individual references, assets, script aliases and runnable tools. Group tests, internal helpers and history by directory. Exclude licenses, generated state and ignored files.
   - [Why] Readers need the exact tool for a task. A folder can guide maintainers to related implementation files.
 
-### Earning the move out of SKILL.md
+### Optional reading
 
-- [Instruction] CRITICAL: Move text into `references/` or `assets/` only if typical runs can then skip reading it.
-  - [Why] Reading a reference every time loads the same words and adds a Read call.
+- [Instruction] CRITICAL: Keep prose in a separate file only when you can name a common case that skips it. State when to read it at the link.
+  - [Why] A reference that everyone opens adds a file read without saving context.
 
-- [Instruction] Keep text that every run reads at startup in SKILL.md. Trim it to fit the budget or justify a `words-budget:` override.
-  - [Why] Moving required reading to another file leaves the model with just as much to read.
+- [Instruction] Inline required reading in SKILL.md or the step that always needs it. Trim it to fit or propose a budget override.
+  - [Why] Readers can miss a required step when the instructions look optional.
+
+- [Instruction] Keep executable helpers in `scripts/` and output templates in `assets/`. Identify the step or tool that uses each one.
+  - [Why] A tool can consume a template without loading its contents into the model's context.
 
 - [Instruction] Merge two bundled files if no run reads one without the other. Trim the result or justify a budget override.
   - [Why] Measuring each file separately hides the combined size that readers always load.
@@ -226,5 +226,5 @@ ALWAYS use this exact template:
 - [Instruction] Add checks, subagents with fresh context or steps in separate contexts only if the revised rule still requires judgment and agents still skip work.
   - [Why] Every future run incurs the cost of those extra checks.
 
-- [Instruction] When someone reports a missed trigger or ignored instruction, test the report with `scripts/run_eval.py` before rewriting the skill.
-  - [Why] An eval bug can make a good description look ineffective. An early return in `run_eval.py` once did this.
+- [Instruction] Use `evaluate-skill` to reproduce a missed trigger or ignored instruction before rewriting the skill.
+  - [Why] A faulty test can make a good description look ineffective. An early return in the trigger runner once did this.

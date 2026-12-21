@@ -16,7 +16,11 @@ RISKY_CONSTRUCT_PATTERNS = (
 )
 
 VENDORED_DIR_MARKER = "skill-standards/scripts/"
-VENDORED_FILE_SUFFIX = "eval-viewer/generate_review.py"
+EVAL_DIR_MARKER = "evaluate-skill/scripts/"
+VENDORED_EVAL_SCRIPTS = {
+    "aggregate_benchmark.py", "generate_report.py", "generate_review.py",
+    "improve_description.py", "run_eval.py", "run_loop.py", "utils.py",
+}
 STALE_WORKTREE_MARKER = "worktrees/stacked-prs-pr2"
 
 REQUIRES_NPM_HEADER = re.compile(r"^#\s*Requires-npm:[ \t]*(.*)$", re.MULTILINE)
@@ -27,7 +31,7 @@ def is_excluded(path: Path) -> bool:
     posix = path.as_posix()
     if path.name == "install.sh":
         return True
-    if posix.endswith(VENDORED_FILE_SUFFIX):
+    if EVAL_DIR_MARKER in posix and path.name in VENDORED_EVAL_SCRIPTS:
         return True
     if VENDORED_DIR_MARKER in posix:
         return True

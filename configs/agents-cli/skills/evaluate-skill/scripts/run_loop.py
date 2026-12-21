@@ -292,6 +292,8 @@ def run_loop(eval_set: list[dict], skill_path: Path, config: LoopConfig) -> dict
     """Run the eval + improvement loop."""
     name, original_description, content = parse_skill_md(skill_path)
     train_set, test_set = _split_for_run(eval_set, config)
+    if not train_set:
+        raise ValueError("No training queries remain. Add queries or disable holdout.")
     state = _LoopState(
         name=name,
         content=content,

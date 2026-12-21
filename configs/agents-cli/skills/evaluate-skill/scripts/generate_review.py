@@ -6,12 +6,6 @@ with outputs/), embeds all output data into a self-contained
 HTML page, and serves it via a tiny HTTP server. Feedback
 auto-saves to feedback.json in the workspace.
 
-Usage:
-    python generate_review.py <workspace-path> [--port PORT]
-        [--skill-name NAME]
-    python generate_review.py <workspace-path>
-        --previous-feedback /path/to/old/feedback.json
-
 No dependencies beyond the Python stdlib are required.
 """
 
@@ -19,12 +13,8 @@ import argparse
 import base64
 import json
 import mimetypes
-import os
 import re
-import signal
-import subprocess
 import sys
-import time
 import webbrowser
 from functools import partial
 from http.server import HTTPServer, BaseHTTPRequestHandler
@@ -66,7 +56,7 @@ def find_runs(workspace: Path) -> list[dict]:
     """
     runs: list[dict] = []
     _find_runs_recursive(workspace, workspace, runs)
-    runs.sort(key=lambda r: (r.get("eval_id", float("inf")), r["id"]))
+    runs.sort(key=lambda r: (r["eval_id"] is None, r["eval_id"], r["id"]))
     return runs
 
 
@@ -95,7 +85,9 @@ def build_run(root: Path, run_dir: Path) -> dict | None:
     eval_id = None
 
     # Try eval_metadata.json
-    for candidate in [run_dir / "eval_metadata.json", run_dir.parent / "eval_metadata.json"]:
+    locations = [run_dir, *run_dir.parents][:len(run_dir.relative_to(root).parts) + 1]
+    for directory in locations[:3]:
+        candidate = directory / "eval_metadata.json"
         if candidate.exists():
             try:
                 metadata = json.loads(candidate.read_text())
@@ -265,7 +257,7 @@ def generate_html(
     """Generate the complete standalone HTML page with embedded
     data.
     """
-    template_path = Path(__file__).parent / "viewer.html"
+    template_path = Path(__file__).resolve().parents[1] / "assets" / "viewer.html"
     template = template_path.read_text()
 
     # Build previous_feedback and previous_outputs maps for the
@@ -288,7 +280,7 @@ def generate_html(
     if benchmark:
         embedded["benchmark"] = benchmark
 
-    data_json = json.dumps(embedded)
+    data_json = json.dumps(embedded, allow_nan=False).replace("<", "\\u003c")
 
     return template.replace("/*__EMBEDDED_DATA__*/", f"const EMBEDDED_DATA = {data_json};")
 
@@ -296,26 +288,6 @@ def generate_html(
 # --------------------------------------------------------------
 # HTTP server (stdlib only, zero dependencies)
 # --------------------------------------------------------------
-
-def _kill_port(port: int) -> None:
-    """Kill any process listening on the given port."""
-    try:
-        result = subprocess.run(
-            ["lsof", "-ti", f":{port}"],
-            capture_output=True, text=True, timeout=5,
-        )
-        for pid_str in result.stdout.strip().split("\n"):
-            if pid_str.strip():
-                try:
-                    os.kill(int(pid_str.strip()), signal.SIGTERM)
-                except (ProcessLookupError, ValueError):
-                    pass
-        if result.stdout.strip():
-            time.sleep(0.5)
-    except subprocess.TimeoutExpired:
-        pass
-    except FileNotFoundError:
-        print("Note: lsof not found, cannot check if port is in use", file=sys.stderr)
 
 class ReviewHandler(BaseHTTPRequestHandler):
     """Serves the review HTML and handles feedback saves.
@@ -483,16 +455,13 @@ def main() -> None:
         print(f"\n  Static viewer written to: {args.static}\n")
         sys.exit(0)
 
-    # Kill any existing process on the target port
     port = args.port
-    _kill_port(port)
     handler = partial(ReviewHandler, workspace, skill_name, feedback_path, previous, benchmark_path)
     try:
         server = HTTPServer(("127.0.0.1", port), handler)
     except OSError:
-        # Port still in use after kill attempt - find a free one
         server = HTTPServer(("127.0.0.1", 0), handler)
-        port = server.server_address[1]
+    port = server.server_address[1]
 
     url = f"http://localhost:{port}"
     print(f"\n  Eval Viewer")

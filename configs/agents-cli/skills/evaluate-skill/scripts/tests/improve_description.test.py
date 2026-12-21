@@ -45,7 +45,8 @@ def test_should_call_claude_with_the_prompt_on_stdin_and_without_the_claudecode_
 
     cmd, kwargs = calls[0]
     assert cmd[:4] == ["claude", "-p", "--output-format", "text"]
-    assert cmd[-2:] == ["--model", "some-model"]
+    assert cmd[4:6] == ["--model", "some-model"]
+    assert cmd[6:] == ["--settings", str(SKILL_DIR.parents[1] / "sandbox/headless-strict.settings.json")]
     assert "Demo skill body" in kwargs["input"]
     assert "CLAUDECODE" not in kwargs["env"]
     assert kwargs["env"]["KEEP_ME"] == "yes"
@@ -108,6 +109,7 @@ def _fake_claude(monkeypatch, module, responses):
     queue = list(responses)
 
     def fake_call_claude(prompt, model, timeout, extra_args=(), cwd=None):
+        assert extra_args == ("--settings", str(SKILL_DIR.parents[1] / "sandbox/headless-strict.settings.json"))
         calls.append((prompt, model, timeout))
         return queue.pop(0)
 

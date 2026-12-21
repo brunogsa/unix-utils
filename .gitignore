@@ -42,6 +42,7 @@ configs/agents-cli/scripts/.pytest-site-packages
 !configs/agents-cli/pyrightconfig.json
 !configs/agents-cli/scripts/pyrightconfig.json
 !configs/agents-cli/skills/brag/scripts/pyrightconfig.json
+!configs/agents-cli/skills/evaluate-skill/scripts/pyrightconfig.json
 !configs/agents-cli/skills/implement/scripts/pyrightconfig.json
 !configs/agents-cli/skills/improve-from-user/scripts/pyrightconfig.json
 !configs/agents-cli/skills/skill-standards/scripts/pyrightconfig.json

@@ -9,17 +9,15 @@ JSON.
 import argparse
 import json
 import os
-import select
 import shutil
 import subprocess
 import sys
 import tempfile
-import time
 import uuid
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
-from scripts.utils import parse_skill_md
+from scripts.utils import parse_skill_md, strict_sandbox_args
 
 
 def resolve_sandbox_auth() -> str | None:
@@ -67,6 +65,56 @@ def resolve_sandbox_auth() -> str | None:
     sys.exit(1)
 
 
+def _matches_command(name, args, command_file):
+    if name == "Skill":
+        return args.get("skill") == command_file.stem
+    if name != "Read" or not args.get("file_path"):
+        return False
+    project = command_file.parents[2]
+    return (project / args["file_path"]).resolve() == command_file.resolve()
+
+
+def _triggered(output: str, command_file: Path) -> bool:
+    pending = {}
+    triggered = False
+    completed = False
+    for line in output.splitlines():
+        if not line.strip():
+            continue
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if event.get("is_error") or event.get("error"):
+            raise RuntimeError("Trigger evaluation returned an error")
+        if event.get("type") == "result":
+            if event.get("subtype") != "success":
+                raise RuntimeError("Trigger evaluation did not succeed")
+            completed = True
+        elif event.get("type") == "assistant":
+            for item in event.get("message", {}).get("content", []):
+                if item.get("type") == "tool_use":
+                    triggered |= _matches_command(item.get("name"), item.get("input", {}), command_file)
+        elif event.get("type") == "stream_event":
+            block = event["event"]
+            index = block.get("index", 0)
+            if block["type"] == "content_block_start":
+                call = block["content_block"]
+                if call.get("type") == "tool_use" and call.get("name") in ("Skill", "Read"):
+                    pending[index] = (call, [])
+            elif index in pending and block["type"] == "content_block_delta":
+                delta = block["delta"]
+                if delta["type"] == "input_json_delta":
+                    pending[index][1].append(delta["partial_json"])
+            elif index in pending and block["type"] == "content_block_stop":
+                call, parts = pending.pop(index)
+                args = json.loads("".join(parts)) if parts else call.get("input", {})
+                triggered |= _matches_command(call["name"], args, command_file)
+    if not completed or pending:
+        raise RuntimeError("Trigger evaluation ended without a complete result")
+    return triggered
+
+
 def run_single_query(
     query: str,
     skill_name: str,
@@ -90,11 +138,10 @@ def run_single_query(
     near zero for EVERY description, so an eval run there
     measures the environment, not the description.
 
-    Uses --include-partial-messages to detect triggering
-    early from stream events (content_block_start) rather
-    than waiting for the full assistant message, which only
-    arrives after tool execution.
+    Require a successful final result before counting any
+    tool calls from the stream or full assistant messages.
     """
+    sandbox_args = strict_sandbox_args()
     unique_id = uuid.uuid4().hex[:8]
     clean_name = f"{skill_name}-skill-{unique_id}"
     sandbox = Path(tempfile.mkdtemp(prefix="skill-trigger-eval-"))
@@ -126,6 +173,7 @@ def run_single_query(
         cmd = [
             "claude",
             "-p", query,
+            *sandbox_args,
             "--output-format", "stream-json",
             "--verbose",
             "--include-partial-messages",
@@ -140,140 +188,18 @@ def run_single_query(
         env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
         env["CLAUDE_CONFIG_DIR"] = str(config_dir)
 
-        process = subprocess.Popen(
+        process = subprocess.run(
             cmd,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
             cwd=str(project_root),
             env=env,
+            timeout=timeout,
+            text=True,
         )
-
-        # guaranteed by stdout=subprocess.PIPE above
-        assert process.stdout is not None
-        stdout = process.stdout
-
-        triggered = False
-        start_time = time.time()
-        buffer = ""
-
-        # Track state for stream event detection
-        pending_tool_name = None
-        accumulated_json = ""
-        saw_json_event = False
-        first_unparsed_line = None
-
-        try:
-            while time.time() - start_time < timeout:
-                if process.poll() is not None:
-                    remaining = stdout.read()
-                    if remaining:
-                        buffer += remaining.decode("utf-8", errors="replace")
-                    break
-
-                ready, _, _ = select.select([stdout], [], [], 1.0)
-                if not ready:
-                    continue
-
-                chunk = os.read(stdout.fileno(), 8192)
-                if not chunk:
-                    break
-                buffer += chunk.decode("utf-8", errors="replace")
-
-                while "\n" in buffer:
-                    line, buffer = buffer.split("\n", 1)
-                    line = line.strip()
-                    if not line:
-                        continue
-
-                    try:
-                        event = json.loads(line)
-                        saw_json_event = True
-                    except json.JSONDecodeError:
-                        if first_unparsed_line is None:
-                            first_unparsed_line = line
-                        continue
-
-                    # Early detection via stream events
-                    if event.get("type") == "stream_event":
-                        se = event.get("event", {})
-                        se_type = se.get("type", "")
-
-                        if se_type == "content_block_start":
-                            cb = se.get("content_block", {})
-                            if cb.get("type") == "tool_use":
-                                tool_name = cb.get("name", "")
-                                if tool_name in ("Skill", "Read"):
-                                    pending_tool_name = tool_name
-                                    accumulated_json = ""
-                                else:
-                                    # Not the tool we're
-                                    # watching for.
-                                    #
-                                    # A Bash/Grep/etc call may
-                                    # occur earlier in the run.
-                                    #
-                                    # That doesn't rule out a
-                                    # Skill or Read call later
-                                    # in the same run.
-                                    #
-                                    # So keep scanning instead
-                                    # of deciding here.
-                                    pending_tool_name = None
-
-                        elif se_type == "content_block_delta" and pending_tool_name:
-                            delta = se.get("delta", {})
-                            if delta.get("type") == "input_json_delta":
-                                accumulated_json += delta.get("partial_json", "")
-                                if clean_name in accumulated_json:
-                                    return True
-
-                        elif se_type == "content_block_stop":
-                            if pending_tool_name and clean_name in accumulated_json:
-                                return True
-                            pending_tool_name = None
-
-                        # message_stop only ends the current
-                        # assistant turn, not the whole
-                        # `claude -p` run.
-                        #
-                        # A later turn (after a tool result)
-                        # can still call Skill/Read, so
-                        # don't decide here either.
-
-                    # Fallback: full assistant message
-                    elif event.get("type") == "assistant":
-                        message = event.get("message", {})
-                        for content_item in message.get("content", []):
-                            if content_item.get("type") != "tool_use":
-                                continue
-                            tool_name = content_item.get("name", "")
-                            tool_input = content_item.get("input", {})
-                            if tool_name == "Skill" and clean_name in tool_input.get("skill", ""):
-                                triggered = True
-                            elif tool_name == "Read" and clean_name in tool_input.get("file_path", ""):
-                                triggered = True
-                        if triggered:
-                            return True
-
-                    elif event.get("type") == "result":
-                        return triggered
-        finally:
-            # Clean up process on any exit path (return,
-            # exception, timeout)
-            if process.poll() is None:
-                process.kill()
-                process.wait()
-
-        # A run with zero JSON events did not evaluate anything.
-        # Plain-text output like "Not logged in" would
-        # otherwise score as a silent non-trigger and mask an
-        # auth failure as a description failure.
-        if not saw_json_event:
-            raise RuntimeError(
-                f"claude -p produced no JSON events (auth failure or crash?); "
-                f"first output line: {first_unparsed_line!r}"
-            )
-        return triggered
+        if process.returncode != 0:
+            raise RuntimeError(f"Trigger evaluation exited with status {process.returncode}")
+        return _triggered(process.stdout, command_file)
     finally:
         shutil.rmtree(sandbox, ignore_errors=True)
 
@@ -289,6 +215,8 @@ def run_eval(
     model: str | None = None,
 ) -> dict:
     """Run the full eval set and return results."""
+    if not eval_set or runs_per_query < 1:
+        raise ValueError("Trigger evaluation needs at least one query and run")
     results = []
     credentials = resolve_sandbox_auth()
 
@@ -315,11 +243,7 @@ def run_eval(
             query_items[query] = item
             if query not in query_triggers:
                 query_triggers[query] = []
-            try:
-                query_triggers[query].append(future.result())
-            except Exception as e:
-                print(f"Warning: query failed: {e}", file=sys.stderr)
-                query_triggers[query].append(False)
+            query_triggers[query].append(future.result())
 
     for query, triggers in query_triggers.items():
         item = query_items[query]

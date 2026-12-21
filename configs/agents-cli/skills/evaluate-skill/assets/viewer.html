@@ -545,7 +545,7 @@
     <div class="header">
       <div>
         <h1>Eval Review: <span id="skill-name"></span></h1>
-        <div class="instructions">Review each output and leave feedback below. Navigate with arrow keys or buttons. When done, copy feedback and paste into Claude Code.</div>
+        <div class="instructions">Review each output and leave feedback below. Navigate with arrow keys or buttons. Submit your feedback when you finish.</div>
       </div>
       <div class="progress" id="progress"></div>
     </div>
@@ -606,6 +606,7 @@
             id="feedback"
             placeholder="What do you think of this output? Any issues, suggestions, or things that look great?"
           ></textarea>
+          <label><input type="checkbox" id="reviewed" onchange="saveCurrentFeedback()"> I reviewed this output</label>
           <div class="feedback-status" id="feedback-status"></div>
           <div class="prev-feedback" id="prev-feedback" style="display:none;">
             <div class="prev-feedback-label">Previous feedback</div>
@@ -617,7 +618,7 @@
 
     <div class="nav" id="outputs-nav">
       <button class="nav-btn" id="prev-btn" onclick="navigate(-1)">&#8592; Previous</button>
-      <button class="done-btn" id="done-btn" onclick="showDoneDialog()">Submit All Reviews</button>
+      <button class="done-btn" id="done-btn" onclick="showDoneDialog()">Submit reviews</button>
       <button class="nav-btn" id="next-btn" onclick="navigate(1)">Next &#8594;</button>
     </div>
     </div><!-- end panel-outputs -->
@@ -633,8 +634,8 @@
   <!-- Done overlay -->
   <div class="done-overlay" id="done-overlay">
     <div class="done-card">
-      <h2>Review Complete</h2>
-      <p>Your feedback has been saved. Go back to your Claude Code session and tell Claude you're done reviewing.</p>
+      <h2 id="review-result">Reviews saved</h2>
+      <p>Return to your session and share feedback.json.</p>
       <div class="btn-row">
         <button onclick="closeDoneDialog()">OK</button>
       </div>
@@ -651,7 +652,9 @@
     // ---- State ----
     let feedbackMap = {};  // run_id -> feedback text
     let currentIndex = 0;
-    let visitedRuns = new Set();
+    const reviewedRuns = new Set();
+    let saveTimeout;
+    let saving = Promise.resolve();
 
     // ---- Init ----
     async function init() {
@@ -666,7 +669,10 @@
           const resp = await fetch("/api/feedback");
           const data = await resp.json();
           if (data.reviews) {
-            for (const r of data.reviews) feedbackMap[r.run_id] = r.feedback;
+            for (const r of data.reviews) {
+              feedbackMap[r.run_id] = r.feedback;
+              if (r.reviewed === true) reviewedRuns.add(r.run_id);
+            }
           }
         } catch { /* first run, no feedback yet */ }
       }
@@ -676,7 +682,6 @@
 
       // Wire up feedback auto-save
       const textarea = document.getElementById("feedback");
-      let saveTimeout = null;
       textarea.addEventListener("input", () => {
         clearTimeout(saveTimeout);
         document.getElementById("feedback-status").textContent = "";
@@ -749,12 +754,8 @@
 
       updateNavButtons();
 
-      // Track visited runs and promote done button when all visited
-      visitedRuns.add(index);
-      const doneBtn = document.getElementById("done-btn");
-      if (visitedRuns.size >= EMBEDDED_DATA.runs.length) {
-        doneBtn.classList.add("ready");
-      }
+      document.getElementById("reviewed").checked = reviewedRuns.has(run.id);
+      updateReviewButton();
 
       // Scroll main content to top
       document.querySelector(".main").scrollTop = 0;
@@ -904,7 +905,7 @@
       const badgeClass = summary.pass_rate >= 0.8 ? "grade-pass" : summary.pass_rate >= 0.5 ? "" : "grade-fail";
       html += '<div class="grades-summary">';
       html += '<span class="grade-badge ' + badgeClass + '">' + passRate + '</span>';
-      html += '<span>' + (summary.passed || 0) + ' passed, ' + (summary.failed || 0) + ' failed of ' + (summary.total || 0) + '</span>';
+      html += '<span>' + escapeHtml(summary.passed || 0) + ' passed, ' + escapeHtml(summary.failed || 0) + ' failed of ' + escapeHtml(summary.total || 0) + '</span>';
       html += '</div>';
 
       // Assertions list
@@ -1013,64 +1014,62 @@
     }
 
     // ---- Feedback (saved to server -> feedback.json) ----
+    function updateReviewButton() {
+      const pending = EMBEDDED_DATA.runs.filter(run => !reviewedRuns.has(run.id)).length;
+      const button = document.getElementById("done-btn");
+      button.classList.toggle("ready", pending === 0);
+      button.textContent = pending ? `Save reviews (${pending} pending)` : "Submit reviews";
+    }
+
+    function collectReviews(submit) {
+      clearTimeout(saveTimeout);
+      const id = EMBEDDED_DATA.runs[currentIndex].id;
+      feedbackMap[id] = document.getElementById("feedback").value;
+      if (document.getElementById("reviewed").checked) reviewedRuns.add(id);
+      else reviewedRuns.delete(id);
+      updateReviewButton();
+      const timestamp = new Date().toISOString();
+      const reviews = EMBEDDED_DATA.runs.map(run => ({
+        run_id: run.id, feedback: feedbackMap[run.id] || "",
+        reviewed: reviewedRuns.has(run.id), timestamp
+      }));
+      const complete = submit && reviews.every(review => review.reviewed);
+      return { reviews, status: complete ? "complete" : "in_progress" };
+    }
+
+    function postReviews(payload) {
+      saving = saving.catch(() => {}).then(async () => {
+        const response = await fetch("/api/feedback", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: payload,
+        });
+        if (!response.ok) throw new Error("Could not save feedback");
+      });
+      return saving;
+    }
+
     function saveCurrentFeedback() {
-      const run = EMBEDDED_DATA.runs[currentIndex];
-      const text = document.getElementById("feedback").value;
-
-      if (text.trim() === "") {
-        delete feedbackMap[run.id];
-      } else {
-        feedbackMap[run.id] = text;
-      }
-
-      // Build reviews array from map
-      const reviews = [];
-      for (const [run_id, feedback] of Object.entries(feedbackMap)) {
-        if (feedback.trim()) {
-          reviews.push({ run_id, feedback, timestamp: new Date().toISOString() });
-        }
-      }
-
-      fetch("/api/feedback", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reviews, status: "in_progress" }),
-      }).then(() => {
+      postReviews(JSON.stringify(collectReviews(false))).then(() => {
         document.getElementById("feedback-status").textContent = "Saved";
       }).catch(() => {
-        // Static mode or server unavailable - no-op on auto-save,
-        // feedback will be downloaded on final submit
-        document.getElementById("feedback-status").textContent = "Will download on submit";
+        document.getElementById("feedback-status").textContent = window.location.protocol === "file:"
+          ? "Will download on submit" : "Save failed. Retry submission.";
       });
     }
 
-    // ---- Done ----
     function showDoneDialog() {
-      // Save current textarea to feedbackMap (but don't POST yet)
-      const run = EMBEDDED_DATA.runs[currentIndex];
-      const text = document.getElementById("feedback").value;
-      if (text.trim() === "") {
-        delete feedbackMap[run.id];
-      } else {
-        feedbackMap[run.id] = text;
-      }
-
-      // POST once with status: complete - include ALL runs so the model
-      // can distinguish "no feedback" (looks good) from "not reviewed"
-      const reviews = [];
-      const ts = new Date().toISOString();
-      for (const r of EMBEDDED_DATA.runs) {
-        reviews.push({ run_id: r.id, feedback: feedbackMap[r.id] || "", timestamp: ts });
-      }
-      const payload = JSON.stringify({ reviews, status: "complete" }, null, 2);
-      fetch("/api/feedback", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: payload,
-      }).then(() => {
+      const data = collectReviews(true);
+      document.getElementById("review-result").textContent = data.status === "complete"
+        ? "Review complete" : "Some outputs still need review";
+      const payload = JSON.stringify(data, null, 2);
+      return postReviews(payload).then(() => {
         document.getElementById("done-overlay").classList.add("visible");
       }).catch(() => {
-        // Server not available (static mode) - download as file
+        if (window.location.protocol !== "file:") {
+          document.getElementById("feedback-status").textContent = "Save failed. Retry submission.";
+          return;
+        }
         const blob = new Blob([payload], { type: "application/json" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
@@ -1083,8 +1082,6 @@
     }
 
     function closeDoneDialog() {
-      // Reset status back to in_progress
-      saveCurrentFeedback();
       document.getElementById("done-overlay").classList.remove("visible");
     }
 
@@ -1145,7 +1142,7 @@
     function escapeHtml(text) {
       const div = document.createElement("div");
       div.textContent = text;
-      return div.innerHTML;
+      return div.innerHTML.replaceAll('"', "&quot;");
     }
 
     // ---- View switching ----
@@ -1175,9 +1172,9 @@
       html += "<h2 style='font-family: Poppins, sans-serif; margin-bottom: 0.5rem;'>Benchmark Results</h2>";
       html += "<p style='color: var(--text-muted); font-size: 0.875rem; margin-bottom: 1.25rem;'>";
       if (metadata.skill_name) html += "<strong>" + escapeHtml(metadata.skill_name) + "</strong> &mdash; ";
-      if (metadata.timestamp) html += metadata.timestamp + " &mdash; ";
-      if (metadata.evals_run) html += "Evals: " + metadata.evals_run.join(", ") + " &mdash; ";
-      html += (metadata.runs_per_configuration || "?") + " runs per configuration";
+      if (metadata.timestamp) html += escapeHtml(metadata.timestamp) + " &mdash; ";
+      if (metadata.evals_run) html += "Evals: " + escapeHtml(metadata.evals_run.join(", ")) + " &mdash; ";
+      html += escapeHtml(metadata.runs_per_configuration || "?") + " runs per configuration";
       html += "</p>";
 
       // Summary table
@@ -1215,14 +1212,14 @@
       html += "<tr><td><strong>Pass Rate</strong></td>";
       html += "<td>" + fmtStat(a.pass_rate, true) + "</td>";
       html += "<td>" + fmtStat(b.pass_rate, true) + "</td>";
-      html += '<td class="' + deltaClass(delta.pass_rate) + '">' + (delta.pass_rate || "-") + "</td></tr>";
+      html += '<td class="' + deltaClass(delta.pass_rate) + '">' + escapeHtml(delta.pass_rate || "-") + "</td></tr>";
 
       // Time (only show row if data exists)
       if (a.time_seconds || b.time_seconds) {
         html += "<tr><td><strong>Time (s)</strong></td>";
         html += "<td>" + fmtStat(a.time_seconds, false) + "</td>";
         html += "<td>" + fmtStat(b.time_seconds, false) + "</td>";
-        html += '<td class="' + deltaClass(delta.time_seconds) + '">' + (delta.time_seconds ? delta.time_seconds + "s" : "-") + "</td></tr>";
+        html += '<td class="' + deltaClass(delta.time_seconds) + '">' + (delta.time_seconds ? escapeHtml(delta.time_seconds) + "s" : "-") + "</td></tr>";
       }
 
       // Tokens (only show row if data exists)
@@ -1230,7 +1227,7 @@
         html += "<tr><td><strong>Tokens</strong></td>";
         html += "<td>" + fmtStat(a.tokens, false) + "</td>";
         html += "<td>" + fmtStat(b.tokens, false) + "</td>";
-        html += '<td class="' + deltaClass(delta.tokens) + '">' + (delta.tokens || "-") + "</td></tr>";
+        html += '<td class="' + deltaClass(delta.tokens) + '">' + escapeHtml(delta.tokens || "-") + "</td></tr>";
       }
 
       html += "</tbody></table>";
@@ -1271,11 +1268,11 @@
               const r = run.result || {};
               const prClass = r.pass_rate >= 0.8 ? "benchmark-delta-positive" : r.pass_rate < 0.5 ? "benchmark-delta-negative" : "";
               html += '<tr class="' + rowClass + '">';
-              html += "<td>" + configLabel + "</td>";
-              html += "<td>" + run.run_number + "</td>";
-              html += '<td class="' + prClass + '">' + ((r.pass_rate || 0) * 100).toFixed(0) + "% (" + (r.passed || 0) + "/" + (r.total || 0) + ")</td>";
+              html += "<td>" + escapeHtml(configLabel) + "</td>";
+              html += "<td>" + escapeHtml(run.run_number) + "</td>";
+              html += '<td class="' + prClass + '">' + ((r.pass_rate || 0) * 100).toFixed(0) + "% (" + escapeHtml(r.passed || 0) + "/" + escapeHtml(r.total || 0) + ")</td>";
               if (hasTime) html += "<td>" + (r.time_seconds != null ? r.time_seconds.toFixed(1) : "-") + "</td>";
-              if (hasErrors) html += "<td>" + (r.errors || 0) + "</td>";
+              if (hasErrors) html += "<td>" + escapeHtml(r.errors ?? "-") + "</td>";
               html += "</tr>";
             }
 
@@ -1284,7 +1281,7 @@
             const avgRate = rates.reduce((a, b) => a + b, 0) / rates.length;
             const avgPrClass = avgRate >= 0.8 ? "benchmark-delta-positive" : avgRate < 0.5 ? "benchmark-delta-negative" : "";
             html += '<tr class="benchmark-row-avg ' + rowClass + '">';
-            html += "<td>" + configLabel + "</td>";
+            html += "<td>" + escapeHtml(configLabel) + "</td>";
             html += "<td>Avg</td>";
             html += '<td class="' + avgPrClass + '">' + (avgRate * 100).toFixed(0) + "%</td>";
             if (hasTime) {
@@ -1335,7 +1332,7 @@
                   if (exp) {
                     const cls = exp.passed ? "benchmark-delta-positive" : "benchmark-delta-negative";
                     const icon = exp.passed ? "\u2713" : "\u2717";
-                    html += '<span class="' + cls + '" title="Run ' + run.run_number + ': ' + escapeHtml(exp.evidence || "") + '">' + icon + "</span> ";
+                    html += '<span class="' + cls + '" title="Run ' + escapeHtml(run.run_number) + ': ' + escapeHtml(exp.evidence || "") + '">' + icon + "</span> ";
                   } else {
                     html += "- ";
                   }

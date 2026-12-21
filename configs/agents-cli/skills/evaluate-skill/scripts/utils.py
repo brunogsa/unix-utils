@@ -1,7 +1,21 @@
 """Shared utilities for skill-creator scripts."""
 
+import json
 from pathlib import Path
 
+STRICT_SETTINGS = Path(__file__).resolve().parents[3] / "sandbox/headless-strict.settings.json"
+
+
+def strict_sandbox_args() -> tuple[str, str]:
+    settings = json.loads(STRICT_SETTINGS.read_text())
+    sandbox = settings.get("sandbox", {})
+    if (
+        sandbox.get("enabled") is not True
+        or sandbox.get("allowUnsandboxedCommands") is not False
+        or sandbox.get("failIfUnavailable") is not True
+    ):
+        raise ValueError(f"Strict sandbox required in {STRICT_SETTINGS}")
+    return "--settings", str(STRICT_SETTINGS)
 
 
 def parse_skill_md(skill_path: Path) -> tuple[str, str, str]:

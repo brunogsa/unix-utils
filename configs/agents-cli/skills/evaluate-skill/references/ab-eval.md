@@ -1,8 +1,8 @@
-# A/B eval of a skill or agent variant
+# Compare skill or agent variants
 
 Read this before designing or running a comparison of two skill or agent workflows. For example, compare keeping findings from at least two of three samples with keeping every distinct finding.
 
-For tests of whether a skill triggers, see `eval-workflow.md`.
+For trigger tests, follow the [evaluation workflow](../SKILL.md).
 
 ## The experiment report
 
@@ -24,13 +24,13 @@ For tests of whether a skill triggers, see `eval-workflow.md`.
 - [Instruction] Test each variant on the same fixed inputs in a Git worktree at the same commit.
   - [Why] Other sessions can edit the working files between runs, even minutes apart.
 
-- [Instruction] Start every noninteractive run with `claude -p --settings ~/unix-utils/configs/agents-cli/sandbox/headless-strict.settings.json` to enable the strict OS sandbox.
-  - [Why] A worktree cannot isolate the filesystem. On 2026-12-19 an eval's `$(rm -rf ~)` deleted most of the home folder.
+- [Instruction] Require a strict operating system sandbox for every noninteractive run. Follow the [Claude Code launch instructions](claude-code.md) for that client. Stop if isolation is unavailable.
+  - [Why] A worktree cannot isolate the filesystem. On 2026-12-19 an evaluation deleted most of the home directory.
 
 - [Instruction] Before the first run, record the hypothesis and decision rule in the experiment plan. Include the threshold and what counts as inconclusive.
   - [Why] Choosing a rule after seeing the results can favor the variant you already prefer.
 
-- [Instruction] If there are too few real defects to measure the share each variant finds (recall), add known defects and record them in an answer key.
+- [Instruction] If there are too few real defects to measure recall, add known defects and record them in an answer key.
   - [Why] With few defects, one miss can change recall by more than the difference between variants.
 
 - [Instruction] Run at most 16 subagents at once. Count every subagent they start, at every level.
@@ -38,7 +38,7 @@ For tests of whether a skill triggers, see `eval-workflow.md`.
   - [Example] An agent that starts 3 others uses 4 slots in total, so you can run 4 such samples at once.
 
 - [Instruction] Give every run its own output path.
-  - [Why] A duplicate run once overwrote an earlier run's files, silently replacing its data.
+  - [Why] A duplicate run once overwrote an earlier run's files.
 
 ## Judging the results
 
@@ -48,7 +48,7 @@ For tests of whether a skill triggers, see `eval-workflow.md`.
 - [Instruction] Verify each finding's quote against the file before counting it.
   - [Why] A fabricated quote would otherwise score as a true finding.
 
-- [Instruction] Verify that each run read its inputs. For example, use a script to check the record of what it read.
+- [Instruction] Verify that each run read its inputs. Check the transcript or file access log.
   - [Why] A run that skimmed the files can look like one that checked them and found nothing.
 
 - [Instruction] Never decide based on one run per variant. Repeat the tests until chance variation in one run cannot reverse the verdict.
@@ -61,4 +61,4 @@ For tests of whether a skill triggers, see `eval-workflow.md`.
 
 - [Instruction] Report results as counts, never only as percentages.
   - [Why] A count shows the sample size behind the rate.
-  - [Example] 12/25 gives the count behind 48%.
+  - [Example] Report 12 of 25 alongside 48%.

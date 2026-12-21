@@ -157,6 +157,17 @@ def _always(passed):
 # --- split_eval_set ---
 
 
+def test_should_reject_an_empty_training_set_before_running_queries(monkeypatch, tmp_path):
+    module = _load_run_loop(monkeypatch)
+    calls = _fake_eval(monkeypatch, module, _always(True))
+    queries = [_query("positive", True), _query("negative", False)]
+
+    with pytest.raises(ValueError, match="training"):
+        _run_loop(module, queries, _make_skill(tmp_path), holdout=0.4)
+
+    assert not calls
+
+
 def test_should_split_the_eval_set_by_should_trigger_with_at_least_one_test_query_per_group(
     monkeypatch,
 ):

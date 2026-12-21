@@ -220,6 +220,7 @@ class TestClassifyConversionCorner(_TempDirTestCase):
             tmp_path, "skill-standards/scripts/vendored.sh",
             ["#!/usr/bin/env bash", "echo vendored"],
         )
+        viewer = _write_script(tmp_path, "evaluate-skill/scripts/generate_review.py", ["pass"])
         bundled = _write_script(
             tmp_path, "doc-standards/scripts/node_modules/typescript/lib/tsc.js",
             ["// bundled compiler payload"],
@@ -229,12 +230,17 @@ class TestClassifyConversionCorner(_TempDirTestCase):
             ["#!/usr/bin/env bash", "echo stale"],
         )
 
-        for path in (vendored, bundled, stale):
+        for path in (vendored, viewer, bundled, stale):
             payload = _single_result(_run(path))
             self.assertEqual(
                 payload["verdict"], "excluded",
                 msg=f"{path} did not classify excluded: {payload}",
             )
+
+
+def test_should_classify_local_eval_helpers(tmp_path):
+    path = _write_script(tmp_path, "evaluate-skill/scripts/local.sh", ["echo local"])
+    assert _single_result(_run(path))["verdict"] == "stays-sh"
 
 
 @pytest.mark.parametrize(
