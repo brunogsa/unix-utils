@@ -336,8 +336,7 @@ AI!: The instruction bellow should not live here, but probably where Harness is 
 
 AI!: The instruction bellow should not live here, but probably where Harness is defined
 
-- [Instruction] For each prose-only `[Harness]` task, dispatch `direct-coder` with `model=opus` and pass the file's checker command. Examples include `.md` files for skills, agents and references, and AGENTS.md.
-  - [Why] Unwritten cases need Opus judgment. Prose has no executable RED test.
+
 
 AI!: The bullet below should live in code-standards, and we should verify if we are on zsh first, instead of assuming it is a zsh
 

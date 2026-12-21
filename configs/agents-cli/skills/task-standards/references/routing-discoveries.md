@@ -1,5 +1,8 @@
 # Routing discoveries
 
+- [Instruction] For prose-only `[Harness]` fixes, give `direct-coder` the file and its checker command. Use Opus where supported and the pinned role on Codex.
+  - [Why] Prose has no executable failing test. The document checker can still catch format errors.
+
 - [Instruction] Use the [TDD chain](../../test-driven-development/SKILL.md) for every `[Harness]` code change. Use Opus for all three roles where supported and the pinned roles on Codex.
   - [Why] Independent verification confirms that the intended defect caused the test failure.
 
