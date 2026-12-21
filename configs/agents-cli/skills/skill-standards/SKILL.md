@@ -26,7 +26,7 @@ Before distribution, [validate](scripts/quick_validate.py) the skill and [packag
 
 For agent dispatch, see [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md).
 
-Use the [skill taxonomy](references/skill-taxonomy.md) when creating or splitting a skill, assigning ownership or deciding where a format belongs.
+Use the [skill taxonomy](references/skill-taxonomy.md) when creating or splitting a skill, assigning ownership, placing a format or choosing a reference example.
 
 Open [authoring examples](references/more-examples.md) when you need a model for naming, client differences, file placement or delegation.
 

@@ -18,6 +18,12 @@ Choose the owner by asking who makes the decision, who needs to read the artifac
 - [Instruction] Describe the structure, grammar, fields, variants and examples in plain prose in format skills.
   - [Why] Readers need to recognize a valid artifact without following a workflow.
 
+- [Instruction] Prefer one real example per format skill. Link it as `assets/good-example.md` or a similar name.
+  - [Why] A finished example shows how to fill in the template.
+
+- [Instruction] Verify the artifact fits the current format and a human explicitly endorsed it as a good example. Otherwise omit it. Never invent one.
+  - [Why] Approving work for delivery alone says nothing about whether others should copy it.
+
 - [Instruction] Default format skills to `user-invocable: false`.
   - [Why] Workflows load them when handling the artifact.
 
