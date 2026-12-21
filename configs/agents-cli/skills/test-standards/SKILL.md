@@ -117,8 +117,8 @@ AI!: I dont know. The bullet below seems like it could be removed, since it shou
 
 AI!: I guess the main point below is that a filter or sort behavior in example-based testing must need at least some items, non-empty, to be properly be observed and tested. An empty list must pass for the wrong reason.
 
-- [Instruction] For filter or transition tests (UI or API), start with an observable non-empty baseline and assert the expected final state, including an empty result when no items should remain.
-  - [Why] An empty starting state cannot show that a filter removed existing items.
+- [Instruction] Give filters items to keep and remove, sorts distinct items out of order, and transitions a visible starting state. Check the exact result, even when empty.
+  - [Why] An empty list can pass even when the operation does nothing.
 
 ## Local and CI runs
 
