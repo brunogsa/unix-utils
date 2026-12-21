@@ -117,8 +117,6 @@ Use [design-checks](../design-checks/SKILL.md) before choosing a design, even wh
   - [Why] Supporting two formats complicates changes. Dropping one too early breaks callers outside the diff.
   - [Example] Keep the old format until the last deployed client has switched.
 
-AI!: I feel the bullet below born from "AI gaming things". But I think the point below should be more about what a "good optional dependency is", so AI can still gaming it, but knowing it's an anti-pattern. Confirm with me after web search what a good optional dependency and parameter are, then update the bullet below.
-
 - [Instruction] Make a parameter or dependency optional only when the operation has a defined, correct outcome without it. Handle omission once at entry.
   - [Why] Making a required input optional just to keep callers compiling delays the error until the operation runs.
   - [Example] If tracing is optional, supply a tracer that does nothing when the caller omits it.
@@ -156,8 +154,6 @@ AI!: I feel the bullet below born from "AI gaming things". But I think the point
 
 ## Function inputs and mutation
 
-AI!: I feel that the bullet below embodies 2 principles. 1.) The name of a function should be it clear if that returns an immutable value of it mutates something; 2.) Prefer a function that returns immutables values UNLESS doing so makes things so much more complicated to understad OR performance degrates to a non-acceptable level. Let's discuss together what this means in more concrete terms
-
 - [Instruction] **Name a function so callers can tell whether it returns a new value or mutates data visible outside the function.**
   - [Why] A caller may reuse the original value after the call.
   - [Example] `getSortedOrders` returns a new list. `sortOrdersInPlace` changes the caller's list.
@@ -165,8 +161,6 @@ AI!: I feel that the bullet below embodies 2 principles. 1.) The name of a funct
 - [Instruction] Prefer immutable results. Outside pure domain rules, allow externally visible mutation only if copying substantially complicates the algorithm or measurements show it exceeds a time or memory budget.
   - [Why] Changing an argument or a shared module variable can affect other callers.
   - [Example] Appending to a new list inside a pure function leaves the caller's input unchanged.
-
-AI!: The bullet below is tricky, let's discuss about it. I guess the main point of it should be that flags makes code harder to understand in general, so it the flag must be easy to understand what it does, should probably live few places, and we probably want at most 1 flag per function/module UNLESS it as controller/handler (border layer). Even in border layer, we probably want to have at most 3 flags (which already offer 2ˆ3 forks in code). If more of that is required, that is probably a code smell/sympton that we should refactor/redesign.
 
 - [Instruction] Prefer separate named operations over behavior flags. Keep any necessary switch local to the decision and name it at the call site.
   - [Why] A bare `true` hides which behavior the caller chose.
