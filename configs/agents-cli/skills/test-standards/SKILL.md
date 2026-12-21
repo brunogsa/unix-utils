@@ -20,14 +20,8 @@ Use `~/unix-utils/configs/agents-cli/scripts/read-coverage-taxonomy.py` for the 
 
 ## Choosing the test layer
 
-AI!: Unit tests should be used to test failure scenarios and corner cases of units, in addition to integration tests, even if they "overlap" in the sense of testing the same thing.
-
 - [Instruction] Test a unit’s failure paths and corner cases in isolation, even when an integration test covers the same behavior.
   - [Why] A focused failure tells you which parser, calculation or validation rule broke.
-
-AI!: We are missing here invariants and property-based testing. Let's add it somehow. They should be prefered over example-based testing whenever a clear invariant is defined.
-
-AI!: The integration tests should be the base of our test pyramid, since they test the intended behavior, closer to what the user wants, and caring almost nothing with the internal (blackbox testing).
 
 - [Instruction] Build the suite around black-box integration tests. Exercise real components together through the interface their caller uses.
   - [Why] These tests catch failures in the workflow users rely on and survive changes to internal structure.
@@ -55,8 +49,6 @@ AI!: The integration tests should be the base of our test pyramid, since they te
 - [Instruction] **CRITICAL: Mock only at external I/O boundaries (DB, HTTP, queues, file system). Keep everything inside the boundary real.**
   - [Why] Integration tests survive internal refactors and exercise the path the caller takes.
 
-AI!: I am actually not sure about the bullet anymore, being gonest. These emulators tend to be heavy, which makes hard to iterate faster with AI. Even parallelizing is more difficult because these are hard to shared and generally cost a lot of RAM from the local machine. It's useful to keep them in radar, but I think lightweight mocks might be generally better in AI era.
-
 - [Instruction] Default to lightweight mocks or fakes for external I/O. Use an emulator or real test service when the behavior depends on details the double cannot reproduce.
   - [Why] Heavy services slow local runs, consume memory and can interfere with parallel workers. A mock alone cannot verify a provider’s behavior.
 
@@ -68,12 +60,8 @@ AI!: I am actually not sure about the bullet anymore, being gonest. These emulat
 
 ## Coverage and manual verification
 
-AI!: The rule below might actually even be useful on proof-standards, in the sense that a good evidence is generally something the human would gather/check to verify
-
 - [Instruction] **Before writing tests, list the steps and results you would check by hand.** Automate those checks and any others you perform manually unless the cost is prohibitive.
   - [Why] A person checking a payment would look for the resulting balance. Executing the payment code alone proves little.
-
-AI!: I dont know, it feels to me that this coverage taxonomy is a reusable checklist that is useful when designing, doing tests etc. It might even be repeated in the harness, to some extent. Let's check this.
 
 - [Instruction] Use the shared checklist to find common gaps. Trace the change’s own inputs, dependencies and state transitions for additional cases.
   - [Why] A general list cannot anticipate every way a specific workflow can fail.
@@ -82,8 +70,6 @@ AI!: I dont know, it feels to me that this coverage taxonomy is a reusable check
   - [Why] A generator can miss a rare branch. One working filter tells you nothing about the others.
 
   - [Example] Check each filter separately. For a union, test acceptance and rejection for each variant. If two paths return the same shape, check both.
-
-AI!: The instructions below seems actually many. 1.) In example-based testing, prefer realistic fixtures; 2.) Prefer equality assertions over rounded assertions; 3.) In example-based testing, prefer fixtures that exercise more of the code.
 
 - [Instruction] Choose examples that resemble the inputs callers send.
   - [Why] Realistic combinations expose assumptions about the shape and range of the data.
@@ -95,16 +81,10 @@ AI!: The instructions below seems actually many. 1.) In example-based testing, p
 - [Instruction] Compare the actual result directly with the expected value. Use a tolerance only when the contract allows one.
   - [Why] Rounding before comparing can hide a precision error.
 
-AI!: I dont know. The bullet below seems like it could be removed, since it should be present on that coverage-taxonomy / checklist.
-
-AI!: I guess the main point below is that a filter or sort behavior in example-based testing must need at least some items, non-empty, to be properly be observed and tested. An empty list must pass for the wrong reason.
-
 - [Instruction] Give filters items to keep and remove, sorts distinct items out of order, and transitions a visible starting state. Check the exact result, even when empty.
   - [Why] An empty list can pass even when the operation does nothing.
 
 ## Local and CI runs
-
-AI!: I guess the main concern below is that the full test suite might required TOO LONG, which rinders we progressing. It also might consume too much resources on a local machine. So, leveraging CI or cloud environment in general is a smart move. The full run is still recommended at the end of a PR, but again: if you can do that in the CI (via opening a draft PR or something like that), prefer that over running on the local machine.
 
 - [Instruction] Run focused tests locally. Prefer CI or cloud runners for the full suite at PR completion. Get permission before opening a draft PR.
   - [Why] A long run can tie up the machine while you work. Follow project limits and explicit requests for local runs.
@@ -128,8 +108,6 @@ AI!: I guess the main concern below is that the full test suite might required T
   - [Why] When a page has two searches, a generic title leaves readers guessing which search failed.
 
   - [Example] The title “Changing the school ID search reuses cached results” distinguishes it from the school name search.
-
-AI!: The phrase below seems out of format here. Let's remove that and proses in similar conditions. Phrases that link/references or this file introductions is fine. But prose between instructions seems weird and out of shape
 
 - [Instruction] If an assertion holds only when `Y AND Z`, name both conditions in the title or split the tests if that reads better.
   - [Why] An incomplete title promises behavior even when a required condition is absent.
@@ -158,8 +136,6 @@ AI!: The phrase below seems out of format here. Let's remove that and proses in 
 
 ### One test per distinct cause
 
-AI!: I think the main point below is actually about "leverage" parametrized tests in example-based testing. But also, parametrized tests might be a sympton that a property-based testing could be better, I guess.
-
 - [Instruction] **CRITICAL: Test every independent path, even when different events trigger the same outcome.**
   - [Why] One event can stop triggering the outcome while the others still work.
 
@@ -170,8 +146,6 @@ AI!: I think the main point below is actually about "leverage" parametrized test
 
 - [Instruction] Check only the behavior the title describes. Use as many assertions as that behavior needs. Give each independent behavior its own test.
   - [Why] Extra checks slow the suite and can fail for reasons the title never mentions.
-
-AI!: Just in case, so I dont forget. A test should assert ONLY what it describe in its title too. Over asserting required more time of the test suite for no additional safety. If additional assertions are required, that is a sympton that you need a new test.
 
 - [Instruction] Group by intent. Aim for at most two enclosing groups, excluding the test itself.
   - [Why] Each level adds context readers must remember. Go deeper only when it makes the case easier to follow.
@@ -185,8 +159,6 @@ AI!: Just in case, so I dont forget. A test should assert ONLY what it describe 
 
   - [Example] The name `def test_invoice_parser_rejects_empty` repeats the name of its enclosing `class TestInvoiceParser`. The shorter `def test_rejects_empty` keeps the case clear.
 
-AI!: Personally, I also feel that a too nested describe/it blocks can become hard to understand. We should probably target an "it" inside at most 2 "describe" blocks, as a soft limit (guidance). That being in one of my review skill is probably a good idea. This should apply for js, py and go too.
-
 - [Instruction] If a test file grows too large to scan, split the code it tests. Keep exactly one test file per resulting code file.
 
   - [Why] A large suite can reveal too many behaviors in one source file. Splitting only the tests hides that problem.
@@ -195,16 +167,12 @@ AI!: Personally, I also feel that a too nested describe/it blocks can become har
 
 ## Determinism & flakes
 
-AI!: Another down side of NOT doing the bullet below, is that a non self-contained test cant be run alone
-
 - [Instruction] **Have each test set up and clean up its own state. Never share mutable state between tests.**
   - [Why] A test that depends on another can fail alone, in a different order or in parallel.
   - [Example] Passing a shared fixture to a function that modifies it corrupts the next test’s input. Cloning the fixture first keeps the original intact.
 
 - [Instruction] Use fixed inputs for examples. Make generated failures replayable and keep a minimal failing case as a regression test.
   - [Why] A saved input lets anyone reproduce a failure after the generator or its local cache changes.
-
-AI!: I am not completelly sure about the bullet below. Use your web search. Revisit it if the case. Also brofy it.
 
 - [Instruction] When the result depends on time, pass a fixed timestamp or clock. For scheduled work, advance fake timers, wait for the work they trigger and restore real timers during cleanup.
   - [Why] A deadline can pass between runs. A timer can fire before its work finishes, and a fake clock left running can affect the next test.
@@ -214,8 +182,6 @@ AI!: I am not completelly sure about the bullet below. Use your web search. Revi
 
 ## Mocking, fixtures & test data
 
-AI!: A good point in bullet in below is also that a more realistic fixture enable the user (thus AI too) to have a better feel locally, of what it is going to see in production. That is generally useful when debugging too
-
 - [Instruction] Use realistic, invented names, emails, IDs and dates in fixtures.
   - [Why] A name like “Ana Gonçalves” can expose encoding bugs that “x” hides. Realistic values also make local output easier to compare with production when debugging.
 
@@ -224,22 +190,14 @@ AI!: A good point in bullet in below is also that a more realistic fixture enabl
 
   - [Example] If a mock factory hardcodes `'PLENO'` while production uses `BrandSlugs.PLENO = 'pleno'`, tests can pass with a value production never uses. TypeScript cannot catch the mismatch.
 
-AI!: Make the bullet below agnostic of the programming language
-
 - [Instruction] Never bypass type checks or validation to force an impossible value into domain code.
   - [Why] Such a test can fail on a state that callers cannot create.
-
-AI!: The case below is an exception for our "no typecast in tests" above. However, an important point is that we should prefer making invalid states IMPOSSIBLE, via proper typing, instead of having to check in tests for those impossible states.
 
 - [Instruction] Use types to rule out invalid states. Name malformed inputs in test titles. Bypass helper types only when needed to send a possible input to the real boundary.
   - [Why] A request can contain a negative quantity even if the validated order type cannot.
 
-AI!: Additional points for bullet below. In the current AI era, human code review is most needed in tests than in the code itself. The volume is so high, that a obscure test is jsut scanned. We need to minimize this.
-
 - [Instruction] Make each case easy for a human to verify from its name, inputs and expected result. Split parameterized tests when their steps diverge.
   - [Why] A reviewer scanning dozens of generated cases can miss a wrong expectation buried in conditional setup.
-
-AI!: I think we need to refactor bullet below. The main points here are, 1.) In test files, we must prioritize the test beeing easy to verify by a human over DRY; 2.) Drift and DRY in test files are still important. Not sure if we can make this 100% concrete; 3.) We need to avoid premature optimization for DRY though
 
 - [Instruction] Prefer a little repetition when it makes a test easier to verify. Extract stable setup into a local helper when copies risk drifting and the differences stay visible.
   - [Why] A helper saves upkeep only if readers can still see what each test changes.
@@ -267,8 +225,6 @@ AI!: I think we need to refactor bullet below. The main points here are, 1.) In 
   - [Example] The check `f(X) === f(X)` always passes when `f` is deterministic, even with a wrong result. Comparing `f(X)` with a hand-written value can catch the mistake.
 
   - [Example] Pass all items to the filter under test. If you remove the unwanted rows first, a broken filter can pass.
-
-AI!: I think we need to revisit the bullet below. Having logs is an invalid part of the delivery, and today in the AI era, a default way of ensuring that is having a test for it. However, there are good practices. Testing the entire log string makes a britle test, that crashes when the log message change a little. Better is a test that ensure we "log when a user is created, with its ID" and similar.
 
 - [Instruction] For required business, operational and audit logs, check the trigger, event and safe fields. Skip debug noise. Match exact wording only if required.
   - [Why] A logger call alone can hide a missing ID. Matching the whole message can break a test after a harmless edit.
