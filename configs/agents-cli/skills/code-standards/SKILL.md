@@ -263,9 +263,9 @@ AI!: I guess the bullet below could be bro-fied. And I feel that is true for bat
 
 AI!: Yes, normalization should also happen at the border layer / trust boundaries. This is critical too. Again, internals should work with TRUSTED domain types and objects, which includes they were normalized.
 
-- [Instruction] **Normalize data at entry. Convert string dates and numeric strings to their proper types immediately after validation.**
-  - [Why] Delaying normalization forces callers to repeat `parseInt` or `new Date` wherever they need the value.
-  - [Example] A daily completions report uses completion time. A job starting before midnight and completing at midnight belongs to the new day when its start cutoff is inclusive.
+- [Instruction] **CRITICAL: Normalize validated inputs at the trust boundary. Pass domain types to the rest of the application.**
+  - [Why] If callers parse the same string independently, they can interpret it differently.
+  - [Example] Parse a validated timestamp with its time zone once. Pass the resulting instant to the report.
 
 AI!: I guess the point on the bullet below should be more like "avoid parsing values from strings" if we can receive the extracted value directly. If you need to extract it, do it once at a central place, generally at the trust boundaries.
 
