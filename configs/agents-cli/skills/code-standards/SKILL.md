@@ -10,28 +10,33 @@ instructions-budget: 63
 
 Open `references/more-examples.md` when you need a worked example to understand a rule.
 
+AI!: We will need to revisit more-examples.md, since I might remove/update something here.
+
+AI!: Pretty sure you will have to revisit the headings too
+
 ## Readability & decomposition
 
 ### Lower reviewer load: nesting & dense lines
 
-- [Instruction] **CRITICAL: Make each name, helper, literal and test understandable without consulting another file, the plan or a term coined for this change.**
+- [Instruction] **CRITICAL: Make each name, helper, literal and test understandable without consulting the spec/plan or a term coined for this change.**
   - [Why] AI writes code in seconds. A reviewer can spend minutes reconstructing the context on every read.
-
-- [Instruction] Review code nested more than two levels deep. If it exceeds the measured limit below, extract inner units or use early returns.
-  - [Why] Each nesting level adds conditions to remember. "I don't understand" can mean a bug went unnoticed.
 
 - [Instruction] Follow the limits `metrics-review` measures. Read each limit from its constant in [`quality_metrics/`](../../scripts/quality_metrics/). Never use a copied number.
   - [Why] A copied limit can go stale and cause avoidable rework when the check fails.
   - [Example] `grep -n '^[A-Z_]*LIMIT' ~/unix-utils/configs/agents-cli/scripts/quality_metrics/*.py` prints each limit beside its module.
 
 - [Instruction] **CRITICAL: Use intermediate variables for statements that chain 2+ array operations (filter/map/flatMap/reduce/groupBy), nest callbacks or wrap unfamiliar APIs. Name each variable for its contents.**
-  - [Why] A chained one-liner hides what each step holds.
+  - [Why] A chained one-liner hides what each step holds and makes an eventual human review harder.
   - [Example] Bad/good pair: `references/more-examples.md`, "Chained array operations and nested callbacks".
 
 ### Comments
 
+AI!: The bullet below is a code comment practice, that I am not sure lives here, or doc-standards. Also, pretty sure this is outdated with our new comments-gatekeeper that wipe out most code comments anyway
+
 - [Instruction] Cap a code comment at 4 sentences of prose, or convert it to a bullet list of one sentence each.
   - [Why] Readers can scan a list faster than a long paragraph.
+
+AI!: The bullet below can be deleted, I guess. since I think the comments-gatekeeper already instructs AI to refactor code when a code comment forbidden is there. Confirm that for me
 
 - [Instruction] Restructure a function if it needs a long or complex comment to explain it.
   - [Example] Rename the function, narrow its parameters or return a new result without changing the previous one.
@@ -39,10 +44,10 @@ Open `references/more-examples.md` when you need a worked example to understand 
 
 ### Extraction: helpers, components, wrappers
 
-- [Instruction] In any framework, extract each conditional branch into a clearly named subcomponent when a render tree exceeds ~50 lines and has multiple branches. Same-file components are fine.
+- [Instruction] In any frontend framework, extract each conditional branch into a clearly named subcomponent when a render tree exceeds ~64 lines and has multiple branches. Same-file components are fine.
   - [Why] Named components let readers see the alternatives without reading every branch's markup.
 
-- [Instruction] Preserve data-testids and behavior when extracting markup.
+- [Instruction] Preserve data-testids and behavior when extracting UI components.
   - [Why] Changing behavior or testids during a move can break tests and undermine trust in the refactor.
 
 - [Instruction] For 2-4 call sites, extract a helper only if it makes the code easier to read and reduces what readers must remember.
@@ -51,12 +56,8 @@ Open `references/more-examples.md` when you need a worked example to understand 
   - [Example] Readers have more to track when a 10-line helper spreads a 2-line pattern across two files.
 
 - [Instruction] A wrapper must add behavior such as retries, logging or validation, or simplify a confusing API. This also applies to test helpers that wrap the code under test.
-  - [Why] A confusing API invites mistakes at each call site. Wrapping `Date.now()` just adds a lookup.
+  - [Why] A confusing API invites mistakes at each call site. Wrapping an obvious one just adds a lookup.
   - [Example] Bad: `const getKitBimestre = (kit) => kit.bimestre;`, or a body that is one call to what it wraps. Good: `kit.bimestre` at the call site, and call the callee directly.
-
-- [Instruction] When merging duplicate code, normalize outputs only if existing caller contracts allow it. Never add a parameter solely to preserve one caller's wording or formatting.
-  - [Why] Every caller inherits a branch for a formatting difference no caller needs.
-  - [Example] Bad: `formatRateioViolation(sum, { prefix })`, whose body branches `const kit = options.prefix ? 'KIT' : 'Kit'`. Good: `formatRateioViolation(sum)`, one message for both callers.
 
 ## Naming
 
@@ -65,24 +66,25 @@ Open `references/more-examples.md` when you need a worked example to understand 
 - [Instruction] **CRITICAL: Name functions and variables for what the caller gets. Avoid implementation details. Use words a reader new to the change already knows.**
   - [Why] How a function works can change even when it returns the same result.
 
-- [Instruction] Name the operation precisely. Avoid vague or overloaded verbs such as `resolve`, `handle`, `process` and `manage`.
+- [Instruction] **CRITICAL: Name the operation precisely. Avoid vague or overloaded verbs such as `resolve`, `handle`, `process` and `manage`.**
   - [Why] If a verb names several operations, readers must open the function to find out which one it performs.
 
 - [Instruction] Rename when a name implies the wrong concept, even when it computes the right value.
   - [Why] A reader can misuse a correct value if the name suggests a different meaning.
 
-- [Instruction] In identifiers, avoid numbered phases (`Phase-1`), abbreviated prefixes (`sa`/`sap`), and platform-colliding acronyms (`SAP` vs ERP).
-  - [Why] A reviewer skimming the diff in 18 months shouldn't have to recover spec context to decode `sa` or `Phase-2`.
+AI!: The bullet below feels too specific. Maybe we should make it more generic. Use bro voice
 
 - [Instruction] Include the external system's name in file, class and module names for concepts specific to that system.
   - [Why] Without the system's name, readers cannot tell which integration's contract applies.
   - [Example] `build-professor-lines.helper.ts` → `build-ebs-professor-lines.helper.ts`; "professor line" is Oracle EBS's term, not SAP B1's, Raizes' or SGE's.
 
-- [Instruction] Use locale-neutral names in shared code (`documentNumber` over `cnpj`). Reserve local terms for locale-specific contracts such as URL segments, validators and translated user-facing strings.
+- [Instruction] Use locale-neutral names in code (`documentNumber` over `cnpj`). Reserve local terms for locale-specific contracts such as URL segments, validators and translated user-facing strings.
   - [Why] A `cnpj` field assumes one country's regulations. `documentNumber` also works in other countries.
 
-- [Instruction] Use one language for identifiers, English by default. Keep country-specific terms like `cnpj` or `notaFiscal` when translation obscures their meaning.
+- [Instruction] Use one language for identifiers, English by default. Keep country-specific terms like `cnae` or `sefaz` only when translation obscures their meaning.
   - [Why] Mixed names make readers switch languages mid-line and look up the same concept under different terms.
+
+AI!: The bullet below can be deleted, I guess. since I think the comments-gatekeeper already instructs AI to refactor code when a code comment forbidden is there. Confirm that for me
 
 - [Instruction] When a name only makes sense alongside a comment explaining a business rule, rename it instead of keeping the comment.
   - [Why] Readers may skip the comment or follow an outdated explanation. They still rely on the name.
@@ -90,11 +92,13 @@ Open `references/more-examples.md` when you need a worked example to understand 
 
 ### Booleans, conditions & naming conventions
 
-- [Instruction] Prefix booleans with `is`/`has`/`should`/`can`.
+- [Instruction] Prefix booleans with `is`/`has`/`should`/`can` etc.
   - [Why] An affirmative prefix tells readers the value is boolean and what `true` means.
 
 - [Instruction] **CRITICAL: Use a named boolean in the if statement when a condition has 3+ clauses or negates a quantifier over a collection, such as "not all".**
   - [Why] A name explains what the condition means without making readers unpack each clause or negation.
+
+AI!: The why below has a nuance too. Currently, most code review are done in platforms like github, so the engineer no longer has the tooling an IDE had to make the review. This makes it easier to review there, if we need to review a specific file.
 
 - [Instruction] Use plural names for arrays and the suffix `Set` or `Map` for the corresponding collection type.
   - [Why] Readers can identify a collection's type at each use without looking up its declaration.
@@ -102,9 +106,6 @@ Open `references/more-examples.md` when you need a worked example to understand 
 ## Architecture & layering
 
 ### Layering & responsibilities
-
-- [Instruction] **CRITICAL: Write code top-down. Start at the controller or worker and extract a helper only when a caller needs it.**
-  - [Why] A real caller shows which inputs and outputs the helper needs.
 
 - [Instruction] **CRITICAL: Give each function one job at one level of abstraction. Classifying input, checking it and building the result are separate jobs.**
   - [Why] When one function does two jobs, changing one risks breaking the other.
@@ -114,41 +115,41 @@ Open `references/more-examples.md` when you need a worked example to understand 
 
 - [Instruction] Report failures as typed errors in low-level clients. Leave business decisions about those errors to the caller.
   - [Why] Callers may need to handle the same error differently.
-  - [Example] Instead of throwing "no contract for this ERP", return `[]` and let the sync caller choose an error callback.
-  - [Example] One queue consumer sends an error callback and acknowledges the message when a business rule rejects it. If a dependency is down, the consumer retries.
+  - [Example] Instead of throwing "no contract for this ERP", return `[]` and let the sync caller choose what to do.
+
+AI!: The instruction below feel like a layer issue that we could automate using a tool? That is only valid if we have the tooling for at least js, ts, py and go
 
 - [Instruction] Never import a feature-specific module from shared code. Move symbols both need into a shared location.
   - [Why] Importing a feature from shared code ties every consumer to that feature's lifetime.
-  - [Example] Bad: a shared use case importing `ERP_TIMEOUT_ERROR` from the listing module's `errors/`. Good: generic codes live in a shared `errors/`, imported by both.
+
+AI!: About the bullet below, it's also CRITICAL that ALL business rules, in the domain lever, remain in pure functions, for increase testability and reliability.
 
 - [Instruction] Builders and factories should only assemble data from explicit parameters. Keep business decisions, including conditionals, calculations and transformations, in the use case or caller.
   - [Why] Callers can see the rules they apply and reuse the same builder with different rules.
 
+AI!: The bullet below feels that it needs bro voice. Also, the invariants and PBT will probably affect it, since they are in my radar.
+
 - [Instruction] Design one pipeline for all cases in the spec. When requirements change, redesign the pipeline instead of adding a branch for each case.
   - [Why] Tying each branch to a spec case forces code changes when cases change and risks inconsistent behavior.
 
-- [Instruction] When working around another system's broken guarantee, state in code that your data covers only records you handled and cannot serve as the source of truth.
-  - [Why] The workaround misses every record that never passed through you.
-  - [Example] "ERP must reject duplicates and doesn't; this table has only the agreements we created - ERP fix tracked separately."
-
 ### Design & performance choices
+
+AI!: The one below should be CRITICAL.
 
 - [Instruction] **Information hiding.** Expose only the contract and its purpose in code APIs, CLI interfaces, document structures and test helpers. Keep implementation details private.
   - [Why] You can change private details without breaking callers that depend only on the contract.
 
+AI!: I guess one important thing in the bullet below is that preserving backward compatibility is a must UNLESS migrating all the caller to the new format is relativelly easy (can be done in that PR or stack of PRs). When you can migrate everyone with some confidence, that is better than preserving backward compatibility, which makes the code more complex and harder to understand and evolve.
+
 - [Instruction] **Preserve backward compatibility** for shared code, APIs, schemas and configs unless you have explicit approval to break existing callers.
   - [Why] A change to shared code can break consumers whose code never appears in the diff.
 
+AI!: I feel the bullet below born from "AI gaming things". But I think the point below should be more about what a "good optional dependency is", so AI can still gaming it, but knowing it's an anti-pattern. Confirm with me after web search what a good optional dependency and parameter are, then update the bullet below.
+
 - [Instruction] Never make a dependency optional just so code that doesn't use it will still compile.
   - [Why] Every use then needs a check for a missing dependency, even though the callers you protected never use it.
-  - [Example] Bad: `routing?: Routing` plus `if (!this.routing) throw`, kept so a bare `super(logger)` compiles. Good: `deps: Deps` required, and that consumer implements its handler interface with its own check.
 
-- [Instruction] Use an explicit flag the consumer sets for optional behavior. Never guess what the caller wants from unrelated data.
-  - [Why] An unrelated data change could trigger behavior the consumer never chose.
-
-- [Example] Bad: `hasReadableDetail: detail !== undefined` - inferred from whether a field happened to parse. Good: a `shouldPrintResponse` flag the caller sets deliberately.
-
-- [Instruction] Pass request ID, user, trace and other values needed only for logging or tracing in one `ctx` object.
+- [Instruction] Pass request ID, user, trace and other values needed only for logging or tracing in one optional `ctx` object.
   - [Why] Separate parameters for these values complicate every layer, even where the business logic ignores them.
 
 - [Instruction] Use worker threads to run CPU-intensive work in parallel. Reserve async for I/O.
@@ -157,40 +158,59 @@ Open `references/more-examples.md` when you need a worked example to understand 
 - [Instruction] Start with the simplest correct version. Require profiling evidence or a clear Big-O argument before memoizing or caching.
   - [Why] Without evidence, you can add complexity without speeding up the code that limits performance.
 
+AI!: The bullet below feels a repetition. I guess its point should be more about the "priority" when coding. Correctness comes first. Then, the simplest version of it, so it's easy to understand, maintain/evolve. Then general optimizations (performance, cost etc), and only if that is necessary.
+
 - [Instruction] If filtering, removing duplicates and building results are hard to follow, name each step separately. Accept the slowdown unless profiling shows you need a single pass.
   - [Why] Readers can verify one named step at a time. A combined pass requires tracking every stage at once.
-  - [Example] Deduplicating by owner and local event ID collapses a replay for one owner and keeps both events when two owners use the same local ID.
 
 ## Functions, purity & side effects
+
+AI!: I feel that the instruction below should be removed, in favor of static check. Can we do one? If so, do it and remove the bullet below.
 
 - [Instruction] Don't mark a function `async` or return a `Promise` unless the function performs asynchronous work.
   - [Why] Adding `async` when the result is already available forces every caller to `await` it.
 
 - [Example] `buildLines(payload)` became `async buildLines(payload): Promise<Line[]>` only to call an `async` mapper with nothing to await, and the async spread to every caller.
 
+AI!: The bullet below is so fucking important, that maybe we should split its nuance in more instructions. 1.) Business logic at the domain level should always be in pure functions, unless it's proven that is impossible; 2.) Minimize non-pure functions, where the side effects are unavoidable. Try to concentrate that in controllers, handlers and suck (border layer); 3.) The unavoidable non-pure functions should be EXTRA SIMPLE. Requiring it to be even more simple than pure functions, so the side effects (which makes things complicated) are easy to grasp.
+
 - [Instruction] **CRITICAL: Prefer pure functions, especially for complex or business logic. Keep unavoidable side effects in a few places, such as controllers.**
   - [Why] Pure logic works across HTTP, queues and CLI calls. You can reuse and test it without mocks.
   - [Example] Controller: I/O, validation, logging. Use case: pure business logic, no I/O.
 
+AI!: I feel that the bullet below embodies 2 principles. 1.) The name of a function should be it clear if that returns an immutable value of it mutates something; 2.) Prefer a function that returns immutables values UNLESS doing so makes things so much more complicated to understad OR performance degrates to a non-acceptable level. Let's discuss together what this means in more concrete terms
+
 - [Instruction] **Name a helper for its result. Use `get` followed by a noun for a new immutable value and a verb like `append` for mutation.**
   - [Why] The name is the only clue whether a result is fresh or mutated.
 
-- [Instruction] When an I/O dependency is hard to mock, pass it to the function as a parameter.
+AI!: The bullet below is about Dependency Injection. We generally want to have tests that are e2e-like, mocking some external services, to ensure behavior and invariants. True e2e tests is basically impossible to maintain, so we never do those. If a external service is hard to mock, everything falls down. so this is critical.
+
+- [Instruction] When an I/O dependency is hard to mock indirectly, pass it to the function as a parameter.
   - [Why] Tests can pass a fake dependency. An imported singleton binds at load time.
+
+AI!: I dont know, I feel that the instruction below could be a rule on a linter for js, ts, py and go. IF we can do a personal lint rule for me on that, do it and remove the bullet below.
 
 - [Instruction] **Use an object with named parameters for any function that takes 2+ parameters.**
   - [Why] Readers cannot tell what `3` means in `configure(3, 5000)` without looking up the signature.
 
+AI!: The bullet below is tricky, let's discuss about it. I guess the main point of it should be that flags makes code harder to understand in general, so it the flag must be easy to understand what it does, should probably live few places, and we probably want at most 1 flag per function/module UNLESS it as controller/handler (border layer). Even in border layer, we probably want to have at most 3 flags (which already offer 2ˆ3 forks in code). If more of that is required, that is probably a code smell/sympton that we should refactor/redesign.
+
 - [Instruction] Never use a boolean parameter to switch behavior. Split the function into two named functions or use a named option or enum for a genuine mode choice.
   - [Why] A bare `true` at the call site says nothing, and the function hides two behaviors behind one name.
   - [Example] Bad: `render(user, true)`. Good: `renderCompact(user)`.
+
+AI!: The bullet below I guess is more about "functions receive as parameter only what they need". Passing an entire jungle if only need a banana makes everyones like difficult. That together with "maximize pure functions" should help us.
 
 - [Instruction] **CRITICAL: List the fields the function needs in its signature. Don't pass the whole config object.**
   - [Why] A whole config object hides which fields a caller must provide.
 
 ## Error handling & resilience
 
+AI!: The reference on brainstorm-how below should be more granular, the specific file we need, never reference a section of a file. In this case, since that part seems important here and on that skill, that is a signal a new skill must be created for it.
+
 [Design checks](../brainstorm-how/SKILL.md) cover scope, failure modes and recovery even when the change requires no interview.
+
+AI!: The bullet below feels CRITICAL. We should validate those at the "borders" / trust boundaries everything, launch proper errors, or returning proper domain level objects, so the internal can work without reverifying everything. Also, it's better to have a clear error of "something we received is wrong" at trust boundaries, that have a subtle bug due that deep down in the workload that will be hard to debug.
 
 - [Instruction] Always validate data at trust boundaries, including user input, external APIs, queue payloads and runtime-derived enum values. Trust internal data.
   - [Why] Checking at entry catches invalid data before use. Rechecking trusted data repeats that work.
@@ -207,12 +227,15 @@ function assertSgeSiglaNivel(value: string): asserts value is SgeSiglaNivel {
 }
 ```
 
+AI!: The bullet below is somewhat what I said above, but less clear to understand. Let's fix that.
+
 - [Instruction] **CRITICAL: Pass errors on or log them explicitly. Fail immediately when an internal invariant breaks. Never hide the failure with a type conversion, suppression or default.**
   - [Why] Continuing after a hidden error can corrupt downstream data and obscure the cause.
 
 - [Instruction] Include the affected entity's identifying key (SKU, order id, user id) in the error message itself, not only in surrounding logs.
   - [Why] Engineers read the message first. A generic error forces them to search the logs for the affected entity.
-  - [Example] A failed order update names the rejected `shippingZone` field and a safe order ID, and keeps the original validation error as its cause.
+
+AI!: Not sure if we have one, but I will leave this here in case I forget about it later. CPU-bound workloads, or even slow IO-bound workloads (like batch processing) require a proper loggin so user/engineer can see it's progress. Also, a long-running workload must NEVER have to be re-run ENTIRELLY if a single value crashes or fails. It should be able to continue from there, or skipping already done work without work duplication. Anything longer than 1 minute should enter in this category, I guess.
 
 - [Instruction] State the rule that must hold in the error message. Avoid judgments about the violation.
   - [Why] A judgment makes readers infer which rule broke before they can correct the input.
@@ -225,19 +248,27 @@ function assertSgeSiglaNivel(value: string): asserts value is SgeSiglaNivel {
 - [Instruction] Retry transient failures such as timeouts, rate limits and dropped connections at least once before escalating.
   - [Why] A transient failure often clears on its own, so escalating the first one reports a gap that does not exist.
 
+AI!: I guess the bullet below could be bro-fied. And I feel that is true for batch processing cases, not sure it's valid for single transactions.
+
 - [Instruction] If a failure forces you to stop, try to report what finished before you exit.
   - [Why] A report shows which work finished before the crash and which work still needs attention.
   - [Example] A report keeps rows from readable sources, names each source it could not read, and lists successfully read sources with zero rows as empty.
 
 ## Data handling
 
+AI!: Yes, normalization should also happen at the border layer / trust boundaries. This is critical too. Again, internals should work with TRUSTED domain types and objects, which includes they were normalized.
+
 - [Instruction] **Normalize data at entry. Convert string dates and numeric strings to their proper types immediately after validation.**
   - [Why] Delaying normalization forces callers to repeat `parseInt` or `new Date` wherever they need the value.
   - [Example] A daily completions report uses completion time. A job starting before midnight and completing at midnight belongs to the new day when its start cutoff is inclusive.
 
+AI!: I guess the point on the bullet below should be more like "avoid parsing values from strings" if we can receive the extracted value directly. If you need to extract it, do it once at a central place, generally at the trust boundaries.
+
 - [Instruction] Keep the original value alongside any string the codebase builds from it. Never parse that string to recover the value.
   - [Why] The parser repeats work and can silently return the wrong value when the string format changes.
   - [Example] Bad: `parseBimestreFromBimester(bimester, anoVigencia)` slicing `${bimestre}${anoVigencia}` back apart. Good: pass `bimestre` through beside the composed field.
+
+AI!: I guess the tweak to the bullet below is something like "compare values AFTER validation/normalization".
 
 - [Instruction] Before comparing a value with another, run both through the normalizer that produced the first one.
   - [Why] Two normalizers may handle a character differently and produce a false mismatch.
@@ -246,8 +277,12 @@ function assertSgeSiglaNivel(value: string): asserts value is SgeSiglaNivel {
 - [Instruction] **CRITICAL: Use an enum for a fixed set of related magic values and a named constant for a standalone value. Include repeated string literals, even compiler-checked ones.**
   - [Why] A named constant lets you find and change `10` or `"KIT"` once instead of tracking down every copy.
 
+AI!: I feel the bullet below is 2 instructions.
+
 - [Instruction] Check null/undefined explicitly to distinguish missing values from intentional zeros or empty values. Treat a blank required string as missing.
   - [Why] `if (count)` treats `0` and `undefined` alike, so it can discard a valid zero.
+
+AI!: I was thinking about the bullet below, and the fact that I dont wanna keep adding code comments everywhere, so "documenting" their differences feels bad. The code should expect by itself. For that, I guess a better design in those cases is probably returning typed errors for some cases, and avoiding returning "empty array" together with "null/undefined", which always required clarification.
 
 - [Instruction] When a return type separates absent (`undefined`/`null`) from empty, state in the type or its doc comment which real case each one means.
 
@@ -256,6 +291,8 @@ function assertSgeSiglaNivel(value: string): asserts value is SgeSiglaNivel {
   - [Example] Bad: `findSchoolContractedBrands(): Promise<string[] | undefined>` alone. Good: its doc says `undefined` = no allowed account holds the CNPJ, `[]` = the account holds no brand.
 
 ## Scripts
+
+AI!: I think we should isolate the "script" part here into a new "script-standards" skill, then we just leave a link/reference to it here. Why: we not always code scripts, so loading those good practices in context everytime we code is wasteful in the context.
 
 See [Shell arguments](references/script-authoring.md#shell-arguments) for how to identify the running shell and pass paths that contain spaces.
 
@@ -275,6 +312,8 @@ See [skill-standards](../skill-standards/SKILL.md) for ownership and placement o
   - [Why] Callers tell success from misuse by exit code, and must also tell "found something" from "could not look".
 
   - [Example] grep and diff: 0 is clean, 1 is a match or difference, 2 is trouble.
+
+AI!: The example below is outdated. See comments-gatekeeper. The usage should no longer be a comment, but a string defined inside the usage method or something like that.
 
 - [Example]
 ```python
