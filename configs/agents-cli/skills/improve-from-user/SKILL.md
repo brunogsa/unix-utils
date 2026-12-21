@@ -119,7 +119,7 @@ Use this list as input for steps 2 through 7. If subagents handled the read stag
 
    If the target repo lacks `CLAUDE.md`, propose creating one at its root. Require the same per-item approval as for any edit.
 
-   In every mode, choose the [narrowest scope](../instruct-why-pairs/SKILL.md#audience-and-scope) that reaches the intended readers.
+   In every mode, choose the [narrowest scope](../instruct-why-pairs/SKILL.md) that reaches the intended readers.
    - Cross-cutting and always-needed → the global AGENTS.md.
    - Domain knowledge or a how-to that holds across repos → a global skill.
    - A repo-specific gotcha, convention, or how-to → the current repo's own `CLAUDE.md` or `.claude/skills/*`.

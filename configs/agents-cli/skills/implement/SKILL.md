@@ -122,7 +122,7 @@ Use the listed defaults unless the developer already chose otherwise in the invo
   - With auto-fix, pass `--auto`. A fresh judge marks each finding Fix or Skip. Apply every Fix, then run one fix review on the commits and report its results.
   - Without auto-fix, pass `--report-only`. Apply only findings about missing planned tests. Leave the rest for the developer.
 
-- **Repo-green gate at batch end**. Default to enabled per PR only when the [local full-suite policy](../test-standards/SKILL.md#local-and-ci-runs) allows a local run. Decide independently of the quality gate.
+- **Repo-green gate at batch end**. Default to enabled per PR only when the [local full-suite policy](../test-standards/SKILL.md) allows a local run. Decide independently of the quality gate.
   - When ineligible, run focused tests locally and use PR CI for the full suite when available.
   - When eligible, run both §1.6's baseline and §8.3's gate unless the developer opts out. The gate needs the baseline to classify pre-existing failures.
 

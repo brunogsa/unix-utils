@@ -54,7 +54,7 @@ Density covers CLAUDE.md, every `SKILL.md`, `references/*.md`, `assets/*.md` and
 
 ### Instruction-density measurement (markers)
 
-The instruction count and CRITICAL ratio follow [counting conventions](../instruct-why-pairs/SKILL.md#counting-conventions).
+The instruction count and CRITICAL ratio follow [counting conventions](../instruct-why-pairs/SKILL.md).
 
 Seven specialized skills use individual budgets outside the shared 200-instruction totals: `skill-standards`, `agent-standards`, `agents-md-standards`, `doc-sections-standards`, `plan-standards`, `spec-standards`, and `slack-standards`.
 

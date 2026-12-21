@@ -36,7 +36,7 @@ Row 2 controls step 1c, which runs selected commands and stops before work begin
 Row 4 controls the repo-wide gate. It fixes regressions the batch introduced and blocks the push until the repo is green.
 A "no" to row 2 has no effect on row 4's internal baseline dispatch.
 
-Check [test standards](../../test-standards/SKILL.md#local-and-ci-runs) before either dispatch. If ineligible, report the requested gate unavailable and hold publication.
+Check [test standards](../../test-standards/SKILL.md) before either dispatch. If ineligible, report the requested gate unavailable and hold publication.
 For both dispatches, use the **full** repo-wide lint and test commands you would run before opening a PR.
 
 **Baseline - dispatched at the start of step 6, before the first cluster edit.**
