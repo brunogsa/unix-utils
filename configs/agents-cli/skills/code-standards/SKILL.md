@@ -111,8 +111,8 @@ AI!: The why below has a nuance too. Currently, most code review are done in pla
 
 AI!: The instruction below feel like a layer issue that we could automate using a tool? That is only valid if we have the tooling for at least js, ts, py and go
 
-- [Instruction] Never import a feature-specific module from shared code. Move symbols both need into a shared location.
-  - [Why] Importing a feature from shared code ties every consumer to that feature's lifetime.
+- [Instruction] Keep shared code independent of features. Put common definitions in shared code. Check imports with [metrics-review](../metrics-review/SKILL.md) when the layer map distinguishes the two. Otherwise inspect them directly.
+  - [Why] Importing one feature forces every user of the shared code to depend on that feature.
 
 AI!: About the bullet below, it's also CRITICAL that ALL business rules, in the domain lever, remain in pure functions, for increase testability and reliability.
 
