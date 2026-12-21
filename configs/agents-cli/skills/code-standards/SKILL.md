@@ -12,10 +12,6 @@ See [worked examples](references/more-examples.md) for array operations, compone
 
 For comments and docstrings, see [code-comment-standards](../code-comment-standards/SKILL.md). For logs, tracing and progress on jobs over one minute, see [logging-standards](../logging-standards/SKILL.md).
 
-AI!: We will need to revisit more-examples.md, since I might remove/update something here.
-
-AI!: Pretty sure you will have to revisit the headings too
-
 ## Readability
 
 ### Code review and static checks
@@ -37,10 +33,6 @@ ast-grep scan -c "$HOME/unix-utils/configs/agents-cli/skills/code-standards/sgco
 - [Instruction] **CRITICAL: Use intermediate variables when you chain two or more array operations, nest callbacks or wrap unfamiliar APIs. Name each variable for its contents.**
   - [Why] Reviewers can see what each step produces without tracing the whole chain.
   - [Example] Name the result of `orders.filter(isPaid)` before mapping paid orders to receipts.
-
-AI!: The bullet below is a code comment practice, that I am not sure lives here, or doc-standards. Also, pretty sure this is outdated with our new comments-gatekeeper that wipe out most code comments anyway
-
-AI!: The bullet below can be deleted, I guess. since I think the comments-gatekeeper already instructs AI to refactor code when a code comment forbidden is there. Confirm that for me
 
 ### Helpers and components
 
@@ -72,8 +64,6 @@ AI!: The bullet below can be deleted, I guess. since I think the comments-gateke
 - [Instruction] Rename when a name implies the wrong concept, even when it computes the right value.
   - [Why] A reader can misuse a correct value if the name suggests a different meaning.
 
-AI!: The bullet below feels too specific. Maybe we should make it more generic. Use bro voice
-
 - [Instruction] When a term means something specific to one system, name that system in the file, module or class that uses the term.
   - [Why] A reader can tell which system's rules apply before opening the file.
   - [Example] Only Oracle EBS calls these records professor lines. Name the file `build-ebs-professor-lines.ts` so readers know which format it produces.
@@ -84,8 +74,6 @@ AI!: The bullet below feels too specific. Maybe we should make it more generic. 
 - [Instruction] Use one language for identifiers, English by default. Keep country-specific terms like `cnae` or `sefaz` only when translation obscures their meaning.
   - [Why] Mixed names make readers switch languages mid-line and look up the same concept under different terms.
 
-AI!: The bullet below can be deleted, I guess. since I think the comments-gatekeeper already instructs AI to refactor code when a code comment forbidden is there. Confirm that for me
-
 ### Booleans and collections
 
 - [Instruction] Start boolean names with an affirmative verb such as `is`, `has`, `should` or `can`.
@@ -93,8 +81,6 @@ AI!: The bullet below can be deleted, I guess. since I think the comments-gateke
 
 - [Instruction] **CRITICAL: Use a named boolean in the `if` statement when a condition has three or more clauses or negates a quantifier over a collection, such as "not all".**
   - [Why] A name explains what the condition means without making readers unpack each clause or negation.
-
-AI!: The why below has a nuance too. Currently, most code review are done in platforms like github, so the engineer no longer has the tooling an IDE had to make the review. This makes it easier to review there, if we need to review a specific file.
 
 - [Instruction] Use plural names for arrays and the suffix `Set` or `Map` for the corresponding collection type.
   - [Why] A GitHub diff may omit the declaration. The name tells reviewers the collection type without an editor.
@@ -112,17 +98,11 @@ Use [design-checks](../design-checks/SKILL.md) before choosing a design, even wh
   - [Why] Callers may need to handle the same error differently.
   - [Example] Return `[]` when a successful ERP lookup finds no contracts. Return a typed error if the ERP is unreachable. The sync caller decides how to respond.
 
-AI!: The instruction below feel like a layer issue that we could automate using a tool? That is only valid if we have the tooling for at least js, ts, py and go
-
 - [Instruction] Keep shared code independent of features. Put common definitions in shared code. Check imports with [metrics-review](../metrics-review/SKILL.md) when the layer map distinguishes the two. Otherwise inspect them directly.
   - [Why] Importing one feature forces every user of the shared code to depend on that feature.
 
-AI!: About the bullet below, it's also CRITICAL that ALL business rules, in the domain lever, remain in pure functions, for increase testability and reliability.
-
 - [Instruction] Give builders and factories the values to assemble. Have the caller compute them with pure domain functions, including any conditions, calculations and transformations.
   - [Why] A builder that decides the price can silently apply a different discount than the checkout.
-
-AI!: The bullet below feels that it needs bro voice. Also, the invariants and PBT will probably affect it, since they are in my radar.
 
 - [Instruction] Design one workflow around the rules that hold across all cases. When a new case changes a rule, update the workflow instead of adding a path for that example.
   - [Why] Separate paths can disagree on the same input. A property test can check the shared rule across many inputs.
@@ -130,12 +110,8 @@ AI!: The bullet below feels that it needs bro voice. Also, the invariants and PB
 
 ### Public contracts and compatibility
 
-AI!: The one below should be CRITICAL.
-
 - [Instruction] **CRITICAL: Expose only the contract and its purpose in APIs, command lines, document structures and test helpers. Keep implementation details private.**
   - [Why] You can change private details without breaking callers that depend only on the contract.
-
-AI!: I guess one important thing in the bullet below is that preserving backward compatibility is a must UNLESS migrating all the caller to the new format is relativelly easy (can be done in that PR or stack of PRs). When you can migrate everyone with some confidence, that is better than preserving backward compatibility, which makes the code more complex and harder to understand and evolve.
 
 - [Instruction] Preserve shared code, API, schema and configuration compatibility. Prefer migrating every caller together when verifiable within one PR or stack. Get explicit approval before breaking callers.
   - [Why] Supporting two formats complicates changes. Dropping one too early breaks callers outside the diff.
@@ -155,16 +131,10 @@ AI!: I feel the bullet below born from "AI gaming things". But I think the point
   - [Why] Every shortcut adds code that someone must understand and maintain.
   - [Example] Keep filtering and deduplication separate until measurements show that a single pass matters.
 
-AI!: The bullet below feels a repetition. I guess its point should be more about the "priority" when coding. Correctness comes first. Then, the simplest version of it, so it's easy to understand, maintain/evolve. Then general optimizations (performance, cost etc), and only if that is necessary.
-
 - [Instruction] Before caching or memoizing, show a profile or a clear Big-O argument for the improvement.
   - [Why] A cache adds invalidation and memory costs even when the work it saves is negligible.
 
 ## Domain rules and side effects
-
-AI!: I feel that the instruction below should be removed, in favor of static check. Can we do one? If so, do it and remove the bullet below.
-
-AI!: The bullet below is so fucking important, that maybe we should split its nuance in more instructions. 1.) Business logic at the domain level should always be in pure functions, unless it's proven that is impossible; 2.) Minimize non-pure functions, where the side effects are unavoidable. Try to concentrate that in controllers, handlers and suck (border layer); 3.) The unavoidable non-pure functions should be EXTRA SIMPLE. Requiring it to be even more simple than pure functions, so the side effects (which makes things complicated) are easy to grasp.
 
 - [Instruction] **CRITICAL: Put every domain rule in a pure function. Depart from this only if you can show why the rule cannot work with explicit inputs and a returned result.**
   - [Why] The same inputs give the same result, so tests can verify a business decision without clocks, databases or mocks.
@@ -176,8 +146,6 @@ AI!: The bullet below is so fucking important, that maybe we should split its nu
   - [Why] Each extra branch makes it harder to see which effects already happened when a step fails.
   - [Example] A handler reads an order, calls a pure pricing function and saves the result.
 
-AI!: The bullet below is about Dependency Injection. We generally want to have tests that are e2e-like, mocking some external services, to ensure behavior and invariants. True e2e tests is basically impossible to maintain, so we never do those. If a external service is hard to mock, everything falls down. so this is critical.
-
 - [Instruction] **CRITICAL: When an external service is hard to replace in tests, pass its client to the function that performs the I/O.**
   - [Why] An integration test can run the whole workflow with a fake client and check its rules without calling the service.
 
@@ -188,25 +156,17 @@ AI!: I feel that the bullet below embodies 2 principles. 1.) The name of a funct
 - [Instruction] **Name a helper for its result. Use `get` followed by a noun for a new immutable value and a verb like `append` for mutation.**
   - [Why] The name is the only clue whether a result is fresh or mutated.
 
-AI!: I dont know, I feel that the instruction below could be a rule on a linter for js, ts, py and go. IF we can do a personal lint rule for me on that, do it and remove the bullet below.
-
 AI!: The bullet below is tricky, let's discuss about it. I guess the main point of it should be that flags makes code harder to understand in general, so it the flag must be easy to understand what it does, should probably live few places, and we probably want at most 1 flag per function/module UNLESS it as controller/handler (border layer). Even in border layer, we probably want to have at most 3 flags (which already offer 2ˆ3 forks in code). If more of that is required, that is probably a code smell/sympton that we should refactor/redesign.
 
 - [Instruction] Never use a boolean parameter to switch behavior. Split the function into two named functions or use a named option or enum for a genuine mode choice.
   - [Why] A bare `true` at the call site says nothing, and the function hides two behaviors behind one name.
   - [Example] Bad: `render(user, true)`. Good: `renderCompact(user)`.
 
-AI!: The bullet below I guess is more about "functions receive as parameter only what they need". Passing an entire jungle if only need a banana makes everyones like difficult. That together with "maximize pure functions" should help us.
-
 - [Instruction] **CRITICAL: Give each function only the inputs it uses. Name them in the signature.**
   - [Why] Passing an entire order hides which fields affect the result and makes tests build unrelated data.
   - [Example] A tax calculation that uses only the amount and tax rate needs neither the order nor the customer record.
 
 ## Validation and normalization at entry
-
-AI!: The reference on brainstorm-how below should be more granular, the specific file we need, never reference a section of a file. In this case, since that part seems important here and on that skill, that is a signal a new skill must be created for it.
-
-AI!: The bullet below feels CRITICAL. We should validate those at the "borders" / trust boundaries everything, launch proper errors, or returning proper domain level objects, so the internal can work without reverifying everything. Also, it's better to have a clear error of "something we received is wrong" at trust boundaries, that have a subtle bug due that deep down in the workload that will be hard to debug.
 
 - [Instruction] **CRITICAL: Validate every untrusted value at entry. Return a valid domain value or raise a specific error. Trust that value inside the application.**
   - [Why] An error at entry identifies the bad input. Several calls later, the same error can be hard to trace.
@@ -223,19 +183,13 @@ function assertSgeSiglaNivel(value: string): asserts value is SgeSiglaNivel {
 }
 ```
 
-AI!: Yes, normalization should also happen at the border layer / trust boundaries. This is critical too. Again, internals should work with TRUSTED domain types and objects, which includes they were normalized.
-
 - [Instruction] **CRITICAL: Normalize validated inputs at the trust boundary. Pass domain types to the rest of the application.**
   - [Why] If callers parse the same string independently, they can interpret it differently.
   - [Example] Parse a validated timestamp with its time zone once. Pass the resulting instant to the report.
 
-AI!: I guess the point on the bullet below should be more like "avoid parsing values from strings" if we can receive the extracted value directly. If you need to extract it, do it once at a central place, generally at the trust boundaries.
-
 - [Instruction] Pass the original value directly when available. If an external system supplies only a formatted string, extract the value once at the boundary.
   - [Why] A display format can change without warning and break every caller that parses it.
   - [Example] Pass the term and year separately. Do not recover the term by slicing the label you built from both.
-
-AI!: I guess the tweak to the bullet below is something like "compare values AFTER validation/normalization".
 
 - [Instruction] Compare values only after both pass validation and the same normalization rules.
   - [Why] Two normalizers may handle the same character differently and produce a false mismatch.
@@ -243,15 +197,11 @@ AI!: I guess the tweak to the bullet below is something like "compare values AFT
 
 ## Failures and error messages
 
-AI!: The bullet below is somewhat what I said above, but less clear to understand. Let's fix that.
-
 - [Instruction] **CRITICAL: Stop the affected operation as soon as an internal rule breaks. Propagate or log the error. Never hide it with a cast, suppression or default.**
   - [Why] A fallback can turn a detectable error into a wrong result that looks valid.
 
 - [Instruction] Include the affected record's key, such as its SKU, order ID or user ID, in the error message itself.
   - [Why] Engineers read the message first. A generic error forces them to search the logs for the affected entity.
-
-AI!: Not sure if we have one, but I will leave this here in case I forget about it later. CPU-bound workloads, or even slow IO-bound workloads (like batch processing) require a proper loggin so user/engineer can see it's progress. Also, a long-running workload must NEVER have to be re-run ENTIRELLY if a single value crashes or fails. It should be able to continue from there, or skipping already done work without work duplication. Anything longer than 1 minute should enter in this category, I guess.
 
 - [Instruction] State the rule that must hold in the error message. Avoid judgments about the violation.
   - [Why] A judgment makes readers infer which rule broke before they can correct the input.
@@ -276,8 +226,6 @@ AI!: Not sure if we have one, but I will leave this here in case I forget about 
 - [Instruction] Retry transient failures such as timeouts, rate limits and dropped connections at least once before escalating.
   - [Why] A retry can resolve a temporary failure without involving an engineer.
 
-AI!: I guess the bullet below could be bro-fied. And I feel that is true for batch processing cases, not sure it's valid for single transactions.
-
 - [Instruction] When a batch stops, report what finished, what failed and what remains. For a single transaction, report whether it committed, rolled back or has an unknown outcome.
   - [Why] Treating rolled-back work as complete makes a retry skip work that never took effect.
   - [Example] Keep rows from readable sources. List unreadable sources separately from sources that returned no rows.
@@ -287,24 +235,16 @@ AI!: I guess the bullet below could be bro-fied. And I feel that is true for bat
 - [Instruction] **CRITICAL: Use an enum for a fixed set of related magic values and a named constant for a standalone value. Include repeated string literals, even compiler-checked ones.**
   - [Why] A named constant lets you find and change `10` or `"KIT"` once instead of tracking down every copy.
 
-AI!: I feel the bullet below is 2 instructions.
-
 - [Instruction] Check explicitly for `null` or `undefined` when zero or an empty value is valid.
   - [Why] A truthiness check like `if (count)` discards a valid zero.
 
 - [Instruction] Treat an empty or whitespace-only required string as missing.
   - [Why] A name made of spaces passes a length check but leaves the reader with a blank field.
 
-AI!: I was thinking about the bullet below, and the fact that I dont wanna keep adding code comments everywhere, so "documenting" their differences feels bad. The code should expect by itself. For that, I guess a better design in those cases is probably returning typed errors for some cases, and avoiding returning "empty array" together with "null/undefined", which always required clarification.
-
 - [Instruction] Give an empty collection one meaning. Use a typed error for failure or a named result for a distinct absence. Avoid returning both `[]` and `null` or `undefined`.
   - [Why] A caller using `brands ?? []` can hide a missing account and report that it has no brands.
   - [Example] Return `[]` when the account has no brands. Return `AccountNotFound` when the account does not exist.
 
 ## Scripts
-
-AI!: I think we should isolate the "script" part here into a new "script-standards" skill, then we just leave a link/reference to it here. Why: we not always code scripts, so loading those good practices in context everytime we code is wasteful in the context.
-
-AI!: The example below is outdated. See comments-gatekeeper. The usage should no longer be a comment, but a string defined inside the usage method or something like that.
 
 For standalone scripts and hooks, use [script-standards](../script-standards/SKILL.md) before writing, reviewing, converting, renaming or testing them.
