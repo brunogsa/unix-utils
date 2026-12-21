@@ -231,8 +231,8 @@ AI!: Make the bullet below agnostic of the programming language
 
 AI!: The case below is an exception for our "no typecast in tests" above. However, an important point is that we should prefer making invalid states IMPOSSIBLE, via proper typing, instead of having to check in tests for those impossible states.
 
-- [Instruction] When a test deliberately uses a value outside the allowed range or another unexpected value, say so in its title.
-  - [Why] Without it a reader takes the odd value for a mistake instead of an intentional case.
+- [Instruction] Use types to rule out invalid states. Name malformed inputs in test titles. Bypass helper types only when needed to send a possible input to the real boundary.
+  - [Why] A request can contain a negative quantity even if the validated order type cannot.
 
 AI!: Additional points for bullet below. In the current AI era, human code review is most needed in tests than in the code itself. The volume is so high, that a obscure test is jsut scanned. We need to minimize this.
 
