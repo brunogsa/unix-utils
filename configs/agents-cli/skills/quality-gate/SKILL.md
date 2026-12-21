@@ -235,7 +235,7 @@ For an open PR, read the description's completion stamp with `python3 scripts/pr
 
   Suppress duplicate comments for posted findings.
 
-A complete verdict has the stamp and `## Unreviewed commits`. To exclude interrupted runs, check the end of the file, then write that section last in one editor operation.
+Require both the stamp and a final `## Unreviewed commits` section to exclude interrupted runs.
 
 Use a complete `Review scope: intent only` verdict for the range and intent fingerprint.
 
@@ -269,8 +269,11 @@ Verify each declared output path exists and contains its expected verdict or exp
 
 ### 4.1. Merge the legs' files into one verdict
 
-Skip this step only when there is no leg file, intent finding or failed leg to report.
-Otherwise follow [`references/merge-and-verify-verdict.md`](references/merge-and-verify-verdict.md) to merge, assemble, verify and then settle the Scout tasks on Pass.
+If [re-review](references/re-review.md#3-the-new-diff) finds only base merges and no new intent finding, write a new verdict with the [intent-only stamp](references/merge-and-verify-verdict.md#write-the-stamp-file) and an empty `## Findings` section.
+
+Go straight to §6.2 with that file, then §7. This advances the checkpoint without claiming a new code review.
+
+For any leg file, new intent finding or failed leg, [merge and verify the verdict](references/merge-and-verify-verdict.md).
 
 On Pass, follow [`references/item-lifecycle.md`](references/item-lifecycle.md) for the lock, offload and deletion rules. Convert the run's Scout, Side and Harness TaskList items to findings or `SKIPPED (<reason>)` lines.
 
@@ -301,10 +304,15 @@ Pass `quality-gate-run-dir: <RUN_DIR>` for [final validation](references/shared-
 
 ### 6.2. List the fix commits as unreviewed and refresh the description
 
-Require [final validation](references/shared-validation.md#final-commit) and a clear [publication gate](references/fix-review.md) before publishing.
+After §6, complete every verdict with a recorded `<REVIEWED>`. Use [final validation](references/shared-validation.md#final-commit)'s SHA as `<FINAL_HEAD>`, or `<REVIEWED>` when nothing applied.
 
-Run this step after §6 whenever you recorded `<REVIEWED>`, even if there was nothing to apply.
-The developer's own `--auto` on an auto-solve run confirms pushing the fix commits and writing the description. Follow [`references/unreviewed-commits-and-refresh.md`](references/unreviewed-commits-and-refresh.md).
+List `git log --format='%h %s' <REVIEWED>..<FINAL_HEAD>` or `none` if empty. Later commits still need review.
+
+Check the current file ending and append `## Unreviewed commits` with that list last in one Edit or apply_patch operation.
+
+Only for a direct developer invocation with an open PR, follow the [description refresh](references/unreviewed-commits-and-refresh.md). Require final validation and a clear [publication gate](references/fix-review.md) before publishing.
+
+If publication stays pending, insert the reason before `## Unreviewed commits` so that section stays last. Warn about every unpushed fix in §7.
 
 ## 7. Close with a report
 

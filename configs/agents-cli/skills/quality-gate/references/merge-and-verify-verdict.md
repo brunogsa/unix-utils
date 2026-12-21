@@ -1,13 +1,12 @@
 # Merge the legs' files and verify the verdict
 
-Read this in §4.1 after a leg produced a file or intent preparation produced a finding.
+Use the stamp procedure alone for an empty re-review diff without a new finding. Otherwise follow the full procedure for leg files, failures or new intent findings.
 
 ## Merge and assemble
 
-Skip this step only when there is no leg file, new intent finding or failed leg to report. Otherwise confirm each leg's file per [`confirmation-pass.md`](confirmation-pass.md) before merging available sources.
+Confirm each leg's file per [`confirmation-pass.md`](confirmation-pass.md) before merging available sources.
 
-Record the source paths and the merged path in the current directory. Run `git branch --show-current` separately. Replace each `/` in the name with `-`.
-Run `date "+verdict_quality-gate_<branch-slug>_%Y-%m-%d_%H:%M.md"` with that slug written literally.
+Record the source paths in the current directory.
 
 Use all source paths assigned at dispatch, including specialist, proof, Scout and metrics judge outputs. Include `<RUN_DIR>/detector-edits.md` if the main agent wrote it.
 
@@ -21,19 +20,13 @@ Use prior findings for comparison only. Exclude them from the current source cou
 Ignore headings inside code fences when counting findings. A finding may quote a `### 1.` line. Use ``awk '/^[[:space:]]*[`][`][`]/{f=!f} !f && /^### [0-9]+\. /' <file> | wc -l``.
 - Run it on each source. For k, count only `<tooling>`, the `tooling_metrics_*.md` file beside the rendered verdict. Count numbered deferrals, tooling requests and exceptions. Use 0 if absent.
 
-Dispatch ONE `reviewer` (fresh context, foreground) with exactly those source paths, confirmed exclusion evidence, k, N, `<RUN_DIR>/merged-findings.md`, and [`merge-review-verdicts.md`](merge-review-verdicts.md). It writes only that file, numbered from k+1.
-
-When N is above 1, or §4 found a leg with no finished run, give the merge agent the extra rules in [`failed-runs-and-multi-run-merge.md`](failed-runs-and-multi-run-merge.md) "Merge rules for several runs".
-
-Assemble the verdict in `<RUN_DIR>` first with `cat <RUN_DIR>/stamp.md <tooling> <RUN_DIR>/leg-failures.md <RUN_DIR>/merged-findings.md | ~/unix-utils/configs/agents-cli/scripts/write-atomically.py <RUN_DIR>/assembled.md`.
-Only the stamp, tooling problems and failed runs precede `## Findings`. Omit `leg-failures.md` from `cat` when no run failed.
-
-Then write `<RUN_DIR>/assembled.md`'s content to `<merged path>` with the Write tool.
-- `check-shell-file-writes.py` blocks Bash writes in the repository worktree, including CWD. It allows the Write tool.
-
-Use the [reviewed commit](../SKILL.md#record-the-reviewed-commit) recorded in §3.
-
 ### Write the stamp file
+
+Choose the verdict path in the current directory. Run `git branch --show-current` separately and replace each `/` with `-`.
+
+Run `date "+verdict_quality-gate_<branch-slug>_%Y-%m-%d_%H:%M.md"` with that slug written literally. Record the result as `<merged path>`.
+
+Before dispatch, write the stamp with the [reviewed commit](../SKILL.md#record-the-reviewed-commit) from §3 so the merge agent can pin each Anchor to it.
 
 Write `<RUN_DIR>/stamp.md` first, starting with `Reviewed commit: <REVIEWED>` followed by a blank line.
 - The line sits above every finding, so each finding in the file was reviewed at that commit.
@@ -62,6 +55,19 @@ Write `Review scope: intent only` when the run writes a verdict after skipping c
 
 The next run uses this verdict's stamp for the range and retains the latest earlier code verdict for finding history and pending posts.
 
+### Dispatch the merge and assemble the verdict
+
+Dispatch ONE `reviewer` (fresh context, foreground) with exactly those source paths, confirmed exclusion evidence, k, N, `<RUN_DIR>/merged-findings.md`, and [`merge-review-verdicts.md`](merge-review-verdicts.md). It writes only that file, numbered from k+1.
+
+When N is above 1, or §4 found a leg with no finished run, give the merge agent the extra rules in [`failed-runs-and-multi-run-merge.md`](failed-runs-and-multi-run-merge.md) "Merge rules for several runs".
+
+Assemble the verdict in `<RUN_DIR>` first with `cat <RUN_DIR>/stamp.md <tooling> <RUN_DIR>/leg-failures.md <RUN_DIR>/merged-findings.md | ~/unix-utils/configs/agents-cli/scripts/write-atomically.py <RUN_DIR>/assembled.md`.
+
+Only the stamp, tooling problems and failed runs precede `## Findings`. Omit `leg-failures.md` from `cat` when no run failed.
+
+Then write `<RUN_DIR>/assembled.md`'s content to `<merged path>` with the Write tool.
+- `check-shell-file-writes.py` blocks Bash writes in the repository worktree, including CWD. It allows the Write tool.
+
 ### A failed verdict write
 
 When that write fails, exit non-zero and print `<RUN_DIR>/merged-findings.md` to stdout.
@@ -74,8 +80,6 @@ Run these checks without loading the merged file into the main agent's context.
 - It exists and is non-empty, and the verdict body check and the [`merge-review-verdicts.md`](merge-review-verdicts.md) prose checkers exit 0 on `<RUN_DIR>/merged-findings.md` alone.
   - If a prose check fails, first send its output back to the merge agent once for correction.
   - The body check also fails a code finding whose **Anchor** line is malformed, or missing after 2026-12-25.
-
-  - Write the stamp before dispatching the merge, since the merge agent pins each Anchor to its `Reviewed commit`.
 
 - Ignore fenced text. The merged count must equal k plus all source findings plus one per leg with no finished run, minus findings absorbed or excluded.
 

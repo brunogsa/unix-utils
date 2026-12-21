@@ -797,7 +797,11 @@ When quality-gate ran, require `.quality_gate.publication_gate` to be `clear` be
 
    - A push failure halts at §5.5. The `by-hand` route skips the push per §8.1.
 
-3. **Write and check the [delivery report](#write-the-delivery-report)** for final HEAD, including deliveries without a PR or gate commits.
+3. For a requested PR, [rate the branch and reconcile after-deploy rows](references/batch-end-pr.md#rate-the-tier-first) first.
+
+   Write and check the [delivery report](#write-the-delivery-report) for final HEAD, even without a PR or gate commits.
+
+   For a requested PR, if scoring, recapture or cleanup changes the proof, [reconcile the after-deploy rows again](references/batch-end-pr.md#prepare-pr-evidence-before-the-report). Update and recheck the report before opening the PR.
 
 4. **Open the PR - only when `pr.wanted: true`.** Follow [`batch-end-pr.md`](references/batch-end-pr.md), which lists gate commits under **"Unexpected extras"**.
    - **Any failure there is a §5.5 halt**, per that file's own closing rule.

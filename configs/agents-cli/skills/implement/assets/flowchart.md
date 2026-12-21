@@ -468,7 +468,7 @@ Both delivery modes continue to **Run review and full-suite gates**. Wait until 
 flowchart TD
   n40{"40. Quality gate enabled?"}
   n40a["40a. Report that hard metrics were skipped by request"]
-  n41["41. Step 8.2 · Call /quality-gate with the unit review scope and fix policy"]:::skill
+  n41["41. Step 8.2 · Rate the branch with /rate-change-risk and pass the file to /quality-gate"]:::skill
   n41a["41a. Save verdict paths and the publication result"]:::state
   n41b{"41b. Did quality-gate clear publication?"}
   n41b1["41b1. Report the hold and local commits, then halt"]
@@ -518,15 +518,19 @@ flowchart TD
   n45{"45. New commits to push on the remote route?"}
   n45a["45a. Re-push explicit branch refspecs"]:::gate
   n45b{"45b. Re-push succeeded?"}
+  n45c{"45c. Pull request requested on the remote route?"}
+  n45d["45d. Check final tier with /rate-change-risk and reconcile after-deploy checks"]:::skill
   n46["46. Write the delivery report at final HEAD"]:::state
   n47["47. Check links and re-capture stale proof"]
-  n48["48. Clean up verification resources and mark dead proof links NOT PROVEN"]:::state
+  n48["48. After cleanup, reconcile changed PR proof and recheck the report"]:::state
 
   n44 --> n45
   n45 -->|"Yes"| n45a
   n45a --> n45b
-  n45b -->|"Yes"| n46
-  n45 -->|"No"| n46
+  n45b -->|"Yes"| n45c
+  n45 -->|"No"| n45c
+  n45c -->|"Yes"| n45d --> n46
+  n45c -->|"No"| n46
   n46 --> n47 --> n48
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
@@ -552,7 +556,6 @@ A push failure goes to **Halt or close the invocation** without printing a packa
 flowchart TD
   n37{"37. Pull request requested on the remote route?"}
   n37a["37a. Load pull request rules"]:::skill
-  n37c["37c. Record risk tier and required after-deploy verification"]:::state
   n37b{"37b. Is the unit stacked?"}
   n37b1["37b1. Open and record pull requests bottom-up via pr-creator (agent-pinned · background · serial)"]:::dispatch
   n37b2a["37b2a. Register the unit's layer stack from its top branch"]:::hook
@@ -567,7 +570,7 @@ flowchart TD
 
   n37 -->|"Yes"| n37a
   n37 -->|"No"| n51
-  n37a --> n37c --> n37b
+  n37a --> n37b
   n37b -->|"Yes"| n37b1
   n37b1 -->|"Every layer opened"| n37b2a
   n37b2a --> n38
@@ -875,7 +878,8 @@ def publish_and_gate(unit):
 
     # No PR opens before the gates: the PR is written once, from final evidence.
     if options.quality_gate:                                                    # 40 ·
-        gate = call_quality_gate(plan, unit.task_ids, spec=spec or "none",       # 41 · Step 8.2
+        risk_tier = rate_branch_and_save_file(unit)                               # 41 · Step 8.2
+        gate = call_quality_gate(plan, unit.task_ids, spec=spec or "none",
                                  base=state.batch_base_sha, risk_tier=risk_tier,
                                  report_only=not options.auto_fix)
         record_verdict_paths_and_publication_result(gate)                       # 41a ·
@@ -907,14 +911,17 @@ def publish_and_gate(unit):
         pushed = repush_explicit_refs(unit)                                       # 45a ·
         if not pushed:                                                            # 45b ·
             raise HaltRequired(unit)
+    if wants_pr:                                                                  # 45c ·
+        risk_tier = rate_final_head_and_reconcile_after_deploy_checks(unit)        # 45d ·
     report = write_delivery_report_at_head(unit)                                  # 46 ·
     check_links_and_recapture_stale_proof(report)                                  # 47 ·
     cleanup_and_mark_dead_proof_links(report)                                      # 48 ·
+    if wants_pr and proof_changed_since_reconciliation(report):
+        reconcile_after_deploy_rows_and_recheck(report)
 
     prs = []
     if wants_pr:                                                                  # 37 ·
         load("batch-end-pr")                                                      # 37a ·
-        record_risk_and_after_deploy_verification(unit)                             # 37c ·
         if state.stack.wanted:                                                     # 37b ·
             prs = create_and_record_layer_prs_serially_bottom_up(unit)              # 37b1 ·
             if not all_layer_prs_opened(prs):

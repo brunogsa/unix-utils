@@ -5,7 +5,7 @@ For PR-label runs, update the branch and status in §8.1 per [the branch-record 
 
 ## Rate the tier first
 
-Before dispatching `pr-creator`, apply the following rules.
+Create the rating file before §8.2 invokes the gate. If the gate is disabled and a PR is requested, create it at §8.4 step 3.
 
 Use `rate-change-risk` once to rate the whole branch. Compare it with the base from §1.2.
 
@@ -14,9 +14,13 @@ Use `rate-change-risk` once to rate the whole branch. Compare it with the base f
 
   - All consumers read this file so they cannot assign different ratings independently.
 
-- Pass `--risk-tier-file <that path>` in the `pr-creator` dispatch prompt for its embedded evidence guide.
+## Prepare PR evidence before the report
 
-- Before dispatch, add a production check for High or for Medium with `Prod check after deploy: yes`.
+Only for a requested PR, run `check` on the file with the final SHA at §8.4 step 3. A changed HEAD or evidence basis triggers a new rating.
+
+- Reconcile the rows below with the final tier and proof before writing the report. Remove generated rows only when their tier or proof gap no longer warrants them. Preserve agreed rows.
+
+- Add a production check for High or for Medium with `Prod check after deploy: yes`.
 
   - Specify what to read back in production as an `After deploy: ` item in the criterion's `Proofs` tree.
     - Name AI as owner and "once deploy succeeds" as timing, with Planned Evidence Score 7/7 and method.
@@ -34,14 +38,7 @@ Use `rate-change-risk` once to rate the whole branch. Compare it with the base f
 
   - Name the item, required score (7/7 for mandatory production verification), owner and timing. Omit scores for unscored human actions. Also list human-owned rows in the report's Attention section.
 
-- §8.2's `/quality-gate` invocation and §8.4's PR step pass the same file by the same flag.
-  - After fix commits, the PR step runs `check` with the new SHA. A changed HEAD or evidence basis triggers a new rating.
-
-  - Reconcile the rows with the final tier and proof before §8.4 writes the report and opens the PR.
-
-  - Remove a generated row if its tier or proof gap no longer warrants it. Preserve agreed rows.
-
-Pass that file via `--risk-tier-file` to `pr-creator`, `code-review-guide`, §8.2 and §8.4.
+Pass the same file via `--risk-tier-file` to §8.2's `/quality-gate` and, when opening a PR, to `pr-creator` and `code-review-guide`.
 
 ## Open the PR (opt-in)
 

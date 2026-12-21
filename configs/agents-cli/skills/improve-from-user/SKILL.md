@@ -40,9 +40,9 @@ Use `/improve-from-user last <n> weeks` for a time window or `/improve-from-user
 
 Group lessons by the kind of problem they describe. Propose one rule per group and commit each accepted rule separately.
 
-Follow the [batch procedure](references/learning-batch.md) in order. Capture, list and group lessons, then propose rules and commit approved changes.
+Follow the [batch procedure](references/learning-batch.md) in order. Check unrecorded landings and settle pending PRs before collecting lessons so earlier work stays out of new proposals.
 
-Use [`references/batch-run-recovery.md`](references/batch-run-recovery.md) for crashes, groups the developer postponed and changes that earlier runs made.
+Use [batch recovery](references/batch-run-recovery.md) for deferred decisions, interrupted or overlapping runs, failed changes and PR attachment errors.
 
 ## Scope
 

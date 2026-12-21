@@ -6,13 +6,6 @@ For the normal sequence, see the [batch procedure](learning-batch.md).
 
 ## Presenting and deferring
 
-- Present each lesson using the finding, outcome, note and reviewed commit in its record, however old it is.
-  - Skip transcripts, markers and verdict headings because they may no longer exist.
-  - For a code-file marker, show the code at the time of the outcome using the commit in the record's `frozen_code` field.
-
-  - The commit preserves the code even if the file has changed since the outcome.
-  - If you cannot find the commit or it lacks the uncommitted file, present the lesson from its record and report the missing reference.
-
 - When the developer postpones a decision on a group, record no outcome for any lesson in it, including "no change".
   - Report the group as deferred. Keep its lessons queued and count them as reported without marking a failure.
 
@@ -34,23 +27,6 @@ For the normal sequence, see the [batch procedure](learning-batch.md).
   - A push that timed out counts as landed when a fresh read shows the remote received the commit.
   - When that read fails too, count the push as failed and name that cause.
 
-- Keep work repo names, teammate logins, employer names and ticket IDs out of every `unix-utils` file, commit message and branch name. Never quote work repo code in them.
-
-- At the start of each run, check for changes that landed without a recorded outcome.
-  - Ask the developer to approve "change landed" for those lessons. Never repeat the change or propose a Strengthen of the text just changed.
-  - If saving an outcome fails, leave that lesson queued and name it in the completeness failure. Keep the other outcomes.
-
-- Record a `[Side]` PR as "pending: <PR url>" on its lessons until it merges or closes.
-  - On each run, use `learning_recovery.settle_pending_prs(folder)` to check every pending PR, including those for lessons recorded outside the requested period.
-    - If the PR merged, use the merge date as the landing date and record "change landed" for its lessons.
-    - If the PR closed without merging, list the lessons as queued again.
-    - If you cannot read the state (timeout, 5xx, 429, 403, network drop), keep the lessons pending and report the failure.
-    - Include pending PR lessons recorded before the requested period in leftovers. Select them by capture date from the `still_pending` results of `settle_pending_prs()`.
-    - If the store deleted the original records, still list those lessons as queued again using the PR. Count none as expired unprocessed.
-
-  - An open PR with failing CI checks still reads "pending: <PR url>".
-
-- Report queued lessons from other PRs as leftovers and leave them queued.
 
 - Before opening a `[Side]` PR, reuse any open PR on the same branch. If the GitHub call fails, never open a second PR.
   - If GitHub returns 403 when creating the PR, never record "no change, because <reason no PR is possible>". Only the developer can decide that no PR is possible.

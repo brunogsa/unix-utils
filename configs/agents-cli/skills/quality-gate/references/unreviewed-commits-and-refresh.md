@@ -1,15 +1,4 @@
-# Unreviewed commits and the description refresh
-
-Read this in §6.2 with `<REVIEWED>` and `<FINAL_HEAD>`. Use the SHA from final validation as `<FINAL_HEAD>`. When nothing applied, use `<REVIEWED>`.
-
-## List the unreviewed commits
-
-List `git log --format='%h %s' <REVIEWED>..<FINAL_HEAD>`. With no commits the list reads `none`.
-- The legs reviewed `<REVIEWED>`. Any commit added later still needs review.
-
-Append `## Unreviewed commits` with that list to the verdict, using one Edit or apply_patch operation that checks the current end of the file.
-
-## Refresh the PR description
+# Refresh the PR description
 
 Refresh the description only when the developer invoked `/quality-gate` directly, confirmed publication and has an open PR for the branch (`gh pr view --json number,body`).
 Invocations through skills such as `/pr-review` or `/implement`'s batch-end step never qualify.

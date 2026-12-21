@@ -8,6 +8,8 @@ Read only the gates enabled in §1.2. Run them after the push and before the rev
 
 Run this before §8.3 so the repo-green gate includes any tests `compare-plan-and-tests` writes.
 
+[Rate the branch](batch-end-pr.md#rate-the-tier-first) before invoking the gate, even without a planned PR. The gate needs the shared rating file.
+
 Always pass `--auto` to prevent setup prompts. Add `--report-only` when §1.2's auto-fix answer was no.
 
 Invoke the skill in this session with the paths §1.1 resolved. Pass `--spec none` if §1.1 found no spec.
