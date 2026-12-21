@@ -11,20 +11,44 @@ instructions-budget: 64
 - [Instruction] Load [instruct-why-pairs](../instruct-why-pairs/SKILL.md) before editing a `*-standards` skill, but not an ordinary skill.
   - [Why] Those skills carry `[Instruction]`/`[Why]`/`[Example]`/`CRITICAL` markers ordinary prose lacks.
 
-See [`references/eval-workflow.md`](references/eval-workflow.md) for how to test a skill, grade the results and improve it.
+For testing, grading and improvement, follow the [eval workflow](references/eval-workflow.md).
 
-See [`references/ab-eval.md`](references/ab-eval.md) before designing or running an A/B eval of a skill or agent variant.
+Before comparing skill or agent variants, read [A/B evaluations](references/ab-eval.md).
 
 For maintenance, see the [helper modules](scripts/), [type checker settings](scripts/pyrightconfig.json) and [tests](scripts/tests/).
 
-When a file exceeds its budget, apply [budget overrides and trimming](references/budget-overrides.md).
+For overages, follow [budget overrides and trimming](references/budget-overrides.md).
 
-Before distribution, [validate](scripts/quick_validate.py) the skill and [package it](scripts/package_skill.py). The [eval workflow](references/eval-workflow.md) links to grading and reporting tools.
+Before distribution, [validate](scripts/quick_validate.py) the skill and [package it](scripts/package_skill.py). The eval workflow links grading and reporting tools.
 
-- [Instruction] Read [`references/flowchart-authoring.md`](references/flowchart-authoring.md) before writing or regenerating a flowchart.
+- [Instruction] Read [flowchart authoring](references/flowchart-authoring.md) before writing or regenerating a flowchart.
   - [Why] It defines node IDs, skill calls, and render checks so both views describe the same workflow.
 
 For agent dispatch, see [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md).
+
+Open [authoring examples](references/more-examples.md) when you need a model for naming, client differences, file placement or delegation.
+
+## Who owns a rule or format
+
+- [Instruction] Put reusable policy and priorities in `*-standards` as instruction/why pairs.
+  - [Why] Reviewers need the reason to apply a rule when cases differ.
+
+- [Instruction] Give independent writers and readers one public owner for each shared format.
+  - [Why] Writers and readers can otherwise disagree about valid fields or variants.
+
+  - [Example] A reviewer reads finding fields. A caller that only forwards the file path needs no format guide.
+
+- [Instruction] Create a `*-format` skill only when no existing public guide or tool defines the shared format independently.
+  - [Why] Duplicating an authoritative schema creates two places to update.
+
+- [Instruction] Describe the structure, grammar, fields, variants and examples in plain prose in format skills.
+  - [Why] Readers need to recognize a valid artifact without following a workflow.
+
+- [Instruction] Default format skills to `user-invocable: false`.
+  - [Why] Workflows load them when handling the artifact.
+
+- [Instruction] Keep decisions, step order and side effects in the workflow that performs them.
+  - [Why] Reading a format should never trigger a write or publication.
 
 ## Anatomy of a skill folder
 
@@ -53,7 +77,7 @@ skill-name/
 
 ## Progressive disclosure
 
-Every session loads the metadata. Each time the skill runs, it loads the instructions and reads references as needed. Each part has its own budget.
+Sessions load metadata, invocations load instructions and specific cases load references. Each has a budget.
 
 - [Instruction] Keep a skill's frontmatter, including its name and description, under ~100 words.
   - [Why] Frontmatter uses context even in sessions that never invoke the skill.
@@ -78,7 +102,6 @@ cloud-deploy/
 
 - [Instruction] Keep SKILL.md tool-neutral. Put tool-specific steps in `references/claude-code.md` or `references/codex.md` and explain when to read each.
   - [Why] Each session needs instructions for just one tool.
-  - [Example] A skill states the shared rules, then points to `references/codex.md` for CLI commands and `references/claude-code.md` for Task tool calls.
 
 ## Absorbed skill-creator tooling
 
@@ -109,36 +132,28 @@ This skill includes local copies of Anthropic's `skill-creator` resources in `sc
 - [Instruction] Name a callable skill for what the caller wants it to return or do.
   - [Why] Callers choose a skill by name before reading how it works.
 
-  - [Example] `read-plan-tasks` returns tasks from a plan. `doc-sections-standards` supplies a reference convention.
-
 - [Instruction] Check a proposed name alongside the existing names nearest in meaning.
   - [Why] Two names can each read clearly alone and still send a caller to the wrong skill.
 
-  - [Example] `measure-code-changes` measures a diff. `record-learning` records what humans decided about review findings.
-
 - [Instruction] Say what the skill writes by default in its description.
   - [Why] The caller decides whether to invoke the skill before loading its body.
-
-  - [Example] A PR watcher that can push fixes names that effect in its description.
 
 ## Public entry points
 
 Run `python3 ~/unix-utils/configs/agents-cli/scripts/check-skill-boundaries.py <skills-directory>` on the user-maintained skills directory.
 
-The check scans the current tree, including new skills. When a file refers directly to another skill's private files, it reports the caller, line and skill that owns them.
+The check reports private dependencies by caller, line and owner, including new skills.
 
-Use `--show-data` to inspect historical and fixture references separately. Check paths built at runtime and written instructions by hand when the script cannot identify the target.
+Use `--show-data` for history and fixtures. Manually check unresolved runtime paths and instructions.
 
 - [Instruction] CRITICAL: Call another skill only through its public entry point.
   - [Why] The skill can then reorganize its files and steps without breaking callers.
 
-  - [Example] Invoke `doc-sections-standards` by name or link to its root `SKILL.md`. That skill chooses its own files and steps.
+- [Instruction] Create a skill for an independent task that lacks a public entry point.
+  - [Why] Callers needing only validation can skip the full review.
 
-- [Instruction] If callers need a task on its own and no existing public entry point provides it, make it a separate skill.
-  - [Why] A caller needing only validation would otherwise have to repeat a full review or use its private files.
-
-- [Instruction] If only one skill owns a task and nobody runs it separately, keep it in that skill's private reference or `scripts/` directory.
-  - [Why] A separate skill gives callers another choice to consider that none of them needs.
+- [Instruction] Keep single-workflow tasks and formats private, including tools in `scripts/` and templates in `assets/`.
+  - [Why] Private files can change with their workflow.
 
   - [Example] Trace imports and actual calls from agents, hooks, people or the CLI. Mentions in diagrams and examples do not count.
 
@@ -178,7 +193,6 @@ ALWAYS use this exact template:
 
 - [Instruction] Make every supporting resource reachable from `SKILL.md`. Add a relative Markdown link where readers need it, including in another linked document. Explain when to follow it.
   - [Why] Readers can miss a rule or tool when the only way to find it is to browse the folder.
-  - [Example] Link to a worked example from the relevant step. Link the diagrams from that example. Mark background reading and human-only material as optional.
 
 - [Instruction] Link individual references, assets, script aliases and runnable tools. Group tests, internal helpers and history by directory. Exclude licenses, generated state and ignored files.
   - [Why] Readers need the exact tool for a task. A folder can guide maintainers to related implementation files.
@@ -187,8 +201,6 @@ ALWAYS use this exact template:
 
 - [Instruction] CRITICAL: Move text into `references/` or `assets/` only if typical runs can then skip reading it.
   - [Why] Reading a reference every time loads the same words and adds a Read call.
-
-  - [Example] Some runs skip a reference. Only a subagent reads its own instructions. Long workflows load later steps after compaction.
 
 - [Instruction] Keep text that every run reads at startup in SKILL.md. Trim it to fit the budget or justify a `words-budget:` override.
   - [Why] Moving required reading to another file leaves the model with just as much to read.
@@ -201,17 +213,11 @@ ALWAYS use this exact template:
 - [Instruction] Split a bundled file if no run ever needs both of its topics.
   - [Why] Every run otherwise loads a section it never uses.
 
-  - [Example] In `wave5-emit.md`, each run needed either `## github mode` or `## local mode`. Splitting it into `wave5-emit-github.md` and `wave5-emit-local.md` lets each run skip one.
-
 - [Instruction] Keep topics used together in one file. Split only if skipping one topic saves enough to justify another Read call and a pointer.
   - [Why] A split adds a call and gives the reader a chance to miss a required step.
 
-  - [Example] Readers always use all twelve principles in `review-principles.md`, at ~100 words each. Trimming keeps them together.
-
-- [Instruction] Name every bundled file and every heading after what it contains, never after a position or number.
-  - [Why] A number gives no clue to the contents and goes stale when steps change order.
-
-  - [Example] Bad: `batch-end-2.md`, "steps 4-7 live elsewhere". Good: `batch-end-review.md`, "the repo-green gate, quality-gate tail, package, and finalize steps".
+- [Instruction] Name bundled files and headings by content, never by position or number.
+  - [Why] Numbers hide the subject and go stale when steps move.
 
 ### Sizing and budget overrides
 
@@ -228,7 +234,6 @@ ALWAYS use this exact template:
 
 - [Instruction] Cite shared session rules instead of repeating them.
   - [Why] When a rule changes, readers may find two versions and be unable to tell which applies.
-  - [Example] Give `dispatch-and-verify-agents` a clearly defined task and use the result it returns.
 
 ## Shared names and modes
 
@@ -245,8 +250,6 @@ ALWAYS use this exact template:
 
 - [Instruction] If agents rush a step, first describe what counts as complete so someone else can check every item.
   - [Why] A clear definition can prevent skipped work without slowing future runs.
-
-  - [Example] Replace "produce a review" with "list every modified function and its test, or mark the function untested."
 
 - [Instruction] Add checks, subagents with fresh context or steps in separate contexts only if the revised rule still requires judgment and agents still skip work.
   - [Why] Every future run incurs the cost of those extra checks.
