@@ -105,19 +105,16 @@ AI!: This section should be in the file that defines the TAC format, not here.
 
 AI!: The bullet below mentions an external skill. Not sure that should be necessary here or not
 
-- [Instruction] Meet the six proof-quality standards in every proof, taken from the Evidence and Cleanup sections of `pstack/skills/create-verification-skill/SKILL.md`.
-  - [Why] Skipping one can hide an untested user path, an unchecked write or interference with another session's process.
+- [Instruction] Check each proof against all six questions below.
+  - [Why] A missing check can hide a failure, an unexpected write or interference with another session.
 
-  - [Example] (a) Exercise the real user path, never internal setters or test-only endpoints.
-
-  - [Example] (b) Capture both the action and the resulting state. The final screen alone omits the action.
-
-  - [Example] (c) Check visible results and side effects such as files written, rows inserted and messages sent.
-
-  - [Example] (d) Count a dry-run or test mode only after observing what it really skips: files, network, git refs.
-
-  - [Example] (e) For latency, counts or coverage, report the run count, spread and limiting factor. Answer "why not double?".
-
-  - [Example] (f) A local run kills only the processes it started, never by process name.
+| Check | What a reviewer verifies |
+|---|---|
+| User path | Did the check use the actual interface a user calls, without internal setters or test-only endpoints? |
+| Action and result | Does the record show both the action and the resulting state? A final screen alone omits the action. |
+| Side effects | Did the check cover visible results and side effects such as files, database rows or messages? |
+| Dry runs | For a dry run or test mode, did the observer verify which file, network and Git operations it skipped? |
+| Measurements | For latency, counts or coverage, how many runs support the result, how far apart were they and what limits a twofold improvement? |
+| Cleanup | Did the local run stop only processes it started, without killing processes by name? |
 
 AI!: I am missing definitions here of what I consider proper evidences/proofs, cURLs (request + response), logs, screenshots and basically everything a user would see to check if something works, or as a fallback, what an oncall engineer would see to verify something
