@@ -8,9 +8,9 @@ Follow [testable acceptance criteria](../../tac.md) for EARS titles and criterio
 
 Write and review test titles before coding. Write the bodies during each RED-GREEN cycle.
 
-Follow `test-standards` for titles. Use domain language and omit class, constant and field names because implementers copy titles verbatim.
+Follow [test title rules](../../../skills/test-standards/SKILL.md#test-titles-and-assertions). Use domain language and omit class, constant and field names because implementers copy titles verbatim.
 
-**Integration tests (outer layer)** check behavior users rely on. Use the `test-standards` checklist and any cases the spec adds. Map each expected outcome to a test. Prefer a property test for a clear invariant. Group the titles by scenario.
+**Integration tests (outer layer)** check behavior users rely on. Use the [coverage checklist](../../../skills/test-standards/SKILL.md#test-standards) and any cases the spec adds. Map each expected outcome to a test. Prefer a property test for a clear invariant. Group the titles by scenario.
 
 - **Happy cases** cover expected success paths.
 - **Corner cases** check behavior at input boundaries and across unusual combinations.
@@ -33,7 +33,7 @@ If a caller first needs a helper during RED-GREEN, design its test then, before 
 
 Extend the [base task entry](../../task.md) with the fields below. The template shows an implementation task. For exceptions, see [Clarify](#clarify-task) and [Gate](#gate-task).
 
-Load `task-breakdown` before writing. It puts tasks that unblock others first, then the riskiest proof of concept. It separates small contract tasks, splits substeps and saves the breakdown in the scratchpad.
+Load [task-breakdown](../../../skills/task-breakdown/SKILL.md) before writing. It puts tasks that unblock others first, then the riskiest proof of concept. It separates small contract tasks, splits substeps and saves the breakdown in the scratchpad.
 
 Number tasks in execution order. Use the breakdown's links for `**Depends on**:` and its substeps for the parenthetical list in the title and the commit sketch.
 
@@ -45,7 +45,7 @@ Use one entry per task in the appendix, including its details. A single entry ke
 
 Group each TDD task's units by layer in the optional `**Layers (innermost first)**:` field. List the innermost layer first and name each layer's units on one line.
 
-`implement` runs the three-step TDD chain once per layer and treats an ungrouped task as one layer.
+[implement](../../../skills/implement/SKILL.md) runs the three-step TDD chain once per layer and treats an ungrouped task as one layer.
 
 For each layer, commit the tests in RED and the code, infrastructure as code and docs in GREEN. Include trivial deviations from the plan in GREEN.
 
@@ -59,7 +59,7 @@ Use `### N. [Clarify] <question to settle>` for a question only an external part
 
 - Link each question to where you asked it. State what the plan assumes. List which tasks and readings to revisit if the answer contradicts that assumption.
 
-- Include the backtick-wrapped `**Issue**:` field that `plan-to-issue-tracker` writes, as for a PR.
+- Include the backtick-wrapped `**Issue**:` field that [plan-to-issue-tracker](../../../skills/plan-to-issue-tracker/SKILL.md) writes, as for a PR.
 
 - Never list it under a PR's `**Tasks**:`. `/read-plan-tasks validate-projection` rejects it there because it has no commit.
 
@@ -67,7 +67,7 @@ Use `### N. [Clarify] <question to settle>` for a question only an external part
 
 - Its acceptance criterion is "the answer is recorded in the plan's Technical Decisions log". Its Verification is "the tracker issue is closed with the answer".
 
-- The issue tracker enforces the dependency. `implement` treats dependencies outside the current PR as satisfied without checking them.
+- The issue tracker enforces the dependency. [implement](../../../skills/implement/SKILL.md) treats dependencies outside the current PR as satisfied without checking them.
 
 ### Gate task
 
@@ -103,7 +103,7 @@ SmartBear/Cisco and Google suggest defect detection drops sharply past ~400 diff
 
 Use these rules when splitting a plan.
 - Keep each PR's tests, code, docs and infrastructure together. Never split as "PR-1 = tests, PR-2 = code."
-- Follow `task-breakdown` priorities. Start with tasks that unblock others, then the riskiest proof of concept.
+- Follow [task-breakdown](../../../skills/task-breakdown/SKILL.md) priorities. Start with tasks that unblock others, then the riskiest proof of concept.
 - Avoid creating many tiny PRs. Use ~50 lines as a lower bound when splitting an oversized PR.
 
 Follow [task standards](../../../skills/task-standards/SKILL.md) for PR scope, dependencies, refactor thresholds, gates and release exceptions. `plan-reviewer` checks those rules and the fields below.
@@ -130,7 +130,7 @@ Leave these two inline fields absent until the orchestrating agent writes them.
 - At batch end, add `[<status>]` (`[Doing]`/`[Done]`/`[Blocked]`/`[Deferred]`/`[Dropped]`) after `PR-N.`.
 - After pushing that PR's batch, add `**Branch**:` with the branch name in backticks. `/read-plan-tasks pr-breakdown` reads the name between backticks.
 
-Only `plan-to-issue-tracker` writes `**Issue**:` at export. Wrap the URL in backticks like `**Branch**:`.
+Only [plan-to-issue-tracker](../../../skills/plan-to-issue-tracker/SKILL.md) writes `**Issue**:` at export. Wrap the URL in backticks like `**Branch**:`.
 
 Backticks distinguish the full URL from surrounding punctuation.
 

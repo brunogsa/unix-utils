@@ -7,14 +7,14 @@ Issues:
 ---
 ## Executive Summary
 
-Follow `design-docs` and `doc-sections-standards`. Limit prose to four short paragraphs of up to four sentences each.
+Follow [doc-sections-standards](../../../skills/doc-sections-standards/SKILL.md#executive-summary). Limit prose to four short paragraphs of up to four sentences each.
 
 Prod check after deploy: yes|no
 
 ---
 ## Glossary
 
-Use [doc-sections-standards](../../../skills/doc-sections-standards/SKILL.md). Simplify wording and define up to eight terms for newcomers.
+Use [doc-sections-standards](../../../skills/doc-sections-standards/SKILL.md#glossary). Simplify wording and define up to eight terms for newcomers.
 
 Link to the Appendix Extended Glossary only for essential extra terms. Write "None." if definitions are unnecessary.
 

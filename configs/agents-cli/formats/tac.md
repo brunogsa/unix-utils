@@ -70,7 +70,7 @@ Apply [bro](../skills/bro/SKILL.md) and [unslop](../skills/unslop/SKILL.md) to e
   - **Planned Evidence Score** - 5/7. Run the CLI against a controlled project.
   - **Required Score for category 'CI tooling'** - 4/7.
 
-Explain the method after the planned score. Use the category minimum from [proof standards](../skills/proof-standards/SKILL.md). Before approval, flag any planned score below that minimum. Keep both agreed scores unchanged during implementation.
+Explain the method after the planned score. Use the category minimum from [proof standards](../skills/proof-standards/SKILL.md#required-scores-by-category). Before approval, flag any planned score below that minimum. Keep both agreed scores unchanged during implementation.
 
 For prose, start with `Review check`, name the check and include the task tag. Put the review questions and `**Answer**` slot after the scores.
 

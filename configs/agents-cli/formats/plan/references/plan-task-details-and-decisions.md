@@ -1,6 +1,6 @@
 # Plan task details and decision logs
 
-Read alongside `plan-tasks-and-appendix.md` when writing task entries or decision logs.
+Read alongside the [task and PR guide](plan-tasks-and-appendix.md) when writing task entries or decision logs.
 
 ## Task fields
 

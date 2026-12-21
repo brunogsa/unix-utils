@@ -24,6 +24,8 @@ The tool that collected the comments keeps the originals in `candidates.json`. K
 
 Write the complete report to `$VERDICT_PATH`. Every missing title is one numbered finding.
 
+Copy each planned title verbatim from [read-plan-tasks](../../skills/read-plan-tasks/SKILL.md) using `planned-tests PLAN N`.
+
 ```markdown
 # Compare plan and tests Verdict: <plan-file>
 
@@ -47,7 +49,7 @@ Tasks opted out via `**DECISION:** Skip planned-test check`: <ids with reasons, 
 
 - **Task:** <N> - <task heading title> <status marker, or "no status marker">
 
-- **Planned title:** the title verbatim, as [read-plan-tasks](../../skills/read-plan-tasks/SKILL.md) returned it for `planned-tests PLAN N`
+- **Planned title:** <exact planned title>
 
 - **Searched:** the grep command run, and what the semantic pass looked for after it
 

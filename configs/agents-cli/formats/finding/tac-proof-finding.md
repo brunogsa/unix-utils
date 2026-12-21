@@ -22,7 +22,7 @@ The PR author chooses the proof. State the gap and let the user decide whether t
 
 - Quote the TAC itself. A reader without the spec cannot look up a `UTAC-<n>` or `DTAC-<n>` ID.
 
-- Cite the [proof-standards](../../skills/proof-standards/SKILL.md) scale for each score. Omit the Planned Evidence Score line when no plan is available.
+- Cite the [proof-standards](../../skills/proof-standards/SKILL.md#the-proof-scale) scale for each score. Omit the Planned Evidence Score line when no plan is available.
 
 - Copy the actual score and its evidence from proof-review. Use `unassessed` when proof-review cannot establish it.
   - Use the Important `NOT PROVEN` heading when the actual score falls below the requirement or remains unassessed. This applies even if the author decides against adding proof.

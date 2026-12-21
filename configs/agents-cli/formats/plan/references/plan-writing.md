@@ -12,9 +12,9 @@ Put the template's task headings directly under Task Breakdown.
 
 ## Size guideline
 
-Follow the [design-docs](../../../skills/design-docs/SKILL.md) length guidelines for the main text above `# Appendix`.
+Apply the [page limits](../../../skills/doc-standards/SKILL.md#document-length-and-sections) to the main text above `# Appendix`.
 
-Load `proof-standards` and follow its catalog when writing the plan's verification or proof list.
+Load [proof-standards](../../../skills/proof-standards/SKILL.md) and follow its catalog when writing the plan's verification or proof list.
 
 Keep each appendix task entry to at most 256 words across all its fields. A compact entry gives the executing agent one place to find the work, proof and files.
 
@@ -22,7 +22,7 @@ Keep each appendix task entry to at most 256 words across all its fields. A comp
 
 The body opens with `Spec: <link or reference to the paired spec file>`. On a plan-only run with no spec, write `Spec: N/A - plan-only run` instead.
 
-`plan-to-issue-tracker` adds `Issues: <tracker> \`<container URL>\`` after `Spec:`. The line names the tracker (`linear`, `jira` or `github`) and wraps the container link in backticks.
+[plan-to-issue-tracker](../../../skills/plan-to-issue-tracker/SKILL.md) adds `Issues: <tracker> \`<container URL>\`` after `Spec:`. The line names the tracker (`linear`, `jira` or `github`) and wraps the container link in backticks.
 
 Plans written before 2026-12-19 use `Linear: \`<URL>\``. Readers interpret it as tracker `linear` until 2027-03-19, then stop accepting the legacy format.
 
@@ -76,11 +76,11 @@ Follow [testable acceptance criteria](../../tac.md) for groups, titles, scenario
 
 Give each criterion an `Automated tests` block between `Scenario in Gherkin` and `Proofs`. For review-only criteria, explain why no automated test applies and put the review check in `Proofs`.
 
-Record the checks agreed in the `to-plan` interview so reviewers can spot missing evidence before work begins.
+Record the checks agreed in the [to-plan](../../../skills/to-plan/SKILL.md) interview so reviewers can spot missing evidence before work begins.
 
 ## Glossary
 
-- Put the Glossary after the Executive Summary. Follow [doc-sections-standards](../../../skills/doc-sections-standards/SKILL.md) to simplify wording, select up to eight terms and link to an optional Extended Glossary in the Appendix.
+- Put the Glossary after the Executive Summary. Follow [doc-sections-standards](../../../skills/doc-sections-standards/SKILL.md#glossary) to simplify wording, select up to eight terms and link to an optional Extended Glossary in the Appendix.
   - Readers unfamiliar with the project need these terms to interpret the diagrams, design decisions and acceptance criteria.
 
 ## Explanatory sections
@@ -93,7 +93,7 @@ Exclude diagrams, tables, code blocks, lists and link definitions from the prose
 
 ## Diagram conventions
 
-Follow `mermaid-diagrams`. Give custom markers a visible legend. Start AS-IS, Architecture and General Flow with one main Mermaid diagram each. Place the optional Interfaces & Boundaries diagram first if used.
+Follow [mermaid-diagrams](../../../skills/mermaid-diagrams/SKILL.md). Give custom markers a visible legend. Start AS-IS, Architecture and General Flow with one main Mermaid diagram each. Place the optional Interfaces & Boundaries diagram first if used.
 
 Write only `N/A - <reason>` in any section that does not apply.
 
@@ -154,7 +154,7 @@ subgraph trust_db["trust: service account"]
 
 Tick every applicable box and state on the same line how to reduce the risk. Threats without mitigations block approval. List them only in Open Questions, never in checklist bullets.
 
-Use the security terms from `security-review`. Untrusted input covers injection, cross-site scripting (XSS), missing output encoding and unsafe deserialization. Permissions cover authentication and authorization.
+Use the security terms from [security-review](../../../skills/security-review/SKILL.md). Untrusted input covers injection, cross-site scripting (XSS), missing output encoding and unsafe deserialization. Permissions cover authentication and authorization.
 
 Use the personal data check for how the system handles data when secrets or credentials are exposed. Use the secret or credential check for exposure of the values themselves.
 
@@ -164,7 +164,7 @@ A second set of categories could drift from the terms reviewers use.
 
 ## Reliability checklist
 
-When a change affects retries, migrations, queues, timeouts, idempotency or persisted schemas, use `correctness-review` to select the plan's reliability checks. Cite each applicable check.
+When a change affects retries, migrations, queues, timeouts, idempotency or persisted schemas, cite each applicable check from the [review writer’s reliability checklist](../../../skills/write-review-report/SKILL.md).
 
 ## Boundaries
 

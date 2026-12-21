@@ -14,9 +14,9 @@ When the caller asks for a Clarify task, return the full heading, body, task det
 
 The writer or editor manages the plan in the checkout. Follow [testable acceptance criteria](../tac.md) for the shared criterion format, with or without a spec.
 
-Follow [design-docs](../../skills/design-docs/SKILL.md) for where to keep the plan, which language and filename to use, and how to organize the appendix.
+Follow [design-docs](../../skills/design-docs/SKILL.md) for the plan’s location, language and filename. Use the [appendix rules](../../skills/doc-sections-standards/SKILL.md#appendix) for supporting material.
 
-See [doc-standards](../../skills/doc-standards/SKILL.md) for page limits.
+See the [page limits](../../skills/doc-standards/SKILL.md#document-length-and-sections) for the main text and appendix.
 
 See [word limits and diagram conventions](references/plan-writing.md#diagram-conventions) for AS-IS and the three TO-BE subsections.
 

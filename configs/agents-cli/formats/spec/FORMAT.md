@@ -2,9 +2,9 @@
 
 Use the [problem brief](../brief.md#problem-brief) as input for the spec template. The writer or editor makes changes to the spec in the checkout.
 
-Follow [design-docs](../../skills/design-docs/SKILL.md) for where to keep the spec, which language and filename to use, and how to organize the appendix.
+Follow [design-docs](../../skills/design-docs/SKILL.md) for the spec’s location, language and filename. Use the [appendix rules](../../skills/doc-sections-standards/SKILL.md#appendix) for supporting material.
 
-See [doc-standards](../../skills/doc-standards/SKILL.md) for page limits and [doc-sections-standards](../../skills/doc-sections-standards/SKILL.md) for glossary terms.
+See [glossary guidance](#glossary) and [size limits](#size-limits).
 
 Use the [spec template](assets/spec-template.md). Keep the template instructions and this guidance out of the finished spec.
 
@@ -22,11 +22,11 @@ Put each `<details>` block inside its Appendix section, below the `## ` heading.
 
 ### Size limits
 
-For everything above `# Appendix`, use `design-docs` as a flexible size guide.
+Apply the [page limits](../../skills/doc-standards/SKILL.md#document-length-and-sections) for core content above `# Appendix` and the whole-document limit to the full spec.
 
 Do not repeat details in the Appendix. For example, record each rejected alternative only in the Functional Decisions log.
 
-Load `proof-standards` when writing the spec's verification or proof answer, and use its catalog as the guide.
+Load [proof-standards](../../skills/proof-standards/SKILL.md) when writing the spec's verification or proof answer, and use its catalog as the guide.
 
 Limit each AC's Given/When/Then body to 128 words, roughly the 70th percentile in existing specs.
 
@@ -60,7 +60,7 @@ Keep every heading. When a section does not apply, write `N/A - <reason>` in its
 
 ### Glossary
 
-- Place the Glossary immediately after the Executive Summary. Follow `doc-sections-standards` to simplify terms first, select up to eight essential terms and link to an optional Extended Glossary in the Appendix.
+- Put the Glossary after the Executive Summary. Follow the [glossary rules](../../skills/doc-sections-standards/SKILL.md#glossary) to simplify terms, select up to eight and link to an optional Extended Glossary in the Appendix.
   - Readers new to the project need these terms to understand the diagrams and acceptance criteria.
 
 ### Background and context
@@ -77,7 +77,7 @@ Write one story per bullet using `As a <role>, I want <capability> so that <bene
 
 ### Context and sequence diagrams
 
-Follow `mermaid-diagrams`. Start with a C4 level 1 (C4L1) context diagram from the perspective of the users in the User Stories and Acceptance Criteria.
+Follow [mermaid-diagrams](../../skills/mermaid-diagrams/SKILL.md). Start with a C4 level 1 (C4L1) context diagram from the perspective of the users in the User Stories and Acceptance Criteria.
 
 Add sequence diagrams when a flow needs them. Use compact, visible legends for custom markers.
 
@@ -99,7 +99,9 @@ Write user criteria as `#### UTAC-n: title`. Use the spec template's scenario an
 
 ### Coverage checklists
 
-Start with the common edge cases and failure modes in `test-standards`. Trace the workflow for every foreseeable corner case and failure, including those specific to this domain. Define the expected outcome for each applicable case in the acceptance criteria.
+Start with the shared [coverage checklist](../../skills/test-standards/SKILL.md#test-standards). Trace every foreseeable corner case and failure, including those specific to this domain.
+
+Define the expected outcome for each applicable case in the acceptance criteria.
 
 Under Coverage Checklists in the Appendix, give each corner case a boundary row and each failure mode a failure-category row. Include both the shared categories and the additional cases you found.
 

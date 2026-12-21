@@ -5,7 +5,7 @@
 
 <!-- Limit: at most 4 short paragraphs, at most 4 sentences each. -->
 
-Follow `design-docs` for the content and length of this section.
+Follow the [executive summary rules](../../../skills/doc-sections-standards/SKILL.md#executive-summary) and the limits above.
 
 Prod check after deploy: yes|no
 
@@ -14,7 +14,7 @@ Prod check after deploy: yes|no
 
 <!-- Limit: at most 8 bullets, each at most 4 sentences, with no sub-bullets. -->
 
-Use [doc-sections-standards](../../../skills/doc-sections-standards/SKILL.md) to simplify language and select up to eight terms.
+Use [doc-sections-standards](../../../skills/doc-sections-standards/SKILL.md#glossary) to simplify language and select up to eight terms.
 
 Link to an Extended Glossary in the Appendix only if readers need more definitions. Write "None." when no definitions are needed.
 
