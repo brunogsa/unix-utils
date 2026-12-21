@@ -81,10 +81,6 @@ For paged documents, count rendered pages. For Markdown, count 500 words per pag
 - [Instruction] Omit lists of paths, callers, dependencies or functions that tools can generate on demand.
   - [Why] IDEs, grep and documentation tools can regenerate these lists after a move. A manual copy goes stale.
   - [Example] Omit `// Used by: src/foo.ts, src/bar.ts, tests/baz.test.ts`. Readers can find the callers with grep.
-  - [Example] Replace `// the OMS and Protheus error classifiers match it` with `// Search for the error classifier regex before changing this message.`
 
 - [Instruction] When a document or script header cites a sibling file for a rule, cite the file that defines the rule. Skip intermediate references.
   - [Why] If the citation is wrong, readers have to search for the rule and guess what it says if they cannot find it.
-
-- [Instruction] Ask the user before dispatching `markdown-standards-fixer`. With their consent, always delegate citation checks and corrections to that agent.
-  - [Why] The agent runs check-rule-citations.py and reads both files without loading every candidate into the main context.
