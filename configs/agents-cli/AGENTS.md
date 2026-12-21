@@ -141,8 +141,7 @@ AI!: The instruction feels like a skill description to when it should be trigger
 
 AI!: The bullet below feels more useful when designing solutions only, not everytime. Could probably be lazy loadable
 
-- [Instruction] Handle failures, corner cases and unexpected states in everything you build, including code paths, user flows, scripts, processes and integrations.
-  - [Why] These conditions occur routinely in production and can break code that ignores them.
+
 
 AI!: The bullet below feels more useful when designing solutions only, not everytime. Could probably be lazy loadable
 

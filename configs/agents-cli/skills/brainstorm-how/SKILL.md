@@ -17,6 +17,10 @@ For a small change, an investigation document, ticket or thread can establish wh
 
 A spec can inform the interview but is optional.
 
+## Design checks
+
+For each proposed user flow, script, process or integration, identify failure modes, boundary inputs and unexpected states. Define the response and recovery path before committing to the design.
+
 ## Skills to load
 
 - `proof-standards`, for the proof catalog and its cross-cutting rules, at step 2.

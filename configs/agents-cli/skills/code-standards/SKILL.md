@@ -190,6 +190,8 @@ Open `references/more-examples.md` when you need a worked example to understand 
 
 ## Error handling & resilience
 
+During design, use the [design checks](../brainstorm-how/SKILL.md#design-checks) for the change, even when no interview is needed.
+
 - [Instruction] Always validate data at trust boundaries, including user input, external APIs, queue payloads and runtime-derived enum values. Trust internal data.
   - [Why] Checking at entry catches invalid data before use. Rechecking trusted data repeats that work.
   - [Example] An export contract accepts recognized formats, defaults an omitted format to CSV, and rejects unknown values before passing a narrowed format to the exporter.
