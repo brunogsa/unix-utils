@@ -87,6 +87,8 @@ For example, a flowchart can say "Wait for enough memory" in a node and reserve 
 
 ## Explanatory sections
 
+AI!: Dont know, this section feel like it should live in spec/plan-standards, not here
+
 Limit each section below to four short prose paragraphs of at most four sentences each. Use fewer when they suffice.
 
 | Spec | Plan |
