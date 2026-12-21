@@ -339,6 +339,7 @@ python3 ~/unix-utils/configs/agents-cli/scripts/run-codex-link-install.py \
   --home "$HOME" --repo ~/unix-utils
 npm install -g trash-cli
 npm install -g beautiful-mermaid
+npm install -g @ast-grep/cli@0.38.2
 
 # c8: JavaScript and TypeScript coverage as lcov
 npm install -g c8

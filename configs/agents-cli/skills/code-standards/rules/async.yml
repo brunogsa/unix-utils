@@ -1,0 +1,92 @@
+id: unnecessary-async-js
+language: JavaScript
+severity: warning
+message: Keep synchronous work synchronous. Check for a required async contract or a forwarded promise before removing async.
+rule:
+  all:
+    - {any: [{kind: function_declaration}, {kind: function_expression}, {kind: arrow_function}, {kind: method_definition}]}
+    - regex: '^(?:(?:public|private|protected|static|override)\s+)*async\b'
+    - not:
+        has:
+          stopBy: {any: [{kind: function_declaration}, {kind: function_expression}, {kind: arrow_function}, {kind: method_definition}]}
+          any:
+            - kind: await_expression
+            - regex: '^(for\s+await\b|await\s+using\b)'
+---
+id: wrapped-value-js
+language: JavaScript
+severity: warning
+message: Return the value directly unless the caller requires a promise.
+rule:
+  pattern: Promise.resolve($VALUE)
+  inside:
+    any:
+      - kind: return_statement
+      - kind: arrow_function
+---
+id: unnecessary-async-ts
+language: TypeScript
+severity: warning
+message: Keep synchronous work synchronous. Check for a required async contract or a forwarded promise before removing async.
+rule:
+  all:
+    - {any: [{kind: function_declaration}, {kind: function_expression}, {kind: arrow_function}, {kind: method_definition}]}
+    - regex: '^(?:(?:public|private|protected|static|override)\s+)*async\b'
+    - not:
+        has:
+          stopBy: {any: [{kind: function_declaration}, {kind: function_expression}, {kind: arrow_function}, {kind: method_definition}]}
+          any:
+            - kind: await_expression
+            - regex: '^(for\s+await\b|await\s+using\b)'
+---
+id: wrapped-value-ts
+language: TypeScript
+severity: warning
+message: Return the value directly unless the caller requires a promise.
+rule:
+  pattern: Promise.resolve($VALUE)
+  inside:
+    any:
+      - kind: return_statement
+      - kind: arrow_function
+---
+id: unnecessary-async-tsx
+language: Tsx
+severity: warning
+message: Keep synchronous work synchronous. Check for a required async contract or a forwarded promise before removing async.
+rule:
+  all:
+    - {any: [{kind: function_declaration}, {kind: function_expression}, {kind: arrow_function}, {kind: method_definition}]}
+    - regex: '^(?:(?:public|private|protected|static|override)\s+)*async\b'
+    - not:
+        has:
+          stopBy: {any: [{kind: function_declaration}, {kind: function_expression}, {kind: arrow_function}, {kind: method_definition}]}
+          any:
+            - kind: await_expression
+            - regex: '^(for\s+await\b|await\s+using\b)'
+---
+id: wrapped-value-tsx
+language: Tsx
+severity: warning
+message: Return the value directly unless the caller requires a promise.
+rule:
+  pattern: Promise.resolve($VALUE)
+  inside:
+    any:
+      - kind: return_statement
+      - kind: arrow_function
+---
+id: unnecessary-async-py
+language: Python
+severity: warning
+message: Keep synchronous work synchronous. Check for a required async contract or a forwarded promise before removing async.
+rule:
+  all:
+    - {kind: function_definition}
+    - regex: '^(?:(?:public|private|protected|static|override)\s+)*async\b'
+    - not:
+        has:
+          stopBy: {kind: function_definition}
+          any:
+            - kind: await
+            - regex: '^async\s+(with|for)\b'

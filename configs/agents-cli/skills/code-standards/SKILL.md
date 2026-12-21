@@ -25,6 +25,13 @@ AI!: Pretty sure you will have to revisit the headings too
   - [Why] A copied limit can go stale and cause avoidable rework when the check fails.
   - [Example] `grep -n '^[A-Z_]*LIMIT' ~/unix-utils/configs/agents-cli/scripts/quality_metrics/*.py` prints each limit beside its module.
 
+- [Instruction] Run the personal signature checks on edited JavaScript, TypeScript and Python files. Review each warning against the caller's contract.
+  - [Why] A syntax check cannot tell whether a caller requires an async interface or a function forwards a promise.
+
+```sh
+ast-grep scan -c "$HOME/unix-utils/configs/agents-cli/skills/code-standards/sgconfig.yml" -- <edited-files>
+```
+
 - [Instruction] **CRITICAL: Use intermediate variables for statements that chain 2+ array operations (filter/map/flatMap/reduce/groupBy), nest callbacks or wrap unfamiliar APIs. Name each variable for its contents.**
   - [Why] A chained one-liner hides what each step holds and makes an eventual human review harder.
   - [Example] Bad/good pair: `references/more-examples.md`, "Chained array operations and nested callbacks".
@@ -159,10 +166,7 @@ AI!: The bullet below feels a repetition. I guess its point should be more about
 
 AI!: I feel that the instruction below should be removed, in favor of static check. Can we do one? If so, do it and remove the bullet below.
 
-- [Instruction] Don't mark a function `async` or return a `Promise` unless the function performs asynchronous work.
-  - [Why] Adding `async` when the result is already available forces every caller to `await` it.
 
-- [Example] `buildLines(payload)` became `async buildLines(payload): Promise<Line[]>` only to call an `async` mapper with nothing to await, and the async spread to every caller.
 
 AI!: The bullet below is so fucking important, that maybe we should split its nuance in more instructions. 1.) Business logic at the domain level should always be in pure functions, unless it's proven that is impossible; 2.) Minimize non-pure functions, where the side effects are unavoidable. Try to concentrate that in controllers, handlers and suck (border layer); 3.) The unavoidable non-pure functions should be EXTRA SIMPLE. Requiring it to be even more simple than pure functions, so the side effects (which makes things complicated) are easy to grasp.
 
