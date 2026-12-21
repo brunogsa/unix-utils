@@ -114,4 +114,4 @@ git diff --cached --quiet && git add configs/foo.py && git-hunk stage a1b2c3 -l 
 
 ## Guarded git commands
 
-The guard applies to explicit `git` and `git-hunk` invocations. Run each allowed standalone command separately.
+The guard checks explicit `git` and `git-hunk` calls. It rejects command chains except for the stage-and-commit sequence above.
