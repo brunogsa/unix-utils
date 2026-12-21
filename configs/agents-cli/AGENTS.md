@@ -149,9 +149,12 @@ AI!: The bullet below feels more useful when designing solutions only, not every
 
 AI!: I feel the bullet below embodies multiple things at once and should probably be splitted. 1.) Write self-describing artifacts, that requires no comments or explanations; 2.) Avoid shorthands, unless the normie
 
-- [Instruction] **Write self-describing artifacts.** Code, comments, tests, logs, docs and messages must make sense without today's context. This includes Slack messages, review comments, reports and sheets.
-  - [Why] Decoding shorthand costs time, and a future reader may have no way to recover the context.
-  - [Example] Replace `RN-01`, `UTAC-8`, "the Apendice", "callback" or "that flag" with a committed path or URL, the rule itself, "error callback" or `FEAT_FLAG_PIC_SYNC_<ERP>_ENABLED`.
+- [Instruction] Make code, tests, logs, documents and messages understandable without the conversation that produced them.
+  - [Why] Future readers may have no way to recover the context.
+
+- [Instruction] Use shorthand only when the intended readers already know it.
+  - [Why] Unfamiliar labels force readers to look up the meaning before they can act.
+  - [Example] Replace "the flag" with `FEAT_FLAG_PIC_SYNC_<ERP>_ENABLED`.
 
 ### Shared and unused artifacts
 
