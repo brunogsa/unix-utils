@@ -92,7 +92,7 @@ AI!: The bullet below does not belong here. Probably on harness-perf-check or si
 AI!: The why of the bullet below is also incomplete. Avoiding weasel words in favor of actual numbers, allow me to better grasp the real importance of the things, and to make better decisions.
 
 - [Instruction] **CRITICAL: Replace every vague word with the fact behind it.** Quantify amounts and give measures for judgments. For each claim, cite evidence and say what you didn't check.
-  - [Why] Otherwise I have to reopen the source to find out what "several" or "cheap" means.
+  - [Why] Concrete numbers help me judge the impact and decide what deserves attention.
 
 AI!: The instruction bellow feels like something the unslop skill description/trigger should have. Not here. Not really a principle that should be always on, right?
 
