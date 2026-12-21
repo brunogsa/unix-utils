@@ -1,5 +1,9 @@
 # Routing discoveries
 
+- [Instruction] File a `[Harness]` when a check without a hand-maintained list could detect the class of defect you fixed by hand or a repeated rule violation.
+  - [Why] A check can prevent repeat fixes, but a hand-maintained list quickly goes stale.
+  - [Example] If I describe a workflow by the skill's job and the skill doesn't trigger, file a `[Harness]` to fix its description. Loading it once misses the next request.
+
 - [Instruction] Investigate and fix a missing, crashing or inaccurate tool in Bruno's global setup as a `[Harness]` task without asking, unless he explicitly deferred it.
   - [Why] Standing authorization avoids waiting on the same repair in every session.
 

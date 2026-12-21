@@ -324,9 +324,7 @@ AI!: The bullet below should be lazy loaded.
 
 AI!: The bullet below should not live here. 
 
-- [Instruction] **CRITICAL: File a `[Harness]` when a check without a hand-maintained list could detect the class of defect you fixed by hand or a repeated rule violation.**
-  - [Why] A check can prevent repeat fixes, but a hand-maintained list quickly goes stale.
-  - [Example] If I describe a workflow by the skill's job and the skill doesn't trigger, file a `[Harness]` to fix its description. Loading it once misses the next request.
+
 
 AI!: The bullet below should not live here. 
 

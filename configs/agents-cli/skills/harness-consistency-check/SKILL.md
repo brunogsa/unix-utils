@@ -210,7 +210,7 @@ Flag synonyms only when distinguishing them changes what the model must do. Cite
 
 ### 8. Harness opportunities - automation over AI - ADVISORY
 
-Apply AGENTS.md's `[Harness]` rule to the instructions themselves. Look for judgments Claude could replace with a deterministic script, hook or linter.
+Apply [task standards](../task-standards/SKILL.md) to gaps in the instructions themselves. Look for judgments Claude could replace with a deterministic script, hook or linter.
 
 Look for:
 - Steps that count, diff, or check presence/format - a `grep`/`awk`/script settles those for free.
