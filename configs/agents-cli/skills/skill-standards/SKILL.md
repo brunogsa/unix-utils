@@ -15,7 +15,11 @@ See [`references/eval-workflow.md`](references/eval-workflow.md) for how to test
 
 See [`references/ab-eval.md`](references/ab-eval.md) before designing or running an A/B eval of a skill or agent variant.
 
+For maintenance, see the [helper modules](scripts/), [type checker settings](scripts/pyrightconfig.json) and [tests](scripts/tests/).
+
 When a file exceeds its budget, apply [budget overrides and trimming](references/budget-overrides.md).
+
+Before distribution, [validate](scripts/quick_validate.py) the skill and [package it](scripts/package_skill.py). The [eval workflow](references/eval-workflow.md) links to grading and reporting tools.
 
 - [Instruction] Read [`references/flowchart-authoring.md`](references/flowchart-authoring.md) before writing or regenerating a flowchart.
   - [Why] It defines node IDs, skill calls, and render checks so both views describe the same workflow.
@@ -171,6 +175,13 @@ ALWAYS use this exact template:
   - [Why] A pair shows readers at a glance how the input becomes the output.
 
 ## Bundled resources
+
+- [Instruction] Make every supporting resource reachable from `SKILL.md`. Add a relative Markdown link where readers need it, including in another linked document. Explain when to follow it.
+  - [Why] Readers can miss a rule or tool when the only way to find it is to browse the folder.
+  - [Example] Link to a worked example from the relevant step. Link the diagrams from that example. Mark background reading and human-only material as optional.
+
+- [Instruction] Link individual references, assets, script aliases and runnable tools. Group tests, internal helpers and history by directory. Exclude licenses, generated state and ignored files.
+  - [Why] Readers need the exact tool for a task. A folder can guide maintainers to related implementation files.
 
 ### Earning the move out of SKILL.md
 
