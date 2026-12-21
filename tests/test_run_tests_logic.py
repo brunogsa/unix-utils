@@ -96,6 +96,7 @@ class RunnerOutcome(NamedTuple):
     pytest_status: int
     exit_status: int
     result_line: str
+    parent_signal: int | None = None
 
 
 @pytest.mark.parametrize(
@@ -104,8 +105,17 @@ class RunnerOutcome(NamedTuple):
         RunnerOutcome(gate_status=0, pytest_status=0, exit_status=0, result_line="PASS  pytest"),
         RunnerOutcome(gate_status=0, pytest_status=1, exit_status=1, result_line="FAIL  pytest"),
         RunnerOutcome(gate_status=1, pytest_status=0, exit_status=2, result_line="HEADROOM=NO-GO"),
+        RunnerOutcome(gate_status=-signal.SIGINT, pytest_status=0, exit_status=130, result_line=""),
+        RunnerOutcome(gate_status=-signal.SIGTERM, pytest_status=0, exit_status=143, result_line=""),
+        RunnerOutcome(
+            gate_status=-signal.SIGTERM, pytest_status=0, exit_status=130, result_line="",
+            parent_signal=signal.SIGINT,
+        ),
     ],
-    ids=["suite-passes", "suite-fails", "gate-refuses"],
+    ids=[
+        "suite-passes", "suite-fails", "gate-refuses",
+        "gate-interrupted", "gate-terminated", "parent-interrupt-takes-precedence",
+    ],
 )
 def test_main_reports_the_gate_and_suite_outcomes(
     runner, monkeypatch, capsys, tmp_path, outcome: RunnerOutcome,
@@ -121,6 +131,8 @@ def test_main_reports_the_gate_and_suite_outcomes(
         assert stdin == subprocess.DEVNULL
         if command[0] == str(gate):
             assert stdout == subprocess.PIPE
+            if outcome.parent_signal is not None:
+                signal.raise_signal(outcome.parent_signal)
             return FinishedChild(outcome.gate_status, b"HEADROOM=NO-GO\n")
         assert stderr == subprocess.STDOUT
         stdout.write(b"sandbox pytest log\n")
@@ -145,12 +157,17 @@ def test_main_reports_the_gate_and_suite_outcomes(
 
     output = capsys.readouterr()
     assert actual_status == outcome.exit_status
-    assert outcome.result_line in output.out.splitlines()
     assert calls[0] == [str(gate), "--wait", "300"]
-    if outcome.gate_status:
+    if outcome.gate_status < 0:
+        assert output.out == ""
+        assert output.err == ""
+        assert len(calls) == 1
+    elif outcome.gate_status:
+        assert outcome.result_line in output.out.splitlines()
         assert "the suites did NOT run" in output.err
         assert len(calls) == 1
     else:
+        assert outcome.result_line in output.out.splitlines()
         assert calls[1:] == [["pytest", "--continue-on-collection-errors", "-x", "suites/test_invoice.py"]]
     if outcome.pytest_status:
         assert output.out == (

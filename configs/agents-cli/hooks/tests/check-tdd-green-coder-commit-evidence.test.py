@@ -84,6 +84,30 @@ from tdd_commit_evidence_test_support import (
 )
 
 
+def test_should_keep_session_credentials_out_of_git_test_subprocesses(tmp_path):
+    git = tmp_path / "git"
+    git.write_text(
+        '#!/bin/sh\ntest -z "${GITHUB_TOKEN+x}${SCOUT_TEST_PRIVATE_CREDENTIAL+x}"\n',
+        encoding="utf-8",
+    )
+    git.chmod(0o755)
+
+    result = subprocess.run(
+        [sys.executable, "-c", "from tdd_commit_evidence_test_support import git; git('.', 'status')"],
+        cwd=Path(__file__).resolve().parent,
+        env={
+            "PATH": str(tmp_path),
+            "HOME": str(tmp_path),
+            "GITHUB_TOKEN": "dummy-github-token",
+            "SCOUT_TEST_PRIVATE_CREDENTIAL": "dummy-private-credential",
+        },
+        capture_output=True,
+        check=False,
+    )
+
+    assert result.returncode == 0, "Git subprocess must not inherit the session credentials"
+
+
 class TestCommitWithNoEvidenceFile:
     @pytest.mark.parametrize(
         "command",
