@@ -81,9 +81,6 @@ AI!: The bullet below feels too specific. Maybe we should make it more generic. 
 
 AI!: The bullet below can be deleted, I guess. since I think the comments-gatekeeper already instructs AI to refactor code when a code comment forbidden is there. Confirm that for me
 
-- [Instruction] When a name only makes sense alongside a comment explaining a business rule, rename it instead of keeping the comment.
-  - [Why] Readers may skip the comment or follow an outdated explanation. They still rely on the name.
-  - [Example] Bad: `enum Scenario { A, B, C, D }` plus a comment mapping each letter to its rule. Good: members named after the rule, like `SCHOOL_MAIN_ADDRESS`.
 
 ### Booleans, conditions & naming conventions
 
