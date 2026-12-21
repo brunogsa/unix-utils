@@ -158,8 +158,13 @@ AI!: I feel the bullet below born from "AI gaming things". But I think the point
 
 AI!: I feel that the bullet below embodies 2 principles. 1.) The name of a function should be it clear if that returns an immutable value of it mutates something; 2.) Prefer a function that returns immutables values UNLESS doing so makes things so much more complicated to understad OR performance degrates to a non-acceptable level. Let's discuss together what this means in more concrete terms
 
-- [Instruction] **Name a helper for its result. Use `get` followed by a noun for a new immutable value and a verb like `append` for mutation.**
-  - [Why] The name is the only clue whether a result is fresh or mutated.
+- [Instruction] **Name a function so callers can tell whether it returns a new value or mutates data visible outside the function.**
+  - [Why] A caller may reuse the original value after the call.
+  - [Example] `getSortedOrders` returns a new list. `sortOrdersInPlace` changes the caller's list.
+
+- [Instruction] Prefer immutable results. Outside pure domain rules, allow externally visible mutation only if copying substantially complicates the algorithm or measurements show it exceeds a time or memory budget.
+  - [Why] Changing an argument or a shared module variable can affect other callers.
+  - [Example] Appending to a new list inside a pure function leaves the caller's input unchanged.
 
 AI!: The bullet below is tricky, let's discuss about it. I guess the main point of it should be that flags makes code harder to understand in general, so it the flag must be easy to understand what it does, should probably live few places, and we probably want at most 1 flag per function/module UNLESS it as controller/handler (border layer). Even in border layer, we probably want to have at most 3 flags (which already offer 2ˆ3 forks in code). If more of that is required, that is probably a code smell/sympton that we should refactor/redesign.
 
