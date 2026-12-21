@@ -65,6 +65,10 @@ Place each instruction at the left margin. Indent its [Why] and [Example] marker
 
 ## Where rationale lives
 
+In [Anthropic's training experiment](https://alignment.anthropic.com/2026/teaching-claude-why/), demonstrations alone yielded 15% agentic misalignment. The best reasoning examples yielded about 3%.
+
+The study measured training outcomes. It did not test instruction files.
+
 - [Instruction] Use a why marker for text that reads after "because". Never append it after `--`. Keep restatements of the action in the instruction.
   - [Why] Inline rationale is untagged, so the count silently misses it.
 

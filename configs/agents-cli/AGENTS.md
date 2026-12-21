@@ -14,8 +14,7 @@ AI!: The instruction bullet bellow is needed only when you need to edit/add a ne
 
 AI!: The why bellow need a link to the research .md we probably have for it. Or the URL of the source. I think the part "A code comment explaining ..." could be out of this instruction. Also, this one instruction bellow is just needed when we are adding a new instruction, skill or commit message.
 
-- [Instruction] In rules, skills and commit messages, pair each directive with a reason that guides decisions. A code comment explaining a decision must fit a doc-standards keep-list category.
-  - [Why] In Anthropic's alignment training, reasoning cut misalignment about 5×, from 15% with demonstrations alone to 3%.
+
 
 ## Communication and clarification
 

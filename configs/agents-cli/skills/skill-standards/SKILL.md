@@ -87,6 +87,9 @@ See [`references/ab-eval.md`](references/ab-eval.md) before designing or running
 - [Instruction] Load [instruct-why-pairs](../instruct-why-pairs/SKILL.md) before editing a `*-standards` skill, but not an ordinary skill.
   - [Why] Those skills carry `[Instruction]`/`[Why]`/`[Example]`/`CRITICAL` markers ordinary prose lacks.
 
+- [Instruction] Explain the decision behind each directive in a skill.
+  - [Why] Readers need the reason to handle cases the examples omit.
+
 ## Descriptions
 
 - [Instruction] Name a callable skill for the result or effect its caller requests.

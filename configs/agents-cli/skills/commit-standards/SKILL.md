@@ -56,7 +56,7 @@ git-hunk show <id>             # inspect a hunk before staging
 
 ## Message format
 
-- [Instruction] Explain the spec, business reason and intent in the commit body. Skip details the diff already records.
+- [Instruction] Explain why the change matters and why any directive in the commit body applies. Skip details the diff already records.
   - [Why] Later readers can rarely infer the spec or business reason from code alone.
 
 - [Instruction] Write an imperative Conventional Commits subject (`type(scope): subject`) of at most 64 characters.
