@@ -6,7 +6,7 @@ words-budget: 4096
 instructions-budget: 63
 ---
 
-# Code Standards
+# Code standards
 
 See [worked examples](references/more-examples.md) when a rule needs an example.
 
@@ -14,9 +14,9 @@ AI!: We will need to revisit more-examples.md, since I might remove/update somet
 
 AI!: Pretty sure you will have to revisit the headings too
 
-## Readability & decomposition
+## Readability
 
-### Lower reviewer load: nesting & dense lines
+### Review and static checks
 
 - [Instruction] **CRITICAL: Make each name, helper, literal and test understandable without consulting the spec/plan or a term coined for this change.**
   - [Why] AI writes code in seconds. A reviewer can spend minutes reconstructing the context on every read.
@@ -44,7 +44,7 @@ AI!: The bullet below is a code comment practice, that I am not sure lives here,
 AI!: The bullet below can be deleted, I guess. since I think the comments-gatekeeper already instructs AI to refactor code when a code comment forbidden is there. Confirm that for me
 
 
-### Extraction: helpers, components, wrappers
+### Helpers and components
 
 - [Instruction] In any frontend framework, extract each conditional branch into a clearly named subcomponent when a render tree exceeds ~64 lines and has multiple branches. Same-file components are fine.
   - [Why] Named components let readers see the alternatives without reading every branch's markup.
@@ -63,7 +63,7 @@ AI!: The bullet below can be deleted, I guess. since I think the comments-gateke
 
 ## Naming
 
-### Name by purpose, clearly
+### Names and meaning
 
 - [Instruction] **CRITICAL: Name functions and variables for what the caller gets. Avoid implementation details. Use words a reader new to the change already knows.**
   - [Why] How a function works can change even when it returns the same result.
@@ -89,7 +89,7 @@ AI!: The bullet below feels too specific. Maybe we should make it more generic. 
 AI!: The bullet below can be deleted, I guess. since I think the comments-gatekeeper already instructs AI to refactor code when a code comment forbidden is there. Confirm that for me
 
 
-### Booleans, conditions & naming conventions
+### Booleans and collections
 
 - [Instruction] Prefix booleans with `is`/`has`/`should`/`can` etc.
   - [Why] An affirmative prefix tells readers the value is boolean and what `true` means.
@@ -102,9 +102,9 @@ AI!: The why below has a nuance too. Currently, most code review are done in pla
 - [Instruction] Use plural names for arrays and the suffix `Set` or `Map` for the corresponding collection type.
   - [Why] A GitHub diff may omit the declaration. The name tells reviewers the collection type without an editor.
 
-## Architecture & layering
+## Architecture
 
-### Layering & responsibilities
+### Layer responsibilities
 
 - [Instruction] **CRITICAL: Give each function one job at one level of abstraction. Classifying input, checking it and building the result are separate jobs.**
   - [Why] When one function does two jobs, changing one risks breaking the other.
@@ -132,7 +132,7 @@ AI!: The bullet below feels that it needs bro voice. Also, the invariants and PB
   - [Why] Separate paths can disagree on the same input. A property test can check the shared rule across many inputs.
   - [Example] If a discount can never make a price negative, test that for every generated price and discount.
 
-### Design & performance choices
+### Contracts and performance
 
 AI!: The one below should be CRITICAL.
 
@@ -165,7 +165,7 @@ AI!: The bullet below feels a repetition. I guess its point should be more about
 - [Instruction] Before caching or memoizing, show a profile or a clear Big-O argument for the improvement.
   - [Why] A cache adds invalidation and memory costs even when the work it saves is negligible.
 
-## Functions, purity & side effects
+## Domain rules and side effects
 
 AI!: I feel that the instruction below should be removed, in favor of static check. Can we do one? If so, do it and remove the bullet below.
 
@@ -209,7 +209,7 @@ AI!: The bullet below I guess is more about "functions receive as parameter only
   - [Why] Passing an entire order hides which fields affect the result and makes tests build unrelated data.
   - [Example] A tax calculation that uses only the amount and tax rate needs neither the order nor the customer record.
 
-## Error handling & resilience
+## Validation and errors
 
 AI!: The reference on brainstorm-how below should be more granular, the specific file we need, never reference a section of a file. In this case, since that part seems important here and on that skill, that is a signal a new skill must be created for it.
 
@@ -246,6 +246,8 @@ AI!: Not sure if we have one, but I will leave this here in case I forget about 
   - [Why] A judgment makes readers infer which rule broke before they can correct the input.
   - [Example] Bad: "professor marca disagrees with student marca". Good: "professor and student lines must share one marca; got X and Y".
 
+## Progress and recovery
+
 - [Instruction] For work that takes more than one minute, log progress at regular intervals. Include completed work and the total when known.
   - [Why] People need to tell whether a calculation or a slow transfer is still making progress.
 
@@ -262,7 +264,7 @@ AI!: I guess the bullet below could be bro-fied. And I feel that is true for bat
   - [Why] Treating rolled-back work as complete makes a retry skip work that never took effect.
   - [Example] Keep rows from readable sources. List unreadable sources separately from sources that returned no rows.
 
-## Data handling
+## Data and return values
 
 AI!: Yes, normalization should also happen at the border layer / trust boundaries. This is critical too. Again, internals should work with TRUSTED domain types and objects, which includes they were normalized.
 
