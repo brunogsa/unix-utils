@@ -62,8 +62,8 @@ git-hunk show <id>             # inspect a hunk before staging
 
 ## Message format
 
-- [Instruction] In the commit body, explain why the change matters and why each directive applies. Skip details the diff already records.
-  - [Why] Later readers can rarely infer the spec or business reason from code alone.
+- [Instruction] Keep the body brief. Explain why the change was needed and any transition or constraint the diff leaves unclear.
+  - [Why] A future maintainer can see what changed in the code and still miss why the old behavior had to change.
 
 - [Instruction] Write an imperative Conventional Commits subject (`type(scope): subject`) of at most 64 characters.
   - [Why] Tools can group commits and generate changelogs, and readers can scan a one-line log.
@@ -72,7 +72,7 @@ git-hunk show <id>             # inspect a hunk before staging
 ```bash
 git commit -q -m "fix(sync): skip schools without a CNPJ" -m "A school with no CNPJ failed the whole batch, so one bad record blocked every other school.
 
-A second paragraph goes inside the same quotes." -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+Existing records may lack a CNPJ until the backfill finishes." -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 ```
 
 ## How to commit
