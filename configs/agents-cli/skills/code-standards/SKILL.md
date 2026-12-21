@@ -8,7 +8,7 @@ instructions-budget: 63
 
 # Code Standards
 
-Open `references/more-examples.md` when you need a worked example to understand a rule.
+See [worked examples](references/more-examples.md) when a rule needs an example.
 
 AI!: We will need to revisit more-examples.md, since I might remove/update something here.
 
@@ -34,7 +34,7 @@ ast-grep scan -c "$HOME/unix-utils/configs/agents-cli/skills/code-standards/sgco
 
 - [Instruction] **CRITICAL: Use intermediate variables for statements that chain 2+ array operations (filter/map/flatMap/reduce/groupBy), nest callbacks or wrap unfamiliar APIs. Name each variable for its contents.**
   - [Why] A chained one-liner hides what each step holds and makes an eventual human review harder.
-  - [Example] Bad/good pair: `references/more-examples.md`, "Chained array operations and nested callbacks".
+  - [Example] Name the result of `orders.filter(isPaid)` before mapping paid orders to receipts.
 
 [Comment rules](../doc-standards/SKILL.md) cover which comments to keep and how to format them.
 

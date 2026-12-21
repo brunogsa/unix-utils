@@ -1,251 +1,150 @@
----
-# user-approved 2026-11-17: SKILL.md sits at its 4096 ceiling, so whole examples move here; opened only when a rule's intent is unclear
-words-budget: 2048
----
+# Code examples
 
-# More examples
+Use these examples with the [code standards](../SKILL.md).
 
-Each section pairs examples of a problem and its fix with the corresponding rule in `SKILL.md`.
+## Chained array operations and nested callbacks
 
-## Lower reviewer load: nesting & dense lines
+A chain hides the values available after each step.
 
-- [Example]
 ```ts
-// Bad - Promise.all + .map + async + try/catch + conditional, all stacked
-const perSchoolResults = await Promise.all(
-  cnpjs.map(async (cnpj) => {
-    const source = resolveDataSource(cnpj);
-    try {
-      const sa = await getSalesAgreements({ cnpj, source });
-      if (sa.failed) {
-        return { cnpj, agreements: [], failedBrands: sa.failed };
-      }
-      const skus = await getSKUs({ agreementIds: sa.ids });
-      return { cnpj, agreements: enrich(sa.data, skus), failedBrands: [] };
-    } catch (err) { ... }
-  })
-);
-
-// Good - extract per-school helper with single concern
-async function fetchSchoolData(cnpj: string) {
-  const source = resolveDataSource(cnpj);
-  return tryFetchAgreementsAndSkus({ cnpj, source });
-}
-
-const perSchoolResults = await Promise.all(cnpjs.map(fetchSchoolData));
-```
-
-- [Example]
-```javascript
-// Bad -- requires mental unpacking:
-const paths = Array.from({ length: count }, (_, i) => resolve(dir, `batch-${i + 1}.csv`));
-
-// Good -- each step is clear:
-const paths = [];
-for (let i = 1; i <= count; i++) {
-  paths.push(resolve(dir, FILE_NAMES.batch(i)));
-}
-```
-
-### Chained array operations and nested callbacks
-
-- [Example]
-```typescript
-// Bad - 3 chained operations
 const placed = skus.filter(s => !s.isChild).map(s => ({ ...s, segment: toSegment(s) })).filter(s => s.grade);
-
-// Good - one named variable per step
-const nonChildSkus = skus.filter(s => !s.isChild);
-const nonChildSkusWithSegment = nonChildSkus.map(s => ({ ...s, segment: toSegment(s) }));
-const nonChildSkusWithSegmentAndGrade = nonChildSkusWithSegment.filter(s => s.grade);
 ```
 
-## Extraction: helpers, components, wrappers
+Name the intermediate collections. The final filter still runs after each segment calculation.
 
-- [Example]
+```ts
+const parentSkus = skus.filter(sku => !sku.isChild);
+const segmentedSkus = parentSkus.map(sku => ({ ...sku, segment: toSegment(sku) }));
+const placedSkus = segmentedSkus.filter(sku => sku.grade);
+```
+
+A nested callback makes the reader follow two things at once, the batch and the individual lookup.
+
+```ts
+const results = await Promise.all(schools.map(async school => {
+  const agreements = await loadAgreements(school.id);
+  return loadProducts(agreements);
+}));
+```
+
+Give the lookup a name. Keep the parallel calls and the order of results.
+
+```ts
+async function fetchSchoolProducts(school: School) {
+  const agreements = await loadAgreements(school.id);
+  return loadProducts(agreements);
+}
+
+const productRequests = schools.map(fetchSchoolProducts);
+const results = await Promise.all(productRequests);
+```
+
+## Helpers and components
+
+In a render tree with several branches and more than about 64 lines, a warning can bury the rest of the page. This excerpt shows the branch before extraction.
+
 ```tsx
-// Bad - flat return; parent has no scannable outline:
-return (
-  <div>
-    <h1>{title}</h1>
-    {isOverCap && (
-      <div className="banner banner--warning">
-        <Icon name="warning" />
-        <span>Cap reached: {currentCount} / {maxCount}</span>
-        <Button onClick={onClear}>Clear</Button>
-      </div>
-    )}
-    {isLoading && <Spinner />}
-    {!isLoading && items.length === 0 && (
-      <div className="empty">
-        <Illustration name="empty-box" />
-        <p>{emptyMessage}</p>
-      </div>
-    )}
-    {!isLoading && items.length > 0 && <ul>{items.map(...)}</ul>}
+{isOverCap && (
+  <div data-testid="cap-warning" className="warning">
+    <Icon name="warning" />
+    <span>Cap reached: {count} / {limit}</span>
+    <Button onClick={onClear}>Clear</Button>
   </div>
-);
-
-// Good - parent reads as outline; each branch is one line:
-return (
-  <div>
-    <h1>{title}</h1>
-    {isOverCap && <OverCapBanner current={currentCount} max={maxCount} onClear={onClear} />}
-    {isLoading && <Spinner />}
-    {!isLoading && items.length === 0 && <EmptyState message={emptyMessage} />}
-    {!isLoading && items.length > 0 && <ItemList items={items} />}
-  </div>
-);
+)}
 ```
 
-## Name by purpose, clearly
+The parent keeps the condition. The component keeps the test ID and passes the same callback to the button.
 
-- [Example] We moved the body of `resolveSoldSupplementaryChildSkus` into its caller and deleted the helper. Other names changed to describe the result.
-  - `resolveStandaloneSeries` became `mapGroupSeriesSiglas`.
-  - `resolveMarca` became `getSharedMarca`.
-  - `resolveSerieRank` became `getSerieSortIndex` to name the position it returns.
+```tsx
+{isOverCap && <CapWarning count={count} limit={limit} onClear={onClear} />}
 
-- [Example]
-```javascript
-// Bad -- describes the mechanism (what it does internally):
-function collectAllColumns(rows) { /* ... */ }
-function getValues(rows) { /* ... */ }
-
-// Good -- describes the purpose/output (what the caller gets):
-function buildCsvColumnOrder(rows) { /* ... */ }
-function extractUniqueEmails(rows) { /* ... */ }
-```
-
-- [Example]
-```ts
-// Bad - `hasApplied` implies an event tracker, but is actually a URL-state derivative.
-const hasApplied = appliedCNPJs.length > 0;
-// A reader debugging "why are we in slow mode after clearing?" gets misled twice:
-// once by the name (implies sticky), once by the derivation (it isn't).
-
-// Good - rename to match the question it answers:
-const isSlowMode = appliedCNPJs.length > 0;
-// The identifier now reads as the mode gate it actually is.
-```
-
-- [Example]
-```ts
-// Bad - numbered phases force readers to recover spec context
-const phaseOneReady = hasApplied && hasSchoolsData && hasAgreements;
-const saSummaryQuery = trpc.errorCallbacks.summary.useQuery(...);  // sa = SalesAgreement? SAP? SAS?
-const sapSummaryQuery = ...;  // SAP collides with the ERP
-
-// Good - describe what each step does
-const schoolsDataReady = hasApplied && hasSchoolsData && hasAgreements;
-const salesAgreementSummaryQuery = trpc.errorCallbacks.summary.useQuery(...);
-const salesAgreementProductSummaryQuery = ...;
-```
-
-- [Example]
-```ts
-// Bad - the type needs a comment to say what "entry" means:
-/** One sold sourcing collection's contribution to a resolved child SKU. */
-type Entry = { resolvedSku: string; quantidadeVenda: number };
-
-// Good - the name itself says what it holds; the comment becomes unnecessary:
-type SourcingContribution = { resolvedSku: string; quantidadeVenda: number };
-```
-
-## Booleans, conditions & naming conventions
-
-- [Example]
-```ts
-// Bad -- negation of a negative:
-if (!item.isShrinked) { ... }
-
-// Good -- name the positive condition:
-const isExpandable = !item.isShrinked;
-if (isExpandable) { ... }
-```
-
-- [Example]
-```ts
-const isExpandableKit = item.type === KIT && !item.isShrinked && item.children.length < 1;
-if (isExpandableKit) { ... }
-
-// Negated quantifier - one clause, same decode cost:
-const hasNoPriceableItem = !items.some((item) => item.precoTotal > 0);
-if (hasNoPriceableItem) { ... }
-```
-
-## Layering & responsibilities
-
-- [Example] Within one layer, `collectSuplementarRepeats` gathered data, translated it with `UnpackPicSuplementarKitUseCase.resolve()` and applied business rules for `isBonificado` and `unitPrice`.
-  - [Example] "Collect" means gather only. Give translation and business rules their own named steps.
-
-- [Example]
-```javascript
-// BAD: Use case handles I/O
-function processDataUseCase(filepath) {
-  const data = readFileSync(filepath);  // I/O in use case!
-  const result = doBusinessLogic(data);
-  writeFileSync(outputPath, result);    // I/O in use case!
-}
-
-// GOOD: Controller handles I/O, use case is pure
-function processDataUseCase(data) {
-  return doBusinessLogic(data);
-}
-
-function processDataCommand(filepath, outputPath) {
-  const data = JSON.parse(readFileSync(filepath, 'utf8'));
-  const result = processDataUseCase(data);
-  writeFileSync(outputPath, JSON.stringify(result));
+function CapWarning({ count, limit, onClear }: CapWarningProps) {
+  return (
+    <div data-testid="cap-warning" className="warning">
+      <Icon name="warning" />
+      <span>Cap reached: {count} / {limit}</span>
+      <Button onClick={onClear}>Clear</Button>
+    </div>
+  );
 }
 ```
 
-- [Example]
+## Names and conditions
+
+- `getValues(rows)` says little about the result. Use `extractUniqueEmails(rows)` if it returns distinct email addresses.
+- `phaseOneReady` requires a plan to decode. Use `isSchoolDataReady` if the next step needs school data.
+- `hasApplied` suggests a past action. Use `isSlowMode` if the current selection determines the mode.
+- An enum member named `A` needs a key. A member named `SCHOOL_MAIN_ADDRESS` tells the reader which address to use.
+
+A compound condition can hide the decision.
+
 ```ts
-// Bad -- business rule hidden inside builder:
-function buildAvulso({ parentKit, child }) {
-    return {
-        sku: child.sku,
-        price: child.isBonused ? 0 : child.price,     // business rule buried here
-        discount: child.isBonused ? 0 : parentKit.discount,
-    };
-}
-
-// Good -- business rule visible at call site, builder is a dumb assembler:
-const price = child.isBonused ? 0 : child.price;
-const discount = child.isBonused ? 0 : parentKit.discount;
-buildAvulso({ parentKit, childSku: child.sku, price, discount });
-
-function buildAvulso({ parentKit, childSku, price, discount }) {
-    return { sku: childSku, price, discount, brandSlug: parentKit.brandSlug };
+if (item.type === KIT && !item.isShrunk && item.children.length === 0) {
+  showExpandButton();
 }
 ```
 
-## Functions, purity & side effects
+Name the decision once. Do the same for a negated collection check.
 
-- [Example]
 ```ts
-// Bad - name describes the operation; reads naturally only inside `setFailures`.
-function withSchoolAgreementFetchError(failures, schoolDocNumber, error): Failures { ... }
-setFailures((prev) => withSchoolAgreementFetchError(prev, schoolDocNumber, error));
-// Parsed left-to-right: "with-school-agreement-fetch-error-applied-to-prev" - incomplete without setFailures.
-
-// Good - name describes the output; reads as a noun on its own.
-function getPreviousFailuresWithNewSchoolAgreementFetchError(failures, schoolDocNumber, error): Failures { ... }
-setFailures((prev) => getPreviousFailuresWithNewSchoolAgreementFetchError(prev, schoolDocNumber, error));
-// Parsed left-to-right: "set failures to: [the previous failures with a new school-agreement fetch error]".
-```
-
-- [Example]
-```javascript
-// Bad -- signature hides what the function actually needs:
-async function fetchLogs({ config, workDir }) {
-  const query = buildQuery(config.logGroups);
-  const { start, end } = buildTimeWindow({ radiusMinutes: config.logRadius });
+const isExpandableKit = item.type === KIT && !item.isShrunk && item.children.length === 0;
+if (isExpandableKit) {
+  showExpandButton();
 }
 
-// Good -- signature documents exact dependencies:
-async function fetchLogs({ logGroups, logRadius, workDir }) {
-  const query = buildQuery(logGroups);
-  const { start, end } = buildTimeWindow({ radiusMinutes: logRadius });
+const hasNoPricedItems = !items.some(item => item.totalPrice > 0);
+if (hasNoPricedItems) {
+  showMissingPrices();
 }
 ```
+
+## Domain rules and side effects
+
+When a builder chooses a price, the caller cannot tell which rule it applied.
+
+```ts
+function buildLine(item: Item) {
+  return { sku: item.sku, price: item.isFree ? 0 : item.price };
+}
+```
+
+A pure function decides the price. The builder assembles the line. The handler reads and writes through a client that a test can replace.
+
+```ts
+function getUnitPrice({ isFree, price }: PriceInputs) {
+  return isFree ? 0 : price;
+}
+
+function buildLine({ sku, price }: LineInputs) {
+  return { sku, price };
+}
+
+async function saveLine({ client, itemId }: SaveLineInputs) {
+  const { sku, isFree, price } = await client.readItem(itemId);
+  const unitPrice = getUnitPrice({ isFree, price });
+  await client.saveLine(buildLine({ sku, price: unitPrice }));
+}
+```
+
+One property to test is that every free item has a zero price, regardless of its original price. Another is that every other item keeps its original price.
+
+## Inputs and results
+
+Passing `config` to a log query hides which settings it uses. Pass the two fields directly.
+
+```ts
+function buildLogQuery({ logGroups, radiusMinutes }: LogQueryInputs) {
+  const timeWindow = buildTimeWindow({ radiusMinutes });
+  return { logGroups, timeWindow };
+}
+```
+
+A return type of `string[] | undefined` makes the caller guess why the result is missing. Name both cases in the type.
+
+```ts
+type BrandLookup =
+  | { kind: "accountNotFound" }
+  | { kind: "found"; brands: readonly string[] };
+```
+
+A successful lookup with no brands returns `{ kind: "found", brands: [] }`. A missing account has its own result.
