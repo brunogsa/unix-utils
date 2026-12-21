@@ -246,9 +246,12 @@ AI!: Not sure if we have one, but I will leave this here in case I forget about 
   - [Why] A judgment makes readers infer which rule broke before they can correct the input.
   - [Example] Bad: "professor marca disagrees with student marca". Good: "professor and student lines must share one marca; got X and Y".
 
-- [Instruction] Make batch operations idempotent and resumable so a crashed batch can restart safely where it stopped.
-  - [Why] Restarting a long batch from the beginning repeats work and risks duplicates.
-  - [Example] Recovery after an interrupted file replacement restores the original bytes. An empty file at the original path still loses the user data.
+- [Instruction] For work that takes more than one minute, log progress at regular intervals. Include completed work and the total when known.
+  - [Why] People need to tell whether a calculation or a slow transfer is still making progress.
+
+- [Instruction] Make every batch and any job over one minute safe to resume. Save progress so a retry continues at the failed step or skips completed work without duplicating effects.
+  - [Why] One bad item should never force someone to repeat a whole run or risk charging a customer twice.
+  - [Example] Save each completed order ID and use that ID as the payment's idempotency key. A crash between payment and checkpoint must not cause a second charge.
 
 - [Instruction] Retry transient failures such as timeouts, rate limits and dropped connections at least once before escalating.
   - [Why] A transient failure often clears on its own, so escalating the first one reports a gap that does not exist.
