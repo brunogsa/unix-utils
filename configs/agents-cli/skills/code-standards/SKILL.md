@@ -284,8 +284,11 @@ AI!: I guess the tweak to the bullet below is something like "compare values AFT
 
 AI!: I feel the bullet below is 2 instructions.
 
-- [Instruction] Check null/undefined explicitly to distinguish missing values from intentional zeros or empty values. Treat a blank required string as missing.
-  - [Why] `if (count)` treats `0` and `undefined` alike, so it can discard a valid zero.
+- [Instruction] Check explicitly for `null` or `undefined` when zero or an empty value is valid.
+  - [Why] A truthiness check like `if (count)` discards a valid zero.
+
+- [Instruction] Treat an empty or whitespace-only required string as missing.
+  - [Why] A name made of spaces passes a length check but leaves the reader with a blank field.
 
 AI!: I was thinking about the bullet below, and the fact that I dont wanna keep adding code comments everywhere, so "documenting" their differences feels bad. The code should expect by itself. For that, I guess a better design in those cases is probably returning typed errors for some cases, and avoiding returning "empty array" together with "null/undefined", which always required clarification.
 
