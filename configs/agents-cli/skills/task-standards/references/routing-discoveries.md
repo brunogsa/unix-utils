@@ -1,5 +1,8 @@
 # Routing discoveries
 
+- [Instruction] Use the [TDD chain](../../test-driven-development/SKILL.md) for every `[Harness]` code change. Use Opus for all three roles where supported and the pinned roles on Codex.
+  - [Why] Independent verification confirms that the intended defect caused the test failure.
+
 - [Instruction] Close each `[Harness]` task in the session that identified it. Never defer it to a later batch.
   - [Why] Feature work keeps taking priority over deferred fixes, so each future session pays the same cost.
 

@@ -332,8 +332,7 @@ AI!: The bullet below should not live here.
 
 AI!: The instruction bellow should not live here, but probably where Harness is defined
 
-- [Instruction] Run every `[Harness]` code change through the [TDD chain](skills/test-driven-development/SKILL.md). Dispatch all three agents with `model=opus`.
-  - [Why] Opus considers unseen cases. The verifier's RED proof catches tests that pass even when the rule fails.
+
 
 AI!: The instruction bellow should not live here, but probably where Harness is defined
 
