@@ -156,13 +156,14 @@ AI!: I feel the bullet below born from "AI gaming things". But I think the point
 - [Instruction] Use worker threads to run CPU-intensive work in parallel. Reserve async for I/O.
   - [Why] CPU-bound tasks still block the event loop when marked async.
 
-- [Instruction] Start with the simplest correct version. Require profiling evidence or a clear Big-O argument before memoizing or caching.
-  - [Why] Without evidence, you can add complexity without speeding up the code that limits performance.
+- [Instruction] Get the behavior right first. Choose the simplest correct version. Optimize for speed or cost only when a requirement calls for it.
+  - [Why] Every shortcut adds code that someone must understand and maintain.
+  - [Example] Keep filtering and deduplication separate until measurements show that a single pass matters.
 
 AI!: The bullet below feels a repetition. I guess its point should be more about the "priority" when coding. Correctness comes first. Then, the simplest version of it, so it's easy to understand, maintain/evolve. Then general optimizations (performance, cost etc), and only if that is necessary.
 
-- [Instruction] If filtering, removing duplicates and building results are hard to follow, name each step separately. Accept the slowdown unless profiling shows you need a single pass.
-  - [Why] Readers can verify one named step at a time. A combined pass requires tracking every stage at once.
+- [Instruction] Before caching or memoizing, show a profile or a clear Big-O argument for the improvement.
+  - [Why] A cache adds invalidation and memory costs even when the work it saves is negligible.
 
 ## Functions, purity & side effects
 
