@@ -72,8 +72,8 @@ AI!: The instruction below should be part of proof-standards, out of here
 
 AI!: I think the why of the bullet below is more about allowing human to verify with you the assumption, and to be aware it's an assumption, not a fact. THAT allow him to course-correct sooner than later.
 
-- [Instruction] State your assumptions explicitly.
-  - [Why] If readers cannot see an assumption, they cannot correct it before it affects the result.
+- [Instruction] Label assumptions and distinguish them from verified facts.
+  - [Why] I can check your interpretation and correct it before more work depends on it.
 
 AI!: The instruction below feels like a lazy loadable thing, that could be out of AGENTS.md
 
