@@ -333,7 +333,7 @@ import sys
 
 
 def print_help():
-    print("""extract-field.py - Extract a field from JSON lines
+    usage = """extract-field.py - Extract a field from JSON lines
 
 Usage:
   extract-field.py <field> [file]
@@ -341,7 +341,8 @@ Usage:
 
 stdin: JSON lines, when no file argument is given
 stdout: the extracted field value, one per line
-exit: 0 on success, 1 on bad input""")
+exit: 0 on success, 1 on bad input"""
+    print(usage)
 
 
 def main(args):
