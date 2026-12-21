@@ -18,7 +18,7 @@ The `Triggering reason` and `Harness fate` columns are hand-derived: the classif
 ## How this was generated
 
 ```bash
-python3 configs/agents-cli/skills/code-standards/scripts/classify-conversion.py \
+python3 configs/agents-cli/skills/script-standards/scripts/classify-conversion.py \
   --tree ~/unix-utils --tree ~/oh-my-zsh
 ```
 

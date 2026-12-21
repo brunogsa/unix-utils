@@ -12,7 +12,7 @@ from pathlib import Path
 UNIX_UTILS_ROOT = Path(__file__).resolve().parents[6]
 SKILL_MD = (
     UNIX_UTILS_ROOT
-    / "configs/agents-cli/skills/code-standards/SKILL.md"
+    / "configs/agents-cli/skills/script-standards/SKILL.md"
 )
 
 
