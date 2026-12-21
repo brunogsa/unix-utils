@@ -36,9 +36,6 @@ AI!: The bullet below is a code comment practice, that I am not sure lives here,
 
 AI!: The bullet below can be deleted, I guess. since I think the comments-gatekeeper already instructs AI to refactor code when a code comment forbidden is there. Confirm that for me
 
-- [Instruction] Restructure a function if it needs a long or complex comment to explain it.
-  - [Example] Rename the function, narrow its parameters or return a new result without changing the previous one.
-  - [Why] Restructuring makes the function understandable even if readers skip the comment.
 
 ### Extraction: helpers, components, wrappers
 
