@@ -137,7 +137,7 @@ Use the listed defaults unless the developer already chose otherwise in the invo
 
   Stop if neither exists. Save the exact Git ref and the literal override in the state file for batch-end PR dispatch.
 
-Use one "ask me" call per the glossary for decisions without defaults.
+Use [interview-for-decisions](../interview-for-decisions/SKILL.md) to group decisions without defaults. The [client guide](../personal-environment/SKILL.md) maps the question tool for each client.
 
 - **Plan pick**, only when §1.1 found multiple candidates.
 - **Plan path**, only when §1.1 found no plan. Stop if the path is still missing (§1.1).
@@ -199,7 +199,7 @@ Track **only status** in the tasklist. Store attempt counts, gate outcomes and f
 
 ### 2.2. One reminder per batch-end step this run will perform (they survive compaction)
 
-After each batch's tasks, add a **separate** `[Reminder]` per enabled batch-end step, using AGENTS.md's category.
+After each batch's tasks, add a **separate** `[Reminder]` per enabled batch-end step, as [tasklist](../tasklist/SKILL.md) specifies.
 
 A shared `completed` flag would hide skipped or failed steps.
 

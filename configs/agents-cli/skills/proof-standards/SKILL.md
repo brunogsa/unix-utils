@@ -88,7 +88,7 @@ Only [proof-review](../proof-review/SKILL.md) assigns the Actual Evidence Score 
 
   - [Example] An image or video gets a GitHub upload link plus its CWD path.
 
-- [Instruction] Redact secrets, tokens, authorization and cookie headers and personal data before sharing complete commands, payloads and outputs in verification records or PRs.
+- [Instruction] Mask secrets, tokens, authorization and cookie headers and personal data before writing evidence to `proofs/` or sharing it in a PR.
   - [Why] A PR body and a shared folder outlive the session, so an unmasked secret leaks to every later reader.
 
   - [Example] Cleanup leaves proof intact. When a delivery report is due, re-check that its evidence links resolve. A dead link counts as `NOT PROVEN`.

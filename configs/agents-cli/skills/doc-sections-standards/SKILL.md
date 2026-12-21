@@ -8,7 +8,7 @@ instructions-budget: 20
 # Doc sections standards
 
 Return the rules for the requested section and the document as a whole.
-For vague words in any section, follow the global AGENTS.md rule "Replace every vague word with the fact behind it".
+The [global instructions](../../AGENTS.md) cover how to quantify vague judgments.
 
 ## Glossary
 

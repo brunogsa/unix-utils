@@ -20,7 +20,7 @@ Load `proof-standards` before resolving proof sources. Use `pr-proof-section` fo
 
 ## Process
 
-**Before step 1, add a `[Reminder]` to the tasklist for each of steps 1 through 4**, as AGENTS.md specifies.
+**Before step 1, add a `[Reminder]` to the tasklist for each of steps 1 through 4**, as [tasklist](../tasklist/SKILL.md) specifies.
 
 - Skip step 5 because it runs only under specific conditions. Its reminder would usually remain open.
 

@@ -190,7 +190,7 @@ Open `references/more-examples.md` when you need a worked example to understand 
 
 ## Error handling & resilience
 
-During design, use the [design checks](../brainstorm-how/SKILL.md) for the change, even when no interview is needed.
+[Design checks](../brainstorm-how/SKILL.md) cover scope, failure modes and recovery, including changes that need no interview.
 
 - [Instruction] Always validate data at trust boundaries, including user input, external APIs, queue payloads and runtime-derived enum values. Trust internal data.
   - [Why] Checking at entry catches invalid data before use. Rechecking trusted data repeats that work.
@@ -257,7 +257,7 @@ function assertSgeSiglaNivel(value: string): asserts value is SgeSiglaNivel {
 
 ## Scripts
 
-For shell commands, check the [active shell and argument boundaries](references/script-authoring.md#shell-arguments).
+[Shell arguments](references/script-authoring.md#shell-arguments) covers interpreter detection and passing paths with spaces.
 
 Open `references/script-authoring.md` before creating, converting, renaming or adding tests for a standalone script. It covers language defaults, `.sh` conversion criteria, naming and test layout.
 

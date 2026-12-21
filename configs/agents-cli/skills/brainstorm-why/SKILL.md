@@ -23,7 +23,7 @@ Leave solution choices to `brainstorm-how`. It needs an agreed problem definitio
 
 ## Process
 
-Add one `[Reminder]` per step to the tasklist as AGENTS.md specifies. Keep the order below even when all reminders are already present.
+Add one `[Reminder]` per step to the tasklist as [tasklist](../tasklist/SKILL.md) specifies. Keep the order below even when all reminders are already present.
 
 ### 1. Pre-flight: detect the optional module
 

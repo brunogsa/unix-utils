@@ -42,7 +42,7 @@ Resolve it before step 1:
 
 ## Process
 
-Add one `[Reminder]` tasklist entry per step below, as AGENTS.md specifies. Creating the entries does not authorize starting a step early.
+Add one `[Reminder]` tasklist entry per step below, as [tasklist](../tasklist/SKILL.md) specifies. Creating the entries does not authorize starting a step early.
 
 ### 1. Run the interview
 
