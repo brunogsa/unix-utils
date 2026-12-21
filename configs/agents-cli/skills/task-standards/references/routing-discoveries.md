@@ -1,5 +1,8 @@
 # Routing discoveries
 
+- [Instruction] Investigate and fix a missing, crashing or inaccurate tool in Bruno's global setup as a `[Harness]` task without asking, unless he explicitly deferred it.
+  - [Why] Standing authorization avoids waiting on the same repair in every session.
+
 When a missing or incorrect document, test or script costs time and blocks the task, repair it during the task. Apply the category rules below. During implementation, use [implement](../../implement/SKILL.md) for Drift.
 
 A discovery is a pre-existing issue, test gap, or wrong text noticed during other work. Classify it with the rules below, then record it with [tasklist](../../tasklist/SKILL.md).

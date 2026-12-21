@@ -164,8 +164,7 @@ AI!: I think the instruction below is either a Drift or Harness task, that we al
 
 AI!: I think the instruction below is either a Drift or Harness task, that we already tackle as they appear. We probably should remove it in favor of that
 
-- [Instruction] If a tool in my global setup is missing, crashes or reads incorrectly during a task, investigate and fix it without asking unless I explicitly deferred it.
-  - [Why] I've already authorized global tooling repairs, so asking delays delivery.
+
 
 
 AI!: I think the bullet below should be more about colocality of related things, not only code. Also, we should have a principle for progressive disclosure/information hierarchy
