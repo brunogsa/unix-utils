@@ -103,9 +103,15 @@ it('should filter by assignee', ...);
 
 AI!: The instructions below seems actually many. 1.) In example-based testing, prefer realistic fixtures; 2.) Prefer equality assertions over rounded assertions; 3.) In example-based testing, prefer fixtures that exercise more of the code.
 
-- [Instruction] **Exercise the guarded branch.** For precision, rounding, division or deduplication, use realistic fixtures with multiple non-round values. Avoid round numbers and single elements.
-  - [Why] A test with one round number may pass without ever running the code that contains the bug.
-  - [Example] A price of `1000` in one share never triggers the check for rounding differences. Dividing `1058.33` across 3 shares of `33.33%` does.
+- [Instruction] Choose examples that resemble the inputs callers send.
+  - [Why] Realistic combinations expose assumptions about the shape and range of the data.
+
+- [Instruction] **Exercise the guarded branch.** Pick values that force the code to handle the case you want to check.
+  - [Why] Splitting a whole amount evenly never tests who gets a leftover cent.
+  - [Example] Split 1058.33 equally three ways. If the first two recipients get the extra cents, expect 352.78, 352.78 and 352.77.
+
+- [Instruction] Compare the actual result directly with the expected value. Use a tolerance only when the contract allows one.
+  - [Why] Rounding before comparing can hide a precision error.
 
 AI!: I dont know. The bullet below seems like it could be removed, since it should be present on that coverage-taxonomy / checklist.
 
