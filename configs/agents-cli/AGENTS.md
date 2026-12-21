@@ -135,7 +135,7 @@ AI!: I think we could revamp the instruction below. Also, it embodies 2 instruct
 
 AI!: The instruction feels like a skill description to when it should be triggered, instead of here.
 
-- [Instruction] When you find a pre-existing issue, test gap or incorrect text, follow the Scout classification and routing rules. Use `task-standards` for classification.
+
 
 ### Robust, in-scope work
 

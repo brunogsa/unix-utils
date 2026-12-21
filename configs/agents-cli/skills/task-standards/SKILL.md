@@ -1,6 +1,6 @@
 ---
 name: task-standards
-description: "USE PROACTIVELY before creating, splitting, ordering, or classifying a task - in a tasklist, plan, task breakdown, or issue - and before routing a discovered issue, test gap, or wrong doc as Scout, Harness, or Side."
+description: "Use when creating, ordering or classifying tasks or discovering a pre-existing issue, test gap, incorrect text, broken global tool or repeated violation. Route Scouts, Harness repairs and Side work."
 user-invocable: false
 instructions-budget: 14
 ---
