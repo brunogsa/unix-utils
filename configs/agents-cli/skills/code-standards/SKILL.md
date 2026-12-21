@@ -234,8 +234,8 @@ function assertSgeSiglaNivel(value: string): asserts value is SgeSiglaNivel {
 
 AI!: The bullet below is somewhat what I said above, but less clear to understand. Let's fix that.
 
-- [Instruction] **CRITICAL: Pass errors on or log them explicitly. Fail immediately when an internal invariant breaks. Never hide the failure with a type conversion, suppression or default.**
-  - [Why] Continuing after a hidden error can corrupt downstream data and obscure the cause.
+- [Instruction] **CRITICAL: Stop the affected operation as soon as an internal rule breaks. Propagate or log the error. Never hide it with a cast, suppression or default.**
+  - [Why] A fallback can turn a detectable error into a wrong result that looks valid.
 
 - [Instruction] Include the affected entity's identifying key (SKU, order id, user id) in the error message itself, not only in surrounding logs.
   - [Why] Engineers read the message first. A generic error forces them to search the logs for the affected entity.
