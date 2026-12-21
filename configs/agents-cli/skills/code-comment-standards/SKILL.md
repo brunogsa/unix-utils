@@ -42,6 +42,8 @@ const q = useQuery({}, { enabled: view === 'landing' });
 - [Instruction] Recheck stale or incorrect comments against the keep-list. Delete those that fail and reword only those that pass.
   - [Why] Rewording a redundant comment leaves the same maintenance problem.
 
+AI!: The point below is "make the code understandable over commenting it"
+
 - [Instruction] If our code surprises readers, make the intent clear in the code. Use clearer names, extract a helper, add a type or reorganize the code.
   - [Why] A comment can go stale and leaves readers guessing when they encounter the same code elsewhere.
 
@@ -92,8 +94,12 @@ const q = useQuery({}, { enabled: view === 'landing' });
 - [Instruction] At the end of a batch, check the formatting of only the source comments that changed and qualify for the keep-list.
   - [Why] Reviewers waste time formatting comments they will delete.
 
+AI!: The bullet below should be removed in favor of describing that directly at the comment-format-fixer subagent
+
 - [Instruction] Give `comment-format-fixer` only source files this session created or edited.
   - [Why] `--changed-only` limits lines, but an untouched file can still make old violations look like this session's work.
 
 - [Instruction] Use ASCII separators such as `=`, `-` and `|` in code comments. Avoid Unicode box-drawing characters.
   - [Why] Box-drawing characters can render incorrectly in terminals and make text searches harder.
+
+AI!: I feel that many bullets here should be removed or at least tweaked, given comments-gatekeeper
