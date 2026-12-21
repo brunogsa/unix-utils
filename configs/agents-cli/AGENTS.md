@@ -281,7 +281,7 @@ AI!: The below should be in the skill description, not here.
 
 AI!: The below should be in the skill description, not here.
 
-- [Instruction] Use the `scratchpad` skill for scratchpad notes. Follow its rules when recording findings, resuming after compaction or handing off context.
+
 
 ### Slow commands
 

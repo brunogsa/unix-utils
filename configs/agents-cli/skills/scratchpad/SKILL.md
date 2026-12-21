@@ -1,6 +1,6 @@
 ---
 name: scratchpad
-description: "Resolve a session scratchpad and preserve working notes or handoff briefs for another turn or agent. Returns the scratchpad or written artifact path."
+description: "Use for temporary files, working notes, review artifacts, resuming after compaction or handing off context. Resolve the session scratchpad and write notes or handoff briefs when requested."
 user-invocable: false
 ---
 
