@@ -1,6 +1,8 @@
 # Resolve a parsed mark
 
-Return a decision with its reason, decision maker, full answer and supporting evidence. Resolution is read-only. Return unresolved when there is no ruling, the requested change or its verification failed, or the evidence needed for a decision is unavailable. The caller retains the mark for retry.
+Return the decision, reason, decision maker, full answer and supporting evidence. Resolution is read-only.
+
+Return unresolved if a ruling or required evidence is missing, or if the requested change or verification failed. The caller keeps the mark for retry.
 
 ### What each mark leads to
 
@@ -18,7 +20,7 @@ Return a decision with its reason, decision maker, full answer and supporting ev
 | `AI?: <question>`, answer shows with evidence the finding is wrong | `INVALID (<answer summary>)`, evidence below | AI judge |
 | `AI?: <question>` on a valid finding, the question rests on a wrong premise | `SKIPPED (<answer summary>)`, evidence below, never INVALID | AI judge |
 
-- Return the judge's full answer alongside every `AI?` outcome; the caller writes it into the verdict.
+- Return the judge's full answer alongside every `AI?` outcome. The caller writes it into the verdict.
   - [Why] The outcome summary omits the answer readers need as a reply and as teaching context.
 
 - When the judge's evidence shows a finding marked `AI: <note>` for a later fix is wrong, write `INVALID (<why>)` with that evidence, never a deferral.
@@ -26,12 +28,16 @@ Return a decision with its reason, decision maker, full answer and supporting ev
 - That record names `ai_judge` as `decided_by` and keeps the developer's note in `developer_note`.
   - [Why] A deferral records a valid finding to fix later, and a wrong finding has nothing to defer.
 
-- A deferral's `SKIPPED (deferred: <where>)` stays apart from every other SKIPPED, and the thread reply `address-pr-comments` posts carries the judge's evidence.
+- Keep `SKIPPED (deferred: <where>)` separate from other SKIPPED outcomes. Include the judge's evidence in the thread reply that `address-pr-comments` posts.
 
 The developer attribution above assumes a human wrote the mark. Preserve AI provenance for a generated triage mark, including its decision maker. Omit human feedback fields for generated text.
 
 ## Pending GitHub review
 
-For a pending draft, return the intended disposition using the verified original and human-edited body. A note preserves the finding. Answer a question from pinned evidence. An instruction may revise a finding. Only an explicit human request to remove it authorizes deletion.
+For a pending draft, use the verified original and human-edited body to determine the intended disposition. A note preserves the finding. Answer questions using pinned evidence.
 
-Return a held disposition on conflicting requests, failed verification, or unsupported answers. The caller captures the decision before editing GitHub and completes an edited receipt after verified readback or records a held receipt with the reason no edit was made. The human submits the review.
+An instruction may revise a finding. Only an explicit human request to remove it authorizes deletion.
+
+Return a held disposition on conflicting requests, failed verification or unsupported answers. The caller captures the decision before editing GitHub.
+
+The caller completes an edited receipt after verifying the edit by reading it back, or records a held receipt with the reason for withholding the edit. The human submits the review.

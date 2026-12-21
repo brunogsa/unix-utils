@@ -1,15 +1,15 @@
 # Import under Codex
 
-Read when running under Codex. The session tasklist is the scratchpad `tasklist.md` that `~/unix-utils/configs/agents-cli/scripts/run-tasklist.py` manages, following [tasklist](../../tasklist/SKILL.md). The backlog file is a different file, and `run-tasklist.py` never touches it.
+Under Codex, `~/unix-utils/configs/agents-cli/scripts/run-tasklist.py` manages the scratchpad `tasklist.md` as the session tasklist. Follow [tasklist](../../tasklist/SKILL.md). The script never touches the separate backlog file.
 
 - **Create a task**: `run-tasklist.py add --category <category> --title <title> --completion <description>`. It prints `added #<id>`.
 
   - The session tasklist has no description field, so the description goes into the completion condition.
 
-  - `run-tasklist.py` assigns its own ids and writes the `[#<id>][<category>]` subject itself, so steps 4-5's local-id subject and fold-in do not apply. Track the printed id per entry.
+  - `run-tasklist.py` assigns IDs and writes the `[#<id>][<category>]` subject. Skip the local-ID subject and fold-in in steps 4 and 5. Track each entry's printed ID.
 
 - **Update a task**: `run-tasklist.py start <id>` for an `in_progress` entry, and `run-tasklist.py block <id> --by <blocker-id>` for a resolved dependency.
 
 - **List tasks**: `run-tasklist.py list`. Each line reads `#<id> [<status>] [<category>] <title>`, so the bare title is the text after the category.
 
-- **Failure**: every command exits non-zero on failure (exit 2 for an unknown id). Treat a failed `add` as step 6's failed create, and a failed `start` as its failed update.
+- **Failure** returns a nonzero exit code. An unknown ID returns 2. In step 6, treat a failed `add` as a failed create and a failed `start` as a failed update.

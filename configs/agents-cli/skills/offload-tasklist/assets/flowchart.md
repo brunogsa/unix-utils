@@ -52,7 +52,7 @@ flowchart TD
 
 ## Pseudo-code
 
-Function names represent orchestrator actions and serve as non-runnable examples.
+The pseudo-code illustrates what the orchestrator does. It does not run.
 
 ```python
 # 1 · /offload-tasklist [--file <path>] [id...]

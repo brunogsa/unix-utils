@@ -5,7 +5,7 @@ description: Audit Claude Code and Codex CLI cost and usage from local transcrip
 
 # Usage Audit
 
-Track autonomous time per human touch, daily spend, and user messages and interruptions. See `usage-history/README.md` for definitions.
+Track autonomous time per human touch, daily spend, user messages and interruptions. See `usage-history/README.md` for definitions.
 
 ## Single-session cost report
 
@@ -13,13 +13,13 @@ Run `scripts/claude-usage-report.py --session <sid> --json` for one Claude sessi
 
 ## Usage audit run order
 
-- Run Steps 0-7 in order, even when a step seems empty. Ignore arguments and tell the user. Step 1 derives the reproducible range from committed state.
+- Run Steps 0-7 in order, even when a step seems empty. Tell the user you ignored any arguments. Step 1 determines the date range from committed snapshots.
 
 ### Step 0 - Seed the tasklist before running anything
 
-- **Seed steps 1 through 7 as separate `[Reminder]` entries before the first script runs.**
+- **Add a separate `[Reminder]` entry for each of Steps 1 through 7 before running the first script.**
 
-  - A backfill and interview can span a compaction, so keep each step visible.
+  - The reminders keep each step visible if context compacts during the backfill or interview.
 
 ### Step 1 - Find the last committed snapshot day
 
@@ -29,17 +29,17 @@ cd ~/unix-utils
 git ls-tree -r --name-only HEAD -- configs/agents-cli/skills/usage-audit/usage-history/snapshots/ | tail -1
 ```
 
-- **Take that filename's date as `SINCE` and yesterday as `UNTIL`**, and use that one range for every later step.
+- **Set `SINCE` to the date in that filename and `UNTIL` to yesterday.** Use this range for every later step.
 
-  - The committed tail is the last day the user reviewed and accepted, so the range is exactly what accumulated unseen.
+  - The last committed snapshot marks the last day the user reviewed and accepted.
 
-- **Read the committed tail, never the newest file on disk.**
+- **Use only committed snapshots to find the last day.**
 
-  - An aborted earlier run leaves an untracked snapshot behind, silently shrinking the range to nothing.
+  - An aborted run can leave an untracked snapshot that makes the range look empty.
 
-- **When `SINCE` is already yesterday, say so and continue at Step 3** rather than ending the run.
+- **When `SINCE` is already yesterday, say so and continue at Step 3.**
 
-  - No new closed day means no new snapshot evidence, but the ledger can still show a config commit that no experiment covers.
+  - Even without a new closed day, the ledger may show a config commit that no experiment covers.
 
 ### Step 2 - Backfill the missing days
 
@@ -47,15 +47,15 @@ git ls-tree -r --name-only HEAD -- configs/agents-cli/skills/usage-audit/usage-h
 $S/claude-usage-report.py --backfill --since <SINCE> > <scratchpad>/usage-report.txt 2>&1; rc=$?; echo "exit: $rc" >> <scratchpad>/usage-report.txt; tail -40 <scratchpad>/usage-report.txt; exit "$rc"
 ```
 
-- **Never re-implement the aggregation**; `--rebuild` is the only other flag this flow uses.
+- **Never reimplement the aggregation.** This workflow uses only one additional flag, `--rebuild`.
 
-- **Never snapshot the current day**, and never work around the script's refusal to.
+- **Never snapshot the current day or bypass the script's refusal to do so.**
 
-  - A day is only immutable once it ends - a mid-day sample counts only sessions that already ran, reading low and poisoning any comparison against a closed day.
+  - A partial day excludes later sessions and understates usage in comparisons with closed days.
 
 - **Re-run with `--backfill --rebuild` after any change to pricing or aggregation**, then say in the audit which days were rebuilt.
 
-  - Plain `--backfill` skips days with an existing file, so a fix silently reaches only the uncaptured tail, splitting the series into two incomparable halves.
+  - Plain `--backfill` skips existing files. Without a rebuild, the old and new snapshots use different calculations.
 
 ### Step 3 - Read what changed, from the config-change ledger
 
@@ -63,61 +63,61 @@ $S/claude-usage-report.py --backfill --since <SINCE> > <scratchpad>/usage-report
 $S/config-change-ledger.py --since <SINCE> --until <UNTIL>
 ```
 
-- **Read git history through `config-change-ledger.py`**, never an ad-hoc `git log` typed into chat.
+- **Use `config-change-ledger.py` to read Git history.** Never type an ad hoc `git log` into chat.
 
-  - The script gets day grouping and surface classification for free, and runs git as a subprocess.
+  - The script runs Git as a subprocess, groups commits by day and classifies the areas they affect.
 
-- **Draft one candidate intent per commit or commit cluster**: the tweak, the surface it touched, and the KPI it could plausibly move.
+- **Draft one candidate intent per commit or group of related commits.** Describe what changed, where and which KPI it could affect.
 
-  - A snapshot says what usage did; only commits say what caused it, and an edit landing on day D shows in the KPIs from D+1 onward.
+  - Snapshots show usage changes. Commits identify possible causes. A change committed on day D affects KPIs starting on D+1.
 
 - Record each experiment's affected CLI from the ledger and the user's confirmed intent. Untagged historical experiments apply to Claude Code.
 
-- **Record by hand the day and value of any lever `settings.json` does not commit** - `model`, `advisorModel`, `effortLevel`.
+- **Manually record the date and value of changes to `model`, `advisorModel` and `effortLevel` in `settings.json`.**
 
-  - The repo deliberately leaves those three uncommitted, so the ledger cannot see them and an experiment on one has no evidence.
+  - The repo deliberately leaves those settings uncommitted, so the ledger has no evidence of those experiments.
 
 ### Step 4 - Interview the user to confirm each inferred intent
 
-- **Ask every inferred intent in ONE batched round**, one question per candidate, each carrying your reading and how confident you are.
+- **Ask about all inferred intents in one batch.** Include one question per candidate with your interpretation and confidence.
 
-  - Drip-feeding one question per turn costs N waits and N context switches for answers that do not depend on each other.
+  - Asking separately makes the user return to the audit for each independent answer.
 
-- **Take the user's answer as the intent of record**, over your own reading of the diff.
+- **Use the user's answer as the intent of record**, even if your reading of the diff differs.
 
-  - Only the user knows what they were trying to do; a diff shows the change, never the goal.
+  - The diff shows what changed. Only the user can confirm why.
 
 - **Write each confirmed intent into `./usage-history/experiments.md`** under `## Enacted`, with its commit day and the signal to watch.
 
-  - An intent confirmed in chat but never written down dies with the session, and the next audit misses it.
+  - The next audit cannot recover an intent recorded only in chat.
 
-- **File a tweak the user calls incidental as a confounder note, never as an experiment.**
+- **If the user calls a change incidental, record it only as a confounder note.**
 
-  - An unrecorded change still moves the KPIs, so naming it a confounder keeps the next delta honest without opening a pointless window.
+  - An incidental change can affect the KPIs. A note helps explain later differences without starting a new experiment.
 
 ### Step 5 - Settle the running experiments and recommend what to close
 
-Live entries sit in `experiments.md`, split into `## Enacted` (change is in git, window open) and `## Proposed` (nothing enacted yet).
+`experiments.md` lists committed changes under observation in `## Enacted` and uncommitted proposals in `## Proposed`.
 
-- **Present every `## Enacted` entry** with before→after numbers, both source day filenames, and a recommendation: `kept`, `reverted`, or keep watching.
+- **Present every `## Enacted` entry** with the figures before and after the change and both snapshot filenames. Recommend `kept`, `reverted`, or continued observation.
 
-  - "Worked" without numbers can't be audited later - the figures plus source days make the verdict checkable from the snapshots alone.
+  - Readers can check the verdict against those snapshots. "Worked" alone gives them nothing to verify.
 
 - **Wait for the user's yes before archiving anything.**
 
-  - Closing an entry discards its open window, and only the user knows whether they are still watching that lever.
+  - Closing an entry ends observation. Only the user knows whether they still want to track that change.
 
 - **Move each entry the user closes to `./usage-history/experiments-archive.md`** in the same edit that settles it.
 
-  - The live file reads in full every audit, so a settled entry taxes each run repeating a decision already made.
+  - Each audit reads the entire live file. Archiving keeps settled decisions out of later audits.
 
-- **Verify with the ledger that every `## Enacted` entry really has a commit**, and demote it to `## Proposed` if it does not.
+- **Check every `## Enacted` entry against the ledger.** Move entries without a commit to `## Proposed`.
 
-  - Three entries sat `running` for a week describing tweaks nobody had made, so their flat signals measured the status quo.
+  - Three entries marked `running` for a week measured unchanged behavior because nobody had made the changes.
 
-- **Catalogue any Step 3 config commit no entry covers** - as a new `## Enacted` entry, or a note on why it can't move a KPI.
+- **Record each Step 3 config commit that has no entry.** Add it to `## Enacted` or explain why it cannot affect a KPI.
 
-  - An unrecorded change confounds every later delta - the model-pin deny hook shipped 2026-07-24, yet stayed logged as an open question.
+  - Unrecorded changes complicate later comparisons. The model-pin deny hook shipped on 2026-07-24 but remained listed as an open question.
 
 ### Step 6 - Build and open the viewer
 
@@ -128,114 +128,120 @@ $S/build-usage-viewer.py --open
 
 - **Refresh the delivered-work ledger before building**, and repeat any warning it prints.
 
-  - Unlike config-commit markers, this half can't be re-derived later - it needs the work repos still cloned and network access for the PR side.
+  - Git history can recreate config markers. Rebuilding the delivered-work ledger also requires local clones of the work repos and network access for PRs.
 
-- **Rebuild the viewer, open it, and walk the user through it under "Reading the numbers"**, rather than pasting long tables into chat.
+- **Rebuild and open the viewer.** Explain it using "Reading the numbers". Keep long tables out of chat.
 
-  - A human reads a time series as a shape, not as rows; the chart also marks each day's config commits under the day they landed.
+  - The chart shows trends alongside config commits on the day each landed.
 
-- **Never commit `usage-history/viewer.html`**; it is gitignored.
+- **Never commit the gitignored `usage-history/viewer.html`.**
 
-  - It is 330 KB inlined from `snapshots/` and fully reproducible, so committing it would churn the diff on every audit.
+  - The viewer embeds 330 KB of reproducible data from `snapshots/`. Committing it would add generated changes to every audit diff.
 
 ### Step 7 - Ask for new experiments, then offer to commit
 
-- **Ask the user outright for new experiments to note**, before offering any of your own.
+- **Ask the user for new experiments to record before suggesting your own.**
 
-  - The user runs tweaks the ledger can't see and the interview didn't reach - this question is their only entry point.
+  - The user may have tried changes that both the ledger and the interview missed.
 
-- **Raise 1-3 new hypotheses of your own** and append them under `## Proposed`, each with the tweak, its rationale, and the signal to watch.
+- **Append 1-3 hypotheses of your own under `## Proposed`.** Include each change, its rationale and the signal to watch.
 
-  - The loop compounds only if every audit feeds the next; an audit that just reports numbers is a dead end.
+  - These proposals give the next audit specific changes to investigate.
 
-- **Back each new hypothesis with web search** against current official sources (Anthropic docs/engineering blog, recent papers) - not training-data recall.
+- **Use web search to support each new hypothesis with current official sources.** Check Anthropic documentation, its engineering blog and recent papers.
 
-  - Pricing, model behavior, and best practices drift fast; a hypothesis built on stale recall wastes an observation window on a dead lever.
+  - Pricing, model behavior and recommended practices change. Outdated information can waste an observation window.
 
-- **Keep a hypothesis under `## Proposed` until its change is committed** - never file an idea as enacted.
+- **Keep a hypothesis under `## Proposed` until its change is committed.**
 
-  - Filing an unmade change as enacted opens a window over a null period, so the flat reading looks like a settled negative result.
+  - Starting observation too early can make unchanged usage look like evidence that the change failed.
 
-- **Advance one `Open questions backlog` item** - settle it with cited evidence, or promote it into an entry with a watch signal.
+- **Address one `Open questions backlog` item.** Resolve it with cited evidence or turn it into an experiment with a watch signal.
 
-  - The backlog holds the user's standing questions; without a per-audit pull, fresh hypotheses crowd them out indefinitely.
+  - Otherwise new hypotheses can delay the user's standing questions indefinitely.
 
 - Commit the verified snapshot and experiment changes under the global commit rule.
 
-  - Uncommitted history dies with the working tree, but this repertoire is the user's record, so the commit is theirs.
+  - Committing preserves the user's audit history beyond this working tree.
 
 ## Reading the numbers
 
-Steps 2, 5, and 6 quote figures; these rules bind every one.
+Apply these rules to every figure you quote in Steps 2, 5 and 6.
 
-- **Read a run of consecutive days** from `./usage-history/snapshots/`, not two isolated files.
+- **Read consecutive days** from `./usage-history/snapshots/`. Avoid comparing two isolated files.
 
-  - Daily spend swings hard on workload alone - $49.20 vs $291.57 within the same week - so a two-point delta measures which days you picked, not the trend.
+  - Workload alone can change daily spend. One week included days costing $49.20 and $291.57. Two isolated days can misrepresent the trend.
 
 - **Name both days explicitly** in every comparison you state.
 
-  - The snapshots are per-day and non-overlapping, so an unnamed "before → after" is unreproducible.
+  - Each snapshot covers a separate day. Without dates, readers cannot reproduce a "before → after" comparison.
 
 - **Skip any day whose `coverage` is not `"complete"`** when computing a delta.
 
-  - A day past the retention floor reads near-zero since its transcripts were deleted, manufacturing a drop that never happened.
+  - Deleted transcripts can make a day's usage look close to zero even if spending never fell.
 
-- **Compare per-day fields directly and never divide** by anything.
+- **Compare per-day fields directly. Never divide them.**
 
   - Each snapshot is exactly one day, so `cost_per_day` equals the day's total and `user_messages` is already daily.
 
 - **Read each day's `reconciliation` block before quoting any figure from it**, and refuse to cite a day whose `status` is `drift` or `unavailable`.
 
-  - It cross-checks the day's four token buckets against ccusage, an independent reader of the same transcripts, and `drift` means the counting disagrees.
+  - The check compares four daily token counts with ccusage, which reads the same transcripts independently. A `drift` status means the counts disagree.
 
-- Read Codex usage from the `codex` block and its own coverage and validation gates.
+- Read Codex usage from the `codex` block. Apply its coverage and validation checks.
 
   - Spend, human touches, and skill cost each require complete coverage from their own source.
 
-- **Ignore `ccusage_cost_untrusted`** - never quote it, never reconcile dollars against it.
+- **Ignore `ccusage_cost_untrusted`.** Never quote it or use it to reconcile costs.
 
   - ccusage's bundled LiteLLM snapshot missed 4 of 5 models in use on 2026-07-27, so `--offline` priced a ~$130 day at $0.92.
 
-- **Lead with the main-vs-subagent split** - do not assume subagents dominate.
+- **Start with the split between main-session and subagent spend.** Never assume subagents dominate.
 
-  - The 2026-07 audit reversed that hypothesis: main loop was 83% of spend. `/usage`'s "subagent-heavy" label counts sessions that USE subagents, not subagent cost.
+  - In the 2026-07 audit the main loop accounted for 83% of spend. The "subagent-heavy" label in `/usage` counts sessions using subagents, regardless of subagent cost.
 
-- **Check the four known levers, in impact order**: main-model tier (`settings.json → model`), marathon sessions (top-session list, compaction count), thinking share, unpinned subagent spawns (types priced at opus/fable).
+- **Check the four known cost drivers in order of impact.**
 
-  - These four explained ~95% of the 2026-07 overage; new causes are possible, but start where the money was.
+  1. Check the main model tier in `settings.json → model`.
+  2. Look for long sessions in the top-session list and check compaction counts.
+  3. Check the thinking share.
+  4. Check for subagents launched without a fixed model and priced at opus/fable rates.
+
+  - These four explained ~95% of the 2026-07 overage. Other causes may emerge.
 
   - Judge Codex usage by recorded model and effort, reasoning-token share, and reported agent roles. The Claude skill and model settings have no bearing on Codex usage.
 
-- **Treat dollars as LIST-price estimates**; shares and rankings are the reliable signal.
+- **Treat dollar figures as list-price estimates.** Rely on shares and rankings.
 
-  - Subscription coverage and corporate rates change absolute dollars, not proportions.
+  - Subscription coverage and corporate rates change absolute costs while preserving proportions.
 
 For a review-skill measures request, read `references/review-measures.md`.
 For a code-writing report, read `references/code-writing-measures.md`.
+
 ## Context: the history and the repertoire
 
-Everything durable lives in `./usage-history/`: the per-day series in `snapshots/`, live experiments in `experiments.md`, settled ones in `experiments-archive.md`, the shipped-work denominator in `delivered-work.json`.
+`./usage-history/` stores daily snapshots in `snapshots/`, live experiments in `experiments.md`, settled experiments in `experiments-archive.md` and the shipped-work denominator in `delivered-work.json`.
 
-Per-skill-invocation dollar caps live in each skill's or agent's frontmatter as `cap-usd`, and `~/unix-utils/configs/agents-cli/scripts/skill_caps.py` is the one reader that returns them.
+Each skill or agent declares its per-invocation dollar cap as `cap-usd` in its frontmatter. Read caps only through `~/unix-utils/configs/agents-cli/scripts/skill_caps.py`.
 
-- **Compare `by_skill`/`by_skill_marginal` cost-per-load against the `cap-usd` that `skill_caps.py` returns during Step 5** - a skill over its cap is grounds for a new `## Proposed` entry, like any other cost signal.
+- **In Step 5, compare the cost per load in `by_skill`/`by_skill_marginal` with the `cap-usd` that `skill_caps.py` returns.** An overage can justify a new `## Proposed` entry.
 
-  - A skill with no `cap-usd` has no cap, so compare nothing for it.
+  - Skip the comparison for skills without `cap-usd`.
 
-  - A skill whose `errors` list is not empty has an invalid cap: print each error, compare nothing for that skill, and go on with the others.
+  - A nonempty `errors` list means the cap is invalid. Print each error, skip that skill's comparison and continue with the others.
 
-  - `audit-session` reads caps through the same reader - change a cap in the skill's frontmatter, never duplicate a number into this skill.
+  - `audit-session` uses the same reader. Change a cap in the skill's frontmatter and never copy its value here.
 
 The baseline is the series of closed days.
 
 - **Read `./usage-history/README.md` before comparing snapshots.**
 
-  - It carries the caveats deciding whether a delta is real: list prices, local-day bucketing, wall-clock hours, thinking share, and the retention floor.
+  - It explains how list prices, local calendar days, wall-clock hours, thinking share and transcript retention affect comparisons.
 
-- **Treat every dollar/token figure logged before 2026-07-27 as VOID** - not directional, not re-citable, not usable as one end of a new delta.
+- **Treat every dollar and token figure logged before 2026-07-27 as VOID.** Never cite these figures, infer trends from them or use them in comparisons.
 
-  - The aggregator billed each response once per content block, inflating 2026-07-20's true $130.16 to $441.44 - the multiplier rose with thinking/tool-call density, manufacturing deltas, not cancelling them.
+  - The aggregator billed each response once per content block. This inflated $130.16 to $441.44 on 2026-07-20. More thinking blocks and tool calls increased the error, distorting comparisons.
 
-  - Non-cost counters from that era stay citable: `compactions`, `user_messages`, `interruptions`, `session_hours`, `thinking_blocks`.
+  - You can still cite `compactions`, `user_messages`, `interruptions`, `session_hours` and `thinking_blocks` from that period.
 
-[`assets/flowchart.md`](assets/flowchart.md) diagrams this skill's flow for the human. Don't load it - non-authoritative, the steps above win; regenerate it whenever the flow changes.
+[`assets/flowchart.md`](assets/flowchart.md) illustrates the workflow for human readers. Don't load it. The steps above take precedence. Regenerate the diagram whenever the workflow changes.

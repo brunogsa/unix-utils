@@ -2,7 +2,7 @@
 
 Citations behind the four CLAUDE.md budgets: 260 non-blank lines, 40,000 characters, zero `@path` imports, and 32 words per line.
 
-The instruction-count and CRITICAL-ratio budgets are separate - see [`research-instruction-load-budgets.md`](research-instruction-load-budgets.md).
+See [`research-instruction-load-budgets.md`](research-instruction-load-budgets.md) for the separate instruction-count and CRITICAL-ratio budgets.
 
 [`research.md`](research.md) indexes all three files and carries the summary table.
 
@@ -12,21 +12,22 @@ The instruction-count and CRITICAL-ratio budgets are separate - see [`research-i
 
 ### Marker-convention re-derivation (200 → 260)
 
-The 200 below was anchored on "a line roughly equals an instruction" - true for the pre-marker imperative style.
+The original 200-line cap assumed that "a line roughly equals an instruction". That held for imperative rules before markers.
 
-The marker convention broke that 1:1 mapping: every `[Instruction]` now carries a `[Why]` line beneath it, plus optional `[Example]` lines.
+Each `[Instruction]` now has a `[Why]` line and may have `[Example]` lines.
 
-So ~100 instructions cost ~200 non-blank lines as instruction+why pairs alone, before any header or the Counting-conventions meta section.
+At 100 instructions, the pairs alone use 200 non-blank lines, before headings or the Counting-conventions section.
 
-That makes the 100-instruction budget and a 200-line budget mathematically incompatible - you cannot use the full instruction budget without breaching 200 lines.
+A 200-line limit would prevent the file from using all 100 instructions.
 
-The fix keeps instruction *count* (≤100) as the real adherence gate and re-derives the line cap to **260** = ~200 (pairs at full instruction budget) + ~60 (current header/meta/example overhead).
+The 100-instruction limit controls instruction load. The **260** lines allow 200 for the pairs and about 60 for headings, counting conventions and examples.
 
-The line budget now guards only marker-overhead bloat, not instruction load - the count budget already does the latter.
+The line limit bounds the extra text these markers require.
 
 ### Jaroslawicz et al. 2025 - instruction adherence peaks at 150-200
 
 *How Many Instructions Can LLMs Follow at Once?* arXiv:2507.11538
+
 https://arxiv.org/abs/2507.11538
 
 IFScale benchmark across 20 frontier models. Key findings:
@@ -35,7 +36,7 @@ IFScale benchmark across 20 frontier models. Key findings:
 - Best models drop to 68% accuracy at 500 instructions.
 - Reasoning models hold up better through 100-250.
 
-**Implication:** the 150-200 peak applies to *instruction count*, which the marker convention now measures directly (≤100 budget). The line cap (260) is a separate marker-overhead guard - see the re-derivation above.
+The 150-200 peak applies to *instruction count*. The markers measure that directly against the 100-instruction limit. The separate 260-line limit allows room for the markers as explained above.
 
 ### Community consensus - 200 ideal, 300 ceiling
 
@@ -79,7 +80,9 @@ Known non-gate: a second warning, "Instruction files will impact performance: N 
 
 Official doc: https://code.claude.com/docs/en/memory does not state 40k. It says "target under 200 lines per CLAUDE.md file" (see [CLAUDE.md length](#claudemd-length)) and "Claude Code skips a file over 4 MiB" (the binary has `CB=4194304`).
 
-Re-derive: when a Claude Code release changes the warning, byte-search the current binary for `will impact performance`, then read the limit function that warning calls. Minified names like `S7e` change every release, so search by the warning text, not the name.
+When a Claude Code release changes the warning, byte-search the current binary for `will impact performance` and inspect the limit function the warning calls.
+
+Search by warning text because minified names like `S7e` change every release.
 
 ---
 
@@ -111,11 +114,11 @@ Re-derive: byte-search the current binary for `(?:^|\s)@((?:[^\s\\]|\\ )+)`, not
 
 **Budget: 32 words per line**
 
-No external source. User preference backing the "Prefer scannable shape" principle in CLAUDE.md.
+The user chose this limit to support the "Prefer scannable shape" principle in CLAUDE.md. It has no external source.
 
-Acts as a prose-bloat guard:
+The limit keeps prose easy to scan.
 
-- 32 words is ~2 full sentences or ~200 characters - the upper edge of comfortable scanning.
-- Most principles should come in well under.
-- The budget is a ceiling, not a target.
+- 32 words take about two full sentences or 200 characters, near the upper limit for comfortable scanning.
+- Most principles should take fewer words.
+- Treat 32 words as a maximum.
 

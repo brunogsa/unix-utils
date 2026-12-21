@@ -6,13 +6,13 @@ user-invocable: false
 
 # gh CLI Usage
 
-Use the `gh` CLI for all GitHub operations. Do NOT suggest installing the GitHub MCP server.
+Use the `gh` CLI for all GitHub operations. Do not suggest installing the GitHub MCP server.
 
 ## Why gh CLI over GitHub MCP
 
-- Zero context tokens at startup (MCP costs ~7-14k tokens loaded always)
-- Stateless - works identically across multiple Claude Code processes
-- Claude already knows the gh API deeply from training data
+- `gh` uses no context tokens at startup. MCP loads about 7,000 to 14,000 tokens each time.
+- `gh` is stateless and works the same way across Claude Code processes.
+- Claude learned the `gh` API during training.
 
 ## Common Operations
 
@@ -75,17 +75,17 @@ gh api repos/{owner}/{repo}/... [--method GET|POST|PATCH]
 
 ## Fallback: REST `gh api` when high-level subcommands fail
 
-If a high-level `gh` subcommand fails with a GraphQL deprecation warning, don't fight it - drop to the REST API directly via `gh api`.
+If a high-level `gh` subcommand fails with a GraphQL deprecation warning, use the REST API through `gh api`.
 
-- Examples: GitHub deprecates a field used by `gh pr view --json X`, `gh issue list ...`, etc.
+- For example, GitHub may deprecate a field that `gh pr view --json X` or `gh issue list ...` uses.
 - REST endpoints are versioned independently and rarely break.
 
-Symptoms that warrant the fallback:
+Use the fallback when you see any of these symptoms.
 - `gh: GraphQL: Field 'X' is deprecated` or `... will be removed on YYYY-MM-DD`
 - `gh: failed to read JSON output: ...` after a recent gh upgrade
-- A subcommand silently returning an empty list while the web UI shows results
+- A subcommand returns an empty list even though the web UI shows results.
 
-Common REST equivalents:
+These REST commands cover common operations.
 
 ```bash
 # Instead of:  gh pr view <num> --json mergeStateStatus,mergeable,...
@@ -113,10 +113,10 @@ gh api "repos/{owner}/{repo}/actions/runs?per_page=20"
 gh api --paginate "repos/{owner}/{repo}/pulls?state=closed"
 ```
 
-Use `--jq` for projection when the response is large:
+Use `--jq` to select fields from a large response.
 
 ```bash
 gh api repos/{owner}/{repo}/pulls/123 --jq '{title, mergeable, mergeable_state}'
 ```
 
-Reach for GraphQL (`gh api graphql -f query='...'`) only when REST genuinely cannot express the query (deeply joined fields, cross-resource aggregation). For routine reads, REST is the more stable fallback.
+Use GraphQL (`gh api graphql -f query='...'`) only for queries REST cannot express, such as deep joins or aggregation across resources. For routine reads, REST is the more stable fallback.

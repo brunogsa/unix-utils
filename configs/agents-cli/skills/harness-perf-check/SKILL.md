@@ -16,8 +16,7 @@ Apply prose cuts only with `--auto`.
 /harness-perf-check --auto    # AI judges apply the cuts
 ```
 
-Examples:
-- `/harness-perf-check this repo` / `... here` / `... current` - Claude resolves these to `.`
+Claude resolves `/harness-perf-check this repo`, `... here` and `... current` to `.`.
 
 ## Budgets
 
@@ -49,19 +48,19 @@ Examples:
 | SKILL.md body bullets scoped to one tool (In/Under/On/For Codex or Claude Code) | 0 | [skill-standards](../skill-standards/SKILL.md) keeps the body tool-neutral; a bullet linking `references/codex.md` or `references/claude-code.md` is the allowed pointer |
 | Cross-skill private dependencies | 0 | Callers must satisfy the public contract in [skill-standards](../skill-standards/SKILL.md). |
 
-`synced/` is excluded from every check above: upstream reverts local edits there, so these budgets govern only authored skills.
+The checks exclude `synced/` because upstream updates replace local edits. Only authored skills count toward these budgets.
 
 Density covers CLAUDE.md, every `SKILL.md`, `references/*.md`, `assets/*.md` and `~/.claude/agents/*.md`, with per-file counts in the report.
 
 ### Instruction-density measurement (markers)
 
-The cross-file [Instruction] sum and CRITICAL ratio depend on the marker convention defined in `~/.claude/CLAUDE.md` → "Counting conventions". The script counts [Instruction] markers with `grep`/`awk`, no LLM judgment.
+The [Instruction] total and CRITICAL ratio use the markers defined in "Counting conventions" in `~/.claude/CLAUDE.md`. The script counts [Instruction] markers with `grep`/`awk`.
 
 Seven specialized skills use individual budgets outside the shared 200-instruction totals: `skill-standards`, `agent-standards`, `agents-md-standards`, `doc-sections-standards`, `plan-standards`, `spec-standards`, and `slack-standards`.
 
 A CLAUDE.md or *-standards skill with zero [Instruction] markers fails the check.
 
-It is either unmigrated to the marker convention, or carries no instruction and shouldn't be a *-standards skill.
+Either the file lacks markers or it has no instructions and does not belong among the *-standards skills.
 
 ### Word- and line-budget overrides
 
@@ -75,31 +74,33 @@ words-budget: 4096
 ---
 ```
 
-Why: skills pairing principles with inline examples (code-standards, test-standards) need ~2× the default; an opt-in field beats a hard-coded exception list.
+Skills such as code-standards and test-standards pair principles with inline examples and need about twice the default. An explicit field avoids a hard-coded exception list.
 
-A `SKILL.md`'s `words-budget` is capped at 4096 (5,000 re-attach tokens x 0.75 words per token, rounded up to a power of two); a higher value fails, naming the file and budget. `references/` and `assets/` overrides are uncapped.
+The `SKILL.md` cap for `words-budget` is 4096, based on 5,000 re-attach tokens at 0.75 words per token rounded up to a power of two.
+
+Higher values fail the check, which names the file and budget. `references/` and `assets/` overrides have no cap.
 
 The report mentions an override only when the skill exceeds its effective word budget, annotating the line `words=N(>budget (override; default=2048))`.
 
 `references/*.md` and `assets/*.md` take the same keys in their own frontmatter: `words-budget:` against 1024, `lines-budget:` against 256. Description, name, and count budgets stay global.
 
-Double from the default until the file fits (1024 → 2048 → 4096), setting only the key actually over; an unneeded `lines-budget` misreads as a real exemption.
+Double the default until the file fits, for example 1024, 2048, then 4096. Override only an exceeded limit. An unnecessary `lines-budget` suggests an exemption the file never needed.
 
-A `#` comment line inside the frontmatter is skipped (`check.py` reads only a line of exactly two fields); use one to record why the file resisted trimming.
+Use a `#` comment in frontmatter to explain why the file resisted trimming. `check.py` skips comments and reads only lines with exactly two fields.
 
-The heading gate takes no override; the fix is always `## ` landmarks.
+The heading check allows no override. Add `## ` headings to identify sections.
 
 **CRITICAL: Only the user adds `words-budget` or `lines-budget`, in a SKILL.md or a bundled file. AI must never autonomously set or raise one.**
 
-- AI's job on a word-budget overflow is to trim, per the trim hierarchy below.
+- When a file exceeds its word budget, follow the trim hierarchy below.
 
-- AI may **propose** an override to the user but never apply it silently, citing the trim alternatives beside it so the user picks deliberately.
+- AI may **propose** an override alongside the trimming alternatives. Only the user can apply one.
 
-- Why: an override is a trade-off the user owns; applying it unilaterally hides complexity behind a config knob.
+- The user decides whether the added complexity warrants a higher limit.
 
 ### Per-skill instructions-budget override
 
-A `*-standards` skill **must** declare `instructions-budget: N`; any other skill **may** opt in:
+Each `*-standards` skill **must** declare `instructions-budget: N`. Other skills **may** opt in.
 
 ```yaml
 ---
@@ -109,29 +110,33 @@ instructions-budget: 90
 ---
 ```
 
-The override is enforced **in addition to** the cross-skill `*-standards` total cap (200) - or **instead of** it for a skill that total exempts - allocating the 200 on purpose, e.g. more to test-standards, which fires more often.
+The per-skill limit applies alongside the cross-skill cap of 200. Exempt skills use only the per-skill limit.
 
-A non-`*-standards` skill without it is outside the standards subtotal and has no per-skill instruction budget - an exempt one is ungated entirely. A `*-standards` skill without it fails the run, naming the skill.
+Individual budgets let the user allocate more of the 200 instructions to frequently used skills such as test-standards.
 
-**Same user-only rule applies**: AI must not set or raise `instructions-budget`.
+Outside `*-standards`, skills without a declared limit count toward neither budget. A `*-standards` skill with no declared limit fails the run, which names the skill.
 
-On an instruction-count overflow, walk four moves in order, collecting candidates from each:
+**Only the user may set or raise `instructions-budget`.**
 
-1. **Proper file** - move a rule that belongs in another skill, a `references/` file, or a repo CLAUDE.md there; never copy it.
+When the instruction count exceeds its limit, collect candidates in this order.
 
-2. **Lossless merge** - two rules saying the same thing become one.
+1. **Proper file**. Move each misplaced rule to the skill, `references/` file, or repo CLAUDE.md where it belongs. Never copy it.
 
-3. **Generalizing merge** - several rules become one more generic rule; keep the lost nuance as real `[Example]` children (snippet, table, bad/good contrast).
+2. **Lossless merge**. Combine two rules that say the same thing.
+
+3. **Generalizing merge**. Combine related rules into one broader rule. Preserve the distinctions in `[Example]` children using snippets, tables, or bad and good examples.
 
 4. **Delete** the least important rules left.
 
-Never re-mark a directive as an `[Example]` or fact note to drop the count - the rule still binds, now uncounted.
+Never re-mark a directive as an `[Example]` or fact note to lower the count. The rule would still bind without counting toward the limit.
 
-Rank deletions first on: a rule redundant with one living elsewhere; an unenforceable one (no obedience test - an unbounded qualifier like "where reasonable"); a definition rather than a directive; or standard industry knowledge a Sonnet-class model already carries, not project-specific machinery that has to be taught.
+Prioritize rules repeated elsewhere, rules without an obedience test such as "where reasonable", definitions, and industry knowledge a Sonnet-class model already has.
 
-A bullet with no imperative verb and no action a reader could fail to take is a definition, not an instruction - it spends a budget slot enforcing nothing.
+Keep project-specific instructions the model needs to learn.
 
-Fix it by rewriting it as a directive, or by demoting it to an unmarked fact note, which is not re-marking since it never was a directive. Only the demotion drops the count, so say which one was applied.
+A bullet with no imperative verb and no action the reader could fail to take defines a term. Marking it as an instruction inflates the count.
+
+Rewrite the definition as a directive or demote it to an unmarked fact note. Say which you chose. Only demotion lowers the count.
 
 ## How to Run
 
@@ -150,9 +155,11 @@ scripts/check.py <path>    # repo mode
 User and unix-utils audits run the entire suite once through `run-tests.py`. The clock covers the runner, including its headroom check. Ordinary test runs have no time limit.
 
 Use the actual worker count to look up [the baseline](suite-baselines.json). Report workers, seconds, baseline, limit, percentage change and verdict.
+
 A missing or incompatible measurement, incomplete run or test failure fails the audit.
 
 For an explicit calibration, time one successful full run per count with `./run-tests.py -- -n N`. Verify the actual allocation and record the machine, commit and seconds.
+
 Keep the shared worker limits. Never update a baseline automatically.
 
 ## Report and triage
@@ -160,48 +167,53 @@ Keep the shared worker limits. Never update a baseline automatically.
 Report each measurement, limit and verdict, then list offenders, per-skill CRITICAL ratios and density totals.
 
 For prose overages, offer to delegate the candidate search. With approval, spawn `agent(subAgent=performance-check-auditor, title=Audit performance-check overages)`.
+
 The auditor only reports. Apply only the user's picks because cuts can change intent.
 
 **Pin performance-check-auditor to opus.** A cheaper model once combined two independent instructions and hid one from the count.
 
 With `--auto`, run three independent auditors in parallel with separate verdict paths. Apply agreed cuts without asking. Resolve splits by the stronger quoted reason. Report each cut and why.
 
-In both modes, collect candidates across all offending files through steps 1 to 4. Verify the arithmetic on scratchpad copies. Never propose an override as a cut or relabel a directive as an `[Example]`.
+In both modes, collect candidates across all offending files through steps 1 to 4. Verify the arithmetic on scratchpad copies.
+
+Never propose an override as a cut or relabel a directive as an `[Example]`.
 
 ### Quote both sides, never cite by line number
 
-A merge, demotion, or removal proposal spells out the full `[Instruction]`, its `[Why]`, and any `[Example]` children on both sides, plus the exact replacement text - never a bare pointer like "merge this under :202".
+For each proposed merge, demotion or removal, quote the full `[Instruction]`, its `[Why]` and any `[Example]` children on both sides.
+
+Include the exact replacement text. A pointer like "merge this under :202" leaves the reader to reconstruct the change.
 
 ### Surface width, grouped least lossy first
 
-Return 8-12 candidates, never a pre-filtered top-3, which had to be re-run wider.
+Return 8-12 candidates. A top-3 shortlist previously required a second search.
 
-Group them merges first, then conflicts - two rules that disagree, and which one should win - then removals, each group ranked by recommendation.
+List merges first, then conflicts, then removals. For conflicts, name the rules that disagree and which should win. Rank each group by recommendation.
 
-Give each entry why you suggest it, and what the user misses if they apply it - not a do-vs-skip trade-off.
+Explain why you recommend each change and what the user would lose by applying it. Avoid a generic comparison with skipping the change.
 
-Without `--auto`, main prints the menu first; the pick question comes after it, carrying the recommendation plus a free-text option.
+Without `--auto`, main prints the menu before asking the user to choose. Include the recommendation and a free-text option in the question.
 
 ### Trim hierarchy (preference order)
 
 Apply top to bottom, each step less destructive than the next. On an instruction-count overage, steps 1-4 are the four instruction-count moves above.
 
-1. **Drop redundant content** - repeated rules, decorative examples, or details already recorded elsewhere.
+1. **Drop redundant content** such as repeated rules, decorative examples, or details already recorded elsewhere.
 
-2. **Tighten wording** - keep details that change a decision.
+2. **Tighten wording** while keeping details that change a decision.
 
-3. **Extract to `references/`** - **only genuinely lazy-loadable content**, else the savings are fake (see "References must earn their lazy load" below).
+3. **Extract to `references/`** only when some runs skip the content. See "References must earn their lazy load" below.
 
-4. **Split the skill** - when the body covers two concerns that don't co-fire.
-5. **Override (`words-budget` / `instructions-budget`)** - **user's call only, after the four steps above are exhausted**. AI proposes alternatives; never applies silently.
+4. **Split the skill** when its two concerns never occur together.
+5. **Override (`words-budget` / `instructions-budget`)** only after exhausting the first four steps. AI proposes alternatives. Only the user can apply an override.
 
 ### References must earn their lazy load
 
-Extraction to `references/<name>.md` saves only content **conditionally loaded** - on a trigger that misses some invocations.
+Moving text to `references/<name>.md` saves context only if some runs can skip it.
 
-Earns it: a mid-flight helper-insertion procedure, the specialist review rubrics in `quality-gate`'s review skills, a debug deep-dive tree.
+Examples include a procedure for inserting helpers during a run, specialist rubrics in `quality-gate` review skills and a detailed debugging decision tree.
 
-Doesn't earn it (keep inline or split the skill): gate procedures, "how to use this skill" content, a verification matrix every output needs.
+Keep mandatory checks, "how to use this skill" content and verification matrices for every output inline, or split the skill.
 
 ### Per-overage moves
 
@@ -217,4 +229,4 @@ Doesn't earn it (keep inline or split the skill): gate procedures, "how to use t
 
 ## Why These Numbers
 
-[`references/research.md`](references/research.md) holds each budget's citation - cite it when justifying a cut - and how to re-derive one when a source changes.
+Cite [`references/research.md`](references/research.md) when justifying a cut. It links each budget to its source and explains how to recalculate the limit when that source changes.

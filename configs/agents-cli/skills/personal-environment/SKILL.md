@@ -6,20 +6,20 @@ user-invocable: false
 
 # Personal Environment
 
-Reference for Bruno's dev stack and the gotchas that come with it.
+Bruno's workstation setup and the rules for editing its configuration.
 
 ## Dev stack
 
-Ghostty (terminal) → tmux → oh-my-zsh → neovim + Claude Code.
+Bruno runs tmux in Ghostty, with oh-my-zsh, neovim and Claude Code.
 
-Five cross-platform repos (macOS/Linux), each with its own `CLAUDE.md`:
+Each of these five repos supports macOS and Linux and has its own `CLAUDE.md`.
 
-- `~/ghostty/` - Ghostty terminal config.
-- `~/tmux/` - tmux config with neovim/Claude integrations.
-- `~/oh-my-zsh/` - zsh config, aliases, and CLI commands Bruno runs from the terminal. AI may also call these.
-- `~/neovim/` - neovim config: LSP, Treesitter, hotkeys, plugins, etc.
-- `~/unix-utils/` - system setup, CLI helpers and their configs versioning, Claude Code global config (AGENTS.md, skills, hooks, settings).
-  - Scripts only used by AI belong as self-contained skills in `~/unix-utils/` instead of `~/oh-my-zsh/`.
+- `~/ghostty/` configures the Ghostty terminal.
+- `~/tmux/` configures tmux and its neovim and Claude integrations.
+- `~/oh-my-zsh/` holds zsh settings, aliases and CLI commands Bruno runs in the terminal. Agents may also call these commands.
+- `~/neovim/` configures neovim, including LSP, Treesitter, hotkeys and plugins.
+- `~/unix-utils/` handles system setup and tracks CLI helpers, their configuration and global Claude Code settings, including AGENTS.md, skills and hooks.
+  - Package scripts only agents use as self-contained skills in `~/unix-utils/`. Keep them out of `~/oh-my-zsh/`.
 
 ## Configs are symlinked from repos to system locations - always edit the source repo
 
@@ -27,27 +27,29 @@ Examples:
 - `~/.claude/CLAUDE.md` ← `~/unix-utils/configs/agents-cli/`
 - `~/.zshrc` ← `~/oh-my-zsh/.zshrc`
 
-Why: edits at the system location bypass version control. They survive locally but get overwritten the next time the source repo deploys. The repo is the source of truth.
+Edits that bypass the source repo escape version control. The next deployment can overwrite them.
 
 ## Symlink + permission-rule gotcha
 
-A `Bash(...)` rule in `settings.json` `permissions.allow` matches the **command text as written**, not the file it resolves to - the symlink path and the canonical path are two different commands.
+A `Bash(...)` rule in `settings.json` under `permissions.allow` matches the **command text as written**. The symlink and canonical paths count as different commands even when they resolve to the same file.
 
-Why: a Bash rule "doesn't match the same program invoked in a different form" (https://code.claude.com/docs/en/permissions#bash-rule-limits) - a row for one form silently leaves the other prompting.
+A Bash rule ["doesn't match the same program invoked in a different form"](https://code.claude.com/docs/en/permissions#bash-rule-limits). If you allow only one form, the other still prompts.
 
-- `~/.claude/...` form: one row covers both platforms; `check-prose-after-edit.py` prints its re-run commands in this form.
-- Canonical form (`realpath`): one row per platform, since home dirs differ.
+- One `~/.claude/...` rule covers both platforms. `check-prose-after-edit.py` prints rerun commands in this form.
+- The canonical path (`realpath`) needs a rule per platform because home directories differ.
   - macOS: `"Bash(/Users/brunoagostini/unix-utils/configs/agents-cli/skills/.../script.sh *)"`
   - Linux: `"Bash(/home/brunogsa/unix-utils/configs/agents-cli/skills/.../script.sh *)"`
 
-- An interpreter prefix (`bash `, `python3 `) makes another form - give it its own rows.
+- Give each interpreter prefix (`bash `, `python3 `) its own rules.
 
-`Read(...)`/`Edit(...)` rules differ: `~/` means the home directory, and an allow rule applies only when both the requested path and the file it resolves to match (https://code.claude.com/docs/en/permissions#symlinks).
+For `Read(...)` and `Edit(...)`, `~/` means the home directory. [Both the requested path and the resolved file](https://code.claude.com/docs/en/permissions#symlinks) must match the allow rule.
 
-For an absolute path in a Claude Code file permission, use two leading slashes, as in `Edit(//tmp/**)`. A single leading slash is project-relative. On macOS, also match `//private/tmp/**` when allowing edits through the `/tmp` symlink.
+Use two leading slashes for absolute paths in Claude Code file permissions, as in `Edit(//tmp/**)`. A single leading slash is project-relative.
+
+On macOS, also match `//private/tmp/**` when allowing edits through the `/tmp` symlink.
 
 ## Platform differences (macOS vs Linux)
 
-Home directory paths differ - `/Users/brunoagostini` on macOS, `/home/brunogsa` on Linux. A config that embeds a literal home path needs both platform entries. A supported `~` path covers both.
+Home directories differ by platform. Use `/Users/brunoagostini` on macOS and `/home/brunogsa` on Linux. Where supported, `~` covers both.
 
-Why: rules baked for one platform break silently on the other. Cross-platform setup requires explicit parallel entries.
+Include both entries when a config requires literal paths. A rule for only one platform can fail silently on the other.

@@ -4,7 +4,7 @@ Use these rules when recording verdict selections.
 
 ## Severity
 
-- When a severity rides in the mark (`[Important] AI!: ...`), record it with source `developer`, keeping the reviewer's own beside it.
+- When the mark specifies severity (`[Important] AI!: ...`), record it with source `developer` and keep the reviewer's severity alongside it.
   - [Example] A reviewer-rated `[Nit]` finding marked `[Important] AI!: apply this if the cache is shared` records severity `Important`, source `developer`, reviewer severity `Nit`.
 
 - When the developer gives no severity and the reviewer rated it, record the reviewer's severity with source `reviewer`.
@@ -13,7 +13,7 @@ Use these rules when recording verdict selections.
   - [Example] Finding `### 2. 🟡 [Recommended][correctness] Unbounded retry` marked `AI!:` with no severity records severity `Recommended`, source `reviewer`.
 
 - When neither gave a severity, assume `Important`, `Recommended` or `Nit` from the severity definitions and record source `assumed`.
-  - [Why] An unranked record is useless, and the source keeps a guess apart from a person's rating.
+  - [Why] Readers need a severity to prioritize findings and a source to distinguish an estimate from a human rating.
 
   - [Example] A code-file marker `# AI!: retry once` with no severity records one of the three, source `assumed`.
 
@@ -29,7 +29,7 @@ Use these rules when recording verdict selections.
 - That record is decided by `developer` and carries no evidence and no `no_evidence` flag.
   - [Why] The developer's silence is a decision needing a final record.
 
-  - [Example] Under a floor selection a finding below the floor reads `SKIPPED (user skipped it)` even when it carries an `AI!:` mark - the mark does not count outside the selection.
+  - [Example] With a floor selection, a finding below the floor reads `SKIPPED (user skipped it)` even if it carries an `AI!:` mark. Only marks within the selection count.
 
 - Write no outcome line and no record for an unmarked finding in a verdict file whose source the run did not select.
 

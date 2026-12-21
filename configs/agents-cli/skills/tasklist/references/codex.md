@@ -5,7 +5,7 @@ The CLI resolves the tasklist from `CODEX_THREAD_ID` to `~/.codex/tasks/<thread-
 If the durable file is absent, the CLI imports the session's trusted legacy tasklist from its temporary scratchpad when accessed.
 
 - [Instruction] Change the tasklist only through `python3 ~/unix-utils/configs/agents-cli/scripts/run-tasklist.py`, never by editing `tasklist.md` by hand.
-  - [Why] Hand edits drifted the format in 94 sampled files (22 lacked `###` headings, 73 headings lacked `[#id]`).
+  - [Why] Hand edits broke the format in 94 sampled files. 22 lacked `###` headings and 73 headings lacked `[#id]`.
 
   - [Example] Commands, with `T=~/unix-utils/configs/agents-cli/scripts/run-tasklist.py`:
 
@@ -26,12 +26,12 @@ If the durable file is absent, the CLI imports the session's trusted legacy task
 The tasklist shows automatic task counts above the checkpoint, so the checkpoint text can focus on the work itself.
 
 - [Instruction] Use `drop` only for a task that should leave no trace, and `cancel` for one decided against.
-  - [Why] `drop` deletes the entry and its `Blocked by` links; `cancel` keeps it, and the HUD counts it as done.
+  - [Why] `drop` deletes the entry and its `Blocked by` links. `cancel` keeps it and the HUD counts it as done.
 
 - [Instruction] Never reuse a task id, even after `drop`.
   - [Why] Notes and commits cite ids, so a reused id points them at the wrong task.
 
-- [Instruction] Read the open list each mutation prints instead of running `list` after it.
+- [Instruction] Read the list of open tasks each change prints. Skip the extra `list` call.
   - [Why] The printed list already reflects the change.
 
 - [Instruction] Treat "add to tasklist" from the user as a request to queue and execute the work this session as prerequisites clear, unless the user explicitly defers it.

@@ -101,7 +101,7 @@ flowchart TD
 
 ## Pseudo-code
 
-Function names represent orchestrator actions and serve as non-runnable examples.
+The function names describe orchestrator actions. This example cannot run.
 
 ```python
 # 1 · /reboot-session or an equivalent request

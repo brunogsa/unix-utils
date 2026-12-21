@@ -6,7 +6,7 @@ user-invocable: false
 
 # Personal CLI Discovery
 
-Bruno maintains personal CLI commands in `~/oh-my-zsh/commands/` and `~/oh-my-zsh/lib/`. These are tools he uses from the terminal -- and you can use them too.
+You can run Bruno's personal CLI commands in `~/oh-my-zsh/commands/` and `~/oh-my-zsh/lib/` from the terminal.
 
 ## How to discover commands
 
@@ -15,11 +15,11 @@ Bruno maintains personal CLI commands in `~/oh-my-zsh/commands/` and `~/oh-my-zs
 3. Learn usage: run `<command> --help` or `<command> -h`
 4. If no help flag exists, read the comment header: `head -20 ~/oh-my-zsh/commands/<script>`
 
-Commands in `commands/` define a shell function with the same name as the file (minus `.sh`). They are auto-sourced by `.zshrc` and available globally.
+Each file in `commands/` defines a shell function named after the file without `.sh`. `.zshrc` sources these files automatically, so the functions are available globally.
 
 ## Category hints
 
-These are hints to help you find the right tool -- not exhaustive documentation. Always run `--help` for current usage.
+The list gives examples. Always run `--help` for current usage.
 
 - **AI tools**: `ai-request`, `ai-changelog`, `aigitcommit`, `aicmd`, `aicopy`, `aiyank`, `aiappend`, `estimate_tokens`
 
@@ -37,7 +37,7 @@ These are hints to help you find the right tool -- not exhaustive documentation.
 
 ## Key principles
 
-- **Always use `--help` at runtime** -- never memorize static docs. Commands evolve; `--help` is the source of truth.
-- **Search before creating** -- before writing a new script, check if one already exists here.
-- **Don't read entire scripts to understand usage** -- use `--help` first, only read source if the help output is insufficient.
-- **Node.js scripts** (`.js` files) are invoked with `node` and accept `--help` too.
+- Run `--help` each time. Saved instructions can go out of date as commands change.
+- Check for an existing script here before writing one.
+- Read the source for usage details only if `--help` leaves a question unanswered.
+- Run Node.js scripts (`.js` files) with `node`. They also accept `--help`.

@@ -6,29 +6,19 @@ Prepare once before dispatch. [Metrics-review](../../metrics-review/SKILL.md) wo
 
 For source-only runs, follow [source-only execution](source-only.md).
 
-For a quality gate, run `measure-quality-metrics.py --diff <BASE>...<REVIEWED> --source-only`
-with the shared heavy-command lock. Save JSON to `<RUN_DIR>/metrics-report.json`.
-Coverage and CRAP read imported LCOV.
+For a quality gate, run `measure-quality-metrics.py --diff <BASE>...<REVIEWED> --source-only` with the shared heavy-command lock. Save JSON to `<RUN_DIR>/metrics-report.json`. Coverage and CRAP use imported LCOV.
 
-For a gate add `--mutation --gate-decision <ABS_JSON>`, using the coordinator's
-private decision file, and `--mutation-ranking <ABS_JSON>` when supplied.
-Standalone, untrusted and Low-risk runs skip mutation by policy. Trusted Medium
-and High runs share one deadline covering forecasts, tests and cleanup (240 and
-480 seconds respectively). An explicit `--mutation-budget` can only lower
-the limit. The runner tries ranked files whose workload fits the remaining time.
+For a gate, add `--mutation --gate-decision <ABS_JSON>` with the coordinator's private decision file and `--mutation-ranking <ABS_JSON>` when supplied.
+Policy skips mutation for standalone, untrusted and Low-risk runs. Trusted runs share one deadline across forecasts, tests and cleanup. Medium runs get 240 seconds and High runs get 480 seconds.
+An explicit `--mutation-budget` can only lower the limit. The runner tries ranked files whose workload fits the remaining time.
 
-Keep saved reports private outside the checkout (mode 0600). Pass a prior
-report as `--reuse-report <ABS_JSON>` with current arguments. The metrics
-command validates reuse and measures afresh on mismatch. Save stdout to a
-different private file.
+Keep saved reports private outside the checkout with mode 0600. Pass a prior report as `--reuse-report <ABS_JSON>` with the current arguments.
+The metrics command validates reuse and repeats measurements on a mismatch. Save stdout to a different private file.
 
-An exit 2 for invalid gate input fails the gate before ordinary unavailable-metric
-handling. Return stderr to the coordinator for input correction.
+Exit 2 for invalid gate input fails the gate before ordinary handling of unavailable metrics. Return stderr to the coordinator to correct the input.
 
-Report policy skips from `mutation_skip_reason` separately from budget-excluded
-ranges in `mutants_not_run`, with their reason and estimate when available.
-Budget skips are advisory and leave measurement incomplete. Preserve survivors,
-tool failures and required coverage failures as separate outcomes.
+Report policy skips from `mutation_skip_reason` separately from ranges excluded by the budget in `mutants_not_run`. Include the reason and estimate when available.
+Budget skips are advisory and leave measurement incomplete. Keep survivors, tool failures and required coverage failures separate.
 
 Report `omitted_measurements` separately from findings. [Proof review](../../proof-review/SKILL.md) owns test, lint and build execution. Skip the inspector and test setup.
 
@@ -36,17 +26,18 @@ Report `omitted_measurements` separately from findings. [Proof review](../../pro
 
 Main dispatches the read-only Explore inspector only when `/tmp/quality-metrics_<session id>.json` has no entry for this repository and base. Supply [the inspector prompt](metrics-tool-inspector.md) and the base ref.
 
-- Double-check its report before acting: open each cited `<path>:<line>` at the base ref and confirm the quoted text is there.
+- Before acting on the report, open each cited `<path>:<line>` at the base ref and confirm the quote.
 
 - Main commits verified detector edits to `quality-metrics-detectors.yaml`. Opt-outs and limits in `quality-metrics.yaml` stay proposals for the human.
 
 - Write each committed detector edit to `<RUN_DIR>/detector-edits.md` as a four-part finding the merge agent takes as a source: `### N. [Done]🟡 [Recommended][metrics] <title>`, naming the commit SHA.
 
-- Give the leg the checked report in its prompt, so its judge findings can cite it.
+- Include the verified report in the leg's prompt so the judge can cite it in findings.
 
 ## 1b. Measure the standalone checkout
 
-For a trusted local run, resolve layers from the declared architecture or infer them from the base with [layer-map.md](layer-map.md). Keep the map in the run directory. Pass it to `--layers` when it carries at least two layers.
+For a trusted local run, use the declared architecture or infer layers from the base with [layer-map.md](layer-map.md).
+Keep the map in the run directory. Pass it to `--layers` when it contains at least two layers.
 
 Run the shipped measurement script against the real checkout. It can preserve gitignored installed dependencies when it creates its own clean tree. Use the exact pinned range.
 
@@ -58,10 +49,10 @@ Run the shipped measurement script against the real checkout. It can preserve gi
 
 Omit unavailable optional arguments. Outside Git use `--files FILE...` and omit `--diff`.
 
-Take the shared heavy-command lock. Exit 0 or 1 yields JSON for the judge. Other
-exit 2 outcomes mean unmeasured. Retain stderr and failure status.
+Take the shared heavy-command lock. Exit 0 or 1 yields JSON for the judge. Other exit 2 outcomes mean unmeasured. Retain stderr and failure status.
 
-Read the report's `asks` before any judgment. When its coverage source is red, follow [coverage build diagnosis](red-coverage-build.md). Resolve tool and setup failures during preparation. A new invocation is justified when its tool or fixture state changes. Keep the original failed result visible beside the replacement.
+Read the report's `asks` before judging. If the coverage source is red, follow [coverage build diagnosis](red-coverage-build.md). Resolve tool and setup failures during preparation.
+Rerun when the tool or fixture state changes. Keep the original failed result visible beside the replacement.
 
 ## Change coupling
 
@@ -84,8 +75,7 @@ Save stdout, stderr and the exit status as preparation artifacts. Each finding n
 
 ## PR dependency graph
 
-Run once for the pinned range from the repo root. Mermaid shows changed JS/TS files,
-their direct importers and imports, with cycle and layer-breaking edges in red.
+Run once for the pinned range from the repo root. Mermaid shows changed JS/TS files, their direct importers and imports, with cycle and layer-breaking edges in red.
 
 ```sh
 ~/unix-utils/configs/agents-cli/scripts/render-pr-dependency-graph.py \
@@ -108,13 +98,13 @@ Read each tooling `ask` record for its `tool`, `metric` and `reason`. Missing or
 
 Main resolves standalone tooling asks during preparation. It finds the cause, fixes the tool, and refreshes affected measurements before dispatching the judge.
 
-- A fix that fails is investigated again, never turned into a question.
+- If a fix fails, investigate again. Never turn the failure into a question.
 
-- A file with no language entry gets a proposed entry for the human to apply, since main never edits `quality-metrics.yaml`.
+- If a file lacks a language entry, propose one for the human to apply. Main never edits `quality-metrics.yaml`.
 
 - With no human present, the report carries the proposed entry and the metric reads `not measured: no language entry`, which scores as failing.
 
-- **defer**: only when the user explicitly said to defer that tool. The leg then scores the metric as failing and the batch completes:
+- **defer** only when the user explicitly asks to defer that tool. The leg scores the metric as failing and completes the batch.
   - coverage and CRAP read `pessimistic, tooling deferred` at 0%,
   - a file with no language entry reads `not measured: no language entry`,
   - both score as failing in the report, never neutral and never passing.

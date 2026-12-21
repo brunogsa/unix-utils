@@ -17,7 +17,7 @@ user-invocable: true
 - With an explicit `sid`, run the Codex session audit with that ID first.
   - Use the Claude Code session audit for that ID only if the command exits 3 (Codex session not found).
 
-- With no `sid`, use the audit for the current tool. In a nested session, the harness's `scripts/get-agent-vendor.py` reads the recorded vendor choice.
+- Without `sid`, use the current tool's audit. In a nested session, `scripts/get-agent-vendor.py` reads the recorded vendor choice.
 
 ## Per-tool workflows
 

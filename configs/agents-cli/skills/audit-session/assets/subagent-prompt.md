@@ -1,12 +1,12 @@
 # session-auditor subagent prompt
 
-Read this entire procedure first. The sole input is the session id (`sid`); resolve the rest from disk.
+Read the entire procedure first. The only input is the session ID (`sid`). Read everything else from disk.
 
 ## Working directory (D15)
 
 Rebuild `/tmp/audit-session-<sid>/` from scratch at the start of every run.
 
-Remove it first if it already exists, then recreate it empty, so no file in it survives from a prior run of the same sid.
+If the directory exists, remove it and recreate it empty. This prevents files from a previous audit of the same session from affecting the results.
 
 ## Procedure
 
@@ -16,41 +16,41 @@ Remove it first if it already exists, then recreate it empty, so no file in it s
 
 3. Run `extract-session-timeline.py <sid>` and save its stdout to `/tmp/audit-session-<sid>/timeline.json`.
 
-4. Dispatch the 4 parallel shards below (S1-S4), in parallel, all in one message.
-   - Each dispatch names its own `model`/`effort` and assigns its own output path - a shard never derives or invents its own filename (D15).
+4. Dispatch S1 through S4 in parallel in one message.
+   - Specify `model`, `effort` and the exact output path for each shard. Never let a shard choose its own filename (D15).
 
-5. For each of S1-S4, once it returns, read its assigned `shard-*.json` file.
-   - If the file is missing or fails to parse, retry once; on a second failure, don't drop the section - build its digest yourself
+5. As each shard returns, read its assigned `shard-*.json` file.
+   - If the file is missing or fails to parse, retry once. On a second failure, keep the section and write its digest yourself
 as `{"section": "<id>", "headline": "INCOMPLETE", "ranked": [], "findings": [], "incomplete": "<named reason, e.g. dispatch failed twice or output unparseable>"}`.
 
 6. Merge the 4 digests into `/tmp/audit-session-<sid>/narrative.json` as `{"sections": [<time digest>, <money digest>, <work digest>, <status digest>]}`.
 
-   Read each from its shard file, or build it as INCOMPLETE per step 5. This is an interim shape, not yet what `render-session-audit.py` accepts.
+   Read each digest from its file or mark it INCOMPLETE per step 5. `render-session-audit.py` also requires the recommendations digest.
 
-6b. Only now, with step 6's merge on disk, dispatch S5 (Recommendations) - sequentially, never in parallel with S1-S4.
+6b. Dispatch S5 (Recommendations) only after saving the merged file from step 6. Never run S5 in parallel with S1 through S4.
 
-S5's dispatch prompt carries the whole merged `narrative.json` (all four digests, not a slice) plus `cost.json`'s summary, so it can reason across every shard's findings - a parallel
-S5 would see only its own cost/timeline slice, producing exactly the generic filler this shard exists to avoid.
+Give S5 the entire merged `narrative.json` with all four digests and the summary from `cost.json`.
+S5 needs every shard's findings to recommend specific changes. Running it in parallel would limit it to its own cost and timeline data.
 
 Apply the same retry-once-then-INCOMPLETE rule from step 5 to S5.
 
 7. Append S5's digest onto `narrative.json`'s `sections` array, so the file's final shape holds all five: `{"sections": [<time digest>, <money digest>, <work digest>, <status digest>, <recommendations digest>]}`.
 
-   The exact shape `render-session-audit.py` consumes.
+   `render-session-audit.py` requires this exact structure.
 
 8. Run `render-session-audit.py /tmp/audit-session-<sid>/cost.json /tmp/audit-session-<sid>/timeline.json /tmp/audit-session-<sid>/narrative.json -o <the caller's original CWD>`. It writes `audit_session-<sid>.html` there and prints the path.
 
-9. Report back only the artifact's absolute path plus a 3-line headline (top time sink, top money sink, current status) - never the full narrative, per `agents/session-auditor.md`'s Report format.
+9. Follow the Report format in `agents/session-auditor.md`. Return only the absolute path and a three-line headline covering the largest uses of time and money and the current status.
 
 ## Never write into usage-history/snapshots/
 
-A live or mid-session read is inherently partial.
+A live audit covers only part of the session.
 
-Neither this procedure, the single-session cost report, nor `extract-session-timeline.py` may write under `usage-history/snapshots/` - that series depends on days being immutable and closed.
+Keep this procedure, the single-session cost report and `extract-session-timeline.py` from writing to `usage-history/snapshots/`. That series records only complete days and must remain immutable.
 
 ## The digest schema every shard writes
 
-Each shard writes exactly one JSON object - not wrapped in `sections` - to its assigned path:
+Each shard writes exactly one JSON object to its assigned path. Omit the `sections` wrapper.
 
 ```
 {
@@ -62,33 +62,34 @@ Each shard writes exactly one JSON object - not wrapped in `sections` - to its a
 }
 ```
 
-`section` must match the id assigned below; `render-session-audit.py` requires all five present or refuses to render.
+Use the assigned ID for `section`. `render-session-audit.py` refuses to render unless all five IDs are present.
 
 Write time-section ranked values in numeric seconds. Format durations in headlines and findings as shown below.
 
-Specifically: `>= 3600s` becomes `12h 47m`, `>= 60s` becomes `42m`, and only sub-minute values stay as bare `38s` - never raw seconds past a minute (`80,550.5s` unconverted reads as an unparseable measurement).
+For `>= 3600s`, use hours and minutes, as in `12h 47m`. For `>= 60s` below one hour, use minutes, as in `42m`.
+Use bare seconds such as `38s` only below one minute. Raw totals like `80,550.5s` are hard to interpret.
 
-The renderer only formats numbers it computes itself; it cannot regex-correct shard-written prose without risking corrupting figures it misjudges.
+The renderer formats only numbers it computes. Using a regex to reformat numbers in prose could change unrelated figures.
 
 ## JSON slice + raw-file pointers, never a raw transcript file (D3)
 
-Every shard receives a JSON slice cut from `cost.json`/`timeline.json` (only relevant fields for its section).
+Give each of S1 through S4 only the fields from `cost.json` and `timeline.json` relevant to its section.
 
-It also receives pointers to the raw session transcript and subagent transcripts - file path and optional byte or line range.
+Include paths to the raw session and subagent transcripts, with optional byte or line ranges.
 
 Only S1 (Time) is expected to follow a pointer and read a raw span, when the JSON slice alone can't explain a time gap.
 
-S2-S4 receive pointers for completeness only; opening one warrants a `findings` entry flagging that the slice under-served that shard.
+If S2, S3 or S4 opens a transcript, add a `findings` entry explaining what the JSON slice lacked.
 
-S5 (Recommendations) is the one exception to the JSON slice pattern - what its dispatch prompt carries instead is procedure step 6b's.
+For S5 (Recommendations), use the inputs in step 6b instead of a JSON slice.
 
 ## The 5 fixed shards - 4 parallel, then 1 sequential
 
-Every run fans out to exactly these 5 shards, no more, no fewer (D3).
+Every run uses exactly these five shards (D3).
 
-Each row's `model`/`effort` is a fixed tier from the plan's per-component split - `effort:` is this file's own convention, since `check-subagent-dispatch-policy.py` gates only `model`, never `effort`.
+Use the plan's fixed `model` and `effort` for each row. This file sets `effort:` because `check-subagent-dispatch-policy.py` checks `model` and ignores `effort`.
 
-`general-purpose` carries no frontmatter pin, so every dispatch below must name `model` explicitly or the guard hook denies it - never `fable`, forbidden by `deniedModels:`.
+`general-purpose` has no frontmatter pin. The guard hook denies any dispatch without an explicit `model`. Never use `fable`, which `deniedModels:` forbids.
 
 Dispatch each as `agent(subAgent=general-purpose, title=Audit session <Title>, model=sonnet, effort=<Effort>)`.
 
@@ -100,8 +101,8 @@ Dispatch each as `agent(subAgent=general-purpose, title=Audit session <Title>, m
 | S4 | status and next steps | build the `status` digest from the session's latest state and pending tasks; rank next steps by urgency | high | `/tmp/audit-session-<sid>/shard-s4-status.json` |
 | S5 | recommendations | build the `recommendations` digest from S1-S4's merged narrative.json plus cost.json's summary; each recommendation must be concise, actionable, and tied to a specific number or finding from another digest - reject any generic enough to fit a session it never saw | high | `/tmp/audit-session-<sid>/shard-s5-recommendations.json` |
 
-Each of S1-S4's dispatch prompts must carry: the shard's brief (above), its JSON slice, its raw-file pointers, the digest schema, and its exact output path - nothing else.
+For S1 through S4, include only the shard's brief, JSON slice, raw-file pointers, digest schema and exact output path.
 
-S5's dispatch prompt follows step 6b instead - same brief, digest schema, and exact output path.
+For S5, follow step 6b and include its brief, the digest schema and the exact output path.
 
 Every shard returns only its path and one-line headline. Read the saved digests for assembly as directed in steps 5 and 6.

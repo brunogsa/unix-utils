@@ -5,47 +5,47 @@ description: Hand one side, spike or scout item to a new session in its own tmux
 
 # lateral-session
 
-Hand one item to a separate session in a new tmux window, so the user can work it in parallel while I keep going on the main goal.
+Open a separate tmux window for one item so the user can work on it while the main session continues.
 
 ## When to use
 
-Only when the user explicitly asks for a new session, a new window, or tmux, for one side, spike or scout item.
+Use this skill only when the user explicitly asks for a new session, a new window or tmux for one side, spike or scout item.
 
-Without that ask, off-goal items go to a subagent as usual.
+Otherwise, send work outside the main goal to a subagent as usual.
 
-One narrow exception launches a session by design: `reboot-session` launches one to carry the main goal, not a side item.
+The exception is `reboot-session`, which opens a new session for the main goal.
 
-- Why: invoking it is the user's ask for a new session, and it hands over the whole goal because the old session's context has rotted.
+- Invoking `reboot-session` requests a new session. It transfers the whole goal because the old session can no longer track the context reliably.
 
 ## Before launching
 
-1. Pin down exactly one item.
+1. Identify exactly one item.
 
    - If the ask names zero or two items, ask which one first, then stop until answered.
 
-2. Pin down the item's repo directory.
+2. Identify the item's repository directory.
 
    - Use main's own working directory unless the item belongs to another repo.
 
    - If the repo is unclear, ask first, then stop until answered.
 
-3. Write the hand-off prompt to a file in my own scratchpad directory (the one named in my system prompt), never in the repo.
+3. Write the handoff prompt to a file in the session scratchpad directory named in the system prompt. Keep it outside the repo.
 
 ## What the prompt carries
 
 - The user's own words asking for the item.
 
-- My findings about the item so far, so the new session starts where I am.
+- Include the findings so far so the new session can resume the work.
 
-- File paths to read instead of pasted contents.
+- List the paths to read instead of pasting file contents.
 
-  - The receiving CLI gets only a pointer to the prompt file and reads the file itself, so argv puts no limit on the prompt's size.
+  - The receiving CLI reads the file itself. Only its path counts toward the argument size limit.
 
-- A note that main compacted after the user explained the item, when that happened.
+- If the main session compacted after the user explained the item, say so.
 
-  - It tells the new session my findings may miss detail the user gave earlier.
+  - Compaction may have omitted details the user gave earlier.
 
-- The git-worktree lines only when the user asked for isolation: create its own worktree, merge back when done, remove the worktree.
+- Include git-worktree instructions only when the user requested isolation. Tell the new session to create its own worktree, merge back when done and remove the worktree.
 
   - Without that ask, the lateral session works in the repo's own tree, with no worktree lines.
 
@@ -59,23 +59,23 @@ The launcher detects the current CLI with `get-agent-vendor.py` and opens the sa
 
 ## Handing the task over
 
-When the item's tasks move to the new session, carry them with `offload-tasklist` here and `import-tasklist` there. Nothing is copied: the new session reads my scratchpad in place.
+When moving tasks, run `offload-tasklist` here and `import-tasklist` in the new session. The new session reads the original scratchpad directly.
 
-1. Run `printenv TMUX` before offloading. Empty output: stop and tell the user; offload nothing.
+1. Run `printenv TMUX` before offloading. If the output is empty, stop and tell the user. Leave the tasks in place.
 
-   - Why: the launcher refuses outside tmux, and a refusal after the offload strands the tasks in a file no session imports.
+   - The launcher refuses to run outside tmux. If you offload first, the tasks may remain in a file no session imports.
 
 2. Run `offload-tasklist --file <my scratchpad>/lateral-tasklist.md`, naming the id of each task that moves.
 
-   - Why the ids: a bare offload skips `in_progress` tasks. Named ones keep their status and come back in flight.
+   - Without IDs, offload skips `in_progress` tasks. Naming those tasks preserves their status on import.
 
-   - Why a file of its own: the CWD's `tasklist.md` can hold older backlog, and a file holding only this batch imports without naming ids.
+   - The CWD's `tasklist.md` can contain older tasks. A separate file lets the new session import the entire batch without specifying IDs.
 
-   - The append failed: stop and launch nothing. No task left the tasklist.
+   - If the append fails, stop before launching. All tasks remain in the session tasklist.
 
 3. Wait for the offload's `tasklist-sweeper` completion notification.
 
-   - Why: the sweeper renumbers the file in the background, so an import mid-sweep points its ids at the wrong entries.
+   - The sweeper renumbers entries in the background. Importing during the sweep can select the wrong tasks.
 
 4. Make the prompt's first line "Run `/import-tasklist --file <absolute path of the tasklist file>` first.", and name my `notes.md` and any scratchpad file by absolute path.
 
@@ -87,15 +87,15 @@ A refused or failed launch leaves the tasks only in the file. Tell the user, and
 ~/.claude/skills/lateral-session/scripts/lateral-session.py [--tool claude|codex] <repo-dir> <prompt-file>
 ```
 
-- Pass no window name: the lateral session's own title hook names the window.
+- Omit the window name. The new session's title hook names the window.
 
-- Success prints nothing and exits 0; the call needs no permission prompt.
+- A successful launch exits 0 without output or a permission prompt.
 
 - Works the same from `/Users/<user>/` and `/home/<user>/`.
 
 After each launch, tell the user one line: "if the window closed at once, the start failed; tell me and I re-open the entry."
 
-A start that exits closes its window within ~0.3s and loses the error while `new-window` still returns 0, so only the user can see that failure.
+If startup fails, the window closes within about 0.3 seconds and the error disappears. `new-window` still returns 0, so only the user can see the failure.
 
 ## Reading the result
 
@@ -107,15 +107,15 @@ A start that exits closes its window within ~0.3s and loses the error while `new
 | Exit 2, `lateral-session: refused - unknown tool: <name>` | Name the tool passed. Leave the entry open; the tool is `claude` or `codex`. |
 | Exit 2, `lateral-session: refused - could not detect current tool` | Report the detector error. Leave the entry open until the current tool is resolved or the user names a tool. |
 | Exit 2, other `lateral-session: refused` message | Quote the argument refusal and leave the entry open. |
-| Any other non-zero exit | Name that it was tmux's `new-window` that failed, quote its stderr, leave the entry open. |
+| Any other non-zero exit | Report that tmux's `new-window` failed, quote stderr and leave the entry open. |
 | User later reports the window closed at once | Re-open the entry. |
 
 If the new window shows a workspace trust prompt, the user answers it there.
 
 ## After the launch
 
-- Follow-up questions about the item are answered in the new window, not in main.
+- Answer follow-up questions about the item in the new window.
 
 - Main learns only the request, the prompt it wrote, and the launch result.
 
-  - Never read the window back (`capture-pane` or similar), so main's context stays on its own goal.
+  - Never read the window with `capture-pane` or a similar command. Its contents would distract the main session from its goal.

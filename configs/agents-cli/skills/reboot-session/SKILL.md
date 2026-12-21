@@ -5,9 +5,9 @@ description: "Hand this session's goal to a fresh session in the same CLI, folde
 
 # Reboot Session
 
-Moves a rotted session's goal into a fresh session that starts with a clean context but keeps every piece of state: the open tasks, the notes, the tree and the branch.
+Continue the same goal in a fresh session with the open tasks, notes, tree and branch intact.
 
-It composes three skills and restates none of them:
+Three skills handle the transfer.
 
 - `offload-tasklist` moves the open tasks into a tasklist file of their own.
 
@@ -15,7 +15,7 @@ It composes three skills and restates none of them:
 
 - `import-tasklist` runs first in the new session.
 
-Why: a session past hundreds of compactions loses its grip on the goal, and doing this sequence by hand once taught the gotchas this skill encodes.
+After hundreds of compactions, a session can lose track of the goal. These steps address problems encountered during a manual transfer.
 
 ## Usage
 
@@ -23,27 +23,27 @@ Why: a session past hundreds of compactions loses its grip on the goal, and doin
 /reboot-session
 ```
 
-The user typing it, or asking for the same thing in their own words, is the explicit ask `lateral-session` requires.
+The command or an equivalent request in the user's own words satisfies `lateral-session`'s requirement for an explicit request.
 
-It takes no `--auto` flag: it asks the user nothing, and a step that cannot proceed stops and reports instead.
+This skill takes no `--auto` flag and asks no questions. If a step cannot proceed, stop and report why.
 
 ## Steps
 
 1. **Check tmux before touching anything,** as step 1 of `lateral-session`'s "Handing the task over".
 
-2. **Write down what lives only in your head.**
+2. **Record any state the new session will need.**
 
    - Track pending actions under the [tasklist rules](../tasklist/SKILL.md). When an action has no eligible task or parent sub-step, record its state and next action in notes.md.
 
-     - Example: record how to restore a local service’s settings in its eligible task or handoff notes.
+     - For example, record how to restore a local service's settings in its eligible task or handoff notes.
 
-   - Every finding or decision not yet in `notes.md` goes there, under its usual heading.
+   - Add any missing findings or decisions to `notes.md` under their usual headings.
 
-   - Why: only the tasklist and the scratchpad reach the new session; anything else is lost.
+   - The new session receives only the tasklist and scratchpad.
 
 3. **Gather the prompt's facts while the tasks still exist.**
 
-   - `tasklist read` each `in_progress` task, for where it stands and its next action.
+   - Run `tasklist read` for each `in_progress` task to find its current state and next action.
 
    - Read each task's `metadata`. The offload carries only the subject, status, blockers and description, so any metadata a resumed step needs goes into the prompt's in-flight section.
 
@@ -55,13 +55,13 @@ It takes no `--auto` flag: it asks the user nothing, and a step that cannot proc
 
 4. **Offload every open task by id,** following steps 2 and 3 of `lateral-session`'s "Handing the task over" with the file `<your scratchpad>/reboot-tasklist.md`.
 
-   - Name the id of every `pending` and every `in_progress` task. Leave out only this skill's own `[Reminder]` entries; reminders of another mid-run skill go too.
+   - List every `pending` and `in_progress` task ID, including reminders for other skills still running. Exclude only this skill's own `[Reminder]` entries.
 
 5. **Wait for the offload's `tasklist-sweeper` to finish,** as that section's step 3 says.
 
 6. **Write the prompt** to `<your scratchpad>/reboot-handoff.prompt.md`, from the template below.
 
-   - Point at files by absolute path; never paste their contents.
+   - Use absolute paths for files. Never paste their contents.
 
    - Name every task by its quoted title, never by a tasklist or local id, since neither id survives the move.
 
@@ -79,7 +79,7 @@ It takes no `--auto` flag: it asks the user nothing, and a step that cannot proc
 
    - Tell the user `lateral-session`'s one line about the window closing at once.
 
-   - The user reports the window closed at once: the start failed, and the batch still waits in `reboot-tasklist.md`.
+   - If the user reports that the window closed at once, the launch failed. The tasks remain in `reboot-tasklist.md`.
 
      - Relaunch with the same prompt file, or, if the user would rather stay, run `/import-tasklist --file <your scratchpad>/reboot-tasklist.md` here.
 
@@ -143,4 +143,4 @@ Check each path with `git -C <path> status` before acting; the table may be stal
 
 ## Flowchart (human-facing)
 
-[`assets/flowchart.md`](assets/flowchart.md) diagrams this skill's flow for the human. Don't load it - non-authoritative, the steps above win; regenerate it whenever the flow changes.
+Skip the [flowchart](assets/flowchart.md) during a run. It helps human readers follow the steps above, which take precedence. Regenerate it whenever the flow changes.

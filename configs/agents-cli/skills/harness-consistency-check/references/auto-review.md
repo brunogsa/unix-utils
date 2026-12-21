@@ -2,11 +2,13 @@
 
 Main reads this procedure only when `--auto` is set and the merged round is complete with findings. An incomplete round reports the failed shards or pairs and leaves the audited files untouched.
 
-Report mode (no `--auto`) runs no judge: the human reads the union report.
+In report mode without `--auto`, the human reviews the union report. No judge runs.
 
 ## Get one fresh-eyes verdict
 
-After both audit waves merge, dispatch ONE fresh-context `reviewer` agent using its configured model and effort. Give it the numbered blocking and advisory findings from the merged report, including source citations and verification receipts.
+After merging both waves, dispatch one fresh-context `reviewer` with its configured model and effort.
+
+Pass the numbered blocking and advisory findings from the merged report, including source citations and verification receipts.
 
 The reviewer reads the cited source and returns its verdict to main. It writes nothing to the audited files and delegates no work.
 
@@ -20,7 +22,7 @@ A missing or malformed entry counts as SKIP.
 
 ## Apply
 
-Main applies every APPLY edit without asking the human, after checking that the cited text still matches, the edit stays within the audit scope, and the edits can be applied together.
+Main checks that the cited text still matches, the changes fit the audit scope and the edits work together. It applies every verified APPLY edit without asking the human.
 
 Skip stale or out-of-scope edits and skip both edits if they conflict. Apply identical edits once.
 
@@ -28,4 +30,6 @@ Skip stale or out-of-scope edits and skip both edits if they conflict. Apply ide
 
 Keep the merged report and append each finding's applied or skipped decision with its reason. Carry those decisions forward by round number so the final report includes earlier fixes and skips.
 
-If main applied a blocking edit and fewer than five rounds have run, repeat the audit at the original scope with `--auto`. Otherwise, return the report. If the last round includes edits, label the remaining audit counts as pre-edit counts.
+If main applied a blocking edit and fewer than five rounds have run, repeat the audit at the original scope with `--auto`.
+
+Otherwise, return the report. If the last round includes edits, label the remaining audit counts as pre-edit counts.

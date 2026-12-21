@@ -1,56 +1,56 @@
 # Union merge - two-tier match and algorithm
 
-Read this in **`consistency-shard-orchestrator`**, once its own 3 children report back - every wave, wave 1 and wave 2 alike (D20). Ensemble children never need it - they only emit the `[KEY]` line SKILL.md specifies.
+In both waves, `consistency-shard-orchestrator` reads this file once all 3 children report back (D20). Children only emit the `[KEY]` line specified in SKILL.md.
 
 ## Two tiers, one union
 
 The orchestrator keeps every BLOCKING finding any child reports. The two tiers only deduplicate, so one defect found by 2 or 3 children appears once.
 
-The `[KEY]` line is a canonical anchor and tier 1's deterministic fast path - not the whole merge mechanism.
+Tier 1 uses the `[KEY]` line for deterministic matching.
 
-Tier 1 clusters findings by the key alone, no judgment. Tier 2 is orchestrator judgment over the bodies of whatever tier 1 leaves unmatched.
+Tier 2 requires the orchestrator to compare the bodies of findings that tier 1 leaves unmatched.
 
 ## Tier 1: match key
 
-**Match key = `(section-group, primary-file, cited-lines)`.** Two findings match iff the first two fields are equal and their line sets overlap.
+**Match key = `(section-group, primary-file, cited-lines)`.** Two findings match exactly when their first two fields agree and their line sets overlap.
 
-Only the key counts here; confidence tier, header phrasing, and diff wording all vary stochastically between children.
+Compare only the key. Children can assign different confidence levels or word their headers and diffs differently.
 
-- `section-group` - integer 1-8 from §Heuristics, normalized to `1-2` at merge time (sections 1 & 2 conflate at the boundary).
+- `section-group` uses the §Heuristics number (1-8). Group sections 1 and 2 under `1-2` at merge time because their definitions overlap.
 
-- `primary-file` - the lowest file path in the finding *body* (never its header) that falls inside the audited scope.
+- `primary-file` is the alphabetically first in-scope file in the finding *body*. Ignore paths in the header.
   - For multi-file findings, take the first in-scope file alphabetically.
   - Fall back to the lexicographically lowest path overall only when no body path is in scope.
-  - Scope-first, not lexicographic-first: a finding citing both a scope file and AGENTS.md must key on the scope file.
-    - Otherwise whichever file a child happened to quote first - not the defect - decides the key, so one real finding appears twice in the report.
+  - If a finding cites both a scope file and AGENTS.md outside the scope, choose the scope file.
+    - Otherwise the order children quote files can give the same finding two keys.
 
 - `cited-lines` - the line numbers the finding cites in `primary-file`, emitted by the children per SKILL.md's `[KEY]` spec.
-  - Two line sets match iff any line in one falls within ±3 of any line in the other; the tolerance absorbs a child citing a `[Why]` instead of its `[Instruction]`.
+  - Sets overlap when any line in one falls within ±3 of any line in the other. This accommodates a child citing `[Why]` instead of `[Instruction]`.
 
-  - Match on overlap, never on set equality - children cite different subsets of the same conflict, so an exact-set key leaves those copies unmerged.
+  - Children may cite different subsets of one conflict. Requiring equal sets would leave duplicate findings.
 
   - This field replaced an enclosing-`##`-heading `anchor`, which failed to hold even within one section.
     - One defect keyed `subagent-flow-opt-in` by one child and `Subagent flow (opt-in)` by another (observed 2026-07-25) - spelling drift alone split it into two keys.
 
-  - Lines identify the defect itself, so that failure dissolves - a heading only ever identified the neighborhood the defect sat in.
-  - Line numbers are safe to key on because all 3 children read the same static tree; never re-run a merge against an edited file.
+  - Line numbers identify the defect more precisely than a heading that covers several rules.
+  - All 3 children read the same static tree. Never rerun a merge against an edited file.
 
 ## Tier 1: algorithm
 
 1. `grep '^\[KEY\]'` over each child report → list of keys per child.
 
-2. Normalize each key: sections 1 and 2 become group `1-2`; strip any stray `:<line>` suffix a child left on the file path; parse `lines=` into a set of integers.
+2. Group sections 1 and 2 under `1-2`. Strip any stray `:<line>` suffix from the path and parse `lines=` into a set of integers.
 
-3. Bucket the normalized keys by `(section-group, primary-file)`, then cluster the line sets inside each bucket by the ±3-overlap rule above, merging transitively. Each cluster is one finding in the merged report.
-   - Clustering inside the bucket is what keeps the overlap rule safe - two line sets can only merge when they already share both a section group and a file.
+3. Group normalized keys by `(section-group, primary-file)`. Within each group, merge line sets transitively using the ±3 overlap rule. Report one finding per cluster.
+   - This limits the overlap check to findings that share both a section group and a file.
 
 ## Tier 2: orchestrator judgment on bodies
 
-Tier 1 under-merges by design: bucketing by `(section-group, primary-file)` happens BEFORE the line test, so two children filing the same defect under different heuristics, or differently-cited files, never reach the overlap check.
+Tier 1 groups findings before testing line overlap. Reports of the same defect under different section groups or primary files never reach that test.
 
 For every finding still a singleton after tier 1, read its body against every other singleton from the other two reports.
 
-Merge two singletons only if they describe the same defect: same rule(s), same file(s), same behavior. A singleton no other report matches stays in the report as its own finding.
+Merge singletons only when they identify the same rules, files and behavior. Keep each unmatched singleton as a separate finding.
 
 **Worked example (2026-08-08 run).** Children 1 and 3 flagged `skills/refactor/SKILL.md:11,136,140`: the skill claims it "never edits code," while `agents/refactor.md` makes "Load the refactor skill" step 1 and applies edits at step 3.
 
@@ -66,26 +66,26 @@ Reading both bodies, the orchestrator sees the same rule, file, and behavior, an
 
 This exact failure happened here: a broad `### TaskList discipline` heading once fused a `:184`/`:301` finding with a `:316`/`:372` one into a single finding, emitting the wrong body and losing the other defect (observed 2026-07-25).
 
-Line-based tier 1 closed that hole for identical-key findings, but tier 2's free-text reading reopens it - nothing stops merging on "same file" or "same heading" instead of "same defect."
+Line numbers prevent this error for identical keys in tier 1. In tier 2, "same file" or "same heading" alone cannot establish "same defect."
 
 Treat the refactor example above as the positive case, and this one as the negative, before merging any tier-2 pair.
 
 ## Cross-section rendering
 
-For each kept key - tier 1 or tier 2 - emit the finding body from whichever child reported it with HIGHEST confidence; tie → lexicographically first child's wording.
+For each key retained in either tier, use the body from the child with the HIGHEST confidence. Break ties by choosing the lexicographically first child.
 
 Re-number kept findings as `<section>.<index>` per §Lifecycle step 6, restarting at `.1` within each section.
 
-When a merge spans sections - a `1-2`-group key, or any tier-2 cross-section merge - the finding renders under the winning body's own section, never a hybrid.
+Use the winning body's section for all cross-section merges, including `1-2` keys and tier 2 matches. Never combine section labels.
 
-Strip every `[KEY]` line before emitting the merged report - they exist for deduplication, not the human reader.
+Strip every `[KEY]` line before returning the merged report. Readers do not need deduplication keys.
 
 ## Union vs. false positives
 
-The union keeps a finding only one sample reported, and keeps a correlated false positive that every sample reported, alike. Neither is filtered here.
+Keep both findings from a single sample and false positives repeated across all samples. The merge filters neither.
 
-Filtering them is the `--auto` judge's job (see [auto review](auto-review.md)), or the human's in report mode.
+The `--auto` judge filters findings in [auto review](auto-review.md). In report mode the human decides.
 
-If a finding persists across rerun-and-fix cycles, surface it in the handback:
+If a finding persists across fixes and reruns, include this note in the report.
 
 > "Finding survived repeated rounds - likely a false positive. Tighten the heuristic wording or raise the confidence threshold, not just re-run."

@@ -11,35 +11,35 @@ Numbered comments link the pseudo-code steps to their diagram nodes.
 
 ## Glossary
 
-- **ADVISORY** - A finding that does not block. Advisory findings are ranked and capped at five.
+- **ADVISORY** findings do not block the run. The report includes the five highest-ranked findings at most.
 
-- **`--auto`** - The mode in which one fresh-context reviewer judges each finding. Main applies every edit it marks APPLY.
+- **`--auto`** asks one fresh-context reviewer to judge each finding. Main applies every verified edit marked APPLY.
 
-- **BLOCKING** - A script-verified contradiction or broken link. A BLOCKING finding can trigger a rerun.
+- **BLOCKING** findings identify script-verified contradictions or broken links. They can trigger a rerun.
 
-- **Digest** - One shard or pair's compact result.
+- **Digest** means the summary of results for one shard or pair.
 
-- **Dispatch notation** - Agent-pinned uses the agent's model. `∥` means parallel, refilling a slot per digest.
+- **Dispatch notation** uses agent-pinned for the agent's configured model. `∥` means parallel execution. Each returned digest frees a slot to refill.
 
-- **Ensemble** - Three independent reads of one shard or pair, merged as a deduplicated union.
+- **Ensemble** means three independent reviews of one shard or pair, combined with duplicate findings removed.
 
-- **`GOVERNS`** - The activities and paths a shard covers. The second wave pairs shards with overlapping scope.
+- **`GOVERNS`** lists the activities and paths a shard covers. The second wave pairs shards with overlapping scope.
 
-- **INCOMPLETE** - The status of a failed shard or pair.
+- **INCOMPLETE** means a shard or pair failed.
 
-- **ISSUE** - The status of a shard or pair with a high-confidence problem.
+- **ISSUE** means a shard or pair has a high-confidence problem.
 
-- **`[KEY]`** - The internal deduplication line, stripped from the report.
+- **`[KEY]`** identifies duplicate findings. The orchestrator removes these lines before returning the report.
 
-- **Manifest** - The list of shards and their files.
+- **Manifest** means the list of shards and their files.
 
-- **OK** - The status of a shard or pair with no findings.
+- **OK** means a shard or pair has no findings.
 
-- **Read receipt** - A child's `[READ] <path>` lines, checked by `check-read-receipt.py`.
+- **Read receipt** refers to a child's list of `[READ] <path>` lines. `check-read-receipt.py` verifies the list.
 
-- **REVIEW** - The status of a shard or pair whose findings need judgment.
+- **REVIEW** means the findings for a shard or pair need judgment.
 
-- **Shard** - One skill directory or the dedicated `claude-md` block in the manifest. A scoped invocation selects shards by skill name or path.
+- **Shard** means one skill directory or the dedicated `claude-md` block in the manifest. A scoped invocation selects shards by skill name or path.
 
 ## Flowchart
 
@@ -60,7 +60,7 @@ flowchart TD
 
 ### Sample selected shards and overlapping pairs
 
-The manifest lists the whole corpus. Remove `--auto` before choosing scope and carry both waves’ digests into the merge.
+The manifest lists the whole corpus. Remove `--auto` before selecting the scope. Merge digests from both waves.
 
 ```mermaid
 flowchart TD

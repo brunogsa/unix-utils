@@ -1,12 +1,12 @@
 # Research References - Performance-Check Budgets
 
-Citations backing every number in `SKILL.md`'s budget table. Read this when you need to defend a cut, or when proposing to dial a budget up or down.
+Use these sources to justify a cut or propose a change to a budget in `SKILL.md`.
 
 The summary table at the bottom answers most questions on its own. Open a sibling file only when you need the full citation for one budget.
 
 ## Where each budget's citations live
 
-The citations are split into three files so a reader loads one cluster, not every budget's sources.
+Open the file for the budget you need. Each covers a separate group of limits.
 
 - [`research-claudemd-budgets.md`](research-claudemd-budgets.md) - how big CLAUDE.md may get.
   - [CLAUDE.md length](research-claudemd-budgets.md#claudemd-length) - 260 non-blank lines.
@@ -42,6 +42,8 @@ The citations are split into three files so a reader loads one cluster, not ever
 | *-standards [Instruction] total | 200 | Deliberately tight share - well under IFScale 500 ceiling |
 | CRITICAL ratio per file | 16% | Reasoned (Pareto + Miller + ConInstruct); flagged for re-derivation |
 
-When dialling any budget, update both this file and `SKILL.md`'s table.
+When changing a budget, update this file and the table in `SKILL.md`.
 
-If a sourced value changes (e.g., Anthropic updates their skill-size guidance, or the 250-char `/skills` cap moves), update the linked URL and re-check every skill for overage against the new ceiling.
+If a source changes a limit, update the linked URL and check every skill against the new limit.
+
+Examples include a change to Anthropic's skill-size guidance or the 250-character `/skills` cap.

@@ -5,9 +5,8 @@ description: Run a command in a new tmux pane, or open a git diff in neovim's Di
 
 # open-in-tmux
 
-Open any command in the user's tmux session - file review in nvim, live output streaming with `tail -f`, or any other shell command.
-Composable for multi-pane layouts.
-The user observes the pane; I keep going.
+Run a shell command in the user's tmux session. Open files in nvim for review or stream live output with `tail -f`.
+Wait for the user during file review. Keep working while they watch streaming output.
 
 ## How to invoke
 
@@ -28,10 +27,10 @@ The user observes the pane; I keep going.
 
 | Mode | Behavior |
 |---|---|
-| `vertical` | Side-by-side split of the caller's own pane (this session's pane, not the pane the user is currently viewing). |
-| `horizontal` | Stacked split of the caller's own pane (same targeting as `vertical`). |
-| `window` | New tmux window - leaves the current layout untouched. |
-| `pane:<N>` | Send the command to pane N (types it into the existing shell via send-keys; preserves pane history and state). |
+| `vertical` | Split this session's pane side by side, even if the user is viewing a different pane. |
+| `horizontal` | Stack panes by splitting the same pane as `vertical`. |
+| `window` | Open a new tmux window and keep the current layout. |
+| `pane:<N>` | Type the command into pane N's existing shell with send-keys, preserving its history and state. |
 
 ## Picking the mode
 
@@ -46,40 +45,38 @@ For multi-pane layouts in one exchange, invoke once per command with the matchin
 
 ## Reviewing a git diff (branch, or since a commit)
 
-For the common "let me review what you did" case - the whole-branch diff, or the diff since some commit - use the sibling helper instead of hand-writing the nvim command:
+When the user says "let me review what you did", use this helper to open the whole branch diff or the diff since a commit.
 
 ```
 ~/.claude/skills/open-in-tmux/scripts/diffview-in-tmux.py [<ref>]
 ```
 
-- No `<ref>` → diffs the working tree vs the repo's base branch (origin/HEAD → main → master), i.e. the whole-branch diff.
-  - Same base as neovim's `<leader>th` history; `<leader>tD` now diffs since the last push instead.
+- Without `<ref>`, the helper compares the working tree with the repo's base branch. It tries origin/HEAD, then main, then master.
+  - Neovim's `<leader>th` history uses the same base. `<leader>tD` shows the diff since the last push.
 
-- With `<ref>` → diffs the working tree vs that commit-ish (a SHA, a `git merge-base` output, a branch, a tag).
-  - When the user says "since X", YOU resolve X to that ref and pass it.
-  - "Review this session" / "let me review" with no explicit ref: resolve `<ref>` yourself, don't ask which ref.
-  - Resolve it to the parent of the first commit *you* made this session, not the branch-base default.
-  - The branch-base default is wrong here: in a direct-to-default-branch repo it shows unrelated history too.
+- With `<ref>`, the helper compares the working tree with that commit-ish (a SHA, a `git merge-base` output, a branch, a tag).
+  - When the user says "since X", resolve X to that ref and pass it.
+  - For "Review this session" or "let me review" without an explicit ref, resolve `<ref>` without asking the user.
+  - Use the parent of the first commit *you* made this session.
+  - The branch base can include unrelated history in a repo where you commit directly to the default branch.
 
-It opens a `vertical` pane running `nvim -c 'DiffviewOpen <ref>'` in the repo root, then follows the **File review** post-invocation behavior below (wait for the user; re-read on reply).
+The helper opens a `vertical` pane running `nvim -c 'DiffviewOpen <ref>'` in the repo root. Follow the **File review** instructions below.
 
 ## After every successful invocation
 
-Two modes - behavior differs:
-
-**File review** (nvim, diffview): wait for the user's next message.
+**File review** (nvim, diffview) requires waiting for the user's next message.
 
 - They may edit the file in the pane.
-- When they reply, re-read the file from disk and diff-summarize any changes.
+- When they reply, re-read the file from disk and summarize the diff.
 - E.g. "I see you replaced the early return at L42 with a guard clause; want me to extend my edit to match?"
 
-**Streaming output** (`tail -f`, long-running command): the pane is for the user to observe IN PARALLEL.
+**Streaming output** lets the user watch `tail -f` or a long-running command while you work.
 
 - Do NOT pause or wait.
-- Continue executing the next steps immediately - check the output file yourself.
+- Continue with the next steps immediately and check the output file yourself.
 - Never ask the user to signal when the command finishes.
 
-The script prints a reminder on stdout after every dispatch. For streaming invocations, override it: keep working.
+The script prints a reminder on stdout after every dispatch. Ignore that reminder when streaming.
 
 ## Outside tmux
 
@@ -89,11 +86,11 @@ Tell the user: "I can't open a tmux pane from here, but you can run the printed 
 
 ## What NOT to use this for
 
-**Unsolicited streaming.** The pane is a viewer for the user - open it only when they ask.
+**Unsolicited streaming.** Open a viewer pane only when the user asks.
 
 - For streaming, always `tail -f /tmp/file.txt` in the pane.
 - Never re-run the original command (it exits when done, closing the pane immediately).
 
-**Interactive bulk diff-walking.** `vimreview` and the neovim diffview keymaps (`<leader>td/tD/th`) are the user's own interactive TTY tools for stepping through many changes - Claude can't drive them (they need a hands-on terminal).
+**Interactive bulk diff-walking.** Only the user can operate `vimreview` and the neovim diffview keymaps (`<leader>td/tD/th`) in an interactive terminal.
 
-For a git branch/commit diff Claude CAN open on request, use the `diffview-in-tmux.py` helper above - that leaves `vimreview` for the human's own review, no overlap.
+When the user asks to see a branch or commit diff, use `diffview-in-tmux.py` above. Leave `vimreview` to the user.

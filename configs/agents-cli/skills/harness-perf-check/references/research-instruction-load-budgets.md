@@ -2,7 +2,7 @@
 
 Citations behind the adherence numbers: CLAUDE.md at most 100 `[Instruction]` markers, the `*-standards` total at most 200, and at most a 16% CRITICAL ratio per file.
 
-These govern how many rules a file may carry. The CLAUDE.md line and word caps are separate - see [`research-claudemd-budgets.md`](research-claudemd-budgets.md).
+These limits govern how many rules a file may contain. See [`research-claudemd-budgets.md`](research-claudemd-budgets.md) for the separate CLAUDE.md line and word limits.
 
 [`research.md`](research.md) indexes all three files and carries the summary table.
 
@@ -10,11 +10,11 @@ These govern how many rules a file may carry. The CLAUDE.md line and word caps a
 
 **Budgets: CLAUDE.md ≤ 100 [Instruction], `*-standards` total ≤ 200 [Instruction]**
 
-The two numbers sit deliberately well under the published 500-instruction adherence ceiling, splitting capacity by where each surface lives in the assembled prompt.
+The two limits divide the prompt budget between always-loaded and on-demand rules. Both sit below the published 500-instruction adherence ceiling.
 
 Measured instructions and declared allocations each have a limit of 200.
 
-The combined 300 leaves 200 instructions of slack against the 500 cliff - buffer for repo-level CLAUDE.md, ad-hoc rules, and inevitable drift.
+The combined 300 leaves room for 200 more instructions from repo-level CLAUDE.md, ad hoc rules and changes in marker counts.
 
 ### Jaroslawicz et al. 2026 - 500-instruction ceiling
 
@@ -29,23 +29,23 @@ The 500 ceiling is the absolute upper bound; beyond it, adherence collapses for 
 
 ### Why the 100 / 200 split (and not the full 500)
 
-- **CLAUDE.md ≤ 100** - always-loaded principles compete with every system-prompt token.
-  - Tightening to 100 (half the 200 line ceiling) forces the cross-cutting set to stay genuinely cross-cutting; domain-specific goes to a skill.
+- **CLAUDE.md ≤ 100**. These principles load every time and compete for space in the system prompt.
+  - Limiting them to 100, half the original 200-line ceiling, reserves space for rules that apply across domains. Put domain-specific rules in a skill.
 
-- ***-standards ≤ 200** - covers lazy-loaded skills (`code-`, `test-`, `doc-`, `debug-`, `commit-standards`).
-  - These enter context only when triggered, so per-load bandwidth is larger than CLAUDE.md's - but the cross-skill sum still must leave attention room.
+- ***-standards ≤ 200**. This covers lazy-loaded skills such as `code-`, `test-`, `doc-`, `debug-`, and `commit-standards`.
+  - Loading skills only when needed allows more instructions per load than CLAUDE.md. A shared limit keeps the combined count below the point where adherence declines.
 
-- **Why not budget the full 500?** - the IFScale 500 ceiling is where adherence has already started decaying.
-  - Leaving 200 instructions of slack gives room for repo-level CLAUDE.md, ad-hoc rules, and marker drift. Burning to 500 puts you at the cliff with no headroom.
+- **Why not budget the full 500?** IFScale shows that adherence has already declined by 500 instructions.
+  - Reserving 200 instructions leaves room for repo-level CLAUDE.md, ad hoc rules and marker drift.
 
-The split is enforced as **two independent per-bucket budgets** rather than one summed check. Rationale:
-- Failure mode is specific - the report tells you exactly which bucket overflowed.
-- No derived total to maintain.
-- The split is intentional capacity allocation, not arithmetic - borrowing slack between buckets would defeat the purpose.
+The checker enforces the two limits independently.
+- The report identifies which limit the file or skills exceeded.
+- Nobody needs to maintain a separate combined total.
+- Spare capacity in one group cannot increase the limit for the other.
 
 ### Why deterministic markers, not LLM judgment
 
-Counting [Instruction] markers with `grep`/`awk` runs in milliseconds and never drifts. LLM-driven counting is slow, non-deterministic, and would itself consume part of the instruction budget it's trying to measure.
+Counting [Instruction] markers with `grep`/`awk` takes milliseconds and gives consistent results. LLM counts vary, take longer and consume part of the instruction budget under review.
 
 ---
 
@@ -53,15 +53,15 @@ Counting [Instruction] markers with `grep`/`awk` runs in milliseconds and never 
 
 **Budget: ≤ 16% of [Instruction] count per file**
 
-This is a **reasoned** budget, not a measured one.
+We chose this limit by reasoning from the three sources below. It remains unmeasured.
 
-No published study directly fits a ratio of emphasis tokens to instruction count against adherence. The number rests on three converging anchors plus a power-of-2 rounding for cleanliness.
+No published study directly relates the ratio of emphasis tokens to instruction count to adherence. The estimate also uses rounding to a power of two.
 
 ### Anchor 1 - Pareto 80-20
 
 Long-established management heuristic: ~20% of items drive ~80% of value.
 
-Applied to elevated rules, this argues that the genuinely-trump-others subset sits around 20% of the total. We trim slightly below (16%) to leave headroom and discourage emphasis creep.
+Applied to priority rules, the heuristic suggests that about 20% should override others. The lower 16% limit leaves room for growth and discourages routine emphasis.
 
 ### Anchor 2 - Miller's 7 ± 2
 
@@ -69,9 +69,9 @@ Miller, *The Magical Number Seven, Plus or Minus Two: Some Limits on Our Capacit
 
 Human working memory caps near 7 ± 2 items. LLMs have wider attention but the same shape applies to *priority* items in conflict.
 
-Too many CRITICAL constraints competing at decision time degrades arbitration. At 16% of ~200 CLAUDE.md instructions ≈ 32 critical items, or ~48 across CLAUDE.md + *-standards.
+Competing CRITICAL rules make conflicts harder to resolve. At 16%, about 200 CLAUDE.md instructions would allow 32 CRITICAL items. The combined 300 would allow about 48.
 
-Still above the cognitive cap, but the cap argues for the *direction* of constraint, not the exact number.
+Both counts exceed the cognitive limit. The comparison supports limiting emphasis without establishing an exact number.
 
 ### Anchor 3 - ConInstruct (2026) on conflict degradation
 
@@ -89,6 +89,6 @@ They default to whichever rule has higher salience (recency, position, emphasis)
 
 ### Caveat - flagged for re-derivation when data lands
 
-If a published ablation on emphasis-to-instruction ratios appears (specifically for instruction-following prompts), re-derive this budget from that data instead of from anchors.
+If a study isolates the effect of the emphasis ratio on instruction following, recalculate this budget using its results.
 
-Until then: 16% with citations to the three anchors above.
+Until then, keep the 16% limit and cite the three sources above.

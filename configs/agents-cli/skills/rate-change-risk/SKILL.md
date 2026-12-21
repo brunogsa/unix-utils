@@ -5,9 +5,11 @@ description: "Rate a change as Low, Medium or High using its full diff and optio
 
 # Rate change risk
 
-Rate one branch's change as Low, Medium or High, and write the concern text line that goes with it. Every skill that shows or acts on a tier reads this one rating, so they never disagree.
+Rate the branch as Low, Medium or High and write the accompanying concern text line. All skills that display or use the tier read this rating.
 
-The scale is adapted from the Low / Medium / High table in https://claude.dev/blog/solving-code-review-at-anthropic/. That blog's tiers set how many humans approve; here a tier sets how much the developer reads, and whether a prod-like end-to-end check is required.
+The [Anthropic scale](https://claude.dev/blog/solving-code-review-at-anthropic/) sets the number of human approvals for Low, Medium and High risk.
+
+Here the tier determines how much the developer reads and whether the change requires an end-to-end check in a production-like environment.
 
 ## The scale
 
@@ -19,27 +21,27 @@ The scale is adapted from the Low / Medium / High table in https://claude.dev/bl
 
 ## Rating rules
 
-- [Instruction] Rate over the whole branch diff against the base, never a re-review's new diff alone.
-  - [Why] A small follow-up commit on top of a risky branch leaves the branch risky, so a new-diff rating would under-rate it.
+- [Instruction] Rate the full branch diff against the base, including on re-review.
+  - [Why] Rating only a small follow-up commit can hide risk in the rest of the branch.
 
-- [Instruction] Judge the diff with a general sense of what is critical, without depending on a repository-specific sensitivity list.
-  - [Why] A repo with no such list must still get a tier, and a hand-kept list goes stale faster than the classifier's judgment.
+- [Instruction] Judge which parts of the diff are critical without relying on a repository-specific sensitivity list.
+  - [Why] Manual lists can go stale, and repositories without one still need a rating.
 
-- [Instruction] Weigh the diff, the coupling between the changed files and their callers, and the concern text together, and let the change set the tier, not the author.
+- [Instruction] Consider the diff, how the changed files interact with callers and the concern text together. Exclude the author's identity from the rating.
   - [Why] Who wrote the change says nothing about what it can break.
 
 - [Instruction] Score the scenarios that can still fail after the verified mitigations in [the rating rubric](references/rating-rubric.md).
   - [Why] Proof and rollout controls affect failure likelihood and recovery cost for the same change.
 
 - [Instruction] Always return exactly one of `Low`, `Medium` or `High`.
-  - [Why] A downstream skill maps the value to its label and proof requirements, and any other word has no mapping.
+  - [Why] Downstream skills can map only these three values to a label and proof requirements.
 
 ## Concern text
 
 Concern text is optional text the developer passes when running a review, such as "touches invoice totals".
 
 - [Instruction] Read concern text as context for the rating and never let it force a tier.
-  - [Why] A developer's note can be wrong in either direction; the diff stays the evidence.
+  - [Why] The developer may overstate or understate the risk. The diff provides the evidence.
   - [Example] A docs-only change with the concern "touches invoice totals" stays Low. A High diff with the concern "cosmetic only" stays High.
 
 - [Instruction] Treat empty or whitespace-only concern text as no concern text.
@@ -48,7 +50,7 @@ Concern text is optional text the developer passes when running a review, such a
 - [Instruction] Compare concern text after trimming leading and trailing whitespace.
   - [Why] " touches invoice totals " and "touches invoice totals" are one concern, so either keeps the stored tier.
 
-- [Instruction] Keep non-ASCII concern text exactly as typed, rate with it, and hand it on unchanged to whoever stamps it.
+- [Instruction] Use non-ASCII concern text exactly as typed for the rating and pass it unchanged to whoever stamps it.
   - [Why] "não mexer no cálculo" loses its meaning if an accent is dropped or replaced, and the stamp is read back later.
 
 ## When to rate and re-rate
@@ -72,19 +74,19 @@ the rating. A caller and its consumers share that rating for the run.
 ## Failure and missing rating
 
 - [Instruction] Rate the tier from the diff and available evidence when the repo has no sensitivity list.
-  - [Why] The rating never depended on such a config, so its absence is the normal case.
+  - [Why] A sensitivity list is optional and may be missing even when the evidence supports a rating.
 
 - [Instruction] Treat the PR as High when the rating is missing, failed, or returns nothing for 30 minutes.
-  - [Why] Defaulting to Low would skip review on exactly the runs where the rater broke.
+  - [Why] Defaulting to Low would skip review when the rater failed.
 
-- [Instruction] Treat a rating outside Low, Medium and High, such as "Critical" or the PT-BR "Médio", as failed, so the PR is treated as High.
-  - [Why] Guessing masks a broken rater. An invalid English tier makes `write` exit 2 without storing it.
+- [Instruction] If the rating falls outside Low, Medium and High, treat it as a failure and the PR as High. This includes "Critical" and the PT-BR "Médio".
+  - [Why] Guessing hides a failed rating. An invalid English tier makes `write` exit 2 without storing it.
 
 - [Instruction] Show High in the create-pr risk section when its own re-rating fails.
   - [Why] A failed re-rating leaves no tier to show, and Low would skip review where the rater broke.
 
-- [Instruction] Show High in the guide when its own re-rating fails, and say the tier is High because the rating failed.
-  - [Why] The reader then knows the High is a default and not a judgment.
+- [Instruction] If the guide's own re-rating fails, show High and explain that the failure caused the High rating.
+  - [Why] Readers can distinguish the fallback from an assessment of the change.
 
 ## Readers
 

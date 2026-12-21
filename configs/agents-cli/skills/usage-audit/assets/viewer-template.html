@@ -160,7 +160,7 @@
 <div class="chartwrap"><svg id="skillchart" viewBox="0 0 1000 320"></svg></div>
 
 <details>
-<summary>Daily explorer - every metric, one day at a time</summary>
+<summary>Explore all metrics by day</summary>
 
 <div class="strip" id="totals"></div>
 
@@ -504,14 +504,14 @@ const GOALS = [
   {
     id: 'costpr', label: 'Work $ per merged PR', short: '$/PR',
     fmt: usd, better: 'down',
-    note: 'What one shipped pull request costs. If it falls, the money is buying more delivery.',
+    note: 'A lower cost per merged pull request means the same spend covers more merged PRs.',
     value: days => pooledOverCitable(days, workCost, d => d.merged_prs, 'cost'),
     denom: days => citableSum(days, d => d.merged_prs, 'cost'),
   },
   {
     id: 'touchpr', label: 'Work touches per merged PR', short: 'Touch/PR',
     fmt: n1, better: 'down',
-    note: 'Messages plus interruptions per shipped PR. Falls when the model needs less steering.',
+    note: 'Fewer messages and interruptions per merged PR suggest the model needs less guidance.',
     value: days => pooledOverCitable(days, workTouches, d => d.merged_prs, 'msgs'),
     denom: days => citableSum(days, d => d.merged_prs, 'msgs'),
   },
@@ -519,7 +519,7 @@ const GOALS = [
     id: 'hourspr', label: 'Work hours per merged PR', short: 'Hours/PR',
     fmt: n1, better: 'down',
     note: isCodex || isCombined ? 'Unavailable. Codex session time is missing from the PR ledger.'
-      : 'Hours worked on the branch per shipped PR. Falls when a ticket takes less of your day.',
+      : 'Average time spent on the branch per merged PR. Lower values mean tickets take less of your day.',
     value: days => {
       const rows = attributedPRs(days);
       return per(rows.reduce((t, pr) => t + pr.work_minutes, 0) / 60, rows.length);
@@ -529,7 +529,7 @@ const GOALS = [
   {
     id: 'prday', label: 'Merged PRs per day', short: 'PRs/day',
     fmt: n2, better: 'up',
-    note: 'Delivery rate over every calendar day. The one number here that has to go up.',
+    note: 'This rate includes every calendar day, even days with no merges. A higher rate means more PRs merged per day.',
     value: days => per(sumDays(days, d => d.merged_prs), days.length),
 
     // Every calendar day counts, so a week that
@@ -540,7 +540,7 @@ const GOALS = [
   {
     id: 'total', label: 'Spend per 7 days, tooling included', short: '$/week',
     fmt: usd, better: 'down',
-    note: 'Everything spent at list price, scaled to a full week. This is the figure that has to fit the plan cap comfortably.',
+    note: 'Compare the weekly list-price estimate with your plan cap. Leave room for heavier weeks.',
     value: days => weekRate(isCodex || isCombined ? metricDays(days, 'cost') : days, d => d.total),
     denom: days => (isCodex || isCombined ? metricDays(days, 'cost') : days).length,
 
@@ -560,21 +560,21 @@ const GOALS = [
   {
     id: 'workunit', label: 'Work $ per work touch', short: '$/work touch',
     fmt: usd, better: 'down',
-    note: 'What one work touch costs. Separates a cheaper run from simply having asked for less.',
+    note: 'Cost per message or interruption in work repos helps distinguish cheaper runs from fewer requests.',
     value: days => pooledOverCitable(days, workCost, workTouches, 'cost', 'msgs'),
     denom: days => citableSum(days, workTouches, 'cost', 'msgs'),
   },
   {
     id: 'toolunit', label: 'Tooling $ per tooling touch', short: '$/tool touch',
     fmt: usd, better: 'down',
-    note: 'The same for the config repos, so tuning the setup never hides inside the delivery numbers.',
+    note: 'Cost per message or interruption in config repos keeps tooling costs separate from delivery costs.',
     value: days => pooledOverCitable(days, toolingCost, toolingTouches, 'cost', 'msgs'),
     denom: days => citableSum(days, toolingTouches, 'cost', 'msgs'),
   },
   {
     id: 'autonomy', label: 'Autonomous minutes per user message', short: 'Auton. min',
     fmt: n1, better: 'up',
-    note: 'Minutes the model ran per message you sent. Rises as sessions get more autonomous.',
+    note: 'More session minutes per message suggest longer stretches of autonomous work.',
     value: days => pooledOverCitable(
       days, d => d.kpis.session_hours * 60, d => d.kpis.user_messages, 'msgs'),
     denom: days => citableSum(days, d => d.kpis.user_messages, 'msgs'),
@@ -671,7 +671,7 @@ function goalTip(g, p) {
   t += `\n${sumDays(p.days, d => d.merged_prs)} PR(s) merged`;
   t += `, ${usd(sumDays(p.days, d => d.total))} spent`;
   t += `\n${p.read} of ${p.days.length} day(s) pass all usage checks`;
-  if (!p.citable) t += `\nno reading this week - left out of the trend`;
+  if (!p.citable) t += `\nThe trend excludes this week because it has no reading.`;
   return t.replace(/"/g, '&quot;');
 }
 
@@ -815,16 +815,13 @@ function leverHint(lens, buckets) {
     `${b.label} ${pct(b.lo)}-${pct(b.hi)} (${b.days.length}d)`).join(', ');
   const dropped = metricDays(GOAL_DAYS, 'cost').length - days.length;
   const thinnest = Math.min(...buckets.map(b => b.days.length));
-  return `Citable days ranked by the subagent share of ${lens.scope} ` +
-    `spend, then split into three groups: ${spread}. ` +
-    (dropped ? `${dropped} citable day(s) spent nothing there and sit ` +
-               `this reading out. ` : '') +
-    `Every cell pools its whole group and counts only those days, ` +
-    `unlike the cards above, which count every calendar day. Share ` +
-    `tracks that spend at r=${fit ? fit.r.toFixed(2) : 'n/a'} - the ` +
-    `closer to zero, the more the groups differ by the lever itself ` +
-    `rather than by how big the days were. ${thinnest} days in the ` +
-    `smallest group is thin - read it as a shape forming, not a finding.`;
+  return `The table ranks citable days by the subagent share of ${lens.scope} ` +
+    `spend and splits them into three groups. ${spread}. ` +
+    (dropped ? `It excludes ${dropped} citable day(s) with no spending in this category. ` : '') +
+    `Each cell pools only the days in its group. The cards above cover the full calendar period. ` +
+    `The correlation between subagent share and spending is r=${fit ? fit.r.toFixed(2) : 'n/a'}. ` +
+    `A value near zero suggests a weaker linear relationship with daily spending. ` +
+    `The smallest group has ${thinnest} days. Treat the comparison as preliminary.`;
 }
 
 /* ---------- per-skill economics ---------- */
@@ -942,12 +939,10 @@ function skillHint() {
       (partial ? ` Partial skill coverage on ${partial} day(s).` : '') +
       (unverified ? ` ${unverified} day(s) had incomplete pricing or usage checks.` : '');
   }
-  return `${SKILL_NAMES.length} skills across ${days.length} citable days ` +
-    `from ${days[0]}, every one of them listed. Sessions and loads are ` +
-    `exact counts. The dollars are a split: a session that invoked one ` +
-    `skill charges it the whole cost, and one that invoked several ` +
-    `divides it across them by invocation span - so the columns sum back ` +
-    `to the day rather than billing one session to three skills.`;
+  return `The table lists all ${SKILL_NAMES.length} skills across ${days.length} citable days ` +
+    `starting on ${days[0]}. Session and load counts are exact. ` +
+    `A single skill gets the full session cost. When a session uses several skills, ` +
+    `the table splits the cost by invocation span so the daily total counts each session once.`;
 }
 
 // One point per citable day the skill actually ran in
@@ -1031,12 +1026,12 @@ function drawSkillChart() {
 function skillFitLabel(fit, plotted, metric) {
   if (!state.skill) return 'no skills recorded in this window';
   if (!fit) {
-    return `${plotted} day(s) with a reading - too few, or too flat, to fit`;
+    return `${plotted} day(s) with a reading. Too few readings or too little variation to fit a trend.`;
   }
   const weekly = fit.slope * 7;
   return `${plotted} days · trending ${weekly >= 0 ? 'up' : 'down'} ` +
     `${metric.fmt(Math.abs(weekly))} per 7 readable days · ` +
-    `r = ${fit.r.toFixed(2)} - a shape, not a verdict`;
+    `r = ${fit.r.toFixed(2)} · preliminary trend`;
 }
 
 /* ---------- chart ---------- */
@@ -1275,7 +1270,7 @@ function tooltipFor(day) {
   } else if (!isCodex && !isCombined) {
     t += `\n${usd(d.total)}  ·  ${d.kpis.user_messages} msgs  ·  ${d.compactions} compactions`;
   }
-  if (commits.length) t += `\n${commits.length} config commit(s) - click to see them`;
+  if (commits.length) t += `\nClick to view ${commits.length} config commit(s).`;
 
   // Named "shipped" against the "config commit(s)"
   // line above, which counts this repo's own edits -
@@ -1286,12 +1281,12 @@ function tooltipFor(day) {
     t += `, ${d.merged_prs} PR(s) merged`;
   }
   if (!hasDenominator(m, d)) {
-    t += `\nnothing shipped - no ${m.label.toLowerCase()} to read,`;
-    t += ` so this day is left out of both trends`;
+    t += `\nNothing shipped, so ${m.label.toLowerCase()} is unavailable.`;
+    t += ` Both trends exclude this day.`;
   }
   if (d.coverage !== 'complete') t += `\nCOVERAGE: ${d.coverage}`;
   const warn = recWarn(d);
-  if (warn) t += `\n${warn.toUpperCase()} - do not cite this day's figures`;
+  if (warn) t += `\n${warn.toUpperCase()}. Do not cite this day's figures.`;
   return t.replace(/"/g, '&quot;');
 }
 
@@ -1305,7 +1300,7 @@ function tooltipForWeek(p, m) {
   let t = `week of ${p.key}  ·  median ${m.label}: ${m.fmt(p.value)}`;
   t += `\n${usd(spend)} across ${p.days.length} day(s)`;
   t += `\n${p.citableDays.length} of ${p.days.length} day(s) citable`;
-  t += ` - the median and the trend read only those`;
+  t += `. Only citable days count toward the median and trend.`;
   if (commits) t += `\n${commits} config commit(s) that week`;
   const shipped = p.days.reduce((t, day) => t + DATA.days[day].shipped_commits, 0);
   const prs = p.days.reduce((t, day) => t + DATA.days[day].merged_prs, 0);
@@ -1404,7 +1399,7 @@ function drawScatter() {
   // the excluded count because a filtered day leaves no trace on the plot.
   const dropped = visibleDays().length - days.length;
   $('rlabel').textContent = fit
-    ? `r = ${fit.r.toFixed(2)} across ${days.length} days${dropped ? `, ${dropped} excluded` : ''} - correlation, not cause`
+    ? `r = ${fit.r.toFixed(2)} across ${days.length} days${dropped ? `, ${dropped} excluded` : ''}. Correlation alone cannot establish cause.`
     : `Too few varying days to correlate (${days.length} plotted)`;
 }
 
@@ -1569,7 +1564,7 @@ function compare(a, b) {
   // not only in that day's own panel - the table below reads as fact otherwise.
   const unverified = [a, b].filter(d => recWarn(DATA.days[d]));
   const flag = unverified.length
-    ? `<p class="up">unverified: ${unverified.join(', ')} - this delta is not citable</p>`
+    ? `<p class="up">Do not cite this difference. Usage on ${unverified.join(', ')} is unverified.</p>`
     : '';
   return `<h2>${a} → ${b}</h2>${flag}${tableOf(['Metric', a, b, 'Delta', 'Rel'], rows)}
           <h2>Config changes in between</h2>${causes}`;
@@ -1635,11 +1630,11 @@ function render() {
     kv('Config commits', num(days.reduce((t, d) => t + (DATA.ledger[d]||[]).length, 0)));
 
   $('hint').textContent = state.weekly
-    ? 'Weekly bars are medians - switch back to daily to inspect a day.'
+    ? 'Weekly bars show medians. Switch back to daily to inspect a day.'
     : state.selected.length === 0
-    ? 'Click a bar to inspect a day; click a second to compare.'
+    ? 'Click a bar to inspect a day. Click a second bar to compare.'
     : state.selected.length === 1
-      ? `Selected ${state.selected[0]} - click another day to compare.`
+      ? `You selected ${state.selected[0]}. Click another day to compare.`
       : `Comparing ${state.selected[0]} → ${state.selected[1]}.`;
   if (showRecorded && !state.weekly && state.metric === 'cost') {
     $('hint').textContent += ' Faded bars show recorded priced spend with incomplete coverage or checks.';

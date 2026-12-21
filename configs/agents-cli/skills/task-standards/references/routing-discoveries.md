@@ -2,34 +2,34 @@
 
 A discovery is a pre-existing issue, test gap, or wrong text noticed during other work. Classify it with the rules below, then record it with [tasklist](../../tasklist/SKILL.md).
 
-- [Instruction] **Scout rule** -- auto-add a pre-existing issue to the task list as `[Scout]` when no other discovery rule below applies.
-  - [Why] Per-Scout confirmation friction tempts skipping; auto-add neutralizes the temptation and keeps commits clean.
-  - [Example] Budget overruns, lint gaps, dead config, type-check failures, circular deps, dead code.
+- [Instruction] **Scout rule**. Automatically add a pre-existing issue to the task list as `[Scout]` when no other discovery rule below applies.
+  - [Why] Asking about each Scout encourages skipping issues or mixing unrelated fixes into the current commit.
+  - [Example] Budget overruns, lint gaps, dead config, type-check failures, circular dependencies and dead code.
 
-- [Instruction] **Surface every Scout in its own tasklist entry** -- never pre-filter; give each your fix-or-skip prior, and never bundle findings under an umbrella like "investigate the failures".
-  - [Why] Only the human, or a qualified fresh judge they requested, triages a scout as now-vs-later - each as its own entry.
+- [Instruction] **Give every Scout its own tasklist entry** with your fix-or-skip prior. Never filter findings or group them under a label like "investigate the failures".
+  - [Why] Only the human or a qualified fresh-context judge they requested can decide when to address each Scout.
 
 - [Instruction] Write each Scout entry with what is wrong, where it is (`path:line`), and the impact if it is left alone.
   - [Why] A bare label made me ask what a Scout meant and what it risked before I could triage it.
   - [Example] Bad: "Scout 1: SOQL limit". Good: "`getSchools` SOQL caps at 10 schools, so an 11th school's sync silently drops. Prior: fix, 1 line."
 
 - [Instruction] Fix an approved Scout whose defect already exists on the default branch in its own small PR, cut from that branch.
-  - [Why] Inside a feature PR, the fix waits on that feature's release; I restated this routing in 4 sessions.
+  - [Why] A fix in a feature PR must wait for that feature to ship. I repeated this rule in 4 sessions.
 
-- [Instruction] Fix an approved Scout that the current change introduced inside the PR that owns that change.
-  - [Why] The fix then reviews, ships and reverts together with the code that caused it.
+- [Instruction] If the current change introduced an approved Scout, fix it in the same PR.
+  - [Why] The team can review, ship and revert the fix with the change that caused it.
 
 - [Instruction] Drop a Scout whose defect a later PR in the same stack already fixes.
   - [Why] The fix ships with the stack, so a separate fix is duplicate work.
 
 - [Instruction] File a flaky or missing test inside the current goal as `[Harness]`, not `[Scout]`.
-  - [Why] A test gap in the goal's own code is harness work fixed as we go, not a defect for me to triage.
+  - [Why] We fix gaps in the current goal as we work. They need no separate triage.
 
 - [Instruction] File a missing test outside the current goal as `[Side]`, not `[Scout]`.
   - [Why] A test the goal does not need is separate work, and a Scout would imply a defect in code the goal never touches.
 
 - [Instruction] File a wrong doc, code comment, or PR text as `[Harness]` with the `[Recommended]` mark, never as a `[Scout]`.
-  - [Why] The fix is small and I do not review it, but wrong text misleads the AI and the harness.
+  - [Why] I skip review for these small fixes, but incorrect text can mislead agents and their tools.
 
 - [Instruction] Fix a wrong doc, code comment, or PR text as we go in the PR that owns the text, never in its own PR.
   - [Why] The fix is too small to review on its own, and the owning PR already carries the context.

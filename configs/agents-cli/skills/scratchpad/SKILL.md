@@ -6,33 +6,35 @@ user-invocable: false
 
 # Scratchpad
 
-Accept the session identity and requested operation. Resolve the scratchpad for a location request. For a note or brief, also accept its content and write it to the appropriate file. Return the resolved or written path. Send actionable notes to [tasklist](../tasklist/SKILL.md).
+Use the session identity to resolve the scratchpad. For a location request, return its path.
+
+For a note or brief, write the supplied content to the appropriate file and return its path. Send actionable notes to [tasklist](../tasklist/SKILL.md).
 
 ## Note-taking discipline
 
-- [Instruction] Within your system prompt's scratchpad directory, keep two files with two contracts: `notes.md` for terse, continuous working notes, and `<skill>-brief.md` for a zero-context hand-off.
-  - [Why] One file serving a terse-memory reader and a zero-context reader at once inflated notes past what the first wants.
+- [Instruction] Keep two files in the scratchpad directory your system prompt names. Use `notes.md` for concise working notes and `<skill>-brief.md` for handoffs to readers without prior context.
+  - [Why] Handoff details made the working notes too long to consult on each turn.
 
-- [Instruction] Route each `notes.md` note under one fixed heading (`## Findings`, `## Decisions`, `## Rejected`, `## Open questions`, `## Artifacts`) as `trigger - short why`, aiming ~128 chars, unenforced.
-  - [Why] Headings keep notes findable without taxing every turn, and a hard cap would fight a rare longer note.
+- [Instruction] Write each `notes.md` entry as `trigger - short why` under `## Findings`, `## Decisions`, `## Rejected`, `## Open questions` or `## Artifacts`. Aim for ~128 characters, unenforced.
+  - [Why] Fixed headings make notes easy to find. A hard limit would cut off the occasional longer note.
 
-- [Instruction] **Write every note-worthy item to its surface the moment it appears - never carry it in working memory.**
-  - [Why] AI memory is lossy and silently so - unwritten items vanish on compaction or session end.
+- [Instruction] **Record each item worth keeping in the appropriate file as soon as it comes up. Never rely on working memory.**
+  - [Why] Compaction or session end can erase unwritten details without warning.
 
 - [Instruction] Read [references/codex.md](references/codex.md) to resolve the scratchpad when running under Codex with no scratchpad named.
   - [Why] Claude Code names the scratchpad in its system prompt, while Codex must resolve it per session.
 
-- [Instruction] Persist to `notes.md` only state expensive to reconstruct - counts, verdicts, decisions, rejected approaches - pointing at large payloads and references (path, line range, link) instead of copying them in.
-  - [Why] An unneeded note buries the notes that matter, and a copied payload goes stale where a pointer re-reads fresh.
+- [Instruction] In `notes.md`, save only details costly to reconstruct, including counts, verdicts, decisions and rejected approaches. For large payloads and references, cite paths, line ranges or links without copying content.
+  - [Why] Extra notes hide key decisions, and copied payloads go stale when the source changes.
 
-- [Instruction] Update or delete a `notes.md` entry the moment reality diverges from it.
-  - [Why] A stale entry gets trusted as current and steers work wrong - currency is what keeps the surface worth consulting.
+- [Instruction] Update or delete a `notes.md` entry as soon as it becomes inaccurate.
+  - [Why] A reader who trusts an outdated entry may act on a decision that no longer applies.
 
 - [Instruction] When a `notes.md` question, concern, or insight becomes actionable, move it to the TaskList, deleting the note.
-  - [Why] An actionable item left in `notes.md` has no status to flip, so it silently never runs.
+  - [Why] A note has no task status, so the work can go unnoticed.
 
-- [Instruction] On resume or after compaction, re-ground from `notes.md` - re-read the file and trust it over recalled context.
-  - [Why] Post-compaction recall feels complete but is a summary; the file re-reads verbatim as a checkable fact.
+- [Instruction] On resume or after compaction, reread `notes.md` and trust it over recalled context.
+  - [Why] Compaction summarizes the session. The file preserves the original notes for verification.
 
-- [Instruction] A dispatched subagent gets its own, different scratchpad directory - pass your own resolved path explicitly in its dispatch prompt if it must read yours.
-  - [Why] Its environment carries only its own directory, so an unstated path leaves it with no way to find your notes at all.
+- [Instruction] If a subagent needs your notes, include your resolved scratchpad path in its dispatch prompt.
+  - [Why] Each subagent receives only its own scratchpad directory and cannot infer yours.

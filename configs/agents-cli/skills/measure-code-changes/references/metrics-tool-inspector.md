@@ -1,12 +1,12 @@
 # Metrics Tool Inspector
 
-The prompt for a read-only `Explore` dispatch. You find repo measuring tools that no detector matches, and report them. You edit nothing: no source file, no declaration, no detector rules.
+Use this prompt for a read-only `Explore` dispatch. Report repository measurement tools that no detector matches. Leave source files, declarations and detector rules untouched.
 
 ## What the detectors match
 
-Detection lives in `~/unix-utils/configs/agents-cli/scripts/quality_metrics/tool_map.py` and reads the rules in `~/unix-utils/configs/agents-cli/scripts/quality-metrics-detectors.yaml`.
+`~/unix-utils/configs/agents-cli/scripts/quality_metrics/tool_map.py` reads the detection rules in `~/unix-utils/configs/agents-cli/scripts/quality-metrics-detectors.yaml`.
 
-- A rule matches when one of its config file names sits at the repo root at the base ref, or in a nested directory when the rule sets `config_in_any_folder: true`.
+- A rule matches a named config file at the repository root at the base ref. Nested files also match when the rule sets `config_in_any_folder: true`.
 - Read the rules file now. It names every matched tool, the metric it measures, and its config file names. Do not rely on a list in this prompt.
 
 ## What to do
@@ -17,9 +17,9 @@ Detection lives in `~/unix-utils/configs/agents-cli/scripts/quality_metrics/tool
    - config files at the root or in a package directory,
    - `package.json` scripts and dev dependencies, `pyproject.toml`, `Makefile`, CI workflow files.
 
-3. Report each tool that is present but matched by no rule: either its tool has no rule, or its config name or location is not in any rule.
+3. Report each tool the rules miss, whether the tool lacks a rule or its rule omits the config name or location.
 
-4. For each, give path evidence: the file and the line that shows the tool in use, quoted.
+4. For each tool, cite the file and quote the line that shows the tool in use.
 
 ## Report
 
@@ -28,7 +28,7 @@ One entry per tool:
 - tool name and the metric it would measure (a metric name from `quality-metrics.yaml`, such as `coverage`, `crap`, `cognitive_complexity`, `code_duplication` or `dependency_direction`)
 - evidence: `<path>:<line>` with the quoted text
 - why no detector matches it: no rule for the tool, or the config name or location is missing from the rule
-- proposed detector edit: the rule entry to add or the config name to append, written out, as a proposal
+- the proposed detector edit, with the exact rule entry to add or config name to append
 
 Say plainly when every tool you found is already matched.
 
@@ -36,6 +36,6 @@ Say plainly when every tool you found is already matched.
 
 - Never write a file, run an install, or run a measuring tool.
 
-- A detector edit you propose is only a proposal. The main session double-checks your report against the repo, then commits any edit in the global config itself.
+- Leave detector edits to the main session. It verifies your report against the repository and commits confirmed edits to the global config.
 
-- Never propose an edit to a limit or to a language's metric list; those belong to the human.
+- Only the human can change limits or a language's metric list. Never propose changes to either.

@@ -11,7 +11,7 @@ The [skill instructions](../SKILL.md) define the workflow. Numbered pseudo-code 
 
 - **`--backfill`** captures missing closed days. Add **`--rebuild`** after a pricing or aggregation change to refresh existing snapshots.
 
-- **`cap-usd`** is the per-invocation US dollar cap. A valid overage can motivate a proposed experiment.
+- **`cap-usd`** sets the target cost ceiling for one invocation in US dollars. Exceeding a valid cap can justify proposing an experiment.
 
 - **CLI** means command-line interface. Record whether each experiment affects Claude Code or Codex CLI.
 
@@ -25,11 +25,11 @@ The [skill instructions](../SKILL.md) define the workflow. Numbered pseudo-code 
 
 - **Four cost drivers** in order are main model tier, unusually long sessions, share of spend on thinking, and subagents launched without a fixed model.
 
-- **KPI** means key performance indicator, the usage measure an experiment is expected to move.
+- **KPI** means key performance indicator. It identifies the usage measure an experiment may affect.
 
-- **`SINCE` and `UNTIL`** bound the audit from the last committed snapshot day to yesterday.
+- **`SINCE`** is the last committed snapshot day. **`UNTIL`** is yesterday.
 
-- **Snapshot** records usage for one closed calendar day. The **config-change ledger** records committed changes that may explain shifts in usage.
+- A **snapshot** records usage for one closed calendar day. The **config-change ledger** records committed changes that may explain shifts in usage.
 
 - **Watch signal** names the usage metric an experiment will track.
 
@@ -86,7 +86,7 @@ flowchart TD
 
 ### Backfill and confirm change intent
 
-Use the same date range throughout. Read the backfill output from scratchpad and name any rebuilt days.
+Use the same date range throughout. Read the backfill output from the scratchpad and list any days you rebuilt.
 
 ```mermaid
 flowchart TD
@@ -118,7 +118,7 @@ flowchart TD
 
 ### Settle experiments and open the viewer
 
-When every confirmed change is recorded, compare consecutive eligible days and name the dates. Use the Codex block and its validation gates for Codex.
+After recording all confirmed changes, compare consecutive eligible days and name the dates. For Codex, use the Codex block and its validation checks.
 
 ```mermaid
 flowchart TD

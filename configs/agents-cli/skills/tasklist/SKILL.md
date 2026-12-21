@@ -16,21 +16,21 @@ Accept the approved plan or task entries, the running CLI, and the requested sta
 
 ## TaskList discipline
 
-- [Instruction] **Leverage the tasklist proactively** whenever there are 2+ things to do.
+- [Instruction] **Use the tasklist** whenever you have two or more things to do.
   - [Why] Tracking open items keeps them visible while work proceeds.
 
-- [Instruction] Seed the live tasklist from every approved plan before executing it, one entry per plan task, including a single task or a plan approved in chat.
-  - [Why] The tasklist preserves the approved scope and progress across turns; a combined entry hides landed outcomes.
+- [Instruction] Before starting an approved plan, create one live tasklist entry per plan task. This includes single-task plans and plans approved in chat.
+  - [Why] Separate entries show which parts of the approved plan are complete across turns.
 
 - [Instruction] Use [task-breakdown](../task-breakdown/SKILL.md) when work lacks task boundaries or an open task grows to cover multiple outcomes.
-  - [Why] A catchall entry hides which outcomes have landed and which dependencies still hold up the goal.
+  - [Why] A combined entry hides which outcomes are complete and which dependencies still block the goal.
 
   - [Example] Split “Pass all metrics” into capturing the baseline, passing coverage, static checks, mutation testing, and verifying the final report.
 
   - [Example] The baseline task closes when its report is saved, even if it records failures. The final pinned run waits for the three check tasks.
 
 - [Instruction] Load [task-standards](../task-standards/SKILL.md) before creating, splitting, or classifying a task.
-  - [Why] It owns task shape, ordering, categories, priority marks, and discovery routing for every surface that records tasks.
+  - [Why] It defines task format, order, categories, priorities and how to route discoveries wherever you record tasks.
 
 - [Instruction] Mark a task `in_progress` when its work starts.
   - [Why] The task view then reflects what the agent is actively working on.
@@ -53,16 +53,16 @@ The checkpoint shows verified outcomes with evidence links, remaining work, and 
 ## Notes and execution
 
 - [Instruction] Keep narrative findings, evidence, and decision rationale in the session scratchpad through [scratchpad](../scratchpad/SKILL.md).
-  - [Why] Narrative in the tasklist taxes every turn; the scratchpad reads on demand (https://code.claude.com/docs/en/memory).
+  - [Why] Tasklist notes load every turn. Scratchpad notes load on demand (https://code.claude.com/docs/en/memory).
 
-- [Instruction] Cross-reference the two surfaces by task id and file path - never duplicate the same content on both.
-  - [Why] Content stored twice drifts into two versions on the next edit; a pointer keeps one source of truth.
+- [Instruction] Link the tasklist and scratchpad by task ID and file path. Never duplicate their contents.
+  - [Why] An edit to one copy can leave the other out of date.
 
-- [Instruction] On a leveraged tasklist, execute each task via a pinned subagent using [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md).
-  - [Why] Inline execution burns the main window that compactions are rationed by.
+- [Instruction] When using a tasklist, run each task through a pinned subagent using [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md).
+  - [Why] Running tasks inline fills the main context window and forces earlier compaction.
 
-- [Instruction] **Pick the pin per task** -- haiku when the dispatch prompt carries the exact content to place (trivial transform), sonnet when the subagent must compose or restructure under conventions.
-  - [Why] Tier follows judgment required, not habit - haiku suffices when nothing is left to decide, at ~3x less than sonnet.
+- [Instruction] **Choose the model per task.** Use haiku when the prompt supplies the exact content for a trivial edit. Use sonnet to compose or restructure content under conventions.
+  - [Why] When the task requires no judgment, haiku suffices and costs about a third as much as sonnet.
 
-- [Instruction] Pick only a model the agent's frontmatter allows: omit `model` for a pinned agent or name one its `allowedModelOverrides:` lists; an unpinned type must name one outside its `deniedModels:`.
+- [Instruction] For pinned agents, omit `model` or use a model in `allowedModelOverrides:`. For unpinned agents, specify a model outside `deniedModels:`.
   - [Why] The model guard rejects other pins.

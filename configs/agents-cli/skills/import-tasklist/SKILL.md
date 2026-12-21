@@ -1,15 +1,17 @@
 ---
 name: import-tasklist
-description: "Load tasklist entries (default tasklist.md in CWD, or --file <path>) back into the current session's tasklist. Trigger: /import-tasklist, or when the user asks to reimport, restore, or pull back specific tasklist entries."
+description: "Restore entries to the current session's tasklist from tasklist.md in CWD or --file PATH. Trigger on /import-tasklist or requests to reimport, restore, or pull back specific tasklist entries."
 ---
 
 # Import Tasklist
 
-Pulls entries out of a plain markdown backlog file and recreates them as tasks in the current session's tasklist - the reverse of `offload-tasklist`.
+`import-tasklist` reverses `offload-tasklist`. It recreates entries from a Markdown backlog file as tasks in the current session.
 
-"The backlog file" below means the path given with `--file`, or `tasklist.md` in CWD when none is given. A relative path resolves against CWD. It is a different artifact from the session tasklist, the running session's live task list.
+"The backlog file" means the file specified by `--file`, or `tasklist.md` in CWD by default. Resolve relative paths against CWD. The session tasklist holds the running session's live tasks.
 
-You read the backlog file and create session tasks from it; you never edit or delete anything in it. All mutation of the backlog file (removing the entries you just imported, dedup, renumber) is the `tasklist-sweeper` background agent's job, dispatched at the end of this skill.
+Read the backlog file to create session tasks. Never edit or delete anything in it.
+
+Only the `tasklist-sweeper` background agent removes imported entries, deduplicates the rest and renumbers them. Dispatch it at the end of this skill.
 
 ## Usage
 
@@ -30,124 +32,124 @@ The steps name three tool-neutral operations on the session tasklist: **create a
 
 ## Scope selection
 
-- No arguments: select every entry in the file.
+- With no arguments, select every entry in the file.
 
-- Named local ids: select exactly the entries whose leading id matches one of the given numbers.
+- With named local IDs, select exactly the entries whose leading ID matches one of the given numbers.
 
-  - A named id absent from the file (already imported, or never existed) is skipped and reported, not an error.
+  - Skip and report any missing ID without treating it as an error. Someone may have imported it already, or it may never have existed.
 
-- Selection empty (file missing or empty, or none of the named ids resolve): report plainly and stop - create no task, spawn no sweeper.
+- If the file is missing or empty, or no requested ID matches, report the empty selection and stop. Create no task and spawn no sweeper.
 
 ## Steps
 
 1. Check whether the backlog file exists and is non-empty. If not, report there was nothing to import and stop here.
 
-2. Read the file and split it into entries on the header line. Apply the scope rule to pick the target entries. If nothing is selected, report and stop per Scope selection.
+2. Split the file into entries at each header line. Apply the scope rule. If nothing matches, report the empty selection and stop.
 
 3. For each selected entry, extract its fields:
 
-   - `status`: the text after the `**Status**` label. Absent line means `pending`.
+   - Read `status` after the `**Status**` label. If the line is absent, use `pending`.
 
-   - Depends-on titles: the `**Depends on**` line split on `; `. Absent line means an empty list.
+   - Split the `**Depends on**` line on `; ` to get the Depends-on titles. If the line is absent, use an empty list.
 
-   - `description`: the text after the `**Description**` label up to the entry's end, with the one-blank-line separator stripped off. The result is byte-identical to what `offload-tasklist` wrote.
+   - Read `description` after the `**Description**` label through the end of the entry. Strip only the one-blank-line separator to preserve exactly the bytes `offload-tasklist` wrote.
 
-4. Create a task with the extracted `description`. Its initial subject reuses the entry's local id for [tasklist numbering](../tasklist/SKILL.md) as ` <local-id>. [<category>] <title>`.
+4. Create a task with the extracted `description`. Its initial subject reuses the entry's local ID for [tasklist numbering](../tasklist/SKILL.md) as ` <local-id>. [<category>] <title>`.
 
    - The `[<category>] <title>` portion is the header line's remainder after its leading `### <local-id>. `.
 
-5. Once the create returns its new id, update the subject to fold it in: ` <local-id>. [#<returned-id>][<category>] <title>`.
+5. Fold the returned ID into the subject with an update to ` <local-id>. [#<returned-id>][<category>] <title>`.
 
-   - The entry's local id fills the ` <id>. ` slot in the [tasklist convention](../tasklist/SKILL.md).
+   - The entry's local ID fills the ` <id>. ` slot in the [tasklist convention](../tasklist/SKILL.md).
 
    - When the entry's `status` is `in_progress`, the same update also sets `status: in_progress`.
 
-   - Any other non-absent value is unrecognized: leave the task `pending` and report the entry's local id and that value.
+   - For any other explicit status, leave the task `pending` and report the entry's local ID and the unrecognized value.
 
-   - Check the update's result for failure. A missed failure leaves the subject stuck at its unfolded ` <local-id>. [<category>] <title>` shape.
+   - Check whether the update succeeded. A failed update leaves the subject in its unfolded form ` <local-id>. [<category>] <title>`.
 
-6. Track the local id of every entry imported successfully (the create returned an id and its follow-up update succeeded).
+6. Track an entry's local ID as a successful import only if creation returned an ID and the follow-up update succeeded.
 
-   - An entry whose create or update failed keeps its entry in the backlog file. It never appears in step 8's removal list, nor in step 7's dependency resolution.
+   - Keep failed entries in the backlog. Exclude them from step 8's removal list and step 7's dependency resolution.
 
    - A failed create means no task exists yet, so the entry is the only record left.
 
-   - A failed update means a task already exists with an unfolded subject, so the entry and the task now both exist side by side.
+   - If the update failed, both the backlog entry and a task with an unfolded subject exist.
 
-7. For every entry tracked as successful in step 6, resolve its Depends-on titles back into a dependency edge:
+7. Restore the dependencies of each successful import from step 6 using its Depends-on titles.
 
-   a. Build one title→id-list map from a single fresh list-tasks call, made after every selected entry has been attempted (steps 4-5).
+   a. After attempting steps 4 and 5 for all selected entries, list tasks once. Map each title to a list of task IDs.
 
-      - It covers tasks that were never offloaded, tasks reimported earlier, and this batch's own folded-in tasks.
+      - Include tasks never offloaded, earlier reimports and this batch's tasks with folded subjects.
 
-      - Derive each task's bare `<title>` from its subject: strip the leading ` <id>. [#<returned-id>]`, then drop the `[<category>]`. This matches how `offload-tasklist` wrote each Depends-on title.
+      - To recover the bare `<title>` that `offload-tasklist` wrote as a Depends-on title, strip the leading ` <id>. [#<returned-id>]`, then drop `[<category>]`.
 
-      - An entry that failed step 4 or 5 never got its subject folded in, so it is never a resolution target.
+      - Exclude failed entries as resolution targets. A failure in step 4 or 5 leaves no folded subject.
 
-      - Append to the list at a title's key rather than overwriting it, since two live tasks can share a title.
+      - Append every ID to its title's list. Two live tasks can share a title.
 
-   b. For each Depends-on title, look it up in that map with an exact string match. If exactly one id is listed, add it as a blocker of the entry's own new task.
+   b. Look up each Depends-on title by exact string match. If the list contains exactly one ID, add that ID as a blocker of the new task.
 
-   c. A title with an empty id list, or with more than one id, is unresolved - never guess which one was meant. Name it in the report.
+   c. If no ID or multiple IDs match, report the title as unresolved. Never guess which task the caller meant.
 
-      - A no-match title cannot come back: the task it pointed to no longer exists under that title.
+      - If no task matches, the task no longer exists under that title.
 
-      - An ambiguous match can still be restored by hand once the caller disambiguates.
+      - If several tasks match, the caller can restore the dependency by hand after identifying the right task.
 
 8. Spawn `agent(subAgent=tasklist-sweeper, title=Sweep imported tasklist entries)` in the background.
 
-   - Pass the backlog file's absolute path, and the local ids from step 6 (successes only) as already-imported ids to remove.
+   - Pass the backlog file's absolute path and the local IDs of successful imports from step 6. Only those IDs qualify for removal.
 
-   - Spawn it once, after every selected entry has been attempted - never per-entry.
+   - Spawn the sweeper once after attempting all selected entries. Never spawn it per entry.
 
 ## The post-offload duplicate-id window
 
-Right after an `offload-tasklist` run, the backlog file can briefly hold two entries sharing the same local id, until `tasklist-sweeper` renumbers them.
+After `offload-tasklist` runs, two backlog entries can share a local ID until `tasklist-sweeper` renumbers them.
 
-Before importing any entry, check the backlog for duplicate local ids. If any repeat, wait for the sweeper to complete and reread the backlog. Start creating tasks only after the local ids are unique.
+Before importing, check the backlog for duplicate local IDs. If any repeat, wait for the sweeper to finish and reread the backlog. Create tasks only once all local IDs are unique.
 
 ## Reporting
 
-- Entries imported: report how many tasks were created, and name any requested local id that was skipped because it did not resolve.
+- Report the number of tasks created and list each requested local ID skipped because it did not match.
 
-- A create failed: name every such local id and the error. No task was created, so the caller can simply retry it.
+- For each failed creation, report the local ID and the error. The caller can retry because no task exists.
 
-- An update failed after its create succeeded: name every such local id and the error.
+- If the update failed after creation, report each affected local ID and the error.
 
-  - Warn that each one now exists in both the backlog file and the session tasklist, with an unfolded subject.
+  - Warn that the backlog still contains the entry and the session tasklist contains a task with an unfolded subject.
 
   - The caller resolves each one by hand.
 
   - Retrying would create a duplicate task.
 
-- An entry carried a `**Status**` value other than `in_progress`: name its local id and the value, and note the task was created as `pending`.
+- For each explicit `**Status**` value other than `in_progress`, report the local ID, the value and the resulting `pending` status.
 
-- A Depends-on title did not resolve (step 7c): name the importing entry's local id and the title.
+- For each unresolved Depends-on title in step 7c, report the importing entry's local ID and the title.
 
-  - If no task matched, note that the caller must add the blocker back by hand once the task it refers to turns up.
+  - If no task matched, explain that the caller must add the blocker by hand once the task becomes available.
 
-  - If more than one task matched, name every matching task id and ask the caller which one to attach.
+  - If more than one task matched, name every matching task ID and ask the caller which one to attach.
 
-- Missing or empty file: report that there was nothing to import. No task was created, no sweeper was spawned.
+- If the file is missing or empty, report that there was nothing to import. Confirm that you created no tasks and spawned no sweeper.
 
-- Empty selection with the file present: report plainly that nothing was imported. No sweeper spawn.
+- If the file exists but no entries match, report that you imported nothing and spawned no sweeper.
 
 ## Hard rules
 
-- Never edit, delete, or rewrite any line already in the backlog file - this skill only reads it.
+- Never edit, delete or rewrite a line in the backlog file. This skill only reads it.
 
-- Never resolve a Depends-on title with a fuzzy or partial match - only an exact string match against step 7a's map counts.
+- Resolve a Depends-on title only by exact string match against step 7a's map. Never use fuzzy or partial matches.
 
 - Never add a blocker to an entry's task before its create and subject fold-in (steps 4-5) have both succeeded.
 
 - Never spawn `tasklist-sweeper` more than once per invocation, nor before every selected entry has been attempted.
 
-- Never skip checking a create or update result for failure, because neither failure is safe to hand the sweeper.
+- Check every create and update result for failure. Never pass a failed entry to the sweeper.
 
-  - Passing a failed create's local id would delete that entry's only remaining record.
+  - Passing a failed create's local ID would delete the only remaining record.
 
-  - Passing a failed update's local id would hide the duplicate the caller still needs to resolve.
+  - Passing a failed update's local ID would hide the duplicate the caller still needs to resolve.
 
 ## Flowchart (human-facing)
 
-[`assets/flowchart.md`](assets/flowchart.md) diagrams this skill's flow for the human. Don't load it - non-authoritative, the steps above win; regenerate it whenever the flow changes.
+[`assets/flowchart.md`](assets/flowchart.md) illustrates the steps for human readers. Do not load it during a run. The steps above take precedence. Regenerate the diagram whenever the flow changes.

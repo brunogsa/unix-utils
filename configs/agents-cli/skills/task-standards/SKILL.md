@@ -7,14 +7,16 @@ instructions-budget: 14
 
 # Task standards
 
-How to cut, order, and classify a unit of work, wherever it is recorded. The [tasklist](../tasklist/SKILL.md), [task-breakdown](../task-breakdown/SKILL.md), and [plan-standards](../plan-standards/SKILL.md) skills apply these rules; status markers live in [task-status-markers](../task-status-markers/SKILL.md).
+The [tasklist](../tasklist/SKILL.md), [task-breakdown](../task-breakdown/SKILL.md), and [plan-standards](../plan-standards/SKILL.md) skills use these rules to split, order and classify tasks.
 
-A good breakdown improves three outcomes at once. A small task runs in a small, fresh context, which keeps quality up. A wide dependency graph lets tasks run in parallel. Settling contracts and risky assumptions first prevents rework.
+See [task-status-markers](../task-status-markers/SKILL.md) for status markers.
+
+Small tasks help agents maintain quality in a fresh context. Independent tasks can run in parallel. Agreeing on contracts and testing risky assumptions early prevents rework.
 
 ## Task shape
 
 - [Instruction] Give each task one standalone outcome that can be verified on its own.
-  - [Why] Independent evidence lets readers see an outcome land while other work continues.
+  - [Why] Readers can verify one outcome while other work continues.
 
   - [Example] Adding a command and migrating an independent caller get separate tasks with their own commits.
 
@@ -24,39 +26,39 @@ A good breakdown improves three outcomes at once. A small task runs in a small, 
   - [Why] A named check lets the agent close the task as soon as its own outcome is met.
 
 - [Instruction] Write each task so a fresh-context agent can run it from its brief, acceptance criteria, and file list alone.
-  - [Why] A task that needs the producing session's context drags that whole history back in and loses the small-context gain.
+  - [Why] An agent that depends on the original conversation has to reload that history for every task.
 
 - [Instruction] Split a task too big for one commit into sub-steps, one commit each, in build order.
-  - [Why] Commit-sized moves let a human land and review progress one piece at a time.
+  - [Why] A human can review and merge one commit at a time.
 
   - [Example] Data model or migration; domain logic; component; client or adapter; consumer wire-up; E2E tests.
 
 - [Instruction] Split a task that needs more than 4 sub-steps into two tasks.
-  - [Why] A slice that long is two tasks in disguise, and each task must stay independently dispatchable.
+  - [Why] A longer sequence combines work that agents could handle independently.
 
 ## Ordering and dependencies
 
-- [Instruction] Order tasks by what they unblock, not by the order the feature narrates itself.
-  - [Why] Narrative order makes independent work wait on steps it never needed.
+- [Instruction] Order tasks by what they unblock, regardless of the order in the feature description.
+  - [Why] Following the description in order can delay work that has no dependencies.
 
 - [Instruction] Run first the task that unblocks the most other tasks, counting direct and transitive dependents.
-  - [Why] Every day an unblocker waits, everything behind it waits too.
+  - [Why] Delaying that task delays every task that depends on it.
 
-- [Instruction] Carve out a thin task that pins each shared contract, even when no feature step asks for one.
-  - [Why] A contract is cheap to write and costly to get wrong; settling it first lets workers build against it in parallel.
+- [Instruction] Create a small task to define each shared contract, even if no feature step requests one.
+  - [Why] Agreeing on the contract early lets workers build in parallel without costly changes later.
 
   - [Example] An OpenAPI definition, an interface or type file, a DB schema or migration, an event payload shape, a stub endpoint returning fixtures.
 
-- [Instruction] Give the riskiest assumption its own early spike task that proves or kills it before dependent work stacks on top.
-  - [Why] Rework cost grows with everything built on the assumption, so fail while the pivot is cheap.
+- [Instruction] Test the riskiest assumption in its own early spike before starting any work that depends on it.
+  - [Why] The more work relies on a false assumption, the more you have to redo.
 
   - [Example] An unproven integration, an unfamiliar library, a performance bet, a design the team argued about.
 
-- [Instruction] Prefer many tasks depending on one thin unblocker over a chain where each task waits for the previous one.
+- [Instruction] Prefer tasks that share one small prerequisite over a chain in which each task waits for the previous one.
   - [Why] The critical path sets the earliest finish, and a chain makes every task part of it.
 
-- [Instruction] Keep independent tasks on disjoint files or modules, re-cutting the boundary when two would edit the same file.
-  - [Why] Two tasks editing one file are sequential in disguise, and parallel workers on it collide.
+- [Instruction] Assign independent tasks separate files or modules. Adjust their scope if two tasks would edit the same file.
+  - [Why] Workers editing the same file must coordinate their changes or risk conflicts.
 
 ## Categories and priority
 

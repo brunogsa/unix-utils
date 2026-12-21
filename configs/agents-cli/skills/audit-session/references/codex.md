@@ -8,7 +8,8 @@ Run the following from the directory that should receive the report. Omit `"<sid
 python3 ~/unix-utils/configs/agents-cli/skills/audit-session/scripts/audit-codex-session.py "<sid>"
 ```
 
-Link the absolute HTML path printed by the command. The local rollout provides cost estimates, observed skills, descendant subagents, turn timing, and the last recorded completion summary. The Codex report runs without analysis subagents.
+Link the absolute HTML path the command prints. The Codex report uses the local rollout without analysis subagents.
+It includes cost estimates, observed skills, descendant subagents, turn timing and the last recorded completion summary.
 
 When the command exits 3, follow [the Claude Code session audit](claude-code.md).
 

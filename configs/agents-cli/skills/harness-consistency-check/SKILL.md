@@ -18,66 +18,66 @@ Remove `--auto` before resolving scope. Default runs report findings. For comple
 
 ## Modes (main vs shard-orchestrator vs ensemble child)
 
-Shard the corpus to fit context. Sample each shard three times in parallel and keep the deduplicated union of their findings, since a single sample misses real defects.
+Divide the files into shards that fit the context window. Run three parallel samples per shard and keep their deduplicated union. A single sample misses defects.
 
 | Role | Trigger | Behavior |
 |---|---|---|
-| **Main** | invoked from the top-level session (default) | wave 1: shards + dispatches shard-orchestrators (≤4 in flight); wave 2: pairs overlapping shards, re-dispatches at union scope; merges every digest into the final report |
+| **Main** | Top-level invocation by default | Wave 1 dispatches up to 4 shard-orchestrators concurrently. Wave 2 reviews overlapping shards in pairs. Main merges all digests into the final report. |
 | **Shard-orchestrator** | dispatched by main, once per shard per wave | spawns 3 `consistency-ensemble-child`, keeps the deduplicated union, returns a fixed-schema digest |
 | **Ensemble child** | dispatched by `consistency-shard-orchestrator` | runs §Lifecycle on its own shard only, emits the raw `[KEY]`-tagged report |
 
 [Instruction] **CRITICAL: An ensemble child performs its own sampling and may dispatch only a read-only custom-advisor consultation permitted by the global advisor policy.**
 
-[Instruction] **CRITICAL: A no-argument invocation dispatches every shard the manifest emits - the default; never silently narrow the corpus, sample a subset, or stop early because the shard count looks expensive.**
+[Instruction] **CRITICAL: With no arguments, dispatch every shard in the manifest. Never narrow the corpus, sample a subset or stop early because of cost.**
 
-A consistency audit's value is cross-file coverage; quietly narrowing the corpus reports 'no findings' for files it never read.
+A narrower audit can report 'no findings' for files it never read.
 
-[Instruction] **A scoped invocation dispatches only the shard(s) whose slug matches the given skill name(s) or path(s), including more than one skill at once.**
+[Instruction] **For a scoped invocation, dispatch only shards whose slugs match the supplied skill names or paths. Accept multiple skills at once.**
 
 `gen-shard-manifest.py` has no name filter, so scope at dispatch.
 
-[Instruction] **Keep at most 4 shard-orchestrators in flight - dispatch a replacement the instant any digest lands, never waiting for the rest of the batch.**
+[Instruction] **Run at most 4 shard-orchestrators at once. Dispatch a replacement as soon as each digest arrives.**
 
-A finished orchestrator frees its own slot plus its 3 children's, so refilling to 4 parents never exceeds the 16-agent `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` cap (4×3=16) - the hazard is deadlock, not slowness.
+Four orchestrators and their 12 children fill the 16-agent `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS` limit. Each completed orchestrator frees 4 slots. Exceeding the limit risks deadlock.
 
 [Instruction] **Dispatch a shard-orchestrator's 3 ensemble children in one uncapped message.**
 
-[Instruction] **Use pinned agents for shard sampling** - main dispatches [consistency-shard-orchestrator](../../agents/consistency-shard-orchestrator.md), which dispatches [consistency-ensemble-child](../../agents/consistency-ensemble-child.md).
+[Instruction] **Use pinned agents for shard sampling.** Main dispatches [consistency-shard-orchestrator](../../agents/consistency-shard-orchestrator.md), which dispatches [consistency-ensemble-child](../../agents/consistency-ensemble-child.md).
 
-[Instruction] **Forward each shard's own file list verbatim**, never the whole corpus - main to its shard-orchestrator, then unchanged again to its 3 children.
+[Instruction] **Forward each shard's own file list verbatim** from main to its shard-orchestrator and then to all 3 children. Never forward the entire corpus.
 
 ### Two-wave flow
 
 **Wave 1 - shard and sample.**
 
-1. Run `gen-shard-manifest.py [path]` - one `[SHARD] <slug>` block per skill dir plus a dedicated `claude-md` shard; dispatch follows the scoping rule above.
+1. Run `gen-shard-manifest.py [path]`. It produces one `[SHARD] <slug>` block per skill directory and a dedicated `claude-md` shard. Apply the scope rules above at dispatch.
 
-2. Dispatch `consistency-shard-orchestrator` per shard, per the ≤4 rolling window above, forwarding that shard's file list (the skill's own shard inlines heuristics for its children).
-   - Mint `<scratchpad>/consistency_{runid}_{shard-slug}.md`; pass its absolute path for the orchestrator to write.
+2. Dispatch one `consistency-shard-orchestrator` per selected shard, up to 4 concurrently. Pass that shard's file list. This skill's own shard includes inline heuristics for its children.
+   - Reserve `<scratchpad>/consistency_{runid}_{shard-slug}.md` and give the orchestrator its absolute path for the report.
 
-   - Save the manifest to `<scratchpad>/consistency_{runid}_manifest.txt`; pass its path for `scripts/check-read-receipt.py`.
+   - Save the manifest to `<scratchpad>/consistency_{runid}_manifest.txt` and pass its path for `scripts/check-read-receipt.py`.
 
 3. Collect each shard's digest: STATUS, BLOCKING count + lines, ADVISORY count, GOVERNS (see the agent's own Report format).
 
 **Wave 2 - cross-shard pairs.**
 
-4. From the wave-1 GOVERNS fields, pair shards whose activities/paths overlap - capped at 5 pairs/run.
-5. Re-dispatch `consistency-shard-orchestrator` per pair at the union of both shards' file lists, same 3-child union merge.
-   - Mint its report path as in step 2; it dedups against both shards' wave-1 findings.
+4. Use wave 1 GOVERNS fields to pair shards with overlapping activities or paths. Limit each run to 5 pairs.
+5. Dispatch `consistency-shard-orchestrator` for each pair using the union of both file lists. Merge the 3 child reports as in wave 1.
+   - Reserve the report path as in step 2. The orchestrator removes duplicates of both shards' wave 1 findings.
 
 **Merge and report.**
 
 6. Sum BLOCKING across OK digests and emit `[BLOCKING] count=N`. In report-only mode, rerun after the user applies blocking fixes. Cap runs at five rounds.
 
-7. Take ADVISORY from every shard/pair, rank by confidence then heuristic priority, keep the top 5 for the whole run.
-8. **Fail loud, never silent:** a shard/pair whose children all died, digest is malformed, read receipt stays INCOMPLETE, or BLOCKING findings all fail their citation gate -
-   - makes the run's STATUS `INCOMPLETE`, naming the shard(s), never reported as "0 BLOCKING".
+7. Rank ADVISORY findings from all shards and pairs by confidence, then heuristic priority. Keep the top 5 across the run.
+8. Check for shards or pairs where all children failed, the digest is malformed, the read receipt remains INCOMPLETE or every BLOCKING citation failed verification.
+   - Set the run's STATUS to `INCOMPLETE` and name each affected shard or pair. Never report "0 BLOCKING" for a failed check.
 
-   - Show its MISSING lines in the final report; never count it clean.
+   - Show its MISSING lines in the final report. Never count it as clean.
 
 ### `[KEY]` line and BLOCKING citations
 
-Children emit a `[KEY]` line under each finding - the shard-orchestrator runs the two-tier deduplication (see its own file and [references/union-merge.md](references/union-merge.md)); main never runs it directly.
+Children emit a `[KEY]` line under each finding. Only the shard-orchestrator deduplicates findings, following its agent file and [references/union-merge.md](references/union-merge.md).
 
 Required emission (full per-finding template in §Report Format):
 
@@ -87,9 +87,13 @@ Required emission (full per-finding template in §Report Format):
    - <body bullets>
 ```
 
-[Instruction] **Emit `lines` as every line number the finding cites in `file`**, comma-separated and ascending - the defining line of each rule in the conflict, never a range. Cite the `[Instruction]` line, not its `[Why]`/`[Example]` child - the dedup tolerates ±3.
+[Instruction] **List every cited line number in `file` under `lines`**, comma-separated in ascending order. Never use ranges.
 
-[Instruction] **CRITICAL: every BLOCKING finding (#1, #6a) carries a citation naming the script and result that verified it** - `verify-quote.py <file>` (exit 0, both quoted sides) for #1, or a `check-refs.py` output line for #6a.
+Cite the defining `[Instruction]` line for each conflicting rule. Avoid `[Why]` and `[Example]` lines. Deduplication allows ±3 lines.
+
+[Instruction] **CRITICAL: Cite the verification script and its result for every BLOCKING finding (#1, #6a).**
+
+For #1 cite `verify-quote.py <file>` with exit 0 for both quotes. For #6a cite a `check-refs.py` output line.
 
 ## What this skill does NOT flag
 
@@ -97,21 +101,21 @@ Anything `performance-check` counts deterministically (marker counts, char budge
 
 ## Default state: no findings
 
-LLM judges over-flag; ~77% of judge false positives are "non-essential gaps" (medical-chatbot study). Findings make users ignore the next run.
+In a medical-chatbot study, "non-essential gaps" accounted for about 77% of LLM judges' false positives. Too many false positives can make users ignore the next audit.
 
-**Default state for every heuristic: no findings.** A finding ships ONLY when ALL three gates pass:
+**Start each heuristic with no findings.** Report a finding only if it passes all three checks.
 
-1. **Trade-offs**: pros and cons of keeping as-is (1-line each).
-2. **Actionable diff**: specific 1-line change. Bare *"consider X"* drops.
-3. **HIGH or MEDIUM confidence**; LOW drops silently.
+1. **Trade-offs.** Give one line each for the benefit and cost of keeping the current wording.
+2. **Actionable diff.** Give a specific one-line change. Drop a bare *"consider X"*.
+3. **HIGH or MEDIUM confidence.** Drop LOW findings silently.
 
 ### Confidence rubric
 
-- **HIGH** - direct locatable defect, implausible to defend. Ships as **ISSUE**.
-- **MEDIUM** - overlapping scenarios, arguable interpretation. Ships as **REVIEW**.
-- **LOW** - stylistic preference, no specific defect. **Dropped silently.**
+- **HIGH** means a specific, locatable defect with no plausible defense. Report it as **ISSUE**.
+- **MEDIUM** means scenarios overlap and the interpretation is debatable. Report it as **REVIEW**.
+- **LOW** means a style preference without a specific defect. **Drop it silently.**
 
-(Research citations: [references/research.md](references/research.md).)
+See [references/research.md](references/research.md) for the research citations.
 
 ## Heuristics (priority order)
 
@@ -130,9 +134,9 @@ Contradictions cause **behavioral drift**.
 
 ### 2. Unresolved trade-off tensions - ADVISORY
 
-Two rules that BOTH apply to overlapping scenarios but pull in opposite directions, with no explicit arbitration clause.
+Two valid rules apply to the same scenario and favor opposing actions.
 
-Distinguish from #1: both rules are individually valid; the gap is that neither names which one wins.
+Unlike #1, each rule works on its own. Neither states which takes precedence when both apply.
 
 Look for:
 - Opposing verbs ("DRY" vs "inline", "be concise" vs "explain in detail").
@@ -149,20 +153,20 @@ Example of a *correctly* arbitrated pair (does NOT flag): "Centralize repeated a
 
 Skip other files.
 
-Bullet shapes that smuggle constraints past the `[Instruction]` count without their own marker.
+Look for constraints that lack their own `[Instruction]` marker and escape the count.
 
 Look for:
 - Sub-bullets adding distinct constraints (often tagged `[Why]` or untagged).
 - Multi-clause bullets joined by AND.
 - Lists buried inside Why/Example blocks.
 
-Fork (surface, user picks): **generalize/merge** when sub-bullets share a mechanism; **split** when they don't.
+Let the user choose. Suggest **generalize/merge** when sub-bullets share a mechanism and **split** when they differ.
 
 **Coherent-recipe carve-out** (do NOT flag): sub-`[Instruction]`s forming a coherent recipe under one parent mechanism may stay nested.
 
 ### 4. Merge or generalization opportunities - ADVISORY
 
-Multiple rules / skills that could collapse into one stronger general rule.
+Check whether a single general rule could replace multiple rules or skills.
 
 Look for:
 - Bullets differing only by a modifier (one for tests, one for code).
@@ -173,25 +177,25 @@ Look for:
 Do NOT flag:
 - Progressive disclosure - same idea at different detail levels, intentionally layered.
 
-Merging duplicates buys back attention lost past ~200 instructions (Jaroslawicz 2025).
+Merging duplicates reduces instruction counts. Adherence drops past about 200 instructions (Jaroslawicz 2025).
 
 ### 5. Misplaced CRITICAL marker - ADVISORY
 
 Perf-check counts the CRITICAL ratio; this heuristic asks *whether the right rules carry it* (Control Illusion, arXiv:2502.15851).
 
-Look for **under-marked** rules - a non-CRITICAL rule that other rules defer to.
+Look for **under-marked** rules. Other rules defer to them, yet they lack CRITICAL.
 
-Do NOT hand-check for a missing `[Why]` under a CRITICAL `[Instruction]` - harness-perf-check's `check.py` already settles that.
+Leave missing `[Why]` checks under CRITICAL `[Instruction]` markers to harness-perf-check's `check.py`.
 
 HIGH confidence cites the other rule(s) that defer to it.
 
 ### 6. Stale or unnecessary references - split
 
-Cross-file references ("see `<skill>`/`<section>`") rot when targets rename or move, and can carry unnecessary coupling.
+Cross-file references ("see `<skill>`/`<section>`") can break when targets move or change names. Some create unnecessary dependencies.
 
 **6a. Broken refs - BLOCKING, scripted.** Run `check-refs.py <file>...` over the shard's files: every `<file>:<line> -> <target>` line is a BLOCKING finding, citation = that line.
 
-**6b. Unnecessary coupling - ADVISORY, judgment.** Look for a coupling that could NOT exist and still keep that skill functioning.
+**6b. Unnecessary coupling (ADVISORY, judgment).** Look for dependencies the skill could remove without changing its behavior.
 
 ### 7. Term consistency / glossary - ADVISORY
 
@@ -202,11 +206,11 @@ Look for:
 - Drift between a defined term and its loose use elsewhere (e.g. `[Why]` marker vs casual "why" prose).
 - Term collisions (same word, different meaning across files).
 
-Flag only when synonyms appear where the model must distinguish them to act and the difference matters for behavior - cite the different usages.
+Flag synonyms only when distinguishing them changes what the model must do. Cite each usage.
 
 ### 8. Harness opportunities - automation over AI - ADVISORY
 
-A rule asking Claude to judge what a script, hook, or linter could settle by rule - AGENTS.md's `[Harness]` lens turned on the rule corpus itself.
+Apply AGENTS.md's `[Harness]` rule to the instructions themselves. Look for judgments Claude could replace with a deterministic script, hook or linter.
 
 Look for:
 - Steps that count, diff, or check presence/format - a `grep`/`awk`/script settles those for free.
@@ -214,18 +218,18 @@ Look for:
 - One manual procedure repeated across ≥2 skills - one shared `scripts/` entry replaces N prose copies.
 - Prose restating a check an existing script already runs (e.g. `check-density.py`) instead of invoking it.
 
-Do NOT flag a judgment call (which rule wins, which example to prune) - automation gates those, never makes them.
+Exclude judgment calls such as which rule wins or which example to prune. Automation can require those decisions but cannot make them.
 
 HIGH confidence names the mechanism and plug-in point: script path, hook event, or settings key.
 
 ## Lifecycle
 
-The **ensemble child** executes this, scoped to its shard - main and the shard-orchestrator never run heuristics themselves (see §Two-wave flow).
+Only the **ensemble child** runs the heuristics, and only on its assigned shard (see §Two-wave flow).
 
-1. Use the shard's file list forwarded by the shard-orchestrator, plus AGENTS.md (read-only) - never resolve paths yourself; scoping happened at dispatch (step 1).
+1. Use the shard-orchestrator's file list plus AGENTS.md (read-only). Step 1 of dispatch sets the scope. Never resolve paths yourself.
 
-2. Read every file in the shard's list, plus AGENTS.md, in full - cross-file within the shard is the whole point, no grep shortcuts.
-   - Load `skill-standards` too - heuristics #3, #5 judge marker placement against its rules.
+2. Read every listed file and AGENTS.md in full. A grep search can miss conflicts between files.
+   - Load `skill-standards` to evaluate marker placement for heuristics #3 and #5.
 
 3. For each heuristic, scan and collect *draft* findings against the rubric.
 4. **Adversarial sanity-check.** For each draft, write one sentence defending the current state.
@@ -234,7 +238,7 @@ The **ensemble child** executes this, scoped to its shard - main and the shard-o
    - Counters the 88% over-flag rate under adversarial framing (arXiv:2603.00539).
 
 5. Apply gates from §"Default state: no findings": drop LOW; survivors (MEDIUM/HIGH) need file:line + 1-line diff or drop.
-6. Render. Sections with no surviving findings → `(no findings)`. **Number findings as `<section>.<index>`** -
+6. Write `(no findings)` for sections with no surviving findings. **Number findings as `<section>.<index>`**.
    - `<section>` is the §Heuristics number, `<index>` starts at `.1` within it (e.g. `2.1`, `2.2`). User references IDs to direct fixes (`apply 1.2, 3.1`).
 
 ## Report Format
@@ -264,10 +268,10 @@ Summary table + per-heuristic sections, each in the same fixed order as the §He
 ## ...
 ```
 
-`[KEY]` lines exist only for the shard-orchestrator's dedup - strip them before any report a human reads, including main's final merged report.
+Remove `[KEY]` lines before showing any report to a human, including main's final merged report. Only the shard-orchestrator uses them for deduplication.
 
 Status: **OK** (no findings), **REVIEW** (user judgment needed), **ISSUE** (high-confidence problem), **INCOMPLETE** (a shard/pair failed to report - name it).
 
 ## Flowchart (human-facing)
 
-[`assets/flowchart.md`](assets/flowchart.md) diagrams this skill's flow for the human. Don't load it - non-authoritative, the steps above win; regenerate it whenever the flow changes.
+[`assets/flowchart.md`](assets/flowchart.md) is for human readers. Don't load it. The steps above take precedence. Regenerate the diagram whenever the flow changes.

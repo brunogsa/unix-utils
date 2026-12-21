@@ -1,6 +1,6 @@
 # Usage History
 
-Committed record of Claude Code and Codex CLI usage. Each tool has its own coverage and validation.
+This directory records Claude Code and Codex CLI usage in Git. Each tool has its own coverage and validation checks.
 
 The viewer's `all` option adds comparable readings from both CLIs and counts shipped work once.
 Faded spending bars show the priced usage recorded on days with missing sources or incomplete checks.
@@ -44,74 +44,69 @@ The detail pane shows each tool's coverage when a combined reading is unavailabl
 
 ## What lives here
 
-- `snapshots/YYYY-MM-DD.json` - one aggregate per **closed local calendar day**, written by `../scripts/claude-usage-report.py --backfill`.
+- `../scripts/claude-usage-report.py --backfill` writes one `snapshots/YYYY-MM-DD.json` file per **closed local calendar day**.
 
-  - The filename is the day the file **measures**, never the day it was generated, so rewriting one is idempotent rather than destructive.
+  - The filename uses the day the file **measures**. A rerun targets that same day regardless of when it runs.
 
-  - `--backfill` skips days that already have a file; `--backfill --rebuild` re-measures them.
+  - `--backfill` skips days with existing files. `--backfill --rebuild` measures those days again.
 
-  - A rebuild that would LOWER a day whose transcripts are already pruned keeps the committed file instead, and names that day at the end of the run.
+  - If a rebuild would lower a day's total after transcript pruning, the script keeps the committed file and lists the day at the end of the run.
 
-    - Without that guard `--rebuild` is the most destructive operation here: it replaces a figure measured while the records existed with a $0 reading of their absence.
+    - Without this check, `--rebuild` could replace a measured total with $0 because the transcripts are missing.
 
-  - Rebuild after any aggregation or pricing change - otherwise the fix reaches only the days you had not captured yet.
+  - Rebuild after any aggregation or pricing change. Otherwise only new snapshots use the new calculation.
 
-  - A rerun is *close to* but not exactly reproducible: a session resumed days later appends records to its old day, and days past the retention floor lose their transcripts entirely.
+  - Reruns can differ. A session resumed days later adds records to its original day. Older days lose all transcripts when retention expires.
 
-- `experiments.md` - live experiments: each tweak's hypothesis, the signal to watch, and whether a commit for it actually exists.
-- `experiments-archive.md` - experiments that reached a verdict. Consulted, not read on every audit.
+- `experiments.md` lists each live experiment's hypothesis, the signal to watch and whether the change has a commit.
 
-- `delivered-work.json` - shipped commits and merged PRs per day, written by `../scripts/delivered-work-ledger.py --refresh`.
+- `experiments-archive.md` records settled experiments. Consult it only when needed.
 
-  - Committed rather than derived at build time, unlike the config-commit markers: its commit half needs the work repos still cloned on this machine and its PR half needs the network.
+- `../scripts/delivered-work-ledger.py --refresh` writes daily shipped commits and merged PRs to `delivered-work.json`.
 
-  - So staleness is its failure mode. It records the window it measured, and `build-usage-viewer.py` warns when snapshots run past that window's end.
+  - Git tracks this file because counting commits requires local clones of the work repos and counting PRs requires network access. The viewer can generate config markers at build time.
 
-  - A clone whose default branch is behind its remote silently under-counts. The ledger warns per repo where GitHub reports merged PRs but no commits were found.
+  - The ledger records the date range it measured. `build-usage-viewer.py` warns when snapshots extend past that range.
 
-    - That mismatch is the only such gap checkable without fetching all 26 repos, since a dormant checkout looks identical to one with nothing to report.
+  - A local default branch behind its remote can undercount commits. The ledger warns for each repo where GitHub reports merged PRs but the clone shows no commits.
 
-  - The window is what distinguishes *nothing shipped* from *nothing was looked at*. Reading coverage from the last delivering day would call every quiet weekend a stale file.
+    - This is the only gap detectable without fetching all 26 repos. Otherwise a stale checkout looks like one with no new work.
 
-- `review-counts.json` - the per-PR counts file written by `../scripts/capture-review-measures.py` and read by `../scripts/claude-usage-report.py --review-measures`.
+  - Use the measured range to distinguish days without deliveries from days nobody checked. Using the last delivery date would flag every quiet weekend as stale.
 
-  - It keeps no PR URL or title, only opaque ids. The gitignored `../review-pointers/` folder maps them back to PRs on this machine.
+- `../scripts/capture-review-measures.py` writes per-PR counts to `review-counts.json`. The command `../scripts/claude-usage-report.py --review-measures` reads them.
 
-  - The counts are committed because they outlive the transcripts Claude Code prunes, while the pointers stay local because they name work repos.
+  - The file identifies PRs by opaque IDs and omits URLs and titles. The gitignored `../review-pointers/` folder maps those IDs to PRs on this machine.
 
-- `viewer.html` - **generated and gitignored**. Build it with `../scripts/build-usage-viewer.py --open`.
+  - Committing counts preserves them after Claude Code prunes transcripts. Pointers stay local because they name work repos.
 
-  - An interactive chart of the series across 21 metrics. Click a day to drill in, a second to compare; config commits are marked on the day they landed.
+- `viewer.html` is **generated and gitignored**. Build it with `../scripts/build-usage-viewer.py --open`.
 
-  - It exists because a human reads a time series as a shape. These markdown files cannot show one, and a directory of JSON files is worse.
+  - The chart shows trends across 21 metrics and marks config commits on the day they landed. Click one day for details or a second to compare.
 
-  - **Both trend overlays read only citable days; the bars still draw every day.** `Citable days` in the totals strip is the count feeding them.
+  - **The straight-line trend and weekly medians use only citable days.** Daily bars show every day. The totals strip shows how many days qualify under `Citable days`.
 
     - Citable means `coverage: complete`, `reconciliation.status: ok`, and at least one session. Of the 56 days, **17** qualify - 24 `unretained`, 12 `drift`, 1 `partial`, 2 idle.
 
-    - A pruned day reads as `$0.00`, so averaging it in bends the line down where the record stops rather than where the spending did.
+    - A pruned day reads as `$0.00`. Including it in the average would make missing records look like a drop in spending.
 
-  - **`Weekly medians` groups the bars into Monday-anchored calendar weeks**, taking each week's median over its citable days alone.
+  - **`Weekly medians` groups the bars into calendar weeks starting on Monday.** Each median uses only that week's citable days.
 
     - The median, not the mean: the workload spread inside a single week reaches 72×, so one such day would pull a weekly mean above every other day in it.
 
-  - **`Straight-line trend` is a least-squares fit over the visible range; `Moving average` is a 7-day (3-week) window over the full series.** Both are drawn, because either alone misleads.
+  - **`Straight-line trend` toggles a least-squares fit over the visible range.** In the weekly view, it fits the weekly medians.
 
-    - The moving average hides a slow drift under week-to-week noise; the straight line hides a reversal inside the window.
-
-    - The average reads the full series so zooming does not restart it on a partial window and invent a rising left edge that is only fewer terms.
+    - The fit uses each bar's position, preserving the elapsed time between citable readings. A straight line can hide a reversal inside the visible range.
 
 ## The three KPIs
 
-1. **Session time** - longer autonomous stretches per human touch (`session_hours` up, relative to `user_messages`).
-2. **Money** - `kpis.cost_per_day` down (list-price estimate; shares and trends are the reliable signal, not absolute dollars).
-3. **User messages/corrections** - `user_messages` and `interruptions` down for the same amount of work; `cost_per_user_message` tracks work-per-touch efficiency.
+1. **Session time** per human touch should rise. More `session_hours` relative to `user_messages` suggests longer stretches of autonomous work.
+2. **Money** saved shows up as lower `kpis.cost_per_day`. List-price estimates support comparisons of shares and trends more reliably than absolute costs.
+3. **User messages/corrections** decline when the same work takes fewer `user_messages` and `interruptions`. Use `cost_per_user_message` to track efficiency per human touch.
 
 ### Normalized metrics - is a unit of work getting cheaper?
 
-A raw daily total tracks how much was asked for that day, not how efficiently it ran, so it cannot answer that on its own.
-
-Five rows in the viewer divide the day by a proxy for the **effort put in**:
+Daily totals depend on workload. To compare efficiency, five rows in the viewer divide daily usage by a measure of **effort**.
 
 | Row | Reads as |
 |---|---|
@@ -127,9 +122,9 @@ Five rows in the viewer divide the day by a proxy for the **effort put in**:
 
 - Each divides by a count that is `0` on an idle day, and each returns `0` there rather than `NaN`.
 
-  - A `NaN` would poison the axis scale, the moving average, and the delta table at once.
+  - A `NaN` would invalidate the axis scale, the straight-line trend and the delta table.
 
-- Every dollar in them is the **whole** day: `total` is `main_cost + subagent_cost` with `/advisor`'s second model folded in, so a subagent-heavy day is priced in full.
+- Cost metrics cover the **whole day**. The `total` equals `main_cost + subagent_cost` and includes the second model used by `/advisor`.
 
   - Worth stating because the split is wide - the subagent share of cost ranges from 2.7% to 73.1% across the series, so a main-only figure would understate some days nearly 4×.
 
@@ -137,13 +132,13 @@ Five rows in the viewer divide the day by a proxy for the **effort put in**:
 
 ### Delivered-work metrics - did the spend produce anything?
 
-Every row above divides by input effort, so "cheaper per message" and "I asked smaller questions" read identically. That is the one question those five cannot separate.
+The five effort measures cannot distinguish "cheaper per message" from "I asked smaller questions".
 
 2026-08-02 is the proof: $8.37 per user message, the worst in the series, on 160,105 output tokens per message - 9× the median.
 
 That day was dense, not wasteful, and no input-side denominator can say so.
 
-Four rows divide by what actually **shipped**, sourced from `delivered-work.json`:
+Four rows use delivery counts from `delivered-work.json`. Two show costs per delivery and two show the counts behind those costs.
 
 | Row | Reads as |
 |---|---|
@@ -152,11 +147,11 @@ Four rows divide by what actually **shipped**, sourced from `delivered-work.json
 | Shipped commits | the raw daily count, so the denominator is auditable |
 | Merged PRs | the same, for the PR side |
 
-- Shipped means **delivered, not written**: a commit reachable from its repo's default branch, and a PR in the merged state. Work on an unmerged branch is inventory.
+- A commit counts as **shipped** when its repo's default branch can reach it. A PR counts when it merges. Changes confined to unmerged branches do not count.
 
-- Commits attribute to their **author** date, PRs to their merge date. Only the author date lines up with a daily spend series.
+- The ledger uses the **author** date for commits and the merge date for PRs. The author date aligns commits with daily spend.
 
-  - Merge date would pile a week of work onto whichever day someone pressed the button.
+  - Using the merge date for commits could assign a week of work to a single day.
 
   - `git log --since/--until` filters on the *committer* date while printing the author date, so the window is applied in Python instead. A rebase moves those two dates weeks apart.
 
@@ -164,9 +159,9 @@ Four rows divide by what actually **shipped**, sourced from `delivered-work.json
 
   - Editing your own tooling is the activity being measured. Counting it would let a day of config churn read as a day of shipped output.
 
-- **A day that shipped nothing draws its bar but feeds no trend** - the same treatment a non-citable day gets, for a different reason.
+- **Days without deliveries appear as bars but do not count toward delivery cost trends.** The chart treats non-citable days the same way for a different reason.
 
-  - Dividing by zero returns `0` here, which would draw the day that delivered nothing as the *cheapest* day on the chart, inverting what the metric means.
+  - The viewer returns `0` for division by zero. Including that value would make days without deliveries look like the cheapest days to ship work.
 
 - **CRITICAL: `Shipped commits` measures the repo's merge policy as much as your output.** Read `Cost per merged PR` as the primary delivered-work row.
 
@@ -194,21 +189,21 @@ Four rows divide by what actually **shipped**, sourced from `delivered-work.json
 
 Measured over 2026-06-14..2026-08-08: **150.4 hours across 23 attributable PRs, or 6.54 hours per merged PR.**
 
-- **The join key is the branch name alone** - never the repository.
+- **Use only the branch name as the join key.** Exclude the repository name.
 
   - Each ticket is worked in its own checkout (`integrator-3311`, not `acme-repo`), and that directory is deleted once the PR merges.
 
   - The first probe matched the repository name as a path segment and read 15 of 25 branches as untouched. The data was there the whole time.
 
-  - The narrowness is also the tooling filter: `master` in this config repo is nobody's PR head ref, so only branches that actually shipped a PR can match.
+  - This also filters out tooling work. Only branches with merged PRs can match, and no PR uses `master` in this config repo as its head ref.
 
-- **Work time is the sum of gaps between consecutive records, dropping any gap over 30 minutes** - not the span from first touch to last.
+- **Sum the gaps between consecutive records to measure work time.** Exclude each gap longer than 30 minutes.
 
   - A branch is picked up over several sittings across days, so its span would bill the nights between them: `feat/acme-2947_sge-translator` spans 140.2 hours and holds 38.5 hours of attention.
 
   - The cap barely moves the total: the same series reads 51.6h at a 5-minute cap and 67.8h at 60 minutes. The number is not an artifact of where the cap sits.
 
-- **A branch that shipped two PRs has its hours split between them**, because the pooled ratio divides by every merged PR and a double-count would inflate it by exactly that much.
+- **Split a branch's hours between its two merged PRs.** Assigning the full time to each would count the same hours twice in the overall average.
 
   - `test/acme-3283` backs two merged PRs and reports 621.5 minutes on each, summing to the 1243 minutes actually spent.
 
@@ -216,11 +211,11 @@ Measured over 2026-06-14..2026-08-08: **150.4 hours across 23 attributable PRs, 
 
   - `hours_per_merged_pr` divides by the 23 attributable PRs only: those 4 cost real hours nobody can read, so counting them would understate the true figure.
 
-- **A branch name two repositories both merged is attributed nothing**, and warns instead. The deleted checkout is what would have said which repo a session was in.
+- **When two repositories merge branches with the same name, the ledger warns and assigns no time.** Once the checkout is gone, the session's repo cannot be identified.
 
-- `gh search prs` exposes no head ref at all, so the branch comes from a second per-repo `gh pr list` call over the repos the search already named.
+- `gh search prs` omits the head ref. The ledger gets branch names by calling `gh pr list` for each repo in the search results.
 
-  - Read these two as a coarse sanity check on the input-side rows, not as a trend you can date a change against.
+  - Use these two measures to cross-check the effort measures. They cannot tell you when a trend changed.
 
 ## Measurement caveats (read before comparing snapshots)
 
@@ -321,7 +316,7 @@ Measured over 2026-06-14..2026-08-08: **150.4 hours across 23 attributable PRs, 
 
   - The mechanism still holds even though the figure does not: cache writes are the biggest reason a dollar total looks "too high" against intuition built from output-token-dominated pricing.
 
-- `session_hours` is wall-clock from first to last transcript record - it includes idle gaps, so treat it as an upper bound.
+- `session_hours` measures elapsed time between the first and last transcript records. It includes idle time, so treat it as an upper bound.
 - **Thinking spend is billed and counted, but no token-level thinking figure exists - not in the snapshots, and not derivable from these transcripts.**
 
   - A record's `usage` object carries exactly four token buckets plus `service_tier`, `cache_creation`, `inference_geo`, `server_tool_use`, `iterations`, and `speed`. **No key names thinking or reasoning.**
@@ -330,26 +325,26 @@ Measured over 2026-06-14..2026-08-08: **150.4 hours across 23 attributable PRs, 
 
   - `thinking_block_share` counts **blocks**, not tokens, and cannot stand in for a cost share: transcripts persist thinking blocks with the text stripped, 45,042 of them carrying 45,279 characters between them.
 
-- `user_messages` counts typed human turns (tool results and harness meta excluded); slash-command expansions may still inflate it slightly.
+- `user_messages` counts typed human turns. It excludes tool results and harness metadata. Slash-command expansions may still inflate the count slightly.
 - `compactions` counts `compact_boundary` records in main sessions.
 
-- Days are **local**, not UTC. A record is filed by the calendar day it happened in the machine's timezone.
+- Days use the machine's **local** time zone. The script assigns each record to the local calendar day on which it occurred.
 
   - This matters: bucketing on the raw UTC timestamp misfiled 44.2% of priced records (5,611 of 12,693) for a UTC-3 user who works evenings.
   - The old snapshots carry the UTC numbers, so their per-day dollars are misfiled across midnight as well as inflated by the block bug.
 
-- Only **closed** days are snapshotted - the script refuses today. A day is not comparable until it has ended.
+- The script takes snapshots only for **closed** days. It refuses today's date because comparisons require a full day.
 
-  - A mid-day sample counts only the sessions that already ran, so it reads far below the same day's closed total.
+  - A midday sample misses later sessions and understates the day's total.
 
-- `coverage` records how much of a day the transcripts could still account for when it was measured: `complete`, `partial`, or `unretained`.
+- The `coverage` field records transcript availability at measurement time as `complete`, `partial` or `unretained`.
 
-  - `cleanupPeriodDays` defaults to 30, so transcripts age out. An `unretained` day looks idle but is simply unmeasurable - never read a low figure there as a real drop.
+  - `cleanupPeriodDays` defaults to 30. An `unretained` day lacks transcripts. Never interpret a low reading on that day as a drop in usage.
 
-  - The floor day itself is `partial`, never `complete`: the prune cuts through it at an hour, not at midnight, so its earlier sessions are gone while its later ones survive.
+  - The day at the retention boundary is always `partial`. It cannot qualify as `complete` because pruning removes earlier sessions and leaves later ones from the same day.
 
-  - Only a `complete` day is cross-checked against ccusage. On the other two the two readers see different corpora, so a verdict would report deleted spend as a counting disagreement.
+  - The script checks only `complete` days against ccusage. Otherwise the readers see different records and may report deleted usage as a counting error.
 
-  - Skip any day that is not `complete` when computing a delta - that is the same rule the skill applies, now with a boundary day it correctly excludes.
+  - Use only `complete` days for comparisons. This excludes the boundary day.
 
-- `--days N` still prints an ad-hoc rolling report, but it can no longer write a snapshot. Only whole closed days enter the committed record.
+- `--days N` prints a rolling report without writing a snapshot. Only whole closed days enter the committed record.
