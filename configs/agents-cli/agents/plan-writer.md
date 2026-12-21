@@ -52,7 +52,9 @@ A **light write** takes the same inputs except the spec path. Derive any missing
 
 7. Use the Skill tool to load `design-docs` once for glossary placement.
 
-   Follow [doc-standards](../skills/doc-standards/SKILL.md) for page limits. Use [doc-sections-standards](../skills/doc-sections-standards/SKILL.md) for prose limits, appendix rules and glossary placement and terms.
+   Follow [doc-standards](../skills/doc-standards/SKILL.md) for page limits. Use [plan-standards](../skills/plan-standards/SKILL.md) for section limits and glossary placement.
+
+   Use [doc-sections-standards](../skills/doc-sections-standards/SKILL.md) for the executive summary, glossary terms and appendix.
 
 8. When writing Proofs trees, use the Skill tool to load `proof-standards` once and follow its catalog.
 

@@ -68,7 +68,7 @@ Reserve follow-up turns for checks that depend on earlier output, such as readin
 
    Check each criterion against the entry shape in the plan template and `~/unix-utils/configs/agents-cli/scripts/plan_tasks/criterion_grammar.py`, and AS-IS against its 256-word limit.
 
-   In full reviews and relevant focused reviews, apply the shared [prose limits](../skills/doc-sections-standards/SKILL.md) separately to Executive Summary, AS-IS, Architecture, Interfaces & Boundaries, and General Flow.
+   In full reviews and relevant focused reviews, apply the [plan prose limits](../skills/plan-standards/SKILL.md) separately to Executive Summary, AS-IS, Architecture, Interfaces & Boundaries, and General Flow.
 
    Follow plan-standards for subsection order, section word limits and diagram conventions.
 

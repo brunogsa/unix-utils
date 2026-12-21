@@ -129,9 +129,17 @@ Record the checks agreed in the `to-plan` interview so reviewers can spot missin
 - Write the Glossary immediately after the Executive Summary. Follow [doc-sections-standards](../../doc-sections-standards/SKILL.md) to simplify terms first, select up to eight essential terms and link to an optional Extended Glossary in the Appendix.
   - Readers unfamiliar with the project need these terms to interpret the diagrams, design decisions and acceptance criteria.
 
+## Explanatory sections
+
+Apply the prose limit separately to Executive Summary, AS-IS, Architecture, Interfaces & Boundaries, and General Flow.
+
+Keep each section to four short paragraphs or fewer. Limit each paragraph to four sentences.
+
+Exclude diagrams, tables, code blocks, lists and link definitions from the prose count. In the Executive Summary only, also exclude the `Prod check after deploy` line. Move extra detail to the appendix.
+
 ## Diagram conventions
 
-Follow `mermaid-diagrams`. Start AS-IS, Architecture and General Flow with one main Mermaid diagram each. Place the optional Interfaces & Boundaries diagram first if used.
+Follow `mermaid-diagrams`. Give custom markers a visible legend. Start AS-IS, Architecture and General Flow with one main Mermaid diagram each. Place the optional Interfaces & Boundaries diagram first if used.
 
 Write only `N/A - <reason>` in any section that does not apply.
 
@@ -147,7 +155,7 @@ Write only `N/A - <reason>` in any section that does not apply.
 
 In all four sections, use prose for context the diagram cannot convey clearly, including evidence, exceptions and non-obvious limits or consequences. Link consequential choices to their Technical Decisions entries.
 
-Follow the explanatory section limits in `doc-sections-standards`. Count each section separately, with a maximum of 256 rendered words across all formats, including lists, nested lists, tables and code blocks.
+Keep each of the four design sections within 256 rendered words. Count all formats, including lists, nested lists, tables and code blocks.
 
 Count Mermaid content in AS-IS. Exclude it only in TO-BE.
 

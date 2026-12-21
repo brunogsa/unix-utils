@@ -13,7 +13,7 @@ Follow [design-docs](../design-docs/SKILL.md) for where to keep the spec, which 
 
 See [doc-standards](../doc-standards/SKILL.md) for page limits.
 
-Use the [spec template](assets/spec-template.md), [writing rules](references/spec-writing.md) and [user criterion rules](references/spec-acceptance-criteria.md).
+Use the [spec template](assets/spec-template.md), [writing rules and section limits](references/spec-writing.md) and [user criterion rules](references/spec-acceptance-criteria.md).
 
 Follow [testable-acceptance-criteria](../testable-acceptance-criteria/SKILL.md) for the shared criterion format. Run `~/unix-utils/configs/agents-cli/scripts/get-authoring-template.py spec` to get the template path.
 

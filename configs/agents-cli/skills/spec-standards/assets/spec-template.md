@@ -31,7 +31,8 @@ Link to an Extended Glossary in the Appendix only if readers need more definitio
 ## Context Diagram
 
 Start with a Mermaid diagram from the user's perspective. Use `N/A - <reason>` for a trivial change or one with no flow to show.
-Use visible legends for custom markers. Within the shared section limits, add only details the diagram cannot show.
+
+Give custom markers a visible legend. Explain only what the diagram cannot show. Limit prose to four short paragraphs of up to four sentences each.
 
 ---
 ## User Stories

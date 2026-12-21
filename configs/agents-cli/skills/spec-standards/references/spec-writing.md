@@ -29,7 +29,12 @@ If a section exceeds its cap, rank the items by usefulness to the reader and kee
 ## Reading order and prose
 
 Follow the template order. Start with the Executive Summary, Glossary, Background and Goals. Continue with the Context Diagram, User Stories and requirements. Finish with Testable Acceptance Criteria.
-Apply the explanatory section limits in `doc-sections-standards` throughout.
+
+Apply the prose limit separately to Executive Summary, Background and Context, and Context Diagram.
+
+Keep each section to four short paragraphs or fewer. Limit each paragraph to four sentences.
+
+Exclude diagrams, tables, code blocks, lists and link definitions from the prose count. In the Executive Summary only, also exclude the `Prod check after deploy` line. Move extra detail to the appendix.
 
 - Keep every paragraph to 5 lines or fewer. Use bullets for lists of three or more items and tables for items that share the same fields.
 
@@ -37,7 +42,7 @@ Readers who stop early get the overview. Those who continue have the context the
 
 ## Background / Context
 
-Explain the business context, problem or opportunity that calls for the change. Follow the explanatory section limits in `doc-sections-standards` and the 512-word cap.
+Explain the business context, problem or opportunity that calls for the change. Keep this section within 512 words.
 
 ## Goals and Success Metrics / KPIs
 
@@ -68,7 +73,8 @@ Follow `mermaid-diagrams`. Start with a C4 level 1 (C4L1) context diagram from t
 Add sequence diagrams when a flow needs them. Use compact, visible legends for custom markers.
 
 Show both current behavior and the intended user-visible change when both matter. Use separate diagrams if combining them obscures the difference.
-A validated diagram helps reviewers see the system boundary. Reserve prose for what the diagram cannot show and follow the shared explanatory section limits.
+
+Let the diagram stand alone when it explains the system boundary. Add prose only for details it cannot show.
 
 ## Functional Decisions log
 

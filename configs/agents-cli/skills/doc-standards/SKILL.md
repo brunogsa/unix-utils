@@ -11,7 +11,7 @@ For comments and docstrings, see [code-comment-standards](../code-comment-standa
 
 For a full ADR, HLD, LLD, spec, plan or JSONC payload schema, use [design-docs](../design-docs/SKILL.md). It covers document choice, templates, examples, ownership and level of detail.
 
-Use [doc-sections-standards](../doc-sections-standards/SKILL.md) for the executive summary, glossary, appendix and section limits.
+Use [doc-sections-standards](../doc-sections-standards/SKILL.md) for the executive summary, glossary and appendix.
 
 - [Instruction] Before handing over a document, edit the prose with [unslop](../unslop/SKILL.md), then run [check-doc-format](../check-doc-format/SKILL.md) on the final text.
   - [Why] Even a small rewrite can change line lengths, links or list formatting.

@@ -23,7 +23,7 @@ These may include accepted review findings, user requests or answers the caller 
 
 2. Load `design-docs` once with the Skill tool if the edit affects body length, the Appendix, the Glossary or the Executive Summary.
 
-   Follow [doc-sections-standards](../skills/doc-sections-standards/SKILL.md) for shared prose limits and glossary placement and terms.
+   Follow [plan-standards](../skills/plan-standards/SKILL.md) for section limits, glossary placement and diagram conventions. Use [doc-sections-standards](../skills/doc-sections-standards/SKILL.md) for glossary terms.
    - Check the shared rules so the edit preserves the document's layout and length limits.
 
 3. Load `proof-standards` once when an edit touches a Proofs tree.

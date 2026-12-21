@@ -68,7 +68,7 @@ Reserve follow-up turns for checks that depend on earlier output, such as readin
 
    Check that each Goal is SMART, meaning specific, measurable, achievable, relevant and time-bound. The limits gate counts Goals without checking their wording.
 
-   In full reviews and relevant focused reviews, apply the shared [prose limits](../skills/doc-sections-standards/SKILL.md) separately to Executive Summary, Background and Context, and Context Diagram.
+   In full reviews and relevant focused reviews, apply the [spec prose limits](../skills/spec-standards/SKILL.md) separately to Executive Summary, Background and Context, and Context Diagram.
 
    Follow spec-standards for diagram conventions. Flag prose that repeats diagrams and custom markers without visible legends.
 

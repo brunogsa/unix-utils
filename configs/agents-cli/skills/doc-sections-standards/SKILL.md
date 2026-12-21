@@ -1,6 +1,6 @@
 ---
 name: doc-sections-standards
-description: Use when writing or reviewing a glossary, executive summary, appendix or explanatory section. Covers design documents, specs, plans, reports, evaluations and flowcharts.
+description: Use when writing or reviewing a glossary, executive summary or appendix. Covers design documents, specs, plans, reports, evaluations and flowcharts.
 user-invocable: false
 instructions-budget: 20
 ---
@@ -11,7 +11,7 @@ Use [doc-standards](../doc-standards/SKILL.md) for page limits and counting page
 
 Follow the [global instructions](../../AGENTS.md) to replace vague judgments with specific facts and measurements.
 
-For plans, [plan-standards](../plan-standards/SKILL.md) sets additional word limits for AS-IS and the three TO-BE subsections. Those limits apply across all rendered formats.
+For section limits and glossary placement, follow [spec-standards](../spec-standards/SKILL.md) for specs and [plan-standards](../plan-standards/SKILL.md) for plans.
 
 For the executive summary, [Garner](https://www.abajournal.com/columns/article/should-the-bottom-line-be-up-front-only-with-context-says-bryan-garner) explains why readers need context before a decision.
 
@@ -58,7 +58,7 @@ For example, a flowchart can say "Wait for enough memory" in a node and reserve 
 
   - [Example] Avoid putting the decision in paragraph 4 or before any context. Give the problem first, then the answer, as Garner argues.
 
-- [Instruction] Write the executive summary as prose using the section limits below.
+- [Instruction] Write the executive summary in prose. Follow the limits for the document type.
   - [Why] Bullets can leave new readers guessing how one finding leads to the next.
 
 - [Instruction] Include only claims the body supports in the executive summary.
@@ -85,27 +85,7 @@ For example, a flowchart can say "Wait for enough memory" in a node and reserve 
 - [Instruction] Link to every prior study that a research or evaluation record builds on.
   - [Why] Months later, readers who missed the session may struggle to find an unlinked study.
 
-## Explanatory sections
-
 AI!: Dont know, this section feel like it should live in spec/plan-standards, not here
-
-Limit each section below to four short prose paragraphs of at most four sentences each. Use fewer when they suffice.
-
-| Spec | Plan |
-|---|---|
-| Executive Summary | Executive Summary |
-| Background and Context | AS-IS |
-| Context Diagram | Architecture |
-| | Interfaces & Boundaries |
-| | General Flow |
-
-Diagrams, tables, code blocks, lists and link definitions do not count toward the prose limit.
-
-A diagram can stand alone if it explains the relevant facts. Use prose to supplement it and move details beyond the limit to the appendix.
-
-Follow `mermaid-diagrams` and give custom markers a visible legend.
-
-Place the Glossary immediately after the Executive Summary in specs and plans.
 
 ## Appendix
 
