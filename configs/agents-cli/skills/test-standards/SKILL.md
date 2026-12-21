@@ -57,8 +57,8 @@ AI!: The integration tests should be the base of our test pyramid, since they te
 
 AI!: I am actually not sure about the bullet anymore, being gonest. These emulators tend to be heavy, which makes hard to iterate faster with AI. Even parallelizing is more difficult because these are hard to shared and generally cost a lot of RAM from the local machine. It's useful to keep them in radar, but I think lightweight mocks might be generally better in AI era.
 
-- [Instruction] Prefer fakes and emulators like LocalStack over simple mocks when the cost is reasonable.
-  - [Why] A fake models the dependency's behavior. A mock can keep replaying an outdated response after the dependency changes.
+- [Instruction] Default to lightweight mocks or fakes for external I/O. Use an emulator or real test service when the behavior depends on details the double cannot reproduce.
+  - [Why] Heavy services slow local runs, consume memory and can interfere with parallel workers. A mock alone cannot verify a provider’s behavior.
 
 - [Instruction] Use manual tests only when automation would cost too much, as with rare UI flows or third-party integrations without a sandbox.
   - [Why] Without a sandbox, automation costs more than the bug it would catch.
