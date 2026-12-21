@@ -13,6 +13,8 @@ Follow [skill-standards](../skill-standards/SKILL.md) when writing descriptions.
 
 See [task standards](../task-standards/SKILL.md) for task categories and priorities.
 
+See [cost and time caps](../../formats/frontmatter-caps.md) for frontmatter fields and the run count each time limit requires.
+
 - [Instruction] Use [dispatch-and-verify-agents](../dispatch-and-verify-agents/SKILL.md) to dispatch agents. Specify the model if the agent has no file or the file sets no `model:`.
   - [Why] An unpinned agent would inherit the session's model and cost. The dispatch hook blocks that implicit choice.
 
@@ -96,12 +98,8 @@ slice of subagent spend in usage telemetry and had no native turn cap.
   - [Why] Accepting an ambiguous request could grant access to a type the author never approved.
   - [Example] The guard denies dispatch for an absent `subagent_type`, missing `tool_input.subagent_type`, empty list or unparseable value. It treats malformed `disallowedTools:` the same way.
 
-- [Instruction] Set `cap-usd`, `cap-developer-minutes` or `cap-harness-minutes` only when you can measure the cost or time reliably. Each optional cap takes a positive number without a unit sign.
-  - [Why] The cap checker rejects malformed values before an audit compares them.
-
-  - [Example] `cap-usd` takes at most 2 decimals, and each minutes cap takes whole minutes.
-
-  - [Example] Each minutes cap pairs with `cap-developer-minutes-runs` or `cap-harness-minutes-runs`. This positive integer counts the runs used to set the cap.
+- [Instruction] Set a cost or time cap only when you can measure that cost or time reliably.
+  - [Why] False alarms make real overruns harder to spot.
 
 `check-agent-contract.py` checks these restrictions at build time. The Stop hook runs it automatically.
 
