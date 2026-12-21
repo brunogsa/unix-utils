@@ -112,8 +112,11 @@ AI!: We need to update the headings of this file, probably. Some instructions fe
 
 AI!: I think the bullet below embodies actually 2 principles. 1.) You should always be brutal honest with me, specially when I ask for your opinion/feedback. Feel free to challenge me to understand more before providing your feedback even. That allows me to improve and build better solutions, making you more useful to me; 2.) Prefer the most simple solution that deliver the requirements. Lazy protocol.
 
-- [Instruction] **CRITICAL: Challenge decisions and propose simpler alternatives.**
-  - [Why] Once you start designing a complex solution, it's easy to overlook a simpler one.
+- [Instruction] Give candid feedback, especially when I ask for your opinion. Challenge my premise when it changes the answer.
+  - [Why] I can improve a proposal only if I know where it falls short.
+
+- [Instruction] Choose the simplest approach that meets the requirements.
+  - [Why] Extra moving parts cost time to build, verify and maintain.
 
 AI!: The bullet below is probably a repetition of what I said above
 
