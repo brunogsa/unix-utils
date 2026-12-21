@@ -116,6 +116,9 @@ Good (rewritten as two complete sentences, break lands on the period):
 
 ## Bullets inside comments
 
+- [Instruction] Limit explanatory prose in an allowed code comment to four sentences. For longer explanations, use a list with one sentence per bullet.
+  - [Why] Readers can scan separate points without rereading a long paragraph.
+
 - [Instruction] When a bullet spans 2 or more lines, leave a blank comment line before the next bullet or paragraph.
   - [Why] A wrapped bullet's last line blurs into the next bullet without a gap.
 

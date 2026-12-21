@@ -29,12 +29,10 @@ AI!: Pretty sure you will have to revisit the headings too
   - [Why] A chained one-liner hides what each step holds and makes an eventual human review harder.
   - [Example] Bad/good pair: `references/more-examples.md`, "Chained array operations and nested callbacks".
 
-### Comments
+[Comment rules](../doc-standards/SKILL.md) cover which comments to keep and how to format them.
 
 AI!: The bullet below is a code comment practice, that I am not sure lives here, or doc-standards. Also, pretty sure this is outdated with our new comments-gatekeeper that wipe out most code comments anyway
 
-- [Instruction] Cap a code comment at 4 sentences of prose, or convert it to a bullet list of one sentence each.
-  - [Why] Readers can scan a list faster than a long paragraph.
 
 AI!: The bullet below can be deleted, I guess. since I think the comments-gatekeeper already instructs AI to refactor code when a code comment forbidden is there. Confirm that for me
 
