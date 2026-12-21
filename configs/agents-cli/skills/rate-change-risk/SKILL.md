@@ -17,7 +17,7 @@ Here the tier determines how much the developer reads and whether the change req
 |---|---|---|---|
 | Low | Docs, copy, internal-only features, additive changes behind a flag | Baixo | the Low proof requirements in `proof-standards` |
 | Medium | Ordinary product changes, and changes to sensitive areas such as caching, the auto-updater or system prompts | Médio | the Medium proof requirements in `proof-standards` |
-| High | The highest-risk code: money, security boundaries, data loss (including migrations), shared infrastructure | Alto | the High proof requirements in `proof-standards` |
+| High | Code that handles money, enforces security boundaries, risks data loss (including migrations) or affects shared infrastructure | Alto | the High proof requirements in `proof-standards` |
 
 ## Rating rules
 
@@ -30,8 +30,8 @@ Here the tier determines how much the developer reads and whether the change req
 - [Instruction] Consider the diff, how the changed files interact with callers and the concern text together. Exclude the author's identity from the rating.
   - [Why] Who wrote the change says nothing about what it can break.
 
-- [Instruction] Score the scenarios that can still fail after the verified mitigations in [the rating rubric](references/rating-rubric.md).
-  - [Why] Proof and rollout controls affect failure likelihood and recovery cost for the same change.
+- [Instruction] Use [the rating rubric](references/rating-rubric.md) to score what can still go wrong after accounting for safeguards you verified.
+  - [Why] Proof and rollout controls affect how likely a failure is and what recovery costs.
 
 - [Instruction] Always return exactly one of `Low`, `Medium` or `High`.
   - [Why] Downstream skills can map only these three values to a label and proof requirements.
@@ -50,24 +50,24 @@ Concern text is optional text the developer passes when running a review, such a
 - [Instruction] Compare concern text after trimming leading and trailing whitespace.
   - [Why] " touches invoice totals " and "touches invoice totals" are one concern, so either keeps the stored tier.
 
-- [Instruction] Use non-ASCII concern text exactly as typed for the rating and pass it unchanged to whoever stamps it.
-  - [Why] "não mexer no cálculo" loses its meaning if an accent is dropped or replaced, and the stamp is read back later.
+- [Instruction] Use non-ASCII concern text exactly as typed. Pass it unchanged to the caller that records it with the rating.
+  - [Why] Changing an accent in "não mexer no cálculo" can change how a later reader understands the concern.
 
 ## When to rate and re-rate
 
-The caller names the risk-tier file. Each explicit new run computes the [evidence basis](references/rating-rubric.md#evidence-basis) before checking the rating. The caller and its consumers share that rating throughout the run.
+The caller names the risk-tier file. On each explicit new run, compute the [evidence basis](references/rating-rubric.md#evidence-basis) before checking the rating. Every skill in the run uses that same rating.
 
 - [Instruction] Write the rating using `risk-tier-file.py write` with the full SHA, optional concern, evidence basis and reasons.
-  - [Why] The gate and renderer must use the same pre-review judgment.
+  - [Why] The review check and the tool that displays the result must use the same initial rating.
 
 - [Instruction] Check the stored rating using `risk-tier-file.py check` with the full SHA, optional concern and evidence basis.
   - [Why] A different commit, concern or evidence can change the tier.
 
 - [Instruction] Re-rate on exit 1.
-  - [Why] The file cannot establish the rating for the inputs requested.
+  - [Why] The stored rating does not cover the requested inputs.
 
-- [Instruction] Pin the selected rating for the duration of a review run.
-  - [Why] Review output cannot reduce the proof depth for the run that produced it.
+- [Instruction] Keep the chosen rating fixed throughout the review run.
+  - [Why] A review cannot use its own results to justify requiring less evidence.
 
 ## Failure and missing rating
 
@@ -88,4 +88,4 @@ The caller names the risk-tier file. Each explicit new run computes the [evidenc
 
 ## Readers
 
-- `quality-gate`, `code-review-guide` and `create-pr` reuse the caller's pinned rating or check a new basis before rating.
+- `quality-gate`, `code-review-guide` and `create-pr` reuse the rating fixed for this run or check the new evidence basis before rating again.

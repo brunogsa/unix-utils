@@ -8,13 +8,13 @@
 - [Instruction] Delete stale skips when the code changed or disappeared and no follow-up commits addressed the old skip. Delete the entire file when every test is skipped.
   - [Why] Stale skips inflate counts without testing code. A fully skipped file adds review work without coverage.
 
-- [Instruction] When the answer is "delete," capture the investigation (what was tried, why the skip is dead, what code it would have guarded) in the commit body.
+- [Instruction] When deleting a skipped test, explain in the commit body what you tried, why the skip is obsolete and what code the test would have protected.
   - [Why] Without a record, the next reader must repeat the investigation to understand why coverage disappeared.
 
 ## Delete or combine redundant tests
 
-- [Instruction] Before deleting or combining a redundant test, quote the surviving title for each rule in the old title. Keep the test if any rule lacks one.
+- [Instruction] Before deleting or combining a redundant test, quote a remaining title for each rule the old title names. Keep the test if any rule lacks one.
 
-  - [Why] A collapse that loses a rule's only title keeps the coverage but erases the documentation of that rule.
+  - [Why] Combining tests can preserve coverage while erasing the only title that explains a rule.
 
-  - [Example] Bad: deleting "...so a CNPJ held by two accounts returns both rows" because "deleting it loses no assertion". Good: quoting the surviving title that states the two-accounts rule.
+  - [Example] For "...so a CNPJ held by two accounts returns both rows", "deleting it loses no assertion" falls short. Quoting another title stating the two-account rule shows it survives.

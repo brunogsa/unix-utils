@@ -11,11 +11,11 @@ Accept the objective, feature slug and optional spec.
 
 Return the [plan template](assets/plan-template.md), [writing rules](references/plan-writing.md), [task and PR breakdown format](references/plan-tasks-and-appendix.md), and [task details and decisions](references/plan-task-details-and-decisions.md).
 
-For a clarify-task request, return the full heading, body, task details and dependent-task links.
+When the caller asks for a Clarify task, return the full heading, body, task details and links to the tasks that depend on the answer.
 
 The writer or editor manages the plan in the checkout. Follow [testable-acceptance-criteria](../testable-acceptance-criteria/SKILL.md) for the shared criterion format, with or without a spec.
 
-Use peer headings `## AS-IS` and `## TO-BE`. Under TO-BE, use `### Architecture`, `### Interfaces & Boundaries`, and `### General Flow`, in that order.
+Put `## AS-IS` and `## TO-BE` at the same level. Under TO-BE, use `### Architecture`, `### Interfaces & Boundaries`, and `### General Flow`, in that order.
 
 In AS-IS and the three TO-BE subsections, show relationships, steps and branches in diagrams. Use prose only to explain what the diagrams leave unclear.
 
@@ -23,9 +23,9 @@ Apply the [word limits and diagram conventions](references/plan-writing.md#diagr
 
 Before plan approval, use the [design comparison](references/plan-writing.md#design-comparison) to evaluate alternatives and check module boundaries.
 
-Use the [design-docs](../design-docs/SKILL.md) living-document conventions for location, language, naming, appendix structure and lifetime.
+Follow [design-docs](../design-docs/SKILL.md) for where to keep the plan, which language and filename to use, how to organize the appendix and how long to keep the document.
 
-Place Threat Model in the appendix as a collapsed security checklist for the executing agent. Keep unmitigated threats in visible Open Questions for approval.
+Put Threat Model in the appendix as a collapsed security checklist for the agent doing the work. Keep threats without mitigations visible in Open Questions for approval.
 
 Run `~/unix-utils/configs/agents-cli/scripts/get-authoring-template.py plan` to get the template path. Read the template for its canonical headings.
 
@@ -41,7 +41,9 @@ Keep the tasklist and plan status aligned using [task-status-markers](../task-st
 
 During `implement`, track parent tasks in the live tasklist. Each worker keeps its own substep checklist.
 
-Load the test discipline before implementing each task. During inline execution, track both parent tasks and substeps in the tasklist. For plan-only reviews, compare each task's acceptance criteria with its planned tests.
+Load the testing rules before implementing each task. When you do the work yourself, track both parent tasks and substeps in the tasklist.
+
+When reviewing a plan without a spec, compare each task's acceptance criteria with its planned tests.
 
 - [Instruction] Assign every planned test to a concrete task.
   - [Why] Each worker can see exactly which tests to write for its task.

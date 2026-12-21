@@ -1,12 +1,13 @@
 # Shared finding validation
 
-Use the pinned snapshot, prepared diff and available receipts. In quality-gate, the [independent confirmation](../../quality-gate/SKILL.md) uses this rubric for each candidate. The merge owns cross-leg deduplication.
+Use the agreed code snapshot, prepared diff and recorded evidence. In quality-gate, apply this rubric during [independent confirmation](../../quality-gate/SKILL.md) of each candidate. Remove duplicates when combining results from different reviews.
 
 ## Confirm the claim and anchor
 
 - Verify that the cited code exists, the triggering input can reach it, and surrounding guards do not already prevent the defect. Reuse source already open for a nearby finding.
-- If a receipt supplies expected and observed results, drop the claim when they match. Keep any evidence gap visible. Record what existing evidence establishes and what it leaves unproven.
-- Correct an anchor that mislocates the defect. Use the smallest range that explains it. The [PR adapter](../../pr-review/SKILL.md) handles GitHub's commentable lines separately.
+- When the recorded expected and observed results match, drop the claim. State what the evidence establishes and what remains unproven.
+- If the anchor points to the wrong code, correct it. Cite the smallest range that explains the defect. The [PR adapter](../../pr-review/SKILL.md) separately handles where GitHub allows comments.
+
 - Drop a finding whose author confidence is below 80%. Record the location and reason. For a false positive, name the evidence that disproves it.
 
 - During independent confirmation, return a decision and confidence for every candidate.
@@ -14,5 +15,6 @@ Use the pinned snapshot, prepared diff and available receipts. In quality-gate, 
 ## Merge duplicates
 
 Merge candidates that share an underlying defect and fix. Write one finding per defect even when several share a line.
-Keep the highest supported severity. Assign the owner using the leg contract and break ties by confirmation confidence.
+
+Keep the highest severity the evidence supports. Follow the ownership rules for each review and break ties using the confidence from independent confirmation.
 Preserve supporting evidence and source tags that explain the overlap. Report what you merged and dropped.

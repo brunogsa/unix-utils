@@ -2,12 +2,12 @@
 
 Use this structure for the exact Markdown verdict path supplied by the coordinator. Standalone paths include the skill, branch, and timestamp.
 
-The orchestrator fills in the placeholders and orders the results.
+The agent coordinating the review fills in the placeholders and orders the results.
 - `<branch>`, `<base-branch>`: current and base branch names
 - Findings are numbered sequentially, ordered by severity
 - Action items are grouped by file, then severity
 
-- Write the severity tag as an ordinal rank preceded by its farol. Use `🔴 [Important]`, `🟡 [Recommended]` or `🟢 [Nit]`.
+- Put the colored circle before the severity level. Use `🔴 [Important]`, `🟡 [Recommended]` or `🟢 [Nit]`.
   - Choose the rank by the kind of finding, regardless of how severe it feels.
 
   - `Important`: code behavior is wrong or unguarded.
@@ -17,7 +17,7 @@ The orchestrator fills in the placeholders and orders the results.
   - `Nit`: behavior unchanged and nothing outdated (structure, naming, duplication, readability, wording).
 
   - Map the priority tag to its rank using "Priority tags" in [`review-principles.md`](review-principles.md).
-  - Emit only the ordinal. `/address-verdicts` compares ranks and excludes this lens from every selection with a severity floor if it cannot rank the tag.
+  - Write only the ranked severity tag. If `/address-verdicts` cannot rank it, it excludes this review from every selection that sets a minimum severity.
 
 The review guide is a separate PR comment.
 
@@ -47,14 +47,14 @@ Like a GitHub review comment, the anchor identifies the reviewed commit, line ra
 **Anchor**: <full 40-hex SHA> <path>:<start>-<end> <LEFT|RIGHT>
 ```
 
-- The SHA is the reviewed commit: `Reviewed commit` in `<RUN_DIR>/stamp.md`, or the `HEAD` the review read.
+- Use the SHA of the commit you reviewed. Find it in `Reviewed commit` in `<RUN_DIR>/stamp.md`, or use the `HEAD` you read during the review.
   - Write it in full, since a short SHA can turn ambiguous as the repo grows.
 
 - Write a one-line finding as `N-N`.
 
 - Use `RIGHT` for lines in the reviewed commit. Use `LEFT` only for removed lines, numbered in the reviewed commit's parent.
 
-- A finding with no path in its heading, like a merged finding, still anchors its primary site here. Its other sites stay in `**Sites file**`.
+- Even if the heading omits the path, as a merged finding might, anchor the main location here. Keep the other locations in `**Sites file**`.
 
 - Only code findings take an anchor. Metrics, intent, proof-review and verification-evidence findings need none.
 
@@ -64,12 +64,12 @@ The validator requires the Anchor after 2026-12-25. Through that date, it accept
 
 ## Body parts
 
-After the **Anchor** line, each finding's body holds exactly four parts: the bold priority tag, the summary, **Suggestion**, **Trade-off of not doing it**.
+After the **Anchor** line, include exactly four parts in order. Start with the bold priority tag, then write the summary, **Suggestion** and **Trade-off of not doing it**.
 
 - Use the [Feedback structure section of the review principles](review-principles.md) for the summary and any context it needs.
 
-- Leave out verification labels (CONFIRMED/PLAUSIBLE), "How it happens"/"Scenario"/"Spec gap" sections, a fix-or-skip prior, and scope or Scout notes.
-  - Use the [pre-existing finding rules](pre-existing-and-security-findings.md) for issues the branch did not introduce. The PR adapter handles findings outside commentable lines separately.
+- Omit verification labels (CONFIRMED/PLAUSIBLE), "How it happens"/"Scenario"/"Spec gap" sections, predictions about whether to fix or skip the finding, and scope or Scout notes.
+  - Follow the [pre-existing finding rules](pre-existing-and-security-findings.md) for issues the branch did not introduce. The PR adapter separately handles findings on lines where GitHub disallows comments.
 
 ## Worked example
 

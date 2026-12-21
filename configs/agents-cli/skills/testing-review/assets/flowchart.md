@@ -9,11 +9,11 @@ The [skill instructions](../SKILL.md) define the workflow. Numbered pseudo-code 
 
 ## Glossary
 
-- **Behavioral coverage** is the scenarios whose outcomes a test can distinguish.
+- **Behavioral coverage** describes which scenarios a test can tell apart by their results.
 
-- **Planned test** is a test named in the plan and checked for presence by compare-plan-and-tests.
+- **Planned test** is a test the plan names. The compare-plan-and-tests skill checks that it exists.
 
-- **Prepared context** is the pinned diff and shared evidence supplied by the coordinator.
+- **Prepared context** is the diff for the specified revisions and shared evidence supplied by the coordinator.
 
 - **Verdict** is the Markdown report at the assigned output path.
 
@@ -56,7 +56,7 @@ flowchart TD
 
 ## Pseudo-code
 
-Function names describe orchestrator actions.
+Function names describe what the coordinator does.
 
 ```python
 def review(request):  # 1 · Request a review.

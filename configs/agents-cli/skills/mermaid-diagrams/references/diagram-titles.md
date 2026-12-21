@@ -1,6 +1,6 @@
 # Diagram titles - examples
 
-Pattern: `Diagram N - Stage X (Mechanism): What gets carried + How`.
+Use the pattern `Diagram N - Stage X (Mechanism): What gets carried + How`.
 
 ## Bad - just a label
 
@@ -25,10 +25,10 @@ The title answers four questions before readers open the diagram.
 
 ## When to apply
 
-The pattern fits any title that precedes a diagram:
+Use the pattern wherever a title appears before a diagram.
 
-- `<details><summary>` text wrapping a fenced mermaid block.
-- A heading (`###`) immediately above a fenced mermaid block.
-- A figure caption when diagrams are referenced cross-section.
+- The `<details><summary>` text above a collapsible Mermaid code block.
+- A heading (`###`) immediately above a Mermaid code block.
+- A caption for a diagram that another section refers to.
 
 Readers see the title before deciding whether to open the diagram. Give them enough information to make that decision.

@@ -13,19 +13,19 @@ Numbered pseudo-code comments match the diagram node IDs.
 
 - **Acceptance criterion (AC)** describes expected behavior. The `traces_to_ac` toggle checks whether plan lines trace to these criteria.
 
-- **`[Clarify]` task** tracks a question for an external party. A stated premise lets work proceed until an answer would change it.
+- **`[Clarify]` task** tracks a question for someone outside the team. Stating what the plan assumes lets work continue unless the answer changes that assumption.
 
-- **Deterministic gates** return 0 for pass, 1 for a finding, or 2 when a check cannot run. Judged checks still run when the qualitative toggle is off.
+- **Deterministic gates** are automated checks. They return 0 for success, 1 for a finding or 2 when a check cannot run. Mandatory reviewer checks still run without the qualitative checklist.
 
 - **Machine-facing sections** contain instructions or data for agents. Their headings remain visible while their bodies are collapsed by default.
 
 - **Plan writer, editor, and reviewer** are separate agents. The writer produces the plan, the editor applies accepted changes, and the reviewer checks the plan or its changed lines.
 
-- **Proof list** records how the final user verifies delivery and whether verification runs after production deployment.
+- **Proof list** records how the end user checks that the change works and whether to verify it in production after deployment.
 
 - **`right_sized`** enables the check that tasks fit the work. **`qualitative_pass`** defaults to yes and controls the qualitative checklist.
 
-- **Scratchpad** holds the briefs, notes, and `sdd_<session_id>.json` with session-local toggles. SDD means spec-driven development.
+- **Scratchpad** holds the briefs, notes and `sdd_<session_id>.json` with the review settings for this session. SDD means spec-driven development.
 
 - **Traceability** links plan lines to acceptance criteria. **Sizing** checks whether tasks fit the work.
 
@@ -145,7 +145,7 @@ flowchart TD
 
 ## Pseudo-code
 
-The function names describe what the orchestrator does. The pseudo-code does not run.
+The function names describe what the agent running this skill does. The pseudo-code does not run.
 
 ```python
 # 1 · /to-plan or invocation after brainstorm-how

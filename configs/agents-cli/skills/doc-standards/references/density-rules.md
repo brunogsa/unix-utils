@@ -1,6 +1,6 @@
 # Density rules - caps & rewrite patterns
 
-Keep each paragraph on one physical line. Hard wraps hide the paragraph length from the checker.
+Keep each paragraph on one line in the source. If you insert line breaks, the checker cannot measure the whole paragraph.
 
 Prose paragraphs get more room because they contain 1 to 4 sentences. Bullets contain 1 or 2.
 
@@ -15,7 +15,8 @@ Verify the file's density with [check-doc-format](../../check-doc-format/SKILL.m
 
 - Readers can miss individual steps when a long paragraph combines them.
 - Bullets show which points belong together and which depend on others.
-- Prefer bullets. Choose "more paragraphs" only for continuous reasoning, which is rare in PRs, specs and plans.
+
+Prefer bullets. Use separate paragraphs only when readers need to follow a continuous argument. This is rare in PRs, specs and plans.
 
 ## What the script excludes (and why)
 
@@ -32,7 +33,7 @@ Before counting characters and words, the script removes `(https://…)` URLs an
 
 ### Dense paragraph → bullets + sub-bullets
 
-The original paragraph contains 470 characters and 60 words. It meets the 512/64 prose cap but makes readers search for each change.
+The original paragraph contains 470 characters and 60 words. It meets the limits of 512 characters and 64 words, but readers have to search for each change.
 
 ```markdown
 XYZ-841 (BFF) introduces a new procedure `getSchoolsAgreementsAndSkus` (sibling of `errorCallbacks.*`) that returns the active agreements per school (one per brand via `getMostRecentContractPerBrand`) and their SKUs, allowing the front-end to filter agreements and SKUs through `errorCallbacks.{list,summary}` in passthrough mode (still accepts CNPJ as a parameter for backward compatibility), and adds a guard preventing multi-entity passthrough on the same request.
@@ -70,8 +71,9 @@ Sub-bullets separate the reasons for the decision.
 - A short sentence can connect two lists when a bullet would obscure the transition.
 - Limit that sentence to 256 characters or 32 words so readers can scan it as quickly as the surrounding bullets.
 
-- The script treats a "connective sentence" like all other non-bullet prose and flags it only past 512/64.
-- Check the tighter 256/32 guideline yourself.
+- The script treats a sentence connecting two lists like any other paragraph. It flags the sentence only when it exceeds 512 characters or 64 words.
+
+- Check the tighter limit of 256 characters or 32 words yourself.
 - Split any line the script flags. This exception never excuses a flagged line.
 
 The sentence between the lists explains how often each phase runs.

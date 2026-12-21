@@ -8,7 +8,7 @@ words-budget: 2048
 
 Use this reference to turn an approved `spec_<slug>.md` into `plan_<slug>.md`.
 
-`to-plan` dispatches `plan-writer`, which reads this file by path. Anyone filling in `assets/plan-template.md` needs these rules because the template omits them.
+`to-plan` starts `plan-writer` and points it to this file. Anyone filling in `assets/plan-template.md` needs these rules because the template omits them.
 
 During self-review, `to-plan` sends the plan to a `plan-reviewer` with no prior session context.
 
@@ -32,7 +32,9 @@ Follow any planning conventions the caller supplies, including ADR, HLD, LLD or 
 
 1. Read the full spec, including parts you wrote, and any named planning-conventions file. What you remember may differ from the text.
 
-2. Read `assets/plan-template.md` and `check-spec-and-plan`. Your plan must pass checks for criterion format and count, criterion-to-test coverage, PR and task coverage lists, section limits, test distribution and DAGs.
+2. Read `assets/plan-template.md` and `check-spec-and-plan`. The plan must pass checks for criterion format and count, PR and task coverage lists, section limits, test distribution and dependency graphs.
+
+   It must also pass the check that matches criteria to tests.
 
    Use `task-breakdown` for the work in the spec. Follow the Task Breakdown section of `references/plan-tasks-and-appendix.md`.
 
@@ -44,7 +46,7 @@ Follow any planning conventions the caller supplies, including ADR, HLD, LLD or 
 
 5. Continue writing the plan even if you find a gap. Record what is missing under Open Questions with `**QUESTION:**`.
 
-   The caller closes every question in one batch before any expensive review runs.
+   The caller resolves all questions together before starting any expensive review.
 
 6. Write the plan at the resolved path using `assets/plan-template.md`. Keep every section. Write `N/A - <reason>` for any section the change does not need.
 
@@ -114,7 +116,7 @@ When readers know the facts first, they can check each design choice against the
 
 ## Criterion proofs and production checks
 
-Use the template's criterion blocks for tests and proof. Record the post-deploy decision in the Executive Summary. Omit the standalone Test Design, Verification and Verification per TAC sections.
+Use the template's criterion blocks for tests and proof. Record whether to check production after deployment in the Executive Summary. Omit the standalone Test Design, Verification and Verification per TAC sections.
 
 Follow [testable-acceptance-criteria](../../testable-acceptance-criteria/SKILL.md) for groups, titles, scenarios and proof entries. Keep copied UTACs in their original groups. Copy titles and scenarios verbatim.
 
@@ -135,11 +137,13 @@ Write only `N/A - <reason>` in any section that does not apply.
 
 - **AS-IS** maps affected systems, existing interfaces and dependencies.
 
-- **Architecture** uses a simple flowchart or C4L1 diagram to show proposed components and their relationships.
+- **Architecture** uses a simple flowchart or C4 level 1 (C4L1) diagram to show proposed components and their relationships.
 
-- **Interfaces & Boundaries** shows the chosen contracts, types, state owners and trust boundaries. Use a diagram only if it clarifies the relationships.
+- **Interfaces & Boundaries** shows the chosen contracts and types, who owns each piece of state and where trust boundaries lie. Use a diagram only if it clarifies the relationships.
 
-- **General Flow** uses a sequence diagram or flowchart to show where execution starts, what data moves, module order and branches. Readers should need no codebase knowledge. Omit code.
+- **General Flow** uses a sequence diagram or flowchart to show where execution starts, what data moves, which modules run in what order and where execution branches. Omit code.
+
+  Readers should understand the flow without knowing the codebase.
 
 In all four sections, use prose for context the diagram cannot convey clearly, including evidence, exceptions and non-obvious limits or consequences. Link consequential choices to their Technical Decisions entries.
 
@@ -161,15 +165,15 @@ If only one is feasible, record why. Sketch concrete module boundaries, proposed
 
 Check that each piece of state has one owner and each operation has one implementation path. Trace an operation through the modules. Compare what each caller needs to know.
 
-Compare trade-offs and recommend an option. Check whether repeated workarounds indicate a misplaced boundary.
+Compare the trade-offs and recommend an option. If the same workaround keeps coming up, check whether the modules divide responsibilities in the wrong place.
 
 Record only options actually considered in the collapsed Technical Decisions appendix. Link the selected design to its decision and mark unresolved decisions as open.
 
-For each alternative, trace every raw input to its adapter, validation, type narrowing, error mapping and typed domain interface.
+For each alternative, trace every raw input from its adapter to the typed domain interface. Show where the code validates the input, narrows its type and translates errors.
 
-Keep framework types outside domain logic. Validate data whenever it crosses a new boundary. Avoid duplicate guards within trusted domain logic. Ask which crossing each guard protects.
+Keep framework types outside domain logic. Validate data whenever it crosses a new boundary. Avoid repeating checks inside trusted domain logic. Ask which boundary each check protects.
 
-Keep I/O adapters thin and business rules pure. Ask whether each rule could run without I/O. This exposes designs where callers must repeat validation or understand transport details.
+Keep I/O adapters small and business rules pure. Ask whether each rule can run without I/O. This reveals when callers must repeat validation or understand how data travels.
 
 Adapted from [architect](https://github.com/cursor/plugins/blob/main/pstack/skills/architect/SKILL.md) and [principle-boundary-discipline](https://github.com/cursor/plugins/blob/main/pstack/skills/principle-boundary-discipline/SKILL.md).
 
@@ -186,15 +190,16 @@ subgraph trust_public["trust: public internet"]
 subgraph trust_db["trust: service account"]
 ```
 
-Tick every applicable box and append its mitigation on the same line. Put unmitigated threats in Open Questions, never in checklist bullets. They block approval.
+Tick every applicable box and state on the same line how to reduce the risk. Threats without mitigations block approval. List them only in Open Questions, never in checklist bullets.
 
-Use the security terms from `security-review`. Untrusted input covers injection, XSS/output-encoding gaps and unsafe deserialization. Permissions cover authentication and authorization.
+Use the security terms from `security-review`. Untrusted input covers injection, cross-site scripting (XSS), missing output encoding and unsafe deserialization. Permissions cover authentication and authorization.
 
-Personal data covers the data-handling aspects of secret and credential exposure. A secret/credential covers exposure of those values.
+Use the personal data check for how the system handles data when secrets or credentials are exposed. Use the secret or credential check for exposure of the values themselves.
 
-Code, shell or SQL built from input covers SSRF/RCE, unsafe eval or dynamic execution.
+The check for code, shell or SQL built from input covers server-side request forgery (SSRF), remote code execution (RCE), unsafe eval or dynamic execution.
 
-A second taxonomy could diverge from the terms reviewers use.
+A second set of categories could drift from the terms reviewers use.
+
 ## Reliability checklist
 
 When a change affects retries, migrations, queues, timeouts, idempotency or persisted schemas, use `correctness-review` to select the plan's reliability checks. Cite each applicable check.

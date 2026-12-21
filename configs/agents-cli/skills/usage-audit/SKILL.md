@@ -5,11 +5,11 @@ description: Audit Claude Code and Codex CLI cost and usage from local transcrip
 
 # Usage Audit
 
-Track autonomous time per human touch, daily spend, user messages and interruptions. See `usage-history/README.md` for definitions.
+Track how long the agent works on its own per user message. Also track daily spending, user messages and interruptions. See `usage-history/README.md` for definitions.
 
 ## Single-session cost report
 
-Run `scripts/claude-usage-report.py --session <sid> --json` for one Claude session's cost. Return the transcript-derived JSON.
+Run `scripts/claude-usage-report.py --session <sid> --json` for one Claude session's cost. Return the JSON the script produces from the transcript.
 
 ## Usage audit run order
 
@@ -19,7 +19,7 @@ Run `scripts/claude-usage-report.py --session <sid> --json` for one Claude sessi
 
 - **Add a separate `[Reminder]` entry for each of Steps 1 through 7 before running the first script.**
 
-  - The reminders keep each step visible if context compacts during the backfill or interview.
+  - The reminders keep each step visible if the client shortens the conversation during the backfill or interview.
 
 ### Step 1 - Find the last committed snapshot day
 
@@ -39,7 +39,7 @@ git ls-tree -r --name-only HEAD -- configs/agents-cli/skills/usage-audit/usage-h
 
 - **When `SINCE` is already yesterday, say so and continue at Step 3.**
 
-  - Even without a new closed day, the ledger may show a config commit that no experiment covers.
+  - Even if all past days have snapshots, the ledger may show a config commit that no experiment covers.
 
 ### Step 2 - Backfill the missing days
 
@@ -47,13 +47,13 @@ git ls-tree -r --name-only HEAD -- configs/agents-cli/skills/usage-audit/usage-h
 $S/claude-usage-report.py --backfill --since <SINCE> > <scratchpad>/usage-report.txt 2>&1; rc=$?; echo "exit: $rc" >> <scratchpad>/usage-report.txt; tail -40 <scratchpad>/usage-report.txt; exit "$rc"
 ```
 
-- **Never reimplement the aggregation.** This workflow uses only one additional flag, `--rebuild`.
+- **Never write your own code to combine usage records or calculate metrics.** The only extra flag this workflow uses is `--rebuild`.
 
 - **Never snapshot the current day or bypass the script's refusal to do so.**
 
-  - A partial day excludes later sessions and understates usage in comparisons with closed days.
+  - A partial day leaves out later sessions, so its usage looks low compared with a full day.
 
-- **Re-run with `--backfill --rebuild` after any change to pricing or aggregation**, then say in the audit which days were rebuilt.
+- **Run the script again with `--backfill --rebuild` whenever prices, aggregation or metric calculations change.** List the days you rebuilt in the audit.
 
   - Plain `--backfill` skips existing files. Without a rebuild, the old and new snapshots use different calculations.
 
@@ -65,13 +65,13 @@ $S/config-change-ledger.py --since <SINCE> --until <UNTIL>
 
 - **Use `config-change-ledger.py` to read Git history.** Never type an ad hoc `git log` into chat.
 
-  - The script runs Git as a subprocess, groups commits by day and classifies the areas they affect.
+  - The script runs Git as a subprocess, groups commits by day and identifies which areas they affect.
 
-- **Draft one candidate intent per commit or group of related commits.** Describe what changed, where and which KPI it could affect.
+- **Suggest one reason for each commit or group of related commits.** Describe what changed, where and which key performance indicator (KPI) it could affect.
 
-  - Snapshots show usage changes. Commits identify possible causes. A change committed on day D affects KPIs starting on D+1.
+  - Snapshots show changes in usage. Commits suggest possible causes. A change can affect KPIs starting the day after the commit.
 
-- Record each experiment's affected CLI from the ledger and the user's confirmed intent. Untagged historical experiments apply to Claude Code.
+- Use the ledger and the user's confirmed intent to record which CLI each experiment affects. Older experiments without a CLI tag apply to Claude Code.
 
 - **Manually record the date and value of changes to `model`, `advisorModel` and `effortLevel` in `settings.json`.**
 
@@ -79,19 +79,19 @@ $S/config-change-ledger.py --since <SINCE> --until <UNTIL>
 
 ### Step 4 - Interview the user to confirm each inferred intent
 
-- **Ask about all inferred intents in one batch.** Include one question per candidate with your interpretation and confidence.
+- **Ask about all the reasons you inferred in one batch.** Ask one question per candidate. Say what you think the user intended and how confident you are.
 
   - Asking separately makes the user return to the audit for each independent answer.
 
-- **Use the user's answer as the intent of record**, even if your reading of the diff differs.
+- **Record the reason the user gives**, even if you read the diff differently.
 
   - The diff shows what changed. Only the user can confirm why.
 
-- **Write each confirmed intent into `./usage-history/experiments.md`** under `## Enacted`, with its commit day and the signal to watch.
+- **Write each confirmed intent into `./usage-history/experiments.md`** under `## Enacted`. Include the commit date and the change in usage to watch for.
 
   - The next audit cannot recover an intent recorded only in chat.
 
-- **If the user calls a change incidental, record it only as a confounder note.**
+- **If the user calls a change incidental, record it only as a confounder.** Note how it could affect the comparison.
 
   - An incidental change can affect the KPIs. A note helps explain later differences without starting a new experiment.
 
@@ -113,11 +113,11 @@ $S/config-change-ledger.py --since <SINCE> --until <UNTIL>
 
 - **Check every `## Enacted` entry against the ledger.** Move entries without a commit to `## Proposed`.
 
-  - Three entries marked `running` for a week measured unchanged behavior because nobody had made the changes.
+  - Three entries stayed `running` for a week even though nobody had made the changes. The audit measured the same behavior all week.
 
 - **Record each Step 3 config commit that has no entry.** Add it to `## Enacted` or explain why it cannot affect a KPI.
 
-  - Unrecorded changes complicate later comparisons. The model-pin deny hook shipped on 2026-07-24 but remained listed as an open question.
+  - Unrecorded changes complicate later comparisons. The hook that blocks subagents with a missing or incorrect model shipped on 2026-07-24 but remained an open question.
 
 ### Step 6 - Build and open the viewer
 
@@ -128,7 +128,7 @@ $S/build-usage-viewer.py --open
 
 - **Refresh the delivered-work ledger before building**, and repeat any warning it prints.
 
-  - Git history can recreate config markers. Rebuilding the delivered-work ledger also requires local clones of the work repos and network access for PRs.
+  - Git history suffices to mark config changes on the chart. Rebuilding the delivered-work ledger also requires local clones of the work repos and network access for PRs.
 
 - **Rebuild and open the viewer.** Explain it using "Reading the numbers". Keep long tables out of chat.
 
@@ -144,19 +144,19 @@ $S/build-usage-viewer.py --open
 
   - The user may have tried changes that both the ledger and the interview missed.
 
-- **Append 1-3 hypotheses of your own under `## Proposed`.** Include each change, its rationale and the signal to watch.
+- **Append 1-3 hypotheses of your own under `## Proposed`.** For each, explain what to change, why and what to watch for.
 
   - These proposals give the next audit specific changes to investigate.
 
 - **Use web search to support each new hypothesis with current official sources.** Check Anthropic documentation, its engineering blog and recent papers.
 
-  - Pricing, model behavior and recommended practices change. Outdated information can waste an observation window.
+  - Prices, model behavior and recommended practices change. An experiment based on outdated information can waste the entire time you spend tracking it.
 
 - **Keep a hypothesis under `## Proposed` until its change is committed.**
 
   - Starting observation too early can make unchanged usage look like evidence that the change failed.
 
-- **Address one `Open questions backlog` item.** Resolve it with cited evidence or turn it into an experiment with a watch signal.
+- **Address one `Open questions backlog` item.** Answer it with cited evidence or turn it into an experiment and specify what to measure.
 
   - Otherwise new hypotheses can delay the user's standing questions indefinitely.
 
@@ -176,7 +176,7 @@ Apply these rules to every figure you quote in Steps 2, 5 and 6.
 
   - Each snapshot covers a separate day. Without dates, readers cannot reproduce a "before → after" comparison.
 
-- **Skip any day whose `coverage` is not `"complete"`** when computing a delta.
+- **Skip any day whose `coverage` is not `"complete"`** when calculating a difference.
 
   - Deleted transcripts can make a day's usage look close to zero even if spending never fell.
 
@@ -190,39 +190,39 @@ Apply these rules to every figure you quote in Steps 2, 5 and 6.
 
 - Read Codex usage from the `codex` block. Apply its coverage and validation checks.
 
-  - Spend, human touches, and skill cost each require complete coverage from their own source.
+  - Check coverage separately for spending, user messages and skill costs. Each requires complete data from its own source.
 
 - **Ignore `ccusage_cost_untrusted`.** Never quote it or use it to reconcile costs.
 
   - ccusage's bundled LiteLLM snapshot missed 4 of 5 models in use on 2026-07-27, so `--offline` priced a ~$130 day at $0.92.
 
-- **Start with the split between main-session and subagent spend.** Never assume subagents dominate.
+- **Start by showing how much the main session and subagents each cost.** Never assume subagents cost more.
 
-  - In the 2026-07 audit the main loop accounted for 83% of spend. The "subagent-heavy" label in `/usage` counts sessions using subagents, regardless of subagent cost.
+  - In the 2026-07 audit the main session accounted for 83% of spending. The "subagent-heavy" label in `/usage` counts sessions using subagents, regardless of subagent cost.
 
 - **Check the four known cost drivers in order of impact.**
 
   1. Check the main model tier in `settings.json → model`.
-  2. Look for long sessions in the top-session list and check compaction counts.
-  3. Check the thinking share.
-  4. Check for subagents launched without a fixed model and priced at opus/fable rates.
+  2. Look for long sessions in the top-session list. Check how often the client compacted their context.
+  3. Check what share of assistant blocks are thinking blocks.
+  4. Look for subagents launched without a fixed model and priced at Opus or Fable rates.
 
   - These four explained ~95% of the 2026-07 overage. Other causes may emerge.
 
-  - Judge Codex usage by recorded model and effort, reasoning-token share, and reported agent roles. The Claude skill and model settings have no bearing on Codex usage.
+  - Check the recorded Codex model and effort, the share of reasoning tokens and the reported agent roles. Claude skill and model settings have no effect on Codex usage.
 
 - **Treat dollar figures as list-price estimates.** Rely on shares and rankings.
 
   - Subscription coverage and corporate rates change absolute costs while preserving proportions.
 
-For a review-skill measures request, read `references/review-measures.md`.
+For a report on review skills, read `references/review-measures.md`.
 For a code-writing report, read `references/code-writing-measures.md`.
 
 ## Context: the history and the repertoire
 
-`./usage-history/` stores daily snapshots in `snapshots/`, live experiments in `experiments.md`, settled experiments in `experiments-archive.md` and the shipped-work denominator in `delivered-work.json`.
+`./usage-history/` stores daily snapshots in `snapshots/`, live experiments in `experiments.md`, settled experiments in `experiments-archive.md` and counts of shipped commits and merged PRs in `delivered-work.json`.
 
-Each skill or agent declares its per-invocation dollar cap as `cap-usd` in its frontmatter. Read caps only through `~/unix-utils/configs/agents-cli/scripts/skill_caps.py`.
+Each skill or agent specifies its dollar limit per run in the `cap-usd` field of its frontmatter. Read caps only through `~/unix-utils/configs/agents-cli/scripts/skill_caps.py`.
 
 - **In Step 5, compare the cost per load in `by_skill`/`by_skill_marginal` with the `cap-usd` that `skill_caps.py` returns.** An overage can justify a new `## Proposed` entry.
 
@@ -232,7 +232,7 @@ Each skill or agent declares its per-invocation dollar cap as `cap-usd` in its f
 
   - `audit-session` uses the same reader. Change a cap in the skill's frontmatter and never copy its value here.
 
-The baseline is the series of closed days.
+Use all the completed days in the series as the baseline.
 
 - **Read `./usage-history/README.md` before comparing snapshots.**
 

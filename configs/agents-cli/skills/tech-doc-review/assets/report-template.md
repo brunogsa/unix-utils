@@ -4,7 +4,7 @@
 
 Copie o texto fora dos comentários HTML e preencha os campos entre `<...>`.
 
-Regras que o script de verificação confere:
+O script confere as regras abaixo.
 
 - Um único título `## Resumo executivo`, antes de qualquer faixa.
 
@@ -12,25 +12,25 @@ Regras que o script de verificação confere:
 
 - A linha "Resolvidos" tem menos de 30 palavras.
 
-Regras que o script não confere:
+Confira também as regras que o script não verifica.
 
 - A linha "**Fonte revisada:**" vem logo depois do título. Uma nova execução a compara com a do relatório anterior.
 
 - A linha "Resolvidos" e a marca "recorrente" só existem numa nova execução com relatório anterior.
 
-- Limite cada bullet a 32 palavras e 256 caracteres. Para uma lacuna longa, escreva um bullet principal curto e um fato por sub-bullet. Separe-os com uma linha em branco.
+- Limite cada item a 32 palavras e 256 caracteres. Para lacunas longas, resuma o problema no item principal e detalhe um fato por subitem. Separe-os com uma linha em branco.
 
-Linguagem simples, sempre que possível:
+Use linguagem simples sempre que possível.
 
-- Escreva para alguém da equipe de produto sem formação técnica. Comece cada bullet principal com uma frase sem jargão.
+- Escreva para alguém da equipe de produto sem formação técnica. Comece cada item principal com uma frase sem jargão.
 
-- Nomes de campo, códigos de tabela do SAP, tipos e expressões regulares vão em sub-bullets, nunca na primeira frase.
+- Nomes de campo, códigos de tabela do SAP, tipos e expressões regulares vão em subitens, nunca na primeira frase.
 
 - Defina os termos técnicos essenciais no glossário do resumo. Veja [seleção e ordem dos termos](../../doc-sections-standards/SKILL.md).
 
-- Ruim: "`updatedAt` é DATS, sem fuso". Bom: "A data de alteração não traz a hora nem o fuso horário", com `updatedAt` e DATS num sub-bullet.
+- Ruim: "`updatedAt` é DATS, sem fuso". Bom: "A data de alteração não traz a hora nem o fuso horário", com `updatedAt` e DATS num subitem.
 
-Menos é mais:
+Mantenha o relatório breve.
 
 - Omita o item do checklist de cada achado. Só quem revisa precisa dele.
 
@@ -76,7 +76,7 @@ Cada achado explica o que falta e o que acontece se a lacuna persistir. Vocês d
 
 - Inclua siglas do domínio quando a definição ajudar o leitor. Omita o glossário quando nenhum termo precisar de definição.
 
-- Um sub-bullet por achado de Bloqueia, com no máximo 12 palavras sobre o que ele impede.
+- Um subitem por achado de Bloqueia, com no máximo 12 palavras sobre o que ele impede.
 
 - Omita faixas sem achados. Depois dos cortes por tamanho, confira se os números do resumo correspondem aos achados do relatório.
 
@@ -114,7 +114,7 @@ Cada achado explica o que falta e o que acontece se a lacuna persistir. Vocês d
 
   Se o time corrigiu apenas parte de um achado agrupado, liste em "Onde" só os locais em que o problema persiste.
 
-- A linha "Etiqueta" é opcional e traz UMA das duas etiquetas, só quando o comentário ou a conversa tocou a lacuna:
+- A linha "Etiqueta" é opcional. Use apenas UMA das duas etiquetas abaixo e só se o comentário ou a conversa mencionou a lacuna.
 
   - já reportado - <link>
 

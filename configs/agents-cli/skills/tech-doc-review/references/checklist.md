@@ -15,7 +15,7 @@ Use os nomes exatos no pedido de verificação e na comparação com o relatóri
 - Antes de classificar os achados, agrupe lacunas somente quando o item e a correção pedida forem os mesmos. Liste todos os locais afetados.
   - Lacunas do mesmo item com correções diferentes são achados separados.
 
-  - Atribua ao grupo a faixa mais alta entre as dos locais afetados.
+  - Classifique o grupo pela maior gravidade encontrada nos locais afetados.
 
 - Reúna todos os marcadores abertos em um único achado. Indique o local de cada marcador.
   - Se um campo contém apenas um marcador como "a definir", inclua-o nesse achado. Não o conte como aba vazia.
@@ -29,7 +29,7 @@ Use os nomes exatos no pedido de verificação e na comparação com o relatóri
 
 1. **Caminho feliz** - endpoints, métodos, requisição e resposta.
 2. **Caminhos de erro** - formato do corpo de erro e códigos 4xx (por exemplo 404 contra 500), não só 5xx.
-   - A condição por trás de cada código e quais erros admitem nova tentativa.
+   - Confira em que situação cada código aparece e quais erros permitem tentar de novo.
 
 3. **Autenticação**
 4. **Ambientes** - hosts, caminhos base, URL do token e um ambiente de teste ou homologação.
@@ -41,10 +41,10 @@ Use os nomes exatos no pedido de verificação e na comparação com o relatóri
 8. **Datas e fuso** - formato explícito e fuso explícito (por exemplo, ISO 8601 em UTC com `Z`).
 9. **Precisão decimal** - número de casas explícito.
 10. **Nomes de campos** - nomes óbvios, ou com descrição e exemplo de uso.
-11. **Paginação** - listas e lotes paginados, com paginação estável sob alterações simultâneas.
+11. **Paginação** - listas e lotes divididos em páginas que permanecem estáveis mesmo quando os dados mudam durante a consulta.
 12. **Idempotência em escritas** - escritas e atualizações dizem o que acontece quando o mesmo pedido chega duas vezes.
 13. **Consistência interna** - um nome, um tamanho e um tipo por campo entre seções e entre consulta e resposta.
-   - Nenhum título de seção ou aba que a descreva errado.
+   - O título de cada seção ou aba descreve corretamente o conteúdo.
    - Nenhuma regra que contradiga outra.
 
 14. **Limite de requisições** - `429` e `Retry-After`.

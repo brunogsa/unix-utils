@@ -8,8 +8,8 @@ Use this during the interview when the request appears to contain independent su
 
 If the user agrees to split the work, record every sub-project as a `[Side]` tasklist entry, including the one under discussion.
 
-Give each entry a one-sentence purpose, plus the id of the sub-project it depends on where one exists.
+Describe each sub-project's purpose in one sentence. If it depends on another sub-project, include that project's ID.
 
-The tasklist preserves the split across sessions and compactions.
+The tasklist keeps these decisions available after the conversation is summarized or a new session starts.
 
 The next `/brainstorm-why` run can resume from those entries.

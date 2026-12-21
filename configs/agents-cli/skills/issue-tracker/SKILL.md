@@ -5,7 +5,7 @@ description: Read, create, update, comment on or link issues in a named tracker 
 
 # Issue tracker
 
-All three trackers use the same operations. Each adapter lists the calls for its tracker.
+All three trackers support a common set of operations. Each tracker has a guide (its adapter) that lists the calls to use.
 
 ## Choose the tracker
 
@@ -20,13 +20,13 @@ When the tracker is not named, ask the user. Under `--auto`, stop with an error 
 | Operation | Accepted inputs | Returned result | Write effects |
 |---|---|---|---|
 | Check access | tracker | `ok`, or the missing prerequisite by name | none |
-| Read taxonomy | tracker, kind (teams, containers, milestones or labels), optional parent (team or container) | each item's id, name and URL, all pages; labels come with their group name | none |
+| Read taxonomy | tracker, kind (teams, containers, milestones or labels), optional parent (team or container) | each item's id, name and URL across all pages, plus the group name for each label | none |
 | Read issue | tracker, issue id or URL | title, body, status, priority, labels, milestone, assignee, URL, and its comments | none |
 | List or search issues | tracker, scope (team, container or repo), optional query, status, label, assignee | matching issues with the same fields as read, all pages | none |
-| Create issue | tracker, scope, title, body, optional labels, milestone, assignee, priority | the new issue id and URL | creates one issue; checks for a duplicate first |
-| Update fields | tracker, issue id, any of title, body, status, priority, labels, milestone, assignee | the re-read issue | changes only the fields passed; labels already on the issue stay |
+| Create issue | tracker, scope, title, body, optional labels, milestone, assignee, priority | the new issue id and URL | checks for a duplicate before creating one issue |
+| Update fields | tracker, issue id, any of title, body, status, priority, labels, milestone, assignee | the re-read issue | changes only the specified fields and keeps existing labels |
 | Comment | tracker, issue id, Markdown body | the re-read comment list | adds one comment and notifies subscribers |
-| Link blocked-by | tracker, blocked issue id, blocking issue id | the re-read blocked-by list of the blocked issue | adds one "blocked by" relation; relations already there stay |
+| Link blocked-by | tracker, blocked issue id, blocking issue id | the re-read blocked-by list of the blocked issue | adds one "blocked by" relation and keeps existing relations |
 | Read blocked-by | tracker, issue id | the issues blocking it, each with id and URL | none |
 | Read container description | tracker, container id or URL | the description as Markdown, plus the container URL | none |
 | Update container description | tracker, container id, Markdown body | the re-read description | replaces the whole description |
@@ -35,7 +35,7 @@ When the tracker is not named, ask the user. Under `--auto`, stop with an error 
 A container groups issues in a Linear initiative or project, a Jira project or epic, or a GitHub repo or Projects v2 project.
 A milestone is a Linear project milestone, a Jira fix version or a GitHub milestone.
 
-Where an adapter marks a concept unsupported for its tracker, the operation returns `unsupported` and writes nothing. The caller skips that step and reports it, never inventing a substitute.
+If the adapter says the tracker lacks a feature, return `unsupported` without writing anything. The caller must skip that step, report it and never invent a substitute.
 
 Verify every write by reading the result again, including relations and container descriptions. Trust that read because even a successful write can return stale values.
 

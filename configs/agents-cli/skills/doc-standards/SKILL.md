@@ -13,19 +13,19 @@ These rules apply to all documentation. Some include paired examples.
 
 ### Only the keep-list kinds - never history, never mechanics
 
-- [Instruction] **CRITICAL: In files this session edits, write or keep comments only when you can identify their keep-list kind.** Delete the rest, including uncertain cases.
-  - [Why] Comments drift from code, and copied workaround explanations can mislead new callers.
+- [Instruction] **CRITICAL: Write or keep a comment in files you edit this session only if you can identify its keep-list kind.** Delete all other comments, including uncertain cases.
+  - [Why] Comments can fall behind the code. Copying an explanation of a workaround can mislead new callers.
   - [Example] (i) a legal or license header.
-  - [Example] (ii) non-obvious behavior forced by a dependency, platform, vendor or protocol we cannot reshape.
-  - [Example] (iii) a lint suppression whose rule is style-only.
+  - [Example] (ii) surprising behavior a dependency, platform, vendor or protocol forces on us and we cannot change.
+  - [Example] (iii) a comment that suppresses a lint rule about style alone.
   - [Example] (iv) a doc comment defining a public API contract. Script or hook usage comments and docstrings fall outside the keep-list.
-  - [Example] (v) a link (issue, RFC, LLD/spec/ADR, `path:line`) to where a constraint the code cannot express is explained, when the full rationale is worth the pointer.
+  - [Example] (v) a link (issue, RFC, LLD/spec/ADR, `path:line`) when the code cannot express a constraint and readers would benefit from the full explanation.
 
   - [Example] (vi) a stakeholder business rule no name, type or test can express, with its ticket link.
-  - [Example] (vii) a directive a tool reads: shebang, build tag, encoding, type-checker or coverage pragma, bundler magic comment.
+  - [Example] (vii) a directive a tool reads, such as a shebang, build tag, encoding, type-checker or coverage pragma, or bundler magic comment.
   - [Example] (viii) address-ai-comments' `INVALID (<why>)` line above an `AI!` marker it rejected.
 
-  - [Example] Kind (v), bad then good:
+  - [Example] Kind (v) shows how to replace a redundant comment with a link.
 
 ```ts
 // Bad - restates what the code says
@@ -40,11 +40,11 @@ const q = useQuery({}, { enabled: view === 'landing' });
 - [Instruction] Recheck stale or incorrect comments against the keep-list. Delete those that fail and reword only those that pass.
   - [Why] A redundant comment can go stale again even after a rewrite.
 
-- [Instruction] If our code surprises readers, clarify it with a rename, extraction, type or restructure instead of a comment.
+- [Instruction] If our code surprises readers, clarify it instead of adding a comment. Use clearer names, extract a helper, add a type or reorganize the code.
   - [Why] A comment can go stale and leaves readers guessing when they encounter the same code elsewhere.
 
-- [Instruction] Replace `do not remove` with a cheap type, runtime, test or lint check. Otherwise keep a kind (v) link or delete the comment and report the unenforced constraint.
-  - [Why] A constraint only a comment holds breaks silently.
+- [Instruction] Replace `do not remove` with a low-cost type, runtime, test or lint check. Otherwise keep a kind (v) link or delete the comment and report the unenforced constraint.
+  - [Why] When only a comment describes a constraint, nothing warns you if the code breaks it.
 
 - [Instruction] Never suppress a correctness or safety lint rule in a comment. Fix the violation or file a `[Scout][Important]` and report the lint failure.
   - [Why] A suppression hides the defect from everyone who relies on the lint result.
@@ -68,15 +68,15 @@ const q = useQuery({}, { enabled: view === 'landing' });
 ### Phrasing that survives refactors
 
 - [Instruction] Describe the *purpose* or the case a guard prevents. Avoid *current state* wording such as "stays", "now", "currently", "as of today", and "we just".
-  - [Why] Purpose survives refactors while a state note goes stale the moment that state changes.
+  - [Why] The purpose can stay the same through a refactor. A description of the current state can quickly become inaccurate.
 
-  - [Example] Bad: `// Value stays '_loadingDeadlineMs' - browser specs hardcode this URL literal` / Good: `// The vendor SDK requires this exact name: https://vendor.example/docs/loading`
+  - [Example] Replace `// Value stays '_loadingDeadlineMs' - browser specs hardcode this URL literal` with `// The vendor SDK requires this exact name: https://vendor.example/docs/loading`.
 
 ## Comment formatting & fencing
 
 ### Comment line formatting
 
-- [Instruction] Check source-comment formatting during batch-end review only for changed comments that pass the keep-list.
+- [Instruction] At the end of a batch, check the formatting of only the source comments that changed and qualify for the keep-list.
   - [Why] Reviewers waste time formatting comments they will delete.
 
 - [Instruction] Give `comment-format-fixer`, `markdown-standards-fixer`, and the density scripts only files this session created or modified through `Edit` or `Write`.
@@ -89,29 +89,29 @@ const q = useQuery({}, { enabled: view === 'landing' });
 
 ## Self-describing comments
 
-The self-describing-artifacts rule in AGENTS.md applies to comments and test titles.
+AGENTS.md requires comments and test titles to make sense without the conversation that produced them.
 
-- [Instruction] Cite sources by file path, URL or named anchor. Avoid bare symbol names and numbered lookup tokens except for a document's own step numbers and anchors.
+- [Instruction] Cite sources by file path, URL or named anchor. Avoid symbol names alone and IDs readers must look up, except for a document's own step numbers and anchors.
   - [Why] Readers must search for bare names, and a lookup number can point to the wrong item after renumbering.
 
-  - [Example] Bad (lookup pointers - spell the behavior out inline): `UTAC-N`, `DTAC-N`, `Req-N`, `Task-N`, `XYZ-X`, `BR-N` rules, `PR-N` premises, `D-N` decisions, `R-N` risks, `OQ-N` open questions.
+  - [Example] Spell out the behavior instead of citing `UTAC-N`, `DTAC-N`, `Req-N`, `Task-N`, `XYZ-X`, `BR-N` rules, `PR-N` premises, `D-N` decisions, `R-N` risks or `OQ-N` open questions.
 
-  - [Example] Bad (bare symbol name): `see handleRetry`. Good: `handleRetry` in `src/net/retry.ts`, or `[HLD → Riscos](./hld.md#riscos)`.
-  - [Example] OK (registry anchors - exempted): an HLD/LLD citing its own `D-`/`PR-`/`R-`/`OQ-` items inside that same doc, per `design-docs`.
+  - [Example] Replace `see handleRetry` with `handleRetry` in `src/net/retry.ts`, or `[HLD → Riscos](./hld.md#riscos)`.
+  - [Example] An HLD or LLD may cite its own `D-`/`PR-`/`R-`/`OQ-` items within that document, as `design-docs` allows.
 
 - [Instruction] Cite only sources the reader can open. Summarize uncommitted scratch files inline, including any task names or terms defined only there.
   - [Why] Only the author can open an untracked evidence file.
 
-  - [Example] Bad: `// see proof_erp-empty-stage.md §9` (untracked). Good: `// Stage proved the ERP rejects an all-bonused, kit-less payload.`
+  - [Example] Replace the untracked reference `// see proof_erp-empty-stage.md §9` with `// Stage proved the ERP rejects an all-bonused, kit-less payload.`
 
-  - [Example] Bad: `// until the schoolErrors task reports it`. Good: no comment; the ticket tracks the deferred work.
+  - [Example] Omit `// until the schoolErrors task reports it`. The ticket already tracks the deferred work.
 
 - [Instruction] State rules in plain language in every runtime string, including test titles, error messages and logs. Omit requirement IDs and source paths.
-  - [Why] In runner output, a stack trace, or a log query, a path resolves against nothing and crowds out the rule.
+  - [Why] Readers of test output, stack traces and log queries cannot follow the path, and it makes the rule harder to see.
 
-  - [Example] Bad: `it('rejects entrega.local="M" when tipoContrato is Loja Virtual (BR-002 - docs/designs/sync-agreements-pic1.9_hld.md §5.6)')`.
+  - [Example] This test title includes a requirement ID and a path in its output. `it('rejects entrega.local="M" when tipoContrato is Loja Virtual (BR-002 - docs/designs/sync-agreements-pic1.9_hld.md §5.6)')`.
 
-  - [Example] Good: `it('rejects entrega.local="M" when tipoContrato is Loja Virtual')` - with `// BR-002 - docs/designs/sync-agreements-pic1.9_hld.md §5.6` above it if the source is worth citing.
+  - [Example] Use `it('rejects entrega.local="M" when tipoContrato is Loja Virtual')` with `// BR-002 - docs/designs/sync-agreements-pic1.9_hld.md §5.6` above it if the source is worth citing.
 
 - [Instruction] When readers need the source, cite it in a code comment next to the runtime string.
   - [Why] Editors can open the path while reading the code.
@@ -119,16 +119,16 @@ The self-describing-artifacts rule in AGENTS.md applies to comments and test tit
 - [Instruction] Omit environment-specific record identifiers from runtime strings, including contract, order and ticket numbers observed in one run.
   - [Why] A refresh or deletion can leave readers searching for a record that no longer exists.
 
-  - [Example] Bad: `it('accepts a mixed payload (SGE accepted on stage, contract 2026000137)')`. Good: `it('accepts a payload mixing a priced material with an all-bonused, kit-less one')`.
+  - [Example] Replace `it('accepts a mixed payload (SGE accepted on stage, contract 2026000137)')` with `it('accepts a payload mixing a priced material with an all-bonused, kit-less one')`.
 
 - [Instruction] Expand project acronyms and other shorthand. Show actual values in place of abstract calls that represent them.
   - [Why] New team members may lack the context to decode shorthand, and existing members can forget it.
 
-  - [Example] `SA` / `SAP` → `sales_agreement` / `sales_agreement_product`; `"12345678000195" + "12.345.678/0001-95"` beats `digits + formatCnpj(digits)`.
+  - [Example] Expand `SA` / `SAP` to `sales_agreement` / `sales_agreement_product`. Show `"12345678000195" + "12.345.678/0001-95"` in place of `digits + formatCnpj(digits)`.
 
 - [Instruction] Use "engineers" or "on-call" for technical readers. Reserve "ops" for the non-engineering operations team.
   - [Why] A comment that says "ops" points the reader at the wrong team.
-  - [Example] Bad: `// vendor quirk: ops see this field empty`. Good: `// vendor quirk: on-call engineers see this field empty`.
+  - [Example] Replace `// vendor quirk: ops see this field empty` with `// vendor quirk: on-call engineers see this field empty`.
 
 ## Logs
 
@@ -136,11 +136,11 @@ When writing, editing, or reviewing logging, read [logging standards](references
 
 ## Standalone doc files
 
-For the authored-document handoff use [check-doc-format](../check-doc-format/SKILL.md), which owns the Markdown and JSON checks, their comparison scope, and the scratchpad exclusion.
+Before handing over a document you wrote, use [check-doc-format](../check-doc-format/SKILL.md). It defines the Markdown and JSON checks, what to compare and which scratchpad files to exclude.
 
 For a full ADR/HLD/LLD/spec/plan or a JSONC payload schema, load **`design-docs`** for document selection, templates, a worked example, and rules on ownership and level of detail.
 
-- [Instruction] Locate and update related documentation inline with the change.
+- [Instruction] Find and update related documentation as part of the same change.
   - [Why] Reviewers need current docs to assess the change. Updates left for "later" often never happen.
 
 ### What a doc should and shouldn't contain
@@ -150,21 +150,21 @@ Use [doc-sections-standards](../doc-sections-standards/SKILL.md) for the glossar
 - [Instruction] State the conclusion first in the document and each section, then give the supporting evidence (BLUF).
   - [Why] NN/g eye-tracking shows readers scan in an F-pattern and often stop before reaching a late conclusion.
 
-- [Instruction] **CRITICAL: Collapse what the reader only consults or already holds, never what they need to act or decide.**
+- [Instruction] **CRITICAL: Collapse only material readers consult for reference or already have. Never hide what they need to act or decide.**
   - [Why] Readers can miss a required step or decision if they have to expand a section to see it.
 
 - [Instruction] Describe observable system behavior in an SOP or runbook. Omit code symbols, file paths and line numbers.
   - [Why] On-call engineers rely on what they can observe. Refactors can invalidate code references without changing behavior.
 
-  - [Example] Bad: "`SchoolCrmConsumer.handle` (`consumer.ts:88`) adds `cnpj` to the log context". Good: "every log line of the school sync carries the school's CNPJ - search by it".
+  - [Example] Replace "`SchoolCrmConsumer.handle` (`consumer.ts:88`) adds `cnpj` to the log context" with "every log line of the school sync carries the school's CNPJ - search by it".
 
-- [Instruction] Omit inventories that tools generate on demand, including file paths, callers, dependencies and lists of files or functions, from docs and comments.
+- [Instruction] In docs and comments, omit lists that tools can generate on demand, including lists of file paths, callers, dependencies, files or functions.
   - [Why] IDEs, grep and documentation tools can regenerate these lists after a move. A manual copy goes stale.
-  - [Example] Bad: `// Used by: src/foo.ts, src/bar.ts, tests/baz.test.ts`. Good: omit the list entirely; the reader can grep.
-  - [Example] Bad, in shared code: `// the OMS and Protheus error classifiers match it`. Good: `// error classifiers match this message by regex - grep before rewording it`.
+  - [Example] Omit `// Used by: src/foo.ts, src/bar.ts, tests/baz.test.ts`. Readers can find the callers with grep.
+  - [Example] In shared code, replace `// the OMS and Protheus error classifiers match it` with `// error classifiers match this message by regex - grep before rewording it`.
 
 - [Instruction] When a document or script header cites a sibling file for a rule, cite the file that defines the rule. Skip intermediate references.
-  - [Why] A wrong pointer makes readers search for the rule and reconstruct it if they cannot find it.
+  - [Why] If the citation is wrong, readers have to search for the rule and guess what it says if they cannot find it.
 
-- [Instruction] Always delegate verification and correction of those pointers to `agent(subAgent=markdown-standards-fixer, title=Fix <doc> markdown)`.
+- [Instruction] Always ask `agent(subAgent=markdown-standards-fixer, title=Fix <doc> markdown)` to verify and correct those citations.
   - [Why] The agent runs check-rule-citations.py and reads both files without loading every candidate into the main context.

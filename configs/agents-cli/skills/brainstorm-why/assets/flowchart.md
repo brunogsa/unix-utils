@@ -17,11 +17,11 @@ Numbered pseudo-code comments match the detail diagrams for [Brainstorm Why](../
 
 - **Persist and Offer reminders**. Persist saves module findings and evidence. Offer then proposes `to-spec`.
 
-- **[Reminder]**. A tasklist entry that survives context compaction and nested skill calls.
+- **[Reminder]**. A tasklist entry that stays available after the conversation is summarized or one skill calls another.
 
-- **Scope decomposition**. Split the request into problems that can be understood and validated independently.
+- **Scope decomposition**. Split the request into problems you can understand and verify independently.
 
-- **Scratchpad and interview-for-decisions**. The scratchpad stores notes. The engine runs question rounds until success criteria are settled.
+- **Scratchpad and interview-for-decisions**. The scratchpad stores notes. The skill guides each round of questions until the user agrees on the success criteria.
 
 - **`to-spec`**. The skill that turns the settled problem and success criteria into a specification.
 

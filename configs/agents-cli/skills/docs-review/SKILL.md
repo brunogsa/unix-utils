@@ -7,29 +7,31 @@ description: "Review changed documentation, comments, and logs for accuracy and 
 
 ## 1. Accept or prepare the review inputs
 
-For an assigned review leg, validate the prepared context and verdict path against the [review leg contract](../prepare-review-context/SKILL.md). Report missing or unusable inputs as a failed leg.
+If a coordinator assigned you part of a review, check the prepared context and verdict path against the [review leg contract](../prepare-review-context/SKILL.md). Report that part as failed if any input is missing or unusable.
 
 For a standalone review, run /prepare-review-context to get the current scope and verdict path. Send the inputs to one fresh reviewer.
 Run /validate-review-verdict on the result, then report the verdict path or the failure.
 
 ## 2. Review the evidence
 
-Load /code-standards and /doc-standards. Start with the pinned diff and inspect related source only to settle a finding. Use the supplied evidence for runtime claims.
+Load /code-standards and /doc-standards. Start with the exact diff selected for review. Inspect related source code only to resolve a finding. Base claims about runtime behavior on the supplied evidence.
 
 Compare changed docs, comments, docstrings and log statements with the changed code and its interfaces.
 Skip unchanged comment text even when the code on the same line changed.
 
-Judge each changed source comment against the keep-list before considering formatting. For a rejected comment, suggest deletion with any needed change to a name, type, test, or guard. Skip its formatting findings.
+Check each changed source comment against the keep-list first. If it fails, recommend deletion and any needed change to a name, type, test or guard. Skip formatting issues for that comment.
 
-For a kept comment, check its file's formatting rows. Include only defects and fixes confined to that comment and its adjacent spacing.
-Group rows into one Recommended finding anchored to changed lines. If a replacement would cross the editable line range, describe the edit in prose.
+For each comment you keep, read the formatting check results for its file. Include only defects and fixes limited to that comment and the spacing around it.
 
-The coordinator uses [shared preparation](../prepare-review-context/SKILL.md) for formatting rows. The worker uses supplied rows for formatting findings and records gaps when the checker was unavailable.
+Group those results into one Recommended finding that cites the changed lines. If a replacement would extend beyond the lines you may edit, describe the change in words.
 
-Check that logs and error messages tell the intended reader what operation ran, what they can act on and what cause the code established.
-Flag excessive volume, unsuitable levels, missing safe correlation context and deviations from established structured logging. Use shared proof for runtime claims.
+The coordinator uses [shared preparation](../prepare-review-context/SKILL.md) to get the formatting results. The reviewer bases formatting findings on the supplied results and records what went unchecked if the checker was unavailable.
 
-Security-review owns sensitive data exposure. Correctness-review owns failure propagation and unexpected side effects. Agents-md-review owns repository instruction files.
+Check that logs and error messages tell readers which operation ran, what they can act on and which cause the code confirmed.
+
+Flag excessive logging, unsuitable levels, missing details that would safely link related events and departures from established structured logging. Use the shared proof for claims about runtime behavior.
+
+Security-review checks for exposure of sensitive data. Correctness-review checks how failures reach callers and looks for unexpected side effects. Agents-md-review checks repository instruction files.
 
 ## 3. Write the verdict
 

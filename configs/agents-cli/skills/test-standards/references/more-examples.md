@@ -26,7 +26,7 @@ it('should reset page to 1 on every refetch of the dataset', ...);
 
 ## Splitting & grouping by behavior
 
-- [Example] One test = one behavior asserted:
+- [Example] Each test checks one behavior.
 ```ts
 // Bad - compound assertion, hides which half failed
 it('should render entity tabs and active-tab table on cold mount', ...);
@@ -42,7 +42,7 @@ it('should re-derive per-tab badges from school-scoped summary calls', ...);
 it('should re-derive the brand-selector dropdown options from school-scoped summary calls', ...);
 ```
 
-- [Example] Group tests by intent with nested describe blocks:
+- [Example] Nested describe blocks group tests by intent.
 ```ts
 // Bad - mixed
 describe('contractValidation.getSchoolsAgreementsAndSkus', () => {
@@ -68,7 +68,7 @@ describe('contractValidation.getSchoolsAgreementsAndSkus', () => {
 
 ## Determinism & flakes
 
-- [Example] Order-independent assertion, when order is not part of the contract:
+- [Example] When the contract allows any order, the assertion checks which items appear and how many.
 ```ts
 // Bad -- breaks if implementation reorders items:
 expect(result).toEqual([
@@ -92,7 +92,7 @@ expect(result).toEqual(expect.arrayContaining([
 
   - [Example] The `lateral-session` agent stub uses `#!/bin/sh` because it receives the handoff prompt. Its tmux stub receives only short window arguments.
 
-- [Example] Reach every test state through the factory's overrides:
+- [Example] The factory’s overrides let each test specify the state it needs.
 ```ts
 // Bad - fixture only supports the happy path; "expired" test has to dig into internals:
 const baseAgreement = { signedAt: '2025-01-01', deadline: '2025-12-31' };
@@ -113,7 +113,7 @@ it('shows expired badge when past deadline', () => {
 
 ## Assert real behavior, not implementation
 
-- [Example] Hand-coded regression baseline instead of `f(X) === f(X)`:
+- [Example] A hand-written expected result can catch a regression that `f(X) === f(X)` misses.
 ```ts
 // Bad -- two identical requests, asserting equal proves nothing:
 const [a, b] = await Promise.all([

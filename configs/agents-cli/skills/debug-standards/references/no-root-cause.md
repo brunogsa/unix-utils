@@ -7,8 +7,8 @@ Read this when you conclude a bug has no single root cause, before you accept it
 
 Once you confirm an external cause, make the next occurrence visible and recoverable.
 
-- [Instruction] Document what you ruled out to reach the external conclusion.
+- [Instruction] Document what you ruled out before confirming an external cause.
   - [Why] Without that record, the next investigator has to repeat the same checks.
 
-- [Instruction] Make confirmed external faults recoverable and observable. Cap retries, set a timeout or raise a clear error, and log or monitor the next occurrence.
+- [Instruction] Make sure you can detect and recover from confirmed external failures. Cap retries, set a timeout or raise a clear error, and log or monitor the next occurrence.
   - [Why] Otherwise the same failure can recur silently.

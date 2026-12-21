@@ -9,26 +9,27 @@ The [owning skill](../SKILL.md) defines the workflow. Numbered comments match di
 
 ## Glossary
 
-- **Change coupling** flags a file that often changes with a changed file. The signal is advisory.
+- **Change coupling** flags a file that often changed alongside one in this diff. It is advisory.
 
-- **Judge coverage** checks that the reviewer ruled on each numeric record exactly once.
+- **Judge coverage** checks that the reviewer accepted or dismissed each numeric record exactly once.
 
-- **Prepared inputs** include the pinned diff, measurement report or reason it is unavailable, and the coupling result.
+- **Prepared inputs** include the diff for the reviewed revisions, measurement report or reason it is unavailable, and the coupling result.
 
 - **Setup ask** records a coverage run blocked by a skipped setup hook.
 
-- **Source-only measurements** cover every declared metric, with coverage and CRAP only from imported LCOV. Proof review owns test, lint and build execution during a quality gate.
+- **Source-only measurements** cover every declared metric. Coverage and CRAP use only imported LCOV reports. During a quality gate, proof review runs tests, lint checks and builds.
 
-- **Mutation** runs only in trusted quality gates with confirmed Medium or High risk.
-  A shared deadline allows 240 or 480 seconds respectively. The gate ranks eligible
-  files by consequence across languages. `--mutation-budget` can lower that deadline.
-  Report policy exemptions, advisory budget skips, surviving mutants and tool errors separately.
+- **Mutation** checks whether tests catch deliberate code changes. It runs only in trusted quality gates with confirmed Medium or High risk.
 
-- **Hard records** hold the commit when over limit: function limits, dead code, unused code, dependency direction and type errors.
+  All eligible files share one time limit, 240 seconds at Medium risk or 480 at High risk. The gate ranks files by impact across languages. `--mutation-budget` can lower the limit.
 
-- **Soft records** never hold the commit, and the judge rules on them: duplication, type casts and mutation.
+  Report policy exemptions, work skipped for lack of time, surviving mutants and tool errors separately. Skips due to time are advisory.
 
-- **Static performance** examines what the code does on busy paths from the diff and source.
+- **Hard records** block a commit when a limit is exceeded. They cover function limits, dead code, unused code, dependency direction and type errors.
+
+- **Soft records** require a reviewer’s decision but never block a commit. They cover duplication, type casts and mutation.
+
+- **Static performance** review uses the diff and source to assess what the code does on busy paths.
 
 - **Tool map** records the measurement tools available for the repository and base.
 
@@ -36,7 +37,7 @@ The [owning skill](../SKILL.md) defines the workflow. Numbered comments match di
 
 ### Prepare before dispatch
 
-[Proof review](../../proof-review/SKILL.md) owns repository check execution during a quality gate.
+[Proof review](../../proof-review/SKILL.md) runs repository checks during a quality gate.
 
 ~~~mermaid
 flowchart TD
@@ -90,7 +91,7 @@ flowchart TD
 
 ## Pseudo-code
 
-Function names represent orchestrator actions.
+Function names describe what the coordinator does.
 
 ~~~python
 def prepare_metrics(supplied_scope=None):

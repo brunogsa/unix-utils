@@ -7,9 +7,9 @@ instructions-budget: 1
 
 # Spec standards
 
-Accept the feature brief and return the template and writing rules. The writer or editor manages the spec in the checkout.
+Use the feature brief as input and return the template and writing rules. The writer or editor makes changes to the spec in the checkout.
 
-Use the [design-docs](../design-docs/SKILL.md) living-document conventions for location, language, naming, appendix structure and lifetime.
+Follow [design-docs](../design-docs/SKILL.md) for where to keep the spec, which language and filename to use, how to organize the appendix and how long to keep the document.
 
 Use the [spec template](assets/spec-template.md), [writing rules](references/spec-writing.md) and [user criterion rules](references/spec-acceptance-criteria.md).
 

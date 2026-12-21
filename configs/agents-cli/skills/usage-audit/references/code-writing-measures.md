@@ -9,9 +9,9 @@ $S/code-writing-report.py [--counts <counts-file>] > <scratchpad>/code-writing.t
 
 - The report reads transcripts under `~/.claude/projects/*/` and the committed counts file.
 
-  - It prints one row per skill and mode, then each skill's 90th-percentile line.
+  - It prints a row for each combination of skill and mode, then a line with each skill's 90th percentile.
 
-  - The report hashes the transcript filename and skill to find each run's row by ID.
+  - The report hashes the transcript filename and skill together to get the run ID. It looks up the run's row by that ID.
 
   - A missing row means `pending`. Never interpret it as 0 defects.
 

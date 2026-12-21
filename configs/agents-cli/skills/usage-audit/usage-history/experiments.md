@@ -1,81 +1,81 @@
 # Experiments Repertoire - live
 
-Cost and adherence tweaks with an open observation window. Settled ones move to [`experiments-archive.md`](experiments-archive.md).
+This file tracks how changes affect cost and adherence to instructions. Experiments the user closes move to [`experiments-archive.md`](experiments-archive.md).
 
-The `usage-audit` skill reads this file every run: it settles what the new snapshots can decide, and appends what the config-change ledger surfaced.
+On each run, `usage-audit` reads this file, settles experiments when the new snapshots provide enough evidence and adds changes from the config-change ledger.
 
 ## How to read this file
 
-Entries are split by whether a change actually shipped, because the old flat log let three ideas sit `running` for a week describing tweaks nobody had enacted.
+The log separates committed changes from proposals. Before that split, three ideas stayed `running` for a week even though nobody had made the changes.
 
-- **Enacted** - a commit exists under `configs/ai-docs/agents-cli/`. Confirm any entry with `scripts/config-change-ledger.py --since <day> --until <day>`.
+- **Enacted** means a commit exists under `configs/ai-docs/agents-cli/`. Check any entry with `scripts/config-change-ledger.py --since <day> --until <day>`.
 
-- **Proposed** - no change has landed. Nothing can be settled from a snapshot, and the entry stays here until it is enacted or dropped.
+- **Proposed** means nobody has committed the change yet. Snapshots cannot tell you whether it worked. Leave the entry here until someone commits or drops the change.
 
-A `Log` line is dated because an entry is read across many audits; an undated observation cannot be placed against the change that caused it.
+Date each `Log` line so later audits can match the observation to the change that caused it.
 
 ## CRITICAL: every dollar figure logged before 2026-07-27 is VOID
 
-Not "directional", not "roughly right" - void. Do not re-cite one, and do not carry one into a new comparison. This supersedes the narrower window caveat below.
+Never cite these figures again, even as rough estimates or hints of a trend. Never use them in new comparisons. This warning supersedes the narrower one about date ranges below.
 
 `claude-usage-report.py` summed one transcript record per **content block**, and Claude Code stamps the identical `message.usage` on every block of a response.
 
-Every response was therefore billed once per block it emitted. 2026-07-20 read **$441.44**; re-measured after the 2026-07-27 fix it is **$130.16**.
+The script charged for a response once per block. It reported **$441.44** for 2026-07-20. After the 2026-07-27 fix, it reported **$130.16** for the same day.
 
-The reason this voids verdicts rather than merely shrinking them is that the multiplier is not a constant.
+The error varied by response, so the old figures cannot support a verdict.
 
-It is the blocks-per-response count, so it climbs with thinking blocks and tool-call density - the exact behaviours these experiments tune.
+Each extra thinking block or tool call increased the number of times the script counted a response. These experiments change how often both occur.
 
-- An entry that "reduced cost" may have only reduced blocks per response, or vice versa. The bias does not cancel out of a before → after delta, it manufactures one.
+- A reported saving could mean only that responses had fewer blocks. Extra blocks could also hide a real saving. The error itself can create an apparent change.
 
-- A second, smaller error compounded it: Sonnet 5 was priced at its post-intro $3.00/$15.00 rate through a window where it actually billed $2.00/$10.00.
+- A smaller pricing error made this worse. The script applied Sonnet 5's later $3.00/$15.00 rates during the introductory period, when the rates were $2.00/$10.00.
 
-**Non-cost counters are unaffected** and stay citable: `compactions`, `user_messages`, `interruptions`, `session_hours`, `thinking_blocks`. Only dollars and token totals moved.
+**Non-cost counters are unaffected.** You can still cite `compactions`, `user_messages`, `interruptions`, `session_hours` and `thinking_blocks`. Only dollar and token totals changed.
 
-The pre-fix snapshots are recoverable from git (`74a920b`) if a figure ever needs re-deriving. Every snapshot from 2026-07-27 on carries a `reconciliation` block cross-checking its token counts against ccusage.
+If you need to recalculate a figure, the original snapshots are available in Git (`74a920b`). Since 2026-07-27, each snapshot has a `reconciliation` block comparing token counts with ccusage.
 
 ## CRITICAL: the 2026-07-27 correction itself under-billed, and was re-fixed on 2026-08-08
 
-Every dollar and token figure logged between 2026-07-27 and 2026-08-07 is **also void**. The whole series was rebuilt on 2026-08-08; only figures dated from that rebuild are citable.
+Every dollar and token figure logged from 2026-07-27 through 2026-08-07 is **also void**. The 2026-08-08 rebuild covered the entire series. Cite only figures from that rebuild onward.
 
-The 2026-07-27 fix deduplicated a response to its **anchor** record - the earliest of the N records one response writes, one per content block.
+The 2026-07-27 fix kept only the **anchor** record for each response. That is the first of the records Claude Code writes, one per content block.
 
-That is correct for three of the four token buckets and wrong for the fourth.
+That worked for three of the four token counts.
 
 `input`, `cache_read`, and `cache_creation` repeat identically on every block, so the anchor carries the response's true figure.
 
 But `output_tokens` is written **cumulatively as the response streams**, so only the final block holds the total.
 
-Keeping the anchor's value therefore under-billed the single most expensive bucket, by the blocks-per-response count - the exact mirror image of the bug it replaced.
+The first record undercounted the most expensive category. The number of blocks per response now multiplied the error in the opposite direction.
 
-- **The error correlates with thinking and tool-call density**, same as the over-billing bug, so it manufactures deltas rather than cancelling out of one.
+- **The error varies with the frequency of thinking blocks and tool calls.** Just like the overcount, it can make costs appear to change.
 
-- Measured on 2026-08-06: 385 of 1,490 responses carried a growing `output_tokens`. The anchor summed to 691,710 output tokens against a true 1,163,896.
+- On 2026-08-06, `output_tokens` grew in 385 of 1,490 responses. First records added up to 691,710 output tokens. The actual total was 1,163,896.
 
-- The fix takes the per-billing-key **peak** `output_tokens`, which matched ccusage to the single token while the other three buckets already matched at 0.000%.
+- The fix uses the **peak** `output_tokens` for each billing key. That matched ccusage exactly. The other three counts already showed a 0.000% difference.
 
-- **Read `reconciliation.status` before citing any day.** After the rebuild 32 of 55 days read `ok` and 23 read `drift`; a `drift` day is not citable, in either direction.
+- **Read `reconciliation.status` before citing any day.** After the rebuild, 32 of 55 days showed `ok` and 23 showed `drift`. Never cite a `drift` day to support either conclusion.
 
-- Only six non-idle days are citable as of 2026-08-08: 2026-07-20, 2026-07-21, 2026-07-26, 2026-07-31, 2026-08-05, 2026-08-06.
+- As of 2026-08-08, you can cite only six days with activity. They are 2026-07-20, 2026-07-21, 2026-07-26, 2026-07-31, 2026-08-05 and 2026-08-06.
 
-- The residual drift on the other 23 is an open defect, not an accepted tolerance.
-  - ccusage sees a population of uncached requests the aggregator does not.
+- The disagreements on the other 23 days exceed the accepted tolerance. The defect remains open.
+  - ccusage sees uncached requests that the script misses.
 
-- On 2026-07-19 the script reads 8,363 input tokens against ccusage's 3,137,652. Suspects are cloud/remote agent sessions, `claude -p` headless runs, and record shapes the reader filters out.
+- On 2026-07-19, the script counted 8,363 input tokens against 3,137,652 from ccusage. Possible causes include remote or cloud agents, headless `claude -p` runs and record formats the reader excludes.
 
 ## Superseded: the 2026-07-25 rolling-window caveat
 
-Everything logged up to 2026-07-25 was ALSO measured on the retired rolling-window snapshots, which overlapped, bucketed by UTC, and divided by the wrong day count.
+All figures through 2026-07-25 also used the old rolling snapshots. The date ranges overlapped. The script grouped records by UTC and divided by the wrong number of days.
 
-The archive's header lists those three defects in full. It is now a second reason those figures are unusable, not the only one.
+The archive explains these three defects at the top. They give another reason to discard those figures.
 
-From 2026-07-27 onward, cite a specific day file (`snapshots/YYYY-MM-DD.json`) and name both days a delta compares.
+From 2026-07-27 onward, cite the specific day file (`snapshots/YYYY-MM-DD.json`) and name both dates in each comparison.
 
 ## Baseline
 
-There is no single baseline snapshot any more. The per-day series in `snapshots/` is the baseline, one closed local day per file, currently 2026-06-14 through 2026-08-07.
+Use the series in `snapshots/` as the baseline. Each file covers a full local day that has ended. The series currently spans 2026-06-14 through 2026-08-07.
 
-State a comparison as two named days, never as "before/after" - that is what the overlapping-window design could not express and what made its deltas unsound.
+Always name the two days you compare. Never just say "before/after". The old overlapping date ranges made it impossible to isolate the two days, so those comparisons were unreliable.
 
 ## Enacted - change is in git, window open
 
@@ -765,7 +765,7 @@ Settled by the user's own experience (2026-07-24), outside the audit loop - trea
 
 ## Open questions backlog
 
-The user's standing workflow questions (raised 2026-07-24). Each audit advances at least one: settle it with cited evidence, or promote it into an Enacted entry with a watch signal.
+The user raised these workflow questions on 2026-07-24. Each audit must address at least one. Answer it with cited evidence or create an Enacted entry specifying what to watch for.
 
 1. **At pinned quality, which is cheaper: more work in main (more compactions), or more subagent fan-out (cold-start context re-gathering)?**
    - Known: cost per compaction $13.40; a general-purpose spawn averages $4.70 and pays a cold cache-write prefix (https://code.claude.com/docs/en/prompt-caching).

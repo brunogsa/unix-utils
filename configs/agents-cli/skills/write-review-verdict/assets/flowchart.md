@@ -9,7 +9,7 @@ The [skill entrypoint](../SKILL.md) defines this procedure. The pseudo-code comm
 
 ## Glossary
 
-The pinned scope identifies the compared code and the evidence available for judging a candidate.
+The pinned scope fixes which versions of the code to compare and which evidence reviewers may use to assess a proposed finding.
 
 ## Flowchart
 
@@ -24,7 +24,7 @@ flowchart TB
 
 ## Pseudo-code
 
-The function names represent the orchestrator's actions.
+The function names describe what the agent running the review does.
 
 ```python
 if request.format_or_rubric_only:  # 1 ·

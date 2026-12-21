@@ -30,9 +30,9 @@ Without a current system, write only `N/A - <reason>`.
 
 ### Architecture
 
-Lead with one visible Mermaid diagram of chosen architecture and relationships. Follow the AS-IS legend rule.
+Open with one visible Mermaid diagram of the chosen architecture and its relationships. Follow the AS-IS legend rule.
 
-Apply AS-IS limits per TO-BE subsection, excluding Mermaid words. Put implementation details in the relevant appendix tasks. Use diagrams alone when sufficient.
+Apply AS-IS limits per TO-BE subsection, excluding Mermaid text. Put implementation details in the corresponding appendix tasks. Use diagrams alone when sufficient.
 
 Link consequential choices to the collapsed Technical Decisions appendix.
 
@@ -40,9 +40,9 @@ For trivial changes, write only `N/A - <reason>`.
 
 ### Interfaces & Boundaries
 
-Describe chosen contracts, signatures or types, state ownership, operation path and what each caller needs to know. Lead with Mermaid if it clarifies relationships.
+Describe contracts, signatures or types, state ownership, operation steps and what each caller must know. Start with Mermaid if it clarifies relationships.
 
-Locate external input validation, type conversion and error handling. Separate pure rules from thin I/O adapters. Avoid revalidating trusted domain data. Keep framework types outside domain logic.
+Show where the code validates external input, converts types and handles errors. Keep pure business rules separate from small I/O adapters. Avoid rechecking trusted domain data. Keep framework types outside domain logic.
 
 Without interface or boundary changes, write only `N/A - <reason>`.
 
@@ -50,7 +50,7 @@ Without interface or boundary changes, write only `N/A - <reason>`.
 
 Lead with one visible Mermaid diagram of execution steps and branches. Follow the AS-IS legend rule. Within TO-BE word and paragraph limits, describe exceptions or limits beyond the diagram.
 
-For a trivial or no-flow change, write only `N/A - <reason>`.
+For trivial changes or those without a flow, write only `N/A - <reason>`.
 
 ---
 ## Testable Acceptance Criteria

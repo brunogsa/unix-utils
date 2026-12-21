@@ -1,11 +1,11 @@
 ## Infer a layer map
 
-2. Otherwise read the repo tree at the base ref (`git ls-tree -r --name-only <BASE>` and the imports in the files there), never the branch head.
+2. Otherwise run `git ls-tree -r --name-only <BASE>` and read the imports in those files at the base ref. Never use the branch head.
    - [Why] A branch that adds an import could otherwise redefine the layers used to check it.
 
-3. List the layers from outermost to innermost, as path globs. A layer may import itself and any layer after it, never one before it.
+3. List the layers from outermost to innermost using file path globs. Each layer may import from itself or any later layer. Never allow imports from earlier layers.
 
-4. Write `layers_inferred.yaml` in the shared run directory:
+4. Write `layers_inferred.yaml` in the shared run directory using this format.
 
 ```yaml
 source: inferred, not declared

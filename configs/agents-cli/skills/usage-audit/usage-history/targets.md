@@ -18,14 +18,14 @@ These **list-price targets** help compare usage across `usage-history/`. The Max
 
 | Invocation | Target | Scope |
 |---|---|---|
-| Brainstorm, one phase, accepted | $5 | Either the why-phase (feeding spec) or the how-phase (feeding plan) - see note below |
-| Spec generation (write) | $5 | Already brainstormed; `spec-writer` composing the first version from the brainstorm brief |
-| Spec generation (edit) | $2 | `spec-editor` applying accepted review findings, feedback, or open-question answers to an existing spec |
-| Plan generation (write) | $8 | Already brainstormed; `plan-writer` composing the first version from spec + brief |
-| Plan generation (edit) | $3 | `plan-editor` applying accepted review findings, feedback, or open-question answers to an existing plan |
-| Implement | $13 | With or without a spec/plan; excludes auto-review and quality-gate |
+| Brainstorm, one phase, accepted | $5 | Either the why phase for the spec or the how phase for the plan. See the note below. |
+| Spec generation (write) | $5 | After brainstorming, `spec-writer` drafts the spec from the brainstorm brief. |
+| Spec generation (edit) | $2 | `spec-editor` updates the spec with accepted review findings, feedback or answers to open questions. |
+| Plan generation (write) | $8 | After brainstorming, `plan-writer` drafts the plan from the spec and brief. |
+| Plan generation (edit) | $3 | `plan-editor` updates the plan with accepted review findings, feedback or answers to open questions. |
+| Implement | $13 | Applies with or without a spec or plan. Excludes auto-review and quality-gate. |
 | Auto-review or pr-review | $8 | Either review path |
-| Create-PR | $5 | PR title + description composition |
+| Create-PR | $5 | Write the PR title and description. |
 | Address PR comments | $5 | One pass responding to review feedback |
 
 The PR total includes "brainstorm" twice because the `brainstorm` skill has two phases. The why-phase guides the spec. The how-phase guides the plan.
@@ -39,13 +39,13 @@ $5 (brainstorm-why) + $5 (spec write) + $5 (brainstorm-how) + $8 (plan write) + 
 The full PR target counts each step once, including the first draft of each document.
 It excludes edits because the number of rounds to address reviews and open questions varies by PR.
 
-For a task with a defined scope or no PR yet, omit the skipped brainstorming or review steps. Add the applicable rows instead of prorating $54.
+For a task with a defined scope or no PR yet, omit skipped brainstorming or review steps. Add the applicable rows instead of taking a fraction of $54.
 
 ## Minutes caps for the review skills
 
 Each review skill defines its minutes caps in its frontmatter. This file explains the caps and the PR total.
 
-Run the backfill once.
+Run the backfill once to measure past reviews.
 
 ```bash
 configs/agents-cli/skills/usage-audit/scripts/backfill-review-measures.py
@@ -53,7 +53,7 @@ configs/agents-cli/skills/usage-audit/scripts/backfill-review-measures.py
 
 - The script exits 0 only after reading every source.
   - It writes `usage-history/review-baseline.json` and preserves the oldest transcript date it first recorded.
-  - For each review skill it records the 90th percentiles for developer minutes and harness minutes, plus the direct-run count.
+  - For each review skill, it records how many times the skill ran directly and the 90th percentiles for developer minutes and harness minutes.
 
 - A nonzero exit means the script wrote no baseline. Fix the source it names and rerun the backfill.
 
@@ -63,21 +63,21 @@ Use those lines to choose each cap manually.
 
 - Pick a whole number of minutes from the skill's 90th percentile.
 
-- Commit it as `cap-developer-minutes` or `cap-harness-minutes` in that skill's frontmatter, with the run count it was picked from in `cap-developer-minutes-runs` or `cap-harness-minutes-runs`.
+- Commit the cap as `cap-developer-minutes` or `cap-harness-minutes` in the skill's frontmatter. Include the number of runs behind it in `cap-developer-minutes-runs` or `cap-harness-minutes-runs`, respectively.
 
-- A skill with 0 direct runs in the backfill declares no minutes cap.
+- If the backfill found 0 direct runs for a skill, leave its minutes cap unset.
 
 - With fewer than 10 direct runs, the report shows the run count beside the percentile. Those runs provide weaker evidence for a cap.
 
 - Until a cap is committed, the report shows "no cap".
 
-A saved run with no inner-leg mark counts as a direct run.
+A saved run counts as direct unless an inner-leg mark shows that it ran inside another review.
 
 ## Who reads this
 
 Cost checks ignore the dollar amounts in this table. Both skills read `cap-usd` from skill frontmatter through `skill_caps.py`.
 
-- **`usage-audit`** compares a day's `by_skill`/`by_skill_marginal` cost-per-load against the `cap-usd` that `skill_caps.py` returns, during Step 5.
+- In Step 5, **`usage-audit`** compares the day's cost per load in `by_skill`/`by_skill_marginal` with the `cap-usd` that `skill_caps.py` returns.
   - It can open a new experiment when a skill's actual cost per load diverges from its cap.
 
-- In **`audit-session`**, the S2 money shard compares the cost of each skill invocation with its cap. The S5 recommendations shard can flag a specific overage.
+- In **`audit-session`**, the S2 cost analysis compares each skill run's cost with its cap. The S5 recommendations can identify a specific run that exceeded its cap.

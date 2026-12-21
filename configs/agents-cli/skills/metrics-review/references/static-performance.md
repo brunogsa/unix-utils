@@ -1,6 +1,8 @@
 # Static performance review
 
-Use the prepared diff and trace the affected path to establish its likely workload. Flag regressions introduced or materially worsened by the change. Cite the operation and the input size, rate, or resource lifetime that makes it costly.
+Use the prepared diff to trace the affected code and estimate its likely workload. Flag performance problems the change introduces or makes significantly worse.
+
+Cite the operation and the input size, rate, or resource lifetime that makes it costly.
 
 ## What to inspect
 
@@ -8,9 +10,11 @@ Use the prepared diff and trace the affected path to establish its likely worklo
 
 - Look for a full-collection scan repeated for each item when an index built once would avoid repeated work.
 
-- Check for synchronous I/O on a busy request path, large eager serialization where streaming would help, and buffers, caches, listeners or subscriptions that grow without a bound or cleanup.
+- Check for synchronous I/O on busy request paths and large objects serialized all at once when streaming would help.
 
-- Check whether the change bypasses an existing cache or raises the volume of work across a resource boundary.
+- Look for buffers, caches, listeners or subscriptions that keep growing without limits or cleanup.
+
+- Check whether the change bypasses an existing cache or sends more work to another resource, such as a database or service.
 
 ## How to route findings
 

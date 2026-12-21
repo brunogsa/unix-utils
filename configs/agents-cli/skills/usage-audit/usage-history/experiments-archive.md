@@ -1,30 +1,30 @@
 # Experiments Archive - settled rows
 
-Experiments that reached a verdict: `kept`, `reverted`, or `superseded`. Live experiments are in [`experiments.md`](experiments.md).
+This file records experiments marked `kept`, `reverted` or `superseded`. Live experiments are in [`experiments.md`](experiments.md).
 
-An audit reads this file only to check whether a new hypothesis repeats a settled one. It is a lookup table, not part of the audit loop.
+During an audit, consult this archive only to check whether a new hypothesis repeats one you already settled.
 
 ## CRITICAL: every dollar and token figure below is VOID
 
-Beyond the window defects listed next, every figure here was produced by an aggregator that billed each API response once **per content block** instead of once.
+The script charged for each API response once **per content block**. This error affected every figure here, in addition to the date range errors described below.
 
-Claude Code writes one transcript record per block with the identical `message.usage` on each; the 2026-07-27 fix re-measured 2026-07-20 from $441.44 down to $130.23.
+Claude Code writes the same `message.usage` in every block's transcript record. The 2026-07-27 fix lowered the estimate for 2026-07-20 from $441.44 to $130.23.
 
-The multiplier is the blocks-per-response count, so it rises with thinking and tool-call density - it does not cancel out of a delta between two of these figures, it creates one.
+The error grew with the number of blocks per response. A change in how often the agent thought or called tools could make costs appear to change.
 
-Only the non-cost counters survive: `compactions`, `user_messages`, `interruptions`, `session_hours`, `thinking_blocks`. A verdict resting on dollars or tokens has no evidence behind it and must be re-derived from the rebuilt series.
+Only `compactions`, `user_messages`, `interruptions`, `session_hours` and `thinking_blocks` remain usable. Any verdict based on dollars or tokens lacks evidence. Reassess it using the rebuilt daily series.
 
 ## Also: every figure below predates the per-day snapshot rewrite
 
-All evidence here was computed against the retired rolling-window snapshots, which had three defects that the 2026-07-26 rewrite fixed.
+The old snapshots measured usage over a moving range of days. The 2026-07-26 rewrite fixed three problems that affected all the evidence here.
 
-- Windows overlapped, so a "before → after" delta often compared a set against its own superset - the 7-day 2026-07-25 snapshot fully contained both the 07-19 and 07-23 snapshots.
+- Date ranges overlapped. One snapshot often contained all the days in another. For example, the 7-day snapshot for 2026-07-25 included both the 07-19 and 07-23 snapshots in full.
 
-- `by_day` bucketed on the raw UTC timestamp, misfiling 44.2% of priced records into the wrong local day for this UTC-3 user.
+- `by_day` grouped records by UTC date. For this UTC-3 user, that put 44.2% of priced records on the wrong local day.
 
-- `cost_per_day` divided by the nominal window length while the cost spanned one bucket more, inflating the 2026-07-19 snapshot's headline figure 2×.
+- `cost_per_day` included an extra day of spending but divided by the stated number of days. This doubled the main figure for 2026-07-19.
 
-Treat every verdict here as directionally indicative and every number as unreliable. Do not re-cite these figures as evidence in a new experiment; re-derive from the per-day series instead.
+Treat verdicts as hints and all numbers as unreliable. Never cite these figures as evidence in a new experiment. Recalculate them from the daily snapshots.
 
 ## 2026-07-16 - Remove `alwaysThinkingEnabled` from settings.json
 

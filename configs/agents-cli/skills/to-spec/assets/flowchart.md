@@ -11,17 +11,17 @@ Numbered pseudo-code comments match the diagram node IDs.
 
 ## Glossary
 
-- **Acceptance criterion (AC)** describes expected behavior. The reviewer checks whether each AC contains a grounded failure mode.
+- **Acceptance criterion (AC)** describes expected behavior. The reviewer checks that each AC identifies a realistic way the behavior could fail.
 
 - **Brainstorm brief** records the original request, decisions, and evidence. The spec writer needs the brief from `brainstorm-why`.
 
-- **Deferred HOW entries** are design questions owned by `brainstorm-how`. The interview leaves these entries in their own subsection.
+- **Deferred HOW entries** are design questions for `brainstorm-how`. The interview leaves these entries in their own subsection.
 
 - **Deterministic gates** apply repeatable checks to the spec. The qualitative checklist covers judgments that need a reviewer.
 
-- **`qualitative_pass`** defaults to yes and controls the qualitative checklist. The toggle lives in session scratchpad JSON.
+- **`qualitative_pass`** defaults to yes and controls the qualitative checklist. The skill saves this setting in a JSON file in the session scratchpad.
 
-- **`sdd-grill`** is an optional brainstorm check. SDD means spec-driven development. An absent checklist still permits dispatch.
+- **`sdd-grill`** is an optional brainstorm check. SDD means spec-driven development. The writer can start even if the checklist is missing.
 
 - **Spec writer, editor, and reviewer** are separate agents. The writer produces the spec, the editor applies accepted changes, and the reviewer checks the spec or its changed lines.
 
@@ -83,7 +83,7 @@ flowchart TD
 
 ### Settle written questions
 
-Both an empty list and a settled list proceed to [Run deterministic checks](#run-deterministic-checks).
+Continue to [Run deterministic checks](#run-deterministic-checks) after settling the questions or if the list is empty.
 
 ```mermaid
 flowchart TD
@@ -150,7 +150,7 @@ flowchart TD
 
 ## Pseudo-code
 
-Function names represent orchestrator actions and serve as non-runnable examples.
+The function names describe what the agent running this skill does. The pseudo-code does not run.
 
 ```python
 # 1 · /to-spec or invocation after brainstorm-why

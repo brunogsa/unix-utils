@@ -5,8 +5,8 @@ Use C4L2 to show the architecture in a plan or technical design.
 **Build on the C4L1 diagram.**
 
 - Copy the actors, systems under design and external systems from the spec's L1.
-- Then expand each system-under-design box with a `subgraph` exposing its internal containers (services, caches, modules, queues).
-- Leave external systems opaque. Their own L2 diagrams describe their internals.
+- Then expand each system you are designing into a `subgraph` that shows its containers (services, caches, modules, queues).
+- Keep each external system in a single box. Its own L2 diagram shows what runs inside it.
 
 Preserve actors, external systems and names so readers can find each L1 box and inspect its containers without having to learn a new layout.
 
@@ -16,7 +16,7 @@ Preserve actors, external systems and names so readers can find each L1 box and 
 
 - **Stripe** is the external service that charges the card.
 
-- **tRPC** is the framework the React user interface uses to call the orders procedure on the API server.
+- The React user interface uses the **tRPC** framework to call the orders procedure on the API server.
 
 ~~~mermaid
 %% complexity: c4
@@ -46,9 +46,9 @@ flowchart TD
 
 ## Conventions
 
-- One `subgraph` per system-under-design box L1 had. External systems stay opaque (no subgraph).
+- Use one `subgraph` for each L1 box representing a system you are designing. Leave each external system as a single box.
 - Reuse each L1 box title verbatim as the subgraph title so readers can match L1 to L2.
-- Containers follow naming rules: real module/service/store names, never "Component A".
-- Cross-boundary edges terminate at the inner container, not the wrapper: `Browser --> Auth`, not `Web --> API`.
+- Give containers their actual module, service or data store names. Never use placeholders like "Component A".
+- Connect arrows between systems directly to the containers involved. Use `Browser --> Auth` in place of `Web --> API`.
 - Aim for at most 4 containers per subgraph. Give larger subgraphs their own L3.
 - Limit the combined number of subgraphs, external boxes and actors to 6. Above that, split the diagram into two L2 views with different scopes.

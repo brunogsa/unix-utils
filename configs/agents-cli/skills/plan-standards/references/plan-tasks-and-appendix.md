@@ -16,11 +16,12 @@ Write and review test titles before coding. Write the bodies during each RED-GRE
 
 Follow `test-standards` for titles. Use domain language and omit class, constant and field names because implementers copy titles verbatim.
 
-**Integration tests (outer layer)** cover the stable user-facing contract. Write every title before coding and group titles by scenario class to reveal gaps.
+**Integration tests (outer layer)** check the behavior users can rely on. Write every title before coding and group titles by type of scenario to spot gaps.
 
 - **Happy cases** cover expected success paths.
-- **Corner cases** cover boundary inputs such as off-by-one values, empty inputs, single versus multiple items, precision residue and optional fields present or absent.
-- **Failure scenarios** cover every failure mode, including guard rejections, downstream errors, partial success and classification for retry or a dead-letter queue.
+- **Corner cases** cover boundary inputs such as off-by-one values, empty inputs, one or many items, small remainders from rounding and optional fields present or absent.
+
+- **Failure scenarios** cover every way the operation can fail, including rejections by guard checks, downstream errors, partial success and decisions to retry or send an item to a dead-letter queue.
 
 List each test in its criterion's `Automated tests` block using the plan template's file and task tags.
 
@@ -32,17 +33,17 @@ For prose criteria, record direct-coder diff review as proof. Test any executabl
 
 Plan unit tests for pure helpers only when they are already known, such as a normalizer, parser or validator the design needs.
 
-If a caller first needs a helper during RED-GREEN, design its test then, before implementing it. Planning earlier would force a signature before the caller needs one.
+If a caller first needs a helper during RED-GREEN, design its test then, before implementing it. Planning earlier would force you to choose a signature before knowing the caller's needs.
 
 ## Task Breakdown section
 
-Load `task-breakdown` before writing. It prioritizes unblockers, then the riskiest proof of concept. It separates thin contract tasks, splits sub-steps and saves the breakdown in the scratchpad.
+Load `task-breakdown` before writing. It puts tasks that unblock others first, then the riskiest proof of concept. It separates small contract tasks, splits substeps and saves the breakdown in the scratchpad.
 
-Number tasks in execution order. Use the breakdown's links for `**Depends on**:` and its sub-steps for the title breadcrumb and commit sketch.
+Number tasks in execution order. Use the breakdown's links for `**Depends on**:` and its substeps for the parenthetical list in the title and the commit sketch.
 
 Write `none`, a lone `- none` bullet or one `- Task N` bullet per dependency. Never mix `- none` with `- Task N`.
 
-When any task has a real dependency, start with a Mermaid task-dependency DAG validated by `mmdc`. Otherwise write `N/A - no task dependencies`.
+If any task depends on another, start with a Mermaid diagram of task dependencies. Draw a directed graph without cycles and validate it with `mmdc`. Otherwise write `N/A - no task dependencies`.
 
 Use one entry per task in the appendix, including its details. A single entry keeps dependencies, proof and files together for execution.
 
@@ -50,21 +51,21 @@ Group each TDD task's units by layer in the optional `**Layers (innermost first)
 
 `implement` runs the three-step TDD chain once per layer and treats an ungrouped task as one layer.
 
-For each layer, commit the tests in RED and the code, IaC and docs in GREEN. Include trivial drift in GREEN.
+For each layer, commit the tests in RED and the code, infrastructure as code and docs in GREEN. Include trivial deviations from the plan in GREEN.
 
-Use separate commits for other drift, refactors, Scout findings and review follow-ups. Create a peer task for a substantial addition. Keep refactors in separate tasks.
+Use separate commits for other deviations, refactors, Scout findings and review follow-ups. Give substantial additions their own tasks at the same level. Keep refactors in separate tasks.
 
 **Clarify task**. Use `### N. [Clarify] <question to settle>` for a question only an external party such as another team or vendor can answer. Like `[Gate]` tasks, it needs no base commit.
 
 - Include `**Depends on**:`, a `**Brief Description**:` naming who answers, and `**Tests (planned)**: N/A - clarify task, no code`. Omit the commit sketch.
 
-- Link each question to where you asked it. State the plan's premise and name the tasks and readings a contrary answer would reopen.
+- Link each question to where you asked it. State what the plan assumes. List which tasks and readings to revisit if the answer contradicts that assumption.
 
 - Include the backtick-wrapped `**Issue**:` field that `plan-to-issue-tracker` writes, as for a PR.
 
 - Never list it under a PR's `**Tasks**:`. `/read-plan-tasks validate-projection` rejects it there because it has no commit.
 
-- Each dependent lists it as a `- Task N` bullet under `**Depends on**:`. The issue tracker handles this dependency outside the PR graph.
+- In each task that depends on the answer, list the Clarify task as a `- Task N` bullet under `**Depends on**:`. The issue tracker handles this dependency outside the PR graph.
 
 - Its acceptance criterion is "the answer is recorded in the plan's Technical Decisions log". Its Verification is "the tracker issue is closed with the answer".
 
@@ -72,7 +73,7 @@ Use separate commits for other drift, refactors, Scout findings and review follo
 
 **Gate task**. A task without code is the other exception to "Each task produces, per layer, a RED commit and then a GREEN commit".
 
-Examples include a Stage proof of concept, a read-only query, a team notice and a prod check.
+Examples include a Stage proof of concept, a read-only query, a team notice and a production check.
 
 - [Instruction] Head a gate task `### N. [Gate] <check to run>`, with `**Tests (planned)**: N/A - gate task, no code`.
   - [Why] Only a `[Gate]` or `[Clarify]` heading tag exempts a task from the missing-PR check.
@@ -96,12 +97,12 @@ Split a plan across PRs when the work exceeds one review session. Estimate the s
 
 SmartBear/Cisco and Google suggest defect detection drops sharply past ~400 diff lines and further above ~600. Use those figures as guidance only.
 
-Splitting rules:
-- Split vertically. Each PR ships its own tests, code, docs and infrastructure. Never split as "PR-1 = tests, PR-2 = code."
-- Follow `task-breakdown` priorities. Start with unblockers, then the riskiest proof of concept.
+Use these rules when splitting a plan.
+- Keep each PR's tests, code, docs and infrastructure together. Never split as "PR-1 = tests, PR-2 = code."
+- Follow `task-breakdown` priorities. Start with tasks that unblock others, then the riskiest proof of concept.
 - Avoid creating many tiny PRs. Use ~50 lines as a lower bound when splitting an oversized PR.
 
-PR slicing (set by the user on 2026-11-06; replaces the earlier "prefer independent PRs; a dependent sequence is fine" and "each PR independently reviewable/mergeable, in order if dependent" bullets). `plan-reviewer` checks each:
+On 2026-11-06, the user replaced the earlier rules about preferring independent PRs and allowing dependent PRs to be reviewed and merged in sequence. `plan-reviewer` checks each rule below.
 
 - [Instruction] Give each PR one deliverable the author can explain to their team in one paragraph. Describe what changes for the team or systems without listing code changes.
   - [Why] One PR mixed five deliverables. Regrouping yielded 13 PRs of equal or smaller size.
@@ -109,7 +110,7 @@ PR slicing (set by the user on 2026-11-06; replaces the earlier "prefer independ
 - [Instruction] Include code such as a constant, type or schema in the first PR that calls it. Never add it solely for a later PR.
   - [Why] PR-1 shipped constants and an OpenAPI schema before a caller existed to demonstrate their behavior.
 
-  - [Example] Bad: PR-1 adds a constant and an OpenAPI schema, and PR-3 first calls them. Good: PR-3 adds the constant, the schema, and the call.
+  - [Example] Avoid adding a constant and an OpenAPI schema in PR-1 when PR-3 first calls them. Add the constant, the schema and the call together in PR-3.
 
 - [Instruction] Make each PR independently deployable to production after its gate runs. Merge it into the main branch. Never use long-lived feature branches that ship every PR together.
   - [Why] A single release branch makes all seven PRs wait when any one PR blocks.
@@ -120,9 +121,9 @@ PR slicing (set by the user on 2026-11-06; replaces the earlier "prefer independ
 - [Instruction] When refactors exceed 2 files or 64 lines (insertions plus deletions), give them a separate PR before the behavior PR. Otherwise isolate them in commits within the behavior PR.
   - [Why] Separating changes keeps the behavior visible and lets reviewers check the refactor against "existing tests pass".
 
-  - [Example] SmartBear's Cisco study: 200-400 lines per review, about 400 at most (https://smartbear.com/learn/code-review/best-practices-for-peer-code-review/).
+  - [Example] SmartBear's Cisco study suggests 200-400 lines per review, about 400 at most (https://smartbear.com/learn/code-review/best-practices-for-peer-code-review/).
 
-  - [Example] Google's "Small CLs": 100 lines is usually reasonable; refactorings get their own CL (https://google.github.io/eng-practices/review/developer/small-cls.html).
+  - [Example] Google's "Small CLs" says 100 lines is usually reasonable and refactorings get their own CL (https://google.github.io/eng-practices/review/developer/small-cls.html).
 
   - [Example] No code exists yet, so estimate from the files and functions the task names.
 
@@ -134,7 +135,7 @@ Retune both thresholds with `split-forced-refactors.py`.
 - [Instruction] Treat a task with no code as a gate on the PR whose behavior it guards, never as a member of a PR.
   - [Why] Production gates on the last PR left the earliest changes unguarded.
 
-  - [Example] No-code tasks: a Stage proof of concept, a read-only query, a question to another team, a team notice, a prod check.
+  - [Example] Tasks without code include a Stage proof of concept, a read-only query, a question to another team, a team notice and a production check.
 
 - [Instruction] Run each gate before the PR it guards merges or deploys.
   - [Why] A gate that runs after the merge can no longer stop the behavior it was meant to check.
@@ -142,7 +143,7 @@ Retune both thresholds with `split-forced-refactors.py`.
 `plan-reviewer` also checks the revert and flag rules below.
 
 - [Instruction] In every PR's `**Revert steps**:` field, explain how to undo the merged PR. Include any steps the revert commit cannot perform, such as a data migration.
-  - [Why] Without a revert path, reviewers first discover rollback risk during PR review.
+  - [Why] Without these steps, reviewers first learn how hard the change is to undo during PR review.
 
 - [Instruction] In every PR's `**Flag or smaller first step**:` field, name the release flag, describe a smaller first step or explain why neither fits.
   - [Why] Reviewers ask this for Medium and High PRs. Recording the answer early saves a review round.
@@ -176,7 +177,7 @@ List the criteria the PR delivers in `**Covers**:`. In the adjacent `**Tests**:`
 
 In `**Gates**:`, list the no-code `[Gate]` task numbers and pre-merge or pre-deploy checks this PR requires (`3`). Write `none` if there are no gates.
 
-When any PR has a real dependency, put a Mermaid PR-dependency DAG validated by `mmdc` before the PR headings. Otherwise write `N/A - no PR dependencies`.
+If any PR depends on another, put a Mermaid dependency diagram before the PR headings. Validate the directed, acyclic graph with `mmdc`. Otherwise write `N/A - no PR dependencies`.
 
 ## Decision logs
 

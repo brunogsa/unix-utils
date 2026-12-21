@@ -5,7 +5,7 @@ description: "Check document or comment formatting for specified files and retur
 
 # Check document formatting
 
-Supply the rule and one or more files. Pass the caller's comparison scope and rule options through unchanged. For multiple rules, report each result.
+Supply the rule and one or more files. Keep the caller's choice of what to compare and pass the rule options unchanged. Report a separate result for each rule.
 
 Run the public command from the caller's working directory.
 
@@ -20,18 +20,18 @@ Run the public command from the caller's working directory.
 | `bullet-gap` | Missing blank lines between bullets |
 | `bullet-structure` | Bullet nesting and structure violations |
 | `comments` | Comment formatting violations for the file's language |
-| `rule-citations` | Rule references that need their cited sources checked |
+| `rule-citations` | Citations to check against the files that define the rules |
 
 Return the diagnostics and exit status. Distinguish a failed check from a clean result. Provide any requested fix separately.
 
 ## Human-facing Markdown and JSON
 
-- Check new Markdown prose with `hard-wrap <file>`. For an existing checkout file use `hard-wrap --changed-only <file>`. For an edited body with an explicit baseline use `hard-wrap --against <original.md> <revised.md>`.
+- For new Markdown prose, run `hard-wrap <file>`. For existing files in the checkout, run `hard-wrap --changed-only <file>`. If you have the original text for comparison, run `hard-wrap --against <original.md> <revised.md>`.
 
-- Check authored JSON with `python3 ~/unix-utils/configs/agents-cli/tools/doc-format/format-human-json.py --check <file>`. For Markdown with an explicit baseline, add `--against <original.md>`.
+- Check JSON you wrote with `python3 ~/unix-utils/configs/agents-cli/tools/doc-format/format-human-json.py --check <file>`. When comparing Markdown with an explicit baseline, add `--against <original.md>`.
 
-- Use a compact value up to 128 characters in human-facing JSON files and fences. Use two-space indentation for longer values.
+- In JSON files and code blocks intended for readers, keep values up to 128 characters on one line. Use two-space indentation for longer values.
 
 - Use JSON fences for long JSON Lines examples in Markdown and preserve record order. Actual JSON Lines files keep one record per line.
 
-- Preserve generated data, machine-consumed configuration, lockfiles, and byte-exact evidence. Keep automatic formatting out of temporary folders and use the source-comment checker only on source files.
+- Preserve generated data, configuration that software reads, lockfiles and evidence that must match byte for byte. Never automatically format temporary folders. Check source comments only in source files.

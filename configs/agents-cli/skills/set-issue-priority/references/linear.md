@@ -8,7 +8,7 @@ Run the read operation through the issue-tracker skill, so the rationale account
 
 ## Priority mapping (steps 3-4)
 
-Linear's `priority` is a number: `0=None, 1=Urgent, 2=High, 3=Medium, 4=Low`.
+Set Linear's `priority` using the numeric scale `0=None, 1=Urgent, 2=High, 3=Medium, 4=Low`.
 
 | Rubric level | `priority` |
 |---|---|
@@ -27,7 +27,7 @@ Run the comment operation through the issue-tracker skill with the PT-BR rationa
 
 ## Mark as triaged (step 6)
 
-- Check the issue's team labels, through the issue-tracker skill, for `pre-refined-ai`.
+- Use the issue-tracker skill to check whether the issue's team has the label `pre-refined-ai`.
 - If it exists, add it to the issue.
 - If it does not exist, skip it, because the comment footer already marks the issue as triaged.
 - Never create the label without asking the user.

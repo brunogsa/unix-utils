@@ -1,13 +1,14 @@
 # Three-step TDD dispatch
 
 Read this for every RED-GREEN dispatch to subagents, including `implement`, `address-verdicts`, a `quality-gate` harness fix or a `[Harness]` task.
-Use three fresh contexts per layer. Dispatch `tdd-test-writer`, then `tdd-red-verifier`, then `tdd-green-coder`.
+
+Start each of the three agents with a fresh context for each layer. Assign the work to `tdd-test-writer`, then `tdd-red-verifier`, then `tdd-green-coder`.
 
 An agent that writes both the test and the implementation can mistake an unrelated failure for the expected RED. Separate the three jobs so nobody judges their own work.
 
 ## What the caller supplies
 
-- A layer's `Context`/`Units`/`Verification`/`Optional` block, scoped to that layer's units.
+- A `Context`/`Units`/`Verification`/`Optional` block covering only the units in the current layer.
 
 - A `run-label` such as `<task-id>-layer<i>`, passed to every step of that layer.
 
@@ -17,38 +18,39 @@ An agent that writes both the test and the implementation can mistake an unrelat
 
 The caller groups units by layer and lists the layers innermost first. Work with no layer grouping runs as one layer.
 
-Run the layers breadth-first. Finish all three steps for every unit of layer 1 before starting any unit of layer 2.
+Finish all three steps for every unit of layer 1 before starting any unit of layer 2.
 
 ## The three dispatches, one layer at a time
 
 1. **`tdd-test-writer`** - pass the layer's `Context`/`Units`/`Verification`/`Optional` block and the `run-label`.
    - It writes the tests plus empty stubs and commits nothing.
 
-2. **`tdd-red-verifier`** - a fresh dispatch, never the writer's thread.
+2. **`tdd-red-verifier`** - start a fresh thread. Never reuse the writer’s thread.
    - Pass the same Units, Verification and `run-label`, plus the test and stub paths the writer reported.
    - It runs the tests, judges the failure, saves the raw RED log, and makes the RED commit.
 
 3. **`tdd-green-coder`** - pass the same block for this layer plus the required `red-commit:` and `red-log:`, copied from the verifier's report.
-   - A dispatch missing either comes back `blocked`.
+   - If either is missing, the agent returns `blocked`.
    - It writes the implementation only and makes the GREEN commit.
 
 ## What the orchestrator checks
 
-The orchestrator only dispatches agents and relays reports. Never read test output, open the RED log or judge whether the failure was expected.
+As coordinator, only assign work and pass on reports. Never read test output, open the RED log or judge whether the failure was expected.
+
 The verifier makes that judgment. The commit hook enforces it.
 
-- Accept each report by resolving its commit SHA and nothing else: the verifier's RED commit after step 2, the coder's GREEN commit after step 3.
+- To accept each report, check only that its commit SHA resolves. Check the verifier’s RED commit after step 2 and the coder’s GREEN commit after step 3.
 
-- Route a `blocked` writer or verifier report to the caller's failure path, like any task failure.
-  - A verifier block re-dispatches `tdd-test-writer` with the verifier's quoted reason, because the verifier cannot fix a test.
+- If the writer or verifier reports `blocked`, follow the caller’s usual steps for a failed task.
+  - If the verifier is blocked, assign `tdd-test-writer` again and quote the verifier’s reason. The verifier cannot fix a test.
 
 - Store each step's commit SHA and the RED log path with the caller's evidence so the caller can preserve them later.
 
 - After each GREEN commit, the verifier step runs `scripts/check-green-revert.py` with `--repo`, `--red`, `--green` and the RED log's test command.
 
-  - It proves the tests pass at GREEN and fail by assertion with GREEN reverted.
+  - It checks that the tests pass at GREEN and that undoing GREEN makes an assertion fail.
 
   - The check fails if the run exceeds `--timeout`, which defaults to 300 s.
     It refuses commands with absolute paths inside the real repo because they would run outside the temporary worktree.
 
-  - A non-zero exit goes to the caller's failure path like any task failure.
+  - If the command exits with a nonzero code, follow the caller’s usual steps for a failed task.

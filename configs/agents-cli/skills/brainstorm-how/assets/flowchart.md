@@ -21,11 +21,11 @@ The numbered pseudo-code comments match the diagram node IDs.
 
 - **Proof list** - Evidence the user agrees will show the delivery worked. Suggested items use the evidence catalog.
 
-- **[Reminder]** - A tasklist entry that keeps a workflow step visible after context compaction.
+- **[Reminder]** - A tasklist entry that keeps a step visible after the conversation is summarized.
 
-- **Scratchpad and interview-for-decisions**. The scratchpad stores working notes. The interview engine controls question rounds and when enough is settled to close.
+- **Scratchpad and interview-for-decisions**. The scratchpad stores working notes. The skill guides each round of questions and decides when enough is settled to end the interview.
 
-- **Spec** - An approved specification in the current working directory. It can seed the interview and supply agreed verification.
+- **Spec** - An approved specification in the current working directory. It can provide a starting point for the interview and describe how the user agreed to verify success.
 
 - **`to-plan`**. The skill that turns the agreed approach and proof into an implementation plan.
 

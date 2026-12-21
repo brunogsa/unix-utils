@@ -2,19 +2,21 @@
 
 A test title can promise a behavior its body never checks. Maintaining a checker for every language and framework would be costly.
 
-A fresh-context worker writes a temporary script for the changed test files, runs it, and reports what it flags.
+A worker with a fresh context writes a temporary script for the changed test files, runs it, and reports what it flags.
 
 ## Dispatch the worker
 
-Give one fresh-context worker the PR's changed test files, the verdict directory, and this file. Use [dispatch-and-verify-agents](../../dispatch-and-verify-agents/SKILL.md) for the dispatch and for checking its result.
+Give one worker with a fresh context the PR’s changed test files, the verdict directory, and this file. Use [dispatch-and-verify-agents](../../dispatch-and-verify-agents/SKILL.md) to assign the work and check the result.
 
-The worker writes the script in the session scratchpad, never in the repo or CWD. A script committed to the repo would become an unowned checker that nobody maintains.
+The worker writes the script in the session scratchpad, never in the repo or current working directory. Nobody is responsible for maintaining this temporary checker if it lands in the repo.
 
 ## Write and run the script
 
-Fit the script to the language and test framework of each changed file. For each test body, count the assertion calls the framework uses, such as `expect`, `assert`, `should`, `toEqual`, `t.Error`, or a bare pytest `assert`.
+Fit the script to the language and test framework of each changed file.
 
-Flag each test that matches one of these cases:
+For each test body, count the assertion calls the framework uses, such as `expect`, `assert`, `should`, `toEqual`, `t.Error`, or a bare pytest `assert`.
+
+Flag a test if any of these conditions hold.
 
 - It contains zero assertions.
 
@@ -24,7 +26,9 @@ Flag each test that matches one of these cases:
 
 - Its assertions sit only inside a branch the test cannot reach, such as `if (false)`, a condition on a constant, or code after an unconditional `return`.
 
-Run the script on the changed test files only. Save the script and its complete raw output as `assertion-lens.txt`, next to the verdict. The file starts with the script source, then the exact command, its exit code, and its output.
+Run the script on the changed test files only. Save the script and its complete raw output as `assertion-lens.txt`, next to the verdict.
+
+Start the file with the script source, then record the exact command, its exit code, and its output.
 
 ## Check each suspect by reading it
 
@@ -34,7 +38,7 @@ Record each cleared flag and the reason in the evidence file so readers can see 
 
 ## Report each finding
 
-Report each confirmed suspect as one finding with these fields:
+For each test you confirm, report one finding with all five fields.
 
 - **Location**: `file:line` of the test declaration.
 
@@ -46,10 +50,10 @@ Report each confirmed suspect as one finding with these fields:
 
 - **Evidence**: the path to `assertion-lens.txt`, plus the output line that flagged the test.
 
-Use these severities:
+Choose the severity based on what the test checks.
 
 - `Important` for a test with zero assertions, because it passes whatever the code does.
 
 - `Recommended` for the other cases. A mock-call or constant assertion still runs the code, so a crash fails the test.
 
-When the script fails to run, report the leg as failed with the saved output. Never report the lens as clean when the script did not run.
+If the script fails to run, report this part of the review as failed and include the saved output. Never report a clean result when the script did not run.

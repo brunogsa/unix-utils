@@ -9,9 +9,9 @@ The [skill instructions](../SKILL.md) define the workflow. Numbered pseudo-code 
 
 ## Glossary
 
-- **Keep-list** is the set of reasons a source comment earns its place.
+- The **keep-list** gives the reasons you may keep a source comment.
 
-- **Prepared context** is the pinned diff and shared evidence supplied by the coordinator.
+- **Prepared context** includes the exact diff selected for review and the shared evidence the coordinator supplies.
 
 - **Verdict** is the Markdown report at the assigned output path.
 
@@ -54,7 +54,7 @@ flowchart TD
 
 ## Pseudo-code
 
-Function names describe orchestrator actions.
+The function names describe what the coordinator does.
 
 ```python
 def review(request):  # 1 · Request a review.

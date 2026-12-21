@@ -9,29 +9,29 @@ The [skill instructions](../SKILL.md) define the workflow. Numbered pseudo-code 
 
 ## Glossary
 
-- **`--backfill`** captures missing closed days. Add **`--rebuild`** after a pricing or aggregation change to refresh existing snapshots.
+- **`--backfill`** creates missing snapshots for days that have ended. Add **`--rebuild`** to refresh existing snapshots when prices, aggregation or metric calculations change.
 
-- **`cap-usd`** sets the target cost ceiling for one invocation in US dollars. Exceeding a valid cap can justify proposing an experiment.
+- **`cap-usd`** sets a target limit in US dollars for one run. If a run exceeds a valid cap, consider proposing an experiment.
 
 - **CLI** means command-line interface. Record whether each experiment affects Claude Code or Codex CLI.
 
 - **Confounder** means an incidental change that could affect a comparison. The audit records it without opening an experiment.
 
-- **Coverage and reconciliation** govern which daily snapshots can support a comparison. Claude Code and Codex have separate validation rules.
+- **Coverage and reconciliation** tell you whether the records are complete and the token counts agree. Both checks affect which days you can compare. Claude Code and Codex validate usage separately.
 
-- **Delivered-work ledger** records shipped work so the viewer can relate usage to delivery.
+- The **delivered-work ledger** counts shipped commits and merged PRs so the viewer can show daily average costs per shipped commit and per merged PR.
 
-- **Enacted** means a committed experiment with an open observation window. **Proposed** means the change has yet to be committed.
+- **Enacted** means someone committed the change and the audit still tracks its effects. **Proposed** means nobody has committed the change yet.
 
-- **Four cost drivers** in order are main model tier, unusually long sessions, share of spend on thinking, and subagents launched without a fixed model.
+- **Four cost drivers** in order are main model tier, unusually long sessions, share of assistant blocks that are thinking blocks, and subagents launched without a fixed model.
 
 - **KPI** means key performance indicator. It identifies the usage measure an experiment may affect.
 
 - **`SINCE`** is the last committed snapshot day. **`UNTIL`** is yesterday.
 
-- A **snapshot** records usage for one closed calendar day. The **config-change ledger** records committed changes that may explain shifts in usage.
+- A **snapshot** records usage for one full calendar day after it ends. The **config-change ledger** lists commits that may explain changes in usage.
 
-- **Watch signal** names the usage metric an experiment will track.
+- The **watch signal** tells you what to measure during an experiment.
 
 ## Flowchart
 
@@ -53,7 +53,7 @@ flowchart TD
 
 ### Seed the tasklist and resolve the date range
 
-Every run continues to **Backfill and confirm change intent**, including runs with no new closed day.
+Continue to **Backfill and confirm change intent** on every run, even when all past days have snapshots.
 
 ```mermaid
 flowchart TD
@@ -146,7 +146,7 @@ flowchart TD
 
 ### Seed experiments and offer a commit
 
-The generated viewer is gitignored. The commit offer covers snapshots and experiment edits.
+Git ignores the generated viewer. Offer to commit the snapshots and experiment edits.
 
 ```mermaid
 flowchart TD
@@ -170,7 +170,7 @@ flowchart TD
 
 ## Pseudo-code
 
-Function names describe orchestrator actions. The pseudo-code is illustrative and cannot run.
+The function names describe what the agent running the audit does. This example illustrates the steps and cannot run.
 
 ```python
 # 1 · Request a usage audit.

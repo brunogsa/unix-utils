@@ -20,7 +20,7 @@ Reproduce the bug, gather evidence and trace the data flow backward. Then propos
 
 Debugging starts with a command you can rerun quickly to reproduce the failure.
 
-- [Instruction] **CRITICAL: Before hypothesizing, run a reproduction that can fail. Prefer a regression test failing for the right reason. Otherwise use a fast, deterministic failing command the agent can run.**
+- [Instruction] **CRITICAL: Before considering causes, reproduce the failure. Prefer a regression test that fails for the right reason. Otherwise use a fast command the agent can run that fails consistently.**
   - [Why] A repeatable failure lets you check each hypothesis in seconds against an objective pass or fail result.
 
 - [Example]
@@ -41,17 +41,17 @@ failing test → curl script → CLI + fixture file → headless-browser script
 → git bisect run script → differential run (works at commit A, fails at B - diff them)
 ```
 
-- [Instruction] Simplify the reproduction until removing any remaining part makes the bug disappear.
+- [Instruction] Simplify the steps to reproduce the bug until removing any remaining part makes it disappear.
   - [Why] Fewer variables narrow the search, and the minimal reproduction can become the regression test.
 
 Open [`references/non-deterministic-bugs.md`](references/non-deterministic-bugs.md) when the bug does not reproduce on every run, or before trusting a `git bisect` verdict on a flaky test.
 
 ## Gathering evidence
 
-- [Instruction] When unexpected failures appear after touching shared code or merging, stash *only* the suspect files and rerun: `git stash push -- <file1> <file2>`, rerun, then `git stash pop`.
+- [Instruction] If unexpected failures follow shared code edits or a merge, stash *only* the suspect files with `git stash push -- <file1> <file2>`. Rerun the check, then run `git stash pop`.
   - [Why] Testing the baseline shows which failures predate the change.
 
-Report failures that also occur on the baseline as a Scout. Ship your change separately. Your change causes failures that occur only when it is present.
+If a failure also occurs without your change, report it as a Scout and ship your change separately. Failures seen only with your change are yours to fix.
 
 - [Instruction] When the system spans layers (CI → build → deploy, controller → use case → repo), log what enters and exits each boundary, then run once.
   - [Why] One run can identify the failing layer without a separate test for each layer.
@@ -76,10 +76,10 @@ The secrets reached the workflow but never reached the build script.
 
 ### State and test one hypothesis
 
-- [Instruction] List and rank 3-5 falsifiable hypotheses before testing any of them. Test the most likely first.
+- [Instruction] List 3-5 possible causes you can disprove before testing any of them. Rank them by likelihood. Test the most likely first.
   - [Why] Listing alternatives reduces bias toward the first idea. Ranking prioritizes tests of likely causes.
 
-- [Instruction] **State the hypothesis explicitly before changing the system to test that hypothesis - "I believe X causes the bug because Y; the test for that is Z".**
+- [Instruction] **State your hypothesis before changing the system to test it. Say "I believe X causes the bug because Y. I’ll test it with Z".**
   - [Why] A prediction made before the test helps distinguish a confirmed cause from a lucky change.
 
 - [Instruction] **Make the smallest change that tests only that hypothesis.**
@@ -100,11 +100,11 @@ The secrets reached the workflow but never reached the build script.
 | Phrase | Reality |
 |---|---|
 | "Quick fix for now, investigate later" | The first fix sets the pattern. Do it right the first time. |
-| "Just try X and see if it works" | Guessing without a hypothesis is thrashing. |
-| "It's probably X, let me fix that" | "Probably" before evidence is a red flag. |
+| "Just try X and see if it works" | Without a hypothesis, you can keep guessing without learning what caused the bug. |
+| "It's probably X, let me fix that" | You need evidence before you act on that guess. |
 | "I don't fully understand this but this might work" | Then it might also break things you don't see. |
 | "While I'm here, let me also fix Y" | One variable at a time. Y goes on the task list. |
-| "One more fix attempt" (after 2 failed) | Three failures = wrong hypothesis or wrong architecture. Escalate. |
+| "One more fix attempt" (after 2 failed) | Three failures point to a wrong hypothesis or a flaw in the architecture. Escalate. |
 
 - [Instruction] **CRITICAL: After three failed fixes, stop and escalate. State their shared premise in one sentence. Question the layer boundaries and data model as well as the code.**
   - [Why] Three failures challenge the shared premise, especially if each fix produces a new symptom.

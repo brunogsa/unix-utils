@@ -12,11 +12,11 @@ The [examples](references/more-examples.md) include platform-specific test doubl
 
 See [Skipped and redundant tests](references/skipped-and-redundant-tests.md) when encountering a skipped test or considering deleting or combining tests.
 
-For a coverage-taxonomy request, return the corner-case and failure-mode checklists from `~/unix-utils/configs/agents-cli/scripts/read-coverage-taxonomy.py`. This read-only operation also supplies deterministic callers.
+When asked for the coverage taxonomy, return the checklists of corner cases and failure modes from `~/unix-utils/configs/agents-cli/scripts/read-coverage-taxonomy.py`. Automated checks also use this read-only operation.
 
 ## Test types
 
-- [Instruction] Use a unit test to exercise corner cases in an isolated leaf function such as a parser, normalizer, validator or formatter.
+- [Instruction] Use a unit test to check corner cases in one isolated function with no further dependencies, such as a parser, normalizer, validator or formatter.
   - [Why] Unit tests give fast feedback but cannot verify the whole business workflow.
 
 - [Instruction] Use an integration test to exercise several units together. Mock only external I/O such as databases, HTTP and queues.
@@ -33,7 +33,7 @@ For a coverage-taxonomy request, return the corner-case and failure-mode checkli
 
 ## Choosing the test type
 
-- [Instruction] **CRITICAL: Prefer blackbox tests over whitebox tests. Verify behavior at the caller's boundary.**
+- [Instruction] **CRITICAL: Prefer blackbox tests over whitebox tests. Check what callers can observe when they use the code.**
   - [Why] A whitebox test can break on an internal rename even when behavior at the boundary stays the same.
 
   - [Example] A customer lookup returning 200 without the required name passes a status-only assertion. Checking the response name proves the caller receives what its profile screen needs.
@@ -41,13 +41,13 @@ For a coverage-taxonomy request, return the corner-case and failure-mode checkli
 - [Instruction] **CRITICAL: Mock only at external I/O boundaries (DB, HTTP, queues, file system). Keep everything inside the boundary real.**
   - [Why] Integration tests survive internal refactors and exercise the path the caller takes.
 
-- [Instruction] Prefer fakes and localstack-style emulators over bare mocks where the cost is reasonable.
+- [Instruction] Prefer fakes and emulators like LocalStack over simple mocks when the cost is reasonable.
   - [Why] A fake models the dependency's behavior. A mock can keep replaying an outdated response after the dependency changes.
 
-- [Instruction] Fall back to manual tests only when automation cost is disproportionate (rare UI flows, third-party integrations without sandbox).
+- [Instruction] Use manual tests only when automation would cost too much, as with rare UI flows or third-party integrations without a sandbox.
   - [Why] Without a sandbox, automation costs more than the bug it would catch.
 
-- [Instruction] **Test the functionality each layer owns independently (unit, integration/router, e2e/browser). Never drop coverage in one layer because another tests the same behavior.**
+- [Instruction] **Test each layer independently, from individual units to router integration and end-to-end browser behavior. Never drop coverage in one layer because another tests the same behavior.**
   - [Why] Overlap costs little. Depending on another layer alone can hide regressions when the layers diverge.
 
 ## Coverage & the manual-verification checklist
@@ -55,12 +55,12 @@ For a coverage-taxonomy request, return the corner-case and failure-mode checkli
 - [Instruction] **Before writing tests, ask "if I had to verify this change by hand, what steps would I take?" Automate that list and each manual check you run unless too costly.**
   - [Why] Line coverage misses what a tester would notice, and a manual check verifies only one run.
 
-  - [Example] Bad: 9 CNPJs checked by hand against prod Protheus, nothing kept. Good: the Protheus responses the debug logs recorded, replayed through nock, with LocalStack for the rest.
+  - [Example] Checking 9 CNPJs manually against Protheus in production left no test. A repeatable test replays Protheus responses from debug logs through nock and uses LocalStack for the rest.
 
 - [Instruction] Check corner cases and failure modes against this skill's coverage taxonomy.
   - [Why] Using the same taxonomy for probes, checklists and test design prevents gaps as the lists change.
 
-- [Instruction] **Cover all cases.** List every case the code can take, then test each directly or through parametrization.
+- [Instruction] **Cover all cases.** List every case the code can handle. Test each separately or as an input to a parameterized test.
   - [Why] Cases of the same kind can behave differently. A passing test for one tells you little about the others.
 
 [Example]
@@ -85,10 +85,10 @@ it('should filter by assignee', ...);
 
 - [Instruction] **Exercise the guarded branch.** For precision, rounding, division or deduplication, use realistic fixtures with multiple non-round values. Avoid round numbers and single elements.
   - [Why] A test with one round number may pass without ever running the code that contains the bug.
-  - [Example] Price `1000` split one way never trips a rounding-reconciliation guard; `1058.33` divided across 3 shares of `33.33%` does.
+  - [Example] A price of `1000` in one share never triggers the check for rounding differences. Dividing `1058.33` across 3 shares of `33.33%` does.
 
 - [Instruction] For a guard whose contract is "never allow X", test every failure path, including missing input, parse errors and unmatched cases. Assert that each blocks the action.
-  - [Why] Two guards failed open. An untested error branch can silently allow a forbidden action.
+  - [Why] Two guards allowed forbidden actions on error. Untested error paths can do this silently.
 
   - [Example] A CLI invocation ending with `--output` exercises the missing-value branch. The expected exit status signals refusal to scripts, and stderr identifies `--output` as missing its value.
 
@@ -100,13 +100,13 @@ it('should filter by assignee', ...);
 - [Instruction] Run focused tests locally and rely on PR CI for the full suite when available. Follow project guidance for requested local runs or when CI is unavailable.
   - [Why] Focused tests give fast feedback without the cost of a full local run.
 
-A full suite covers every reachable test tier across the workspace, including unit, integration, contract and end-to-end tests.
+A full suite runs every available kind of test across the workspace, including unit, integration, contract and end-to-end tests.
 
 - [Instruction] Prefer the project's ci/agentic test variant when available.
   - [Why] The ci/agentic variant signals failures with a nonzero exit code, so automation can skip parsing runner output.
 
 - [Instruction] **Hold tests to the limits `metrics-review` measures, reading each from its constant in [`quality_metrics/`](../../scripts/quality_metrics/), and check them once the tests pass.**
-  - [Why] Limits change often, so a copied number goes stale, while coverage and mutant limits catch what green tests miss.
+  - [Why] Copied limits go stale. Coverage and mutation limits can reveal gaps even when all tests pass.
   - [Example] `grep -n '^[A-Z_]*LIMIT' ~/unix-utils/configs/agents-cli/scripts/quality_metrics/*.py` prints each limit beside its module, test-file limits included.
 
 ## Test titles
@@ -121,14 +121,14 @@ A full suite covers every reachable test tier across the workspace, including un
 
 ### Descriptive titles (BDD-like)
 
-- [Instruction] **CRITICAL: Describe observable behavior in domain language a non-engineer (PM, QA, designer) understands. Keep internal field names and implementation tokens out of test titles.**
+- [Instruction] **CRITICAL: Describe what happens in terms a product manager, tester or designer understands. Keep internal field names and other implementation details out of test titles.**
   - [Why] Readers scan titles more often than bodies. Renaming an internal field can invalidate a title while behavior holds.
 
 - [Instruction] State the business rule a test checks in its title, naming the cases it leaves out, never a count or label.
   - [Why] Together, titles document the rules. A group label alone leaves readers guessing which rules apply.
-  - [Example] Bad: `should pick the address of each of the four scenarios`. Good: one test per scenario, each title naming which address wins and when.
+  - [Example] The title `should pick the address of each of the four scenarios` hides the rule. Give each scenario a test whose title says which address wins and when.
 
-**Anti-pattern: generic noun when multiple instances of the same kind exist**
+**A generic name can refer to more than one thing**
 
 - [Instruction] When a system has multiple instances of the same kind, name the specific one in the test title, such as the search field, filter, query parameter or endpoint.
   - [Why] When a page has two searches, a generic title leaves readers guessing which search failed.
@@ -142,7 +142,7 @@ it('should NOT re-fire schoolsAgreements when search changes (cache hit)', ...);
 it('should NOT re-fire schoolsAgreements when externalId search changes (cache hit)', ...);
 ```
 
-**Anti-pattern: internal-state predicate instead of operator-language behavior**
+**A title about internal state can hide what the operator sees**
 
 [Example]
 ```ts
@@ -183,15 +183,15 @@ describe('with FEAT_FLAG_DELIVERY_ADDRESS_ENABLED on', () => {
 });
 ```
 
-- [Instruction] **CRITICAL: Name in a test title only behavior the test's body exercises and asserts.**
+- [Instruction] **CRITICAL: In a test title, name only behavior the test actually exercises and checks.**
 
-  - [Why] Reviewers read the title as the spec, so a title the body doesn't back reports coverage that doesn't exist.
+  - [Why] Reviewers rely on titles to tell them what the tests cover. An inaccurate title hides a gap.
 
-  - [Example] Bad: "should throw MediatorNotFoundError" on a body asserting `execute` resolves and publishes the callback. Good: a title naming that resolve-and-publish outcome.
+  - [Example] A test titled "should throw MediatorNotFoundError" actually checks that `execute` resolves and publishes the callback. Its title should say that both happen.
 
-  - [Example] Bad: "...when only a Rede holds the school CNPJ", while the body stubs the lookup to return nothing. Good: the lookup returns a Rede account and the allowlist rejects it.
+  - [Example] A lookup returning nothing cannot test "...when only a Rede holds the school CNPJ". The lookup should return a Rede account that the allowlist rejects.
 
-  - [Example] Bad: "...returns both rows" on a body whose mock returns one row. Good: the mock returns two rows and the test asserts both.
+  - [Example] A test titled "...returns both rows" needs a mock that returns two rows and assertions for both. A mock returning one row misses the case.
 
 ## Splitting & pruning tests
 
@@ -199,9 +199,9 @@ describe('with FEAT_FLAG_DELIVERY_ADDRESS_ENABLED on', () => {
 
 - [Instruction] Never test the wording of committed Markdown or the `description` and `summary` fields in committed OpenAPI or AsyncAPI specs.
   - [Why] It catches only a wording edit, never behavior, since the reader of that text is a human or an LLM.
-  - [Example] Bad: asserting a `.md`'s heading order or frontmatter values, or `expect(schema.errorCode.description).toContain('NO_AGREEMENT_FOUND')`. Good: asserting the schema's `type`, `required` or `enum`.
+  - [Example] Checking a `.md` file’s heading order or frontmatter values or using `expect(schema.errorCode.description).toContain('NO_AGREEMENT_FOUND')` tests documentation. Checking the schema’s `type`, `required` or `enum` tests the contract.
 
-  - [Example] A committed doc that must hold a shape: Bad: a test reading that one `.md`. Good: a checker over every file of its kind, tested on fixtures.
+  - [Example] Testing the format of one committed `.md` misses other files. A checker can inspect every file of that kind and use fixtures for its own tests.
 
 A test can verify how a checker handles a temporary Markdown fixture created with `mktemp` or `TemporaryDirectory`.
 
@@ -209,10 +209,10 @@ A test can verify how a checker handles a temporary Markdown fixture created wit
 
 - [Instruction] **CRITICAL: Write one test per code path. Combine cases that follow the same path even when their inputs differ.**
   - [Why] Repeated tests of one path add maintenance and run time without increasing coverage.
-  - [Example] If "max 10" is enforced, one test at 11 covers it; tests at 12, 15, 100 are redundant - boundary + 1 is the contract.
+  - [Example] For a maximum of 10, a test at 11 checks the first forbidden value. Tests at 12, 15 and 100 repeat that check.
 
-- [Instruction] When independent event paths converge on one outcome, exercise each path, parametrizing the shared assertion where useful.
-  - [Why] An isolated broken trigger can leave the shared outcome correct for the others.
+- [Instruction] If different events trigger the same outcome through independent paths, test each path. Use a parameterized test for the shared assertion when useful.
+  - [Why] One event can stop triggering the outcome while the others still work.
 
 ### Splitting & grouping by behavior
 
@@ -228,21 +228,21 @@ A test can verify how a checker handles a temporary Markdown fixture created wit
 
   - [Why] Runners join the names into one path, so the repeated name prints twice and buries the case being tested.
 
-  - [Example] Bad: `describe('GetAgreementsUseCase school errors')` nested under `describe('GetAgreementsUseCase')`, printed as "GetAgreementsUseCase GetAgreementsUseCase school errors". Good: `describe('school errors')`.
+  - [Example] Nesting `describe('GetAgreementsUseCase school errors')` under `describe('GetAgreementsUseCase')` prints "GetAgreementsUseCase GetAgreementsUseCase school errors". The shorter `describe('school errors')` avoids the repetition.
 
-  - [Example] Bad: `def test_invoice_parser_rejects_empty` inside `class TestInvoiceParser`. Good: `def test_rejects_empty`.
+  - [Example] The name `def test_invoice_parser_rejects_empty` repeats the name of its enclosing `class TestInvoiceParser`. The shorter `def test_rejects_empty` keeps the case clear.
 
 - [Instruction] If a test file grows too large to scan, split the code it tests. Keep exactly one test file per resulting code file.
 
   - [Why] A large suite can reveal too many behaviors in one source file. Splitting only the tests hides that problem.
 
-  - [Example] Bad: `sync.ts` tested by `sync.happy.test.ts` and `sync.errors.test.ts`. Good: `sync.ts` split into `fetch-page.ts` and `map-order.ts`, each with its own `.test.ts`.
+  - [Example] Testing `sync.ts` in `sync.happy.test.ts` and `sync.errors.test.ts` hides its size. Splitting `sync.ts` into `fetch-page.ts` and `map-order.ts` gives each its own `.test.ts`.
 
 ## Determinism & flakes
 
 - [Instruction] **Have each test set up and tear down its own state. Never share state between tests.**
   - [Why] Shared state makes results depend on run order, so a rerun can hide the failure.
-  - [Example] Clone an input before passing it to a mutating function; otherwise it corrupts the shared fixture the next test inherits.
+  - [Example] Passing a shared fixture to a function that modifies it corrupts the next test’s input. Cloning the fixture first keeps the original intact.
 
 - [Instruction] **Use fixed values for test inputs and assertions.**
   - [Why] A random input can make a failure impossible to reproduce or diagnose.
@@ -258,28 +258,28 @@ A test can verify how a checker handles a temporary Markdown fixture created wit
 - [Instruction] Use realistic names, emails, IDs and dates in mock data. Avoid placeholder fragments.
   - [Why] A placeholder like `name: "x"` can hide bugs in encoding, length or casing.
 
-- [Instruction] When a test file has a factory, use its overrides for every state. Never monkey-patch fixture internals or use object spread to patch a base object in the test.
+- [Instruction] When a test file has a factory, use its overrides for every state. Never change fixture internals directly or use object spread to modify a base object in the test.
   - [Why] Local patches can diverge from the factory and make setup harder to follow.
 
 - [Instruction] **CRITICAL: Use production enums and constants in assertions, mock factories and fixture defaults.**
   - [Why] Hardcoding the literal means an enum rename silently breaks production while the test still passes on the old value.
 
-  - [Example] A mock factory that hardcodes `'PLENO'` while production uses `BrandSlugs.PLENO = 'pleno'` passes against its own mock but never matches production's shape - and TypeScript can't catch it.
+  - [Example] If a mock factory hardcodes `'PLENO'` while production uses `BrandSlugs.PLENO = 'pleno'`, tests can pass with a value production never uses. TypeScript cannot catch the mismatch.
 
 - [Instruction] Never use an `as` cast in a test to inject a value the type or contract forbids. Pass a valid domain value.
   - [Why] A forced cast fabricates an input production can never receive, so the test guards a case that can't happen.
 
-- [Instruction] When a test deliberately exercises an out-of-domain or otherwise-unexpected value, name that intent in its title.
+- [Instruction] When a test deliberately uses a value outside the allowed range or another unexpected value, say so in its title.
   - [Why] Without it a reader takes the odd value for a mistake instead of an intentional case.
 
 - [Instruction] Parametrize inputs only when tests stay readable or writing separate tests becomes impractical. Split them again when their bodies diverge.
   - [Why] Once the bodies differ, shared setup can obscure what each case asserts.
 
-- [Instruction] Extract a same-file test helper or factory once a test file repeats the same arrange block 3+ times.
+- [Instruction] When the same setup appears 3+ times in a test file, move it into a helper or factory in that file.
 
-  - [Why] A repeated arrange block buries what differs per test and multiplies the edits every fixture change costs.
+  - [Why] Repeated setup hides differences between tests and forces you to update every copy when a fixture changes.
 
-  - [Example] Bad: a 13-line order literal pasted into 24 tests. Good: `buildSaeOrder({ externalId, schoolDocNumber })`, each test passing only the fields it varies.
+  - [Example] Pasting a 13-line order into 24 tests hides the fields that vary. With `buildSaeOrder({ externalId, schoolDocNumber })`, each test passes only the fields it changes.
 
 - [Instruction] Move a test helper to a shared module only once a second test file needs it.
 
@@ -287,9 +287,9 @@ A test can verify how a checker handles a temporary Markdown fixture created wit
 
 - [Instruction] Keep each asserted value visible in the test body. Pass it to helpers explicitly instead of relying on a hidden default.
 
-  - [Why] A hidden asserted value forces a jump into the helper, so the test stops documenting it.
+  - [Why] Readers have to open the helper to see where the expected value came from.
 
-  - [Example] Bad: `buildSaeOrder()`, then asserting the CNPJ its default supplies. Good: `buildSaeOrder({ schoolDocNumber: '12345678000195' })` before that assertion.
+  - [Example] Calling `buildSaeOrder()` hides the CNPJ the test checks. Calling `buildSaeOrder({ schoolDocNumber: '12345678000195' })` before the assertion makes that value visible.
 
 The [fake executable guidance](references/more-examples.md#mocking-fixtures--test-data) covers long arguments on macOS.
 
@@ -300,9 +300,9 @@ The [fake executable guidance](references/more-examples.md#mocking-fixtures--tes
 - [Instruction] **CRITICAL: Let the system under test do the work. Define the expected result independently without repeating the production logic.**
   - [Why] A test that repeats a production bug can agree with the wrong result and still pass.
 
-  - [Example] Bad: a test that still passes when every function under test returns nothing - it encodes no expectation.
+  - [Example] A test that passes even when every function under test returns nothing sets no real expectation.
 
-  - [Example] Bad: a regression baseline written as `f(X) === f(X)`, which only proves `f` is deterministic and can never fail. Good: `f(X)` against a value written down by hand.
+  - [Example] The check `f(X) === f(X)` always passes when `f` is deterministic, even with a wrong result. Comparing `f(X)` with a hand-written value can catch the mistake.
 
 [Example]
 ```ts
@@ -326,9 +326,9 @@ expect(myFunc(items)).toEqual(expectedFiltered);
   - [Why] Tests left behind in a move leave the next bug in that area uncaught.
 
 - [Instruction] After resolving a merge conflict, compare each touched suite's test count before and after, treating any drop as a lost test unless one side deleted it on purpose.
-  - [Why] Keeping one side's hunk drops the other side's tests, and a green run cannot show a test that no longer exists.
+  - [Why] Keeping only one side can drop tests. A passing suite cannot reveal a missing test.
 
-- [Instruction] Before refactoring or rewriting untested code, pin its current behavior with tests, then keep them green through the change.
+- [Instruction] Before refactoring or rewriting untested code, write tests for its current behavior. Keep them passing throughout the change.
   - [Why] Tests written before the refactor let you compare behavior before and after the change.
 
   - [Example] For a shell script, `~/unix-utils/configs/agents-cli/scripts/capture-script-behavior.py` records each row's stdout, stderr, exit code and fixture state, then replays it against the rewrite.

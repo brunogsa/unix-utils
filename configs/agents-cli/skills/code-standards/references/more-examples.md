@@ -100,7 +100,10 @@ return (
 
 ## Name by purpose, clearly
 
-- [Example] `resolveSoldSupplementaryChildSkus` - deleted, inlined at its call site; `resolveStandaloneSeries` → `mapGroupSeriesSiglas`; `resolveMarca` → `getSharedMarca`; `resolveSerieRank` → `getSerieSortIndex`, naming the ordinal it returns.
+- [Example] We moved the body of `resolveSoldSupplementaryChildSkus` into its caller and deleted the helper. Other names changed to describe the result.
+  - `resolveStandaloneSeries` became `mapGroupSeriesSiglas`.
+  - `resolveMarca` became `getSharedMarca`.
+  - `resolveSerieRank` became `getSerieSortIndex` to name the position it returns.
 
 - [Example]
 ```javascript
@@ -172,8 +175,8 @@ if (hasNoPriceableItem) { ... }
 
 ## Layering & responsibilities
 
-- [Example] Even within one layer, `collectSuplementarRepeats` mixed collection with translation via `UnpackPicSuplementarKitUseCase.resolve()` and business rules for `isBonificado` and `unitPrice`.
-  - [Example] "Collect" means gather only. Translation and business rules belong in separate named steps.
+- [Example] Within one layer, `collectSuplementarRepeats` gathered data, translated it with `UnpackPicSuplementarKitUseCase.resolve()` and applied business rules for `isBonificado` and `unitPrice`.
+  - [Example] "Collect" means gather only. Give translation and business rules their own named steps.
 
 - [Example]
 ```javascript

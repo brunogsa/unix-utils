@@ -7,25 +7,32 @@ description: "Review changed code for unsafe trust boundaries, missing authoriza
 
 ## 1. Accept or prepare the review inputs
 
-For an assigned review leg, validate the prepared context and verdict path against the [review leg contract](../prepare-review-context/SKILL.md). Report missing or unusable inputs as a failed leg.
+If a coordinator assigned you this review, check the supplied context and verdict path against the [review leg contract](../prepare-review-context/SKILL.md). Report this review as failed if any input is missing or unusable.
 
-For a standalone review, run /prepare-review-context to get the current scope and verdict path. Give the inputs to one fresh reviewer.
+For a standalone review, run /prepare-review-context to get the current scope and verdict path. Give the inputs to one reviewer with a fresh context.
 Run /validate-review-verdict on the returned verdict, then report its path or the failure.
 
 ## 2. Review the evidence
 
-Load /code-standards. Start with the pinned diff and inspect related source only to resolve a finding. Use the supplied evidence for runtime claims.
+Load /code-standards. Start with the diff for the specified revisions. Inspect related code only to resolve a finding.
 
-Trace inputs and identity from changed entry points to sensitive operations.
-Check server-side authorization and resource ownership, especially where an endpoint or service accepts an identifier supplied by another party.
-Check that input handling preserves isolation during queries, template rendering, file operations, outbound requests, and data decoding.
+Use the supplied evidence for claims about what happens when the code runs.
+
+Follow each input and the caller’s identity from the changed entry points to any sensitive operations.
+
+Check that the server verifies permissions and resource ownership, especially where an endpoint or service accepts an identifier supplied by another party.
+
+Check that inputs cannot cross isolation boundaries during queries, template rendering, file operations, outbound requests, or data decoding.
 
 Check where the code can store, log, return, or send credentials, tokens, personal data, and raw inputs.
-Report any change that weakens or suppresses an applicable security control without explanation.
-For each finding, identify the changed path, affected boundary, and observable security consequence. Recommend a defensive correction.
 
-Use static inspection and the supplied proof. Include only the details needed to fix the control.
-Do not generate or run exploit payloads, probe targets, or reproduce an intrusion. Mask sensitive values even in scratch artifacts.
+Report any change that weakens or suppresses an applicable security control without explanation.
+
+For each finding, identify the changed code path and the trust boundary it affects. Explain the observable security risk and recommend a fix.
+
+Review the code by reading it and the supplied proof. Include only the details needed to fix the security control.
+
+Do not generate or run exploit payloads, probe targets, or reproduce an intrusion. Mask sensitive values even in temporary files.
 
 Report sensitive data exposure through logs and errors here. Refer missing diagnostic context to docs-review when there is no sensitive data exposure.
 

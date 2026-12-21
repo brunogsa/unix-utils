@@ -2,7 +2,7 @@
 
 Authoring notes for this experiment report. Read them, then delete this comment block before publishing.
 
-Purpose:
+Purpose
 
 - Answer one question with evidence from an eval, an A/B comparison, a spike or a benchmark.
 
@@ -10,11 +10,11 @@ Purpose:
 
 - Give readers enough detail to rerun the experiment and check the numbers months later.
 
-When not to use it:
+When not to use it
 
 - If you only surveyed sources, use a notes file with a summary and a list of sources.
 
-Best practices:
+Best practices
 
 - Write the question and the decision rule before the first run, and never edit them after seeing results.
 
@@ -30,11 +30,11 @@ Best practices:
 
 - Follow doc-sections-standards for the executive summary, glossary, length and appendix.
 
-Sources:
+Sources
 
 - Hypothesis, results, verdict and next steps follow [Atlassian's experiment template](https://www.atlassian.com/software/confluence/templates/experiment-plan-and-results).
 
-- The decision rule fixed before the run follows [Square](https://developer.squareup.com/blog/why-you-need-an-experimentation-template/): "agree on the launch criteria ahead of time".
+- Set the decision rule before the run, following [Square](https://developer.squareup.com/blog/why-you-need-an-experimentation-template/)'s advice to "agree on the launch criteria ahead of time".
 
 -->
 
@@ -47,25 +47,25 @@ Say what you tested and why it mattered, then give the decision and the numbers 
 
 ## Glossary
 
-TODO: only terms the reader needs to follow Method and Results, sorted alphabetically.
+TODO: List only the terms readers need to understand Method and Results. Sort them alphabetically.
 
 ## Question and decision rule
 
-TODO: the one question this experiment answers, and when it ran.
+TODO: State the one question this experiment answers and when you ran it.
 
-TODO: the hypothesis, as "we expect X because Y".
+TODO: Write the hypothesis as "we expect X because Y".
 
-TODO: the decision rule fixed before the run. State what happens if the result is a win, a loss, or inconclusive.
+TODO: Give the decision rule you set before the run. State what happens if the result is a win, a loss or inconclusive.
 
 ## Method
 
-TODO: what was compared, on which inputs, how many runs, and how results were judged.
+TODO: Describe what you compared, which inputs you used, how many runs you made and how you judged the results.
 
-TODO: what was held fixed, such as the commit, the model or the data.
+TODO: State what you kept the same across runs, such as the commit, the model or the data.
 
 ## Results
 
-TODO: the observed numbers, without interpretation, as a table where possible.
+TODO: Report the numbers you observed without interpreting them. Use a table where possible.
 
 | Measure | Variant A | Variant B | Rule threshold |
 |---|---|---|---|
@@ -73,24 +73,24 @@ TODO: the observed numbers, without interpretation, as a table where possible.
 
 ## Conclusions and decision
 
-TODO: what the results mean, and the decision the rule gives.
+TODO: Explain what the results mean and which decision follows from the rule.
 
-TODO: the cause behind the result, if the data shows one.
+TODO: Explain what caused the result if the data shows a cause.
 
 ## Limitations
 
-TODO: explain how sample size, untested inputs and judge bias limit the conclusions.
+TODO: Explain how the sample size, untested inputs and bias in judging the results limit the conclusions.
 
 ## Next steps
 
-TODO: one item per follow-up, each with its owner, or "none".
+TODO: List each follow-up separately and name its owner, or write "none".
 
 ## Appendix (optional reading)
 
 ### How to rerun
 
-TODO: the exact commands and the commit or data version they need.
+TODO: Give the exact commands and the commit or data version they need.
 
 ### Raw data
 
-TODO: the per-run data the Results summarize, inline here or in a committed file beside this report, such as a `.csv` or a `-data.md`.
+TODO: Include the data for each run summarized in Results. Put it here or in a file committed alongside this report, such as a `.csv` or a `-data.md`.

@@ -8,9 +8,9 @@ Before the first tracker write, check how to format issue bodies, match existing
 
 - For the body, copy the plan entries for the tasks listed in the PR's `**Tasks**:` field. Preserve their structure.
 
-- Never paste in the plan's decision log, dependency graph or appendix. A tracker cannot carry them and the plan keeps them.
+- Never paste in the plan's decision log, dependency graph or appendix. Keep them in the plan because the tracker cannot represent them.
 
-- Never substitute a body Acme's skills would suggest.
+- Never replace the body with one suggested by Acme's skills.
 
 - For a `[Clarify]` issue, use the task's body entry and the heading text after `### N. ` as its title. Keep the `[Clarify]` tag.
 
@@ -26,9 +26,9 @@ Before creating an issue, check each PR in this order.
 
 - **The search finds none.** Create the issue.
 
-- **The search finds several.** Ask the user which one is this PR's, listing each with its status.
+- **The search finds several.** List each issue with its status and ask the user which one belongs to this PR.
 
-- **Several matches under `--auto`.** Write nothing to that PR and report the candidates, since a wrong pick overwrites another issue.
+- **Several matches under `--auto`.** Report the candidates and write nothing for that PR. Choosing the wrong match would overwrite another issue.
 
 A clarify issue matches in the same order, using the task's own `**Issue**:` field first, then a title search.
 
@@ -36,7 +36,7 @@ A tracker title can change. The URL in the plan still identifies the issue.
 
 ## Matched issue status
 
-Read the matched issue's status before touching it.
+Check the matched issue's status before making any changes.
 
 - **Backlog, Todo, or another status before work starts.** Update it from the plan, or skip it when the plan's content already matches.
 
@@ -46,4 +46,4 @@ Read the matched issue's status before touching it.
 
 Updating an issue from the plan can erase work that someone added in the tracker.
 
-An unknown status counts as in flight. Hand it back.
+If you do not recognize the status, treat the issue as work in progress. Give the user its URL and status and leave it unchanged.

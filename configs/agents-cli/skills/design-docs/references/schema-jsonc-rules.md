@@ -7,7 +7,7 @@ Include optional fields, show nested objects in full and explain exceptions inli
 
 Limit each line to 80 characters. Keep short annotations inline.
 
-- The comment formatter reads `.jsonc` files and applies the 64-character source-comment cap. Schemas rendered in Markdown follow the 80-character guidance.
+- The comment formatter limits source comments in `.jsonc` files to 64 characters. For schemas in Markdown, use the 80-character limit.
 
 - If the annotation would take the line past 80 characters, wrap it above the field. Put a blank line before the comment so readers can see which field it describes.
 
@@ -16,10 +16,10 @@ Limit each line to 80 characters. Keep short annotations inline.
 
 - List every enum value inline. For an enum with about 60 values, state its size and give the rule instead.
 
-- For a long value, such as two origin paths in one de/para value, keep the leaf field and move the container path into the comment. Never truncate the value.
+- For a long value, such as two source paths in one de/para mapping, keep the final field name and move its parent path into the comment. Never truncate the value.
 
-- When an enum has several long or multi-word values, list one value per line (`// enum:` header, then `//   - value` per line).
-  - This avoids wrapping inline `enum [a, b, c]` mid-value across lines.
+- When an enum has several long or multi-word values, start with `// enum:` and list one `//   - value` per line.
+  - This keeps a line break in `enum [a, b, c]` from splitting a value.
 
 - Never wrap a lone trailing word onto a new line.
   - Fit the clause on one line or split it where the idea changes, such as at a semicolon between clauses. Each line should make sense on its own.

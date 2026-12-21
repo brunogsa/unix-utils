@@ -4,7 +4,7 @@ Read this file once while filling in `assets/spec-template.md`. Keep guidance fr
 
 For Testable Acceptance Criteria, also read `references/spec-acceptance-criteria.md`. The separate file keeps both references within their word budgets.
 
-Keep section limits in the template at the sections they govern so the source of each limit stays alongside its content.
+Keep each section's limits in that section of the template so writers see them where they apply.
 
 ## Body/appendix contract
 
@@ -14,7 +14,7 @@ Put each `<details>` block inside its Appendix section, below the `## ` heading.
 
 ## Size guideline
 
-For the human body (everything above `# Appendix`), use [design-docs](../../design-docs/SKILL.md) as a soft guideline.
+For everything above `# Appendix`, use [design-docs](../../design-docs/SKILL.md) as a flexible size guide.
 
 Do not repeat details in the Appendix. For example, record each rejected alternative only in the Functional Decisions log.
 
@@ -22,7 +22,7 @@ Load `proof-standards` when writing the spec's verification or proof answer, and
 
 Limit each AC's Given/When/Then body to 128 words, roughly the 70th percentile in existing specs.
 
-A file-wide cap can exclude large features while missing a long AC in a short spec. A per-AC limit works at either size.
+A limit on the whole file can rule out large features and still miss a long criterion in a short spec. A limit per criterion works for both.
 
 If a section exceeds its cap, rank the items by usefulness to the reader and keep the most useful ones regardless of writing order.
 
@@ -31,7 +31,7 @@ If a section exceeds its cap, rank the items by usefulness to the reader and kee
 Follow the template order. Start with the Executive Summary, Glossary, Background and Goals. Continue with the Context Diagram, User Stories and requirements. Finish with Testable Acceptance Criteria.
 Apply the explanatory section limits in `doc-sections-standards` throughout.
 
-- Keep every paragraph to 5 lines or fewer. Write a list of three or more items as bullets, and same-shape items as a table.
+- Keep every paragraph to 5 lines or fewer. Use bullets for lists of three or more items and tables for items that share the same fields.
 
 Readers who stop early get the overview. Those who continue have the context they need to understand the details.
 
@@ -46,7 +46,7 @@ Describe the outcomes we want to achieve. Leave out implementation details.
 ## Glossary
 
 - Place the Glossary immediately after the Executive Summary. Follow [doc-sections-standards](../../doc-sections-standards/SKILL.md) to simplify terms first, select up to eight essential terms and link to an optional Extended Glossary in the Appendix.
-  - Why: a reader unfamiliar with the project needs the terms to understand diagrams and acceptance criteria.
+  - Readers new to the project need these terms to understand the diagrams and acceptance criteria.
 
 ## User Stories
 
@@ -60,10 +60,11 @@ Consider performance, security and module reuse. Include only the requirements t
 
 Keep every heading. When a section does not apply, write `N/A - <reason>` in its body.
 
-- Context Diagram: for a trivial or no-flow change (one-line config, copy tweak).
-- User Stories: when no distinct user role applies, bare `N/A` with no reason clause needed.
+- For the Context Diagram, use this exception for a trivial change or one with no flow to show, such as a one-line configuration edit or a wording change.
 
-Follow `mermaid-diagrams` and lead with a C4L1 context diagram from the perspective of the users in the User Stories and Acceptance Criteria.
+- For User Stories, write just `N/A` when no distinct user role applies. No reason is needed.
+
+Follow `mermaid-diagrams`. Start with a C4 level 1 (C4L1) context diagram from the perspective of the users in the User Stories and Acceptance Criteria.
 Add sequence diagrams when a flow needs them. Use compact, visible legends for custom markers.
 
 Show both current behavior and the intended user-visible change when both matter. Use separate diagrams if combining them obscures the difference.
@@ -73,9 +74,12 @@ A validated diagram helps reviewers see the system boundary. Reserve prose for w
 
 Keep the log in chronological order in the Appendix. You may edit entries during refinement.
 
-Once the user approves the plan and signals execution start, insert the template's divider and freeze everything above it.
-Append revisions below the divider as new entries with `**Supersedes:**` references.
+Once the user approves the plan and says to start work, insert the template's divider. Never edit anything above it.
+
+Add revisions below the divider as new entries with `**Supersedes:**` references.
 
 Give each decision its own collapsed `<details>` block with a one-line summary of the choice.
 
-`__Chose__`: approach. `__because__`: reason. `__Discarded__`: alternative plus why it lost. `__Supersedes__`: first ~60 chars of prior entry replaced.
+Use `__Chose__` for the approach and `__because__` for the reason. Under `__Discarded__`, name the alternative and explain why you rejected it.
+
+Under `__Supersedes__`, quote the first ~60 characters of the entry you replaced.

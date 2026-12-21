@@ -9,19 +9,19 @@ Build a Word document with embedded images, then verify the converted Google Doc
 
 ## Glossary
 
-- **DOCX** is the Word document the build produces and Google Drive converts to a native Doc.
+- **DOCX** is the Word file the script creates. Google Drive converts it into a native Google Doc.
 
-- **Drive token error** means the credentials for a Google Drive operation are missing, expired, or insufficient.
+- A **Drive token error** means the script lacks credentials, they have expired or they do not grant the access this operation needs.
 
 - **`--enable-gdrive-access`** requests Drive authorization. The user grants it when a token error blocks a Drive operation.
 
 - **In place, new Doc, and manual import** are the delivery choices. In-place upload replaces the contents and keeps the URL and history.
 
-- **Mermaid CLI, Pandoc, and Google Cloud CLI** render diagrams, build the Word document, and authorize Drive writes, respectively.
+- **Mermaid CLI** renders diagrams. **Pandoc** builds the Word document. **Google Cloud CLI** authorizes the script to write to Drive.
 
-- **PNG** means Portable Network Graphics. The build renders Mermaid diagrams to PNG for embedding.
+- **PNG** means Portable Network Graphics. The script converts each Mermaid diagram to a PNG image and embeds it in the document.
 
-- **`--reference-doc` and `--lua-filter`** replace bundled style assets. The defaults format tables as bullets and add spacing after lists.
+- **`--reference-doc` and `--lua-filter`** replace the default formatting files. The defaults convert tables to bullets and add space after lists.
 
 - **Scratch Doc** is a temporary Google Doc used to test whether the Word file converts correctly before replacing content.
 
@@ -57,7 +57,7 @@ flowchart TD
 
 ## Pseudo-code
 
-Function names represent orchestrator actions. Numbered comments match nodes in the flowchart.
+The function names describe what the publishing agent does. Numbered comments match nodes in the flowchart.
 
 ~~~python
 def publish(markdown):                                           # 1 ·

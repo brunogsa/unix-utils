@@ -23,9 +23,9 @@ The PR author chooses the proof. State the gap and let the user decide whether t
 - Cite the [proof-standards](../../proof-standards/SKILL.md) scale for each score. Omit the Planned Evidence Score line when no plan is available.
 
 - Copy the actual score and its evidence from proof-review. Use `unassessed` when proof-review cannot establish it.
-  - Use the Important `NOT PROVEN` heading for items below the required score or with an unassessed actual score, regardless of whether the author chooses to add proof.
+  - Use the Important `NOT PROVEN` heading when the actual score falls below the requirement or remains unassessed. This applies even if the author decides against adding proof.
 
   - Use `### N. 🟡 [Recommended] Proof below plan - <TAC title>` when the actual score meets the requirement but falls short of the plan.
-    - Keep agreed `PENDING AFTER DEPLOY` items distinct with their owner and timing.
+    - List agreed `PENDING AFTER DEPLOY` items separately. Name who will check each one and when.
 
 - Never phrase the finding as a demand. Keep both options open until the user decides whether accepting a lower score is worth the trade-off.

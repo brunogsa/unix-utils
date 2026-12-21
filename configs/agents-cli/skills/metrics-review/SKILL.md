@@ -5,7 +5,9 @@ description: "Review a branch's code metrics, static performance and change coup
 
 # Metrics Review
 
-Measure the branch against its base, inspect changed paths for performance regressions, and report historical change coupling. The skill writes reports only. Selected fixes go through [address-verdicts](../address-verdicts/SKILL.md).
+Measure the branch against its base, inspect changed paths for performance regressions, and report which files have often changed together in the past.
+
+The skill writes reports only. Selected fixes go through [address-verdicts](../address-verdicts/SKILL.md).
 
 ## Usage
 
@@ -13,23 +15,25 @@ Measure the branch against its base, inspect changed paths for performance regre
 
 For standalone review, create a scratch directory. If the user omitted the base, resolve it with `resolve-base-ref.py`. Report any detection failure with stderr.
 
-Outside Git, measure session-edited files and mark Git-only checks unavailable.
+Outside Git, measure the files edited during this session and mark Git-only checks unavailable.
 
-A caller supplies the absolute run directory, repository, base, reviewed SHA, prepared diff and execution policy. Use the supplied snapshot. Standalone full measurement uses the session ID for its tool map.
+A caller supplies the absolute run directory, repository, base, reviewed SHA, prepared diff and execution policy. Use that snapshot.
+
+For a standalone full measurement, use the session ID to identify the list of available tools.
 
 ## Prepare a full PR file count
 
-Use the pinned merge base and reviewed SHA. For a standalone review, resolve the merge base of the chosen base ref and pinned head with `git merge-base`.
+Use the supplied merge base and reviewed SHA. For a standalone review, run `git merge-base` on the chosen base ref and the exact head commit under review.
 
 Count the complete committed diff even on re-review or when source metrics are unavailable.
 
-Git counts a detected rename as one file. Include all changed files, even tests, fixtures, docs, and wiring.
+Git counts a detected rename as one file. Include all changed files, including tests, fixtures, documentation, and code that connects components.
 
 ```sh
 LC_ALL=C git diff --find-renames --shortstat <merge-base> <reviewed-sha> --
 ```
 
-Return the changed-file total and pinned range. Empty output on success means zero. This operation writes no files.
+Return the number of changed files and the exact commit range. Empty output on success means zero. This operation writes no files.
 
 If the command fails or there is no Git range, report why the count is unavailable.
 
@@ -42,41 +46,45 @@ If the command fails or there is no Git range, report why the count is unavailab
 
 Limit findings to the PR's changed files and lines. Apply whole-file metrics only to changed files.
 
-- Before opening any PR, split a forced refactor above 2 files or 64 lines into branch `<pr>a` for the refactor followed by `<pr>b`.
+- If a required refactor exceeds 2 files or 64 lines, split the work before opening any PR. Put the refactor on branch `<pr>a` and the following changes on `<pr>b`.
   - [Example] `implement`'s forced-refactor-split reference holds the rule.
-  - [Why] Refactors land before behavior changes so each diff reviews one kind of change, and no open PR has to be closed.
+  - [Why] Reviewers see one kind of change at a time, and nobody has to close an open PR to split it.
 
 ## 1. Prepare inputs in the coordinator
 
-Collect the full PR file count before measuring source. Above the 32-file soft limit, supply the full pinned patch for size judgment. Reuse it if prepared.
+Collect the full PR file count before measuring source. If the PR exceeds the 32-file guideline, give the reviewer the complete patch for that range. Reuse it if already prepared.
 
-On re-review retain the incremental patch as the scope for inline findings.
+On a repeat review, limit inline findings to the patch showing changes since the last review.
 
-Call [measure-code-changes](../measure-code-changes/SKILL.md) with the pinned range, execution policy, any gate-issued decision and ranking, and any prior report or coverage receipts. Local quality gates and PRs use source-only measurement. Return measurements, command failures and coupling to the judge.
+Call [measure-code-changes](../measure-code-changes/SKILL.md) with the exact commit range, execution policy, any decision and ranking from the gate, and any prior report or coverage receipts.
+
+Local quality gates and PRs use source-only measurement. Give the reviewer the measurements, command failures, and change coupling results.
 
 ## 2. Judge the prepared inputs
 
 For a standalone run, dispatch a fresh `reviewer`. Quality-gate dispatches this role alongside its other reviewers.
 
-Give the worker [the metrics lens](references/metrics-lens.md), the prepared report or availability reason, the diff, the PR file-count inputs, and the coupling result. The worker repeats no measurement, tool inspection, or history scan.
+Give the worker [the metrics lens](references/metrics-lens.md), the prepared report or reason it is unavailable, the diff, the inputs for counting PR files, and the coupling result.
+
+The worker must never repeat measurements, inspect tools again, or rescan history.
 
 ## 3. Verify and return
 
-Check that the verdict and judge files exist and are usable. Where measurements ran, main runs `check-metrics-judge-coverage.py` against the numeric report and judge file.
+Check that the verdict and judge files exist and are usable. If measurements ran, the main session runs `check-metrics-judge-coverage.py` against the numeric report and judge file.
 
 If the judge output is unusable, retry the judgment once with the same inputs. Report a second failure as `metrics: FAIL - leg failed (<reason>)`.
 
-Exit 2 for invalid gate input fails the gate before ordinary measurement failure handling. Other exit 2 outcomes fail the measurement. Preserve static and coupling results.
+If the command exits with 2 because the gate input is invalid, fail the gate immediately. Any other exit 2 fails the measurement. Preserve static and coupling results.
 
-For PR mode require the report to record every unavailable measurement. Merge other legs with k = 0 when this leg fails.
+In PR mode, require the report to list every unavailable measurement. If the metrics review fails, merge the other reviews with k = 0.
 
 Report the verdict paths, findings by severity, tooling and setup outcomes, measurement availability, full PR file count or its unavailability reason, and coupling status.
 
-Keep advisory coupling signals out of the apply list.
+Treat change coupling as advice. Never include it in the list of fixes to apply.
 
-Raw metric records stay as unnumbered evidence. Only judged findings enter the apply list. Number tooling problems first and metrics findings after them.
+Keep raw measurements as unnumbered evidence. Only add findings the reviewer confirmed to the list of fixes. Number tooling problems first and metrics findings after them.
 
-A quality-gate leg returns its files to the caller.
+When quality-gate requests this review, return the files to the caller.
 
 ## Flowchart (human-facing)
 

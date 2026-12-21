@@ -11,7 +11,7 @@ Check whether the tests named by a spec-driven development plan exist. The [owni
 
 - **`--base-ref`** selects the Git comparison point for detecting added tests.
 
-- **Prepared review** supplies the reviewed commit, selected plan and task IDs, verdict path, and branch's unplanned-test result.
+- For a **prepared review**, the coordinator supplies the commit, selected plan and task IDs, verdict path, and result of checking the branch for unplanned tests.
 
 - **Task IDs** limit the planned-test check to selected tasks. The unplanned-test check uses titles from the whole plan.
 
@@ -119,7 +119,7 @@ flowchart TD
 
 ## Pseudo-code
 
-Function names represent orchestrator actions. Numbered comments refer to diagram nodes.
+Function names describe what the coordinator does. Numbered comments refer to diagram nodes.
 
 ```python
 def sdd_test_review(args, caller):  # 1 ·

@@ -9,7 +9,7 @@ The [skill instructions](../SKILL.md) define the workflow. Numbered pseudo-code 
 
 ## Glossary
 
-- **Prepared context** is the pinned diff and shared evidence supplied by the coordinator.
+- **Prepared context** is the diff for the specified revisions and shared evidence supplied by the coordinator.
 
 - **Sensitive data** includes secrets, credentials, and personal data that require access controls.
 
@@ -54,7 +54,7 @@ flowchart TD
 
 ## Pseudo-code
 
-The function names describe what the orchestrator does. The pseudo-code does not run.
+The function names describe what the coordinator does. The pseudo-code does not run.
 
 ```python
 def review(request):  # 1 · Request a review.

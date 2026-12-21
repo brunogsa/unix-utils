@@ -9,7 +9,7 @@ For `example <section>`, return the requested section from the [finished plan ex
 
 Use existing context to produce `plan_<slug>.md`, review it, and offer `plan-to-issue-tracker`.
 
-Limit the context interview to open questions in the written plan. Never interview the user to gather new context.
+During the context interview, ask only about questions left open in the written plan. Never interview the user to gather new context.
 
 Write no findings of your own and append nothing to briefs or `notes.md`. Each skill must record its own findings.
 
@@ -39,13 +39,13 @@ Include each of the following files if it exists.
 
 **The spec is optional.** Produce a plan even if `spec_<slug>.md` is missing.
 
-If the conversation compacts between `brainstorm-how` and `to-plan`, the scratchpad notes and briefs preserve the context.
+If the conversation is summarized between `brainstorm-how` and `to-plan`, the scratchpad notes and briefs preserve the details.
 
 **Never invent a section the sources cannot support.** Describe the gap under `## Open Questions` so the user can resolve it during the interview before review.
 
 ### 2. Settle the three rigor toggles
 
-Use the choices from this invocation or its follow-up. Before dispatch, ask once about any unresolved toggles. Give the recommended answers first.
+Use any review settings the user chose in this request or its follow-up. Before starting the writer, ask once about any remaining choices. Give the recommended answers first.
 
 - **"Every line traces to an AC?"** sets `traces_to_ac`.
 - **"Right-sized plan?"** sets `right_sized`.
@@ -55,23 +55,25 @@ Save the answers in `<scratchpad>/sdd_<session_id>.json` as booleans under those
 
 Never write the answers into the plan or any committed file.
 
-If `qualitative_pass` is false, skip only the qualitative checklist. Always run the fail-closed judged checks.
+If `qualitative_pass` is false, skip only the qualitative checklist. Always run the mandatory reviewer checks. Withhold approval unless they pass.
 
-These toggles control document review. Set them here so the interview skills can run independently of the review mode.
+Choose the document review settings here so the interview skills can run independently of the review mode.
 
 ### 3. Settle the agreed proof list
 
 Use `proof-standards` to select the proof rows to cite.
 
-Build the proof list from the Proofs tree of each UTAC and each DTAC.
+Build the proof list from the Proofs section of each user criterion (UTAC) and delivery criterion (DTAC).
 
-Reuse the final-user verification, proofs and production check decision from the spec's Proofs trees and `Prod check after deploy` line or from `<scratchpad>/brainstorm-how-brief.md`.
+Reuse how the end user will verify success, the agreed proofs and the decision about checking production.
+
+Look in the spec's Proofs sections and `Prod check after deploy` line or in `<scratchpad>/brainstorm-how-brief.md`.
 
 Ask once, only for details missing from both sources.
 
 If neither source lists proofs, propose them and ask the user to confirm them in one ask-me call. Give the recommended answer first.
 
-Include final-user verification and `Prod check after deploy: yes|no` only for choices still missing.
+Ask how the end user will verify success and about `Prod check after deploy: yes|no` only when those answers are missing.
 
 Pass the confirmed result to `plan-writer` in step 4. Use [testable-acceptance-criteria](../testable-acceptance-criteria/SKILL.md) to place each agreed proof under its criterion.
 
@@ -88,7 +90,7 @@ If a spec exists, ask how to verify each Testable Acceptance Criterion. Each `##
 
 - Always offer `not verified` and ask for the reason if the user selects it.
 
-- Let the user choose which proofs to collect. Pass each answer to `plan-writer` as a leaf in the Proofs tree, including the reason for each `not verified` choice.
+- Let the user choose which proofs to collect. Send each answer to `plan-writer` as a separate item under Proofs, including the reason for each `not verified` choice.
   - Record only planned and required scores in the plan.
 
 The user decides whether each proof is worth its cost. Asking per TAC shows which criteria would ship with proof below the Required Score.
@@ -97,7 +99,7 @@ Reusing recorded answers saves the user from repeating decisions.
 
 ### 4. Dispatch `plan-writer`
 
-Derive a short kebab-case `<slug>` from the spec without asking the user. If there is no spec, use the original request in the briefs or session context.
+Choose a short `<slug>` from the spec without asking the user. Use lowercase words joined by hyphens. Without a spec, use the original request in the briefs or session context.
 
 `plan-writer` loads `task-breakdown` as [plan-standards](../plan-standards/SKILL.md) requires. Do not load it in this session.
 
@@ -106,9 +108,9 @@ Dispatch `agent(subAgent=plan-writer, title=Write the plan)` in the background a
 - Absolute paths to `notes.md` and each existing brief. The subagent has its own scratchpad directory.
 - The slug.
 - The spec's path, when one exists.
-- Instructions to wrap each machine-facing section body in a `<details>` block collapsed by default. Leave its `##` heading outside the block.
+- Instructions to wrap the body of each section for scripts or agents in a `<details>` block collapsed by default. Leave its `##` heading outside the block.
 
-Machine-facing sections include the combined `## Files to Create or Modify` list and any other section intended for scripts or the executing agent.
+This includes the combined `## Files to Create or Modify` list and any other section intended for scripts or the agent doing the work.
 
 With headings outside the blocks, scripts can search for `## ` and readers can find every section in the outline.
 
@@ -124,7 +126,7 @@ Check the plan against the template. Happy Path, Failure Scenarios and Corner Ca
 
 Challenge any unjustified `None` and any listed failure or edge case without coverage.
 
-Check that every machine-facing section body sits inside a collapsed `<details>` block with its `##` heading outside it. Have `plan-editor` fix each omission.
+Check that each section for scripts or agents has its body inside a collapsed `<details>` block and its `##` heading outside. Have `plan-editor` fix each omission.
 
 ### 4. Interview the user on every open question
 
@@ -146,9 +148,9 @@ Use the self-review operation of [check-spec-and-plan](../check-spec-and-plan/SK
 
 Before the first gate run, copy the plan to the session scratchpad. The copy is the only baseline because `git diff` omits the untracked plan.
 
-Run the deterministic gates with `/check-spec-and-plan validate <plan> [<spec>]`. Pass the spec path when one exists.
+Run the automated checks with `/check-spec-and-plan validate <plan> [<spec>]`. Pass the spec path when one exists.
 
-Run them before the step-4 interview and include all failures in the interview's `plan-editor` call. Rerun the same gates after every `plan-editor` call in this step.
+Run them before the step-4 interview and include all failures in the interview's `plan-editor` call. Repeat the same checks after every `plan-editor` call in this step.
 
 Dispatch `plan-editor` once per round with every accepted finding and every current gate failure.
 
@@ -158,11 +160,11 @@ Treat exit 1 as a finding to fix. For exit 2 or `FAIL exit=2`, inspect the diagn
 
 Send plan defects such as unclosed fences or missing required sections to `plan-editor` and rerun the gates.
 
-Report the gate as unavailable for invocation, template or dependency errors. Neither outcome passes the gate.
+If the command, template or a dependency prevents the check from running, report it as unavailable. Neither a plan defect nor an unavailable check counts as a pass.
 
 Then dispatch `agent(subAgent=plan-reviewer, effort=high, title=Fresh-eyes review of plan)` in the background. Supply only the plan path and the spec path if one exists.
 
-Read `qualitative_pass` from `<scratchpad>/sdd_<session_id>.json`. The reviewer runs the qualitative checklist only when it is true. The fail-closed judged checks always run.
+Read `qualitative_pass` from `<scratchpad>/sdd_<session_id>.json`. The reviewer runs the qualitative checklist only when it is true. Always run the mandatory reviewer checks and withhold approval unless they pass.
 
 Decide each finding yourself and dispatch `plan-editor` once with every finding you accept and all current gate failures.
 
@@ -182,7 +184,7 @@ Report every finding from both reviews in one block. Say which you applied or sk
 
 List the checks each toggle disabled. Tell the user that no reviewer read the final batch of edits.
 
-Run the full review once per plan. Run the post-apply review once on the editor's diff only. After applying its findings, run only the gates.
+Review the full plan once. Then review only the editor's changes, once. After applying the findings from that review, run only the automated checks.
 
 This session knows the context and may fill gaps in the plan from memory. A fresh reviewer can spot those gaps.
 

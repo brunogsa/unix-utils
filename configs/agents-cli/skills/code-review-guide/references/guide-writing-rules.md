@@ -1,14 +1,14 @@
 # Guide-writing rules
 
-Writer instructions supplement the template and example.
+Follow these rules alongside the template and example.
 
 ## Inputs and output
 
-- Start with `../assets/guide-template.md` for the output order.
+- Follow the order in `../assets/guide-template.md`.
 
 - Read `example-guide.md` for tone and density, skipping its frontmatter.
 
-- Read only head code (`git -C <clone> show <sha>:<path>`) and `<work_dir>/diff.patch`. Never read the working tree.
+- Read only code at the head commit (`git -C <clone> show <sha>:<path>`) and `<work_dir>/diff.patch`. Never read the working tree.
   - Use the prompt's values and scratch directory.
 
 - Use supplied stack context, goal sources and metrics. Never fetch tickets, PRs or metrics yourself.
@@ -17,9 +17,9 @@ Writer instructions supplement the template and example.
 
 ## Filling the template
 
-- Fill every `{UPPER_SNAKE}` placeholder except `{EST1}` and `{EST2}`, inside mermaid fences too.
+- Fill every `{UPPER_SNAKE}` placeholder except `{EST1}` and `{EST2}`, including those in Mermaid diagrams.
 
-- Delete every template HTML comment, the legend included.
+- Delete all template HTML comments, including the legend.
 
 - If a condition fails, omit the block, heading and blank line. Never write "não se aplica".
 
@@ -29,20 +29,20 @@ Writer instructions supplement the template and example.
 
 - Link each factual claim to the code proving it. Drop claims you cannot link.
 
-- Pin every code link to the head commit's 7-character SHA: `blob/<short_sha>/<path>#L<n>`, never a 40-character SHA or branch.
+- Use the head commit's 7-character SHA in every code link (`blob/<short_sha>/<path>#L<n>`). Never use a 40-character SHA or branch.
 
-- Never use `](#...)` links. Repeated headings send anchors to the oldest comment. Refer back in plain text.
+- Never use `](#...)` links. With repeated headings, they point to the oldest comment. Refer back in plain text.
 
 - Label every code link `{file}:{line}` as the template does, even where the example shortens it to `:95`.
 
-- Use [Glossaries](../../doc-sections-standards/SKILL.md). Italicize terms in non-glossary prose; keep code spans, test titles and Mermaid labels verbatim.
+- Use [Glossaries](../../doc-sections-standards/SKILL.md). Italicize terms in prose outside the glossary. Keep code spans, test titles and Mermaid labels verbatim.
 
-- Label a line-range link `file:10-20`, pinned with `#L10-L20`.
+- Label a line range `file:10-20` and link to `#L10-L20`.
 
 ## Camada 1
 
 - **Objetivo de negócio.** Describe the business outcome for users or operations in one sentence without implementation details.
-  - Link the first applicable supplied source in order of ticket, project, PR body, PR title.
+  - Check the supplied ticket, project, PR body and PR title in order. Link the first applicable source.
 
   - Never infer the goal from code. Use the "incerto" line if a source only suggests the goal.
 
@@ -51,38 +51,38 @@ Writer instructions supplement the template and example.
 
 - **Entregável.** Describe what the code does in one sentence.
 
-- **Risco de mudança.** Baixo, Médio or Alto, with up to 4 evidence bullets in template order.
-  - Grep real callers at the head commit; "Nenhum chamador" needs a link too.
+- **Risco de mudança.** Choose Baixo, Médio or Alto. Give up to 4 evidence bullets in template order.
+  - Use grep to find callers at the head commit. Even "Nenhum chamador" needs a link.
 
 - **O que muda.** Count files, lines added and removed, and tests.
-  - Entrada / Saída: every HTTP call, database, queue, topic and cache touched, or "nenhum".
+  - Under Entrada / Saída, list every HTTP call, database, queue, topic and cache touched, or write "nenhum".
 
-- **Entrypoints.** Name the real entry points: controller route, consumer, cron, CLI.
+- **Entrypoints.** Name every actual entry point, such as a controller route, consumer, cron job or CLI.
   - If the PR adds none, say so and name the class and methods to start from.
 
-- **Leitura recomendada.** Tests first, then code, as the [pr-proof-section](../../pr-proof-section/SKILL.md) read list orders and caps them.
-  - Why: the author reviews tests first, then scans code against them.
+- **Leitura recomendada.** List tests before code, following [pr-proof-section](../../pr-proof-section/SKILL.md) for order and limits.
+  - The author reviews tests first, then checks code against them.
 
 ## Camada 2: tests
 
 - List each test once, in its first flow. Refer back when later flows reuse that code.
 
-- Sort each test into one category:
-  - ✅ Happy: the main path succeeds.
+- Assign each test to one category.
+  - ✅ Happy covers the main success path.
 
-  - 🔶 Corner: an edge input succeeds or is handled without error.
+  - 🔶 Corner covers edge cases that succeed or are handled without error.
 
-  - ❌ Failure: the code rejects, throws or returns an error.
+  - ❌ Failure covers rejections, exceptions and returned errors.
 
-  - 📝 Logs: the test asserts a log line.
+  - 📝 Logs requires an assertion about a log line.
 
-- A back-reference to two earlier flows names both, `Fluxo 1 e Fluxo 3`, each with its `path ·` when paths differ.
+- Name both earlier flows when citing two, as in `Fluxo 1 e Fluxo 3`. Include each `path ·` if paths differ.
 
-- Count every `it.each` case in the category and flow counts.
+- Count every `it.each` case in both the category and flow totals.
 
-- Open each category with at most 4 PT-BR key points on what its tests jointly prove, not titles.
+- Open each category with up to 4 PT-BR points summarizing what its tests prove together. Put titles afterward.
 
-- Copy test titles verbatim from the head-commit spec, in backticks, as plain bullets, never links; fill an `it.each` title's parameters.
+- Copy test titles verbatim from the spec at head. Use backticks and plain bullets, never links. Fill in `it.each` parameters.
 
 - Show at most 3 titles per `it.each`, covering the most distinct parameter values, then the "e mais N" line.
   - Write "caso" when N is 1, else "casos".
@@ -94,12 +94,12 @@ Writer instructions supplement the template and example.
 
 - Map tests only when their bodies exercise the criterion's input and assert its outcome. Titles alone prove neither.
 
-- List every criterion with no mapped test under **UNCOVERED**, above every covered one.
-  - Why: criteria coverage is the reviewer's hardest question, so a gap must come first.
+- List all criteria without a matching test under **UNCOVERED**, before covered criteria.
+  - Gaps come first because coverage is hardest for reviewers to judge.
 
 - Write each test's "what it asserts" line from its assertions, never its title.
 
-- Back each of the three judgments with a confirming `file:line`: the title line for both title judgments, the assertion line for the body one.
+- Cite `file:line` for all three judgments. Cite the title line for both title judgments and the assertion line for the test body.
 
 ## Camada 2: diagrams
 
@@ -107,15 +107,15 @@ Writer instructions supplement the template and example.
 
 - Write a code node label as `function<br/>(params) → ReturnType<br/><br/>what it does, in PT-BR`.
 
-- Label a multi-function node with the group's name, then a `function(params) → ReturnType` line each.
+- For multiple functions, give the group name followed by one `function(params) → ReturnType` line per function.
 
-- Escape generics as `#lt;` and `#gt;`; raw angle brackets break the label.
+- Escape generics with `#lt;` and `#gt;` because raw angle brackets break labels.
 
-- Number solid edges in reading order (`"1. ..."`), lettering branches (`"5a. ..."`); leave a dashed `-.->` error edge unnumbered.
+- Number solid edges in reading order (`"1. ..."`). Letter branches (`"5a. ..."`). Leave dashed `-.->` error edges unnumbered.
 
-- Point each edge from the acting code to what it affects, not the data's origin.
+- Point each arrow from the code to what it affects. Never use the data's origin to set the direction.
 
-- Quote every node and edge label; never write a `%%`-only line, which renders as a stray box.
+- Quote every node and edge label. Never write `%%` alone on a line. It creates a stray box.
 
 ## Metrics marks
 
@@ -131,8 +131,8 @@ Writer instructions supplement the template and example.
 
 ## Fix rounds
 
-- The orchestrator returns `check-guide.py` violations verbatim as `<line>: <rule>: <detail>`; fix each at that `guide.md` line and change nothing else.
+- The caller relays `check-guide.py` violations verbatim as `<line>: <rule>: <detail>`. Fix only those violations at the reported `guide.md` lines.
 
-- Fix each verifier mismatch (with `path:line` evidence) you confirm at the head commit.
+- Check the verifier's `path:line` evidence at the head commit. Fix each mismatch you confirm.
 
-- Dispute an unconfirmed mismatch, quoting the contradicting code.
+- Dispute unconfirmed mismatches by quoting the code that contradicts them.

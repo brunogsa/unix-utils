@@ -10,7 +10,7 @@ Use this TDD/BDD cycle for plan-driven work.
 
 **Load `test-standards` before writing the first test**. It covers titles, mock data, parametrized suites and anti-patterns. Use it to choose integration, unit, e2e or manual tests.
 
-**Bug fixes follow the same discipline**: start with a RED regression test that reproduces the bug.
+**Bug fixes follow the same discipline.** Start with a RED regression test that reproduces the bug.
 
 Confirm it fails for the right reason, then fix until it goes GREEN. Load `debug-standards` for the full rule.
 
@@ -22,7 +22,7 @@ Before writing any new test, confirm the existing suite and lint already pass.
 
 If you start with a failing suite, you can mistake an existing failure for a regression.
 
-If the baseline fails, isolate the failure with the stash-and-rerun procedure in `debug-standards` before adding your own RED.
+If the existing checks fail, follow `debug-standards` to stash the suspect files and rerun the checks. Isolate that failure before adding your own failing test.
 
 ---
 
@@ -32,21 +32,21 @@ If the baseline fails, isolate the failure with the stash-and-rerun procedure in
    - You can also design tests for pure helpers you already know you need, such as normalizers, parsers and validators.
    - Design tests for other helpers when you need them. Designing them earlier forces you to choose signatures too soon.
 
-2. **Pick the most forcing case** first. It requires the most real logic. Starting with trivial cases encourages an implementation that handles only those cases.
+2. **Start with the case that requires the most real logic.** Starting with trivial cases encourages an implementation that handles only those cases.
 
 3. **RED**. Write the test and run it. Confirm that missing behavior caused the failure. Rule out typos, missing imports and setup errors.
 
-4. **GREEN**: implement just enough to pass. When a helper is needed, write its test first (RED for helper), then implement (GREEN for helper).
+4. **GREEN**. Implement just enough to pass. If you need a helper, write its failing test first (RED), then implement the helper (GREEN).
    - Load `code-standards` before editing production code to check for magic values, premature abstractions and missing constants.
    - Load `doc-standards` if the change adds a comment, docstring, or log line.
 
 5. **Repeat** for the next case, building on what exists.
 
-6. **Backfill** integration test bodies once core logic is solid.
+6. **Write the integration test bodies** once the core logic works.
 
 7. **REFACTOR** in a separate commit. Load `commit-standards` for the message and commit boundaries, and `code-standards` for the cleanup.
 
-A caller dispatching RED-GREEN work to subagents runs the three-step chain in [`references/three-step-dispatch.md`](references/three-step-dispatch.md).
+When assigning RED-GREEN work to subagents, follow the three steps in [`references/three-step-dispatch.md`](references/three-step-dispatch.md).
 
 ---
 
@@ -57,7 +57,7 @@ Keep Docker, databases, LocalStack and browser sessions running across RED and G
 - Restarting fixtures costs 1 to 7 minutes per iteration.
 - The `pretest` and `posttest` hooks often run unnecessary `docker:clean` cycles.
 - If scripts manage fixtures automatically, run the test runner directly, such as `jest` or `vitest`, while the fixtures remain active.
-- Skip the `pretest:*`/`posttest:*` hooks for the inner loop.
+- Skip the `pretest:*`/`posttest:*` hooks during repeated RED and GREEN runs.
 
 ---
 
@@ -94,7 +94,7 @@ All eight phrases acknowledge a behavior and put off testing it.
 
 "Nothing to falsify" means there is no behavior change. A single input that shows a difference disproves that claim.
 
-**Exception**: the [dispatch rules](../dispatch-and-verify-agents/SKILL.md) exclude non-code artifacts from TDD, even with a nameable distinguishing input.
+**Exception.** The [dispatch rules](../dispatch-and-verify-agents/SKILL.md) exclude non-code artifacts from TDD even when you can name an input that shows a difference.
 
 ---
 

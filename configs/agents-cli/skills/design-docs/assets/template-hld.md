@@ -1,29 +1,29 @@
 <!--
 Read these HLD authoring notes, then delete this comment block before publishing.
 
-Purpose:
+Purpose
 - Compare 1 to 3 alternatives and agree on a decision.
-- Focus on the TO-BE.
+- Focus on the proposed design (TO-BE).
 - Identify what the team still needs to learn.
 - Spend time on design to reduce uncertainty and project risks.
 - Aim for a design that meets the project's needs.
 - Treat the HLD as a decision document. Its description of the system may go out of date.
 
-Traps:
+Traps
 - Leaving too little time for review.
 - Giving too much or too little context. Focus on the TO-BE and put details in the appendix.
-- Spending time on irrelevant details at the expense of the "main course" section where readers decide which approach to take.
+- Spending so much time on irrelevant details that readers lack the information they need to choose an approach.
 
-Best practices:
+Best practices
 - Resolve ambiguities where possible.
-- Keep the knowns-first section order of premises, decisions, risks, open questions and solution. Refer only to earlier sections.
+- Start with premises, then cover decisions, risks, open questions and the solution in that order. Refer only to earlier sections.
 - The design-docs skill allows references to the appendix from any section.
 - Include a section that explains the document's goal and structure.
 - Identify who will read the HLD.
 - Ask for feedback on individual points as you draft so you can correct mistakes early.
-- Put details that only some readers need in the appendix. These usually include AS-IS details.
+- Put details that only some readers need in the appendix. These usually include details of the current system (AS-IS).
 
-About the Alternatives:
+About the Alternatives
 - Record each decision and explain why you rejected the alternatives.
 - State the effort each option requires. Skip details of options that clearly fail.
 - A decision matrix can show which criteria you used.
@@ -84,7 +84,7 @@ TODO
 
 ### 5.2. [TO-BE] Premissas
 
-> Tratadas como verdade pelo design; se alguma cair, o doc precisa ser revisitado.
+> O design assume que estas premissas são verdadeiras. Se alguma delas não se confirmar, revise o documento.
 
 #### PR-01 - <resumo escaneável da premissa>
 
@@ -108,8 +108,9 @@ TODO
 
 ### 5.5. [TO-BE] Perguntas em aberto
 
-> Registro único do doc - inclui perguntas sobre o AS-IS. Meta: chegar a "Nenhuma".
-> Cada pergunta é uma sub-seção com título-resumo; ao fechar, vira premissa/decisão/risco ou é embutida na solução, e sai daqui.
+> Reúna aqui todas as perguntas em aberto, inclusive as que tratam do AS-IS. A meta é chegar a "Nenhuma".
+> Crie uma subseção para cada pergunta e resuma a pergunta no título.
+> Quando tiver a resposta, registre-a como premissa, decisão ou risco, ou inclua-a na solução. Depois, remova a pergunta daqui.
 
 #### OQ-01 - <resumo escaneável da pergunta>
 

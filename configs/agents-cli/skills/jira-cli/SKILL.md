@@ -25,7 +25,7 @@ export JIRA_EMAIL='your.email@company.com'
 export JIRA_API_TOKEN='your-api-token'
 ```
 
-A subcommand run without its required arguments prints its usage to stderr and exits 1. An unknown or missing subcommand exits 2.
+If a required argument is missing, the subcommand prints usage instructions to stderr and exits with code 1. An unknown or missing subcommand exits with code 2.
 
 ## Scripts
 
@@ -55,8 +55,8 @@ A subcommand run without its required arguments prints its usage to stderr and e
 
 - `jira.py update-jira-issue <key> <json-fields>` updates an issue.
 
-- `jira.py upsert-jira-issue <project> <type> <summary> [json-fields]` creates or updates an issue by summary match and prints the key to stdout.
-  - A rejected update or create exits 1 and prints no key.
+- `jira.py upsert-jira-issue <project> <type> <summary> [json-fields]` updates the issue with a matching summary or creates one if none matches. It prints the key to stdout.
+  - If Jira rejects either operation, the command exits with code 1 and prints no key.
 
 - `jira.py delete-jira-issue <key> [--delete-subtasks]` deletes an issue.
 

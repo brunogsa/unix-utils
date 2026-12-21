@@ -14,16 +14,16 @@ Follow the language rule in the global AGENTS.md. Use PT-BR for the user's team.
 - [Instruction] In Slack messages, replace every Markdown table with one bullet per row.
   - [Why] The user rejected a table in a Slack draft, and Slack's mrkdwn reference lists no table syntax.
 
-  - [Example] Bad: `| status | FAILED |` rows under a `|---|---|` line. Good: `- status: FAILED`.
+  - [Example] Replace `| status | FAILED |` rows under a `|---|---|` line with `- status: FAILED`.
 
 - [Instruction] Put each Slack code block's opening ```` ``` ```` and closing ```` ``` ```` alone on separate lines.
   - [Why] Slack displayed a draft with JSON on the opening fence's line as an attachment instead of a code block.
 
-  - [Example] Bad: ```` ```{"status": "FAILED"}``` ```` on one line. Good: the opening fence alone, the JSON lines, then the closing fence alone.
+  - [Example] Split ```` ```{"status": "FAILED"}``` ```` across lines. Put the opening fence on its own line, then the JSON, then the closing fence on its own line.
 
 ## JSON payloads
 
-- [Instruction] Format authored JSON payloads in Slack using the [shared JSON rule](../check-doc-format/SKILL.md).
+- [Instruction] Use the [shared JSON rule](../check-doc-format/SKILL.md) to format JSON payloads you write in Slack.
   - [Why] Short payloads fit on one line and longer payloads remain easy to scan field by field.
 
 - [Instruction] Keep only the JSON fields needed to answer the question in the Slack message.
@@ -32,9 +32,9 @@ Follow the language rule in the global AGENTS.md. Use PT-BR for the user's team.
 - [Instruction] Copy each JSON field name and value verbatim from its source. Omit any field you would otherwise shorten, rename, or reformat.
   - [Why] An edited value no longer matches the log line the reader needs to verify the evidence.
 
-  - [Example] Bad: the first block below, one line with every field the logger wrote.
+  - [Example] The first block makes readers search one line containing every field the logger wrote.
 
-  - [Example] Good: the second block keeps only the fields that answer "why did this agreement fail to sync?" It preserves their names and values in compact JSON.
+  - [Example] The second block keeps only the fields that answer "Why did this agreement fail to sync?" It preserves their names and values in compact JSON.
 
 ```
 {"time":"2026-11-12T14:03:22Z","level":"error","pid":41,"hostname":"ip-10-0-1-12","agreementId":"a1b2","status":"FAILED","reason":"missing shipping type"}

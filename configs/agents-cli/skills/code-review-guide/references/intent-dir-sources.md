@@ -8,14 +8,16 @@ Read the `.md` files in one intent directory for the business goal. Skip `broken
 
 ## No dir passed
 
-Pass the PR metadata and stack parents to [collect-review-intent](../../collect-review-intent/SKILL.md) and request the intent directory. Keep available sources on a partial fetch. Report the diagnostic and work directory on failure.
+Pass the PR metadata and parent PRs in the stack to [collect-review-intent](../../collect-review-intent/SKILL.md) and ask for the intent directory.
+
+If only some sources load, keep the ones you received. If the request fails, report the error and the working directory.
 
 ## Reading the dir
 
-- List ticket, project and epic files first, then the PR's.
+- List the ticket, project and epic files before the PR files.
 
 - If the directory has no intent files, use the PR metadata already read. Mark the business need unverified if no loaded source states it.
 
 - Report unavailable sources from `failed-sources.json`.
 
-- A missing or unreadable directory stops the guide with an error naming its path.
+- If the directory is missing or unreadable, stop and report its path in the error.

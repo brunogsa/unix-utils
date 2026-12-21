@@ -9,7 +9,7 @@ The [skill instructions](../SKILL.md) define the workflow. Numbered pseudo-code 
 
 ## Glossary
 
-- **Adjacent priorities** are the nearest plausible rubric levels. The rationale explains which criteria rule them out.
+- **Adjacent priorities** are the closest levels a reviewer might suggest. Explain which criteria rule them out.
 
 - **Batch mode** covers several issues. The user approves proposals before the skill writes to any issue.
 
@@ -69,7 +69,7 @@ flowchart TD
 
 ### Approve and apply changes
 
-In batch mode, show changed priorities first and list unchanged issues compactly.
+In batch mode, show proposed changes first and summarize issues whose priorities would stay the same.
 
 ```mermaid
 flowchart TD

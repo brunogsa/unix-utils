@@ -17,8 +17,8 @@ Add the **triaged marker** where the platform offers the `pre-refined-ai` label.
 ## Why this exists
 
 A bare "Medium" gives reviewers no reason to accept or challenge the priority. Give them the evidence behind it.
-"Medium because the acute failure is already mitigated and what remains is regression
-risk in a frequently-touched read path" explains the choice.
+
+"Medium because the immediate failure is under control, but the next change to this frequently edited code could break reads again" explains the choice.
 Compare the priority with adjacent levels because reviewers most often disagree about where one level ends and the next begins.
 
 ## The rubric
@@ -38,12 +38,13 @@ Em geral, o risco residual é de regressão (Medium).
 **Critério objetivo:** existe evidência em logs/métricas de que o débito **já está** causando falhas ou dados incorretos, com tendência de agravamento em < 2 sprints.
 
 **Exemplos:**
-- Validar dados mandatórios vindos dos legados (dados inválidos já passando e gerando NF com erro - X ocorrências no último mês).
+- Validar os dados obrigatórios dos sistemas legados. Dados inválidos já geraram notas fiscais com erro em X casos no último mês.
 - Pool de conexões do banco sem limite - em pico de volume, o Integrador vai parar.
-- Credenciais hardcoded em uso indevido confirmado nos logs de produção, com dados incorretos e frequência crescente em menos de dois sprints.
+- Os logs de produção confirmam o uso indevido de credenciais gravadas no código. Esse uso gera dados incorretos e ficou mais frequente em menos de dois sprints.
 
 **SLA esperado:** resolução na sprint corrente.
-**Benchmark:** Google trata tech debt com risco de outage como P1; Spotify usa "code red" para débitos críticos.
+
+**Benchmark:** O Google classifica como P1 o débito técnico que pode interromper o serviço. O Spotify usa "code red" para débitos críticos.
 
 ### High
 
@@ -52,26 +53,28 @@ Em geral, o risco residual é de regressão (Medium).
 **Critério objetivo:** o débito cria ponto cego operacional (alerta que não funciona, log que não existe, dashboard incompleto) ou risco de segurança sem exploração ativa conhecida.
 
 **Exemplos:**
-- Novo threshold para alarmes de latência (alarmes ruidosos = time ignora alertas reais).
-- Endpoint sem rate limiting - funciona hoje, mas qualquer spike derruba.
-- Ausência de tracing distribuído no fluxo de devolução - impossível debugar em produção.
+- Ajustar o limite que dispara os alarmes de latência. Tantos alarmes desnecessários fazem o time ignorar alertas reais.
+- O endpoint funciona hoje, mas não limita a taxa de requisições. Qualquer pico de tráfego o derruba.
+- Sem rastreamento distribuído no fluxo de devolução, o time não consegue investigar falhas em produção.
 
 **SLA esperado:** resolução em 1-2 sprints.
-**Benchmark:** Google trata observability debt como P2; AWS Well-Architected resolve gaps de "operational excellence" em 1-2 ciclos.
+
+**Benchmark:** O Google classifica débitos de observabilidade como P2. O AWS Well-Architected resolve falhas de "operational excellence" em 1-2 ciclos.
 
 ### Medium
 
 **Definição:** débito que reduz a velocidade do time ou aumenta o risco de bugs em futuras entregas.
 
-**Critério objetivo:** aumenta o tempo de desenvolvimento de novas features (> 20% de overhead estimado) **ou** aumenta o risco de regressão em áreas frequentemente modificadas.
+**Critério objetivo:** o débito aumenta o tempo de desenvolvimento de novas funcionalidades (estimativa acima de 20%) **ou** o risco de regressão em áreas que mudam com frequência.
 
 **Exemplos:**
-- Inclusão de KPIs de negócio no dashboard (time sem visibilidade = decisões no escuro).
+- Incluir indicadores de negócio no painel. Sem esses dados, o time toma decisões no escuro.
 - Módulo de mapeamento com 15 if/else aninhados - toda mudança gera bug.
-- Testes de integração flaky que passam 70% das vezes - CI não confiável.
+- Os testes de integração falham de forma intermitente e passam só 70% das vezes. O time não pode confiar no resultado da integração contínua.
 
 **SLA esperado:** resolução em 2-4 sprints.
-**Benchmark:** Spotify coloca "health check items" com impacto em velocity no próximo quarter; Google planeja P3 tech debt em OKRs trimestrais.
+
+**Benchmark:** O Spotify reserva para o trimestre seguinte os "health check items" que afetam a velocidade do time. O Google inclui débitos técnicos P3 nos OKRs trimestrais.
 
 ### Low
 
@@ -82,37 +85,37 @@ Em geral, o risco residual é de regressão (Medium).
 **Exemplos:**
 - Migrar módulo X de callback para async/await (funciona, estilo antigo).
 - Consolidar dois clientes HTTP que fazem a mesma coisa em uma abstração única.
-- Adicionar tipagem forte em módulo legado que já tem testes cobrindo.
+- Adicionar tipagem forte a um módulo legado que já tem cobertura de testes.
 
-**SLA esperado:** backlog priorizado, resolução oportunística (ex.: quando já estiver mexendo na área).
+**SLA esperado:** priorizar no backlog e resolver quando surgir a oportunidade, por exemplo, durante outra mudança na mesma área.
 **Benchmark:** regra do Boy Scout - "leave the campground cleaner than you found it". Resolvido quando há PR na área.
 
 ### Lowest
 
-**Definição:** débito em código legado em descomissionamento ou em área que raramente muda e não impacta o time.
+**Definição:** débito em código legado que está saindo de uso ou em área que raramente muda e não afeta o time.
 
-**Critério objetivo:** ROI mínimo dado o roadmap. Módulo/sistema com data de sunset definida, ou código sem PR há > 6 meses.
+**Critério objetivo:** os planos do time indicam retorno mínimo. O módulo ou sistema tem data para sair de uso, ou o código está há mais de 6 meses sem PR.
 
 **Exemplos:**
 - Refatorar testes de endpoint SAP que será descontinuado em 2 meses.
-- Melhorar naming de variáveis em script de migração que já rodou.
+- Melhorar os nomes das variáveis de um script de migração que já rodou.
 - Atualizar dependência em serviço legado que será substituído.
 
 ## Applying the rubric to non-debt tickets (Support / Toil / Bug)
 
-Use the same criteria, reading "o débito" as "o problema que o ticket descreve". No new criteria beyond these:
+Use the same criteria, reading "o débito" as "o problema que o ticket descreve". Use only the criteria below.
 
 - Active production failure or incorrect data now, with evidence of worsening within two sprints → Highest.
 - Unmonitored failure, reliability or security risk, or a costly manual workaround → High.
-- Slows the team or is recurring toil → Medium unless a High or Highest criterion applies.
+- Slows the team or requires repeated manual work → Medium unless a High or Highest criterion applies.
 - One-off request with no stated deadline or impact, in a stable area → Low.
 - Obsolete system or no activity for more than 6 months → Lowest, and raise a `Dúvida` asking whether to cancel the ticket instead.
 
 ## The one judgment call that trips people up
 
 Highest requires an *active and worsening* failure. After mitigation, reclassify the debt by **residual** risk.
-The usual concern is "this
-coupling/pattern will bite again on the next change here", which meets Medium's regression criterion.
+
+Often the concern is that the same design could cause the problem to recur the next time someone changes this code. That meets Medium's regression criterion.
 Explain that distinction in the comment when it applies. Reviewers most often disagree here.
 
 ## Choosing the platform
@@ -174,8 +177,8 @@ A Lowest rating rarely needs "por que não Highest".
 
 ## Notes
 
-- **Don't invent evidence.** If the issue lacks occurrence counts or production signals, explain that you used the described risk.
-  Flag the missing evidence as a `Dúvida` for the user.
+- **Don't invent evidence.** If the issue lacks counts or production evidence, explain that you used the described risk. Flag the missing evidence as a `Dúvida` for the user.
+
 - Platform-specific notes live in the platform reference.
 
 [`assets/flowchart.md`](assets/flowchart.md) shows the workflow for human readers. Do NOT load it.

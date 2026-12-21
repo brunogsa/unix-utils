@@ -13,7 +13,7 @@ The [skill instructions](../SKILL.md) define the workflow. Numbered pseudo-code 
 
 - **Invariant** is a condition that must hold for every reachable state.
 
-- **Prepared context** is the pinned diff, intent, and shared evidence supplied by the coordinator.
+- **Prepared context** is the diff for the specified revisions, intent, and shared evidence supplied by the coordinator.
 
 - **Verdict** is the Markdown report at the assigned output path.
 
@@ -54,7 +54,7 @@ flowchart TD
 
 ## Pseudo-code
 
-Function names describe orchestrator actions.
+Function names describe coordinator actions.
 
 ```python
 def review(request):  # 1 · Request a review.

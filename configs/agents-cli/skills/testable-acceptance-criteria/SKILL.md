@@ -22,7 +22,7 @@ Write `#### UTAC-n: title` for a user criterion or `#### DTAC-n: title` for a de
 
 An empty group contains only `None`. At least one group must contain a criterion. Ignore fenced examples when checking groups.
 
-Start each nonempty failure or corner case group with an inventory so readers can check coverage without opening every scenario.
+Start each nonempty failure or corner case group with a list of the failures or corner cases it covers. Readers can use this inventory to check coverage without opening every scenario.
 
 - Give each item a unique ID within its inventory. Write `- **F1:** description` for a failure or `- **E1:** description` for a corner case.
 
@@ -40,8 +40,8 @@ Name the concrete system, such as the sync job, the `POST /agreements` handler o
 |---|---|---|
 | Event-driven | `When <trigger>, the <system> shall <response>` | an event triggers a response |
 | Unwanted behaviour | `If <trigger>, then the <system> shall <response>` | the trigger is an error, a violation, or anything undesired |
-| State-driven | `While <precondition>, the <system> shall <response>` | the behavior holds only during a state, with no discrete trigger |
-| Ubiquitous | `The <system> shall <response>` | an always-on invariant, true with no precondition at all |
+| State-driven | `While <precondition>, the <system> shall <response>` | the behavior depends on a state alone, with no triggering event |
+| Ubiquitous | `The <system> shall <response>` | the rule always applies, with no preconditions |
 | Optional feature | `Where <feature is included>, the <system> shall <response>` | the behavior exists only when a flag or optional module is on |
 
 For a trigger that depends on state, use `While <precondition>, when <trigger>, the <system> shall <response>`.
@@ -52,13 +52,13 @@ Replace `DTAC-2: Lint gate` with `DTAC-2: When a pull request adds a lint suppre
 
 ## Scenario and proof blocks
 
-Keep the title visible. Use separate sibling `<details>` blocks for `Scenario in Gherkin` and `Proofs`, in that order. Plans insert `Automated tests` between them.
+Keep the title visible. Use separate `<details>` blocks at the same level for `Scenario in Gherkin` and `Proofs`, in that order. In plans, insert `Automated tests` between them.
 
 Put each opening tag, `<summary>` line and closing tag on its own line. Leave blank lines around Markdown content. Omit `open` so readers can expand each block independently.
 
 Write one scenario per criterion under its short title.
 
-- **Given** states the starting condition, such as seeded records or a feature flag. Include any `While` condition. For stateless calls, describe the input.
+- **Given** states the starting condition, such as records already in the database or a feature flag. Include any `While` condition. For stateless calls, describe the input.
 
 - **When** names the action or request.
 - **Then** specifies an observable return value, status code, state change or event.
@@ -76,7 +76,7 @@ Apply [bro](../bro/SKILL.md) and [unslop](../unslop/SKILL.md) to each item.
   - **Planned Evidence Score** - 5/7. Run the CLI against a controlled project.
   - **Required Score for category 'CI tooling'** - 4/7.
 
-Explain the method after the planned score. Use the category minimum from [proof standards](../proof-standards/SKILL.md). Flag shortfalls before approval. Preserve both agreed scores during implementation.
+Explain the method after the planned score. Use the category minimum from [proof standards](../proof-standards/SKILL.md). Before approval, flag any planned score below that minimum. Keep both agreed scores unchanged during implementation.
 
 For prose, start with `Review check`, name the check and include the task tag. Put the review questions and `**Answer**` slot after the scores.
 

@@ -25,30 +25,30 @@ The following import methods lose images or lack the required editing support.
 - **Google Docs "Paste from Markdown" / HTML import** formats text well but **silently strips images**.
   - In a test upload, every inline base64 `<img>` became an empty `<img>` tag. The document lost every diagram.
 
-- **The Google Drive MCP `create_file`** converts uploads to Docs, but only takes content *inline*.
-  - A `.docx` with about 10 or more diagrams can reach 1 MB. Its roughly 1.4 million base64 characters are impractical to inline and can become corrupted in transit.
+- **The Google Drive MCP `create_file`** converts uploads to Docs but accepts file contents only as part of the request itself.
+  - A `.docx` with about 10 or more diagrams can reach 1 MB. Passing roughly 1.4 million base64 characters inline is impractical and risks corrupting the file during transfer.
 
   - The MCP also has **no Docs edit API**, so it can't write into an existing doc or position images.
 
 - The MCP also lacks the Docs API calls needed to build the document by hand.
 
-Render Mermaid diagrams as PNGs. Use pandoc to embed them in a `.docx`, then upload the file from disk to the Drive REST API for conversion to a native Google Doc.
+Render Mermaid diagrams as PNGs. Use pandoc to embed them in a `.docx`. Upload the file from disk through the Drive REST API to convert it to a native Google Doc.
 
 The images survive conversion because `.docx` stores them as separate media files.
 
 ## Dependencies (check first)
 
 - `mmdc` - Mermaid CLI (`npm i -g @mermaid-js/mermaid-cli` or `brew install mermaid-cli`).
-  - Its bundled Chromium renders without a system Chrome.
+  - It includes Chromium, so you can render diagrams without installing Chrome separately.
 
 - `pandoc` - Markdown → `.docx` with embedded media (`brew install pandoc`).
 
-- `gcloud` - authenticated, **with Drive scope**.
+- Sign in to `gcloud` **with permission to access Drive**.
   - The default login grants only `cloud-platform` scopes. A request for a Drive token then fails with `invalid_scope`.
 
-  - The user must run `gcloud auth login --enable-gdrive-access` **once** (interactive, opens a browser).
+  - The user must run `gcloud auth login --enable-gdrive-access` **once** and complete the sign-in in a browser.
 
-  - This grants full `auth/drive`, which is required to write into a doc the user didn't create (`drive.file` would not cover that).
+  - This grants full `auth/drive` access. Editing a document the user didn't create requires this permission. The narrower `drive.file` permission doesn't cover it.
 
   - If a step reports a token error, ask the user to authenticate again. Only the user can complete the browser login.
 
@@ -65,16 +65,16 @@ This renders every `​```mermaid​` block to PNG and resolves relative image r
 
 It limits image width so diagrams fit the page, then runs pandoc with the bundled house style.
 
-It prints `image refs: N; embedded media in docx: M` and exits non-zero when the two differ, since a dropped image is otherwise silent.
+It prints `image refs: N; embedded media in docx: M`. If the counts differ, the script exits with a nonzero status to warn you that an image may be missing.
 
 #### House style (the default, no flags needed)
 
 The command applies the bundled reference document and two Python filters for consistent formatting.
 
-- `assets/reference.docx` - pandoc reference doc copied from a house-style Google Doc.
-  - Poppins Light body, 1.12 line height, and 0.5in side and 0.75in top/bottom margins.
+- Pandoc uses `assets/reference.docx` as its reference document. It comes from a Google Doc in the house style.
+  - The body uses Poppins Light with 1.12 line spacing. Side margins are 0.5 inches. Top and bottom margins are 0.75 inches.
 
-  - 6pt after a paragraph or a list, and no gap inside a list.
+  - Each paragraph or list has 6 points of space after it. There are no gaps within a list.
 
 - `scripts/tablebullets.py` converts tables to bullets and rejects merged cells.
   - The first cell of each row becomes a top-level bullet. Each remaining nonempty cell becomes a sub-bullet in the form `<header>: <value>`.
@@ -88,17 +88,17 @@ The command applies the bundled reference document and two Python filters for co
 
 Table conversion runs first so the list filter can tag items created from tables.
 
-- `--reference-doc PATH` and repeatable `--lua-filter PATH` each replace the corresponding default.
-  - A path that is not a file exits with `house-style file not found: ...`.
+- Use `--reference-doc PATH` to replace the default reference document and `--lua-filter PATH` to replace the default filters. You can repeat the filter option.
+  - If a path does not point to a file, the script exits with `house-style file not found: ...`.
 
-- **Regenerate the reference doc:** run `pandoc -o default-ref.docx --print-default-data-file reference.docx`, then `python3 <skill>/scripts/mkref.py default-ref.docx out.docx [body]`, with the body size in half-points.
+- **To regenerate the reference document**, run `pandoc -o default-ref.docx --print-default-data-file reference.docx`, then `python3 <skill>/scripts/mkref.py default-ref.docx out.docx [body]`. Give the body font size in half-points.
 
 ### 2. Use the requested delivery method or ask when it remains open
 
 If the caller hasn't chosen a delivery method, offer these options. Direct uploads require Drive access. Manual import needs no setup.
 
 - **Fill an existing doc in place.** Keep its URL, sharing and revision history while replacing its contents.
-  - Best when the user gave you a specific doc link. Needs the `--enable-gdrive-access` re-auth.
+  - Prefer this when the user gave you a specific document link. The user needs to sign in again with `--enable-gdrive-access`.
 
   - **`files.update` replaces all content.** Read the target first to check for work the user wants to keep. A placeholder with a "TODO: paste content" note permits replacement.
 
@@ -107,7 +107,7 @@ If the caller hasn't chosen a delivery method, offer these options. Direct uploa
 - **Create a new Doc.** This requires the same Drive authorization and leaves existing docs untouched.
 
 - **Manual import (zero setup).** Give the user the `.docx` to upload to Drive. They select "Open with Google Docs" to convert the file with images intact.
-  - Produces a new doc, no auth. Offer this when re-auth is unwelcome.
+  - This creates a new document without authorizing the script. Offer it when the user prefers to skip another sign-in.
 
 ### 3. Verify conversion fidelity once (cheap insurance)
 
@@ -131,7 +131,7 @@ python3 <skill>/scripts/gdoc_upload.py update <fileId> <docx>
 python3 <skill>/scripts/gdoc_upload.py create <docx> "<title>" [<folderId>]   # id + webViewLink
 ```
 
-Get `<fileId>` from the Google Doc URL: `.../document/d/<fileId>/edit`.
+Find `<fileId>` in the Google Doc URL, as in `.../document/d/<fileId>/edit`.
 
 ### 5. Verify the result and clean up
 
@@ -146,11 +146,11 @@ grep -o '<table' <scratchpad>/final.html | wc -l          # expected 0: every ta
 
 Delete any scratch docs you created during verification so the user's Drive stays clean.
 
-`gdoc_upload.py delete` moves a doc to the Drive trash, restorable for 30 days, so a wrong id is recoverable.
+`gdoc_upload.py delete` moves a document to the Drive trash. If you use the wrong ID, you can restore the document for 30 days.
 
 ## Gotchas worth remembering
 
-- **`grep -c` counts matching *lines*, not matches.**
+- **`grep -c` counts each matching *line* once, even when it contains multiple matches.**
 
   - Google's HTML export is often one giant line, so `grep -c '<img '` reports `1` for a doc with many diagrams.
 
@@ -162,7 +162,7 @@ Delete any scratch docs you created during verification so the user's Drive stay
 
   - The build script applies `{width=6in}` by default. Adjust it with `--width` if margins differ.
 
-- **Image paths must resolve at pandoc time.**
+- **Make sure pandoc can find the images when it runs.**
 
   - Keep the build script's conversion of relative references to absolute paths. It lets pandoc find images regardless of the working directory.
 
@@ -174,7 +174,7 @@ Delete any scratch docs you created during verification so the user's Drive stay
 
 - **A standalone image caused whole diagrams to move to the next page.**
 
-  - pandoc's `implicit_figures` adds a keep-with-next figure paragraph plus an "ImageCaption" line.
+  - Pandoc's `implicit_figures` creates a figure paragraph that must stay on the same page as the following "ImageCaption" line.
 
   - The build script reads markdown with `-implicit_figures`, so images stay inline.
 
@@ -182,9 +182,9 @@ Delete any scratch docs you created during verification so the user's Drive stay
 
   - This is the expected formatting.
 
-- **Scope matters for in-place edits.**
+- **Check Drive permissions before editing an existing document.**
 
-  - Updating a doc the user didn't create needs full `auth/drive`, not `drive.file`.
+  - Updating a document the user didn't create requires full `auth/drive` access. The narrower `drive.file` permission is insufficient.
 
   - `--enable-gdrive-access` grants `auth/drive`.
 

@@ -22,7 +22,7 @@ Number Decisions, Premises, Risks and Open Questions in HLDs and LLDs.
   - The team can implement the default while seeking confirmation. Reserve Open Questions for unknowns that allow work to continue.
 
 - Keep facts already stated in Context out of Premises, even if later sections cite them often or for a specific purpose.
-  - Summarize the fact inline without creating or reusing a registry token.
+  - Summarize the fact where readers need it, without giving it a new token or reusing an existing one.
 
 ## No duplicates, and Open Questions burn down to none
 
@@ -33,14 +33,14 @@ Number Decisions, Premises, Risks and Open Questions in HLDs and LLDs.
 
   - Never leave an entry marked "[RESOLVIDA]" or "resolved". Readers need to see which questions remain open.
 
-  - Update every `OQ-N` reference to cite the answer's new location or state the fact inline. Then grep the document for dangling `OQ-/PR-/D-/R-` tokens.
+  - Update every `OQ-N` reference to cite the answer's new location or state the fact inline. Then use grep to find `OQ-/PR-/D-/R-` tokens whose entries no longer exist.
 
 ## Every item earns its place
 
 Review Premises, Risks and discarded alternatives too. Remove entries that no longer explain a decision or task.
 
 - **A verified premise becomes a plain fact.** State it inline where it matters, without a `PR-` token.
-- Remove risks that change no decision. Record a confirmed risk as a fact or decision.
+- Remove risks that have no bearing on a decision. Record a confirmed risk as a fact or decision.
 - If an existing rule answers a question, apply the rule and record a Decision.
 - Try removing the item, even if it is true. Keep it only if a decision or task would lose its rationale.
 
@@ -63,7 +63,7 @@ Review Premises, Risks and discarded alternatives too. Remove entries that no lo
 ## Ordering the items and opening with a roadmap
 
 - Group items by theme. Order the groups consistently across the four sections, regardless of when you assigned the tokens.
-  - Follow the document's order. For example, start with foundational scope or follow the call flow through the source of truth, header, items, response and read-back.
+  - Follow the document's order. For example, start with the project's scope or follow the calls from the authoritative source through the header, items, response and read-back.
 
   - Moving a `### OQ-08` block preserves every `(OQ-08)` reference because the stable `<TOKEN>` identifies the item.
   - **Never renumber a token to fit the new order.** Renumbering breaks every reference to it.

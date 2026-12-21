@@ -23,13 +23,13 @@ Apply different confidence tests before and after writing a comment.
 
 - **Validation gate (Wave 3 self-check, post-emission):**
   - **When in doubt, KEEP.** Dropping a real finding damages trust more than retaining a false alarm.
-  - Drop only with specific proof the claim fails. The cited code may be absent, already satisfy the request or explicitly prevent the behavior the claim requires.
+  - Drop a claim only when specific evidence disproves it. The cited code might be absent, already meet the request or explicitly prevent the behavior the claim depends on.
 
 Before writing a comment, ask "is this likely real?" Skipping an uncertain comment at this point costs little.
 
 During validation, ask "is this provably wrong?" Dropping an existing comment discards the reviewer's reasoning.
 
-Avoid speculative "maybe"/"possibly"/"consider" at the emission gate without strong justification. Don't compensate at validation.
+Avoid speculative language like "maybe", "possibly" or "consider" when writing a comment unless you have strong grounds. Do not try to compensate during validation.
 
 ## Feedback structure: severity tag → summary → Sugestão → Trade-off de não fazer
 
@@ -38,7 +38,7 @@ Every review comment opens with a bold, bracketed severity tag on its own line, 
 Give each defect its own finding if the author can resolve or reject it independently. Findings may share a line.
 
 - **Severity tag**: one of the tags under "Priority tags" below, in bold.
-  - It is a farol then the English tag: `**🔴 [Important]**`, `**🟡 [Recommended]**` or `**🟢 [Nit]**`.
+  - Put the colored circle before the English tag. Use `**🔴 [Important]**`, `**🟡 [Recommended]**` or `**🟢 [Nit]**`.
 
   - PT-BR output keeps the same English tag line.
 
@@ -53,14 +53,14 @@ Give each defect its own finding if the author can resolve or reject it independ
 
   - A reader who stops after the summary must know whether the problem blocks them.
 
-  - When the finding depends on an unfamiliar flow, precede the problem with one context paragraph of up to four sentences.
+  - If the finding depends on an unfamiliar sequence of events, explain it before stating the problem. Use one paragraph of up to four sentences.
 
   - Explain the interaction and define essential terms. Use an example if it helps. Count the context toward the body budget.
 
 - **Sugestão** / **Suggestion**: the fix, shown as code whenever possible.
   - Prefer a `suggestion` fence when the replacement fits the commented lines. GitHub shows a before-and-after diff the author can apply, so the current state needs no explanation.
 
-  - Fall back to a `diff` fenced block with `-`/`+` when the change can't anchor on the commented lines, or touches another file.
+  - Use a `diff` block with `-`/`+` if the change cannot fit on the lines you commented on or touches another file.
 
   - Add at most one paragraph of 1 to 4 sentences or 2 to 5 bullets and sub-bullets of 1 to 2 sentences each. Omit prose if the code suffices.
 
@@ -70,11 +70,11 @@ Give each defect its own finding if the author can resolve or reject it independ
   - Each bullet may carry an optional `[+]` / `[-]` marker, for the upside/downside of skipping the fix.
   - Name the scenario the fix prevents. For numbers or units, use real values.
   - Example: *"subtotal R$200 × 3.11% deveria dar R$6.22, mas a função retorna 622"*.
-  - Never omitted.
+  - Always include this section.
 
 The severity shows urgency, the summary identifies the problem, Sugestão gives the author a fix, and Trade-off de não fazer explains the cost of leaving it.
 
-Length budget per body: **≤512 characters**. An IMPORTANT finding may go to **≤1024 characters and ≤16 lines**.
+Limit each body to **≤512 characters**. An IMPORTANT finding may use **≤1024 characters and ≤16 lines**.
 
 Exclude fenced code blocks from both limits so reviewers can show the diff without sacrificing space for the explanation.
 
@@ -82,7 +82,7 @@ Never pad to reach the budget.
 
 ## Priority tags - match severity to tone, and each tag to an ordinal rank
 
-The tag sets the tone, and its name is the ordinal rank a severity floor compares, such as `/address-verdicts` §2's `important` or `important+`.
+The tag sets the tone and gives the severity level. A filter such as `/address-verdicts` §2's `important` or `important+` compares that level with the minimum required.
 
 Classify by the kind of finding so two reviewers can assign the same tag independently.
 
@@ -96,33 +96,33 @@ Classify by the kind of finding so two reviewers can assign the same tag indepen
   - [Example] The repo requires enums over open string types and the diff adds an open string type.
 
 - **RECOMMENDED** also covers a diff that changes one copy of duplicated logic and leaves another unchanged, or adds a new copy of existing logic.
-  - Cite each copy by `path:line`, even with no rule or detector behind it.
+  - Cite each copy by `path:line`, even if no rule or automated check covers it.
   - [Why] An unchanged copy drifts from the changed one, so the next fix lands in only one place.
 
-  - [Example] The diff copies a tax formula that `billing/tax.py:20` already computes into `cart/total.py:8`; the finding cites both.
+  - [Example] The diff copies a tax formula from `billing/tax.py:20` into `cart/total.py:8`. Cite both locations.
 
-- **NIT** (`NIT`) - behavior unchanged, nothing outdated, and opinion-only: a structure, naming or readability finding that breaks no written rule and no metrics limit. Friendly, non-pedantic tone.
+- **NIT** (`NIT`) - behavior stays unchanged and nothing is outdated. A preference about structure, naming or readability violates no written rule or metric limit. Stay friendly and avoid nitpicking.
   - [Why] A change that alters no behavior and breaks no rule costs nothing if left undone, so it never outranks a defect.
   - [Example] A local variable name that could read better, with no rule behind it.
-  - Drop it entirely if it is one of the [low-value kinds](#skip-low-value-comments): formatting, linting, subjective refactors.
+  - Drop comments of the [low-value kinds](#skip-low-value-comments) entirely. These cover formatting, linting and subjective refactors.
 
-Use exactly three severities. There is no question severity. Record a candidate that confirmation places in the old 60-80% band as a Dropped line in the verdict.
+Use exactly three severities. Questions have no severity of their own. If confirmation puts a candidate in the old 60-80% range, record it on a Dropped line in the verdict.
 
-A defect the change did not introduce gets `[Pre-Existing]`. Security review covers classes native `/security-review` excludes. Read `pre-existing-and-security-findings.md` for both, and for standalone doc deletions.
+Mark defects the change did not introduce `[Pre-Existing]`. Security review covers categories the built-in `/security-review` skips. Read `pre-existing-and-security-findings.md` for both rules and for deleting standalone documents.
 
 A demand over a NIT sounds hostile. A casual IMPORTANT warning risks going unnoticed.
 
 ## Review in priority order - most critical first
 
 1. **Correctness** - logic, bugs, race conditions, ordering.
-2. **Corner cases** - edge cases, failures, timeouts, empty/large data, i18n.
-3. **Testing** - expected behavior documented, corner cases covered, deterministic.
-4. **Code quality** - clarity, naming, no magic numbers, high cohesion.
-5. **Logging** - useful, leveled, non-PII, actionable.
-6. **Design & Simplicity** - SRP, OCP, LSP, ISP, DIP; reduce unnecessary complexity, consolidate redundant code.
+2. **Corner cases** - unusual inputs, failures, timeouts, empty or large datasets and internationalization.
+3. **Testing** - tests explain expected behavior, cover corner cases and give consistent results.
+4. **Code quality** - clear names, no unexplained numbers and related code kept together.
+5. **Logging** - useful messages that tell readers what to do, use appropriate log levels and omit personal information.
+6. **Design & Simplicity** - apply the SOLID principles (SRP, OCP, LSP, ISP, DIP), simplify complex code and consolidate repeated logic.
 7. **DRY / KISS** - remove duplication, keep simple.
-8. **Performance** - hot paths, Big O, I/O, memory, N+1 queries.
-9. **Security** - injection, path traversal, deserialization, authn/authz, secrets, SSRF/RCE.
+8. **Performance** - frequently executed code, Big O, I/O, memory and N+1 queries.
+9. **Security** - injection, path traversal, deserialization, authentication, authorization, secrets, server-side request forgery and remote code execution.
 
 Time-limited reviews need to find IMPORTANT defects first. Spending the available time on NIT issues before checking correctness can leave bugs undetected.
 
@@ -149,12 +149,11 @@ End each comment with an action the author can take. Observations like "this is 
 
 **Skip**: formatting/style, linting errors, test failures, minor naming preferences, subjective refactoring.
 
-**UNLESS** Wave 1's supplied check evidence shows that lint error or test failure
-landing **inside the diff**.
+**UNLESS** the check results from Wave 1 show the lint error or test failure **inside the diff**.
 
-Those become findings at IMPORTANT/RECOMMENDED severity, per the shared leg contract.
+Report those failures as IMPORTANT or RECOMMENDED, following the rules shared by all reviewers.
 
-**DO** flag user-facing typos, misleading names, and checker-backed formatting defects in comments kept by [docs-review](../../docs-review/SKILL.md).
+**DO** flag typos users can see, misleading names and formatting problems a checker confirms in comments retained by [docs-review](../../docs-review/SKILL.md).
 
 Leave routine formatting to the linter so reviewers can focus on issues tools miss.
 
@@ -181,13 +180,14 @@ The line number locates the issue. A range also tells the author how much surrou
 - 🟢 [Nit] Line 45: Consider more descriptive variable name
 ```
 
-Grouping by file reduces context switches. Sorting by priority within each file puts IMPORTANT findings before NITs.
+Grouping findings by file lets authors finish one file at a time. Sorting by priority within each file puts IMPORTANT findings before NITs.
 
 ## Read the PR in this order
 
 1. **PR description** - business context and decisions first.
 2. **Test titles** - scan `it('should ...')` lines for expected behavior, without reading implementation.
-3. **Core implementation** - controller/consumer first (orchestration), then use cases and pure functions (business logic).
+3. **Core implementation** - read the controller or consumer first to see how it coordinates the work. Then read the use cases and pure functions for the business logic.
+
 4. **Test bodies** - once the implementation is understood, verify the tests are meaningful.
 
 This order gives readers the context and expected behavior before they check the implementation and its tests. If time is short, steps 1 through 3 suffice.
@@ -198,9 +198,9 @@ This order gives readers the context and expected behavior before they check the
 - Don't ask questions without explaining their impact.
 - Check existing patterns against the coding standards before recommending them. Never extend a forbidden pattern.
 - Check callers first. Ask the author only when the code and Git history leave the question open.
-- State what that check found as a conditional recommendation: "X is always sent by Y, so make it required".
+- Base the recommendation on what you found. For example, "X is always sent by Y, so make it required".
 - Don't suggest a fix that reintroduces what another finding in the same report flags.
-- **CRITICAL:** When a Suggestion changes a unit's signature or its return/throw contract, its Trade-off lists every caller (grep count plus paths) and what each one sees after the change.
+- **CRITICAL:** If a Suggestion changes a signature, return value contract or error contract, list every caller in Trade-off. Include the grep count, paths and what each caller sees afterward.
 
 Authors can merge targeted fixes more readily than rewrites. They may ignore questions with no stated impact.
 Recommending a forbidden pattern can introduce the very defect the standards prevent. Asking authors to look up facts in code shifts the reviewer's work onto them.

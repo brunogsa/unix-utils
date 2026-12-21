@@ -1,9 +1,9 @@
 # Sequence Diagram
 
-Show the execution path between modules or functions. Use actual code components as actors.
+Show how calls pass between modules or functions. Use actual code components as actors.
 
 - Always enable `autonumber` so reviewers can refer to steps by number.
-- Each participant or actor lane counts as one node. Split at a logical phase or interaction boundary when the diagram needs more than four lanes.
+- Count each participant or actor lane as one node. If you need more than four lanes, split the diagram where one phase or interaction ends and the next begins.
 
 ~~~mermaid
 sequenceDiagram
@@ -24,9 +24,9 @@ sequenceDiagram
 
 [Instruction] **Name filter parameters on the arrow.** Replace `summary call` with `summary(entity=X, resolved=false)`.
 
-[Instruction] **Show calls to external systems.** Draw `BFF -> External` per call or per batch with a note so readers can identify the trust boundary.
+[Instruction] **Show calls to external systems.** Draw `BFF -> External` for each call or use one arrow per batch with a note so readers can identify the trust boundary.
 
-[Why] Combining participants hides fan-out, filters and trust boundaries reviewers need to see.
+[Why] Combining participants hides parallel calls, filters and the points where data crosses a trust boundary.
 
 ### Glossary
 

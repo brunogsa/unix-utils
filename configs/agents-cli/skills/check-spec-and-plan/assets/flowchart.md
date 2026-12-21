@@ -5,7 +5,7 @@ lines-budget: off
 
 # Check a spec and plan
 
-The [skill](../SKILL.md) defines the checks and their blocking conditions.
+The [skill](../SKILL.md) defines the checks and explains which failures block approval.
 
 ## Glossary
 

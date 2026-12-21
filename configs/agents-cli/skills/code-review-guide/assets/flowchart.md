@@ -5,19 +5,19 @@ lines-budget: off
 
 # Code review guide
 
-[Code review guide](../SKILL.md) renders the evidence section for an authored PR or publishes a Brazilian Portuguese guide as a PR comment.
+[Code review guide](../SKILL.md) prepares the evidence section for a PR description or publishes a guide in Brazilian Portuguese as a PR comment.
 
 ## Glossary
 
 - **Evidence section** is the shared `## Evidências` section used in both outputs.
 
-- **Intent sources** state why the change is needed and what done looks like.
+- **Intent sources** explain why the change is needed and how to tell when it is complete.
 
 - **Pinned snapshot** records the exact PR head, base, full patch and metadata.
 
 - **Render-only** returns the verified evidence section to the caller.
 
-- **Risk receipt** records the tier for the pinned full patch.
+- **Risk receipt** records the risk tier for the entire patch in that snapshot.
 
 ## Flowchart
 

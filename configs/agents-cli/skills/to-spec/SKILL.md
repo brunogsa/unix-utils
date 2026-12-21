@@ -7,7 +7,7 @@ description: "Turn an already-held interview into spec_[slug].md by dispatching 
 
 For `example <section>`, return the requested section from the [finished spec example](references/spec_proj-791-2027-contract-merge.md). Stop before the authoring workflow without writing any files.
 
-Write `spec_<slug>.md` from context that already exists, self-review it, and offer `brainstorm-how`.
+Use the information you already have to write `spec_<slug>.md`, review it and offer `brainstorm-how`.
 
 Do not interview the user to gather more context. Ask about missing end-user proof before drafting, then settle open questions in the written spec.
 
@@ -41,15 +41,15 @@ Read only these three sources.
 
 If neither the brief nor the invocation says how the end user can verify success, ask in step 2 before dispatch.
 
-A "tests pass" answer is valid only for a refactor. For any other delivery, re-ask once, then pass the question to `spec-writer` as an open question.
+Accept "tests pass" only for a refactor. Otherwise, ask once more what the end user can observe. If still unanswered, pass the question to `spec-writer` as an open question.
 
-Ask `spec-writer` to add the answer as leaves in the Proofs trees of the relevant criteria. The spec has no separate verification section.
+Ask `spec-writer` to list the evidence from the answer under Proofs for each relevant criterion. The spec has no separate verification section.
 
 Leave deferred HOW items to `spec-writer`. It puts each one under `### Deferred to brainstorm-how` as a `**HOW:**` entry.
 
 ### 2. Settle the rigor toggle
 
-Before dispatch, use one ask-me call for the unresolved rigor choice and any remaining end-user verification question. Put recommended answers first.
+Before starting the writer, use one ask-me call for the unresolved review setting and any remaining question about how the end user verifies success. Put recommended answers first.
 
 - **"Qualitative pass?"** sets `qualitative_pass`, which defaults to yes.
 
@@ -57,13 +57,13 @@ Save the answer as a boolean in `<scratchpad>/sdd_<session_id>.json` under that 
 
 Ask again on each run. Never write the answer into the spec or any committed file.
 
-If `qualitative_pass` is false, skip only the qualitative checklist. Always run the fail-closed judged checks.
+If `qualitative_pass` is false, skip only the qualitative checklist. Always run the mandatory reviewer checks. Withhold approval unless they pass.
 
 Ask here because the toggle controls document review. Interview skills need no information about the review mode.
 
 ### 3. Dispatch `spec-writer`
 
-Derive a short kebab-case `<slug>` from the original request in the brief without asking the user.
+Choose a short `<slug>` from the original request in the brief without asking the user. Use lowercase words joined by hyphens.
 
 Dispatch `agent(subAgent=spec-writer, title=Write the spec)` in the background and wait for it. The subagent uses a separate scratchpad, so pass these inputs.
 
@@ -77,7 +77,7 @@ Dispatch `agent(subAgent=spec-writer, title=Write the spec)` in the background a
 
 Offer no next step or retry, including `brainstorm-how`. Never present a failed write as a finished spec.
 
-Check the file on disk, never the agent's "done" message alone.
+Check the file on disk even if the agent says "done".
 
 ### 4. Interview the user on every open question
 
@@ -105,17 +105,17 @@ Section limits and the criterion cap qualify for the single reorganization pass 
 
 Treat exit 1 as a finding to fix. For exit 2 or a `FAIL exit=2` line, inspect the diagnostic.
 
-Send a malformed spec, including one with an unclosed fence, to the appropriate editor and revalidate.
+If the spec has a formatting error such as an unclosed code fence, send it to the appropriate editor and rerun the checks.
 
-Report usage errors, missing dependencies or unavailable templates as gate failures and keep the spec ungated.
+If the command is invalid, a dependency is missing or a template is unavailable, report the check as failed. Do not mark the spec as validated.
 
 **If the spec exceeds a section limit or has more than 64 user criteria, dispatch `spec-editor` exactly once to reorganize it within the template limits.**
 
 Tell the editor to rank each list by usefulness before trimming it. Keep the most useful items regardless of when the author wrote them.
 
-If the rerun still fails a section limit or the criterion cap, stop the step. Propose independently shippable specs and explain their dependencies.
+If a section or the criterion count still exceeds its limit, stop the step. Propose separate specs for changes the team can ship independently and explain their dependencies.
 
-Recommend shipping the highest-value scope first while respecting those dependencies. Ask the user before splitting.
+Recommend starting with the most valuable change those dependencies allow. Ask the user before splitting.
 
 A second pass would cut content the user approved. Only the user can decide whether to split the work.
 
@@ -147,11 +147,11 @@ Report all findings from both reviews in one block. For each, say whether you ap
 
 Name any checks the toggle disabled and disclose that no reviewer read the final batch of edits.
 
-Run the full review once per spec and the post-apply review once on the editor's diff. Run the gates after the final batch without another review.
+Review the full spec once. Then review only the editor's changes, once. After the final batch, run the automated checks without another review.
 
 You may fill in missing details from memory after the interview. A fresh reviewer sees only what the spec explains.
 
-The post-apply review checks for defects or gate failures the editor introduced before the user reads the spec.
+Reviewing the changes can catch defects or failed checks introduced by the editor before the user reads the spec.
 
 ### 6. Offer `brainstorm-how`
 

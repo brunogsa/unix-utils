@@ -1,10 +1,10 @@
 # Script authoring - language, conversion, naming and tests
 
-Read this before you create, convert, rename, or add tests for a standalone script. The help, exit-code and composition rules stay in `SKILL.md`.
+Read this before you create, convert, rename or add tests for a standalone script. See `SKILL.md` for help text, exit codes and how to combine scripts.
 
 ## Shell arguments
 
-- [Instruction] Identify the running shell before relying on word splitting. To detect zsh, check whether `$ZSH_VERSION` is nonempty. Never assume `$SHELL` identifies the current interpreter.
+- [Instruction] Identify the running shell before relying on how it splits words into arguments. Check for a nonempty `$ZSH_VERSION` to detect zsh. Never assume `$SHELL` identifies the current interpreter.
   - [Why] A tool can run commands in a shell other than your login shell.
 
 - [Instruction] In zsh, pass paths as separate quoted arguments or a quoted array expansion.
@@ -16,18 +16,18 @@ Read this before you create, convert, rename, or add tests for a standalone scri
 - [Instruction] Use Python by default. Choose `.js` only when `# Requires-npm: <package> - <stdlib gap>` names a package Python's standard library cannot replace.
   - [Why] A second language adds maintenance work that only a missing Python capability can justify.
 
-- [Instruction] Convert a `.sh` script to its target language when it embeds `awk`, `jq`, `sed -E`, or a here-doc, or when it exceeds 128 lines with none of those four.
-  - [Why] Either condition suggests junior readers may struggle to follow the script. The rule flagged 54 of 82 repo scripts.
+- [Instruction] Convert a `.sh` script to its target language if it embeds `awk`, `jq`, `sed -E` or a here-doc. Even without these, convert it if it exceeds 128 lines.
+  - [Why] Junior readers may struggle with either case. The rule flagged 54 of 82 repo scripts.
 
-- [Instruction] Exempt scripts with a measurable cold start per invocation, such as per-tool-call hooks or ccstatusline widget commands. Always exclude `install.sh`.
+- [Instruction] Exempt scripts with a measurable startup delay on every run, such as hooks for each tool call or ccstatusline widget commands. Always exclude `install.sh`.
   - [Why] Startup delays add up across repeated calls. `install.sh` installs the interpreters a conversion would need.
 
 ## Naming
 
-- [Instruction] Use kebab-case `<verb>-<object>[-<qualifier>]` for every script. Read the verb list, category denylist and abbreviation allowlist from `scripts/naming-rule-lexicon.json`. Never copy them here.
-  - [Why] With one lexicon, changing a naming rule requires one edit and leaves no stale copies.
+- [Instruction] Use kebab-case `<verb>-<object>[-<qualifier>]` for every script. Read the verbs, forbidden categories and allowed abbreviations from `scripts/naming-rule-lexicon.json`. Never copy them here.
+  - [Why] Keeping each list in one place lets you update a rule once without leaving outdated copies.
 
 ## Tests
 
 - [Instruction] Test every `.py` script with `pytest` and every `.js` script with `node:test`, in a `<stem>.test.<ext>` file inside a `tests/` directory beside the script.
-  - [Why] A standard runner and filename pattern per language replace the repo's custom bash test runners.
+  - [Why] A common runner and filename pattern for each language let the repo retire its custom bash test runners.

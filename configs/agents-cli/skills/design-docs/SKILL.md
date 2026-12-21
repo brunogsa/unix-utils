@@ -10,49 +10,49 @@ Load the companion skills that apply to the document.
 
 - **`doc-standards`** for prose, comments, and density checks.
 
-- **`mermaid-diagrams`** for diagram validation, renderer versions, and parse traps.
+- **`mermaid-diagrams`** to validate diagrams, check renderer versions and avoid syntax that the parser rejects.
 
 Commit ADRs, HLDs and LLDs in `docs/`. Keep the spec and plan untracked and delete them after the PR.
 
 Use ADRs, HLDs and LLDs to agree on decisions. Use those decisions to write the spec and plan for implementation.
 
-Keep test strategy, task titles, and launch dependencies in durable docs. Put commit tasks, file paths, and test titles in the plan.
+Keep the test strategy, task titles and launch dependencies in documents that stay in the repo. Put tasks for each commit, file paths and test titles in the plan.
 
 Use `brainstorm-why` and `brainstorm-how` to interview, and `to-spec`, `to-plan`, and `task-breakdown` to draft and review. Both drafting skills run [check-spec-and-plan](../check-spec-and-plan/SKILL.md).
 
-For specs and plans, apply the [living document conventions](references/living-spec-and-plan.md) for filenames, discovery, worktree lifetime and updates during implementation.
+Follow the [living document conventions](references/living-spec-and-plan.md) to name and find specs and plans, keep them for the life of the worktree and update them during implementation.
 
 ## Who owns what (single source of truth)
 
-Keep the full content with its owner.
+Explain each topic in full in the document that owns it. The last column shows what to include elsewhere.
 
 | Concern | Owner | Others |
 |---|---|---|
-| Why / business context | HLD (epic) · the spec (feature) | recap + link |
-| Decision + alternatives | ADR; or HLD/LLD decision section / spec·plan log (minor) | recap + link the ADR |
-| Structure, contracts, data model, de/para | LLD | recap + link the LLD |
-| Diagrams - big-picture (C4L1, architecture; high-level flow/sequence/state) | HLD | recap + link, don't redraw |
-| Diagrams - detailed (code/component design, data-model & endpoint schemas, detailed flow/sequence/state, corner/failure) | LLD | recap + link, don't redraw |
-| Success metrics, UAT, test & launch strategy - high-level | HLD / LLD | spec/plan recap + link |
-| Task breakdown - titles only (estimates, parallelization, cross-team deps) | HLD / LLD | plan expands to commit-tasks |
-| Concrete testable acceptance criteria | the spec | HLD/LLD keep the high-level version + link |
-| Test titles, commit-sized tasks, file paths, commit sketch | the plan | - |
+| Business context and reasons for the change | HLD for an epic, spec for a feature | Summarize and link |
+| Decision and alternatives | ADR or, for minor decisions, the HLD or LLD decision section or the spec or plan decision log | Summarize and link to the ADR |
+| Structure, contracts, data model and field mappings (de/para) | LLD | Summarize and link to the LLD |
+| System diagrams (C4L1, architecture, high-level flows, sequences and states) | HLD | Summarize and link without redrawing |
+| Detailed diagrams (code, components, data models, endpoint schemas, flows, sequences, states, edge cases and failures) | LLD | Summarize and link without redrawing |
+| Overview of success metrics, UAT and strategies for testing and launch | HLD or LLD | Summarize and link in the spec and plan |
+| Task titles only, for estimates, parallel work and dependencies across teams | HLD or LLD | Break tasks down by commit in the plan |
+| Concrete, testable acceptance criteria | Spec | Summarize and link in the HLD and LLD |
+| Test titles, commit-sized tasks, file paths and outline of commits | Plan | - |
 
 Choose the document by the diagram's level of detail. A flow, sequence or state diagram can show the system in an HLD or one component in an LLD.
 
 ## Relating docs: recap + link by file, let sections flex
 
-Give related docs a **brief standalone recap** and link by **file path, URL, or named anchor**. Section and page numbers can change.
+When citing a related document, give a **brief summary that makes sense on its own**. Link by **file path, URL, or named anchor**. Section and page numbers can change.
 
 If an OpenAPI or AsyncAPI parameter or field introduces a domain concept, define it in 1-2 sentences in its `description` and link to the LLD.
 
-Point only to **existing artifacts** such as committed docs, merged ADRs, threads, and incident tickets. The doc's own origin issue is the exception.
+Link only to **material that already exists**, such as committed documents, merged ADRs, threads and incident tickets. The only exception is the issue that prompted this document.
 
 Adjust each section to what the related documents already explain.
 
-- If an upstream document covers the context, requirements or a decision, summarize that section and link to it. This shortens an LLD that references an HLD.
+- If a document you build on already covers the context, requirements or a decision, summarize that section and link to it. This shortens an LLD that references an HLD.
 
-- If no upstream document covers the topic, include the full section. An LLD without an HLD needs the full Context and Requirements.
+- If none of those documents covers the topic, include the full section. An LLD without an HLD needs the full Context and Requirements.
 
 Apply this rule to every related pair, including HLD↔ADR, HLD↔LLD, LLD↔LLD, LLD↔ADR, HLD↔spec, LLD↔plan and spec↔plan.
 
@@ -64,10 +64,11 @@ References between documents can point anywhere. Within a document, assume reade
 
 - **The appendix is the only exception.** Any section may reference it because readers consult it as needed.
 
-- **Tokens count as references.** Cite `(OQ-17)` or `(R-11)` only after its registry section. Before that, state the fact inline without the token.
-  - Items in the same registry section may cite each other's tokens because the section's roadmap introduces every item.
+- **Tokens count as references.** Cite an identifier such as `(OQ-17)` or `(R-11)` only after the section that lists it. Until then, state the fact without the token.
+  - Items in the same list may cite each other's tokens because the section opens with an overview of every item.
 
-- **Order sections knowns-first so refs flow backward**: Context → Requirements → Premises → Decisions → Risks → Open Questions → core solution (design, mappings, flows) → Appendix.
+- **Start with what you know so references point back.** Use this order.
+  - Context → Requirements → Premises → Decisions → Risks → Open Questions → core solution (design, mappings, flows) → Appendix.
   - Open questions can cite the facts that raised them. The solution can cite all preceding sections. The HLD and LLD templates follow this order.
 
 - **If two items refer to each other**, summarize the later item in the earlier one without citing its token.
@@ -75,7 +76,7 @@ References between documents can point anywhere. Within a document, assume reade
 
 - To signal that details follow, write "detalhado adiante" or "detailed ahead" without a link, anchor, token or section number.
 
-- Use this order for ADRs, HLDs, LLDs, specs and implementation plans. A plan's knowns are its AS-IS section, which precedes TO-BE.
+- Use this order for ADRs, HLDs, LLDs, specs and implementation plans. In a plan, describe the current behavior (AS-IS) before the proposed behavior (TO-BE).
 
 ## RFC is a status, not a doc
 
@@ -93,12 +94,12 @@ Skip a separate RFC document because it would duplicate the design.
 - Write an ADR for a decision you expect to debate again in 6-12 months.
   - Record a minor decision in one line in the spec or plan decision log. Write an ADR if it becomes significant.
 
-- **Mark every named artifact as existing or new.** A flag, field, header, error code, or endpoint says whether it exists today or this design introduces it.
-  - A changed behavior states today's behavior next to the new one.
-  - The distinction between "reuse" and "build" affects the estimate and the review.
+- **Mark every named artifact as existing or new.** For each flag, field, header, error code or endpoint, say whether it exists today or the design introduces it.
+  - When behavior changes, describe the current and proposed behavior side by side.
+  - Knowing what the team can reuse and what it needs to build affects the estimate and the review.
 
-- **A durable doc describes the current design, not its own history or the project's status.**
-  - Drop draft history ("a rule from an earlier draft"), transient status ("no plan exists yet"), and calendar trivia ("that date is a holiday").
+- **Keep durable documents focused on the current design.** Leave out the document's history and the project's status.
+  - Remove draft history ("a rule from an earlier draft"), status updates ("no plan exists yet") and calendar trivia ("that date is a holiday").
   - These details go stale within days. Git records the draft history.
 
 ## Decisions, Premises, Risks, Open Questions - how to structure them
@@ -106,7 +107,7 @@ Skip a separate RFC document because it would duplicate the design.
 Number Decisions, Premises, Risks and Open Questions in HLDs and LLDs. Use `D-`, `PR-`, `R-` and `OQ-` as stable cross-reference anchors.
 Give each item a heading and group items by theme before ordering them.
 
-See [`references/dpro-structure.md`](./references/dpro-structure.md) for detailed rules on labeling, token ordering, burn-down lists, and roadmaps.
+See [`references/dpro-structure.md`](./references/dpro-structure.md) for how to label and order items, remove resolved questions and introduce each section.
 
 ## The five docs at a glance
 
@@ -114,12 +115,12 @@ Use this table to choose a document.
 
 | Doc | Lifespan | Job |
 |---|---|---|
-| **ADR** | Durable | Decide - one significant decision + alternatives |
-| **HLD** | Durable | Design (system / epic) - what & why across alternatives |
-| **LLD** | Durable | Design (one component) - structure, contracts, data, de/para |
-| **Spec** | Throwaway | Why / What - requirements + acceptance criteria, one feature |
-| **Plan** | Throwaway | Build - tasks, files, commits, test titles, one feature |
-| **Experiment report** | Durable | Evidence - one question, one run |
+| **ADR** | Durable | Record one significant decision and the alternatives |
+| **HLD** | Durable | Compare alternatives and explain what to build for a system or epic and why |
+| **LLD** | Durable | Describe one component's structure, contracts, data and field mappings (de/para) |
+| **Spec** | Temporary | Explain why one feature is needed and give its requirements and acceptance criteria |
+| **Plan** | Temporary | List tasks, files, commits and test titles for one feature |
+| **Experiment report** | Durable | Answer one question with evidence from one run |
 
 A change is **significant** if it is hard to reverse or affects other teams.
 For a contained change that is easy to reverse, write the spec and then the plan.
@@ -188,16 +189,16 @@ The examples passed diagram validation with `mermaid-diagrams`. Load it before p
 
   - The template's opening comment explains which details belong in the HLD and which belong in the LLD.
 
-- Write the spec using the authoring contract in [spec-standards](../spec-standards/SKILL.md).
+- Write the spec following the rules in [spec-standards](../spec-standards/SKILL.md).
 
-- Write the plan using the authoring contract in [plan-standards](../plan-standards/SKILL.md).
-  - Never infer either template from the ownership and detail guidelines above. They omit the required document structure.
+- Write the plan following the rules in [plan-standards](../plan-standards/SKILL.md).
+  - Never infer either template from the guidelines above. They explain where information belongs but omit the required document structure.
 
 - Render request, response and event payloads as annotated JSONC. Copy `references/example-good-schema.jsonc`.
   - Use real values. Give each field its type, required status, constraints and an optional description.
   - See [`references/schema-jsonc-rules.md`](./references/schema-jsonc-rules.md) for line-length, description, and enum formatting rules.
 
-- In de/para mappings, qualify every field by its system.
+- In de/para mappings, name the system each field belongs to.
   - Prefix fields with their source or destination system (`pic.`, `sge.`, `hub.`, `crm.`) or `const` for a literal. The prefix distinguishes fields with the same name.
 
   - Throughout the document, name the system that owns each field, term and value.

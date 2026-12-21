@@ -1,10 +1,10 @@
 <!--
 Read these LLD authoring notes, then delete this comment block before publishing.
 
-Purpose of an LLD:
+Purpose of an LLD
 - Write one LLD per component or integration.
 - Give another engineer enough detail to implement it without guessing.
-- Focus on the TO-BE. Describe the AS-IS only for the part that changes.
+- Focus on the proposed design (TO-BE). Describe current behavior (AS-IS) only for the part that changes.
 
 How an LLD complements one or more HLDs
 - Link to the relevant HLDs without repeating them.
@@ -12,12 +12,12 @@ How an LLD complements one or more HLDs
 - The LLD tells implementers, reviewers and testers how to build one component. Detail the code design, data model, contracts, mappings, error handling, concurrency and observability.
 - If a detail changes the choice of approach, put it in an HLD. If it changes only the code, put it here.
 
-- Link to the HLDs' architecture ADRs. Include only local, tactical Design Records (DRs) here.
+- Link to the HLDs' architecture ADRs. Include Design Records (DRs) here only for decisions about how to implement this component or integration.
 
-Keep it simple:
-- Delete any section that does not apply (e.g. mockups for a backend-only change, AS-IS for greenfield).
+Keep it simple
+- Delete any section that does not apply, such as mockups for a backend-only change or AS-IS for a new system with no existing behavior.
 - A section is worth keeping only if it removes ambiguity for the implementer.
-- Keep the knowns-first section order of premises, decisions, risks, open questions and detailed design. Refer only to earlier sections.
+- Start with premises, then cover decisions, risks, open questions and the detailed design in that order. Refer only to earlier sections.
 - The design-docs skill allows references to the appendix from any section.
 -->
 
@@ -25,7 +25,8 @@ Keep it simple:
 
 Owner: TODO
 Status: TODO
-Documentos relacionados: TODO (1+ HLDs e, às vezes, outros LLDs - links)
+
+Documentos relacionados: TODO (inclua links para um ou mais HLDs e, quando for o caso, para outros LLDs)
 
 ## 1. Contexto
 
@@ -62,7 +63,7 @@ TODO
 
 ### 4.1. Premissas
 
-> Tratadas como verdade pelo design; se alguma cair, o LLD precisa ser revisitado.
+> O design assume que estas premissas são verdadeiras. Se alguma delas não se confirmar, revise o LLD.
 
 #### PR-01 - <resumo escaneável da premissa>
 
@@ -70,7 +71,7 @@ TODO
 
 ### 4.2. Decisões de design (DRs)
 
-TODO - Registre as decisões táticas locais e inclua links para os ADRs de arquitetura do HLD.
+TODO - Registre as decisões sobre como implementar este componente ou integração. Inclua links para os ADRs de arquitetura do HLD.
 
 #### D-01 - <resumo escaneável da decisão>
 
@@ -88,8 +89,9 @@ TODO
 
 ### 4.4. Perguntas em aberto
 
-> Registro único do doc - inclui perguntas sobre o AS-IS. Meta: chegar a "Nenhuma".
-> Cada pergunta é uma sub-seção com título-resumo; ao fechar, vira premissa/decisão/risco ou é embutida na solução/mapeamento, e sai daqui.
+> Reúna aqui todas as perguntas em aberto, inclusive as que tratam do AS-IS. A meta é chegar a "Nenhuma".
+> Crie uma subseção para cada pergunta e resuma a pergunta no título.
+> Quando tiver a resposta, registre-a como premissa, decisão ou risco, ou inclua-a na solução ou no mapeamento. Depois, remova a pergunta daqui.
 
 #### OQ-01 - <resumo escaneável da pergunta>
 
@@ -135,7 +137,8 @@ Mostre os casos de borda e de falha em texto ou diagramas nas seções de diagra
 ### 4.14. Task breakdown (títulos), dependências e estratégia de launch
 
 TODO - Liste os títulos das tarefas para estimar o esforço, planejar o trabalho em paralelo e identificar dependências entre times.
-Descreva a estratégia de launch, incluindo FF, rollout incremental e a decisão sobre migração e backfill.
+
+Descreva a estratégia de lançamento, incluindo o uso de feature flags (FF), a liberação gradual e a decisão sobre migração e preenchimento de dados históricos (backfill).
 Deixe as tarefas por commit, os caminhos de arquivos e os passos de execução no plan.
 
 ## 5. Apêndice

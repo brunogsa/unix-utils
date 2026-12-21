@@ -40,19 +40,21 @@ If the user declines, skip all Arco calls for this run.
 
 Invoke [interview-for-decisions](../interview-for-decisions/SKILL.md) to define the problem. Supply the starting context, notes path and brief path below.
 
-- **Seed** the interview with the original request and what you learned by inspecting the relevant code.
+- **Start** with the original request and what you learned by inspecting the relevant code.
 - Keep notes in `<scratchpad>/notes.md` throughout the interview. Use the scratchpad directory named in this session's system prompt.
 - Write `<scratchpad>/brainstorm-why-brief.md` once, when `interview-for-decisions` returns.
 
 Limit questions to the problem, goal, success metrics, beneficiaries and constraints. Include the acceptance criteria end users can observe and how each could fail.
 
-List user-visible failure scenarios and corner cases before drafting UTACs. Record the list, IDs and covered outcomes in the brief using the criterion groups in [testable-acceptance-criteria](../testable-acceptance-criteria/SKILL.md).
+Before drafting testable acceptance criteria for users (UTACs), list failures and corner cases users can observe.
+
+Record the list, IDs and outcomes each criterion covers in the brief. Use the groups in [testable-acceptance-criteria](../testable-acceptance-criteria/SKILL.md).
 
 Ask only about unresolved decisions that affect the requirements.
 
 If the user or your draft raises a solution, design, layout or tool choice, identify it as a HOW in one line.
 
-Record the deferred HOW under `## Open questions` in `notes.md` for the brief, then ask the unresolved WHY.
+Save the HOW question for the brief under `## Open questions` in `notes.md`. Then return to the unresolved WHY question and ask it.
 
 `to-spec` lists deferred HOW questions under `### Deferred to brainstorm-how`. Once the problem is clear, `brainstorm-how` addresses them.
 
@@ -60,9 +62,9 @@ If the user answers a HOW during this interview, record only the deferred questi
 
 When success is settled, ask what the end user observes that proves it, and record the answer in the brief.
 
-A "tests pass" answer is valid only for a refactor. For any other delivery, re-ask once for what the end user observes, then park the question per the interview close rule.
+Accept "tests pass" only for a refactor. Otherwise, ask once more what the end user observes. If still unanswered, defer the question as the interview rules require at closing.
 
-The answer supplies the leaves of the spec criteria's Proofs trees. Passing tests alone cannot establish the outcome for the end user.
+The answer tells you what evidence to list at the end of each branch in the spec criteria's Proofs trees. Passing tests alone cannot establish what the end user experiences.
 
 If the request appears to contain separable parts, follow [`references/decompose-scope.md`](references/decompose-scope.md).
 
@@ -74,7 +76,7 @@ If selected, call `sdd:sdd-grill` last. A nested skill can return control to the
 
 Do not schedule anything after that call that depends on this text remaining loaded.
 
-The nested invocation experiment in unix-utils commit `b0f41b385b4961ae1528d4b923e3a5830841397b` measured 0 losses in 19 runs on 2.1.285 with a trivial child in a headless session.
+In unix-utils commit `b0f41b385b4961ae1528d4b923e3a5830841397b`, a test on 2.1.285 resumed the calling skill in all 19 runs. It used a simple nested skill in a headless session.
 
 Keep the precautions because the real module takes longer and requires interaction.
 
@@ -97,7 +99,7 @@ Record this skill's findings yourself. Never delegate that work to `to-spec`. Th
 Continue the interview if the module is unavailable or fails. This includes a rename, removal, timeout, no response, 5xx, authentication failure or permission denial.
 
 - Tell the user explicitly that the module failed and why.
-- Run this skill's own interview path from step 2 to its close instead.
+- Follow step 2 of this skill until the interview ends.
 - Complete the Persist and Offer reminders, then finish as in step 4.
 
 ### 4. Offer `to-spec`

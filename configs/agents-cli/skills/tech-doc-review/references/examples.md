@@ -6,7 +6,7 @@ Use estes exemplos de achados para escolher o tom, a faixa e as verificações e
 
 ## Tom
 
-- Escreva para alguém da equipe de produto. Comece cada campo sem jargão. Ponha nomes de campos, tipos e códigos em sub-bullets.
+- Escreva para alguém da equipe de produto. Comece cada campo sem jargão. Reserve os subitens para nomes de campos, tipos e códigos.
 
 - **Lacuna vista de quem consome:** "o que a consulta devolve quando a nota não existe?", e não "faltou documentar os erros".
 
@@ -20,7 +20,7 @@ Use estes exemplos de achados para escolher o tom, a faixa e as verificações e
 
 - **Caso concreto:** cite o campo, a aba e o valor que não fecha, no lugar de um "há inconsistências".
 
-- **Cobertura:** cada seção do documento termina em algo que quem consome precisa saber para implementar.
+- **Cobertura:** em cada seção do documento, identifique o que a equipe que vai usar o serviço precisa saber para implementar a integração.
 
 ## Resumo executivo de exemplo
 
@@ -34,7 +34,7 @@ Use estes exemplos de achados para escolher o tom, a faixa e as verificações e
 
 ## Achados de um contrato de notas fiscais
 
-Um time de faturamento expõe 3 consultas numa planilha: "Notas por CNPJ", "Itens da nota" e "Status do pedido", mais uma aba "exemplo".
+Uma planilha do time de faturamento descreve as consultas "Notas por CNPJ", "Itens da nota" e "Status do pedido". Há também uma aba "exemplo".
 
 Comece pela faixa e pelo título. Explique o que falta e o que isso impede ou pode causar. Inclua um exemplo se ajudar e indique onde está a lacuna.
 

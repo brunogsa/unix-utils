@@ -11,9 +11,9 @@ Every tracker call runs through the [issue-tracker](../../issue-tracker/SKILL.md
 
 ## Glossary
 
-- **`--auto`** runs unattended. The invocation approves the export. A missing tracker or container stops the run. The skill chooses the recommended label.
+- **`--auto`** runs unattended. Choosing this option approves the export. A missing tracker or container stops the run. The skill chooses the recommended label.
 
-- A **Blocked-by link** points to an existing PR or Clarify issue. Copy the graph only after all three plan dependency checks pass.
+- A **Blocked-by link** points to an existing PR or Clarify issue. Copy the dependencies only after all three plan dependency checks pass.
 
 - **Check access** runs before any tracker call. Use `linear=` from `get-enabled-modules.py` for Linear and issue-tracker's Check access for Jira and GitHub.
 
@@ -108,7 +108,7 @@ flowchart TD
 
 ### Parse the plan and resolve the container
 
-The tracker is known and reachable here. Taxonomy reads stay read-only, and a failure before the first write degrades to the plan alone.
+At this point you can reach the chosen tracker. Reading its taxonomy changes nothing. If the tracker fails before a first write is possible, continue with the plan alone.
 
 ```mermaid
 flowchart TD
@@ -189,7 +189,7 @@ flowchart TD
 
 ### Verify links and publish decisions and container context
 
-Write links only after both issue endpoints exist. Preserve writes that already succeeded if a later operation fails.
+Wait until both issues exist before linking them. If a later operation fails, keep the changes that already succeeded.
 
 ```mermaid
 flowchart TD
@@ -230,7 +230,7 @@ flowchart TD
 
 ## Pseudo-code
 
-Function names represent workflow actions, not real APIs. They are illustrative and cannot run.
+The function names illustrate the steps. They do not refer to real APIs, so this code cannot run.
 
 ```python
 def export_plan_to_tracker(path=None, auto=False):                    # 1 ·

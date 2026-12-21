@@ -14,6 +14,6 @@ Give each failure mode its own failure-category checklist row. Examples include 
 
 Mark each row either `covered (<recap of the covering AC>)` or `N/A - <one-word reason>`.
 
-Fail self-review if either checklist has missing or unevaluated rows.
+Fail self-review if either checklist omits a row or leaves one unchecked.
 
-For a trivial change such as a one-line config edit, or if an entire checklist is inapplicable, you may replace that checklist with `**DECISION:** Skip <boundary|failure-category> checklist because <reason>`.
+For a trivial change such as a one-line config edit, or when a whole checklist does not apply, you may replace it with `**DECISION:** Skip <boundary|failure-category> checklist because <reason>`.

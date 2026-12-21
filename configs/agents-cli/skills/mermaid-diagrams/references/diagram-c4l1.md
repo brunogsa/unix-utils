@@ -19,45 +19,45 @@ flowchart TD
 
 ## Edge incidence - only edges touching the focal system
 
-[Instruction] In a C4L1 with focal subject X, only show edges whose source OR target is X.
+[Instruction] If X is the system your C4L1 diagram describes, show only arrows that start or end at X.
 
-Avoid adding third-party arrows for "completeness". Reserve them for a wider ecosystem diagram or L2.
+Save arrows between third parties for a diagram of the wider ecosystem or for L2.
 
-[Why] Edges between third parties obscure the focal system's contract in an L1 diagram.
+[Why] Connections between third parties make it harder to see what the system accepts and provides.
 
 [Example] If a Hub posts orders directly to OMS and bypasses X, omit `Hub --> OMS` from X's L1.
 
-Annotate it inside the Hub's node label if context-critical.
+If readers need to know about that connection, mention it in the Hub's label.
 
 ## Abstraction level - roles, not fields
 
-[Instruction] Describe roles such as orders, invoices, sync and fan-out in L1. Reserve specific containers, objects and fields for L2.
+[Instruction] In L1, describe roles such as handling orders and invoices, synchronizing data or sending it to several systems. Save specific containers, objects and fields for L2.
 
-[Why] L1 explains roles. Field-level detail belongs in L2 and obscures the L1 view.
+[Why] Field names distract readers from each system's role in L1.
 
-[Example] Bad (L2 detail in L1): `Integrator --> ERP: reads sales agreements, branches, carriers, segments, payment-info`. Good (L1 role-level): `Integrator --> ERP: reads sales agreements and products`.
+[Example] Replace `Integrator --> ERP: reads sales agreements, branches, carriers, segments, payment-info` with `Integrator --> ERP: reads sales agreements and products`.
 
 ## Uniform pattern when N entities play the same role
 
-[Instruction] Use identical edge labels for the behavior that N entities share. Append only differences specific to each entity.
+[Instruction] Use the same arrow label wherever entities share a behavior. Add only the details that differ for each entity.
 
 [Why] Identical labels tell readers "these all play the same role" at a glance.
 
-Unique labels force readers to compare every entity to infer its shared role.
+With a different label for every entity, readers have to compare them all to see what they share.
 
-[Example] Four ERPs (Protheus Omicron/Sigma/Rho + SAP1 NSB) all play the "1.0 ERP" role.
+[Example] Four ERPs (Protheus Omicron, Sigma and Rho, plus SAP1 NSB) all play the "1.0 ERP" role.
 
-Uniform skeleton: `Integrator --> <ERP>: reads Acordos and Produtos; syncs Escolas and Produtos`.
+Start with the same label for each ERP, `Integrator --> <ERP>: reads Acordos and Produtos; syncs Escolas and Produtos`.
 
-Append per-brand deltas only where they apply (Omicron adds `+ envia Pedidos e dispara NFs`; NSB adds `+ envia Devoluções`).
+Add only the differences for each brand. Omicron adds `+ envia Pedidos e dispara NFs`. NSB adds `+ envia Devoluções`.
 
 ## Worked example lives in a sibling file
 
-The validated migration example in [`diagram-c4l1-strangler-fig-example.md`](diagram-c4l1-strangler-fig-example.md) shows Integrador as the anti-corruption layer during a strangler-fig migration.
+In the validated [`diagram-c4l1-strangler-fig-example.md`](diagram-c4l1-strangler-fig-example.md), Integrador translates data between platforms (the anti-corruption layer) as one gradually replaces the other (a strangler-fig migration).
 
 It applies every rule above and illustrates four techniques for complex diagrams.
 
-The focal node describes its role. Subgraphs group systems by environment or cohort.
+The main node describes the system's role. Subgraphs group systems that share an environment or migrate together.
 
 Colors show migration direction, which a `%%` comment explains. A node label describes a bypass without adding an arrow.
 

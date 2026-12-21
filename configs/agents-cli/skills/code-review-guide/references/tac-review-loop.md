@@ -1,18 +1,18 @@
 # TAC review loop
 
-Show one Testable Acceptance Criterion per turn, uncovered criteria first. Wait for the reviewer's verdict before showing the next.
+Show one Testable Acceptance Criterion (TAC) per turn. Start with criteria that have no tests. Wait for the reviewer's verdict before showing the next.
 
 This lets the reviewer check each judgment against the test code.
 
 ## Trace the TACs
 
-Run `scripts/trace-tac.py <spec> <plan> --repo <checkout>` on the pinned source.
+Run `scripts/trace-tac.py <spec> <plan> --repo <checkout>` on the exact commit under review.
 
-- Exit 0: every TAC has at least one test.
+- Exit 0 means every TAC has at least one test.
 
-- Exit 1: at least one TAC has no test, or the spec, plan or `--tac` criterion is missing. When stdout holds no JSON, show the stderr error and stop.
+- Exit 1 means a TAC has no test or the spec, plan or `--tac` criterion is missing. If stdout contains no JSON, show the error from stderr and stop.
 
-- Exit 2: a usage error. Fix the call and run it again.
+- Exit 2 indicates a usage error. Fix the call and run it again.
 
 Follow the JSON order. It puts uncovered TACs first because missing tests are the likeliest gaps, then sorts the rest by ID.
 
@@ -20,11 +20,11 @@ Follow the JSON order. It puts uncovered TACs first because missing tests are th
 
 For the current TAC, show these four parts in this order.
 
-- The TAC text: its `#### UTAC-<n>` or `#### DTAC-<n>` heading and scenario, quoted from the spec or plan.
+- Quote the TAC's `#### UTAC-<n>` or `#### DTAC-<n>` heading and scenario from the spec or plan.
 
-- Its trace row: PR, tasks, status, and each test as `file:line` plus its name.
+- Show its trace row with the PR, tasks, status and each test's `file:line` and name.
 
-- The code of each test, read from the pinned source with `git show <sha>:<path>`. An uncovered TAC shows no code and says that no test file names it.
+- Show each test's code from the reviewed commit using `git show <sha>:<path>`. For an uncovered TAC, show no code and say that no test file names it.
 
 - For each test, judge whether its assertions check the behavior the TAC states or a weaker one.
 

@@ -22,11 +22,11 @@ Before drafting the tree, check the relevant code, configuration and git history
 
 ## Run rounds on the frontier
 
-The frontier contains only open decisions whose prerequisites are all settled.
+The frontier is the set of questions the user can answer now because every decision they depend on is settled.
 
-Each round covers only the frontier. When a round settles a node, its children join the frontier for the next round.
+Ask only those questions in each round. When the user settles a decision, include the questions it unlocks in the next round.
 
-Asking too early forces the user to assume an answer to a prerequisite. If that answer changes, the user has to decide again.
+Asking too early forces the user to guess the answer to an earlier question. If that answer changes, the user has to decide again.
 
 ## Group independent numbered questions
 
@@ -36,27 +36,27 @@ Cite the relevant primary sources when professional practice informs the decisio
 
 Number each question. Group independent decisions up to the question tool's limit so the user can answer them in one round.
 
-Dispatch independent work before waiting for answers. Only work that depends on the decisions needs to wait.
+Assign independent work before waiting for answers. Only work that depends on the decisions needs to wait.
 
 Include the decision and each option's benefits and costs in the question itself.
 
 Put your recommendation first and explain how it fits the objective. Allow a free-text alternative.
 
-Use the available question tool. Keep the turn open until the user answers, skips or supersedes each required question. A queued question can disappear when the turn ends.
+Use the available question tool. Keep the turn open until the user answers, skips or replaces each required question. A queued question can disappear when the turn ends.
 
-When expanded Codex terminal questions capture scrolling and show these shortcuts, tell the user once with the first question. Use `Shift+Right for chat scrollback, Shift+Left to return`.
+If scrolling moves through the expanded Codex question instead of the chat and these shortcuts appear, explain them once with the first question. Use `Shift+Right for chat scrollback, Shift+Left to return`.
 
 Leave the picker collapsed if the user closes it to read.
 
-Fall back to free-text chat only when a question cannot be shaped into options.
+Ask in free-text chat only when you cannot offer a set of options.
 
-Recompute the frontier after each batch so dependent questions use the answers just given.
+After each batch, use the latest answers to decide which questions the user can answer next.
 
 ## Dispatch subagents for environment-answerable facts
 
 Split facts from decisions before asking. A fact is anything the codebase, config, git history, or a web search can answer.
 
-Dispatch a background subagent to check the facts. Keep the lookup out of the interview and the main session.
+Have a subagent check the facts in the background. Keep that research out of the interview and the main session.
 
 Ask the user only about preferences, priorities and context that only they know.
 
@@ -68,16 +68,16 @@ At the end of each round, write settled answers and their reasons under `## Deci
 
 ## Close the interview
 
-End the rounds once the frontier is empty and every remaining question has been explicitly parked.
+End the interview once no question is ready to ask and you have explicitly set aside every unresolved question.
 
-If the user cannot settle a question after one follow-up, park it under `## Open questions` in `notes.md`.
+If the user cannot settle a question after one follow-up, record it under `## Open questions` in `notes.md`.
 
-Remove it and its children from the frontier and carry the question into the brief.
+Leave that question and those that depend on it out of subsequent rounds. Include the unresolved question in the brief.
 
 Each question left open costs the user another round later.
 
 Write the brief once at the path the caller named. Writing it earlier would give the caller incomplete results.
 
-Include the verbatim seed, every finding with its `file:line` evidence and every decision with its rejected alternatives.
+Quote the starting material the caller supplied for the interview exactly. Include every finding with its `file:line` evidence and every decision with its rejected alternatives.
 
 Expand on `notes.md` so readers can understand the brief without prior context.

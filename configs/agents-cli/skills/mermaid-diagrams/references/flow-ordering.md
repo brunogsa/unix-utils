@@ -6,7 +6,7 @@ Use these conventions whenever readers could follow the wrong edge first.
 
 ## Mark the start point with `classDef`
 
-Give the entry actor or first system a distinct fill color so readers know where to begin.
+Give the first person or system in the flow a distinct fill color so readers know where to begin.
 
 Use the same `start` class across diagrams.
 
@@ -25,7 +25,7 @@ The actor shape `(["…"])` means "person". The highlight tells readers "this is
 
 For multi-step flows such as Apply → derive → cache → query or login → fetch → render, prefix edge labels with `1.`, `2.`, `3.` to show the order.
 
-Use letters (`1a`, `1b`, `1c`) for parallel or unordered actions within a step. These actions all "happen as part of step 1".
+Use letters (`1a`, `1b`, `1c`) for actions within one step that run in parallel or can occur in any order.
 
 ### Glossary
 
@@ -53,10 +53,10 @@ flowchart TD
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
 ~~~
 
-Conventions:
+Choose the labels according to what the order means.
 
-- **Numbers (`1`, `2`, `3`)** mark sequence: step 2 starts after step 1 finishes.
-- **Letters (`1a`, `1b`, `1c`)** mark sibling sub-steps of one parent: parallel or any order within that step.
+- **Numbers (`1`, `2`, `3`)** show the sequence. Step 2 starts after step 1 finishes.
+- **Letters (`1a`, `1b`, `1c`)** group actions within a single step. They can run in parallel or in any order.
 - **Phase prefixes** (`1a`...`2a`...) distinguish flows with different triggers, such as "on Apply" and "on tab switch". The number identifies the phase and the letter orders steps within it.
 
 - **Dashed alternatives** like `"1c (fallback). on X failure"` show another path within step 1c.
@@ -65,10 +65,10 @@ Conventions:
 
 ## Don't over-color
 
-One `classDef start` usually suffices with default styling. Use cylinders `[(…)]` for data stores and `"…<br/>external"` for external nodes. Readers must decode each extra color.
+One `classDef start` and default styling usually suffice. Use cylinders `[(…)]` for data stores and `"…<br/>external"` for external nodes. Readers have to learn the meaning of each extra color.
 
 ## Diff legend for to-be / migration / flowchart-diff diagrams
 
 For a **target ("to-be"), migration or changed state**, use extra color to distinguish added, changed and removed steps from current behavior.
 
-Load [`diagram-lifecycle.md`](diagram-lifecycle.md) for the shared added, changed and removed legend, its placement in the diagram and the `classDef` recipe.
+Load [`diagram-lifecycle.md`](diagram-lifecycle.md) for the shared legend for added, changed and removed steps, where to put it and how to define the styles with `classDef`.

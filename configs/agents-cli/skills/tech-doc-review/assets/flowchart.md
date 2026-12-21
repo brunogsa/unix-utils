@@ -49,7 +49,7 @@ flowchart TD
 
 Read Slack and Drive without writing. The engineer decides what leaves the machine.
 
-Ask the engineer for spreadsheet tab counts when export cannot count them. Report manual counts or unavailable YAML validation.
+If you cannot count the tabs in the exported spreadsheet, ask the engineer to confirm the count. Report manual counts and any YAML checks you could not run.
 
 ```mermaid
 flowchart TD
@@ -110,7 +110,7 @@ flowchart TD
 
 ### Check the report and share the result
 
-The checker receives the saved inputs, report, checklist, baseline, cuts, and inapplicable items.
+Give the checker the saved inputs, report, checklist, previous report, findings removed for length and items that do not apply.
 
 ```mermaid
 flowchart TD

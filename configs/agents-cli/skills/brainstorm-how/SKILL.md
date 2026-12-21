@@ -11,7 +11,7 @@ Do not write a document such as `plan_<slug>.md` or dispatch a writer, editor or
 
 Leave the working tree unchanged.
 
-Start with the agreed problem. Keep decisions made in `brainstorm-why` closed.
+Start with the agreed problem. Do not reopen decisions made in `brainstorm-why`.
 
 For a small change, an investigation document, ticket or thread can establish what to change and why. In that case, you can skip `brainstorm-why` and `to-spec`.
 
@@ -21,7 +21,7 @@ A spec can inform the interview but is optional.
 
 Keep only the features, abstractions, configuration, tests and documentation the request requires. Each addition should meet a requirement or address a specific risk.
 
-Identify failure modes, boundary inputs and unexpected states for each proposed user flow, script, process or integration.
+For each proposed user flow, script, process or integration, identify what can fail, which inputs sit at the limits and what unexpected states can arise.
 
 Before committing to the design, define how the system should respond and recover in each case.
 
@@ -56,7 +56,7 @@ Never offer `sdd-grill-tech`, even with the Acme plugin installed.
 
 Invoke [interview-for-decisions](../interview-for-decisions/SKILL.md) to settle how the solution will work. Supply the starting context, notes path and brief path below.
 
-- **Seed** the interview with the approved spec if available. Otherwise use the conversation and any investigation documents, tickets or threads the user identifies. In both cases, inspect the affected code.
+- **Start** with the approved spec if available. Otherwise use the conversation and any investigation documents, tickets or threads the user identifies. In both cases, inspect the affected code.
 
 - Address every `**HOW:**` entry under `### Deferred to brainstorm-how` in the spec. Earlier stages deferred these questions to this interview.
 - Keep notes in `<scratchpad>/notes.md` throughout the interview. Use the scratchpad directory named in this session's system prompt.
@@ -72,15 +72,15 @@ Compare at least two viable options, including the chosen one, or explain why on
 
 If a workaround recurs, reconsider the boundaries that made it necessary. For large or contested designs, obtain independent competing proposals before comparing them with the user.
 
-For the Technical Decisions appendix, record the context, options considered, trade-offs, choice, rationale and consequences in the brief. Identify any decisions still open.
+For the Technical Decisions appendix, record the context, options and trade-offs in the brief. Explain what you chose, why, what follows from that choice and what remains undecided.
 
 List technical failure scenarios and corner cases before drafting delivery criteria. Record risks, IDs and covered outcomes in the brief using the criterion groups in [testable-acceptance-criteria](../testable-acceptance-criteria/SKILL.md).
 
 Reuse the spec's IDs and coverage. Ask only about unresolved decisions that affect the design.
 
-Ask what the system must do for the chosen approach to count as delivered. Write each delivery criterion as a plan DTAC (`#### DTAC-n`).
+Ask what the system must do to show that the chosen approach works. Write each delivery criterion as a plan DTAC (`#### DTAC-n`).
 
-In a plan-only run, list user-visible failure scenarios and corner cases before drafting UTACs.
+When writing a plan without a spec, list failures and corner cases users can observe before drafting the testable acceptance criteria for users (UTACs).
 
 `brainstorm-why` defines the user criteria. Asking again after a spec would reopen a settled decision.
 
@@ -99,11 +99,11 @@ Use the spec's answers to the following questions. Ask once for any missing answ
 - For each missing item in the **proof list**, propose a specific artifact and describe what to look for in it.
   - Give its Planned Evidence Score out of 7, the planned method, and its Required Score from the applicable category in the proof catalog. Ask the user to confirm them.
 
-- Read the **prod-check intent** from `Prod check after deploy: yes|no` in the spec's Executive Summary. If missing, ask regardless of risk tier.
+- Read `Prod check after deploy: yes|no` in the spec's Executive Summary to see whether the user wants a **production check** after deployment. If missing, ask regardless of risk tier.
 
 Use one ask-me call for all missing answers. Give the recommended answer first. Ask about the production check only in this call, never again during the run.
 
-In `<scratchpad>/brainstorm-how-brief.md`, pair each confirmed proof with its criterion and record the prod-check answer.
+In `<scratchpad>/brainstorm-how-brief.md`, pair each confirmed proof with its criterion and record the user's answer about checking production.
 
 `to-plan` copies each proof to its criterion's Proofs tree. It records the answer on the `Prod check after deploy: yes|no` line in the plan's Executive Summary.
 

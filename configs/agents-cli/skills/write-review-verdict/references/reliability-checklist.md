@@ -2,9 +2,9 @@
 
 Both `to-plan` and the review's bug hunt use this checklist so the plan and its review apply the same reliability checks.
 
-An item applies only when its trigger matches the diff. Apply the check of each matched item, and raise a finding for each matched item the diff breaks.
+Check each item whose trigger matches the diff. Raise a finding for every applicable check the change fails.
 
-Only approved findings-to-harness proposals can change this checklist. For each escaped reliability bug, propose one new item for a new class or a Strengthen for an existing class.
+Only approved findings-to-harness proposals can change this checklist. For each reliability bug missed in review, propose a new item for a new category or a Strengthen for an existing one.
 Never add or edit an item automatically.
 
 This repo is public. Describe incidents generically and use `<work-repo>` placeholders. For seed items, write "seed - no incident yet" in place of an incident.
@@ -14,7 +14,7 @@ This repo is public. Describe incidents generically and use `<work-repo>` placeh
 ## Retries
 
 - Trigger: the diff adds or changes a retry loop, a retry decorator, or a queue redelivery setting.
-- Check: the retried operation is safe to run twice, the attempts are bounded, and the wait between attempts grows or is capped.
+- Check: Running the operation twice is safe. Attempts have a limit, and the delay between attempts grows or has an upper bound.
 - Incident: seed - no incident yet.
 
 ## Migrations
@@ -26,23 +26,23 @@ This repo is public. Describe incidents generically and use `<work-repo>` placeh
 ## Queues
 
 - Trigger: the diff adds or changes a queue producer, a consumer, or a message handler.
-- Check: a message delivered twice or out of order leaves the same end state, and a poison message goes to a dead-letter path.
+- Check: Duplicate or out-of-order delivery leaves the same final state. Messages that consistently fail go to a dead-letter destination.
 - Incident: seed - no incident yet.
 
 ## Timeouts
 
 - Trigger: the diff adds or changes a network call, a lock wait, or a job with a deadline.
-- Check: the call has an explicit timeout shorter than its caller's timeout, and the timeout path leaves no half-written state.
+- Check: The call has an explicit timeout shorter than its caller's. A timeout leaves no partial writes.
 - Incident: seed - no incident yet.
 
 ## Idempotency
 
 - Trigger: the diff adds or changes a write reachable from a retry, a webhook, a queue message, or a user double-click.
-- Check: running the write twice with the same input changes the end state once, through a key, a unique constraint, or a conditional write.
+- Check: A key, unique constraint or conditional write ensures that repeating the same write with the same input changes the final state only once.
 - Incident: seed - no incident yet.
 
 ## Persisted schema or message type change
 
 - Trigger: the diff changes the shape of a persisted record, a stored document, or a message type that is queued or logged.
-- Check: the new code loads data written before the change, such as a record missing the new field or holding the old value form.
+- Check: The new code loads older data, including records that lack the new field or use the old value format.
 - Incident: seed - no incident yet. Source: a quoted item in https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification/, written here generically.

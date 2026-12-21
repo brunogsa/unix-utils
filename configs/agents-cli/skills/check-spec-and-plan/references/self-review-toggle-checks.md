@@ -4,9 +4,9 @@
 
 Dispatch `agent(subAgent=plan-reviewer, title=Judge machinery-to-AC traceability)` with the plan and any paired spec.
 
-Trace each implementation detail to a spec AC or requirement. For a plan-only run, use the plan's task acceptance criteria.
+For each implementation detail, identify the acceptance criterion (AC) or requirement in the spec that justifies it. Without a spec, use the plan's task acceptance criteria.
 
-List untraceable items except `[Clarify]` tasks. An empty list passes. Otherwise block approval until each item has a supporting AC or the author removes it.
+List every item you cannot justify, except `[Clarify]` tasks. An empty list passes. Otherwise block approval until each item has a supporting AC or the author removes it.
 
 ## Right-sized plan (toggle)
 

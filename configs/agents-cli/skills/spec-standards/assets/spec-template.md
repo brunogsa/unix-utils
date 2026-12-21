@@ -30,7 +30,7 @@ Link to an Extended Glossary in the Appendix only if readers need more definitio
 ---
 ## Context Diagram
 
-Lead with a Mermaid diagram from the user's perspective, or `N/A - <reason>` for a trivial or no-flow change.
+Start with a Mermaid diagram from the user's perspective. Use `N/A - <reason>` for a trivial change or one with no flow to show.
 Use visible legends for custom markers. Within the shared section limits, add only details the diagram cannot show.
 
 ---

@@ -4,21 +4,21 @@ Use this example for a C4L1 with many third-party systems or a migration. For si
 
 ## Four reusable techniques
 
-[Instruction] **Make the focal system visually dominant.** Give it a distinct `classDef` and put its mission in the label. Put the full responsibilities below the diagram.
+[Instruction] **Make the system you are describing stand out.** Give it a distinct `classDef` and state its purpose in the label. List its full responsibilities below the diagram.
 
 [Why] Readers can identify the system and trace its arrows before reading the details of its responsibilities.
 
-[Instruction] **Group third-party systems by environment, tenant or lifecycle.** Use one subgraph per business unit or migration cohort, such as Marca A, Marca B, Marca C, Marca D and Plataforma 2.0.
+[Instruction] **Group third-party systems by environment, tenant or lifecycle.** Use one subgraph for each business unit or group migrating together, such as Marca A, Marca B, Marca C, Marca D and Plataforma 2.0.
 
-[Why] Grouping systems by brand and platform shows which systems share a lifecycle and retire together.
+[Why] Grouping by brand and platform shows which systems go through the same stages and retire together.
 
-[Instruction] **Show migration direction through color and explain it in a `%%` comment.** Use red for legacy clusters and green for the modern target.
+[Instruction] **Use color to show the direction of migration and explain it in a `%%` comment.** Use red for groups of legacy systems and green for their replacement.
 
-[Why] A color legend tells readers which colors denote retiring systems and their replacements.
+[Why] A legend tells readers which colors mark retiring systems and which mark their replacements.
 
-[Instruction] **Describe bypasses in node labels.** Configurador's label says "envia Remessas B2C direto ao OMS". Omit `config --> orders` because it bypasses the focal system.
+[Instruction] **Describe bypasses in node labels.** Configurador's label says "envia Remessas B2C direto ao OMS". Omit `config --> orders` because the data bypasses Integrador.
 
-[Why] An annotation records the bypass while keeping every arrow incident on the focal system.
+[Why] The label explains the bypass while every arrow still starts or ends at the main system.
 
 ## Glossário
 

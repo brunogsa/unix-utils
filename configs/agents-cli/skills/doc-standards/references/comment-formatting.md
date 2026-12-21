@@ -1,6 +1,6 @@
 # Comment formatting - fix shapes & worked examples
 
-Read this when [check-doc-format](../../check-doc-format/SKILL.md) flags a comment violation, or when a comment carries bullets.
+Read this when [check-doc-format](../../check-doc-format/SKILL.md) flags a comment or when a comment contains bullets.
 
 This file pairs fixes with examples for each cap in `SKILL.md`.
 
@@ -38,11 +38,11 @@ quantidadeVenda: 7,
 
 ## CODE-GAP - a comment block glued to the code above
 
-- [Instruction] Put a blank line above any standalone comment block whose preceding physical line is code.
+- [Instruction] If the line immediately above a standalone comment block contains code, insert a blank line between them.
   - [Why] A blank line separates the comment from the code above and associates it with the code below.
 
 - [Instruction] Skip the blank line after a `#!` shebang or a line that opens the scope by ending in `{`, `(`, `[` or a `case`/`default` label.
-  - [Why] An opening scope has no preceding sibling that readers could associate with the comment.
+  - [Why] At the start of a block, readers have no earlier statement in that block to associate with the comment.
 
 ```ts
 // Bad (promoted comment glued to the previous line's code):
@@ -68,7 +68,7 @@ const envOverrides = {
 
 ## PARAGRAPH and SENTENCE-BREAK - where a break may land
 
-- [Instruction] If a paragraph still exceeds 4 lines after breaks between sentences, trim or split a sentence. Never break a sentence at an arbitrary line count.
+- [Instruction] If a paragraph still exceeds 4 lines after you break it between sentences, shorten or split a sentence. Never break a sentence just to reach a line count.
   - [Why] Breaking a sentence to hit four lines makes the paragraph harder to read.
 
 ```ts
@@ -116,14 +116,14 @@ Good (rewritten as two complete sentences, break lands on the period):
 
 ## Bullets inside comments
 
-- [Instruction] Follow any bullet whose text wraps across 2 or more physical lines with a blank comment line before the next bullet or prose.
+- [Instruction] When a bullet spans 2 or more lines, leave a blank comment line before the next bullet or paragraph.
   - [Why] A wrapped bullet's last line blurs into the next bullet without a gap.
 
 - [Instruction] Indent a top-level bullet marker with exactly one space after the comment prefix (` * - text`, `// - text`).
   - [Why] Extra spaces before a top-level bullet imply a nesting level that doesn't exist.
 
-- [Instruction] Indent sub-bullets using the file's own indent convention (tab, 2-space, or 4-space), consistently across the list.
-  - [Why] Inconsistent indentation can make sibling bullets look nested.
+- [Instruction] Use the file's usual indentation (a tab, 2 spaces or 4 spaces) for sub-bullets throughout the list.
+  - [Why] Inconsistent indentation can make bullets at the same level look nested.
 
 ```ts
 Bad (bullet over-indented; no blank line after a 2-line-wrapped bullet):

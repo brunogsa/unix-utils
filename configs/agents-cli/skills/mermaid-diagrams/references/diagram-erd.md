@@ -1,6 +1,6 @@
 # Entity Relationship Diagram
 
-Show entities such as tables or collections, attributes that affect decisions and cardinality between entities.
+Show entities such as tables or collections, the attributes that affect decisions and how many records can participate on each side of a relationship (cardinality).
 
 ## Glossary
 
@@ -8,9 +8,9 @@ Show entities such as tables or collections, attributes that affect decisions an
 
 - **PK** means primary key, the column or combination of columns that identifies a row.
 
-- **Relationship ends** use a circle for zero, a bar for one, and a crow's foot for many. Each end shows the count at that end.
+- **Relationship ends** show how many records of the adjacent entity can participate. A circle means zero, a bar means one and a crow's foot means many.
 
-- **Solid and dotted lines** distinguish relationships that do and do not use the parent key as part of the child key.
+- **Solid and dotted lines** show whether the child's key includes the parent's key. A solid line means it does. A dotted line means it does not.
 
 - **UK** means unique key. No two rows can have the same value for the marked column in this example.
 
@@ -48,7 +48,7 @@ erDiagram
 
 ## Cardinality glyphs - each side describes the entity it touches
 
-Read the two glyphs independently. The left glyph counts `LEFT` rows per `RIGHT` row. The right glyph counts `RIGHT` rows per `LEFT` row.
+Read each symbol separately. The left symbol counts `LEFT` rows per `RIGHT` row. The right symbol counts `RIGHT` rows per `LEFT` row.
 
 The crow's foot (`{` / `}`) always points outward, away from the line.
 
@@ -59,9 +59,9 @@ The crow's foot (`{` / `}`) always points outward, away from the line.
 | `}o` | `o{` | zero or more |
 | `}\|` | `\|{` | one or more |
 
-[Instruction] **Read the glyph nearest an entity as the count of *that* entity.** In `CUSTOMER ||..o{ ORDER`, the `o{` next to `ORDER` means one customer has zero or more orders.
+[Instruction] **Read the symbol closest to an entity as the count of *that* entity.** In `CUSTOMER ||..o{ ORDER`, the `o{` beside `ORDER` means a customer has zero or more orders.
 
-[Why] Reading an asymmetric pair left to right reverses its relationship without triggering a parser error.
+[Why] When the two ends differ, reading them in reverse changes the meaning without causing a parser error.
 
 ## Solid vs dotted - identifying vs non-identifying
 
@@ -69,7 +69,7 @@ The crow's foot (`{` / `}`) always points outward, away from the line.
 
 [Instruction] Use `..` (dotted) when the parent's key is not part of the child's primary key, whether its foreign key is required or nullable.
 
-[Why] The ERD line style records key participation where readers check the relationship.
+[Why] The line shows whether the child's key includes the parent's key right where readers check the relationship.
 
 ~~~mermaid
 erDiagram
@@ -89,18 +89,18 @@ erDiagram
   - Add a verb as in `ORDER ||--o{ SHIPMENT : fulfils`. Use `: ""` only when no verb fits.
   - A label on the preceding edge can make a missing label easy to overlook.
 
-- **Attribute lines are `type name key "comment"`, in that order** - the type comes first, unlike most schema languages.
-- **Multiple keys on one attribute are comma-separated**: `uuid order_id PK, FK` for a composite-key join table.
-- **The attribute comment is a quoted string at the end of the line** - it is the only place an ERD can carry a nullability or unit note.
+- **List attributes in the order `type name key "comment"`**. Mermaid puts the type first, unlike most schema languages.
+- **Separate multiple keys on one attribute with commas.** For example, use `uuid order_id PK, FK` in a join table with a composite key.
+- **Put the attribute comment in quotes at the end of the line.** This is the only place to specify units or say whether an attribute accepts null.
 
 ## Scope - attributes that carry a decision, not the whole schema
 
 [Instruction] Include only primary keys, foreign keys, uniqueness constraints and fields the change affects.
 
-[Why] The schema and ORM already list every column. A second complete list can drift.
+[Why] The schema and ORM already list every column. A second full list can become outdated.
 
 A full list also makes the three relevant fields harder to find.
 
-[Instruction] Show 5 to 10 entities per diagram. For larger models, split by bounded context instead of shrinking the boxes.
+[Instruction] Show 5 to 10 entities per diagram. For larger models, give each bounded context (area with its own model) a separate diagram instead of shrinking the boxes.
 
-[Why] Past roughly ten entities, crossing edges make individual cardinalities hard to trace.
+[Why] Above roughly ten entities, crossing lines make it hard to tell how many records each relationship allows.

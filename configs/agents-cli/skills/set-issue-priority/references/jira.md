@@ -9,7 +9,7 @@ Run the read operation through the issue-tracker skill, so the rationale account
 
 ## Confirm priority values (step 3)
 
-Confirm the instance's available priorities include the selected level.
+Check that the chosen priority exists on this Jira site.
 
 ## Set the priority (step 4)
 
@@ -31,7 +31,7 @@ Run the issue-tracker skill's verify operation for the priority, labels and post
 
 - **Labels are literal.** This Jira accepts colons (`kit1:1`). Other instances may reject colons or spaces.
 
-  - If `update` errors on the label, report it and fall back to a hyphenated form rather than silently dropping it.
+  - If `update` rejects a label, report the error and use a hyphenated version. Never silently drop the label.
 
 - **Spikes need a due date** in this project (Tech Spike / Functional Spike). Tech Debt does not.
 

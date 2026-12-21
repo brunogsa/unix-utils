@@ -1,39 +1,39 @@
 <!--
 
-Remove HTML comments. Keep headings and PT-BR sentences verbatim, in order. Fill all slots but script-stamped {EST1}, {EST2}.
+Remove HTML comments. Keep headings and PT-BR sentences verbatim, in order. Fill everything except script-generated {EST1} and {EST2}.
 
 - {BLOB}: https://github.com/<owner>/<repo>/blob/<short_sha>.
-- {PATH}, {FILE}, {LINE}: repo path, basename, head line.
-- {STACK_GOAL}, {STACK_GOAL_URL}, {BUSINESS_GOAL}, {GOAL_URL}: stack goal, business outcome, each sourced: ticket, project, PR body or title.
-- {SOURCES_READ}: every source read, linked.
-- {STACK_PR_NUMBER}, {STACK_PR_TITLE}: stacked PR, base first; {PARENT_BRIEF}: parent in 1-2 sentences.
+- {PATH}, {FILE}, {LINE}: repo path, filename, line at head.
+- {STACK_GOAL}, {STACK_GOAL_URL}, {BUSINESS_GOAL}, {GOAL_URL}: cite a ticket, project, PR body or title for each goal.
+- {SOURCES_READ}: link every source read.
+- {STACK_PR_NUMBER}, {STACK_PR_TITLE}: base first. {PARENT_BRIEF} summarizes the parent in 1-2 sentences.
 - {DELIVERABLE}: technical deliverable.
-- {RISK_LEVEL}: Baixo, Médio, Alto; {RISK_EVIDENCE}: one sentence, ≤200 chars.
-- {CHANGE_SUMMARY}: what changes; {CHANGE_FACT}: a counted fact.
+- {RISK_LEVEL}: Baixo, Médio, Alto. {RISK_EVIDENCE}: one sentence (≤200 characters).
+- {CHANGE_SUMMARY}: what changes. {CHANGE_FACT}: one count.
 - {ENTRADA_SAIDA}: HTTP, DB, queue, topic, cache touched, or "nenhum".
 - {TERM}, {CODE_NAME}, {DEFINITION}, {DETAIL}: PT-BR term, code name, meaning, detail.
-- {ENTRYPOINT_SENTENCE}: entry points or none; {READ_FROM}: start.
-- {FLAG_NAME}, {FLAG_ON}, {FLAG_OFF}: flag, behavior on, off.
-- {TESTS_RUN}, {TEST_SCOPE}, {NOT_RUN}: metrics run's tests, scope, unrun kinds.
-- {PATH_TITLE}: input → steps → output; {PATH_CONTRACT}: throws or returns errors.
+- {ENTRYPOINT_SENTENCE}: entry points or none. {READ_FROM}: starting point.
+- {FLAG_NAME}, {FLAG_ON}, {FLAG_OFF}: flag, enabled behavior, disabled behavior.
+- {TESTS_RUN}, {TEST_SCOPE}, {NOT_RUN}: metrics run's tests, scope, skipped test types.
+- {PATH_TITLE}: input → steps → output. {PATH_CONTRACT}: throws or returns errors.
 - {FLOW_NUMBER}, {FLOW_TITLE}: number within path, purpose.
-- {FLOW_TEST_COUNT}, {CATEGORY_COUNT}: cases, it.each expanded.
+- {FLOW_TEST_COUNT}, {CATEGORY_COUNT}: count every it.each case.
 - {SPEC_FILE}, {SPEC_PATH}, {DESCRIBE_PATH}: spec name, path, describe titles joined by " › ".
 - {TEST_TITLE}: verbatim title.
 - {EACH_REST}, {EACH_TOTAL}, {EACH_LINE}: unlisted, all cases, it.each line.
 - {SHARED_STEPS}, {EARLIER_PATH}, {EARLIER_FLOW_NUMBER}: shared code, its testing flow.
-- {FLOW_INPUT}, {FLOW_OUTPUT}: diagram in, out.
+- {FLOW_INPUT}, {FLOW_OUTPUT}: diagram input and output.
 - Rename `functionNode` in node and edges.
-- {FUNCTION}, {PARAMS}, {RETURN_TYPE}, {NODE_DOES}: code node label; {EXTERNAL_SYSTEM}, {PROTOCOL}, {CALLS}: an outside system; {EDGE_LABEL}: edge payload, PT-BR.
+- {FUNCTION}, {PARAMS}, {RETURN_TYPE}, {NODE_DOES}: code node. {EXTERNAL_SYSTEM}, {PROTOCOL}, {CALLS}: external system. {EDGE_LABEL}: payload in PT-BR.
 - {METRIC}, {VALUE}, {LIMIT}, {UNTESTED_LINES}: over-limit metric, or untested lines.
-- {TAC_TEXT}, {TAC_URL}: testable criterion verbatim from a spec `#### UTAC-<n>` or plan `#### DTAC-<n>` entry; pinned link.
-- {ASSERTS}: PT-BR line on what its assertions check.
-- {VERDICT}: sim or não; {JUDGMENT_NOTE}: PT-BR clause backing it.
-- {ASSERT_LINE}: the proving assertion's line.
+- {TAC_TEXT}, {TAC_URL}: verbatim spec `#### UTAC-<n>` or plan `#### DTAC-<n>` criterion and commit permalink.
+- {ASSERTS}: one PT-BR line explaining what the assertions check.
+- {VERDICT}: sim or não. {JUDGMENT_NOTE}: one supporting PT-BR clause.
+- {ASSERT_LINE}: supporting assertion's line.
 
 -->
 
-<!-- STACK BLOCK: only for a supplied stack.md (parent or child, any base); goal line picked as below. -->
+<!-- STACK BLOCK: Only with supplied stack.md (parent or child, any base). Choose the goal as below. -->
 
 **Pilha de PRs.** {STACK_GOAL} ([fonte]({STACK_GOAL_URL}))
 
@@ -45,7 +45,7 @@ Remove HTML comments. Keep headings and PT-BR sentences verbatim, in order. Fill
 2. #{STACK_PR_NUMBER} {STACK_PR_TITLE} ◀ este PR
 3. #{STACK_PR_NUMBER} {STACK_PR_TITLE}
 
-<!-- Parent brief: only if it situates this PR. -->
+<!-- Summarize the parent only if it clarifies this PR. -->
 
 {PARENT_BRIEF}
 
@@ -53,7 +53,7 @@ Remove HTML comments. Keep headings and PT-BR sentences verbatim, in order. Fill
 
 ## ⏱ Camada 1 · o essencial {EST1}
 
-<!-- BUSINESS GOAL: always; keep one line - 1st if a source states it, 2nd if it hints, 3rd if none. Never invent. Stacked: this PR's share. -->
+<!-- BUSINESS GOAL: Keep one line. First if explicit, second if implied, third if absent. Never invent. For stacks, describe this PR's contribution. -->
 
 **Objetivo de negócio.** {BUSINESS_GOAL} ([fonte]({GOAL_URL}))
 
@@ -74,7 +74,7 @@ Remove HTML comments. Keep headings and PT-BR sentences verbatim, in order. Fill
 
 **O que muda.** {CHANGE_SUMMARY} Os termos em itálico estão definidos no Glossário logo abaixo.
 
-<!-- One bullet per counted fact: files, lines, tests. -->
+<!-- Separate bullets count files, lines, tests. -->
 
 - {CHANGE_FACT}
 
@@ -92,7 +92,7 @@ Remove HTML comments. Keep headings and PT-BR sentences verbatim, in order. Fill
 
 - {READ_FROM} ([{FILE}:{LINE}]({BLOB}/{PATH}#L{LINE})).
 
-<!-- READ LIST: pr-proof-section's read list: tests, then code under the tier cap. READ_NOTE: unread remainder, or no changed file matched the concern. -->
+<!-- READ LIST: Follow pr-proof-section. List tests, then code within the tier limit. READ_NOTE lists unread files or parts of files, or says no changed file matches the concern. -->
 
 **Leitura recomendada.** {READ_NOTE}
 
@@ -102,7 +102,7 @@ Remove HTML comments. Keep headings and PT-BR sentences verbatim, in order. Fill
 
 ## ⏱ Camada 2 · fluxos: comportamento pelos testes, depois o diagrama {EST2}
 
-<!-- FEATURE FLAGS BLOCK: only if changed code reads a flag; a bullet each. -->
+<!-- FEATURE FLAGS BLOCK: One bullet per flag read by changed code. Omit if none. -->
 
 Feature flags lidas:
 
@@ -113,13 +113,13 @@ Feature flags lidas:
 
 <!-- END FEATURE FLAGS BLOCK -->
 
-<!-- TAC COVERAGE: always; with no spec among intent sources, only the "não encontrados" line. -->
+<!-- TAC COVERAGE: Always include. Without a spec among intent sources, keep only "não encontrados". -->
 
 **Cobertura dos critérios de aceite.** Leia estes testes antes do código: cada critério traz os testes que o cobrem, e o revisor confirma os três julgamentos pela linha citada.
 
 **Critérios de aceite não encontrados** nas fontes lidas: {SOURCES_READ}.
 
-<!-- UNCOVERED: a bullet per untested criterion, above covered ones; omit if none. -->
+<!-- UNCOVERED: List untested criteria first, one per bullet. Omit if none. -->
 
 **UNCOVERED.** Critérios sem nenhum teste:
 
@@ -127,7 +127,7 @@ Feature flags lidas:
 
 <!-- END UNCOVERED -->
 
-<!-- TAC: per covered criterion, spec order; a test bullet per covering test. -->
+<!-- TAC: Follow spec order for covered criteria. List each covering test separately. -->
 
 - **Critério:** {TAC_TEXT} ([fonte]({TAC_URL}))
   - [{FILE}:{LINE}]({BLOB}/{SPEC_PATH}#L{LINE}) `{TEST_TITLE}`: {ASSERTS}
@@ -159,7 +159,7 @@ Um ⚠️ numa caixa de diagrama marca uma métrica no limite ou acima dele, ou 
 
 #### Fluxo {FLOW_NUMBER}: {FLOW_TITLE}
 
-<!-- BACK-REFERENCE: only if an earlier flow tested this code; no anchor. -->
+<!-- BACK-REFERENCE: Only if an earlier flow tested this code. Omit anchors. -->
 
 {SHARED_STEPS} são os mesmos de {EARLIER_PATH} · Fluxo {EARLIER_FLOW_NUMBER}, então os testes de lá valem aqui também. Abaixo, só o que é próprio deste fluxo.
 
@@ -167,7 +167,7 @@ Um ⚠️ numa caixa de diagrama marca uma métrica no limite ou acima dele, ou 
 
 **Testes deste fluxo ({FLOW_TEST_COUNT}).**
 
-<!-- CATEGORY: ✅ Happy, 🔶 Corner, ❌ Failure, 📝 Logs, in order, with counts; omit empty ones. Keep the blank after <summary>. -->
+<!-- CATEGORY: ✅ Happy, 🔶 Corner, ❌ Failure, 📝 Logs in order with counts. Skip empty categories. Keep the blank after <summary>. -->
 
 <details><summary>✅ Happy ({CATEGORY_COUNT})</summary>
 
@@ -181,7 +181,7 @@ Um ⚠️ numa caixa de diagrama marca uma métrica no limite ou acima dele, ou 
 
 - `{TEST_TITLE}`
 
-<!-- IT.EACH: past 3 cases, ≤3 sample titles, then "e mais". -->
+<!-- IT.EACH: For >3 cases, show ≤3 titles then "e mais". -->
 
 - `{TEST_TITLE}`
 
@@ -191,7 +191,7 @@ Um ⚠️ numa caixa de diagrama marca uma métrica no limite ou acima dele, ou 
 
 <!-- END CATEGORY -->
 
-<!-- DIAGRAM: split layout per mermaid-diagrams; ⚠️ only on flagged nodes. -->
+<!-- DIAGRAM: Use mermaid-diagrams' split layout. Reserve ⚠️ for flagged nodes. -->
 
 ```mermaid
 flowchart TD
