@@ -31,8 +31,8 @@ AI!: About the bullet below, untracked evidence might not even be openable by th
 
 AI!: I think the one below has a nuance too. In AI era, every human is basically "unfamiliar" to a repo, since we no longer deep dive into it as used to, so this is specially important.
 
-- [Instruction] Spell out unfamiliar abbreviations. Show the actual values when an example uses a formatting function.
-  - [Why] A reader who does not know the project or the function can still understand the example.
+- [Instruction] Expand unfamiliar abbreviations and project shorthand on first use, even for teammates. Show the actual values when an example uses a formatting function.
+  - [Why] Even frequent contributors may be reading this part of the code for the first time.
 
   - [Example] Expand `SA` / `SAP` to `sales_agreement` / `sales_agreement_product`. Show `"12345678000195" + "12.345.678/0001-95"` in place of `digits + formatCnpj(digits)`.
 
