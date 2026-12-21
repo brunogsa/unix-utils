@@ -9,7 +9,7 @@ instructions-budget: 7
 
 ## Manual proof in a checkout
 
-Write multi-step, environment-dependent or irreversible manual checks to `proof_<slug>.md` in CWD. Keep the file untracked for review through PR handoff.
+Write multi-step, environment-dependent or irreversible manual checks to `proof_<slug>.md` in CWD. Keep this file untracked through PR handoff even when a delivery report exists.
 Use the [manual proof template](assets/manual-proof-template.md) to append each dated check and its redacted evidence under its task. Leave existing artifacts for the human to clean up.
 
 Run `python3 scripts/get-manual-evidence.py <checkout>` from this skill's directory. Return its JSON array of root-relative filenames.

@@ -206,8 +206,7 @@ AI!: The bullet below is about the implement skill, not here.
 
 AI!: It feels that the bullet below should live in proof-standards, not here.
 
-- [Instruction] Save manual verification in `proof_<slug>.md` in CWD if it takes multiple steps, depends on the environment or is irreversible. This applies even with a delivery report.
-  - [Why] The PR body and review guide rely on this evidence contract to locate manual checks in the checkout.
+
 
 AI!: The instruction below should live inside the code-review-guide skill, not here.
 
