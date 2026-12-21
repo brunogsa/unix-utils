@@ -94,9 +94,7 @@ AI!: The why of the bullet below is also incomplete. Avoiding weasel words in fa
 
 AI!: The instruction bellow feels like something the unslop skill description/trigger should have. Not here. Not really a principle that should be always on, right?
 
-- [Instruction] All writers, including subagents, must apply [unslop](skills/unslop/SKILL.md) to human-facing artifacts before final checks and delivery. This includes chat-only plans and excludes commit messages and routine chat.
-  - [Why] Readers use plans to make decisions even when the plan never leaves the chat.
-  - [Example] Examples include Claude Code and Codex Plan Mode drafts, specs, PR titles and bodies, review comments, findings, verdicts, reports, tickets and documentation.
+
 
 
 AI!: The one bellow belongs probably in proof-standards, not here.

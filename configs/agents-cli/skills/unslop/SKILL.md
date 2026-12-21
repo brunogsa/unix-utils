@@ -1,6 +1,6 @@
 ---
 name: unslop
-description: Edit human-facing drafts for clear prose before delivery, including plans shown only in chat. Skip commit messages and routine chat unless asked.
+description: "All writers and subagents use this before final checks and delivery of human-facing drafts, including chat-only plans, docs, reports, reviews, tickets and PR text. Skip commit messages and routine chat."
 ---
 
 # Unslop
