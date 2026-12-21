@@ -9,6 +9,8 @@ instructions-budget: 15
 
 For comments and docstrings, see [code-comment-standards](../code-comment-standards/SKILL.md). For logs and progress reports, see [logging-standards](../logging-standards/SKILL.md).
 
+For a full ADR, HLD, LLD, spec, plan or JSONC payload schema, use [design-docs](../design-docs/SKILL.md). It covers document choice, templates, examples, ownership and level of detail.
+
 - [Instruction] Before handing over a document, edit the prose with [unslop](../unslop/SKILL.md), then run [check-doc-format](../check-doc-format/SKILL.md) on the final text.
   - [Why] Even a small rewrite can change line lengths, links or list formatting.
 
@@ -50,8 +52,6 @@ AI!: The phrase below seems like an instruction. And it seems it should mention 
 
 
 AI!: The link below seems like It could be in the beginning of the document, together with the other links/references.
-
-For a full ADR, HLD, LLD, spec, plan or JSONC payload schema, use [design-docs](../design-docs/SKILL.md). It covers document choice, templates, examples, ownership and level of detail.
 
 - [Instruction] Find and update related documentation as part of the same change.
   - [Why] Reviewers need current docs to assess the change. Updates left for "later" often never happen.
