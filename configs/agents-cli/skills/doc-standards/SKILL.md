@@ -9,6 +9,11 @@ instructions-budget: 15
 
 For comments and docstrings, see [code-comment-standards](../code-comment-standards/SKILL.md). For logs and progress reports, see [logging-standards](../logging-standards/SKILL.md).
 
+- [Instruction] Before handing over a document, edit the prose with [unslop](../unslop/SKILL.md), then run [check-doc-format](../check-doc-format/SKILL.md) on the final text.
+  - [Why] Even a small rewrite can change line lengths, links or list formatting.
+
+When the user asks for a plainer version of your last explanation, use [bro](../bro/SKILL.md).
+
 ## Sources and terminology
 
 AI!: In the bullet bellow I think a document mentioning its own step number is fine, if that is an anchor too. Also, the anchors, when mentioned, should be a link if possible too, even in the same document. Update design-docs if necessary so they are consistent.
@@ -43,7 +48,6 @@ AI!: I think the one below has a nuance too. In AI era, every human is basically
 
 AI!: The phrase below seems like an instruction. And it seems it should mention unslop skill, maybe even the bro skill, for some cases.
 
-Before handing over a document you wrote, use [check-doc-format](../check-doc-format/SKILL.md). It defines the Markdown and JSON checks, what to compare and which scratchpad files to exclude.
 
 AI!: The link below seems like It could be in the beginning of the document, together with the other links/references.
 
