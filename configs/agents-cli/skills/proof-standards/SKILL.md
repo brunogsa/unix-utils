@@ -5,7 +5,25 @@ user-invocable: false
 instructions-budget: 7
 ---
 
-# Evidence Standards
+# Proof standards
+
+## What counts as evidence
+
+Evidence is a record another person can inspect. A proof connects that record to a claim by showing the starting conditions, action, expected result and observed result.
+
+Start with what a user can see or retrieve. If the user cannot observe the outcome, use records an on-call engineer can trace to the same operation.
+
+For example, a receipt proves the service accepted an order. To prove delivery, show the delivered item or a matching delivery record.
+
+| Source | What to capture | What falls short |
+|---|---|---|
+| API | A replayable, redacted `curl` request with method, URL, headers and body. Include the response status, headers and body. Read back any claimed change. | A 200 response alone cannot prove the update persisted. |
+| Screen | Screenshots or a recording of the action and resulting state. Show the same item before and after a change. | A success banner alone cannot prove the item survived a reload. |
+| Command | The command, inputs, output, errors and exit status. Include the generated file or its relevant contents. | Exit zero alone cannot prove the file contains the requested data. |
+| Logs and traces | The environment, time window, query and matching events. Follow a request or job ID through the final outcome. | A log saying "job started" cannot prove the job finished. |
+| Data and metrics | A read-only query and its results, or a graph with the metric, units, filters and time range. Compare with the baseline. | A traffic spike alone cannot identify which request caused it. |
+
+Apply the redaction rules below before saving or sharing any of these records. An artifact's format alone never determines its score.
 
 ## Manual proof in a checkout
 
