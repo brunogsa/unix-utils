@@ -11,6 +11,8 @@ For comments and docstrings, see [code-comment-standards](../code-comment-standa
 
 ## Sources and terminology
 
+AI!: In the bullet bellow I think a document mentioning its own step number is fine, if that is an anchor too. Also, the anchors, when mentioned, should be a link if possible too, even in the same document. Update design-docs if necessary so they are consistent.
+
 - [Instruction] Cite sources by file path, URL or named anchor. Avoid symbol names alone and IDs readers must look up, except for a document's own step numbers and anchors.
   - [Why] Readers must search for bare names, and a lookup number can point to the wrong item after renumbering.
 
@@ -19,12 +21,16 @@ For comments and docstrings, see [code-comment-standards](../code-comment-standa
   - [Example] Replace `see handleRetry` with `handleRetry` in `src/net/retry.ts`, or `[HLD → Riscos](./hld.md#riscos)`.
   - [Example] An HLD or LLD may cite its own `D-`/`PR-`/`R-`/`OQ-` items within that document, as `design-docs` allows.
 
+AI!: About the bullet below, untracked evidence might not even be openable by the author, since I might delete it (specially if a temporary file etc)
+
 - [Instruction] Cite only sources the reader can open. Summarize uncommitted scratch files inline, including any task names or terms defined only there.
   - [Why] Only the author can open an untracked evidence file.
 
   - [Example] Replace the untracked reference `// see proof_erp-empty-stage.md §9` with `// Stage proved the ERP rejects an all-bonused, kit-less payload.`
 
   - [Example] Omit `// until the schoolErrors task reports it`. The ticket already tracks the deferred work.
+
+AI!: I think the one below has a nuance too. In AI era, every human is basically "unfamiliar" to a repo, since we no longer deep dive into it as used to, so this is specially important.
 
 - [Instruction] Spell out unfamiliar abbreviations. Show the actual values when an example uses a formatting function.
   - [Why] A reader who does not know the project or the function can still understand the example.
@@ -33,21 +39,30 @@ For comments and docstrings, see [code-comment-standards](../code-comment-standa
 
 - [Instruction] Use "engineers" or "on-call" for technical readers. Reserve "ops" for the non-engineering operations team.
   - [Why] Calling both teams "ops" can send a reader to the wrong team.
-  - [Example] Replace `// vendor quirk: ops see this field empty` with `// vendor quirk: on-call engineers see this field empty`.
 
 ## Standalone documents
 
+AI!: The phrase below seems like an instruction. And it seems it should mention unslop skill, maybe even the bro skill, for some cases.
+
 Before handing over a document you wrote, use [check-doc-format](../check-doc-format/SKILL.md). It defines the Markdown and JSON checks, what to compare and which scratchpad files to exclude.
+
+AI!: The link below seems like It could be in the beginning of the document, together with the other links/references.
 
 For a full ADR, HLD, LLD, spec, plan or JSONC payload schema, use [design-docs](../design-docs/SKILL.md). It covers document choice, templates, examples, ownership and level of detail.
 
 - [Instruction] Find and update related documentation as part of the same change.
   - [Why] Reviewers need current docs to assess the change. Updates left for "later" often never happen.
 
+AI!: I think the instruction below could probably be removed, if markedown-standards-fixer subagent has a proper "trigger" and description, that mentions the pair above.
+
 - [Instruction] Give `markdown-standards-fixer` and the density scripts only files this session created or edited.
   - [Why] An untouched file can make old violations look like this session's work.
 
 ### Content and evidence
+
+AI!: The link below should be in the start of the document. All links together at the start of *standards doc. Encode it on skill-standards (I guess) and ensure all *standards files has this fixed too.
+
+AI!: I dont know, I feel that page length should live here. And maybe a general recommendation about using executive summary, glossary and appendix too, even though the details lives in this other skill.
 
 Use [doc-sections-standards](../doc-sections-standards/SKILL.md) for the glossary, executive summary, appendix and page length.
 
@@ -56,6 +71,10 @@ Use [doc-sections-standards](../doc-sections-standards/SKILL.md) for the glossar
 
 - [Instruction] **CRITICAL: Collapse only material readers consult for reference or already have. Never hide what they need to act or decide.**
   - [Why] Readers can miss a required step or decision if they have to expand a section to see it.
+
+AI!: I feels we are missing information hierarchy and progressive disclosure here
+
+AI!: brofy the bullet below.
 
 - [Instruction] Describe observable system behavior in an SOP or runbook. Omit code symbols, file paths and line numbers.
   - [Why] On-call engineers rely on what they can observe. Refactors can invalidate code references without changing behavior.
