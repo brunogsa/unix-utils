@@ -127,8 +127,11 @@ AI!: I think there are 2 principles here in the bullet below. 1.) Search and reu
 
 AI!: I think we could revamp the instruction below. Also, it embodies 2 instructions, not 1. We should properly split it.
 
-- [Instruction] Use web search for complex topics, blockers, consecutive failures. Prefer trusted, official sources.
-  - [Why] Outdated training data can sound current. Only current primary sources can reveal the discrepancy.
+- [Instruction] Search the web for complex topics, blockers and repeated failures.
+  - [Why] Repeating a failed approach can waste time when the underlying behavior has changed.
+
+- [Instruction] Prefer primary sources that cover the version and circumstances in question.
+  - [Why] A correct answer for another version can still lead to the wrong fix.
 
 AI!: The instruction feels like a skill description to when it should be triggered, instead of here.
 
