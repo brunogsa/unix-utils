@@ -68,13 +68,15 @@ If a workaround recurs, reconsider the boundaries that made it necessary. For la
 
 For the Technical Decisions appendix, record the context, options and trade-offs in the brief. Explain what you chose, why, what follows from that choice and what remains undecided.
 
-List technical failure scenarios and corner cases before drafting delivery criteria. Record risks, IDs and covered outcomes in the brief using the criterion groups in [testable-acceptance-criteria](../testable-acceptance-criteria/SKILL.md).
+Before drafting delivery criteria, use the `test-standards` checklist to find common failures and corner cases. Add those specific to the design.
+
+Record risks, IDs and covered outcomes in the brief using the criterion groups in [testable-acceptance-criteria](../testable-acceptance-criteria/SKILL.md).
 
 Reuse the spec's IDs and coverage. Ask only about unresolved decisions that affect the design.
 
 Ask what the system must do to show that the chosen approach works. Write each delivery criterion as a plan DTAC (`#### DTAC-n`).
 
-When writing a plan without a spec, list failures and corner cases users can observe before drafting the testable acceptance criteria for users (UTACs).
+Without a spec, use the same checklist and walk through the user’s workflow. List observable failures and corner cases before drafting testable acceptance criteria for users (UTACs).
 
 `brainstorm-why` defines the user criteria. Asking again after a spec would reopen a settled decision.
 

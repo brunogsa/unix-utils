@@ -24,7 +24,8 @@ If you confirm a mismatch, quote the intended behavior and cite the code locatio
 
 Use the shared `[Intent]` finding when sources are missing, inaccessible, or leave the intended behavior unclear.
 
-Check reachable empty or boundary inputs, invalid runtime values, timeouts and retries, encoding and time zones, repeated or concurrent calls, and partial failure.
+Use the `test-standards` checklist for common edge cases and failures. Trace reachable cases specific to the change, including invalid runtime values, encoding and time zones.
+
 Check comparisons, arithmetic, return paths, asynchronous ordering, and side effects visible to callers.
 
 Flag any error the code hides or fallback value it uses that makes a failed operation appear successful.

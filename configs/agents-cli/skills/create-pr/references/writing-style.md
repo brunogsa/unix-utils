@@ -4,6 +4,8 @@
 
 - **CRITICAL: Write the shortest version that still teaches.** Cut sentences that add nothing for the reviewer.
 
+- Focus the PR summary on behavior that matters to reviewers, risks and evidence. Leave the full list of cases in the tests and the spec appendix when present.
+
 - **Never repeat what the diff shows.** Omit file names, line counts and statements like "added X function".
   - Explain the reasoning, trade-offs and rejected alternatives the diff cannot show.
 

@@ -16,7 +16,7 @@ The [fake executable guidance](references/more-examples.md#mocking-fixtures--tes
 
 The [quality metrics constants](../../scripts/quality_metrics/) define the limits that `metrics-review` checks.
 
-When asked for the coverage taxonomy, return the checklists of corner cases and failure modes from `~/unix-utils/configs/agents-cli/scripts/read-coverage-taxonomy.py`. Automated checks also use this read-only operation.
+Use `~/unix-utils/configs/agents-cli/scripts/read-coverage-taxonomy.py` for the shared checklist of common edge cases and failure modes. Return its output when asked for the coverage taxonomy.
 
 ## Choosing the test layer
 
@@ -66,7 +66,7 @@ AI!: I am actually not sure about the bullet anymore, being gonest. These emulat
 - [Instruction] Preserve independent coverage at each layer. Before removing a test, identify what would still catch a regression at that layer.
   - [Why] A caller can hide a unit’s failure. A unit test can miss a broken connection between components.
 
-## Coverage & the manual-verification checklist
+## Coverage and manual verification
 
 AI!: The rule below might actually even be useful on proof-standards, in the sense that a good evidence is generally something the human would gather/check to verify
 
@@ -75,8 +75,8 @@ AI!: The rule below might actually even be useful on proof-standards, in the sen
 
 AI!: I dont know, it feels to me that this coverage taxonomy is a reusable checklist that is useful when designing, doing tests etc. It might even be repeated in the harness, to some extent. Let's check this.
 
-- [Instruction] Check corner cases and failure modes against this skill's coverage taxonomy.
-  - [Why] Using the same taxonomy for probes, checklists and test design prevents gaps as the lists change.
+- [Instruction] Use the shared checklist to find common gaps. Trace the change’s own inputs, dependencies and state transitions for additional cases.
+  - [Why] A general list cannot anticipate every way a specific workflow can fail.
 
 - [Instruction] **Cover every distinct case.** List the fields, operations, variants and paths into shared code. Exercise each with examples or properties that reach it.
   - [Why] A generator can miss a rare branch. One working filter tells you nothing about the others.

@@ -6,11 +6,9 @@ Write user criteria as `#### UTAC-n: title`. Use the spec template's scenario an
 
 ## Coverage checklists
 
-In the Appendix, put the boundary and failure-category checklists under Coverage Checklists. Use the `test-standards` coverage categories for both.
+Start with the common edge cases and failure modes in `test-standards`. Trace the workflow for every foreseeable corner case and failure, including those specific to this domain. Define the expected outcome for each applicable case in the acceptance criteria.
 
-Give each corner case its own boundary checklist row. Include cases such as empty, single, many, maximum size, overflow, null, undefined, missing values and numeric boundaries.
-
-Give each failure mode its own failure-category checklist row. Examples include 4xx validation errors, downstream timeouts or 5xx responses, and partial failures.
+Under Coverage Checklists in the Appendix, give each corner case a boundary row and each failure mode a failure-category row. Include both the shared categories and the additional cases you found.
 
 Mark each row either `covered (<recap of the covering AC>)` or `N/A - <one-word reason>`.
 

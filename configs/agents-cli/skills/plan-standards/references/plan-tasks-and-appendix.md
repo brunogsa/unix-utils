@@ -16,12 +16,12 @@ Write and review test titles before coding. Write the bodies during each RED-GRE
 
 Follow `test-standards` for titles. Use domain language and omit class, constant and field names because implementers copy titles verbatim.
 
-**Integration tests (outer layer)** check the behavior users can rely on. Write every title before coding and group titles by type of scenario to spot gaps.
+**Integration tests (outer layer)** check behavior users rely on. Use the `test-standards` checklist and any cases the spec adds. Map each expected outcome to a test. Prefer a property test for a clear invariant. Group the titles by scenario.
 
 - **Happy cases** cover expected success paths.
-- **Corner cases** cover boundary inputs such as off-by-one values, empty inputs, one or many items, small remainders from rounding and optional fields present or absent.
+- **Corner cases** check behavior at input boundaries and across unusual combinations.
 
-- **Failure scenarios** cover every way the operation can fail, including rejections by guard checks, downstream errors, partial success and decisions to retry or send an item to a dead-letter queue.
+- **Failure scenarios** cover each way the operation can fail and what happens next, including retries and dead-letter handling.
 
 List each test in its criterion's `Automated tests` block using the plan template's file and task tags.
 

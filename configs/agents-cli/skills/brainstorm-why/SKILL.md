@@ -46,7 +46,7 @@ Invoke [interview-for-decisions](../interview-for-decisions/SKILL.md) to define 
 
 Limit questions to the problem, goal, success metrics, beneficiaries and constraints. Include the acceptance criteria end users can observe and how each could fail.
 
-Before drafting testable acceptance criteria for users (UTACs), list failures and corner cases users can observe.
+Before drafting testable acceptance criteria for users (UTACs), use the `test-standards` checklist to find failures and corner cases users can observe. Add any others the workflow reveals.
 
 Record the list, IDs and outcomes each criterion covers in the brief. Use the groups in [testable-acceptance-criteria](../testable-acceptance-criteria/SKILL.md).
 
