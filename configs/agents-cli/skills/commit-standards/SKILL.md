@@ -32,9 +32,11 @@ See [commit message arguments](references/guarded-git-forms.md#commit-message-ar
   - [Why] Each PR can merge alone, so temporary code may run in production for weeks.
   - [Example] If PR 6 makes PR 3's optional `routing?` parameter mandatory and removes its guard, require it in PR 3. Callers that don't use it skip the base class.
 
-- [Instruction] **Commit the related tests, code, documentation and infrastructure as code (IaC) together.**
-  - [Why] Reviewers need the tests and documentation alongside the code to verify its behavior.
-  - [Example] TDD is an exception. Commit the tests and evidence that they fail (RED) before committing the code, docs and IaC (GREEN).
+- [Instruction] Outside TDD, commit related code, tests, documentation and infrastructure as code (IaC) together.
+  - [Why] Reviewers need the tests and documentation alongside the code to verify the change.
+
+- [Instruction] For TDD, commit the failing tests with evidence of the expected failure (RED) before the passing implementation, docs and IaC (GREEN).
+  - [Why] The RED commit shows that the test detected the missing behavior.
 
 ### Refactor isolation & hunk-splitting
 
