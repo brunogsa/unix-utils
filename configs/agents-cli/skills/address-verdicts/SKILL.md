@@ -112,7 +112,7 @@ Classify every selected finding before the first dispatch. Dispatch the batches 
 
 A finding whose target is a document, spec, plan, prompt-markdown, `SKILL.md`, agent file, comment, rename, file move, config value, or frontmatter value goes to `direct-coder`, whichever lens reported it.
 
-**Never write a test for prose.** If a `test-sdd` finding proposes one, annotate it `SKIPPED (tests prose, which AGENTS.md forbids)`.
+**Never write a test for prose.** If a `test-sdd` finding proposes one, record `SKIPPED (tests prose)` under [test standards](../test-standards/SKILL.md).
 
 **Carry an `[AI!: <message>]` (or `[AI! <message>]`) into the dispatch verbatim.** Use [marker provenance](references/marked-selection.md#ai-marker-provenance) for attribution.
 
