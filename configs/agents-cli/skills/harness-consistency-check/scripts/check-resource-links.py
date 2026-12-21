@@ -4,7 +4,7 @@ import re
 import sys
 from importlib import import_module
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import unquote, urlsplit
 
 from markdown_it import MarkdownIt
 
@@ -18,6 +18,15 @@ EXCLUDED = {".git", ".pytest_cache", "__pycache__", "node_modules", ".venv"}
 LICENSES = {"license", "license.txt", "license.md"}
 MAIN_GUARD = re.compile(rb"""if\s+__name__\s*==\s*['"]__main__['"]""")
 MARKDOWN = MarkdownIt("commonmark").enable("table")
+CONTRACT_SCRIPTS = {"scripts/plan_tasks/criterion_grammar.py"}
+WORKFLOW_CALL = re.compile(
+    r"(?i)(?:\b(?:load|use|follow|run|invoke|dispatch|call|spawn|ask|see|from|via)\s+"
+    r"(?:the )?(?:skill |agent )?[`*]*|(?<![\w/])[$/])([\w-]+)\b"
+)
+WORKFLOW_OWNER = re.compile(
+    r"(?i)\b([\w-]+)[`*]*\s+(?:owns|writes|reads|checks|runs|validates|handles|provides)\b"
+)
+LOCAL_PATH = re.compile(r"(?<![\w-])(?:(?:skills|agents|scripts)/[\w./-]+|AGENTS\.md\b)")
 
 
 def print_help():
@@ -28,6 +37,7 @@ Usage:
 
 Follows relative Markdown links and images within each selected skill.
 Prints broken file links, unreachable paths and a summary for each skill.
+Checks sibling formats/ for broken links and dependencies on workflows.
 Use check-refs.py to validate anchors and links across skills.
 exit: 0 all reachable, 1 findings, 2 invalid input or read error""")
 
@@ -111,6 +121,57 @@ def markdown_targets(document):
             yield path
 
 
+def format_link_issue(document, destination, root):
+    link = urlsplit(destination)
+    if link.scheme in {"https", "http", "mailto"}:
+        return None
+    path = unquote(link.path)
+    target = (document.parent / path).resolve() if path else document
+    allowed = target.is_relative_to(root / "formats") or any(
+        target == root / script for script in CONTRACT_SCRIPTS
+    )
+    if link.scheme or link.netloc or not allowed:
+        return "forbidden dependency"
+    if not target.is_file():
+        return "broken link"
+    if link.fragment and not refs.has_heading_anchor(target_path=target, anchor=unquote(link.fragment)):
+        return "broken link"
+    return None
+
+
+def workflow_mentions(document, names):
+    for number, line in refs.get_unfenced_lines(refs.read_lines(document)):
+        prose = re.sub(r"https?://\S+|\]\([^)]+\)", "", line)
+        for path in LOCAL_PATH.findall(prose):
+            if path.rstrip(".") not in CONTRACT_SCRIPTS:
+                yield number, path
+        for name in WORKFLOW_CALL.findall(prose) + WORKFLOW_OWNER.findall(prose):
+            if name in names:
+                yield number, name
+
+
+def format_findings(skills_root):
+    root = skills_root.parent
+    formats = root / "formats"
+    if not formats.is_dir():
+        return
+    names = {file.parent.name for file in skills_root.glob("*/SKILL.md")}
+    names.update(file.stem for file in (root / "agents").glob("*.md"))
+    for document in sorted(drop_ignored(resource_paths(formats))):
+        source = document.relative_to(root)
+        if document.is_symlink():
+            yield f"{source}: forbidden symlink"
+            continue
+        if document.suffix.lower() not in refs.MARKDOWN_SUFFIXES:
+            continue
+        for destination in markdown_destinations(document):
+            issue = format_link_issue(document, destination, root)
+            if issue:
+                yield f"{source}: {issue} -> {destination}"
+        for number, name in workflow_mentions(document, names):
+            yield f"{source}:{number}: forbidden dependency -> {name}"
+
+
 def audit(skill, files):
     pending = [skill / SKILL]
     visited = set()
@@ -162,12 +223,17 @@ def main(args):
         print("ERROR: expected a skills root. See --help.", file=sys.stderr)
         return 2
     try:
-        skills = select_skills(Path(args[0]).resolve(), args[1:])
+        root = Path(args[0]).resolve()
+        skills = select_skills(root, args[1:])
         files = inventories(skills)
         skills = [(name, skill) for name, skill in skills if files[name]]
         if not skills:
             raise ValueError("no skill resources found")
-        return int(sum(report(name, skill, files[name]) for name, skill in skills) > 0)
+        findings = sum(report(name, skill, files[name]) for name, skill in skills)
+        for issue in sorted(set(format_findings(root))):
+            print(issue)
+            findings += 1
+        return int(findings > 0)
     except (OSError, ValueError, RuntimeError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 2

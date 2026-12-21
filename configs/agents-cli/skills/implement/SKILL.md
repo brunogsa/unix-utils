@@ -519,7 +519,7 @@ A worker using the delivery checkout can return its existing path directly.
 
 ##### Write the delivery report
 
-- At §8.4, write the [delivery report](../../formats/delivery-report.md) for final HEAD. Give each PR a distinct delivery slug.
+- At §8.4, write the [delivery report](../../formats/delivery-report.md) for final HEAD. Give each PR a distinct delivery slug. Keep the report untracked at the delivery checkout root.
 
 - Pass each runnable item and its collected evidence to `proof-review`. Copy its independently assessed Actual Evidence Score. Keep checks that depend on the merge or deployment pending until runnable.
 

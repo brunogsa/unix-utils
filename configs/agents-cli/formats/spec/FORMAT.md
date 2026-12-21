@@ -1,20 +1,18 @@
 # Spec format
 
-Use the [problem brief](../brief.md#problem-brief) as input for the spec template. The writer or editor makes changes to the spec in the checkout.
+The [problem brief](../brief.md#problem-brief) supplies the goals, constraints and user-visible outcomes for the spec.
 
-Follow [design-docs](../../skills/design-docs/SKILL.md) for the spec’s location, language and filename. Use the [appendix rules](../../skills/doc-sections-standards/SKILL.md#appendix) for supporting material.
+The English file `spec_<slug>.md` contains the main text and an appendix.
 
 See [glossary guidance](#glossary) and [size limits](#size-limits).
 
 Use the [spec template](assets/spec-template.md). Keep the template instructions and this guidance out of the finished spec.
 
-Follow [testable acceptance criteria](../tac.md) for the shared format, EARS titles, scenarios, coverage inventories and proof entries.
-
-Run `~/unix-utils/configs/agents-cli/scripts/get-authoring-template.py spec` to get the template path.
+Follow [testable acceptance criteria](../tac.md) for EARS titles, scenarios, coverage inventories and [proof entries](../tac.md#proofs).
 
 ## Spec structure and appendix
 
-Keep each section's limits in that section of the template so writers see them where they apply.
+The template lists each section's limits beside its heading.
 
 The literal `# Appendix` heading ends the part written for human readers. Everything below it is for AI use only.
 
@@ -22,17 +20,9 @@ Put each `<details>` block inside its Appendix section, below the `## ` heading.
 
 ### Size limits
 
-Apply the [page limits](../../skills/doc-standards/SKILL.md#document-length-and-sections) for core content above `# Appendix` and the whole-document limit to the full spec.
-
 Do not repeat details in the Appendix. For example, record each rejected alternative only in the Functional Decisions log.
 
-Load [proof-standards](../../skills/proof-standards/SKILL.md) when writing the spec's verification or proof answer, and use its catalog as the guide.
-
 Limit each AC's Given/When/Then body to 128 words, roughly the 70th percentile in existing specs.
-
-A limit on the whole file can rule out large features and still miss a long criterion in a short spec. A limit per criterion works for both.
-
-If a section exceeds its cap, rank the items by usefulness to the reader and keep the most useful ones regardless of writing order.
 
 ### Reading order and prose
 
@@ -60,7 +50,7 @@ Keep every heading. When a section does not apply, write `N/A - <reason>` in its
 
 ### Glossary
 
-- Put the Glossary after the Executive Summary. Follow the [glossary rules](../../skills/doc-sections-standards/SKILL.md#glossary) to simplify terms, select up to eight and link to an optional Extended Glossary in the Appendix.
+- Put the Glossary after the Executive Summary. Define up to eight essential terms in plain language. Link to an Extended Glossary in the Appendix if needed.
   - Readers new to the project need these terms to understand the diagrams and acceptance criteria.
 
 ### Background and context
@@ -77,7 +67,7 @@ Write one story per bullet using `As a <role>, I want <capability> so that <bene
 
 ### Context and sequence diagrams
 
-Follow [mermaid-diagrams](../../skills/mermaid-diagrams/SKILL.md). Start with a C4 level 1 (C4L1) context diagram from the perspective of the users in the User Stories and Acceptance Criteria.
+Start with a Mermaid C4 level 1 (C4L1) context diagram from the perspective of the users in the User Stories and Acceptance Criteria.
 
 Add sequence diagrams when a flow needs them. Use compact, visible legends for custom markers.
 
@@ -99,7 +89,7 @@ Write user criteria as `#### UTAC-n: title`. Use the spec template's scenario an
 
 ### Coverage checklists
 
-Start with the shared [coverage checklist](../../skills/test-standards/SKILL.md#test-standards). Trace every foreseeable corner case and failure, including those specific to this domain.
+Include every foreseeable corner case and failure, including those specific to this domain.
 
 Define the expected outcome for each applicable case in the acceptance criteria.
 
@@ -107,10 +97,10 @@ Under Coverage Checklists in the Appendix, give each corner case a boundary row 
 
 Mark each row either `covered (<recap of the covering AC>)` or `N/A - <one-word reason>`.
 
-Fail self-review if either checklist omits a row or leaves one unchecked.
+Each checklist must contain all applicable rows, with none left unchecked.
 
 For a trivial change such as a one-line config edit, or when a whole checklist does not apply, you may replace it with `**DECISION:** Skip <boundary|failure-category> checklist because <reason>`.
 
 ## Functional decisions in the appendix
 
-Use the [decision log](../decision-log.md) under `## Functional Decisions` in the spec appendix. Insert the divider when the user approves the plan and says to start work.
+The spec appendix contains the [decision log](../decision-log.md) under `## Functional Decisions`.

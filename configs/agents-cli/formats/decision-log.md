@@ -10,10 +10,10 @@ Use `__Chose__` for the approach and `__because__` for the reason. Under `__Disc
 
 ## Approval and revisions
 
-Edit entries during refinement. Once the user approves the plan and says to start work, insert the divider from the document template.
+Draft entries are editable. The divider separates frozen decisions from later revisions.
 
 ```html
 <!-- ── execution begins below; entries above are frozen, append-only below ── -->
 ```
 
-Freeze the existing entries. Append each revision below the divider as a new `DECISION (Task N)` entry. In its `__Supersedes__` reference, quote the first ~60 characters of the replaced entry and explain the change with `__because__`.
+Each revision below the divider is a new `DECISION (Task N)` entry. In its `__Supersedes__` reference, quote the first ~60 characters of the replaced entry and explain the change with `__because__`.

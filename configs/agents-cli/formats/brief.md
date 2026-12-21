@@ -13,13 +13,13 @@ Both variants use the [acceptance criteria format](tac.md).
 
 ## Problem brief
 
-`brainstorm-why-brief.md` covers the problem, goal, beneficiaries, success metrics and constraints. Include observable failures, corner cases, criterion IDs and the outcomes each covers.
+The problem brief covers the problem, goal, beneficiaries, success metrics and constraints. Include observable failures, corner cases, criterion IDs and the outcomes each covers.
 
 Record what the end user can observe to verify success. Keep deferred HOW questions separate from problem decisions. Any later review findings belong in their own section with evidence.
 
 ## Solution brief
 
-`brainstorm-how-brief.md` covers architecture, options, trade-offs, risks, mitigations and failure modes. Include each design decision's context, consequences and unresolved issues.
+The solution brief covers architecture, options, trade-offs, risks, mitigations and failure modes. Include each design decision's context, consequences and unresolved issues.
 
 Keep the spec's criterion IDs and coverage when available. Include the delivery criteria, risks and covered outcomes.
 

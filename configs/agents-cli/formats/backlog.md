@@ -1,6 +1,6 @@
 # Backlog entries
 
-A Markdown backlog holds unfinished tasks between sessions. Each entry has a local ID. The live session tasklist has its own IDs and headings.
+A Markdown backlog holds unfinished tasks between sessions. Each entry has a local ID. Live session tasks have their own IDs and headings.
 
 ## Entry layout
 
@@ -16,11 +16,11 @@ Use one blank line between fields. Only the header and description are required.
 **Description**: <description body>
 ```
 
-## Reading and writing entries
+## Entry boundaries and fields
 
 - Only a line starting with exactly `### `, digits, `. ` and `[` starts an entry. Blank lines inside a description belong to the description.
 
-- The category and title come from the session subject ` <id>. [#<returned-id>][<category>] <title>` after removing the leading ` <id>. [#<returned-id>]`.
+- The category and title match the original subject. The header omits session IDs.
 
 - Only an active task has a status line. Write exactly `**Status**: in_progress`. Omit the line for pending tasks.
 
@@ -30,4 +30,4 @@ Use one blank line between fields. Only the header and description are required.
 
 - End each entry with one blank line, including the final entry. Removing this separator restores the description byte for byte.
 
-- Append new entries after existing ones. Each batch starts at 1, so local IDs can repeat until cleanup. After cleanup they increase from 1 in file order.
+- Each appended batch starts at 1, so local IDs can repeat until cleanup. After cleanup they increase from 1 in file order.

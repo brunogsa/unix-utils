@@ -24,29 +24,31 @@ The caller supplies the following inputs.
 
 1. Read the spec format and its template before drafting from the [problem brief](~/unix-utils/configs/agents-cli/formats/brief.md#problem-brief).
 
+   Run `~/unix-utils/configs/agents-cli/scripts/get-authoring-template.py spec` to locate the template.
+
    The template defines UTAC-n entries, Proofs trees, the `Prod check after deploy: yes|no` line and section limits.
 
    Follow [acceptance criteria](~/unix-utils/configs/agents-cli/formats/tac.md) for titles, scenarios and proof entries.
 
-4. Use the Skill tool to load `design-docs` once, only when writing. Follow its ownership and detail rules to avoid recreating durable ADR/HLD/LLD content.
-   - Use [doc-standards](../skills/doc-standards/SKILL.md) for page limits. Use the spec format for section limits and glossary placement.
+2. Load `design-docs` once when writing. Follow its filename, language, location and ownership rules. Avoid recreating durable ADR/HLD/LLD content.
+   - Apply [page limits](~/unix-utils/configs/agents-cli/skills/doc-standards/SKILL.md#document-length-and-sections) to the main text and the full spec. When trimming, keep the most useful items regardless of writing order.
 
-   - Use [doc-sections-standards](../skills/doc-sections-standards/SKILL.md) for the executive summary, glossary terms and appendix.
+   - Use [doc-sections-standards](~/unix-utils/configs/agents-cli/skills/doc-sections-standards/SKILL.md) for the executive summary, glossary terms and appendix.
 
-   - Follow the spec format for the Context Diagram and its complementary prose.
+   - Follow [mermaid-diagrams](~/unix-utils/configs/agents-cli/skills/mermaid-diagrams/SKILL.md) for diagrams and the spec format for accompanying prose.
 
    - Never repeat details from other sections in the Appendix.
 
-   - When writing Proofs trees, load `proof-standards` once and follow its catalog.
+   - For proofs, load `proof-standards` once. Follow its catalog and required scores by category. Flag planned scores below the minimum before approval. Apply `bro` and `unslop` to each proof.
 
-5. Use the Skill tool to load `test-standards` once when the spec includes acceptance criteria that will become tests.
+3. Start with the [coverage checklist](~/unix-utils/configs/agents-cli/skills/test-standards/SKILL.md). Add domain-specific cases. When acceptance criteria become tests, load the full test standards once.
    - Also load `code-standards` once, only when the spec names code shapes (function/type/enum names, error handling, module boundaries).
 
-   - Skip both for a doc/config-only change.
+   - For a doc/config-only change, skip both full standards. Keep the coverage checklist unless a documented exception applies.
 
    - Previous specs included a wrapper helper, a name with a vague verb, silent degradation and an unrestricted string type.
 
-6. If the format of a finished section is unclear, request that section with `to-spec example <section>`.
+4. If the format of a finished section is unclear, request that section with `to-spec example <section>`.
 
 Use these conventions directly. Write the spec's own content. Never copy instructions or example text from a reference.
 
@@ -59,7 +61,7 @@ Use these conventions directly. Write the spec's own content. Never copy instruc
 
 3. Transfer the brief's `## Decisions` to Functional Decisions. Give the chosen approach one marker and list rejected alternatives in sub-bullets with reasons.
 4. Write the spec even if the brief has gaps. Identify missing information with a `**QUESTION:**` under Open Questions. Never invent answers.
-   - Route a gap about HOW (solution, design, layout, tool choice) as a `**HOW:**` entry under `### Deferred to brainstorm-how` instead.
+   - Route a gap about HOW (solution, design, layout, tool choice) as a `**HOW:**` entry under `### Deferred design questions` instead.
 
    - Only a WHAT gap (behaviour, scope, success) becomes a `**QUESTION:**`.
 

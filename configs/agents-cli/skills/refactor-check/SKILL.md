@@ -72,7 +72,7 @@ Propose changes within the reviewed scope that preserve behavior. Cite the exact
 
 A duplication finding can name copies outside the diff if fixing only the changed copy would leave the same maintenance problem.
 
-Write to the exact output path in English using the [report format](../../formats/review-report.md). Preserve the severity tag before the routing tag.
+Write to the exact output path in English using the [report format](../../formats/review-report.md). Choose severity with the [review writer’s rubric](../write-review-report/SKILL.md). Put severity before the routing tag.
 
 Add `[LINTER GAP]` after those tags for gaps a lint rule could catch. When the verdict is empty, put `No findings.` under `## Findings`.
 

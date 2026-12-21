@@ -56,7 +56,7 @@ If the user or your draft raises a solution, design, layout or tool choice, iden
 
 Save the HOW question for the brief under `## Open questions` in `notes.md`. Then return to the unresolved WHY question and ask it.
 
-`to-spec` lists deferred HOW questions under `### Deferred to brainstorm-how`. Once the problem is clear, `brainstorm-how` addresses them.
+`to-spec` lists deferred HOW questions under `### Deferred design questions`. Once the problem is clear, `brainstorm-how` addresses them.
 
 If the user answers a HOW during this interview, record only the deferred question and ask the WHY again. Separate the HOW from any draft that mixes WHY and HOW.
 

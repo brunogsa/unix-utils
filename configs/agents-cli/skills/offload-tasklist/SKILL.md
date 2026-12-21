@@ -60,6 +60,8 @@ Use **list tasks**, **read a task** and **delete a task** on the session tasklis
 
    Follow these rules when preparing the entries.
 
+   - Extract `[<category>] <title>` from the session subject ` <id>. [#<returned-id>][<category>] <title>` by removing the leading ` <id>. [#<returned-id>]`.
+
    - Look up each blocking task's title by ID in the list from step 1.
 
    - If the list lacks a blocking ID, use `task #<id>` for that reference and keep the entry.

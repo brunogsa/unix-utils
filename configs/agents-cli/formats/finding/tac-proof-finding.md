@@ -1,8 +1,6 @@
 # TAC proof finding
 
-Use this format when reviewing another person's PR reveals a gap in the proof of a Testable Acceptance Criterion (TAC).
-
-Look for a `#### UTAC-<n>` heading in the spec or plan, or a `#### DTAC-<n>` heading in the plan.
+A proof finding identifies a gap in the evidence for a [testable acceptance criterion](../tac.md) (TAC) on another person's PR.
 
 The PR author chooses the proof. State the gap and let the user decide whether to raise it.
 
@@ -11,20 +9,20 @@ The PR author chooses the proof. State the gap and let the user decide whether t
 
 - **TAC:** > <the TAC text, quoted in full>
 
-- **Actual Evidence Score:** <N>/7 or unassessed - <proof-review's evidence, SHA and artifact link, or reason unavailable>
+- **Actual Evidence Score:** <N>/7 or unassessed - <reviewed evidence, SHA and artifact link, or reason unavailable>
 
 - **Planned Evidence Score:** <M>/7 - <quoted plan method, when available>
 
-- **Required Score:** <R>/7 - <category and requirement from proof-review>
+- **Required Score:** <R>/7 - <reviewed category and requirement>
 
 - **Your call:** keep the available evidence or ask the author for <the concrete missing observation>.
 ```
 
 - Quote the TAC itself. A reader without the spec cannot look up a `UTAC-<n>` or `DTAC-<n>` ID.
 
-- Cite the [proof-standards](../../skills/proof-standards/SKILL.md#the-proof-scale) scale for each score. Omit the Planned Evidence Score line when no plan is available.
+- Each score cites the proof scale. Omit the Planned Evidence Score line when no plan is available.
 
-- Copy the actual score and its evidence from proof-review. Use `unassessed` when proof-review cannot establish it.
+- The actual score and its evidence match the independent assessment. The score is `unassessed` if the available evidence cannot establish it.
   - Use the Important `NOT PROVEN` heading when the actual score falls below the requirement or remains unassessed. This applies even if the author decides against adding proof.
 
   - Use `### N. 🟡 [Recommended] Proof below plan - <TAC title>` when the actual score meets the requirement but falls short of the plan.

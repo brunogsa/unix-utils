@@ -76,7 +76,7 @@ Ask one clarifying question in any of the following cases. Include your recommen
 
 Never guess which finding to apply. A wrong guess can change an unintended finding without warning.
 
-Compare the severity floor with the tag in each finding's heading. Rank `Important`, `Recommended` and `Nit` in descending order.
+For a severity floor, exclude reports with unranked severities. Rank heading tags `Important`, `Recommended`, then `Nit`.
 
 ### Verdict selection and reopening
 

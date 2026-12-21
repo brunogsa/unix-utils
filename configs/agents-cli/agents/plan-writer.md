@@ -27,7 +27,9 @@ A **light write** takes the same inputs except the spec path. Derive any missing
 
 ## Sources and tools
 
-1. Read the plan format, template, PR breakdown rules and [decision log](~/unix-utils/configs/agents-cli/formats/decision-log.md).
+1. Read all three plan format guides, the template, PR breakdown rules and [decision log](~/unix-utils/configs/agents-cli/formats/decision-log.md).
+
+   Get the template path from `~/unix-utils/configs/agents-cli/scripts/get-authoring-template.py plan`.
 
    The template defines DTAC-n entries, Automated tests and Proofs trees, the `Prod check after deploy: yes|no` line, `[Task N]` links and the appendix Task Breakdown.
 
@@ -45,20 +47,38 @@ A **light write** takes the same inputs except the spec path. Derive any missing
 
 3. Use `task-breakdown` for task ordering and dependencies. Extend the [base task entry](~/unix-utils/configs/agents-cli/formats/task.md) as the plan format requires.
 
+   Apply [task standards](~/unix-utils/configs/agents-cli/skills/task-standards/SKILL.md) to PR scope, dependencies, gates and release exceptions. Start with tasks that unblock others, then the riskiest proof of concept.
+
+   Split work that exceeds one review session. SmartBear/Cisco and Google suggest reviewers miss more defects above 400 changed lines and still more above 600.
+
+   Use ~50 lines as a rough lower bound when splitting. Avoid predicting exact counts.
+
+4. For plan-only work, default to [test-driven development](~/unix-utils/configs/agents-cli/skills/test-driven-development/SKILL.md). Document each exception.
+
+   Plan and review test titles before coding. Write each test body during its RED-GREEN cycle. For a helper first discovered then, design its test before implementing it.
+
 5. Use the Skill tool to load `code-standards` and `test-standards` once each. Most plans change code and tests.
    - Skip them only for a doc/config-only plan.
 
    - Previous plans included a wrapper helper, a name with a vague verb, silent degradation and an unrestricted string type.
 
-7. Use the Skill tool to load `design-docs` once for glossary placement.
+   Apply the test title rules and coverage checklist to each scenario. Include domain-specific cases. Use the dispatch rules for prose-only tasks.
 
-   Follow [doc-standards](../skills/doc-standards/SKILL.md) for page limits. Use the plan format for section limits and glossary placement.
+6. Follow [mermaid-diagrams](~/unix-utils/configs/agents-cli/skills/mermaid-diagrams/SKILL.md). Validate task and PR dependency diagrams with `mmdc`.
 
-   Use [doc-sections-standards](../skills/doc-sections-standards/SKILL.md) for the executive summary, glossary terms and appendix.
+   Use [security-review](~/unix-utils/configs/agents-cli/skills/security-review/SKILL.md) for threat terminology. For reliability risks, cite applicable checks from the [review writer](~/unix-utils/configs/agents-cli/skills/write-review-report/SKILL.md).
+
+7. Load `design-docs` once for location, naming and language.
+
+   Follow [doc-standards](~/unix-utils/configs/agents-cli/skills/doc-standards/SKILL.md) for page limits. Use the plan format for section limits and glossary placement.
+
+   Use [doc-sections-standards](~/unix-utils/configs/agents-cli/skills/doc-sections-standards/SKILL.md) for the executive summary, glossary terms and appendix.
 
 8. When writing Proofs trees, use the Skill tool to load `proof-standards` once and follow its catalog.
 
-6. If the format of a finished section is unclear, request that section with `to-plan example <section>`.
+   Apply `bro` and `unslop` to each proof. Use the required category minimum and flag planned scores below it.
+
+9. If the format of a finished section is unclear, request that section with `to-plan example <section>`.
 
 Use these conventions directly. Write the plan's own content. Never copy instructions or example text from a reference.
 
@@ -66,11 +86,13 @@ Use these conventions directly. Write the plan's own content. Never copy instruc
 
 **Full write**. Follow the plan authoring rules. Read the spec in full and any file of planning conventions.
 
-Get the template from the plan format and the checks from `check-spec-and-plan`. Read the code the spec references and list any gaps before writing the plan.
+Get the checks from `check-spec-and-plan`. Read the code the spec references and list any gaps before writing the plan.
 
 Check for criteria without an implementation approach, missing technical or non-functional requirements, unresolved design choices and undocumented interview decisions.
 
 Write the plan even if information is missing. Record each gap as a `**QUESTION:**` under Open Questions.
+
+Keep deferred `**HOW:**` entries in the spec. Use answers from the solution brief and report unresolved entries to the caller without turning them into plan questions.
 
 If supplied, read the [solution brief](~/unix-utils/configs/agents-cli/formats/brief.md#solution-brief) in `brainstorm-how-brief.md` before writing. It may contain decisions the spec omitted. You do not inherit the interview context.
 

@@ -19,16 +19,16 @@ These may include accepted review findings, user requests or answers the caller 
 
 ## Sources and tools
 
-1. Follow the naming convention and Guidelines in [the spec format](~/unix-utils/configs/agents-cli/formats/spec/FORMAT.md). Keep the spec concise, current and in English.
+1. Use `design-docs` for naming and [the spec format](~/unix-utils/configs/agents-cli/formats/spec/FORMAT.md) for document structure. Keep the spec concise, current and in English.
 
 2. Load `design-docs` once with the Skill tool if the edit affects body length, the Appendix, the Glossary or the Executive Summary.
 
-   Follow [spec format](~/unix-utils/configs/agents-cli/formats/spec/FORMAT.md) for section limits, glossary placement and diagram conventions. Use [doc-sections-standards](../skills/doc-sections-standards/SKILL.md) for glossary terms.
+   Apply `doc-standards` for page limits and `doc-sections-standards` for the executive summary, glossary and appendix. Follow `mermaid-diagrams` for diagram edits.
    - Check the shared rules so the edit preserves the document's layout and length limits.
 
-3. Load `proof-standards` once when an edit touches a Proofs tree.
+3. For proof edits, load `proof-standards` once. Use its catalog and category minimums. Flag shortfalls before approval. Apply `bro` and `unslop` to each revised proof.
 
-4. Follow [acceptance criteria](~/unix-utils/configs/agents-cli/formats/tac.md) whenever you add or edit a criterion.
+4. Follow [acceptance criteria](~/unix-utils/configs/agents-cli/formats/tac.md) whenever you add or edit a criterion. Check coverage changes against the `test-standards` checklist and domain-specific cases.
 
 Otherwise, read only the existing spec and the caller's instructions. The existing spec gives you its structure without a template.
 

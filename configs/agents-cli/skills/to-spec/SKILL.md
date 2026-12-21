@@ -13,7 +13,7 @@ Do not interview the user to gather more context. Ask about missing end-user pro
 
 Write no findings and append nothing to any brief or to `notes.md`. Each skill must save its own findings so `to-spec` never has to reconstruct them.
 
-Use [spec format](../../formats/spec/FORMAT.md) for the document template and writing rules. Use [check-spec-and-plan](../check-spec-and-plan/SKILL.md) to review the written document.
+Use the [spec format](../../formats/spec/FORMAT.md) and its template. For title patterns, see [EARS](https://alistairmavin.com/ears/). Use [check-spec-and-plan](../check-spec-and-plan/SKILL.md) to review the written document.
 
 ## Usage
 
@@ -45,7 +45,9 @@ Accept "tests pass" only for a refactor. Otherwise, ask once more what the end u
 
 Ask `spec-writer` to list the evidence from the answer under Proofs for each relevant criterion. The spec has no separate verification section.
 
-Leave deferred HOW items to `spec-writer`. It puts each one under `### Deferred to brainstorm-how` as a `**HOW:**` entry.
+Keep agreed scores fixed during implementation. Only [proof-review](../proof-review/SKILL.md) assigns actual scores after inspecting current evidence.
+
+Leave deferred HOW items to `spec-writer`. It puts each one under `### Deferred design questions` as a `**HOW:**` entry. Only `brainstorm-how` may offer to settle them.
 
 ### 2. Settle the rigor toggle
 
@@ -81,7 +83,7 @@ Check the file on disk even if the agent says "done".
 
 ### 4. Interview the user on every open question
 
-Give the spec's open entries to [interview-for-decisions](../interview-for-decisions/SKILL.md) in document-question mode. Exclude every entry under `### Deferred to brainstorm-how` because those design choices belong to the next interview.
+Give the spec's open entries to [interview-for-decisions](../interview-for-decisions/SKILL.md) in document-question mode. Exclude every entry under `### Deferred design questions`.
 
 For an external dependency, recommend keeping the linked question open. State the assumption that lets the spec proceed.
 

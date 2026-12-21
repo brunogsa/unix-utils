@@ -1,6 +1,6 @@
 # Delivery report
 
-Each PR has a distinct `delivery-report_<slug>.md` in English at the delivery checkout root. The report stays untracked.
+Each PR has a distinct `delivery-report_<slug>.md` in English.
 
 ## Changelog
 

@@ -6,7 +6,7 @@ A standard [review report](../review-report.md) numbers each finding by severity
 ### N. 🔴 [Important] `path:start_line-line`
 ```
 
-The ranked severity tag precedes routing tags. Use the [review writer’s rubric](../../skills/write-review-report/SKILL.md) to choose the rank. A minimum severity filter excludes reports with unranked tags.
+The ranked severity tag precedes routing tags.
 
 See [variants](finding-variants.md) for merged headings, selections, outcomes, posted threads and planned tests. Use the [TAC proof finding](tac-proof-finding.md) for proof on another person’s PR.
 
@@ -20,8 +20,7 @@ Like a GitHub review comment, the anchor identifies the reviewed commit, line ra
 **Anchor**: <full 40-hex SHA> <path>:<start>-<end> <LEFT|RIGHT>
 ```
 
-- Use the SHA of the commit you reviewed. Find it in `Reviewed commit` in `<RUN_DIR>/stamp.md`, or use the `HEAD` you read during the review.
-  - Write it in full, since a short SHA can turn ambiguous as the repo grows.
+- The SHA identifies the reviewed commit. A short SHA can become ambiguous as the repo grows.
 
 - Write a one-line finding as `N-N`.
 
@@ -29,11 +28,11 @@ Like a GitHub review comment, the anchor identifies the reviewed commit, line ra
 
 - Even if the heading omits the path, as a merged finding might, anchor the main location here. Keep the other locations in `**Sites file**`.
 
-- Only code findings take an anchor. Metrics, intent, proof-review and verification-evidence findings need none.
+- Only code findings take an anchor. Metrics, intent, proof and verification evidence findings need none.
 
-`/address-verdicts` adds a **Fix anchor** line when it records `APPLIED (<sha>)`. Never write one while reviewing.
+A **Fix anchor** line belongs only to an `APPLIED (<sha>)` outcome. It is absent from the original review.
 
-The validator requires the Anchor after 2026-12-25. Through that date, it accepts a missing anchor. It rejects malformed anchors immediately.
+The Anchor is mandatory after 2026-12-25. Through that date, it may be absent. A malformed anchor is always invalid.
 
 ## Body parts
 

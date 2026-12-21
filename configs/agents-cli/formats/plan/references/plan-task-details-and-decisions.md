@@ -10,15 +10,13 @@ Use these fields to explain what to verify and where to start.
 
 - **Testable Acceptance criteria** states what "done" looks like for this task. **Verification** names the command or test that proves it works.
 
-- **Files (logical order)** tells the subagent where to start. Keep this list accurate even if the task may touch other files.
+- **Files (logical order)** lists files in reading order. Keep this list accurate even if the task may touch other files.
 
 Omit `**Tests (planned)**:` except when recording an N/A reason for tests covered elsewhere, prose-only work, a Clarify task, or a Gate task. Put the reason in that task's entry.
 
 A task whose deliverable is prose or markdown (a prompt file, a markdown template, a doc) gets `**Tests (planned)**: N/A - prose deliverable, no test`, never a planned test.
 
-- The [dispatch rules](../../../skills/dispatch-and-verify-agents/SKILL.md) exclude prose from TDD. Without the N/A entry, the check that matches criteria to tests would require a test the workflow cannot write.
-
-- If the task also delivers a script, test it. Only the prose gets the N/A line.
+If the task also delivers a script, test it. Only the prose gets the N/A line.
 
 When there is no spec to cite, include each task's acceptance criteria in the task entry itself.
 

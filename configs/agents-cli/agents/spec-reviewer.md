@@ -70,7 +70,7 @@ Reserve follow-up turns for checks that depend on earlier output, such as readin
 
    In full reviews and relevant focused reviews, apply the [spec prose limits](~/unix-utils/configs/agents-cli/formats/spec/FORMAT.md) separately to Executive Summary, Background and Context, and Context Diagram.
 
-   Follow the spec format for diagram conventions. Flag prose that repeats diagrams and custom markers without visible legends.
+   Follow `mermaid-diagrams` and the spec format for diagram conventions. Flag prose that repeats diagrams and custom markers without visible legends.
 
    Apply [glossary standards](../skills/doc-sections-standards/SKILL.md#glossary). Challenge avoidable technical terms and abstractions. Consider plain wording or an explanation at first use.
 
@@ -78,11 +78,15 @@ Reserve follow-up turns for checks that depend on earlier output, such as readin
 
    Challenge missing happy paths, failures and edge cases, including any unjustified `None` in the three criterion groups.
 
+   Check the shared `test-standards` checklist and domain-specific risks. Fail review for missing or unchecked rows unless the spec documents a valid exception.
+
    Assess each N/A reason and check whether each Covers reference addresses the listed failure or edge case.
 
    Follow [acceptance criteria](~/unix-utils/configs/agents-cli/formats/tac.md) when reviewing criterion groups, scenarios and proofs. Check each `#### UTAC-n:` title against the EARS patterns.
 
    The title must name the concrete system and summarize the entire scenario, including its outcome. The shape check only verifies that the title contains "shall".
+
+   Check proof plans against the `proof-standards` catalog and flag planned scores below the category minimum before approval. Leave deferred design questions to `brainstorm-how`.
 
    Avoid unrelated criticism.
 

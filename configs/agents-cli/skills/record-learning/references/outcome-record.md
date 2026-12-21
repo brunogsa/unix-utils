@@ -6,6 +6,12 @@ Once the outcome is final, pipe each self-contained JSON object on stdin to `~/u
 
 The script appends to the gitignored learning queue. Use the [learning record format](../../../formats/learning-record.md) for fields, authorship and thread identity. Preserve the caller’s severity and its source.
 
+Use the applying skill’s name for `written_by` and the original review skill’s name for an AI `raised_by`. For Codex, read `session_id` from the rollout’s `session_meta`.
+
+Only [address-pr-comments](../../address-pr-comments/SKILL.md) supplies `proof_key`. Leave `learning_outcome` to [improve-from-user](../../improve-from-user/SKILL.md), which skips decided lessons.
+
+For [rejected values](../../../formats/learning-record.md#rejected-values), the script names the field on stderr and exits 2 without appending anything.
+
 Keep an acted-on instruction in the verdict outcome where applicable. The applying skill writes the final record. Report failed appends and keep the marker for retry.
 
 ## One final record per finding

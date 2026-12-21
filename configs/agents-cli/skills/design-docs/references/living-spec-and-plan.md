@@ -14,7 +14,10 @@ Put execution details in collapsed blocks after the exact top-level heading `# A
 Describe the behavior in cross-references. Use acceptance criterion (AC) identifiers only where the template requires them for automated tools.
 
 Look for matching files at the top level of the CWD. Show the resolved paths.
-A plan may exist without a spec. During implementation, update both documents and append decisions below the decision divider.
+
+A plan may exist without a spec. When the user approves the plan and says to start work, insert the [decision divider](../../../formats/decision-log.md#approval-and-revisions) in each document’s decision log.
+
+During implementation, update both documents when present. Keep entries above the divider frozen and append decisions below it.
 
 If only one spec and plan match, use them without prompting. If several match, number them and ask the user to choose or follow the caller's documented rule for unattended runs.
 

@@ -23,12 +23,14 @@ These may include accepted review findings, user requests or answers the caller 
 
 2. Load `design-docs` once with the Skill tool if the edit affects body length, the Appendix, the Glossary or the Executive Summary.
 
-   Follow [plan format](~/unix-utils/configs/agents-cli/formats/plan/FORMAT.md) for section limits, glossary placement and diagram conventions. Use [doc-sections-standards](../skills/doc-sections-standards/SKILL.md) for glossary terms.
+   Follow [plan format](~/unix-utils/configs/agents-cli/formats/plan/FORMAT.md) for section limits and diagrams. Use [doc-sections-standards](~/unix-utils/configs/agents-cli/skills/doc-sections-standards/SKILL.md) for glossary terms.
    - Check the shared rules so the edit preserves the document's layout and length limits.
 
-3. Load `proof-standards` once when an edit touches a Proofs tree.
+3. When editing a Proofs tree, use the `proof-standards` catalog and category minimum. Flag lower planned scores. Apply `bro` and `unslop` to each proof.
 
 4. Follow [acceptance criteria](~/unix-utils/configs/agents-cli/formats/tac.md) whenever you add or edit a criterion.
+
+   Apply the [test title rules and coverage checklist](~/unix-utils/configs/agents-cli/skills/test-standards/SKILL.md) to each revised scenario and its planned tests.
 
 Otherwise, read only the existing plan and the caller's instructions.
 
@@ -46,7 +48,9 @@ If the caller requests a move across `# Appendix`, check the section's required 
    When editing the Glossary, use the plan format to keep it understandable for a reader without project context.
 
 3. To close a question, resolve its `**QUESTION:**` entry with the supplied answer. Set Open Questions to `None` once all entries are closed.
-4. For each new task, add the `[Task N]` link and definition to the body's `### PR-n.` entry. Also add its `### N.` entry under the appendix's `## Task Breakdown`.
+4. Add every new task under the appendix's `## Task Breakdown`. Link implementation tasks from their PR with `[Task N]` and its definition.
+
+   List Gates under `**Gates**:` and Clarify tasks only in the dependencies of affected tasks.
 
 5. For new or revised criteria, preserve the plan template's DTAC-n format. Check the grammar in `~/unix-utils/configs/agents-cli/scripts/plan_tasks/criterion_grammar.py`. Keep AS-IS within 256 words.
 

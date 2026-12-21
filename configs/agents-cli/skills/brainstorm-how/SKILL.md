@@ -52,7 +52,7 @@ Invoke [interview-for-decisions](../interview-for-decisions/SKILL.md) to settle 
 
 - **Start** with the approved spec if available. Otherwise use the conversation and any investigation documents, tickets or threads the user identifies. In both cases, inspect the affected code.
 
-- Address every `**HOW:**` entry under `### Deferred to brainstorm-how` in the spec. Earlier stages deferred these questions to this interview.
+- Address every `**HOW:**` entry in the spec, regardless of heading. Earlier stages deferred these questions to this interview.
 - Keep notes in `<scratchpad>/notes.md` throughout the interview. Use the scratchpad directory named in this session's system prompt.
 - Have the interviewer write the [solution brief](../../formats/brief.md#solution-brief) to `<scratchpad>/brainstorm-how-brief.md` at close. Use the path it returns.
 
@@ -60,9 +60,17 @@ Limit the interview to how the solution works, including architecture, approach,
 
 Base every question on the user's conventions in `AGENTS.md`, skills and code. Never import outside conventions.
 
-For consequential designs, compare the options during the interview as the [plan format](../../formats/plan/FORMAT.md) requires. Finish the comparison before approval.
+Before approval, compare at least two viable options for each consequential choice, including the chosen one. Explain any lack of alternatives.
 
-Compare at least two viable options, including the chosen one, or explain why only one is feasible.
+Use the [design comparison](../../formats/plan/references/plan-writing.md#design-comparison) to record the result.
+
+Sketch the proposed types and signatures. Trace one operation across modules. Check for one owner per piece of state and one implementation path per operation. Compare what callers need to know and recommend an option.
+
+For each option, trace raw inputs from adapters to typed interfaces. Identify where validation, type narrowing and error translation occur. Ask which boundary each check protects. Avoid rechecking trusted data.
+
+Keep framework types outside domain logic. Keep I/O adapters small. Ask whether each business rule can run without I/O.
+
+Adapted from [architect](https://github.com/cursor/plugins/blob/main/pstack/skills/architect/SKILL.md) and [principle-boundary-discipline](https://github.com/cursor/plugins/blob/main/pstack/skills/principle-boundary-discipline/SKILL.md).
 
 If a workaround recurs, reconsider the boundaries that made it necessary. For large or contested designs, obtain independent competing proposals before comparing them with the user.
 

@@ -1,6 +1,6 @@
 # Review report
 
-The caller supplies the exact path. Standalone reports use `review_<skill>_<branch>_<timestamp>.md` unless the caller specifies a different path.
+Standalone reports use `review_<skill>_<branch>_<timestamp>.md` unless the caller specifies a different path.
 
 ## Standalone review
 
@@ -20,7 +20,7 @@ The [posted-thread](finding/finding-variants.md#posted-thread-report) and [plann
 
 ## Merged quality gate report
 
-The [quality gate](../skills/quality-gate/SKILL.md) owns assembly and publication. When a re-review finds only base merges and no new intent finding, the checkpoint contains only the intent-only stamp, empty `## Findings` and final `## Unreviewed commits`.
+When a re-review finds only base merges and no new intent finding, the checkpoint contains only the intent-only stamp, empty `## Findings` and final `## Unreviewed commits`.
 
 All other merged reports have these parts in order.
 

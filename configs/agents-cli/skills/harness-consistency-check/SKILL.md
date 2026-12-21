@@ -56,6 +56,8 @@ Four orchestrators and 12 children fill all 16 slots under `CLAUDE_CODE_MAX_CONC
 
    - Pass the manifest’s skills directory and all selected skill slugs, even in full audits. Exclude `claude-md`. Skip the check only for a `claude-md`-only audit.
 
+   - Each resource run also checks all shared formats beside the resolved skills directory. Include format findings even when checking one skill.
+
    - On exit 1, cite each finding as blocking #6a. On exit 2 or missing output, mark the audit incomplete and withhold automatic edits.
 
 2. Start one `consistency-shard-orchestrator` per selected shard, up to 4 at once. Pass its file list. For this skill’s shard, include the checks below for its children.
@@ -202,11 +204,15 @@ For HIGH confidence, cite the rules that defer to it.
 
 References across files ("see `<skill>`/`<section>`") can break after moves or renames. Some create unnecessary dependencies.
 
-**6a. Broken links and unreachable resources, BLOCKING.** Main checks reachability from each `SKILL.md` through local links. Follow [skill-standards](../skill-standards/SKILL.md) when fixing an omission. Keep mandatory guidance inline.
+**6a. Broken links, unreachable resources and format dependencies, BLOCKING.** Main checks reachability from each `SKILL.md` through local links. Follow [skill-standards](../skill-standards/SKILL.md) when fixing an omission. Keep mandatory guidance inline.
+
+Move workflow instructions into the skill or agent that uses them. Preserve literal fields and headings. Only shared parsers and validators that define accepted syntax belong in the resource check’s `CONTRACT_SCRIPTS`.
 
 Children run `check-refs.py <file>...` over the shard's files. Report each `<file>:<line> -> <target>` line as a BLOCKING finding and cite that line.
 
 **6b. Unnecessary coupling (ADVISORY, judgment).** Look for dependencies the skill could remove without changing its behavior.
+
+When reading a shared format, flag indirect workflow dependencies the resource check missed. Cite the instruction and the workflow that should own it.
 
 ### 7. Term consistency / glossary - ADVISORY
 

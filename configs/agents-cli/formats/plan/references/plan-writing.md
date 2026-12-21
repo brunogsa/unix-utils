@@ -12,17 +12,13 @@ Put the template's task headings directly under Task Breakdown.
 
 ## Size guideline
 
-Apply the [page limits](../../../skills/doc-standards/SKILL.md#document-length-and-sections) to the main text above `# Appendix`.
-
-Load [proof-standards](../../../skills/proof-standards/SKILL.md) and follow its catalog when writing the plan's verification or proof list.
-
-Keep each appendix task entry to at most 256 words across all its fields. A compact entry gives the executing agent one place to find the work, proof and files.
+Keep each appendix task entry to at most 256 words across all its fields. A compact entry gives readers one place to find the work, proof and files.
 
 ## Spec line
 
 The body opens with `Spec: <link or reference to the paired spec file>`. On a plan-only run with no spec, write `Spec: N/A - plan-only run` instead.
 
-[plan-to-issue-tracker](../../../skills/plan-to-issue-tracker/SKILL.md) adds `Issues: <tracker> \`<container URL>\`` after `Spec:`. The line names the tracker (`linear`, `jira` or `github`) and wraps the container link in backticks.
+An exported plan includes `Issues: <tracker> \`<container URL>\`` after `Spec:`. The line names the tracker (`linear`, `jira` or `github`) and wraps the container link in backticks.
 
 Plans written before 2026-12-19 use `Linear: \`<URL>\``. Readers interpret it as tracker `linear` until 2027-03-19, then stop accepting the legacy format.
 
@@ -76,11 +72,11 @@ Follow [testable acceptance criteria](../../tac.md) for groups, titles, scenario
 
 Give each criterion an `Automated tests` block between `Scenario in Gherkin` and `Proofs`. For review-only criteria, explain why no automated test applies and put the review check in `Proofs`.
 
-Record the checks agreed in the [to-plan](../../../skills/to-plan/SKILL.md) interview so reviewers can spot missing evidence before work begins.
+Record the checks agreed in the interview so reviewers can spot missing evidence before work begins.
 
 ## Glossary
 
-- Put the Glossary after the Executive Summary. Follow [doc-sections-standards](../../../skills/doc-sections-standards/SKILL.md#glossary) to simplify wording, select up to eight terms and link to an optional Extended Glossary in the Appendix.
+- Put the Glossary after the Executive Summary. Simplify wording, select up to eight terms and link to an optional Extended Glossary in the Appendix.
   - Readers unfamiliar with the project need these terms to interpret the diagrams, design decisions and acceptance criteria.
 
 ## Explanatory sections
@@ -93,7 +89,7 @@ Exclude diagrams, tables, code blocks, lists and link definitions from the prose
 
 ## Diagram conventions
 
-Follow [mermaid-diagrams](../../../skills/mermaid-diagrams/SKILL.md). Give custom markers a visible legend. Start AS-IS, Architecture and General Flow with one main Mermaid diagram each. Place the optional Interfaces & Boundaries diagram first if used.
+Give custom markers a visible legend. Start AS-IS, Architecture and General Flow with one main Mermaid diagram each. Place the optional Interfaces & Boundaries diagram first if used.
 
 Write only `N/A - <reason>` in any section that does not apply.
 
@@ -121,29 +117,17 @@ Keep diagrams legible by leaving explanatory prose outside them.
 
 ## Design comparison
 
-During the interview before approval, compare at least two viable options for each consequential design choice, including the chosen option.
+For each consequential design choice, the collapsed Technical Decisions appendix compares at least two viable options, including the chosen one. If only one is feasible, explain why.
 
-If only one is feasible, record why. Sketch concrete module boundaries, proposed types and interface signatures.
+Include only options actually considered. Show module boundaries, types and interface signatures. Identify who owns each piece of state and where raw input becomes trusted domain data.
 
-Check that each piece of state has one owner and each operation has one implementation path. Trace an operation through the modules. Compare what each caller needs to know.
-
-Compare the trade-offs and recommend an option. If the same workaround keeps coming up, check whether the modules divide responsibilities in the wrong place.
-
-Record only options actually considered in the collapsed Technical Decisions appendix. Link the selected design to its decision and mark unresolved decisions as open.
-
-For each alternative, trace every raw input from its adapter to the typed domain interface. Show where the code validates the input, narrows its type and translates errors.
-
-Keep framework types outside domain logic. Validate data whenever it crosses a new boundary. Avoid repeating checks inside trusted domain logic. Ask which boundary each check protects.
-
-Keep I/O adapters small and business rules pure. Ask whether each rule can run without I/O. This reveals when callers must repeat validation or understand how data travels.
-
-Adapted from [architect](https://github.com/cursor/plugins/blob/main/pstack/skills/architect/SKILL.md) and [principle-boundary-discipline](https://github.com/cursor/plugins/blob/main/pstack/skills/principle-boundary-discipline/SKILL.md).
+Link the selected design to its decision. Mark unresolved decisions as open.
 
 ## Threat Model
 
 Place this section between Files to Create or Modify and Technical Decisions in the appendix. Leave the heading visible.
 
-Collapse the checklist under a `Security checklist` summary for the executing agent.
+Collapse the checklist under a `Security checklist` summary.
 
 Use the template's five checkboxes. Mark trust boundaries as dashed subgraphs in the Architecture diagram.
 
@@ -152,19 +136,17 @@ subgraph trust_public["trust: public internet"]
 subgraph trust_db["trust: service account"]
 ```
 
-Tick every applicable box and state on the same line how to reduce the risk. Threats without mitigations block approval. List them only in Open Questions, never in checklist bullets.
+Tick every applicable box and state on the same line how to reduce the risk. List threats without mitigations only in Open Questions, never in checklist bullets.
 
-Use the security terms from [security-review](../../../skills/security-review/SKILL.md). Untrusted input covers injection, cross-site scripting (XSS), missing output encoding and unsafe deserialization. Permissions cover authentication and authorization.
+Untrusted input covers injection, cross-site scripting (XSS), missing output encoding and unsafe deserialization. Permissions cover authentication and authorization.
 
 Use the personal data check for how the system handles data when secrets or credentials are exposed. Use the secret or credential check for exposure of the values themselves.
 
 The check for code, shell or SQL built from input covers server-side request forgery (SSRF), remote code execution (RCE), unsafe eval or dynamic execution.
 
-A second set of categories could drift from the terms reviewers use.
-
 ## Reliability checklist
 
-When a change affects retries, migrations, queues, timeouts, idempotency or persisted schemas, cite each applicable check from the [review writer’s reliability checklist](../../../skills/write-review-report/SKILL.md).
+When a change affects retries, migrations, queues, timeouts, idempotency or persisted schemas, cite each applicable check and its source.
 
 ## Boundaries
 
@@ -172,10 +154,10 @@ When a change affects retries, migrations, queues, timeouts, idempotency or pers
 
 - If you cannot locate a module, file or pattern, record an Open Question. Never invent a name or guess what unread code does.
 
-- Write the plan in English regardless of the spec's language, per [design-docs](../../../skills/design-docs/SKILL.md).
+- Write the plan in English regardless of the spec's language.
 
 - Carry every spec criterion into the plan with its original group, UTAC ID, inventory IDs and coverage. Extend the inventories for delivery risks.
 
 - Associate executable tests with the criterion they prove. Record direct review in the proof tree for prose-only criteria.
 
-- Leave the spec file unchanged. Report gaps in Open Questions for the caller to fix.
+- Each gap in the spec goes under Open Questions with a `**QUESTION:**` marker. Deferred `**HOW:**` entries stay in the spec.

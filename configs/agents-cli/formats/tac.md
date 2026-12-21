@@ -1,6 +1,6 @@
 # Testable acceptance criteria
 
-The same criterion format applies to specs and plans. Writers and reviewers use it to draft criteria and report findings.
+Specs and plans share this criterion format.
 
 The [criterion parser](../scripts/plan_tasks/criterion_grammar.py) reads the same format in specs and plans.
 
@@ -26,7 +26,7 @@ Start each nonempty failure or corner case group with a list of the failures or 
 
 ## EARS titles
 
-Write one [Easy Approach to Requirements Syntax](https://alistairmavin.com/ears/) sentence per title. Include the outcome so readers can understand the scenario without expanding it.
+Write one Easy Approach to Requirements Syntax (EARS) sentence per title. Include the outcome so readers can understand the scenario without expanding it.
 
 Name the concrete system, such as the sync job, the `POST /agreements` handler or the delivered check. Avoid a bare "the system". Keep example values in the scenario.
 
@@ -64,16 +64,16 @@ Reject a result such as "works correctly" that a reader cannot check without the
 
 Replace the template examples with agreed checks. Name the artifact and the result a reader should see in at most two short sentences per item.
 
-Apply [bro](../skills/bro/SKILL.md) and [unslop](../skills/unslop/SKILL.md) to each item.
+Example for a command-line tool.
 
 - Logs show the slow command stopped after two seconds and left no child processes.
   - **Planned Evidence Score** - 5/7. Run the CLI against a controlled project.
   - **Required Score for category 'CI tooling'** - 4/7.
 
-Explain the method after the planned score. Use the category minimum from [proof standards](../skills/proof-standards/SKILL.md#required-scores-by-category). Before approval, flag any planned score below that minimum. Keep both agreed scores unchanged during implementation.
+Explain the method after the planned score. The required score is the minimum for the named category. Both agreed scores stay fixed during implementation.
 
 For prose, start with `Review check`, name the check and include the task tag. Put the review questions and `**Answer**` slot after the scores.
 
 For production, start with `After deploy:`, name the owner and timing, and plan for 7/7.
 
-Only [proof-review](../skills/proof-review/SKILL.md) assigns the Actual Evidence Score after inspecting the artifacts. Keep that score in the review record. Leave missing or stale evidence unassessed.
+The Actual Evidence Score belongs in the review record. Missing or stale evidence stays unassessed.

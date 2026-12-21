@@ -299,3 +299,68 @@ def test_markdown_navigation_makes_resource_reachable(tmp_path, content):
     result = run_check(tmp_path)
     assert result.returncode == 0
     assert result.stdout.splitlines() == ["review: 2/2 files reachable"]
+
+
+@pytest.mark.parametrize(("reference", "target"), [
+    ("[Writer](../../skills/build-doc/SKILL.md#usage)", "skills/build-doc/SKILL.md"),
+    ("[Agent][a]\n\n[a]: ../../agents/writer.md", "agents/writer.md"),
+    ("[Runner](../../scripts/run.py)", "scripts/run.py"),
+    ("[Policy](../../AGENTS.md)", "AGENTS.md"),
+    ("See `../../agents/writer.md`.", "agents/writer.md"),
+    ("Run $build-doc.", "build-doc"),
+    ("Load build-doc before writing.", "build-doc"),
+    ("Copy evidence from build-doc.", "build-doc"),
+    ("Ask `writer` to write the appendix.", "writer"),
+    ("Follow the instructions in `../../AGENTS.md`.", "AGENTS.md"),
+    ("`build-doc` writes the record.", "build-doc"),
+    ('<a href="../../skills/build-doc/SKILL.md">x</a>', "skills/build-doc/SKILL.md"),
+])
+def test_scoped_run_checks_nested_formats_beside_installed_skills(tmp_path, reference, target):
+    root = tmp_path / "source"
+    write(root, "skills/reader/SKILL.md")
+    write(root, "skills/build-doc/SKILL.md", "# Usage")
+    write(root, "agents/writer.md")
+    write(root, "scripts/run.py")
+    write(root, "AGENTS.md")
+    write(root, "formats/doc/FORMAT.md", reference)
+    installed = tmp_path / "skills"
+    installed.symlink_to(root / "skills")
+
+    result = run_check(installed, "reader")
+
+    assert result.returncode == 1, result
+    assert any("formats/doc/FORMAT.md" in line and target in line for line in result.stdout.splitlines())
+
+
+def test_format_link_cannot_reach_an_agent_through_a_local_symlink(tmp_path):
+    write(tmp_path, "skills/reader/SKILL.md")
+    write(tmp_path, "agents/writer.md")
+    write(tmp_path, "formats/doc.md", "[Writer](alias.md)")
+    (tmp_path / "formats/alias.md").symlink_to("../agents/writer.md")
+
+    result = run_check(tmp_path / "skills")
+
+    assert result.returncode == 1, result
+    assert "formats/doc.md" in result.stdout
+
+
+def test_formats_can_share_contracts_and_quote_literal_artifact_data(tmp_path):
+    write(tmp_path, "skills/build-doc/SKILL.md", "[Format](../../formats/doc.md)")
+    write(tmp_path, "scripts/plan_tasks/criterion_grammar.py")
+    write(tmp_path, "formats/criterion.md", "# Title")
+    write(tmp_path, "formats/doc.md", """
+[Title](criterion.md#title)
+[Parser](../scripts/plan_tasks/criterion_grammar.py)
+[Source](https://example.org/skills/build-doc/SKILL.md)
+The filename is `build-doc-brief.md`.
+The field `written_by` can contain `build-doc`.
+""")
+
+    result = run_check(tmp_path / "skills")
+
+    assert result.returncode == 0, result
+
+
+def test_repository_formats_respect_the_dependency_boundary():
+    result = run_check(CHECKER.parents[2], "harness-consistency-check")
+    assert result.returncode == 0, result

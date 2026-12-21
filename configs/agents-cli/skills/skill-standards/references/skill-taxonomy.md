@@ -27,6 +27,11 @@ Keep skills in a flat list. Classify each by what a caller expects by default.
 - [Instruction] Describe the structure, grammar, fields, variants and examples in plain prose.
   - [Why] Readers need to recognize a valid artifact without following a workflow.
 
+- [Instruction] Skills and agents may depend on formats. Keep formats independent of both, including their names, paths and commands. Preserve names required as literal artifact data.
+  - [Why] A writer can change or disappear while its documents remain valid.
+
+  - [Example] A format can link to another format, its own template or a shared parser or validator that defines accepted syntax. Register each such script with [harness-consistency-check](../../harness-consistency-check/SKILL.md).
+
 - [Instruction] Prefer one real example per format. Link it from the format as `references/example-good-<format>.<ext>` using the artifact's native extension.
   - [Why] A finished example shows how to fill in the template.
 

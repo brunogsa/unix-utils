@@ -88,7 +88,7 @@ Continue to [Run deterministic checks](#run-deterministic-checks) after settling
 ```mermaid
 flowchart TD
   n8b["8b. Copy the spec to scratchpad and run the first gate run"]:::hook
-  n8b --> n9{"9. Open questions outside Deferred to brainstorm-how?"}
+  n8b --> n9{"9. Open questions outside Deferred design questions?"}
   n9 -->|"Yes"| n9a["9a. Step 4 · Use interview-for-decisions to settle written questions"]:::gate
   n9a --> n9b["9b. One spec-editor call with answers and gate misses (agent-pinned · foreground · serial)"]:::dispatch
 

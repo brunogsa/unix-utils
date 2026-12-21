@@ -96,6 +96,8 @@ Reserve follow-up turns for checks that depend on earlier output, such as readin
 
    Avoid unrelated criticism.
 
+   For a plan without a spec, compare each task's acceptance criteria with its planned tests. Check every proof against the [category minimum](~/unix-utils/configs/agents-cli/skills/proof-standards/SKILL.md#required-scores-by-category).
+
    Check each `## PR Breakdown` against the [plan format](~/unix-utils/configs/agents-cli/formats/plan/FORMAT.md) and the [PR policy](~/unix-utils/configs/agents-cli/skills/task-standards/SKILL.md).
 
    Report each PR that breaks one as a finding that quotes that PR's heading or line.

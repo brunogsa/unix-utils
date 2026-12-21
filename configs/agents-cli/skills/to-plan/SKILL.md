@@ -39,6 +39,8 @@ Include each of the following files if it exists.
 
 **The spec is optional.** Produce a plan even if `spec_<slug>.md` is missing.
 
+If the spec contains `**HOW:**` entries, use the decisions already recorded in the solution brief. Refer unresolved entries to [brainstorm-how](../brainstorm-how/SKILL.md). Keep them out of the plan interview.
+
 If the conversation is summarized between `brainstorm-how` and `to-plan`, the scratchpad notes and briefs preserve the details.
 
 **Never invent a section the sources cannot support.** Describe the gap under `## Open Questions` so the user can resolve it during the interview before review.
@@ -101,7 +103,7 @@ Reusing recorded answers saves the user from repeating decisions.
 
 Choose a short `<slug>` from the spec without asking the user. Use lowercase words joined by hyphens. Without a spec, use the original request in the briefs or session context.
 
-`plan-writer` loads `task-breakdown` as [plan format](../../formats/plan/FORMAT.md) requires. Do not load it in this session.
+`plan-writer` loads [task-breakdown](../task-breakdown/SKILL.md). Do not load it in this session.
 
 Dispatch `agent(subAgent=plan-writer, title=Write the plan)` in the background and wait for it. Include the following inputs.
 
@@ -124,6 +126,10 @@ Check the file on disk even if the agent says "done".
 
 Check the plan against the template. Happy Path, Failure Scenarios and Corner Cases must each appear once, in that order.
 
+Block approval for threats without mitigations. Flag any planned evidence score below the [category minimum](../proof-standards/SKILL.md). Keep both scores fixed during implementation.
+
+Only [proof-review](../proof-review/SKILL.md) assigns actual scores after inspecting current evidence.
+
 Challenge any unjustified `None` and any listed failure or edge case without coverage.
 
 Check that each section for scripts or agents has its body inside a collapsed `<details>` block and its `##` heading outside. Have `plan-editor` fix each omission.
@@ -136,7 +142,7 @@ For an external dependency, recommend a `[Clarify]` task. State the assumption t
 
 Use the clarify-task format in [plan format](../../formats/plan/FORMAT.md). Before the interview, save the baseline copy and run the first checks in step 5.
 
-After the interview, send `plan-editor` the complete appendix Task Breakdown entry, its PR `[Task N]` link and dependency bullets.
+After the interview, send `plan-editor` the complete Clarify heading, body, details and links from dependent tasks. Never put a Clarify task in a PR’s `**Tasks**:` list.
 
 Include the returned decisions, rationale, cited sources and all failed checks in the same call.
 

@@ -24,4 +24,4 @@ Under `**Depends on**:`, use `- none` or one `- Task N` bullet per prerequisite.
 
 The [plan format](plan/FORMAT.md) extends the base entry under `# Appendix`. It defines the description length, fields for implementation, Gate and Clarify tasks, and links from the PR breakdown.
 
-For optional status markers, follow [task-status-markers](../skills/task-status-markers/SKILL.md).
+An optional status marker follows the task number and precedes any other tag.

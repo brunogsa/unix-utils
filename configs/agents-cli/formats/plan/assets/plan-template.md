@@ -7,14 +7,14 @@ Issues:
 ---
 ## Executive Summary
 
-Follow [doc-sections-standards](../../../skills/doc-sections-standards/SKILL.md#executive-summary). Limit prose to four short paragraphs of up to four sentences each.
+Limit prose to four short paragraphs of up to four sentences each.
 
 Prod check after deploy: yes|no
 
 ---
 ## Glossary
 
-Use [doc-sections-standards](../../../skills/doc-sections-standards/SKILL.md#glossary). Simplify wording and define up to eight terms for newcomers.
+Simplify wording and define up to eight terms for newcomers.
 
 Link to the Appendix Extended Glossary only for essential extra terms. Write "None." if definitions are unnecessary.
 
@@ -74,7 +74,7 @@ For trivial changes or those without a flow, write only `N/A - <reason>`.
 
 <!-- Limit: at most 64 criteria; a full-run plan copies its spec's UTACs, so the cap counts only its DTACs, and a plan-only plan counts both. -->
 
-<!-- A UTAC copied from the spec keeps its title and scenario verbatim and gains the Automated tests tree. `proof-standards` holds the proof catalog. -->
+<!-- A UTAC copied from the spec keeps its title and scenario verbatim and gains the Automated tests tree. -->
 
 Every entry holds a visible title and three separate, closed blocks in the order shown.
 
@@ -196,7 +196,7 @@ Keep copied UTACs in their spec groups. Replace an empty group's body with the s
 
 **Issue**:
 
-[Task 1]: #1-
+[Task 1]: #1
 
 ### PR-2.
 
@@ -216,7 +216,7 @@ Keep copied UTACs in their spec groups. Replace an empty group's body with the s
 
 **Issue**:
 
-[Task 2]: #2-
+[Task 2]: #2
 
 ---
 ## Open Questions
@@ -228,7 +228,7 @@ Keep copied UTACs in their spec groups. Replace an empty group's body with the s
 
 ## Task Breakdown
 
-<!-- Machine-facing: one entry per task, merged with its details; each PR entry in the body links here. -->
+<!-- Each PR links to its tasks here. Keep each task and its details together. -->
 
 ### 1.
 
@@ -246,9 +246,25 @@ Keep copied UTACs in their spec groups. Replace an empty group's body with the s
 
 **Commits (sketch, minimum)**:
 
+### 2.
+
+**Depends on**:
+
+**Brief Description**:
+
+**Testable Acceptance criteria**:
+
+**Verification**:
+
+**Files (logical order)**:
+
+**Layers (innermost first, optional)**:
+
+**Commits (sketch, minimum)**:
+
 ## Files to Create or Modify
 
-<!-- Machine-facing: the body sits inside a <details> block collapsed by default, with this ## heading left outside it. Every other section written for scripts or the executing agent follows the same shape. -->
+<!-- For every machine-facing section, keep the ## heading outside the collapsed <details> block containing its body. -->
 
 <details>
 <summary>Files union</summary>

@@ -5,7 +5,7 @@
 
 <!-- Limit: at most 4 short paragraphs, at most 4 sentences each. -->
 
-Follow the [executive summary rules](../../../skills/doc-sections-standards/SKILL.md#executive-summary) and the limits above.
+Summarize the problem, the intended outcome and what changes for the reader.
 
 Prod check after deploy: yes|no
 
@@ -14,7 +14,7 @@ Prod check after deploy: yes|no
 
 <!-- Limit: at most 8 bullets, each at most 4 sentences, with no sub-bullets. -->
 
-Use [doc-sections-standards](../../../skills/doc-sections-standards/SKILL.md#glossary) to simplify language and select up to eight terms.
+Define up to eight essential terms in plain language.
 
 Link to an Extended Glossary in the Appendix only if readers need more definitions. Write "None." when no definitions are needed.
 
@@ -65,7 +65,7 @@ Give custom markers a visible legend. Explain only what the diagram cannot show.
 
 <!-- Limit: at most 64 UTACs. Every entry holds a visible title and separate, closed Scenario in Gherkin and Proofs blocks. -->
 
-<!-- Give each artifact its planned method and both scores. `proof-standards` holds the proof catalog. -->
+<!-- Give each artifact its planned method and both scores. -->
 
 Replace an empty group's body with the single line `None`. At least one group must contain criteria.
 
@@ -142,8 +142,8 @@ Replace an empty group's body with the single line `None`. At least one group mu
 ## Open Questions
 - **QUESTION:**
 
-### Deferred to brainstorm-how (do not answer in to-spec, spec review, or to-plan)
-Leave questions about solutions, design, layout and tool choice to `brainstorm-how`. No earlier stage may offer to answer them.
+### Deferred design questions
+List unresolved questions about solutions, design, layout and tool choice.
 - **HOW:**
 
 ---
