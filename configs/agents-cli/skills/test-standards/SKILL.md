@@ -206,8 +206,8 @@ AI!: Another down side of NOT doing the bullet below, is that a non self-contain
 
 AI!: I am not completelly sure about the bullet below. Use your web search. Revisit it if the case. Also brofy it.
 
-- [Instruction] **Use fake timers whenever the code reads the clock directly or through helpers. Watch for test names like "expired", "deadline", "min" and "cap".**
-  - [Why] A test can start failing when the clock passes a threshold even if the code never changes.
+- [Instruction] When the result depends on time, pass a fixed timestamp or clock. For scheduled work, advance fake timers, wait for the work they trigger and restore real timers during cleanup.
+  - [Why] A deadline can pass between runs. A timer can fire before its work finishes, and a fake clock left running can affect the next test.
 
 - [Instruction] Tests should not break when the implementation changes the order of items in a collection, unless order is part of the behavior.
   - [Why] An iteration order change can break an exact array comparison even when the result is correct.

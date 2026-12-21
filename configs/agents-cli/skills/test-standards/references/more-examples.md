@@ -92,22 +92,16 @@ expect(result).toEqual(expect.arrayContaining([
 
   - [Example] The `lateral-session` agent stub uses `#!/bin/sh` because it receives the handoff prompt. Its tmux stub receives only short window arguments.
 
-- [Example] The factory’s overrides let each test specify the state it needs.
+- [Example] Pass a fixed date to the badge and override the deadline in the fixture. The outcome stays the same whenever the test runs.
 ```ts
-// Bad - fixture only supports the happy path; "expired" test has to dig into internals:
-const baseAgreement = { signedAt: '2025-01-01', deadline: '2025-12-31' };
-
-it('shows expired badge when past deadline', () => {
-  const agreement = { ...baseAgreement, deadline: '2020-01-01' };
-});
-
-// Good - factory with overrides; every state is one named override away:
 function createAgreement(overrides: Partial<Agreement> = {}): Agreement {
   return { signedAt: '2025-01-01', deadline: '2025-12-31', ...overrides };
 }
 
-it('shows expired badge when past deadline', () => {
-  const agreement = createAgreement({ deadline: '2020-01-01' });
+it('shows the expired badge after the deadline', () => {
+  const agreement = createAgreement({ deadline: '2025-03-01' });
+  const today = '2025-03-02';
+  expect(agreementBadge(agreement, today)).toBe('Expired');
 });
 ```
 
