@@ -115,7 +115,7 @@ Use this list as input for steps 2 through 7. If subagents handled the read stag
 
    If the target repo lacks `CLAUDE.md`, propose creating one at its root. Require the same per-item approval as for any edit.
 
-   In every mode and from every repo, consider both target sets (see Scope) for each candidate, and place it by the global AGENTS.md's Foundations rule:
+   In every mode, choose the [narrowest scope](../instruct-why-pairs/SKILL.md#audience-and-scope) that reaches the intended readers.
    - Cross-cutting and always-needed → the global AGENTS.md.
    - Domain knowledge or a how-to that holds across repos → a global skill.
    - A repo-specific gotcha, convention, or how-to → the current repo's own `CLAUDE.md` or `.claude/skills/*`.
@@ -184,7 +184,7 @@ Leave the audits for a fresh session for the following reasons.
 
 Number each proposal so the user can approve/reject by number (e.g., "Apply 1 and 3").
 
-### AGENTS.md > [Section: Counting conventions/Foundations/Communication & Feedback/Task Approach/Tool Use]
+### AGENTS.md > [Section name]
 1. **[Guideline title]** - [Description]
 
 ### skills/[skill-name]/SKILL.md

@@ -10,10 +10,7 @@ AI!: I think this entire heading could be somewhere else, and here we just keep 
 
 AI!: The instruction bullet bellow is needed only when you need to edit/add a new rule, so should probably be out of here.
 
-- [Instruction] Put each rule in the narrowest scope that reaches everyone who needs it.
-  - [Why] Global rules use context in every session. Skills and repository files use it only when loaded.
 
-  - [Example] Put rules you always need in the global AGENTS.md, procedures you load on demand in a skill, and repository pitfalls, conventions and architecture in that repository's CLAUDE.md or agents.md.
 
 AI!: The why bellow need a link to the research .md we probably have for it. Or the URL of the source. I think the part "A code comment explaining ..." could be out of this instruction. Also, this one instruction bellow is just needed when we are adding a new instruction, skill or commit message.
 

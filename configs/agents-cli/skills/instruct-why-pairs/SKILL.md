@@ -22,6 +22,13 @@ The global AGENTS.md, `*-standards` skills and this file use markers. A repo's o
 
 Place each instruction at the left margin. Indent its [Why] and [Example] markers beneath it. Keep code fences at the margin and never nest instructions.
 
+## Audience and scope
+
+- [Instruction] Put each rule in the narrowest scope that reaches everyone who needs it.
+  - [Why] Global rules use context in every session. Skills and repository files use it only when loaded.
+
+  - [Example] Put rules you always need in the global AGENTS.md, procedures you load on demand in a skill, and repository pitfalls, conventions and architecture in that repository's CLAUDE.md or agents.md.
+
 ## Splitting a fused constraint
 
 - [Instruction] Write one constraint per instruction. Merge near duplicates and split only independent constraints.
