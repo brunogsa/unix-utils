@@ -11,8 +11,6 @@ AI!: It seems to me the reference below should be inlined here, since it always 
 
 AI!: Do we need this one below?
 
-The [conversion report](references/conversion-verdicts.md) records the original shell script inventory.
-
 See [skill-standards](../skill-standards/SKILL.md) for ownership and placement of scripts in the agent tools. For a skill’s scripts, put tests in `scripts/tests/`.
 
 ## Scripts
