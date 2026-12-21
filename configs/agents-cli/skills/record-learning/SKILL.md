@@ -16,7 +16,7 @@ Return [the resolved decision](references/resolve-decision.md), reason, decision
 
 ## Record a verdict outcome
 
-For verdicts, accept the final decision, original finding, author, human mark when present, and evidence. Follow the [outcome contract](references/outcome-record.md) and [selection rules](references/severity-and-selection.md).
+For verdicts, accept the final decision, original finding, author, human mark when present, and evidence. Follow the [outcome contract and selection rules](references/outcome-record.md).
 
 Preserve the human's words in `feedback_text`, including the full marker on PRs. For AI-authored marks, omit both `feedback_text` and `developer_note`.
 
@@ -24,7 +24,9 @@ Capture the original finding in `original_finding` and the full answer in `answe
 
 ## Capture and complete pending-draft feedback
 
-For a pending PR draft, use the local helper `scripts/draft-outcome.py`.
+For a pending PR draft, use the [draft helper](scripts/draft-outcome.py).
+
+For receipt storage and retries, see the [learning store](scripts/learning_store.py), [retention rules](scripts/retention.py) and [draft tests](scripts/tests/).
 
 - `capture` reads JSON with `pr` (canonical PR URL), `review_id`, `comment_id`, `reviewed_commit`, `original_finding`, and verbatim `feedback_text`. Omit `comment_id` for a mark in the review summary.
   - Number identical marks on the same comment starting at 1. Keep each `occurrence` stable across retries.

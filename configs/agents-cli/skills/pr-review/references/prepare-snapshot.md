@@ -67,7 +67,7 @@
 
 - Assemble the [intent manifest and run the shared fetch](intent-and-context-finding.md). If some sources remain unavailable, keep the information you did retrieve.
 
-- Run the trusted collector once per pinned head using its absolute path in the skill directory.
+- Run the trusted [CI collector](../scripts/collect-ci-evidence.py) once per pinned head using its absolute path. See its [tests](../scripts/tests/) for collection failures.
 
   ```bash
   python3 <pr-review>/scripts/collect-ci-evidence.py \

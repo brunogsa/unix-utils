@@ -30,9 +30,9 @@ work_dir=$(mktemp -d <scratchpad>/refactor.XXXXXX)
 python3 ~/.claude/skills/refactor-check/scripts/prep-refactor-context.py [--base-ref <ref>] "$work_dir" [<path>...]
 ```
 
-The prep script tries the explicit base, the current branch's upstream, then the shared default-base resolver.
+The [preparation script](scripts/prep-refactor-context.py) tries the explicit base, the current branch's upstream, then the shared default-base resolver.
 
-It compares the merge base with the working tree. On an empty scope or preparation failure, report the reason and stop.
+Its [tests](scripts/tests/) cover standalone preparation. It compares the merge base with the working tree. On an empty scope or preparation failure, report the reason and stop.
 
 With `--metrics`, call [measure-code-changes](../measure-code-changes/SKILL.md) with the resolved base, HEAD and session ID. Use its numeric report when available and record the reason for a missing measurement.
 
@@ -48,7 +48,27 @@ Point it to `diff`, `changed-files.txt`, `untracked-files.txt`, `commit-messages
 
 The reviewer uses those inputs as supplied and opens specific files to verify possible findings.
 
-Load the relevant code standards and apply the [structure rubric](references/structure-rubric.md). Stay within the supplied scope.
+Load the relevant code standards. Stay within the supplied scope.
+
+### Structure rubric
+
+Propose changes within the reviewed scope that preserve behavior. Cite the exact lines and describe the simpler structure callers would use. Report behavioral defects through the appropriate review skill.
+
+- **Layer boundaries.** Use the prepared layer map and label inferred layers. Flag I/O in business rules and state or responsibilities in the wrong layer.
+
+- **Reuse.** Find existing helpers, types, or library facilities before recommending extraction. For nontrivial duplicates, name the shared behavior and list each path and line.
+
+- **Structural clarity.** Flag unclear responsibilities, deep branching, dense expressions, misleading names, and interchangeable positional arguments. Name the path that becomes easier to follow.
+
+- **Dead and speculative code.** Check reachability and callers. Flag dead branches, unused declarations, empty wrappers, and abstractions with no second use or current boundary.
+
+- **Split conventions.** Compare the two naming or layout conventions. Limit your suggestion to changed code. Return a Scout with counts and paths showing where the other convention appears.
+
+- **Measured thresholds.** When a metric supports a structural suggestion, cite its value and label from the supplied measurements. Threshold violations and runtime cost findings belong to `metrics-review`.
+
+- **Suppressed checks.** Route the finding according to the defect the suppression hides.
+
+### Verdict
 
 A duplication finding can name copies outside the diff if fixing only the changed copy would leave the same maintenance problem.
 

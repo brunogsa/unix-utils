@@ -2,7 +2,7 @@
 
 Before fixing a failed check, use these rules to choose the branch. See "Fix rounds" in `SKILL.md` for the attempt limit.
 
-Every fetch, fix, cherry-pick and push runs in the watch's own clone, as `references/polling.md` states.
+Every fetch, fix, cherry-pick and push runs in the watch's own clone, as [the polling instructions](../SKILL.md#clones-and-the-developers-working-tree) states.
 
 ## Contents
 
@@ -54,7 +54,7 @@ Every fetch, fix, cherry-pick and push runs in the watch's own clone, as `refere
 
 ## Cases that get no fix
 
-- [Branch verification](mergeability.md) blocks a PR with an unresolved base conflict regardless of its head checks.
+- [Branch verification](../SKILL.md#verify-and-update-the-pr-branch) blocks a PR with an unresolved base conflict regardless of its head checks.
 
 - If a lower layer outside the watched set causes a watched layer to fail, make no fix and commit nothing to any layer.
   - Report it red "lower layer red: <layer> not watched".

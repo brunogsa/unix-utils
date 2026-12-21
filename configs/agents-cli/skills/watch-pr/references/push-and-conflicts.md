@@ -1,8 +1,8 @@
 # Pushing watch commits, merge conflicts and the test guard
 
-Read this before the first commit, push or merge of the watch. Read it again at the start of each poll to check for unfinished merges and cherry-picks.
+Read this before the first fix, commit, push or merge and again before the next such action after compaction. Follow the [poll start checks](../SKILL.md#merges-left-in-progress) every poll.
 
-Run every step in the watch clone described in `references/polling.md`. Never touch the developer's working tree.
+Run every step in the watch clone described in [the polling instructions](../SKILL.md#clones-and-the-developers-working-tree). Never touch the developer's working tree.
 
 ## Contents
 
@@ -10,7 +10,6 @@ Run every step in the watch clone described in `references/polling.md`. Never to
 - Pushing and a rejected push
 - Conflicts the watch resolves
 - Conflicts the watch cannot resolve
-- Merges left in progress
 - The test guard
 
 ## Marking the watch's commits
@@ -36,12 +35,10 @@ Run every step in the watch clone described in `references/polling.md`. Never to
 
   - For example, a teammate pushes after the last fetch and origin rejects the fix. Merge origin's branch and push without force to keep the teammate's commit.
 
-- This rejection counts as neither a call failure nor a fix round. See `references/polling.md` for call failures.
+- This rejection counts as neither a call failure nor a fix round. For failed calls, use the [retry rules](poll-call-failures.md).
 
 - If origin's head lacks the PR's recorded anchor commit, treat the branch as rewritten. Do not merge. Report the PR red "branch rewritten".
   - For example, a teammate rebases and force-pushes. After origin rejects your push, you find that the anchor commit is missing from origin.
-
-- If a teammate force-pushes while the watch has no pending local commit, move the anchor to origin's new head at the next poll. Do not count this as a rewrite.
 
 ## Conflicts the watch resolves
 
@@ -67,11 +64,6 @@ Run every step in the watch clone described in `references/polling.md`. Never to
   - List the unfinished work in the outcome block.
 
 - If a thread action fails, follow the retry and completion rules in [Review threads](review-threads.md). Leave no merge or cherry-pick in progress after an attempt.
-
-## Merges left in progress
-
-- At the start of every poll, abort any merge or cherry-pick left in progress in each of the watch's clones, with `git merge --abort` or `git cherry-pick --abort`.
-  - A turn ending, compaction or a crash can interrupt conflict resolution. The next poll needs a clean clone.
 
 ## The test guard
 

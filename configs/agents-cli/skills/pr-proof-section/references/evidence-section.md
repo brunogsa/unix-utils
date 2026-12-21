@@ -108,10 +108,75 @@ Uma resposta fora do prazo pode atrasar a finalização da compra. Reverter a ve
 
 - Use the stored tier. In one short paragraph, explain likelihood, impact, recovery and how missing evidence affected the rating. If rating failed, state why you used High.
 
-- Use the [risk-aware read list](read-list.md) to recommend files. If there are none, write `- Nenhum.` and any required attention note.
+- Use the [risk-aware read list](#read-list) to recommend files. If there are none, write `- Nenhum.` and any required attention note.
 
 - After `### Guia de review`, add the optional `### Dependências deste PR` block when the metrics review returns a dependency graph.
 
 - Put that graph in a `mermaid` fence inside `<details><summary>Arquivos alterados e vizinhos diretos</summary>`.
 
 - Omit that block on `no dependency edge` or if the tool refuses because no JS/TS file changed. For any other refusal, replace the fence with `- Grafo não gerado: <motivo>`.
+
+## Read list
+
+Use these rules to choose and order files in **Guia de review**.
+
+The same block appears in authored bodies and review comments.
+
+### Inputs
+
+- Use the tier `SKILL.md` obtained from the risk-tier file through `rate-change-risk`.
+  - A failed re-rating counts as High, as `rate-change-risk` says.
+
+- Use the concern text and trimming rules from `rate-change-risk`.
+  - Empty or whitespace-only text counts as no concern text.
+
+### File cap by tier
+
+The [risk tier](../../rate-change-risk/SKILL.md) caps code files at zero for Low, 2 for Medium and 4 for High. Test files fall outside this cap, as described below.
+
+- Rank changed hunks by how directly they affect unresolved PR scenarios, then by consequence and likelihood. Break risk ties by matching the concern text, then by diff order.
+
+- List files in the order of their highest-ranked hunk.
+
+- Stop at the tier's file cap for code files. A Low PR lists no code file.
+
+- On a Low PR show the empty marker and any Human attention entry when available.
+
+### Line cap
+
+- Keep the listed hunks within 1024 changed lines in total, taking the riskiest hunks first.
+  - The limit keeps the list short enough for a reviewer to cover in one sitting.
+
+  - If a file's hunks exceed 1024 lines, list only its highest-ranked hunks within that limit.
+
+- State in the block that the rest of a partly listed file is unread.
+
+- Mark every Human attention entry omitted by the cap as unread. Keep these entries in the block. Mark all of them unread on a Low PR.
+  - The entries come from the verdict file's "Human attention" section, defined in [quality-gate](../../quality-gate/SKILL.md).
+
+### Test files
+
+- List changed `*.spec.*` and `*.test.*` files ahead of every code file, ranked among themselves by the same hunk order.
+  - The author reads the tests first to learn what the change must do, then checks the code against them.
+
+- Exclude test files from the tier's file cap. Count their hunks toward the line cap.
+  - The file cap limits how much code reviewers read after they check the tests.
+
+- Count end-to-end and integration specs as test files. A file counts as one when its name matches the rule in `configs/agents-cli/scripts/quality_metrics/related_e2e_specs.py`, the same rule `get-excluded-specs-for-range.py` applies.
+  - A workspace’s default test command often skips these specs. They may be the only tests that exercise a changed file.
+
+### Concern text
+
+- A changed file matches if its path or any changed line contains a word from the concern text. Ignore case.
+
+- Put files that match the concern text ahead of equally risky files.
+
+- If no changed file matches the concern text, keep the riskiest-first order and report the lack of matches in the block.
+
+- For whitespace-only text, keep the riskiest-first order and say nothing about a match.
+
+### Block shape
+
+- Link each `{file}:{line}` to its exact commit. Follow the link with one PT-BR paragraph of up to four sentences.
+
+- State the file's role in the flow, then explain what the PR changes there and how it affects the flow. Use declarative prose.

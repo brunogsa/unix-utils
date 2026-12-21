@@ -6,14 +6,16 @@ user-invocable: false
 
 # Write a review verdict
 
-For a format or rubric request, return the relevant reference without writing files.
+For a format or rubric request, return only the requested material. Skip evaluation and file writes.
 
 Use the [standard finding template](references/local-review-template.md) or the [posted-thread, planned-test, or selection variant](references/finding-variants.md).
 
-Other requests may need the [TAC proof finding for another person's PR](references/tac-proof-finding.md) or the [candidate checks](references/validator.md).
+For proof findings on another person’s PR, use the [TAC proof format](references/tac-proof-finding.md).
 
 For a review, use the scope and evidence fixed for that review, the proposed findings, their routing tags and the exact output path.
-Apply the [review principles](references/review-principles.md) and candidate checks.
+
+Apply the [review principles](references/review-principles.md) and [candidate checks](references/validator.md) when evaluating findings.
+
 Use the [review checklists](references/review-checklists.md) or [reliability checklist](references/reliability-checklist.md) for those concerns.
 
 Write accepted findings at the supplied path in the requested format.

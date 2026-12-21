@@ -79,3 +79,37 @@ End the run with exactly one final record per selected finding that requires one
 
 - For a PR-comment finding that groups N review threads, write N final records. Give each record its own thread's `proof_key`.
   - [Why] One key names one thread. A single record cannot match the missed issues in all N threads.
+
+## Severity
+
+- When the mark specifies severity (`[Important] AI!: ...`), record it with source `developer` and keep the reviewer's severity alongside it.
+  - [Example] A reviewer-rated `[Nit]` finding marked `[Important] AI!: apply this if the cache is shared` records severity `Important`, source `developer`, reviewer severity `Nit`.
+
+- When the developer gives no severity and the reviewer rated it, record the reviewer's severity with source `reviewer`.
+  - [Why] The source tells a reader the rating was not the developer's call.
+
+  - [Example] Finding `### 2. 🟡 [Recommended][correctness] Unbounded retry` marked `AI!:` with no severity records severity `Recommended`, source `reviewer`.
+
+- When neither gave a severity, assume `Important`, `Recommended` or `Nit` from the severity definitions and record source `assumed`.
+  - [Why] Readers need a severity to prioritize findings and a source to distinguish an estimate from a human rating.
+
+  - [Example] A code-file marker `# AI!: retry once` with no severity records one of the three, source `assumed`.
+
+- Use the caller's mapped severity for a legacy verdict.
+
+## Unmarked and unselected findings
+
+- For `--marked-in` and an explicit list of required tests from quality-gate, leave unselected findings unchanged and write no record for them.
+  - Choosing one file or some required tests leaves the other findings undecided.
+
+- Record `SKIPPED (user skipped it)` for a finding left unmarked in marked mode, or outside the developer's typed selection.
+
+- Credit that decision to `developer`. Omit both the evidence and the `no_evidence` flag.
+  - [Why] The developer's silence is a decision needing a final record.
+
+  - [Example] If the developer selects a minimum severity, a finding below it reads `SKIPPED (user skipped it)` even with an `AI!:` mark. Only marks within the selection count.
+
+- Write no outcome line and no record for an unmarked finding in a verdict file whose source the run did not select.
+
+- Write no outcome line and no record for a finding headed `[Done]` that has no outcome line.
+  - [Why] A record would claim a decision nobody made.

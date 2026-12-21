@@ -17,7 +17,7 @@ Read this file when auto-solve is on, at each poll start and after every compact
 
 - A run that pushes code uses one round for that PR regardless of commit count. See "Fix rounds" in `SKILL.md`.
   - Its commits join the diff-only review of the watch's fix commits.
-  - Recheck branch mergeability on the new head before continuing. Before stopping, call `address-pr-comments --auto --in-watch --check-completion` for the read-only verification in [poll order](polling.md#poll-order-and-final-verification).
+  - Recheck branch mergeability on the new head before continuing. Before stopping, call `address-pr-comments --auto --in-watch --check-completion` for the read-only verification in [poll order](../SKILL.md#poll-order-and-final-verification).
 
 - Allow replies after the fix rounds run out. Report the thread as blocked if the remaining work requires a push that the watch limits prohibit.
 

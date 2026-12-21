@@ -33,7 +33,9 @@ python3 <proof-review-dir>/scripts/run-check-once.py \
   --scope <scope> --environment <environment> -- <exact argv>
 ```
 
-The runner stores one receipt and full log per repository, checkout working directory, commit, command, scope, and environment.
+The [check runner](../scripts/run-check-once.py) stores one receipt and full log per repository, checkout working directory, commit, command, scope, and environment.
+
+For receipt maintenance, see the [atomic writer](../scripts/atomic_write.py) and [runner tests](../scripts/tests/).
 
 Pass identical inputs for identical checks. Even a failed check gets a receipt.
 
