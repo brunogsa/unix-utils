@@ -59,7 +59,7 @@ AI!: The link below seems like It could be in the beginning of the document, tog
 AI!: I think the instruction below could probably be removed, if markedown-standards-fixer subagent has a proper "trigger" and description, that mentions the pair above.
 
 
-### Content and evidence
+### Document length and sections
 
 AI!: The link below should be in the start of the document. All links together at the start of *standards doc. Encode it on skill-standards (I guess) and ensure all *standards files has this fixed too.
 
@@ -75,8 +75,14 @@ For paged documents, count rendered pages. For Markdown, count 500 words per pag
 - [Instruction] Keep the entire document, including the appendix, within 16 pages.
   - [Why] Readers also need to find supporting details without searching a long appendix.
 
-- [Instruction] Start the document and each section with the conclusion. Follow it with the evidence.
-  - [Why] Nielsen Norman Group eye-tracking studies show that readers often scan in an F-pattern and stop before the conclusion.
+### Information hierarchy and progressive disclosure
+
+- [Instruction] Start the document and each section with the conclusion and the context needed to understand it. Follow with the evidence.
+  - [Why] Readers who skim the opening lines can still find the decision.
+
+- [Instruction] Use headings to put the decisions and actions first. Link to supporting details where readers need them.
+  - [Why] Readers can follow the main argument and choose how much detail to read.
+  - [Example] Show the rollout risk and rollback condition in the plan. Link to the test logs in the appendix.
 
 - [Instruction] **CRITICAL: Collapse only material readers consult for reference or already have. Never hide what they need to act or decide.**
   - [Why] Readers can miss a required step or decision if they have to expand a section to see it.
@@ -84,6 +90,8 @@ For paged documents, count rendered pages. For Markdown, count 500 words per pag
 AI!: I feels we are missing information hierarchy and progressive disclosure here
 
 AI!: brofy the bullet below.
+
+### Operational guidance
 
 - [Instruction] In runbooks and standard operating procedures, tell engineers what they can observe. Leave out code symbols, file paths and line numbers.
   - [Why] An engineer can still find the event after someone renames a function or moves a file.
