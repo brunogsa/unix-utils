@@ -113,6 +113,6 @@ git diff --cached --quiet && git add configs/foo.py && git-hunk stage a1b2c3 -l 
 
 - [Example] For each path still staged after the wait, run a separate `git restore --staged <path>` command.
 
-## Guarded git commands
+## Guarded Git commands
 
 The guard checks explicit `git` and `git-hunk` calls. It rejects command chains except for the stage-and-commit sequence above.
