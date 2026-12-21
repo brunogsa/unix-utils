@@ -93,7 +93,7 @@ AI!: The bullet below can be deleted, I guess. since I think the comments-gateke
 AI!: The why below has a nuance too. Currently, most code review are done in platforms like github, so the engineer no longer has the tooling an IDE had to make the review. This makes it easier to review there, if we need to review a specific file.
 
 - [Instruction] Use plural names for arrays and the suffix `Set` or `Map` for the corresponding collection type.
-  - [Why] Readers can identify a collection's type at each use without looking up its declaration.
+  - [Why] A GitHub diff may omit the declaration. The name tells reviewers the collection type without an editor.
 
 ## Architecture & layering
 
