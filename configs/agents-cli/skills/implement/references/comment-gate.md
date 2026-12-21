@@ -1,6 +1,6 @@
 # Comment gate - the pre-commit check on new comments
 
-Load this when a commit in either lane (§4.0) adds a code comment or docstring.
+Read this when either coder (§4.0) adds a code comment or docstring in a commit.
 
 Each coder, `tdd-green-coder` or `direct-coder`, dispatches `comment-gatekeeper` on its staged diff before every commit that adds a comment, per [commit-standards](../../commit-standards/SKILL.md).
 

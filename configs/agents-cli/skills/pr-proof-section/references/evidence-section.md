@@ -3,28 +3,23 @@
 Read [the proof catalog](../../proof-standards/SKILL.md).
 Use the PR merge base and the full snapshot SHA to classify tests.
 
-- Compare relevant tests at both commits. `Preexistentes` contains the same
-  behavior assertions, including pure moves and renames. `Novos ou alterados`
-  contains added tests and materially changed cases. Record coverage lost
-  through removed tests under gaps.
+- Compare relevant tests at both commits. Put unchanged behavior assertions, including moves and renames, in `Preexistentes`. Put new tests and materially changed cases in `Novos ou alterados`.
+  - Report any coverage lost when tests were removed as a gap.
 
-- Group by linked spec, then order by behavior, main flow before failures.
-  Copy titles verbatim and expand parameters when their titles are known.
-  Use commit permalinks, with an unambiguous short SHA in comment URLs.
+- Group tests by linked spec, then by behavior, with the main flow before failures. Copy titles verbatim and expand parameters when their titles are known.
+  - Use commit permalinks with an unambiguous short SHA in comment URLs.
 
-- A test title in source proves only that you inspected the code.
-  Claim execution only when the result names that test or confirms the full suite ran without relevant skips.
-  Link the result and cite its execution SHA. A CI badge can confirm its own check. It cannot prove an individual test ran.
-  For colleagues' PRs, use static source and published results.
+- A test title in source proves only that you inspected the code. Claim execution only if the result names that test or confirms the full suite ran without relevant skips.
+  - Link the result and cite the execution SHA. A CI badge can confirm its own check. It cannot prove an individual test ran.
+  - For colleagues' PRs, use source inspection and published results.
 
-- Stamp every item or a group of items at the same commit. Never infer an
-  execution SHA from the inspected head or advance a stamp after a push.
-  Record missing execution as a gap. Put unsupported manual claims with no
-  traceable execution SHA in `Lacunas de verificação`.
+- Mark each item or group of items from the same commit with its execution SHA. Never infer it from the inspected head or update it just because someone pushed.
+  - Report missing execution as a gap. Put unsupported manual claims with no traceable execution SHA in `Lacunas de verificação`.
 
-- Preserve dated, redacted manual artifacts, their scenario anchors in authored bodies, and the existing staleness and RED/GREEN rules. Organize manual runs by flow, riskiest first, and then in execution order.
+- Keep dated, redacted manual evidence, its scenario anchors in authored bodies and the rules for stale evidence and RED/GREEN results.
+  - Group manual runs by flow, riskiest first, then by execution order.
 
-- In review comments, give run metadata, complete JSON payloads and results their own fences. Leave incomplete JSON fragments in their original text.
+- In review comments, put run details, complete JSON payloads and results in separate fenced blocks. Leave incomplete JSON fragments in their original text.
 
 - Indent complete JSON with one field per line. Preserve all tokens, surrounding transcript lines and their order. Link the original run.
 
@@ -35,9 +30,7 @@ Use the PR merge base and the full snapshot SHA to classify tests.
 
 ## Markdown contract
 
-Use exactly the following order and labels. Use `- Nenhum.` for empty
-categories. Stamp a test file group or its individual entries, using
-`Commit: \`<40-character SHA>\``. Each entry carries `Nível N`.
+Use the exact order and labels below. Write `- Nenhum.` for empty categories. Mark each test file group or its entries with `Commit: \`<40-character SHA>\``. Each entry carries `Nível N`.
 
 ```markdown
 ## Evidências
@@ -106,25 +99,19 @@ Uma resposta fora do prazo pode atrasar a finalização da compra. Reverter a ve
 
 - In before-merge gaps, name the claim, give its evidence levels, and say what observation closes the gap. Use prose for source and tooling issues with no agreed level.
 
-- When a plan exists, explain each planned shortfall in prose in the relevant verification gap, even when the required level is met. Preserve proof-review's finding severity in the verdict.
+- If a result falls short of the plan, explain why in the relevant verification gap, even when it meets the required level. Keep proof-review’s finding severity in the verdict.
 
 - In after-deploy gaps, use `- <item> · <níveis> · Responsável: <pessoa ou função> · Quando: <momento>`. Omit `<níveis>` for an action with no proof target.
 
-- In the manual block each claim is a stamped bullet. Each captured run
-  is a nested collapsed `Scenario N - <fluxo>: <verificação>` with its
-  anchor when linked from the body. Put `Commit: \`<sha>\` · Nível N` on
-  its own line inside the block before the artifact. Checker-output blocks
-  use the same stamp and level.
+- In the manual block, mark each claim’s bullet with its commit. Nest each run in a collapsed `Scenario N - <fluxo>: <verificação>`. Include its anchor when the body links to it.
+  - Put `Commit: \`<sha>\` · Nível N` on its own line before the evidence inside the block. Use the same stamp and level for checker output.
 
-- Use the stored tier and explain likelihood, impact, recovery and the
-  missing evidence driving the rating in one short paragraph. State why
-  High was used when the rating failed.
+- Use the stored tier. In one short paragraph, explain likelihood, impact, recovery and how missing evidence affected the rating. If rating failed, state why you used High.
 
-- Use the [risk-aware read list](read-list.md) for the read-list block.
-  With zero files, write `- Nenhum.` and any required attention note.
+- Use the [risk-aware read list](read-list.md) to recommend files. If there are none, write `- Nenhum.` and any required attention note.
 
 - After `### Guia de review`, add the optional `### Dependências deste PR` block when the metrics review returns a dependency graph.
 
 - Put that graph in a `mermaid` fence inside `<details><summary>Arquivos alterados e vizinhos diretos</summary>`.
 
-- Omit that block on `no dependency edge` or on a refusal for no changed JS/TS file. For any other refusal, write `- Grafo não gerado: <motivo>` in place of the fence.
+- Omit that block on `no dependency edge` or if the tool refuses because no JS/TS file changed. For any other refusal, replace the fence with `- Grafo não gerado: <motivo>`.

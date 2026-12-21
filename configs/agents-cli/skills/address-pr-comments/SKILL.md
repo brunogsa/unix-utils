@@ -8,86 +8,84 @@ description: "Address GitHub PR review comments in open inline threads. Make a f
 `/address-pr-comments <PR#> [by <logins>] [in <paths>] [--auto] [--skip-batch-judge] [--in-watch [--check-completion]]`
 
 [Fetch and eligibility](references/fetch-cluster-propose.md) defines both filters.
-`--auto` delegates triage before main writes marks. `--skip-batch-judge` omits
-only the batch judgment. Reserve `--in-watch` for `watch-pr` with `--auto` so
-a watch can handle trusted threads without starting another watch.
+
+With `--auto`, a reviewer decides how to handle each thread before the main session writes the marks. `--skip-batch-judge` skips only the batch review.
+
+Reserve `--in-watch` for `watch-pr` with `--auto` so a watch can handle trusted threads without starting another watch.
 `--check-completion` requires `--auto --in-watch`. It checks completion without making changes.
 Reject `--auto-solve` and `--no-ask` with an error naming `--auto`.
 
 ## Steps 0 to 2. Preflight
 
-For `--check-completion`, verify the pinned live PR identity and refs, then
-use [thread completion](references/auto-completion.md). Skip checkout
-validation and optional gates for this read-only operation.
+For `--check-completion`, check that the live PR and refs match the saved ones, then use [thread completion](references/auto-completion.md).
+
+Skip checkout validation and optional gates for this read-only operation.
 
 Use the [preflight interview](references/preflight-interview.md) for manual runs.
-For `--auto`, use its defaults for optional gates and watch, ask nothing, and
-stop if the checkout is dirty or on the wrong branch. Run opted-in checks from
-[opt-in gates](references/opt-in-gates.md), and handle approved checkout switches
-with [branch switch](references/branch-switch.md). Capture repo, PR, branch,
-PR base and head, local HEAD, and authenticated GitHub login. Require a live PR
-and the correct branch and head so findings and proofs describe the same code.
+
+For `--auto`, use its defaults for optional checks and the watch. Ask nothing. Stop if the checkout has uncommitted changes or is on the wrong branch.
+
+Run selected checks from [opt-in gates](references/opt-in-gates.md). For approved checkout switches, follow [branch switch](references/branch-switch.md).
+
+Record the repo, PR, branch, PR base and head, local HEAD and authenticated GitHub login.
+
+Require a live PR and the correct branch and head so findings and proof describe the same code.
 Use `gh repo view --json nameWithOwner` and `gh api user -q .login` for identity.
-Read live state and refs with
-`gh pr view <n> --json state,baseRefName,baseRefOid,headRefName,headRefOid`.
+
+Read the live state and refs with `gh pr view <n> --json state,baseRefName,baseRefOid,headRefName,headRefOid`.
 Verify the local branch and HEAD with separate Git calls.
 
-Create a unique scratchpad directory for the run. Record the source snapshot,
-artifact paths, decisions, applied SHAs, proof, reviewed head, and delivery state
-as they occur so a resumed run can continue from the right step.
+Create a unique scratchpad directory for the run. Save the source snapshot and artifact paths there.
+
+Record decisions, applied SHAs, proof, reviewed head and delivery status as you go so you can resume where you stopped.
 
 ## Step 3. Fetch and create the verdict
 
-Use the [selection handoff](references/fetch-cluster-propose.md) to obtain a
-verified selection. Write a fresh `verdict_pr-comments_*.md` for the action
-pass even when no threads qualify. In a watch the trusted allowlist limits
-which threads can authorize fixes. The verdict preserves full histories.
-For `--auto`, apply the [legacy reply judgments](references/auto-completion.md)
-before building the action batch.
+Use the [selection handoff](references/fetch-cluster-propose.md) to verify which threads qualify. Write a new `verdict_pr-comments_*.md` for each pass, even when no threads qualify.
+
+In a watch, only threads on the trusted allowlist can authorize fixes. Keep the full thread histories in the verdict.
+
+For `--auto`, apply the [legacy reply judgments](references/auto-completion.md) before deciding which threads to act on.
 
 ## Step 4. Mark and decide
 
-Follow [the marks round](references/mark-round.md) in both modes. Manual mode
-asks the developer to confirm once their marks are ready. In auto mode, a fresh
-`reviewer` judges the verdict and main records the supported marks. Apply nothing
-and post nothing for a finding with no valid mark. If no valid mark remains,
-report the verdict and, in auto mode, verify [thread completion](references/auto-completion.md)
-before returning.
+Follow [the marks round](references/mark-round.md) in both modes. In manual mode, ask the developer to confirm when their marks are ready.
+
+In auto mode, a fresh `reviewer` judges the verdict. The main session records the marks the reviewer supports.
+
+For findings without a valid mark, apply nothing and post nothing. If none have valid marks, report the verdict. In auto mode, also verify [thread completion](references/auto-completion.md) before returning.
 
 ## Steps 5 and 6. Cluster and apply
 
-Use [clustering and handoff](references/cluster-and-propose.md) to group shared
-fixes, record related finding IDs, and send the exact verdict path and selected
-fix IDs to `address-verdicts`. Capture the opted-in full-repo baseline before the
-first edit. Main owns publication. Workers return provisional commits and proof.
+Use [clustering and handoff](references/cluster-and-propose.md) to group shared fixes, record related finding IDs and send `address-verdicts` the exact verdict path and selected fix IDs.
+
+If the developer chose the full-repo check, record its baseline before the first edit. Workers return provisional commits and proof. The main session publishes the results.
 
 ## Step 7. Draft and check the batch
 
-Draft exact signed GitHub bodies in a local Markdown file using
-[reply patterns](references/reply-patterns.md). Follow
-[batch judgment and repair](references/verify-thread-fixes.md) to verify fixes
-and replies together once, apply at most one correction round, and record the
-final proof. Run an opted-in full-repo gate before the batch judgment. Hold
-unproved work and finalize only outcomes backed by the recorded evidence.
+Write the exact signed GitHub replies in a local Markdown file using [reply patterns](references/reply-patterns.md).
+
+Follow [batch judgment and repair](references/verify-thread-fixes.md) to verify fixes and replies together once, make at most one round of corrections and record the final proof.
+
+If the developer chose the full-repo check, run it before the batch review. Finalize only outcomes the recorded evidence supports. Hold the rest.
 
 ## Steps 8 and 9. Push and reply
 
-Use [publication and pending replies](references/reply-posting-and-pending.md)
-for freshness, duplicate checks, one guarded push, and posting the exact draft
-bodies. Main posts to existing open inline threads. The developer resolves
-threads. In auto mode re-read the threads using [thread completion](references/auto-completion.md)
-after every action pass, including reply-only and held work.
-Follow [after replies](references/after-replies.md) for optional review
-tails, an explicitly requested direct-child merge, or a CI watch after a push.
+Follow [publication and pending replies](references/reply-posting-and-pending.md) to check for changes and duplicates, push once after the checks pass and post the exact drafts.
+
+The main session replies to existing open inline threads. The developer resolves threads.
+
+In auto mode, reread threads using [thread completion](references/auto-completion.md) after every pass, even if you only replied or held work.
+
+Follow [after replies](references/after-replies.md) for optional follow-up reviews, a merge into the direct child on explicit request or a CI watch after a push.
 
 ## Step 10. Report
 
 Report the verdict and draft paths, applied commits, push status, batch judgment and focused proof.
 Link each posted or held reply to its target. List unmarked findings and remaining open threads.
-Include the completion result in auto mode and any opt-in gate, tail, merge and watch results that apply.
+
+In auto mode, include the completion result. Include any results from optional checks, follow-up reviews, merges and watches.
 
 ## Flowchart
 
-[Workflow diagram](assets/flowchart.md) is for the human reader. Update it
-when the workflow changes. During execution, load only the skill and the
-references its steps name.
+The [Workflow diagram](assets/flowchart.md) helps human readers. Update it when the workflow changes. During execution, load only the skill and the references its steps name.

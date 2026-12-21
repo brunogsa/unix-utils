@@ -4,11 +4,11 @@ Read this before drafting a PR body. `pr-writer` loads it on every dispatch to d
 
 ## Revert steps
 
-Every description carries the steps that undo the PR, in one collapsed `<details>` inside `## Changes`.
+In every description, put the steps to undo the PR in one collapsed `<details>` inside `## Changes`.
 
 - Take the steps verbatim from the PR's plan entry when the entry has a revert-steps field.
 
-- A PR with no plan, or an entry with no revert-steps field, gets steps derived from the diff.
+- If there is no plan or the entry lacks a revert-steps field, work out the steps from the diff.
   - Name the revert commit first.
 
   - Then name anything the diff shows must be undone with it, such as a flag to switch off or a config to restore.
@@ -19,10 +19,10 @@ Every description carries the steps that undo the PR, in one collapsed `<details
 
 ## Stack position
 
-Every description names the PR's place in its stack, as one bullet in `## Jira link`.
+Use one bullet in `## Jira link` to show the PR’s position in its stack.
 
-- Open the bullet with `PR <i> of <n>, base: <branch>`, the shape `scripts/check-pr-criteria.py check-body` matches.
-  - Why: a reader of a stacked PR checks its position and its base before judging what it proves.
+- Start the bullet with `PR <i> of <n>, base: <branch>`. This is the format `scripts/check-pr-criteria.py check-body` expects.
+  - Reviewers check the position and base of a stacked PR before judging what it proves.
 
 - With a plan, list the stack from the plan's PR breakdown, marking this PR.
 
@@ -30,8 +30,8 @@ Every description names the PR's place in its stack, as one bullet in `## Jira l
 
 - If the open-PR lookup fails, mark the stack position unknown so the reviewer can report the gap.
 
-- When the plan's PR breakdown and the open PRs disagree, the listing follows the plan, and review raises a plan-drift finding.
+- If the plan's PR breakdown disagrees with the open PRs, follow the plan in the listing. The reviewer raises a plan-drift finding.
 
 - A single-PR plan, or a PR with no stack, gets no stack bullet.
 
-- An explicit `<parent>` arg still adds its `Stacks on #<parent>` bullet, per `parent-arg.md`.
+- If the caller supplied `<parent>`, still add the `Stacks on #<parent>` bullet as described in `parent-arg.md`.

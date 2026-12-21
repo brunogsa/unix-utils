@@ -1,8 +1,8 @@
 # Batch-end - rate the tier first
 
-Read this from [`batch-end-pr.md`](batch-end-pr.md), before the `pr-creator` dispatch.
+Read this from [`batch-end-pr.md`](batch-end-pr.md) before assigning the work to `pr-creator`.
 
-Rate the branch's risk tier once with the `rate-change-risk` skill, over the whole branch diff against §1.2's base.
+Use `rate-change-risk` once to rate the whole branch. Compare it with the base from §1.2.
 
 - Store the rating with its `write` mode in `risk-tier_<branch-slug>.md` in CWD, with `git rev-parse HEAD` as the full SHA and the evidence basis from `rate-change-risk`.
   - Store High if the rating is missing, failed or out of range.

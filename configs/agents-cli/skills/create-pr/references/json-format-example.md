@@ -29,4 +29,4 @@ Follow the [shared JSON formatting rule](../../check-doc-format/SKILL.md) for au
 }
 ```
 
-Two-space indentation makes the nesting visible and keeps field-level diffs readable.
+Indent by two spaces so readers can see the nesting and compare individual fields.

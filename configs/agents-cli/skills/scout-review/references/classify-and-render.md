@@ -7,9 +7,9 @@ The caller supplies the run directory, reviewed revision and diff, intent source
 ## Rules
 
 - Write only the two files under "Output". Never edit source files or spawn a nested reviewer.
-  - You have no task tools. The main agent manages the tasklist. A second reviewer would use a nesting level for an unrequested opinion.
+  - You have no task tools. The main agent manages the tasklist. A second reviewer would add a level of delegation for an opinion nobody requested.
 
-- Write both files in `<RUN_DIR>`, never in CWD.
+- Write both files in `<RUN_DIR>`, never in the current working directory (CWD).
   - An older `/address-verdicts` workflow searches CWD for `verdict_scouts*.md`. The `scout-leg_` prefix keeps your file out of that search.
   - Keep the file in `<RUN_DIR>` even if the merge falls back.
 
@@ -20,7 +20,7 @@ The caller supplies the run directory, reviewed revision and diff, intent source
 Apply the [scout routing rules](../../task-standards/SKILL.md).
 
 - **In-goal** Scouts serve the branch's goal. Write a `[scout]` finding if the issue still reproduces. Quality-gate may settle the task after verifying its merged verdict.
-  - The LLM judge may rule on it and apply it, even on auto-solve.
+  - The LLM judge may decide whether to accept the finding and apply the fix, even in auto-solve mode.
 
 - **Off-goal** Scouts stay in the tasklist. Never include them in a findings report. The human judges them unless they ask otherwise.
 
@@ -39,7 +39,7 @@ Read the prepared review diff and supplied intent. Mark each exported Scout in-g
 
 ## Verify each in-goal scout
 
-Read the code the Scout names at the pinned reviewed revision before writing its finding.
+Before writing a finding, read the code the Scout names at the exact revision under review.
 
 - If the issue still reproduces, write a finding.
 
@@ -75,7 +75,7 @@ The main agent merges this file. Use `date +%Y-%m-%d_%H:%M` for `<ts>`.
 - For each in-goal Scout that still reproduces, write one finding in the four-part [verdict format](../../write-review-verdict/SKILL.md). Put the lens tag `[scout]` after the severity tag.
 
 - Choose `Important`, `Recommended` or `Nit` by the kind of finding, using the template's severity rule. Never choose by perceived severity.
-  - [Why] The same scale on every lens keeps `/address-verdicts`' floor comparable across the merged file.
+  - [Why] A shared scale gives `/address-verdicts` the same severity threshold across all reviews in the merged file.
 
 - Put `**Scout task**: #<id>` last, at column 0, after a blank line. The main agent uses this exact format to delete the task.
 

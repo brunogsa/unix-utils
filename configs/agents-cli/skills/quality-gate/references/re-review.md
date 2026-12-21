@@ -10,10 +10,11 @@ The stamp is a `Reviewed commit: <sha>` line.
   Fall back to the newest complete verdict for the branch in CWD if there is no stamp or open PR.
 
 - **A colleague's PR.** [PR review's checkpoint discovery](../../pr-review/SKILL.md) restores a complete verdict from a previous run for the same repository and PR.
-  It can supply an attributable signed review stamp when the remote review includes a completion marker. Follow the missing-verdict rule below if no complete verdict matches the remote stamp.
+
+  If the remote review includes a completion marker, it can supply a signed stamp identifying the reviewer. If no complete verdict matches the remote stamp, follow the missing-verdict rule below.
   Suppress duplicate comments for posted findings.
 
-A complete verdict has the stamp and `## Unreviewed commits`. Write that section last in a single editor operation against the checked file ending to exclude interrupted runs.
+A complete verdict has the stamp and `## Unreviewed commits`. To exclude interrupted runs, check the end of the file, then write that section last in one editor operation.
 
 Use a complete `Review scope: intent only` verdict for the range and intent fingerprint.
 Read the latest earlier complete code verdict for code findings and receipts.
@@ -21,14 +22,14 @@ PR review restores both files when available.
 
 Without a stamp, run the full review in §3 through §6.2.
 
-With a stamp, classify it:
+When you find a stamp, use the table to decide what to review.
 
 | State | Check | Run |
 |---|---|---|
 | Usable | `git cat-file -e <stamp>^{commit}` succeeds and `git merge-base --is-ancestor <stamp> <REVIEWED>` succeeds | re-review, from step 2 |
-| Commit missing | `git cat-file -e` fails, as after a force-push that dropped it | full first review; the verdict says the reviewed commit was missing |
-| Left the history | the commit exists, `git merge-base --is-ancestor` fails, as after a rebase or a history rewrite | full first review; `## Unreviewed commits` says `<stamp>` left the history and lists the whole branch, `git log --format='%h %s' <BASE_REF>..<REVIEWED>`, as unreviewed |
-| Verdict missing | the previous verdict file is gone and the stamp came from elsewhere | full first review; the verdict names the verdict file as missing |
+| Commit missing | `git cat-file -e` fails, as after a force-push that dropped it | Run a full first review. Report the missing reviewed commit in the verdict. |
+| Left the history | The commit exists but `git merge-base --is-ancestor` fails, as after a rebase or history rewrite | Run a full first review. In `## Unreviewed commits`, say `<stamp>` left the history and list the whole branch as unreviewed with `git log --format='%h %s' <BASE_REF>..<REVIEWED>`. |
+| Verdict missing | The previous verdict file is gone and the stamp came from elsewhere | Run a full first review. Name the missing verdict file in the new verdict. |
 
 - For a full review from this table, report the missing input and suppress findings already posted.
   Posted comments survive history rewrites.
@@ -40,9 +41,10 @@ Print `head <short SHA> already reviewed` only if no Important context finding i
 
 - For `pr-review`, check the previous verdict's proof inventory and metric availability against the current policy.
   When required evidence changed, rerun the affected legs at this head.
-  Retain the posting ledger to deduplicate unchanged findings.
 
-- For an intent-only checkpoint, reconcile pending writes from both verdicts with posted receipts.
+  Keep the record of posted findings so you can avoid posting unchanged findings twice.
+
+- For an intent-only checkpoint, compare pending writes from both verdicts against the receipts for what was posted.
 
 - Compare the available PR title and description's `## Context` section with the `Intent:` digest in the saved stamp. Use `shasum -a 256` on the same inputs as the stamped run.
   - A confirmed difference means the run's goal changed, so run a full review at `<REVIEWED>`, the same commit.
@@ -70,11 +72,11 @@ Give every leg `<RUN_DIR>/context/diff.patch` as the code to review, with `<BASE
 - Report findings on lines inside the new diff at any severity.
 
 - Report incorrect behavior outside the new diff only if it rates Important. Mark it `outside the new diff`.
-  - Example: an old line that drops a record on a null id.
+  - For example, an old line might drop a record when its id is null.
   - The bug could ship if no one reports it. The marker attributes the missed defect to the run that reviewed `<stamp>`.
 
 - Never report a Recommended or Nit issue outside the new diff.
-  - Why: a re-review that nitpicks old lines drifts into a second full review.
+  - Nitpicking old lines turns a re-review into a second full review.
 
 - Keep earlier findings and posted PR comments out of the new-finding count.
   - Give the merge agent the previous complete verdict, any earlier code verdict it needs and the posted comment bodies. Match findings by defect, ignoring line or wording differences.
@@ -83,4 +85,4 @@ Give every leg `<RUN_DIR>/context/diff.patch` as the code to review, with `<BASE
 
   - A finding the previous verdict records as posted counts as reported even when its comment was deleted.
 
-- Apply the same rules on every re-review. Each new diff bounds the round.
+- Apply the same rules on every re-review. Use the new diff to set the scope each time.

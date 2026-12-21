@@ -1,30 +1,26 @@
 # Publish the proved commits and exact draft
 
-Main publishes from recorded state. The confirmed marks or `--auto` cover
-the planned push and replies after the checks pass.
+The main session publishes from saved records. After the checks pass, the confirmed marks or `--auto` authorize the planned push and replies.
 
 ## Before the push
 
-Verify the current branch, local HEAD and saved draft fingerprint against
-the final proof. Verify the live PR base and remote head against the
-recorded source. Verify each target's live history before publication.
-A stale fix source, changed branch or head, unproved work, or failed gate
-holds the entire push. A stale reply-only target is held independently.
+Compare the current branch, local HEAD and saved draft fingerprint with the final proof. Check the live PR base and remote head against the saved source.
+
+Check each target's live history before publishing. Hold the entire push if a fix's source, branch or head changed, proof is missing or a gate failed.
+
+If only a reply was planned for a changed target, hold that reply independently.
 
 Apply the [GitHub Markdown submission checks](../../gh-cli-usage/SKILL.md) to each exact authored reply body before presenting the draft for approval. Hold a reply if the check fails again after any edit.
 
-If the run created commits, push the exact proved commit once with
-`git push <HEAD_REMOTE> '<VERIFIED_HEAD>^{commit}:refs/heads/<PR_HEAD_BRANCH>'`
-using literal values. Use `origin` when it is the original PR head repository.
-In a watch, verify the remote matches the head repository and ref supplied by
-the watch, including for a fork. Require a fast-forward and verify that the PR
-head equals the published SHA. A failure or ambiguous result holds every
-reply until the remote state is known. If the run created no commits,
-require the PR head still equals the proved SHA.
+If the run created commits, push the exact verified commit once. Substitute literal values in `git push <HEAD_REMOTE> '<VERIFIED_HEAD>^{commit}:refs/heads/<PR_HEAD_BRANCH>'`.
 
-In a watch, verify `Generated-By: watch-pr` on every commit this run created
-before pushing. A missing trailer holds publication because adding it would
-change a proved SHA.
+Use `origin` when it points to the original PR head repository. In a watch, verify the remote matches the watch's head repository and ref, including for a fork.
+
+Require a fast-forward and verify the PR head equals the published SHA. If the push fails or the result is unclear, hold every reply until you know the remote state.
+
+If the run created no commits, verify the PR head still equals the verified SHA.
+
+In a watch, check every commit the run created for `Generated-By: watch-pr` before pushing. If a trailer is missing, hold publication because adding it changes a verified SHA.
 
 ## Before each reply
 
@@ -32,20 +28,17 @@ Verify the current PR head. Ask [select-review-threads](../../select-review-thre
 Check the returned history for a previous delivery before deciding how to handle a changed conversation.
 Only an unchanged open target can receive a new reply. A changed conversation requires a fresh verdict and judgment.
 
-If the latest comment from the authenticated account is already the exact
-signed draft body, record its URL as delivered without posting again.
-If there is already a different verified signed latest reply, hold the target
-unless it is the same legacy reply pinned and judged incomplete in
-[completion verification](auto-completion.md). A footer-only comment is an
-ordinary part of the pinned history. In either case, require the existing
-freshness and publication checks before replying.
-Use the [signature rules](../../select-review-threads/SKILL.md) and persisted delivery results
-to distinguish an existing delivery from a newer conversation.
-When the latest signed reply awaits an author decision, leave it outstanding
-until the conversation changes or the thread is resolved.
+If the authenticated account's latest comment already matches the exact signed draft, record its URL as delivered. Skip posting it again.
 
-Extract the exact body from the saved Markdown into a scratchpad file
-and post it via the inline GraphQL mutation:
+If the thread's latest comment is a verified signed reply that differs from the draft, hold the target unless [completion verification](auto-completion.md) identified that exact older reply as incomplete.
+
+Treat a comment containing only a footer as ordinary thread history. In either case, run the existing freshness and publication checks before replying.
+
+Use the [signature rules](../../select-review-threads/SKILL.md) and saved delivery results to distinguish an existing delivery from a newer conversation.
+
+If the latest signed reply awaits the author's decision, leave it outstanding until the conversation changes or the thread is resolved.
+
+Extract the exact body from the saved Markdown into a scratchpad file. Post it with the following inline GraphQL mutation.
 
 ~~~bash
 gh api graphql -f query='
@@ -56,17 +49,16 @@ mutation($tid: ID!, $body: String!) {
 }' -f tid='<thread_id>' -F body=@<exact-body-file>
 ~~~
 
-Record the returned URL for each delivery before advancing. Read back an
-ambiguous mutation before any retry. If the exact body is already there,
-record delivery. Retry a transient failure once only when the thread is
-still open and its history and PR head are unchanged. If the retry is
-unsafe or fails, leave that reply pending. A terminal 4xx is undeliverable.
-Report held and undeliverable targets with the reason and draft path.
+Record the returned URL before moving to the next reply. If the result is unclear, reread the thread before retrying. Record delivery if the exact body is there.
+
+Retry a transient failure once, only if the thread remains open and its history and PR head are unchanged. If retrying is unsafe or fails, leave the reply pending.
+
+A terminal 4xx means the reply cannot be delivered. Report held and undeliverable targets with the reason and draft path.
 
 ## Resume or fetch again
 
-To resume the same recorded publication attempt, use its final verdict,
-draft and proof only after all freshness and duplicate checks pass.
-A fresh invocation always fetches and creates a new verdict. Never post a
-pending body from another run as part of the new judgment. Do not attempt
-another mutation for an undeliverable target from the same run.
+When resuming a publication attempt, use its final verdict, draft and proof only after all freshness and duplicate checks pass.
+
+A new invocation always fetches again and creates a new verdict. Never post a pending reply from another run as part of the new judgment.
+
+Never attempt another mutation for an undeliverable target in the same run.

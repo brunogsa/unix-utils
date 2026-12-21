@@ -118,7 +118,7 @@ The human reviews this package once every task is `[Done]`. Unfinished units hal
 - **Delivery report** - link to the changelog and checked proofs.
 
 - **Per-task outcomes** - every task, all `done`, with its commit SHAs.
-- **Dropped full-suite checks** (only when §8.3 was skipped) - any plan-declared full-suite/repo-wide command §4.1 stripped from a task's dispatch that the gate would otherwise have re-covered.
+- **Dropped full-suite checks** (only when §8.3 was skipped) - each full-suite or repo-wide command from the plan that §4.1 removed from a task's instructions because the gate would normally run it.
 
 - **Every verdict file path** `/quality-gate` produced (the merged `verdict_quality-gate_<branch>_<ts>.md`, carrying the metrics and planned-test entries, or the separate leg files when its merge failed).
   - Plus any leg it flagged as failed.
@@ -133,7 +133,7 @@ The human reviews this package once every task is `[Done]`. Unfinished units hal
 - **Missing planned tests**. On each run, list tests `compare-plan-and-tests` found missing on a separate line outside the finding list.
 
 - **Every recorded `[Scout]` note** for pre-existing issues (§4.3, §8.3). Mark off-goal findings open. For in-goal findings, include the gate's recorded decision.
-  - Leave off-goal items in the tasklist for the human. The gate converts each in-goal item to a `[scout]` finding.
+  - Leave items outside the goal in the tasklist for the human. The gate converts each item within the goal to a `[scout]` finding.
   - Locate the finding by `**Scout task**: #<id>` in the merged verdict. The gate may apply it and delete the task.
 
 - **The literal diff range** - print `git diff BATCH_BASE_SHA..HEAD` with the SHA substituted.

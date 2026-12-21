@@ -10,7 +10,7 @@ An explicit `--spec` or `--plan` accepts any readable Markdown file. Positional 
 
 - Reject a missing, unreadable, or invalid explicit file during argument validation. Name the path and the expected kind. A flag value of `none` explicitly leaves that kind absent and skips discovery.
 
-- For ambiguous discovery, list the candidate paths in one prompt, grouped by kind. Let the user pick one path or choose to run without that kind.
+- If a search finds multiple matches, list the candidate paths in one prompt, grouped by kind. Let the user pick one path or choose to run without that kind.
 
 - With `--auto`, list the same candidates in the error and tell the caller to pass `--spec <path|none>`, `--plan <path|none>`, or both as applicable.
 

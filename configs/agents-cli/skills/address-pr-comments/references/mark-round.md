@@ -7,34 +7,26 @@ Show the fresh verdict's absolute path and finding count, then ask the developer
 In Codex, end the turn so the developer can edit the verdict. Use the numbered chat fallback and end the confirmation question with `?`.
 With hooks enabled, the final `?` tells the Stop hook to tint the tmux window. Save the completion marker for the final report.
 
-Persist the pause and the exact artifact path. Resume on explicit
-confirmation for that run only. A fresh invocation fetches again and creates
-a new verdict. The confirmed marks authorize their fixes, push and replies
-subject to the remaining checks.
+Save the paused status and exact verdict path. Resume only after explicit confirmation for that run. A fresh invocation fetches again and creates a new verdict.
+
+The confirmed marks authorize the selected fixes. Push and post replies only after the remaining checks pass.
 
 ## Auto run
 
-Use [the fresh triage reviewer](candidate-and-judge-contracts.md). Validate full
-coverage with
-`check-auto-solve-judge-coverage.py --candidates <run>/candidates.json --rulings <run>/judge-rulings.json`.
+Use [the fresh triage reviewer](candidate-and-judge-contracts.md). Check that every candidate has a ruling with `check-auto-solve-judge-coverage.py --candidates <run>/candidates.json --rulings <run>/judge-rulings.json`.
 If coverage or evidence is missing, stop before applying marks or publishing.
 
-Main writes the reviewer-supported marks to the fresh verdict using the
-[mark grammar](../../parse-ai-markers/SKILL.md). Map
-`AI!` to an `AI!:` fix instruction, `none` to an `AI:` note with the
-disposition, and `AI?` to an `AI?:` question with its evidence. Record
-the ruling beside its mark and the exact generated marker under
-`## Triage marker provenance`. Identify each generated mark by finding and exact text so a later manual edit can be distinguished from AI triage.
-Retain the distinction between the developer and AI judge in the outcome
-provenance. An author-only question in
-`--auto` gets a signed question reply where appropriate. It does not pause
-the run.
+The main session writes marks backed by the reviewer to the fresh verdict using the [mark grammar](../../parse-ai-markers/SKILL.md).
+
+Convert `AI!` to an `AI!:` fix instruction, `none` to an `AI:` note with the decision, and `AI?` to an `AI?:` question with evidence.
+
+Record each ruling beside its mark. Under `## Triage marker provenance`, record each finding and its exact generated marker so later manual edits are easy to identify.
+
+Record whether the developer or AI judge made each decision. If only the author can answer a question in `--auto`, send a signed question when appropriate and continue without pausing.
 
 ## Both modes
 
-Read marks only from the fresh verdict, outside the quoted GitHub history.
-Keep unmarked findings visible with no action or reply. Warn about invalid
-marks according to the shared grammar.
+Read marks only from the fresh verdict, outside quoted GitHub history. Leave unmarked findings visible without acting or replying. Warn about invalid marks according to the shared grammar.
 
 Settle marked questions from the thread and cited code before edits.
 If a manual `AI:` or `AI?:` decision needs independent judgment, give a fresh read-only `reviewer` the same verdict and context. Record its answer.

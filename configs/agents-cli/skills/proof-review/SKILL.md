@@ -7,7 +7,7 @@ description: "Review verification evidence for a branch or PR before publishing.
 
 Find missing, failed, or invalid proof for the reviewed change. Follow [proof-standards](../proof-standards/SKILL.md) when judging what a result proves.
 
-For preparation only, write and return the shared inventory and check receipts. For judgment, use that inventory without rerunning the checks.
+If asked only to prepare the review, write and return the shared inventory and check receipts. If asked to judge proof, use that inventory without rerunning the checks.
 
 ## 1. Prepare proof once
 
@@ -21,13 +21,14 @@ In either mode, include the parts of any available plan that apply to the review
 
 ## 2. Review the prepared inputs
 
-Dispatch a fresh-context reviewer with the prepared inventory, risk tier, and unique paths for its findings and evidence.
-Give each repeated reviewer the same inventory.
+Start a reviewer with fresh context. Give it the prepared inventory, risk tier and unique paths for its findings and evidence.
+
+For repeated reviews, give every reviewer the same inventory.
 When dispatched as the reviewer, read the inventory and apply [the proof rubric](references/review-proof.md) yourself.
 
 ## 3. Hand findings to the caller
 
-Check that each findings file exists and records a result. Keep proof findings report-only.
+Check that each findings file exists and records a result. Report proof findings without applying fixes.
 Return the findings and evidence sections to the coordinator.
 The coordinator writes local evidence sections in one update and preserves other content.
 For a PR review, include proof findings in the verdict and leave local evidence files untouched.

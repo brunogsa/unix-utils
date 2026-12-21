@@ -5,10 +5,9 @@ lines-budget: off
 
 # How address-pr-comments handles PR review threads
 
-A hand-typed reply stays in the conversation used for the verdict, clustering,
-and automatic judgment. You close a thread by resolving it. The skill records
-its own answers with a signature. The numbered steps in `SKILL.md` govern
-execution.
+The skill keeps your hand-typed replies when it writes the verdict, groups findings and judges threads automatically. You close a thread by resolving it.
+
+The skill signs its own answers. The numbered steps in `SKILL.md` govern execution.
 
 ## Glossary
 
@@ -18,7 +17,7 @@ execution.
 
 - **Checkout** is the local copy of the pull request branch used for verification.
 
-- **Cluster** groups findings that share a fix. The apply handoff keeps each finding and its evidence.
+- **Cluster** groups findings that share a fix. Each finding keeps its own evidence when sent for repair.
 
 - **Current exchange** is an open thread whose history still matches the captured comments, so the saved reply answers the intended comment.
 
@@ -38,7 +37,7 @@ execution.
 
 - **Verdict finding** records a thread's concern, full comment history, and source identifiers in the run's new Markdown verdict.
 
-- **Verified commit** is the specific commit that passed verification.
+- **Verified commit** is the exact commit that passed the checks.
 
 - **Watch allowlist** lists the eligible thread IDs that `/watch-pr` trusts to drive fixes. It preserves every reply in each selected thread.
 

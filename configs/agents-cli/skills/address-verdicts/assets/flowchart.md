@@ -9,7 +9,7 @@ The [address-verdicts skill](../SKILL.md) governs this workflow. Pseudo-code com
 
 ## Glossary
 
-- **Agent dispatch** uses the agent's model pin. Serial dispatch runs one agent at a time. The orchestrator waits for foreground agents and continues during background work.
+- **Agent dispatch** starts an agent with its specified model. Serial dispatch runs one at a time. The main session waits for foreground agents and continues working during background runs.
 
 - **Apply proof** links a fix commit to the requested behavior.
 
@@ -27,13 +27,13 @@ The [address-verdicts skill](../SKILL.md) governs this workflow. Pseudo-code com
 
 - **`--no-verify-fixes`** skips the independent review of landed fixes. Ordinary commit, proof, and test checks still apply.
 
-- **Outcomes**. `APPLIED` pairs with a fix commit and `[Done]`. `SKIPPED` records a decision to pass. `INVALID` records an incorrect finding. A failed apply keeps its mark for retry.
+- **Outcomes**. `APPLIED` pairs with a fix commit and `[Done]`. `SKIPPED` records a decision to skip. `INVALID` records an incorrect finding. If a fix fails, keep its mark for retry.
 
 - **Pull request tree**. The set of stacked PRs. The trunk is the branch they ultimately target. A subtree is a branch and its descendants.
 
 - **Scouts**. Findings noticed during review but outside the current fix's scope. Marked scouts can target PR metadata, local text, or a branch.
 
-- **Selection**. Empty or `marked` enables marked mode across the branch tree. `all`, a lens, a severity floor, and explicit identifiers select on the current branch. A verdict path pins its generation.
+- **Selection**. No argument or `marked` selects across branches. `all`, a lens, a severity floor or explicit IDs select on the current branch. A verdict path selects that exact version.
 
 - **Severity floor**. `Important`, `Recommended`, and `Nit` rank findings from highest to lowest. A floor includes findings at that severity and higher.
 
@@ -105,7 +105,7 @@ flowchart TD
 
 Use `--test-cmd <cmd>` to set the command for test-driven development (TDD) and final validation. Work that needs TDD stops if no command can be resolved.
 
-After seeding the tasklist, [apply findings in serial batches](#7-apply-findings-in-serial-batches). This path does not push.
+After creating the tasks, [apply findings in serial batches](#7-apply-findings-in-serial-batches). This path does not push.
 
 ```mermaid
 flowchart TD
@@ -384,7 +384,7 @@ flowchart TD
 
 ## Pseudo-code
 
-Function names stand for orchestrator actions. Numbered comments match flowchart nodes.
+Function names describe what the main session does. Numbered comments match flowchart nodes.
 
 ```python
 def address_verdicts(arguments):                                     # 1 ·

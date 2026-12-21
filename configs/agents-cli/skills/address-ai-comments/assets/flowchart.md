@@ -32,7 +32,7 @@ The numbered pseudo-code comments match the diagram node IDs.
 
 - **Retired flags** - `--auto-solve` and `--no-ask` stop the run before any edits. Use `--auto` for unattended sweeps.
 
-- **Review tails** are optional read-only structure, correctness, and test-quality reviews. They compare against `BATCH_BASE_SHA`, the starting commit.
+- **Review tails** are optional read-only follow-up reviews for code structure, correctness, and test quality. They compare against `BATCH_BASE_SHA`, the starting commit.
 
 - **Run state** records setup and progress in the session scratchpad so the sweep can resume.
 
@@ -66,7 +66,7 @@ flowchart TD
 
 ### Validate flags and persist run setup
 
-Ask about missing targets and the optional review toggle in one message. The toggle defaults to off. Save the answers and starting commit in the scratchpad for recovery.
+Ask about missing targets and whether to run the optional reviews in one message. Reviews are off by default. Save the answers and starting commit in the scratchpad for recovery.
 
 ```mermaid
 flowchart TD

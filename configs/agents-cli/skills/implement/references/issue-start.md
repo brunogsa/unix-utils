@@ -1,6 +1,6 @@
 # Issue start - assign a task's issue to the user and set it In Progress
 
-Only §3.4 loads this when a task becomes active. Require an issue in the task's PR entry, no recorded outcome in `notes.md` and access per the gate below.
+Only §3.4 reads this when a task starts. Proceed only if the PR entry names an issue, `notes.md` has no recorded outcome and the access check below passes.
 
 Every tracker call goes through the [issue-tracker](../../issue-tracker/SKILL.md) skill, naming the tracker this file resolves.
 

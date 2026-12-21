@@ -11,12 +11,11 @@ The lowest PR merges next. Syncing children before their turn costs about 6 minu
 When asked, run `check-stack-merged-forward.py <n> --json`. On exit 1, load [`references/stack-merge-forward.md`](stack-merge-forward.md).
 Follow "How far to walk" and merge this PR's branch into its direct child PR only.
 
-Under `--in-watch`, perform a requested merge only if that child belongs to
-the watched set.
+Under `--in-watch`, merge only when requested and only if the watch includes the child.
 
 ### 9d. Watch CI after the last push (main)
 
-Step 0 also asks one toggle in its call, "Watch CI after pushing?", default yes.
+Step 0 also asks "Watch CI after pushing?" The default is yes.
 
 - Under `--auto` with no flag answering it, take the default yes and ask nothing.
 - Under `--in-watch`, the toggle is no, so no watch starts.

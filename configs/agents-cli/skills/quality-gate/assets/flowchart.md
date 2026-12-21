@@ -11,7 +11,7 @@ Numbered comments in the pseudo-code match the diagram node IDs.
 
 ## Glossary
 
-- **Agent dispatch** uses the agent's model pin. Background dispatch (∥) lets agents run alongside the main session. Serial foreground dispatch waits for each agent to finish.
+- **Agent dispatch** uses the model specified for each agent. Background agents (∥) run alongside the main session. Serial foreground dispatch waits for each agent to finish before starting the next.
 
 - **`--auto`** uses explicit choices and defaults without prompting. It selects auto-solve unless the caller also passes `--report-only`.
 
@@ -23,11 +23,11 @@ Numbered comments in the pseudo-code match the diagram node IDs.
 
 - **Context finding** records an unavailable intent source or missing explanation for the change. The gate reports one Important finding for these gaps.
 
-- **Final-commit proof** shows that required deferred checks passed on the final local commit.
+- **Final-commit proof** shows that required checks deferred until the final local commit passed on that commit.
 
 - **Fix review** is the independent check on committed fixes. `/address-verdicts` returns its result.
 
-- **Machine headroom** measures resources available for a review agent or check. The run records a failure after three waits without GO.
+- **Machine headroom** measures the resources available for a review agent or check. If the machine still lacks resources after three waits, the run records a failure.
 
 - **Merged verdict verification** checks that the file exists and is nonempty, finding bodies pass format checks, counts agree with sources and each finding has one lens tag.
 
@@ -41,7 +41,7 @@ Numbered comments in the pseudo-code match the diagram node IDs.
 
 - **Shared validation** runs each distinct repository check once for the same commit, command, scope and environment. Review legs reuse the result and log.
 
-- **Triage judge** reads the human-facing verdict and proposes an `AI!` fix, `AI` note or `AI?` question for each eligible finding. Main validates proposals before marking headings.
+- **Triage judge** reads the verdict and proposes an `AI!` fix, `AI` note or `AI?` question for each eligible finding. The main agent validates proposals before marking headings.
 
 ## Flowchart
 
@@ -161,7 +161,7 @@ flowchart TD
 
 ### Dispatch review legs
 
-[Preparation and dispatch](../references/prepare-and-dispatch.md) lists the inputs and when each skill runs. The preparation calls finish before the parallel judgments. One headroom GO covers legs started together.
+[Preparation and dispatch](../references/prepare-and-dispatch.md) lists the inputs and when each skill runs. Preparation finishes before reviewers start in parallel. One headroom check returning GO covers all legs started together.
 
 [Review preparation](../../prepare-review-context/SKILL.md) and [proof](../../proof-review/SKILL.md) define the shared inputs.
 
@@ -252,9 +252,9 @@ flowchart TD
 
 ### Select fixes
 
-[Planned-test findings](../SKILL.md) retain their required apply path on the developer's own branch, including on report-only and merge fallback. A colleague's PR review leaves the branch as reviewed.
+[Planned-test findings](../SKILL.md) still require fixes on the developer's own branch, even in report-only mode or if the merge fails. A colleague's PR review leaves the branch unchanged.
 
-After a verified auto-solve merge, the [triage judge](../references/fix-judge.md) reads the human-facing verdict and proposes markers. Main edits only eligible headings after validation.
+After a verified auto-solve merge, the [triage judge](../references/fix-judge.md) reads the verdict and proposes markers. The main agent edits only eligible headings after validation.
 Record new Scouts from triage, application and fix review directly on the TaskList.
 
 ~~~mermaid
@@ -285,7 +285,7 @@ flowchart TD
 
 [/address-verdicts](../../address-verdicts/SKILL.md) takes `--marked-in <path>` or the exact required planned-test IDs on fallback. Quality-gate uses its verification result and [final commit validation](../references/shared-validation.md#final-commit) to decide whether it can publish.
 
-[Publication](../references/unreviewed-commits-and-refresh.md) requires a direct developer invocation, an open PR, and confirmation. A developer's own `--auto` confirms on an auto-solve run. Interactive runs ask once.
+[Publication](../references/unreviewed-commits-and-refresh.md) requires the developer to start the run directly and confirm publication for an open PR. Their own `--auto` confirms publication in auto-solve mode. Interactive runs ask once.
 
 Check the local commit, PR state, and the latest review stamp before pushing. Recheck the PR head before refreshing the description and mention any local-only commits in the [report](../references/final-report.md).
 

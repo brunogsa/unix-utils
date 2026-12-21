@@ -24,19 +24,19 @@ Save `<run>/candidates.json` as a list with one record per eligible thread:
 ]
 ~~~
 
-Use `fullDatabaseId` as returned for comment `id` when present. Fall back
-to the legacy `databaseId`, then to the GraphQL `id`.
-Keep the original body and all history in chronological order. Use `null` for
-the deleted account's login. Carry the metadata and provenance into the
-verdict even where comment paths or lines are outdated.
+Use `fullDatabaseId` as returned for comment `id` when present. Otherwise try the legacy `databaseId`, then the GraphQL `id`.
+
+Keep each original body and the full history in chronological order. Use `null` for a deleted account's login.
+
+Include the metadata and source details in the verdict even if a comment points to an outdated path or line.
 
 ## Fresh triage reviewer
 
-In `--auto` mode, spawn a fresh read-only `reviewer` using the Opus high
-(Claude Code) or Astra high (Codex) pin. Pass the exact verdict path first,
-then the candidate JSON, PR diff, pinned head and checkout location. Ask it
-to rule once on every eligible thread, considering what the developer said in
-the thread, what other participants said later, and the code at that head.
+In `--auto` mode, start a fresh read-only `reviewer` with Opus high (Claude Code) or Astra high (Codex).
+
+Pass the exact verdict path first, then the candidate JSON, PR diff, recorded head and checkout location.
+
+Ask the reviewer to rule once per eligible thread, considering the developer's comments, later replies by others and the code at that head.
 
 | Ruling | Meaning | Required text |
 |---|---|---|
@@ -44,11 +44,11 @@ the thread, what other participants said later, and the code at that head.
 | `none` | The thread needs an answer or a reason to decline | PT-BR reply grounded in code or thread evidence |
 | `AI?` | Only the developer can resolve the remaining decision | PT-BR question with evidence and the recommended option |
 
-The reviewer returns the JSON object in its response. Main saves it as
-`<run>/judge-rulings.json`. Each thread ID appears exactly once. Each entry
-has `ruling`, nonempty `text` and nonempty `evidence` containing independently
-checkable `path:line` locations, links or commit SHAs. Main runs the existing
-coverage checker before applying the marks.
+The reviewer returns the JSON object in its response. The main session saves it as `<run>/judge-rulings.json`. Each thread ID appears exactly once.
+
+Each entry needs `ruling`, nonempty `text` and nonempty `evidence`. Provide `path:line` locations, links or commit SHAs that someone else can check.
+
+The main session runs the existing coverage checker before applying the marks.
 
 ~~~json
 {
@@ -60,5 +60,4 @@ coverage checker before applying the marks.
 }
 ~~~
 
-The reviewer reads files and returns judgment. Main owns marks, worker
-handoffs and publication.
+The reviewer reads files and returns a judgment. The main session writes marks, assigns work and publishes results.

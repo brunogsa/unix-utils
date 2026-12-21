@@ -1,6 +1,6 @@
 # Structure rubric
 
-Propose behavior-preserving changes within the reviewed scope. Cite the exact lines and name the simpler structure that a caller would keep using. Report behavioral defects through the appropriate review skill.
+Propose changes within the reviewed scope that preserve behavior. Cite the exact lines and describe the simpler structure callers would use. Report behavioral defects through the appropriate review skill.
 
 - **Layer boundaries.** Use the prepared layer map and label inferred layers. Flag I/O in business rules and state or responsibilities in the wrong layer.
 
@@ -10,7 +10,7 @@ Propose behavior-preserving changes within the reviewed scope. Cite the exact li
 
 - **Dead and speculative code.** Check reachability and callers. Flag dead branches, unused declarations, empty wrappers, and abstractions with no second use or current boundary.
 
-- **Split conventions.** Compare both sides of a naming or layout split. Scope the suggestion to changed code and return a Scout describing the other side with counts and paths.
+- **Split conventions.** Compare the two naming or layout conventions. Limit your suggestion to changed code. Return a Scout with counts and paths showing where the other convention appears.
 
 - **Measured thresholds.** When a metric supports a structural suggestion, cite its value and label from the supplied measurements. Threshold violations and runtime cost findings belong to `metrics-review`.
 

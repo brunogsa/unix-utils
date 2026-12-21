@@ -21,7 +21,7 @@ State both defaults in §1.2 without asking. Explicit developer choices and flag
 - `get-push-route.py` prints `by-hand`. This route runs no remote CI.
 
 - A unit with `pr.wanted: false` adds no PR to the watched set, even when its branch push starts CI.
-  - Why: there is no PR to watch or report.
+  - There is no PR to watch or report.
 
   - A run where no unit has a PR to watch starts no watch.
 

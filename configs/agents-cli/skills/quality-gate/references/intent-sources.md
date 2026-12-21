@@ -1,6 +1,6 @@
 # Intent sources and plan rules
 
-Read this from §3 before selecting the re-review scope. The intent fingerprint can change which comparison the gate reviews.
+Read this in §3 before deciding what to review again. A change to the intent fingerprint can change which commits the gate compares.
 
 ## 1. Read every intent source the PR has
 
@@ -15,12 +15,13 @@ Read the spec, plan entry for this PR, PR title, description's `## Context` sect
 
 - Without it, use the shared [intent fetch](../../collect-review-intent/SKILL.md) under `<RUN_DIR>`. Build its manifest from the available PR text, parent PR text and cited tickets.
 
-- Retry optional PR text and reference-discovery reads once. Save each exhausted read's role, reference, and diagnostic.
+- Retry each failed attempt to read optional PR text or discover references once. If the retry fails, save the source's role, reference, and diagnostic.
 
 - With no open PR, read the available local spec and plan. Optional sources with no document or reference are simply absent.
 
 The fetcher retries tracker errors once and retains successful reads. Continue reviewing after a failed fetch or absent intent.
-An authenticated not-found response for a linked ticket still warrants a broken-reference finding.
+
+If a linked ticket returns a not-found response while authenticated, still report a broken reference.
 
 ## 2. Record missing or unavailable intent
 
@@ -30,11 +31,11 @@ Write one `[Important][auto-review][Intent]` finding in `<RUN_DIR>/intent-contex
 
 - Name each unavailable source, its failure reason and what intent could not be checked.
 
-- When no source explains the change, ask for the need and the done criterion. Include confirmed broken references in the supporting context.
+- When no source explains the change, ask why it is needed and how to tell when it is complete. Include confirmed broken references in the supporting context.
 
 - Include any intent preparation or read errors when the verdict can still be written. A colleague review still requires the exact PR head and base.
 
-- Write this finding once in main and include it in the merged verdict. For teammate PRs, `/pr-review` posts that finding using its [context anchor and duplicate rules](../../pr-review/SKILL.md).
+- Have the main agent write this finding once and include it in the merged verdict. For teammate PRs, `/pr-review` posts it using its [context anchor and duplicate rules](../../pr-review/SKILL.md).
 
 - For standalone runs, also bring confirmed broken-reference entries into `intent-context.md`, with numbered headings tagged `[Recommended][auto-review][Intent]` and standard finding bodies. Colleague review posts those entries separately.
 
@@ -52,15 +53,15 @@ Give [correctness-review](../../correctness-review/SKILL.md) these rules when re
 
 - **Branch with no plan entry**. Review it as a plan-less PR.
 
-- **Self-contained**: a PR usable only after a later PR gets a finding, unless its plan entry names an accepted exception.
-  - Example exception: a PR that only defines a contract, so each team can code over mocks.
+- **Self-contained**. If a PR needs a later PR to be usable, raise a finding unless its plan entry names an accepted exception.
+  - One exception is a PR that only defines a contract so each team can develop against mocks.
 
-  - An entry naming an exception the PR does not fit, such as a contract PR that also ships a feature, gets a finding saying the exception does not fit.
+  - If the PR does not fit the named exception, explain why in a finding. For example, a contract PR might also ship a feature.
 
-- **Plan-less PR** (no plan, or an entry with no revert or flag fields):
+- **Plan-less PR**. Apply these rules if there is no plan or the entry has no revert or flag fields.
   - Raise a finding asking whether the PR is self-contained.
 
-  - Raise a revert finding only when the revert steps create-pr derived from the diff are missing, drift from the diff, or cannot be derived.
+  - Raise a revert finding only if the revert steps create-pr derived from the diff are missing or inconsistent with it, or if create-pr cannot derive them.
 
   - A missing field in the plan is never plan drift.
 

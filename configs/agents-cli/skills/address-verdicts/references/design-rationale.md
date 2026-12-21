@@ -4,7 +4,7 @@ Read this rationale only when checking whether a rule in `SKILL.md` still applie
 
 ## Why dispatches target about 10 units
 
-The `refactor` agent's p90 is 44 assistant turns. A batch of 30-50 findings can exceed its turn budget and leave some findings unapplied.
+In 90% of runs, the `refactor` agent uses at most 44 assistant turns. With 30-50 findings, it can run out of turns before finishing.
 
 ## Why the refactor lens keeps its own agent
 
@@ -20,9 +20,7 @@ The [dispatch rules](../../dispatch-and-verify-agents/SKILL.md) exclude prose fr
 
 If the agent runs out of turns mid-batch, the next run needs a record of where it stopped.
 
-A shared RED and GREEN save runner startup. One commit per patch lets the
-reviewer see which tests and findings the changes address, including when
-multiple lenses identified the same defect.
+Running RED and GREEN once per batch saves runner startups. Separate commits show which tests and findings each patch addresses, even when several lenses found the same defect.
 
 ## Why skipping beats guessing
 
@@ -55,7 +53,7 @@ An `all` fallback would push unread findings to every PR in the stack.
 
 ## Why a skipped finding loses its selection mark
 
-Writing the `SKIPPED` line consumes the selection mark. Later runs exclude the finding to avoid recording the same decision twice.
+Writing the `SKIPPED` line removes the selection mark. Later runs exclude the finding to avoid recording the same decision twice.
 
 The human writes a new `AI!:` or `AI:` mark to reopen the finding. Keeping the outcome line preserves the previous decision for the superseding record.
 
@@ -63,15 +61,15 @@ The human writes a new `AI!:` or `AI:` mark to reopen the finding. Keeping the o
 
 The reviewer wrote the finding without the human's context, and the note is the human's answer after reading it.
 
-The note stays in the body after `[Done]` replaces the tag, so the ledger shows why the fix differs from what the finding suggested.
+The note stays in the body after `[Done]` replaces the tag, so readers can see why the fix differs from the reviewer's suggestion.
 
 ## Why marked mode reads only `verdict_quality-gate_*` files
 
-Each quality-gate file is one branch's merged review, and a standalone lens file can be an older generation of findings a merged file already carries.
+Each quality-gate file combines one branch's reviews. A standalone file can contain older versions of the same findings.
 
 ## Why a stop covers a subtree
 
-Siblings share only the clean parent. Descendants would lack the fixes from the stopped branch.
+Sibling branches share only the clean parent, so they can continue. Descendants would lack the fixes from the stopped branch.
 
 ## Why the tree includes ancestors
 
@@ -107,20 +105,19 @@ A question mid-run can block work after lower branches have already been pushed.
 
 ## Why any failure stops the whole chain
 
-An upper branch that merges a red lower branch inherits the failure, and every later push publishes it to another PR.
+When an upper branch merges a lower branch with failing checks, it inherits the failure. Each later push spreads it to another PR.
 
 Stopping on the failing branch leaves one place to fix, with nothing above it touched.
 
 ## Why a blank line precedes outcomes
 
-The prose checker reads an unseparated line as a hard-wrapped continuation.
+Without a blank line, the prose checker reads the outcome as a continuation of the previous paragraph.
 
 ## Why the full test run happens once, at the end of §6
 
 Coders verify only the test files their batch touched. Skipping the full suite could hide a regression in another test.
 
-One run after the last batch covers the combined changes. Quality-gate owns
-that run when it also verifies integration suites on final HEAD.
+One run after the last batch covers the combined changes. Quality-gate handles that run when it also verifies integration suites on final HEAD.
 
 Marked mode already validates each branch and watches CI, so it needs no second run.
 

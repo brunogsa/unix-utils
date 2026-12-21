@@ -19,7 +19,7 @@ See [`stacked-by-task.md`](stacked-by-task.md) for §1.2's delivery choice and t
      - A dependent unit's first-layer body also names the unit it depends on, and that this is a separate stack.
 
 3. **Register this unit's chain** with `gh stack link` from the topmost layer per [`batch-end-pr-native-link.md`](batch-end-pr-native-link.md).
-   - Each unit has its own stack. Link once per unit at its batch end. On link failure, downgrade and continue.
+   - Each unit has its own stack. Link once per unit at its batch end. On link failure, switch to merge mode and continue.
 
    - Check `gh stack link --help` first.
      - A dependent unit's chain reaches down through its parent's layers, so if the extension registers everything reachable, note it in the package as a platform limit and continue.
@@ -39,7 +39,7 @@ Write both records here.
 - **Per unit** - the unit's **last** layer's branch, in its PR Breakdown entry, exactly as [`batch-end-pr-branch-record.md`](batch-end-pr-branch-record.md) already specifies.
   - `git branch --show-current` at batch end returns it, since HEAD sits on the topmost layer.
 
-  A plain `<task-ids>` run has no PR Breakdown entry to write, so it records the per-layer half alone.
+  A plain `<task-ids>` run has no PR Breakdown entry to write, so record only the branch for each task.
 
 Recording the final layer lets a dependent unit branch from its parent's tip.
 

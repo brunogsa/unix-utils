@@ -5,13 +5,13 @@ Each file marker returned by [parse-ai-markers](../../parse-ai-markers/SKILL.md)
 ## The verdict file
 
 - Create the path once per run with `date "+verdict_address-ai-comments_<branch-slug>_%Y-%m-%d_%H:%M.md"`. Replace each `/` in the branch name with `-` for `<branch-slug>`.
-  - SKILL.md skips files prefixed with `verdict_`. This skill applies its own findings because `/address-verdicts` does not glob this file.
+  - SKILL.md skips files prefixed with `verdict_`. This skill applies its own findings because this filename does not match the search patterns in `/address-verdicts`.
 
 - Write one finding per marker, raised by `developer`, carrying the marker's mark and text and stamped with the `git rev-parse --short HEAD` taken when the run started.
   - Why: the stamp tells a later reader which code the developer wrote the marker against.
 
 - Set the finding's `finding_id` to `ai-marker:<repo-relative doc path>::<whitespace-normalized marker text>`, where whitespace-normalized means runs of whitespace collapsed to one space and the ends trimmed.
-  - Why: the same marker re-read on a later run must produce the same id, so the latest-wins merge treats both records as one finding.
+  - Why: rereading a marker must produce the same id, so the newest record replaces the earlier record for that finding.
 
 - Write the marker's text after the mark into the record's `feedback_text`.
   - Why: the improve-from-user readers match it against the transcript item's whitespace-normalized text.

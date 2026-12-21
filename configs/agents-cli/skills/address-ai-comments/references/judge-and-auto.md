@@ -53,7 +53,7 @@ Hold the finding when evidence suggests the marker is wrong and the AI applied n
 
   - Example: `# AI!: drop the lock here` on a function two threads call is converted, the two callers are written into the finding as evidence, and the judge rules it.
 
-- Take the default for a setup question that has one, so the tails toggle is off.
+- Take the default for a setup question that has one, so the optional follow-up reviews are off.
   - Why: the skill's own default is what the developer gets by pressing enter.
 
 - Stop the run with an error naming any setup question that has no default, such as `target path` when none was given.

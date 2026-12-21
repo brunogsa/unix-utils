@@ -5,7 +5,7 @@ description: "Review changed code for behavior-preserving simplifications. Use o
 
 # Refactor Check
 
-Find behavior-preserving improvements to changed code and write a verdict. Dispatch `reviewer` for the report. Apply selected findings through [address-verdicts](../address-verdicts/SKILL.md). The `refactor` agent applies fixes.
+Find ways to simplify the changed code without changing its behavior. Dispatch `reviewer` to write the verdict. Use [address-verdicts](../address-verdicts/SKILL.md) to have the `refactor` agent apply selected fixes.
 
 ## Usage
 
@@ -17,7 +17,9 @@ Standalone reviews cover unpushed commits and staged, unstaged, and untracked fi
 
 Use TDD's local cleanup for changes still in progress. Run this check mid-task only to prevent obvious widespread duplication or inconsistent naming from spreading.
 
-When a review coordinator calls this skill, it supplies the [prepared inputs and output path](../prepare-review-context/SKILL.md). The dispatched reviewer runs step 2 directly. Use the supplied diff, comparison scope, rules, and available measurements. The coordinator owns retry and output validation. Report split conventions to the coordinator for Scout routing.
+When a review coordinator calls this skill, it supplies the [prepared inputs and output path](../prepare-review-context/SKILL.md). Start at step 2 and use the supplied diff, comparison scope, rules, and available measurements.
+
+The coordinator handles retries and validates the output. When different parts of the repository follow different conventions, tell the coordinator so it can route the Scout for follow-up.
 
 ## 1. Prepare a standalone review
 
@@ -36,17 +38,19 @@ With `--metrics`, call [measure-code-changes](../measure-code-changes/SKILL.md) 
 
 If the repository declares no layers, prepare the [inferred layer map](../measure-code-changes/SKILL.md) before dispatch. If no usable map or inference exists, report the gap and review observable structure.
 
-Reserve a fresh CWD path named `verdict_refactor_<branch-slug>_<timestamp>.md`. Replace branch-name slashes with hyphens. Keep this prefix for `address-verdicts` discovery.
+Reserve a new path in the current directory named `verdict_refactor_<branch-slug>_<timestamp>.md`. Replace slashes in the branch name with hyphens. Keep the prefix so `address-verdicts` can find the file.
 
 ## 2. Review and write the verdict
 
-For standalone use, dispatch one background `reviewer` with the output path, the rubric below, and the preparation artifacts.
+For a standalone review, dispatch one `reviewer` in the background with the output path, the rubric below, and the files from step 1.
 
 Point it to `diff`, `changed-files.txt`, `untracked-files.txt`, `commit-messages.txt`, and any available metrics or layer map.
 
-The reviewer uses those artifacts as supplied and opens specific files to verify possible findings.
+The reviewer uses those inputs as supplied and opens specific files to verify possible findings.
 
-Load the relevant code standards and apply the [structure rubric](references/structure-rubric.md). Keep the scan on the supplied scope. A duplication finding can name copies outside the diff if fixing only the changed copy would preserve the same maintenance problem.
+Load the relevant code standards and apply the [structure rubric](references/structure-rubric.md). Stay within the supplied scope.
+
+A duplication finding can name copies outside the diff if fixing only the changed copy would leave the same maintenance problem.
 
 Write to the exact output path in English using the [verdict format](../write-review-verdict/SKILL.md). Preserve the severity tag before the routing tag.
 
@@ -58,9 +62,9 @@ Return the verdict path, count, one title per finding, and one `Scout:` line per
 
 If the verdict is missing or empty, retry the reviewer once. If the retry fails, report that the findings are unavailable.
 
-Call [validate-review-verdict](../validate-review-verdict/SKILL.md) on the artifact. Tighten flagged bodies and recheck at most twice.
+Run [validate-review-verdict](../validate-review-verdict/SKILL.md) on the verdict file. Revise any finding text it flags and recheck at most twice.
 
-Read the verdict end to end. Print its path, a one-line index per finding, and any remaining body violations. Record each split-convention Scout in the tasklist. End after the report.
+Read the entire verdict. Print its path, one line per finding, and any remaining violations in the finding text. Record each Scout about competing conventions in the tasklist. Stop after the report.
 
 ## Flowchart (human-facing)
 

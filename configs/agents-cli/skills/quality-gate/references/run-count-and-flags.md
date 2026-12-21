@@ -1,18 +1,19 @@
 # Run count and extra flags
 
-Read this before each §3 dispatch to rate the tier and set N. Also consult it for `--intent-dir`, `--review-guide`, `--runs`, `--risk-tier-file` or flags missing from `SKILL.md`'s Usage list.
+Read this before each §3 dispatch to set the risk tier and run count N. Also check it for `--intent-dir`, `--review-guide`, `--runs`, `--risk-tier-file` or flags absent from `SKILL.md`'s Usage list.
 
 ## Extra flags
 
 - `--intent-dir <dir>` reuses available intent and failed-source records from an earlier fetch, such as `/pr-review`'s `<work dir>/intent`. See [Intent sources](intent-sources.md).
-  - Why: a second fetch doubles tracker calls, and its failure could disagree with the first.
+  - Fetching twice doubles tracker calls. The second fetch could fail even if the first succeeded.
 
 - `--review-guide <path>` supplies a verified local copy of the posted pre-review comment. Require its full `Snapshot do PR` stamp to match `<REVIEWED>` before dispatch.
-  Pass the path to every review worker and lens as context. Use the same caller-pinned risk file.
+
+  Give every review worker and lens the path for context. Use the same risk file the caller specified.
 
 - `--runs <n>` sets how often each repeating review leg runs. The default is 1.
   - Pass it only when the developer explicitly requests multiple runs. Never raise N based on tier.
-  - `<n>` is an integer from 1 to 3, never clamped.
+  - `<n>` must be an integer from 1 to 3. Never adjust an out-of-range value to fit.
     - Anything else (`-1`, `0`, `4`, `2.5`, `two`) exits non-zero with an error naming the allowed range 1-3.
 
     - It does so before any leg starts.
@@ -41,7 +42,7 @@ Its "Failure and missing rating" section defines the High default.
 - Add the line `Tier: <Low|Medium|High>` to `stamp.md`, the tier used for `<REVIEWED>`, and use it in the §6.2 refresh when the published head matches. Never invent a tier here.
 
 - Add `Runs: <N>` to `stamp.md` immediately after the tier line. Use the count the repeating legs ran.
-  - Why: a `found by <m> of <N> runs` count reads right only next to the N it came from.
+  - Readers need N to interpret `found by <m> of <N> runs`.
 
 ## Concern text
 
@@ -51,10 +52,10 @@ Follow the `rate-change-risk` skill's "Concern text" rules for trimming concern 
   - Each leg still reviews the whole diff. The focus changes only what it reviews first.
 
 - With no concern text, omit `Focus` for every leg.
-  - Why: a blank focus would read to a leg as a concern to chase.
+  - A reviewer might mistake a blank focus for a concern to investigate.
 
 - When the prepared changed-path list has no match for the focus, add the line `Concern: no changed file matched` to `stamp.md`.
-  - The legs still ran with the focus, so a concern that matches nothing steers them all the same.
+  - Reviewers still received the focus. It can affect what they check first even when no file matches.
 
 ## Run count by tier
 

@@ -13,7 +13,7 @@ Track each `AI!`, `AI?` or `AI:` marker in code or documents. Remove it once res
 /address-ai-comments [--auto] <file(s), folder(s), or PR URL>
 ```
 
-With `--auto`, ask no questions. The AI judge decides held findings. Stop if a setup question lacks a default. Read [`references/judge-and-auto.md`](references/judge-and-auto.md) with `marker-lifecycle.md`.
+With `--auto`, ask no questions. The AI judge decides findings that would otherwise wait for the developer. Stop if a setup question lacks a default. Read [`references/judge-and-auto.md`](references/judge-and-auto.md) with `marker-lifecycle.md`.
 
 Stop before any work if given `--auto-solve` or `--no-ask`. Name `--auto` in the error, as in `--no-ask is retired; use --auto`. Leave files unchanged and post no reply.
 
@@ -40,7 +40,7 @@ Skip every `verdict_*.md` file, even inside a named folder. An `[AI!]` tag in a 
 
 ## Workflow
 
-Handle markers inline, subject to the large-scan exception below. Use `review-fix-diff` for optional reviews.
+Handle markers in the main session, except for the large scans described below. Use `review-fix-diff` for optional reviews.
 
 For a single file, reading and grouping the markers yourself avoids a second read to verify another agent's interpretation.
 
@@ -60,7 +60,7 @@ For a single file, reading and grouping the markers yourself avoids a second rea
 
 2. **Find every marker with `grep -n` and read its context.**
    - Use `<scratchpad>/address-ai-comments_<session_id>_<ts>.json` from step 1 to save progress. Losing the scan would require repeating every search and read.
-   - Append each marker's classification and cluster theme to that same file as you produce them, not at the end.
+   - Append each marker's classification and the topic of its group to that file as you identify them.
    - On resume or after compaction, read the run-state file first. Prefer it over recalled context, which can omit details.
    - Search the target(s) for `AI!`, `AI?` and `AI:` literally.
    - For each hit, `Read` enough surrounding lines to classify it. The matching line alone is insufficient.
@@ -75,7 +75,7 @@ For a single file, reading and grouping the markers yourself avoids a second rea
    - Keep the work in this session. Skip `/improve-from-user` during this step.
    - The outcome record saves the feedback for a later `/improve-from-user` batch.
 
-   - Report parser errors and held findings. Send only supported outcomes to the recorder. A failed apply leaves its marker available for recovery.
+   - Report parser errors and findings awaiting a decision. Send the recorder only statuses it accepts. If a fix fails, keep its marker so the next run can recover it.
 
    - Put the cluster's file:line references and each marker's original text in the task's `metadata` field, not the description.
    - Summarize the theme briefly in the description. Keep machine-checkable state in metadata.
@@ -113,7 +113,7 @@ For a single file, reading and grouping the markers yourself avoids a second rea
    - These reviews only produce reports. This skill adds no lint or test gate.
    - After dispatch, follow the shared workflow to triage findings and offer fixes.
 
-6. **Report back compactly.** List tasks created and executed with their file:line references. Omit transcripts of the regions you read.
+6. **Report back compactly.** List the tasks you created and completed with their file:line references. Omit transcripts of the regions you read.
    - Report once after resolving all clusters.
    - When step 5 ran, append the three review verdict paths, top findings, and the applicable apply offer to this report.
 

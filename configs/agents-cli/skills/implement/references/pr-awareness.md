@@ -33,7 +33,7 @@ Check the graph first, then the extension. Both must support `native`.
 - Choose `merge` if any PR lists two or more parents in `Depends on:`. Native stacks require a linear chain and cannot represent a diamond.
 - For a linear chain, choose `native` if `gh stack --help` exits 0, confirming the `gh-stack` extension is installed. Otherwise choose `merge`.
 
-**This decision uses the PR graph.** §1.2's gates in [`stacked-by-task.md`](stacked-by-task.md) independently check the task graph within each PR.
+**This decision uses the dependencies between PRs.** §1.2's gates in [`stacked-by-task.md`](stacked-by-task.md) separately check the dependencies between tasks within each PR.
 A `Mode: merge` plan can deliver each PR as a linear stack of per-task layers. A native stack can omit per-task layers.
 
 Write `Mode: <merge|native>` under `## PR Breakdown` in the plan. Edit inline as for `Branch:` and avoid duplicate lines on reruns.
@@ -77,7 +77,8 @@ Each PR's own §3-§8 run scopes that PR's repo-green gate, quality-gate tail, a
 Resolve labels and decide checkout separately for each PR. Never repeat `implement/SKILL.md` §1.3's DAG check.
 
 §2 creates entries for every PR upfront. Each PR's tasks precede its `N` batch-end reminders as calculated in §2.2.
-A fail-fast stop leaves later PR entries `pending`.
+
+When a PR fails and the run stops, later PR entries remain `pending`.
 
 **Check after each PR's §8.** Proceed only if every task in the current PR reached `[Done]` and the entire batch end finished.
 

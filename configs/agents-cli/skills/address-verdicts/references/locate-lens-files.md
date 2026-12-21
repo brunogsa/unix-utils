@@ -14,10 +14,10 @@ For each lens, choose only the more recent of the following sources by modificat
 - Findings tagged with that lens in the newest merged file, including `[test-sdd]`, `[metrics]` and `[scout]` entries.
 - The newest standalone `verdict_<lens>_*.md`.
 
-`/quality-gate` moves its standalone files out of CWD. Selecting both sources could duplicate work from an older file left behind.
+`/quality-gate` moves standalone files out of the working directory. Using both sources could repeat work from an older file left behind.
 Only `/compare-plan-and-tests` run alone writes the standalone `test-sdd` fallback.
 
-A standalone `metrics` verdict exists only on quality-gate's merge-fail fallback, where its section 4.1 moves the rendered metrics verdict and the judge file `metrics-judge_<ts>.md` back into CWD.
+A standalone `metrics` verdict appears only when quality-gate's merge fails. Its §4.1 then returns the rendered metrics verdict and the judge file `metrics-judge_<ts>.md` to the working directory.
 
 The rendered verdict contains no fixes. Its numbered deferred, tooling-ask and exception entries lack severity tags. Its raw records are unnumbered bullets.
 The judge file's `[metrics]` findings identify fixes and cite their record keys. A dismissal means Skip for that raw record.
@@ -25,12 +25,12 @@ The file pattern above excludes the judge file.
 
 The `scout` lens has no standalone source. On that fallback, `scout-leg_<ts>.md` stays in quality-gate's `<RUN_DIR>` and its tasks await the next gate run.
 
-- **Default**: the winning source of each lens. Under `all`, the merged file contributes only for the lenses it wins.
+- **By default**, use the newest source for each lens. Under `all`, use the merged file for a lens if it's the only source or newer than the standalone file.
 
 - **Specific report** - Name its exact path and the finding IDs. This covers specialist verdicts such as `verdict_correctness-review_*` and older verdicts.
 
-- **A lens has no source at all**: proceed with the others, saying so in the closing report (§6). A lens only a merged file covers is not missing.
+- **If a lens has no source**, continue with the others and report the missing lens in §6. A merged file counts as a source.
   - If `<which ones>` explicitly named a missing lens, stop and tell the user that the lens has no report.
   - Never fabricate one by re-running the reviewer.
 
-- **No lens has any file**: stop with a clear message - nothing to address yet, run `/quality-gate` or a single lens (`/refactor-check`, `/correctness-review`, `/compare-plan-and-tests`) first.
+- **If no lens has a file**, stop. Explain that there's nothing to address yet. Suggest running `/quality-gate` or a single review (`/refactor-check`, `/correctness-review`, `/compare-plan-and-tests`) first.

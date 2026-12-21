@@ -9,7 +9,7 @@ Send the same block and `<run-label>` suffixed `-layer<i>` to `tdd-test-writer`,
 Read Units, Verification, and Files from the task's `### N.` entry under the appendix `## Task Breakdown`, and its planned-test titles from the criterion entries' Automated tests leaves tagged `// T<N>`.
 
 - **Context**: the task's heading and brief description, plan's own words.
-- **Units**: the task's acceptance criteria and planned-test titles, one unit per forcing case, in the plan slice's order.
+- **Units**: the task's acceptance criteria and planned-test titles, one unit for each case that requires an implementation change, in the order given for that part of the plan.
   - Limit each dispatch to **3 units**. Split larger tasks into chunks of at most 3 units with distinct `<run-label>` values. `tdd-green-coder.md` forbids the coder from splitting its own task.
   - Keep prompts short. Even a single-unit dispatch has triggered automatic compaction.
   - Run chunks of one task **sequentially** because they share a branch and Git index. Use `run-tasks-in-worktrees` (§5.4) for parallel tasks.

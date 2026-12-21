@@ -11,13 +11,13 @@ Capture a baseline at each PR's `batch_base_sha` (§3.2) before dispatching its 
 
 On a multi-PR run, refresh all three `baseline.*` keys for each later PR the same way.
 
-Other sessions can commit between PRs. Reusing the first PR's baseline could misattribute their failures to a later PR.
+Other sessions can commit between PRs. Reusing the first PR's baseline could wrongly blame a later PR for failures those sessions introduced.
 
 ## What to dispatch
 
 Spawn one fresh-context `agent(subAgent=repo-green-runner, title=Repo-green baseline)` with `mode: baseline`. Supply the same repo-wide lint and test commands as §8.3.
 
-Dispatch in the background per §4. Omit the model to use the agent file's pin. Set a 30-minute `Monitor` timeout. On expiry call `TaskStop` and follow §5.2.
+Dispatch in the background per §4. Omit the model to use the one specified in the agent file. Set a 30-minute `Monitor` timeout. On expiry call `TaskStop` and follow §5.2.
 
 The runner makes no fixes in `baseline` mode. A fix would erase the failure signatures §8.3 needs for comparison.
 

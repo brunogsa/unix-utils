@@ -9,9 +9,9 @@ Gather branch context, write and check the description, then publish it to GitHu
 
 ## Glossary
 
-- **Changes digest** summarizes the branch delta against the resolved base. The full log and diff stay in the scratchpad.
+- The **changes digest** summarizes how the branch differs from the chosen base. The full log and diff stay in the scratchpad.
 
-- **Changes gatherer** summarizes the branch diff while inputs are resolved.
+- The **changes gatherer** summarizes the branch diff while you collect the remaining information.
 
 - **Ideal and final bodies** use different formats. The ideal body follows the skill's format. The final body follows the repository template when one exists.
 
@@ -21,15 +21,15 @@ Gather branch context, write and check the description, then publish it to GitHu
 
 - **Pull request (PR)** proposes changes on a head branch against a base branch. A draft is visible for review while work continues.
 
-- **Review guide** is the risk-aware file list inside the evidence section. The **issue tracker** holds the linked work item when a scope or decision change needs to update it.
+- The **review guide** lists files to read based on risk. It appears in the evidence section. The **issue tracker** holds the linked work item to update when scope or decisions change.
 
-- **Reviewed commit** is a Git commit identifier stamped by a review run. The description stores the completed review SHA in a hidden marker.
+- The **reviewed commit** identifies the Git revision the reviewer checked. A hidden marker in the description stores its SHA once the review finishes.
 
 - **`--risk-tier-file <path>`** selects the risk assessment used in the description.
 
 - **Upstream** is the remote branch tracked by the checked-out branch. Pushing uploads commits and starts continuous integration (CI), whose badges show automated check results.
 
-- **Writer and finalizer** draft the ideal body and apply the repository template, respectively. The finalizer returns the checked title and body.
+- The **writer** drafts the ideal body. The **finalizer** applies the repository template and returns the checked title and body.
 
 ## Flowchart
 
@@ -153,7 +153,7 @@ flowchart TD
 
 ## Pseudo-code
 
-Function names represent orchestrator actions. Numbered comments match nodes in the flowchart.
+Function names describe what the coordinator does. Numbered comments match nodes in the flowchart.
 
 ~~~python
 def create_pr(parent=None, risk_tier_file=None):                 # 1 ·

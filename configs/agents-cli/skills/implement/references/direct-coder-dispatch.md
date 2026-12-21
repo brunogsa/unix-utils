@@ -1,6 +1,6 @@
 # Direct-coder lane - §4.0's non-TDD dispatch
 
-When §4.0's extractor returns empty stdout, switch from `tdd-green-coder` to `direct-coder` because the task has no test to write.
+When the command in §4.0 prints nothing to stdout, switch from `tdd-green-coder` to `direct-coder` because the task has no test to write.
 
 ## Context contract
 
@@ -21,4 +21,5 @@ Leave all other instructions in `direct-coder.md`. Never repeat them in the prom
 `~/.claude/agents/direct-coder.md` defines the report fields `Status`, `Commits`, `Changes`, `Verification`, `Needs-TDD`, `Deviations`, `Scouts` and `Blocked on`.
 
 When the report includes **Needs-TDD**, re-dispatch the named part through §4.1's tdd-green-coder lane. Keep the same task and `<run-label>`.
-The Boundaries in `direct-coder.md` exclude non-code edits, including docs, specs and plans. `Needs-TDD` identifies a falsifiable code input that the extractor missed.
+
+The Boundaries in `direct-coder.md` exclude non-code edits, including docs, specs and plans. `Needs-TDD` identifies a code input whose behavior changes, which the test extraction command missed.

@@ -2,14 +2,14 @@
 
 ## Reviewed commit
 
-Run [proof review preparation](../../proof-review/SKILL.md) to completion before dispatching the review legs. Pass the final inventory and its receipts, CI evidence, or unavailable reasons to all consumers. The coordinator owns shared execution.
+Complete [proof review preparation](../../proof-review/SKILL.md) before dispatching review legs. Give all consumers the final inventory and its receipts, CI evidence, or reasons for missing results. The coordinator runs shared checks.
 
 ## Final commit
 
-For §6, pass `quality-gate-run-dir: <RUN_DIR>` as in-session caller context. Main owns the final `--test-cmd` and the named integration proofs accepted from `/address-verdicts`.
+For §6, pass `quality-gate-run-dir: <RUN_DIR>` as context in this session. The main agent handles the final `--test-cmd` and named integration proofs accepted from `/address-verdicts`.
 Give workers the exact commands and scopes for any lint or type checks the gate accepts for final validation.
 
-Capture the full final HEAD as `<FINAL_HEAD>` before validation. Run the transferred test command and accepted lint or type checks through [proof-review's shared runner](../../proof-review/SKILL.md) at that SHA.
+Record the full final HEAD as `<FINAL_HEAD>` before validation. Run the supplied test command and accepted lint or type checks through [proof-review's shared runner](../../proof-review/SKILL.md) at that SHA.
 
 Require a passing receipt with `exit_code: 0`, `problem: null` and a readable log for each accepted check. Reuse a receipt only when its full execution identity matches.
 If one command covers multiple accepted checks, use its receipt and output for each.
@@ -17,14 +17,17 @@ If one command covers multiple accepted checks, use its receipt and output for e
 A missing test command or a missing, failed or stale receipt holds publication. Report each failed requirement.
 
 - Read `<RUN_DIR>/deferred-integration.json` after the apply pass. Its JSON array has one row per suite requirement with `suite`, `argv`, `environment` and `finding_ids`.
-  Require an explicit empty array for a pass with no deferrals. A missing, malformed or incomplete handoff fails final verification.
+
+  Require an explicit empty array when no suite was deferred. If the file is missing, malformed or incomplete, final verification fails.
 
 - Check the handoff against the declared repository runner and apply ledger. Combine suite requirements with matching commands, scopes and environments.
-  Run each distinct invocation at `<FINAL_HEAD>` from the repository root with the agreed fixtures and argument vectors. Never take commands from finding text.
+
+  Run each distinct command at `<FINAL_HEAD>` from the repository root with the agreed fixtures and exact arguments. Never take commands from finding text.
 
 - Reuse a successful check when the commit, command, scope and environment match and the runner output confirms the named suite ran.
   A broader successful command also qualifies if its output proves the required suites ran in the agreed environment. Require `exit_code: 0`, `problem: null` and a readable log.
-  A generic green summary cannot prove a named suite ran. Report a failing broader check even if a targeted check passes.
+
+  A general success summary cannot prove a named suite ran. Report a failed broader check even if a targeted check passes.
 
 - Record each suite and environment alongside the receipt and log, including failures and missing suite output.
   Hold publication of fix commits and the description refresh if any deferred proof failed, is missing or belongs to a different commit.

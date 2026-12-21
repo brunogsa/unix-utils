@@ -1,6 +1,6 @@
 <!-- Template for proof_<slug>.md in the checkout.
 
-Lifecycle: keep untracked through PR handoff for human review and cleanup.
+Keep this file untracked through PR handoff so the human can review it and clean up.
 
 Write one bold line per check with the timestamp, action and outcome marker. Indent a code block with the complete redacted command, payload and output for the smallest sufficient check.
 Prefer searchable text that readers can compare. Avoid screenshots unless the agreed proof list includes before and after screenshots or videos of each state.

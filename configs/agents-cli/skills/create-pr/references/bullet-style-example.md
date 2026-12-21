@@ -23,7 +23,7 @@ The bold prefixes `Lib test fix`, `Worktree support` and `Test DB migrations` le
 
 ## Splitting a pasted callout
 
-Bad:
+This warning tries to fit everything on one line.
 
 ```markdown
 - **WARNING:** criar o secret X em QA, Stage e Prod, pois o Terraform não cria e sem ele o pod falha no boot ...
@@ -31,7 +31,7 @@ Bad:
 
 The original callout ran to 220 words on one line. Split long `**DECISION:**` and `**WARNING:**` callouts to meet the density cap.
 
-Good:
+Here the warning leads with the action and gives each reason its own line.
 
 ```markdown
 - **WARNING: criar o secret X em QA, Stage e Prod**
@@ -41,16 +41,16 @@ Good:
 
 Split any pasted plan or spec line over the density cap into a lead line and sub-bullets.
 
-- Cap per `check-density.py`: 256 chars / 32 words for a bullet, 512 / 64 for prose.
+- `check-density.py` limits bullets to 256 characters and 32 words, and prose to 512 characters and 64 words.
 
 - Keep the wording and every fact intact. Change only the line breaks and bullet structure, with one thought per sub-bullet.
 
 ## Breaking an over-long paragraph
 
-Bad (6 sentences, one topic, no break -- still unreadable):
+These 6 sentences cover one topic, but the lack of breaks makes them hard to read.
 
 ```markdown
 ABC-574 lets PIC operators declare professor material in `materiais[]` entries. Only Oracle EBS documents a sync flow for it. SAP B1 and Raízes have none, so a `professores[]` payload reaches their mappers undefined. SGE differs: it documents a "no professor material" rule. Its mapper never reads `professores`. So SGE was already safe from that ambiguity.
 ```
 
-Good: break it after "…undefined." and after "…never reads `professores`." - three paragraphs of 3, 2, and 1 sentences.
+Break after "…undefined." and after "…never reads `professores`." to get three paragraphs of 3, 2 and 1 sentences.

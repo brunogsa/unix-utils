@@ -1,6 +1,6 @@
 # Stack merge-forward - carry this run's fixes into the direct child PR
 
-Step 9c loads this file. Main runs every step here, since subagents can't create tasks, commit or push.
+The main session runs every step here at step 9c because subagents can't create tasks, commit or push.
 
 Load this file only when the developer requests a merge forward. The request approves this one merge and its push.
 Never ask for it or run it under `--auto` alone.
@@ -11,19 +11,19 @@ Never ask for it or run it under `--auto` alone.
 
 Run `~/unix-utils/configs/agents-cli/scripts/check-stack-merged-forward.py <n> --repo <owner/repo> --json` and persist its stdout to the run-state file.
 
-- Exit 0: nothing to merge. Step 10's line reads `all merged`, or `not stacked` when `pairs` is empty.
+- On exit 0, merge nothing. Report `all merged` in step 10, or `not stacked` if `pairs` is empty.
 
-- Exit 2: merge nothing, and put its stderr on step 10's line.
+- On exit 2, merge nothing. Include the script's stderr in step 10.
   - A failed lookup never reads as merged, so the run never guesses the stack from branch names.
 
-- Exit 1: read `merge_order`, which lists every pair to merge, top of the stack first, and walk it per the next section.
+- On exit 1, read `merge_order`, which lists every pair to merge starting at the top of the stack. Follow the next section.
   - It holds every unmerged pair plus every pair below one, since each merge moves the next pair's parent.
 
 ## How far to walk - the direct child only
 
 Merge only the first `merge_order` pair, and only when its `parent` is this PR's branch. This merges the PR into its direct child.
 
-- Why: each merge re-validates the child, so walking further re-validates PRs not yet next to merge.
+- Each merge triggers validation for the child. Going further would repeat checks for PRs that aren't next in line.
 
 Never cascade the merge further down the stack from this run.
 
@@ -31,19 +31,19 @@ Never cascade the merge further down the stack from this run.
 
 Report every other `merge_order` pair as deferred to its child's own turn, and merge none of them.
 
-- Why: the child's own run carries the merge one level further down, after its own fixes land.
+- The child's own run carries the merge one level further after its fixes land.
 
 When the first pair's `parent` is not this PR's branch, the direct child already holds this PR, so merge nothing and report every pair deferred.
 
-- Why: the script lists only pairs below this PR, so that pair is a lower gap, owned by the PR above it.
+- The script lists only pairs below this PR. The first missing merge belongs to the PR just above that gap.
 
 ## Seed the tasklist
 
-Before the merge, create one task for the walked pair only: `Merge forward <parent> into <child> (#<child_pr>)`.
+Before merging, create just one task for the selected pair. Name it `Merge forward <parent> into <child> (#<child_pr>)`.
 
-- Why: a deferred pair is merged by its child's own run, so a task for it here would stay open with no run to close it.
+- Each deferred pair waits for the child's own run. A task for it here would stay open.
 
-Its `metadata` holds `parent`, `child`, `child_pr` and `missing_commits`, then `tree`, `pre_merge_sha`, `pushed_sha` and `outcome` as each lands.
+In the task's `metadata`, record `parent`, `child`, `child_pr` and `missing_commits`. Add `tree`, `pre_merge_sha`, `pushed_sha` and `outcome` as each becomes available.
 
 ## Merge the walked pair
 
@@ -53,10 +53,10 @@ Run the checks with `git -C <tree>` in the worktree selected below. Keep the cur
 
 1. `git fetch origin <parent> <child>` - this run's own push moved the parent.
 
-2. Pick the tree:
-   - The worktree `git worktree list --porcelain` shows holding `<child>`, when `git -C <it> status --porcelain` prints nothing.
+2. Choose the worktree for the merge.
+   - Use `git worktree list --porcelain` to find the checkout of `<child>`. Use it only if `git -C <it> status --porcelain` prints nothing.
 
-   - Else a temp worktree, `git worktree add <scratchpad>/stack-merge/<child_pr> <child>`, or `git worktree add --track -b <child> <path> origin/<child>` when no local branch exists.
+   - If there is no checkout, create a temporary one with `git worktree add <scratchpad>/stack-merge/<child_pr> <child>`. If no local branch exists, use `git worktree add --track -b <child> <path> origin/<child>`.
 
    - Run the repo's documented new-worktree setup (its CLAUDE.md names it) in a temp worktree before validating, since it shares no dependencies or build output.
 
@@ -70,13 +70,13 @@ Stop for local changes in the child's worktree, a diverged local branch, a merge
 
 - Leave no merge in progress (`git merge --abort`), and keep a temp worktree for the human to inspect.
 
-- Never stash, force, rebase or resolve a conflict by hand: each one rewrites work the human has not seen.
+- Never stash, force, rebase or resolve a conflict by hand. Each would rewrite work the human has yet to see.
 
-- The walked pair's task stays open, so the next run on this PR resumes from the script's fresh `merge_order`.
+- Leave the task open so the next run on this PR can resume using the script's fresh `merge_order`.
 
 ## Report line
 
-Step 10's `Stack merged forward:` line becomes one line per `merge_order` pair:
+In step 10, write one `Stack merged forward:` line per `merge_order` pair using the following format.
 
 ```
 <parent> -> <child> (#<child_pr>) - pushed <sha> | STOPPED at <step>: <cause> [conflicts: <files>] (tree <path>) | deferred - merged on <child>'s own turn

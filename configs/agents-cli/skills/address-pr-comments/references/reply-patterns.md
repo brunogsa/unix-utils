@@ -1,37 +1,25 @@
 # Draft signed GitHub replies
 
-After provisional fixes, write the publishable bodies to
-`pr-comments_replies_<PR>_<run-id>.md` locally. In a watch, use the run
-scratchpad so the clone stays clean. Use a section per eligible
-reply with finding ID, thread ID, source comment IDs and links, disposition,
-and the exact body in a fenced block. Use a fence longer than any fence in
-the body so it can be extracted byte-for-byte. Keep the body separate from
-its delivery metadata. Record intentional no-reply decisions in run state.
+After provisional fixes, save the exact replies locally in `pr-comments_replies_<PR>_<run-id>.md`. In a watch, use the run scratchpad to keep the clone clean.
 
-- For an applied fix, link its PR commits by full SHA. Add the answer if
-  the same thread asked a question the commit link does not answer.
+Give each eligible reply its own section with the finding ID, thread ID, source comment IDs and links, decision and exact body in a fenced block.
 
-- For an answer, explain the result in one or two PT-BR sentences with
-  evidence the thread reader can open. Use a pinned GitHub code permalink,
-  commit URL or source document link.
+Use a fence longer than any fence inside the reply so you can extract it byte-for-byte. Keep delivery metadata outside the body. Record deliberate no-reply decisions in the run state.
 
-- For a decline or deferral, give the reason and consequence in PT-BR.
-  Add the relevant evidence and the agreed location for a deferred fix.
+- For an applied fix, link its PR commits by full SHA. If the link leaves a question in that thread unanswered, answer it too.
 
-- When a decision needs the developer, state the question in PT-BR with
-  the evidence and recommended option.
+- Answer in one or two PT-BR sentences with evidence the reader can open. Link to a pinned GitHub code permalink, commit URL or source document.
 
-Include `Trace: <KIND> - re: <source-comment-url>` for an applied, skipped or
-invalid disposition. Use the source the reply addresses and list all covered
-source IDs in the section metadata.
+- When declining or deferring a fix, explain why and what happens next in PT-BR. Include relevant evidence and the agreed location for a deferred fix.
 
-Immediately before the signature, add the
-[reply status marker](../../select-review-threads/SKILL.md) on its own line.
-Mark a substantive answer, verified fix confirmation, or evidence-backed
-decline as final. Mark a question that requires the author's decision as
-awaiting a decision.
+- If the developer must decide, ask the question in PT-BR and include evidence and a recommendation.
 
-End every skill-posted reply with the exact signature from
-[eligibility](../../select-review-threads/SKILL.md) for this client and mode. The signature marks
-the delivery as an action by the skill, including when the developer
-provided the wording. Main posts the final local body after the checks.
+Include `Trace: <KIND> - re: <source-comment-url>` for applied, skipped or invalid outcomes. Cite the source the reply addresses and list all covered source IDs in the section metadata.
+
+Put the [reply status marker](../../select-review-threads/SKILL.md) on its own line immediately before the signature.
+
+Mark a substantive answer, verified fix confirmation or evidence-backed decline as final. Mark a question that requires the author's decision as awaiting a decision.
+
+End every reply the skill posts with the exact signature from [eligibility](../../select-review-threads/SKILL.md) for this client and mode.
+
+The signature identifies the skill as the sender even when the developer supplied the wording. The main session posts the final local text after the checks.

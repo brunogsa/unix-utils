@@ -36,7 +36,7 @@ Row 2 controls step 1c, which runs selected commands and stops before work begin
 
 Row 4 controls the repo-wide gate. It fixes regressions the batch introduced and blocks the push until the repo is green.
 
-A "no" to row 2 has no effect on row 4's internal baseline dispatch.
+Even if the developer declines row 2, run the full-repo baseline when they choose row 4.
 
 Before either dispatch, use [test standards](../../test-standards/SKILL.md) to check whether you can run the full suite locally.
 
@@ -46,7 +46,9 @@ For both dispatches, use the **full** repo-wide lint and test commands you would
 
 **Dispatch the baseline at the start of step 6, before the first cluster edit.**
 
-Dispatch one fresh-context `agent(subAgent=repo-green-runner, title=Repo-green baseline)` in the background. Pass `mode: baseline` and the repo-wide lint and test commands. Request checker launch counts. Wait for the baseline before editing.
+Start one `agent(subAgent=repo-green-runner, title=Repo-green baseline)` in the background with a fresh context. Pass `mode: baseline` and the repo-wide lint and test commands.
+
+Ask how many times each checker ran. Wait for the baseline before editing.
 
 In baseline mode, the runner records failures for comparison without fixing them.
 
@@ -60,7 +62,7 @@ Dispatch one fresh-context `agent(subAgent=repo-green-runner, title=Repo-green g
 
 Pass `mode: gate`, the same repo-wide lint and test commands, and the baseline failures, log path and inventory.
 
-Request the last checked SHA and checker launch counts, including focused retries.
+Ask for the last SHA checked and the number of times each checker ran, including focused retries.
 
 The runner identifies the SHA from the tree it checked, including when it commits a repair after checking that tree.
 
@@ -70,9 +72,9 @@ Never manually fix a failure the runner returns.
 
 Save the exact HEAD from the runner's verdict for the recheck and push.
 
-Hold the push and replies if the checkout differs, the SHA is missing or the check included tracked edits absent from that SHA.
+Hold the push and replies if the checkout differs, the SHA is missing or the checks covered tracked changes absent from that commit.
 
-Record checker launches and reuses from the runner and from step 1c for step 10.
+For step 10, record how often the runner and step 1c ran each checker or reused earlier results.
 
 Use the runner's verdict to decide whether to proceed in step 7.
 
@@ -88,8 +90,8 @@ If the single batch judgment leads to a code correction, rerun the same checks a
 
 ## Review tails - step 9b
 
-If the saved toggle from step 1d is off, skip to step 9c. Dispatch the [shared review tails](../../review-fix-diff/SKILL.md) only if the user selected yes.
+If step 1d's saved answer is no, skip to step 9c. Run the [shared review tails](../../review-fix-diff/SKILL.md) only if the user chose yes.
 
 Pass `<BASE_REF>` = `<BATCH_BASE_SHA>` and no `<SPEC_PLAN_PATHS>`, since this flow has no spec/plan.
 
-The `check-reviewer-writes.py` PreToolUse hook restricts the tails to reporting, so they need no new lint or test gate.
+The `check-reviewer-writes.py` PreToolUse hook lets these reviewers report findings only, so no new lint or test gate is needed.

@@ -12,8 +12,8 @@ Handle `retry`, `stuck` and `halt-budget` here for failed or blocked attempts. T
 
 | Verdict | When | Routes to |
 |---|---|---|
-| `retry` | a `fail`/`timeout` attempt, under the attempt cap, not yet a repeating signature | re-dispatch the same task (§4) |
-| `stuck` | a `blocked` attempt (first try), or a `fail`/`timeout` run that stopped converging | §5.3 below |
+| `retry` | a `fail`/`timeout` attempt, within the attempt limit and below the threshold for consecutive identical failures | re-dispatch the same task (§4) |
+| `stuck` | a `blocked` attempt (first try), or `fail`/`timeout` attempts that exceed the limit or reach the threshold for consecutive identical failures | §5.3 below |
 | `next-chunk` | a `pass` attempt on a task still `in_progress` - more of its chunks remain | §4 - dispatch that task's next chunk |
 | `next-task` | a `pass` attempt, with another non-terminal task still pending | §3.4 - activate that task |
 | `wait` | a `pass` attempt, no pending task eligible yet, another task still `in_progress` | §5.4 - dispatch nothing until its report lands |

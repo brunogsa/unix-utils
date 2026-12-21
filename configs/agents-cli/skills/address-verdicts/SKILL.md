@@ -12,13 +12,13 @@ description: "Apply verdict_*.md findings, marking each APPLIED/SKIPPED in place
 Match `<which ones>` against the available findings in this order.
 
 - `all` selects every finding in every located verdict file on the current branch.
-- A lens name selects only that lens's findings. Valid names are `refactor`, `auto-review`, `test-sdd`, `metrics`, `scout`, and `quality-gate`.
+- A lens is the type of review that raised a finding. Naming one selects only its findings. Valid names are `refactor`, `auto-review`, `test-sdd`, `metrics`, `scout` and `quality-gate`.
   - `quality-gate` selects every finding in the newest merged file. A lens name selects the findings of whichever source §1 picks for it, merged or standalone.
 
 - A severity floor such as `important`/`important+`, `recommended+` or `nit+` selects every finding at or above it. This requires severity labels in the report (see §2).
 
 - An explicit list selects findings by their numbers, titles, or file:line identifiers in the report.
-  - A verdict file path inside the list pins that exact generation, instead of §1's newest-per-lens default.
+  - A verdict path selects that exact version. Otherwise §1 chooses the newest file for each lens.
 
 Use `--auto` and `--test-cmd` for unattended runs.
 
@@ -26,7 +26,7 @@ With `--auto`, follow `references/auto-selection.md` for rulings and explicit li
 
 - `--no-ask` and `--auto-solve` are retired. Stop before any work. Change no file and post no reply. Return an error naming `--auto`, such as `--no-ask is retired; use --auto`.
 
-- `--test-cmd <cmd>` supplies the test command so §2 can skip inference and questions about it.
+- `--test-cmd <cmd>` supplies the test command so §2 can use it without guessing or asking.
 
 - `--no-verify-fixes` skips the independent fix review in §4.1. The normal proof and validation checks still run.
 
@@ -42,7 +42,7 @@ Skills such as `/refactor-check`, `/compare-plan-and-tests`, and `/quality-gate`
 
 For an in-session `pr-comments` handoff from `address-pr-comments`, follow [Apply PR-comment findings](references/pr-comments-handoff.md) before file discovery.
 
-The handoff identifies one verdict and its finding IDs and specifies when to return.
+The caller identifies one verdict, lists the finding IDs and specifies when to return.
 
 **Marked mode** applies when the argument is empty or `marked`. Read [`references/stack-mode.md`](references/stack-mode.md) now and follow it.
 
@@ -74,9 +74,11 @@ Through 2026-12-31, map legacy `HIGH`/`MEDIUM`/`LOW` tags to `Important`/`Recomm
 
 After that date only the new tags count (see Legacy severities in [`references/mark-grammar.md`](references/mark-grammar.md)).
 
-All selection modes exclude findings with an outcome line and no newer mark (`references/mark-grammar.md`, Marks that are not acted on). Reopen a skip or invalid finding with `AI!:` or `AI:` under [outcome reopening](references/outcome-reopening-and-failures.md#reopening-and-missing-evidence).
+In every mode, exclude findings that have an outcome line and no newer mark (`references/mark-grammar.md`, Marks that are not acted on).
 
-A TDD finding needs a test command for RED and GREEN (§4). Infer it from the repo's declared runner and bundle any missing-command question into §2.
+To reopen a skipped or invalid finding with `AI!:` or `AI:`, follow [outcome reopening](references/outcome-reopening-and-failures.md#reopening-and-missing-evidence).
+
+Test-driven development (TDD) needs a command for the failing (RED) and passing (GREEN) tests in §4. Use the repo's declared runner. If missing, ask with the other §2 questions.
 
 **Under `--auto`, ask no questions.** The AI judge resolves each ambiguity. Record the outcome under the `--auto` rules in Usage and continue.
 
@@ -94,7 +96,7 @@ Group merged findings by their heading tag (`### 1. 🔴 [Important][refactor] <
 
 If none of the five tags appears, ask for clarification. Under `--auto`, the judge decides and records `SKIPPED (no lens tag)` if it cannot assign a lens.
 
-Create entries in this order: **`test-sdd`, `auto-review`, `refactor`, `metrics`, then `scout`**. Use that order to break dispatch ties after prerequisites.
+Create entries in **`test-sdd`, `auto-review`, `refactor`, `metrics`, then `scout`** order. When prerequisites are met, use this order to decide which batch goes first.
 
 Omit lenses with no selected findings. Keep each lens `in_progress` while work on any of its findings continues.
 
@@ -106,22 +108,22 @@ Add one closing `[Reminder]` for the final report in §6 so the task survives co
 
 ## 4. Apply findings in serial batches
 
-Classify every selected finding before the first dispatch. Dispatch the batches serially, since they commit to the same branch.
+Classify every selected finding before assigning work. Run batches one at a time because they commit to the same branch.
 
 **Classify findings by the edit each fix requires.** The reporting lens determines the default for code findings only. Non-code edits take precedence.
 
-A finding whose target is a document, spec, plan, prompt-markdown, `SKILL.md`, agent file, comment, rename, file move, config value, or frontmatter value goes to `direct-coder`, whichever lens reported it.
+Send document, spec, plan, Markdown prompt, `SKILL.md`, agent file, comment, rename, file move, config value or frontmatter value changes to `direct-coder` regardless of the reporting lens.
 
 **Never write a test for prose.** If a `test-sdd` finding proposes one, record `SKIPPED (tests prose)` under [test standards](../test-standards/SKILL.md).
 
 **Carry an `[AI!: <message>]` (or `[AI! <message>]`) into the dispatch verbatim.** Use [marker provenance](references/marked-selection.md#ai-marker-provenance) for attribution.
 
 - The message wins over the finding's suggested fix.
-- Classify the finding by what the fix edits once the message is applied, so a message can move it to another agent.
+- Choose the agent based on what the fix changes after you account for the message. The message can change which agent you need.
 
 - For a quality-gate required-test fallback, follow the [caller exception](references/auto-selection.md#required-planned-tests).
 
-Each dispatch carries every assigned finding's verdict path, identifier, scope, and evidence, plus the test command from §2.
+Give each agent the verdict path, identifier, scope and evidence for every finding you assign, plus the test command from §2.
 
 Resolve any Sites file before grouping, per [`references/sites-dispatch.md`](references/sites-dispatch.md).
 
@@ -133,19 +135,21 @@ The agents commit under `commit-standards`. Confirm every reported SHA exists an
 
 It returns an invalid ruling with a reason and verifiable evidence (a `path:line`, command output or doc link).
 
-Main uses Edit to write `INVALID (<why>)` in the finding's body with the evidence directly below it. This puts the ruling in the transcript. Never count it as failed.
+In the main session, use Edit to write `INVALID (<why>)` in the finding's body with evidence directly below. This records the ruling in the transcript. Never count it as failed.
 
-Verify each finding against its commit diff and proof. A missing result, unrelated SHA, or proof that misses its case is a failed apply with no final outcome.
+Check every finding against its commit diff and proof. If a result is missing, its SHA is unrelated or the proof misses the case, report failure without a final outcome.
 
-**Evaluate each finding separately in a partial batch.** Send only committed fixes with verified apply proof to §4.1.
+**Evaluate each finding separately in a partial batch.** Send only committed fixes with verified evidence to §4.1.
 
 ### 4.1. Judge the landed fixes once
 
-Follow [fix verification](references/fix-verification.md) after the initial batches in each checkout. Finish §5 for the held fixes after that step. Route new scouts from this step or any apply dispatch to TaskList.
+Follow [fix verification](references/fix-verification.md) after the initial batches in each checkout. Then finish §5 for those fixes.
+
+Send any new scouts from this step or from workers applying fixes to TaskList.
 
 ## 5. Annotate each finding when its outcome is final
 
-Record final skips and invalid rulings as each batch returns. Save pending evidence for landed fixes until §4.1 settles them.
+Record final skips and invalid rulings as each batch returns. Save evidence for committed fixes until §4.1 settles them.
 
 - **In the finding's heading**, put `[Done]` immediately after the number and before the severity and lens tags. Follow `task-status-markers`, as in `### 1. [Done]🔴 [Important][refactor] <title>`.
 
@@ -170,14 +174,14 @@ Submit the final finding to [the outcome recorder](../record-learning/SKILL.md).
 
 **A selection mark occupies the same slot `[Done]` takes.**
 
-- Applied: replace the mark with `[Done]` (`### 3. [Done]🟡 [Recommended][refactor] ...`).
-  - For `[AI!: <message>]` or `[AI! <message>]`, keep the message in the body line: `APPLIED (<sha>) - per the note: <message>`.
+- For an applied fix, replace the mark with `[Done]` (`### 3. [Done]🟡 [Recommended][refactor] ...`).
+  - For `[AI!: <message>]` or `[AI! <message>]`, preserve the message in the body as `APPLIED (<sha>) - per the note: <message>`.
 
-- Failed: keep the mark for retry. See §4.1 for a fix that committed before verification failed.
+- If the fix failed, keep the mark for retry. See §4.1 if the commit succeeded but verification failed.
 
-- Invalid: remove the mark. The `INVALID` line makes the finding final.
+- For an invalid finding, remove the mark. The `INVALID` line makes the finding final.
 
-- Skipped: remove the mark. The `SKIPPED` line makes the finding final.
+- For a skipped finding, remove the mark. The `SKIPPED` line makes the finding final.
 
 [`references/design-rationale.md`](references/design-rationale.md) explains why there are two marks.
 
@@ -189,7 +193,7 @@ After §4.1, validate the §2 test command using [`references/validation-receipt
 
 The quality-gate handoff and stack mode handle their own final validation under [`references/lens-dispatch.md`](references/lens-dispatch.md) and [`references/stack-mode.md`](references/stack-mode.md).
 
-- Report red results without fixing them. Under a separate heading, list each failing test and the commit range covered.
+- Report failures without fixing them. Under a separate heading, list each failing test and the commit range covered.
 - If §2 under `--auto` found no test command, report `full suite: not run (no test command)` as a failure. Never report a clean run.
 - Stack mode uses per-branch Validate and CI. A standalone `--marked-in` run uses ordinary current-branch validation.
 
@@ -210,7 +214,7 @@ Report the fix verification status and any corrective commits. Pass unselected f
 
 In marked mode, also report one line per tree branch and stopped subtree, per [`references/stack-mode.md`](references/stack-mode.md).
 
-Include measured apply timing and verification counts as the receipt reference specifies.
+Report how long the fixes took and how many checks ran, following the receipt reference.
 
 If a skill invoked this run, return the same evidence with the finding list and final validation result or handoff.
 

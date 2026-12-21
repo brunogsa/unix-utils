@@ -16,7 +16,7 @@ Use the delivery's plan and report. Skip implement's task execution, gates and p
 
    - For deploys outside GitHub Actions, use the user's outcome or ask for it.
 
-   - If CI is red, report the failing run with its link and keep the checks open. Go to the decision below.
+   - If CI fails, report the failing run with its link and keep the checks open. Go to the decision below.
 
    - If the deploy failed or is unfinished, record the run or user-reported outcome and keep the affected checks open. Go to the decision below.
 
@@ -37,6 +37,6 @@ Use the delivery's plan and report. Skip implement's task execution, gates and p
 
 After reporting the outcomes, wait for the user to choose revert, hotfix or all good.
 
-On red CI, a failed deploy or a failed proof, prepare a local hotfix or revert proposal and recommend one with its reason.
+If CI, deployment or a proof fails, prepare a local hotfix or revert proposal and recommend one with its reason.
 
 Apply the chosen action only after the user decides. Resume mode reads remote state and updates local evidence and the report.

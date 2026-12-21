@@ -1,13 +1,13 @@
 # Judge prepared proof
 
-Use [proof-standards](../../proof-standards/SKILL.md) for every agreed proof item. Review the final inventory for the pinned revision. Proof findings are report-only.
+Use [proof-standards](../../proof-standards/SKILL.md) for every agreed proof item. Review the final inventory for the pinned revision. Report proof findings without applying fixes.
 
 ## 1. Check the reviewed evidence
 
 Match receipts to the repository, commit, command, working directory, scope, and environment in the inventory.
 Use the full log and exit status. For GitHub PRs, use CI evidence pinned to the reviewed commit.
 
-- Raise one Recommended finding when the repository declares no lint, type, or unit check. Read the inventory's discovery evidence before deciding.
+- Raise one Recommended finding when the repository declares no lint, type, or unit check. First read how the coordinator searched for checks in the inventory.
 
 - Raise one Important finding for a declared checker whose proof is missing, stale, or unavailable.
 
@@ -15,7 +15,7 @@ Assign an Actual Evidence Score to every inventory item. Include catalog require
 Use the seven-point scale in proof-standards and only evidence you have inspected.
 Cite the artifact or run, execution SHA, and the observation that proves the claimed behavior.
 
-Check relevance, freshness, and any required baseline comparison.
+Check that evidence applies to the change, is current and includes any required baseline comparison.
 A plan, a claim, a CI badge, or a test count alone cannot establish an actual score.
 When evidence is missing, stale, or insufficient to judge its level, record `Actual Evidence Score: unassessed` and explain why.
 
@@ -30,13 +30,14 @@ Raise a Recommended finding when the evidence meets the required score but falls
 
 Read the coordinator's baseline evidence at the pinned merge base. For PRs, prefer matching CI evidence.
 Use a targeted local baseline receipt only when the inventory confirms the same command, test scope and fixture.
-Use the supplied CI log when CI is red and a local check passed.
 
-Match failures by file and test name or by lint rule and file. Count findings per checker per kind.
+Use the supplied CI log when CI failed and the local check passed.
+
+Match failures by file and test name or by lint rule and file. Count each kind of finding separately for each checker.
 
 - Raise one Important `[Pre-Existing]` finding naming the base SHA for failures proved at both revisions.
 
-- Raise one Important finding for failures shown only in the reviewed change or when comparable baseline evidence is unavailable. A red CI check with no identifiable failure still qualifies.
+- Raise one Important finding for failures seen only in the reviewed change or when comparable baseline evidence is unavailable. Include failed CI checks even when you cannot identify the failure.
 
 ## Tier-required proof
 
@@ -46,10 +47,11 @@ Match failures by file and test name or by lint rule and file. Count findings pe
 | Medium | One real run of the changed path with verbatim results. |
 | High | A production-like end-to-end run of every scenario with external services mocked and verbatim results. |
 
-Judge every inventory item at every tier. The tier sets the minimum real-run depth. Raise one Important finding per `NOT PROVEN` item.
+Judge every inventory item at every tier. The tier sets how much a real run must cover. Raise one Important finding per `NOT PROVEN` item.
 
-Raise an Important finding when a tier-required real run lacks an end-to-end harness or environment, fails before exercising the change, or has no adequate pinned CI or local evidence.
-An unavailable Low-tier real run alone raises no tier finding.
+Raise an Important finding if a required real run lacks an end-to-end harness or environment, fails before exercising the change, or lacks adequate pinned CI or local evidence.
+
+At Low risk, an unavailable real run alone does not warrant a finding under this rule.
 
 ## 3. Return findings and evidence
 

@@ -6,7 +6,7 @@ user-invocable: false
 
 # Review the fix diff
 
-Use the supplied repository, comparison range, working-tree policy, and any prepared review context or spec and plan.
+Use the repository and comparison range the caller supplied. Follow their rules for local changes. Use any review context, spec or plan they provided.
 
 Review changed code once for correctness, refactoring and test quality using [the follow-up workflow](references/code-reviewer-tail-pair.md).
 

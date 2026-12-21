@@ -12,19 +12,19 @@ Record the full SHA with `REVIEWED=$(git rev-parse HEAD)` before any leg or fix 
 Write `<RUN_DIR>/stamp.md` first, starting with `Reviewed commit: <REVIEWED>` followed by a blank line.
 - The line sits above every finding, so each finding in the file was reviewed at that commit.
 
-- Why: a finding read next to a later head must show which commit it judged.
+- Readers looking at a later head need to know which commit the finding concerns.
 
 Below that line, add `Tier: <tier>` and `Runs: <N>` per "Risk tier" in `run-count-and-flags.md`. Read the commit only from `Reviewed commit:` and ignore other lines.
 
 For an open PR, read the description's completion stamp with `pr-review-stamp.py read` before the legs start. Accept only 40 lowercase hex characters. Treat other values as missing.
 For each commit `git log --format='%h %s' <description stamp>..<REVIEWED>` prints, add `Unreviewed before this run: <short SHA> <subject>` to `stamp.md`.
-- A full review re-reviews those commits, such as a crashed run's fix commits, and a re-review's new diff holds them.
+- A full review checks those commits again. An incremental review includes them in the new diff. They may include fix commits from a run that crashed.
 
-- A stamp that is missing lists nothing; one that is not an ancestor of `<REVIEWED>` is handled by `re-review.md`, never silently overwritten.
+- List nothing for a missing stamp. If the stamp is not an ancestor of `<REVIEWED>`, follow `re-review.md`. Never silently overwrite it.
 
 When the PR title and description are available, add `Intent: <digest>` to `stamp.md`. Compute `shasum -a 256` over the title and the description's `## Context` section.
 If the fetch failed, carry forward the prior complete verdict's `Intent:` line when present.
-- Why: the next run compares it to see whether the run's goal changed since this stamp.
+- The next run compares the digest to see whether the goal changed since this stamp.
 
 Add `Intent context: <digest>` for an Important intent context finding. Compute the digest as described in [Re-review](re-review.md#2-nothing-to-review). Omit it when intent is available and sufficient.
 Save the digest in the local verdict so the next run can deduplicate the finding.
@@ -35,4 +35,4 @@ The next run uses this verdict's stamp for the range and retains the latest earl
 ## A failed verdict write
 
 When that write fails, exit non-zero and print `<RUN_DIR>/merged-findings.md` to stdout.
-- Returning the findings and a failure status preserves the review even when CWD rejects the file.
+- Returning the findings and a failure status preserves the review even when the current directory rejects the file.

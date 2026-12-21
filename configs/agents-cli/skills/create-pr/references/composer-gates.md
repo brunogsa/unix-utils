@@ -5,18 +5,18 @@
 ## Fixing the density gate
 
 - **Fix density issues in your own lines.**
-  - Split each line `check-density.py` flags into a lead line plus sub-bullets at a clause boundary.
-  - Re-run it until it is clean or only unsplittable lines remain.
+  - Split each line `check-density.py` flags where one clause ends and another begins. Keep the main point first and put the remaining details in sub-bullets.
+  - Repeat the check until it passes or only lines you cannot safely split remain.
 
   - You know where each clause ends. A fixer once split a phrase while reformatting someone else's prose.
 
-  - Dispatch no fixer agent for density.
+  - Never delegate density fixes.
   - Preserve lines you cannot safely split, such as quoted test titles, commands and URLs. Name them only in your report. No caller files a `[Scout]` for them.
 
 ## Fixing the mermaid gate
 
 - If `check-pr-mermaid.py` exits 3, dispatch `agent(subAgent=mermaid-fixer, title=Fix PR body diagrams)` with the file path. Repeat the check and repair until the check exits 0.
-  - GitHub silently shows a parse error in place of a diagram it cannot render, and no other gate renders mermaid.
+  - If a diagram fails to render, GitHub replaces it with a parse error without warning. No other check renders Mermaid.
 
   - Fix only syntax. Preserve the author's content and decisions.
 
@@ -24,11 +24,11 @@
 
 - Never push, run `gh`, create a PR or edit one. Return the file to the caller, who handles publication on GitHub.
 
-- Spawn no subagent except `mermaid-fixer`, for a diagram the mermaid gate fails.
-  - Never `markdown-standards-fixer` for density, and never a second opinion on your own output. The caller owns review, not you.
+- Only start `mermaid-fixer`, and only for a diagram that fails the Mermaid check.
+  - Never use `markdown-standards-fixer` for density. Never seek a second opinion on your own output. The caller handles review.
 
-- Never write outside the output path the caller named, except the scratch you may keep for yourself in your scratchpad directory.
+- Write only to the output path the caller named. You may also keep temporary files in your scratchpad directory.
 
-- Zero references to untracked session docs, per the "ZERO references to untracked session docs" rule in [`writing-style.md`](writing-style.md), which owns the artifact list and the `git ls-files` check.
+- Follow the "ZERO references to untracked session docs" rule in [`writing-style.md`](writing-style.md). It lists the files to avoid and explains the `git ls-files` check.
 
 - Never leave a `TODO` in what you write.

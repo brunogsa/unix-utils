@@ -6,9 +6,9 @@ user-invocable: false
 
 # Validate a review verdict
 
-Accept the existing verdict path or a routed findings JSON path. Use the public [finding contract](../write-review-verdict/SKILL.md) for the requested variant.
+Accept the path to an existing verdict or a JSON file of findings prepared for GitHub review. Follow the public [finding contract](../write-review-verdict/SKILL.md) for the requested format.
 
-Use the shared command to check finding prose for hard wraps and validate authored JSON code blocks.
+Use the shared command to check for line breaks within paragraphs and validate JSON code blocks the reviewer wrote.
 
 ```sh
 python3 ~/unix-utils/configs/agents-cli/scripts/review-verdict/check-finding-bodies.py <verdict.md>
@@ -20,14 +20,14 @@ The verdict mode also checks each code finding's **Anchor** line and any **Fix a
 
 Use one input mode per invocation. Routed JSON is an array of objects with string `path` and `body` fields.
 
-Report each diagnostic and the exit status. Exit 0 means accepted bodies, 1 means violations and 2 means unusable input.
+Report each diagnostic and the exit status. Exit 0 means the findings passed the checks, 1 means violations and 2 means unusable input.
 
 Use `--format-only` for standalone planned-test and posted-thread verdicts with their own layout. In merged reports, `[test-sdd]` findings receive formatting checks and retain their planned-test layout.
 
 Check planned-test bodies against the planned-test variant, including its literal titles and required fields.
 
-For posted-thread verdicts, check the pinned head, thread identity, quoted history and mark boundaries against the posted-thread variant.
+For posted-thread verdicts, check the exact head commit, thread identity, quoted history and mark boundaries against the posted-thread format.
 
-Return the artifact path and diagnostics. Identify fields that lacked source evidence.
+Return the file path and diagnostics. Identify fields that lacked source evidence.
 
 The [flowchart](assets/flowchart.md) shows the input and return paths for human review.

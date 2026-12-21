@@ -15,15 +15,15 @@ Use `--risk-tier-file` to supply the risk assessment for [the risk section](refe
 
 ## PR body budget rules
 
-Read [`references/pr-page-budget.md`](references/pr-page-budget.md) before drafting or reviewing a PR body. It owns the one-page budget and cut order.
+Read [`references/pr-page-budget.md`](references/pr-page-budget.md) before drafting or reviewing a PR body. It sets the one-page limit and explains what to cut first.
 
-Load `proof-standards` before resolving proof sources. Use `pr-proof-section` for the shared section. Apply [the evidence rendering rules](references/risk-and-evidence-rendering.md#verification-evidence) in every draft, including draft-only agent runs.
+Load `proof-standards` before choosing evidence sources. Use `pr-proof-section` for the shared section. Apply [the evidence rendering rules](references/risk-and-evidence-rendering.md#verification-evidence) in every draft, even when the agent only drafts.
 
 ## Process
 
 **Before step 1, use [tasklist](../tasklist/SKILL.md) to add one `[Reminder]` for each of steps 1 through 4.**
 
-- Skip step 5 because it runs only under specific conditions. Its reminder would usually remain open.
+- Skip the reminder for step 5. That step runs only under specific conditions, so its reminder would usually remain open.
 
 ### 1. Gather context
 
@@ -31,7 +31,7 @@ Load `proof-standards` before resolving proof sources. Use `pr-proof-section` fo
 
 If evidence is missing or a rule leaves room for doubt, choose the most conservative interpretation. Leave the box unchecked or record a caveat, then continue.
 
-**CRITICAL: Dispatch `changes-gatherer` the moment the base ref is final, then resolve everything else below while it runs.**
+**CRITICAL: Start `changes-gatherer` as soon as you know the final base ref.** Gather the remaining information below while it runs.
 
 - Use the default base unless the caller supplies a `<parent>` override.
 
@@ -45,21 +45,21 @@ If evidence is missing or a rule leaves room for doubt, choose the most conserva
 
   - If neither matches, use only the changes digest without asking.
 
-- **Discover proof sources in CWD.** Request the manual proof file list from [proof-standards](../proof-standards/SKILL.md). Discover delivery reports separately with the top-level glob `delivery-report_*.md`.
+- **Find evidence in the current working directory.** Request the manual proof file list from [proof-standards](../proof-standards/SKILL.md). Look for delivery reports separately with the top-level glob `delivery-report_*.md`.
   - Use all manual evidence files for this change. For ambiguous candidates, list them under **(C) Evidence artifacts** and accept multiple selections. Zero means "none".
 
-  - Resolve delivery reports independently. Use the single report, or ask **(E) Delivery report** to select one from several.
-  - [`references/risk-and-evidence-rendering.md`](references/risk-and-evidence-rendering.md) owns rendering and missing-report handling.
+  - Choose the delivery report separately. Use the only report if there is one. If there are several, ask **(E) Delivery report**.
+  - Follow [`references/risk-and-evidence-rendering.md`](references/risk-and-evidence-rendering.md) to present the evidence and handle missing reports.
 
 - **Resolve `<slug>` and `<N>` for the output filename in step 2.** Take `<slug>` from the selected spec or plan filenames. Use their shared slug when both resolve.
   - If neither resolves, use the current branch name and replace each `/` with `-`.
   - If the plan covers a single PR or no plan resolves, omit `_pr<N>` without asking.
   - Count the lines from `/read-plan-tasks pr-breakdown <plan>`, one per `PR-N`. If there are at least two, ask **(B) Which PR-N** and set `<N>` to the answer.
 
-- **Resolve the base ref and GitHub base branch.** The default ref comes from `~/unix-utils/configs/agents-cli/scripts/resolve-base-ref.py`.
+- **Identify the base ref and GitHub base branch.** Get the default ref from `~/unix-utils/configs/agents-cli/scripts/resolve-base-ref.py`.
   - For a shortened ref, run `git rev-parse --symbolic-full-name --verify "<base-ref>"` and strip `refs/remotes/origin/` or `refs/heads/` to get the GitHub branch name.
 
-  - If no comparison base resolves, stop before digest collection and request the intended base ref.
+  - If you cannot identify the comparison base, stop before collecting the digest and ask for the intended base ref.
 
 - **Resolve the Jira/Linear ticket ID** for the PR title prefix and `## Jira link` bullet. Follow [`references/ticket-id.md`](references/ticket-id.md) for the rule and question **(D) Ticket ID**.
   - If the caller supplies an ID or "none", never ask again.
@@ -68,7 +68,7 @@ If evidence is missing or a rule leaves room for doubt, choose the most conserva
   - A dispatched agent cannot ask the user, so the caller answers in its prompt instead.
 
 - **Stack a PR only when the caller supplies `<parent>`.** Use the parent's head branch as the base.
-  - Resolution, digest-scoping, and hand-off rules: [`references/parent-arg.md`](references/parent-arg.md).
+  - Follow [`references/parent-arg.md`](references/parent-arg.md) to identify the parent, limit the digest to this PR and tell the writer about the parent.
 
 - Dispatch `agent(subAgent=changes-gatherer, title=Gather PR changes digest)` in the background as soon as the base is final. Continue the interview while it runs.
   - Give it the base ref, the branch name on origin, and an absolute artifact path (`<scratchpad>/pr-changes.txt`).
@@ -84,9 +84,9 @@ If evidence is missing or a rule leaves room for doubt, choose the most conserva
 - Once answered, create `./pr_<slug>_pr<N>.ideal.md` with an HTML comment logging each answer.
   - Record spec/plan, PR-N, base, all selected evidence paths, delivery report and ticket in that hidden comment.
 
-  - The comment preserves the answers across compaction. Use it instead of a separate scratchpad.
+  - The comment keeps the answers available after the conversation is compacted. Use it instead of a separate scratchpad.
 
-- **Derive the appendix's section list and extract spec and plan content by script.** Read [`references/appendix-derivation.md`](references/appendix-derivation.md) before step 2.
+- **Derive the appendix's section list and use scripts to extract content from the spec and plan.** Read [`references/appendix-derivation.md`](references/appendix-derivation.md) before step 2.
 
 - Finish by collecting the `changes-gatherer` digest. Wait for it before starting step 2.
 
@@ -99,11 +99,11 @@ If evidence is missing or a rule leaves room for doubt, choose the most conserva
 
   - Tell it to read the resolved proof sources and apply [the rendering rules](references/risk-and-evidence-rendering.md#verification-evidence), including when manual evidence is "none".
 
-  - Give it the pinned base and head, the resolved proof sources and the risk-tier file. The writer uses the shared render-only workflow.
+  - Give the writer the exact base and head commits, selected proof sources and risk-tier file. It uses the shared workflow in render-only mode.
 
-  - The agent loads its sources and runs the extractors and gates. Omit those instructions from the prompt.
+  - The agent knows how to load its sources, run the extractors and perform the checks. Leave those instructions out of the prompt.
 
-**The agent runs all four gates.** Never rerun them here, edit its prose by hand or file a `[Scout]` for lines it reports as unsplittable.
+**The agent runs all four checks.** Never repeat them here, edit its prose by hand or file a `[Scout]` for lines it says it cannot split.
 
 **CRITICAL: Use this skill's format for the IDEAL description.** Ignore the repository template until step 3.
 - `check-pr-page-fit.py` can enforce a section's budget only if it recognizes the section.
@@ -116,7 +116,7 @@ If the digest lacks details for a section, read only the relevant file's diff wi
 
 Include revert steps and stack position in every description. Use the plan entry when available. Otherwise derive them from the diff and open PRs.
 
-On every dispatch, `pr-writer` reads [`references/revert-and-stack.md`](references/revert-and-stack.md) for the rules, including unknown positions and disagreements with the plan.
+Each time `pr-writer` runs, it reads [`references/revert-and-stack.md`](references/revert-and-stack.md) for the rules, including how to handle unknown positions and disagreements with the plan.
 
 #### Default Template
 
@@ -155,13 +155,13 @@ Dispatch `agent(subAgent=pr-finalizer, title=Compose repo PR description)` in th
 
 Follow [`references/template-merge.md`](references/template-merge.md) to fill the repository template from the ideal description and place content with no matching section.
 
-**Never page-fit the final body.** See [`references/pr-page-budget.md`](references/pr-page-budget.md) for the reason.
+**Never apply the one-page check to the final body.** See [`references/pr-page-budget.md`](references/pr-page-budget.md) for the reason.
 
 ### 4. Create the draft PR
 
 - Apply the [GitHub Markdown submission checks](../gh-cli-usage/SKILL.md) to the final body before the push, comparing against the untouched repo template when present.
 
-- Before pushing, confirm `pr_<slug>_pr<N>.final.md` exists and contains text. Require the finalizer to report that all its required gates passed.
+- Before pushing, confirm `pr_<slug>_pr<N>.final.md` exists and contains text. Require the finalizer to report that all required checks passed.
 
   - If the file is missing or empty, dispatch the step 3 agent again. Never compose a replacement here.
 
@@ -177,12 +177,12 @@ Follow [`references/template-merge.md`](references/template-merge.md) to fill th
 
   - Pushing publishes the branch and starts CI. An earlier push would leave a remote branch behind if drafting or checks failed.
 
-  - A caller that already pushed, such as `implement`'s batch end, owns the push.
+  - If the caller already pushed, as `implement` does at batch end, leave the push to that caller.
 
 - **Create a draft without pausing for chat approval.** Run `gh pr create --draft --title "<title>" --body-file pr_<slug>_pr<N>.final.md --base <base-branch>`.
 
   - Use the title the step 3 agent returned for `<title>`. Never write a replacement or omit the flag.
-    - Without it `gh` prompts for a title, and this session is not a TTY.
+    - Without the flag, `gh` prompts for a title and this session has no interactive terminal.
 
   - `<base-branch>` is the GitHub branch name from step 1. Omit the flag when empty.
     - For a `<parent>` run, pass the parent's head branch verbatim, including any `origin/` in its name.
@@ -198,7 +198,7 @@ Follow [`references/template-merge.md`](references/template-merge.md) to fill th
 
 Run step 5 if the user requests a change after the push, step 4 finds an open PR, or a later change affects scope or a documented decision.
 
-Read [`references/post-push-changes.md`](references/post-push-changes.md) for the editing rules, target file and GitHub body update hazard.
+Read [`references/post-push-changes.md`](references/post-push-changes.md) for the editing rules, which file to change and how to avoid losing edits on GitHub.
 
 ## Flowchart (human-facing)
 

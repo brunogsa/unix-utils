@@ -3,22 +3,22 @@
 At step 0, load this file first in the main session. Gather the following information without changing anything or running the checks.
 
 - `git status --porcelain`.
-- Lint/test runners, with 1c's table.
+- Identify lint and test runners using the table in step 1c.
 - The PR head branch from GitHub and current branch from Git. Run `git worktree list` to find any other checkout of the PR branch.
 
-- The live PR head and local HEAD. A preflight commit is available only when leaving a different branch, so the PR starts at the exact remote head.
+- Compare the live PR head with local HEAD. Only offer a preflight commit when leaving a different branch so the PR starts at the exact remote head.
 
 Ask only applicable questions with the [client question tool](../../personal-environment/SKILL.md).
 
 In `--auto`, use defaults without prompting. Stop on any unapproved branch switch or dirty tree.
 
-Describe what each option gains and gives up. Show the dirty file list, candidate commands and gate steps in the option preview when supported.
+Explain each option's trade-offs. When previews are available, show files with uncommitted changes, candidate commands and check steps in each option's preview.
 
 Otherwise, include those details in the prompt or option text.
 
 ## Candidate questions
 
-Ask eligible questions in priority order.
+Ask the applicable questions in priority order.
 
 | # | Header | Condition | Question | Options (default first) |
 |---|---|---|---|---|
@@ -44,7 +44,7 @@ Send eligible rows in table order within the question tool's limit. `AskUserQues
 
 In the numbered chat fallback, bundle all eligible rows in one message.
 
-Recheck eligibility after each answer batch. If the user enables the baseline, include the checker command question in the next batch if it qualifies.
+After each batch of answers, check which questions now apply. If the developer enables the baseline, ask about the checker command in the next batch when applicable.
 
 If the user declines the baseline, skip that question.
 

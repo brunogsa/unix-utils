@@ -6,11 +6,11 @@
 
    Match the PR, reviewed commit and review ID. Use the staged body for each exact finding ID or unambiguous summary boundary.
 
-   Keep the review's commit as the provenance when the PR branch moves.
+   Keep recording the commit the review was based on, even when the PR branch moves.
 
 2. Recover outstanding captures through [record-learning](../../record-learning/SKILL.md). Compare the saved source and target requests with the current draft.
 
-   Complete a record once you verify both intended results. Resume the first unverified operation in the saved order if its preimage still matches.
+   Complete a record once you verify both intended results. Resume the first unverified operation in the saved order if the current body still matches the original body saved for that operation.
 
    Preserve changed human text and prepare a fresh decision from the live draft.
 
@@ -42,7 +42,7 @@
 
    For an explicit parent deletion, process the source reply first to prevent cascading deletions. Hold any deletion that could remove unrelated replies or a question's Q&A.
 
-   Keep other dispositions in the reply when the parent is outside the pending review or the mark has no staged finding.
+   Keep other decisions about the mark in the reply when the parent is outside the pending review or the mark has no staged finding.
 
 6. Before the first remote write, capture these facts for each mark through record-learning:
 

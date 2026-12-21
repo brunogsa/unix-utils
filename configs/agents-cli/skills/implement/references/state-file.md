@@ -50,10 +50,10 @@ Each state file has exactly this shape:
 
   - Count an ID missing from the unit's `tasks[]` as satisfied. It belongs to an earlier PR that `pr-awareness.md` requires to be `[Done]`.
 
-- `stack.order` is this unit's confirmed layer order (§1.2), which §3.4 advances through when `stack.wanted` is true, overriding the script's DAG-only ordering.
+- `stack.order` is this unit's confirmed layer order (§1.2). When `stack.wanted` is true, §3.4 follows this order, overriding the script's ordering based solely on dependencies.
   - Keeps its default unless the developer explicitly asked for stacked delivery (§1.2).
 
-- `stack.refused` names the gate that forced `wanted: false` against a stacked request (`""` if none did), so batch-end can explain why.
+- `stack.refused` names the check that forced `wanted: false` despite a request for stacked delivery (`""` if no check did), so the batch-end report can explain why.
 
 - `pr_label` is `""` on a plain run, else the `PR-N` that file belongs to.
 - §5.2/§5.4 append `attempts[]` entries as `{ "task", "n", "result", "signature", "at" }`.

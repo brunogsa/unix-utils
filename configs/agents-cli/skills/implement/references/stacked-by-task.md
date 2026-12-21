@@ -30,7 +30,7 @@ Run both gates immediately after the §1.2 request, **before** composing the fol
 If either gate rejects stacking, report which one and proceed with ordinary delivery.
 
 - **`gh stack` is unavailable** when `gh stack --help` exits non-zero. The run can build a stack without it but cannot register one.
-- **A task in scope has two or more in-scope parents**. Check for this join with the resolver.
+- **A selected task depends on two or more selected tasks**. Check for this join with the resolver.
 
   ```bash
   ~/.claude/skills/implement/scripts/resolve-task-order.py <plan-file> <task-ids>
@@ -47,7 +47,7 @@ Forks and disconnected tasks are not joins and never block.
 
 ## The layer order is the user's to set
 
-Exit 0 prints a topological order with dependencies first and ties broken by lowest ID. In interactive mode, show the order and let the user reorder tasks.
+Exit 0 prints an order that places dependencies first and chooses the lowest ID when several tasks are eligible. In interactive mode, show the order and let the user reorder tasks.
 Under `--auto`, use a verified supplied order or default to the resolver's order.
 
 Always verify the user's proposed order with the same script.

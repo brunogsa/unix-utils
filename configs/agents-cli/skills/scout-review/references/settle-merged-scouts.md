@@ -1,8 +1,8 @@
 # Settle merged Scouts
 
-The caller settles exported Scouts only after successful merged-verdict verification. Return without changing the tasklist on merge failure or standalone review.
+Update exported Scout tasks only after the caller verifies the merged verdict. If the merge fails or the review runs standalone, return without changing the tasklist.
 
-Export pending Scouts again to `<RUN_DIR>/live-open-scouts.md` immediately before settlement. An empty export makes every original task ineligible.
+Export pending Scouts again to `<RUN_DIR>/live-open-scouts.md` immediately before updating tasks. If the export is empty, none of the original tasks qualify for an update.
 
 If export fails, leave the tasks pending. Supply an empty file to the planner for an empty or missing tasklist.
 
@@ -10,7 +10,7 @@ Run `python3 ~/unix-utils/configs/agents-cli/scripts/plan-scout-settlement.py <s
 
 - Confirm each task still matches its live snapshot and is pending before applying an outcome.
 
-- Confirm the classified fix location at the reviewed revision before completing an already-fixed Scout. Retain the evidence in its description.
+- Before completing an already-fixed Scout, verify the fix at the location listed in the classification for the reviewed revision. Keep the evidence in the task description.
 
 - Use Claude's task tools to set `completed` or `deleted`.
 

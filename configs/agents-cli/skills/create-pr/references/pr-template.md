@@ -10,9 +10,9 @@ words-budget: 2048
 
 [The English headings below are for reference. Write every PR in PT-BR. Follow the "Section names AND body prose in PT-BR" rule in writing-style.md.]
 
-[Follow pr-page-budget.md's non-overlap invariant. Never duplicate the same content in the body and appendix.]
+[Follow pr-page-budget.md. Never duplicate the same content in the body and appendix.]
 
-[It also obeys pr-page-budget.md's one-page goal: the whole file, appendix included, fits 64 rendered lines.
+[Keep the whole file, including the appendix, within the 64 rendered lines that pr-page-budget.md allows.
 
 Each section starts with its line allowance. Use pr-page-budget.md for the authoritative budgets, measurement and cut order.
 
@@ -20,14 +20,14 @@ Count one line per image or Mermaid diagram. Skip blank lines and collapsed cont
 
 [Use `##` for body sections and `###` for their subsections. The heading levels are mandatory.
 
-The appendix's subsections are `<details>` wrappers rather than headings, so `## Appendix - optional reading` is the nearest ancestor heading of everything inside them.
+Wrap each appendix subsection in `<details>`. This keeps `## Appendix - optional reading` as the nearest heading above the contents of every block.
 
 Change extracted spec and plan section headings to `###`. Move each nested heading down one level too.
 
 `extract-md-sections.py` reproduces level-2 headings verbatim. Without the shift, extracted sections would appear alongside the appendix instead of inside it.]
 
 ## Jira link
-[Budget: 4 lines. Bullet list of the ticket(s) this PR closes, plus any related PR - including the `Stacks on #<parent>` pointer on a stacked run, per `references/parent-arg.md`. The ticket is step 1's resolved ID.
+[Budget: 4 lines. List tickets this PR closes and any related PRs as bullets. For stacked PRs, include `Stacks on #<parent>` per `references/parent-arg.md`. Use the ticket ID from step 1.
 
 The PR's stack position is one more bullet here, per `references/revert-and-stack.md`. It opens with `PR <i> of <n>, base: <branch>`, which `scripts/check-pr-criteria.py check-body` matches.
 
@@ -38,7 +38,7 @@ Omit only when the ticket resolved to "none" and the run is not stacked.]
 
 Follow the "Context section" rule in writing-style.md for presenting the business context.
 
-Source it from the spec's Background + Goals when available, cross-referenced with commit messages and the diff to confirm what was actually delivered.
+Use Background and Goals from the spec when available. Check the commit messages and diff to confirm what the PR delivers.
 
 Verify the summary against commits. Keep it in this section without adding a separate Summary heading.]
 
@@ -49,36 +49,36 @@ Write one flat line per change. Omit narrative, sub-bullets and bold topic prefi
 
 Name the behavior that changed in each bullet. GitHub's "Files changed" tab already lists the files.
 
-Two groups, per the "Separate planned from incidental" rule in writing-style.md, which owns the group labels and what earns a bullet in each.
+Use the two groups in the "Separate planned from incidental" rule in writing-style.md. It gives the labels and explains what belongs in each group.
 
-Without the plan: derive the bullets from the diff and commit messages.
+If there is no plan, use the diff and commit messages to write the bullets.
 
-The revert steps close this section in one collapsed `<details>` whose summary is a single bullet counted toward the 9, per `references/revert-and-stack.md`.]
+Close this section with the revert steps in one collapsed `<details>`. Count its single summary bullet toward the 9, as described in `references/revert-and-stack.md`.]
 
 ## Decisions
 [Budget: 15 lines - 3 headings plus 6 bullets for Functional and 6 for Technical, with either subsection free to spend the other's unused allowance.
 
 Put Decisions before Architecture so reviewers know what you chose before they read the diagrams.
 
-Summarize the main decisions here. Keep the full catalog verbatim in the appendix, following pr-page-budget.md's altitude rule.
+Summarize the main decisions here. Follow pr-page-budget.md and copy the full catalog verbatim into the appendix.
 
-Source: [DECISION: ...] markers from the spec and the plan, merged and deduplicated, then cut down to the ones that change behavior, cost, or risk.
+Combine the [DECISION: ...] markers from the spec and plan. Remove duplicates and keep only decisions that affect behavior, cost or risk.
 
 Keep choices reviewers can verify by reading code, such as fields, file locations or signatures, in the appendix only.
 
-Each entry reads decided → why → considered:
+For each entry, state what you decided, why and what else you considered, in that order.
 
 ```
 - **<what was decided, stated as the outcome>** - <why, in one clause>.
   - Considered: <the rejected alternative> - <why it lost>.
 ```
 
-Drop `Considered` only when no alternative was genuinely weighed, and drop every entry the Architecture diagrams already encode.
+Omit `Considered` only if you weighed no alternatives. Drop every entry the Architecture diagrams already show.
 
 Omit empty subsections. Never add placeholders.]
 
 ### Functional
-[Product/behavior choices a non-engineer stakeholder could disagree with.]
+[Include product or behavior choices that someone outside engineering might disagree with.]
 
 ### Technical
 [Implementation choices only an engineer would weigh in on.]
@@ -88,9 +88,9 @@ Omit empty subsections. Never add placeholders.]
 
 **ALWAYS include this section** - never silently drop it.
 
-Every mermaid diagram extracted from the spec and the plan lives here, pasted verbatim (GitHub renders them natively), with highlights if possible.
+Paste every Mermaid diagram from the spec and plan here verbatim. Add highlights if possible. GitHub renders these diagrams directly.
 
-Each diagram sits in its own `<details open><summary>One-line caption</summary> … </details>`, expanded by default, including when there are several.
+Give each diagram its own `<details open><summary>One-line caption</summary> … </details>`. Expand every diagram by default, even when there are several.
 
 Diagrams are the fastest thing in the PR to review, so they must not start collapsed.]
 
@@ -121,26 +121,26 @@ Source-code links MUST be absolute GitHub URLs (relative paths are unreliable in
 ### References
 [Follow-ups, external docs, and related PRs.
 
-A link already rendered in "Jira link" or "Context" never repeats here - that is the non-overlap invariant applied to links.]
+Never repeat a link that already appears in "Jira link" or "Context".]
 
 ### <spec & plan details>
-[Contents are DERIVED, not chosen - the resolved spec/plan minus every section the body already renders.
+[Start with the spec and plan you found. Remove every section the body already covers. Never choose the remaining sections by preference.
 
-SKILL.md's "Derive the appendix's section list" owns the included/excluded lists. Never re-enumerate them here, since one enumeration is what keeps the two files from drifting.
+Follow "Derive the appendix's section list" in SKILL.md for what to include and exclude. Never repeat the lists here. Two copies can fall out of sync.
 
-Omit these subsections entirely when no spec/plan resolved.
+Omit these subsections entirely if you found neither a spec nor a plan.
 
 Keep each criterion's full BDD text only here. Evidências gives the count and this PR's titles.
 
-The decision catalog likewise lives here in full and verbatim, including the low-level entries the body's summary cut.
+Copy the entire decision catalog here verbatim, including low-level choices omitted from the summary.
 
 Keep the spec's BDD content (Given/When/Then/And) verbatim EXCEPT for the numbered lookup tokens the "ZERO references to untracked session docs" rule in `writing-style.md` strips.
 
 Removing lookup tokens takes precedence over verbatim copying. `doc-standards` forbids citing a document by a number that can change on the next edit.
 
-A criterion's own `UTAC-<n>:` or `DTAC-<n>:` heading prefix just disappears - the one part of the strip specific to this template's heading shape.
+For criterion headings, simply remove the `UTAC-<n>:` or `DTAC-<n>:` prefix. This is the only removal specific to the template’s heading format.
 
-Keep the spec's own criterion grouping as headings, shifted by the heading-level contract above so each criterion nests one level under its group:
+Keep the spec's criterion groups as headings. Shift them as described above so each criterion sits one level below its group.
 
 ```
 #### <group from spec - e.g. Happy path / Corner cases / Failure modes>

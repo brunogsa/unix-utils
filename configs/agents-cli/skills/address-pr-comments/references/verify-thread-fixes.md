@@ -1,33 +1,28 @@
 # Review the fixes and draft once
 
-Use a single batch judgment for a run with any fix or reply. Give the
-reviewer the pinned current HEAD, batch-base diff and SHAs, fresh verdict,
-complete candidate histories, selected marks, Rules and Sites, focused
-proof, and exact local reply draft. Include the developer's comments.
-Omit the implementing session's internal reasoning so the judgment is
-independent. Evaluate committed code at HEAD and the exact draft bodies.
+Use one batch review whenever a run includes a fix or reply. Give the reviewer the exact current HEAD, diff from the batch base, SHAs and fresh verdict.
 
-If the optional [repo-green gate](opt-in-gates.md) ran before drafting,
-pin its reported HEAD. Refresh focused proof if the gate's edits overlap
-an affected site or reply claim. If the gate needs to run after a
-correction to establish its opted-in green proof, run the same suite on
-the final SHA without a new general repair wave.
+Include full candidate histories, selected marks, Rules and Sites, focused proof, exact local reply draft and developer comments.
 
-Unless `--skip-batch-judge`, dispatch one new read-only `reviewer` using
-Opus high (Claude Code) or Astra high (Codex). The earlier triage reviewer
-is a separate dispatch. Persist the review attempt before dispatch so
-resuming the run cannot send another. In `--skip-batch-judge` mode, retain
-worker proof, evidence for reply claims, exact-draft and freshness checks.
-Report that the batch judgment was opted out.
+Keep the implementing session's internal reasoning private so the reviewer can judge independently. Evaluate the committed code at HEAD and the exact draft bodies.
+
+If the optional [repo-green gate](opt-in-gates.md) ran before drafting, use the HEAD it reported. Refresh focused proof if its edits affect a site or reply claim.
+
+If a correction requires repeating the selected gate to confirm it still passes, run the same suite on the final SHA without another general repair pass.
+
+Unless `--skip-batch-judge` is set, start one new read-only `reviewer` with Opus high (Claude Code) or Astra high (Codex). Use a different reviewer from triage.
+
+Save the review attempt before starting the reviewer so a resumed run cannot start another.
+
+With `--skip-batch-judge`, keep worker proof, evidence for reply claims and checks on the exact draft and current state. Report that the caller opted out of batch review.
 
 ## Required result
 
-Ask whether the fixes fully meet their Rules at the affected Sites, and
-whether the corresponding draft bodies answer their threads and make
-accurate claims. Include selected fixes with no reply, as well as
-reply-only findings. Require one row per intended fix or reply disposition,
-keyed by the stable finding ID. When one finding gets both a fix and
-reply, one row checks both. The reviewer returns a JSON array:
+Ask whether each fix fully satisfies its Rule at every affected Site and whether each exact draft answers its thread accurately.
+
+Include fixes without replies and replies without fixes. Require one row per intended fix or reply, keyed by the stable finding ID.
+
+If one finding gets both a fix and a reply, check both in the same row. The reviewer returns a JSON array in this format.
 
 ~~~json
 [
@@ -41,25 +36,22 @@ reply, one row checks both. The reviewer returns a JSON array:
 ~~~
 
 Require `solved` or `not solved` and checkable evidence for every row.
-A `not solved` row needs a specific correction. Save the expected IDs and
-the results to the scratchpad. Run `check-pr-comment-verification.py` with
-`--targets <id-array-file> --results <result-array-file>`. A missing,
-duplicate, unexpected or malformed row holds publication. Never dispatch
-a second batch review to fill a gap.
+
+A `not solved` row needs a specific correction. Save expected IDs and results to the scratchpad. Run `check-pr-comment-verification.py` with `--targets <id-array-file> --results <result-array-file>`.
+
+Hold publication for a missing, duplicate, unexpected or malformed row. Never start a second batch review to fill a gap.
 
 ## One correction round
 
-Group `not solved` code gaps by fix, then hand them back once with
-`mode: correct`, exact IDs, current expected HEAD, provisional evidence
-and the reviewer's corrections. For a reply-only gap revise the local body
-once. Update the draft if a fix's correction changes a link or claim.
+Group `not solved` code issues by fix. Send them back once with `mode: correct`, exact IDs, current expected HEAD, provisional evidence and the reviewer's corrections.
 
-Prove the corrected requirement with focused tests or another check that
-directly verifies the gap. For replies, compare the updated body to the
-source, final code and the reviewer's reason. Recheck any undisputed
-requirement or claim that the correction touched. Record evidence against
-the final HEAD and exact final draft bodies. Missing proof or a remaining
-gap holds publication. No second batch judgment runs after the corrections.
+If only the reply needs correction, revise the local body once. Update the draft if a code correction changes a link or claim.
+
+Use focused tests or another direct check to prove the correction meets the requirement. For replies, compare the revised body with the source, final code and reviewer's reason.
+
+Recheck any undisputed requirement or claim the correction touched. Record evidence for the final HEAD and exact final draft bodies.
+
+Hold publication if proof is missing or any gap remains. Never run another batch review after corrections.
 
 ## Final outcomes and publishable state
 
@@ -71,5 +63,5 @@ For machine triage, retain AI authorship even when a generated mark triggers a r
 The main session appends each settled finding's record once with its original thread provenance and outcome.
 Use the opening comment's database ID for the learning record's `proof_key`. Omit the key if there is no database ID.
 Never finalize a finding held for missing proof.
-Persist the final branch, HEAD, draft fingerprint, provenance and source
-snapshot for the push and replies.
+
+Save the final branch, HEAD, draft fingerprint, source details and snapshot for the push and replies.

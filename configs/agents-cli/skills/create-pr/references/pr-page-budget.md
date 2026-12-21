@@ -7,50 +7,50 @@ Read this before drafting a PR body. Both `pr-writer` and `pr-finalizer` load it
 **State each fact once.** Each section answers a different question.
 
 - **Give each body section one question.** Keep the answer in that section.
-  - Context → why this PR? Changes → what's different?
+  - Use Context to explain why the PR exists and Changes to describe what differs.
 
-  - Decisions explain the choice, alternatives and rationale. Architecture shows how the pieces fit. Evidences shows how you verified the change.
+  - Use Decisions to explain the choice, alternatives and rationale. Architecture shows how the pieces fit. Evidences shows how you verified the change.
 
 - **Keep the diagram and remove bullets that repeat its flows.**
-  - Decision bullets add only what diagrams can't: why, discarded options, consequences.
+  - Use decision bullets only for what the diagrams cannot show, including the reasons, rejected alternatives and consequences.
 
-- **GitHub's Files changed tab lists the files** -- so Changes names behavior, not files.
-- **CRITICAL: Copy reused content verbatim** -- paste when moved; don't re-author.
+- **Describe behavior in Changes.** GitHub already lists the files in the Files changed tab.
+- **CRITICAL: Copy reused content verbatim.** Paste it unchanged when you move it.
   - Paraphrasing hides duplicates as new content.
 
-- **Use the appendix for additional detail.** Remove duplicates at the same altitude.
-  - Diagrams live in Architecture, expanded, removed from appendix.
-  - Excluded for the same reason, the body owning them: Background/Context, Goals, User Stories, and the plan's task breakdown.
-  - Included: Testable Acceptance Criteria with their Automated tests trees, Functional Decisions, Technical Decisions, Non-Functional/Technical Requirements, and any section with no body counterpart.
-  - No spec resolved → no acceptance-criteria or decision sections; code carries them.
+- **Use the appendix for additional detail.** Remove anything that repeats the body at the same level of detail.
+  - Keep diagrams expanded in Architecture. Remove them from the appendix.
+  - Leave Background/Context, Goals, User Stories and the plan’s task breakdown out of the appendix. The body already covers them.
+  - Include Testable Acceptance Criteria with their Automated tests trees, Functional Decisions, Technical Decisions, Non-Functional/Technical Requirements and any section the body lacks.
+  - If you find no spec, omit the acceptance criteria and decision sections. The code contains that information.
 
-- **CRITICAL: One subject may appear both places ONLY at different altitudes** -- body summary, appendix full.
+- **CRITICAL: Cover the same subject in both places ONLY if the body summarizes it and the appendix gives the full detail.**
   - If the summary and full text are interchangeable, remove the duplicate.
-  - Acceptance criteria: body states count, appendix holds Given/When/Then.
-  - Decisions: body summarizes, appendix holds full catalog verbatim.
+  - Count acceptance criteria in the body. Put Given/When/Then in the appendix.
+  - Summarize decisions in the body. Copy the full catalog verbatim into the appendix.
 
 - Reserve References for follow-ups. Omit links that already appear elsewhere.
 
-- Before push: duplicated facts, diagrams, decisions, or links are defects.
+- Treat any repeated facts, diagrams, decisions or links as defects before pushing.
 
 ## CRITICAL: the one-page goal
 
-**The ideal description fits 64 rendered lines** -- reviewers reach the end without scrolling.
+**Keep the ideal description within 64 rendered lines** so reviewers can reach the end without scrolling.
 
-- **CRITICAL: Split those 64 lines across the sections** -- an overrun is recut per the cut order, never absorbed by a section still unwritten.
-  - Jira/Linear and related-PR links: **4**.
-  - Context: **17** - the heading plus at most 4 paragraphs of at most 4 lines each.
-  - Changes: **10** - the heading plus 9 flat bullets, counting the two group labels.
-  - Decisions: **15** - 3 headings plus 6 bullets for Functional and 6 for Technical.
-  - Architecture: **5** - the heading plus at most 4 diagrams at one line each, every one left expanded.
-  - Evidences: **8** for the standard section with one proof category. Additional categories use free space in the 64-line total.
-    Tests, manual proof, gaps, risk explanation and guide use collapsed blocks.
+- **CRITICAL: Divide the 64 lines among the sections.** If a section runs over, follow the cut order below. Never borrow from a section you have yet to write.
+  - Allow **4** lines for Jira/Linear and related PR links.
+  - Context gets **17** lines for the heading and up to 4 paragraphs of at most 4 lines each.
+  - Changes gets **10** lines for the heading and 9 flat bullets, including both group labels.
+  - Decisions gets **15** lines for 3 headings, 6 Functional bullets and 6 Technical bullets.
+  - Architecture gets **5** lines for the heading and up to 4 diagrams. Leave every diagram expanded and count one line each.
+  - Allow **8** lines for the standard Evidences section with one proof category. Use spare lines from the 64-line total for additional categories.
+    - Collapse the blocks for tests, manual proof, gaps, risk explanation and guide.
 
-  - Appendix: **5** - the heading, at most 1 line of intro, and one collapsed block per subsection.
+  - The appendix gets **5** lines for the heading, at most 1 introductory line and one collapsed block per subsection.
   - The seven entries sum to exactly 64.
 
-- **Unused Functional allowance transfers to Technical decisions, and back** -- 3 functional decisions free 3 more lines for technical ones.
-  - No other pair transfers -- only these two sections' split swings with the PR's product/implementation mix.
+- **Functional and Technical decisions can use each other’s spare lines.** For example, 3 functional decisions leave 3 extra lines for technical ones.
+  - Never transfer lines between any other sections. Only this split depends on the mix of product and implementation decisions.
 
 - **Count rendered text plus one line per picture.** Every image and Mermaid diagram counts as one line regardless of its rendered size.
   - Blank lines, empty anchors, and collapsed content are free.
@@ -59,25 +59,25 @@ Read this before drafting a PR body. Both `pr-writer` and `pr-finalizer` load it
 
 - **CRITICAL: Count a line over ~95 rendered characters as two lines.** GitHub wraps the text in the description column.
   - A bullet that meets the 256-character density cap can still fill nearly three rendered lines.
-  - Rendered, not source: a markdown link shows only its label, so a 200-character URL costs nothing.
+  - Count what readers see. A Markdown link shows only its label, so a 200-character URL costs nothing.
 
 - Run `~/.claude/skills/create-pr/scripts/check-pr-page-fit.py <file>` to measure the total and each section against the budgets above. It prints the breakdown even on success.
   - It also prints `words: N`, the collapsed word total from `count-doc-length.py`, beside the line verdict.
 
-- **CRITICAL: Measure the ideal description, never the final body** -- a repo template's structure is arbitrary, so the script cannot attribute its lines to a budgeted section.
+- **CRITICAL: Measure the ideal description, never the final body.** Repository templates vary, so the script cannot tell which section to charge for each line.
 
 - **Use this cut order when a section exceeds its budget.** Preserve details in the appendix or collapsed blocks.
-  - Repack past wrap width first: 4×90 chars cost 4; same words as 3×120 cost 6.
+  - First rearrange lines that wrap. Four lines of 90 characters count as 4 lines. The same words in 3 lines of 120 count as 6.
 
-  - Drop bullets diagrams already encode.
+  - Drop bullets that repeat the diagrams.
   - Cut Decisions to those changing behavior, cost, or risk.
-  - Merge Changes bullets describing the same delta.
-  - Move scenario methodology prose to its collapsed block.
+  - Merge bullets in Changes that describe the same change.
+  - Move details of how you ran each scenario into its collapsed block.
 
 - Collapse manual scenarios and the appendix. Keep Context, Changes and Decisions visible for review.
 
-- **Bodies over 64 lines recut through the order until they fit** -- never ship over.
+- **If the body exceeds 64 lines, repeat the cuts in order until it fits.** Never publish an overlong body.
   - Never raise budgets, never skip cut steps.
   - The cut order always provides a way to fit the content.
-  - "Irreducible" means the order wasn't run to the end.
+  - If the body still looks impossible to shorten, you have yet to finish the cut order.
   - Keep the PR intact. The appendix holds supporting details, and reviewers can inspect the implementation in the diff.

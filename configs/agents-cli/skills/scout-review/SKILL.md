@@ -5,15 +5,15 @@ description: "Review pending Scouts and write a verdict. Settlement updates the 
 
 # Scout review
 
-Review pending Scouts and retain actionable in-goal findings in a verdict. Use the running CLI and its current session tasklist.
+Review pending Scouts. Record actionable findings that serve the branch's goal in a verdict. Use the running CLI and its current session tasklist.
 
 ## 1. Prepare the inputs
 
-Quality-gate supplies the current CLI, session ID, run directory, reviewed changes, resolved intent, and Scout snapshot. Reuse the supplied inputs. If the caller supplied an empty snapshot outcome, return that outcome.
+Reuse the current CLI, session ID, run directory, reviewed changes, intent, and Scout snapshot that quality-gate supplies. If the caller reports an empty snapshot, return that result.
 
 For a standalone review, create a new scratchpad run directory. Prepare the base, reviewed changes, and intent with [prepare-review-context](../prepare-review-context/SKILL.md). Read [tasklist rules](../tasklist/SKILL.md) for the running CLI.
 
-Snapshot pending Scouts once. Use the session ID from the active CLI and pass its vendor explicitly:
+Export pending Scouts once. Use the session ID from the active CLI and specify its vendor explicitly.
 
 ```sh
 python3 ~/unix-utils/configs/agents-cli/scripts/export-open-scouts.py \
@@ -36,7 +36,7 @@ Verify that the worker supplied both the findings and the classification files. 
 
 Leave existing Scout entries untouched during standalone review.
 
-For a settlement request, accept the verified merged verdict and the matching Scout classifications. Apply [settlement](references/settle-merged-scouts.md) and return task IDs with their final states.
+If asked to settle Scouts, use the verified merged verdict and matching Scout classifications. Follow [settlement](references/settle-merged-scouts.md) to update the tasklist and return task IDs with their final states.
 
 ## Flowchart (human-facing)
 

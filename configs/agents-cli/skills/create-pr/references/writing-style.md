@@ -9,91 +9,91 @@
 
 - Follow [`pr-template.md`](pr-template.md) for the required sections and their order. Omit a section only if it does not apply.
 
-- **Context section: business context + scannable layers, never one paragraph per ticket** -- from spec Background or commits:
-  1. User-facing problem.
-  2. Parent goal / epic.
-  3. Neighboring dependencies' status.
-  4. This PR's scope as bullets+sub-bullets per ticket.
+- **Organize the Context section by business topic. Never write one paragraph per ticket.** Use the spec’s Background or commits.
+  1. Explain the problem users face.
+  2. Describe the larger goal or epic.
+  3. Report related dependencies’ status.
+  4. Use bullets and sub-bullets to show this PR's scope for each ticket.
 
 - **CRITICAL: Write Changes as a changelog.** Use one flat line per change. Omit narrative, sub-bullets and the `**Topic** --` prefix.
   - Readers should see every change by scanning the list.
 
-- **Separate planned from incidental** -- two groups in Changes: `**Planejado:**` and `**Descobertas durante o desenvolvimento, também endereçadas:**`.
-  - Keep only incidentals changing shared state (docs, conventions, shared infra); drop the group when Architecture/Decisions cover per-ticket scope.
+- **Separate planned from incidental changes** using the two groups `**Planejado:**` and `**Descobertas durante o desenvolvimento, também endereçadas:**`.
+  - Keep only incidental changes to shared documentation, conventions or infrastructure. Omit this group when Architecture and Decisions cover each ticket’s scope.
 
-  - Skip diff-visible items (merge resolutions, auto-review responses, refactors, cleanup), grouping small fixes into one bullet.
+  - Skip visible merge resolutions, automated review responses, refactors and cleanup. Group small fixes in one bullet.
 
-  - Test: would someone asking "why does X exist?" value it?
+  - Would this help someone asking "why does X exist?"
 
-- **CRITICAL: Decisions obey the altitude invariant** (`pr-page-budget.md`) -- low-level choices (field, file location, signature, type) go appendix-only.
+- **CRITICAL: Keep low-level decisions about fields, file locations, signatures and types in the appendix only.** Follow `pr-page-budget.md`.
 
-  - A decision earns the body when it changes behavior, cost, or risk no single file reveals.
+  - Include decisions affecting behavior, cost or risk that no single file reveals.
 
 - **State the decision, rationale and alternatives in that order.** Put the bold decision and rationale on one line. Use a `Considered:` sub-bullet to explain why you rejected the alternative.
 
-  - Omit `Considered` only when no alternative was weighed - never write "none" or "N/A".
+  - Omit `Considered` only when you weighed no alternatives. Never write "none" or "N/A".
 
 - Put `### Functional` before `### Technical`. Functional choices can divide non-engineers. Technical choices require engineering judgment.
-  - Omit an empty subsection; no placeholder.
+  - Omit empty subsections without leaving a placeholder.
 
-- Title each decision with the user-visible surprise. Explain the mechanism in sub-bullets and state the consequence of reversing the decision.
+- Title decisions with what might surprise users. Explain how they work in sub-bullets and what reversing them would change.
 
-- **Reuse rationale: name ONE concrete future use with a ticket ref, never a speculative list.**
+- **Justify reuse with ONE concrete future use and a ticket reference. Never list speculative uses.**
 - Explain how each new method or function differs from existing ones.
-- **"WARNING:" prefix on operational risks** -- on decisions/checklist items needing human coordination (maintenance windows, irreversible migrations).
+- **Prefix operational risks with "WARNING:"** on decisions or checklist items requiring coordination, such as maintenance windows or irreversible migrations.
 
-- **CRITICAL: ZERO references to untracked session docs** -- never name the spec file, plan file, gitignored `.md`, internal task/AC numbers, commit SHAs in prose, or internal dependency files.
+- **CRITICAL: ZERO references to untracked session docs.** Never name spec or plan files, gitignored `.md` files, internal task or acceptance criterion numbers, commit SHAs in prose or internal dependency files.
   - Check `git ls-files <name>` first. Keep tracked repository files. Replace untracked references with the value itself or remove them.
 
   - This overrides "copy reused content verbatim". Remove all `UTAC-N`/`DTAC-N`/`PR-N`/`D-N`/`R-N`/`OQ-N` tokens from pasted spec and plan text, including the appendix. Substitute the behavior each names or omit the token.
 
   - Keep the criteria. Quote their titles in Evidências and the out-of-scope list. Write the stack position as `PR <i> of <n>, base: <branch>`.
-    - Why: a bare number means nothing to a reader.
+    - A bare number means nothing to a reader.
 
-- **Split a pasted plan/spec line over the density cap into a lead line plus sub-bullets, keeping every fact** -- cap and bad/good pair: [`bullet-style-example.md`](bullet-style-example.md#splitting-a-pasted-callout).
+- **Split pasted plan or spec lines over the density limit into a lead line and sub-bullets. Keep every fact.** See limits and examples in [`bullet-style-example.md`](bullet-style-example.md#splitting-a-pasted-callout).
 
-- **No shorthand the reviewer can't resolve** -- define team jargon, spec acronyms ("AC", "FR/NFR"), and implementation jargon on first use.
+- **Explain unfamiliar shorthand.** Define team jargon, spec acronyms ("AC", "FR/NFR") and implementation terms on first use.
 
 ## Evidence
 
-- **CRITICAL: Evidences proves the work was tested** -- automated coverage first, then manual evidence; nothing else belongs here.
+- **CRITICAL: Use Evidences to prove you tested the change.** Show automated coverage first, then manual evidence. Include nothing else.
 
 - **CRITICAL: Open automated coverage with one line counting new tests and the criteria they cover.** List those criteria below it.
-  - "covered by tests at path/spec.ts" isn't evidence; a count checkable against the diff is.
+  - Readers can verify counts against the diff. "covered by tests at path/spec.ts" gives no count.
 
-- **CRITICAL: List exactly this PR's acceptance criteria in Evidências, each by its quoted title** -- one bullet per criterion this PR proves, none that another PR of the stack owns.
-  - Why: a count hides which criteria this PR proves, and another PR's criterion claims proof this diff lacks.
+- **CRITICAL: List exactly this PR's acceptance criteria in Evidências.** Quote one title per bullet. Exclude other PRs’ criteria.
+  - Counts hide which criteria this PR proves. Another PR’s criterion claims proof this diff lacks.
 
-  - Keep the Given/When/Then body in the appendix only; the bullet carries the title and where its proof sits.
+  - Keep Given/When/Then in the appendix only. Give the title and location of the proof in the bullet.
 
-- **List the criteria later PRs own under `### Fora de escopo`, each by its quoted title** -- omit it on a stack's last PR and on a single-PR plan.
-  - Why: a reviewer who cannot see what is out of scope flags the missing behavior as a gap.
+- **Quote later PRs’ criterion titles under `### Fora de escopo`.** Omit this section on the last PR or a single-PR plan.
+  - Otherwise reviewers may flag out-of-scope behavior as missing.
 
-- **Run `scripts/check-pr-criteria.py check-body` on every body built from a plan** -- step 4 of `SKILL.md` gives the call.
+- **Run `scripts/check-pr-criteria.py check-body` on every body built from a plan.** See step 4 of `SKILL.md` for the command.
 
 - Include manual evidence only for behavior automation could not verify. Follow [`manual-evidence.md`](manual-evidence.md) and omit this part if automation covers everything.
 
-- **Skip what the checks tab renders as a badge** -- lint, build, security scans; screenshot only UI changes.
+- **Skip checks already shown as badges** in the checks tab, including lint, build and security scans. Use screenshots only for UI changes.
 
 ## How to format it
 
-- **Bullets** -- bold topic prefix (`**Topic** --`); one short sentence per bullet, sub-bullets only when essential. Examples: [`bullet-style-example.md`](bullet-style-example.md).
+- **Start bullets with a bold topic** (`**Topic** --`). Write one short sentence each, adding sub-bullets only when essential. See [`bullet-style-example.md`](bullet-style-example.md).
 
 - Use one sentence per paragraph only for independent claims, such as CI status, scope and count in Evidences. This rule excludes narrative in Context and Decisions.
 
   - Group sentences about the same topic in one paragraph. Start a new paragraph when the topic changes. See Contexto in [`pr-description-example.md`](pr-description-example.md).
 
-- **CRITICAL: Cap every narrative paragraph at 2-4 sentences** -- split a longer topic into a second paragraph, or into bullets+sub-bullets of 1-2 sentences each.
-  - Bad/good pair: [`bullet-style-example.md`](bullet-style-example.md#breaking-an-over-long-paragraph).
+- **CRITICAL: Limit each narrative paragraph to 2-4 sentences.** For longer topics, start a second paragraph or use bullets and sub-bullets of 1-2 sentences each.
+  - Compare the two versions in [`bullet-style-example.md`](bullet-style-example.md#breaking-an-over-long-paragraph).
 
-- **Section names AND body prose in PT-BR** -- translate headers and recurring terms; engineering jargon stays English. Examples: [`decision-quality.md`](decision-quality.md).
+- **Section names AND body prose in PT-BR** means you must translate headings and recurring terms. Keep engineering terms in English. See [`decision-quality.md`](decision-quality.md).
 
-- **Blank line BEFORE every list** -- else CommonMark merges an ordered list not starting at `1.` into the paragraph above.
+- **Leave a blank line BEFORE every list.** Otherwise CommonMark merges ordered lists starting with a number other than `1.` into the preceding paragraph.
 
 - Never use Markdown tables in PR bodies because they break on narrow screens. Always use bullets with evidence in a sub-bullet or inline collapsible block.
 
-- **`>` blockquotes only for quoted content or per-bullet evidence pointers** -- a `>` at a section top inverts the H4 heading hierarchy.
+- **Use `>` blockquotes only for quotations or pointers to evidence for individual bullets.** Starting a section with `>` reverses the H4 heading hierarchy.
 
-- Follow the [shared JSON formatting rule](../../check-doc-format/SKILL.md) for authored snippets; [PR examples](json-format-example.md) show the compact and multiline shapes.
+- Follow the [shared JSON formatting rule](../../check-doc-format/SKILL.md) for snippets you write. [PR examples](json-format-example.md) show both compact and multiline formats.
 
-- **Absolute GitHub URLs for in-repo links** -- relative paths break in notifications/previews; use `https://github.com/<owner>/<repo>/blob/<branch>/<path>` (branch ref for PR-scoped, SHA for permalinks).
+- **Absolute GitHub URLs are mandatory for repository links.** Relative paths break in previews and notifications. Use `https://github.com/<owner>/<repo>/blob/<branch>/<path>` with a branch for PR links or a SHA for permalinks.

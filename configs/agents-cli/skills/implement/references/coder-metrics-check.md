@@ -14,7 +14,7 @@ Include `session-id: <your own session id>` in the Optional block of every coder
 
 Use the directory name immediately above `scratchpad` in the main session's scratchpad path for the coders' session ID, the implement state file's `session_id` and `<SESSION_ID>`.
 
-Read the map once per run, never per task. Follow that file for double-checking the inspector's report and for detector edits.
+Read the map once per run, never per task. Follow that skill's instructions for verifying the inspector's report and editing the tool detector.
 
 ## 2. Asks
 
@@ -28,7 +28,7 @@ Fix the tool without asking. Create a follow-up task to rerun `--per-unit --file
 
 For explicit `defer`, run `detect-repo-metric-tools.py --repo <repo> --base <base> --session-id <id> --defer <tool>`. Use the `ask` record's exact `tool` value because the map matches strings literally.
 
-A deferred metric gets a pessimistic score without blocking commits. Do not re-dispatch anything on `defer`.
+A deferred metric receives a pessimistic score without blocking commits. Do not re-dispatch anything on `defer`.
 
 ## 3. Claimed exceptions
 

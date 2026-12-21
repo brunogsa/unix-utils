@@ -13,7 +13,7 @@ The [skill steps](../SKILL.md) govern execution. The pseudo-code comments match 
 
 - **Inventory** is the list of required checks and their receipts, CI evidence, or reasons the proof is unavailable.
 
-- **Receipt** records one check's pinned checkout, command, scope, environment, exit status, and full log.
+- A **receipt** records the exact checkout, command, scope, environment, exit status and full log for one check.
 
 ## Flowchart
 
@@ -59,7 +59,7 @@ flowchart TD
 
 ## Pseudo-code
 
-Functions stand for orchestrator actions and are not runnable APIs.
+The functions describe what the coordinator does. You cannot run them.
 
 ```python
 # 1 · Start proof review

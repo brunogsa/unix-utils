@@ -9,12 +9,14 @@ cap-harness-minutes-runs: 7
 
 # Quality Gate
 
-Review the branch in parallel. §3 defines each leg and its scope. §4.1 merges findings into `verdict_quality-gate_<branch>_<ts>.md` in the current directory, with metrics first.
+Review the branch in parallel. Each review is a leg. §3 defines each leg's scope. §4.1 merges findings into `verdict_quality-gate_<branch>_<ts>.md` in the current directory, with metrics first.
 
-Time each §3 leg, §4.1, §4.2 and each §6 apply dispatch using `scripts/quality-gate-clock.py mark <RUN_DIR> <phase> start|end`.
+Time each §3 leg, §4.1, §4.2 and each dispatch to apply fixes in §6 using `scripts/quality-gate-clock.py mark <RUN_DIR> <phase> start|end`.
 Use distinct labels such as `3-refactor` and `6-apply-1`. Pair each end with its start or the command exits 2.
 
-Aim to complete §3 in 30 minutes. Finish every leg even if it takes longer. The target excludes judge, apply and total time. §7 reports timing without a phase mark.
+Aim to complete §3 in 30 minutes. Finish every leg even if it takes longer. The target excludes time to judge or apply fixes and does not limit total runtime.
+
+§7 reports timing without a phase mark.
 
 ## Render a review stamp
 
@@ -65,7 +67,7 @@ Use a sole match. If nothing matches, leave that kind absent.
 
 Use the fix policy selected by the flags. If neither flag was passed, ask how to handle the review findings.
 
-- **Auto-solve** is the recommended default. A fresh judge triages eligible findings, main marks the verdict, and `/address-verdicts` handles those marks.
+- **Auto-solve** is the recommended default. A judge with fresh context assesses eligible findings. The main agent marks the verdict, and `/address-verdicts` handles those marks.
 
 - **Report only** applies only missing planned tests. The human decides the rest by hand or by tagging headings `[AI!]` for `/address-verdicts`.
 
@@ -81,9 +83,11 @@ Create `<RUN_DIR>` in the session scratchpad. Record the full reviewed commit pe
 Collect [intent](references/intent-sources.md) once. Retry each failed fetch once and include any Important context finding in the verdict.
 Resolve the [re-review scope](references/re-review.md) before preparing the code legs. With no code legs, continue to §4.1 with any new intent finding.
 
-Finish [shared preparation](references/prepare-and-dispatch.md#prepare-once) before dispatching any reviewer. It pins the comparison, prepares the proof, snapshots Scouts and scopes planned tests. A PR adapter supplies pinned CI evidence and the pre-review guide.
+Finish [shared preparation](references/prepare-and-dispatch.md#prepare-once) before dispatching any reviewer. It fixes the comparison range, prepares the proof, copies pending Scouts and selects which planned tests to review.
 
-Apply the headroom gate before dispatching the [applicable skills](references/prepare-and-dispatch.md#dispatch-the-reviews) as independent, report-only workers with unique output paths.
+For PRs, the adapter supplies CI evidence for the exact revision and the pre-review guide.
+
+Check that the machine has enough resources before dispatching the [applicable skills](references/prepare-and-dispatch.md#dispatch-the-reviews) as independent, report-only workers with unique output paths.
 Each worker runs its assigned skill in its own context. Reuse the same prepared inputs for retries and repeated judgments.
 
 ## 4. Collect the reports
@@ -93,7 +97,7 @@ Verify each declared output path exists and contains its expected verdict or exp
 - If **a leg's file is missing or empty**, re-dispatch once. If the file is still missing, flag it in the summary and keep the other legs' results.
 
 - Count each failed leg run once. Re-dispatch it once on its own and record any lost run in `<RUN_DIR>/leg-failures.md`.
-  - The retry rules, the no-finished-run finding and the `found by <m> of <N> runs` count: [`references/failed-runs-and-multi-run-merge.md`](references/failed-runs-and-multi-run-merge.md) "A failed leg run".
+  - For retry rules, what to report if no run finishes and how to count `found by <m> of <N> runs`, see [`references/failed-runs-and-multi-run-merge.md`](references/failed-runs-and-multi-run-merge.md) under "A failed leg run".
 
 - **Never report from a leg's return message** because it can be truncated.
 
@@ -106,9 +110,11 @@ On Pass, follow [`references/item-lifecycle.md`](references/item-lifecycle.md) f
 
 ### 4.2. Triage the verdict in auto-solve
 
-After a verified merge, follow [`references/fix-judge.md`](references/fix-judge.md) to select eligible headings and get marker proposals from one fresh judge reading the user-facing verdict. Main validates the whole proposal and edits only the headings.
+After verifying the merge, follow [`references/fix-judge.md`](references/fix-judge.md) to select eligible headings. Have one judge with fresh context read the user-facing verdict and propose markers.
 
-Report-only, merge fallback and the colleague-PR caller skip triage.
+The main agent validates the entire proposal and edits only the headings.
+
+Skip triage in report-only mode, when the merge falls back or when the caller reviews a colleague's PR.
 
 ## 5. Select required planned tests
 
@@ -142,7 +148,9 @@ On a nonzero exit, report `timing: not measured`. An empty table could make a mi
 
 Point the user to `scripts/quality-gate-clock.py history` for cross-run timings.
 
-Then read [`references/final-report.md`](references/final-report.md) and report every item it lists: the verdict file paths, metrics results, findings by outcome, judge and fix-review status, the scout leg, and what `/address-verdicts` skipped or failed.
+Then read [`references/final-report.md`](references/final-report.md) and report every item it lists.
+
+Include verdict file paths, metrics results, findings by outcome, judge and fix-review status, the Scout leg and anything `/address-verdicts` skipped or failed.
 
 ## Flowchart (human-facing)
 

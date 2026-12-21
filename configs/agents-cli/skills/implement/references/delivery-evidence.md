@@ -16,13 +16,13 @@ A worker using the delivery checkout can return its existing path directly.
 
 ## Preserve RED on return
 
-- On every `tdd-green-coder` return, including retries, parallel waves, lane bounces and batch-end fixes, open the report's **Evidence** file immediately.
+- Whenever `tdd-green-coder` reports back, including retries, parallel tasks, work transferred from direct-coder and batch-end fixes, open the report's **Evidence** file immediately.
 
   - Read the current attempt's confirmed `=== RED ... ===` entry in `/tmp/tdd-green-coder_evidences_<run-label>.txt`.
 
 - Capture the command, `exit:` line and failing test output as described below. Keep the RED run date and cite the corresponding GREEN commit from **Commits** once available.
 
-  - The copy's stamp describes the checkout at copy time. The entry describes the earlier failing run.
+  - The copy's commit stamp identifies the checkout when you copied the evidence. The entry describes the earlier failing run.
 
 - If the confirmed entry was lost before copy, record `NOT PROVEN: RED entry - actual <N>/7 or unassessed, required <M>/7 - lost before copy`.
 

@@ -43,4 +43,5 @@ This prevents conflicting writes when another PR records this PR as its parent.
 
 If a second run reaches the same PR's batch end, replace its existing clause. Never append a duplicate.
 This can happen when one run halts during §8 and a fresh `/implement` reaches §8 again.
-Idempotence across different call sites is unnecessary.
+
+No other step writes this field, so there is no need to handle repeated writes from other steps.

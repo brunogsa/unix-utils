@@ -14,7 +14,7 @@ Give each reviewer the shared context and an exact, timestamped verdict path.
 
 Use `verdict_refactor_*` for structure and `verdict_auto-review_*` with distinct suffixes for correctness and test quality. Keep the reports for human review.
 
-Use the [leg contract](../../prepare-review-context/SKILL.md) for shared evidence, output format and read-only boundaries. Abort on an unauthorized mutation.
+Follow the [leg contract](../../prepare-review-context/SKILL.md) for the evidence reviewers share, the format of their reports and what they may change. Abort if anyone makes an unauthorized change.
 
 If a reviewer fails, identify the missing report and summarize the usable results. Check findings once and merge duplicates in the summary.
 
@@ -46,4 +46,4 @@ YOU MUST:
 Violating any of the MUST NOT items aborts the whole run.
 ```
 
-The installed reviewer write guard allows named verdicts and approved scratch artifacts. Give each worker the prepared inputs and the exact output path even when those paths are under the scratch directory.
+The installed reviewer write guard allows reviewers to write named verdict files and approved scratch files. Give each worker the prepared inputs and exact output path, even in the scratch directory.

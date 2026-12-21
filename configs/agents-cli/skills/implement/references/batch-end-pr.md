@@ -54,7 +54,7 @@ The push runs even when the developer wants no PR.
 
       Copy `Branch:` verbatim from the parent's PR Breakdown entry. The run stops if the parent's push fails to record it. Give the composer `refs/remotes/origin/<parent-branch>` as its Git base ref.
 
-      - Targeting the confirmed base instead shows the parent's commits inside this PR's diff until the parent merges.
+      - Targeting the base selected during setup would include the parent's commits in this PR's diff until the parent merges.
 
     - For zero-parent and plain-task runs, pass the unit state's `base.ref` to the composer for Git.
 

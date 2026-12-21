@@ -18,6 +18,6 @@ Fix valid Important findings by default. Check each candidate against the eviden
 
 - Use an `AI` note for an optional finding you defer. Quote the selection rule and explain why you are leaving the finding open.
 
-  - Example: `[AI: Skip this rename because the only caller already explains the retry and other findings prevent errors.]`
+  - For example, `[AI: Skip this rename because the only caller already explains the retry and other findings prevent errors.]`
 
-The merge applies its existing report-level nit cap before the judge runs.
+The merge limits the number of Nits in the report before the judge runs.

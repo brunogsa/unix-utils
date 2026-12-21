@@ -4,7 +4,7 @@
 
 ## Why each leg never spawns a nested reviewer
 
-Each review leg runs its skill in its assigned fresh worker. A separate dispatch layer would repeat the work.
+Each review runs in its own worker with fresh context. Sending the same review to another agent would repeat the work.
 
 A nested reviewer would use one of four available levels of agent nesting (main, leg, pipeline, lens) to repeat a review.
 
@@ -20,7 +20,7 @@ Repeating that loop here would create two versions of lens routing, commit rules
 
 This skill sits in `/implement`'s main session for the same reason.
 
-`/address-verdicts` runs in this session, never in a subagent, because a permission prompt only renders in the main session. Its per-lens apply agents are already fresh-context subagents.
+`/address-verdicts` runs in this session, never in a subagent, because only the main session shows permission prompts. The subagents that apply fixes for each lens already have fresh context.
 
 Another subagent would use one of four nesting levels without making a decision.
 
@@ -32,17 +32,17 @@ The unplanned-tests finding lists tests the branch already added. Only human rev
 
 `[Done]` on it means the developer reviewed those tests, which only the human can do, so `/address-verdicts` never dispatches or annotates it.
 
-`get-test-sdd-dispatch-list.py` keys on the finding's exact title, so the test-sdd report schema and that script must change together.
+`get-test-sdd-dispatch-list.py` matches the finding's exact title, so the test-sdd report format and that script must change together.
 
-The script reads a heading with none of its `LENS_TAGS` tags as test-sdd, so a new lens goes in `LENS_TAGS` and in the merge check in `merge-and-verify-verdict.md` together.
+The script treats a heading without any `LENS_TAGS` tag as test-sdd. Add each new lens to both `LENS_TAGS` and the merge check in `merge-and-verify-verdict.md`.
 
 ## Why a fresh judge, not self-triage
 
-Main assembled the merged file, which can bias its judgment. A fresh opus reviewer uses the standards to evaluate only the findings and code. Each Skip quotes the rule for human verification.
+Assembling the merged file can bias the main agent's judgment. A fresh opus reviewer evaluates only the findings and code against the standards. Each Skip quotes the rule for human verification.
 
 ## Why the fix review never applies
 
-An apply step after the review would need its own review, so the run would loop. Reporting only bounds the run at one review.
+Applying more fixes after the review would require another review and start a loop. Reporting the results without applying fixes keeps the run to one review.
 
 ## Why report-only applies missing planned tests
 
@@ -52,9 +52,9 @@ A missing planned test is already approved by the plan, so it needs no judge. Ev
 
 The merged file starts with a verbatim copy of `tooling_metrics_*.md`. Readers see unmeasured metrics first, and those metrics never block the PR.
 
-Only deferred metrics, tooling asks and accepted exceptions get numbers `1` to `k` without severity tags. Renumbering them would break the links between exceptions and their split diffs.
+Only deferred metrics, requests to fix tooling and accepted exceptions get numbers `1` to `k` without severity tags. Renumbering them would break the links between exceptions and their split diffs.
 
-The full render's raw records stay in `<RUN_DIR>` as judge input. The judge dismisses each record or writes a finding citing its `**Record**:` key, giving each problem one number.
+The full report's raw records stay in `<RUN_DIR>`. The judge dismisses each record or writes a finding citing its `**Record**:` key, giving each problem one number.
 
 Number other findings starting at `k+1` so `/address-verdicts` can identify each by one number.
 
@@ -64,11 +64,11 @@ The merge agent writes only `<RUN_DIR>/merged-findings.md`. Main then runs `cat 
 
 This preserves the script's tooling file byte for byte without relying on a model to reproduce it. An interrupted atomic write leaves no partial merged verdict in CWD.
 
-The `compare-plan-and-tests` leg's verdict lands in `<RUN_DIR>` for the same reason: a quality-gate run leaves no `verdict_test-sdd_*` file in CWD, only the one merged verdict.
+The `compare-plan-and-tests` leg writes its verdict in `<RUN_DIR>` so the current directory contains only the merged verdict. A quality-gate run leaves no `verdict_test-sdd_*` file there.
 
 ## Why the merge count is checked as an equality
 
-An upper bound can hide missing findings, so main counts the inputs independently and checks the [merged count](merge-and-verify-verdict.md#verify-the-merged-file).
+An upper bound can hide missing findings, so the main agent counts the inputs independently and checks the [merged count](merge-and-verify-verdict.md#verify-the-merged-file).
 
 ## Why the §3 legs have a 30-minute target and per-phase marks
 

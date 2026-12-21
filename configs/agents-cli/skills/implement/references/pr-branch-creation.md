@@ -24,7 +24,7 @@ On `yes`, resolve `<pr_branch>` before dispatch.
 
   - If the branch exists, run `git checkout <pr_branch>` without `-b` and skip all steps below.
 
-  - The guard already passed at creation. For a diamond branch it validated ancestry against every parent.
+  - The dependency check already passed when the branch was created. For a branch with multiple parents, it checked ancestry against every parent.
 
 ## Creating the branch - zero, one, or many parents
 
@@ -59,7 +59,7 @@ On `yes`, resolve `<pr_branch>` before dispatch.
     Under "The per-PR loop and fail-fast" in [`pr-awareness.md`](pr-awareness.md), this PR starts only after its parent completes the entire batch.
     Only the parent's §8 push writes its `Branch:` clause per [`batch-end-pr-branch-record.md`](batch-end-pr-branch-record.md).
 
-    The guard also rejects a wrong base when HEAD includes a non-merge commit absent from every parent branch.
+      The check also rejects a wrong base when HEAD includes a non-merge commit absent from every parent branch.
 
     On exit 1, report stderr verbatim and stop before dispatching tasks for this PR. Never retry.
 

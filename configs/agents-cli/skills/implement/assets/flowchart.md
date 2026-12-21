@@ -9,7 +9,7 @@ The [implement skill](../SKILL.md) defines the workflow. Its numbered steps take
 
 ## Glossary
 
-- **Agent dispatch** - The agent definition supplies the model for an agent-pinned run. A background agent runs while the orchestrator continues. ∥ means agents in a wave run in parallel.
+- **Agent dispatch** - The agent definition specifies its model. A background agent runs while the orchestrator continues. ∥ means the agents run at the same time.
 
 - **Agent report statuses** - `done` supplies commits. `blocked` names what must change. `partial` reports incomplete work, and `Needs-TDD` hands it to `tdd-green-coder`.
 
@@ -17,7 +17,7 @@ The [implement skill](../SKILL.md) defines the workflow. Its numbered steps take
 
 - **`by-hand`** - The push route for the default branches `main` and `master`. It skips remote publishing and watches.
 
-- **Dispatch lane** - Planned tests select `tdd-green-coder`. A task without tests selects `direct-coder`.
+- **Dispatch lane** - The procedure to use for a task. Planned tests select `tdd-green-coder`. A task without tests selects `direct-coder`.
 
 - **Three-step TDD chain** - Each layer, innermost first, runs `tdd-test-writer`, `tdd-red-verifier`, then `tdd-green-coder`.
 
@@ -35,7 +35,7 @@ The [implement skill](../SKILL.md) defines the workflow. Its numbered steps take
 
 - **Stack mode**. Native mode uses `gh-stack` for a linear chain across units. Merge mode supports multiple parents and is the fallback.
 
-- **Stacked delivery** - Each task in a unit opens a PR in a serial branch chain. Cross-unit stack mode is a separate plan setting for PR-label runs.
+- **Stacked delivery** - Each task in a unit opens a PR based on the previous task. For PR-label runs, a separate plan setting controls stacking across units.
 
 - **State phases** - `tasks`, `gates`, and `tails` keep the Stop hook closed. `watching`, `presented`, and `halted` allow it to release.
 

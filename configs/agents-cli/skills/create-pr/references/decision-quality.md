@@ -1,43 +1,43 @@
 # Decision quality - examples
 
-Examples for the create-pr writing-style.md rules covering decision titles, consequence sub-bullets, reuse rationale, and language consistency.
+These examples show how to title decisions, explain consequences in sub-bullets, justify reuse and keep language consistent under the create-pr writing-style.md rules.
 
 ## Decision titles - user-visible surprise, not internal mechanism
 
-Bad title (mechanism - describes how it works internally):
+The weak title describes only how the code works.
 
 ```
 **Eager fetch of SKUs in helper**
 ```
 
-Good title (user-visible behavior the reader needs to know):
+The stronger title tells readers what users will see.
 
 ```
 **SKUs are loaded even when operator never opens the "Products" tab**
 ```
 
-Explain the internal mechanism in sub-bullets.
+Explain how it works in sub-bullets.
 
 ## Decisions - spell out the consequence if reversed
 
-When the rationale isn't self-evident from the title, add a sub-bullet describing what degrades or breaks if the decision is reversed:
+If the title leaves the reason unclear, add a sub-bullet explaining what would get worse or break if you reversed the decision.
 
 ```
 - **1 request to Integrator per tab** - simpler, scales, preserves pagination.
   - Calling errors_callback with >1 entity forces a SCAN in the DB (risk of Integrator degradation).
 ```
 
-The sub-bullet explains the constraint behind what may otherwise look like a style preference.
+The sub-bullet shows the constraint that makes the choice more than a matter of style.
 
 ## Reuse rationale - ONE concrete future use, not a speculative list
 
-Bad (three speculative uses look weaker than one):
+These three possible uses leave reviewers guessing whether anyone needs them.
 
 ```
 Future reuse: drill-down screens, store-readiness gate, debug tools
 ```
 
-Good (one concrete use the reviewer can verify):
+One concrete use gives the reviewer something to verify.
 
 ```
 Future reuse: determine whether a Store is "data-clean" enough to open, in TICKET-XYZ
@@ -47,8 +47,8 @@ Future reuse: determine whether a Store is "data-clean" enough to open, in TICKE
 
 Translate section headings and recurring terms in the body.
 
-- **Section names**: `Evidences` → `Evidências`, `References` → `Referências`, `Changes` → `Mudanças`.
-- **Body prose** (verbs and structural words): `Apply` → `Aplicar`, `Browse` → `Navegação`, `sibling` → `irmã`, `nested` → `aninhada`.
-- **Keep English**: engineering jargon (`passthrough`, `fan-out`, `trade-off`, `deploy`, `follow-up`, `default`, `cache`, `tab`).
+- **Translate section names**, e.g. `Evidences` → `Evidências`, `References` → `Referências`, `Changes` → `Mudanças`.
+- **Translate verbs and structural words in the body**, e.g. `Apply` → `Aplicar`, `Browse` → `Navegação`, `sibling` → `irmã`, `nested` → `aninhada`.
+- **Keep engineering terms in English** (`passthrough`, `fan-out`, `trade-off`, `deploy`, `follow-up`, `default`, `cache`, `tab`).
 
 Use the same language in the table of contents and the body so readers can find each section by name.

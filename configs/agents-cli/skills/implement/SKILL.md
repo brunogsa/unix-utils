@@ -28,9 +28,9 @@ Write `delivery-report_<slug>.md` in the working directory only after `/implemen
 
 `/implement` runs asynchronously and hands the finished commits to the human for batch-end review.
 
-- **Orchestrator**. This session runs pre-flight, manages the tasklist, dispatches tasks, verifies commits and reports at batch end. Only the orchestrator spawns subagents. It retains only orchestration state.
+- **Orchestrator**. This session checks setup, manages the tasklist, assigns tasks, verifies commits and reports at batch end. Only it starts subagents. It keeps only what it needs to coordinate them.
 
-- **Task subagent**. Each task starts with fresh context. The subagent runs its lane's cycle (§4.0), verifies its work, commits and reports.
+- **Task subagent**. Each task starts with fresh context. The subagent follows the procedure chosen in §4.0, verifies its work, commits and reports.
   - It reads the plan, the spec if available and `git log`. It ignores session history.
 
 Run subagents on **Sonnet**. Their work is mechanical. Keep the orchestrator on a stronger model.
@@ -95,7 +95,7 @@ Resolve candidates without prompting. Defer any ambiguity to §1.2's plan-pick q
 
 When a task starts, §3.4 assigns its PR issue to the user and sets it In Progress without asking. This is `implement`'s only tracker write.
 
-`plan-to-issue-tracker` handles all other writes. `implement` does no drift detection.
+`plan-to-issue-tracker` handles all other writes. `implement` does not check for differences between the plan and tracker.
 
 ### 1.2. Pre-flight defaults, stated - never asked
 
@@ -157,7 +157,7 @@ Run all three checkers on the resolved plan before §2 creates any entries.
 ~/unix-utils/configs/agents-cli/scripts/read-plan-tasks.py validate <plan-file>
 ```
 
-The first two checkers validate the Task Breakdown and PR Breakdown graphs independently.
+The first two checkers validate the dependencies in the Task Breakdown and PR Breakdown separately.
 
 Both can pass when a task depends on an unlisted task in a later PR. Under §2.3's "absent id counts as satisfied" rule, the dependent task runs too early.
 
@@ -165,9 +165,9 @@ Only `/read-plan-tasks validate-projection` catches this.
 
 **Run all three once per invocation**, with or without PR labels. Never repeat them per task, per PR or on retry.
 
-The last two pass when the plan omits the PR Breakdown or uses the literal "Single PR." escape.
+The last two pass when the plan omits the PR Breakdown or uses the literal "Single PR." marker.
 
-A later manual edit can reintroduce a cycle, dangling dependency or duplicate ID.
+A later manual edit can introduce circular dependencies, dependencies on missing tasks or PRs, or duplicate IDs again.
 
 On a non-zero exit, stop and report the stderr diagnostic. Fix the plan before running again.
 
@@ -185,7 +185,7 @@ Load [`references/full-suite-baseline.md`](references/full-suite-baseline.md) fo
 
 ## 2. Seed the whole tasklist upfront, in execution order
 
-Before dispatching anything, use [tasklist](../tasklist/SKILL.md) to seed the live tasklist in execution order, even for a one-task plan.
+Before dispatching anything, use [tasklist](../tasklist/SKILL.md) to create all the tasklist entries in execution order, even for a one-task plan.
 
 List **tasks first, then batch-end reminders** for each batch. Reminders apply after the last task finishes.
 
@@ -349,11 +349,11 @@ For work outside the task, `tdd-green-coder.md` defines **Drift** (fix in place)
 
 Route **only Scouts and Deviations** by kind per [`references/unplanned-addition-routing.md`](references/unplanned-addition-routing.md).
 
-The gate converts an in-goal scout to a finding with `**Scout task**: #<id>` and deletes the task. Off-goal scouts remain for the human.
+The gate converts a Scout within the goal to a finding with `**Scout task**: #<id>` and deletes the task. Scouts outside the goal remain for the human.
 
 ### 4.4. Report back
 
-On each worker return, [preserve its manual proof and TDD RED evidence](references/delivery-evidence.md) before another dispatch or worktree cleanup.
+Whenever a worker reports back, [preserve its manual proof and TDD RED evidence](references/delivery-evidence.md) before another dispatch or worktree cleanup.
 
 The agent file (§4.0) defines the report fields.
 
@@ -415,7 +415,7 @@ Run `~/.claude/skills/implement/scripts/implement-loop-state.py <state-file>` an
   - **When `stack.wanted` is true, use the next ID in `stack.order` instead**. Dispatch it alone. See "Stacked mode is strictly sequential" in `stacked-by-task.md`.
 
   - When `--eligible-set` returns several IDs, load `run-tasks-in-worktrees` and dispatch them together.
-    - It defines its four inputs. Use the unit branch's HEAD at wave start as its base. Never use `batch_base_sha`.
+    - The skill defines its four inputs. Use the unit branch's HEAD when that group of tasks starts as its base. Never use `batch_base_sha`.
 
     - Before each spawn it writes `in_progress`, `branch` and `worktree_path` to this state file.
 

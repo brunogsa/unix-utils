@@ -23,7 +23,7 @@ For a working unplanned test, pipe this JSON object on stdin to `~/unix-utils/co
 Omit `:line` from `<path>` so a test keeps its `finding_id` when it moves within a file.
 `compare-plan-and-tests` produces the same ID for that path and title, so batch learning counts the test once.
 
-Omit severity and the developer note. Batch learning reads only the stored test record and queues one learning for the to-spec and to-plan phases.
+Omit severity and the developer note. Batch learning reads only the stored test record and queues one lesson for the to-spec and to-plan phases.
 
 On append failure (exit 1 or 2), report the error in the run summary and continue.
 

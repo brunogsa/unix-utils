@@ -4,7 +4,7 @@ Read this in §4.1 after a leg finishes its verdict file and before merging. It 
 
 ## Run the confirmation
 
-Run one background confirmation per leg verdict file, once per attempt, by an agent other than the one that raised the findings.
+For each leg's verdict file, assign one background confirmation per attempt to an agent who did not raise the findings.
 
 Use the [verdict writer's candidate evaluation rubric](../../write-review-verdict/SKILL.md) against the prepared diff and evidence. This is the independent confirmation pass for quality-gate.
 
@@ -14,7 +14,7 @@ Use the [verdict writer's candidate evaluation rubric](../../write-review-verdic
 
 - If a check has less than 80% confidence in a finding, drop it and write one Dropped line. Never turn it into a question.
 
-- For a former-base finding, cite PR metadata for the pinned target, default branch and cited parent's merge state. Mark unavailable evidence unknown.
+- For findings about a previous base branch, cite PR metadata for the exact target, default branch and cited parent PR's merge status. Mark unavailable evidence unknown.
 
   Record whether the reference directs readers to the wrong diff or action.
 
@@ -26,7 +26,7 @@ Split the file into chunks of 32 findings per confirmation dispatch.
 
 ## Count a confirmation as failed
 
-Treat each of these as a failed confirmation, and merge nothing from it:
+Count any of the following as a failed confirmation. Merge nothing from a failed confirmation.
 
 - A partial confirmation with fewer verdicts than findings.
 
@@ -36,7 +36,7 @@ Treat each of these as a failed confirmation, and merge nothing from it:
 
 - A stop at the turn cap.
 
-- A run that stalls 16 minutes past its last output.
+- A run that produces no further output for 16 minutes.
 
 ## Retry and diagnose
 
@@ -59,17 +59,17 @@ If the retry also fails, diagnose the failure before deciding how to proceed.
 
 ## When the fix and its retry fail
 
-The `[Harness]` fix itself can fail, such as tests left red.
+The `[Harness]` fix itself can fail, for example if tests still fail.
 
 - If the final retry succeeds, raise an `[Important][Harness][scout]` finding in the verdict file. Include the failure reason and log path.
-  - It takes no nit-cap slot and gets no confirmation.
-  - No run-failure report lists it.
+  - Exclude it from the Nit limit and skip confirmation for it.
+  - Omit it from run-failure reports.
 
 - If the final retry also fails, end the run as `review FAIL: confirmation of <leg> failed`, with no merged verdict.
   - The run-failure report lists the unfixed `[Harness]` item, its failure reason and its log path.
   - No verdict file holds a finding for it.
 
 - If the item lifecycle fails, keep the merged verdict file, mark it `review FAIL` and release every lock the run holds.
-  - No fix step addresses that file.
-  - The TaskList still holds every item, including one whose fix the run already committed and whose done entry sits in the kept file.
+  - Apply no fixes from that file.
+  - Keep every item in the TaskList, even if the run committed its fix and recorded it as done in the retained verdict.
   - The next run records that already-fixed item as `SKIPPED (already fixed)`.

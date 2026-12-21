@@ -14,11 +14,11 @@ At §7, build the report from the ledger returned by `/address-verdicts`.
 
 - **A verdict file write that failed reads `verdict file: FAIL (write failed: <reason>)`, with the findings printed to stdout and the run's exit code non-zero, never as clean.**
 
-- Any deferred tooling ask, with its reading: `pessimistic, tooling deferred` or `not measured: no language entry`, each reported as a failing score, never a neutral one.
+- For each deferred tooling request, report `pessimistic, tooling deferred` or `not measured: no language entry` as a failing score. Never score either as neutral.
 
-- Metrics apply outcomes: each `[metrics]` judge finding fixed with its SHA, and each record still open, including rejected exceptions.
+- List each `[metrics]` finding from the judge that received a fix, with its commit SHA. List each record still open, including rejected exceptions.
 
-- Name the validation inventory and receipt directory. Count executed and reused checks by commit, and link every red or unavailable result.
+- Name the validation inventory and receipt directory. Count checks run and reused per commit. Link every failed or unavailable result.
 
 - Report each file that ran and its estimated workload from `mutation_estimates`. Separate policy exemptions in `mutation_skip_reason` from budget skips in `mutants_not_run`.
   Budget skips are advisory and leave measurements incomplete. Include reasons, test times and mutant counts when available. Report survivors and tool failures separately.
@@ -27,25 +27,27 @@ At §7, build the report from the ledger returned by `/address-verdicts`.
 
 - Report `Publication gate: clear` or `Publication gate: held (<reason>)`, with each failing finding or proof linked and the final local SHA when available.
 
-- Report apply time, TDD batches, units and observed RED and GREEN rounds from the apply ledger. Mark missing measurements as unavailable.
+- Use the apply ledger to report time spent applying fixes, TDD batches, units and observed RED and GREEN rounds. Mark missing measurements as unavailable.
 
 - Count the judge's dismissed records and link its file. If absent, print `dismissed: not counted (no judge file)`.
 
-- Report the full PR file count or its unavailability reason, including on re-review. Report local source metrics and omissions. Colleague PRs report static performance and coupling, with numeric measurement unavailable.
+- Report the full PR file count or explain why it is unavailable, even on re-review. Report local source metrics and omissions.
+
+  For colleagues' PRs, report static performance and coupling, and mark numeric measurement unavailable.
 
 ## Findings
 
 - **Give each finding a one-line recap and its `quality-gate#N [<lens>] (<file>:<lines>)` reference, or `<lens>#N (...)` on fallback. Never give only an ID, count or SHA.**
 
-- Applied findings, with commit SHA.
+- Give the commit SHA for each applied finding.
 
 - Count applied, skipped, invalid and unresolved findings per severity. Link the triage judge's reasons for exceeding a soft target.
 
-- On report-only runs, list findings outside the planned-test route under `Not judged`.
+- On report-only runs, list findings outside the planned-test review under `Not judged`.
 
   To act on them, mark `[AI!]` and run `/address-verdicts`, or re-run `/quality-gate --auto`.
 
-- Report `judge: not run (no eligible findings)` after a successful empty preflight, and `judge: FAIL (<reason>)` or `judge: not run (merge fell back)` when that happened.
+- If selection succeeds with no candidates, report `judge: not run (no eligible findings)`. For failure or fallback, report `judge: FAIL (<reason>)` or `judge: not run (merge fell back)` as applicable.
 
 - Report the apply ledger's `Fix verification` status and original or corrective SHAs with their evidence. If nothing landed, report `fix verification: not applicable`.
 
@@ -53,11 +55,11 @@ At §7, build the report from the ledger returned by `/address-verdicts`.
 
 - Explain each `/address-verdicts` skip and what each failed fix needs for a retry.
 
-- Findings ruled invalid, each with its reason and evidence.
+- Give the reason and evidence for each finding ruled invalid.
 
-- The Important intent finding when raised, with the unavailable sources and errors or the missing statement of intent.
+- If the review raised an Important intent finding, include it with the unavailable sources and errors or the missing statement of intent.
 
-- The §6.2 description refresh outcome, one of:
+- Report the §6.2 description refresh using the applicable outcome below.
   - `pushed <old SHA>..<new SHA> to <branch>; description written (completed review: <REVIEWED>)`, after publication succeeds.
 
   - `description refresh: pending (<reason>)` if held with no local-only fix commits. Name the reason, including when an unattended report-only run leaves it pending.
@@ -78,7 +80,7 @@ At §7, build the report from the ledger returned by `/address-verdicts`.
 
 Report the run outcome and each nonempty group of IDs. Read IDs from `<RUN_DIR>/scout-outcomes.md` each time.
 
-- A run outcome, one of:
+- Use the applicable run outcome below.
   - `scout leg: not run (no pending scout)`.
   - `scout leg: not run (no tasklist for session <SESSION_ID>)`.
   - `scout leg: FAIL (export exited <rc>: <stderr>)`, a failing outcome, never a clean one.
@@ -86,10 +88,10 @@ Report the run outcome and each nonempty group of IDs. Read IDs from `<RUN_DIR>/
   - `compare-plan-and-tests: every plan task (no PR entry names <branch>)`.
   - `compare-plan-and-tests leg: FAIL (task scoping exited <rc>: <stderr>)`, a failing outcome, never a clean one.
 
-- After a merge that passed, each of these that is not empty:
-  - The in-goal ids deleted, with the merged verdict path where their findings live.
-  - The in-goal ids completed as already fixed, with their evidence, never reported as dropped by the merge.
-  - The ids kept because the merge dropped them or they failed the id check, each with its reason.
-  - The off-goal ids left in the tasklist for the human, ids only, with no finding text.
+- After a successful merge, report each nonempty group below.
+  - List deleted in-goal IDs with the merged verdict path where their findings appear.
+  - List in-goal IDs completed as already fixed, with their evidence. Never report them as dropped by the merge.
+  - List IDs kept because the merge dropped them or they failed the ID check. Give each reason.
+  - For off-goal items left in the tasklist for the human, list only IDs. Omit the finding text.
 
-- List TaskList IDs for new Scouts from triage, apply, fix review or correction; details live there.
+- List TaskList IDs for new Scouts from triage, application, fix review or correction. Keep the details in the TaskList.

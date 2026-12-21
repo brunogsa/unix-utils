@@ -5,7 +5,7 @@ lines-budget: off
 
 # Refactor Check flow
 
-Find behavior-preserving improvements in changed code. The [owning skill](../SKILL.md) defines the workflow. Numbered pseudo-code comments match diagram node IDs.
+Find ways to simplify changed code without changing its behavior. The [owning skill](../SKILL.md) defines the workflow. Numbered pseudo-code comments match diagram node IDs.
 
 ## Glossary
 
@@ -15,7 +15,7 @@ Find behavior-preserving improvements in changed code. The [owning skill](../SKI
 
 - **Prepared review** provides the diff, rules, measurements if available, and output path to the worker.
 
-- **Scout** records the other side of a split repository convention for later review.
+- **Scout** records where the repository follows a different convention so someone can review those cases later.
 
 - **Verdict** is the full findings file. [Address-verdicts](../../address-verdicts/SKILL.md) applies selected findings in a separate run.
 
