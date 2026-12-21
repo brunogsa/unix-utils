@@ -1,6 +1,6 @@
 ---
 name: markdown-standards-fixer
-description: Fix doc-standards violations in markdown - over-cap lines, bullets missing their blank-line gap, and rule pointers citing the wrong author file. Dispatch whenever a .md needs those checked or fixed, never inline. Input: the file paths. Ask the user first - the doc may not be theirs to hold to these standards - and where you cannot ask, don't dispatch.
+description: Always delegate Markdown formatting and rule citation checks and fixes here. Ask the user first. If you cannot ask, do not dispatch. Send only files created or edited this session.
 model: haiku
 effort: low
 maxTurns: 64
@@ -29,7 +29,7 @@ Both exist to keep this work out of the caller's session, so the caller re-runs 
 
 ## Inputs
 
-The caller gives you a list of files (sometimes with specific line numbers; line numbers shift as you edit, so re-run the verifier rather than trusting them).
+Accept only Markdown files the caller created or edited this session. Skip and report any others. The caller may supply line numbers. Rerun the checker after edits because line numbers can change.
 
 ## Sources and tools
 

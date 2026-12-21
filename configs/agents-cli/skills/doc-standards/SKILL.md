@@ -58,8 +58,6 @@ AI!: The link below seems like It could be in the beginning of the document, tog
 
 AI!: I think the instruction below could probably be removed, if markedown-standards-fixer subagent has a proper "trigger" and description, that mentions the pair above.
 
-- [Instruction] Give `markdown-standards-fixer` and the density scripts only files this session created or edited.
-  - [Why] An untouched file can make old violations look like this session's work.
 
 ### Content and evidence
 
@@ -92,5 +90,5 @@ AI!: brofy the bullet below.
 - [Instruction] When a document or script header cites a sibling file for a rule, cite the file that defines the rule. Skip intermediate references.
   - [Why] If the citation is wrong, readers have to search for the rule and guess what it says if they cannot find it.
 
-- [Instruction] Always ask `agent(subAgent=markdown-standards-fixer, title=Fix <doc> markdown)` to verify and correct those citations.
+- [Instruction] Ask the user before dispatching `markdown-standards-fixer`. With their consent, always delegate citation checks and corrections to that agent.
   - [Why] The agent runs check-rule-citations.py and reads both files without loading every candidate into the main context.

@@ -26,6 +26,10 @@ Return the diagnostics and exit status. Distinguish a failed check from a clean 
 
 ## Human-facing Markdown and JSON
 
+For density checks and `markdown-standards-fixer`, pass only files you created or edited this session. Otherwise an old violation can look like a result of your changes.
+
+Ask the user before dispatching the fixer.
+
 - For new Markdown prose, run `hard-wrap <file>`. For existing files in the checkout, run `hard-wrap --changed-only <file>`. If you have the original text for comparison, run `hard-wrap --against <original.md> <revised.md>`.
 
 - Check JSON you wrote with `python3 ~/unix-utils/configs/agents-cli/tools/doc-format/format-human-json.py --check <file>`. When comparing Markdown with an explicit baseline, add `--against <original.md>`.
