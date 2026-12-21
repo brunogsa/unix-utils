@@ -27,10 +27,10 @@ CI results. The renderer uses the exact head and preserves older run SHAs.
 
 - Carry forward unresolved report statuses as evidence levels and explain what closes each gap. Deduplicate against checker findings and after-deploy rows.
 
-- **A real run of the changed path, kept in the CWD `proof_<branch-slug>.md`, is copied under `## Evidências` inside a collapsed `<details>`** -- never expanded, never outside the section.
-  - Expanded or loose, the run spends page lines that a collapsed block gets for 1.
+- **Copy the actual run of the changed path from `proof_<branch-slug>.md` in CWD into a collapsed `<details>` under `## Evidências`.** Never expand it or place it elsewhere.
+  - A collapsed run uses one rendered line. Expanding it consumes the section's line budget.
 
-- **Paste each run's fenced output verbatim** -- a paraphrase such as "rounded to 1058.34" is a claim, not the run.
+- **Paste each run's fenced output verbatim.** A claim like "rounded to 1058.34" omits the original output.
   - [`manual-evidence.md`](manual-evidence.md) is canonical on what the pasted artifact holds.
 
 - **Run `check-pr-evidence.py --evidence-file <path>` for every selected source.** A missing fenced block from any file fails verification.
@@ -39,7 +39,7 @@ CI results. The renderer uses the exact head and preserves older run SHAs.
 
 - **Replace pasted checker output with a finished CI badge for the same checker and execution SHA.** Link and stamp the badge.
   Keep historical output for a different SHA or when the badge ends without a verdict.
-  - The output was pasted while the badge was pending; keeping it spends page lines on a run the checks tab now shows.
+  - Once the checks tab shows the result, the pasted output duplicates it and consumes space.
 
 - **Keep the pasted output when the badge ended `skipped`, `cancelled`, `timed_out` or `neutral`** -- none of those proves the checker ran to a verdict.
 
@@ -47,7 +47,7 @@ CI results. The renderer uses the exact head and preserves older run SHAs.
 
 - **Every refresh applies this rule, whoever runs it** -- create-pr step 5, `implement`'s batch-end refresh through `pr-creator`, and `quality-gate`'s own-branch refresh.
 
-- **Check it with `check-pr-evidence.py --ci-badges <path>`** -- the file holds one `<checker> <conclusion> <execution SHA>` line per badge, and the check fails when the matching `<checker> output` block is still there.
+- Run `check-pr-evidence.py --ci-badges <path>` with one `<checker> <conclusion> <execution SHA>` line per badge. The check fails if the matching `<checker> output` block remains.
   - Confirm each candidate badge against the run's head SHA before writing it to the file. Leave historical runs and unknown SHAs out.
 
   - A PR with no checks yet gives an empty file, which drops nothing.
@@ -65,7 +65,7 @@ CI results. The renderer uses the exact head and preserves older run SHAs.
 
 - **The collapsed automated-tests block comes before every manual group.**
 
-- **The same scenarios show whether the PR rates Low, Medium or High** -- the tier changes the risk block, never which scenarios are listed.
+- **Show the same scenarios for Low, Medium and High risk.** Only the risk block changes with the tier.
 
 - **Check it with `check-pr-evidence.py --flow-order "<riskiest flow>,<next flow>,..."`** -- it fails on a repeated check or a flow split by another.
   - It also fails on flows out of the given order, and on a scenario before the automated-tests block.

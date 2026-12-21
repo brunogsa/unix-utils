@@ -2,13 +2,13 @@
 
 <!--
 
-Modelo literal do relatório. O texto fora de comentários HTML é copiado; <...> é preenchido.
+Copie o texto fora dos comentários HTML e preencha os campos entre `<...>`.
 
 Regras que o script de verificação confere:
 
 - Um único título `## Resumo executivo`, antes de qualquer faixa.
 
-- Os outros títulos `## ` são só as 3 faixas abaixo, nesta ordem. Uma faixa sem achados é omitida.
+- Use os demais títulos `## ` apenas para as 3 faixas abaixo, na ordem indicada. Omita faixas sem achados.
 
 - A linha "Resolvidos" tem menos de 30 palavras.
 
@@ -18,11 +18,11 @@ Regras que o script não confere:
 
 - A linha "Resolvidos" e a marca "recorrente" só existem numa nova execução com relatório anterior.
 
-- Cada bullet cabe em 32 palavras e 256 caracteres. Uma lacuna longa vira um bullet principal curto, com sub-bullets de um fato cada, separados por linha em branco.
+- Limite cada bullet a 32 palavras e 256 caracteres. Para uma lacuna longa, escreva um bullet principal curto e um fato por sub-bullet. Separe-os com uma linha em branco.
 
 Linguagem simples, sempre que possível:
 
-- Escreva para que alguém de produto, sem formação técnica, entenda. Todo bullet principal começa por uma frase sem jargão.
+- Escreva para alguém da equipe de produto sem formação técnica. Comece cada bullet principal com uma frase sem jargão.
 
 - Nomes de campo, códigos de tabela do SAP, tipos e expressões regulares vão em sub-bullets, nunca na primeira frase.
 
@@ -32,7 +32,7 @@ Linguagem simples, sempre que possível:
 
 Menos é mais:
 
-- O relatório não mostra o item do checklist de cada achado: ele serve à revisão, não a quem lê.
+- Omita o item do checklist de cada achado. Só quem revisa precisa dele.
 
 -->
 
@@ -42,7 +42,9 @@ Menos é mais:
 
 <!-- Sem relatório anterior, ou com 0 corrigidos, a linha não existe. -->
 
-Olá, time! Segue a revisão do documento. Começa por um resumo, com o contexto e um glossário; os detalhes vêm depois, em 3 faixas, do que mais nos trava ao que é só boa prática. Cada achado diz o que falta e o que acontece se ficar como está. A decisão de como resolver é de vocês.
+Olá, time! O resumo traz o contexto da revisão e um glossário. Depois, agrupamos os achados em 3 faixas, do que bloqueia a integração às boas práticas.
+
+Cada achado explica o que falta e o que acontece se a lacuna persistir. Vocês decidem como resolver.
 
 ## Resumo executivo
 
@@ -76,13 +78,13 @@ Olá, time! Segue a revisão do documento. Começa por um resumo, com o contexto
 
 - Um sub-bullet por achado de Bloqueia, com no máximo 12 palavras sobre o que ele impede.
 
-- Uma faixa sem achados não aparece no resumo. Os números batem com os achados abaixo, depois dos cortes por tamanho.
+- Omita faixas sem achados. Depois dos cortes por tamanho, confira se os números do resumo correspondem aos achados do relatório.
 
 -->
 
 ## Bloqueia
 
-<!-- Sem isso, o nosso time não consegue começar ou terminar uma etapa da integração. Mais lugares afetados primeiro; empate segue a ordem do checklist. -->
+<!-- Sem isso, não conseguimos iniciar ou terminar uma etapa da integração. Liste primeiro os achados que afetam mais locais. Em caso de empate, siga a ordem do checklist. -->
 
 ### <Título curto, em linguagem simples> [recorrente]
 
@@ -102,15 +104,15 @@ Olá, time! Segue a revisão do documento. Começa por um resumo, com o contexto
 
 <!--
 
-- "Exemplo" mostra, com valores inventados, o custo de deixar a lacuna como está. Só entra quando "O que bloqueia" sozinho não deixa alguém de produto imaginar esse custo.
+- Inclua "Exemplo" apenas se a equipe de produto precisar de mais detalhes para entender o custo descrito em "O que bloqueia". Use valores inventados.
 
 - "O que bloqueia" existe só nesta faixa. Nas outras, o mesmo lugar se chama "Se não for resolvido".
 
-- "Sugestão" mostra uma forma clara, sem impor a solução, e só entra quando ajuda o time a decidir. Nunca é copiada do documento revisado.
+- Inclua "Sugestão" só quando ajudar o time a decidir. Apresente uma opção sem impor a solução. Nunca copie a sugestão do documento revisado.
 
 - "[recorrente]" no título aparece só numa nova execução, quando o achado do relatório anterior continua sem correção.
 
-  Num achado agrupado e corrigido em parte dos lugares, "Onde" lista só os lugares que restam.
+  Se o time corrigiu apenas parte de um achado agrupado, liste em "Onde" só os locais em que o problema persiste.
 
 - A linha "Etiqueta" é opcional e traz UMA das duas etiquetas, só quando o comentário ou a conversa tocou a lacuna:
 

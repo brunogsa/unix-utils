@@ -8,23 +8,23 @@
 words-budget: 2048
 ---
 
-[Template headings are shown in English for reference only. Every PR body ships in PT-BR - translate section headers and body text per the "Section names AND body prose in PT-BR" rule in writing-style.md.]
+[The English headings below are for reference. Write every PR in PT-BR. Follow the "Section names AND body prose in PT-BR" rule in writing-style.md.]
 
-[Every section below obeys pr-page-budget.md's non-overlap invariant: nothing rendered here may also appear in the appendix, and nothing in the appendix may repeat a body section.]
+[Follow pr-page-budget.md's non-overlap invariant. Never duplicate the same content in the body and appendix.]
 
 [It also obeys pr-page-budget.md's one-page goal: the whole file, appendix included, fits 64 rendered lines.
 
-Each section below opens with its own line allowance. pr-page-budget.md owns those budgets, the measurement, and the cut order; the numbers here are a recap, not a second source of truth.
+Each section starts with its line allowance. Use pr-page-budget.md for the authoritative budgets, measurement and cut order.
 
-Each image and each mermaid diagram costs one line; blank lines and collapsed content are free - a collapsed `<details>` costs only what its `<summary>` renders as.]
+Count one line per image or Mermaid diagram. Skip blank lines and collapsed content. Count only the rendered `<summary>` of a collapsed `<details>`.]
 
-[Heading levels are part of the contract, not a rendering preference: body sections are `##`, their subsections `###`.
+[Use `##` for body sections and `###` for their subsections. The heading levels are mandatory.
 
 The appendix's subsections are `<details>` wrappers rather than headings, so `## Appendix - optional reading` is the nearest ancestor heading of everything inside them.
 
-Script-extracted spec/plan sections therefore demote to `###`, and each level nested inside them shifts down by the same one.
+Change extracted spec and plan section headings to `###`. Move each nested heading down one level too.
 
-`extract-md-sections.py` prints level-2 headings verbatim, so pasted unshifted a spec section outranks the very appendix containing it.]
+`extract-md-sections.py` reproduces level-2 headings verbatim. Without the shift, extracted sections would appear alongside the appendix instead of inside it.]
 
 ## Jira link
 [Budget: 4 lines. Bullet list of the ticket(s) this PR closes, plus any related PR - including the `Stacks on #<parent>` pointer on a stacked run, per `references/parent-arg.md`. The ticket is step 1's resolved ID.
@@ -36,18 +36,18 @@ Omit only when the ticket resolved to "none" and the run is not stacked.]
 ## Context
 [Budget: 17 lines - this heading plus at most 4 paragraphs of at most 4 lines each.
 
-Business context in scannable layers, per the "Context section" rule in writing-style.md (the rule is canonical; do not restate it here).
+Follow the "Context section" rule in writing-style.md for presenting the business context.
 
 Source it from the spec's Background + Goals when available, cross-referenced with commit messages and the diff to confirm what was actually delivered.
 
-Always ground in commits, not just docs. This section carries the PR's summary - there is no separate Summary heading.]
+Verify the summary against commits. Keep it in this section without adding a separate Summary heading.]
 
 ## Changes
 [Budget: 10 lines - this heading plus 9 bullets, counting both group labels toward the 9.
 
-A changelog, not a narrative - read like game patch notes: one flat line per change, no sub-bullets, no bold-topic prose.
+Write one flat line per change. Omit narrative, sub-bullets and bold topic prefixes.
 
-Each bullet names the BEHAVIOR that changed, never the file that changed; GitHub's "Files changed" tab already lists the files.
+Name the behavior that changed in each bullet. GitHub's "Files changed" tab already lists the files.
 
 Two groups, per the "Separate planned from incidental" rule in writing-style.md, which owns the group labels and what earns a bullet in each.
 
@@ -58,13 +58,13 @@ The revert steps close this section in one collapsed `<details>` whose summary i
 ## Decisions
 [Budget: 15 lines - 3 headings plus 6 bullets for Functional and 6 for Technical, with either subsection free to spend the other's unused allowance.
 
-Decisions come BEFORE Architecture: the reviewer learns what was chosen, then sees it rendered in the diagrams.
+Put Decisions before Architecture so reviewers know what you chose before they read the diagrams.
 
-This is a HIGH-LEVEL SUMMARY of the main decisions. The full catalog lives verbatim in the appendix - see pr-page-budget.md's altitude rule, which is canonical.
+Summarize the main decisions here. Keep the full catalog verbatim in the appendix, following pr-page-budget.md's altitude rule.
 
 Source: [DECISION: ...] markers from the spec and the plan, merged and deduplicated, then cut down to the ones that change behavior, cost, or risk.
 
-Anything a reader could settle by opening the code - a field choice, a file location, a signature - stays in the appendix only.
+Keep choices reviewers can verify by reading code, such as fields, file locations or signatures, in the appendix only.
 
 Each entry reads decided → why → considered:
 
@@ -75,7 +75,7 @@ Each entry reads decided → why → considered:
 
 Drop `Considered` only when no alternative was genuinely weighed, and drop every entry the Architecture diagrams already encode.
 
-Omit either subsection when it has no decisions; never pad it with a placeholder.]
+Omit empty subsections. Never add placeholders.]
 
 ### Functional
 [Product/behavior choices a non-engineer stakeholder could disagree with.]
@@ -98,19 +98,21 @@ Diagrams are the fastest thing in the PR to review, so they must not start colla
 
 [Insert the shared evidence section from `pr-proof-section`. See the [evidence sources](risk-and-evidence-rendering.md) and [section contract](../../pr-proof-section/SKILL.md).]
 
-[With a plan, list exactly this PR's acceptance criteria, one bullet each, quoting the spec title and naming where its proof sits. Never list a criterion another PR of the stack owns. The "List exactly this PR's acceptance criteria" rule in writing-style.md owns why.]
+[With a plan, list exactly this PR's acceptance criteria. Quote each spec title in a separate bullet and name its proof location.
+Exclude criteria owned by other PRs in the stack. See the "List exactly this PR's acceptance criteria" rule in writing-style.md.]
 
 ```
 - "<criterion title from spec>" - <test path or manual scenario link>
 ```
 
 ### Out of scope
-[Ships as `### Fora de escopo`. Present when later PRs of the stack exist. One bullet per criterion a later PR owns, quoting its spec title and naming that PR's place in the stack. Omit on the last PR and on a single-PR plan.]
+[Use `### Fora de escopo` when the stack has later PRs. For each criterion a later PR owns, quote its spec title and identify that PR's position in the stack.
+Omit this section on the last PR and on a single-PR plan.]
 
 ## Appendix - optional reading
 [Budget: 5 lines - this heading, at most 1 line of intro, and one collapsed block per subsection.
 
-Collapsed by default, and explicitly labelled optional: the body plus the diff is the complete review. Its audience is deep divers and AI reviewers.
+Collapse the appendix by default and label it optional. Reviewers can complete the review with the body and diff alone. The appendix supports detailed review by people and AI.
 
 One `<details>` per subsection below. Omit the whole section only when it would be empty.
 
@@ -128,13 +130,13 @@ SKILL.md's "Derive the appendix's section list" owns the included/excluded lists
 
 Omit these subsections entirely when no spec/plan resolved.
 
-Acceptance criteria keep their full BDD body here and ONLY here - the body's Evidências carries their count and this PR's titles, never their BDD body.
+Keep each criterion's full BDD text only here. Evidências gives the count and this PR's titles.
 
 The decision catalog likewise lives here in full and verbatim, including the low-level entries the body's summary cut.
 
 Keep the spec's BDD content (Given/When/Then/And) verbatim EXCEPT for the numbered lookup tokens the "ZERO references to untracked session docs" rule in `writing-style.md` strips.
 
-That strip outranks the verbatim rule here: it is doc-standards' ban on citing a doc by a number that renumbers on the next edit.
+Removing lookup tokens takes precedence over verbatim copying. `doc-standards` forbids citing a document by a number that can change on the next edit.
 
 A criterion's own `UTAC-<n>:` or `DTAC-<n>:` heading prefix just disappears - the one part of the strip specific to this template's heading shape.
 
@@ -152,6 +154,6 @@ Keep the spec's own criterion grouping as headings, shifted by the heading-level
 > Covered by [manual tests](#scenario-N), [`path/to/spec.ts`](https://github.com/<owner>/<repo>/blob/<branch>/path), and/or [contract tests](#anchor).
 ```
 
-Use whichever combination of links applies - manual + integration + contract; omit any that don't apply.
+Include the applicable manual, integration and contract test links.
 
-Do NOT inline payloads/screenshots/log output here. Those live in Evidences; the link puts the reviewer one click away.]
+Keep payloads, screenshots and logs in Evidences. Link to them here.]

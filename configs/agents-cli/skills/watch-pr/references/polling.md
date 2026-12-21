@@ -12,7 +12,7 @@ Read this before the first poll, and again after a turn end or a compaction.
 
   - If no poll can run by the deadline, wait only until the deadline and apply the stop rules.
 
-  - A wakeup after the deadline makes no GitHub call.
+  - Make no GitHub calls if you wake after the deadline.
 
 - In Codex, keep the turn active and wait silently with `clock.sleep` or foreground shell `sleep`.
 
@@ -39,14 +39,14 @@ After a wakeup or compaction, `--resume` restores state with `read_state` in `sc
 ## Starting a watch
 
 - Run `configs/agents-cli/scripts/prune-runtime.py` on `skills/watch-pr/watch-state/` and `skills/watch-pr/clones/`, then sweep the watch's own clones.
-  - Why: state and clone files past retention pile up across watches, and a stale clone can hold an old branch.
+  - Old state and clone files accumulate past the retention period. A stale clone can still contain an old branch.
 
 - Validate requested PRs with `start_watch` in `scripts/watch_state.py` before creating their state. The `pr_exists` lookup returns `False` only when GitHub confirms the PR is missing.
 
 - Build the new watch's state with `start_new_watch` in `scripts/watch_state.py`, passing the earlier watch's state when one exists.
-  - It resets the round counters, the reviewed SHAs and the window start, and carries over the earlier watch's open fix PRs, carried layers and assigned reasons.
+  - It resets round counters, reviewed SHAs and the window start. It keeps open fix PRs, carried layers and assigned reasons from the earlier watch.
 
-  - Why: a second watch gets fresh caps but reuses the first one's open fix PRs, so it never reopens a fix PR the first left open.
+  - This gives the new watch fresh limits without creating duplicate fix PRs.
 
 - When `/watch-pr` runs standalone on one layer of a stack, watch every layer of that stack.
 
@@ -80,13 +80,13 @@ After a wakeup or compaction, `--resume` restores state with `read_state` in `sc
   - Save the state with `write_state` before waiting or ending the turn.
   - Both key lists persist across heads unless the caller clears them. The key is `(app id, workflow path, check name)`.
 
-- GitHub's REST check-run items carry neither `workflow_path` nor `pushed_at`, and `classify_pr` raises `KeyError` without them, so add both before calling it.
-  - `workflow_path` on each check run: the `path` of the workflow run (`GET /repos/{owner}/{repo}/actions/runs?head_sha=<sha>`) whose `check_suite_id` equals the check run's `check_suite.id`.
+- GitHub's REST check-run items omit `workflow_path` and `pushed_at`. Add both before calling `classify_pr` to avoid a `KeyError`.
+  - Set each check run's `workflow_path` to the `path` of the workflow run (`GET /repos/{owner}/{repo}/actions/runs?head_sha=<sha>`) whose `check_suite_id` matches the check run's `check_suite.id`.
 
-  - `workflow_path` on a check run from no workflow, such as a third-party app: an empty string.
+  - Use an empty string for `workflow_path` if no workflow produced the check, as with a third-party app.
 
-  - `pushed_at` on the head: the time the watch pushed that commit, or else the time the watch first saw that head SHA, recorded in the watch state.
-    - Why: a commit's own date can predate its push, which would make a fresh head look old enough to count as "no checks".
+  - Set the head's `pushed_at` to the time the watch pushed that commit. Otherwise, use the first time the watch recorded that head SHA in its state.
+    - The commit date may precede the push, making a new head look old enough to count as "no checks".
 
 - Read `gh pr checks <pr> --repo <base-repo> --required --json name,state,bucket,link` for required check status. Keep expected or running checks pending.
 

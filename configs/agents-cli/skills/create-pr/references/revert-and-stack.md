@@ -1,6 +1,6 @@
 # Revert steps and stack position
 
-Read this before drafting a PR body. `pr-writer` loads it every dispatch, because both items below go into every description it writes.
+Read this before drafting a PR body. `pr-writer` loads it on every dispatch to determine the revert steps and stack position.
 
 ## Revert steps
 
@@ -13,9 +13,9 @@ Every description carries the steps that undo the PR, in one collapsed `<details
 
   - Then name anything the diff shows must be undone with it, such as a flag to switch off or a config to restore.
 
-  - A change the diff alone cannot undo, such as a data migration, gets a line saying so and naming what is missing, never an invented undo.
+  - If the diff cannot tell you how to undo a change such as a data migration, state what is missing. Never invent a reversal.
 
-- Why: a reviewer judges how risky a merge is by how it is undone, and a description with no revert path leaves that question open.
+- Reviewers need to know how to undo the change to assess merge risk.
 
 ## Stack position
 
@@ -28,7 +28,7 @@ Every description names the PR's place in its stack, as one bullet in `## Jira l
 
 - Without a plan, list it from the open PRs, found with `gh pr list`.
 
-- When the open-PR lookup fails, write that the stack position is unknown, so review can raise a finding saying so.
+- If the open-PR lookup fails, mark the stack position unknown so the reviewer can report the gap.
 
 - When the plan's PR breakdown and the open PRs disagree, the listing follows the plan, and review raises a plan-drift finding.
 

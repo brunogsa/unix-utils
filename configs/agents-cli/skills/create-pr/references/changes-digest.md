@@ -1,9 +1,9 @@
 # Changes Digest Format
 
-This is the return format for the step-1 gathering subagent.
+The step 1 gathering subagent returns this digest.
 
-1. **Planned vs discovered** -- bullets under `Planned:` / `Discovered along the way:`, each tagged with the files it touches.
-2. **Decision list** -- one entry per non-obvious decision: user-visible surprise (title), mechanism (sub-note), consequence if reversed.
+1. **Planned vs discovered**. Group bullets under `Planned:` and `Discovered along the way:`. Tag each bullet with the files it touches.
+2. **Decision list**. For each non-obvious decision, title the entry with the user-visible surprise. Explain the mechanism in a sub-note and state what reversing the decision would change.
 3. **Other authoring inputs**:
     - Business-context signals from commit bodies.
     - New API/method names with how they differ from existing ones.

@@ -6,15 +6,15 @@ Use the coordinator's per-path base-rule inventory at `BASE_SHA` as the rule sou
 
 If the inventory has no applicable rules, report that and continue to the instruction audit.
 
-- **Broken rule**: the diff breaks a rule one of those files states. Quote the rule verbatim.
+- **Broken rule**. The diff violates a rule in the inventory. Quote the rule verbatim.
   - Anchor the finding on the diff line that breaks it.
 
   - Example: the file says "never call the payments API outside `billing/`" and the diff calls it from `orders/`.
 
-- **Stale line**: the diff makes a rule's line untrue, such as renaming a script the line names. Raise a finding to fix that line in the same PR.
-  - Raise none when the diff already edits that line.
+- **Stale line**. The diff makes a rule inaccurate, for example by renaming a script it mentions. Raise a finding to fix that line in the same PR.
+  - Skip the finding if the diff already edits that line.
 
-- **Already wrong**: a line was untrue against the code before the diff. Raise a finding on it, tagged `[Pre-Existing]` and naming `$BASE_SHA`.
+- **Already wrong**. A line contradicted the code before the diff. Tag the finding `[Pre-Existing]` and name `$BASE_SHA`.
   - Example: the file says "config lives in `config/`" while the code reads `settings/`.
 
   - Raise it even when the diff touches neither the line nor the code it names.

@@ -4,8 +4,8 @@ At §7, build the report from the ledger returned by `/address-verdicts`.
 
 ## Timing, files and measured results
 
-- Every verdict file path this run produced: the merged file, the rendered metrics verdict and judge file (in `<RUN_DIR>`), the source paths §4.1 moved, and the fallback when it happened.
-  - Also any leg that failed to produce a file, and the `compare-plan-and-tests` leg when §2 resolved no plan.
+- List every verdict path, including the merged file, the rendered metrics verdict and judge file in `<RUN_DIR>`, the source paths §4.1 moved and any fallback.
+  - Name any leg that produced no file. Include `compare-plan-and-tests` if §2 found no plan.
 
 - **A failed metrics leg reads `metrics: FAIL - leg failed (<reason>)`, never as clean.**
 
@@ -20,17 +20,14 @@ At §7, build the report from the ledger returned by `/address-verdicts`.
 
 - Name the validation inventory and receipt directory. Count executed and reused checks by commit, and link every red or unavailable result.
 
-- Report each file that ran and its estimated workload from `mutation_estimates`.
-  List policy exemptions from `mutation_skip_reason` separately from budget skips
-  in `mutants_not_run` (advisory incomplete measurement), with their reasons,
-  test times and mutant counts when available. Survivors and tool failures retain
-  their own outcomes.
+- Report each file that ran and its estimated workload from `mutation_estimates`. Separate policy exemptions in `mutation_skip_reason` from budget skips in `mutants_not_run`.
+  Budget skips are advisory and leave measurements incomplete. Include reasons, test times and mutant counts when available. Report survivors and tool failures separately.
 
 - Name each deferred integration suite with its final commit, outcome and receipt. Report blocked publication with the missing or failing proof.
 
 - Report `Publication gate: clear` or `Publication gate: held (<reason>)`, with each failing finding or proof linked and the final local SHA when available.
 
-- Report apply time, TDD batches, units and observed RED and GREEN rounds from the apply ledger, a missing measurement as unavailable.
+- Report apply time, TDD batches, units and observed RED and GREEN rounds from the apply ledger. Mark missing measurements as unavailable.
 
 - Count the judge's dismissed records and link its file. If absent, print `dismissed: not counted (no judge file)`.
 
@@ -38,7 +35,7 @@ At §7, build the report from the ledger returned by `/address-verdicts`.
 
 ## Findings
 
-- **Every finding below carries its `quality-gate#N [<lens>] (<file>:<lines>)` reference (`<lens>#N (...)` on the fallback) plus a one-line recap - never a bare id, count, or SHA alone.**
+- **Give each finding a one-line recap and its `quality-gate#N [<lens>] (<file>:<lines>)` reference, or `<lens>#N (...)` on fallback. Never give only an ID, count or SHA.**
 
 - Applied findings, with commit SHA.
 
@@ -52,9 +49,9 @@ At §7, build the report from the ledger returned by `/address-verdicts`.
 
 - Report the apply ledger's `Fix verification` status and original or corrective SHAs with their evidence. If nothing landed, report `fix verification: not applicable`.
 
-- The `compare-plan-and-tests` `Unplanned tests added by the branch` finding, its tests listed, never dispatched, for the human to mark `[Done]`.
+- List the tests in the `compare-plan-and-tests` finding `Unplanned tests added by the branch`. Never dispatch it. Only the human can mark it `[Done]`.
 
-- Findings `/address-verdicts` skipped, with the reason, and findings whose apply failed, with what it needs to retry.
+- Explain each `/address-verdicts` skip and what each failed fix needs for a retry.
 
 - Findings ruled invalid, each with its reason and evidence.
 
@@ -71,15 +68,15 @@ At §7, build the report from the ledger returned by `/address-verdicts`.
   - `WARNING: PR #<pr> merged (or closed) at <sha> without these <n> fix commits, which exist only on the local branch; offer: a follow-up PR from the base branch`.
     - It is §7's first line, used when §6.2's re-read finds the PR merged or closed.
 
-  - Why: the developer merges from this report, so an outcome leaving fixes off the PR must say so loudly, never as a neutral "pending".
+  - The developer uses this report to decide whether to merge. A neutral "pending" can hide fixes missing from the PR.
 
   - The developer's own `--auto` on an auto-solve run authorizes publication, so this line records what reached the PR.
 
-- State that unannotated findings are untouched; tagging one `[AI!]` works it in a later `/address-verdicts` run.
+- State that unannotated findings remain untouched. A later `/address-verdicts` run handles any you tag `[AI!]`.
 
 ## Scout leg
 
-Report the outcome that happened, and every bucket of ids that had members. Read the ids from `<RUN_DIR>/scout-outcomes.md`, never from memory.
+Report the run outcome and each nonempty group of IDs. Read IDs from `<RUN_DIR>/scout-outcomes.md` each time.
 
 - A run outcome, one of:
   - `scout leg: not run (no pending scout)`.

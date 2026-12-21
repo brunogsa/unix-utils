@@ -13,35 +13,35 @@ Numbered comments in the pseudo-code match the diagram node IDs.
 
 - **Agent dispatch** uses the agent's model pin. Background dispatch (∥) lets agents run alongside the main session. Serial foreground dispatch waits for each agent to finish.
 
-- **`--auto`** - Uses explicit choices and defaults without prompting. Selects auto-solve unless the caller also passes `--report-only`.
+- **`--auto`** uses explicit choices and defaults without prompting. It selects auto-solve unless the caller also passes `--report-only`.
 
-- **Auto-solve** - Writes missing planned tests and uses the verdict's AI markers to address selected findings.
+- **Auto-solve** writes missing planned tests and uses the verdict's AI markers to address selected findings.
 
-- **Base ref** - The Git branch, tag, or commit used as the review baseline. The gate detects it unless the caller passes `--base-ref`.
+- **Base ref** is the Git branch, tag or commit used as the review baseline. The gate detects it unless the caller passes `--base-ref`.
 
-- **Change coupling** - A check for files that usually change together and may need to be included in the same change.
+- **Change coupling** checks for files that usually change together and may belong in the same change.
 
-- **Context finding** - One Important finding records that an expected intent source failed or the available sources could not establish why the change is needed.
+- **Context finding** records an unavailable intent source or missing explanation for the change. The gate reports one Important finding for these gaps.
 
-- **Final-commit proof** - Evidence that required deferred checks passed on the final local commit.
+- **Final-commit proof** shows that required deferred checks passed on the final local commit.
 
-- **Fix review** - The result of the independent check on landed fixes returned by `/address-verdicts`.
+- **Fix review** is the independent check on committed fixes. `/address-verdicts` returns its result.
 
-- **Machine headroom** - Available resources for dispatching a review agent or running a check. The run records a failure after three waits without GO.
+- **Machine headroom** measures resources available for a review agent or check. The run records a failure after three waits without GO.
 
-- **Merged verdict verification** - Checks that the file exists and is nonempty, finding bodies pass format checks, counts agree with the sources, and each finding has one lens tag.
+- **Merged verdict verification** checks that the file exists and is nonempty, finding bodies pass format checks, counts agree with sources and each finding has one lens tag.
 
-- **`--report-only`** - Writes missing planned tests and reports other findings for the user to review. Ambiguous document choices can still prompt unless `--auto` is set.
+- **`--report-only`** writes missing planned tests and reports other findings for the user to review. Ambiguous document choices can still prompt unless the caller sets `--auto`.
 
-- **Review leg** - One review check, such as refactor-check, metrics-review, or compare-plan-and-tests.
+- **Review leg** means one check such as refactor-check, metrics-review or compare-plan-and-tests.
 
-- **Review stamp** - The `Reviewed commit: <sha>` line. A later run can review only changes after that commit while it remains in the current history.
+- **Review stamp** is the `Reviewed commit: <sha>` line. While that commit remains in the current history, later runs can review only changes after it.
 
-- **Scout export** - Copies open TaskList scouts for classification. The scout leg turns actionable scouts tied to the reviewed change into findings. Off-scope scouts stay on TaskList.
+- **Scout export** copies open TaskList Scouts for classification. The Scout leg reports actionable Scouts tied to the reviewed change as findings. Other Scouts stay on the TaskList.
 
-- **Shared validation** - Runs each distinct repo check once for the same commit, command, scope, and environment. Review legs reuse its result and log.
+- **Shared validation** runs each distinct repository check once for the same commit, command, scope and environment. Review legs reuse the result and log.
 
-- **Triage judge** - Reads the human-facing verdict and proposes an `AI!` fix, `AI` note, or `AI?` question for each eligible finding. Main validates the proposals before marking headings.
+- **Triage judge** reads the human-facing verdict and proposes an `AI!` fix, `AI` note or `AI?` question for each eligible finding. Main validates proposals before marking headings.
 
 ## Flowchart
 
@@ -78,7 +78,8 @@ flowchart TD
 
 The branch review needs a Git working tree and a base commit. [Input and base resolution](../references/resolve-spec-plan-base.md).
 
-The spec and plan are optional. Use `--spec`, `--plan`, or paths with a `spec_` or `plan_` basename to select them. Use `none` to skip discovery for that document. The gate otherwise searches the top level of the current working directory (CWD).
+The spec and plan are optional. Use `--spec`, `--plan` or paths with a `spec_` or `plan_` basename to select them.
+Use `none` to skip discovery for that document. Otherwise the gate searches the top level of the current working directory (CWD).
 
 ~~~mermaid
 flowchart TD
@@ -104,13 +105,16 @@ flowchart TD
 
 [Prepare the run](../SKILL.md#3-prepare-shared-inputs-then-dispatch-the-legs) before starting a leg. [Review scope](../references/re-review.md) depends on the previous stamp, pending writes, and whether the intent changed.
 
-On your own open PR, read the completion stamp from the description and fall back to the newest complete local verdict. For a colleague's PR, [PR review](../../pr-review/SKILL.md) restores the last complete verdict for that repository and PR.
+For your own open PR, read the completion stamp from the description and fall back to the newest complete local verdict.
+For a colleague's PR, [PR review](../../pr-review/SKILL.md) restores the last complete verdict for that repository and PR.
 
-At the same head, unchanged intent and no pending writes let the gate skip the legs. With new commits, review the diff after the stamp, excluding changes brought in by base-branch merges. A missing prior verdict or a stamp outside the current history requires a full review. [Checkpoint rules](../references/re-review.md)
+If the head and intent are unchanged and no writes are pending, the gate can skip the legs.
+For new commits, review the diff after the stamp, excluding changes from base-branch merges. The [checkpoint rules](../references/re-review.md) require full review for missing verdicts or stamps outside current history.
 
 An intent-only verdict can advance the stamp while the last complete code verdict preserves prior findings and posting receipts.
 
-Retry each failed [intent-source fetch](../references/intent-sources.md) once. Continue with available sources and one Important finding if an expected source remains unavailable or none establish intent. An authenticated missing ticket gets a broken-reference entry.
+Retry each failed [intent-source fetch](../references/intent-sources.md) once. Continue with available sources and one Important finding if an expected source remains unavailable or none establish intent.
+Record a broken reference if an authenticated request confirms a missing ticket.
 
 ~~~mermaid
 flowchart TD
@@ -250,7 +254,8 @@ flowchart TD
 
 [Planned-test findings](../SKILL.md) retain their required apply path on the developer's own branch, including on report-only and merge fallback. A colleague's PR review leaves the branch as reviewed.
 
-After a verified auto-solve merge, the [triage judge](../references/fix-judge.md) reads the human-facing verdict and proposes markers. Main edits only eligible headings after validation. New scouts from triage, application, and fix review go directly to TaskList.
+After a verified auto-solve merge, the [triage judge](../references/fix-judge.md) reads the human-facing verdict and proposes markers. Main edits only eligible headings after validation.
+Record new Scouts from triage, application and fix review directly on the TaskList.
 
 ~~~mermaid
 flowchart TD

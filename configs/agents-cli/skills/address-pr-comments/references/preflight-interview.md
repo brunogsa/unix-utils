@@ -1,6 +1,6 @@
 # Step 0 pre-flight interview - candidate questions
 
-Loaded by main at Step 0, before any other step. Probe read-only - run nothing yet:
+At step 0, load this file first in the main session. Gather the following information without changing anything or running the checks.
 
 - `git status --porcelain`.
 - Lint/test runners, with 1c's table.
@@ -10,7 +10,8 @@ Loaded by main at Step 0, before any other step. Probe read-only - run nothing y
 
 Use the global glossary's "ask me" mapping for the questions whose condition holds. In `--auto` use defaults without prompting and stop on any unapproved branch switch or dirty tree.
 
-Describe what each option gains and gives up. Put details such as the dirty file list, candidate commands, and gate steps in the option preview when supported. Otherwise, include those details in the prompt or option text.
+Describe what each option gains and gives up. Show the dirty file list, candidate commands and gate steps in the option preview when supported.
+Otherwise, include those details in the prompt or option text.
 
 ## Candidate questions
 
@@ -28,12 +29,16 @@ Candidate questions, in priority order (only those whose condition holds are sen
 
 ## Row 4 vs row 2
 
-Row 4 is independent of row 2 - a "yes" here never re-runs row 2's selected-command 1c baseline. It captures its own full-repo baseline internally (see `opt-in-gates.md`'s "Repo-green gate" section) purely so the pre-push gate has something to diff against; that internal capture is never surfaced as a second baseline question.
+Row 4 runs independently of row 2. A "yes" to row 4 never repeats step 1c's selected commands.
+The pre-push gate needs its own full-repo baseline for comparison. See the "Repo-green gate" section of `opt-in-gates.md`.
+Never ask a second baseline question.
 
 ## Batching rule
 
-Send eligible rows in table order, up to the question tool's limit per call. `AskUserQuestion` allows four questions and `request_user_input` allows three. In the numbered chat fallback, bundle all eligible rows in one message.
+Send eligible rows in table order within the question tool's limit. `AskUserQuestion` allows four questions per call and `request_user_input` allows three.
+In the numbered chat fallback, bundle all eligible rows in one message.
 
-Recheck eligibility after each answer batch. When the user enables the baseline, include the checker command question in the next batch if it qualifies. If the user declines the baseline, proceed without that question.
+Recheck eligibility after each answer batch. If the user enables the baseline, include the checker command question in the next batch if it qualifies.
+If the user declines the baseline, skip that question.
 
-Persist the answers the moment they arrive; steps 1a-1d consume them and never ask again.
+Save each answer as it arrives. Steps 1a through 1d use those answers without asking again.

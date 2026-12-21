@@ -17,7 +17,7 @@ The diagram and pseudo-code show the same workflow. Pseudo-code comments use the
 
 ## Flowchart
 
-Shared comparison preparation is shown in the [prepare-review-context flowchart](../../prepare-review-context/SKILL.md).
+The [prepare-review-context flowchart](../../prepare-review-context/SKILL.md) shows how to prepare the shared comparison.
 
 ```mermaid
 flowchart TD

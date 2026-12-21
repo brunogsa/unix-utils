@@ -13,11 +13,11 @@ Sweep `AI!`/`AI?`/`AI:` markers left in code or docs, turn them into tracked wor
 /address-ai-comments [--auto] <file(s), folder(s), or PR URL>
 ```
 
-`--auto` asks no question: the AI judge rules held findings, and a setup question with no default stops the run. Rules: [`references/judge-and-auto.md`](references/judge-and-auto.md), read with `marker-lifecycle.md`.
+With `--auto`, ask no questions. The AI judge decides held findings. Stop if a setup question lacks a default. Read [`references/judge-and-auto.md`](references/judge-and-auto.md) with `marker-lifecycle.md`.
 
-The retired flags `--auto-solve` and `--no-ask` stop the run before any work, with an error naming `--auto`, such as `--no-ask is retired; use --auto`. No file is changed and no reply is posted.
+Stop before any work if given `--auto-solve` or `--no-ask`. Name `--auto` in the error, as in `--no-ask is retired; use --auto`. Leave files unchanged and post no reply.
 
-Also triggers on natural phrasing: "raise/gather/check/find/see the AI? / AI! comments I left on `<path>`".
+The skill also recognizes requests like "raise/gather/check/find/see the AI? / AI! comments I left on `<path>`".
 
 ## Select the target
 
@@ -26,120 +26,122 @@ Finish that workflow and return. Paths select the local workflow below.
 
 ## Local marker semantics
 
-- `AI!` - an action. Do it yourself; no back-and-forth needed unless the action itself turns out ambiguous once you read it.
-- `AI?` - a question. Answer it in the verdict file's finding, never by writing the answer back into the code file.
+- `AI!` requests an action. Carry it out unless the request remains ambiguous after reading it.
+- `AI?` asks a question. Answer it in the verdict finding. Keep the answer out of the code file.
 
-Invoke [parse-ai-markers](../parse-ai-markers/SKILL.md) on the human annotations. Each mark becomes a finding. Follow the local [marker lifecycle](references/marker-lifecycle.md) for commits and strips and use [record-learning](../record-learning/SKILL.md) for durable records.
+Invoke [parse-ai-markers](../parse-ai-markers/SKILL.md) on the human annotations. Each mark becomes a finding.
 
-`TODO`/`XXX` comments are a different, unrelated convention - don't sweep them into this flow, even when they sit next to an `AI?`/`AI!` marker.
+Follow the local [marker lifecycle](references/marker-lifecycle.md) for commits and marker removal. Use [record-learning](../record-learning/SKILL.md) for durable records.
 
-Skip every `verdict_*.md` file, even inside a named folder: an `[AI!]` tag in a verdict heading selects a finding for `/address-verdicts`, which owns applying it.
+Ignore `TODO` and `XXX` comments even when they sit next to an `AI?` or `AI!` marker. They follow a separate convention.
+
+Skip every `verdict_*.md` file, even inside a named folder. An `[AI!]` tag in a verdict heading selects a finding for `/address-verdicts`, which applies it.
 
 ## Workflow
 
 Handle markers inline, subject to the large-scan exception below. The optional follow-up reviews use the dispatch workflow in review-fix-diff.
 
-It's the current experiment: earlier versions delegated gather+classify+cluster to a Haiku subagent, but on real usage that added a full agent round-trip (tokens, tool calls, latency).
+Earlier versions delegated gathering, classification and clustering to a Haiku subagent. This added tokens, tool calls and latency.
 
-The main session still had to re-read the same file region to verify the subagent's output before trusting it.
+The main session had to reread the same lines to verify the results.
 
-The "keep main context light" benefit never actually landed for a single small/medium file with markers clustered in one span.
+Delegation failed to "keep main context light" for a single small or medium file with markers in one span.
 
-See "When a subagent might still help" below for the one case worth revisiting.
+See "When a subagent might still help" below for the large-scan exception.
 
-1. **Pre-flight batch (one message).** Ask together - never sequentially - the target(s) and the tails toggle below; each is independent, so batch them.
-   - Target(s): one or more files, or a folder (recursive), that the user names. If no target is given, ask which files/folders to sweep.
-   - Toggle: "Run review tails after this batch? (default no)". Hold the answer for the optional tails step below; default no if unanswered.
-   - Under `--auto` ask neither question: a question with a default takes it, one with no default stops the run, per [`references/judge-and-auto.md`](references/judge-and-auto.md).
-   - The moment both answers arrive, create the run-state file `<scratchpad>/address-ai-comments_<session_id>_<ts>.json` (in the session scratchpad) and persist them there.
+1. **Pre-flight batch (one message).** Ask about missing targets and the review tails toggle together. The answers are independent.
+   - Use the files or recursive folder the user names. If the target is missing, ask which files or folders to scan.
+   - Ask "Run review tails after this batch? (default no)". Keep the answer for the optional reviews and default to no if unanswered.
+   - With `--auto`, use setup defaults without asking. Stop if a question has no default, per [`references/judge-and-auto.md`](references/judge-and-auto.md).
+   - As soon as both answers arrive, save them in a new run-state file at `<scratchpad>/address-ai-comments_<session_id>_<ts>.json`.
      - `<ts>` = run-start timestamp `date +%Y%m%d-%H%M%S`, because the skill can run several times per session.
 
-   - A mid-flow compaction must not lose them.
-   - When the toggle is on, capture `BATCH_BASE_SHA=$(git rev-parse HEAD)` now - the tails diff against it later, whether or not this batch ends up committed.
+   - Saving the answers lets you recover them after compaction.
+   - If the toggle is on, capture `BATCH_BASE_SHA=$(git rev-parse HEAD)` now. Follow-up reviews compare against this commit even if the batch remains uncommitted.
 
-   - Persist it into the run-state JSON immediately, never held only in context - a compaction drops context, which is why the file exists.
+   - Save the SHA in the run-state JSON immediately so it survives compaction.
 
 2. **Gather every marker with `grep -n`, then read each hit's surrounding context directly.**
-   - Step 1 already created `<scratchpad>/address-ai-comments_<session_id>_<ts>.json` with the pre-flight answers - a lost sweep means redoing the whole grep+read pass.
+   - Use `<scratchpad>/address-ai-comments_<session_id>_<ts>.json` from step 1 to save progress. Losing the scan would require repeating every search and read.
    - Append each marker's classification and cluster theme to that same file as you produce them, not at the end.
-   - On resume or after a compaction, re-read that run-state file first and trust it over recalled context - recall feels complete but drops detail.
+   - On resume or after compaction, read the run-state file first. Prefer it over recalled context, which can omit details.
    - Search the target(s) for `AI!`, `AI?` and `AI:` literally.
-   - For each hit, `Read` enough surrounding lines to classify it - don't stop at the grep line alone.
+   - For each hit, `Read` enough surrounding lines to classify it. The matching line alone is insufficient.
    - The comment's meaning depends on the field/code it annotates and on other parts of the same file (e.g. a design doc's Premises/Decisions/Open-Questions registries).
 
-   - Classify each marker as action or question: `AI!` → always action, `AI?` → always question, `AI:` → a note, per [`judge-and-auto.md`](references/judge-and-auto.md).
-   - Cluster the markers into themes yourself as you read them - group by what they're really about (a field, a mechanism, a section), not by file order.
+   - Classify `AI!` as an action, `AI?` as a question and `AI:` as a note every time, per [`judge-and-auto.md`](references/judge-and-auto.md).
+   - As you read, group markers yourself by the field, mechanism or section they concern. Ignore file order.
 
-   - Be exhaustive: don't stop at the first few hits, don't skip content past a default read window - read whole files when the target is a single file.
+   - Read every hit, including those beyond the default read window. For a single-file target, read the entire file.
 
-3. **Create one tasklist task per cluster** you identified - don't file a task per raw marker if several belong to one theme.
+3. **Create one tasklist task per cluster.** Keep all markers for the same theme in one task.
    - This step opens no lateral window and starts no `/improve-from-user` run.
    - Each marker's learning reaches the learning store through its outcome record, and only `/improve-from-user`'s batch run teaches it.
 
    - Report parser errors and held findings. Send only supported outcomes to the recorder. A failed apply leaves its marker available for recovery.
 
    - Put the cluster's file:line references and each marker's original text in the task's `metadata` field, not the description.
-   - The description stays a concise, human-readable summary of the cluster's theme - metadata carries the machine-checkable state.
+   - Summarize the theme briefly in the description. Keep machine-checkable state in metadata.
    - Populate the full tasklist before investigating or executing any single cluster.
 
-     A cluster that reads as quick to verify (a one-grep answer, an obvious fix) still tempts sliding straight into execution.
+     Even a one-grep answer or an obvious fix can tempt you to start early.
 
-     File every cluster as a task first, so the list stays the complete, durable plan rather than a partial one reconstructed after the fact.
+     Recording every cluster first preserves the complete plan if work stops mid-run.
 
-4. **Batch order: answer every `AI?` first, across the whole run, THEN execute every `AI!` - never interleaved.**
-   - This holds batch-wide, not per-cluster: even a cluster mixing both types splits across the two passes below, rather than resolving its question and action back-to-back.
+4. **Batch order.** Answer every `AI?` across the whole run before executing any `AI!`.
+   - Split mixed clusters across both passes. Finish the questions in every cluster before starting actions.
 
-   - **Q&A pass** - answer every `AI?` in one message, before touching any `AI!`: one line per question, with its cluster/file:line reference.
+   - **Q&A pass.** Answer every `AI?` in one message before touching any `AI!`. Give each question one line with its cluster/file:line reference.
 
      Batching them lets the human read every answer together instead of finding them scattered between diffs.
 
      Each answer closes its finding, and the marker strip follows the order in `marker-lifecycle.md`.
-   - **Action pass** - only once every question is answered, execute every `AI!`, looping over clusters strictly sequentially.
+   - **Action pass.** Once every question has an answer, execute every `AI!` one cluster at a time.
 
-     This flow is inline in the main session by design, so there is nothing to parallelize.
+     Keep this pass in the main session and process clusters sequentially.
 
-     A task isn't done until its marker comment is gone from the source; the marker strip follows the order in `marker-lifecycle.md`.
-   - Treat the file like a burn-down list, not an archive of resolved notes, in both passes.
+     Complete the task only after removing its marker comment from the source in the order given in `marker-lifecycle.md`.
+   - In both passes, leave only unresolved markers in the file.
    - **When you judge an `AI!` marker's request wrong, do not apply it.**
      - Write `INVALID (<why>)` as a comment line directly above the marker, with evidence directly below it (a `path:line`, command output or doc link).
 
      - Use an Edit call, so the line lands in the transcript.
 
-     - Write it before stripping anything: the strip removes the marker, never the `INVALID` record.
-     - A marker already preceded by an `INVALID (` line (directly above it) is never selected again, and gets no second `INVALID`.
+     - Write the `INVALID` record before stripping anything. Remove only the marker and preserve the record.
+     - If an `INVALID (` line appears directly above the marker, skip that marker and never add a second `INVALID`.
 
 5. **Optional follow-up reviews (only when step 1's toggle is on).** Call [review-fix-diff](../review-fix-diff/SKILL.md).
    - Set `<BASE_REF>` = `BATCH_BASE_SHA`, diffing against the working tree since this batch may be uncommitted.
-   - No `<SPEC_PLAN_PATHS>` - this flow has no spec/plan.
-   - No new lint/test gate is needed - the tails are report-only; that means this skill adds no lint/test gate of its own.
-   - The shared tail-pair flow still governs after dispatch, including its triage and apply-offer - see the reference for what that covers.
+   - Omit `<SPEC_PLAN_PATHS>` because this workflow has no spec or plan.
+   - These reviews only produce reports. This skill adds no lint or test gate.
+   - Follow the shared tail-pair workflow after dispatch, including triage and the offer to apply fixes.
 
-6. **Report back compactly.** Reply with the tasks created/executed and their file:line references, not a full transcript of every file region you read.
-   - Report once, after all clusters are resolved - never an incremental report per cluster.
+6. **Report back compactly.** List tasks created and executed with their file:line references. Omit transcripts of the regions you read.
+   - Report once after resolving all clusters.
    - When step 5 ran, append the three review verdict paths, top findings, and the applicable apply offer to this report.
 
 ## When a subagent might still help
 
-Not ruled out permanently - just not the default while this runs inline.
+Use the main session by default.
 
-Judge this once, at the start of step 2, before the grep+read pass begins - a discretionary call, not an automatic threshold.
+Decide once at the start of step 2 before searching or reading. No fixed threshold applies.
 
-A subagent fan-out is worth revisiting only when the scan genuinely can't fit the main session cheaply: many files or a large directory tree.
+Consider parallel scans only when reading many files or a large directory tree would consume too much of the main session's context.
 
-Splitting the grep+read pass across parallel subagents (e.g. one per subdirectory) actually avoids reading everything serially in one context.
+For example, one subagent per subdirectory can search and read files in parallel.
 
-Pin any such dispatch as `general-purpose`, `haiku`, effort low - mechanical locate+classify only.
+Pin each dispatch to `general-purpose`, `haiku`, effort low. Assign only marker location and classification.
 
-Even then, keep the subagent's job mechanical (locate + classify), not the clustering or resolution-planning.
+Keep clustering and resolution planning in the main session.
 
-Anything that requires cross-referencing the rest of a structured doc (registries, prior decisions, existing tokens) belongs in the main session, which is what actually resolves each item.
+Resolve each item in the main session, including any cross-references to registries, prior decisions or existing tokens.
 
 ## Out of scope: design-doc Open Questions registries
 
-A design doc's numbered `OQ-NN` entries (see the `design-docs` skill) are a separate, already-structured mechanism with their own burn-down rules - don't sweep those into this flow.
+Skip numbered `OQ-NN` entries in design documents. The `design-docs` skill defines how to resolve those entries.
 
 This skill targets loose `AI?`/`AI!` comment markers, in code or prose.
 
 ## Flowchart (human-facing)
 
-[`assets/flowchart.md`](assets/flowchart.md) diagrams this skill's flow for the human. Don't load it - non-authoritative, the workflow above wins; regenerate it whenever the flow changes.
+The steps above define the workflow. Regenerate [`assets/flowchart.md`](assets/flowchart.md) for human readers whenever the workflow changes. Skip loading it during execution.

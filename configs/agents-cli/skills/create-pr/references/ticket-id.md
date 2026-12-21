@@ -1,8 +1,8 @@
 # Ticket ID - resolving the Jira/Linear prefix
 
-Read this on every `create-pr` run (step 1), and from any skill that dispatches `pr-creator` - the one rule for which ticket names the PR.
+Read this in step 1 of every `create-pr` run and in any skill that dispatches `pr-creator`. Use the same ticket ID for the title and body.
 
-The resolved ID prefixes the PR title as `[<ID>] <Title>` (`pr-finalizer`) and fills the body's `## Jira link` bullet (`pr-writer`), so both come from one answer and never disagree.
+`pr-finalizer` prefixes the title with the resolved ID as `[<ID>] <Title>`. `pr-writer` uses that ID in the `## Jira link` bullet.
 
 ## Candidates
 
@@ -10,7 +10,7 @@ The resolved ID prefixes the PR title as `[<ID>] <Title>` (`pr-finalizer`) and f
 
 - Grep the spec/plan for keys and URLs (`atlassian.net/browse/KEY-N`, `linear.app/.../issue/KEY-N`); never read them in full, since step 2's agent does.
 
-- Never tickets: the `<parent>` arg, and `UTAC-N`/`DTAC-N`/`PR-N`/`UTF-8`-style tokens, which fill every spec and plan.
+- Exclude `<parent>` and tokens like `UTAC-N`, `DTAC-N`, `PR-N` and `UTF-8` when identifying tickets.
 
 ## Resolution
 

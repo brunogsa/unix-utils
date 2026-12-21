@@ -14,6 +14,10 @@ Use the prepared diff and trace the affected path to establish its likely worklo
 
 ## How to route findings
 
-Report a performance finding only when the individual operation and workload support it. Send incorrect behavior under large inputs to correctness review. Send architecture or naming suggestions to refactor-check. When the same root cause already has a measured metrics finding, add the performance evidence to that finding.
+Report a performance finding only when the operation and workload support it. Send incorrect behavior under large inputs to correctness review.
 
-A finding is based on inspection. Cite existing measurements from the shared inputs when they establish the effect. Do not run a benchmark or a command from a PR checkout. If the diff leaves workload or impact unclear, describe the uncertainty without inventing a measured regression.
+Send architecture or naming suggestions to refactor-check. If a measured finding has the same root cause, add the performance evidence to that finding.
+
+Base findings on inspection. Cite shared measurements when they establish the effect. Do not run a benchmark or a command from a PR checkout.
+
+If the diff leaves workload or impact unclear, describe the uncertainty without claiming a measured regression.

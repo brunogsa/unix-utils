@@ -1,6 +1,8 @@
 # Metrics Candidates
 
-Rules for the verdict's dead code and mutation sections. Whether a metric blocks or is judged follows the hard/soft split in [metrics lens §4](metrics-lens.md#4-rule-measured-records): a `dead_code` entry is confirmed or dismissed as a false positive, while a surviving mutant is advisory and you rule it.
+Apply the hard and soft metric rules in [metrics lens §4](metrics-lens.md#4-rule-measured-records) to the verdict's dead code and mutation sections.
+
+Confirm each `dead_code` entry or dismiss it as a false positive. Judge each surviving mutant as an advisory result.
 
 ## Dead code candidate
 
@@ -15,11 +17,11 @@ Rules for the verdict's dead code and mutation sections. Whether a metric blocks
 
 ## Surviving mutant
 
-- Each entry is a change no related test failed on.
+- Each entry describes a change that caused no related test to fail.
 
-- Write one `[metrics]` finding per entry naming the test that should fail and the assertion it lacks: the expected value or effect.
+- Write one `[metrics]` finding per entry. Name the test that should fail and the missing assertion, including the expected value or effect.
 
-- An equivalent mutant, one that behaves exactly like the original, gets one dismissal line saying why, no finding.
+- If a mutant behaves exactly like the original, explain why in one dismissal line. Write no finding for it.
 
 - A "no related test" entry: one finding naming the test file to add.
 

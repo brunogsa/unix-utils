@@ -6,9 +6,11 @@ user-invocable: false
 
 # Select review threads
 
-Accept repo, PR, pinned head, authenticated login, opening-author or path filters and a caller-supplied run directory. Fetch a fresh snapshot when the caller has none. A prepared snapshot from the same PR, head and source revision can be passed by path.
+Accept the repo, PR, pinned head, authenticated login, opening-author or path filters and a caller-supplied run directory.
+Reuse a snapshot by path if it covers the same PR, head and source revision. Fetch a fresh snapshot when the caller has none.
 
-Use [gh-cli-usage](../gh-cli-usage/SKILL.md) and the named [GraphQL operations](references/queries.graphql). Discover every thread before fetching all pages of each open thread's history. Skip bodies for threads resolved during discovery or history fetch. Restart when the head changes. Stop on errors, missing fields or incomplete or inconsistent pagination.
+Use [gh-cli-usage](../gh-cli-usage/SKILL.md) and the named [GraphQL operations](references/queries.graphql). Discover every thread before fetching all pages of each open thread's history.
+Skip bodies for threads resolved during discovery or history fetch. Restart when the head changes. Stop on errors, missing fields or incomplete or inconsistent pagination.
 
 Save the complete response in `<run>/gql.json`. Flatten pages under `.data.repository.pullRequest.reviewThreads`, mark complete connections with `pageInfo.hasNextPage: false`, and order comments by creation time, preserving page order on ties.
 
@@ -28,7 +30,9 @@ states. A trusted opening author is the authenticated user, an owner, member,
 collaborator, or a verified repository-installed bot. Record exclusions with
 their URLs and reasons. The empty set is valid.
 
-For a freshness check of one target, check its resolution first. If open, page its full current history and compare the ordered IDs, authors, timestamps and bodies to the supplied snapshot. Return changed, unchanged, resolved or incomplete. A changed conversation invalidates its judgment even when the PR head has stayed fixed.
+To check whether a thread has changed, check its resolution first. If open, fetch every page of its current history.
+Compare the ordered IDs, authors, timestamps and bodies to the supplied snapshot. Return changed, unchanged, resolved or incomplete.
+Changes to the conversation invalidate the judgment even if the PR head is unchanged.
 
 Consider open GitHub inline review threads. Top-level comments and review
 summaries are outside this fetch, including review guides. Skip resolved

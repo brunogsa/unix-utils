@@ -4,8 +4,8 @@ Read this at the start of §3 to record the reviewed commit, and in §4.1 before
 
 ## Record the reviewed commit
 
-Record the reviewed commit now, before any leg or fix can move HEAD: `REVIEWED=$(git rev-parse HEAD)`, the full SHA. §4.1 stamps it and §6.2 reads it.
-- Why: every fix commit §6 lands moves HEAD, so a SHA read later would stamp a commit the legs never saw.
+Record the full SHA with `REVIEWED=$(git rev-parse HEAD)` before any leg or fix can move HEAD. §4.1 stamps it and §6.2 reads it.
+- Every §6 fix commit moves HEAD. Reading the SHA later could stamp a commit the legs never reviewed.
 
 ## Write the stamp file
 
@@ -14,25 +14,25 @@ Write `<RUN_DIR>/stamp.md` first, starting with `Reviewed commit: <REVIEWED>` fo
 
 - Why: a finding read next to a later head must show which commit it judged.
 
-Below the reviewed-commit line sit `Tier: <tier>` and `Runs: <N>`, per `run-count-and-flags.md` "Risk tier"; a reader of the stamp takes the commit from the `Reviewed commit:` line alone and ignores the other lines.
+Below that line, add `Tier: <tier>` and `Runs: <N>` per "Risk tier" in `run-count-and-flags.md`. Read the commit only from `Reviewed commit:` and ignore other lines.
 
-Read the PR description's completion stamp with `pr-review-stamp.py read` before the legs start, when an open PR exists, and add the line `Unreviewed before this run: <short SHA> <subject>` to `stamp.md` for each commit `git log --format='%h %s' <description stamp>..<REVIEWED>` prints. Accept the stamp only when it is exactly 40 lowercase hex characters; any other value counts as a missing stamp.
+For an open PR, read the description's completion stamp with `pr-review-stamp.py read` before the legs start. Accept only 40 lowercase hex characters. Treat other values as missing.
+For each commit `git log --format='%h %s' <description stamp>..<REVIEWED>` prints, add `Unreviewed before this run: <short SHA> <subject>` to `stamp.md`.
 - A full review re-reviews those commits, such as a crashed run's fix commits, and a re-review's new diff holds them.
 
 - A stamp that is missing lists nothing; one that is not an ancestor of `<REVIEWED>` is handled by `re-review.md`, never silently overwritten.
 
-When the PR title and description are available, add `Intent: <digest>` to `stamp.md`. The digest is the `shasum -a 256` of the PR title and the description's `## Context` section. If they could not be fetched, carry forward the prior complete verdict's `Intent:` line when present.
+When the PR title and description are available, add `Intent: <digest>` to `stamp.md`. Compute `shasum -a 256` over the title and the description's `## Context` section.
+If the fetch failed, carry forward the prior complete verdict's `Intent:` line when present.
 - Why: the next run compares it to see whether the run's goal changed since this stamp.
 
-Add `Intent context: <digest>` when there is an Important intent context finding. Compute the digest
-as described in [Re-review](re-review.md#2-nothing-to-review). Omit it when intent is available and
-sufficient. Save it in the local verdict so the next run can deduplicate the finding.
+Add `Intent context: <digest>` for an Important intent context finding. Compute the digest as described in [Re-review](re-review.md#2-nothing-to-review). Omit it when intent is available and sufficient.
+Save the digest in the local verdict so the next run can deduplicate the finding.
 
-Write `Review scope: intent only` when the run writes a verdict after skipping the code legs on
-the same head or on a base-merge-only diff. The next run uses this verdict's stamp for the range and
-retains the latest earlier code verdict for finding history and pending posts.
+Write `Review scope: intent only` when the run writes a verdict after skipping code legs on the same head or a diff containing only base merges.
+The next run uses this verdict's stamp for the range and retains the latest earlier code verdict for finding history and pending posts.
 
 ## A failed verdict write
 
 When that write fails, exit non-zero and print `<RUN_DIR>/merged-findings.md` to stdout.
-- Why: the findings are the run's whole product, so a CWD that rejects the verdict must not lose them or end the run with a success code.
+- Returning the findings and a failure status preserves the review even when CWD rejects the file.

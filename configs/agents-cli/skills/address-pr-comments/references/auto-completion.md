@@ -34,10 +34,8 @@ the same work pending without progress, or when only a human decision or an
 undeliverable reply remains. Run optional follow-up once using the last proved
 push of the invocation.
 
-In a watch, return the result after one action pass. The watch schedules
-another pass within its existing budget, so the comment skill cannot spend
-more than one pushing round per poll. For `--check-completion`, return the
-same result from the fresh snapshot without a new pass or publication.
+In a watch, return after one action pass. The watch schedules further passes within its budget, with at most one pushing round per poll.
+For `--check-completion`, return the same result from a fresh snapshot without another pass or publication.
 
 In a watch, honor the supplied round and push deadline before applying a
 fix that needs publication. Keep those threads outstanding with the budget

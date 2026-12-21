@@ -1,6 +1,8 @@
 # Assertion lens
 
-A test title can promise a behavior its body never checks. A fixed checker for every language and framework is costly to build and maintain. Instead, a fresh-context worker writes a throwaway script for the changed test files, runs it, and reports what it flags.
+A test title can promise a behavior its body never checks. Maintaining a checker for every language and framework would be costly.
+
+A fresh-context worker writes a temporary script for the changed test files, runs it, and reports what it flags.
 
 ## Dispatch the worker
 
@@ -26,7 +28,9 @@ Run the script on the changed test files only. Save the script and its complete 
 
 ## Check each suspect by reading it
 
-Read each flagged test before reporting it. A helper the script did not recognize as an assertion, such as a custom `expectValid()`, clears the flag. Report each cleared flag in the evidence file with its reason, so the script's miss stays visible.
+Read each flagged test before reporting it. Clear the flag if a helper such as `expectValid()` makes an assertion the script missed.
+
+Record each cleared flag and the reason in the evidence file so readers can see where the script missed an assertion.
 
 ## Report each finding
 

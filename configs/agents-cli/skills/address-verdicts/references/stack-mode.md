@@ -5,13 +5,13 @@ words-budget: 2048
 
 # Stack mode - `[AI!]`-marked findings across a branch tree
 
-PR series are trees: a parent branch may have several child PRs. A linear stack is a tree with no fork, so every rule below covers it.
+A parent branch can have several child PRs. A linear stack is a tree with no fork, so the same rules apply.
 
 Why each rule holds: [`design-rationale.md`](design-rationale.md).
 
 ## Select the marked findings
 
-Read every `verdict_quality-gate_*.md` in CWD - all of them, not the newest per lens.
+Read every `verdict_quality-gate_*.md` in CWD, including older files for the same lens.
 
 - Other verdict files are out of scope here: an `[AI!]` or `[AI!: <message>]` in a standalone `verdict_test-sdd_*` or lens file does not fire.
   - A quality-gate run writes no `verdict_test-sdd_*` in CWD: its test-sdd findings sit in the merged quality-gate file as `[test-sdd]` entries, where marks do fire.
@@ -19,18 +19,20 @@ Read every `verdict_quality-gate_*.md` in CWD - all of them, not the newest per 
 
   - Name such a finding through an explicit list instead, which runs on the current branch only.
 
-- List each file's marked findings fence-aware, since a finding may quote a heading inside a code fence; it also leaves out findings that carry a `SKIPPED` or `INVALID` line:
+- List marked findings outside code fences because a finding may quote a heading. Exclude findings with a `SKIPPED` or `INVALID` line.
 
 ```bash
 awk '/^[[:space:]]*[`][`][`]/{f=!f; next} f{next} /^##+ /{if(h!=""&&!k)print h; h=""; k=0} /^### [0-9]+\. \[AI!([: ][^]]*)?\]/{h=$0} /^SKIPPED \(/{k=1} /^INVALID \(/{k=1} END{if(h!=""&&!k)print h}' <file>
 ```
 
-- No marked finding in any file → stop: nothing is marked; tag a heading `### N. [AI!][...]` first.
-- Two files reviewing the same branch → work both, since the human marked both.
+- If no file has a marked finding, stop and tell the user to tag a heading `### N. [AI!][...]` first.
+- If two files review the same branch, process both because the human marked both.
 
 ## Scouts files
 
-Also read every `verdict_scouts*.md` in CWD, with the same `[AI!]` heading test as above. Its findings use `### N. [AI!...]<farol> [<Severity>][scout #id] <target>`, where the farol and severity are 🔴 `[Important]`, 🟡 `[Recommended]` or 🟢 `[Nit]`, grouped under `## ... \`<branch>\`` section headings.
+Also read every `verdict_scouts*.md` in CWD, with the same `[AI!]` heading test as above.
+Findings use `### N. [AI!...]<farol> [<Severity>][scout #id] <target>` under `## ... \`<branch>\`` section headings.
+The farol and severity pairs are 🔴 `[Important]`, 🟡 `[Recommended]` or 🟢 `[Nit]`.
 
 - The branch a finding applies on is the backticked branch in its enclosing `##` heading, never the file name.
   - Why: one scouts file spans many PRs, so the file name carries no branch.
@@ -45,7 +47,7 @@ Also read every `verdict_scouts*.md` in CWD, with the same `[AI!]` heading test 
   - Check out the branch, apply through §3-§5, validate, then use the
     [fast-forward push form](../../commit-standards/SKILL.md).
   - Stop before pushing if §4.1 leaves a landed fix unresolved.
-  - Why: scouts branches are independent PRs, so merging the trunk-ward neighbor in would drag unrelated changes between them.
+  - Scouts branches are independent PRs. Merging a parent into one could introduce unrelated changes.
 
 - Only on a merge-forward request (§"Merge forward is opt-in"), after that push, run `gh pr list --base <branch> --state open`, since scouts branches can themselves be stacked.
   - For each open direct child PR, merge the branch up into it, as the tree walk does.
@@ -56,17 +58,18 @@ Also read every `verdict_scouts*.md` in CWD, with the same `[AI!]` heading test 
 
 ## Merge forward is opt-in
 
-By default no branch merges another: the tree is only the branches with a verdict file, and steps 2-4 of §"Per branch, top-down" are skipped.
+By default, include only branches with verdict files. Skip merges and steps 2-4 of §"Per branch, top-down".
 
 - Why: in a stack the next PR to merge is the lowest one, and each merge re-validates its child (about 6 minutes on the integrator repo).
 
-Only when the developer asked for a merge forward, in the invocation or the conversation, add each verdict branch's direct children to the tree and run steps 2-4 on them alone. Never ask it, never cascade past one level, and `--auto` never turns it on.
+Only if the developer requested a merge forward in the invocation or conversation, add each verdict branch's direct children and run steps 2-4 on those children alone.
+Never ask about merging or merge beyond one level. `--auto` never enables merging.
 
 ## Resolve each file's branch and the tree
 
 Run `git fetch origin` once, first, so every branch check and remote comparison below is fresh.
 
-Read the branch from the file's first line, never its name - the filename turns `/` into `-`, so it cannot be reversed:
+Read the branch from the file's first line. The filename replaces `/` with `-`, so you cannot recover the branch name from it.
 
 ```bash
 head -1 <file> | sed -nE 's/^# [^:]+: ([^ ]+) vs [^ ]+.*$/\1/p'
@@ -82,9 +85,9 @@ gh pr list --state open --json number,headRefName,baseRefName --limit 1000
 
 - A result count equal to the limit → stop, since a cut-off list can drop a middle PR and cut a subtree off.
 
-- The parent of a PR's branch is its `baseRefName`; a base that heads no open PR is the trunk, so a PR based on it is a root.
+- A PR's `baseRefName` identifies its parent branch. If no open PR has that branch as its head, it is the trunk and the PR is a root.
 
-- The tree is every branch with a verdict file, plus their direct children only on a merge-forward request; order it parent before child through `baseRefName`.
+- Include every branch with a verdict file. Add direct children only for a merge-forward request. Order parents before children using `baseRefName`.
 
 - Siblings (one shared parent) are ordered by PR number, so a re-run walks the same order.
 
@@ -115,7 +118,7 @@ Stop, naming the branches, on any of these:
 - Resolve the **gate workflow**: the one whose `on.pull_request.branches` lists the trunk.
   - A workflow with no `branches` filter is never the gate.
 
-  - No such workflow → CI is never watched; say so in the report.
+  - If no workflow qualifies, skip the CI watch and report why.
 
 - Seed the tasklist per tree branch, in walk order (parent before children, siblings by PR number), replacing §3's one-entry-per-lens rule:
   - `Merge forward <branch>` on a requested merge forward only, then one entry per lens with marked findings on that branch, in §3's lens order.
@@ -136,7 +139,8 @@ Stop, naming the branches, on any of these:
 
 ## Per branch, top-down
 
-Walk the tree parent before children, siblings by PR number. Every "stop" below stops that branch's subtree (the branch and every descendant), never the walk: skip the subtree and carry on with the siblings and the other subtrees.
+Visit parents before children and siblings in PR number order. Each stop below applies only to that branch and its descendants.
+Skip the stopped subtree and continue with siblings and other subtrees.
 
 1. `git checkout <branch>`, then `git merge --ff-only origin/<branch>`. A diverged branch stops its subtree.
    - Then run the repo's documented build steps (its CLAUDE.md names them, e.g. a library build and a generated client).
@@ -151,7 +155,7 @@ Walk the tree parent before children, siblings by PR number. Every "stop" below 
 
    - Then `git merge --abort` when a merge is in progress.
 
-   - A conflict is the common case; a refusal over local changes is another.
+   - Conflicts are the most common reason for a merge failure. Local changes can also prevent a merge.
 
 3. When the merge touched paths the build steps cover, re-run them.
 
@@ -164,13 +168,13 @@ Walk the tree parent before children, siblings by PR number. Every "stop" below 
 6. Validate `git diff --name-only <branch-start-sha>..HEAD` through the same procedure. Failed or unavailable → stop.
 
 7. Push.
-   - The tree must be clean apart from the never-stage list; a change left by a failed apply → stop.
+   - Require a clean tree apart from the never-stage list. Stop if a failed apply left changes.
 
    - Use the fast-forward push form. The human authorized marked-mode pushes without a confirmation.
 
-   - Skip it when HEAD equals `origin/<branch>`; a rejection stops the subtree.
+   - Skip the push when HEAD equals `origin/<branch>`. A rejected push stops the subtree.
 
-8. Watch CI only when step 7 pushed and the PR's base is the trunk the gate workflow triggers on; a PR based on another branch is never watched.
+8. Watch CI only if step 7 pushed and the PR targets the trunk that triggers the gate workflow. Never watch a PR targeting another branch.
    - Poll `gh run list --workflow <gate file> --commit <pushed sha> --json databaseId --jq '.[0].databaseId'` until it prints an id, timing out after 10 minutes.
 
    - Then run `gh run watch <id> --exit-status` with `run_in_background`, since a full gate outlives the Bash foreground cap.
@@ -179,18 +183,19 @@ Walk the tree parent before children, siblings by PR number. Every "stop" below 
 
 9. Advance to a higher PR only after all lower unmerged PRs on its ancestry need human action alone. Hold the subtree while agent work remains.
 
-A direct child added on a merge-forward request runs steps 1-4 and 7-8 with no marked finding: the merge brings its parent's fixes in, and the push follows whenever the merge changed HEAD.
+For a direct child added by a merge-forward request with no marked finding, run steps 1-4 and 7-8.
+Merge the parent's fixes and push whenever the merge changes HEAD.
 
 ## Stop and finish
 
 On any stop, leave no merge in progress, and record the branch, the step, the cause, and for a conflict the conflicting files.
 
-- Branches already pushed stay pushed; the stopped branch's descendants stay untouched and are listed as skipped.
+- Keep earlier pushes intact. Leave the stopped branch's descendants untouched and list them as skipped.
 - Siblings and other subtrees still run.
 
 When the walk ends with no subtree stopped, `git checkout <starting branch>`.
 
-When any subtree stopped, never return to the starting branch: leave the repo on the last branch the walk checked out.
+If any subtree stopped, leave the repo on the last branch checked out. Do not return to the starting branch.
 
 ## Report lines
 
@@ -210,4 +215,5 @@ STOPPED <branch> (#<pr>) at <step>: <cause> [conflicts: <files>] · skipped: <de
 
 List every `[AI!]` tag §"Select the marked findings" ignored, with its file and finding number.
 
-Then say plainly that every finding still tagged `[AI!]` is retried by the next marked run, and that deleting the tag drops it - except one carrying a `SKIPPED` or `INVALID` line, which stays out until the human deletes that line.
+Explain that the next marked run retries each remaining `[AI!]` tag. Deleting the tag drops the finding.
+Findings with a `SKIPPED` or `INVALID` line stay excluded until the human deletes that line.

@@ -2,7 +2,9 @@
 
 The caller settles exported Scouts only after successful merged-verdict verification. Return without changing the tasklist on merge failure or standalone review.
 
-Export pending Scouts again to `<RUN_DIR>/live-open-scouts.md` immediately before settlement. An empty export means every original task is now ineligible. If export fails, leave the tasks pending. Supply an empty file to the planner for an empty or missing tasklist.
+Export pending Scouts again to `<RUN_DIR>/live-open-scouts.md` immediately before settlement. An empty export makes every original task ineligible.
+
+If export fails, leave the tasks pending. Supply an empty file to the planner for an empty or missing tasklist.
 
 Run `python3 ~/unix-utils/configs/agents-cli/scripts/plan-scout-settlement.py <snapshot> <live-snapshot> <classification> <verified-verdict>`. On error, apply no changes. The planner prints an outcome per original Scout.
 

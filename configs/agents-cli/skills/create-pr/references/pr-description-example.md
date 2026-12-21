@@ -15,15 +15,15 @@ lines-budget: 1024
 
 ## Contexto do PR
 
-PIC Acme 1.9 é a fonte da verdade dos Acordos, mas os ERPs 1.0 ainda operam faturamento e expedição.
-Enquanto o estrangulamento não termina, todo Acordo aprovado no PIC precisa ser refletido no ERP 1.0 correto.
+O PIC Acme 1.9 é a fonte da verdade dos Acordos, mas os ERPs 1.0 ainda cuidam do faturamento e da expedição.
+Enquanto durar a migração gradual por estrangulamento, cada Acordo aprovado no PIC precisa chegar ao ERP 1.0 correto.
 
-Este PR adiciona o tradutor do **SGE** - marcas ASD: Alfa, Beta, Gama (Delta) e Epsilon.
+Este PR adiciona o tradutor do **SGE** para as marcas ASD Alfa, Beta, Gama (Delta) e Epsilon.
 Ele recebe **apenas** Acordos B2C (`tipoContrato = "Loja Virtual"`).
-É irmão do tradutor Oracle EBS (já mergeado), ambos sobre a mesma Foundation.
-Sem ele, Acordos B2C ASD não chegam ao SGE: escola sem contrato e read-back do 2.0 vazio.
+Ele usa a mesma Foundation do tradutor Oracle EBS, já integrado.
+Sem o tradutor, os Acordos B2C ASD não chegam ao SGE. A escola fica sem contrato e o read-back do 2.0 fica vazio.
 
-A ordem `school → header → itens` das requests não é escolha nossa: o SGE referencia o endereço por CNPJ, então a escola precisa existir antes do contrato.
+O SGE identifica o endereço pelo CNPJ, então a escola precisa existir antes do contrato. Por isso as chamadas seguem a ordem `school → header → itens`.
 
 ## Mudanças
 
@@ -37,7 +37,7 @@ A ordem `school → header → itens` das requests não é escolha nossa: o SGE 
 
 **Descobertas durante o desenvolvimento, também endereçadas:**
 
-- Rateio arredondado virou lib compartilhada; fila SGE ganhou `batch_size_config` e env var.
+- O rateio arredondado passou para uma biblioteca compartilhada. A fila SGE ganhou `batch_size_config` e uma variável de ambiente.
 
 ## Decisões
 
@@ -267,7 +267,7 @@ Content-Type: application/json
 
 ## Apêndice - leitura opcional
 
-Catálogo completo, opcional - o diff e a descrição já bastam para revisar.
+O catálogo completo é opcional. O diff e a descrição já bastam para a revisão.
 
 <details>
 <summary><strong>Referências</strong> - LLDs, HLD e ticket</summary>

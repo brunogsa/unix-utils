@@ -1,14 +1,14 @@
 # Harness fixes
 
-Read this from the Harness bullet of [`item-lifecycle.md`](item-lifecycle.md): a run fixes each Harness item of its drain scope itself, with one retry and a headroom budget, instead of leaving it as a finding.
+Read this from the Harness bullet of [`item-lifecycle.md`](item-lifecycle.md). The run attempts to fix each Harness item in the drain scope, with one retry and a headroom budget.
 
-A run that ends leaves each Harness item of its drain scope either fixed, committed and listed as done, or raised as a finding.
+By the end of the run, each item in scope has either a committed fix listed as done or a finding.
 
 ## When not to fix
 
-Raise the item as a finding at its mark, tagged `[Harness]` after it, such as `[Important][Harness][scout]`, in these cases:
+Raise a finding at the item's severity and append `[Harness]`, as in `[Important][Harness][scout]`, in the following cases.
 
-- A work-repo Harness on a `/pr-review` run: post it as a finding, never auto-fix it.
+- On a `/pr-review` run, post work-repo Harness items as findings. Never auto-fix them.
 
 - The file the fix must change already has uncommitted edits: commit nothing and raise the finding with the reason `not run: target file has uncommitted edits`.
 
@@ -20,7 +20,7 @@ The fix commits only in the personal harness repo, never on a teammate's PR bran
 
 Run `check` on the item's lock before the fix and again before the commit.
 
-- A Harness fix already committed whose item is still in the TaskList, after a crash, is not committed again.
+- If a crash left the item in the TaskList after the fix was committed, skip the commit.
   - Write `SKIPPED (already fixed)` under `## Dropped` and delete the item.
 
 ## Route the fix
@@ -45,7 +45,7 @@ Before every attempt, run `check-machine-headroom.py --wait`.
 
 ## One retry
 
-An attempt fails when the fix exits 1, any step of the TDD chain reports "blocked", or the fix subagent stalls 16 minutes past its last output (kill it).
+An attempt fails if the fix exits 1, a TDD step reports "blocked" or the fix subagent produces no output for 16 minutes. Kill a stalled subagent.
 
 - Retry a failed first attempt once.
 
@@ -66,8 +66,8 @@ A model call that keeps returning a rate limit past the 30-minute budget ends th
 
 - List a committed fix under `## Items done` with its `**Item**: #<task-id>` line.
 
-- When the commit lands on the branch under review, list its sha in the verdict's "Human attention" section.
-  - The line says it is a Harness commit landed after every leg read the tree.
+- If the commit lands on the branch under review, list its SHA in the verdict's "Human attention" section.
+  - Identify it as a Harness commit made after all legs read the tree.
   - It is not a finding and takes no nit-cap slot.
 
 - When a work-repo run commits a fix in this repo, the commit message names the work repo only as `<work-repo>`.

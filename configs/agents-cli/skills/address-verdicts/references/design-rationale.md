@@ -1,16 +1,16 @@
 # address-verdicts design rationale
 
-Reasoning behind rules `SKILL.md` states in one line. It adds no constraint; open it only to judge whether a rule still holds.
+Read this rationale only when checking whether a rule in `SKILL.md` still applies. It adds no constraints.
 
 ## Why dispatches target about 10 units
 
-The `refactor` agent's p90 is 44 assistant turns, so 30-50 findings can exhaust it mid-run, leaving findings unapplied.
+The `refactor` agent's p90 is 44 assistant turns. A batch of 30-50 findings can exceed its turn budget and leave some findings unapplied.
 
 ## Why the refactor lens keeps its own agent
 
-For code findings, it refuses any behavior change by design.
+The refactor agent refuses code edits that change behavior.
 
-A correctness fix needs the TDD chain's test-first discipline, with its verified RED commit; the refusal catches a "simplification" that quietly changes semantics.
+A correctness fix needs a test first and a verified RED commit from the TDD chain. The refusal catches a "simplification" that changes behavior.
 
 ## Why a prose-covering test-sdd finding is never written
 
@@ -18,7 +18,7 @@ The [dispatch rules](../../dispatch-and-verify-agents/SKILL.md) exclude prose fr
 
 ## Why TDD batches keep independent commits
 
-A batch that outruns its subagent's turn budget leaves work half-applied with no record of where it stopped.
+If the agent runs out of turns mid-batch, the next run needs a record of where it stopped.
 
 A shared RED and GREEN save runner startup. One commit per patch lets the
 reviewer see which tests and findings the changes address, including when
@@ -26,11 +26,11 @@ multiple lenses identified the same defect.
 
 ## Why skipping beats guessing
 
-A skip is final until the human deletes its line, whereas a wrong guess lands a commit nobody asked for.
+The human can reopen a skipped finding with `AI!:` or `AI:`. A wrong guess creates a commit nobody requested.
 
 ## Why newest-by-modification-time and a mandatory recap
 
-The branch segment in `verdict_<lens>_<branch>_YYYY-MM-DD_HH:MM.md` stops filenames sorting chronologically.
+The branch in `verdict_<lens>_<branch>_YYYY-MM-DD_HH:MM.md` sorts before the timestamp, so filename order can differ from chronological order.
 
 A bare finding id in the closing report forces the human to open the verdict file to learn what was decided.
 
@@ -38,14 +38,14 @@ A bare finding id in the closing report forces the human to open the verdict fil
 
 The heading `[Done]` prefix and the body `APPLIED`/`SKIPPED` line do different jobs.
 
-- The heading marker is machine-checkable, so a re-run skips what landed and `grep` counts it, but it cannot say why a finding was skipped.
-- The body line carries the outcome and evidence, and `^SKIPPED \(` and `^INVALID \(` grep it, holding a skip or an invalid finding out of every later run.
+- A rerun skips completed fixes by their heading marker, and `grep` can count them. The heading alone cannot explain a skip.
+- The body records the outcome and evidence. Later runs use `^SKIPPED \(` and `^INVALID \(` to exclude skips and invalid findings.
 
-Together they are the on-disk ledger of fixed versus deferred.
+The file records which fixes went in and which did not.
 
 ## Why annotate as each batch returns
 
-A session killed mid-run still leaves an accurate ledger for completed batches.
+If the session ends mid-run, completed batches still have an accurate record.
 
 ## Why marked mode selects only `[AI!]` findings, with no fallback
 
@@ -53,11 +53,11 @@ Marked mode commits, pushes, and merges across a whole stack, so each finding it
 
 An `all` fallback would push unread findings to every PR in the stack.
 
-## Why a skipped finding keeps its `[AI!]` but is not retried
+## Why a skipped finding loses its selection mark
 
-The mark records the human's choice, and the `SKIPPED` line records that the choice could not be honored.
+Writing the `SKIPPED` line consumes the selection mark. Later runs exclude the finding to avoid recording the same decision twice.
 
-Deleting the `SKIPPED` line reopens the finding, since only the human knows whether the skip reason still holds.
+The human writes a new `AI!:` or `AI:` mark to reopen the finding. Keeping the outcome line preserves the previous decision for the superseding record.
 
 ## Why an `[AI!: <message>]` note wins over the finding's own fix
 
@@ -71,7 +71,7 @@ Each quality-gate file is one branch's merged review, and a standalone lens file
 
 ## Why a stop covers a subtree
 
-Siblings share only the clean parent; descendants would lack its fixes.
+Siblings share only the clean parent. Descendants would lack the fixes from the stopped branch.
 
 ## Why the tree includes ancestors
 
@@ -81,7 +81,7 @@ A re-run starting at the lowest still-marked branch would never merge them forwa
 
 ## Why the CI watch keys on the pushed SHA
 
-A PR's check list lags a push, so a watch started right away can read the previous commit's green checks as a pass.
+A PR's check list can lag behind a push. A watch started immediately can mistake passing checks on the previous commit for the new result.
 
 `gh run list --commit <sha>` names only runs for the pushed commit, so no earlier run can stand in.
 
@@ -95,15 +95,15 @@ A merge commit keeps pushed history intact and needs no force.
 
 A workflow scoped to `pull_request: branches: [main]` never runs the full gate on a PR into another stack branch.
 
-Watching it would wait on the few unrelated checks that run, and read their pass as the gate's.
+A watch could mistake passing results from unrelated checks for a passing gate.
 
 ## Why one tasklist entry per branch and lens in marked mode
 
-The one-entry-per-lens rule assumes one branch; a stack applies each lens once per branch, at a different point in the timeline, so per-branch entries keep the tasklist in working order.
+The one-entry-per-lens rule assumes one branch. A stack applies each lens once per branch, so separate entries keep the tasklist in execution order.
 
 ## Why every question is asked before the first checkout
 
-A question asked mid-chain blocks a run that has already pushed the branches below; asking all up front costs one round-trip, then the chain runs unattended.
+A question mid-run can block work after lower branches have already been pushed. Asking all questions up front lets the run proceed unattended after one reply.
 
 ## Why any failure stops the whole chain
 
@@ -117,11 +117,11 @@ The prose checker reads an unseparated line as a hard-wrapped continuation.
 
 ## Why the full test run happens once, at the end of §6
 
-Coders verify only the test files their batch touched, so no earlier step runs the whole suite, and a run skipping it could report green while a fix broke a test elsewhere.
+Coders verify only the test files their batch touched. Skipping the full suite could hide a regression in another test.
 
 One run after the last batch covers the combined changes. Quality-gate owns
 that run when it also verifies integration suites on final HEAD.
 
 Marked mode already validates each branch and watches CI, so it needs no second run.
 
-A red result is reported, not fixed: a fix here would land after the annotations, outside any finding.
+Report failures without fixing them. A fix at this point would come after the annotations and have no corresponding finding.

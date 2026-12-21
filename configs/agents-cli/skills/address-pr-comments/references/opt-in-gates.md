@@ -1,14 +1,14 @@
 # Opt-in gates: green baseline, repo-green gate, and the review tails
 
-All three gates are off unless step 0's pre-flight interview turned them on, and all three read their answer from the run-state file rather than re-asking.
+All three gates default to off. Read each setting from the run-state file after step 0's preflight interview. Never ask again.
 
 Read this file at step 0, when phrasing those questions, and again at the step that consumes each answer.
 
 ## Green baseline check - step 1c
 
-Runs only on a yes to step 0's "Green baseline check?" - otherwise skip straight to step 1d.
+Run this check only if the developer answered yes to step 0's "Green baseline check?" Otherwise skip to step 1d.
 
-Discover the runners (cheap probe, no full project scan):
+Use the following markers to identify runners without scanning the full project.
 
 | Marker present | Lint candidate | Test candidate |
 |---|---|---|
@@ -24,23 +24,26 @@ If multiple or no markers matched, use the persisted step-0 answer instead. Run 
 (<test-cmd> > <scratchpad>/apc-test.txt 2>&1; rc=$?; echo "exit: $rc" >> <scratchpad>/apc-test.txt; tail -30 <scratchpad>/apc-test.txt; exit "$rc")
 ```
 
-If either is red, abort - fix pre-existing breakage first so cluster commits don't conflate new regressions with old.
+If either check fails, stop. Fix pre-existing failures first so the cluster commits clearly identify any new regressions.
 
 ## Repo-green gate - step 6 baseline and step 7 gate
 
-Runs only on a yes to step 0 row 4 - a single toggle covering both the internal baseline dispatch below and the pre-push gate. The user is asked about the pre-push outcome only, never about the baseline capture separately.
+Run both the internal baseline and the pre-push gate only on a yes to step 0 row 4.
+Ask the user only about the pre-push outcome. Never ask separately about baseline capture.
 
-This is a distinct mechanism from row 2 / 1c above, not a rerun of it. 1c runs the selected commands and aborts on pre-existing red before starting.
+Row 2 controls step 1c, which runs selected commands and stops before work begins if any fail.
 
-This gate is repo-wide, actively fixes any regression the batch itself introduced, then blocks the push until the repo is green. A "no" to row 2 has no bearing on whether row 4's internal baseline dispatch runs.
+Row 4 controls the repo-wide gate. It fixes regressions the batch introduced and blocks the push until the repo is green.
+A "no" to row 2 has no effect on row 4's internal baseline dispatch.
 
-Check the global full-suite eligibility rule before either dispatch. If ineligible, report the requested gate unavailable and hold publication. Both eligible dispatches use the repo's **full**, repo-wide lint + test commands - the same ones you'd run before opening a PR, not just this batch's files.
+Check the global full-suite eligibility rule before either dispatch. If ineligible, report the requested gate unavailable and hold publication.
+For both dispatches, use the **full** repo-wide lint and test commands you would run before opening a PR.
 
 **Baseline - dispatched at the start of step 6, before the first cluster edit.**
 
 Dispatch one fresh-context `agent(subAgent=repo-green-runner, title=Repo-green baseline)` in the background. Pass `mode: baseline` and the repo-wide lint and test commands. Request checker launch counts. Wait for the baseline before editing.
 
-It fixes nothing in this mode - the run only gives the gate below evidence to diff against.
+In baseline mode, the runner records failures for comparison without fixing them.
 
 Record its **Log path** (never the log content), **Failure signatures**, and **Suite inventory** into the run-state file's `repo_green.baseline`.
 
@@ -48,11 +51,14 @@ Record its **Log path** (never the log content), **Failure signatures**, and **S
 
 Skip the gate when the run created no commits. Capture HEAD before dispatch so main can identify changes that invalidate thread evidence.
 
-Dispatch one fresh-context `agent(subAgent=repo-green-runner, title=Repo-green gate)` in the background. Pass `mode: gate`, the same repo-wide lint and test commands, and the baseline failures, log path and inventory. Request the last checked SHA and checker launch counts, including focused retries. The runner identifies the checked SHA from the checked tree, including a gate repair whose checked tree it then commits.
+Dispatch one fresh-context `agent(subAgent=repo-green-runner, title=Repo-green gate)` in the background.
+Pass `mode: gate`, the same repo-wide lint and test commands, and the baseline failures, log path and inventory.
+Request the last checked SHA and checker launch counts, including focused retries.
+The runner identifies the SHA from the tree it checked, including when it commits a repair after checking that tree.
 
-`~/.claude/agents/repo-green-runner.md` owns the gate's internals - classifying red, the per-failure fix loop and its own 3-cycle-per-signature budget, and the rule that pre-existing red stays reported, never fixed.
+`~/.claude/agents/repo-green-runner.md` defines how to classify failures and fix them within 3 cycles per signature. The runner reports pre-existing failures without fixing them.
 
-Never hand-fix a failure the runner handed back.
+Never manually fix a failure the runner returns.
 
 Require the runner's verdict to name the exact checked HEAD. Hold the push and
 replies if the checkout differs, the SHA is missing, or the check used tracked
@@ -67,7 +73,7 @@ What step 7 does with the verdict:
 
 - `HALT` - hold publication and report the runner's surviving red set.
 
-If the baseline dispatch halted or timed out, the gate has nothing to diff against - treat that the same as `HALT` and stop before the push.
+If the baseline dispatch halted or timed out, the gate has no basis for comparison. Treat this as `HALT` and stop before pushing.
 
 If the single batch judgment leads to a code correction, rerun the same
 checks at final HEAD without a second review or general repair pass.
@@ -80,4 +86,4 @@ Otherwise dispatch the [shared review tails](../../review-fix-diff/SKILL.md).
 
 Pass `<BASE_REF>` = `<BATCH_BASE_SHA>` and no `<SPEC_PLAN_PATHS>`, since this flow has no spec/plan.
 
-The tails are report-only (the `check-reviewer-writes.py` PreToolUse hook enforces it), so they need no new lint/test gate.
+The `check-reviewer-writes.py` PreToolUse hook restricts the tails to reporting, so they need no new lint or test gate.

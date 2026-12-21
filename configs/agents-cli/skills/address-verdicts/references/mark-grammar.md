@@ -1,6 +1,8 @@
 # Verdict selection and reopening
 
-Use [parse-ai-markers](../../parse-ai-markers/SKILL.md) for syntax and [record-learning](../../record-learning/SKILL.md) to resolve decisions before writing. A failed apply or judge follows [outcome reopening and failures](outcome-reopening-and-failures.md). With `--auto`, the judge answers questions without waiting for the developer.
+Use [parse-ai-markers](../../parse-ai-markers/SKILL.md) for syntax and [record-learning](../../record-learning/SKILL.md) to resolve decisions before writing.
+If the apply or judge fails, follow [outcome reopening and failures](outcome-reopening-and-failures.md).
+With `--auto`, the judge answers questions without waiting for the developer.
 
 ## Legacy severities
 

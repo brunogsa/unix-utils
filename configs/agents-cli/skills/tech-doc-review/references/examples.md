@@ -1,20 +1,20 @@
 # Exemplos inventados
 
-Achados de exemplo para calibrar o tom, as faixas e os extras de domínio.
+Use estes exemplos de achados para escolher o tom, a faixa e as verificações específicas do domínio.
 
-- **Regra:** nunca copie um exemplo do documento revisado para um relatório; use estes só como referência de tom e de cobertura.
+- Use os exemplos abaixo apenas como referência de tom e cobertura. Nunca copie um exemplo do documento revisado para o relatório.
 
 ## Tom
 
-- **Escreva para alguém de produto:** a primeira frase de cada campo não tem jargão; nome de campo, tipo e código vão num sub-bullet.
+- Escreva para alguém da equipe de produto. Comece cada campo sem jargão. Ponha nomes de campos, tipos e códigos em sub-bullets.
 
 - **Lacuna vista de quem consome:** "o que a consulta devolve quando a nota não existe?", e não "faltou documentar os erros".
 
-- **O custo de deixar como está, em uma frase:** o que o nosso time não consegue fazer, ou o que pode sair errado, sem impor a solução.
+- Explique em uma frase o que nosso time não consegue fazer ou o que pode dar errado. Não imponha uma solução.
 
 - **Em Bloqueia, nomeie a etapa travada:** "não conseguimos ligar cada nota aos seus itens", e não só "isso bloqueia a integração".
 
-- **Exemplo só quando precisa:** ele mostra o custo de deixar a lacuna como está, nunca repete a lacuna.
+- Inclua um exemplo só quando ele ajudar a entender o custo da lacuna. Evite repetir a lacuna.
 
   - Ruim: "Exemplo: o status vem como um código interno." Bom: "Uma nota cancelada segue como aprovada, e o pedido é entregue sem cobrança."
 
@@ -36,7 +36,7 @@ Achados de exemplo para calibrar o tom, as faixas e os extras de domínio.
 
 Um time de faturamento expõe 3 consultas numa planilha: "Notas por CNPJ", "Itens da nota" e "Status do pedido", mais uma aba "exemplo".
 
-Formato: faixa e título; depois o que falta, o que bloqueia (ou o custo de deixar como está), o exemplo quando ele ajuda, e onde.
+Comece pela faixa e pelo título. Explique o que falta e o que isso impede ou pode causar. Inclua um exemplo se ajudar e indique onde está a lacuna.
 
 - **Bloqueia:** "Um mesmo dado aparece com nomes diferentes entre as abas".
 
@@ -70,7 +70,7 @@ Formato: faixa e título; depois o que falta, o que bloqueia (ou o custo de deix
 
   - O que falta: paginação, ou um limite de notas por resposta.
 
-  - O que bloqueia: consultar um cliente com 10 mil notas, cada uma com o PDF, cuja resposta passa do tempo limite e não traz nenhuma.
+  - O que bloqueia: consultar as 10 mil notas de um cliente. Com o PDF de cada nota, a resposta ultrapassa o tempo limite e nenhuma nota chega.
 
   - Onde: Notas por CNPJ.
 
@@ -88,7 +88,7 @@ Formato: faixa e título; depois o que falta, o que bloqueia (ou o custo de deix
 
   - Se não for resolvido: totais que não batem entre os sistemas, descobertos só na conferência.
 
-  - Exemplo: R$ 10,005 arredondado de dois jeitos dá um centavo por item; em 10 mil itens, R$ 100 que ninguém sabe explicar.
+  - Exemplo: duas formas de arredondar R$ 10,005 geram uma diferença de um centavo por item. Em 10 mil itens, ninguém sabe explicar a diferença de R$ 100.
 
   - Onde: Notas por CNPJ, Itens da nota.
 
@@ -96,7 +96,7 @@ Formato: faixa e título; depois o que falta, o que bloqueia (ou o custo de deix
 
   - O que falta: um exemplo coerente. O detalhe: o total da nota (150.00) difere da soma dos itens (140.00).
 
-  - Se não for resolvido: os testes comparam contra um valor que pode estar errado.
+  - Se não for resolvido: os testes usam como referência um valor que pode estar errado.
 
   - Onde: exemplo.
 
@@ -110,7 +110,7 @@ Formato: faixa e título; depois o que falta, o que bloqueia (ou o custo de deix
 
 ## Verificações fiscais
 
-Extras de domínio para contratos de nota fiscal brasileira.
+Verificações específicas para contratos de nota fiscal brasileira.
 
 - **Chave de acesso da NF-e:** formato e tamanho únicos em todas as abas, com o padrão `^[0-9]{6}[A-Z0-9]{12}[0-9]{26}$`.
 

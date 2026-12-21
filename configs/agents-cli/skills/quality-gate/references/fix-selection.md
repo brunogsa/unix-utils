@@ -1,8 +1,6 @@
 # Fix selection by risk tier
 
-Fix valid Important findings by default. Apply the evidence and standards
-checks to every candidate. Resolve required gate repairs and missing planned
-tests through their existing rules, outside these targets.
+Fix valid Important findings by default. Check each candidate against the evidence and standards. Required gate repairs and missing planned tests follow their own rules outside these targets.
 
 | Risk tier | Recommended fixes to aim for | Standalone Nit fixes to aim for |
 |---|---:|---:|
@@ -12,10 +10,9 @@ tests through their existing rules, outside these targets.
 
 - Count findings resolved by the same patch as one fix at their highest severity.
 
-- Rule each finding the patch resolves so each receives an outcome.
+- Record a separate decision for each finding the patch resolves.
 
-- Rank the remaining patches by the consequence of leaving the issue open,
-  confidence in the finding, and the cost and risk of the smallest viable fix.
+- Rank remaining patches by the consequence of leaving the issue open, confidence in the finding, and the cost and risk of the smallest viable fix.
 
 - Exceed a target when the concrete benefit warrants another patch. Record the reason with each affected fix proposal.
 

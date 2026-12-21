@@ -4,19 +4,23 @@ Read the prepared report or its precise unavailability reason, the pinned diff, 
 
 ## 1. Read the measurement status
 
-For a numeric report, use the prepared JSON. Carry its omitted measurements into the availability summary. If unavailable, write `<RUN_DIR>/verdict_metrics_<timestamp>.md` with the reviewed scope, reason, and change-coupling status. Write the judge file below in both cases. Unmeasured values never count as passes.
+Use the prepared JSON for a numeric report. Include omitted measurements in the availability summary.
+
+If the report is unavailable, write `<RUN_DIR>/verdict_metrics_<timestamp>.md` with the reviewed scope, reason, and change-coupling status.
+
+Write the judge file below in both cases. Unmeasured values never count as passes.
 
 ## 2. Judge PR size and static performance
 
-Report the full PR file count or its unavailability reason in the metrics
-verdict regardless of source measurement status. Above 32 files, explain
-what drives the count. A Recommended `[metrics]` finding needs a specific
-split into independently reviewable changes or duplicated logic worth
-consolidating. Cohesive wiring, barrel exports, or related tests may justify
-a large count. If the issue falls outside the incremental review patch,
-keep it as an advisory observation in the verdict.
+Report the full PR file count or its unavailability reason in the metrics verdict regardless of source measurement status. Above 32 files, explain what drives the count.
 
-Follow [the static performance rubric](static-performance.md) against the prepared diff. Fold a performance issue into the corresponding measured finding when they have the same root cause. Otherwise write one `[metrics]` finding with no record key. Keep coupling advisory in the rendered report, out of the judge findings.
+A Recommended `[metrics]` finding needs a specific split into independently reviewable changes or duplicated logic worth consolidating.
+
+Cohesive wiring, barrel exports, or related tests may justify a large count. Keep issues outside the incremental review patch as advisory observations in the verdict.
+
+Apply [the static performance rubric](static-performance.md) to the prepared diff. Combine a performance issue with a measured finding when they share a root cause.
+
+Otherwise write one `[metrics]` finding with no record key. Keep coupling advisory in the rendered report and out of the judge findings.
 
 ## 3. Render numeric results
 
@@ -32,14 +36,14 @@ Run the renderer only when numeric measurements exist. Exit 2 fails the render. 
 
 ## 4. Rule measured records
 
-- Check claimed function splits for hollow or once-called helpers that only lower the measured score.
+- Check whether a function split introduced empty helpers or helpers called only once just to lower the measured score.
 
 - Check coverage and CRAP records against each uncovered path and its triggering scenario. Preserve the record key when merging with a testing finding about the same missing behavior.
 
 - Inspect each location of an over-limit clone. Apply code-standards' helper extraction rule and cite the record when extraction improves readability and cognitive load.
 
 - Hard metrics block the commit: `dead_code`, `dependency_direction`, `unused_code`, `type_errors`, and the function limits.
-  - Confirm each hard record is real and cite it; never dismiss one as acceptable.
+  - Confirm and cite each real violation. Never dismiss a real violation as acceptable.
   - Dismiss only a false positive, citing the reference or config line the tool missed.
 
 - Soft metrics are advisory and judged: `code_duplication`, `test_duplication`, `type_casts`, `mutation`, `entangled_tests`.
@@ -89,6 +93,8 @@ Every applicable numeric record gets one finding or one dismissal. Use the [verd
 **Record**: `<key>`, `<key>`
 ```
 
-Write each dismissal under `## Dismissed records` as ``- `<key>`: <reason>``. Any prepared repo-harness observation may become a `[metrics][Harness]` finding. Static findings and observations need no key unless a key present in the prepared report supports them.
+Write each dismissal under `## Dismissed records` as ``- `<key>`: <reason>``. Any prepared repo-harness observation may become a `[metrics][Harness]` finding.
+
+Static findings and observations need a key only when a record in the prepared report supports them.
 
 Return both verdict paths. Main runs the record-coverage checker once against each candidate judge file. If the check fails, correct the judgment using the same numeric report.

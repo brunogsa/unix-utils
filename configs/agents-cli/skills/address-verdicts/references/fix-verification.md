@@ -38,8 +38,11 @@ On retry, inspect the listed commits and current diff. Dispatch a fresh first fi
 
 If a correction pass started, recheck its commit and ordinary proof. Preserve an unresolved outcome if that evidence is missing. A resumed correction gets no further judge or corrective dispatch.
 
-For surviving initial fixes, reuse a recorded, valid ruling. Judge proved initial fixes without a usable ruling when enabled. Send an unresolved gap through the corrective pass if it has yet to start. Replace pending evidence when the finding closes.
+For initial fixes still present, reuse a valid recorded ruling. If verification is enabled, judge initial fixes that have proof but lack a usable ruling.
+Start a corrective pass for an unresolved gap only if none has started. Replace pending evidence when the finding closes.
 
 ## Report the result
 
-Report `Fix verification: passed` when all judged fixes are sufficient, `corrected` when corrections resolve every gap, or `failed` when a landed fix is still unresolved. A successful opt-out reports `disabled`, with any corrections in the findings ledger. Hand the result, SHAs and proof to the caller. Stack and quality-gate hold publication on `failed`.
+Report `Fix verification: passed` when all judged fixes are sufficient, `corrected` when corrections resolve every gap, or `failed` when a landed fix is still unresolved.
+For a successful opt-out, report `disabled` and list any corrections in the findings ledger.
+Return the result, SHAs and proof to the caller. Stack and quality-gate block publication on `failed`.

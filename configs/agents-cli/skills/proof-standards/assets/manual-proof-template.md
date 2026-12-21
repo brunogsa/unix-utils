@@ -2,7 +2,9 @@
 
 Lifecycle: keep untracked through PR handoff for human review and cleanup.
 
-Format: bold one-liner per check (timestamp + what + outcome marker) plus an indented code block with the complete redacted command, payload and output for the smallest sufficient check. Avoid screenshots - text artifacts are diff-able and grep-able - unless the agreed proof list holds before and after screenshots or videos of each state. Append-only, grouped by task. -->
+Write one bold line per check with the timestamp, action and outcome marker. Indent a code block with the complete redacted command, payload and output for the smallest sufficient check.
+Prefer searchable text that readers can compare. Avoid screenshots unless the agreed proof list includes before and after screenshots or videos of each state.
+Append checks under their tasks. Never replace earlier entries. -->
 
 # Manual Tests - Evidences
 

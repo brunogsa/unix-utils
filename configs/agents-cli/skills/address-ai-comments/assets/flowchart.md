@@ -66,7 +66,7 @@ flowchart TD
 
 ### Validate flags and persist run setup
 
-Interactive setup batches missing targets and the optional review toggle in one message. The toggle defaults to off. The scratchpad state records the answers and starting commit so a resumed run can recover them.
+Ask about missing targets and the optional review toggle in one message. The toggle defaults to off. Save the answers and starting commit in the scratchpad for recovery.
 
 ```mermaid
 flowchart TD
@@ -94,7 +94,9 @@ flowchart TD
 
 ### Recover interrupted work and gather verdict findings
 
-The [marker lifecycle](../references/marker-lifecycle.md) defines run recovery and record ordering. Search only the target files and folders, recursively for folders. Ignore verdict files, invalidated marks, design-doc registries, and TODO or XXX comments. On resume, read the existing scratchpad state before scanning.
+The [marker lifecycle](../references/marker-lifecycle.md) defines recovery and record ordering. On resume, read the scratchpad state before scanning.
+
+Search only the targets, including subdirectories of selected folders. Ignore verdict files, invalidated marks, design-doc registries and TODO or XXX comments.
 
 ```mermaid
 flowchart TD
@@ -120,7 +122,9 @@ flowchart TD
 
 ### Answer questions, decide actions, and strip resolved marks
 
-The question pass covers every cluster before the action pass starts. The action pass works through clusters in order. Task metadata carries file locations and original marker text. For a duplicate, reuse its finding and act only if it still needs an outcome.
+Answer questions across all clusters before processing actions one cluster at a time. Task metadata contains file locations and original marker text.
+
+Reuse existing findings for duplicates. Act only on findings without an outcome.
 
 ```mermaid
 flowchart TD
@@ -151,7 +155,9 @@ flowchart TD
   classDef hook fill:#e5e7eb,stroke:#4b5563,stroke-width:2px
 ```
 
-If a requested action proves invalid during resolution, write `INVALID (<why>)` directly above the source marker with evidence below before stripping. The invalidation remains in the source. If the record append fails, preserve the marker and include any affected pushed apply in the warning.
+If a requested action proves invalid, write `INVALID (<why>)` directly above the marker with evidence below. Keep the invalidation in the source when removing the marker.
+
+If the record append fails, preserve the marker and include any affected pushed apply in the warning.
 
 ### Run optional review tails and report once
 

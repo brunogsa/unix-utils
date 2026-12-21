@@ -1,8 +1,8 @@
 # Check-round routing
 
-Read this in Step 4, right after the stamp and check commands run - how to route on each exit code and how many rounds a run gets.
+Read this in Step 4 after running both commands. Their exit codes determine whether to retry, stop or continue.
 
-Report both exit codes, then route on the stamp exit before the check exit.
+Report both exit codes. Handle the stamp result before the check result.
 
 - `stamp-reading-time.py` exit 0: go on to the check exit.
 
@@ -23,6 +23,6 @@ Report both exit codes, then route on the stamp exit before the check exit.
 
 - Any other check exit: stop and show `<work_dir>/check.txt`.
 
-- A failed round is a stamp exit 1 or a check exit 1. One counter covers the whole run, before and after Step 5.
+- Count a round as failed if either command exits 1. Keep one counter across the whole run, including rounds after Step 5.
 
-- The run gets 1 retry: at the 2nd failed round, stop without posting. Report the last errors and the path of `guide.md`.
+- Retry once. After the second failed round, stop without posting and report the last errors and the path of `guide.md`.

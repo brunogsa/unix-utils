@@ -40,9 +40,9 @@ the thread, what other participants said later, and the code at that head.
 
 | Ruling | Meaning | Required text |
 |---|---|---|
-| `AI!` | The batch should make a right, in-scope change | Concrete instruction |
+| `AI!` | The proposed change is correct and in scope for this batch | Concrete instruction |
 | `none` | The thread needs an answer or a reason to decline | PT-BR reply grounded in code or thread evidence |
-| `AI?` | A decision only the developer can make remains | PT-BR question with evidence and the recommended option |
+| `AI?` | Only the developer can resolve the remaining decision | PT-BR question with evidence and the recommended option |
 
 The reviewer returns the JSON object in its response. Main saves it as
 `<run>/judge-rulings.json`. Each thread ID appears exactly once. Each entry

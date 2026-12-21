@@ -43,15 +43,15 @@
 
 - Use the helper's outputs from the trusted commentable-line and skipped-file extractors.
 
-- The full gate and guide reuse it.
+- Reuse the full patch for the full gate and guide.
 
-- An incremental gate gets a separate patch for its narrower range.
+- Give an incremental gate a separate patch for its narrower range.
 
 - Use the persisted `snapshot.json`. Its `base_sha` is the verified live tip, and `reported_base_sha` is the PR record's base. Keep both separate from `merge_base`.
 
 - Include absolute paths for `clone`, `diff` and `pr_metadata` (the saved `pr.json`).
 
-- Persist the artifact.
+- Save the updated `snapshot.json`.
 
 - Do not refresh its head or base in place after review begins.
 
@@ -81,6 +81,6 @@
 
 - Rate the whole PR with [rate-change-risk](../../rate-change-risk/SKILL.md) from the pinned full patch and write its receipt to `<work dir>/risk-tier_pr-<n>.md`.
 
-- Both downstream skills consume this receipt.
+- Pass this receipt to quality-gate and code-review-guide.
 
 - Keep the PR's base commit distinct from the merge base used for its full patch.

@@ -2,13 +2,13 @@
 
 Use this structure for the exact Markdown verdict path supplied by the coordinator. Standalone paths include the skill, branch, and timestamp.
 
-Placeholders resolved by the orchestrator:
+The orchestrator fills in the placeholders and orders the results.
 - `<branch>`, `<base-branch>`: current and base branch names
 - Findings are numbered sequentially, ordered by severity
 - Action items are grouped by file, then severity
 
-- The severity tag: the finding's ordinal rank, with its farol before it - `🔴 [Important]` / `🟡 [Recommended]` / `🟢 [Nit]`
-  - Pick it by the finding's kind, not by felt severity.
+- Write the severity tag as an ordinal rank preceded by its farol. Use `🔴 [Important]`, `🟡 [Recommended]` or `🟢 [Nit]`.
+  - Choose the rank by the kind of finding, regardless of how severe it feels.
 
   - `Important`: code behavior is wrong or unguarded.
 
@@ -16,8 +16,8 @@ Placeholders resolved by the orchestrator:
 
   - `Nit`: behavior unchanged and nothing outdated (structure, naming, duplication, readability, wording).
 
-  - Read it off the priority tag via the "Priority tags" section of [`review-principles.md`](review-principles.md), which owns that mapping.
-  - Emit the ordinal, never the priority tag: `/address-verdicts`' severity floor compares ranks, and a tag it cannot rank drops this lens out of every floored selection.
+  - Map the priority tag to its rank using "Priority tags" in [`review-principles.md`](review-principles.md).
+  - Emit only the ordinal. `/address-verdicts` compares ranks and excludes this lens from every selection with a severity floor if it cannot rank the tag.
 
 The review guide is a separate PR comment.
 
@@ -36,11 +36,12 @@ The review guide is a separate PR comment.
 <body>
 ```
 
-No signature footer needed - the file belongs to the user.
+Omit the signature footer. The file belongs to the user.
 
 ## Anchor line
 
-Every code finding's body opens with one **Anchor** line, directly under the heading and before the four parts. It pins the finding to the reviewed commit, the way a GitHub review comment pins a commit, a line range and a side:
+Open each code finding's body with one **Anchor** line directly below the heading, before the four parts.
+Like a GitHub review comment, the anchor identifies the reviewed commit, line range and side.
 
 ```markdown
 **Anchor**: <full 40-hex SHA> <path>:<start>-<end> <LEFT|RIGHT>
@@ -59,7 +60,7 @@ Every code finding's body opens with one **Anchor** line, directly under the hea
 
 `/address-verdicts` adds a **Fix anchor** line when it records `APPLIED (<sha>)`. Never write one while reviewing.
 
-The validator requires the Anchor after 2026-12-25. Through that day an anchorless finding still passes, but a malformed anchor fails at once.
+The validator requires the Anchor after 2026-12-25. Through that date, it accepts a missing anchor. It rejects malformed anchors immediately.
 
 ## Body parts
 

@@ -4,11 +4,11 @@ Read before writing any `<a id="scenario-N"></a>` block in `## Evidences`.
 
 ## The rule
 
-- **CRITICAL: Every claim sits immediately next to the artifact that proves it** -- a claim is followed by the command and response that show it, never by a summary paragraph.
+- **CRITICAL: Put the command and response immediately after each claim.** A summary paragraph cannot prove what happened.
   - Bad: "Ran four kit-less-collection shapes against Oracle EBS and three against SGE on stage" followed by prose asserting what each ERP did.
-  - That bad version shows no request, no response body, no timestamp -- the reviewer has to take the author's word for it.
+  - The reviewer cannot verify the claim without the request, response body and timestamp.
 
-- **CRITICAL: The command is pasted as issued, inside a fenced block** -- describing it in prose is not pasting it.
+- **CRITICAL: Paste the exact command you ran in a fenced block.**
   - "ran four shapes against stage" is a claim, not a command.
 
 - **Paste the response verbatim**, including the status line and body.
@@ -19,7 +19,7 @@ Read before writing any `<a id="scenario-N"></a>` block in `## Evidences`.
   - Four shapes run means four pairs pasted, not one paragraph summarizing four.
 
 - **Each pair carries its timestamp (ISO-8601 with offset) and the target host or environment** -- e.g. `2026-09-18T14:32:07-03:00, stage.erp.example.com`.
-  - A scenario with no timestamp or no host can't be re-dated or re-targeted by a later reader.
+  - Without these details, a later reader cannot tell when or where you ran the check.
 
 ## Redaction and elision
 
@@ -30,24 +30,24 @@ Read before writing any `<a id="scenario-N"></a>` block in `## Evidences`.
 - Retain reproducible URL components and hosts where safe. Mask sensitive values in any URL component.
 
 - **Elision happens only inside an oversized payload, marked explicitly with what was removed and how much** -- e.g. `… 118 of 120 items elided …`.
-  - Prose never replaces an artifact; eliding trims volume inside one, it doesn't summarize what ran.
+  - Keep the request and response. Trim only the oversized content inside the payload.
 
 ## Length is never the reason to cut
 
 - **A collapsed `<details>` costs exactly 1 rendered line of the PR body's 64-line budget**, whatever it holds.
   - `scripts/check-pr-page-fit.py` charges a collapsed block only its `<summary>` line, then skips to `</details>`.
-  - 200 lines of cURL and JSON inside cost the same 1 line a one-sentence summary would. There is no page-budget reason to ever summarize evidence.
+  - Even 200 lines of cURL and JSON count as one line when collapsed. Summarizing them saves no space.
 
 - **The only real ceiling is GitHub's 65536-character body cap**, already guarded by `scripts/check-pr-body-size.py`.
-  - Pushing that cap means eliding inside the oversized payload per the rule above, never dropping the request or status line.
+  - If you approach that cap, shorten the oversized payload as described above. Keep the request and status line.
 
 ## No artifact, no scenario
 
 - **CRITICAL: Delete any unsupported scenario claim.** Record the missing or scheduled check under `Lacunas de verificação`.
-  - A PR that ships is a PR whose evidence already exists.
-  - This is the remedy that makes `scripts/check-pr-evidence.py` always satisfiable: that gate fails when a `<a id="scenario-N"></a>` block has no fenced code block and no image.
+  - Every scenario claim in a published PR needs evidence.
+  - `scripts/check-pr-evidence.py` rejects a `<a id="scenario-N"></a>` block that contains neither a fenced code block nor an image.
 
-  - A scenario that can't produce one was never ready to be a scenario -- collect its artifact first, or delete it.
+  - Collect the missing evidence before including the scenario. Otherwise remove it.
 
 ## Verification gaps
 
@@ -57,13 +57,13 @@ Read before writing any `<a id="scenario-N"></a>` block in `## Evidences`.
 
 ## Beyond HTTP
 
-The exact-invocation-plus-exact-output shape generalizes past cURL:
+The same rule applies beyond cURL.
 
 - A DB query and its result rows.
 - A CLI invocation and its stdout.
-- A screenshot of a UI state, when the surface is visual rather than textual.
+- A screenshot that shows the UI state.
 
-Whatever the surface, the rule is unchanged: paste the exact invocation and its exact output, not a description of either.
+Paste the exact invocation and output for each check.
 
 ## Shape
 

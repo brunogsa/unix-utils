@@ -9,7 +9,7 @@ The [skill steps](../SKILL.md) govern execution. The pseudo-code comments match 
 
 ## Glossary
 
-- **Baseline** is proof collected at the reviewed change's merge base. Matching failure evidence allows an existing failure to be identified.
+- **Baseline** is proof collected at the reviewed change's merge base. A matching failure shows that it predates the change.
 
 - **Inventory** is the list of required checks and their receipts, CI evidence, or reasons the proof is unavailable.
 

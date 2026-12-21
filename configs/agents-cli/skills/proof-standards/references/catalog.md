@@ -1,10 +1,11 @@
 # Proof catalog
 
-The per-delivery-type rows for `proof-standards`. The catalog is a guide, not a row to match: each row gives examples of proof the user accepts, and examples that do not count.
+Each `proof-standards` row gives examples of evidence the user accepts or rejects for that delivery type. Use them as guidance without requiring an exact match.
 
 Use the category names and minimum scores in [proof-standards](../SKILL.md). Risk determines whether production verification is also required.
 
-A proof shortfall never blocks delivery. Delivery records use `NOT PROVEN` for a shortfall and `PENDING AFTER DEPLOY` for a check that runs after merge. [PR evidence](../../pr-proof-section/SKILL.md) uses the reached and required levels.
+A proof shortfall never blocks delivery. In delivery records, use `NOT PROVEN` for a shortfall and `PENDING AFTER DEPLOY` for a check that runs after merge.
+[PR evidence](../../pr-proof-section/SKILL.md) shows the actual and required levels.
 
 ## Rows
 

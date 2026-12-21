@@ -2,7 +2,9 @@
 
 ## Guard the snapshot
 
-Read the PR with the REST pulls endpoint in [pin the pull request](prepare-snapshot.md#pin-the-pull-request). If `merged` is true or `state` is closed, print `abort: PR MERGED` or `abort: PR CLOSED` respectively and stop. Recheck the head, reported base, live target tip and open state inside the publication lock before each write.
+Read the PR with the REST pulls endpoint in [pin the pull request](prepare-snapshot.md#pin-the-pull-request).
+If `merged` is true, print `abort: PR MERGED` and stop. If `state` is closed, print `abort: PR CLOSED` and stop.
+Inside the publication lock, recheck the head, reported base, live target tip and open state before each write.
 
 ## Restore review history
 
@@ -28,7 +30,7 @@ Read the PR with the REST pulls endpoint in [pin the pull request](prepare-snaps
 
 - If it is unavailable, supply the latest verified remote code-review stamp when the receipt identifies its scope and the commit is an ancestor of the pinned head.
 
-- A signed unstamped or intent-only review is posting history.
+- Treat signed reviews as posting history when they lack a stamp or cover only intent.
 
 - A stamp without a usable code range leaves quality-gate free to review the whole PR.
 

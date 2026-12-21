@@ -9,11 +9,14 @@ instructions-budget: 7
 
 ## Manual proof in a checkout
 
-Write multi-step, environment-dependent or irreversible manual checks to `proof_<slug>.md` in CWD. Keep the file untracked for review through PR handoff. Use the [manual proof template](assets/manual-proof-template.md) to append each dated check and its redacted evidence under its task. Keep existing artifacts available for the human's cleanup.
+Write multi-step, environment-dependent or irreversible manual checks to `proof_<slug>.md` in CWD. Keep the file untracked for review through PR handoff.
+Use the [manual proof template](assets/manual-proof-template.md) to append each dated check and its redacted evidence under its task. Leave existing artifacts for the human to clean up.
 
-For manual proof discovery, run `python3 scripts/get-manual-evidence.py <checkout>` from this skill's directory. Return its JSON array of root-relative filenames. It lists `proof_*.md` files first, then legacy `evidence_*.md` and `manual-tests-evidences.md` files from earlier runs. An empty list means no local manual evidence was found. The caller selects evidence relevant to its pinned change.
+Run `python3 scripts/get-manual-evidence.py <checkout>` from this skill's directory. Return its JSON array of root-relative filenames.
+It lists `proof_*.md` files first, then legacy `evidence_*.md` and `manual-tests-evidences.md` files from earlier runs.
+An empty list means the script found no local manual evidence. The caller selects evidence relevant to its pinned change.
 
-Turning a manual check into an automated test follows the manual-verification checklist rule in `test-standards`.
+When automating a manual check, follow the manual-verification checklist rule in `test-standards`.
 
 ## Required scores by category
 
@@ -60,7 +63,8 @@ A caller can use the CLI, API or UI. At 5/7, prefer replaying captured data. At 
 
 ## Evidence in acceptance criteria
 
-Start Testable Acceptance Criteria with the collapsed scale from the template. For each proof, name the artifact and the specific result a reader should see. Keep it to two short sentences. Apply [bro](../bro/SKILL.md) and [unslop](../unslop/SKILL.md) to each item.
+Start Testable Acceptance Criteria with the collapsed scale from the template. For each proof, name the artifact and the specific result a reader should see.
+Use two short sentences at most. Apply [bro](../bro/SKILL.md) and [unslop](../unslop/SKILL.md) to each item.
 
 - Logs showing the slow command stopped after two seconds and left no child processes.
   - **Planned Evidence Score** - 5/7. Run the CLI against a controlled project.
@@ -68,7 +72,8 @@ Start Testable Acceptance Criteria with the collapsed scale from the template. F
 
 Use the category minimum above. Explain the planned method after its score. If that method falls short, flag the gap before approval. Keep the agreed scores intact during implementation.
 
-For prose, start with `Review check` and keep the task tag, named questions and `**Answer**` slot after the scores. For production, start with `After deploy:`, name the owner and timing, and plan for 7/7.
+For prose, start with `Review check` and keep the task tag, named questions and `**Answer**` slot after the scores.
+For production, start with `After deploy:`, name the owner and timing, and plan for 7/7.
 
 Only [proof-review](../proof-review/SKILL.md) assigns the Actual Evidence Score from checked artifacts. Keep it in the review record. Missing or stale evidence stays unassessed.
 
@@ -89,7 +94,7 @@ Only [proof-review](../proof-review/SKILL.md) assigns the Actual Evidence Score 
   - [Example] Cleanup leaves proof intact. When a delivery report is due, re-check that its evidence links resolve. A dead link counts as `NOT PROVEN`.
 
 - [Instruction] Name each entry `proofs/<slug>/<commit7>-<what>-<session8>.<ext>`, writing the commit part as `<commit7>-dirty` when tracked files had uncommitted changes.
-  - [Why] The name alone tells a checker which commit the proof ran against, or that it ran on code no commit holds.
+  - [Why] The filename identifies the tested commit or shows that the check included uncommitted changes.
 
   - [Example] `a1b2c3d-dirty-api-call-1a2b3c4d.json`; the `-dirty` suffix is the one `git describe --dirty` appends, and untracked files do not count.
 
@@ -99,8 +104,8 @@ Only [proof-review](../proof-review/SKILL.md) assigns the Actual Evidence Score 
 
   - [Example] Skill, agent, reference, `AGENTS.md` and `CLAUDE.md` files count as code, since the harness loads them.
 
-- [Instruction] Show a check, gate, script or manual probe failing on a broken variant of what it guards before offering it as proof; until then its item is `NOT PROVEN`.
-  - [Why] A check never seen failing proves nothing, since it may pass whatever the code does.
+- [Instruction] Show that a check, gate, script or manual probe fails on a broken variant of what it guards. Until then, mark the item `NOT PROVEN`.
+  - [Why] A check that always passes cannot detect a regression.
 
 - [Instruction] Reproduce the before-state, twice where the symptom is intermittent, before any before/after or bug-fix claim, and name the missing half in a `NOT PROVEN` line.
   - [Why] Without a reproduced symptom there is no baseline, so a fix claim has nothing to compare against.
@@ -112,12 +117,12 @@ Only [proof-review](../proof-review/SKILL.md) assigns the Actual Evidence Score 
 
   - [Example] (a) Exercise the real user path, never internal setters or test-only endpoints.
 
-  - [Example] (b) Capture the action and the resulting state, not just the final screen.
+  - [Example] (b) Capture both the action and the resulting state. The final screen alone omits the action.
 
-  - [Example] (c) Check side effects - files written, rows inserted, messages sent - alongside what is visible.
+  - [Example] (c) Check visible results and side effects such as files written, rows inserted and messages sent.
 
   - [Example] (d) Count a dry-run or test mode only after observing what it really skips: files, network, git refs.
 
-  - [Example] (e) A numeric proof - latency, counts, coverage - carries its run count, its spread and the limiter, and answers "why not double?".
+  - [Example] (e) For latency, counts or coverage, report the run count, spread and limiting factor. Answer "why not double?".
 
   - [Example] (f) A local run kills only the processes it started, never by process name.

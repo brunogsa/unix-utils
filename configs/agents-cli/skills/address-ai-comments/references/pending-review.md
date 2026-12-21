@@ -4,7 +4,9 @@
 
 1. Locate the PR's verified snapshot and staged receipts. Call [pending-pr-review](../../pending-pr-review/SKILL.md) to read the authenticated reviewer's pending draft.
 
-   Match the PR, reviewed commit and review ID. Use the staged body for each exact finding ID or unambiguous summary boundary. Keep the review's commit as the provenance when the PR branch moves.
+   Match the PR, reviewed commit and review ID. Use the staged body for each exact finding ID or unambiguous summary boundary.
+
+   Keep the review's commit as the provenance when the PR branch moves.
 
 2. Recover outstanding captures through
    [record-learning](../../record-learning/SKILL.md).
@@ -30,7 +32,11 @@
 
 4. Use the read-only `resolve` operation of [record-learning](../../record-learning/SKILL.md). Answer questions against the pinned evidence. Put supported answers and dispositions in the draft in submit-ready PT-BR.
 
-   For each `AI?`, keep the question wording with its marker removed and add a standalone answer under visible **Pergunta** and **Resposta** labels in the source body. Edit a source reply in place in its original thread, even when the answer also warrants revising its parent finding. Put an embedded question's Q&A in the finding or summary that contained it.
+   For each `AI?`, remove the marker and preserve the question wording. Add a standalone answer with visible **Pergunta** and **Resposta** labels in the source body.
+
+   Edit a source reply in place in its original thread, even when the answer also warrants revising its parent finding.
+
+   Put an embedded question's Q&A in the finding or summary that contained it.
 
    Preserve a finding when addressing a note. If evidence undermines a finding, preserve it and put the evidence in the draft for the reviewer.
 
@@ -40,7 +46,9 @@
 
    Where an instruction from a reply revises another draft body, verify that edit before cleaning the source reply.
 
-   For an explicit parent deletion, process the source reply first to guard against a cascade. Hold a deletion that could remove unrelated replies or a question's Q&A. Keep other dispositions in the reply when the parent is outside the pending review or the mark has no staged finding.
+   For an explicit parent deletion, process the source reply first to prevent cascading deletions. Hold any deletion that could remove unrelated replies or a question's Q&A.
+
+   Keep other dispositions in the reply when the parent is outside the pending review or the mark has no staged finding.
 
 6. Before the first remote write, capture these facts for each mark through record-learning:
 
@@ -49,12 +57,20 @@
    - the reviewed commit, PR, review ID, and occurrence among identical marks;
    - the exact source and target preimages, intended bodies, operation order, answer, and evidence.
 
-   Stop a write if any required capture fails. Capture held feedback and verify the mark remains before completing it as held. If that mark remains on a later run, reassess it and capture a changed plan before editing.
+   Stop a write if any required capture fails. Capture held feedback and verify the mark remains before completing it as held.
+
+   If the mark remains on a later run, reassess it and capture a changed plan before editing.
 
 7. Send the prepared operations through pending-pr-review. Complete each outcome after readback verifies the response and the removal of only the processed mark.
 
-   For a question in a reply, read back the original reply by comment ID, verify its thread parent, and compare its exact body with the captured intended Q&A body. Require that verification even if the parent revision is already verified. For an embedded question, verify the exact intended Q&A body at its original finding ID or summary boundary.
+   For a question in a reply, read the original reply by comment ID. Verify its thread parent and compare the exact body with the captured intended Q&A body.
 
-   Delete a marker-only reply that contains no questions after verifying its disposition in the same draft or when its only mark explicitly requests its own deletion. Re-create a deleted question reply only when authorized to correct a prior deletion error.
+   Verify the reply even after verifying the parent revision. For an embedded question, verify the exact intended Q&A body at its original finding ID or summary boundary.
 
-   On a concurrent edit, re-read and reconcile before attempting another write. Re-read the whole pending draft to verify all responses and list remaining marks by comment ID or summary. Return the draft URL and counts of verified, held and malformed marks. The human submits the review.
+   Delete a marker-only reply with no questions after verifying its disposition in the same draft or when its only mark explicitly requests its own deletion.
+
+   Re-create a deleted question reply only when authorized to correct a prior deletion error.
+
+   If someone edits concurrently, reread and reconcile before another write. Reread the entire pending draft to verify every response and list remaining marks by comment ID or summary.
+
+   Return the draft URL and counts of verified, held and malformed marks. The human submits the review.

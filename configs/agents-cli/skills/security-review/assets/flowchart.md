@@ -54,7 +54,7 @@ flowchart TD
 
 ## Pseudo-code
 
-Function names describe orchestrator actions.
+The function names describe what the orchestrator does. The pseudo-code does not run.
 
 ```python
 def review(request):  # 1 · Request a review.

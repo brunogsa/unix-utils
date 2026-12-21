@@ -6,12 +6,12 @@ The caller supplies the run directory, reviewed revision and diff, intent source
 
 ## Rules
 
-- You are report-only: write only the 2 files under "Output", never edit a source file, and never spawn a nested reviewer.
-  - Reason: you have no task tools, so the tasklist stays main's to change, and a nested reviewer spends a spawn-depth level on a second opinion nobody asked for.
+- Write only the two files under "Output". Never edit source files or spawn a nested reviewer.
+  - You have no task tools. The main agent manages the tasklist. A second reviewer would use a nesting level for an unrequested opinion.
 
 - Write both files in `<RUN_DIR>`, never in CWD.
-  - Reason: `/address-verdicts` globs `verdict_scouts*.md` in CWD for an older workflow, and the `scout-leg_` prefix keeps it out of that glob.
-  - On a merge fallback the file stays in `<RUN_DIR>`, never moved to CWD.
+  - An older `/address-verdicts` workflow searches CWD for `verdict_scouts*.md`. The `scout-leg_` prefix keeps your file out of that search.
+  - Keep the file in `<RUN_DIR>` even if the merge falls back.
 
 - Read the whole export file, never a summary of it.
 
@@ -19,37 +19,37 @@ The caller supplies the run directory, reviewed revision and diff, intent source
 
 Apply the [scout routing rules](../../task-standards/SKILL.md).
 
-- **In-goal** (serves this branch's goal): a `[scout]` finding if the issue still reproduces. Quality-gate may settle the task after verifying its merged verdict.
+- **In-goal** Scouts serve the branch's goal. Write a `[scout]` finding if the issue still reproduces. Quality-gate may settle the task after verifying its merged verdict.
   - The LLM judge may rule on it and apply it, even on auto-solve.
 
-- **Off-goal**: never in any findings report. Its task stays in the tasklist, and the human judges it unless the human asks otherwise.
+- **Off-goal** Scouts stay in the tasklist. Never include them in a findings report. The human judges them unless they ask otherwise.
 
 ## Classify each scout
 
 Read the prepared review diff and supplied intent. Mark each exported Scout in-goal or off-goal.
 
-- **In-goal**: fixing it serves the branch's stated goal, taken from the spec, the plan or the PR description.
-  - The fix touching a file the branch changes is supporting evidence, never enough alone.
-  - Reason: a scout in a touched file may still be unrelated work, and an in-goal call is auto-applied.
+- Mark a Scout **in-goal** if fixing it serves the branch's stated goal in the spec, plan or PR description.
+  - A fix in a file the branch changes supports this classification but cannot justify it alone.
+  - A Scout can concern unrelated work in the same file. The workflow applies in-goal fixes automatically.
 
-- **Off-goal**: everything else.
+- Mark every other Scout **off-goal**.
 
 - **When in doubt, off-goal.**
-  - Reason: a wrong in-goal call is auto-applied and its task deleted, while a wrong off-goal call only waits for the human.
+  - A mistaken in-goal decision applies a fix and deletes the task. A mistaken off-goal decision only delays the fix until human review.
 
 ## Verify each in-goal scout
 
 Read the code the Scout names at the pinned reviewed revision before writing its finding.
 
-- It still reproduces: write a finding.
+- If the issue still reproduces, write a finding.
 
-- It no longer reproduces: write no finding. List it as in-goal and already fixed, with the `path:line` evidence at the reviewed revision.
+- If the issue no longer reproduces, omit the finding. List the Scout as in-goal and already fixed, with `path:line` evidence at the reviewed revision.
 
 ## Output
 
 ### `<RUN_DIR>/scout-leg_<ts>.md`
 
-The source file main merges. `<ts>` is `date +%Y-%m-%d_%H:%M`.
+The main agent merges this file. Use `date +%Y-%m-%d_%H:%M` for `<ts>`.
 
 ```markdown
 ## Findings
@@ -72,28 +72,30 @@ The source file main merges. `<ts>` is `date +%Y-%m-%d_%H:%M`.
 **Scout task**: #<id>
 ```
 
-- One finding per in-goal Scout that still reproduces, in the four-part body of the [verdict format](../../write-review-verdict/SKILL.md), with the lens tag `[scout]` after the severity tag.
+- For each in-goal Scout that still reproduces, write one finding in the four-part [verdict format](../../write-review-verdict/SKILL.md). Put the lens tag `[scout]` after the severity tag.
 
-- Tag each finding `Important`, `Recommended` or `Nit` by its kind, per the severity tag rule in the template above, never by felt severity.
+- Choose `Important`, `Recommended` or `Nit` by the kind of finding, using the template's severity rule. Never choose by perceived severity.
   - [Why] The same scale on every lens keeps `/address-verdicts`' floor comparable across the merged file.
 
-- Put the `**Scout task**: #<id>` line last, at column 0, after a blank line. Main reads it to delete the task, so never write the id in any other shape.
+- Put `**Scout task**: #<id>` last, at column 0, after a blank line. The main agent uses this exact format to delete the task.
 
-- Never write `[scout #<id>]` in the heading: the apply scripts match tags as an exact set.
+- Never write `[scout #<id>]` in the heading. The apply scripts match tags as an exact set.
 
-- Number from `### 1.`, ordered by severity; main's merge agent renumbers.
+- Order findings by severity and start numbering at `### 1.`. The merge agent renumbers them.
 
 - With no in-goal scout that reproduces, still write `## Findings`, then the line `No in-goal scout still reproduces among <N> pending scouts.`, with `<N>` the exported count.
-  - Reason: an empty file triggers a re-dispatch.
+  - An empty file triggers another dispatch.
 
 - The caller's shared verdict validation checks finding bodies. When standalone, request validation of <RUN_DIR>/scout-leg_<ts>.md from [validate-review-verdict](../../validate-review-verdict/SKILL.md) and report any failures.
 
 ### `<RUN_DIR>/scout-classification.md`
 
-One line per exported scout id, none omitted: `#<id> - in-goal|off-goal - <one-line reason>`. An already-fixed scout reads `#<id> - in-goal, already fixed - <path:line at the reviewed revision that shows the fix>`, and gets no finding.
+Write one line for every exported Scout ID using `#<id> - in-goal|off-goal - <one-line reason>`.
 
-Main reads it for the final report and keeps it as the audit trail. It is never merged and never copied into a findings report.
+For an already-fixed Scout, write `#<id> - in-goal, already fixed - <path:line at the reviewed revision that shows the fix>` and omit the finding.
+
+The main agent reads this file for the final report and retains it for auditing. Never merge it or copy it into a findings report.
 
 ## Return
 
-The two paths written, the exported count, and the in-goal and off-goal counts.
+Return both file paths, the exported count, and the in-goal and off-goal counts.

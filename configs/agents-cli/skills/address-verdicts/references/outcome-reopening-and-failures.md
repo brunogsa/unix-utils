@@ -46,16 +46,16 @@ Use the [verdict outcome rules](mark-grammar.md) to reopen a finding and [record
   - Its outcome is a failed apply reading `needs the site file <path> to retry`.
   - [Why] Fixing only the sites the body lists would leave the rest of the bug class broken while the finding reads as done.
 
-  - The finding keeps its mark and the next run retries it once the file exists; other findings in the run are unaffected.
+  - Keep the mark and retry on the next run once the file exists. Continue with other findings.
 
-- Treat a judge ruling as a judge failure, with the same handling, when it is `SKIPPED` with no reason or is none of `APPLIED`, `SKIPPED`, `INVALID` or cannot decide.
+- Treat `SKIPPED` without a reason or an unrecognized ruling as a judge failure. Recognized rulings are `APPLIED`, `SKIPPED`, `INVALID` and cannot decide.
   - [Why] An unreadable ruling would otherwise land in the queue as a decision the judge never made.
 
   - [Example] `SKIPPED ()` for finding 2 leaves it with no outcome line, its mark kept, and the report names it as a judge failure.
 
 ## Append failures
 
-- On exit 1 (failed queue write), warn naming every finding whose append failed, listed together in the run's report, and do not fail the run.
+- On exit 1 (failed queue write), list all affected findings together in a warning in the run report. Do not fail the run.
   - [Why] Only the learning record is lost, and the warning keeps that visible.
 
 - Still apply the finding after a failed append. In `address-pr-comments`, post the reply.
@@ -67,8 +67,8 @@ Use the [verdict outcome rules](mark-grammar.md) to reopen a finding and [record
 - On exit 2 (bad input), report an input error naming the finding, not a queue failure.
   - [Why] The skill built a bad record, and retrying the write cannot fix it.
 
-- Never append a second record, or re-handle the finding, for a finding that already has an outcome line, even after the store deleted its day file.
+- If the finding already has an outcome line, never append a second record or process it again, even if the store deleted its day file.
   - [Why] The outcome line proves the finding was handled; a deleted day file does not undo that.
 
-- Except the one missing record for a finding whose code-file marker is still in its file: write that record once, strip the marker, and apply nothing.
+- If the code-file marker remains in the file, write the missing record once and strip the marker. Apply nothing.
   - [Why] The marker means the first append failed, so only the record is missing.

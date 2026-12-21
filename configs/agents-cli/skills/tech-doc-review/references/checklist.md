@@ -2,28 +2,28 @@
 
 Cada item tem um nome estável.
 
-Usam exatamente estes nomes: a correspondência com o relatório anterior (item do checklist mais lugar) e o prompt de verificação. O relatório não mostra o item de cada achado.
+Use os nomes exatos no pedido de verificação e na comparação com o relatório anterior. Compare o item e o local de cada achado. Omita o nome do item no relatório.
 
 ## Como aplicar
 
-- Confira todos os itens abaixo. Quando o domínio do documento pede, some verificações específicas dele (por exemplo, um padrão de identificador próprio do setor).
-  - Um achado específico de domínio é opcional: a verificação de olhos novos nem o exige nem o rejeita.
+- Confira todos os itens. Quando o domínio exigir, acrescente verificações específicas, como a de um padrão de identificador do setor.
+  - Achados específicos do domínio são opcionais. A revisão independente não os exige nem os rejeita por esse motivo.
 
-- Um item que não se aplica ao documento não gera achado. Diga ao engenheiro, no chat e fora do relatório, quais itens julgou não aplicáveis e por quê.
+- Se um item não se aplica, não registre um achado. Explique ao engenheiro, apenas no chat, quais itens descartou e por quê.
   - Exemplo: um documento em que toda operação é de leitura não gera achado de `Idempotência em escritas`.
 
-- Agrupe antes de ranquear: duas lacunas formam um achado só quando têm o mesmo item e o mesmo pedido de correção. O achado nomeia todos os lugares.
+- Antes de classificar os achados, agrupe lacunas somente quando o item e a correção pedida forem os mesmos. Liste todos os locais afetados.
   - Lacunas do mesmo item com correções diferentes são achados separados.
 
-  - Um grupo assume a faixa mais alta entre os seus lugares.
+  - Atribua ao grupo a faixa mais alta entre as dos locais afetados.
 
-- Regra do marcador aberto: todos os marcadores abertos do documento entram em um único achado, com um lugar por marcador.
-  - Um campo que traz só um marcador ("a definir") não é vazio: ele entra neste achado, e não no de aba vazia.
+- Reúna todos os marcadores abertos em um único achado. Indique o local de cada marcador.
+  - Se um campo contém apenas um marcador como "a definir", inclua-o nesse achado. Não o conte como aba vazia.
 
-- Regra da aba ou seção vazia: uma aba ou seção legível sem nenhuma linha de dados abaixo do cabeçalho vira um achado que a nomeia, e a revisão continua nas demais.
-  - Vazia inclui só cabeçalho e só espaços em branco.
+- Se uma aba ou seção estiver legível e sem dados abaixo do cabeçalho, registre um achado com o nome dela e continue a revisão das demais.
+  - Considere vazias também as abas ou seções com apenas o cabeçalho ou espaços em branco.
 
-- Um contrato de referência, quando existe, fornece o trecho para a sugestão opcional dos achados que ele cobre.
+- Quando o contrato de referência cobrir um achado, use o trecho correspondente na sugestão opcional.
 
 ## Itens para qualquer documento
 
@@ -59,7 +59,7 @@ Para um evento (por exemplo, AsyncAPI), os 3 itens abaixo substituem os itens s�
 
 - Os itens compartilhados (tipos, datas, enumerações, nomes de campos, exemplos, idempotência) continuam valendo.
 
-- Nenhum achado só de HTTP é levantado.
+- Não registre achados exclusivos de HTTP.
 
 17. **Garantia de entrega** - por exemplo, ao menos uma vez, o que obriga quem consome a descartar repetições.
 18. **Ordem dos eventos** - se os eventos de uma mesma entidade chegam em ordem e qual chave os ordena.

@@ -4,8 +4,8 @@ Each file marker returned by [parse-ai-markers](../../parse-ai-markers/SKILL.md)
 
 ## The verdict file
 
-- Mint the path once per run: `date "+verdict_address-ai-comments_<branch-slug>_%Y-%m-%d_%H:%M.md"`, with `<branch-slug>` the branch name with each `/` replaced by `-`.
-  - Why: the `verdict_` prefix makes the skip rule in SKILL.md ignore it; `/address-verdicts` does not glob it, so this skill applies its findings itself.
+- Create the path once per run with `date "+verdict_address-ai-comments_<branch-slug>_%Y-%m-%d_%H:%M.md"`. Replace each `/` in the branch name with `-` for `<branch-slug>`.
+  - SKILL.md skips files prefixed with `verdict_`. This skill applies its own findings because `/address-verdicts` does not glob this file.
 
 - Write one finding per marker, raised by `developer`, carrying the marker's mark and text and stamped with the `git rev-parse --short HEAD` taken when the run started.
   - Why: the stamp tells a later reader which code the developer wrote the marker against.
@@ -23,17 +23,17 @@ Each file marker returned by [parse-ai-markers](../../parse-ai-markers/SKILL.md)
 
 1. Write the finding.
 
-2. Apply it, when it is applied this run. Commit that change alone, never with another marker's change, and record `APPLIED (<sha>)` naming that commit.
+2. If applying the finding this run, commit its change separately from all other markers. Record `APPLIED (<sha>)` with that commit.
 
 3. Pass the finding, outcome and commit stamp to record-learning using its verdict operation. A failed append keeps the marker.
 
 4. Only then strip the marker line from the working tree.
 
 - Never strip a marker before its record exists.
-  - Why: a run killed between the two steps then leaves the marker in the file, and the next run still finds the work.
+  - If the run stops before recording the outcome, the marker lets the next run find the work.
 
 - When an apply commit is pushed with its marker still in it because the record write failed, name that file and the finding in the run's warning.
-  - Why: the marker is then public in the pushed commit, and the warning tells the developer the next run will write the missed record and strip it.
+  - The pushed commit exposes the marker. The warning explains that the next run will write the missing record and remove the marker.
 
 - Strip only the marker lines this run handled and touch nothing else in the file.
   - Why: the developer may have other uncommitted edits in the same file.
@@ -52,12 +52,12 @@ Each file marker returned by [parse-ai-markers](../../parse-ai-markers/SKILL.md)
 
 ## Run start: finish a killed run's leftovers
 
-Before reading new markers, check what an earlier run left behind and finish it, in this order:
+Before reading new markers, complete any work an interrupted run left behind in the following order.
 
 1. When the apply commit exists and its record is missing, pass the committed outcome to record-learning and strip the marker after receiving its receipt. Reuse the apply commit.
    - The record is missing when no line in the learning queue carries the marker's `finding_id`, the `ai-marker:<repo-relative doc path>::<whitespace-normalized marker text>` id built above.
 
-2. Queue record exists, strip uncommitted: strip if still needed, and commit the removals as the run's first commit.
+2. If the queue record exists but the removal remains uncommitted, remove the marker if needed. Commit the removals as the run's first commit.
 
 - Never apply a finding again once its record exists.
   - Why: the record is the proof the work is done, and a second apply would duplicate the change.

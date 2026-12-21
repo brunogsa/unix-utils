@@ -9,16 +9,14 @@ Verify branch mergeability, complete trusted review threads, and fix
 configured GitHub checks in that order. Print the CI outcome block when the
 watch stops.
 
-Polling, waiting, clones, fixing and review-thread handling are all documented, so a watch runs end to end from this file and its references.
-
 ## Usage
 
 `/watch-pr [PR...] [--no-auto-solve] [--deploy-workflow <workflow>] [--resume]`
 
-- Name no PR to watch the current branch's PR, and its whole stack when it is one layer of a stack.
+- If you name no PR, watch the current branch's PR and its entire stack, if any.
 
-- `--no-auto-solve` starts the watch with auto-solve off, and a watch started without it has auto-solve on.
-  - `address-pr-comments` and `implement` pass the auto-solve answer they hold.
+- Auto-solve defaults to on. Pass `--no-auto-solve` to disable it.
+  - `address-pr-comments` and `implement` pass their existing auto-solve choice.
 
 - `--resume` re-enters a running watch, as `references/polling.md` describes.
 
@@ -28,8 +26,8 @@ Polling, waiting, clones, fixing and review-thread handling are all documented, 
 
 ## Start statement
 
-- Make the first message of every watch say that closing the session ends the watch.
-  - Why: the watch lives inside the session, so a user who closes it must know no poll runs afterward.
+- Tell the user in the first message of every watch that closing the session ends the watch.
+  - The session runs every poll. None can run after it closes.
 
 ## Scripts
 
@@ -51,7 +49,7 @@ Polling, waiting, clones, fixing and review-thread handling are all documented, 
 ## Fix routing
 
 - Read `references/fix-routing.md` when a poll finds a red check, before any fix.
-  - It covers which branch a fix lands on, the cases that get no fix, how a fix propagates up a stack, and the reds a lower layer's failure causes.
+  - It explains which branch needs the fix, when to skip a fix, how to propagate it up a stack and how to handle failures caused by a lower layer.
 
 ## Pushes, conflicts and the test guard
 
@@ -72,12 +70,12 @@ Polling, waiting, clones, fixing and review-thread handling are all documented, 
 
 A round is one fix attempt on one PR.
 
-- Allow each PR 4 rounds, and a poll spends at most one round per PR, however many pushes it makes to that PR.
-  - A fix attempt that errors, does not build or leaves nothing to commit still spends its round.
+- Allow 4 rounds per PR. Each poll counts at most one round per PR, regardless of the number of pushes.
+  - A failed attempt still counts, even if it fails to build or leaves nothing to commit.
 
   - Propagation, a cherry-pick of a main fix, a merge from the remote, conflict resolution, a check re-run and a reply with no code spend no round.
 
-- A PR that used its 4 rounds and is still red gets no 5th fix and is red "round cap hit".
+- If a PR is still red after 4 rounds, report it red "round cap hit". Never attempt a 5th fix.
   - Keep fixing the other PRs that have rounds left.
 
   - A red caused by the default branch still gets its cherry-pick, since a cherry-pick spends no round.
@@ -87,40 +85,39 @@ A round is one fix attempt on one PR.
   come from `scripts/watch_timing.py`.
   - Why: no later poll could judge that push.
 
-  - A poll that would start after the mark does not run, and the watch ends at the mark instead, as the last poll.
+  - If the next poll would start after the deadline, skip it. Treat the deadline as the last poll.
 
-  - The last poll judges the stop rules first, and only then reports each PR still neither green nor settled red as red "window ended" and stops with stop reason "window ended".
+  - At the last poll, apply the stop rules first. If none applies, mark each pending PR red "window ended" and stop with reason "window ended".
 
-  - A rate-limit pause that covers the mark makes no GitHub call, so every unsettled PR ends "window ended" and none is reported green from stale state.
+  - If a rate-limit pause spans the deadline, make no GitHub call. Report each unsettled PR as "window ended". Never use stale evidence to report green.
 
-- When a poll would otherwise stop the watch after the watch made fix commits, review them first with a fresh-context diff-only review, before the block prints.
-  - This holds for every stop: all green, no PR left to fix, and the window end.
+- Before stopping and printing the block, run a fresh-context, diff-only review if the watch made fix commits.
+  - This applies to every stop, including all green, no PR left to fix and the window end.
 
   - Review exactly the commits the watch made, conflict merges included, and stamp each finding with the SHA it reviewed.
 
   - Review only the commits made since the previous review, and repeat no earlier finding.
     - Report a finding outside those commits' diff only when it is Important.
 
-  - A review that errors or returns nothing is never read as "no findings": it holds the watch for one more poll and runs again there.
-    - After a second failure, or a failure at the last poll, the block's review result reads "not run (<error>)" with the unreviewed SHAs, and the watch may stop.
+  - If the review errors or returns nothing, keep the watch open and retry at the next poll. An empty result does not mean "no findings".
+    - After a second failure or any failure at the last poll, report "not run (<error>)" and the unreviewed SHAs in the block. The watch may then stop.
 
-- An Important review finding on a PR with rounds left, while the window allows a push, is fixed in one of that PR's rounds.
-  - Push it and resume polling.
-  - The watch does not stop at that poll.
+- Fix each Important review finding in one of that PR's rounds when it has rounds left and the window allows a push.
+  - Push the fix and resume polling. Do not stop at that poll.
 
-  - Report that PR green only once the checks on the pushed head commit passed, never on a head whose checks have not run.
+  - Report the PR green only after checks pass on the newly pushed head.
 
-- An Important review finding on a PR with no round left, or when the window allows no push, gets no fix.
+- Leave an Important review finding open if the PR has no rounds left or the window allows no push.
   - List it open in the outcome block, with its SHA.
 
 ## Stop rules
 
 Check them at the end of every poll, in this order. The deploy flag adds the merge wait and handoff below.
 
-- The watched set is empty: stop with stop reason "no PR left to watch".
+- If the watched set is empty, stop with reason "no PR left to watch".
   - A PR that merged, closed, was not found, or left the set on a failure no longer counts as watched.
 
-  - One green PR plus one that left on an auth failure is not empty, and stops with "no PR left to fix", since the PR that left counts as settled red.
+  - One green PR keeps the set nonempty. If the only other PR left on an auth failure, it counts as settled red. Stop with "no PR left to fix".
 
 - `stop_rule_met` is true, every watched PR is green on fresh branch, thread,
   and CI evidence and no PR is settled red. Stop that poll.
@@ -134,12 +131,12 @@ Check them at the end of every poll, in this order. The deploy flag adds the mer
   - With auto-solve off, report each PR's open review thread count. The
     fix-commit review still applies to branch and CI commits.
 
-- `stop_rule_met` is true and at least one PR is settled red: stop at that poll with stop reason "no PR left to fix".
+- If `stop_rule_met` is true and at least one PR is settled red, stop at that poll with reason "no PR left to fix".
 
 - `stop_rule_met` is true, no PR is settled red, and at least one watched PR
   has no successful CI evidence. Stop with reason `CI pass not verified`.
 
-- The last poll was reached, per "Fix rounds", and neither rule above holds at it: stop with stop reason "window ended".
+- At the last poll defined in "Fix rounds", if no earlier rule applies, stop with reason "window ended".
 
 Never start another poll after a stop. Print the outcome block when the watch stops.
 
@@ -147,7 +144,7 @@ Never start another poll after a stop. Print the outcome block when the watch st
 
 With `--deploy-workflow`, persist the workflow and target PR in watch state for `--resume`.
 
-Use the original four-hour deadline for the merge wait, run discovery and run watch.
+Keep the original four-hour deadline while waiting for the merge, finding the run and watching it.
 
 1. Check the target PR's merge status before applying the stop rules on every poll. If it merged, go to step 2 even if it has left the watched set.
 
@@ -214,13 +211,13 @@ Report every red PR with exactly one reason from this closed list, in precedence
 - "unattributed failure"
 - "window ended"
 
-The classifier spells "no checks on head", "needs human action", "cancelled", "check timed out" and "unattributed failure" as its `REASON_*` constants; copy those strings, never reword them.
+Copy the classifier's `REASON_*` strings exactly for "no checks on head", "needs human action", "cancelled", "check timed out" and "unattributed failure".
 
 Never report as red: "flaky", "no checks", "all checks skipped", "no successful checks", "merged", "closed", and "not found".
 
 ## CI outcome block
 
-Print the block from `assets/ci-outcome-block.md`, filled in, once, when the watch stops.
+Fill in `assets/ci-outcome-block.md` and print it once when the watch stops.
 
 - Show every watched PR with its URL and final state from the outcome block.
 - Show every fix with its SHA, the check it fixed, its layer, where it propagated, and any fix PR opened and linked.

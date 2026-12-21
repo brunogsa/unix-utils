@@ -11,7 +11,8 @@ Append `## Unreviewed commits` with that list to the verdict, using one Edit or 
 
 ## Refresh the PR description
 
-Refresh the PR description only when all three hold: the developer started this run with their own `/quality-gate` command, never through a skill caller such as `/pr-review` or `/implement`'s batch-end tail; an open PR exists for the branch (`gh pr view --json number,body`); and the developer confirmed.
+Refresh the description only when the developer invoked `/quality-gate` directly, confirmed publication and has an open PR for the branch (`gh pr view --json number,body`).
+Invocations through skills such as `/pr-review` or `/implement`'s batch-end step never qualify.
 - When the developer starts an auto-solve run with their own `--auto`, that flag confirms the push and description refresh. Report both in §7.
 
 - When the developer passes `--auto --report-only`, leave the refresh pending. In this combination `--auto` controls prompts.
@@ -19,19 +20,17 @@ Refresh the PR description only when all three hold: the developer started this 
 - Without `--auto`, ask the developer once to confirm the push and the write together, and do neither on a decline.
   - Why: the description lists commits as unreviewed on the PR, so writing it without pushing them describes a head the PR does not have.
 
-- A skill caller's `--auto` never counts as the confirmation, since the developer did not type it on this command: the refresh stays pending.
+- Leave the refresh pending when another skill passes `--auto`. Only the developer can confirm publication on this command.
   - Why: `/implement` passes `--auto` from an interview answer about auto-fixing, which never asked the developer to publish to the PR.
 
-- The push is this step's own, not `address-verdicts`': `address-verdicts` keeps its rule of never pushing outside stack mode, and §6 still calls it that way.
+- This step owns the push. §6 still calls `address-verdicts` outside stack mode, where it never pushes.
 
 - Obtain the [risk rating](../../rate-change-risk/SKILL.md) for the final pinned comparison.
 
 - Pass the base, `<FINAL_HEAD>`, rating, intent, changed hunks, current body, agreed proof and published CI to [pr-proof-section](../../pr-proof-section/SKILL.md). Use its verified fragment and preserve each execution SHA and proof gap.
 
-- Use `python3 scripts/pr-review-stamp.py render <body-file> --reviewed <REVIEWED>`
-  to replace the legacy section with the hidden completion marker.
-  Update the evidence and completion marker. During migration remove the
-  superseded guide block from the body and preserve its other context.
+- Use `python3 scripts/pr-review-stamp.py render <body-file> --reviewed <REVIEWED>` to replace the legacy section with the hidden completion marker.
+  Update the evidence and completion marker. During migration, remove the superseded guide block and preserve the rest of the body.
 
 - Verify the refreshed body with the shared evidence checker at its displayed tier.
 
@@ -40,10 +39,10 @@ Refresh the PR description only when all three hold: the developer started this 
 - The evidence rewrite replaces pasted checker output with a finished badge for the same execution SHA, per `pr-proof-section`.
   - Write the badges file for same-SHA replacements and run `check-pr-evidence.py --ci-badges <that file>` on the rewritten body, as that file says.
 
-- Re-read the description's stamp right before writing. When it differs from `<REVIEWED>` and `git merge-base --is-ancestor <REVIEWED> <stamp>` succeeds, a newer run stamped a later commit: leave the description untouched.
+- Reread the stamp just before writing. If it differs from `<REVIEWED>` and `git merge-base --is-ancestor <REVIEWED> <stamp>` succeeds, a newer run stamped a later commit. Leave the description untouched.
   - That covers the completion stamp and shared evidence together.
 
-  - Why: an older run that finishes last would otherwise move the stamp back onto a commit the newer run already reviewed past.
+  - An older run finishing last could otherwise replace the newer stamp with an earlier commit.
 
 - Right before the push, re-read the PR state with `gh api repos/{owner}/{repo}/pulls/<n> --jq '{state, merged, merge_commit_sha}'`.
   - Why: the gate can run for over an hour, so a PR open at the start can be merged or closed by the time §6.2 runs.
@@ -55,15 +54,12 @@ Refresh the PR description only when all three hold: the developer started this 
 
   - This outcome is distinct from "no PR exists": that PR shipped, or was dropped, without the fixes.
 
-- Verify the local HEAD still equals `<FINAL_HEAD>` after confirmation. If it
-  moved, hold publication and report why.
+- After confirmation, verify local HEAD still equals `<FINAL_HEAD>`. If it moved, hold publication and report why.
 
-- Push the pinned commit to the PR head branch with a normal fast-forward push,
-  `git push origin '<FINAL_HEAD>^{commit}:refs/heads/<PR head branch>'`, with literal values.
+- Push the pinned commit to the PR head branch with a normal fast-forward push using `git push origin '<FINAL_HEAD>^{commit}:refs/heads/<PR head branch>'` with literal values.
   This pins the push even if another process changes the local branch.
 
-- Before writing the description, check that the PR still has `<FINAL_HEAD>`
-  as its head. If it moved, report the observed SHA and hold the refresh.
+- Before writing the description, verify that the PR head still equals `<FINAL_HEAD>`. If it moved, report the observed SHA and hold the refresh.
   Build the description from the same pinned commit range.
 
 - Write the verified body after saving the verdict and checking the published head. Use the REST command and readback from `gh-cli-usage`.
@@ -75,4 +71,4 @@ Refresh the PR description only when all three hold: the developer started this 
 
   - The warning names the count of local-only commits and says that merging the PR now ships without them.
 
-- A push by hand runs none of this, so the description's stamp keeps the old SHA and the PR head differing from it shows the stale state.
+- A manual push skips these steps. The stamp retains its old SHA, so the mismatch with the PR head reveals the stale description.

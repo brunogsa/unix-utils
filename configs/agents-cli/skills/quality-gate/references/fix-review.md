@@ -8,6 +8,7 @@
 
 - When no fixes landed, report `fix verification: not applicable`. A missing result for a landed fix is a failing outcome and holds publication.
 
-Set the caller-visible `Publication gate` to `held (<reason>)` when fix verification is unresolved or any required final proof failed or is missing. Otherwise set it to `clear`. A clear gate confirms readiness; authorization and PR state are checked separately in §6.2.
+Set the caller-visible `Publication gate` to `held (<reason>)` when fix verification remains unresolved or any required final proof failed or is missing. Otherwise set it to `clear`.
+A clear gate confirms readiness. Check authorization and PR state separately in §6.2.
 
 Carry any Scouts returned by triage, apply, fix review or correction to the session TaskList. Report their IDs without appending them to the verdict or reopening the Scout leg.

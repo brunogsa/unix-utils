@@ -1,12 +1,13 @@
 # Reliability Checklist
 
-The one source of reliability checks. The review's bug hunt and plan authoring (`to-plan`) both read this file, so a plan and its review judge a change against the same items.
+Both `to-plan` and the review's bug hunt use this checklist so the plan and its review apply the same reliability checks.
 
 An item applies only when its trigger matches the diff. Apply the check of each matched item, and raise a finding for each matched item the diff breaks.
 
-The checklist grows only through approved findings-to-harness proposals: an escaped reliability bug of a new class yields one proposed item, and an escape of an already-covered class yields a proposed Strengthen of that item. An unapproved proposal changes no item. Nothing adds or edits an item automatically.
+Only approved findings-to-harness proposals can change this checklist. For each escaped reliability bug, propose one new item for a new class or a Strengthen for an existing class.
+Never add or edit an item automatically.
 
-Every incident an item names is written generically, with `<work-repo>` placeholders, because this file lives in a public repo. A seed item carries "seed - no incident yet" in place of an incident.
+This repo is public. Describe incidents generically and use `<work-repo>` placeholders. For seed items, write "seed - no incident yet" in place of an incident.
 
 ---
 

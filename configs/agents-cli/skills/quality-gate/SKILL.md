@@ -9,15 +9,17 @@ cap-harness-minutes-runs: 7
 
 # Quality Gate
 
-Review the branch in parallel. §3 specifies each leg and its scope. §4.1 merges findings into `verdict_quality-gate_<branch>_<ts>.md` in CWD, metrics first.
+Review the branch in parallel. §3 defines each leg and its scope. §4.1 merges findings into `verdict_quality-gate_<branch>_<ts>.md` in the current directory, with metrics first.
 
-Time each §3 leg, §4.1, §4.2 and each §6 apply dispatch using `scripts/quality-gate-clock.py mark <RUN_DIR> <phase> start|end`. Use distinct labels (e.g. `3-refactor`, `6-apply-1`) and pair each end with its start or it exits 2.
+Time each §3 leg, §4.1, §4.2 and each §6 apply dispatch using `scripts/quality-gate-clock.py mark <RUN_DIR> <phase> start|end`.
+Use distinct labels such as `3-refactor` and `6-apply-1`. Pair each end with its start or the command exits 2.
 
-The §3 span targets 30 minutes. Finish every leg regardless. Judge, apply and total fall outside that target. §7 reports the clock without a phase mark.
+Aim to complete §3 in 30 minutes. Finish every leg even if it takes longer. The target excludes judge, apply and total time. §7 reports timing without a phase mark.
 
 ## Render a review stamp
 
-For `/quality-gate render-review-stamp <body-file> [--reviewed <full SHA>]`, run `python3 scripts/pr-review-stamp.py render <body-file>` with the optional reviewed SHA and return stdout. This operation reads the local body and performs no review or GitHub write.
+For `/quality-gate render-review-stamp <body-file> [--reviewed <full SHA>]`, run `python3 scripts/pr-review-stamp.py render <body-file>` with the optional reviewed SHA and return stdout.
+This operation reads the local body without running a review or writing to GitHub.
 
 ## Usage
 
@@ -29,8 +31,8 @@ For `/quality-gate render-review-stamp <body-file> [--reviewed <full SHA>]`, run
 
 - `--spec` and `--plan` are optional. Pass `none` to skip discovery for that kind. Positional `spec_` and `plan_` paths work in either order.
 
-- `--tasks <ids>` - comma-list of plan task ids (`1,2,5`) for the `compare-plan-and-tests` leg.
-  - Omitted, §3 derives the ids from the plan's PR entry for the current branch.
+- `--tasks <ids>` supplies comma-separated plan task IDs (`1,2,5`) for the `compare-plan-and-tests` leg.
+  - If omitted, §3 derives the IDs from the plan's PR entry for the current branch.
 
 - `--base-ref <ref>` overrides automatic Git base detection with a branch, tag, or commit SHA.
 
@@ -58,44 +60,49 @@ Verify that the base resolves to a commit with a common ancestor with HEAD. Stop
 
 ## 2. Resolve documents and choose a fix policy
 
-Use at most one spec and one plan. For each kind without an explicit selection, look only at top-level `spec_*.md` or `plan_*.md` files in the current directory. Use a sole match. Zero matches leave that kind absent.
+Use at most one spec and one plan. For each kind without an explicit selection, search only the current directory's top level for `spec_*.md` or `plan_*.md`.
+Use a sole match. If nothing matches, leave that kind absent.
 
 Use the fix policy selected by the flags. If neither flag was passed, ask how to handle the review findings.
 
-- **Auto-solve** (recommended default) - a fresh judge triages eligible findings, main marks the verdict, and `/address-verdicts` handles those marks.
+- **Auto-solve** is the recommended default. A fresh judge triages eligible findings, main marks the verdict, and `/address-verdicts` handles those marks.
 
-- **Report only** - only missing planned tests apply; the human decides the rest, by hand or by tagging headings `[AI!]` for `/address-verdicts`.
+- **Report only** applies only missing planned tests. The human decides the rest by hand or by tagging headings `[AI!]` for `/address-verdicts`.
 
-If either kind has multiple matches, ask which one to use. Bundle both document choices and the fix-policy question into one prompt when they are open together. With `--auto`, stop on ambiguity and list the choices and flags. Follow [Spec and plan](references/resolve-spec-plan-base.md#spec-and-plan) for selection errors.
+If either kind has multiple matches, ask which to use. Bundle open document choices and the fix-policy question into one prompt.
+With `--auto`, stop on ambiguity and list the choices and flags. Follow [Spec and plan](references/resolve-spec-plan-base.md#spec-and-plan) for selection errors.
 
 Print the selected paths and name any absent kind. A missing plan skips `compare-plan-and-tests`.
 
 ## 3. Prepare shared inputs, then dispatch the legs
 
-Mint `<RUN_DIR>` in the session scratchpad. Record the full reviewed commit per [reviewed commit and stamp](references/reviewed-commit-and-stamp.md). Its parent session ID is the directory name above `scratchpad`.
+Create `<RUN_DIR>` in the session scratchpad. Record the full reviewed commit per [reviewed commit and stamp](references/reviewed-commit-and-stamp.md). The directory above `scratchpad` names the parent session ID.
 
-Collect [intent](references/intent-sources.md) once. Retry each failed fetch once and carry any Important context finding into the verdict. Resolve the [re-review scope](references/re-review.md) before preparing the code legs. With no code legs, continue to §4.1 with any new intent finding.
+Collect [intent](references/intent-sources.md) once. Retry each failed fetch once and include any Important context finding in the verdict.
+Resolve the [re-review scope](references/re-review.md) before preparing the code legs. With no code legs, continue to §4.1 with any new intent finding.
 
 Finish [shared preparation](references/prepare-and-dispatch.md#prepare-once) before dispatching any reviewer. It pins the comparison, prepares the proof, snapshots Scouts and scopes planned tests. A PR adapter supplies pinned CI evidence and the pre-review guide.
 
-Dispatch the [applicable skills](references/prepare-and-dispatch.md#dispatch-the-reviews) as independent, report-only workers with unique output paths. Apply the headroom gate first. Each worker performs the assigned skill in its own context. Retries and repeated judgments use the same prepared inputs.
+Apply the headroom gate before dispatching the [applicable skills](references/prepare-and-dispatch.md#dispatch-the-reviews) as independent, report-only workers with unique output paths.
+Each worker runs its assigned skill in its own context. Reuse the same prepared inputs for retries and repeated judgments.
 
 ## 4. Collect the reports
 
 Verify each declared output path exists and contains its expected verdict or explicit no-findings result. Collect the extra Scout, metrics, and proof artifacts listed in [preparation and dispatch](references/prepare-and-dispatch.md#collect-the-artifacts).
 
-- **A leg's file is missing or empty** → re-dispatch once; still missing → flag it in the summary and let the other legs stand.
+- If **a leg's file is missing or empty**, re-dispatch once. If the file is still missing, flag it in the summary and keep the other legs' results.
 
-- A leg run that fails counts as one failed run; re-dispatch it once, alone, and record a lost run in `<RUN_DIR>/leg-failures.md`.
+- Count each failed leg run once. Re-dispatch it once on its own and record any lost run in `<RUN_DIR>/leg-failures.md`.
   - The retry rules, the no-finished-run finding and the `found by <m> of <N> runs` count: [`references/failed-runs-and-multi-run-merge.md`](references/failed-runs-and-multi-run-merge.md) "A failed leg run".
 
-- **Never report from a leg's return message** - it truncates.
+- **Never report from a leg's return message** because it can be truncated.
 
 ### 4.1. Merge the legs' files into one verdict
 
-Skip this step only when there is no leg file, intent finding or failed leg to report. Otherwise follow [`references/merge-and-verify-verdict.md`](references/merge-and-verify-verdict.md) to merge, assemble, verify, then settle the scout tasks on Pass.
+Skip this step only when there is no leg file, intent finding or failed leg to report.
+Otherwise follow [`references/merge-and-verify-verdict.md`](references/merge-and-verify-verdict.md) to merge, assemble, verify and then settle the Scout tasks on Pass.
 
-On Pass, [`references/item-lifecycle.md`](references/item-lifecycle.md) then drains the run's Scout, Side and Harness TaskList items into findings or `SKIPPED (<reason>)` lines; read it for the lock, offload and delete rules.
+On Pass, follow [`references/item-lifecycle.md`](references/item-lifecycle.md) for the lock, offload and deletion rules. Convert the run's Scout, Side and Harness TaskList items to findings or `SKIPPED (<reason>)` lines.
 
 ### 4.2. Triage the verdict in auto-solve
 
@@ -105,11 +112,12 @@ Report-only, merge fallback and the colleague-PR caller skip triage.
 
 ## 5. Select required planned tests
 
-Run `~/unix-utils/configs/agents-cli/scripts/get-test-sdd-dispatch-list.py <verdict>` against the merged file, or the original `compare-plan-and-tests` verdict on merge fallback. Follow [Required planned tests](references/fix-judge.md#required-planned-tests) for automatic marks and explicit fallback selection. A /pr-review caller, regardless of author, or a colleague-PR caller applies nothing, including planned tests.
+Run `~/unix-utils/configs/agents-cli/scripts/get-test-sdd-dispatch-list.py <verdict>` on the merged file. If the merge falls back, use the original `compare-plan-and-tests` verdict.
+Follow [Required planned tests](references/fix-judge.md#required-planned-tests) for automatic marks and explicit fallback selection. Apply nothing, including planned tests, for colleague-PR callers or /pr-review callers regardless of PR author.
 
 ## 6. Apply through `/address-verdicts`
 
-When selected findings exist, resolve the repo's test command and invoke in this session once:
+When selected findings exist, resolve the repo's test command and invoke `/address-verdicts` once in this session.
 
 - Auto-solve with verified triage (including an empty candidate list) uses `/address-verdicts --marked-in <merged> --auto --test-cmd <cmd>`.
 
@@ -123,11 +131,14 @@ Pass `quality-gate-run-dir: <RUN_DIR>` for [final validation](references/shared-
 
 Require [final validation](references/shared-validation.md#final-commit) and a clear [publication gate](references/fix-review.md) before publishing.
 
-Runs after §6 with a recorded `<REVIEWED>`, including when there was nothing to apply. The developer's own `--auto` on an auto-solve run confirms pushing the fix commits and writing the description. Follow [`references/unreviewed-commits-and-refresh.md`](references/unreviewed-commits-and-refresh.md).
+Run this step after §6 whenever you recorded `<REVIEWED>`, even if there was nothing to apply.
+The developer's own `--auto` on an auto-solve run confirms pushing the fix commits and writing the description. Follow [`references/unreviewed-commits-and-refresh.md`](references/unreviewed-commits-and-refresh.md).
 
 ## 7. Close with a report
 
-**Open with the merged-or-closed warning when applicable, then the timing report. Otherwise open with timing**: mark the last open phase's `end` first, then paste the output of `scripts/quality-gate-clock.py report <RUN_DIR> --repo <repo name> --branch <branch>` verbatim. A non-zero exit reports `timing: not measured`, never an empty table, because a missing measurement must never read as a fast run.
+**Start with the merged-or-closed warning when applicable, then the timing report. Otherwise start with timing.**
+Mark the last open phase's `end` first, then paste the output of `scripts/quality-gate-clock.py report <RUN_DIR> --repo <repo name> --branch <branch>` verbatim.
+On a nonzero exit, report `timing: not measured`. An empty table could make a missing measurement look like a fast run.
 
 Point the user to `scripts/quality-gate-clock.py history` for cross-run timings.
 
@@ -135,4 +146,4 @@ Then read [`references/final-report.md`](references/final-report.md) and report 
 
 ## Flowchart (human-facing)
 
-[`assets/flowchart.md`](assets/flowchart.md) diagrams this skill's flow for the human. Don't load it: the steps above win; regenerate it when the flow changes.
+[`assets/flowchart.md`](assets/flowchart.md) shows the workflow for human readers. Use the steps above without loading the diagram. Regenerate it when the workflow changes.

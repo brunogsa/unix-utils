@@ -2,9 +2,10 @@
 
 Step 9c loads this file. Main runs every step here, since subagents can't create tasks, commit or push.
 
-Step 9c loads it only when the developer asked for a merge forward, and that request approves this one merge and its push. Never ask for it, and never run it under `--auto` alone.
+Load this file only when the developer requests a merge forward. The request approves this one merge and its push.
+Never ask for it or run it under `--auto` alone.
 
-- Why: in a stack the work goes to merging the lowest PR next, so syncing PRs not yet next costs re-validations for nothing.
+- The lowest PR merges next. Syncing later PRs forces extra validation before their turn.
 
 ## Detect
 
@@ -20,13 +21,13 @@ Run `~/unix-utils/configs/agents-cli/scripts/check-stack-merged-forward.py <n> -
 
 ## How far to walk - the direct child only
 
-Merge this PR's branch into its direct child only: walk the first `merge_order` pair when its `parent` is this PR's branch, and nothing else.
+Merge only the first `merge_order` pair, and only when its `parent` is this PR's branch. This merges the PR into its direct child.
 
 - Why: each merge re-validates the child, so walking further re-validates PRs not yet next to merge.
 
 Never cascade the merge further down the stack from this run.
 
-- Why: each pair re-validates its child (about 6 minutes on the integrator repo), so a cascade pays every later pair once per layer and pushes branches still in review.
+- Each merge triggers child validation, about 6 minutes on the integrator repo. A cascade repeats that cost at every level and pushes branches still under review.
 
 Report every other `merge_order` pair as deferred to its child's own turn, and merge none of them.
 
@@ -48,7 +49,7 @@ Its `metadata` holds `parent`, `child`, `child_pr` and `missing_commits`, then `
 
 Fast-forward the child to its remote tip before merging. Validate the merged paths with the repository's checks before pushing.
 
-Only the tree differs: run them with `git -C <tree>` in the tree picked below, never by checking out in this run's own checkout, which stays on the PR branch.
+Run the checks with `git -C <tree>` in the worktree selected below. Keep the current checkout on the PR branch.
 
 1. `git fetch origin <parent> <child>` - this run's own push moved the parent.
 
@@ -65,7 +66,7 @@ Only the tree differs: run them with `git -C <tree>` in the tree picked below, n
 
 ## Stop
 
-Any of these stops the merge: a held worktree with local changes, a diverged local branch, a merge conflict, a red validation, or a rejected push.
+Stop for local changes in the child's worktree, a diverged local branch, a merge conflict, failed validation or a rejected push.
 
 - Leave no merge in progress (`git merge --abort`), and keep a temp worktree for the human to inspect.
 

@@ -24,19 +24,23 @@ Dispatch one fresh `agent(subAgent=reviewer, title=Verdict triage)` with the exa
 
 - Return one decision per ID, with a proposed heading mark and a short reason.
 
-  Use [the shared marker grammar](../../parse-ai-markers/SKILL.md). Use `[AI!]` or `[AI!: <instruction>]` for an agreed fix, `[AI: <note>]` for a skip, deferral or invalid finding, and `[AI?: <question>]` when a concrete question needs an answer. Give evidence for an invalid finding and a concrete reason when exceeding a target.
+  Use [the shared marker grammar](../../parse-ai-markers/SKILL.md). Mark an agreed fix `[AI!]` or `[AI!: <instruction>]`. Use `[AI: <note>]` for a skip, deferral or invalid finding.
+  Use `[AI?: <question>]` when a concrete question needs an answer. Give evidence for an invalid finding and a concrete reason when exceeding a target.
 
 - Return any newly discovered Scout separately with its severity, location, impact and recommended handling. Main routes it under [task-standards](../../task-standards/SKILL.md).
 
 ## Validate and mark
 
-Before dispatch, capture the exact candidate heading lines. On return, check IDs against the input. Fail on a missing, extra or duplicate ID, a malformed mark, or a changed or ambiguous target heading. Re-dispatch once with the reason when the proposal is invalid. If it still fails, report `judge: FAIL (<reason>)` and use the explicit required-test selection.
+Before dispatch, capture the exact candidate heading lines. On return, compare IDs against the input. Reject missing, extra or duplicate IDs, malformed marks and changed or ambiguous target headings.
+For an invalid proposal, re-dispatch once with the reason. If it still fails, report `judge: FAIL (<reason>)` and use the explicit required-test selection.
 
 After successful validation and required-test selection, add the marks after each finding number using Edit. Apply marker edits as one batch with the captured headings as match context. Leave finding bodies as written.
 
-In the same edit, add one `## Triage marker provenance` section outside the findings, before `## Unreviewed commits`. Record only marks main added, including planned-test marks, with one bullet per heading in the form `- N: <exact bracketed marker>`. Keep decision reasons in the run ledger.
+In the same edit, add one `## Triage marker provenance` section outside the findings, before `## Unreviewed commits`.
+Record only marks main added, including planned-test marks, with one bullet per heading in the form `- N: <exact bracketed marker>`. Keep decision reasons in the run ledger.
 
-Verify that the edited heading lines and provenance rows match the proposal and the required-test marks. If the edit cannot be verified, fail triage and use explicit required-test selection. The scoped invocation reads selection and provenance from the marked verdict.
+Verify that the edited heading lines and provenance rows match the proposal and required-test marks. If verification fails, fail triage and use explicit required-test selection.
+The scoped invocation reads selection and provenance from the marked verdict.
 
 File each newly discovered Scout on the TaskList even when triage fails. Keep its text out of the verdict.
 
@@ -44,7 +48,8 @@ File each newly discovered Scout on the TaskList even when triage fails. Keep it
 
 Use the exact IDs printed by `get-test-sdd-dispatch-list.py`. It omits `Unplanned tests added by the branch`, which stays in the report. On a verified auto-solve path, mark unmarked required headings `[AI!]` in the merged file.
 
-Keep a plain `[AI!]`, or an existing fix instruction that explicitly calls for the same planned test. Treat a different or ambiguous instruction, including an `AI!` with conflicting text, as a conflict. Leave the mark intact and use only the explicit required-test selection.
+Keep a plain `[AI!]` or an existing fix instruction that explicitly calls for the same planned test.
+Treat different or ambiguous instructions, including an `AI!` with conflicting text, as conflicts. Leave the mark intact and use only the explicit required-test selection.
 
 On report-only, failed triage, marker conflict or merge fallback, pass only the required IDs pinned to the exact verdict path. Repeat them as `quality-gate required planned-test IDs: <ids>` in the caller context, using `<verdict-path>#N` for each.
 

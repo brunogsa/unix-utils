@@ -1,6 +1,6 @@
 # Review Checklists
 
-Supplementary checklists for code review. Companion to `review-principles.md`.
+Use these checklists alongside `review-principles.md` for code review.
 
 ---
 
@@ -18,7 +18,7 @@ Supplementary checklists for code review. Companion to `review-principles.md`.
 
 ## Reliability Checklist
 
-- Read `reliability-checklist.md`, the one source, even when plan authoring has not adopted it
+- Read `reliability-checklist.md` even if the plan did not use it. It defines the reliability checks.
 - Apply only the items whose trigger matches the diff
 - Raise one finding per matched item the diff breaks, citing the item and the `path:line` that breaks it
 
@@ -46,7 +46,7 @@ Supplementary checklists for code review. Companion to `review-principles.md`.
 - Mock only external dependencies
 - Test names describe what and why, BDD-like if possible
 - Missing tests for high-impact paths (rate gaps by: critical > important > edge case > nice-to-have)
-- Tests coupled to implementation details (would break if implementation changes but behavior stays?)
+- Tests that break when the implementation changes but the behavior stays the same
 
 ---
 
@@ -58,7 +58,7 @@ Supplementary checklists for code review. Companion to `review-principles.md`.
 - Catch blocks that are too broad (catching Error instead of specific types)
 - Missing error handling on async operations (unhandled promise rejections)
 - User-facing error messages that leak internals or are unhelpful
-- Error messages not actionable (reader can't determine what went wrong or how to fix it)
+- Error messages that leave readers unable to identify the failure or fix it
 - Hidden failures via default values (`result || []` silently masking a real failure)
 
 ---
@@ -70,9 +70,9 @@ Supplementary checklists for code review. Companion to `review-principles.md`.
 - Any TODO/FIXME/HACK comment, tracked or not (the tracker holds deferred work, not the source)
 - Misleading function/param docstrings
 - Comments outside the closed keep-list in `doc-standards`
-- A comment explaining a surprise in our own code instead of a rename, extract or type fixing it
+- Comments explaining unexpected behavior in our code that a rename, extraction or type could clarify
 - Side effects and critical assumptions that only a comment would hold (ask for a name, type, test or check, never for more comments)
-- Comments that will become stale when code changes (comment rot risk -- prefer tests/logs instead)
+- Comments likely to become stale as the code changes. Prefer tests or logs.
 - A decision the diff adds or reverses that its ticket, ADR or LLD doesn't record, such as a param typed `boolean` where the ticket says `string`
   - Ask to update that record in the same PR, marking a reversed ADR superseded, since readers trust the stale source.
 
@@ -108,13 +108,13 @@ Supplementary checklists for code review. Companion to `review-principles.md`.
 
 ## AI Slop Checklist
 
-Patterns common in AI-authored or AI-assisted diffs that silently erode codebase quality. Flag so a human decides.
+Flag the following patterns in AI-authored or AI-assisted diffs for a human to judge.
 
 - Lint / type-check suppression of a correctness or safety rule (`// eslint-disable-*`, `// @ts-expect-error`, `# noqa`, `@SuppressWarnings`, etc.), whatever comment sits beside it
 - Tests disabled (`.skip`, `.only`, `xit`, `xdescribe`) or commented out without a replacement
-- Tests wholesale deleted with no replacement added
+- Entire tests deleted without replacements
 - Snapshot updates without a rationale in the diff or commit message
-- Near-duplicate helpers when an existing function already does the job (reuse would be better than re-implementation)
+- Near-duplicate helpers that repeat an existing function's work
 - Inline copy of a block that already exists as a helper in the same file or a neighboring module
 - Dead code introduced: unreferenced variables, imports, types, helpers, or unreachable branches
 - Any `TODO` / `FIXME` / `HACK` comment (Comment & Documentation Checklist)

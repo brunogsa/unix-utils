@@ -37,30 +37,30 @@ Accept the two lists below as decided by main.
 
 - Items judged not applicable: `<list of checklist item names with the reason, or "none">`.
 
-Never mark either list's entries as missed. A cut finding is absent from the report on purpose. An item judged not applicable has no gap to report.
+Never mark entries on either list as missed. Main omitted the cut findings intentionally. Inapplicable items have no gap to report.
 
 ## Verdicts
 
 Give each checklist item at least one line, using one of these three verdicts:
 
-- **reported** - the doc has a gap for this item and the report carries a finding that covers it.
+- Use **reported** when a finding covers a gap in the document for this item.
   - Name the finding by its title.
 
-- **missed** - the doc has a gap for this item and no report finding covers it.
-  - A doc place is required on every missed line: the tab, section, operation or field where the gap sits.
+- Use **missed** when no finding covers a gap in the document for this item.
+  - Identify the tab, section, operation or field on every missed line.
 
-  - A missed line without a doc place is invalid: if you cannot name the place, you have found no gap, so write no line.
+  - Omit any missed line if you cannot locate the gap in the document.
 
-- **unbacked** - the report carries a finding for this item that the doc does not back.
+- Use **unbacked** when the document fails to support a finding for this item.
   - The doc contradicts it, or already says what the finding claims is missing.
 
   - Name the finding by its title and say in one sentence what in the doc contradicts it.
 
-Two pass-through lines are not verdicts and need no action from main. Use them so every item has a line:
+Use either of these two labels to account for items that need no verdict or action from main.
 
-- **clear** - the doc has no gap for this item, and the report has no finding for it.
+- Use **clear** when the document has no gap for this item and the report has no corresponding finding.
 
-- **decided** - the item is on main's not-applicable list, or every gap for it was cut for length by main.
+- Use **decided** when main marked the item inapplicable or cut all its findings for length.
 
 An item can have more than one line, for example one `reported` line and one `unbacked` line for a second finding under the same item.
 
@@ -80,7 +80,7 @@ Do this only when a baseline path was given.
 
 - Read the line starting with `**Resolvidos desde o último relatório:**` in the report. It lists findings main considers fixed since the baseline.
 
-- For each listed title, find its baseline finding and check that the new doc text now backs the fix: the gap the baseline finding named is closed in the doc.
+- Match each title to its baseline finding. Check that the new document resolves the original gap.
 
 - Mark any entry the new doc does not back as unbacked, naming the title and what is still missing in the doc.
 
@@ -119,4 +119,4 @@ Reply with exactly the sections below and nothing before or after them. Main app
 
 ## Completeness
 
-Before replying, confirm every number from 1 to 19 appears in your Verdicts section: main counts them, and a missing one marks the whole check incomplete.
+Before replying, check that Verdicts includes every number from 1 to 19. Main marks the entire check incomplete if any number is missing.

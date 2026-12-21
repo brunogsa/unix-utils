@@ -1,19 +1,19 @@
 # Guide-writing rules
 
-For the writer subagent: the rules the template and the example do not show.
+Writer instructions supplement the template and example.
 
 ## Inputs and output
 
-- Read `../assets/guide-template.md` first: the skeleton, in output order.
+- Start with `../assets/guide-template.md` for the output order.
 
 - Read `example-guide.md` for tone and density, skipping its frontmatter.
 
-- Read code only at the head commit (`git -C <clone> show <sha>:<path>`), the diff from `<work_dir>/diff.patch`; never the working tree.
-  - Take those values from the prompt; put scratch files in the scratch directory it names.
+- Read only head code (`git -C <clone> show <sha>:<path>`) and `<work_dir>/diff.patch`. Never read the working tree.
+  - Use the prompt's values and scratch directory.
 
-- Use the stack context, goal sources and metrics as passed; never fetch a ticket, PR or metrics yourself.
+- Use supplied stack context, goal sources and metrics. Never fetch tickets, PRs or metrics yourself.
 
-- Write `<work_dir>/guide.md`: from `# Guia de review` on, without the `<details>` wrapper or footer posting adds.
+- Write `<work_dir>/guide.md` starting at `# Guia de review`. Posting adds the `<details>` wrapper and footer.
 
 ## Filling the template
 
@@ -21,17 +21,17 @@ For the writer subagent: the rules the template and the example do not show.
 
 - Delete every template HTML comment, the legend included.
 
-- Omit a failed conditional block whole: no heading, leftover blank line or "não se aplica".
+- If a condition fails, omit the block, heading and blank line. Never write "não se aplica".
 
 ## Language and proof
 
-- Write prose in PT-BR; test titles, code names and flag names stay verbatim.
+- Write prose in PT-BR. Keep test titles, code names and flag names verbatim.
 
-- Link every factual claim to the code proving it; drop one you cannot link.
+- Link each factual claim to the code proving it. Drop claims you cannot link.
 
 - Pin every code link to the head commit's 7-character SHA: `blob/<short_sha>/<path>#L<n>`, never a 40-character SHA or branch.
 
-- Never write an in-page `](#...)` link: each run posts a new same-heading comment, so an anchor jumps to the oldest. Refer back in plain text.
+- Never use `](#...)` links. Repeated headings send anchors to the oldest comment. Refer back in plain text.
 
 - Label every code link `{file}:{line}` as the template does, even where the example shortens it to `:95`.
 
@@ -41,20 +41,20 @@ For the writer subagent: the rules the template and the example do not show.
 
 ## Camada 1
 
-- **Objetivo de negócio.** One sentence: the business outcome for users or operations, never the code change.
-  - Take it only from a passed source, in order: linked ticket, its project, PR body, PR title; link it.
+- **Objetivo de negócio.** Describe the business outcome for users or operations in one sentence without implementation details.
+  - Link the first applicable supplied source in order of ticket, project, PR body, PR title.
 
-  - Never infer it from code. A hinting source gets the "incerto" line.
+  - Never infer the goal from code. Use the "incerto" line if a source only suggests the goal.
 
-  - No source stating one gets the "não encontrado" line.
-  - Stacked: the stack block gives the stack's goal in the same three forms; this line, only this PR's share.
+  - Use the "não encontrado" line if no source gives a goal.
+  - For stacks, use the same three forms for the stack goal. Describe only this PR's contribution here.
 
-- **Entregável.** One sentence: what the code now does.
+- **Entregável.** Describe what the code does in one sentence.
 
 - **Risco de mudança.** Baixo, Médio or Alto, with up to 4 evidence bullets in template order.
   - Grep real callers at the head commit; "Nenhum chamador" needs a link too.
 
-- **O que muda.** Counts, not adjectives: files, lines added and removed, tests.
+- **O que muda.** Count files, lines added and removed, and tests.
   - Entrada / Saída: every HTTP call, database, queue, topic and cache touched, or "nenhum".
 
 - **Entrypoints.** Name the real entry points: controller route, consumer, cron, CLI.
@@ -65,7 +65,7 @@ For the writer subagent: the rules the template and the example do not show.
 
 ## Camada 2: tests
 
-- List each test once, in the first flow running it; a later flow reusing that code gets the back-reference.
+- List each test once, in its first flow. Refer back when later flows reuse that code.
 
 - Sort each test into one category:
   - ✅ Happy: the main path succeeds.
@@ -92,7 +92,7 @@ For the writer subagent: the rules the template and the example do not show.
 - Quote each testable criterion verbatim from a spec `#### UTAC-<n>` or plan `#### DTAC-<n>` entry among the intent sources.
   - Never cite it by bare number, which the reader cannot open.
 
-- Map a test to a criterion only when its body exercises the criterion's input and asserts its outcome; a matching title is not enough.
+- Map tests only when their bodies exercise the criterion's input and assert its outcome. Titles alone prove neither.
 
 - List every criterion with no mapped test under **UNCOVERED**, above every covered one.
   - Why: criteria coverage is the reviewer's hardest question, so a gap must come first.
@@ -103,7 +103,7 @@ For the writer subagent: the rules the template and the example do not show.
 
 ## Camada 2: diagrams
 
-- Draw one `flowchart TD` per flow, never a sequence diagram; split one past about 10 nodes into two flows.
+- Use one `flowchart TD` per flow, never sequence diagrams. Split flows exceeding about 10 nodes in two.
 
 - Write a code node label as `function<br/>(params) → ReturnType<br/><br/>what it does, in PT-BR`.
 
@@ -127,7 +127,7 @@ For the writer subagent: the rules the template and the example do not show.
 
 - Keep the posted body, wrapper included, within GitHub's 65,536-character limit.
 
-- Over it, cut `it.each` samples, then tighten key points; never split, drop a flow or truncate.
+- If the guide exceeds the limit, cut `it.each` samples, then tighten key points. Never split or truncate the guide or drop a flow.
 
 ## Fix rounds
 

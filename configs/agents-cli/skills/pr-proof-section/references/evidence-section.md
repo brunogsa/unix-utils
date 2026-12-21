@@ -12,11 +12,10 @@ Use the PR merge base and the full snapshot SHA to classify tests.
   Copy titles verbatim and expand parameters when their titles are known.
   Use commit permalinks, with an unambiguous short SHA in comment URLs.
 
-- A title read in source supports source inspection. Claim execution only when the result
-  names that test or confirms the identified suite ran in full, with no
-  relevant skips. Link the result and cite its execution SHA. A CI badge
-  can substantiate its own check, but proves no individual test result by
-  itself. Use static source and published results for colleague PRs.
+- A test title in source proves only that you inspected the code.
+  Claim execution only when the result names that test or confirms the full suite ran without relevant skips.
+  Link the result and cite its execution SHA. A CI badge can confirm its own check. It cannot prove an individual test ran.
+  For colleagues' PRs, use static source and published results.
 
 - Stamp every item or a group of items at the same commit. Never infer an
   execution SHA from the inspected head or advance a stamp after a push.
@@ -124,7 +123,7 @@ Uma resposta fora do prazo pode atrasar a finalização da compra. Reverter a ve
 - Use the [risk-aware read list](read-list.md) for the read-list block.
   With zero files, write `- Nenhum.` and any required attention note.
 
-- After `### Guia de review`, add the optional `### Dependências deste PR` block when the metrics leg returns a dependency graph.
+- After `### Guia de review`, add the optional `### Dependências deste PR` block when the metrics review returns a dependency graph.
 
 - Put that graph in a `mermaid` fence inside `<details><summary>Arquivos alterados e vizinhos diretos</summary>`.
 

@@ -8,24 +8,25 @@ Run `~/unix-utils/configs/agents-cli/scripts/prune-runtime.py skills/quality-gat
 
 ## The drain scope
 
-The drain scope is the items of the three kinds that are either of these:
+Include Scout, Side and Harness items in the drain scope if they meet either condition.
 
-- carrying any review run's id in their TaskList metadata, filed before this drain starts, and recorded for this run's repo and branch;
+- The TaskList metadata includes a review run ID, the item predates this drain and it belongs to this run's repo and branch.
 
-- older in-goal items with no run ID, using [the Scout classification rules](../../scout-review/SKILL.md) for all three kinds.
+- The item is an older in-goal item with no run ID. Apply [the Scout classification rules](../../scout-review/SKILL.md) to all three kinds.
 
-Excluded: a Harness item whose metadata records its kind as `confirmation-path`.
+Exclude Harness items whose metadata records the kind as `confirmation-path`.
 
 Leave out-of-scope items untouched. Report other repos' or branches' items only as `left: <n> items from other reviews`.
 
-List other items filed after the drain starts by ID in the verdict file. The next gate picks them up through their run ID. Keep Scouts discovered during triage, application, fix review or correction on the TaskList and leave them out of this verdict.
+List other items filed after the drain starts by ID in the verdict file. The next gate identifies them by run ID.
+Keep Scouts discovered during triage, application, fix review or correction on the TaskList and leave them out of this verdict.
 
 ## Lock each item first
 
 Before converting an item, take its lock: `scripts/lock-task.py take --store skills/quality-gate/task-review-locks/ --item <id> --owner <run id> --rule heartbeat`.
-- A refusal means another run holds it: skip the item.
+- Skip the item if another run holds the lock.
 
-- Renew the lock with `beat` during every silent wait; a lock whose heartbeat is 30 minutes old is stale and counts as released.
+- Renew the lock with `beat` during every silent wait. Treat a lock as released when its heartbeat reaches 30 minutes.
 
 - Before writing any outcome for the item, or committing its Harness fix, run `check`.
   - Exit 3 means another run took the item over.
@@ -55,11 +56,11 @@ Then route by kind and by where the defect lives:
   - A work-repo Harness is posted as a finding, never auto-fixed.
   - Only a personal-tooling Harness fix is committed, and only in the personal harness repo, never on the PR's branch.
 
-Every other item becomes a finding that is confirmed once like any leg's findings, given a confidence the nit cap can rank, and tagged `[scout]`.
+For each remaining item, create a finding tagged `[scout]`. Confirm it once like other legs' findings and assign a confidence score for ranking under the nit cap.
 
 ## Drop rules
 
-An item becomes a `SKIPPED (<reason>)` line only through the drop rules any finding gets, one line per item, from these four reasons:
+Use only the four drop reasons below for `SKIPPED (<reason>)` lines. Write one line per item.
 
 - `SKIPPED (already fixed)`, `SKIPPED (duplicate of finding <n>)` and `SKIPPED (invalid: <evidence>)`.
 
@@ -70,9 +71,11 @@ These lines, and any dropped item-derived finding, go under `## Dropped`.
 
 ## Write each outcome
 
-`get-confirmed-findings.py` writes the Dropped line of an item-derived finding, ending in its `**Item**: #<task-id>` line, when the finding carries an `item` field. It never touches the TaskList: the deletion rules below still apply to that line.
+When a finding includes an `item` field, `get-confirmed-findings.py` writes the Dropped line ending in `**Item**: #<task-id>`.
+The script leaves the TaskList untouched. Apply the deletion rules below.
 
-Every outcome carries one `**Item**: #<task-id>` line outside code fences: a finding, a `SKIPPED (...)` line, a Dropped line, an `offloaded: work request` line, or a done entry under `## Items done` after every finding.
+Include one `**Item**: #<task-id>` line outside code fences for each finding, `SKIPPED (...)` line, Dropped line, `offloaded: work request` line or done entry.
+Put done entries under `## Items done` after all findings.
 
 ## Offload before deleting
 
@@ -86,18 +89,19 @@ Append the item to `tasklist.md` through `offload-tasklist`'s append path, befor
 - It is an `[Important]` or `[Recommended]` item deleted with neither a committed fix nor a surviving finding, such as a dropped finding or a `SKIPPED (invalid: <evidence>)` line.
   - The entry carries the reason and any confidence.
 
-The append step's own success result, naming the entry it appended, is the check. Never read `tasklist.md`, because it is append-only.
+Verify the append by checking the success result for the new entry's name. Never read the append-only `tasklist.md`.
 - A failed append keeps the item in the TaskList, reported as `kept: offload failed`.
 
 ## Delete only after the outcome is found
 
-Delete an item from the TaskList while its lock is held, only after the whole drain succeeds, required offload is confirmed, and its outcome is found in the verdict file by its `**Item**: #<task-id>` line outside code fences.
+Delete an item only while holding its lock, after the entire drain succeeds and any required offload is confirmed.
+First verify its outcome in the verdict file by finding its `**Item**: #<task-id>` line outside code fences.
 - A `SKIPPED (duplicate of finding <n>)` reason never counts as item `#<n>`'s outcome: a duplicate line under `#14` with no `**Item**: #12` line still leaves `#12` kept.
 
 - An item that fails the check stays, reported as `kept: outcome not found`, because deleting it loses it for good.
 
 ## What stays in the TaskList
 
-Of the items the run locked, only these remain: items reported as `kept:` (`offload failed` or `outcome not found`), items reported as `lost lock:`, and every item a lifecycle FAIL leaves in place.
+Keep locked items reported as `kept:` (`offload failed` or `outcome not found`) or `lost lock:`. A lifecycle FAIL leaves all items in place.
 
 A `review DIDN'T RUN` deletes no item.

@@ -4,7 +4,7 @@
 
 - Acquire the per-PR lock by creating `/tmp/pr-review-lock-<owner>-<repo>-<n>.d` with `mkdir`.
 
-- Wait while held and retire a lock older than 30 minutes.
+- Wait while another run holds the lock. Retire the lock if it is older than 30 minutes.
 
 - Release it on every exit.
 
@@ -32,11 +32,11 @@
 
 - Pass the routed finding bodies as a JSON array to [validate-review-verdict](../../validate-review-verdict/SKILL.md) for validation.
 
-- On exit 1 rewrite only flagged bodies and recheck up to twice.
+- On exit 1, rewrite only the flagged bodies and recheck up to twice.
 
 - Report remaining errors without posting invalid bodies.
 
-- Exit 2 stops with the unreadable artifact diagnostic.
+- On exit 2, stop and report the unreadable artifact diagnostic.
 
 - Append `Reviewed commit: <full SHA>` and `gerado por IA, revisado pelo usuário` as separate paragraphs.
 
@@ -44,7 +44,7 @@
 
 - Keep inherited summary sections byte-exact when appending. Compare the revised summary against the live original.
 
-- Leave the review body empty except when there are no anchors, in which case place the context and broken-ref findings there with their stamps and footers.
+- Leave the review body empty if there are anchors. Otherwise, put the context and broken-ref findings in the body with their stamps and footers.
 
 - Create a PENDING review with one `gh api repos/<owner>/<repo>/pulls/<n>/reviews --method POST --input <payload>`.
 
@@ -62,9 +62,7 @@
 
 - To append an anchorless context finding, use `updatePullRequestReview` with the preserved prior review body and the additional stamped finding.
 
-- An existing pending review against another head is a blocker.
-
-- Preserve the draft and retain the new findings locally.
+- If a pending review already exists against another head, stop. Preserve the draft and keep the new findings locally.
 
 - Publication never submits a review. Use only pending-review writes, including retries.
 

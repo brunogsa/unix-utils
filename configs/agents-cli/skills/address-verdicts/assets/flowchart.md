@@ -11,7 +11,7 @@ The [address-verdicts skill](../SKILL.md) governs this workflow. Pseudo-code com
 
 - **Agent dispatch** uses the agent's model pin. Serial dispatch runs one agent at a time. The orchestrator waits for foreground agents and continues during background work.
 
-- **Apply proof** - Evidence that links a landed fix's commit to the requested behavior.
+- **Apply proof** links a fix commit to the requested behavior.
 
 - **`--auto`** uses the judge in place of questions. For a caller's explicit list, only ambiguities go to the judge. `--no-ask` and `--auto-solve` are retired. [Automatic selection](../references/auto-selection.md).
 
@@ -135,7 +135,9 @@ flowchart TD
 
 ### 3. Prepare a marked run
 
-Use every merged quality-gate verdict and scouts verdict in the current working directory. The [mark grammar](../references/mark-grammar.md) governs selection and reopening. For a valid tree, continue to [walk the pull request tree](#4-walk-the-pull-request-tree). When only scouts are marked, complete shared preflight before you [process scouts](#6-process-scouts-and-restore-the-checkout).
+Use every merged quality-gate verdict and scouts verdict in the current working directory. The [mark grammar](../references/mark-grammar.md) governs selection and reopening.
+For a valid tree, continue to [walk the pull request tree](#4-walk-the-pull-request-tree).
+When only scouts are marked, complete shared preflight before you [process scouts](#6-process-scouts-and-restore-the-checkout).
 
 ```mermaid
 flowchart TD
@@ -169,7 +171,9 @@ flowchart TD
 
 ### 4. Walk the pull request tree
 
-Process parents before children and siblings in pull request number order. [Apply marked findings](#7-apply-findings-in-serial-batches), then [validate, push, and watch](#5-validate-push-and-watch-each-branch). After the final branch, [process scouts](#6-process-scouts-and-restore-the-checkout).
+Visit parents before children and siblings in pull request number order.
+[Apply marked findings](#7-apply-findings-in-serial-batches), then [validate, push, and watch](#5-validate-push-and-watch-each-branch).
+After the final branch, [process scouts](#6-process-scouts-and-restore-the-checkout).
 
 ```mermaid
 flowchart TD
@@ -355,7 +359,8 @@ flowchart TD
 
 [Proof-review flowchart](../../proof-review/SKILL.md) shows how matching receipts are reused and new committed snapshots are checked.
 
-Marked runs use their per-branch checks and CI watch. A qualifying quality-gate invocation receives the ledger of finding outcomes, the test command, and a manifest of checks still due on the final commit.
+Marked runs use their per-branch checks and CI watch.
+A qualifying quality-gate invocation receives the finding outcomes, test command and manifest of checks still due on the final commit.
 
 ```mermaid
 flowchart TD

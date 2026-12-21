@@ -6,7 +6,7 @@ user-invocable: false
 
 # Pending PR review
 
-Manage the authenticated user's pending (unsubmitted) GitHub review on one PR. Callers are `pr-review`, which stages findings, and `address-ai-comments`, which reads, revises and removes them.
+Manage the authenticated user's pending GitHub review on one PR. `pr-review` stages findings. `address-ai-comments` reads, revises and removes them.
 
 ## Inputs and outputs
 
@@ -23,7 +23,7 @@ Manage the authenticated user's pending (unsubmitted) GitHub review on one PR. C
 | stage | Follow [staging](references/stage.md). It publishes the findings and saves the reviewed originals. |
 | read, revise, remove | Run `python3 scripts/pending_review.py <snapshot.json> <request.json>`. |
 
-The review always stays pending: no operation submits it.
+All operations leave the review pending. None submits it.
 
 ## Request fields for the script
 
@@ -39,7 +39,7 @@ The review always stays pending: no operation submits it.
 
 ## Choosing the target to write
 
-- For a finding this harness staged, use the verified ID and staged body saved by the staging run.
+- For a finding staged by this skill, use the verified ID and staged body from the staging run.
 
 - For a marker-only comment that asks for its own removal, verify its author, draft membership, ID, exact current body, and, for a reply, its parent ID.
 
@@ -57,4 +57,5 @@ The review always stays pending: no operation submits it.
 
 - Re-read a changed target before preparing another write, and leave a submitted or unverifiable target alone.
 
-- A concurrent edit in the GitHub UI can still race the final comparison, because GitHub supports conditional writes only on some endpoints ([GitHub conditional requests](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#use-conditional-requests-if-appropriate)).
+- An edit in the GitHub UI can still race the final comparison. Only some endpoints support
+  [GitHub conditional requests](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#use-conditional-requests-if-appropriate) for writes.

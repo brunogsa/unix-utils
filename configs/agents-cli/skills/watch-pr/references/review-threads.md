@@ -4,8 +4,8 @@ Read this file when auto-solve is on, at each poll start and after every compact
 
 - A standalone `/watch-pr` has auto-solve on unless the user passes `--no-auto-solve`, per "Usage" in `SKILL.md`.
 
-- A watch that `address-pr-comments` started has the mode that run used.
-  - Without `--auto` it is off: the watch addresses no thread, and the "Stop rules" section of `SKILL.md` says what it reports.
+- A watch started by `address-pr-comments` inherits its mode.
+  - Without `--auto`, auto-solve is off. The watch addresses no threads. Follow "Stop rules" in `SKILL.md` for reporting.
 
 ## Running address-pr-comments
 
@@ -29,13 +29,12 @@ Read this file when auto-solve is on, at each poll start and after every compact
 
 ## What the watch state records
 
-The per-PR state in `scripts/watch_state.py` already holds `rounds_spent` and `reviewed_shas`, and a run that pushes code spends the first and adds its commits to the second.
+When a run pushes code, count one round in `rounds_spent` and add its commits to `reviewed_shas` in the per-PR state in `scripts/watch_state.py`.
 
 `address_retries` counts consecutive errors and defaults to zero. Retry at
 the next due poll and reset it after a verified read. On the second error settle
 the PR red `review threads outstanding` and report the failed read. A stale
 result due to a changed head or base restarts branch preflight.
 
-A new comment makes a previously answered thread actionable again subject to
-the same watch budget. Awaiting a human decision stays pending on each due
-poll until a new comment or resolution arrives or the watch expires.
+A new comment reopens work on a previously answered thread under the same watch budget.
+If a thread needs a human decision, keep it pending at each due poll until a new comment arrives, someone resolves it or the watch expires.

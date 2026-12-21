@@ -4,12 +4,12 @@ Read this from §3 before selecting the re-review scope. The intent fingerprint 
 
 ## 1. Read every intent source the PR has
 
-The sources are the spec, the plan entry covering this PR, the PR title, the description's `## Context` section, the linked ticket and the PR's place in its stack. A re-review reads them again, the same as a first review.
+Read the spec, plan entry for this PR, PR title, description's `## Context` section, linked ticket and PR's place in its stack. Read them again on each re-review.
 
-- A spec or plan that §2 did not resolve is skipped, and the run reads the rest.
+- Skip any spec or plan that §2 could not resolve. Read the remaining sources.
   - A quick fix with neither still reads its title, description and ticket, and writes its verdict.
 
-- A PR that names no ticket skips the ticket source, and the run continues.
+- If the PR names no ticket, skip that source and continue.
 
 - With `--intent-dir <dir>`, read the saved `.md` sources, `failed-sources.json`, and `broken-refs.md` from that directory. The latter two record gaps. Reuse the completed fetch so every leg sees the same inputs.
 
@@ -19,11 +19,12 @@ The sources are the spec, the plan entry covering this PR, the PR title, the des
 
 - With no open PR, read the available local spec and plan. Optional sources with no document or reference are simply absent.
 
-The fetcher retries tracker errors once and keeps successful reads if any fail. Continue review after a failed fetch or absent intent. An authenticated not-found answer for a linked ticket is still a broken-reference finding.
+The fetcher retries tracker errors once and retains successful reads. Continue reviewing after a failed fetch or absent intent.
+An authenticated not-found response for a linked ticket still warrants a broken-reference finding.
 
 ## 2. Record missing or unavailable intent
 
-Write one `<RUN_DIR>/intent-context.md` finding tagged `[Important][auto-review][Intent]` when at least one expected source remains unavailable after the retry, or no readable source explains why the change is needed and what done looks like.
+Write one `[Important][auto-review][Intent]` finding in `<RUN_DIR>/intent-context.md` if any expected source remains unavailable after retry or no readable source explains the need and completion criteria.
 
 - Use the heading `### 1. 🔴 [Important][auto-review][Intent] Review intent incomplete` and the standard finding body. The scope is the change as a whole.
 
@@ -37,7 +38,7 @@ Write one `<RUN_DIR>/intent-context.md` finding tagged `[Important][auto-review]
 
 - For standalone runs, also bring confirmed broken-reference entries into `intent-context.md`, with numbered headings tagged `[Recommended][auto-review][Intent]` and standard finding bodies. Colleague review posts those entries separately.
 
-Why the finding matters: a diff and the remaining sources can support review, while conformance to missing intent is unverified.
+The diff and available sources can support a review, but the reviewer cannot verify whether the change satisfies missing intent.
 
 ## 3. Give the legs the intent
 
@@ -47,9 +48,9 @@ Give the review legs the prepared intent and selected document paths. Reuse thes
 
 Give [correctness-review](../../correctness-review/SKILL.md) these rules when reviewing a PR and use its usual routing and source tags.
 
-- **Plan drift**: a PR that adds work its plan entry's deliverable does not name, or whose description lacks the revert steps the entry states, gets one finding for each.
+- **Plan drift**. Raise separate findings for work outside the plan entry's deliverable and for missing revert steps the plan entry requires in the PR description.
 
-- **Branch with no plan entry**: review it as a plan-less PR.
+- **Branch with no plan entry**. Review it as a plan-less PR.
 
 - **Self-contained**: a PR usable only after a later PR gets a finding, unless its plan entry names an accepted exception.
   - Example exception: a PR that only defines a contract, so each team can code over mocks.
@@ -57,12 +58,12 @@ Give [correctness-review](../../correctness-review/SKILL.md) these rules when re
   - An entry naming an exception the PR does not fit, such as a contract PR that also ships a feature, gets a finding saying the exception does not fit.
 
 - **Plan-less PR** (no plan, or an entry with no revert or flag fields):
-  - Raise the finding that poses whether the PR is self-contained.
+  - Raise a finding asking whether the PR is self-contained.
 
   - Raise a revert finding only when the revert steps create-pr derived from the diff are missing, drift from the diff, or cannot be derived.
 
   - A missing field in the plan is never plan drift.
 
-  - Raise the finding that poses whether it ships behind a flag or a smaller first step only when the tier rates it Medium or High.
+  - Only for Medium or High risk, raise a finding asking whether to ship behind a flag or start with a smaller change.
 
-Why: the plan-less rules judge the PR on what the diff shows, so an old plan with fewer fields never turns its own gap into a finding.
+The plan-less rules judge the diff so that missing fields in older plans never count as defects.

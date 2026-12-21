@@ -6,18 +6,18 @@ Read this before preparation and dispatch for headroom, task scoping, and portab
 
 Before starting each leg, retry or checker run, run `~/unix-utils/configs/agents-cli/scripts/check-machine-headroom.py --wait && <start the leg>`.
 
-- Start nothing while it does not exit 0 (GO); `--wait` blocks with backoff, so re-run it up to 3 consecutive times (30 minutes total), then start the held leg or run.
+- Wait for exit 0 (GO) before starting. `--wait` retries with backoff. Allow up to 3 consecutive calls over 30 minutes, then start only on GO.
   - One foreground Bash call is killed at 10 minutes, so a single `--wait` (default 540 seconds) cannot cover the 30 minutes.
 
   - Still not GO after the 3rd `--wait` call: count the held leg or run as one failed run, so §4 records it.
 
   - A subagent that waited relays the script's stderr retry lines in its report, and main shows them to the user, because the user cannot see a subagent's Bash output.
 
-  - Why: this runs on the developer's daily-driver machine, and a leg started on a saturated one stalls their work and the run alike.
+  - Starting a leg on a saturated machine stalls both the run and the developer's work.
 
 - A GO covers every leg spawned in the same turn.
 
-- Put in every leg's dispatch: run each heavy command (test runner, type checker, linter, build) under the one `<RUN_DIR>/heavy.lock`.
+- Tell every leg to run each heavy command (test runner, type checker, linter, build) under the same `<RUN_DIR>/heavy.lock`.
   - Hold the lock for one command only, as one Bash call per heavy command, in this shape portable to BSD and GNU:
 
     ```sh
@@ -27,15 +27,15 @@ Before starting each leg, retry or checker run, run `~/unix-utils/configs/agents
     <cmd> > <out> 2>&1
     ```
 
-  - Why: a headroom GO checks one moment, so parallel legs still overlap their heavy runs; the `trap` frees the lock even when the command fails.
+  - A headroom check measures one moment. The lock prevents overlap between heavy commands, and `trap` releases it even on failure.
 
-- Put in every leg's dispatch: never remove a lock you did not create, however old it looks; wait for it instead.
+- Tell every leg to wait for locks it did not create. Never remove another leg's lock based on age.
   - Only main may clear a lock, and only after `kill -0 <pid>` fails for the PID in its `owner` file.
 
   - Why: on 2026-11-26 a leg removed a 13-minute-old lock a Jest run still held, and the overlap force-reset the machine.
 
-- Put in every leg's dispatch: after 30 minutes waiting on the lock, report a stall in your return, never steal the lock.
-  - Why: main can check the owner's PID and decide, while a stolen lock restarts the overlap the lock exists to prevent.
+- Tell every leg to report a stall in its return after waiting 30 minutes. Never take over the lock.
+  - Main can check the owner's PID. Taking over the lock risks running two heavy commands at once.
 
 ## Scope the compare-plan-and-tests leg
 
@@ -48,7 +48,7 @@ Before starting each leg, retry or checker run, run `~/unix-utils/configs/agents
 
 The `check-reviewer-writes.py` hook backs report-only; its terms are in [follow-up review](../../review-fix-diff/SKILL.md).
 
-Tell each leg the `/tmp` half too: a leg that believes only `verdict_*` is writable skips the `$work_dir` persistence its compaction-resume needs.
+Tell each leg it can write under `/tmp` as well as to `verdict_*`. Otherwise it may skip saving the `$work_dir` state it needs after compaction.
 
 ## Shell portability
 

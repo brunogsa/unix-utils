@@ -5,7 +5,7 @@ lines-budget: off
 
 # Create or update a draft pull request
 
-Gather branch context, compose a gated description, and publish it to GitHub. The [owning skill](../SKILL.md) defines the workflow.
+Gather branch context, write and check the description, then publish it to GitHub. The [owning skill](../SKILL.md) defines the workflow.
 
 ## Glossary
 
@@ -13,7 +13,7 @@ Gather branch context, compose a gated description, and publish it to GitHub. Th
 
 - **Changes gatherer** summarizes the branch diff while inputs are resolved.
 
-- **Ideal and final bodies** are the draft in this skill's format and its repository-template rendering, respectively.
+- **Ideal and final bodies** use different formats. The ideal body follows the skill's format. The final body follows the repository template when one exists.
 
 - **`<parent>`** selects an existing PR number or branch. Its head becomes the base of the new stacked PR.
 

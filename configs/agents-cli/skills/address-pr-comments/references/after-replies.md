@@ -5,9 +5,11 @@ When the toggle is off, skip to step 9c. Otherwise load [`references/opt-in-gate
 
 ### 9c. Merge forward into the direct child, only when asked (main)
 
-Skip this step unless the developer asked for a merge forward in the invocation or the conversation. Never ask it, and `--auto` never turns it on. Why: in a stack the next PR to merge is the lowest one, so syncing children costs a re-validation each (about 6 minutes on the integrator repo) for PRs not yet next.
+Merge forward only if the developer requested it in the invocation or conversation. Never prompt for it. `--auto` alone cannot enable it.
+The lowest PR merges next. Syncing children before their turn costs about 6 minutes of revalidation per PR on the integrator repo.
 
-When asked, run `check-stack-merged-forward.py <n> --json`. When it exits 1, load [`references/stack-merge-forward.md`](stack-merge-forward.md) and merge this PR's branch into its direct child PR only, never further down the stack, per that reference's "How far to walk" section.
+When asked, run `check-stack-merged-forward.py <n> --json`. On exit 1, load [`references/stack-merge-forward.md`](stack-merge-forward.md).
+Follow "How far to walk" and merge this PR's branch into its direct child PR only.
 
 Under `--in-watch`, perform a requested merge only if that child belongs to
 the watched set.
@@ -19,11 +21,12 @@ Step 0 also asks one toggle in its call, "Watch CI after pushing?", default yes.
 - Under `--auto` with no flag answering it, take the default yes and ask nothing.
 - Under `--in-watch`, the toggle is no, so no watch starts.
 
-On yes, and only after the last push, start `watch-pr` on this PR. That is step 9c's merge-forward push when the developer asked for one, else step 8's push. A run that pushed nothing starts no watch.
+If the answer is yes, start `watch-pr` on this PR only after the last push.
+Use step 9c's merge-forward push when requested, otherwise step 8's push. Skip the watch if the run pushed nothing.
 
 - Pass `watch-pr` the auto-solve mode this run used.
   - A run with `--auto` starts a watch with auto-solve on.
 
   - A run without it starts a watch with auto-solve off, which addresses no review thread.
 
-  - Why: the developer who chose to review every reply by hand never gets a watch that posts replies unasked.
+  - This keeps the watch from posting replies when the developer chose to review them by hand.

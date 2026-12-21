@@ -5,9 +5,9 @@
 "The TDD chain" below is the three-step dispatch the [test-driven-development skill](../../test-driven-development/SKILL.md) owns: `tdd-test-writer`, then `tdd-red-verifier` (the RED commit), then `tdd-green-coder` (the GREEN commit).
 
 - **`test-sdd`** → the TDD chain.
-  - Dispatch only `~/unix-utils/configs/agents-cli/scripts/get-test-sdd-dispatch-list.py <verdict>` output, which omits the unplanned-tests finding, left unannotated.
+  - Dispatch only findings from `~/unix-utils/configs/agents-cli/scripts/get-test-sdd-dispatch-list.py <verdict>`. Leave the omitted unplanned-tests finding unannotated.
 
-  - A test-sdd finding names a planned test the repo lacks, so writing that test IS the fix.
+  - A test-sdd finding identifies a missing planned test. Writing that test fixes the finding.
 
   - Pass every planned title verbatim.
 
@@ -16,7 +16,7 @@
 - **`refactor`** → `refactor` for structural changes.
   - It applies the changes itself and confirms tests are green before and after.
 
-- **`metrics` entry** (a `[metrics]` judge finding citing its record keys), split by what the fix edits - a default classification, not a spec rule:
+- For a **`metrics` entry** (a `[metrics]` judge finding citing its record keys), route by edit. These defaults impose no spec requirement.
   - Size, nesting or complexity violations, extract-a-helper findings for duplicate code, and hotspots → `refactor`.
   - Coverage or CRAP violations whose fix is a missing, vacuous or entangled test → the TDD chain.
   - A prose or config target → `direct-coder`.
@@ -32,14 +32,11 @@
 - Form one unit when findings require the same patch and regression proof,
   including the same scope and affected sites. Keep every original ID in the
   unit and preserve each planned test title.
-  - [Why] Findings from different lenses can describe one defect. A shared
-    file, symptom, or runner alone does not establish that both fixes are
-    covered.
+  - [Why] Lenses can identify one defect. Sharing a file, symptom or runner alone does not prove both fixes.
 
 - Batch ready units across lenses when the same focused command can exercise
   all their tests using the same setup. Aim for about 10 units per dispatch.
-  - [Why] One RED and one GREEN run per compatible batch saves runner startup
-    and leaves each independent patch in its own reviewable commit.
+  - [Why] Sharing RED and GREEN saves runner startups while keeping each independent patch in its own commit.
 
 - Defer a unit to a later dispatch when its RED needs code from an earlier
   fix to fail for the intended reason. Apply prerequisites first and leave
@@ -64,8 +61,7 @@ commands and scopes to each TDD dispatch, including corrective dispatches in
   it is the unit's sole proof, a later unit needs its result, or the gate
   cannot run it on final HEAD. The worker returns other eligible suites
   with their repo-relative path, exact argv, environment key and finding IDs.
-  - [Why] Focused RED and GREEN must justify each patch. Final verification
-    can cover additional integration regressions once after the last fix.
+  - [Why] Focused RED and GREEN justify each patch. A final run can check other integration regressions once.
 
 - Write `<RUN_DIR>/deferred-integration.json` as one JSON array, with `[]`
   for an explicitly empty manifest. Include eligible suites from both apply

@@ -11,9 +11,8 @@ description: "Address GitHub PR review comments in open inline threads. Make a f
 `--auto` delegates triage before main writes marks. `--skip-batch-judge` omits
 only the batch judgment. Reserve `--in-watch` for `watch-pr` with `--auto` so
 a watch can handle trusted threads without starting another watch.
-`--check-completion` requires `--auto --in-watch` and returns a fresh completion
-result without making changes. Reject
-`--auto-solve` and `--no-ask` with an error naming `--auto`.
+`--check-completion` requires `--auto --in-watch`. It checks completion without making changes.
+Reject `--auto-solve` and `--no-ask` with an error naming `--auto`.
 
 ## Steps 0 to 2. Preflight
 
@@ -83,11 +82,9 @@ tails, an explicitly requested direct-child merge, or a CI watch after a push.
 
 ## Step 10. Report
 
-Report the verdict and draft paths, applied commits and push status, batch
-judgment and focused proof, posted and held replies with target links, unmarked
-findings, and the remaining open threads. In auto mode include the completion
-result. Include opt-in gate, tail, merge and
-watch results when applicable.
+Report the verdict and draft paths, applied commits, push status, batch judgment and focused proof.
+Link each posted or held reply to its target. List unmarked findings and remaining open threads.
+Include the completion result in auto mode and any opt-in gate, tail, merge and watch results that apply.
 
 ## Flowchart
 

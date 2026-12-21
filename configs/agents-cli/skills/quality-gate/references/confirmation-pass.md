@@ -1,6 +1,6 @@
 # Confirm each leg's verdict file
 
-Read this in §4.1 after a leg's verdict file is complete and before the merge: how to confirm each finding, size the chunks, and handle a failed confirmation.
+Read this in §4.1 after a leg finishes its verdict file and before merging. It explains how to confirm findings, size chunks and handle failed confirmations.
 
 ## Run the confirmation
 
@@ -8,11 +8,11 @@ Run one background confirmation per leg verdict file, once per attempt, by an ag
 
 Use the [verdict writer's candidate evaluation rubric](../../write-review-verdict/SKILL.md) against the prepared diff and evidence. This is the independent confirmation pass for quality-gate.
 
-- It gives every finding of that file a verdict with evidence and a confidence in 0.0 to 1.0.
+- Give every finding in the file a verdict, evidence and a confidence score between 0.0 and 1.0.
 
-- Confirm every leg's file whatever the diff size - a diff of 90 added lines gets no skip.
+- Confirm every leg's file regardless of diff size, even for a diff with 90 added lines.
 
-- A review check whose own confidence in a finding is under 80% drops it and writes one Dropped line, never a question.
+- If a check has less than 80% confidence in a finding, drop it and write one Dropped line. Never turn it into a question.
 
 - For a former-base finding, cite PR metadata for the pinned target, default branch and cited parent's merge state. Mark unavailable evidence unknown.
 
@@ -20,7 +20,7 @@ Use the [verdict writer's candidate evaluation rubric](../../write-review-verdic
 
 Split the file into chunks of 32 findings per confirmation dispatch.
 
-- The measured basis: one confirmation agent ruled 39 findings in 35 tool calls and 138.6k tokens, so context binds before the turn cap does.
+- One confirmation agent judged 39 findings in 35 tool calls and 138.6k tokens. The context limit came before the turn cap.
 
 - Use 20 findings per chunk when no measurement exists.
 
@@ -28,7 +28,7 @@ Split the file into chunks of 32 findings per confirmation dispatch.
 
 Treat each of these as a failed confirmation, and merge nothing from it:
 
-- Fewer verdicts than findings, so a partial confirmation.
+- A partial confirmation with fewer verdicts than findings.
 
 - A verdict with no confidence.
 
@@ -42,34 +42,34 @@ Treat each of these as a failed confirmation, and merge nothing from it:
 
 Retry a failed confirmation once. While any file is unconfirmed, no merged verdict exists.
 
-- A retry that succeeds → merge that leg's findings under the retry's verdicts, and file no `[Harness]` item.
+- If the retry succeeds, merge the leg's findings using the retry's verdicts. File no `[Harness]` item.
 
-- A turn-cap stop → the retry confirms the findings in two halves, so every finding still gets a verdict.
-  - A file with exactly one finding is not split: count the retry as a failed attempt and go to the diagnosis below.
+- If the first attempt hit the turn cap, split the findings in half for the retry so each gets a verdict.
+  - If the file has only one finding, count the retry as failed without splitting and proceed to diagnosis.
   - Halve once only.
 
 - A retry that never returns counts as a failed retry.
 
-When the retry fails too, diagnose the failing confirmation first, then:
+If the retry also fails, diagnose the failure before deciding how to proceed.
 
-- Diagnosis finds no defect, such as a dropped network connection mid-call → file no `[Harness]` item and retry once more.
+- If the diagnosis finds no defect, as with a network disconnect during a call, retry once more without filing a `[Harness]` item.
   - When that retry succeeds, the merge goes ahead with no `review FAIL` line.
 
-- Diagnosis finds a defect, such as one in the confirming agent's prompt → file a `[Harness]` item for it and fix it per [`harness-fixes.md`](harness-fixes.md), then retry the confirmation once.
+- If you find a defect, such as an error in the confirmation prompt, file a `[Harness]` item and fix it per [`harness-fixes.md`](harness-fixes.md). Retry the confirmation once.
 
 ## When the fix and its retry fail
 
 The `[Harness]` fix itself can fail, such as tests left red.
 
-- The final retry succeeds → raise the item as an `[Important][Harness][scout]` finding in the verdict file, carrying its failure reason and log path.
+- If the final retry succeeds, raise an `[Important][Harness][scout]` finding in the verdict file. Include the failure reason and log path.
   - It takes no nit-cap slot and gets no confirmation.
   - No run-failure report lists it.
 
-- The final retry fails too → end the run as `review FAIL: confirmation of <leg> failed`, with no merged verdict.
+- If the final retry also fails, end the run as `review FAIL: confirmation of <leg> failed`, with no merged verdict.
   - The run-failure report lists the unfixed `[Harness]` item, its failure reason and its log path.
   - No verdict file holds a finding for it.
 
-- The failing leg is the item lifecycle → keep the merged verdict file, marked `review FAIL`, and release every lock the run holds.
+- If the item lifecycle fails, keep the merged verdict file, mark it `review FAIL` and release every lock the run holds.
   - No fix step addresses that file.
   - The TaskList still holds every item, including one whose fix the run already committed and whose done entry sits in the kept file.
   - The next run records that already-fixed item as `SKIPPED (already fixed)`.

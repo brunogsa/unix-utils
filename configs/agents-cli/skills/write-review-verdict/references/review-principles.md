@@ -9,25 +9,25 @@ words-budget: 2048
 
 Each section pairs a review principle with its rule or format.
 
-Source of truth for reviewer behavior, used by `prepare-review-context` and by `address-pr-comments` when interpreting reviewer comments.
+`prepare-review-context` uses these rules for reviewer behavior. `address-pr-comments` uses them to interpret review comments.
 
-Not a skill - its frontmatter carries only the performance-check budget override, no skill fields. Referenced by path, never invoked.
+Read this reference by path. Its frontmatter contains only the performance-check budget override, so it cannot run as a skill.
 
 ## High confidence standard - skip at 80% or below on EMISSION, keep on VALIDATION
 
-Confidence governs reviewer behavior at two gates that pull in opposite directions:
+Apply different confidence tests before and after writing a comment.
 
 - **Emission gate (Wave 2):**
-  - **>80% confidence** → emit a direct comment with clear reasoning.
-  - **80% confidence or less** → skip the comment entirely.
+  - At **>80% confidence**, write a direct comment with clear reasoning.
+  - At **80% confidence or less**, skip the comment entirely.
 
 - **Validation gate (Wave 3 self-check, post-emission):**
-  - **When in doubt, KEEP.** Dropping a real finding erodes trust more than keeping noise.
-  - Only drop on clear, specific evidence the claim doesn't hold (cited code doesn't exist; code already does what was asked; the issue depends on behavior the file explicitly prevents).
+  - **When in doubt, KEEP.** Dropping a real finding damages trust more than retaining a false alarm.
+  - Drop only with specific proof the claim fails. The cited code may be absent, already satisfy the request or explicitly prevent the behavior the claim requires.
 
-Why they pull opposite ways: emission is cheap to abort (the comment doesn't exist yet), so its bar is "is this likely real?".
+Before writing a comment, ask "is this likely real?" Skipping an uncertain comment at this point costs little.
 
-Validation is expensive to abort - the work is done, and dropping it loses the reviewer's reasoning - so its bar is "is this provably wrong?".
+During validation, ask "is this provably wrong?" Dropping an existing comment discards the reviewer's reasoning.
 
 Avoid speculative "maybe"/"possibly"/"consider" at the emission gate without strong justification. Don't compensate at validation.
 
@@ -42,33 +42,33 @@ Give each defect its own finding if the author can resolve or reject it independ
 
   - PT-BR output keeps the same English tag line.
 
-  - The tag must match the finding's `severity` field 1:1 - the visible tag and the machine-readable field can never disagree.
+  - Match the visible tag exactly to the machine-readable `severity` field.
 
 - **Summary**: one plain sentence naming the visible effect and its cause, with no bold label and no bullet.
   - Example: *"Fees come out 100x too high because the rate unit is wrong."*
 
-  - Name the effect in what a person sees, never in internal values they never read - grid coordinates, JSON keys, offsets go in the evidence.
+  - Describe the effect a person sees. Put internal values such as grid coordinates, JSON keys and offsets in the evidence.
 
     - Bad: *"The per-client grid fills y 0-19, but widgets already sit at y=6."* Good: *"The 18 new client widgets land on top of 5 existing dashboard widgets."*
 
-  - It carries the whole finding on its own - a reader who stops there still knows whether this blocks them.
+  - A reader who stops after the summary must know whether the problem blocks them.
 
   - When the finding depends on an unfamiliar flow, precede the problem with one context paragraph of up to four sentences.
 
   - Explain the interaction and define essential terms. Use an example if it helps. Count the context toward the body budget.
 
 - **Sugestão** / **Suggestion**: the fix, shown as code whenever possible.
-  - Prefer a `suggestion` fenced block whenever the replacement fits the commented lines - GitHub renders it as an applyable before/after diff, so no prose has to describe the current state.
+  - Prefer a `suggestion` fence when the replacement fits the commented lines. GitHub shows a before-and-after diff the author can apply, so the current state needs no explanation.
 
   - Fall back to a `diff` fenced block with `-`/`+` when the change can't anchor on the commented lines, or touches another file.
 
-  - Prose around the block: 0-1 paragraph of 1-4 sentences, OR 2-5 bullets/sub-bullets of 1-2 sentences. Drop the prose entirely when the code block speaks for itself.
+  - Add at most one paragraph of 1 to 4 sentences or 2 to 5 bullets and sub-bullets of 1 to 2 sentences each. Omit prose if the code suffices.
 
 
 - **Trade-off de não fazer** / **Trade-off of not doing it**: what leaving it costs.
-  - Always bullets + sub-bullets, never a paragraph. 2-5 in total, 1-2 sentences each - pick the most important.
+  - Use only bullets and sub-bullets. Choose the 2 to 5 most important points and give each 1 to 2 sentences.
   - Each bullet may carry an optional `[+]` / `[-]` marker, for the upside/downside of skipping the fix.
-  - Name the concrete scenario being avoided; for numeric/unit issues use real values.
+  - Name the scenario the fix prevents. For numbers or units, use real values.
   - Example: *"subtotal R$200 × 3.11% deveria dar R$6.22, mas a função retorna 622"*.
   - Never omitted.
 
@@ -76,7 +76,7 @@ The severity shows urgency, the summary identifies the problem, Sugestão gives 
 
 Length budget per body: **≤512 characters**. An IMPORTANT finding may go to **≤1024 characters and ≤16 lines**.
 
-Fenced code blocks count toward neither - the visual diff is the point, and charging it against the budget pushes reviewers back to prose.
+Exclude fenced code blocks from both limits so reviewers can show the diff without sacrificing space for the explanation.
 
 Never pad to reach the budget.
 
@@ -84,7 +84,7 @@ Never pad to reach the budget.
 
 The tag sets the tone, and its name is the ordinal rank a severity floor compares, such as `/address-verdicts` §2's `important` or `important+`.
 
-The tag follows the finding's kind, never a felt severity, so two reviewers tag the same finding the same way.
+Classify by the kind of finding so two reviewers can assign the same tag independently.
 
 - **IMPORTANT** (`IMPORTANTE`) - code behavior is wrong or unguarded (correctness, security, data loss, contract break). Must fix before merge. Direct, assertive tone.
   - [Why] A defect that ships or persists is the one kind of finding that must be fixed first.
@@ -106,11 +106,11 @@ The tag follows the finding's kind, never a felt severity, so two reviewers tag 
   - [Example] A local variable name that could read better, with no rule behind it.
   - Drop it entirely if it is one of the [low-value kinds](#skip-low-value-comments): formatting, linting, subjective refactors.
 
-There are exactly three severities. A finding never carries a question severity: a candidate the confirmation rates inside the old 60-80% band is a Dropped line in the verdict file, not a finding.
+Use exactly three severities. There is no question severity. Record a candidate that confirmation places in the old 60-80% band as a Dropped line in the verdict.
 
 A defect the change did not introduce gets `[Pre-Existing]`. Security review covers classes native `/security-review` excludes. Read `pre-existing-and-security-findings.md` for both, and for standalone doc deletions.
 
-Why: a NIT with IMPORTANT tone is hostile. An IMPORTANT with NIT tone is ignored. Matching severity to tone keeps the signal honest.
+A demand over a NIT sounds hostile. A casual IMPORTANT warning risks going unnoticed.
 
 ## Review in priority order - most critical first
 
@@ -124,25 +124,26 @@ Why: a NIT with IMPORTANT tone is hostile. An IMPORTANT with NIT tone is ignored
 8. **Performance** - hot paths, Big O, I/O, memory, N+1 queries.
 9. **Security** - injection, path traversal, deserialization, authn/authz, secrets, SSRF/RCE.
 
-Why: time-boxed reviews need to surface IMPORTANT issues first. If you spend the budget on NIT before scanning for correctness, you ship bugs.
+Time-limited reviews need to find IMPORTANT defects first. Spending the available time on NIT issues before checking correctness can leave bugs undetected.
 
 ## Only review modified code
 
 **CRITICAL**: review lines added (+), changed (- then +), removed (-). Do NOT review untouched code.
 
-Why: reviewing untouched code is scope creep that slows merges without value. Exception: unchanged code that breaks against the changed code - the change is what made it relevant.
+Reviewing untouched code slows merges. The exception is unchanged code that breaks because of the change.
 
 ## Attribute a finding to the branch that wrote the line
 
-On a stacked branch, find the commit that introduced the flagged line (`git log -S '<line text>'`). When it belongs to a branch lower in the stack, name that branch in the fix.
+On a stacked branch, use `git log -S '<line text>'` to find the commit that introduced the flagged line.
+If the commit belongs to a lower branch, name that branch in the fix.
 
-Why: a fix landed on the reviewed branch leaves the lower PR still wrong, and merging forward cannot repair it from above.
+Fixing only the reviewed branch leaves the lower PR broken. A forward merge cannot carry the fix back to it.
 
 ## Every comment leads to a clear next step
 
-Avoid mere observations - explain what should change. Include suggestions or questions.
+Explain what should change. Include suggestions or questions.
 
-Why: observation-only comments ("this is interesting...") leave the author in limbo. Every comment must end with something the author can DO.
+End each comment with an action the author can take. Observations like "this is interesting..." leave the author guessing.
 
 ## Skip low-value comments
 
@@ -155,16 +156,16 @@ Those become findings at IMPORTANT/RECOMMENDED severity, per the shared leg cont
 
 **DO** flag user-facing typos, misleading names, and checker-backed formatting defects in comments kept by [docs-review](../../docs-review/SKILL.md).
 
-Why: a linter catches formatting - surface it there, not in a comment. Reviewer attention is the scarce resource; spend it on what tools can't catch.
+Leave routine formatting to the linter so reviewers can focus on issues tools miss.
 
-Why the UNLESS wins: a check failing inside the diff is evidence the author never ran it, so the tool this rule defers to has surfaced nothing.
+A check failing inside the diff suggests the author never ran it. Relying on that tool alone would leave the failure unreported.
 
 ## Reference format: file:line or file:line-range
 
 - Single line: `src/services/auth.ts:42`
 - Range (preferred): `src/services/auth.ts:42-48`
 
-Why: a line number lets the author jump to the exact spot, and a range tells them how much context the comment covers. Without them, every comment is a scavenger hunt.
+The line number locates the issue. A range also tells the author how much surrounding code to read.
 
 ## Action items grouped by file, then priority
 
@@ -180,7 +181,7 @@ Why: a line number lets the author jump to the exact spot, and a range tells the
 - 🟢 [Nit] Line 45: Consider more descriptive variable name
 ```
 
-Why: file grouping minimizes context switches for the author. Priority ordering inside each file ensures IMPORTANT items can't get lost among NIT noise.
+Grouping by file reduces context switches. Sorting by priority within each file puts IMPORTANT findings before NITs.
 
 ## Read the PR in this order
 
@@ -189,20 +190,21 @@ Why: file grouping minimizes context switches for the author. Priority ordering 
 3. **Core implementation** - controller/consumer first (orchestration), then use cases and pure functions (business logic).
 4. **Test bodies** - once the implementation is understood, verify the tests are meaningful.
 
-Why: this order maximizes comprehension per minute - context → behavior → implementation → verification. Short on time? Steps 1-3 suffice.
+This order gives readers the context and expected behavior before they check the implementation and its tests. If time is short, steps 1 through 3 suffice.
 
 ## Avoid these review anti-patterns
 
-- Don't suggest broad rewrites - prefer small, surgical changes.
+- Prefer small, targeted changes over broad rewrites.
 - Don't ask questions without explaining their impact.
-- Don't recommend extending a pattern the coding standards forbid - check the existing code against the standards before proposing more of it.
-- Don't ask a question the code or git history can answer - check the callers first.
+- Check existing patterns against the coding standards before recommending them. Never extend a forbidden pattern.
+- Check callers first. Ask the author only when the code and Git history leave the question open.
 - State what that check found as a conditional recommendation: "X is always sent by Y, so make it required".
 - Don't suggest a fix that reintroduces what another finding in the same report flags.
 - **CRITICAL:** When a Suggestion changes a unit's signature or its return/throw contract, its Trade-off lists every caller (grep count plus paths) and what each one sees after the change.
 
-Why: surgical changes get merged while rewrite requests get pushback, an impact-less question gets ignored, a recommendation that grows a forbidden pattern makes the review itself the reason the defect ships, and a question the code answers hands the author the reviewer's own lookup.
+Authors can merge targeted fixes more readily than rewrites. They may ignore questions with no stated impact.
+Recommending a forbidden pattern can introduce the very defect the standards prevent. Asking authors to look up facts in code shifts the reviewer's work onto them.
 
-A fix that reintroduces a flagged defect makes the author choose which finding to break, and a contract change with no caller audit breaks consumers the review never looked at.
+Contradictory fixes force authors to choose which finding to leave unresolved. An unchecked contract change can break callers the reviewer missed.
 
-Output language follows the invoking context; see `pre-existing-and-security-findings.md`.
+Match the output language to the invoking context. See `pre-existing-and-security-findings.md`.

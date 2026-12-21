@@ -9,29 +9,31 @@ description: "Apply verdict_*.md findings, marking each APPLIED/SKIPPED in place
 /address-verdicts [<which ones> | --marked-in <verdict-file>] [--auto] [--test-cmd <cmd>] [--no-verify-fixes]
 ```
 
-`<which ones>` selects which findings to work. It matches, in this order:
+Match `<which ones>` against the available findings in this order.
 
-- `all` - every finding in every located verdict file, on the current branch.
-- A lens name, `refactor`, `auto-review`, `test-sdd`, `metrics`, `scout`, or `quality-gate` - every finding in that lens's file only.
+- `all` selects every finding in every located verdict file on the current branch.
+- A lens name selects only that lens's findings. Valid names are `refactor`, `auto-review`, `test-sdd`, `metrics`, `scout`, and `quality-gate`.
   - `quality-gate` selects every finding in the newest merged file. A lens name selects the findings of whichever source §1 picks for it, merged or standalone.
 
-- A severity floor, e.g. `important`/`important+` (also `recommended+`, `nit+`) - every finding at or above it, only when the report labels severity (see §2).
+- A severity floor such as `important`/`important+`, `recommended+` or `nit+` selects every finding at or above it. This requires severity labels in the report (see §2).
 
-- An explicit list of finding identifiers - numbers, titles, or file:line, as the report names them.
+- An explicit list selects findings by their numbers, titles, or file:line identifiers in the report.
   - A verdict file path inside the list pins that exact generation, instead of §1's newest-per-lens default.
 
-`--auto` and `--test-cmd` serve a caller with no human standing by.
+Use `--auto` and `--test-cmd` for unattended runs.
 With `--auto`, follow `references/auto-selection.md` for rulings and explicit lists.
 
-- `--no-ask` and `--auto-solve` are retired: stop before any work, change no file and post no reply, with an error naming `--auto`, such as `--no-ask is retired; use --auto`.
+- `--no-ask` and `--auto-solve` are retired. Stop before any work. Change no file and post no reply.
+  Return an error naming `--auto`, such as `--no-ask is retired; use --auto`.
 
-- `--test-cmd <cmd>` - the test command, supplied rather than inferred, so §2 has nothing left to ask about.
+- `--test-cmd <cmd>` supplies the test command so §2 can skip inference and questions about it.
 
 - `--no-verify-fixes` skips the independent fix review in §4.1. The normal proof and validation checks still run.
 
 ## What this is
 
-Read numbered headings, routing tags, and previous outcomes with the public [finding grammar](../write-review-verdict/SKILL.md). Skills such as `/refactor-check`, `/compare-plan-and-tests`, and `/quality-gate` use this apply step's routing, commit, and annotation rules.
+Use the public [finding grammar](../write-review-verdict/SKILL.md) to read numbered headings, routing tags and previous outcomes.
+Skills such as `/refactor-check`, `/compare-plan-and-tests`, and `/quality-gate` use this skill's routing, commit and annotation rules.
 
 `/quality-gate` marks its verified verdict and calls this skill with `--marked-in` and `--auto`. It can also pin an explicit list for required planned tests.
 
@@ -41,10 +43,10 @@ When `address-pr-comments` supplies an in-session `pr-comments` handoff, follow
 [Apply PR-comment findings](references/pr-comments-handoff.md) before file
 discovery. It pins one verdict and its finding IDs and defines when to return.
 
-**Marked mode** (empty arg or `marked`): read [`references/stack-mode.md`](references/stack-mode.md) now and follow it.
+**Marked mode** applies when the argument is empty or `marked`. Read [`references/stack-mode.md`](references/stack-mode.md) now and follow it.
 
-- It replaces the rest of this section - every `verdict_quality-gate_*.md` counts, not the newest per lens.
-- It wraps §2-§5 in a per-branch loop: merge, validate, push, watch CI.
+- Skip the rest of this section. Include every `verdict_quality-gate_*.md`, even older files for the same lens.
+- Repeat §2-§5 for each branch with the stack's merge, validation, push and CI watch steps.
 
 **`--marked-in <verdict-file>`** uses one file on the current branch. Follow [single-file selection](references/marked-selection.md#one-verdict-file) before §2.
 
@@ -63,35 +65,37 @@ Ask ONE clarifying question, with your recommended reading, on:
 - A lens name that looks like a typo.
 - An `[AI!: <message>]` whose instruction still leaves a choice open, or contradicts the finding in a way the message does not settle.
 
-Never guess past an ambiguity - a wrong guess works the wrong finding silently.
+Never guess which finding to apply. A wrong guess can change an unintended finding without warning.
 
 A severity floor compares the `Important`/`Recommended`/`Nit` tag in a finding heading, most to least in that order.
 
-A legacy verdict written with `HIGH`/`MEDIUM`/`LOW` still reads as `Important`/`Recommended`/`Nit` until 2026-12-31, after which only the new tags count; the record carries the mapped severity ([`references/mark-grammar.md`](references/mark-grammar.md), Legacy severities).
+Through 2026-12-31, map legacy `HIGH`/`MEDIUM`/`LOW` tags to `Important`/`Recommended`/`Nit` and record the mapped severity.
+After that date only the new tags count (see Legacy severities in [`references/mark-grammar.md`](references/mark-grammar.md)).
 
-A finding with an outcome line and no mark written since is never selected, by any selection (`references/mark-grammar.md`, Marks that are not acted on). Deleting the outcome line reopens it.
+All selection modes exclude findings with an outcome line and no newer mark (`references/mark-grammar.md`, Marks that are not acted on). Reopen a skip or invalid finding with `AI!:` or `AI:` under [outcome reopening](references/outcome-reopening-and-failures.md#reopening-and-missing-evidence).
 
 A TDD finding needs a test command for RED and GREEN (§4). Infer it from the repo's declared runner and bundle any missing-command question into §2.
 
-**Under `--auto`, nothing above prompts.** The AI judge rules each ambiguity instead, and the finding ends as the `--auto` rules in Usage say; the run continues.
+**Under `--auto`, ask no questions.** The AI judge resolves each ambiguity. Record the outcome under the `--auto` rules in Usage and continue.
 
-A missing test command under `--auto` skips only findings that need one - refactor-lens findings still apply, since that agent brings its own green-before-and-after check.
+If `--auto` lacks a test command, skip only findings that need one. The refactor agent can still apply its findings because it checks tests before and after.
 
 ## 3. Seed the whole tasklist upfront - one entry per lens, never one per finding
 
-Before applying, create one entry per lens that contributed a finding to §2's selection - the list is the run's whole timeline, so nothing appears later.
+Before applying findings, create one entry per lens represented in §2's selection. Include the whole run up front so no entry appears later.
 
 ```
  <id>. [#<returned-id>][Task] Apply all <N> <lens> findings
 ```
 
-A merged-file finding joins the entry its heading tag names (`### 1. 🔴 [Important][refactor] <title>`: `auto-review`, `refactor`, `test-sdd`, `metrics` or `scout`), never a `quality-gate` entry. A heading with none of the five is an ambiguity: ask, or under `--auto` the judge rules it and annotates `SKIPPED (no lens tag)` when it cannot place it.
+Group merged findings by their heading tag (`### 1. 🔴 [Important][refactor] <title>`). Use `auto-review`, `refactor`, `test-sdd`, `metrics` or `scout`. Never create a `quality-gate` entry.
+If none of the five tags appears, ask for clarification. Under `--auto`, the judge decides and records `SKIPPED (no lens tag)` if it cannot assign a lens.
 
 Seed in this order: **`test-sdd`, `auto-review`, `refactor`, `metrics`, then `scout`**. Use it to break dispatch ties after prerequisites.
 
-A lens with no finding gets no entry. A lens is `in_progress` while any of its findings is in flight.
+Omit lenses with no selected findings. Keep each lens `in_progress` while work on any of its findings continues.
 
-**One entry per lens, whoever invoked this skill** - except in marked mode, where `references/stack-mode.md` seeds one per branch and lens.
+**Use one entry per lens for every caller.** In marked mode, `references/stack-mode.md` requires one per branch and lens.
 
 Each entry names its dispatched count.
 
@@ -101,7 +105,7 @@ Add one closing `[Reminder]` entry for the final report (§6), so a mid-run comp
 
 Classify every selected finding before the first dispatch. Dispatch the batches serially, since they commit to the same branch.
 
-**Classify each finding by what it edits, not by which lens found it.** The bullets below are the default for a code finding; a non-code finding overrides them.
+**Classify findings by the edit each fix requires.** The reporting lens determines the default for code findings only. Non-code edits take precedence.
 
 A finding whose target is a document, spec, plan, prompt-markdown, `SKILL.md`, agent file, comment, rename, file move, config value, or frontmatter value goes to `direct-coder`, whichever lens reported it.
 
@@ -122,9 +126,10 @@ Use [`references/lens-dispatch.md`](references/lens-dispatch.md) to route findin
 
 The agents commit under `commit-standards`. Confirm every reported SHA exists and covers the finding it claims.
 
-**A dispatched agent that judges its finding wrong does not apply it.** It commits nothing and returns an invalid ruling: why, plus brief evidence a human can verify (a `path:line`, command output or doc link).
+**If the agent judges its finding wrong, it makes no change and commits nothing.**
+It returns an invalid ruling with a reason and verifiable evidence (a `path:line`, command output or doc link).
 
-Main writes `INVALID (<why>)` into the finding's body with an Edit call, evidence directly below it, so the line lands in the transcript. The finding is never scored failed.
+Main uses Edit to write `INVALID (<why>)` in the finding's body with the evidence directly below it. This puts the ruling in the transcript. Never count it as failed.
 
 Verify each finding against its commit diff and proof. A missing result, unrelated SHA, or proof that misses its case is a failed apply with no final outcome.
 
@@ -138,7 +143,7 @@ Follow [fix verification](references/fix-verification.md) after the initial batc
 
 Record final skips and invalid rulings as each batch returns. Save pending evidence for landed fixes until §4.1 settles them.
 
-- **In the finding's heading**, a `[Done]` prefix right after the number, before the severity and lens tags: `### 1. [Done]🔴 [Important][refactor] <title>` - the `task-status-markers` convention.
+- **In the finding's heading**, put `[Done]` immediately after the number and before the severity and lens tags. Follow `task-status-markers`, as in `### 1. [Done]🔴 [Important][refactor] <title>`.
 
 - **In the finding's body**, the outcome and evidence, blank-line separated:
   - `APPLIED (<sha>)` - the fix commit's SHA, pairs with a `[Done]` heading.
@@ -150,12 +155,13 @@ Record final skips and invalid rulings as each batch returns. Save pending evide
 
     - When that script exits 1 because the fix removed the file or left it unchanged, write no Fix anchor and say why below the outcome.
 
-  - `SKIPPED (<reason>)` - why not applied; final - no later run selects it until the human deletes the line.
-  - `INVALID (<why>)` - the agent judged the finding wrong, with its evidence directly below; held out of every later run exactly like `SKIPPED`, so no later run writes a second one.
+  - `SKIPPED (<reason>)` explains why the fix was skipped. Later runs exclude it until the human writes a new `AI!:` or `AI:` mark.
+  - `INVALID (<why>)` records why the agent judged the finding wrong. Put its evidence directly below. Later runs exclude it like `SKIPPED`, preventing duplicate entries.
 
-Parse verdict marks with [parse-ai-markers](../parse-ai-markers/SKILL.md). Use the read-only `resolve` operation of [record-learning](../record-learning/SKILL.md) to determine the outcome and decider, then finalize under the [verdict selection rules](references/mark-grammar.md).
+Parse verdict marks with [parse-ai-markers](../parse-ai-markers/SKILL.md).
+Use the read-only `resolve` operation of [record-learning](../record-learning/SKILL.md) to determine the outcome and decider. Finalize under the [verdict selection rules](references/mark-grammar.md).
 
-Submit the final finding to [the outcome recorder](../record-learning/SKILL.md); a failed append: [`references/outcome-reopening-and-failures.md`](references/outcome-reopening-and-failures.md).
+Submit the final finding to [the outcome recorder](../record-learning/SKILL.md). If the append fails, follow [`references/outcome-reopening-and-failures.md`](references/outcome-reopening-and-failures.md).
 
 **A selection mark occupies the same slot `[Done]` takes.**
 
@@ -172,13 +178,17 @@ Why two marks: [`references/design-rationale.md`](references/design-rationale.md
 
 ## 6. Close with a report
 
-Choose the §2 validation command under the global local-suite eligibility rules. After §4.1, validate the §2 test command using [`references/validation-receipts.md`](references/validation-receipts.md). The quality-gate handoff and stack mode own their final validation, per [`references/lens-dispatch.md`](references/lens-dispatch.md) and [`references/stack-mode.md`](references/stack-mode.md).
+Choose the §2 validation command under the global local-suite eligibility rules.
+After §4.1, validate the §2 test command using [`references/validation-receipts.md`](references/validation-receipts.md).
+The quality-gate handoff and stack mode handle their own final validation under [`references/lens-dispatch.md`](references/lens-dispatch.md) and [`references/stack-mode.md`](references/stack-mode.md).
 
-- Red is reported, never fixed: list each failing test and the commit range covered, under its own heading.
+- Report red results without fixing them. Under a separate heading, list each failing test and the commit range covered.
 - No test command (§2 under `--auto`): report `full suite: not run (no test command)` as a failure, never as clean.
 - Stack mode uses per-branch Validate and CI. A standalone `--marked-in` run uses ordinary current-branch validation.
 
-One line per finding - never a bare id, count, or SHA alone: `<lens>#N (<file>:<lines>) - <one-line recap of what the finding says> → <outcome>`. A merged-file finding reads `quality-gate#N [<lens>] (<file>:<lines>) - ...`, plus its verdict file in marked mode.
+Write one line per finding. Never give only an ID, count or SHA.
+Use `<lens>#N (<file>:<lines>) - <one-line recap of what the finding says> → <outcome>`.
+For merged findings, use `quality-gate#N [<lens>] (<file>:<lines>) - ...`. Include the verdict file in marked mode.
 
 - **Applied** - outcome is `APPLIED (<sha>)`.
 - **Skipped** - outcome is `SKIPPED (<reason>)`.
@@ -195,4 +205,4 @@ Include measured apply timing and verification counts per the receipt reference.
 
 ## Flowchart (human-facing)
 
-[`assets/flowchart.md`](assets/flowchart.md) diagrams this skill's flow for the human. Don't load it - non-authoritative, the steps above win; regenerate it whenever the flow changes.
+[`assets/flowchart.md`](assets/flowchart.md) shows the workflow for human readers. Do not load it. Follow the steps above and regenerate the diagram whenever the flow changes.

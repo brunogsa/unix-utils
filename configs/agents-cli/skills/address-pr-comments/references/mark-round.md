@@ -4,7 +4,8 @@
 
 Show the fresh verdict's absolute path and finding count, then ask the developer to mark it. Use `AskUserQuestion` in Claude Code with a recommended confirmation after editing and an option to stop.
 
-In Codex, end the turn so the developer can edit the verdict. Use the numbered chat fallback with the confirmation question ending in `?`. With hooks enabled, that ending tells the Stop hook to tint the tmux window. Save the completion marker for the final report so the pause still ends in `?`.
+In Codex, end the turn so the developer can edit the verdict. Use the numbered chat fallback and end the confirmation question with `?`.
+With hooks enabled, the final `?` tells the Stop hook to tint the tmux window. Save the completion marker for the final report.
 
 Persist the pause and the exact artifact path. Resume on explicit
 confirmation for that run only. A fresh invocation fetches again and creates
@@ -35,6 +36,7 @@ Read marks only from the fresh verdict, outside the quoted GitHub history.
 Keep unmarked findings visible with no action or reply. Warn about invalid
 marks according to the shared grammar.
 
-Settle marked questions from the thread and cited code before edits. For a manual `AI:` or `AI?:` decision that needs independent judgment, use a fresh read-only `reviewer` with the same verdict and context, then record its answer.
+Settle marked questions from the thread and cited code before edits.
+If a manual `AI:` or `AI?:` decision needs independent judgment, give a fresh read-only `reviewer` the same verdict and context. Record its answer.
 
 Resolve answer-only, declined and deferred findings through the read-only `resolve` operation of [record-learning](../../record-learning/SKILL.md). Pass through the developer's exact requested treatment when they specify how to answer or decline.

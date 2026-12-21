@@ -1,12 +1,13 @@
 
 ## Why the §3 legs have a 30-minute target and per-phase marks
 
-The user waits on the run, and a 2-hour run per PR stalls a stacked series of PRs.
+The user waits for each run. A two-hour review per PR delays the whole stack.
 
-The target bounds the §3 legs only, from the earliest leg start to the latest leg end. The legs are the part a run's design controls, while apply time scales with how many findings get ruled Fix.
+The target covers §3 from the first leg's start to the last leg's end. The workflow controls this span. Apply time depends on how many findings receive a Fix decision.
 
-The §4.1 merge, the §4.2 judge and the §6 apply sit outside it, and the run total is reported as information, with no target.
+Exclude the §4.1 merge, §4.2 judge and §6 apply. Report total time without a target.
 
-The §3 legs are marked once per run: the scout leg never re-runs and no leg re-dispatches after §6, so the span never includes judge or apply time. A run with no measured §3 span reports `timing: not measured`.
+Mark the §3 legs once per run. The Scout leg never reruns and no leg restarts after §6, so the span excludes judge and apply time.
+Report `timing: not measured` if the run lacks a measured §3 span.
 
-The marks are recorded by the clock script, and its ledger exists so the user tunes the gate from where time goes across runs; its history counts runs over target by the §3 span.
+The clock script records marks so the user can compare phase times across runs and tune the gate. Its history counts runs over target using the §3 span.

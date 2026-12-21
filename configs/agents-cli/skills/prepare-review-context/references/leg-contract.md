@@ -10,13 +10,14 @@
 
 - Supply the scoped tasks, Scout export and metrics to their enabled legs.
 
-- Before dispatch, complete shared checks and baselines through [proof-review](../../proof-review/SKILL.md). Provide the outputs and any unavailable reasons.
+- Before dispatch, complete shared checks and baselines through [proof-review](../../proof-review/SKILL.md). Supply the results and explain any missing outputs.
 
 - Run `/check-doc-format comments --skip-unknown` once over the locally reviewed source paths. Give the result or failure to the docs leg.
 
-  For any PR review, mark this unavailable unless an approved local fallback authorizes it in the separate test clone, because it can load a project dependency.
+  For PR reviews, mark this check unavailable unless an approved local fallback authorizes it in the separate test clone. The check can load a project dependency.
 
-- For PRs, workers use trusted tools to read Git objects, metadata, source, and prepared evidence. The coordinator alone executes checks allowed by the [local fallback](../../pr-review/SKILL.md), in a separate test clone.
+- For PRs, workers use trusted tools to read Git objects, metadata, source and prepared evidence.
+  Only the coordinator runs checks permitted by the [local fallback](../../pr-review/SKILL.md). Run them in a separate test clone.
 
 - A working-tree diff needs separate evidence for uncommitted edits.
 
@@ -38,6 +39,6 @@
 
 Assign one owner to each underlying defect. Correctness owns runtime failures, testing owns weak tests, security owns secret exposure, and refactor owns unnecessary wrappers.
 
-A measured signal can support another owner's finding. Merge similar symptoms at different sites only when a single fix addresses them.
+One reviewer's measurements can support another reviewer's finding. Merge similar symptoms at different sites only when a single fix addresses them.
 
 Validate the candidate set once using the [shared rubric](../../write-review-verdict/SKILL.md). Record each rejection and its reason.

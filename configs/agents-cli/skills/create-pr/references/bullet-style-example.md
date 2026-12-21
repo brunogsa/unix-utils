@@ -19,7 +19,7 @@
   - Fixes 40 pre-existing failures (test DB was never migrated)
 ```
 
-The reviewer scans the bold prefixes (`Lib test fix` / `Worktree support` / `Test DB migrations`) and skips the body of any topic they don't need to dig into.
+The bold prefixes `Lib test fix`, `Worktree support` and `Test DB migrations` let reviewers skip topics they don't need.
 
 ## Splitting a pasted callout
 
@@ -29,7 +29,7 @@ Bad:
 - **WARNING:** criar o secret X em QA, Stage e Prod, pois o Terraform não cria e sem ele o pod falha no boot ...
 ```
 
-That is one 220-word line, far over the density cap. A long `**DECISION:**` or `**WARNING:**` callout never lands whole.
+The original callout ran to 220 words on one line. Split long `**DECISION:**` and `**WARNING:**` callouts to meet the density cap.
 
 Good:
 
@@ -39,11 +39,11 @@ Good:
   - Sem ele, o pod falha no boot.
 ```
 
-Split any pasted plan/spec line over the density cap the same way: a lead line plus sub-bullets.
+Split any pasted plan or spec line over the density cap into a lead line and sub-bullets.
 
 - Cap per `check-density.py`: 256 chars / 32 words for a bullet, 512 / 64 for prose.
 
-- Keep every fact, one thought per sub-bullet, no rewording - verbatim means the content, not the line shape.
+- Keep the wording and every fact intact. Change only the line breaks and bullet structure, with one thought per sub-bullet.
 
 ## Breaking an over-long paragraph
 

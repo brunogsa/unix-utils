@@ -1,21 +1,21 @@
 # Merge Review Verdicts
 
-Rules for the `reviewer` agent that `/quality-gate` §4.1 dispatches to fold the legs' findings into one file. Main hands over the source paths that exist, the number `k`, and the one path to write, `<RUN_DIR>/merged-findings.md`.
+In `/quality-gate` §4.1, the `reviewer` agent combines the legs' findings. Main supplies the available source paths, the number `k` and the only file to write, `<RUN_DIR>/merged-findings.md`.
 
 Use the exact source paths main supplies per [Merge the legs' files](merge-and-verify-verdict.md#merge-and-assemble). Main puts the rendered metrics verdict's tooling problems ahead of your file, holding entries `1` to `k`.
 
 ## Scope
 
-- You merge reports only - never re-review the diff, and never add a finding of your own.
-  - Reason: the legs already did the review, so a finding that appears only here has no evidence behind it.
+- Merge reports only. Never re-review the diff or add findings.
+  - A new finding would lack evidence from the legs that reviewed the change.
 
 - Read every source file in full. Skip leg summaries.
 
-- Write only `<RUN_DIR>/merged-findings.md`, never the merged path in CWD: main assembles the final verdict from it.
+- Write only `<RUN_DIR>/merged-findings.md`. Main uses it to assemble the final verdict in CWD.
 
 ## Layout
 
-Write the file in the layout of [verdict format](../../write-review-verdict/SKILL.md): same four-part body and budget, minus the template's header.
+Use the [verdict format](../../write-review-verdict/SKILL.md) with its four-part body and budget. Omit the template header.
 
 - One numbered list, `### k+1.`, `### k+2.`, ..., ordered by severity as that template orders it. With `k` = 0 it starts at `### 1.`.
 
@@ -28,17 +28,17 @@ Write the file in the layout of [verdict format](../../write-review-verdict/SKIL
   - `### N. 🔴 [Important][Pre-Existing][auto-review] <title>`
   - Reason: `/address-verdicts` routes on this tag, so a heading with no tag, or two, is a defect.
 
-- A `test-sdd` finding is copied verbatim with `[test-sdd]` inserted right after its severity tag. Keep its title word for word: `get-test-sdd-dispatch-list.py` keys on it.
+- Copy each `test-sdd` finding verbatim except for inserting `[test-sdd]` immediately after its severity tag. Preserve the exact title because `get-test-sdd-dispatch-list.py` matches it.
 
-- A metrics judge finding is copied verbatim, its `[metrics]` heading and `**Record**:` line word for word.
+- Copy each metrics judge finding verbatim, including the `[metrics]` heading and `**Record**:` line.
 
-- Never copy the judge file's `## Dismissed records` section: `/quality-gate` §7 reports its count and the judge file path.
-  - Reason: the human reads the merged file for findings, and a dismissal is a record the judge ruled no finding.
+- Omit the judge file's `## Dismissed records` section. `/quality-gate` §7 reports its count and the judge file path.
+  - The merged file lists findings. The judge ruled out the dismissed records.
 
 - A `scout` finding keeps its `[scout]` tag, and its `**Scout task**: #<id>` line stays in the body, at column 0 after a blank line.
   - Reason: main reads that line to delete the task, and the tag must stay `[scout]`, never `[scout #<id>]`, since the apply scripts match tags as an exact set.
 
-- Never copy `scout-classification.md`: it is not a source, and only main reads it.
+- Never copy `scout-classification.md`. Only main reads it, and it is outside the merge sources.
 
 - A `detector-edits.md` finding is copied verbatim, `### N. [Done]🟡 [Recommended][metrics] <title>`, keeping its `[Done]` mark ahead of the severity and its commit SHA.
 
@@ -63,7 +63,7 @@ Apply before deduplication.
 
 ## Duplicates
 
-A duplicate is the same defect at overlapping lines of the same file, across or within skills. Collapse each into one finding:
+Findings duplicate each other when they describe the same defect on overlapping lines in the same file, within or across skills. Combine each group into one finding.
 
 - Keep the higher severity (`Important` > `Recommended` > `Nit`).
 
@@ -73,7 +73,8 @@ A duplicate is the same defect at overlapping lines of the same file, across or 
 
 - Tag it `refactor` when the fix is structure-only.
 
-A `scout` finding that duplicates a finding from any other leg, metrics included, collapses into that finding, and two `scout` findings that duplicate each other collapse into one. The absorbing finding keeps every `**Scout task**: #<id>` line of what it absorbed, so main can still find each id.
+Merge duplicate `scout` findings into one. If a `scout` finding duplicates another leg's finding, including metrics, merge it into that finding.
+Keep every `**Scout task**: #<id>` line so main can still locate each task.
 
 Keep planned-test presence, measured policy violations, completed detector edits, intent and proof findings distinct from code defects. If a metric only supports a code defect, cite it as evidence once.
 
@@ -87,10 +88,10 @@ Request validation of <RUN_DIR>/merged-findings.md from [validate-review-verdict
 
 - On exit 1, rewrite only the flagged findings, at most twice, then report any leftovers.
 
-The doc-standards prose hook blocks the repo file main writes on any hit, so also run [check-doc-format](../../check-doc-format/SKILL.md) on the merged findings file for density, hard-wrap and bullet-gap checks, retaining each result.
+Run [check-doc-format](../../check-doc-format/SKILL.md) on the merged findings file for density, hard-wrap and bullet-gap checks. Save each result. Any violation blocks main's repository write through the doc-standards hook.
 
-- Repair each flagged line by layout only: a blank line between bullets, or an over-cap bullet split into a short bullet plus an indented paragraph after a blank line.
-  - Reason: "verbatim" above guards the words that titles, keys and tags match on, never the line breaks.
+- Change only the flagged line's layout. Add a blank line between bullets or split a long bullet into a short bullet and an indented paragraph after a blank line.
+  - The "verbatim" rule protects the words used to match titles, keys and tags. Line breaks can change.
 
 - The words stay as the source wrote them, so a hit traces back to the lens that wrote that line.
 

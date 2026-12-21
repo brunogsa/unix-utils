@@ -28,7 +28,9 @@ change a proved SHA.
 
 ## Before each reply
 
-Verify the current PR head and request a freshness check from [select-review-threads](../../select-review-threads/SKILL.md) for the target and the saved snapshot. Only an unchanged open target can receive a new reply. A changed conversation belongs in a fresh verdict and judgment. Use the returned current history to detect a previous delivery before applying the changed-conversation rule.
+Verify the current PR head. Ask [select-review-threads](../../select-review-threads/SKILL.md) to check the target against the saved snapshot.
+Check the returned history for a previous delivery before deciding how to handle a changed conversation.
+Only an unchanged open target can receive a new reply. A changed conversation requires a fresh verdict and judgment.
 
 If the latest comment from the authenticated account is already the exact
 signed draft body, record its URL as delivered without posting again.

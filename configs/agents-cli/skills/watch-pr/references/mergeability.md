@@ -7,8 +7,7 @@ with `gh pr view --repo <base-repo> --json`. Process stacks from their lowest
 watched layer upward. After a lower layer pushes, fetch its current head
 before inspecting a child.
 
-For an unmerged stack, handle the lowest unmerged layer until it needs only
-human action before starting work on the next layer.
+Finish work on the lowest unmerged layer before starting the next. Move on when only human action remains.
 
 Use `classify_mergeability` in `scripts/classify-checks.py`. An unknown
 result is pending. Treat GitHub's `BEHIND` status as a required base update

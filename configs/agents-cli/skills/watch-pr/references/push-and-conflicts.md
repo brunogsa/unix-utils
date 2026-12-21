@@ -2,7 +2,7 @@
 
 Read this before the watch's first commit, push or merge, and at each poll start for the abort check below.
 
-The watch's clone, and the rule never to touch the developer's working tree, are in `references/polling.md`; every step here runs in that clone.
+Run every step in the watch clone described in `references/polling.md`. Never touch the developer's working tree.
 
 ## Contents
 
@@ -18,12 +18,12 @@ The watch's clone, and the rule never to touch the developer's working tree, are
 - Include the trailer line `Generated-By: watch-pr` in every commit the watch writes.
   - This covers fix commits, conflict-merge commits, cherry-picks and every commit an address-pr-comments run inside the watch makes.
 
-  - Why: the trailer lets a later count of fix escapes attribute a commit to the watch and never to the developer.
+  - The trailer lets later counts of fix escapes distinguish watch commits from developer commits.
 
 - Pass the trailer to `address-pr-comments` so its workers write it when committing.
   Check that trailer before publication. Keep the verified commit hashes used
   in the review and reply drafts.
-  - That commit keeps address-pr-comments' own marker as well, so it is identifiable as both.
+  - Keep the address-pr-comments marker too so both workflows can identify the commit.
 
   - Never amend a commit already pushed.
 
@@ -37,14 +37,14 @@ The watch's clone, and the rule never to touch the developer's working tree, are
 - When origin rejects the push because the branch moved on origin, fetch, merge origin's branch into the clone's branch and push again.
   - Why: a force push or a rebase would erase the commit a teammate pushed after the watch's last fetch.
 
-  - Example: a teammate pushes after the watch's last fetch; the fix push is rejected, the watch merges origin's branch, pushes without force, and origin keeps the teammate's commit.
+  - For example, a teammate pushes after the last fetch and origin rejects the fix. Merge origin's branch and push without force to keep the teammate's commit.
 
-- A rejection is not a call failure and spends no round; `references/polling.md` lists the failures that are.
+- This rejection counts as neither a call failure nor a fix round. See `references/polling.md` for call failures.
 
-- When origin's head lacks the commit the watch recorded for that PR as its anchor, the branch was rewritten: make no merge, and report the PR red "branch rewritten".
+- If origin's head lacks the PR's recorded anchor commit, treat the branch as rewritten. Do not merge. Report the PR red "branch rewritten".
   - Example: a teammate rebases and force-pushes, so the rejected push finds the watch's anchor gone from origin.
 
-- A teammate's force push while the watch has no local commit pending is not a rewrite: move the anchor to origin's new head at the next poll.
+- If a teammate force-pushes while the watch has no pending local commit, move the anchor to origin's new head at the next poll. Do not count this as a rewrite.
 
 ## Conflicts the watch resolves
 
@@ -60,11 +60,11 @@ The watch's clone, and the rule never to touch the developer's working tree, are
   - If carrying a fix up the stack or cherry-picking a main fix conflicts, resolve it the same way.
     Include the resulting commit in the fix-commit review, covering only its conflict hunks.
 
-  - Example: layer 1's fix conflicts in one file when merged into layer 2; the merge lands on layer 2, layer 2 spends no round, and the review lists the merge SHA.
+  - For example, layer 1's fix conflicts in one file in layer 2. Commit the merge on layer 2 without spending a round. Include the merge SHA in the review.
 
 ## Conflicts the watch cannot resolve
 
-- A conflict the watch cannot resolve: abort the merge or cherry-pick, push nothing for it and report the PR red "conflict unresolved".
+- If you cannot resolve a conflict, abort the merge or cherry-pick, push nothing for it and report the PR red "conflict unresolved".
   - Why: a half-finished merge in the clone blocks every later fix and push.
 
   - List in the outcome block what it could not finish.
@@ -80,12 +80,11 @@ The watch's clone, and the rule never to touch the developer's working tree, are
 
 ## The test guard
 
-- No commit the watch writes, an address-pr-comments commit inside the watch included, may skip, delete or loosen a test, a lint rule or a CI step.
-  - Add no skip, delete no test, relax no lint rule and remove no CI step.
+- Never skip, delete or loosen a test, lint rule or CI step in any watch commit, including commits by address-pr-comments.
 
   - Keep existing test inputs, assertion coverage, and matcher strictness when updating an expected value.
 
-  - Why: a green check reached by weakening the check proves nothing.
+  - Weakening a check can hide the failure the check was meant to detect.
 
 - Automatically correct stale expected values in assertions or golden fixtures when CI identifies the mismatch and documented PR intent establishes the exact new result for the same inputs.
 

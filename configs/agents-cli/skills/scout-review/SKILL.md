@@ -28,13 +28,15 @@ python3 ~/unix-utils/configs/agents-cli/scripts/export-open-scouts.py \
 
 ## 2. Review the snapshot
 
-In a standalone run dispatch one fresh `reviewer` on the prepared snapshot. In quality-gate the assigned reviewer performs this step directly. Follow [Classify and render](references/classify-and-render.md).
+For a standalone run, dispatch one fresh `reviewer` to review the prepared snapshot. In quality-gate, the assigned reviewer performs this step directly. Follow [Classify and render](references/classify-and-render.md).
 
 ## 3. Return the verdict
 
 Verify that the worker supplied both the findings and the classification files. Report their paths and the exported, in-goal, and off-goal counts. A missing file is a failed review.
 
-Standalone review leaves existing Scout entries untouched. For a settlement request, accept the verified merged verdict and the matching Scout classifications. Apply [settlement](references/settle-merged-scouts.md) and return task IDs with their final states.
+Leave existing Scout entries untouched during standalone review.
+
+For a settlement request, accept the verified merged verdict and the matching Scout classifications. Apply [settlement](references/settle-merged-scouts.md) and return task IDs with their final states.
 
 ## Flowchart (human-facing)
 

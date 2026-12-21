@@ -13,4 +13,6 @@ Use the pinned snapshot, prepared diff and available receipts. In quality-gate, 
 
 ## Merge duplicates
 
-Merge candidates sharing an underlying defect and fix. Write one finding per underlying defect, even when several defects share a line. Keep the highest supported severity, use the leg contract to assign the owner, and use confirmation confidence to break ties. Keep supporting evidence and source tags that explain the overlap. Report what merged and what was dropped.
+Merge candidates that share an underlying defect and fix. Write one finding per defect even when several share a line.
+Keep the highest supported severity. Assign the owner using the leg contract and break ties by confirmation confidence.
+Preserve supporting evidence and source tags that explain the overlap. Report what you merged and dropped.

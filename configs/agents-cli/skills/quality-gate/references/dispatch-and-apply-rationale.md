@@ -1,20 +1,20 @@
 # Dispatch and apply rationale
 
-The reasoning behind the routing and assembly rules in `SKILL.md`. The rules themselves live there and bind without this file; read this only when someone questions why a leg, the merge, or the apply step is shaped this way.
+`SKILL.md` defines the routing and assembly rules. Read this file only for questions about why a leg, the merge or the apply step works as it does.
 
 ## Why each leg never spawns a nested reviewer
 
 Each review leg runs its skill in its assigned fresh worker. A separate dispatch layer would repeat the work.
 
-Nesting a reviewer inside it would spend one of the harness's four spawn-depth levels (main, leg, pipeline, lens) on a second opinion nobody asked for.
+A nested reviewer would use one of four available levels of agent nesting (main, leg, pipeline, lens) to repeat a review.
 
-The skills a leg invokes describe dispatching a reviewer, so without the explicit override the leg would follow that text literally. That is why `SKILL.md` tells the dispatcher to state the override in every leg's prompt.
+The skills tell each leg to dispatch a reviewer. `SKILL.md` requires an explicit override in every leg's prompt to prevent that second dispatch.
 
 ## Why applying belongs to `/address-verdicts`
 
-`/address-verdicts` is the apply step for every `verdict_*.md` on disk, whoever wrote it. This skill decides which findings deserve a fix, and that skill owns how every fix lands.
+`/address-verdicts` applies fixes to every `verdict_*.md` on disk, regardless of author. Quality-gate selects findings for it to fix.
 
-Duplicating its loop here would let two copies of the lens routing, commit rule, and annotation format drift apart. A human could then no longer tell which copy their report followed.
+Repeating that loop here would create two versions of lens routing, commit rules and annotation format. Readers could lose track of which version produced their report.
 
 ## Why `/address-verdicts` runs in this session, not a subagent
 
@@ -22,13 +22,13 @@ This skill sits in `/implement`'s main session for the same reason.
 
 `/address-verdicts` runs in this session, never in a subagent, because a permission prompt only renders in the main session. Its per-lens apply agents are already fresh-context subagents.
 
-Wrapping it in another subagent would spend one of the four spawn-depth levels on a layer that decides nothing.
+Another subagent would use one of four nesting levels without making a decision.
 
 ## Why every missing-planned-test finding applies without triage
 
 Each names a test the plan declared and the repo lacks, so the human's plan approval already answered whether it is worth doing.
 
-The unplanned-tests finding is one exception: it names tests the branch already added, so nothing is left to write, and the human reviews it instead.
+The unplanned-tests finding lists tests the branch already added. Only human review remains.
 
 `[Done]` on it means the developer reviewed those tests, which only the human can do, so `/address-verdicts` never dispatches or annotates it.
 
@@ -38,7 +38,7 @@ The script reads a heading with none of its `LENS_TAGS` tags as test-sdd, so a n
 
 ## Why a fresh judge, not self-triage
 
-Main assembled the merged file and would judge it with that bias. A fresh opus reviewer loaded with the standards sees only the findings and the code. Each Skip carries the quoted rule, so the human can check it.
+Main assembled the merged file, which can bias its judgment. A fresh opus reviewer uses the standards to evaluate only the findings and code. Each Skip quotes the rule for human verification.
 
 ## Why the fix review never applies
 
@@ -50,19 +50,19 @@ A missing planned test is already approved by the plan, so it needs no judge. Ev
 
 ## Why the metrics tooling problems go first
 
-The script's `tooling_metrics_*.md` is copied verbatim ahead of every finding, so a metric that never measured is the first thing a reader meets, and the PR is never blocked on it.
+The merged file starts with a verbatim copy of `tooling_metrics_*.md`. Readers see unmeasured metrics first, and those metrics never block the PR.
 
-Only its deferred metrics, tooling asks and accepted exceptions are numbered, `1` to `k` with no severity tag, because the script owns that numbering and a merge agent renumbering them would break an exception's link to its split diff.
+Only deferred metrics, tooling asks and accepted exceptions get numbers `1` to `k` without severity tags. Renumbering them would break the links between exceptions and their split diffs.
 
-The full render's raw records stay in `<RUN_DIR>` as judge input. The judge turns each into a finding citing its `**Record**:` key or a dismissal, so every problem gets exactly one number.
+The full render's raw records stay in `<RUN_DIR>` as judge input. The judge dismisses each record or writes a finding citing its `**Record**:` key, giving each problem one number.
 
-Every other finding is numbered from `k+1` for the same reason: one run, one numbering, so `/address-verdicts` names a finding by a single number.
+Number other findings starting at `k+1` so `/address-verdicts` can identify each by one number.
 
 ## Why main assembles with `cat`
 
 The merge agent writes only `<RUN_DIR>/merged-findings.md`. Main then runs `cat <tooling> <RUN_DIR>/merged-findings.md | write-atomically.py <merged path>`.
 
-That keeps the tooling file byte-identical to what the script wrote, which a model rewriting it could not promise. The atomic write also means a killed run leaves no partial merged verdict in CWD.
+This preserves the script's tooling file byte for byte without relying on a model to reproduce it. An interrupted atomic write leaves no partial merged verdict in CWD.
 
 The `compare-plan-and-tests` leg's verdict lands in `<RUN_DIR>` for the same reason: a quality-gate run leaves no `verdict_test-sdd_*` file in CWD, only the one merged verdict.
 
@@ -75,4 +75,4 @@ An upper bound can hide missing findings, so main counts the inputs independentl
 For timing questions, read `phase-timing-rationale.md`.
 ## Why the scout leg runs beside the others
 
-It runs in parallel so its in-goal scouts reach the same merge and the same single judge pass. A scout found while applying waits in the tasklist for the next run, so the run never loops.
+Running the Scout leg in parallel includes in-goal Scouts in the same merge and judge pass. Scouts found during application wait in the tasklist until the next run to avoid loops.

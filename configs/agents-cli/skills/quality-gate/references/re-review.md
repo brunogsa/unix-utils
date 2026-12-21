@@ -9,11 +9,9 @@ The stamp is a `Reviewed commit: <sha>` line.
 - **Your own branch with an open PR.** Run `python3 scripts/pr-review-stamp.py read <body-file>` on the PR description. It reads the hidden completion marker, with the legacy section as fallback.
   Fall back to the newest complete verdict for the branch in CWD if there is no stamp or open PR.
 
-- **A colleague's PR.** [PR review's checkpoint discovery](../../pr-review/SKILL.md)
-  restores a complete verdict from a prior run for the same repository and PR. It can also supply an
-  attributable signed review stamp when the remote review includes a completion marker. Follow the
-  missing-verdict rule below if a remote stamp has no matching complete verdict. Posted findings
-  suppress duplicate comments.
+- **A colleague's PR.** [PR review's checkpoint discovery](../../pr-review/SKILL.md) restores a complete verdict from a previous run for the same repository and PR.
+  It can supply an attributable signed review stamp when the remote review includes a completion marker. Follow the missing-verdict rule below if no complete verdict matches the remote stamp.
+  Suppress duplicate comments for posted findings.
 
 A complete verdict has the stamp and `## Unreviewed commits`. Write that section last in a single editor operation against the checked file ending to exclude interrupted runs.
 
@@ -37,7 +35,8 @@ With a stamp, classify it:
 
 ## 2. Nothing to review
 
-When `<REVIEWED>` matches the stamp and intent is unchanged, skip code legs and a second guide if no writes are pending. Print `head <short SHA> already reviewed` only if no Important context finding is new. Pending writes include description refreshes and finding posts.
+If `<REVIEWED>` matches the stamp, intent is unchanged and no writes are pending, skip code legs and a second guide.
+Print `head <short SHA> already reviewed` only if no Important context finding is new. Pending writes include description refreshes and finding posts.
 
 - For `pr-review`, check the previous verdict's proof inventory and metric availability against the current policy.
   When required evidence changed, rerun the affected legs at this head.
@@ -50,16 +49,13 @@ When `<REVIEWED>` matches the stamp and intent is unchanged, skip code legs and 
 
   - When those inputs are unavailable or there is no open PR, skip the digest comparison. A source retrieval error alone is insufficient evidence of an intent change.
 
-- If the code legs can be skipped but a new Important context finding remains, include it in the
-  verdict and report. Use the normal duplicate checks when reviewing a colleague's PR.
+- If you can skip code legs but have a new Important context finding, include it in the verdict and report. Use normal duplicate checks on a colleague's PR.
 
   - Compare the finding's fingerprint with `Intent context: <digest>` from the prior complete verdict.
-    Compute SHA-256 of compact ASCII JSON with no trailing line break, shaped as
-    `[missing_need, [[role, ref], ...]]`. Use a Boolean for `missing_need`. Sort and deduplicate the
-    role and source ID pairs. Leave out error text so changing timeout messages do not create findings.
+    Compute SHA-256 of compact ASCII JSON with no trailing line break in the form `[missing_need, [[role, ref], ...]]`. Use a Boolean for `missing_need`.
+    Sort and deduplicate role and source ID pairs. Omit error text so changes in timeout messages do not create findings.
 
-  - A missing or changed fingerprint means a new context finding. A match reuses the prior finding
-    and its pending writes. A confirmed change in intent still calls for a full code review.
+  - A missing or changed fingerprint means a new context finding. A match reuses the prior finding and pending writes. A confirmed intent change still requires a full code review.
 
 ## 3. The new diff
 
@@ -73,18 +69,17 @@ Give every leg `<RUN_DIR>/context/diff.patch` as the code to review, with `<BASE
 
 - Report findings on lines inside the new diff at any severity.
 
-- Report a wrong-behavior bug outside the new diff only when it rates Important, marked `outside the new diff`.
+- Report incorrect behavior outside the new diff only if it rates Important. Mark it `outside the new diff`.
   - Example: an old line that drops a record on a null id.
-  - Why: an Important bug left unreported because no one touched its line ships; the mark lets the capture count it as an escape of the run that reviewed `<stamp>`.
+  - The bug could ship if no one reports it. The marker attributes the missed defect to the run that reviewed `<stamp>`.
 
 - Never report a Recommended or Nit issue outside the new diff.
   - Why: a re-review that nitpicks old lines drifts into a second full review.
 
 - Keep earlier findings and posted PR comments out of the new-finding count.
-  - Give the merge agent the previous complete verdict, the earlier code verdict if needed, and the
-    posted comments' bodies. Match findings by defect rather than line or wording.
+  - Give the merge agent the previous complete verdict, any earlier code verdict it needs and the posted comment bodies. Match findings by defect, ignoring line or wording differences.
 
-  - A finding whose defect is still present at `<REVIEWED>` is reported once as `not fixed`, naming the earlier finding; that is not a repeat.
+  - If a defect persists at `<REVIEWED>`, report it once as `not fixed` and name the earlier finding. Exclude it from the repeat count.
 
   - A finding the previous verdict records as posted counts as reported even when its comment was deleted.
 

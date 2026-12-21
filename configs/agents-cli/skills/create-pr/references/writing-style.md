@@ -2,12 +2,12 @@
 
 ## What to write
 
-- **CRITICAL: Write the shortest version that still teaches** -- cut every sentence a reviewer gains nothing from.
+- **CRITICAL: Write the shortest version that still teaches.** Cut sentences that add nothing for the reviewer.
 
-- **Never restate what the diff already shows** -- a file name, line count, or "added X function" is noise.
-  - Reserve prose for the *why* the diff can't show: reasoning, trade-off, discarded alternative.
+- **Never repeat what the diff shows.** Omit file names, line counts and statements like "added X function".
+  - Explain the reasoning, trade-offs and rejected alternatives the diff cannot show.
 
-- **Required PR structure** -- [`pr-template.md`](pr-template.md) owns the section list and order; every section is mandatory unless N/A.
+- Follow [`pr-template.md`](pr-template.md) for the required sections and their order. Omit a section only if it does not apply.
 
 - **Context section: business context + scannable layers, never one paragraph per ticket** -- from spec Background or commits:
   1. User-facing problem.
@@ -15,8 +15,8 @@
   3. Neighboring dependencies' status.
   4. This PR's scope as bullets+sub-bullets per ticket.
 
-- **CRITICAL: Changes reads as a changelog, not a narrative** -- flat one-line bullets in patch-notes voice, no sub-bullets, no `**Topic** --` prefix.
-  - Skimming them gives the whole delta.
+- **CRITICAL: Write Changes as a changelog.** Use one flat line per change. Omit narrative, sub-bullets and the `**Topic** --` prefix.
+  - Readers should see every change by scanning the list.
 
 - **Separate planned from incidental** -- two groups in Changes: `**Planejado:**` and `**Descobertas durante o desenvolvimento, também endereçadas:**`.
   - Keep only incidentals changing shared state (docs, conventions, shared infra); drop the group when Architecture/Decisions cover per-ticket scope.
@@ -29,25 +29,25 @@
 
   - A decision earns the body when it changes behavior, cost, or risk no single file reveals.
 
-- **Every body decision carries decided → why → considered, in that order** -- a bold decision-plus-why line, then a `Considered:` sub-bullet naming the rejected alternative and why.
+- **State the decision, rationale and alternatives in that order.** Put the bold decision and rationale on one line. Use a `Considered:` sub-bullet to explain why you rejected the alternative.
 
   - Omit `Considered` only when no alternative was weighed - never write "none" or "N/A".
 
-- **Decisions split into `### Functional` then `### Technical`** -- functional: a non-engineer could disagree; technical: an engineer weighs in.
+- Put `### Functional` before `### Technical`. Functional choices can divide non-engineers. Technical choices require engineering judgment.
   - Omit an empty subsection; no placeholder.
 
-- **Decisions: title the user-visible surprise, not the internal mechanism** -- mechanism goes in sub-bullets; state the reversal consequence plainly.
+- Title each decision with the user-visible surprise. Explain the mechanism in sub-bullets and state the consequence of reversing the decision.
 
 - **Reuse rationale: name ONE concrete future use with a ticket ref, never a speculative list.**
-- **Explain differences, not just names** -- say how a new method/function differs from existing ones.
+- Explain how each new method or function differs from existing ones.
 - **"WARNING:" prefix on operational risks** -- on decisions/checklist items needing human coordination (maintenance windows, irreversible migrations).
 
 - **CRITICAL: ZERO references to untracked session docs** -- never name the spec file, plan file, gitignored `.md`, internal task/AC numbers, commit SHAs in prose, or internal dependency files.
-  - Verify with `git ls-files <name>` first; substitute the value of an untracked one or delete it - a tracked repo file stays.
+  - Check `git ls-files <name>` first. Keep tracked repository files. Replace untracked references with the value itself or remove them.
 
-  - Outranks "copy reused content verbatim": strip every `UTAC-N`/`DTAC-N`/`PR-N`/`D-N`/`R-N`/`OQ-N` token from pasted spec/plan text, appendix included - replace each with the behavior it names, or drop it.
+  - This overrides "copy reused content verbatim". Remove all `UTAC-N`/`DTAC-N`/`PR-N`/`D-N`/`R-N`/`OQ-N` tokens from pasted spec and plan text, including the appendix. Substitute the behavior each names or omit the token.
 
-  - The strip removes lookup numbers, never the criteria themselves: Evidências and the out-of-scope list quote each criterion by its title, and the stack-position bullet reads `PR <i> of <n>, base: <branch>`.
+  - Keep the criteria. Quote their titles in Evidências and the out-of-scope list. Write the stack position as `PR <i> of <n>, base: <branch>`.
     - Why: a bare number means nothing to a reader.
 
 - **Split a pasted plan/spec line over the density cap into a lead line plus sub-bullets, keeping every fact** -- cap and bad/good pair: [`bullet-style-example.md`](bullet-style-example.md#splitting-a-pasted-callout).
@@ -58,7 +58,7 @@
 
 - **CRITICAL: Evidences proves the work was tested** -- automated coverage first, then manual evidence; nothing else belongs here.
 
-- **CRITICAL: Automated coverage opens with ONE counted line** -- the count of tests added and of criteria they cover; the criteria list below it names which ones.
+- **CRITICAL: Open automated coverage with one line counting new tests and the criteria they cover.** List those criteria below it.
   - "covered by tests at path/spec.ts" isn't evidence; a count checkable against the diff is.
 
 - **CRITICAL: List exactly this PR's acceptance criteria in Evidências, each by its quoted title** -- one bullet per criterion this PR proves, none that another PR of the stack owns.
@@ -71,7 +71,7 @@
 
 - **Run `scripts/check-pr-criteria.py check-body` on every body built from a plan** -- step 4 of `SKILL.md` gives the call.
 
-- **Manual evidence covers only what automation could not prove; rules in [`manual-evidence.md`](manual-evidence.md)** -- omit the whole part if fully automated.
+- Include manual evidence only for behavior automation could not verify. Follow [`manual-evidence.md`](manual-evidence.md) and omit this part if automation covers everything.
 
 - **Skip what the checks tab renders as a badge** -- lint, build, security scans; screenshot only UI changes.
 
@@ -79,9 +79,9 @@
 
 - **Bullets** -- bold topic prefix (`**Topic** --`); one short sentence per bullet, sub-bullets only when essential. Examples: [`bullet-style-example.md`](bullet-style-example.md).
 
-- **One sentence per paragraph applies ONLY to stacked atomic claims, never to narrative** -- like Evidences' unrelated CI status, scope and count; never Context or Decisions prose.
+- Use one sentence per paragraph only for independent claims, such as CI status, scope and count in Evidences. This rule excludes narrative in Context and Decisions.
 
-  - In narrative, keep same-topic sentences in ONE paragraph and break only where the topic shifts; [`pr-description-example.md`](pr-description-example.md)'s Contexto models it.
+  - Group sentences about the same topic in one paragraph. Start a new paragraph when the topic changes. See Contexto in [`pr-description-example.md`](pr-description-example.md).
 
 - **CRITICAL: Cap every narrative paragraph at 2-4 sentences** -- split a longer topic into a second paragraph, or into bullets+sub-bullets of 1-2 sentences each.
   - Bad/good pair: [`bullet-style-example.md`](bullet-style-example.md#breaking-an-over-long-paragraph).
@@ -90,7 +90,7 @@
 
 - **Blank line BEFORE every list** -- else CommonMark merges an ordered list not starting at `1.` into the paragraph above.
 
-- **Never use markdown tables in PR bodies** -- they break on narrow widths; use bullets, evidence as a sub-bullet or inline collapsible.
+- Never use Markdown tables in PR bodies because they break on narrow screens. Always use bullets with evidence in a sub-bullet or inline collapsible block.
 
 - **`>` blockquotes only for quoted content or per-bullet evidence pointers** -- a `>` at a section top inverts the H4 heading hierarchy.
 
