@@ -22,8 +22,8 @@ When asked for the coverage taxonomy, return the checklists of corner cases and 
 
 AI!: Unit tests should be used to test failure scenarios and corner cases of units, in addition to integration tests, even if they "overlap" in the sense of testing the same thing.
 
-- [Instruction] Use a unit test to check corner cases in one isolated function with no further dependencies, such as a parser, normalizer, validator or formatter.
-  - [Why] Unit tests give fast feedback but cannot verify the whole business workflow.
+- [Instruction] Test a unit’s failure paths and corner cases in isolation, even when an integration test covers the same behavior.
+  - [Why] A focused failure tells you which parser, calculation or validation rule broke.
 
 AI!: We are missing here invariants and property-based testing. Let's add it somehow. They should be prefered over example-based testing whenever a clear invariant is defined.
 
@@ -59,8 +59,8 @@ AI!: I am actually not sure about the bullet anymore, being gonest. These emulat
 - [Instruction] Use manual tests only when automation would cost too much, as with rare UI flows or third-party integrations without a sandbox.
   - [Why] Without a sandbox, automation costs more than the bug it would catch.
 
-- [Instruction] **Test each layer independently, from individual units to router integration and end-to-end browser behavior. Never drop coverage in one layer because another tests the same behavior.**
-  - [Why] Overlap costs little. Depending on another layer alone can hide regressions when the layers diverge.
+- [Instruction] Preserve independent coverage at each layer. Before removing a test, identify what would still catch a regression at that layer.
+  - [Why] A caller can hide a unit’s failure. A unit test can miss a broken connection between components.
 
 ## Coverage & the manual-verification checklist
 
