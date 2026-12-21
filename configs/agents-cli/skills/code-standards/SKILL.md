@@ -69,9 +69,9 @@ AI!: The bullet below can be deleted, I guess. since I think the comments-gateke
 
 AI!: The bullet below feels too specific. Maybe we should make it more generic. Use bro voice
 
-- [Instruction] Include the external system's name in file, class and module names for concepts specific to that system.
-  - [Why] Without the system's name, readers cannot tell which integration's contract applies.
-  - [Example] `build-professor-lines.helper.ts` → `build-ebs-professor-lines.helper.ts`; "professor line" is Oracle EBS's term, not SAP B1's, Raizes' or SGE's.
+- [Instruction] When a term means something specific to one system, name that system in the file, module or class that uses the term.
+  - [Why] A reader can tell which system's rules apply before opening the file.
+  - [Example] Only Oracle EBS calls these records professor lines. Name the file `build-ebs-professor-lines.ts` so readers know which format it produces.
 
 - [Instruction] Use locale-neutral names in code (`documentNumber` over `cnpj`). Reserve local terms for locale-specific contracts such as URL segments, validators and translated user-facing strings.
   - [Why] A `cnpj` field assumes one country's regulations. `documentNumber` also works in other countries.
