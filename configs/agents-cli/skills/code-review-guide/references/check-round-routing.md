@@ -1,8 +1,6 @@
 # Check-round routing
 
-Read this in Step 4 after running both commands. Their exit codes determine whether to retry, stop or continue.
-
-Report both exit codes. Handle the stamp result before the check result.
+When either command fails, handle the stamp result before the check result.
 
 - If `stamp-reading-time.py` exits 0, check the other command's exit code.
 
@@ -10,7 +8,7 @@ Report both exit codes. Handle the stamp result before the check result.
 
 - For any other exit code from the stamping script, stop and show `<work_dir>/stamp.txt`.
 
-- If `check-guide.py` exits 0, the guide passed. Go to Step 5, or to Step 6 if Step 5 already ran.
+- If `check-guide.py` exits 0, the guide passed. Continue with the remaining checks before publication.
 
 - If it exits 1, each line reports one violation in the form `<line>: <rule>: <detail>`.
   - First send the `mermaid` lines to `mermaid-fixer` with its configured model and effort (agent-pinned). Name `<work_dir>/guide.md` and wait for the agent to report completion.
@@ -23,6 +21,6 @@ Report both exit codes. Handle the stamp result before the check result.
 
 - For any other exit code from the check, stop and show `<work_dir>/check.txt`.
 
-- Count a round as failed if either command exits 1. Keep one counter across the whole run, including rounds after Step 5.
+- Count a round as failed if either command exits 1. Keep one counter across the whole run, including rounds after revisions.
 
 - Retry once. After the second failed round, stop without posting and report the last errors and the path of `guide.md`.

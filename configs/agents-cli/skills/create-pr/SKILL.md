@@ -11,13 +11,13 @@ description: "Create or update a GitHub PR and its description. Auto-detects spe
 
 Pass a PR number or branch as `<parent>` to stack this PR on it. Step 1 resolves the parent.
 
-Use `--risk-tier-file` to supply the risk assessment for [the risk section](references/risk-and-evidence-rendering.md).
+Use `--risk-tier-file` to supply the risk assessment for [the risk section](#verification-evidence).
 
 ## PR body budget rules
 
-Read [`references/pr-page-budget.md`](references/pr-page-budget.md) before drafting or reviewing a PR body. It sets the one-page limit and explains what to cut first.
+The writer and finalizer use the [PR page budget](references/pr-page-budget.md) for the one-page limit, exceptions and cut order.
 
-Load `proof-standards` before choosing evidence sources. Use `pr-proof-section` for the shared section. Apply [the evidence rendering rules](references/risk-and-evidence-rendering.md#verification-evidence) in every draft, even when the agent only drafts.
+Load `proof-standards` before choosing evidence sources. Use `pr-proof-section` for the shared section. Apply [the evidence rendering rules](#verification-evidence) in every draft, even when the agent only drafts.
 
 ## Process
 
@@ -49,7 +49,7 @@ If evidence is missing or a rule leaves room for doubt, choose the most conserva
   - Use all manual evidence files for this change. For ambiguous candidates, list them under **(C) Evidence artifacts** and accept multiple selections. Zero means "none".
 
   - Choose the delivery report separately. Use the only report if there is one. If there are several, ask **(E) Delivery report**.
-  - Follow [`references/risk-and-evidence-rendering.md`](references/risk-and-evidence-rendering.md) to present the evidence and handle missing reports.
+  - Follow [the evidence rules](#verification-evidence) to present the evidence and handle missing reports.
 
 - **Resolve `<slug>` and `<N>` for the output filename in step 2.** Take `<slug>` from the selected spec or plan filenames. Use their shared slug when both resolve.
   - If neither resolves, use the current branch name and replace each `/` with `-`.
@@ -61,7 +61,7 @@ If evidence is missing or a rule leaves room for doubt, choose the most conserva
 
   - If you cannot identify the comparison base, stop before collecting the digest and ask for the intended base ref.
 
-- **Resolve the Jira/Linear ticket ID** for the PR title prefix and `## Jira link` bullet. Follow [`references/ticket-id.md`](references/ticket-id.md) for the rule and question **(D) Ticket ID**.
+- **Resolve the Jira/Linear ticket ID** for the PR title prefix and `## Jira link` bullet. Follow [ticket selection](#ticket-selection) for the rule and question **(D) Ticket ID**.
   - If the caller supplies an ID or "none", never ask again.
 
 - **Accept the caller's answers without asking again.** This includes the ticket ID and approval to update an existing PR body. If approved, skip step 5's confirmation.
@@ -73,7 +73,7 @@ If evidence is missing or a rule leaves room for doubt, choose the most conserva
 - Dispatch `agent(subAgent=changes-gatherer, title=Gather PR changes digest)` in the background as soon as the base is final. Continue the interview while it runs.
   - Give it the base ref, the branch name on origin, and an absolute artifact path (`<scratchpad>/pr-changes.txt`).
 
-  - It writes the full commit log and diff there and returns only the **changes digest** (`references/changes-digest.md`).
+  - It writes the full commit log and diff there and returns only the [changes digest](references/changes-digest.md).
 
   - Step 2 uses the digest. Keep the raw diff out of the main session.
 
@@ -86,7 +86,25 @@ If evidence is missing or a rule leaves room for doubt, choose the most conserva
 
   - The comment keeps the answers available after the conversation is compacted. Use it instead of a separate scratchpad.
 
-- **Derive the appendix's section list and use scripts to extract content from the spec and plan.** Read [`references/appendix-derivation.md`](references/appendix-derivation.md) before step 2.
+- **Choose the appendix sections without asking the user.** Use the spec and plan you found. Keep the appendix even when neither exists. Write `### References` separately.
+
+- **Use the appendix for additional detail.** Remove anything that repeats the body at the same level of detail.
+  - Keep diagrams expanded in Architecture. Remove them from the appendix.
+  - Leave Background/Context, Goals, User Stories and the plan’s task breakdown out of the appendix. The body already covers them.
+  - Include Testable Acceptance Criteria with their Automated tests trees, Functional Decisions, Technical Decisions, Non-Functional/Technical Requirements and any section the body lacks.
+  - If you find no spec, omit the acceptance criteria and decision sections. The code contains that information.
+
+- **CRITICAL: Cover the same subject in both places ONLY if the body summarizes it and the appendix gives the full detail.**
+  - If the summary and full text are interchangeable, remove the duplicate.
+  - Count acceptance criteria in the body. Put Given/When/Then in the appendix.
+  - Summarize decisions in the body. Copy the full catalog verbatim into the appendix.
+
+- Reserve References for follow-ups. Omit links that already appear elsewhere.
+
+- **CRITICAL: Use scripts to extract both parts of the spec and plan verbatim.** The main session derives the section list. The step 2 agent runs the extractors.
+  - Use [the section extractor](scripts/extract-md-sections.py) for sections.
+  - Put every fenced `mermaid` block from [the diagram extractor](scripts/extract-mermaid-blocks.py) in Architecture only.
+  - Summarizing a section or redrawing a diagram can change what reviewers approved. No later check detects that change.
 
 - Finish by collecting the `changes-gatherer` digest. Wait for it before starting step 2.
 
@@ -97,7 +115,7 @@ If evidence is missing or a rule leaves room for doubt, choose the most conserva
 - Dispatch `agent(subAgent=pr-writer, title=Compose ideal PR description)` in the background. Wait for its file before starting step 3.
   - Pass the digest, spec/plan paths, selected evidence paths, delivery report, ticket, appendix sections, output path and any `<parent>`. Use "none" for absent inputs.
 
-  - Tell it to read the resolved proof sources and apply [the rendering rules](references/risk-and-evidence-rendering.md#verification-evidence), including when manual evidence is "none".
+  - Tell it to read the resolved proof sources and apply [the rendering rules](#verification-evidence), including when manual evidence is "none".
 
   - Give the writer the exact base and head commits, selected proof sources and risk-tier file. It uses the shared workflow in render-only mode.
 
@@ -155,7 +173,7 @@ Dispatch `agent(subAgent=pr-finalizer, title=Compose repo PR description)` in th
 
 Follow [`references/template-merge.md`](references/template-merge.md) to fill the repository template from the ideal description and place content with no matching section.
 
-**Never apply the one-page check to the final body.** See [`references/pr-page-budget.md`](references/pr-page-budget.md) for the reason.
+**Never apply the one-page check to the final body.** Repository templates vary, so the checker cannot assign each line to the correct section.
 
 ### 4. Create the draft PR
 
@@ -199,6 +217,83 @@ Follow [`references/template-merge.md`](references/template-merge.md) to fill th
 Run step 5 if the user requests a change after the push, step 4 finds an open PR, or a later change affects scope or a documented decision.
 
 Read [`references/post-push-changes.md`](references/post-push-changes.md) for the editing rules, which file to change and how to avoid losing edits on GitHub.
+
+## Ticket selection
+
+Use the same ticket ID for the title and body.
+
+`pr-finalizer` prefixes the title with the resolved ID as `[<ID>] <Title>`. `pr-writer` uses that ID in the `## Jira link` bullet.
+
+### Candidates
+
+- Look for an ID from the caller or session, a branch key (`feat/acme-2947_x` → `ACME-2947`) or a key or URL in any matching spec or plan.
+
+- Search the spec and plan for keys and URLs (`atlassian.net/browse/KEY-N`, `linear.app/.../issue/KEY-N`) with grep. Never read the full files here. The step 2 agent does that.
+
+- Exclude `<parent>` and tokens like `UTAC-N`, `DTAC-N`, `PR-N` and `UTF-8` when identifying tickets.
+
+### Resolution
+
+- If the caller supplied an ID or "none", use that answer. Never ask again.
+
+- Use the ID automatically only if you found exactly one and are confident. If you found none, several or are unsure, ask **(D) Ticket ID** during step 1’s interview.
+
+- For (D) with candidates, offer up to 3 IDs. Mark the strongest `(Recommended)` and include `No ticket`. Users can type an unlisted ID in Other.
+
+- For (D) without candidates, offer `No ticket (Recommended)` and `Has one, add it later`. The latter means using a plain title now and renaming it on GitHub.
+
+### Subagent callers
+
+- `pr-creator` runs `create-pr` as a subagent that cannot ask, so its caller resolves the ID up front and passes it, or "none".
+
+- `implement` resolves the ID during its §1.2 interview if the user chooses a draft PR. Ask (D) in a follow-up call only if the rule above leaves it open.
+
+- For a stack, pass the same ID to every PR.
+
+## Verification evidence
+
+Read before rendering `## Evidências`. Use the [pr-proof-section](../pr-proof-section/SKILL.md) for the shared section.
+
+Run `rate-change-risk` at the intended PR head. Give the renderer the base, head, risk file, delivery report and manual evidence.
+
+On refresh, also pass the published body and available CI results. The renderer uses the exact head and keeps earlier execution SHAs.
+
+- Read the delivery report you found before drafting. From the PR worktree run `/implement validate-delivery-report <report>`.
+
+  - Use [pr-proof-section](../pr-proof-section/SKILL.md) to express older proof findings as achieved and required levels. If the checker fails, report the evidence source issue and include the diagnostic.
+
+  - With no report, record the missing report under coverage gaps and keep any independently verified proof.
+
+- Put current evidence from the report under `## Evidências` in the shared format.
+  - Paste publishable text. Link only to tracked proof at the PR head or to URLs reviewers can open. For local images or videos, use an approved reviewer-accessible attachment.
+
+  - If you cannot safely share the proof, explain why in `Lacunas de verificação`. Use `Nível não aferido` if readers cannot inspect a record that supports the claimed level.
+
+- Under `Após o deploy`, list only the plan's checks and actions due after deployment.
+
+  Give each item a row with its required level, owner and timing. Omit the level for actions without a proof target.
+
+  - List human-checked rows in the delivery report's Attention list with owner and timing.
+
+- Show unresolved report items as evidence levels and explain how to close each gap. Remove duplicates across these items, checker findings and after-deploy rows.
+
+- **Copy the actual run of the changed path from `proof_<branch-slug>.md` in the working directory into a collapsed `<details>` under `## Evidências`.** Never expand it or place it elsewhere.
+  - A collapsed run uses one rendered line. Expanding it consumes the section's line budget.
+
+- **Paste each run's fenced output verbatim.** A claim like "rounded to 1058.34" omits the original output.
+  - Follow [`manual-evidence.md`](references/manual-evidence.md) to decide what to paste.
+
+- **Run `check-pr-evidence.py --evidence-file <path>` for every selected source.** A missing fenced block from any file fails verification.
+
+For a refresh or a report with manual scenarios, follow the [badge and scenario rules](references/risk-and-evidence-rendering.md).
+
+## Draft and final checks
+
+The writer and finalizer use the [composer checks](references/composer-gates.md). Check the [ideal draft’s page fit](scripts/check-pr-page-fit.py) and the [final body’s size](scripts/check-pr-body-size.py).
+
+Check [criteria](scripts/check-pr-criteria.py), [evidence](scripts/check-pr-evidence.py) and [repository headings](scripts/check-pr-template-headings.py) when their inputs apply in step 4.
+
+For maintenance, see the [PR criteria parser](scripts/pr_criteria.py) and [tests](scripts/tests/).
 
 ## Flowchart (human-facing)
 

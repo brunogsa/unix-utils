@@ -96,7 +96,7 @@ Diagrams are the fastest thing in the PR to review, so they must not start colla
 
 ## Evidências
 
-[Insert the shared evidence section from `pr-proof-section`. See the [evidence sources](risk-and-evidence-rendering.md) and [section contract](../../pr-proof-section/SKILL.md).]
+[Insert the shared evidence section from `pr-proof-section`. See the [evidence sources](../SKILL.md#verification-evidence) and [section contract](../../pr-proof-section/SKILL.md).]
 
 [With a plan, list exactly this PR's acceptance criteria. Quote each spec title in a separate bullet and name its proof location.
 Exclude criteria owned by other PRs in the stack. See the "List exactly this PR's acceptance criteria" rule in writing-style.md.]

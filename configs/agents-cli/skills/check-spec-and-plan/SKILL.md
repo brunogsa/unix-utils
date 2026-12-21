@@ -25,7 +25,7 @@ Scripts or renderers decide **deterministic** checks. For **judged** checks, use
 
 Dispatch `spec-reviewer` for a spec and `plan-reviewer` for a plan.
 
-Run `scripts/check-deterministic-gates.py <plan> [<spec>]` first. Repeat deterministic checks as needed. Run judged checks as few times as the caller accepts.
+Run the [gate runner](scripts/check-deterministic-gates.py) with `scripts/check-deterministic-gates.py <plan> [<spec>]` first. Repeat deterministic checks as needed. Run judged checks as few times as the caller accepts.
 
 **Read [`references/self-review-checks.md`](references/self-review-checks.md) when you run these.**
 
@@ -46,24 +46,28 @@ Use the exact field names `traces_to_ac`, `right_sized`, and `qualitative_pass` 
 
 Deciding before work begins prevents waiving an applicable check just because it failed.
 
+For unresolved items, see the [open question checker](scripts/check-open-questions.py). The [criterion reference checker](scripts/check-ac-references.py) validates citations.
+
+For parsing issues, see the [criterion grammar](scripts/criterion_grammar.py), [plan criteria](scripts/plan_criteria.py), [document helpers](scripts/) and [tests](scripts/tests/).
+
 Run the formal checks in this order.
 
 | Check | Run by | Catches | Toggle? |
 |---|---|---|---|
-| Every diagram renders | `check-mermaid-renders.py` | a diagram `mmdc` cannot parse | Always on |
-| Every template section is written | `check-sections.py` | a dropped heading, misplaced Glossary or missing leading Mermaid diagram in the design sections or Context Diagram (unless N/A applies) | Always on |
-| Every criterion entry is well formed | `check-tac-shape.py` | missing title or collapsed blocks (Scenario, Automated tests for plans, Proofs), malformed proof item or scores, repeated criterion number or more than 64 criteria | Always on |
+| Every diagram renders | [`check-mermaid-renders.py`](scripts/check-mermaid-renders.py) | a diagram `mmdc` cannot parse | Always on |
+| Every template section is written | [`check-sections.py`](scripts/check-sections.py) | a dropped heading, misplaced Glossary or missing leading Mermaid diagram in the design sections or Context Diagram (unless N/A applies) | Always on |
+| Every criterion entry is well formed | [`check-tac-shape.py`](scripts/check-tac-shape.py) | missing title or collapsed blocks (Scenario, Automated tests for plans, Proofs), malformed proof item or scores, repeated criterion number or more than 64 criteria | Always on |
 | Proofs are readable and sufficient | `spec-reviewer` or `plan-reviewer` | missing score legend, unclear artifact or observation, planned score below required, or actual score in a spec or plan | Always on |
-| Every section stays within its limits | `check-section-limits.py` | a section over its limits, a Glossary over eight entries, or an invalid Extended Glossary link or section | Always on |
-| Every criterion has a test | `check-ac-coverage.py`, then `plan-reviewer` | a plan criterion with no test under Automated tests and no review check under Proofs, or a spec UTAC the plan does not copy verbatim | Always on |
-| Every cited criterion is its task's | `check-ac-task-consistency.py` | a test whose `// T<n>` task omits its criterion, or a PR coverage list that differs from what its tasks' tests cover | Always on |
-| Every test has a task | `check-test-distribution.py` | a test under Automated tests whose `// T<n>` tag names no task in Task Breakdown | Always on |
-| How would this break? | `check-coverage-checklists.py`, then `spec-reviewer` for specs or `plan-reviewer` for plans | incomplete checklists or missing ways each criterion could fail in production | Always on |
-| Criterion groups and item coverage are valid | `check-ac-item-coverage.py` on each supplied doc | missing, misplaced or malformed groups, invalid `None`, duplicate inventory IDs, or missing or invalid criterion coverage | Always on |
+| Every section stays within its limits | [`check-section-limits.py`](scripts/check-section-limits.py) | a section over its limits, a Glossary over eight entries, or an invalid Extended Glossary link or section | Always on |
+| Every criterion has a test | [`check-ac-coverage.py`](scripts/check-ac-coverage.py), then `plan-reviewer` | a plan criterion with no test under Automated tests and no review check under Proofs, or a spec UTAC the plan does not copy verbatim | Always on |
+| Every cited criterion is its task's | [`check-ac-task-consistency.py`](scripts/check-ac-task-consistency.py) | a test whose `// T<n>` task omits its criterion, or a PR coverage list that differs from what its tasks' tests cover | Always on |
+| Every test has a task | [`check-test-distribution.py`](scripts/check-test-distribution.py) | a test under Automated tests whose `// T<n>` tag names no task in Task Breakdown | Always on |
+| How would this break? | [`check-coverage-checklists.py`](scripts/check-coverage-checklists.py), then `spec-reviewer` for specs or `plan-reviewer` for plans | incomplete checklists or missing ways each criterion could fail in production | Always on |
+| Criterion groups and item coverage are valid | [`check-ac-item-coverage.py`](scripts/check-ac-item-coverage.py) on each supplied doc | missing, misplaced or malformed groups, invalid `None`, duplicate inventory IDs, or missing or invalid criterion coverage | Always on |
 | PR dependencies form a DAG | `/read-plan-tasks validate-prs` | dependency cycles, references to missing PRs or duplicate PR-N labels in PR Breakdown | Always on |
 | Task dependencies form a DAG | `/read-plan-tasks validate-tasks` | dependency cycles, references to missing tasks or duplicate task IDs in Task Breakdown | Always on |
 | Task graph fits the PR order | `/read-plan-tasks validate-projection` | a code task in no PR or 2+ PRs, a `[Gate]`/`[Clarify]` task under a PR's `**Tasks**:`, an undefined task id in a PR, or a dependency on a non-ancestor PR's task | Always on |
-| Every task file is in the files union | `check-files-union.py` | a path from a task's `Files (logical order)` missing from the plan's combined `## Files to Create or Modify` list | Always on |
+| Every task file is in the files union | [`check-files-union.py`](scripts/check-files-union.py) | a path from a task's `Files (logical order)` missing from the plan's combined `## Files to Create or Modify` list | Always on |
 | Every line traces to a criterion | `plan-reviewer` | implementation details with no supporting criterion or requirement | Toggle |
 | Right-sized plan | `plan-reviewer` | unnecessary work or a design more complex than the request requires | Toggle |
 

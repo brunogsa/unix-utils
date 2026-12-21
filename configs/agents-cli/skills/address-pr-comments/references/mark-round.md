@@ -5,6 +5,7 @@
 Show the fresh verdict's absolute path and finding count, then ask the developer to mark it. Use `AskUserQuestion` in Claude Code with a recommended confirmation after editing and an option to stop.
 
 In Codex, end the turn so the developer can edit the verdict. Use the numbered chat fallback and end the confirmation question with `?`.
+
 With hooks enabled, the final `?` tells the Stop hook to tint the tmux window. Save the completion marker for the final report.
 
 Save the paused status and exact verdict path. Resume only after explicit confirmation for that run. A fresh invocation fetches again and creates a new verdict.
@@ -14,6 +15,7 @@ The confirmed marks authorize the selected fixes. Push and post replies only aft
 ## Auto run
 
 Use [the fresh triage reviewer](candidate-and-judge-contracts.md). Check that every candidate has a ruling with `check-auto-solve-judge-coverage.py --candidates <run>/candidates.json --rulings <run>/judge-rulings.json`.
+
 If coverage or evidence is missing, stop before applying marks or publishing.
 
 The main session writes marks backed by the reviewer to the fresh verdict using the [mark grammar](../../parse-ai-markers/SKILL.md).

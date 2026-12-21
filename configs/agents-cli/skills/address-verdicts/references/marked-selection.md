@@ -17,7 +17,7 @@ Require exactly one readable verdict file. Reject positional selections and merg
 Stop before editing if the file declares a different branch or spans multiple branches.
 Pin the supplied path and work only on the current checkout. Skip stack setup and publication.
 
-- Inspect numbered headings outside code fences using the [mark grammar](mark-grammar.md). Warn about malformed marks. Leave unmarked, dropped and unselected findings untouched.
+- Inspect numbered headings outside code fences using the [mark grammar](../SKILL.md#verdict-selection-and-reopening). Warn about malformed marks. Leave unmarked, dropped and unselected findings untouched.
 
 - With no eligible marks, report that result and stop.
 

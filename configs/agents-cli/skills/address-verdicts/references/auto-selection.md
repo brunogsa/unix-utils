@@ -8,7 +8,7 @@ With `--auto`, never prompt. The fresh selection judge decides each finding the 
 
 - For explicit lists, resolve only §2 ambiguities during selection. Apply the other findings as listed. The §4.1 judge still checks every fix.
 
-- With `--marked-in`, use the heading marks to select findings. Ask the judge to resolve notes, questions and other ambiguities under the [mark grammar](mark-grammar.md).
+- With `--marked-in`, use the heading marks to select findings. Ask the judge to resolve notes, questions and other ambiguities under the [mark grammar](../SKILL.md#verdict-selection-and-reopening).
 
 ## Required planned tests
 

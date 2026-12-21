@@ -13,7 +13,7 @@ Track each `AI!`, `AI?` or `AI:` marker in code or documents. Remove it once res
 /address-ai-comments [--auto] <file(s), folder(s), or PR URL>
 ```
 
-With `--auto`, ask no questions. The AI judge decides findings that would otherwise wait for the developer. Stop if a setup question lacks a default. Read [`references/judge-and-auto.md`](references/judge-and-auto.md) with `marker-lifecycle.md`.
+With `--auto`, ask no questions. The AI judge decides findings that would otherwise wait for the developer. Stop if a setup question lacks a default. For local markers, follow [automatic decisions](references/judge-and-auto.md).
 
 Stop before any work if given `--auto-solve` or `--no-ask`. Name `--auto` in the error, as in `--no-ask is retired; use --auto`. Leave files unchanged and post no reply.
 
@@ -62,7 +62,7 @@ For a single file, reading and grouping the markers yourself avoids a second rea
    - For each hit, `Read` enough surrounding lines to classify it. The matching line alone is insufficient.
    - Check the field or code the comment annotates and any related sections in the file. In a design document, these can include the Premises, Decisions and Open Questions registries.
 
-   - Classify `AI!` as an action, `AI?` as a question and `AI:` as a note, per [`judge-and-auto.md`](references/judge-and-auto.md).
+   - Classify `AI!` as an action, `AI?` as a question and `AI:` as a note, per the [local marker rules](references/marker-lifecycle.md).
    - As you read, group markers yourself by the field, mechanism or section they concern. Ignore file order.
 
    - Read every hit, including those beyond the default read window. For a single-file target, read the entire file.
@@ -78,7 +78,7 @@ For a single file, reading and grouping the markers yourself avoids a second rea
    - Record every cluster in the tasklist before investigating or acting on any of them. This preserves the complete plan if work stops mid-run.
 
 4. **Batch order.** Answer every `AI?` across the whole run before executing any `AI!`.
-   - Dispatch a fresh read-only `reviewer` under [the judge rules](references/judge-and-auto.md) before closing findings in either pass. Include answers without edits.
+   - Dispatch a fresh read-only `reviewer` under [the judge rules](references/marker-lifecycle.md) before closing findings in either pass. Include answers without edits.
 
    - Split mixed clusters across both passes. Finish the questions in every cluster before starting actions.
 

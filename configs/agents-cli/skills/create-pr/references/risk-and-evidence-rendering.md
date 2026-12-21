@@ -1,39 +1,4 @@
-# Risk section and evidence rendering
-
-Read before rendering `## Evidências`. Use the [pr-proof-section](../../pr-proof-section/SKILL.md) for the shared section.
-
-Run `rate-change-risk` at the intended PR head. Give the renderer the base, head, risk file, delivery report and manual evidence.
-
-On refresh, also pass the published body and available CI results. The renderer uses the exact head and keeps earlier execution SHAs.
-
-## Verification evidence
-
-- Read the delivery report you found before drafting. From the PR worktree run `/implement validate-delivery-report <report>`.
-
-  - Use [pr-proof-section](../../pr-proof-section/SKILL.md) to express older proof findings as achieved and required levels. If the checker fails, report the evidence source issue and include the diagnostic.
-
-  - With no report, record the missing report under coverage gaps and keep any independently verified proof.
-
-- Put current evidence from the report under `## Evidências` in the shared format.
-  - Paste publishable text. Link only to tracked proof at the PR head or to URLs reviewers can open. For local images or videos, use an approved reviewer-accessible attachment.
-
-  - If you cannot safely share the proof, explain why in `Lacunas de verificação`. Use `Nível não aferido` if readers cannot inspect a record that supports the claimed level.
-
-- Under `Após o deploy`, list only the plan's checks and actions due after deployment.
-
-  Give each item a row with its required level, owner and timing. Omit the level for actions without a proof target.
-
-  - List human-checked rows in the delivery report's Attention list with owner and timing.
-
-- Show unresolved report items as evidence levels and explain how to close each gap. Remove duplicates across these items, checker findings and after-deploy rows.
-
-- **Copy the actual run of the changed path from `proof_<branch-slug>.md` in the working directory into a collapsed `<details>` under `## Evidências`.** Never expand it or place it elsewhere.
-  - A collapsed run uses one rendered line. Expanding it consumes the section's line budget.
-
-- **Paste each run's fenced output verbatim.** A claim like "rounded to 1058.34" omits the original output.
-  - Follow [`manual-evidence.md`](manual-evidence.md) to decide what to paste.
-
-- **Run `check-pr-evidence.py --evidence-file <path>` for every selected source.** A missing fenced block from any file fails verification.
+# CI badges and manual scenarios
 
 ## Refresh: a finished CI badge replaces that checker's pasted output
 

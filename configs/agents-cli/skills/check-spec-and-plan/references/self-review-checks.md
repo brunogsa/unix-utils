@@ -19,7 +19,7 @@ Assign **judged checks** to `spec-reviewer` for specs or `plan-reviewer` for pla
 
 - These include the qualitative review, whether tests prove their criteria, "proofs are readable and sufficient", "how would this break?" and both optional checks.
 
-- Read `references/self-review-toggle-checks.md` only for enabled checks.
+- Read [the optional checks](self-review-toggle-checks.md) only for enabled checks.
 - Use `effort=high` for each reviewer. `xhigh` and `max` take longer without improving accuracy.
 
 Finish SKILL.md's automated checks and fixes before starting reviewers.

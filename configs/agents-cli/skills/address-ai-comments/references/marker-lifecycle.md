@@ -1,6 +1,39 @@
 # Marker lifecycle
 
-Each file marker returned by [parse-ai-markers](../../parse-ai-markers/SKILL.md) becomes one finding. Remove it only after [record-learning](../../record-learning/SKILL.md) has durably recorded the result.
+Before creating a finding, search earlier `verdict_address-ai-comments_<branch-slug>_*` files by marker path and text. Reuse matches under the [held finding rules](judge-and-auto.md#held-findings). Never create a second finding or reapply a settled outcome.
+
+Each new file marker returned by [parse-ai-markers](../../parse-ai-markers/SKILL.md) becomes one finding. Remove it only after [record-learning](../../record-learning/SKILL.md) has durably recorded the result.
+
+Use the read-only `resolve` operation of [record-learning](../../record-learning/SKILL.md) with the parsed mark, provenance, evidence and ruling. Record the returned outcome before stripping a resolved marker.
+
+## Get a ruling on every finding before removing its marker
+
+Send all questions and proposed answers to the judge together. For actions and notes, send each cluster's proposed decisions and actual changes before committing. Include decisions that require no edits.
+
+Give the fresh read-only `reviewer` each finding ID, original mark, evidence and proposed answer or disposition. Include any developer ruling and the exact diff for any edits. Ask whether each result satisfies the request. Preserve developer attribution and follow the linked hold rules.
+
+Verify each ruling against the current evidence. If the judge reports a gap or a ruling is missing, stale or unreadable, leave that finding open.
+
+Keep its marker, report the gap and omit its commit and record. Keep any unverified edits out of later commits and reviews.
+
+- Treat `AI?` as `AI?:`. Answer in the finding with evidence. The AI judge closes it according to the grammar's `AI?:` rows.
+  - Why: the answer is the developer's reply. Record it before removing the marker.
+
+  - Example: `# AI?: does this retry re-read the config?` answered "yes" closes as `SKIPPED (retry re-reads the config)`, with `path:line` evidence below.
+
+- Treat `AI: <note>` as the developer's note to the judge. Act on it and close the finding according to the grammar's `AI:` rows.
+  - The AI judge decides between APPLIED, SKIPPED (<reason>) and INVALID.
+
+  - Why: the judge checks whether the code supports the note before deciding what to do.
+
+  - Example: `# AI: the cap should be 50, not 10` ends `APPLIED (<sha>)` when the judge verifies the change to 50.
+
+  - Example: the same note ends `SKIPPED (<why the judge disagrees with the note>)` when the code shows 10 is right.
+
+- Strip the marker only after the judge's outcome and record exist, in the order below.
+  - Why: if the run stops before recording the outcome, the next run can still find the marker.
+
+For a disputed finding or unattended run, see [held findings and automatic decisions](judge-and-auto.md).
 
 ## The verdict file
 
@@ -21,7 +54,7 @@ Each file marker returned by [parse-ai-markers](../../parse-ai-markers/SKILL.md)
 
 ## Order of writes
 
-1. Write the finding. Obtain the [judge's ruling](judge-and-auto.md) on the answer, disposition or actual fix before finalizing the outcome.
+1. Write the finding. Obtain the judge's ruling on the answer, disposition or actual fix before finalizing the outcome.
 
 2. If applying the finding this run, commit its change separately from all other markers. Record `APPLIED (<sha>)` with that commit.
 

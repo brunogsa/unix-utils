@@ -15,7 +15,7 @@ The [address-verdicts skill](../SKILL.md) governs this workflow. Pseudo-code com
 
 - **Lens** identifies the kind of review that raised a finding.
 
-- **Marks** request fixes with `[AI!]`, add notes with `[AI: …]` or ask questions with `[AI?: …]`. See the [mark grammar](../references/mark-grammar.md).
+- **Marks** request fixes with `[AI!]`, add notes with `[AI: …]` or ask questions with `[AI?: …]`. See the [mark grammar](../SKILL.md#verdict-selection-and-reopening).
 
 - **Never-stage list** records existing tracked edits to exclude from commits and reviews.
 
@@ -121,7 +121,7 @@ flowchart TD
 
 ### 3. Prepare a marked run
 
-Use every merged quality-gate verdict and scouts verdict in the current working directory. The [mark grammar](../references/mark-grammar.md) governs selection and reopening.
+Use every merged quality-gate verdict and scouts verdict in the current working directory. The [mark grammar](../SKILL.md#verdict-selection-and-reopening) governs selection and reopening.
 For a valid tree, continue to [walk the pull request tree](#4-walk-the-pull-request-tree).
 When only scouts are marked, complete shared preflight before you [process scouts](#6-process-scouts-and-restore-the-checkout).
 

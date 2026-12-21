@@ -28,7 +28,7 @@ Run these steps if the user requests a change after the push, step 4 finds an op
 - **Never use `gh pr edit --body-file` to update an existing PR.** Use the REST command and mandatory read-back in `gh-cli-usage`.
   - Copying the command here would leave a third version to update when GitHub changes the endpoint.
 
-- **When scope or a decision changes, update the PR body and linked Linear issue in the same step.** Find the issue through [`ticket-id.md`](ticket-id.md).
+- **When scope or a decision changes, update the PR body and linked Linear issue in the same step.** Find the issue through [ticket selection](../SKILL.md#ticket-selection).
   - Ask the user to confirm the issue edit just as you would for the PR body.
   - Reviewers and teammates read the PR and ticket. Twice, the team had to request an update because one of them was stale.
   - `implement` already refreshes the description at batch end. This rule covers changes outside that refresh.

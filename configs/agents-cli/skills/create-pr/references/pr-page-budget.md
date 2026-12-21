@@ -18,18 +18,7 @@ Read this before drafting a PR body. Both `pr-writer` and `pr-finalizer` load it
 - **CRITICAL: Copy reused content verbatim.** Paste it unchanged when you move it.
   - Paraphrasing hides duplicates as new content.
 
-- **Use the appendix for additional detail.** Remove anything that repeats the body at the same level of detail.
-  - Keep diagrams expanded in Architecture. Remove them from the appendix.
-  - Leave Background/Context, Goals, User Stories and the plan’s task breakdown out of the appendix. The body already covers them.
-  - Include Testable Acceptance Criteria with their Automated tests trees, Functional Decisions, Technical Decisions, Non-Functional/Technical Requirements and any section the body lacks.
-  - If you find no spec, omit the acceptance criteria and decision sections. The code contains that information.
-
-- **CRITICAL: Cover the same subject in both places ONLY if the body summarizes it and the appendix gives the full detail.**
-  - If the summary and full text are interchangeable, remove the duplicate.
-  - Count acceptance criteria in the body. Put Given/When/Then in the appendix.
-  - Summarize decisions in the body. Copy the full catalog verbatim into the appendix.
-
-- Reserve References for follow-ups. Omit links that already appear elsewhere.
+- Use the appendix sections selected in [step 1](../SKILL.md#1-gather-context). Check that the appendix adds detail beyond the summary.
 
 - Treat any repeated facts, diagrams, decisions or links as defects before pushing.
 

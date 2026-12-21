@@ -1,36 +1,4 @@
-# Candidate and triage contracts
-
-## Candidates
-
-Save `<run>/candidates.json` as a list with one record per eligible thread:
-
-~~~json
-[
-  {
-    "thread_id": "PRRT_kwDOAbc123",
-    "path": "src/widgets/cart.py",
-    "line": 42,
-    "diff_hunk": "@@ -40,3 +40,4 @@ ...",
-    "comments": [
-      {
-        "id": 1234567,
-        "author": "alice",
-        "created_at": "2026-01-05T10:00:00Z",
-        "url": "https://github.com/acme/widgets/pull/7#discussion_r1234567",
-        "body": "Should this retry on a timeout?"
-      }
-    ]
-  }
-]
-~~~
-
-Use `fullDatabaseId` as returned for comment `id` when present. Otherwise try the legacy `databaseId`, then the GraphQL `id`.
-
-Keep each original body and the full history in chronological order. Use `null` for a deleted account's login.
-
-Include the metadata and source details in the verdict even if a comment points to an outdated path or line.
-
-## Fresh triage reviewer
+# Fresh triage reviewer
 
 In `--auto` mode, start a fresh read-only `reviewer` with Opus high (Claude Code) or Astra high (Codex).
 

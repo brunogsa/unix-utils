@@ -1,6 +1,6 @@
 # Outcome reopening and failures
 
-Use the [verdict outcome rules](mark-grammar.md) to reopen a finding and [record-learning](../../record-learning/SKILL.md) for its record.
+Use the [verdict outcome rules](../SKILL.md#verdict-selection-and-reopening) to reopen a finding and [record-learning](../../record-learning/SKILL.md) for its record.
 
 ## Reopening and missing evidence
 
