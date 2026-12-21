@@ -123,8 +123,8 @@ AI!: The instruction below feel like a layer issue that we could automate using 
 
 AI!: About the bullet below, it's also CRITICAL that ALL business rules, in the domain lever, remain in pure functions, for increase testability and reliability.
 
-- [Instruction] Builders and factories should only assemble data from explicit parameters. Keep business decisions, including conditionals, calculations and transformations, in the use case or caller.
-  - [Why] Callers can see the rules they apply and reuse the same builder with different rules.
+- [Instruction] Give builders and factories the values to assemble. Have the caller compute them with pure domain functions, including any conditions, calculations and transformations.
+  - [Why] A builder that decides the price can silently apply a different discount than the checkout.
 
 AI!: The bullet below feels that it needs bro voice. Also, the invariants and PBT will probably affect it, since they are in my radar.
 
