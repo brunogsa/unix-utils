@@ -75,10 +75,10 @@ AI!: I feels we are missing information hierarchy and progressive disclosure her
 
 AI!: brofy the bullet below.
 
-- [Instruction] Describe observable system behavior in an SOP or runbook. Omit code symbols, file paths and line numbers.
-  - [Why] On-call engineers rely on what they can observe. Refactors can invalidate code references without changing behavior.
+- [Instruction] In runbooks and standard operating procedures, tell engineers what they can observe. Leave out code symbols, file paths and line numbers.
+  - [Why] An engineer can still find the event after someone renames a function or moves a file.
 
-  - [Example] Replace "`SchoolCrmConsumer.handle` (`consumer.ts:88`) adds `cnpj` to the log context" with "Search for the school's CNPJ. Every school sync log entry includes it.".
+  - [Example] Write "Search the logs for the school's CNPJ. Every school sync entry includes it."
 
 - [Instruction] Omit lists of paths, callers, dependencies or functions that tools can generate on demand.
   - [Why] IDEs, grep and documentation tools can regenerate these lists after a move. A manual copy goes stale.
