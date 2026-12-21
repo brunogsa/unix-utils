@@ -173,8 +173,9 @@ AI!: I think the main point below is actually about "leverage" parametrized test
 
 AI!: Just in case, so I dont forget. A test should assert ONLY what it describe in its title too. Over asserting required more time of the test suite for no additional safety. If additional assertions are required, that is a sympton that you need a new test.
 
-- [Instruction] Use nested describe blocks to group tests by intent, separating the happy path, corner cases and failure scenarios.
-  - [Why] Readers asking "what does this do when it works?" can skip error cases.
+- [Instruction] Group by intent. Aim for at most two enclosing groups, excluding the test itself.
+  - [Why] Each level adds context readers must remember. Go deeper only when it makes the case easier to follow.
+  - [Example] Count JavaScript `describe` blocks, Python classes and Go `t.Run` groups.
 
 - [Instruction] Omit the enclosing group's name from nested groups and test names. This includes describe/context blocks, test classes and parent subtests.
 

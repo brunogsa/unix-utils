@@ -19,7 +19,9 @@ Load /code-standards and /test-standards. Start with the diff for the specified 
 
 Use the supplied evidence for claims about what happens when the code runs.
 
-Trace each changed behavior to the tests that would fail if it regressed. Check observable results, boundary and failure cases, and the effect of behavior-preserving refactors.
+Trace each changed behavior to the tests that would fail if it regressed. Use the `test-standards` checklist to find gaps, then look for cases specific to this change. Check observable results and the effect of behavior-preserving refactors.
+
+Check that a reader can verify each case and that assertions cover exactly what the title promises. Beyond two enclosing groups (JavaScript `describe`, Python classes or Go `t.Run`), flag nesting only when it obscures the behavior. Exclude the test itself.
 
 Flag assertions that recompute the expected result from production logic, unnecessary order assumptions, and mocks of internal implementation details.
 
