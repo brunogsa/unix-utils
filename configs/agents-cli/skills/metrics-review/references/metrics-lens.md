@@ -115,7 +115,7 @@ Return the coupling output and exit status unchanged. The coordinator reports th
 
 Write `<RUN_DIR>/metrics-judge_<timestamp>.md` with a `## Findings` section. A result without findings says `No metrics findings.` beneath that heading.
 
-Every applicable numeric record gets one finding or one dismissal. Use the [report format](../../write-review-report/SKILL.md) and list the record keys after the finding heading.
+Every applicable numeric record gets one finding or one dismissal. Use the [finding format](../../../formats/finding/FORMAT.md) and list the record keys after the finding heading.
 
 ```markdown
 ### N. <farol> [<Severity>][metrics] <title>

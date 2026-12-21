@@ -50,7 +50,7 @@ Claude treats `/harness-perf-check this repo`, `... here` and `... current` as `
 
 The checks exclude `synced/` because upstream updates replace local edits. Only authored skills count toward these budgets.
 
-The report counts dense lines separately for CLAUDE.md, every `SKILL.md`, `references/*.md`, `assets/*.md` and `~/.claude/agents/*.md`.
+The report counts dense lines separately for CLAUDE.md, every `SKILL.md`, `references/*.md`, `assets/*.md`, all Markdown under `formats/` beside the resolved skills directory, and `~/.claude/agents/*.md`.
 
 ### Instruction-density measurement (markers)
 
@@ -62,8 +62,6 @@ The checker excludes these skills from both shared 200-instruction totals and en
 - `agent-standards`
 - `agents-md-standards`
 - `doc-sections-standards`
-- `plan-standards`
-- `spec-standards`
 - `slack-standards`
 - `script-standards`
 

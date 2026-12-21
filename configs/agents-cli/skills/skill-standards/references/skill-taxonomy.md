@@ -2,23 +2,32 @@
 
 Choose the owner by asking who makes the decision, who needs to read the artifact and who acts on it.
 
-## Standards, formats and workflows
+## Skill roles
+
+Keep skills in a flat list. Classify each by what a caller expects by default.
+
+- Knowledge explains existing facts and capabilities.
+- A principle guides judgment across situations.
+- Standards state the rules for a particular practice.
+- An action applies a procedure to the caller's case, even when it only returns an answer.
 
 - [Instruction] Put reusable policy and priorities in `*-standards` as instruction/why pairs.
   - [Why] Reviewers need the reason to apply a rule when cases differ.
+
+## Shared formats
 
 - [Instruction] Give independent writers and readers one public owner for each shared format.
   - [Why] Writers and readers can otherwise disagree about valid fields or variants.
 
   - [Example] A reviewer reads finding fields. A caller that only forwards the file path needs no format guide.
 
-- [Instruction] Create a `*-format` skill only when no existing public guide or tool defines the shared format independently.
-  - [Why] Duplicating an authoritative schema creates two places to update.
+- [Instruction] Put formats with independent readers or writers in [formats/](../../../formats/). Use `<name>.md` for a single file or `<name>/FORMAT.md` with companion files.
+  - [Why] Readers can load the format directly without discovering another skill or depending on a skill's private files.
 
-- [Instruction] Describe the structure, grammar, fields, variants and examples in plain prose in format skills.
+- [Instruction] Describe the structure, grammar, fields, variants and examples in plain prose.
   - [Why] Readers need to recognize a valid artifact without following a workflow.
 
-- [Instruction] Prefer one real example per format. Link it from the skill as `references/example-good-<format>.<ext>` using the artifact's native extension.
+- [Instruction] Prefer one real example per format. Link it from the format as `references/example-good-<format>.<ext>` using the artifact's native extension.
   - [Why] A finished example shows how to fill in the template.
 
   - [Example] `design-docs` uses `example-good-adr.md` and `example-good-schema.jsonc`.
@@ -26,8 +35,8 @@ Choose the owner by asking who makes the decision, who needs to read the artifac
 - [Instruction] Verify the artifact fits the current format and a human explicitly endorsed it as a good example. Otherwise omit it. Never invent one.
   - [Why] Approving work for delivery alone says nothing about whether others should copy it.
 
-- [Instruction] Default format skills to `user-invocable: false`.
-  - [Why] Workflows load them when handling the artifact.
+- [Instruction] Link directly to the shared document where a caller needs it. Keep the files outside `skills/` and avoid symlinks and hardlinks.
+  - [Why] All consumers read the same definition without adding a skill to the discovery list.
 
 - [Instruction] Keep decisions, step order and side effects in the workflow that performs them.
   - [Why] Reading a format should never trigger a write or publication.
@@ -46,6 +55,6 @@ For a single workflow, use the [placement rules](../SKILL.md#earning-the-move-ou
 
 ## Example
 
-A reviewer needs to know what a marker means. The [marker parser](../../parse-ai-markers/SKILL.md) already publishes that grammar. [Addressing comments](../../address-ai-comments/SKILL.md) owns when to answer questions and apply changes.
+The [marker format](../../../formats/ai-marker.md) defines the syntax. The [parser](../../parse-ai-markers/SKILL.md) extracts markers. [Addressing comments](../../address-ai-comments/SKILL.md) owns when to answer questions and apply changes.
 
-A rule about what evidence qualifies belongs in [proof standards](../../proof-standards/SKILL.md). A delivery report defines where the score goes. The delivery workflow collects the evidence and writes the report.
+A rule about what evidence qualifies belongs in [proof standards](../../proof-standards/SKILL.md). The [delivery report format](../../../formats/delivery-report.md) defines where the score goes. The workflow collects evidence and writes the report.

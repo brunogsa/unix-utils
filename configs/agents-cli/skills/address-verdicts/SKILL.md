@@ -32,7 +32,7 @@ With `--auto`, follow `references/auto-selection.md` for rulings and explicit li
 
 ## How other skills use verdicts
 
-Use the public [finding grammar](../write-review-report/SKILL.md) to read numbered headings, routing tags and previous outcomes.
+Use the public [finding format](../../formats/finding/FORMAT.md) to read numbered headings, routing tags and previous outcomes.
 
 Skills such as `/refactor-check`, `/compare-plan-and-tests`, and `/quality-gate` use this skill's routing, commit and annotation rules.
 
@@ -80,7 +80,7 @@ Compare the severity floor with the tag in each finding's heading. Rank `Importa
 
 ### Verdict selection and reopening
 
-Use [parse-ai-markers](../parse-ai-markers/SKILL.md) for syntax and [record-learning](../record-learning/SKILL.md) to resolve decisions before writing.
+Use the [AI marker format](../../formats/ai-marker.md) for syntax and [record-learning](../record-learning/SKILL.md) to resolve decisions before writing.
 
 If a fix or the judge fails, follow [outcome reopening and failures](references/outcome-reopening-and-failures.md).
 
@@ -210,7 +210,7 @@ Parse verdict marks with [parse-ai-markers](../parse-ai-markers/SKILL.md).
 
 Use the read-only `resolve` operation of [record-learning](../record-learning/SKILL.md) to determine the outcome and decider. Finalize under the [verdict selection rules](#verdict-selection-and-reopening).
 
-Submit the final finding to [the outcome recorder](../record-learning/SKILL.md). If the append fails, follow [`references/outcome-reopening-and-failures.md`](references/outcome-reopening-and-failures.md).
+Submit the [learning record](../../formats/learning-record.md) to [record-learning](../record-learning/SKILL.md). If the append fails, follow [the retry rules](references/outcome-reopening-and-failures.md).
 
 **A selection mark occupies the same slot `[Done]` takes.**
 

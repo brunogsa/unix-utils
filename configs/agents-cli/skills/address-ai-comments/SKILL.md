@@ -29,8 +29,7 @@ A PR URL selects [pending review markers](references/pending-review.md). Return 
 
 ## Local marker semantics
 
-- `AI!` requests an action. Carry it out unless the request remains ambiguous after reading it.
-- `AI?` asks a question. Answer it in the verdict finding. Keep the answer out of the code file.
+Use the [AI marker format](../../formats/ai-marker.md). Carry out instructions unless they remain ambiguous. Answer questions in the finding and keep answers out of the code file.
 
 Invoke [parse-ai-markers](../parse-ai-markers/SKILL.md) on the human annotations. Each mark becomes a finding.
 
@@ -62,7 +61,7 @@ For a single file, reading and grouping the markers yourself avoids a second rea
    - For each hit, `Read` enough surrounding lines to classify it. The matching line alone is insufficient.
    - Check the field or code the comment annotates and any related sections in the file. In a design document, these can include the Premises, Decisions and Open Questions registries.
 
-   - Classify `AI!` as an action, `AI?` as a question and `AI:` as a note, per the [local marker rules](references/marker-lifecycle.md).
+   - Apply the [local marker rules](references/marker-lifecycle.md) to each parsed instruction, question and note.
    - As you read, group markers yourself by the field, mechanism or section they concern. Ignore file order.
 
    - Read every hit, including those beyond the default read window. For a single-file target, read the entire file.

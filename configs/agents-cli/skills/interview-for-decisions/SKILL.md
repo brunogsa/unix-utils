@@ -76,8 +76,6 @@ Leave that question and those that depend on it out of subsequent rounds. Includ
 
 Each question left open costs the user another round later.
 
-Write the brief once at the path the caller named. Writing it earlier would give the caller incomplete results.
+At close, write the [interview brief](../../formats/brief.md) once at the path the caller named. Writing it earlier would give the caller incomplete results.
 
-Quote the starting material the caller supplied for the interview exactly. Include every finding with its `file:line` evidence and every decision with its rejected alternatives.
-
-Expand on `notes.md` so readers can understand the brief without prior context.
+Return the path so the caller can append later findings or verification decisions without recreating the brief.

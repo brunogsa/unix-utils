@@ -91,7 +91,9 @@ Resolve candidates without prompting. Defer any ambiguity to §1.2's plan-pick q
 - **One plan and one spec**. Use both and print the resolved paths.
 - **Multiple plans or specs**. Number the matches in the plan-pick question. Pair each plan with the spec sharing its `<slug>`.
 - **No plan**. Request the path in §1.2. If none is provided, **stop before execution** and name `to-plan` as the way to create a plan.
-- **Plan without a spec**. Proceed with the plan alone. The spec is optional.
+- **Plan without a spec**. Proceed with the plan alone.
+
+  Load [test standards](../test-standards/SKILL.md) before each task. Record deviations after each task and keep the plan and tasklist aligned using [task status markers](../task-status-markers/SKILL.md).
 
 When a task starts, §3.4 assigns its PR issue to the user and sets it In Progress without asking. This is `implement`'s only tracker write.
 
@@ -347,6 +349,8 @@ If a prefix matches multiple headings, stop and report the plan change. §1.3's 
 
 ### 3.4. Activate a task
 
+For a plan without a spec, each worker tracks its own substeps. If you implement a task yourself, track its substeps in the live tasklist too.
+
 As each task becomes active, the orchestrator performs only these actions between dispatches.
 
 - Use `tasklist_update` to mark the task `in_progress`. Keep sub-steps out of the tasklist.
@@ -515,23 +519,9 @@ A worker using the delivery checkout can return its existing path directly.
 
 ##### Write the delivery report
 
-- At §8.4, write untracked `delivery-report_<slug>.md` in English at the delivery checkout root. Use a distinct delivery slug per PR.
+- At §8.4, write the [delivery report](../../formats/delivery-report.md) for final HEAD. Give each PR a distinct delivery slug.
 
-  - Start with `## Changelog` and one `<path:line> - <behavior change> - proof: <link or pending line>` bullet per change.
-
-  - A prose-only change with unchanged flow can cite its changed `path:line` as evidence for score 2/7.
-
-- Below the changelog, give each agreed proof item its result, Planned Evidence Score, Required Score, Actual Evidence Score, commit stamp and a relative link to its full capture in `proofs/`.
-
-  - Pass each runnable item and its collected evidence to `proof-review`. Copy its independently assessed Actual Evidence Score.
-    - If unavailable, record `unassessed`. A score below the required score or an unavailable assessment remains `NOT PROVEN`.
-
-  - Keep checks that run only after merge, including stage and production checks, `PENDING AFTER DEPLOY` until runnable.
-    - Record their required score, owner and timing. For an unscored action, record only the action, owner and timing.
-
-  - A TDD item links the RED entry and cites its GREEN commit.
-
-  - Put `NOT PROVEN` and `PENDING AFTER DEPLOY` proof lines in fenced blocks dated YYYY-MM-DD.
+- Pass each runnable item and its collected evidence to `proof-review`. Copy its independently assessed Actual Evidence Score. Keep checks that depend on the merge or deployment pending until runnable.
 
 - From the delivery checkout, run `python3 <implement-skill-dir>/scripts/check-delivery-report.py delivery-report_<slug>.md`.
 

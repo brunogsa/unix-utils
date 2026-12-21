@@ -68,9 +68,9 @@ Reserve follow-up turns for checks that depend on earlier output, such as readin
 
    Check that each Goal is SMART, meaning specific, measurable, achievable, relevant and time-bound. The limits gate counts Goals without checking their wording.
 
-   In full reviews and relevant focused reviews, apply the [spec prose limits](../skills/spec-standards/SKILL.md) separately to Executive Summary, Background and Context, and Context Diagram.
+   In full reviews and relevant focused reviews, apply the [spec prose limits](~/unix-utils/configs/agents-cli/formats/spec/FORMAT.md) separately to Executive Summary, Background and Context, and Context Diagram.
 
-   Follow spec-standards for diagram conventions. Flag prose that repeats diagrams and custom markers without visible legends.
+   Follow the spec format for diagram conventions. Flag prose that repeats diagrams and custom markers without visible legends.
 
    Apply [glossary standards](../skills/doc-sections-standards/SKILL.md#glossary). Challenge avoidable technical terms and abstractions. Consider plain wording or an explanation at first use.
 
@@ -80,7 +80,7 @@ Reserve follow-up turns for checks that depend on earlier output, such as readin
 
    Assess each N/A reason and check whether each Covers reference addresses the listed failure or edge case.
 
-   Follow [testable-acceptance-criteria](../skills/testable-acceptance-criteria/SKILL.md) when reviewing criterion groups, scenarios and proofs. Check each `#### UTAC-n:` title against the EARS patterns.
+   Follow [acceptance criteria](~/unix-utils/configs/agents-cli/formats/tac.md) when reviewing criterion groups, scenarios and proofs. Check each `#### UTAC-n:` title against the EARS patterns.
 
    The title must name the concrete system and summarize the entire scenario, including its outcome. The shape check only verifies that the title contains "shall".
 

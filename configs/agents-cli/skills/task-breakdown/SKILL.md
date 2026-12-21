@@ -17,28 +17,10 @@ Follow [task-standards](../task-standards/SKILL.md) to define, order, and catego
 
 Use the output path the caller names. Otherwise, derive a short kebab-case `<slug>` from the work and write `<scratchpad>/task-breakdown_<slug>.md` in your own scratchpad. Report the resolved path.
 
-ALWAYS use this exact template with one `###` entry per task. Number the tasks in execution order.
-
-```markdown
-# Task Breakdown: <title>
-
-### 1. [Category] Task title (optional: sub-step; sub-step; sub-step)
-
-**Depends on**:
-- none | Task <N>
-
-**Brief Description**: What needs to be done, in 1-2 lines.
-
-**Testable Acceptance criteria**:
-- What "done" looks like for this task, checkable without the session that wrote it.
-```
-
-Reuse each entry wherever you track the task.
+Follow the [standalone task template](../../formats/task.md#standalone-breakdown) exactly. Reuse each entry wherever you track the task.
 
 - The tasklist uses the category and title as its subject.
 - An issue tracker uses the title, description, and acceptance criteria to create an issue.
-- A plan copies the entry into its Task Breakdown under the literal `# Appendix` heading. Each PR entry lists its tasks as `[Task N]` links to these headings.
+- A plan extends the entry using the [plan format](../../formats/plan/FORMAT.md). Each PR entry lists its tasks as `[Task N]` links to the task headings.
 
 When adding status markers, follow [task-status-markers](../task-status-markers/SKILL.md).
-
-Add no other fields. The numbering and `Depends on` links explain the order, which tasks can run in parallel, and which tasks must wait.

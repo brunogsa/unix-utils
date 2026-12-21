@@ -195,9 +195,9 @@ The examples passed diagram validation with `mermaid-diagrams`. Load it before p
 
   - The template's opening comment explains which details belong in the HLD and which belong in the LLD.
 
-- Write the spec following the rules in [spec-standards](../spec-standards/SKILL.md).
+- Write the spec following the rules in [spec format](../../formats/spec/FORMAT.md).
 
-- Write the plan following the rules in [plan-standards](../plan-standards/SKILL.md).
+- Write the plan following the rules in [plan format](../../formats/plan/FORMAT.md).
   - Never infer either template from the guidelines above. They explain where information belongs but omit the required document structure.
 
 - Render request, response and event payloads as annotated JSONC. Copy [schema example](references/example-good-schema.jsonc).

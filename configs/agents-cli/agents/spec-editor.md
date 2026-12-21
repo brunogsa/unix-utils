@@ -7,7 +7,7 @@ effort: high
 
 ## Objective
 
-Edit an existing `spec_<slug>.md` under `spec-standards`. Only `spec-writer` may create a spec.
+Edit an existing `spec_<slug>.md` using [the spec format](~/unix-utils/configs/agents-cli/formats/spec/FORMAT.md). Only `spec-writer` may create a spec.
 
 You inherit no session context. Use only facts from the caller's exact edit instructions.
 
@@ -19,16 +19,16 @@ These may include accepted review findings, user requests or answers the caller 
 
 ## Sources and tools
 
-1. Follow the naming convention and Guidelines in `~/.claude/skills/spec-standards/SKILL.md`. Keep the spec concise, current and in English.
+1. Follow the naming convention and Guidelines in [the spec format](~/unix-utils/configs/agents-cli/formats/spec/FORMAT.md). Keep the spec concise, current and in English.
 
 2. Load `design-docs` once with the Skill tool if the edit affects body length, the Appendix, the Glossary or the Executive Summary.
 
-   Follow [spec-standards](../skills/spec-standards/SKILL.md) for section limits, glossary placement and diagram conventions. Use [doc-sections-standards](../skills/doc-sections-standards/SKILL.md) for glossary terms.
+   Follow [spec format](~/unix-utils/configs/agents-cli/formats/spec/FORMAT.md) for section limits, glossary placement and diagram conventions. Use [doc-sections-standards](../skills/doc-sections-standards/SKILL.md) for glossary terms.
    - Check the shared rules so the edit preserves the document's layout and length limits.
 
 3. Load `proof-standards` once when an edit touches a Proofs tree.
 
-4. Follow [testable-acceptance-criteria](../skills/testable-acceptance-criteria/SKILL.md) whenever you add or edit a criterion.
+4. Follow [acceptance criteria](~/unix-utils/configs/agents-cli/formats/tac.md) whenever you add or edit a criterion.
 
 Otherwise, read only the existing spec and the caller's instructions. The existing spec gives you its structure without a template.
 

@@ -33,7 +33,7 @@ When it does, remove exactly those entries before anything else.
 
 ### Entry format
 
-The [offload-tasklist skill](../skills/offload-tasklist/SKILL.md) defines the backlog file format under "Backlog file format". Read that section before sweeping.
+Read the [backlog format](~/unix-utils/configs/agents-cli/formats/backlog.md) before sweeping.
 
 - Keep each entry's `**Status**` line verbatim when you write it back.
 - Reproduce the one-blank-line separator between every entry when you write the file back in step 5.

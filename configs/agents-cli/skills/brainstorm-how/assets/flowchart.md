@@ -90,7 +90,7 @@ flowchart TD
 
   n4(["4. Resolved problem and seeded reminders"]):::start
   n4 --> n5["5. Step 1 · Read code and conventions, then run the solution interview"]:::gate
-  n5 --> n6["6. Write the scratchpad brief once the interview closes"]:::state
+  n5 --> n6["6. Receive the brief from the interviewer at close"]:::state
   n6 --> n7["7. Step 2 · Load proof-standards and read its proof catalog"]:::skill
   n7 --> n8{"8. Is any verification choice missing from the spec?"}
   n8 -->|"Yes"| n8a["8a. Ask once for missing choices and confirm proposed proof"]:::gate
@@ -136,7 +136,7 @@ def interview_on_solution(problem):
     # 5 · Step 1 · Use the codebase and deferred HOW questions with
     # the interview-for-decisions. Keep notes.md during the interview.
     notes = run_solution_interview(problem)
-    brief = write_brief_once_at_close(notes)                      # 6 ·
+    brief = interviewer.close_and_write_brief(notes)                      # 6 ·
 
     catalog = load_evidence_standards()                           # 7 · Step 2 ·
     verification = read_spec_verification()

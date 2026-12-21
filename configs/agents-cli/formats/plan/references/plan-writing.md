@@ -1,54 +1,8 @@
----
-# performance-check budget override, not plan-writing content.
-# Both plan reference files sat one word under the 1024w bundled default, so no rule can be
-# added without deleting another. Doubled from that default.
-words-budget: 2048
----
 # Writing the implementation plan
 
-Use this reference to turn an approved `spec_<slug>.md` into `plan_<slug>.md`.
+Keep every section of [the plan template](../assets/plan-template.md). Write `N/A - <reason>` for any section the change does not need. Omit template instructions from the finished plan.
 
-`to-plan` starts `plan-writer` and points it to this file. Anyone filling in `assets/plan-template.md` needs these rules because the template omits them.
-
-During self-review, `to-plan` sends the plan to a `plan-reviewer` with no prior session context.
-
-Keep guidance from this reference and the template out of the finished plan.
-
-Read `references/plan-tasks-and-appendix.md` when writing criterion tests, Task Breakdown, PR Breakdown, or decision logs.
-
-## Inputs
-
-The caller supplies the spec path. Use the caller's plan output path if provided. Otherwise derive it from the slug using the naming convention in `SKILL.md`.
-
-Follow any planning conventions the caller supplies, including ADR, HLD, LLD or other naming constraints.
-
-## Sources and tools
-
-- `assets/plan-template.md` and the checks returned by `check-spec-and-plan`.
-- The `task-breakdown` skill writes a prioritized breakdown to the scratchpad directory.
-- The relevant existing code the spec references.
-
-## Procedure
-
-1. Read the full spec, including parts you wrote, and any named planning-conventions file. What you remember may differ from the text.
-
-2. Read `assets/plan-template.md` and `check-spec-and-plan`. The plan must pass checks for criterion format and count, PR and task coverage lists, section limits, test distribution and dependency graphs.
-
-   It must also pass the check that matches criteria to tests.
-
-   Use `task-breakdown` for the work in the spec. Follow the Task Breakdown section of `references/plan-tasks-and-appendix.md`.
-
-3. Read the existing code the spec references before planning changes to it.
-
-4. List gaps in the spec, including criteria without a concrete approach, missing non-functional or technical requirements and unresolved design choices.
-
-   Include decisions the interview settled but left undocumented.
-
-5. Continue writing the plan even if you find a gap. Record what is missing under Open Questions with `**QUESTION:**`.
-
-   The caller resolves all questions together before starting any expensive review.
-
-6. Write the plan at the resolved path using `assets/plan-template.md`. Keep every section. Write `N/A - <reason>` for any section the change does not need.
+See [the task and PR guide](plan-tasks-and-appendix.md) for criterion tests, Task Breakdown, PR Breakdown and decision logs.
 
 ## Body/appendix contract
 
@@ -58,7 +12,7 @@ Put the template's task headings directly under Task Breakdown.
 
 ## Size guideline
 
-Follow the [design-docs](../../design-docs/SKILL.md) length guidelines for the main text above `# Appendix`.
+Follow the [design-docs](../../../skills/design-docs/SKILL.md) length guidelines for the main text above `# Appendix`.
 
 Load `proof-standards` and follow its catalog when writing the plan's verification or proof list.
 
@@ -118,7 +72,7 @@ When readers know the facts first, they can check each design choice against the
 
 Use the template's criterion blocks for tests and proof. Record whether to check production after deployment in the Executive Summary. Omit the standalone Test Design, Verification and Verification per TAC sections.
 
-Follow [testable-acceptance-criteria](../../testable-acceptance-criteria/SKILL.md) for groups, titles, scenarios and proof entries. Keep copied UTACs in their original groups. Copy titles and scenarios verbatim.
+Follow [testable acceptance criteria](../../tac.md) for groups, titles, scenarios and proof entries. Keep copied UTACs in their original groups. Copy titles and scenarios verbatim.
 
 Give each criterion an `Automated tests` block between `Scenario in Gherkin` and `Proofs`. For review-only criteria, explain why no automated test applies and put the review check in `Proofs`.
 
@@ -126,7 +80,7 @@ Record the checks agreed in the `to-plan` interview so reviewers can spot missin
 
 ## Glossary
 
-- Write the Glossary immediately after the Executive Summary. Follow [doc-sections-standards](../../doc-sections-standards/SKILL.md) to simplify terms first, select up to eight essential terms and link to an optional Extended Glossary in the Appendix.
+- Put the Glossary after the Executive Summary. Follow [doc-sections-standards](../../../skills/doc-sections-standards/SKILL.md) to simplify wording, select up to eight terms and link to an optional Extended Glossary in the Appendix.
   - Readers unfamiliar with the project need these terms to interpret the diagrams, design decisions and acceptance criteria.
 
 ## Explanatory sections
@@ -218,14 +172,10 @@ When a change affects retries, migrations, queues, timeouts, idempotency or pers
 
 - If you cannot locate a module, file or pattern, record an Open Question. Never invent a name or guess what unread code does.
 
-- Write the plan in English regardless of the spec's language, per `SKILL.md`.
+- Write the plan in English regardless of the spec's language, per [design-docs](../../../skills/design-docs/SKILL.md).
 
 - Carry every spec criterion into the plan with its original group, UTAC ID, inventory IDs and coverage. Extend the inventories for delivery risks.
 
 - Associate executable tests with the criterion they prove. Record direct review in the proof tree for prose-only criteria.
 
 - Leave the spec file unchanged. Report gaps in Open Questions for the caller to fix.
-
-## Report format
-
-Start with "Plan written to `<path>`". Summarize the approach and task count in one paragraph. Give the Open Questions count and one line per question.

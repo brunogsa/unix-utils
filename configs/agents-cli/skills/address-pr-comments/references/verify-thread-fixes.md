@@ -58,10 +58,9 @@ Hold publication if proof is missing or any gap remains. Never run another batch
 Use `mode: finalize` on the same verdict with the verified fix IDs, their final SHAs and proof. Save answer-only outcomes and learning records with [record-learning](../../record-learning/SKILL.md).
 
 For each human mark, include the verbatim annotation, original finding and full answer when present. Include the canonical PR URL.
+
 For machine triage, retain AI authorship even when a generated mark triggers a reply on a human thread.
 
-The main session records each settled finding once, including its source thread and outcome.
-Use the opening comment's database ID for the learning record's `proof_key`. Omit the key if there is no database ID.
-Never finalize a finding held for missing proof.
+The main session records each settled finding once per [source thread](../../../formats/learning-record.md#pr-thread-identity), including its outcome. Never finalize a finding held for missing proof.
 
 Save the final branch, HEAD, draft fingerprint, source details and snapshot for the push and replies.

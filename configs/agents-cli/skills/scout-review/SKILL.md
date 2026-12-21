@@ -102,7 +102,7 @@ The main agent merges this file. Use `date +%Y-%m-%d_%H:%M` for `<ts>`.
 **Scout task**: #<id>
 ```
 
-- For each in-goal Scout that still reproduces, write one finding in the four-part [report format](../write-review-report/SKILL.md). Put the lens tag `[scout]` after the severity tag.
+- For each in-goal Scout that still reproduces, write one finding in the four-part [finding format](../../formats/finding/FORMAT.md). Put the lens tag `[scout]` after the severity tag.
 
 - Choose `Important`, `Recommended` or `Nit` by the kind of finding, using the template's severity rule. Never choose by perceived severity.
   - [Why] A shared scale gives `/address-verdicts` the same severity threshold across all reviews in the merged file.

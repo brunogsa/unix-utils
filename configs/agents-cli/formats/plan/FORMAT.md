@@ -1,13 +1,6 @@
----
-name: plan-standards
-description: "Supply the plan template, task and PR breakdown grammar, decision-log rules and clarify-task shape for drafting or editing an implementation plan."
-user-invocable: false
-instructions-budget: 1
----
+# Plan format
 
-# Plan standards
-
-Accept the objective, feature slug and optional spec.
+Start with the objective, feature slug and optional spec. Use the [solution brief](../brief.md#solution-brief) for decisions from the interview.
 
 For a full draft, use the [plan template](assets/plan-template.md) and all three guides. For focused work, follow the guides for the sections you touch.
 
@@ -19,21 +12,21 @@ For a full draft, use the [plan template](assets/plan-template.md) and all three
 
 When the caller asks for a Clarify task, return the full heading, body, task details and links to the tasks that depend on the answer.
 
-The writer or editor manages the plan in the checkout. Follow [testable-acceptance-criteria](../testable-acceptance-criteria/SKILL.md) for the shared criterion format, with or without a spec.
+The writer or editor manages the plan in the checkout. Follow [testable acceptance criteria](../tac.md) for the shared criterion format, with or without a spec.
 
-Follow [design-docs](../design-docs/SKILL.md) for where to keep the plan, which language and filename to use, and how to organize the appendix.
+Follow [design-docs](../../skills/design-docs/SKILL.md) for where to keep the plan, which language and filename to use, and how to organize the appendix.
 
-See [doc-standards](../doc-standards/SKILL.md) for page limits.
+See [doc-standards](../../skills/doc-standards/SKILL.md) for page limits.
 
 See [word limits and diagram conventions](references/plan-writing.md#diagram-conventions) for AS-IS and the three TO-BE subsections.
 
 Before plan approval, use the [design comparison](references/plan-writing.md#design-comparison) to evaluate alternatives and check module boundaries.
 
-Use [task-breakdown](../task-breakdown/SKILL.md) for commit-sized work, dependencies and ordering. Follow the same order in the PR breakdown.
+Extend the [task entry](../task.md) using the implementation template or the rules for [Clarify](references/plan-tasks-and-appendix.md#clarify-task) and [Gate](references/plan-tasks-and-appendix.md#gate-task).
 
-For a plan without a spec, use [test-driven-development](../test-driven-development/SKILL.md) by default. A task can opt out with `**Tests (planned)**: N/A - <reason>`.
+Use [task-breakdown](../../skills/task-breakdown/SKILL.md) for commit-sized work, dependencies and ordering. Follow the same order in the PR breakdown.
 
-For a plan without a spec, use [task-status-markers](../task-status-markers/SKILL.md) to keep the tasklist and plan aligned. Record deviations after each task.
+For a plan without a spec, use [test-driven-development](../../skills/test-driven-development/SKILL.md) by default. A task can opt out with `**Tests (planned)**: N/A - <reason>`.
 
 Put `## AS-IS` and `## TO-BE` at the same level. Under TO-BE, use `### Architecture`, `### Interfaces & Boundaries`, and `### General Flow`, in that order.
 
@@ -49,11 +42,8 @@ Run `~/unix-utils/configs/agents-cli/scripts/get-authoring-template.py plan` to 
 
 Write `N/A - plan-only run` on the `Spec:` line. Include each task's acceptance criteria in its appendix entry so reviewers can check its test requirements.
 
-During `implement`, track parent tasks in the live tasklist. Each worker keeps its own substep checklist.
-
-Load the testing rules before implementing each task. When you do the work yourself, track both parent tasks and substeps in the tasklist.
-
 When reviewing a plan without a spec, compare each task's acceptance criteria with its planned tests.
 
-- [Instruction] Assign every planned test to a concrete task.
-  - [Why] Each worker can see exactly which tests to write for its task.
+Assign every planned test to a concrete task.
+
+Each worker can see exactly which tests to write for its task.

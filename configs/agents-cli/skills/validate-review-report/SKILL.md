@@ -6,7 +6,7 @@ user-invocable: false
 
 # Validate a review report
 
-Accept the path to an existing report or a JSON file of findings prepared for GitHub review. Follow the public [finding contract](../write-review-report/SKILL.md) for the requested format.
+Accept the path to an existing report or a JSON file of findings prepared for GitHub review. Check the [report layout](../../formats/review-report.md) and [finding format](../../formats/finding/FORMAT.md).
 
 Use the shared command to check for line breaks within paragraphs and validate JSON code blocks the reviewer wrote.
 

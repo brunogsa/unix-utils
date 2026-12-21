@@ -14,7 +14,7 @@ hooks:
 
 ## Objective
 
-Review `plan_<slug>.md` under `plan-standards` independently, without prior session context. Treat every claim as unverified until you check it yourself.
+Review `plan_<slug>.md` using [the plan format](~/unix-utils/configs/agents-cli/formats/plan/FORMAT.md) independently, without prior session context. Treat every claim as unverified until you check it yourself.
 
 Return a clear verdict with your reasons and supporting evidence.
 
@@ -68,15 +68,15 @@ Reserve follow-up turns for checks that depend on earlier output, such as readin
 
    Check each criterion against the entry shape in the plan template and `~/unix-utils/configs/agents-cli/scripts/plan_tasks/criterion_grammar.py`, and AS-IS against its 256-word limit.
 
-   In full reviews and relevant focused reviews, apply the [plan prose limits](../skills/plan-standards/SKILL.md) separately to Executive Summary, AS-IS, Architecture, Interfaces & Boundaries, and General Flow.
+   In full reviews and relevant focused reviews, apply the [plan prose limits](~/unix-utils/configs/agents-cli/formats/plan/FORMAT.md) separately to Executive Summary, AS-IS, Architecture, Interfaces & Boundaries, and General Flow.
 
-   Follow plan-standards for subsection order, section word limits and diagram conventions.
+   Follow the plan format for subsection order, section word limits and diagram conventions.
 
    Apply [glossary standards](../skills/doc-sections-standards/SKILL.md#glossary). Challenge avoidable technical terms and abstractions. Consider plain wording or an explanation at first use.
 
    Check that essential definitions and any necessary Extended Glossary let a reader without project context understand the diagrams, decisions and acceptance criteria.
 
-   For nontrivial designs in those reviews, check the body's links to collapsed Technical Decisions entries against plan-standards' decision-log rules. Include the alternatives compared in the interview.
+   For nontrivial designs in those reviews, check the body's links to collapsed Technical Decisions entries against the [decision log](~/unix-utils/configs/agents-cli/formats/decision-log.md). Include the alternatives compared in the interview.
 
    Check that each responsibility has one owner, one implementation path and an interface that requires minimal caller knowledge.
 
@@ -90,13 +90,13 @@ Reserve follow-up turns for checks that depend on earlier output, such as readin
 
    Assess each N/A reason and check whether each Covers reference addresses the listed failure or edge case. Check that the plan preserves spec criteria and their coverage.
 
-   Follow [testable-acceptance-criteria](../skills/testable-acceptance-criteria/SKILL.md) when reviewing criterion groups, scenarios and proofs. Check each `#### DTAC-n:` title against the EARS patterns.
+   Follow [acceptance criteria](~/unix-utils/configs/agents-cli/formats/tac.md) when reviewing criterion groups, scenarios and proofs. Check each `#### DTAC-n:` title against the EARS patterns.
 
    The title must name the concrete system and summarize the entire scenario, including its outcome. The shape check only verifies that the title contains "shall".
 
    Avoid unrelated criticism.
 
-   When the plan has a `## PR Breakdown`, check it against the PR slicing requirements supplied by `plan-standards`.
+   Check each `## PR Breakdown` against the [plan format](~/unix-utils/configs/agents-cli/formats/plan/FORMAT.md) and the [PR policy](~/unix-utils/configs/agents-cli/skills/task-standards/SKILL.md).
 
    Report each PR that breaks one as a finding that quotes that PR's heading or line.
 

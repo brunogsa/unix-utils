@@ -3,6 +3,8 @@ checker so each scan outcome is exercised on purpose."""
 
 import importlib
 
+import pytest
+
 from perf_check_support import new_fixture, run_check
 
 write_shell_stub = importlib.import_module("shell_stub").write_shell_stub
@@ -53,6 +55,30 @@ def test_a_completed_scan_with_violations_reports_the_count_as_over_per_file(
     assert "Total violations: 2 (OVER)" in report
     assert "- a.md: 2" in report
     assert "density scan could not complete" not in report
+
+
+@pytest.mark.parametrize("installed", [False, True])
+def test_format_markdown_is_scanned_beside_the_resolved_skills_dir(tmp_path, fake_home, installed):
+    fixture = new_fixture(tmp_path, "# Principles\n")
+    target = fixture
+    if installed:
+        target = tmp_path / "installed"
+        (target / ".claude").mkdir(parents=True)
+        (target / "CLAUDE.md").symlink_to(fixture / "CLAUDE.md")
+        (target / ".claude" / "skills").symlink_to(fixture / "skills")
+    for name in ("spec.md", "plan/example.md", "plan/example.txt", ".trash/old.md"):
+        path = fixture / "formats" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("# Example\n", encoding="utf-8")
+    install_density_stub(
+        fake_home, 'for f in "$@"; do printf "== %s\\n3:300:40\\n" "$f"; done; exit 1'
+    )
+
+    report = run_check(target, fake_home).stdout
+
+    assert "formats/spec.md: 1" in report
+    assert "formats/plan/example.md: 1" in report
+    assert "Total violations: 3 (OVER)" in report
 
 
 def test_an_installed_agent_file_is_scanned_alongside_claude_md(tmp_path, fake_home):

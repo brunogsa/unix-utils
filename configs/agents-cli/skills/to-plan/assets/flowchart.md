@@ -150,7 +150,7 @@ The function names describe what the agent running this skill does. The pseudo-c
 ```python
 # 1 · /to-plan or invocation after brainstorm-how
 def to_plan():
-    # 2 · Step 1 · Use plan-standards for the template and writing rules.
+    # 2 · Step 1 · Use the plan format for the template and writing rules.
     # Use live context and notes, plus any spec and available briefs.
     # Put gaps in Open Questions instead of filling them by inference.
     context, spec = ground_plan_from_existing_sources()

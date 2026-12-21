@@ -2,7 +2,7 @@
 
 In step 4 of SKILL.md, read this file for lessons about a spec, a plan or the system it describes.
 
-- Put writing lessons in the matching writer agent or standard. Use `spec-standards` for acceptance criteria and spec sections, `plan-standards` for tasks and plan structure.
+- Route writing lessons to the matching writer. Put shared structure in the [spec](../../../formats/spec/FORMAT.md), [plan](../../../formats/plan/FORMAT.md) or [criteria](../../../formats/tac.md) format.
 
 - For an issue a spec or plan reviewer should have caught, use `spec-reviewer`, `plan-reviewer` or `check-spec-and-plan`.
   - Use `write-review-report` when a code reviewer would also miss it.

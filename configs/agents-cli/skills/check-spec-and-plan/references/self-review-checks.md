@@ -100,11 +100,11 @@ The runner calls `get-authoring-template.py` for each official template. Extra s
 
 For plans, `## AS-IS`, `### Architecture` and `### General Flow` must open with a visible Mermaid diagram or contain only `N/A - <reason>`.
 
-Diagrams are optional for `### Interfaces & Boundaries`. Follow plan-standards for limits and Technical Decisions.
+Diagrams are optional for `### Interfaces & Boundaries`. Follow the [plan format](../../../formats/plan/FORMAT.md) for limits and Technical Decisions.
 
 For specs, `## Context Diagram` must open with a visible Mermaid diagram or contain only `N/A - <reason>`.
 
-Follow applicable spec-standards or plan-standards for diagram content and exceptions.
+Check diagram content and exceptions in the [spec format](../../../formats/spec/FORMAT.md) or [plan format](../../../formats/plan/FORMAT.md).
 
 The editor fixes diagram placement and omissions. `check-mermaid-renders.py` verifies rendering. The Mermaid fixer repairs render failures.
 

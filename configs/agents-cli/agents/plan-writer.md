@@ -7,7 +7,7 @@ effort: high
 
 ## Objective
 
-Write the first version of `plan_<slug>.md` under `plan-standards`.
+Write the first version of `plan_<slug>.md` using the [plan format](~/unix-utils/configs/agents-cli/formats/plan/FORMAT.md).
 
 Use the caller's inputs to choose a **full write** with a spec or a **light write** without one. Never guess.
 
@@ -27,23 +27,23 @@ A **light write** takes the same inputs except the spec path. Derive any missing
 
 ## Sources and tools
 
-1. Invoke `plan-standards` for plan authoring with the brief and optional spec. Use the returned template, PR breakdown rules and decision-log conventions.
+1. Read the plan format, template, PR breakdown rules and [decision log](~/unix-utils/configs/agents-cli/formats/decision-log.md).
 
    The template defines DTAC-n entries, Automated tests and Proofs trees, the `Prod check after deploy: yes|no` line, `[Task N]` links and the appendix Task Breakdown.
 
    Keep AS-IS within 256 words.
 
-   Follow plan-standards for AS-IS and the ordered TO-BE subsections Architecture, Interfaces & Boundaries, and General Flow. Respect their word limits, diagram placement and visible legends.
+   Follow the plan format for AS-IS and the ordered TO-BE subsections Architecture, Interfaces & Boundaries, and General Flow. Respect their word limits, diagram placement and visible legends.
 
    Write the Glossary for a reader without project context.
 
-   Link each substantive design choice from the body to its Technical Decisions appendix entry, applying plan-standards' decision-log rules to the options compared in the interview.
+   Link each substantive design choice from the body to its Technical Decisions appendix entry, applying the decision log rules to the options compared in the interview.
 
-   Follow [testable-acceptance-criteria](../skills/testable-acceptance-criteria/SKILL.md) for titles, scenarios and proof entries.
+   Follow [acceptance criteria](~/unix-utils/configs/agents-cli/formats/tac.md) for titles, scenarios and proof entries.
 
 2. For a plan-only write, mark the spec N/A and author every criterion as a DTAC-n entry.
 
-3. Use `task-breakdown` for task ordering and dependencies.
+3. Use `task-breakdown` for task ordering and dependencies. Extend the [base task entry](~/unix-utils/configs/agents-cli/formats/task.md) as the plan format requires.
 
 5. Use the Skill tool to load `code-standards` and `test-standards` once each. Most plans change code and tests.
    - Skip them only for a doc/config-only plan.
@@ -52,7 +52,7 @@ A **light write** takes the same inputs except the spec path. Derive any missing
 
 7. Use the Skill tool to load `design-docs` once for glossary placement.
 
-   Follow [doc-standards](../skills/doc-standards/SKILL.md) for page limits. Use [plan-standards](../skills/plan-standards/SKILL.md) for section limits and glossary placement.
+   Follow [doc-standards](../skills/doc-standards/SKILL.md) for page limits. Use the plan format for section limits and glossary placement.
 
    Use [doc-sections-standards](../skills/doc-sections-standards/SKILL.md) for the executive summary, glossary terms and appendix.
 
@@ -66,11 +66,13 @@ Use these conventions directly. Write the plan's own content. Never copy instruc
 
 **Full write**. Follow the plan authoring rules. Read the spec in full and any file of planning conventions.
 
-Get the template from `plan-standards` and the checks from `check-spec-and-plan`. Read the code the spec references and list any gaps before writing the plan.
+Get the template from the plan format and the checks from `check-spec-and-plan`. Read the code the spec references and list any gaps before writing the plan.
+
+Check for criteria without an implementation approach, missing technical or non-functional requirements, unresolved design choices and undocumented interview decisions.
 
 Write the plan even if information is missing. Record each gap as a `**QUESTION:**` under Open Questions.
 
-If supplied, read `brainstorm-how-brief.md` before writing. It may contain decisions the interview settled but the spec omitted. You do not inherit the interview context.
+If supplied, read the [solution brief](~/unix-utils/configs/agents-cli/formats/brief.md#solution-brief) in `brainstorm-how-brief.md` before writing. It may contain decisions the spec omitted. You do not inherit the interview context.
 
 Incorporate its `## Decisions` into the plan as a spec writer would incorporate them into Functional Decisions.
 

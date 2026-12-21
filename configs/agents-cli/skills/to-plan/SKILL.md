@@ -13,7 +13,7 @@ During the context interview, ask only about questions left open in the written 
 
 Write no findings of your own and append nothing to briefs or `notes.md`. Each skill must record its own findings.
 
-Use [plan-standards](../plan-standards/SKILL.md) for the document template and writing rules. Use [check-spec-and-plan](../check-spec-and-plan/SKILL.md) to review the written document.
+Use [plan format](../../formats/plan/FORMAT.md) for the document template and writing rules. Use [check-spec-and-plan](../check-spec-and-plan/SKILL.md) to review the written document.
 
 ## Skills to load
 
@@ -35,7 +35,7 @@ Always give `plan-writer` both sources.
 Include each of the following files if it exists.
 
 - `spec_<slug>.md`.
-- `<scratchpad>/brainstorm-why-brief.md` and `<scratchpad>/brainstorm-how-brief.md`.
+- Read the [briefs](../../formats/brief.md) at `<scratchpad>/brainstorm-why-brief.md` and `<scratchpad>/brainstorm-how-brief.md`.
 
 **The spec is optional.** Produce a plan even if `spec_<slug>.md` is missing.
 
@@ -75,7 +75,7 @@ If neither source lists proofs, propose them and ask the user to confirm them in
 
 Ask how the end user will verify success and about `Prod check after deploy: yes|no` only when those answers are missing.
 
-Pass the confirmed result to `plan-writer` in step 4. Use [testable-acceptance-criteria](../testable-acceptance-criteria/SKILL.md) to place each agreed proof under its criterion.
+Pass the confirmed result to `plan-writer` in step 4. Use [acceptance criteria](../../formats/tac.md) to place each agreed proof under its criterion.
 
 Put the production check decision on the Executive Summary's `Prod check after deploy: yes|no` line.
 
@@ -101,7 +101,7 @@ Reusing recorded answers saves the user from repeating decisions.
 
 Choose a short `<slug>` from the spec without asking the user. Use lowercase words joined by hyphens. Without a spec, use the original request in the briefs or session context.
 
-`plan-writer` loads `task-breakdown` as [plan-standards](../plan-standards/SKILL.md) requires. Do not load it in this session.
+`plan-writer` loads `task-breakdown` as [plan format](../../formats/plan/FORMAT.md) requires. Do not load it in this session.
 
 Dispatch `agent(subAgent=plan-writer, title=Write the plan)` in the background and wait for it. Include the following inputs.
 
@@ -134,7 +134,7 @@ Give the plan's open entries to [interview-for-decisions](../interview-for-decis
 
 For an external dependency, recommend a `[Clarify]` task. State the assumption that lets unaffected work proceed. Its tracker issue blocks only the dependent tasks.
 
-Use the clarify-task format in [plan-standards](../plan-standards/SKILL.md). Before the interview, save the baseline copy and run the first checks in step 5.
+Use the clarify-task format in [plan format](../../formats/plan/FORMAT.md). Before the interview, save the baseline copy and run the first checks in step 5.
 
 After the interview, send `plan-editor` the complete appendix Task Breakdown entry, its PR `[Task N]` link and dependency bullets.
 

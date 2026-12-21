@@ -21,7 +21,7 @@ Follow the numbered steps in `SKILL.md` during execution. Match the node IDs bel
 
 - **Current exchange** is an open thread whose history still matches the captured comments, so the saved reply answers the intended comment.
 
-- **Mark** is an instruction, note, or question written in the verdict. [Mark grammar](../../parse-ai-markers/SKILL.md)
+- **Mark** is an instruction, note, or question written in the verdict. [Mark grammar](../../../formats/ai-marker.md)
 
 - **Pending reply** is a saved draft held when the thread changes, the verified push fails, or a cited commit is missing on the remote.
 

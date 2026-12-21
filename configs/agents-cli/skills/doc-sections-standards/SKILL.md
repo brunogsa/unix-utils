@@ -11,7 +11,7 @@ Use [doc-standards](../doc-standards/SKILL.md) for page limits and counting page
 
 Follow the [global instructions](../../AGENTS.md) to replace vague judgments with specific facts and measurements.
 
-For section limits and glossary placement, follow [spec-standards](../spec-standards/SKILL.md) for specs and [plan-standards](../plan-standards/SKILL.md) for plans.
+For section limits and glossary placement, follow [spec format](../../formats/spec/FORMAT.md) for specs and [plan format](../../formats/plan/FORMAT.md) for plans.
 
 For the executive summary, [Garner](https://www.abajournal.com/columns/article/should-the-bottom-line-be-up-front-only-with-context-says-bryan-garner) explains why readers need context before a decision.
 

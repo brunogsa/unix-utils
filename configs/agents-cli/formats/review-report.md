@@ -1,0 +1,37 @@
+# Review report
+
+The caller supplies the exact path. Standalone reports use `review_<skill>_<branch>_<timestamp>.md` unless the caller specifies a different path.
+
+## Standalone review
+
+```markdown
+# Review: <branch> vs <base-branch>
+
+## Findings
+
+<numbered findings in severity order>
+```
+
+The heading identifies the current and base branches. Each [finding](finding/FORMAT.md) has a sequential number. Group any action items by file, then severity. The review guide is a separate PR comment. Omit the signature footer.
+
+Include reasons for merged and dropped candidates. If no findings remain, state that explicitly. Identify any gaps in the evidence.
+
+The [posted-thread](finding/finding-variants.md#posted-thread-report) and [planned-test](finding/finding-variants.md#planned-test-report) variants supply their own headings and fields.
+
+## Merged quality gate report
+
+The [quality gate](../skills/quality-gate/SKILL.md) owns assembly and publication. When a re-review finds only base merges and no new intent finding, the checkpoint contains only the intent-only stamp, empty `## Findings` and final `## Unreviewed commits`.
+
+All other merged reports have these parts in order.
+
+1. A stamp starts with `Reviewed commit: <REVIEWED>`, a blank line, `Tier: <tier>` and `Runs: <N>`. Optional fields cover prior unreviewed commits, intent digest and intent-only scope.
+
+2. Tooling problems and failed runs precede `## Findings` when present.
+
+3. `## Findings` continues numbering after the tooling problems. Each [merged finding](finding/finding-variants.md#selection-and-outcomes) has one route.
+
+4. `## Dropped` records excluded findings. `## Human attention` and `## What the checks miss` follow in that order.
+
+5. `## Unreviewed commits` is always last. List the commits since review or `none`. Pending publication details and triage provenance belong before this heading.
+
+The stamp alone cannot distinguish a finished report from an interrupted review.

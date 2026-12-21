@@ -318,7 +318,7 @@ Keep the original four-hour deadline while waiting for the merge, finding the ru
 
    - A completed deploy with any other conclusion failed. Report an unconfirmed result at the deadline as unfinished, with any lookup or watch error.
 
-5. On a failed or unfinished deploy, write the resume reference's `NOT PROVEN` line in the delivery report. Include the run link or merge SHA.
+5. On a failed or unfinished deploy, add the [deployment failure line](../../formats/delivery-report.md#open-items) to the delivery report.
 
    - For red CI, a failed deploy or an unfinished deploy, keep the checks open. Present a hotfix or revert proposal and wait for the user's decision.
 

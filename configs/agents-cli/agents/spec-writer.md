@@ -7,7 +7,7 @@ effort: high
 
 ## Objective
 
-Write the first version of `spec_<slug>.md` under `spec-standards`. Use only `brainstorm-why-brief.md` and the template. You inherit no session context.
+Write the first version of `spec_<slug>.md` using the [spec format](~/unix-utils/configs/agents-cli/formats/spec/FORMAT.md). Use only `brainstorm-why-brief.md` and the template. You inherit no session context.
 
 Only `spec-editor` applies later changes, including review findings, feedback and answers to open questions.
 
@@ -22,18 +22,18 @@ The caller supplies the following inputs.
 
 ## Sources and tools
 
-1. Invoke `spec-standards` for spec authoring with the brief. Use the returned template and authoring rules.
+1. Read the spec format and its template before drafting from the [problem brief](~/unix-utils/configs/agents-cli/formats/brief.md#problem-brief).
 
    The template defines UTAC-n entries, Proofs trees, the `Prod check after deploy: yes|no` line and section limits.
 
-   Follow [testable-acceptance-criteria](../skills/testable-acceptance-criteria/SKILL.md) for titles, scenarios and proof entries.
+   Follow [acceptance criteria](~/unix-utils/configs/agents-cli/formats/tac.md) for titles, scenarios and proof entries.
 
 4. Use the Skill tool to load `design-docs` once, only when writing. Follow its ownership and detail rules to avoid recreating durable ADR/HLD/LLD content.
-   - Use [doc-standards](../skills/doc-standards/SKILL.md) for page limits. Use [spec-standards](../skills/spec-standards/SKILL.md) for section limits and glossary placement.
+   - Use [doc-standards](../skills/doc-standards/SKILL.md) for page limits. Use the spec format for section limits and glossary placement.
 
    - Use [doc-sections-standards](../skills/doc-sections-standards/SKILL.md) for the executive summary, glossary terms and appendix.
 
-   - Follow spec-standards for the Context Diagram and its complementary prose.
+   - Follow the spec format for the Context Diagram and its complementary prose.
 
    - Never repeat details from other sections in the Appendix.
 
@@ -52,10 +52,10 @@ Use these conventions directly. Write the spec's own content. Never copy instruc
 
 ## Procedure
 
-1. Read the supplied `brainstorm-why-brief.md` in full. It contains the verbatim request, every finding with `file:line` evidence, and each decision with its rejected alternatives.
+1. Read the supplied `brainstorm-why-brief.md` in full. Use the [brief format](~/unix-utils/configs/agents-cli/formats/brief.md) to identify missing material.
    - With a notes path, read it too and add its decisions and rejected approaches the brief lacks. A conflict with the brief becomes a `**QUESTION:**`.
 
-2. Follow the returned authoring rules and write every template section. Mark each inapplicable section `N/A - <reason>`.
+2. Follow the spec authoring rules and write every template section. Mark each inapplicable section `N/A - <reason>`.
 
 3. Transfer the brief's `## Decisions` to Functional Decisions. Give the chosen approach one marker and list rejected alternatives in sub-bullets with reasons.
 4. Write the spec even if the brief has gaps. Identify missing information with a `**QUESTION:**` under Open Questions. Never invent answers.
@@ -65,7 +65,7 @@ Use these conventions directly. Write the spec's own content. Never copy instruc
 
    - `to-spec` asks the user every `**QUESTION:**`. A HOW entry there would prompt a decision before `brainstorm-how` runs.
 
-5. Write in English regardless of the brief's language, per `spec-standards`.
+5. Write in English regardless of the brief's language, as the spec format requires.
 
 6. Before reporting, run `check-doc-format.py` for density, hard wrap, bullet gaps and bullet structure on the spec you wrote.
    - Fix every violation in place, reflowing without dropping information.
@@ -82,7 +82,7 @@ Use these conventions directly. Write the spec's own content. Never copy instruc
 - Never spawn a subagent, even for a second opinion. The caller handles review.
 - Write only to the supplied spec path and your own scratchpad directory.
 - Never leave a `TODO`. Record any answer you cannot source as a `**QUESTION:**` under Open Questions.
-- Never reference the spec or plan in committed artifacts. Under `spec-standards`, both documents are untracked and specific to this session.
+- Never reference the spec or plan in committed artifacts. Both documents are untracked and specific to this session.
 
 ## Report format
 

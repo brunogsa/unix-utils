@@ -14,13 +14,15 @@ Prod check after deploy: yes|no
 ---
 ## Glossary
 
-Use [doc-sections-standards](../../doc-sections-standards/SKILL.md). Simplify wording and define up to eight terms for newcomers.
+Use [doc-sections-standards](../../../skills/doc-sections-standards/SKILL.md). Simplify wording and define up to eight terms for newcomers.
+
 Link to the Appendix Extended Glossary only for essential extra terms. Write "None." if definitions are unnecessary.
 
 ---
 ## AS-IS
 
 Start with one visible Mermaid map of existing systems and relationships. Include a compact, visible legend for custom markers. Cite evidence for facts beyond the diagram.
+
 Limit all formats combined, including Mermaid, to 256 rendered words. Apply the summary's paragraph and sentence limits.
 
 Without a current system, write only `N/A - <reason>`.
@@ -75,6 +77,7 @@ For trivial changes or those without a flow, write only `N/A - <reason>`.
 <!-- A UTAC copied from the spec keeps its title and scenario verbatim and gains the Automated tests tree. `proof-standards` holds the proof catalog. -->
 
 Every entry holds a visible title and three separate, closed blocks in the order shown.
+
 Keep copied UTACs in their spec groups. Replace an empty group's body with the single line `None`. At least one group must contain criteria.
 
 ### Happy Path
@@ -272,9 +275,11 @@ Keep copied UTACs in their spec groups. Replace an empty group's body with the s
 <details>
 <summary><strong>DECISION:</strong></summary>
 
-- **Context:**
+- **Context:** <what prompted the decision>
 - **DECISION:** __Chose__ , __because__
+
   - __Discarded__ : <actual alternative and trade-offs, or reason no other option is feasible>
+
 - **Consequences:**
 
 </details>
@@ -284,10 +289,12 @@ Keep copied UTACs in their spec groups. Replace an empty group's body with the s
 <details>
 <summary><strong>DECISION (Task N):</strong></summary>
 
-- **Context:**
+- **Context:** <what prompted the decision>
 - **DECISION (Task N):** __Chose__ , __because__
+
   - __Discarded__ : <actual alternative and trade-offs, or reason no other option is feasible>
   - __Supersedes__ __because__
+
 - **Consequences:**
 
 </details>

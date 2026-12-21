@@ -258,7 +258,7 @@ Run `rate-change-risk` at the intended PR head. Give the renderer the base, head
 
 On refresh, also pass the published body and available CI results. The renderer uses the exact head and keeps earlier execution SHAs.
 
-- Read the delivery report you found before drafting. From the PR worktree run `/implement validate-delivery-report <report>`.
+- Before drafting, read the [delivery report](../../formats/delivery-report.md) you found. From the PR worktree run `/implement validate-delivery-report <report>`.
 
   - Use [pr-proof-section](../pr-proof-section/SKILL.md) to express older proof findings as achieved and required levels. If the checker fails, report the evidence source issue and include the diagnostic.
 

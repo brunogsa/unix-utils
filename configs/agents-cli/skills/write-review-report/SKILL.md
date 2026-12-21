@@ -8,9 +8,9 @@ user-invocable: false
 
 For a format or rubric request, return only the requested material. Skip evaluation and file writes.
 
-Use the [standard finding template](references/local-review-template.md) or the [posted-thread, planned-test, or selection variant](references/finding-variants.md).
+Use the [review report](../../formats/review-report.md) and [finding format](../../formats/finding/FORMAT.md). Check [variants](../../formats/finding/finding-variants.md) for posted threads, planned tests and selections.
 
-For proof findings on another person’s PR, use the [TAC proof format](references/tac-proof-finding.md).
+For proof findings on another person’s PR, use the [TAC proof format](../../formats/finding/tac-proof-finding.md).
 
 For a review, use the scope and evidence fixed for that review, the proposed findings, their routing tags and the exact output path.
 
@@ -19,6 +19,7 @@ Apply the [review principles](references/review-principles.md) and [candidate ch
 Use the [review checklists](references/review-checklists.md) or [reliability checklist](references/reliability-checklist.md) for those concerns.
 
 Write accepted findings at the supplied path in the requested format.
+
 Start each code finding's body with the template's **Anchor** line, pinned to the reviewed commit.
 
 Explain why you dropped or merged each proposed finding. If none remain, say explicitly that the review found no issues.

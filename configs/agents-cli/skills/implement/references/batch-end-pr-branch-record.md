@@ -29,7 +29,7 @@ Make both edits in one pass in this PR's entry in the plan's PR Breakdown.
 
 Edit both fields inline as for task markers. Never script the edits.
 
-Each PR is its own `###` heading and each field its own line, per the plan authoring contract of `plan-standards`.
+Each PR has a `###` heading and one line per field in the [plan format](../../../formats/plan/FORMAT.md).
 Older plans use a single numbered-list line for the same fields. `/read-plan-tasks pr-breakdown` accepts both formats. Preserve the existing one.
 Keep the backticks. `/read-plan-tasks pr-breakdown` reads the branch name between them, including periods.
 

@@ -1,14 +1,8 @@
----
-name: testable-acceptance-criteria
-description: "Use when drafting, editing or reviewing testable acceptance criteria in specs or plans, including UTACs, DTACs, scenarios, coverage inventories and proof formatting."
-user-invocable: false
----
-
 # Testable acceptance criteria
 
-Use these rules to write or review a criterion. Return the criterion or the findings to the caller, who edits the document.
+The same criterion format applies to specs and plans. Writers and reviewers use it to draft criteria and report findings.
 
-The [criterion parser](../../scripts/plan_tasks/criterion_grammar.py) reads the same format in specs and plans.
+The [criterion parser](../scripts/plan_tasks/criterion_grammar.py) reads the same format in specs and plans.
 
 ## Criterion groups
 
@@ -70,16 +64,16 @@ Reject a result such as "works correctly" that a reader cannot check without the
 
 Replace the template examples with agreed checks. Name the artifact and the result a reader should see in at most two short sentences per item.
 
-Apply [bro](../bro/SKILL.md) and [unslop](../unslop/SKILL.md) to each item.
+Apply [bro](../skills/bro/SKILL.md) and [unslop](../skills/unslop/SKILL.md) to each item.
 
 - Logs show the slow command stopped after two seconds and left no child processes.
   - **Planned Evidence Score** - 5/7. Run the CLI against a controlled project.
   - **Required Score for category 'CI tooling'** - 4/7.
 
-Explain the method after the planned score. Use the category minimum from [proof standards](../proof-standards/SKILL.md). Before approval, flag any planned score below that minimum. Keep both agreed scores unchanged during implementation.
+Explain the method after the planned score. Use the category minimum from [proof standards](../skills/proof-standards/SKILL.md). Before approval, flag any planned score below that minimum. Keep both agreed scores unchanged during implementation.
 
 For prose, start with `Review check`, name the check and include the task tag. Put the review questions and `**Answer**` slot after the scores.
 
 For production, start with `After deploy:`, name the owner and timing, and plan for 7/7.
 
-Only [proof-review](../proof-review/SKILL.md) assigns the Actual Evidence Score after inspecting the artifacts. Keep that score in the review record. Leave missing or stale evidence unassessed.
+Only [proof-review](../skills/proof-review/SKILL.md) assigns the Actual Evidence Score after inspecting the artifacts. Keep that score in the review record. Leave missing or stale evidence unassessed.

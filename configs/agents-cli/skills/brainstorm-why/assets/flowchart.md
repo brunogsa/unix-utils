@@ -92,7 +92,7 @@ flowchart TD
   n11 --> n12["12. Ask for observable proof of success"]:::gate
   n12 --> n13{"13. Is the answer only that tests pass for a non-refactor?"}
   n13 -->|"Yes"| n13a["13a. Ask again once, then park the question if still unanswered"]:::gate
-  n13 -->|"No"| n14["14. Write the scratchpad brief once the interview closes"]:::state
+  n13 -->|"No"| n14["14. Receive the brief from the interviewer at close"]:::state
   n13a --> n14
 
   classDef start fill:#fef3c7,stroke:#d97706,stroke-width:2px
@@ -168,7 +168,7 @@ def run_problem_interview(interview):
     proof = ask_what_end_user_observes()                           # 12 ·
     if only_tests_pass_for_non_refactor(proof):                     # 13 ·
         proof = reask_once_or_park_question()                     # 13a ·
-    return write_brief_once_at_close(interview, proof)             # 14 ·
+    return interview.close_and_write_brief(proof)             # 14 ·
 
 
 def hand_off(brief, selected):

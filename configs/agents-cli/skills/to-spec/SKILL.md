@@ -13,7 +13,7 @@ Do not interview the user to gather more context. Ask about missing end-user pro
 
 Write no findings and append nothing to any brief or to `notes.md`. Each skill must save its own findings so `to-spec` never has to reconstruct them.
 
-Use [spec-standards](../spec-standards/SKILL.md) for the document template and writing rules. Use [check-spec-and-plan](../check-spec-and-plan/SKILL.md) to review the written document.
+Use [spec format](../../formats/spec/FORMAT.md) for the document template and writing rules. Use [check-spec-and-plan](../check-spec-and-plan/SKILL.md) to review the written document.
 
 ## Usage
 
@@ -31,7 +31,7 @@ Read only these three sources.
 
 - The live session context.
 - `<scratchpad>/notes.md` in the scratchpad directory named in this session's system prompt.
-- `<scratchpad>/brainstorm-why-brief.md` contains the original request verbatim, every finding with its `file:line` evidence and every decision with its rejected alternatives.
+- Read the [product brief](../../formats/brief.md) at `<scratchpad>/brainstorm-why-brief.md`.
 
 `brainstorm-why` saves its findings here, including any `sdd:sdd-grill` output. There is no need to repeat that work.
 
@@ -127,7 +127,7 @@ Then dispatch `agent(subAgent=spec-reviewer, effort=high, title=Fresh-eyes revie
 
 - Always check that every Goal meets the SMART standard. It must be specific, measurable, achievable, relevant and time-bound. The limits gate skips this check.
 
-- Always check EARS titles against [testable-acceptance-criteria](../testable-acceptance-criteria/SKILL.md). Each `#### UTAC-n:` title must use a fitting EARS pattern, name a concrete system and summarize the entire body.
+- Always check EARS titles against [acceptance criteria](../../formats/tac.md). Each `#### UTAC-n:` title must use a fitting EARS pattern, name a concrete system and summarize the entire body.
 
 - Read `qualitative_pass` from `<scratchpad>/sdd_<session_id>.json`. Only when true, check for placeholders, contradictions, ambiguity, completeness and ease of human review. Exclude PR-size, plan-contradiction and Scope.
 

@@ -12,6 +12,7 @@ from perf_check.file_listing import (
     agent_entry_count,
     agent_files,
     bundled_files,
+    density_format_files,
     density_skill_files,
     has_top_level_skill,
     skill_dirs,
@@ -142,14 +143,13 @@ def _why_over_section(why_over):
 
 
 def _density(targets, has_claude_md):
-    """The density section across CLAUDE.md, every skill file
-    and the installed agents, and whether it fails."""
     script = f"{targets.scripts_dir}/check-doc-format.py"
     if not os.access(script, os.X_OK):
         return [f"FAIL density checker missing: {script}"], True
     files = (
         ([targets.claude_md] if has_claude_md else [])
         + density_skill_files(targets.skills_dir)
+        + density_format_files(targets.skills_dir)
         + agent_files(targets.agents_dir)
     )
     if not files:

@@ -21,7 +21,7 @@ Only the `tasklist-sweeper` background agent removes imported entries, removes d
 
 ## Backlog file format
 
-The [offload-tasklist skill](../offload-tasklist/SKILL.md) defines how to format the header, optional Status and Depends-on lines, Description, and single blank line after each entry.
+Read the [backlog format](../../formats/backlog.md) before splitting the file into entries and extracting their fields.
 
 ## Session tasklist operations
 

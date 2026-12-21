@@ -58,7 +58,7 @@ For a disputed finding or unattended run, see [held findings and automatic decis
 
 2. If applying the finding this run, commit its change separately from all other markers. Record `APPLIED (<sha>)` with that commit.
 
-3. Pass the finding, outcome and commit stamp to record-learning using its verdict operation. A failed append keeps the marker.
+3. Pass the [learning record](../../../formats/learning-record.md) and commit stamp to record-learning using its verdict operation. A failed append keeps the marker.
 
 4. Only then strip the marker line from the working tree.
 

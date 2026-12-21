@@ -17,7 +17,7 @@ MISSING_BUDGET_SECTION = r"^## \*-standards skills with no `instructions-budget`
 OVER_BUDGET_SECTION = r"^## Skills over their `instructions-budget`"
 EXCLUDED = (
     "skill-standards agent-standards agents-md-standards doc-sections-standards"
-    " plan-standards spec-standards slack-standards script-standards"
+    " slack-standards script-standards"
 )
 INSTRUCTION_PAIR = (
     "- [Instruction] Never bundle unrelated changes into one commit.\n"
@@ -120,6 +120,17 @@ def test_the_measured_standards_total_passes_at_200_and_fails_at_201(fixture, fa
     assert measured_total_cells(over_budget.stdout) == "| 201 | 200 | OVER |"
 
 
+@pytest.mark.parametrize("name", ["plan-standards", "spec-standards"])
+def test_retired_standards_names_count_toward_both_totals(fixture, fake_home, name):
+    write_standards(fixture, name, "instructions-budget: 5")
+
+    result = run_check(fixture, fake_home)
+
+    assert declared_total_cells(result.stdout) == "5 OK"
+    assert measured_total_cells(result.stdout) == "| 1 | 200 | OK |"
+    assert result.returncode == 0
+
+
 def test_specialized_standards_leave_both_totals_and_meet_their_own_budgets(fixture, fake_home):
     budgets = {
         "foo-standards": 200,
@@ -127,8 +138,7 @@ def test_specialized_standards_leave_both_totals_and_meet_their_own_budgets(fixt
         "agent-standards": 90,
         "agents-md-standards": 1,
         "doc-sections-standards": 4,
-        "plan-standards": 1,
-        "spec-standards": 1,
+        "slack-standards": 1,
         "script-standards": 2,
     }
     for name, budget in budgets.items():
@@ -149,24 +159,16 @@ def test_specialized_standards_leave_both_totals_and_meet_their_own_budgets(fixt
     assert lines_containing(report, "| *-standards [Instruction] total (") == (
         f"| *-standards [Instruction] total (excl. {EXCLUDED}) | 1 | 200 | OK |"
     )
-    assert lines_containing(report, "| doc-sections-standards [Instruction] count |") == (
-        "| doc-sections-standards [Instruction] count | 1 | 4 | OK |"
-    )
-    assert lines_containing(report, "| plan-standards [Instruction] count |") == (
-        "| plan-standards [Instruction] count | 1 | 1 | OK |"
-    )
-    assert lines_containing(report, "| spec-standards [Instruction] count |") == (
-        "| spec-standards [Instruction] count | 1 | 1 | OK |"
-    )
-    assert lines_containing(report, "| script-standards [Instruction] count |") == (
-        "| script-standards [Instruction] count | 1 | 2 | OK |"
-    )
+    for name in EXCLUDED.split():
+        count, status = (2, "OVER") if name == "agents-md-standards" else (1, "OK")
+        label = f"| {name} [Instruction] count |"
+        assert lines_containing(report, label) == f"{label} {count} | {budgets[name]} | {status} |"
     assert lines_containing(report, "- agents-md-standards: 2 [Instruction] (>1 budget)") == (
         "- agents-md-standards: 2 [Instruction] (>1 budget)"
     )
 
 
-@pytest.mark.parametrize("name", ["skill-standards", "script-standards"])
+@pytest.mark.parametrize("name", EXCLUDED.split())
 def test_a_missing_specialized_budget_fails_only_the_individual_check(
     fixture, fake_home, name
 ):
@@ -222,7 +224,7 @@ def test_a_standards_skill_at_its_own_budget_is_not_listed_over_it(fixture, fake
     assert section_lines(run_check(fixture, fake_home).stdout, OVER_BUDGET_SECTION) == []
 
 
-@pytest.mark.parametrize("name", ["foo-standards", "script-standards"])
+@pytest.mark.parametrize("name", ["foo-standards", *EXCLUDED.split()])
 def test_a_standards_skill_past_its_own_budget_is_listed_and_fails(
     fixture, fake_home, name
 ):

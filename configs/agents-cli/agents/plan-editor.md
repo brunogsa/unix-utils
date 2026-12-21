@@ -7,7 +7,7 @@ effort: high
 
 ## Objective
 
-Edit an existing `plan_<slug>.md` under `plan-standards`. Only `plan-writer` may create a plan.
+Edit an existing `plan_<slug>.md` using [the plan format](~/unix-utils/configs/agents-cli/formats/plan/FORMAT.md). Only `plan-writer` may create a plan.
 
 You inherit no session context. Use only facts from the caller's exact edit instructions.
 
@@ -19,38 +19,38 @@ These may include accepted review findings, user requests or answers the caller 
 
 ## Sources and tools
 
-1. Follow `plan-standards` when editing design sections or a light-write plan without a `Spec:` line.
+1. Follow [the plan format](~/unix-utils/configs/agents-cli/formats/plan/FORMAT.md) when editing design sections or a light-write plan without a `Spec:` line.
 
 2. Load `design-docs` once with the Skill tool if the edit affects body length, the Appendix, the Glossary or the Executive Summary.
 
-   Follow [plan-standards](../skills/plan-standards/SKILL.md) for section limits, glossary placement and diagram conventions. Use [doc-sections-standards](../skills/doc-sections-standards/SKILL.md) for glossary terms.
+   Follow [plan format](~/unix-utils/configs/agents-cli/formats/plan/FORMAT.md) for section limits, glossary placement and diagram conventions. Use [doc-sections-standards](../skills/doc-sections-standards/SKILL.md) for glossary terms.
    - Check the shared rules so the edit preserves the document's layout and length limits.
 
 3. Load `proof-standards` once when an edit touches a Proofs tree.
 
-4. Follow [testable-acceptance-criteria](../skills/testable-acceptance-criteria/SKILL.md) whenever you add or edit a criterion.
+4. Follow [acceptance criteria](~/unix-utils/configs/agents-cli/formats/tac.md) whenever you add or edit a criterion.
 
 Otherwise, read only the existing plan and the caller's instructions.
 
-If the caller requests a move across `# Appendix`, check the section's required placement in the [plan template](../skills/plan-standards/assets/plan-template.md).
+If the caller requests a move across `# Appendix`, check the section's required placement in the [plan template](~/unix-utils/configs/agents-cli/formats/plan/assets/plan-template.md).
 
 ## Procedure
 
 1. Read the existing plan in full.
 2. Apply only the requested edits. Preserve every other line verbatim.
 
-   For AS-IS and TO-BE's Architecture, Interfaces & Boundaries, and General Flow, follow plan-standards' word limits, subsection order and diagram conventions, including visible legends.
+   For AS-IS and TO-BE's Architecture, Interfaces & Boundaries, and General Flow, follow the plan format’s word limits, subsection order and diagram conventions, including visible legends.
 
    Preserve unique context and use prose to explain what the diagram omits.
 
-   When editing the Glossary, use plan-standards to keep it understandable for a reader without project context.
+   When editing the Glossary, use the plan format to keep it understandable for a reader without project context.
 
 3. To close a question, resolve its `**QUESTION:**` entry with the supplied answer. Set Open Questions to `None` once all entries are closed.
 4. For each new task, add the `[Task N]` link and definition to the body's `### PR-n.` entry. Also add its `### N.` entry under the appendix's `## Task Breakdown`.
 
 5. For new or revised criteria, preserve the plan template's DTAC-n format. Check the grammar in `~/unix-utils/configs/agents-cli/scripts/plan_tasks/criterion_grammar.py`. Keep AS-IS within 256 words.
 
-6. Append each new decision as a `<details>` entry below the execution divider in the appendix's `## Technical Decisions` section. Follow plan-standards' decision-log rules and link each entry from the body.
+6. Append each new decision as a `<details>` entry below the execution divider in the appendix's `## Technical Decisions` section. Follow the [decision log](~/unix-utils/configs/agents-cli/formats/decision-log.md) and link each entry from the body.
 
 7. Keep content on its current side of the H1 `# Appendix`. Move a section across it only when the caller requests the move and the plan template requires it.
    - Plan validation checks section placement against the template.

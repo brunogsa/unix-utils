@@ -72,7 +72,7 @@ Return the context directory and missing inputs to each caller. The caller owns 
 
 - Each worker applies one set of review criteria to the assigned scope. Read the source to verify possible findings. Record gaps in the evidence for the coordinator.
 
-- Write the complete [Markdown report](../write-review-report/SKILL.md) at the assigned path, including a no-findings result when appropriate. Return the path and count.
+- Write the complete [Markdown report](../../formats/review-report.md) at the assigned path, including a no-findings result when appropriate. Return the path and count.
 
 - Report-only workers leave the source and GitHub untouched and never ask other agents to review the work.
 

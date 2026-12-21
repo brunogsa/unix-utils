@@ -66,7 +66,7 @@ If the inventory has no applicable rules, report that and continue to the instru
 
 ### Evidence for each finding
 
-- Use the [report format](../write-review-report/SKILL.md) for both checks.
+- Use the [report format](../../formats/review-report.md) for both checks.
 
 - Anchor each finding at the relevant path and line. State its kind, quote the rule when available, and give the evidence and correction in the template's existing fields.
 
@@ -74,7 +74,7 @@ If the inventory has no applicable rules, report that and continue to the instru
 
 ## 3. Write the verdict
 
-Use the caller's report path and the [finding grammar](../write-review-report/SKILL.md). If you found no issues, say so even if no base instructions applied.
+Use the caller's report path and the [finding format](../../formats/finding/FORMAT.md). If you found no issues, say so even if no base instructions applied.
 
 Report any verification you couldn't perform as a gap. Leave reviewed files untouched. For standalone use, run [validate-review-report](../validate-review-report/SKILL.md) to check the report once.
 

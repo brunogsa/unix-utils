@@ -97,7 +97,7 @@ Use a unique path for each new pass. Resume a run in progress only when explicit
 
 Even when no threads qualify, write a verdict naming the PR, head, filters and absence of eligible threads. In auto mode, continue to [completion verification](references/auto-completion.md).
 
-Use the posted-thread variant from [write-review-report](../write-review-report/SKILL.md) for the fresh report.
+Use the [posted-thread variant](../../formats/finding/finding-variants.md#posted-thread-report) for the fresh report.
 
 Supply the pinned PR identity, deterministic thread order, source IDs, quoted history and author provenance.
 

@@ -155,7 +155,7 @@ The function names describe what the agent running this skill does. The pseudo-c
 ```python
 # 1 · /to-spec or invocation after brainstorm-why
 def to_spec():
-    # 2 · Step 1 · Use spec-standards for the template and writing rules.
+    # 2 · Step 1 · Use the spec format for the template and writing rules.
     # Ground from live context, notes, and the brainstorm-why brief.
     context, brief = read_existing_sources()
     if not brief.exists:                                  # 3 ·

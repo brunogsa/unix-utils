@@ -16,11 +16,7 @@ Return [the resolved decision](references/resolve-decision.md), reason, decision
 
 ## Record a verdict outcome
 
-For verdicts, accept the final decision, original finding, author, human mark when present, and evidence. Follow the [outcome contract and selection rules](references/outcome-record.md).
-
-Preserve the human's words in `feedback_text`, including the full marker on PRs. For AI-authored marks, omit both `feedback_text` and `developer_note`.
-
-Capture the original finding in `original_finding` and the full answer in `answer` when available.
+For verdicts, accept the final decision, original finding, author, human mark when present, and evidence. Follow the [selection and recording rules](references/outcome-record.md) and the [learning record format](../../formats/learning-record.md).
 
 ## Capture and complete pending-draft feedback
 

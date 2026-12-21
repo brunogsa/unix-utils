@@ -1,5 +1,7 @@
 ## Batch run
 
+Use the [learning record format](../../../formats/learning-record.md) to distinguish the original finding outcome from the developer’s later decision about the lesson.
+
 Map `/improve-from-user <PR>` to `read_window(..., pr=...)`. For `last <n> weeks`, use `weeks=n`.
 
 ### Before every batch

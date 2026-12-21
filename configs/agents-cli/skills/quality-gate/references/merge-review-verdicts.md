@@ -15,7 +15,7 @@ Use the exact paths the main agent supplies per [Merge the legs' files](merge-an
 
 ## Layout
 
-Use the [report format](../../write-review-report/SKILL.md) with its four-part body and budget. Omit the template header.
+Use the [finding format](../../../formats/finding/FORMAT.md) with its four-part body and budget. Omit the template header.
 
 - Use one numbered list, `### k+1.`, `### k+2.`, ..., in the template's severity order. When `k` is 0, start at `### 1.`.
 

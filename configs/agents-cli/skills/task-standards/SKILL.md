@@ -7,9 +7,11 @@ instructions-budget: 14
 
 # Task standards
 
-The [tasklist](../tasklist/SKILL.md), [task-breakdown](../task-breakdown/SKILL.md), and [plan-standards](../plan-standards/SKILL.md) skills use these rules to split, order and classify tasks.
+Use these rules to split, order and classify tasks in a [tasklist](../tasklist/SKILL.md), [breakdown](../task-breakdown/SKILL.md) or [plan](../../formats/plan/FORMAT.md). See the [task format](../../formats/task.md) for entry fields.
 
 See [task-status-markers](../task-status-markers/SKILL.md) for status markers.
+
+Use [PR scope and release policy](references/pr-policy.md) to split work across PRs, assign gates or assess a release exception.
 
 - [Instruction] Read [discovery routing](references/routing-discoveries.md) before you classify or assign an issue you find, or resolve an approved Scout.
   - [Why] The discovery type decides who approves the fix and where it belongs.

@@ -1,21 +1,14 @@
----
-name: spec-standards
-description: "Supply the spec template and acceptance-criterion conventions for drafting or editing a feature specification."
-user-invocable: false
-instructions-budget: 1
----
+# Spec format
 
-# Spec standards
+Use the [problem brief](../brief.md#problem-brief) as input for the spec template. The writer or editor makes changes to the spec in the checkout.
 
-Use the feature brief as input and return the template and writing rules. The writer or editor makes changes to the spec in the checkout.
+Follow [design-docs](../../skills/design-docs/SKILL.md) for where to keep the spec, which language and filename to use, and how to organize the appendix.
 
-Follow [design-docs](../design-docs/SKILL.md) for where to keep the spec, which language and filename to use, and how to organize the appendix.
-
-See [doc-standards](../doc-standards/SKILL.md) for page limits and [doc-sections-standards](../doc-sections-standards/SKILL.md) for glossary terms.
+See [doc-standards](../../skills/doc-standards/SKILL.md) for page limits and [doc-sections-standards](../../skills/doc-sections-standards/SKILL.md) for glossary terms.
 
 Use the [spec template](assets/spec-template.md). Keep the template instructions and this guidance out of the finished spec.
 
-Follow [testable-acceptance-criteria](../testable-acceptance-criteria/SKILL.md) for the shared format, EARS titles, scenarios, coverage inventories and proof entries.
+Follow [testable acceptance criteria](../tac.md) for the shared format, EARS titles, scenarios, coverage inventories and proof entries.
 
 Run `~/unix-utils/configs/agents-cli/scripts/get-authoring-template.py spec` to get the template path.
 
@@ -98,8 +91,9 @@ Consider performance, security and module reuse. Include only the requirements t
 
 ## User acceptance criteria
 
-- [Instruction] State each acceptance criterion as observable behavior.
-  - [Why] The implementer and reviewer can test the same requirement independently.
+State each acceptance criterion as observable behavior.
+
+The implementer and reviewer can test the same requirement independently.
 
 Write user criteria as `#### UTAC-n: title`. Use the spec template's scenario and proof blocks. Omit a separate "How success is verified" section.
 
@@ -117,14 +111,4 @@ For a trivial change such as a one-line config edit, or when a whole checklist d
 
 ## Functional decisions in the appendix
 
-Keep the log in chronological order in the Appendix. You may edit entries during refinement.
-
-Once the user approves the plan and says to start work, insert the template's divider. Never edit anything above it.
-
-Add revisions below the divider as new entries with `**Supersedes:**` references.
-
-Give each decision its own collapsed `<details>` block with a one-line summary of the choice.
-
-Use `__Chose__` for the approach and `__because__` for the reason. Under `__Discarded__`, name the alternative and explain why you rejected it.
-
-Under `__Supersedes__`, quote the first ~60 characters of the entry you replaced.
+Use the [decision log](../decision-log.md) under `## Functional Decisions` in the spec appendix. Insert the divider when the user approves the plan and says to start work.

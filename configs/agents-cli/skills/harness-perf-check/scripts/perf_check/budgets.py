@@ -31,8 +31,6 @@ STANDARDS_SUBTOTAL_EXCLUDED = (
     "agent-standards",
     "agents-md-standards",
     "doc-sections-standards",
-    "plan-standards",
-    "spec-standards",
     "slack-standards",
     "script-standards",
 )

@@ -1,11 +1,6 @@
 """Guards that no review severity enum carries a QUESTION or
 PERGUNTA value, so /pr-review posts no question finding.
 
-The check is a repo search, not a fixture: it runs
-`git grep -nE 'QUESTION|PERGUNTA'` over the skills and scripts
-trees and holds every hit to a closed allowlist of files whose
-use is not a severity value.
-
 Usage:
   ./run-tests.py <this file>
 """
@@ -17,14 +12,14 @@ from pathlib import Path
 
 CLAUDE_DIR = Path(__file__).resolve().parents[2]
 REPO_ROOT = Path(__file__).resolve().parents[4]
-SEARCHED_TREES = ["skills", "scripts", "lib/review"]
+SEARCHED_TREES = ["skills", "formats", "scripts", "lib/review"]
 SEARCH_PATTERN = "QUESTION|PERGUNTA"
 
 # Files whose QUESTION use is prose, not a severity value.
 OPEN_QUESTION_MARKER_FILES = {
-    "skills/spec-standards/assets/spec-template.md",
-    "skills/plan-standards/assets/plan-template.md",
-    "skills/plan-standards/references/plan-writing.md",
+    "formats/spec/assets/spec-template.md",
+    "formats/plan/assets/plan-template.md",
+    "formats/plan/references/plan-writing.md",
     "skills/check-spec-and-plan/references/resolving-drift.md",
     "skills/check-spec-and-plan/references/self-review-checks.md",
     "skills/check-spec-and-plan/scripts/check-open-questions.py",

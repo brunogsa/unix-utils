@@ -110,7 +110,7 @@ Give the reviewer the absolute path to [the matching procedure](references/match
 
 ## 6. Report schema
 
-Use the planned-test variant from [write-review-report](../write-review-report/SKILL.md) at `$VERDICT_PATH`. Supply the checked tasks and counts, each missing literal title with its search evidence, and any unplanned tests.
+Use the [planned-test variant](../../formats/finding/finding-variants.md#planned-test-report) at `$VERDICT_PATH`. Supply the checked tasks and counts, each missing literal title with its search evidence, and any unplanned tests.
 
 Follow these rules so the tools can read the report.
 

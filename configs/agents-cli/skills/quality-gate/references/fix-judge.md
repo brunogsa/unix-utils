@@ -24,8 +24,9 @@ Dispatch one fresh `agent(subAgent=reviewer, title=Verdict triage)` with the exa
 
 - Return one decision per ID, with a proposed heading mark and a short reason.
 
-  Use [the shared marker grammar](../../parse-ai-markers/SKILL.md). Mark an agreed fix `[AI!]` or `[AI!: <instruction>]`. Use `[AI: <note>]` for a skip, deferral or invalid finding.
-  Use `[AI?: <question>]` when a concrete question needs an answer. Give evidence for an invalid finding and a concrete reason when exceeding a target.
+  Follow the [AI marker format](../../../formats/ai-marker.md). Use instructions for agreed fixes and notes for skips, deferrals or invalid findings. Ask a question only when a concrete answer is needed.
+
+  Give evidence for an invalid finding and a concrete reason when exceeding a target.
 
 - Return each new Scout separately with its severity, location, impact and recommended handling. The main agent routes it under [task-standards](../../task-standards/SKILL.md).
 
@@ -38,7 +39,7 @@ After validation and required-test selection succeed, use Edit to add marks afte
 
 In the same edit, add one `## Triage marker provenance` section outside the findings, before `## Unreviewed commits`.
 
-Record only marks the main agent added, including planned-test marks. Use one bullet per heading in the form `- N: <exact bracketed marker>`. Keep decision reasons in the run ledger.
+Record [provenance](../../../formats/ai-marker.md#triage-marker-provenance) only for marks the main agent added, including planned-test marks. Keep decision reasons in the run ledger.
 
 Verify that the edited heading lines and provenance rows match the proposal and required-test marks. If verification fails, fail triage and use explicit required-test selection.
 

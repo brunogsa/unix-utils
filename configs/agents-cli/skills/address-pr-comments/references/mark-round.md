@@ -18,11 +18,11 @@ Use [the fresh triage reviewer](candidate-and-judge-contracts.md). Check that ev
 
 If coverage or evidence is missing, stop before applying marks or publishing.
 
-The main session writes marks backed by the reviewer to the fresh verdict using the [mark grammar](../../parse-ai-markers/SKILL.md).
+The main session writes marks backed by the reviewer to the fresh verdict using the [AI marker format](../../../formats/ai-marker.md).
 
 Convert `AI!` to an `AI!:` fix instruction, `none` to an `AI:` note with the decision, and `AI?` to an `AI?:` question with evidence.
 
-Record each ruling beside its mark. Under `## Triage marker provenance`, record each finding and its exact generated marker so later manual edits are easy to identify.
+Record each ruling beside its mark. Include [triage marker provenance](../../../formats/ai-marker.md#triage-marker-provenance) so later manual edits are easy to identify.
 
 Record whether the developer or AI judge made each decision. If only the author can answer a question in `--auto`, send a signed question when appropriate and continue without pausing.
 

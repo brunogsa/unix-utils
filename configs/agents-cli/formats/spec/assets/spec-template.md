@@ -14,7 +14,8 @@ Prod check after deploy: yes|no
 
 <!-- Limit: at most 8 bullets, each at most 4 sentences, with no sub-bullets. -->
 
-Use [doc-sections-standards](../../doc-sections-standards/SKILL.md) to simplify language and select up to eight terms.
+Use [doc-sections-standards](../../../skills/doc-sections-standards/SKILL.md) to simplify language and select up to eight terms.
+
 Link to an Extended Glossary in the Appendix only if readers need more definitions. Write "None." when no definitions are needed.
 
 ---
@@ -62,8 +63,9 @@ Give custom markers a visible legend. Explain only what the diagram cannot show.
 
 </details>
 
-<!-- Limit: at most 64 UTACs. Every entry holds a visible title and separate, closed Scenario in Gherkin and Proofs blocks.
-Give each artifact its planned method and both scores. `proof-standards` holds the proof catalog. -->
+<!-- Limit: at most 64 UTACs. Every entry holds a visible title and separate, closed Scenario in Gherkin and Proofs blocks. -->
+
+<!-- Give each artifact its planned method and both scores. `proof-standards` holds the proof catalog. -->
 
 Replace an empty group's body with the single line `None`. At least one group must contain criteria.
 

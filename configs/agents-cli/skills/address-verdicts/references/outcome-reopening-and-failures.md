@@ -1,6 +1,6 @@
 # Outcome reopening and failures
 
-Use the [verdict outcome rules](../SKILL.md#verdict-selection-and-reopening) to reopen a finding and [record-learning](../../record-learning/SKILL.md) for its record.
+Use the [verdict outcome rules](../SKILL.md#verdict-selection-and-reopening) to reopen a finding. Send the [learning record](../../../formats/learning-record.md) to [record-learning](../../record-learning/SKILL.md).
 
 ## Reopening and missing evidence
 

@@ -20,7 +20,7 @@ Use the delivery's plan and report. Skip implement's task execution, gates and p
 
    - If the deploy failed or is unfinished, record the run or user-reported outcome and keep the affected checks open. Go to the decision below.
 
-     Add a dated line, `NOT PROVEN: post-deploy check - actual <N>/7 or unassessed, required <M>/7 - deploy failed|not finished`. Use only an independently assessed score supported by surviving current evidence.
+     Add the dated deployment line from the [delivery report format](../../../formats/delivery-report.md#open-items).
 
 3. Once the relevant deploy succeeds and prerequisites are met, run the pending read-only checks assigned to the AI.
 

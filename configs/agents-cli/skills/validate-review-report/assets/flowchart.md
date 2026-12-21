@@ -15,7 +15,7 @@ A routed finding is a JSON object with the comment body and target path prepared
 
 ```mermaid
 flowchart TB
-    n1[["1. Get the finding contract from write-review-report"]]
+    n1[["1. Read the shared report and finding formats"]]
     n1 --> n2{"2. Which artifact did the caller supply?"}
     n2 -->|"Standard Markdown or routed JSON"| n2a["2a. Check finding bodies with the matching command mode"]
     n2 -->|"Posted threads or planned tests"| nf["Check formatting with --format-only"]

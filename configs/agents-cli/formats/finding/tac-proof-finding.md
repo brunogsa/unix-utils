@@ -1,7 +1,9 @@
 # TAC proof finding
 
 Use this format when reviewing another person's PR reveals a gap in the proof of a Testable Acceptance Criterion (TAC).
+
 Look for a `#### UTAC-<n>` heading in the spec or plan, or a `#### DTAC-<n>` heading in the plan.
+
 The PR author chooses the proof. State the gap and let the user decide whether to raise it.
 
 ```markdown
@@ -20,7 +22,7 @@ The PR author chooses the proof. State the gap and let the user decide whether t
 
 - Quote the TAC itself. A reader without the spec cannot look up a `UTAC-<n>` or `DTAC-<n>` ID.
 
-- Cite the [proof-standards](../../proof-standards/SKILL.md) scale for each score. Omit the Planned Evidence Score line when no plan is available.
+- Cite the [proof-standards](../../skills/proof-standards/SKILL.md) scale for each score. Omit the Planned Evidence Score line when no plan is available.
 
 - Copy the actual score and its evidence from proof-review. Use `unassessed` when proof-review cannot establish it.
   - Use the Important `NOT PROVEN` heading when the actual score falls below the requirement or remains unassessed. This applies even if the author decides against adding proof.

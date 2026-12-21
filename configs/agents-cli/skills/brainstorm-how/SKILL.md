@@ -54,13 +54,13 @@ Invoke [interview-for-decisions](../interview-for-decisions/SKILL.md) to settle 
 
 - Address every `**HOW:**` entry under `### Deferred to brainstorm-how` in the spec. Earlier stages deferred these questions to this interview.
 - Keep notes in `<scratchpad>/notes.md` throughout the interview. Use the scratchpad directory named in this session's system prompt.
-- Write `<scratchpad>/brainstorm-how-brief.md` once, when `interview-for-decisions` returns.
+- Have the interviewer write the [solution brief](../../formats/brief.md#solution-brief) to `<scratchpad>/brainstorm-how-brief.md` at close. Use the path it returns.
 
 Limit the interview to how the solution works, including architecture, approach, alternatives, risks, mitigations and failure modes.
 
 Base every question on the user's conventions in `AGENTS.md`, skills and code. Never import outside conventions.
 
-For consequential designs, compare the options during the interview as [plan-standards](../plan-standards/SKILL.md) requires. Finish the comparison before approval.
+For consequential designs, compare the options during the interview as the [plan format](../../formats/plan/FORMAT.md) requires. Finish the comparison before approval.
 
 Compare at least two viable options, including the chosen one, or explain why only one is feasible.
 
@@ -70,7 +70,7 @@ For the Technical Decisions appendix, record the context, options and trade-offs
 
 Before drafting delivery criteria, use the `test-standards` checklist to find common failures and corner cases. Add those specific to the design.
 
-Record risks, IDs and covered outcomes in the brief using the criterion groups in [testable-acceptance-criteria](../testable-acceptance-criteria/SKILL.md).
+Record risks, IDs and covered outcomes in the brief using the criterion groups in [acceptance criteria](../../formats/tac.md).
 
 Reuse the spec's IDs and coverage. Ask only about unresolved decisions that affect the design.
 

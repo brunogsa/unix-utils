@@ -1,5 +1,7 @@
 # Route pull request findings
 
+Read the [merged report](../../../formats/review-report.md#merged-quality-gate-report) and the [standard finding body](../../../formats/finding/FORMAT.md#body-parts) when routing comments.
+
 ## Scope and location
 
 - Send Scouts, Sides and Harness items to the pending review when the reviewed repository needs the fix. For cross-repo findings, include only the part affecting that repository.

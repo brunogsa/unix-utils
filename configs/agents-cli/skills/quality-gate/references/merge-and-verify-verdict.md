@@ -22,6 +22,8 @@ Ignore headings inside code fences when counting findings. A finding may quote a
 
 ### Write the stamp file
 
+Follow the [merged report layout](../../../formats/review-report.md#merged-quality-gate-report) for the stamp, sections and final completion marker.
+
 Choose the verdict path in the current directory. Run `git branch --show-current` separately and replace each `/` with `-`.
 
 Run `date "+review_quality-gate_<branch-slug>_%Y-%m-%d_%H:%M.md"` with that slug written literally. Record the result as `<merged path>`.
