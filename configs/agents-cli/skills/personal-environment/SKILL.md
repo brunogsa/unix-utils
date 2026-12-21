@@ -1,12 +1,16 @@
 ---
 name: personal-environment
-description: "ALWAYS load when editing CLAUDE.md, SKILL.md, .zshrc, or any config in ~/.claude/, ~/oh-my-zsh/, ~/neovim/, ~/tmux/, ~/ghostty/, ~/unix-utils/, or when adding a new script or command. Symlink, canonical-path, ~/oh-my-zsh/-vs-skill placement rules."
+description: "Use for Claude Code or Codex tool equivalents, client fallbacks, nested sessions, worktrees, hooks, symlinks, scripts and edits to global AGENTS.md, skills or workstation configuration under unix-utils and its companion repos."
 user-invocable: false
 ---
 
 # Personal Environment
 
 Bruno's workstation setup and the rules for editing its configuration.
+
+## Client tools
+
+For tool names, fallbacks, nested sessions or a worktree base, use the [client guide](references/client-tools.md). The session context identifies the running client without a shell probe.
 
 ## Dev stack
 

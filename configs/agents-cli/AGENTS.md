@@ -216,41 +216,8 @@ AI!: The instruction below should live inside the code-review-guide skill, not h
 
 AI!: This entire section should be lazy loaded in skills. Probably a `essential-tools` skills, with a claude code AND a codex cli adapters, i dont know. The rest should be handled automatically with hooks, not prose in here.
 
-- [Instruction] Identify the running tool from your session context without making a tool call.
-  - [Why] These shared instructions name Claude Code throughout, so a Codex model can mistakenly answer "Claude Code".
-
-- [Instruction] When SessionStart asks about nested tools, ask the user which tool runs this session. The prompt appears when a Codex variable such as `CODEX_THREAD_ID` and `CLAUDE_CODE_ENTRYPOINT` are both set.
-
-- [Instruction] Write the answer as `{"vendor": "codex"}` or `{"vendor": "claude"}` to `/tmp/agent-cli/nested/<session-id>/vendor.json`.
-  - [Why] Nested sessions can identify both tools. The scripts check this file first.
-
-  - [Example] The `hooks/post-nested-session-vendor-question.py` hook supplies the full path with the session ID. Write to that exact path.
-
-- [Instruction] Base each Codex worktree on `HEAD`. For parallel worktrees, resolve `HEAD` once at the start of the wave and use that SHA for every sibling.
-  - [Why] Claude branches from HEAD. Using the same base lets Codex start from the same commit.
-
-- [Instruction] When the user names a glossary term, use the entry for your tool.
-
-- [Instruction] State the named fallback when the Codex column gives one.
-  - [Why] Without a mapping, Codex can try a Claude tool name that doesn't exist or silently skip the call.
-
-  - [Example] The glossary lists the Claude Code tool and its Codex equivalent or fallback.
-
-    | Term | Claude Code | Codex |
-    |---|---|---|
-    | tasklist | the Task tools | `run-tasklist.py`, per the `tasklist` skill's Codex reference |
-    | ask me / interview me | `AskUserQuestion` | `request_user_input_async`, else Plan-mode `request_user_input`, else numbered options, multi-picks, final `?`. Own verified pane showing `⇧← to answer`: `tmux send-keys -t "$TMUX_PANE" S-Left`. |
-    | load a skill | the `Skill` tool | `$name`, or read the `SKILL.md` |
-    | subagent | `Agent` | `spawn_agent` |
-    | edit a file | Edit and Write | `apply_patch` |
-    | web search | WebSearch | `web_search` |
-    | fetch a page | WebFetch | fallback: `curl -sL <url>`, since Codex has no fetch tool |
-    | publish a page | Artifact | fallback: a self-contained HTML file |
-
-- [Instruction] In Codex, warn the user that hooks are blocked if `/tmp/agent-cli/session-start/<session-id>.ok` is missing. Use this session's own ID for `<session-id>`.
-  - [Why] SessionStart writes this marker on start and resume. A missing marker means hooks never ran.
-
-  - [Example] Disabled hooks, an untrusted project or a workspace policy can prevent SessionStart from writing the marker.
+- [Instruction] In Codex, warn me if `/tmp/agent-cli/session-start/<session-id>.ok` is missing for this session.
+  - [Why] Without the startup marker, I cannot rely on hooks to enforce my settings.
 
 ### Skills and standards
 

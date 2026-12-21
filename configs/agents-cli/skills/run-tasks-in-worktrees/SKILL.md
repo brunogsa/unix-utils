@@ -17,7 +17,7 @@ Require only these four inputs.
 - **The candidate set** contains IDs of items whose dependencies the caller has verified. This skill never reads a dependency graph.
 
 - **One file list per candidate** names the paths that item expects to touch. Both checks below use these lists.
-- **A base commit** supplies the SHA for every worktree. Capture it once for the whole set.
+- **A base commit** supplies the SHA for every worktree. Resolve HEAD once for the whole set so every sibling starts from the same revision.
 - **A slug** uniquely identifies the run in branch names and worktree paths so concurrent runs cannot collide.
 
 This skill handles the remaining checks and operations.
