@@ -226,8 +226,8 @@ AI!: A good point in bullet in below is also that a more realistic fixture enabl
 
 AI!: Make the bullet below agnostic of the programming language
 
-- [Instruction] Never use an `as` cast in a test to inject a value the type or contract forbids. Pass a valid domain value.
-  - [Why] A forced cast fabricates an input production can never receive, so the test guards a case that can't happen.
+- [Instruction] Never bypass type checks or validation to force an impossible value into domain code.
+  - [Why] Such a test can fail on a state that callers cannot create.
 
 AI!: The case below is an exception for our "no typecast in tests" above. However, an important point is that we should prefer making invalid states IMPOSSIBLE, via proper typing, instead of having to check in tests for those impossible states.
 
