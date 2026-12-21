@@ -53,11 +53,7 @@ AI!: I feel that all these instructions about the "ask user" tool good practices
 
 AI!: Make it clear the bullet below is about when AI ask me something
 
-- [Instruction] Describe what the user gains and gives up with each option you considered.
-  - [Why] Concrete trade-offs let the user choose without asking what the options cost.
 
-- [Instruction] Before asking a design question, explain the current behavior and the problem in chat. State the decision and each option's trade-offs in the question itself.
-  - [Why] Without the current behavior and problem, the user has to reconstruct the context for the choice.
 
 AI!: I think the why below miss a nuance. Batching questions to me gain us wall clock time.
 

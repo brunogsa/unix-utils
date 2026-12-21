@@ -33,7 +33,9 @@ Before opening the question picker, explain in plain language in chat what the i
 
 Cite the relevant primary sources when professional practice informs the decision.
 
-Number each question. Group open decisions whose prerequisites are settled up to the ask-me tool's limit. Present genuine alternatives with the cost and benefit of each.
+Number each question. Group independent decisions up to the question tool's limit.
+
+When asking the user to choose, state the decision and what they gain and give up with each option in the question itself.
 
 Lead with your recommendation and explain why it fits. Allow a free-text alternative.
 
